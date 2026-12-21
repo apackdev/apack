@@ -125,6 +125,18 @@ describe('pack-loader', () => {
       expect(fs.existsSync(marker)).toBe(false);
     });
 
+    it.each(['.kept-pack.placing.json', '.kept-pack.previous-42-deadbeef'])('keeps a decision while %s may still restore a missing directory', name => {
+      const packsDir = path.join(_appDirOf(tmpDir), 'packs');
+      fs.mkdirSync(packsDir, { recursive: true });
+      recordInstalled('kept-pack', 'owner/kept-pack');
+      setPackEnabled('kept-pack', false);
+      recordInstalled('removed-pack', 'owner/removed-pack');
+      if (name.endsWith('.json')) fs.writeFileSync(path.join(packsDir, name), '{');
+      else fs.mkdirSync(path.join(packsDir, name));
+      expect(loadExternalPacks(registry)).toEqual([]);
+      expect(readInstalledPacks()).toEqual([expect.objectContaining({ id: 'kept-pack', enabled: false, installedFrom: 'owner/kept-pack' })]);
+    });
+
     it('retains a disabled choice and update provenance while an installed manifest is unreadable', () => {
       const packsDir = path.join(_appDirOf(tmpDir), 'packs');
       const manifest = { id: 'kept-pack', name: 'Kept', version: '1.0.0' };

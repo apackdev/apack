@@ -51,27 +51,32 @@ function getInstalledPacksPath(): string {
   return resolveAppEnvironment().installedPacksFile;
 }
 
+/** A row that can be written back, including when it comes from a placement journal. */
+export function isPackRecord(row: unknown): row is PackRecord {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return false;
+  const record = row as Partial<PackRecord>;
+  return typeof record.id === 'string' && PACK_ID_PATTERN.test(record.id)
+    && typeof record.enabled === 'boolean'
+    && [record.installedAt, record.installedFrom, record.availableVersion, record.availableTag,
+      record.lastError, record.updateCheckError].every(value => value === undefined || typeof value === 'string')
+    && (record.updatesWith === undefined || record.updatesWith === 'app' || record.updatesWith === 'user')
+    && (record.shippedRevision === undefined
+      ? record.updatesWith !== 'app'
+      : typeof record.shippedRevision === 'string' && /^[a-f0-9]{64}$/.test(record.shippedRevision))
+    && (record.suppressAppInstall === undefined || record.suppressAppInstall === true);
+}
+
 /**
  * The rows in `installedPacksPath` (the app's `installed-packs.json` by default).
  *
- * No file and an unreadable one both read as no rows, and mean the same thing: nothing has been decided
- * about any pack. That is not "no packs" — the packs directory says what is installed. Tools pass
- * `strict` to refuse unreadable records instead.
+ * A missing file means no choices yet. Display code can fall back to defaults on an unreadable file.
+ * Mutations and tools pass `strict` so that fallback can never overwrite the user's choices.
  */
 export function readInstalledPacks(installedPacksPath = getInstalledPacksPath(), { strict = false } = {}): PackRecord[] {
-  if (!fs.existsSync(installedPacksPath)) return [];
-
   try {
     const data: InstalledPacksFile = JSON.parse(fs.readFileSync(installedPacksPath, 'utf-8'));
-    if (strict && (!data || !Array.isArray(data.packs) || data.packs.some(e =>
-      !e || typeof e.id !== 'string' || !PACK_ID_PATTERN.test(e.id)
-      || (e.enabled !== undefined && typeof e.enabled !== 'boolean')
-      || (e.installedFrom !== undefined && typeof e.installedFrom !== 'string')
-      || (e.updatesWith !== undefined && e.updatesWith !== 'app' && e.updatesWith !== 'user')
-      || (e.shippedRevision !== undefined && (typeof e.shippedRevision !== 'string' || !/^[a-f0-9]{64}$/.test(e.shippedRevision)))
-      || (e.updatesWith === 'app' && e.shippedRevision === undefined)
-      || (e.suppressAppInstall !== undefined && e.suppressAppInstall !== true),
-    ))) {
+    if (strict && (!data || !Array.isArray(data.packs)
+      || data.packs.some(row => !isPackRecord(row?.enabled === undefined ? { ...row, enabled: true } : row)))) {
       throw new Error('Invalid installed pack records');
     }
     if (strict && new Set(data.packs.map(e => e.id)).size !== data.packs.length) {
@@ -79,10 +84,16 @@ export function readInstalledPacks(installedPacksPath = getInstalledPacksPath(),
     }
     return (data.packs ?? []).map(e => ({ ...e, enabled: e.enabled ?? true }));
   } catch (err) {
-    if (strict) throw new Error(`Cannot read ${installedPacksPath}: ${(err as Error).message}`);
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    if (strict) throw new Error(`Cannot read ${installedPacksPath}: ${(err as Error).message}`, { cause: err });
     logger.warn('Failed to read the installed packs, starting fresh:', err as Error);
     return [];
   }
+}
+
+/** A decision that depends on an existing row must fail if the profile cannot be read. */
+export function readPackRecord(id: string): PackRecord {
+  return readInstalledPacks(undefined, { strict: true }).find(row => row.id === id) ?? { id, enabled: true };
 }
 
 /** What the app has recorded, by pack id, for the packs it has recorded anything about. */
@@ -121,17 +132,23 @@ export function disabledPackIds(installedPacksPath = getInstalledPacksPath()): R
  * undo a decision the user was told had been made.
  */
 export function writeInstalledPacks(entries: PackRecord[], installedPacksPath = getInstalledPacksPath()): boolean {
+  return saveInstalledPacks(entries, installedPacksPath) === 'saved';
+}
+
+type RecordWrite = 'saved' | 'failed' | 'NOT_DURABLE';
+
+/** Only a failure before publication leaves the old row visible to the running app. */
+function saveInstalledPacks(entries: PackRecord[], installedPacksPath: string): RecordWrite {
   const data: InstalledPacksFile = { packs: entries };
   try {
     publishFile(installedPacksPath, JSON.stringify(data, null, 2), { durable: true });
-    return true;
+    return 'saved';
   } catch (err) {
     logger.error('Failed to write the installed packs:', err as Error);
-    return false;
+    return (err as NodeJS.ErrnoException).code === 'NOT_DURABLE' ? 'NOT_DURABLE' : 'failed';
   }
 }
 
-/** Puts `pack`'s row in `entries`, keeping the `installedAt` of a row already there. */
 /**
  * Applies `change` to what is recorded about `id` and writes the result.
  *
@@ -139,7 +156,7 @@ export function writeInstalledPacks(entries: PackRecord[], installedPacksPath = 
  * `undefined` for "nothing to record" — which is how a pack that has decided nothing keeps no row at all.
  * Returning the row it was given writes nothing either.
  */
-function changeRecord(id: string, change: (record: PackRecord) => PackRecord | undefined): boolean {
+function changeRecord(id: string, change: (record: PackRecord) => PackRecord | undefined): RecordWrite {
   return updateInstalledPacks(entries => {
     const existing = entries.find(e => e.id === id);
     const next = change(existing ?? { id, enabled: true });
@@ -148,60 +165,58 @@ function changeRecord(id: string, change: (record: PackRecord) => PackRecord | u
 }
 
 /**
- * Records an install: where it came from, and that what it placed is enabled.
- *
- * What an update check last offered goes with it — the pack on disk is now whatever was just installed,
- * so an offer made against the old one says nothing.
- *
- * **`lastError` is not an install's to drop.** It says what the pack's content came to, which only
- * `recordApplyOutcomes` sets and clears, and a apply that was skipped as unchanged has nothing to say — so a
- * reinstall that replaces this record without it erases the only sign that a pack's content never applied. That
- * stayed hidden while a reinstall re-applied by accident, through the file times once in the content revision: the
- * apply failed again and wrote the error back. It does not re-apply now, so this has to keep it.
+ * The app enables a deliberate install or replacement. CLI and development installs preserve the user's
+ * choice unless the pack was deliberately removed. Only the content applier can clear its last error.
  */
-export function recordInstalled(id: string, installedFrom?: string): boolean {
-  return changeRecord(id, previous => ({
-    id,
-    enabled: true,
+export function userInstallRow(installedFrom: string | undefined, enablement: 'enable' | 'preserve') {
+  const installedAt = new Date().toISOString();
+  return (previous: PackRecord): PackRecord => ({
+    id: previous.id,
+    enabled: enablement === 'enable' || !!previous.suppressAppInstall || previous.enabled,
     updatesWith: 'user',
-    installedAt: previous.installedAt ?? new Date().toISOString(),
-    installedFrom,
+    installedAt: previous.installedAt ?? installedAt,
+    ...(installedFrom !== undefined && { installedFrom }),
     ...(previous.lastError !== undefined && { lastError: previous.lastError }),
-  }));
+  });
+}
+
+export function recordInstalled(id: string, installedFrom?: string): boolean {
+  return changeRecord(id, userInstallRow(installedFrom, 'enable')) === 'saved';
 }
 
 /** Records the user's enable or disable choice. */
 export function setPackEnabled(id: string, enabled: boolean): boolean {
+  return savePackEnabled(id, enabled) === 'saved';
+}
+
+/** The live toggle has to follow a published choice even when the directory sync failed. */
+export function savePackEnabled(id: string, enabled: boolean): RecordWrite {
   return changeRecord(id, record => ({ ...record, enabled }));
 }
 
-/**
- * Records a user-owned install into one profile's records, leaving the others alone: the CLI's installs, and a
- * development build the app installs for `apack pack dev`. An ordinary reinstall keeps the user's enabled
- * choice; one after a deliberate removal enables the pack again. Returns whether it ends up enabled.
- */
+/** Record an install for the selected CLI or development profile and return whether to start it. */
 export function recordUserInstall(file: string, id: string, installedFrom?: string): boolean {
   const records = readInstalledPacks(file, { strict: true });
-  const old = records.find(record => record.id === id);
-  const next: PackRecord = {
-    id, enabled: old?.suppressAppInstall ? true : old?.enabled ?? true, updatesWith: 'user', installedAt: old?.installedAt ?? new Date().toISOString(),
-    ...(installedFrom !== undefined && { installedFrom }),
-    ...(old?.lastError !== undefined && { lastError: old.lastError }),
-  };
+  const old = records.find(record => record.id === id) ?? { id, enabled: true };
+  const next = userInstallRow(installedFrom, 'preserve')(old);
   if (!writeInstalledPacks([...records.filter(record => record.id !== id), next], file)) {
-    throw new Error(`Pack files were installed, but recording their source failed: ${file}`);
+    throw new Error(`Could not record the pack's source in ${file}`);
   }
   return next.enabled;
 }
 
 /** Records what an update check found for a pack, or why it couldn't say. */
 export function recordUpdateCheck(id: string, found: Pick<PackRecord, 'availableVersion' | 'availableTag' | 'updateCheckError'>): boolean {
-  return changeRecord(id, record => ({ ...record, ...found }));
+  return changeRecord(id, record => ({ ...record, ...found })) === 'saved';
 }
 
-/** Records that the update a check offered is the pack now on disk, so the offer no longer stands. */
+/** An update preserves the chosen source and enablement. The old build's offer no longer applies. */
+export function updatedPackRow({ availableVersion: _version, availableTag: _tag, updateCheckError: _check, ...rest }: PackRecord): PackRecord {
+  return rest;
+}
+
 export function recordUpdateInstalled(id: string): boolean {
-  return changeRecord(id, ({ availableVersion: _version, availableTag: _tag, ...rest }) => rest);
+  return changeRecord(id, updatedPackRow) === 'saved';
 }
 
 /**
@@ -211,16 +226,19 @@ export function recordUpdateInstalled(id: string): boolean {
  * none, and one whose row carries an error from before has it cleared.
  */
 export function recordApplyOutcomes(outcomes: ReadonlyMap<string, string | undefined>): boolean {
-  let recorded = true;
-  for (const [id, lastError] of outcomes) {
-    recorded = changeRecord(id, record => {
-      if (lastError) return { ...record, lastError };
-      if (!record.lastError) return undefined;
-      const { lastError: _cleared, ...rest } = record;
-      return rest;
-    }) && recorded;
-  }
-  return recorded;
+  if (!outcomes.size) return true;
+  return updateInstalledPacks(entries => {
+    const records = new Map(entries.map(entry => [entry.id, entry]));
+    let changed = false;
+    for (const [id, problem] of outcomes) {
+      const record = records.get(id) ?? { id, enabled: true };
+      const lastError = problem || undefined;
+      if (record.lastError === lastError) continue;
+      records.set(id, { ...record, lastError });
+      changed = true;
+    }
+    return changed ? [...records.values()] : entries;
+  }) === 'saved';
 }
 
 /**
@@ -235,7 +253,7 @@ export function forgetPacksExcept(installed: ReadonlySet<string>, installedPacks
   return updateInstalledPacks(entries => {
     const kept = entries.filter(e => installed.has(e.id) || e.suppressAppInstall);
     return kept.length === entries.length ? entries : kept;
-  }, installedPacksPath);
+  }, installedPacksPath) === 'saved';
 }
 
 function addInstalledPack(entries: PackRecord[], pack: PackRecord): PackRecord[] {
@@ -246,11 +264,15 @@ function addInstalledPack(entries: PackRecord[], pack: PackRecord): PackRecord[]
 }
 
 /** Applies `mutate` and writes the result, reporting whether what it changed reached disk. */
-function updateInstalledPacks(mutate: (entries: PackRecord[]) => PackRecord[], installedPacksPath = getInstalledPacksPath()): boolean {
-  // A write over an unreadable record starts from nothing: the row being written is the one fact we have
-  const entries = readInstalledPacks(installedPacksPath);
+function updateInstalledPacks(mutate: (entries: PackRecord[]) => PackRecord[], installedPacksPath = getInstalledPacksPath()): RecordWrite {
+  let entries: PackRecord[];
+  try { entries = readInstalledPacks(installedPacksPath, { strict: true }); }
+  catch (err) {
+    logger.error('Cannot change the installed packs:', err as Error);
+    return 'failed';
+  }
   const updated = mutate(entries);
   // A mutation that changed nothing writes nothing, so a data dir where nothing has been decided keeps no
   // record at all rather than gaining an empty one — and nothing was lost, so it reports success
-  return updated === entries || writeInstalledPacks(updated, installedPacksPath);
+  return updated === entries ? 'saved' : saveInstalledPacks(updated, installedPacksPath);
 }

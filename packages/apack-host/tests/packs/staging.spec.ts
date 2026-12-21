@@ -231,7 +231,7 @@ describe('recoverStagingDirs', () => {
     const candidate = `.${ID}.installing-${exited}-a1b2c3`, previous = `.${ID}.previous-${exited}-d4e5f6`;
     writePack(candidate);
     writePack(previous);
-    const journal = writeJournal({ operation: 'place', candidate, previous, writer: { pid: process.ppid } });
+    const journal = writeJournal({ operation: 'place', candidate, previous, retired: stagingDirName(ID, 'retired'), writer: { pid: process.ppid } });
 
     expect(recoverStagingDirs(packsDir)).toEqual({ restored: [], removed: [], failed: [] });
     expect(remaining()).toEqual([path.basename(journal), candidate, previous].sort());
@@ -247,13 +247,31 @@ describe('recoverStagingDirs', () => {
     expect(() => readInstalledPackBuild(path.join(packsDir, ID))).toThrow('in progress or was interrupted');
   });
 
-  it('removes a journal cut short while it was written, which nothing had moved behind', () => {
+  it.each(['{"id":"demo-', '{"id":"demo-pack"}'])('keeps an unreadable published journal and all its pack trees (%s)', raw => {
     writePack(ID);
-    fs.writeFileSync(path.join(packsDir, `.${ID}.placing.json`), '{"id":"demo-');
+    const file = `.${ID}.placing.json`;
+    fs.writeFileSync(path.join(packsDir, file), raw);
+    const names = (['installing', 'previous', 'retired'] as const).map(kind => stagingDirName(ID, kind));
+    for (const name of names) mkdir(name);
 
-    expect(recoverStagingDirs(packsDir)).toMatchObject({ restored: [], removed: [`.${ID}.placing.json`], failed: [] });
-    expect(remaining()).toEqual([ID]);
-    expect(readInstalledPackBuild(path.join(packsDir, ID)).snapshot.manifest.id).toBe(ID);
+    expect(recoverStagingDirs(packsDir)).toMatchObject({ restored: [], removed: [], failed: [{ name: file }] });
+    expect(remaining()).toEqual([ID, file, ...names].sort());
+    expect(() => readInstalledPackBuild(path.join(packsDir, ID))).toThrow('in progress or was interrupted');
+  });
+
+  it('refuses a journal missing its candidate even with a valid writer and pack id', () => {
+    writePack(ID);
+    const file = writeJournal({ operation: 'place', writer: { pid: process.pid } });
+    expect(recoverStagingDirs(packsDir)).toMatchObject({ restored: [], removed: [], failed: [{ name: path.basename(file) }] });
+    expect(remaining()).toEqual([path.basename(file), ID]);
+  });
+
+  it('sweeps only a dead writer’s unpublished temporary journal', async () => {
+    const name = (pid: number) => `.${ID}.placing.json.${pid}.c0ffee123456.tmp`;
+    const stale = name(await exitedPid()), live = name(process.pid);
+    for (const file of [live, stale]) fs.writeFileSync(path.join(packsDir, file), '{"id":');
+    expect(recoverStagingDirs(packsDir)).toEqual({ restored: [], removed: [stale], failed: [] });
+    expect(remaining()).toEqual([live]);
   });
 
   it('keeps the journal and every directory it names when putting them back fails', async () => {
@@ -261,7 +279,7 @@ describe('recoverStagingDirs', () => {
     const previous = `.${ID}.previous-${pid}-1a2b3c4d`;
     writePack(previous);
     writePack(ID);
-    writeJournal({ operation: 'place', previous, retired: `.${ID}.retired-${pid}-5e6f7a8b`, writer: { pid } });
+    writeJournal({ operation: 'place', candidate: stagingDirName(ID, 'installing'), previous, retired: `.${ID}.retired-${pid}-5e6f7a8b`, writer: { pid } });
     fs.chmodSync(packsDir, 0o555);
 
     const result = recoverStagingDirs(packsDir);

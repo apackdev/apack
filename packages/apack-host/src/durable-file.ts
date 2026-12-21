@@ -70,6 +70,8 @@ export interface PublishFileOptions {
   mode?: number;
   /** Persist the file and its directory entry before returning */
   durable: boolean;
+  /** Atomically refuse an existing destination, even if another writer creates it during the write */
+  exclusive?: boolean;
 }
 
 /**
@@ -79,7 +81,7 @@ export interface PublishFileOptions {
  * before the rename and the directory after it; a directory sync that fails after the rename throws
  * `NOT_DURABLE` with `publishedPath`, since the new file is in place and only its persistence is unconfirmed.
  */
-export function publishFile(filePath: string, contents: string, { mode = 0o666, durable }: PublishFileOptions): void {
+export function publishFile(filePath: string, contents: string, { mode = 0o666, durable, exclusive }: PublishFileOptions): void {
   const dir = path.dirname(filePath);
   fs.mkdirSync(dir, { recursive: true });
   // Unique per write, so concurrent writers never share one
@@ -98,7 +100,14 @@ export function publishFile(filePath: string, contents: string, { mode = 0o666, 
     } finally {
       fs.closeSync(fd);
     }
-    renameRetrying(temporary, filePath);
+    if (exclusive) {
+      // A link publishes the synced inode only if the destination is free. Neither a probe followed
+      // by rename nor writing at the final path protects concurrent readers and writers.
+      fs.linkSync(temporary, filePath);
+      try { fs.unlinkSync(temporary); } catch { /* harmless second name, swept at boot */ }
+    } else {
+      renameRetrying(temporary, filePath);
+    }
   } catch (error) {
     try { fs.rmSync(temporary, { force: true }); }
     catch (cleanup) { throw new AggregateError([error, cleanup], 'File installation and temporary cleanup failed', { cause: error }); }
@@ -115,5 +124,9 @@ export function publishFile(filePath: string, contents: string, { mode = 0o666, 
 /** Remove `filePath` and persist its removal; a file already gone is removed. */
 export function removeFileDurably(filePath: string): void {
   fs.rmSync(filePath, { force: true });
-  syncDirectory(path.dirname(filePath));
+  try { syncDirectory(path.dirname(filePath)); }
+  catch (cause) {
+    throw Object.assign(new Error(`File was removed but its directory sync failed: ${errorMessage(cause)}`, { cause }),
+      { code: 'NOT_DURABLE', removedPath: filePath });
+  }
 }

@@ -20,10 +20,10 @@ import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { PACK_ID_PATTERN } from '@apackdev/sdk/ids';
 import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
-import { readInstalledPacks, writeInstalledPacks, type PackRecord } from './installed.ts';
+import { isPackRecord, readInstalledPacks, writeInstalledPacks, type PackRecord } from './installed.ts';
 import { recordHostCompatibility } from './host-info.ts';
-import { recordIsStale, sameWriter, type WriterRecord } from '../process-liveness.ts';
-import { removeFileDurably, syncDirectory, syncTree } from '../durable-file.ts';
+import { lockIsHeld, recordIsStale, sameWriter, type WriterRecord } from '../process-liveness.ts';
+import { publishFile, removeFileDurably, syncDirectory, syncTree } from '../durable-file.ts';
 // The naming convention lives with the module that makes one of these directories; this is its reader
 import { OWNED_STAGING_DIR, stagingDirName, type StagingKind } from '../replace-dir.ts';
 
@@ -46,6 +46,7 @@ export interface PlacementJournal {
 }
 
 const JOURNAL = /^\.(.+)\.placing\.json$/;
+const JOURNAL_TEMP = /^\.(.+)\.placing\.json\.(\d+)\.[a-f0-9]{12}\.tmp$/;
 const journalName = (id: string) => `.${id}.placing.json`;
 
 /**
@@ -56,7 +57,23 @@ const placing = new Map<string, WriterRecord>();
 
 function readJournal(file: string): PlacementJournal {
   const journal = JSON.parse(fs.readFileSync(file, 'utf-8')) as PlacementJournal;
-  if (!journal || !PACK_ID_PATTERN.test(journal.id) || path.basename(file) !== journalName(journal.id)) {
+  const matches = (name: string | undefined, kind: StagingKind) => {
+    if (name === undefined) return true;
+    const staging = typeof name === 'string' && parseStagingDir(name);
+    return staging && staging.id === journal.id && staging.kind === kind;
+  };
+  const record = journal?.record;
+  if (!journal || typeof journal.id !== 'string' || !PACK_ID_PATTERN.test(journal.id)
+    || path.basename(file) !== journalName(journal.id)
+    || !journal.writer || typeof journal.writer.machine !== 'string' || typeof journal.writer.since !== 'string'
+    || !Number.isSafeInteger(journal.writer.pid) || journal.writer.pid <= 0
+    || (journal.operation !== 'place' && journal.operation !== 'remove')
+    || (journal.operation === 'place') !== (journal.candidate !== undefined)
+    || (journal.operation === 'remove' && journal.previous === undefined)
+    || (journal.previous === undefined) !== (journal.retired === undefined)
+    || !matches(journal.candidate, 'installing') || !matches(journal.previous, 'previous') || !matches(journal.retired, 'retired')
+    || (record !== undefined && (!record || typeof record.file !== 'string' || !record.file
+      || (record.row !== null && (!isPackRecord(record.row) || record.row.id !== journal.id))))) {
     throw new Error(`Unreadable placement journal ${file}`);
   }
   return journal;
@@ -69,35 +86,25 @@ function journalIsLive(file: string, journal: PlacementJournal): boolean {
   if (journal.writer.machine !== os.hostname()) return true;
   // This process holds no journal it didn't record, whatever pid one names
   if (journal.writer.pid === process.pid) return false;
-  return !recordIsStale(file, journal.writer.pid);
+  // The journal also excludes another writer. A clock jump must never break that lock.
+  return lockIsHeld(journal.writer.pid);
 }
 
 /** Write the journal whole and synced, refusing when another placement of the pack has one. */
 function beginPlacement(packsDir: string, journal: Omit<PlacementJournal, 'writer'>): string {
   const file = path.join(packsDir, journalName(journal.id));
   const writer: WriterRecord = { pid: process.pid, machine: os.hostname(), since: new Date().toISOString() };
-  let fd: number;
-  try { fd = fs.openSync(file, 'wx'); }
-  catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    throw new Error(`Another install, update or removal of "${journal.id}" is in progress or was interrupted (${file}); `
-      + 'an interrupted one is put back when apack next starts');
+  try {
+    publishFile(file, JSON.stringify({ ...journal, writer } satisfies PlacementJournal), { durable: true, exclusive: true });
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    // Only a failed directory sync can have installed our journal. No directory has moved yet.
+    if (code === 'NOT_DURABLE') fs.rmSync(file, { force: true });
+    if (code !== 'EEXIST') throw error;
+    throw new Error(`Another install, update or removal of "${journal.id}" is in progress or was interrupted (${file}). `
+      + 'Restart apack to retry recovery of an interrupted placement.');
   }
   placing.set(file, writer);
-  try {
-    try {
-      fs.writeSync(fd, JSON.stringify({ ...journal, writer } satisfies PlacementJournal));
-      fs.fsyncSync(fd);
-    } finally {
-      fs.closeSync(fd);
-    }
-    syncDirectory(packsDir);
-  } catch (error) {
-    // Nothing has moved yet, so the journal says nothing worth keeping
-    placing.delete(file);
-    fs.rmSync(file, { force: true });
-    throw error;
-  }
   return file;
 }
 
@@ -144,7 +151,7 @@ export function placePack(packsDir: string, id: string, candidate: string, { rec
   const dest = path.join(packsDir, id);
   const candidateLink = fs.lstatSync(candidate);
   syncTree(candidate);
-  const hadIncumbent = fs.existsSync(dest);
+  const hadIncumbent = entryExists(dest);
   const journal: Omit<PlacementJournal, 'writer'> = {
     id, operation: 'place', candidate: path.basename(candidate),
     ...(hadIncumbent && { previous: stagingDirName(id, 'previous'), retired: stagingDirName(id, 'retired') }),
@@ -161,14 +168,14 @@ export function placePack(packsDir: string, id: string, candidate: string, { rec
   } catch (error) {
     try {
       // Guarded: a racer that took `dest` between the two renames owns it now
-      if (placed && fs.existsSync(dest)) {
+      if (placed && entryExists(dest)) {
         const current = fs.lstatSync(dest);
         if (current.dev !== candidateLink.dev || current.ino !== candidateLink.ino) {
           throw new Error(`Pack directory changed before rollback: ${dest}`);
         }
         fs.rmSync(dest, { recursive: true, force: true });
       }
-      if (previous && !fs.existsSync(dest)) fs.renameSync(previous, dest);
+      if (previous && !entryExists(dest)) fs.renameSync(previous, dest);
       if (!placed) fs.rmSync(candidate, { recursive: true, force: true });
       syncDirectory(packsDir);
       restoreRecord(packsDir, journal);
@@ -205,7 +212,7 @@ export function removePack(packsDir: string, id: string, { recordFile, accept }:
     accept?.();
   } catch (error) {
     try {
-      if (moved && !fs.existsSync(dest)) fs.renameSync(previous, dest);
+      if (moved && !entryExists(dest)) fs.renameSync(previous, dest);
       syncDirectory(packsDir);
       restoreRecord(packsDir, journal);
       endPlacement(journalFile);
@@ -218,12 +225,24 @@ export function removePack(packsDir: string, id: string, { recordFile, accept }:
   commitPlacement(packsDir, journal, journalFile);
 }
 
+/** The build and row are visible. Only this outcome lets the host finish activation after a failed sync. */
+export class PlacementUnconfirmedError extends Error {
+  readonly code = 'NOT_DURABLE';
+  readonly removedPath: string;
+
+  constructor(id: string, removedPath: string, cause: Error) {
+    super(`The change to "${id}" is visible but its durability is unconfirmed. `
+      + `Check the pack after restarting apack. ${cause.message}`, { cause });
+    this.removedPath = removedPath;
+  }
+}
+
 /**
  * After acceptance: the incumbent renamed retired, then the journal removed, each synced. The journal's
  * removal is the moment the placement is answered for; the retired tree is deleted after it, as litter.
  *
- * A failure here throws with the journal kept, so the next boot puts the incumbent back. The runtime the
- * caller's acceptance registered in this process stays registered: filesystem recovery cannot undo it.
+ * Until unlink, the journal still directs rollback. After unlink a failed sync leaves the accepted
+ * change visible with persistence unconfirmed. In either case recovery cannot undo a running callback.
  */
 function commitPlacement(packsDir: string, journal: Omit<PlacementJournal, 'writer'>, journalFile: string): void {
   const retired = journal.retired && path.join(packsDir, journal.retired);
@@ -233,8 +252,11 @@ function commitPlacement(packsDir: string, journal: Omit<PlacementJournal, 'writ
     endPlacement(journalFile);
   } catch (error) {
     placing.delete(journalFile);
-    throw new Error(`"${journal.id}" was accepted, but its placement could not be committed to disk; `
-      + `the previous state is put back when apack next starts: ${(error as Error).message}`, { cause: error });
+    if ((error as NodeJS.ErrnoException).code === 'NOT_DURABLE') {
+      throw new PlacementUnconfirmedError(journal.id, journalFile, error as Error);
+    }
+    throw new Error(`"${journal.id}" was accepted but its journal remains. `
+      + `Recovery will retry rollback at the next start. ${(error as Error).message}`, { cause: error });
   }
   if (retired) {
     discard(retired);
@@ -251,11 +273,26 @@ function restoreRecord(packsDir: string, { id, record }: Pick<PlacementJournal, 
   const file = path.resolve(packsDir, record.file);
   const current = readInstalledPacks(file, { strict: true });
   const row = current.find(row => row.id === id) ?? null;
-  if (isDeepStrictEqual(row, record.row)) return;
+  if (isDeepStrictEqual(row, record.row)) {
+    // A previous rollback may have published this row (or removed the file) and then failed to
+    // sync its parent. Confirm the visible name before forgetting the journal on a retry.
+    const parent = path.dirname(file);
+    if (entryExists(parent)) syncDirectory(parent);
+    return;
+  }
   const rows = current.filter(row => row.id !== id);
   if (record.row) rows.push(record.row);
   if (rows.length === 0) removeFileDurably(file);
   else if (!writeInstalledPacks(rows, file)) throw new Error(`Cannot restore the installation record ${file}`);
+}
+
+/** Only absence licenses recovery to proceed without a tree or journal. */
+function entryExists(file: string): boolean {
+  try { fs.lstatSync(file); return true; }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw error;
+  }
 }
 
 /**
@@ -267,11 +304,11 @@ function rollBack(packsDir: string, journalFile: string, journal: PlacementJourn
   const dest = path.join(packsDir, journal.id);
   const at = (name: string | undefined) => (name ? path.join(packsDir, name) : undefined);
   const candidate = at(journal.candidate);
-  const candidateWaiting = candidate !== undefined && fs.existsSync(candidate);
+  const candidateWaiting = candidate !== undefined && entryExists(candidate);
   // The incumbent is aside under one of the two names, or still in place when neither exists
-  const incumbent = [at(journal.previous), at(journal.retired)].find(dir => dir !== undefined && fs.existsSync(dir));
+  const incumbent = [at(journal.previous), at(journal.retired)].find(dir => dir !== undefined && entryExists(dir));
   // What is at the pack's path now is the candidate when the incumbent is aside, or when there was none
-  const placedCandidate = fs.existsSync(dest) && (incumbent !== undefined || (journal.operation === 'place' && !journal.previous && !candidateWaiting));
+  const placedCandidate = entryExists(dest) && (incumbent !== undefined || (journal.operation === 'place' && !journal.previous && !candidateWaiting));
   const aside = placedCandidate ? path.join(packsDir, stagingDirName(journal.id, 'installing')) : undefined;
   if (aside) fs.renameSync(dest, aside);
   if (incumbent) fs.renameSync(incumbent, dest);
@@ -325,19 +362,30 @@ export function recoverStagingDirs(dir: string, { held = new Set() }: StagingRec
   }
 
   const named = new Set<string>();
-  for (const entry of entries.filter(entry => entry.isFile() && JOURNAL.test(entry.name))) {
+  const unreadable = new Set<string>();
+  for (const entry of entries) {
+    const temp = JOURNAL_TEMP.exec(entry.name);
     const file = path.join(dir, entry.name);
+    if (temp && entry.isFile() && PACK_ID_PATTERN.test(temp[1]) && !lockIsHeld(Number(temp[2]))) {
+      // The private name never authorizes a move and can also be a second link to a complete journal.
+      try {
+        fs.unlinkSync(file);
+        result.removed.push(entry.name);
+      } catch (err) {
+        result.failed.push({ name: entry.name, error: String(err) });
+      }
+    }
+    const match = JOURNAL.exec(entry.name);
+    if (!match || !PACK_ID_PATTERN.test(match[1])) continue;
     let journal: PlacementJournal;
     try {
+      if (!entry.isFile()) throw new Error(`Expected a placement journal file at ${file}`);
       journal = readJournal(file);
     } catch (err) {
-      // Synced before its first rename, so a journal that can't be read was cut short before anything moved
-      try {
-        removeFileDurably(file);
-        result.removed.push(entry.name);
-      } catch (removal) {
-        result.failed.push({ name: entry.name, error: `${err}; ${removal}` });
-      }
+      // A read failure says nothing about how far a placement got. The retired tree may be the
+      // only copy of the incumbent. Protect every staging name for this id, even on a parse error.
+      unreadable.add(match[1]);
+      result.failed.push({ name: entry.name, error: String(err) });
       continue;
     }
     if (journalIsLive(file, journal)) {
@@ -355,7 +403,7 @@ export function recoverStagingDirs(dir: string, { held = new Set() }: StagingRec
 
   for (const entry of entries.filter(entry => entry.isDirectory())) {
     const staging = parseStagingDir(entry.name);
-    if (!staging || named.has(entry.name) || held.has(entry.name) || !fs.existsSync(path.join(dir, entry.name))) continue;
+    if (!staging || unreadable.has(staging.id) || named.has(entry.name) || held.has(entry.name) || !fs.existsSync(path.join(dir, entry.name))) continue;
     const leftover = path.join(dir, entry.name);
     // Not held, so a directory naming this process's pid is a leftover of an earlier one that had it
     if (staging.pid !== process.pid && !recordIsStale(leftover, staging.pid)) continue;
@@ -373,12 +421,25 @@ export function recoverStagingDirs(dir: string, { held = new Set() }: StagingRec
   return result;
 }
 
+/** A pack moved aside for placement may have no visible directory. Retain its install decisions. */
+export function pendingPlacementIds(dir: string): Set<string> {
+  const ids = new Set<string>();
+  if (!entryExists(dir)) return ids;
+  for (const name of fs.readdirSync(dir)) {
+    const journal = JOURNAL.exec(name);
+    if (journal && PACK_ID_PATTERN.test(journal[1])) ids.add(journal[1]);
+    const staging = parseStagingDir(name);
+    if (staging?.kind === 'previous') ids.add(staging.id);
+  }
+  return ids;
+}
+
 /** Never load a pack another placement is changing or an interrupted one left unrecovered. */
 export function interruptedReplacementProblem(packDir: string): string | undefined {
   const dir = path.dirname(packDir), id = path.basename(packDir);
   const journalFile = path.join(dir, journalName(id));
   let mine: PlacementJournal | undefined;
-  if (fs.existsSync(journalFile)) {
+  if (entryExists(journalFile)) {
     let journal: PlacementJournal | undefined;
     try { journal = readJournal(journalFile); } catch { /* unreadable: not this process's */ }
     if (!journal || !sameWriter(journal.writer, placing.get(journalFile) ?? null)) {

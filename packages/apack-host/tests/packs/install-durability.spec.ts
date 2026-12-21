@@ -80,6 +80,11 @@ const recordingFs = vi.hoisted(() => async (importOriginal: () => Promise<typeof
       (actual.writeFileSync as (...args: unknown[]) => void)(file, ...rest);
       if (typeof file !== 'number') mark(at(file as fs.PathLike), dirname(at(file as fs.PathLike)));
     }) as typeof fs.writeFileSync,
+    linkSync: (from: fs.PathLike, to: fs.PathLike) => {
+      if (disk.recording && disk.unsynced.has(at(from))) disk.outOfOrder.push('linked an unsynced journal');
+      actual.linkSync(from, to);
+      mark(dirname(at(to)));
+    },
     renameSync: (from: fs.PathLike, to: fs.PathLike) => {
       // The first rename of a placement may be followed by its second before either is synced; what may not be
       // pending is anything written
@@ -107,7 +112,7 @@ const recordingFs = vi.hoisted(() => async (importOriginal: () => Promise<typeof
       return dir;
     }) as typeof fs.mkdtempSync,
     rmSync: (target: fs.PathLike, options?: fs.RmOptions) => {
-      if (isPacksDirFile(at(target))) requireSynced(`removed ${path.basename(String(target))}`);
+      if (isPacksDirFile(at(target)) && !at(target).endsWith('.tmp')) requireSynced(`removed ${path.basename(String(target))}`);
       const existed = actual.existsSync(target);
       actual.rmSync(target, options);
       if (!existed) return;
@@ -115,7 +120,7 @@ const recordingFs = vi.hoisted(() => async (importOriginal: () => Promise<typeof
       mark(dirname(at(target)));
     },
     unlinkSync: (target: fs.PathLike) => {
-      if (isPacksDirFile(at(target))) requireSynced(`removed ${path.basename(String(target))}`);
+      if (isPacksDirFile(at(target)) && !at(target).endsWith('.tmp')) requireSynced(`removed ${path.basename(String(target))}`);
       actual.unlinkSync(target);
       forget(at(target));
       mark(dirname(at(target)));
