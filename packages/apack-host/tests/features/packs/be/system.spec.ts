@@ -852,8 +852,6 @@ describe('a pack that is gone', () => {
     }
   });
 
-  // The pack is still in the packs directory, so it is still installed — there is no record to roll back,
-  // because the record never claimed it was installed in the first place
   it('stays listed when the uninstall fails', async () => {
     const system = runPacksSystem();
     try {
@@ -861,21 +859,26 @@ describe('a pack that is gone', () => {
       await installPackFromLocal(packSource('1.0.0'));
       expect(activatePack(registry, PACK_ID, { send: () => {} } as never)).toBe(true);
       const accepted = registry.getPackRuntime(PACK_ID);
-      // A read-only pack directory: the uninstall can't unlink what is inside it, so it throws with the
-      // pack still there — which is the case this is about, an uninstall that did not happen
-      fs.chmodSync(path.join(_appDirOf(tmpDir), 'packs', PACK_ID), 0o500);
+      // Making the child read-only need not prevent a rename within its writable parent.
+      const dir = path.join(_appDirOf(tmpDir), 'packs', PACK_ID);
+      const rename = fs.renameSync;
+      vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+        if (from === dir) throw new Error('cannot move the installed pack');
+        rename(from, to);
+      });
+      syncBuiltinESMExports();
 
       const outcome = await system.ask('UNINSTALL_PACK', { packId: PACK_ID });
 
-      expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused' } });
+      expect(outcome).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringContaining('cannot move the installed pack') } });
       expect(registry.getPackRuntime(PACK_ID)).toEqual(accepted);
       expect(emitted(system.sent).map(event => event.type)).not.toContain('PACK_DEACTIVATED');
-      fs.chmodSync(path.join(_appDirOf(tmpDir), 'packs', PACK_ID), 0o700);
       system.send({ type: 'GET_INSTALLED_PACKS' });
       const list = emitted(system.sent).filter(e => e.type === 'PACKS_LIST').pop();
       expect(list?.packs).toContainEqual(expect.objectContaining({ id: PACK_ID }));
     } finally {
-      fs.chmodSync(path.join(_appDirOf(tmpDir), 'packs', PACK_ID), 0o700);
+      vi.restoreAllMocks();
+      syncBuiltinESMExports();
       system.stop();
     }
   });

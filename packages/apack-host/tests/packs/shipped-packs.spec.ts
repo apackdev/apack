@@ -3,7 +3,9 @@ import { _declarationRevision } from '@apackdev/pack-format';
 // The packs the app ships are installed packs: the boot installs them into the data dir, so there is one
 // kind of pack on disk and one load path to it. What this pins is when the boot writes and when it does not
 // — unchanged app-managed installs stay untouched, and user-owned copies or removals survive refresh.
-import * as fs from 'node:fs';
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import { recoverStagingDirs } from '../../src/packs/staging.ts';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -308,16 +310,54 @@ describe('explicit installation ownership', () => {
     expect(fs.existsSync(path.join(packsDir, 'shipped-pack'))).toBe(false);
   });
 
-  it('restores prior records after filesystem deletion fails', async () => {
+  it('restores the build and prior records if the removal marker cannot be published', async () => {
     shipPack('shipped-pack');
     await outcomes();
     const before = readInstalledPacks(recordsFile(), { strict: true });
     const dir = path.join(packsDir, 'shipped-pack');
-    fs.chmodSync(dir, 0o500);
+    const build = readPackBuild(dir);
+    const rename = fs.renameSync;
+    let movedAside = false;
+    const spy = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      if (to === recordsFile()) {
+        movedAside = !fs.existsSync(dir);
+        throw new Error('cannot publish removal');
+      }
+      rename(from, to);
+    });
+    syncBuiltinESMExports();
     try {
-      await expect(uninstallPack('shipped-pack', packsDir, { installedPacksFile: recordsFile() })).rejects.toThrow();
+      await expect(uninstallPack('shipped-pack', packsDir, { installedPacksFile: recordsFile() })).rejects.toThrow('Cannot save installation decisions');
+      expect(movedAside).toBe(true);
       expect(readInstalledPacks(recordsFile(), { strict: true })).toEqual(before);
-    } finally { fs.chmodSync(dir, 0o700); }
+      expect(readPackBuild(dir)).toEqual(build);
+      expect(fs.readdirSync(packsDir)).toEqual(['shipped-pack']);
+    } finally {
+      spy.mockRestore();
+      syncBuiltinESMExports();
+    }
+  });
+
+  it('sweeps a retired tree on restart when cleanup fails after a confirmed uninstall', async () => {
+    shipPack('shipped-pack');
+    await outcomes();
+    const remove = fs.rmSync;
+    const spy = vi.spyOn(fs, 'rmSync').mockImplementation((file, options) => {
+      if (path.basename(String(file)).startsWith('.shipped-pack.retired-')) throw new Error('cleanup deferred');
+      remove(file, options);
+    });
+    syncBuiltinESMExports();
+    try {
+      await uninstallPack('shipped-pack', packsDir, { installedPacksFile: recordsFile() });
+    } finally {
+      spy.mockRestore();
+      syncBuiltinESMExports();
+    }
+    const pending = fs.readdirSync(packsDir);
+    expect(pending).toEqual([expect.stringMatching(/^\.shipped-pack\.retired-/)]);
+    expect(recoverStagingDirs(packsDir)).toEqual({ restored: [], removed: pending, failed: [] });
+    expect(await outcomes()).toEqual(['shipped-pack=suppressed']);
+    expect(fs.readdirSync(packsDir)).toEqual([]);
   });
 });
 
