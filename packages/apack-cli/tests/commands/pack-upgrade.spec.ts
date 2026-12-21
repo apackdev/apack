@@ -16,12 +16,18 @@ it('pins the selected tag, validates before replacement, and records only a succ
     const manifest = { id: 'demo', name: 'Demo', version: '1.0.0', features: {} };
     fs.writeFileSync(path.join(dir, 'apack.json'), JSON.stringify(manifest));
     recordHostCompatibility(root, { version: '0.4.0', packFormat: 1 });
-    recordUserInstall(context.installedPacksFile, 'demo', 'owner/repo@v1.0.0');
+    const previous = {
+      id: 'demo', enabled: false, updatesWith: 'user' as const, installedFrom: 'owner/repo@v1.0.0',
+      installedAt: '2026-01-01T00:00:00.000Z', lastError: 'content failed',
+    };
+    writeInstalledPacks([previous], context.installedPacksFile);
     const find = vi.fn().mockResolvedValue({ version: '1.1.0', tag: 'release-1.1' });
     let incoming = { ...manifest, version: '1.1.0' };
-    const install: typeof installPackFromGitHub = vi.fn(async (_source, _dir, options) => {
+    const install = vi.fn<typeof installPackFromGitHub>(async (source, _dir, options) => {
       options?.beforePlace?.(incoming);
       fs.writeFileSync(path.join(dir, 'apack.json'), JSON.stringify(incoming));
+      // GitHub placement records the chosen release before invoking any caller's acceptance hook.
+      if (options?.installedPacksFile) recordUserInstall(options.installedPacksFile, incoming.id, source);
       const result = { id: 'demo', name: 'Demo', version: incoming.version, dir, missingDependencies: [], integrity: { formatVersion: 1, id: 'demo', version: incoming.version, files: {} } };
       options?.accept?.(result);
       return result;
@@ -55,9 +61,15 @@ it('pins the selected tag, validates before replacement, and records only a succ
       throw new Error('must not reach placement');
     }) as typeof installPackFromGitHub;
     await expect(upgradePack(context, 'demo', { find, install: needsDisabled })).rejects.toThrow('Install a compatible disabled');
+    expect(readInstalledPacks(context.installedPacksFile).find(record => record.id === 'demo')).toEqual(previous);
     expect(await upgradePack(context, 'demo', { find, install })).toEqual({ id: 'demo', version: '1.1.0', upgraded: true });
-    expect(install).toHaveBeenLastCalledWith('owner/repo@release-1.1', context.packsDir, expect.objectContaining({ hostVersion: '0.4.0', packFormat: 1 }));
-    expect(readInstalledPacks(context.installedPacksFile).find(record => record.id === 'demo')?.installedFrom).toBe('owner/repo@release-1.1');
+    expect(install).toHaveBeenLastCalledWith('owner/repo@release-1.1', context.packsDir, expect.objectContaining({
+      hostVersion: '0.4.0', packFormat: 1, installedPacksFile: context.installedPacksFile,
+    }));
+    expect(install.mock.lastCall?.[2]).not.toHaveProperty('accept');
+    expect(readInstalledPacks(context.installedPacksFile).find(record => record.id === 'demo')).toEqual({
+      ...previous, installedFrom: 'owner/repo@release-1.1',
+    });
     find.mockResolvedValue(null);
     expect(await upgradePack(context, 'demo', { find, install })).toMatchObject({ upgraded: false });
     await expect(upgradePack(context, '../demo', { find, install })).rejects.toThrow('valid installed pack ID');

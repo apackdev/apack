@@ -4,9 +4,9 @@
 
 ```ts
 
-import type { AnyActorRef } from 'xstate';
 import type { AnyExtension } from '@tiptap/vue-3';
-import type { AnyStateMachine } from 'xstate';
+import type { AnyState } from '@apackdev/state';
+import type { BeforeCommit } from '@elmdb/ears';
 import type { CallReport } from '@elmdb/ears';
 import type { Component } from 'vue';
 import type { DeepPartial } from 'ai';
@@ -27,6 +27,7 @@ import type { OutputInterface } from 'ai';
 import type { Ref } from 'vue';
 import type { rerank } from 'ai';
 import type { streamText } from 'ai';
+import type { System } from '@apackdev/state';
 import type { ToolLoopAgent } from 'ai';
 import type { ToolLoopAgentSettings } from 'ai';
 import type { ToolSet } from 'ai';
@@ -54,7 +55,6 @@ export interface FeClient {
 
 // @public
 export interface FeHostRuntime {
-    application: HostShell;
     catalog: PackCatalogView;
     client: FeClient;
     clock?: FeClock;
@@ -63,6 +63,7 @@ export interface FeHostRuntime {
     packs: FePackRegistryView;
     secrets: SecretsClient;
     settings: SettingsPort;
+    stateSystem: System;
     terminalViews?(target?: string): TerminalViewStream;
 }
 
@@ -134,7 +135,7 @@ export interface HostRuntimeServices {
 }
 
 // @internal
-export function _installProjections(engine: EarsEngine): ProjectionRunner;
+export function _installProjections(engine: EarsEngine, beforeCommit?: BeforeCommit): ProjectionRunner;
 
 // @internal
 export function _isFeHostBound(): boolean;

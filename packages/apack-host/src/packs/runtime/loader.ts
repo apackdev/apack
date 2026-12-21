@@ -6,6 +6,7 @@ import { resolveAppEnvironment, getAppVersion } from '@apackdev/sdk/env';
 import { _packDeclarationProblem, type PackRegistration } from '@apackdev/sdk/framework';
 import { packSystemIds, type PackRegistry, type PackOrigin } from '../registry.ts';
 import { readInstalledPackBuild, type PackManifest } from '../discovery.ts';
+import { pendingPlacementIds } from '../staging.ts';
 import { disabledPackIds, forgetPacksExcept } from '../installed.ts';
 import { PACK_LAYOUT } from '../layout.ts';
 import { isHostCompatible } from '../installer.ts';
@@ -144,8 +145,14 @@ export function clearPackRequireCache(packDir: string): void {
 export function loadExternalPacks(registry: LoadProblemSink & Pick<PackRegistry, 'catalog' | 'refreshCatalog'>): LoadedPack[] {
   const { packsDir } = resolveAppEnvironment();
   const discovered = registry.refreshCatalog(packsDir);
-  // Boot is where what is installed is settled, so it is where rows for packs that are gone are dropped
-  forgetPacksExcept(new Set(discovered.map(entry => entry.id)));
+  // Recovery can leave an incumbent hidden while its journal still needs attention.
+  try {
+    const keep = pendingPlacementIds(packsDir);
+    for (const entry of discovered) keep.add(entry.id);
+    forgetPacksExcept(keep);
+  } catch (error) {
+    logger.warn('Cannot establish which pack records are safe to prune', error as Error);
+  }
   const disabled = disabledPackIds();
   const enabled = discovered.filter(entry => !disabled.has(entry.id)).sort((a, b) => a.id.localeCompare(b.id));
 

@@ -1,33 +1,48 @@
-import { _packEntityTypes, _packRelationTypes, _packRoles } from '@apackdev/sdk/framework';
+import { Cancelled, isRefusal, type Read } from '@apackdev/state';
+import { afterCommit } from '@apackdev/sdk/ears';
+import { _packEntityTypes, _packRelationTypes, _packRoles, type HostLifecycleEvents, type StateMatchesContract } from '@apackdev/sdk/framework';
+import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { Contract } from './contract.ts';
 import * as path from 'path';
-import { setup } from 'xstate';
 import { satisfies } from 'semver';
-import { defineSystem } from '@apackdev/sdk/framework';
-import { broadcast, tell } from '../../../events.ts';
 import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/env';
 import { PACK_SNAPSHOT_FORMAT, parsePackDependency } from '@apackdev/pack-format';
 import { HOST_PACK_ID, PACK_ID_PATTERN, resolveName } from '@apackdev/sdk/ids';
-import { packRecord, packRecords, recordInstalled, recordUpdateInstalled, setPackEnabled } from '../../../packs/installed.ts';
+import {
+  packRecord, packRecords, readPackRecord, savePackEnabled, updatedPackRow, userInstallRow,
+} from '../../../packs/installed.ts';
 import { reportError } from '@apackdev/sdk/logger';
 import { installPack as runInstall, uninstallPack as runUninstall, restoreShippedPack, updateShippedPack, installPackFromGitHub, resolveInstallSourceKind } from '../../../packs/installer.ts';
 import type { InstalledPackSummary, PackRegistry } from '../../../packs/registry.ts';
 import { PACK_LAYOUT } from '../../../packs/layout.ts';
+import { interruptedReplacementProblem } from '../../../packs/staging.ts';
 import { discoverPackDirectories, installedPacks } from '../../../packs/discovery.ts';
 import { checkForUpdates } from '../../../packs/updater.ts';
-import { teardownPack, activatePack, acceptInstalledPack } from '../../../packs/runtime/lifecycle.ts';
+import { teardownPack, prepareActivatePack, acceptInstalledPack, runPackCommit, type PackBusTarget } from '../../../packs/runtime/lifecycle.ts';
 import { clearPackRequireCache } from '../../../packs/runtime/loader.ts';
+import { preparePackReload, type DevPackCommitOutcome } from '../../../packs/runtime/reload.ts';
+import { DevPackBusyError, prepareDevPackInstall } from '../../../packs/runtime/dev-install.ts';
+import { isDevPackRequestAuthorized } from './dev-access.ts';
 import * as fs from 'node:fs';
 import { activationProblem } from '../../../packs/runtime/activation-outcome.ts';
-import { HOST } from '../../../refs.ts';
 import { errorMessage, hasOwn } from '@apackdev/sdk/utils/pure';
 import { applyRecord, importCompiledContent, registeredContentKeys, type ContentSelection } from '@apackdev/sdk/utils';
 import { appliedContent } from '../../../app-state/index.ts';
 import { contentEntity, contentKeySelection, describeContentKey, previewPackContent, removeContentEntity } from '@apackdev/sdk/content';
+import { hostState, type HostNet } from '../../../state.ts';
 
 export type { InstalledPackSummary };
 
-export const packsSpec = defineSystem<Contract>();
+type HostBroadcast = <K extends keyof HostNet['surfaces']>(
+  to: K,
+  event: Read<HostNet['surfaces'][K]['events']>,
+) => void;
+
+type PackBusEvent = HostNet['peers']['bus']['events'];
+
+type PacksEvent =
+  | IncomingOnlyEventsOf<Contract>
+  | Extract<HostLifecycleEvents, { type: 'SEND_STATE' }>;
 
 /**
  * Convert the JSON-safe include shape from the frontend (`null = all items, [] = skip, string[] = filter`)
@@ -137,11 +152,17 @@ function toInstalledPackSummaries(registry: PackRegistry): InstalledPackSummary[
  * Sends the Packs surface the list as the catalog holds it. What publishing uses: it runs after every fact that could
  * change a system's data, and none but a pack changing can change this, which keeps the catalog current itself.
  */
-function publishPacksList(registry: PackRegistry) {
+function publishPacksList(registry: PackRegistry, broadcast: HostBroadcast) {
   const catalog = registry.catalog.getSnapshot();
-  broadcast('packs', { type: 'PACKS_LIST' as const, packs: toInstalledPackSummaries(registry),
-    appPackSources: catalog.appPackSources.map(source => ({ id: source.id, name: source.snapshot.manifest.name,
-      version: source.snapshot.manifest.version, sourceRevision: source.sourceRevision })),
+  broadcast('packs', {
+    type: 'PACKS_LIST',
+    packs: toInstalledPackSummaries(registry),
+    appPackSources: catalog.appPackSources.map(source => ({
+      id: source.id,
+      name: source.snapshot.manifest.name,
+      version: source.snapshot.manifest.version,
+      sourceRevision: source.sourceRevision,
+    })),
     appPackSourceProblems: catalog.appPackSourceProblems.map(({ id, message }) => ({ id, message })),
   });
 }
@@ -150,73 +171,321 @@ function publishPacksList(registry: PackRegistry) {
  * Reads the packs directory again, then sends the list: for someone asking, and after this system changes a pack. A
  * refresh that fails can't undo an operation that completed, so it is reported and the accepted declarations kept
  */
-function emitPacksList(registry: PackRegistry) {
+function emitPacksList(registry: PackRegistry, broadcast: HostBroadcast) {
   try { registry.refreshCatalog(resolveAppEnvironment().packsDir); }
   catch (error) { reportError({ source: 'packs', operation: 'refreshPacksList', severity: 'error', error: new Error(errorMessage(error)) }); }
-  publishPacksList(registry);
+  publishPacksList(registry, broadcast);
 }
 
-/** The host `packs` system, installing, updating and toggling the packs in `registry` */
 /** Why an operation on a pack was refused: another holds it, or the app's data is being replaced */
 function operationInProgress(key: string): string {
   return `Another operation on ${key} is in progress (an install, update, removal or app data replacement). Try again once it finishes.`;
 }
 
+/**
+ * A placement can leave the build and row visible without confirming they will survive power loss.
+ * Finish the live change before answering, reporting both persistence and startup problems if needed.
+ */
+function placementStatus() {
+  let warning: string | undefined;
+  return {
+    onUnconfirmed: (error: Error) => { warning = error.message; },
+    problem: (startup?: string) => [warning, startup].filter(Boolean).join(' '),
+  };
+}
+
+class PackBusyError extends Error {
+  constructor(key: string) {
+    super(operationInProgress(key));
+    this.name = 'PackBusyError';
+  }
+}
+
+type CommitSettlement<T> = (result: { ok: true; value: T } | { ok: false; error: unknown }) => void;
+
+type PacksInternalEvent =
+  | { type: 'COMMIT_INSTALL'; packId: string; start: (bus: PackBusTarget) => boolean; settle: CommitSettlement<{ problem?: string }> }
+  | { type: 'COMMIT_UPDATE'; packId: string; enabled: boolean; start?: (bus: PackBusTarget) => boolean; settle: CommitSettlement<{ problem?: string }> }
+  | { type: 'COMMIT_UNINSTALL'; packId: string; cacheDir: string; settle: CommitSettlement<void> }
+  | { type: 'COMMIT_DISABLE'; packId: string; emitEnabled: boolean; settle: CommitSettlement<void> }
+  | { type: 'COMMIT_ENABLE'; packId: string; start?: (bus: PackBusTarget) => boolean; settle: CommitSettlement<void> }
+  | { type: 'EMIT_ENABLED'; packId: string; enabled: boolean; settle: CommitSettlement<void> }
+  | { type: 'EMIT_LIST'; settle: CommitSettlement<void> }
+  | { type: 'COMMIT_DEV'; commit: (bus: PackBusTarget) => DevPackCommitOutcome; settle: CommitSettlement<DevPackCommitOutcome> };
+
+/** The host `packs` system, installing, updating and toggling the packs in `registry` */
 export function createPacksSystem(registry: PackRegistry) {
   const isInstalled = (id: string) => PACK_ID_PATTERN.test(id)
     && discoverPackDirectories(resolveAppEnvironment().packsDir).some(dir => path.basename(dir) === id);
   /** Each disable whose teardown is still running, settled once the pack's operation is released */
   const teardowns = new Map<string, Promise<void>>();
-  return setup({
-    types: packsSpec.types,
-    actions: packsSpec.actions({
-    // Both answer the settings surface, which is where the content UI is drawn. The work is this system's; the
-    // view is not, and a system sends whichever surface's inbox declares the event.
-    previewPackContent: ({ event }) => {
-      const ev = packsSpec.typeOf('PREVIEW_PACK_CONTENT', event);
-      try {
-        broadcast('settings', { type: 'PACK_CONTENT_PREVIEW', preview: previewPackContent(ev.directory) });
-      } catch (err) {
-        broadcast('settings', { type: 'PACK_CONTENT_PREVIEW_FAILED', error: errorMessage(err) });
-      }
-    },
+  /**
+   * System-scoped lifecycle gate for `commitInStep`: registered once in `setup` (zero per-call
+   * `onExit` closure accumulation on this long-lived system), aborting queued commits only if
+   * `packsSystem` itself stops (never when an asking client disconnects).
+   */
+  let active = true;
+  const pendingCommits = new Set<() => void>();
 
-    importPackContent: ({ event }) => {
-      const ev = packsSpec.typeOf('IMPORT_PACK_CONTENT', event);
-      try {
-        const include = ev.include ? toContentSelection(ev.include) : undefined;
-        // Read first: a directory that can't name its pack fails before anything is imported
-        const { packId } = previewPackContent(ev.directory);
-        /**
-         * **Write-only, which is what makes this an import and not an apply.** `before` is empty, so no
-         * verdict here can be reached from what a previous apply wrote: nothing is read as the user's
-         * deletion, nothing is read as their edit, and no item is removed for having left the content.
-         * Putting a pack's data back is the request, and the modes are the whole of the policy.
-         *
-         * **What it does write is what it wrote**, and it has to: an import that rewrote fifty entities and
-         * recorded nothing would leave the applied content describing the version before it, which the next
-         * boot's apply would read as fifty edits by the user. The revision is left where it is, so asking
-         * for the data again does not change what counts as changed.
-         */
-        const record = applyRecord();
-        const result = importCompiledContent({ compiledDir: ev.directory, include, mode: ev.mode, applied: record, verbose: true });
-        appliedContent.record(packId, { wrote: record.written });
-        // Appliers report records they couldn't write in their counts rather than throwing
-        const errors = Object.entries(result).flatMap(([key, counts]) => (counts.errors ?? []).map((error) => `${key}: ${error}`));
-        broadcast('settings', { type: 'PACK_CONTENT_IMPORTED', result, errors });
-        // The running systems read what the apply changed (the chat's slash commands, the library's documents)
-        tell('bus', { type: 'PACK_CHANGED', packId });
-        if (ev.restartBrain) tell({ role: 'brain' }, { type: 'RESTART_BRAIN' });
-      } catch (err) {
-        broadcast('settings', { type: 'PACK_CONTENT_IMPORT_FAILED', error: errorMessage(err) });
+  const commitInStep = <T>(raiseCommit: (settle: CommitSettlement<T>) => void): Promise<T> => {
+    if (!active) return Promise.reject(new Cancelled('packs system stopped'));
+    let settled = false;
+    let syncResult: { ok: true; value: T } | { ok: false; error: unknown } | undefined;
+    let resolveAsync: ((value: T) => void) | undefined;
+    let rejectAsync: ((error: unknown) => void) | undefined;
+    let onStop: (() => void) | undefined;
+    const settle: CommitSettlement<T> = (result) => {
+      if (settled) return;
+      settled = true;
+      if (onStop) {
+        pendingCommits.delete(onStop);
+        onStop = undefined;
       }
-    },
+      const res = resolveAsync;
+      const rej = rejectAsync;
+      resolveAsync = undefined;
+      rejectAsync = undefined;
+      if (res || rej) {
+        if (result.ok) res?.(result.value);
+        else rej?.(result.error);
+      } else {
+        syncResult = result;
+      }
+    };
+    raiseCommit(settle);
+    if (settled) {
+      const done = syncResult!;
+      syncResult = undefined;
+      return done.ok ? Promise.resolve(done.value) : Promise.reject(done.error);
+    }
+    return new Promise<T>((resolve, reject) => {
+      resolveAsync = resolve;
+      rejectAsync = reject;
+      onStop = () => settle({ ok: false, error: new Cancelled('packs system stopped') });
+      pendingCommits.add(onStop);
+    });
+  };
 
-      sendPacksList: () => {
-        emitPacksList(registry);
+  const busTarget = (tell: (to: { readonly peer: 'bus' }, event: Read<PackBusEvent>) => void): PackBusTarget => ({
+    send: (event) => tell({ peer: 'bus' }, event as PackBusEvent),
+  });
+
+  const runWithBufferedBus = <T>(
+    tell: (to: { readonly peer: 'bus' }, event: Read<PackBusEvent>) => void,
+    fn: (bus: PackBusTarget) => T,
+  ): T => runPackCommit(busTarget(tell), fn);
+
+  const afterCommittedOperation = <T>(
+    settle: CommitSettlement<T>,
+    value: T,
+    operation: string,
+    notify: () => void,
+  ): void => {
+    try {
+      notify();
+    } catch (error) {
+      reportError({
+        source: 'packs',
+        operation,
+        severity: 'error',
+        error: error instanceof Error ? error : new Error(errorMessage(error)),
+      });
+    }
+    afterCommit(() => settle({ ok: true, value }));
+  };
+
+  type PacksShape = {
+    internal: PacksInternalEvent;
+    calls: { checkForUpdates: { readonly single: Record<string, never> } };
+  };
+
+  return hostState<
+    PacksShape,
+    PacksEvent,
+    NormalizeAsks<ContractAsks<Contract>>
+  >()({
+    setup: () => {
+      active = true;
+      return () => {
+        active = false;
+        for (const abort of pendingCommits) abort();
+        pendingCommits.clear();
+      };
+    },
+    calls: ({ single }) => ({
+      checkForUpdates: single({
+        whenPending: 'ignore',
+        args: () => ({}),
+        work: () => checkForUpdates({ hostVersion: getAppVersion() }),
+        done: (outcome, { broadcast }) => {
+          if (outcome.ok) emitPacksList(registry, broadcast);
+          else console.error('[packs] Update check failed:', outcome.failure.message);
+        },
+      }),
+    }),
+    internal: {
+      COMMIT_INSTALL: ({ packId, start, settle }, { broadcast, tell }) => {
+        let activated: boolean;
+        let problem: string | undefined;
+        try {
+          activated = runWithBufferedBus(tell, start);
+          problem = activationProblem(registry, packId, activated);
+        } catch (error) {
+          settle({ ok: false, error });
+          return;
+        }
+        if (problem) {
+          afterCommittedOperation(settle, { problem }, 'commitInstallNotify', () => {
+            emitPacksList(registry, broadcast);
+          });
+          return;
+        }
+        afterCommittedOperation(settle, {}, 'commitInstallNotify', () => {
+          broadcast('packs', { type: 'PACK_ACTIVATED', packId });
+          emitPacksList(registry, broadcast);
+        });
       },
-      publishPacksList: () => {
-        publishPacksList(registry);
+
+      COMMIT_UPDATE: ({ packId, enabled, start, settle }, { broadcast, tell }) => {
+        let activated: boolean;
+        let problem: string | undefined;
+        try {
+          activated = enabled && start ? runWithBufferedBus(tell, start) : false;
+          problem = enabled ? activationProblem(registry, packId, activated) : undefined;
+        } catch (error) {
+          settle({ ok: false, error });
+          return;
+        }
+        if (problem) {
+          afterCommittedOperation(settle, { problem }, 'commitUpdateNotify', () => {
+            emitPacksList(registry, broadcast);
+          });
+          return;
+        }
+        afterCommittedOperation(settle, {}, 'commitUpdateNotify', () => {
+          if (activated) broadcast('packs', { type: 'PACK_ACTIVATED', packId });
+          emitPacksList(registry, broadcast);
+        });
+      },
+
+      COMMIT_UNINSTALL: ({ packId, cacheDir, settle }, { broadcast }) => {
+        try {
+          clearPackRequireCache(cacheDir);
+        } catch (error) {
+          settle({ ok: false, error });
+          return;
+        }
+        afterCommittedOperation(settle, undefined, 'commitUninstallNotify', () => {
+          broadcast('packs', { type: 'PACK_DEACTIVATED', packId });
+          emitPacksList(registry, broadcast);
+        });
+      },
+
+      COMMIT_DISABLE: ({ packId, emitEnabled, settle }, { broadcast }) => {
+        afterCommittedOperation(settle, undefined, 'commitDisableNotify', () => {
+          broadcast('packs', { type: 'PACK_DEACTIVATED', packId });
+          if (emitEnabled) {
+            broadcast('packs', { type: 'PACK_ENABLED_CHANGED', packId, enabled: false });
+          }
+          emitPacksList(registry, broadcast);
+        });
+      },
+
+      COMMIT_ENABLE: ({ packId, start, settle }, { broadcast, tell }) => {
+        let activated = false;
+        try {
+          if (start) activated = runWithBufferedBus(tell, start);
+        } catch (error) {
+          settle({ ok: false, error });
+          return;
+        }
+        afterCommittedOperation(settle, undefined, 'commitEnableNotify', () => {
+          if (activated) {
+            broadcast('packs', { type: 'PACK_ACTIVATED', packId });
+          }
+          broadcast('packs', { type: 'PACK_ENABLED_CHANGED', packId, enabled: true });
+          emitPacksList(registry, broadcast);
+        });
+      },
+
+      EMIT_ENABLED: ({ packId, enabled, settle }, { broadcast }) => {
+        afterCommittedOperation(settle, undefined, 'emitEnabledNotify', () => {
+          broadcast('packs', { type: 'PACK_ENABLED_CHANGED', packId, enabled });
+        });
+      },
+
+      EMIT_LIST: ({ settle }, { broadcast }) => {
+        afterCommittedOperation(settle, undefined, 'emitPacksListNotify', () => {
+          emitPacksList(registry, broadcast);
+        });
+      },
+
+      COMMIT_DEV: ({ commit, settle }, { broadcast, tell }) => {
+        let outcome: DevPackCommitOutcome;
+        try {
+          outcome = runWithBufferedBus(tell, commit);
+        } catch (error) {
+          settle({ ok: false, error });
+          return;
+        }
+        // `reload` / `dev-install` / `startAcceptedPack` already refreshed the catalog; publish directly
+        // (including when `outcome.ok === false` after recording a load problem).
+        afterCommittedOperation(settle, outcome, 'commitDevNotify', () => {
+          publishPacksList(registry, broadcast);
+        });
+      },
+    },
+    on: {
+      SEND_STATE: (_ev, { broadcast }) => {
+        publishPacksList(registry, broadcast);
+      },
+
+      GET_INSTALLED_PACKS: (_ev, { broadcast }) => {
+        emitPacksList(registry, broadcast);
+      },
+
+      CHECK_FOR_UPDATES: (_ev, { call }) => {
+        call('checkForUpdates', {});
+      },
+
+      // Both answer the settings surface, which is where the content UI is drawn. The work is this system's; the
+      // view is not, and a system sends whichever surface's inbox declares the event.
+      PREVIEW_PACK_CONTENT: (ev, { broadcast }) => {
+        try {
+          broadcast('settings', { type: 'PACK_CONTENT_PREVIEW', preview: previewPackContent(ev.directory) });
+        } catch (err) {
+          broadcast('settings', { type: 'PACK_CONTENT_PREVIEW_FAILED', error: errorMessage(err) });
+        }
+      },
+
+      IMPORT_PACK_CONTENT: (ev, { broadcast, tell }) => {
+        try {
+          const include = ev.include ? toContentSelection(ev.include) : undefined;
+          // Read first: a directory that can't name its pack fails before anything is imported
+          const { packId } = previewPackContent(ev.directory);
+          /**
+           * **Write-only, which is what makes this an import and not an apply.** `before` is empty, so no
+           * verdict here can be reached from what a previous apply wrote: nothing is read as the user's
+           * deletion, nothing is read as their edit, and no item is removed for having left the content.
+           * Putting a pack's data back is the request, and the modes are the whole of the policy.
+           *
+           * **What it does write is what it wrote**, and it has to: an import that rewrote fifty entities and
+           * recorded nothing would leave the applied content describing the version before it, which the next
+           * boot's apply would read as fifty edits by the user. The revision is left where it is, so asking
+           * for the data again does not change what counts as changed.
+           */
+          const record = applyRecord();
+          const result = importCompiledContent({ compiledDir: ev.directory, include, mode: ev.mode, applied: record, verbose: true });
+          appliedContent.record(packId, { wrote: record.written });
+          // Appliers report records they couldn't write in their counts rather than throwing
+          const errors = Object.entries(result).flatMap(([key, counts]) => (counts.errors ?? []).map((error) => `${key}: ${error}`));
+          broadcast('settings', { type: 'PACK_CONTENT_IMPORTED', result, errors });
+          // The running systems read what the apply changed (the chat's slash commands, the library's documents)
+          tell({ peer: 'bus' }, { type: 'PACK_CHANGED', packId });
+          if (ev.restartBrain) tell({ peer: 'role:brain' }, { type: 'RESTART_BRAIN' });
+        } catch (err) {
+          broadcast('settings', { type: 'PACK_CONTENT_IMPORT_FAILED', error: errorMessage(err) });
+        }
       },
 
       /**
@@ -229,8 +498,7 @@ export function createPacksSystem(registry: PackRegistry) {
        * refuses `force` beside anything the last apply wrote). The write re-stamps the item's entry, so the
        * offer is answered by the write rather than by a second bookkeeping step.
        */
-      restoreContentItem: ({ event }) => {
-        const ev = packsSpec.typeOf('RESTORE_CONTENT_ITEM', event);
+      RESTORE_CONTENT_ITEM: (ev, { broadcast, tell }) => {
         const selection = contentKeySelection(ev.key);
         if (!selection) {
           reportError({ source: 'packs', operation: 'restoreContentItem', severity: 'error', error: new Error(`Can't restore "${ev.key}": it doesn't name an item of a pack's content`) });
@@ -274,30 +542,28 @@ export function createPacksSystem(registry: PackRegistry) {
            */
           if (record.written.has(ev.key)) appliedContent.resolveOffer(ev.packId, ev.key, { choice: 'taken' });
           // The running systems read what the write changed (the brain's flows, the chat's slash commands)
-          tell('bus', { type: 'PACK_CHANGED', packId: ev.packId });
+          tell({ peer: 'bus' }, { type: 'PACK_CHANGED', packId: ev.packId });
         } catch (err) {
           reportError({ source: 'packs', operation: 'restoreContentItem', severity: 'error', error: err });
         }
-        emitPacksList(registry);
+        emitPacksList(registry, broadcast);
       },
 
       /** "Keep mine": the item stays as the user wrote it, and this version is not offered again */
-      dismissContentOffer: ({ event }) => {
-        const ev = packsSpec.typeOf('DISMISS_CONTENT_OFFER', event);
+      DISMISS_CONTENT_OFFER: (ev, { broadcast }) => {
         const offer = appliedContent.get(ev.packId).items[ev.key]?.offer;
         appliedContent.resolveOffer(ev.packId, ev.key, {
           choice: 'dismissed',
           ...(offer?.contentHash !== undefined && { contentHash: offer.contentHash }),
         });
-        emitPacksList(registry);
+        emitPacksList(registry, broadcast);
       },
 
       /**
        * "Delete it": the other answer to an item the pack stopped shipping. The entity goes and so does its
        * entry, which is what makes the decision final — there is nothing left for a later apply to describe.
        */
-      deleteContentItem: ({ event }) => {
-        const ev = packsSpec.typeOf('DELETE_CONTENT_ITEM', event);
+      DELETE_CONTENT_ITEM: (ev, { broadcast, tell }) => {
         try {
           const item = appliedContent.get(ev.packId).items[ev.key];
           const entity = contentEntity(item?.entityType, ev.key);
@@ -305,116 +571,160 @@ export function createPacksSystem(registry: PackRegistry) {
           // pack registered a `remove` writer is removed the way that pack removes one
           if (entity) removeContentEntity(item!.entityType!, entity.id);
           appliedContent.resolveOffer(ev.packId, ev.key, { choice: 'deleted' });
-          tell('bus', { type: 'PACK_CHANGED', packId: ev.packId });
+          tell({ peer: 'bus' }, { type: 'PACK_CHANGED', packId: ev.packId });
         } catch (err) {
           reportError({ source: 'packs', operation: 'deleteContentItem', severity: 'error', error: err });
         }
-        emitPacksList(registry);
+        emitPacksList(registry, broadcast);
       },
-
-      installPack: ({ system, event }) => {
-        const ev = event.type === 'REPLACE_PACK' ? packsSpec.typeOf('REPLACE_PACK', event) : packsSpec.typeOf('INSTALL_PACK', event);
-        const packSlug = ev.packSlug;
-
-        // Reserve the source while downloading, then the resolved owner before publication.
+    },
+    answers: {
+      INSTALL_PACK: async (args, { raise, tell, refuse }) => {
+        const { packSlug, sourceKind, sha256 } = args;
         const slugClaim = registry.claimPackOperation(packSlug);
-        if (!slugClaim) {
-          broadcast('packs', { type: 'PACK_INSTALL_FAILED' as const, packSlug, error: operationInProgress(packSlug) });
-          return;
-        }
-        void (async () => {
-          using claims = new DisposableStack();
-          claims.use(slugClaim);
-          console.log(`[packs] Install requested: ${packSlug} (source kind: ${ev.sourceKind ?? 'default'})`);
-          broadcast('packs', { type: 'PACK_INSTALL_STARTED' as const, packSlug });
-          const isGitHub = resolveInstallSourceKind(packSlug, ev.sourceKind) === 'github';
-          let startAccepted: (() => boolean) | undefined;
-          try {
-            const result = await runInstall(packSlug, ev.sourceKind, undefined, {
-              installedPacksFile: resolveAppEnvironment().installedPacksFile,
-              sha256: ev.sha256,
-              hostVersion: getAppVersion(),
-              packFormat: PACK_SNAPSHOT_FORMAT,
-              beforePlace: manifest => {
-                if (manifest.id === HOST_PACK_ID) throw new Error('The host is not an installable pack');
-                registry.catalog.assertPackSettings(manifest);
-                if (ev.type === 'REPLACE_PACK') {
-                  if (manifest.id !== ev.packId) throw new Error(`Replacement expected pack "${ev.packId}", received "${manifest.id}"`);
-                } else {
-                  registry.refreshCatalog();
-                  const catalog = registry.catalog.getSnapshot();
-                  if (packRecord(manifest.id).updatesWith === 'app'
-                    || catalog.appPackSources.some(source => source.id === manifest.id)
-                    || catalog.appPackSourceProblems.some(problem => problem.id === manifest.id)) {
-                    throw new Error(`"${manifest.id}" is an app default. Use Replace to install your own version.`);
-                  }
-                }
-                if (manifest.id !== packSlug) {
-                  const idClaim = registry.claimPackOperation(manifest.id);
-                  if (!idClaim) throw new Error(operationInProgress(manifest.id));
-                  claims.use(idClaim);
-                }
-              },
-              accept: candidate => {
-                startAccepted = acceptInstalledPack(registry, candidate.id, system.get(HOST.bus));
-              },
-            });
-            let activated: boolean;
-            try {
-              if (!recordInstalled(result.id, isGitHub ? packSlug : undefined)) {
-                throw new Error(`${result.name} was installed, but its install source and enablement could not be saved`);
+        if (!slugClaim) throw refuse('busy', operationInProgress(packSlug));
+        using claims = new DisposableStack();
+        claims.use(slugClaim);
+        console.log(`[packs] Install requested: ${packSlug} (source kind: ${sourceKind ?? 'default'})`);
+        const isGitHub = resolveInstallSourceKind(packSlug, sourceKind) === 'github';
+        let activeBus: PackBusTarget | undefined;
+        const deferredBus: PackBusTarget = { send: (event) => (activeBus ?? busTarget(tell)).send(event) };
+        let startAccepted: (() => boolean) | undefined;
+        try {
+          // Yield out of `@apackdev/state`'s initial step transaction so `acceptInstalledPack`
+          // runs schema DDL (`admin.declare`) outside any EARS data unit.
+          await Promise.resolve();
+          const placement = placementStatus();
+          const result = await runInstall(packSlug, sourceKind, undefined, {
+            recordRow: userInstallRow(isGitHub ? packSlug : undefined, 'enable'),
+            onUnconfirmed: placement.onUnconfirmed,
+            installedPacksFile: resolveAppEnvironment().installedPacksFile,
+            sha256,
+            hostVersion: getAppVersion(),
+            packFormat: PACK_SNAPSHOT_FORMAT,
+            beforePlace: manifest => {
+              if (manifest.id === HOST_PACK_ID) throw new Error('The host is not an installable pack');
+              registry.catalog.assertPackSettings(manifest);
+              registry.refreshCatalog();
+              const catalog = registry.catalog.getSnapshot();
+              if (readPackRecord(manifest.id).updatesWith === 'app'
+                || catalog.appPackSources.some(source => source.id === manifest.id)
+                || catalog.appPackSourceProblems.some(problem => problem.id === manifest.id)) {
+                throw new Error(`"${manifest.id}" is an app default. Use Replace to install your own version.`);
               }
-            }
-            finally { activated = startAccepted!(); }
-            const problem = activationProblem(registry, result.id, activated);
-            if (problem) {
-              broadcast('packs', {
-                type: 'PACK_INSTALL_FAILED' as const,
-                packSlug,
-                error: `${result.name} was installed but ${problem}`,
-              });
-              emitPacksList(registry);
-              return;
-            }
-
-            broadcast('packs', {
-              type: 'PACK_INSTALL_COMPLETE' as const,
-              packSlug,
+              if (manifest.id !== packSlug) {
+                const idClaim = registry.claimPackOperation(manifest.id);
+                if (!idClaim) throw new PackBusyError(manifest.id);
+                claims.use(idClaim);
+              }
+            },
+            accept: candidate => {
+              startAccepted = acceptInstalledPack(registry, candidate.id, deferredBus);
+            },
+          });
+          const committed = await commitInStep<{ problem?: string }>(
+            (settle) => raise({
+              type: 'COMMIT_INSTALL',
               packId: result.id,
-              packName: result.name,
-              version: result.version,
-            });
-            broadcast('packs', { type: 'PACK_ACTIVATED' as const, packId: result.id });
-            emitPacksList(registry);
-          } catch (err) {
-            const message = errorMessage(err);
-            console.error(`[packs] Install failed for ${packSlug}:`, message);
-            broadcast('packs', {
-              type: 'PACK_INSTALL_FAILED' as const,
-              packSlug,
-              error: message,
-            });
+              start: (bus) => {
+                activeBus = bus;
+                return startAccepted!();
+              },
+              settle,
+            }),
+          );
+          const problem = placement.problem(committed.problem ? `${result.name} was installed but ${committed.problem}` : undefined);
+          if (problem) throw refuse('refused', problem);
+          return { packSlug, packId: result.id, packName: result.name, version: result.version };
+        } catch (err) {
+          if (err instanceof PackBusyError) {
+            await commitInStep<void>((settle) => raise({ type: 'EMIT_LIST', settle }));
+            throw refuse('busy', err.message);
           }
-        })();
+          if (isRefusal(err) || err instanceof Cancelled) throw err;
+          const message = errorMessage(err);
+          console.error(`[packs] Install failed for ${packSlug}:`, message);
+          await commitInStep<void>((settle) => raise({ type: 'EMIT_LIST', settle }));
+          throw refuse('refused', message);
+        }
       },
 
-      restorePack: ({ system, event }) => {
-        const { packId, sourceRevision } = packsSpec.typeOf('RESTORE_PACK', event);
-        const fail = (error: unknown) => broadcast('packs', {
-          type: 'PACK_INSTALL_FAILED' as const, packSlug: packId, error: errorMessage(error),
-        });
+      REPLACE_PACK: async (args, { raise, tell, refuse }) => {
+        const { packId, packSlug, sourceKind, sha256 } = args;
+        const slugClaim = registry.claimPackOperation(packSlug);
+        if (!slugClaim) throw refuse('busy', operationInProgress(packSlug));
+        using claims = new DisposableStack();
+        claims.use(slugClaim);
+        console.log(`[packs] Install requested: ${packSlug} (source kind: ${sourceKind ?? 'default'})`);
+        const isGitHub = resolveInstallSourceKind(packSlug, sourceKind) === 'github';
+        let activeBus: PackBusTarget | undefined;
+        const deferredBus: PackBusTarget = { send: (event) => (activeBus ?? busTarget(tell)).send(event) };
+        let startAccepted: (() => boolean) | undefined;
+        try {
+          // Yield out of `@apackdev/state`'s initial step transaction so `acceptInstalledPack`
+          // runs schema DDL (`admin.declare`) outside any EARS data unit.
+          await Promise.resolve();
+          const placement = placementStatus();
+          const result = await runInstall(packSlug, sourceKind, undefined, {
+            recordRow: userInstallRow(isGitHub ? packSlug : undefined, 'enable'),
+            onUnconfirmed: placement.onUnconfirmed,
+            installedPacksFile: resolveAppEnvironment().installedPacksFile,
+            sha256,
+            hostVersion: getAppVersion(),
+            packFormat: PACK_SNAPSHOT_FORMAT,
+            beforePlace: manifest => {
+              if (manifest.id === HOST_PACK_ID) throw new Error('The host is not an installable pack');
+              registry.catalog.assertPackSettings(manifest);
+              if (manifest.id !== packId) throw new Error(`Replacement expected pack "${packId}", received "${manifest.id}"`);
+              if (manifest.id !== packSlug) {
+                const idClaim = registry.claimPackOperation(manifest.id);
+                if (!idClaim) throw new PackBusyError(manifest.id);
+                claims.use(idClaim);
+              }
+            },
+            accept: candidate => {
+              startAccepted = acceptInstalledPack(registry, candidate.id, deferredBus);
+            },
+          });
+          const committed = await commitInStep<{ problem?: string }>(
+            (settle) => raise({
+              type: 'COMMIT_INSTALL',
+              packId: result.id,
+              start: (bus) => {
+                activeBus = bus;
+                return startAccepted!();
+              },
+              settle,
+            }),
+          );
+          const problem = placement.problem(committed.problem ? `${result.name} was installed but ${committed.problem}` : undefined);
+          if (problem) throw refuse('refused', problem);
+          return { packSlug, packId: result.id, packName: result.name, version: result.version };
+        } catch (err) {
+          if (err instanceof PackBusyError) {
+            await commitInStep<void>((settle) => raise({ type: 'EMIT_LIST', settle }));
+            throw refuse('busy', err.message);
+          }
+          if (isRefusal(err) || err instanceof Cancelled) throw err;
+          const message = errorMessage(err);
+          console.error(`[packs] Install failed for ${packSlug}:`, message);
+          await commitInStep<void>((settle) => raise({ type: 'EMIT_LIST', settle }));
+          throw refuse('refused', message);
+        }
+      },
+
+      RESTORE_PACK: async ({ packId, sourceRevision }, { raise, tell, refuse }) => {
         if (packId === HOST_PACK_ID || !PACK_ID_PATTERN.test(packId)) {
-          fail(new Error('Select an installable app default'));
-          return;
+          throw refuse('refused', 'Select an installable app default');
         }
         const claim = registry.claimPackOperation(packId);
-        if (!claim) {
-          fail(new Error(operationInProgress(packId)));
-          return;
-        }
-        broadcast('packs', { type: 'PACK_INSTALL_STARTED' as const, packSlug: packId });
+        if (!claim) throw refuse('busy', operationInProgress(packId));
+        using claims = new DisposableStack();
+        claims.use(claim);
+        let activeBus: PackBusTarget | undefined;
+        const deferredBus: PackBusTarget = { send: (event) => (activeBus ?? busTarget(tell)).send(event) };
         let startAccepted: (() => boolean) | undefined;
-        Promise.resolve().then(() => {
+        try {
           registry.refreshCatalog();
           const catalog = registry.catalog.getSnapshot();
           const source = catalog.appPackSources.find(source => source.id === packId);
@@ -425,227 +735,245 @@ export function createPacksSystem(registry: PackRegistry) {
             throw new Error(`App default "${packId}" changed; refresh before restoring`);
           }
           const { packsDir, installedPacksFile } = resolveAppEnvironment();
-          return restoreShippedPack(packId, source.dir, packsDir, {
-            installedPacksFile, expectedSourceRevision: sourceRevision,
-            hostVersion: getAppVersion(), packFormat: PACK_SNAPSHOT_FORMAT,
+          // Yield out of `@apackdev/state`'s initial step transaction before `acceptInstalledPack` runs schema DDL.
+          await Promise.resolve();
+          const placement = placementStatus();
+          const result = await restoreShippedPack(packId, source.dir, packsDir, {
+            onUnconfirmed: placement.onUnconfirmed,
+            installedPacksFile,
+            expectedSourceRevision: sourceRevision,
+            hostVersion: getAppVersion(),
+            packFormat: PACK_SNAPSHOT_FORMAT,
             beforePlace: manifest => registry.catalog.assertPackSettings(manifest),
-            accept: candidate => { startAccepted = acceptInstalledPack(registry, candidate.id, system.get(HOST.bus)); },
+            accept: candidate => {
+              startAccepted = acceptInstalledPack(registry, candidate.id, deferredBus);
+            },
           });
-        }).then(result => {
-          const activated = startAccepted!();
-          const problem = activationProblem(registry, packId, activated);
-          if (problem) fail(new Error(`${result.name} was restored but ${problem}`));
-          else {
-            broadcast('packs', { type: 'PACK_INSTALL_COMPLETE' as const, packSlug: packId,
-              packId, packName: result.name, version: result.version });
-            broadcast('packs', { type: 'PACK_ACTIVATED' as const, packId });
-          }
-          emitPacksList(registry);
-        }).catch(fail).finally(() => { claim.release(); });
+          const committed = await commitInStep<{ problem?: string }>(
+            (settle) => raise({
+              type: 'COMMIT_INSTALL',
+              packId,
+              start: (bus) => {
+                activeBus = bus;
+                return startAccepted!();
+              },
+              settle,
+            }),
+          );
+          const problem = placement.problem(committed.problem ? `${result.name} was restored but ${committed.problem}` : undefined);
+          if (problem) throw refuse('refused', problem);
+          return { packId, packName: result.name, version: result.version };
+        } catch (err) {
+          if (isRefusal(err) || err instanceof Cancelled) throw err;
+          throw refuse('refused', errorMessage(err));
+        }
       },
 
-      uninstallPack: ({ system, event }) => {
-        const ev = packsSpec.typeOf('UNINSTALL_PACK', event);
-        const packId = ev.packId;
+      UNINSTALL_PACK: async ({ packId }, { raise, tell, refuse }) => {
         if (packId === HOST_PACK_ID) {
-          broadcast('packs', { type: 'PACK_UNINSTALL_FAILED' as const, packId, error: `"${packId}" is part of apack, so it can't be uninstalled` });
-          return;
+          throw refuse('refused', `"${packId}" is part of apack, so it can't be uninstalled`);
         }
         // The id names the directory the uninstall deletes, so only an installed pack's own is taken
         if (!isInstalled(packId)) {
-          broadcast('packs', { type: 'PACK_UNINSTALL_FAILED' as const, packId, error: `"${packId}" is not an installed pack` });
-          return;
+          throw refuse('refused', `"${packId}" is not an installed pack`);
         }
-
         const claim = registry.claimPackOperation(packId);
-        if (!claim) {
-          broadcast('packs', { type: 'PACK_UNINSTALL_FAILED' as const, packId, error: operationInProgress(packId) });
-          return;
-        }
+        if (!claim) throw refuse('busy', operationInProgress(packId));
+        using claims = new DisposableStack();
+        claims.use(claim);
         console.log(`[packs] Uninstall requested: ${packId}`);
-
-        let cacheDir: string;
-        Promise.resolve().then(() => {
-          cacheDir = fs.realpathSync(path.join(resolveAppEnvironment().packsDir, packId));
-          return runUninstall(packId, undefined, { installedPacksFile: resolveAppEnvironment().installedPacksFile });
-        }).then(() => teardownPack(registry, packId, system.get(HOST.bus))).then(() => {
-          clearPackRequireCache(cacheDir);
-          broadcast('packs', { type: 'PACK_DEACTIVATED' as const, packId });
-
-          broadcast('packs', {
-            type: 'PACK_UNINSTALL_COMPLETE' as const,
-            packId,
+        try {
+          const cacheDir = fs.realpathSync(path.join(resolveAppEnvironment().packsDir, packId));
+          const placement = placementStatus();
+          await runUninstall(packId, undefined, {
+            installedPacksFile: resolveAppEnvironment().installedPacksFile,
+            onUnconfirmed: placement.onUnconfirmed,
           });
-          emitPacksList(registry);
-        }).catch(err => {
+          await teardownPack(registry, packId, busTarget(tell));
+          await commitInStep<void>((settle) => raise({ type: 'COMMIT_UNINSTALL', packId, cacheDir, settle }));
+          const problem = placement.problem();
+          if (problem) throw refuse('refused', problem);
+          return { packId };
+        } catch (err) {
+          if (isRefusal(err) || err instanceof Cancelled) throw err;
           const message = errorMessage(err);
           console.error(`[packs] Uninstall failed for ${packId}:`, message);
-          broadcast('packs', {
-            type: 'PACK_UNINSTALL_FAILED' as const,
-            packId,
-            error: message,
-          });
-        }).finally(() => {
-          claim.release();
-        });
+          throw refuse('refused', message);
+        }
       },
 
-      updateAppPack: ({ system, event }) => {
-        const { packId, sourceRevision } = packsSpec.typeOf('UPDATE_APP_PACK', event);
-        const fail = (error: unknown) => broadcast('packs', {
-          type: 'PACK_UPDATE_FAILED' as const, packId, error: errorMessage(error),
-        });
+      UPDATE_APP_PACK: async ({ packId, sourceRevision }, { raise, tell, refuse }) => {
         const claim = registry.claimPackOperation(packId);
-        if (!claim) {
-          fail(new Error(operationInProgress(packId)));
-          return;
-        }
+        if (!claim) throw refuse('busy', operationInProgress(packId));
+        using claims = new DisposableStack();
+        claims.use(claim);
+        let activeBus: PackBusTarget | undefined;
+        const deferredBus: PackBusTarget = { send: (event) => (activeBus ?? busTarget(tell)).send(event) };
         let startAccepted: (() => boolean) | undefined;
         let enabled = false;
-        Promise.resolve().then(() => {
+        try {
           registry.refreshCatalog();
           const catalog = registry.catalog.getSnapshot();
           const source = catalog.appPackSources.find(source => source.id === packId);
-          if (!source || catalog.appPackSourceProblems.some(problem => problem.id === packId)) throw new Error(`App source "${packId}" is unavailable; refresh to see source diagnostics`);
-          if (source.sourceRevision !== sourceRevision) throw new Error(`App source "${packId}" changed; refresh before updating`);
+          if (!source || catalog.appPackSourceProblems.some(problem => problem.id === packId)) {
+            throw new Error(`App source "${packId}" is unavailable; refresh to see source diagnostics`);
+          }
+          if (source.sourceRevision !== sourceRevision) {
+            throw new Error(`App source "${packId}" changed; refresh before updating`);
+          }
           const { packsDir, installedPacksFile } = resolveAppEnvironment();
-          return updateShippedPack(packId, source.dir, packsDir, {
-            installedPacksFile, expectedSourceRevision: sourceRevision,
-            hostVersion: getAppVersion(), packFormat: PACK_SNAPSHOT_FORMAT,
+          // Yield out of `@apackdev/state`'s initial step transaction before `acceptInstalledPack` runs schema DDL.
+          await Promise.resolve();
+          const placement = placementStatus();
+          const result = await updateShippedPack(packId, source.dir, packsDir, {
+            onUnconfirmed: placement.onUnconfirmed,
+            installedPacksFile,
+            expectedSourceRevision: sourceRevision,
+            hostVersion: getAppVersion(),
+            packFormat: PACK_SNAPSHOT_FORMAT,
             beforePlace: manifest => registry.catalog.assertPackSettings(manifest),
             accept: candidate => {
-              enabled = packRecord(packId).enabled;
-              if (enabled) startAccepted = acceptInstalledPack(registry, candidate.id, system.get(HOST.bus));
+              enabled = readPackRecord(packId).enabled;
+              if (enabled) startAccepted = acceptInstalledPack(registry, candidate.id, deferredBus);
             },
           });
-        }).then(result => {
-          const activated = enabled ? startAccepted!() : false;
-          if (!enabled) registry.refreshCatalog();
-          const problem = enabled ? activationProblem(registry, packId, activated) : undefined;
-          if (problem) fail(new Error(`${result.name} was updated but ${problem}`));
-          else {
-            broadcast('packs', { type: 'PACK_UPDATE_COMPLETE' as const, packId, version: result.version });
-            if (activated) broadcast('packs', { type: 'PACK_ACTIVATED' as const, packId });
-          }
-          emitPacksList(registry);
-        }).catch(error => { fail(error); emitPacksList(registry); }).finally(() => { claim.release(); });
+          const committed = await commitInStep<{ problem?: string }>(
+            (settle) => raise({
+              type: 'COMMIT_UPDATE',
+              packId,
+              enabled,
+              ...(startAccepted
+                ? {
+                    start: (bus: PackBusTarget) => {
+                      activeBus = bus;
+                      return startAccepted!();
+                    },
+                  }
+                : {}),
+              settle,
+            }),
+          );
+          const problem = placement.problem(committed.problem ? `${result.name} was updated but ${committed.problem}` : undefined);
+          if (problem) throw refuse('refused', problem);
+          return { packId, version: result.version };
+        } catch (err) {
+          if (isRefusal(err) || err instanceof Cancelled) throw err;
+          await commitInStep<void>((settle) => raise({ type: 'EMIT_LIST', settle }));
+          throw refuse('refused', errorMessage(err));
+        }
       },
 
-      updatePack: ({ system, event }) => {
-        const ev = packsSpec.typeOf('UPDATE_PACK', event);
-        const packId = ev.packId;
-        const entry = packRecord(packId);
+      UPDATE_PACK: async ({ packId }, { raise, tell, refuse }) => {
+        let entry;
+        try { entry = readPackRecord(packId); }
+        catch (error) { throw refuse('refused', errorMessage(error)); }
         if (entry.updatesWith === 'app' || !entry.installedFrom) {
-          broadcast('packs', {
-            type: 'PACK_UPDATE_FAILED' as const,
-            packId,
-            error: entry.updatesWith === 'app' ? 'Use the selected app-source update for an app-managed pack' : 'Pack has no update source',
-          });
-          return;
+          throw refuse(
+            'refused',
+            entry.updatesWith === 'app' ? 'Use the selected app-source update for an app-managed pack' : 'Pack has no update source',
+          );
         }
-
         const claim = registry.claimPackOperation(packId);
-        if (!claim) {
-          broadcast('packs', { type: 'PACK_UPDATE_FAILED' as const, packId, error: operationInProgress(packId) });
-          return;
-        }
+        if (!claim) throw refuse('busy', operationInProgress(packId));
+        using claims = new DisposableStack();
+        claims.use(claim);
 
         const sourceSlug = entry.installedFrom.split('@')[0];
         // Install the release the update check found (it may be a beta prerelease); fall back to latest
         const target = entry.availableTag ? `${sourceSlug}@${entry.availableTag}` : sourceSlug;
         console.log(`[packs] Update requested: ${packId} from ${target}`);
 
+        let activeBus: PackBusTarget | undefined;
+        const deferredBus: PackBusTarget = { send: (event) => (activeBus ?? busTarget(tell)).send(event) };
         let startAccepted: (() => boolean) | undefined;
-
-        installPackFromGitHub(target, undefined, {
-          hostVersion: getAppVersion(),
-          packFormat: PACK_SNAPSHOT_FORMAT,
-          beforePlace: manifest => {
-            if (manifest.id !== packId) throw new Error(`${target} holds the pack "${manifest.id}", not "${packId}"`);
-            registry.catalog.assertPackSettings(manifest);
-          },
-          accept: candidate => {
-            if (entry.enabled) startAccepted = acceptInstalledPack(registry, candidate.id, system.get(HOST.bus));
-          },
-        }).then(result => {
-          let activated: boolean;
-          try {
-            if (!recordUpdateInstalled(packId)) throw new Error(`Updated ${packId}, but its update record could not be saved`);
-          }
-          finally {
-            if (entry.enabled) activated = startAccepted!();
-            else { registry.refreshCatalog(); activated = false; }
-          }
-          const problem = entry.enabled ? activationProblem(registry, packId, activated) : undefined;
-          if (problem) {
-            broadcast('packs', {
-              type: 'PACK_UPDATE_FAILED' as const,
-              packId,
-              error: `Updated to ${result.version} but ${problem}`,
-            });
-            emitPacksList(registry);
-            return;
-          }
-
-          broadcast('packs', {
-            type: 'PACK_UPDATE_COMPLETE' as const,
-            packId,
-            version: result.version,
+        try {
+          await Promise.resolve();
+          const placement = placementStatus();
+          const result = await installPackFromGitHub(target, undefined, {
+            installedPacksFile: resolveAppEnvironment().installedPacksFile,
+            recordRow: previous => {
+              if (previous.updatesWith === 'app' || previous.installedFrom !== entry.installedFrom || previous.enabled !== entry.enabled) {
+                throw new Error(`The installation of ${packId} changed during the download. Check for updates again.`);
+              }
+              return updatedPackRow(previous);
+            },
+            onUnconfirmed: placement.onUnconfirmed,
+            hostVersion: getAppVersion(),
+            packFormat: PACK_SNAPSHOT_FORMAT,
+            beforePlace: manifest => {
+              if (manifest.id !== packId) throw new Error(`${target} holds the pack "${manifest.id}", not "${packId}"`);
+              registry.catalog.assertPackSettings(manifest);
+            },
+            accept: candidate => {
+              if (entry.enabled) startAccepted = acceptInstalledPack(registry, candidate.id, deferredBus);
+            },
           });
-          if (activated) broadcast('packs', { type: 'PACK_ACTIVATED' as const, packId });
-          emitPacksList(registry);
-        }).catch(err => {
+          const committed = await commitInStep<{ problem?: string }>(
+            (settle) => raise({
+              type: 'COMMIT_UPDATE',
+              packId,
+              enabled: entry.enabled,
+              ...(startAccepted
+                ? {
+                    start: (bus: PackBusTarget) => {
+                      activeBus = bus;
+                      return startAccepted!();
+                    },
+                  }
+                : {}),
+              settle,
+            }),
+          );
+          const problem = placement.problem(committed.problem ? `Updated to ${result.version} but ${committed.problem}` : undefined);
+          if (problem) throw refuse('refused', problem);
+          return { packId, version: result.version };
+        } catch (err) {
+          if (isRefusal(err) || err instanceof Cancelled) throw err;
           const message = errorMessage(err);
           console.error(`[packs] Update failed for ${packId}:`, message);
-          broadcast('packs', {
-            type: 'PACK_UPDATE_FAILED' as const,
-            packId,
-            error: message,
-          });
-          emitPacksList(registry);
-        }).finally(() => {
-          claim.release();
-        });
-      },
-
-      checkForPackUpdates: () => {
-        checkForUpdates({ hostVersion: getAppVersion() }).then(() => {
-          emitPacksList(registry);
-        }).catch(err => {
-          console.error('[packs] Update check failed:', err);
-        });
-      },
-
-      togglePackEnabled: ({ system, event, self }) => {
-        const ev = packsSpec.typeOf('TOGGLE_PACK_ENABLED', event);
-        const packId = ev.packId;
-
-        if (packId === HOST_PACK_ID) return;
-        // Claimed like any other operation on the pack, so a development install cannot land mid-toggle
-        const claim = registry.claimPackOperation(packId);
-        if (!claim) {
-          // The pack's own disable is still tearing down: turning it back on is what was asked, once that ends
-          const teardown = teardowns.get(packId);
-          if (teardown) {
-            void teardown.then(() => self.send(event));
-            return;
-          }
-          // Refused as every operation on a busy pack is, and said so: each window shows the state that holds
-          reportError({ source: 'packs', operation: 'setPackEnabled', severity: 'error', error: new Error(operationInProgress(packId)) });
-          if (isInstalled(packId)) {
-            broadcast('packs', { type: 'PACK_ENABLED_CHANGED' as const, packId, enabled: packRecord(packId).enabled });
-          }
-          return;
+          await commitInStep<void>((settle) => raise({ type: 'EMIT_LIST', settle }));
+          throw refuse('refused', message);
         }
-        // Held until a disable's teardown finishes (handed off via move()), or released on any synchronous exit
+      },
+
+      TOGGLE_PACK_ENABLED: async ({ packId }, { raise, tell, signal, refuse }) => {
+        if (packId === HOST_PACK_ID) throw refuse('refused', `"${packId}" is part of apack`);
+
+        let claim = registry.claimPackOperation(packId);
+        while (!claim) {
+          // The pack's own disable is still tearing down: wait for it to settle and then apply the new toggle
+          const teardown = teardowns.get(packId);
+          if (!teardown) {
+            // Refused as every operation on a busy pack is, and said so: each window shows the state that holds
+            reportError({ source: 'packs', operation: 'setPackEnabled', severity: 'error', error: new Error(operationInProgress(packId)) });
+            if (isInstalled(packId)) {
+              await commitInStep<void>((settle) => raise({ type: 'EMIT_ENABLED', packId, enabled: packRecord(packId).enabled, settle }));
+            }
+            throw refuse('busy', operationInProgress(packId));
+          }
+          await teardown;
+          // If the asking client disconnected before we acquired the claim or mutated disk, stop cleanly.
+          if (signal.aborted) throw new Cancelled('toggle cancelled while waiting for teardown');
+          claim = registry.claimPackOperation(packId);
+        }
+
         using claims = new DisposableStack();
         claims.use(claim);
         if (!isInstalled(packId)) {
-          reportError({ source: 'packs', operation: 'setPackEnabled', severity: 'error', error: new Error(`${packId} is not an installed pack`) });
-          return;
+          const message = `${packId} is not an installed pack`;
+          reportError({ source: 'packs', operation: 'setPackEnabled', severity: 'error', error: new Error(message) });
+          throw refuse('refused', message);
         }
-        const entry = packRecord(packId);
-
+        let entry;
+        try {
+          const interrupted = interruptedReplacementProblem(path.join(resolveAppEnvironment().packsDir, packId));
+          if (interrupted) throw new Error(interrupted);
+          entry = readPackRecord(packId);
+        } catch (error) {
+          const message = errorMessage(error);
+          reportError({ source: 'packs', operation: 'setPackEnabled', severity: 'error', error: new Error(message) });
+          throw refuse('refused', message);
+        }
         const newEnabled = !entry.enabled;
 
         try {
@@ -654,93 +982,122 @@ export function createPacksSystem(registry: PackRegistry) {
             registry.catalog.assertPackEnabled(packId, true);
           }
         } catch (error) {
-          reportError({ source: 'packs', operation: 'setPackEnabled', severity: 'error', error: new Error(errorMessage(error)) });
-          broadcast('packs', { type: 'PACK_ENABLED_CHANGED' as const, packId, enabled: entry.enabled });
-          return;
+          const message = errorMessage(error);
+          reportError({ source: 'packs', operation: 'setPackEnabled', severity: 'error', error: new Error(message) });
+          await commitInStep<void>((settle) => raise({ type: 'EMIT_ENABLED', packId, enabled: entry.enabled, settle }));
+          throw refuse('refused', message);
         }
 
-        if (!setPackEnabled(packId, newEnabled)) {
-          reportError({ source: 'packs', operation: 'setPackEnabled', severity: 'error',
-            error: new Error(`Couldn't save that ${packId} is ${newEnabled ? 'enabled' : 'disabled'}; the current state is unchanged.`),
-          });
-          broadcast('packs', { type: 'PACK_ENABLED_CHANGED' as const, packId, enabled: entry.enabled });
-          return;
+        const saved = savePackEnabled(packId, newEnabled);
+        if (saved === 'failed') {
+          const message = `Couldn't save that ${packId} is ${newEnabled ? 'enabled' : 'disabled'}. The current state is unchanged.`;
+          reportError({ source: 'packs', operation: 'setPackEnabled', severity: 'error', error: new Error(message) });
+          await commitInStep<void>((settle) => raise({ type: 'EMIT_ENABLED', packId, enabled: entry.enabled, settle }));
+          throw refuse('refused', message);
         }
+
+        const answer = () => {
+          if (saved === 'NOT_DURABLE') {
+            const message = `${packId} is now ${newEnabled ? 'enabled' : 'disabled'}, but this choice may not survive a power loss.`;
+            reportError({ source: 'packs', operation: 'setPackEnabled', severity: 'error', error: new Error(message) });
+            throw refuse('refused', message);
+          }
+          return { packId, enabled: newEnabled };
+        };
 
         if (!newEnabled) {
-          const tearingDown = teardownPack(registry, packId, system.get(HOST.bus));
-          const held = claims.move();
-          const settled = tearingDown.finally(() => {
-            held.dispose();
+          const hadSystems = registry.getRegisteredPackSystemIds(packId).length > 0;
+          if (!hadSystems) {
+            await Promise.resolve();
+            await teardownPack(registry, packId, busTarget(tell));
+            await commitInStep<void>((settle) => raise({ type: 'COMMIT_DISABLE', packId, emitEnabled: true, settle }));
+            return answer();
+          }
+          let resolveTeardown!: () => void;
+          const teardownGate = new Promise<void>((resolve) => { resolveTeardown = resolve; });
+          teardowns.set(packId, teardownGate);
+          try {
+            await commitInStep<void>((settle) => raise({ type: 'EMIT_ENABLED', packId, enabled: false, settle }));
+            await teardownPack(registry, packId, busTarget(tell));
+            await commitInStep<void>((settle) => raise({ type: 'COMMIT_DISABLE', packId, emitEnabled: false, settle }));
+            return answer();
+          } finally {
             teardowns.delete(packId);
-          });
-          teardowns.set(packId, settled);
-          void settled;
-          broadcast('packs', { type: 'PACK_DEACTIVATED' as const, packId });
-        } else {
-          if (activatePack(registry, packId, system.get(HOST.bus))) {
-            broadcast('packs', { type: 'PACK_ACTIVATED' as const, packId });
+            claims.dispose();
+            resolveTeardown();
           }
         }
 
-        broadcast('packs', {
-          type: 'PACK_ENABLED_CHANGED' as const,
-          packId,
-          enabled: newEnabled,
-        });
-        emitPacksList(registry);
+        // Yield out of `@apackdev/state`'s initial step transaction so `prepareActivatePack` runs
+        // schema DDL (`admin.declare`) outside any EARS data unit before `COMMIT_ENABLE` runs data writes.
+        await Promise.resolve();
+        const prepared = prepareActivatePack(registry, packId);
+        try {
+          await commitInStep<void>((settle) => raise({
+            type: 'COMMIT_ENABLE',
+            packId,
+            ...(prepared ? { start: (bus: PackBusTarget) => prepared.start(bus) } : {}),
+            settle,
+          }));
+        } catch (err) {
+          prepared?.abort();
+          throw err;
+        }
+        return answer();
       },
-    }),
-  }).createMachine({
-    id: HOST.packs,
-    initial: 'idle',
-    context: {},
-    states: {
-      idle: {
-        on: {
-          SEND_STATE: {
-            actions: 'publishPacksList',
-          },
-          GET_INSTALLED_PACKS: {
-            actions: 'sendPacksList',
-          },
-          // A pack activated, reloaded or torn down changes this list, and a reload is the one that
-          // reaches here no other way: it comes from `apack pack dev`, not from an action of this system
-          INSTALL_PACK: {
-            actions: 'installPack',
-          },
-          REPLACE_PACK: { actions: 'installPack' },
-          RESTORE_PACK: { actions: 'restorePack' },
-          UNINSTALL_PACK: {
-            actions: 'uninstallPack',
-          },
-          TOGGLE_PACK_ENABLED: {
-            actions: 'togglePackEnabled',
-          },
-          UPDATE_APP_PACK: { actions: 'updateAppPack' },
-          UPDATE_PACK: {
-            actions: 'updatePack',
-          },
-          PREVIEW_PACK_CONTENT: {
-            actions: 'previewPackContent',
-          },
-          IMPORT_PACK_CONTENT: {
-            actions: 'importPackContent',
-          },
-          RESTORE_CONTENT_ITEM: {
-            actions: 'restoreContentItem',
-          },
-          DISMISS_CONTENT_OFFER: {
-            actions: 'dismissContentOffer',
-          },
-          DELETE_CONTENT_ITEM: {
-            actions: 'deleteContentItem',
-          },
-          CHECK_FOR_UPDATES: {
-            actions: 'checkForPackUpdates',
-          },
-        },
+
+      DEV_RELOAD: async (args, { raise, refuse }) => {
+        const env = resolveAppEnvironment().env;
+        if ((env !== 'development' && env !== 'test') || !isDevPackRequestAuthorized(args)) {
+          throw refuse('forbidden', 'Dev pack reload is only available over the local control socket in development or test.');
+        }
+        const claim = registry.claimPackOperation(args.packId);
+        if (!claim) throw refuse('busy', 'another operation on this pack is in progress');
+        using claims = new DisposableStack();
+        claims.use(claim);
+        let prepared: Awaited<ReturnType<typeof preparePackReload>> | undefined;
+        try {
+          prepared = await preparePackReload(registry, args.packId);
+          const outcome = await commitInStep<DevPackCommitOutcome>(
+            (settle) => raise({ type: 'COMMIT_DEV', commit: (bus) => prepared!.commit(bus), settle }),
+          );
+          if (!outcome.ok) throw refuse('refused', outcome.problem);
+          return { ok: true as const };
+        } catch (err) {
+          prepared?.abort();
+          if (isRefusal(err) || err instanceof Cancelled) throw err;
+          throw refuse('refused', errorMessage(err));
+        }
+      },
+
+      DEV_INSTALL: async (args, { raise, refuse }) => {
+        const env = resolveAppEnvironment().env;
+        if ((env !== 'development' && env !== 'test') || !isDevPackRequestAuthorized(args)) {
+          throw refuse('forbidden', 'Dev pack install is only available over the local control socket in development or test.');
+        }
+        try {
+          const prepared = await prepareDevPackInstall(registry, args.root);
+          try {
+            const outcome = await commitInStep<DevPackCommitOutcome>(
+              (settle) => raise({ type: 'COMMIT_DEV', commit: (bus) => prepared.commit(bus), settle }),
+            );
+            if (!outcome.ok) throw refuse('refused', outcome.problem);
+            return { packId: prepared.id };
+          } catch (err) {
+            prepared.abort();
+            throw err;
+          } finally {
+            prepared.release();
+          }
+        } catch (err) {
+          if (err instanceof DevPackBusyError) throw refuse('busy', err.message);
+          if (isRefusal(err) || err instanceof Cancelled) throw err;
+          throw refuse('refused', errorMessage(err));
+        }
       },
     },
   });
 }
+
+const _contractMatches: StateMatchesContract<ReturnType<typeof createPacksSystem>, Contract> = true;
+void _contractMatches;

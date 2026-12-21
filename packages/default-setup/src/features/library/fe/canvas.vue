@@ -1,6 +1,5 @@
 <template>
   <div class="h-full flex flex-col">
-    <FolderReader v-for="folderId in shownFolders" :key="folderId ?? ''" :folder-id="folderId" />
     <div v-if="library.data.writeError" class="flex items-center justify-between gap-2 px-3 py-2 text-sm text-red-400 bg-red-500/10 border-b border-red-500/20">
       <span>{{ library.data.writeError }}</span>
       <button type="button" class="text-xs opacity-70 hover:opacity-100" @click="send({ type: 'CLEAR_WRITE_ERROR' })">Dismiss</button>
@@ -18,29 +17,15 @@
 
 <script setup lang="ts">
 import type { EARS } from '#generated/ears.ts'
-import { useState } from '@apackdev/sdk/fe'
 
-import { computed, watch } from 'vue'
-import { useView } from '#generated/fe.ts'
-import FolderReader from './components/FolderReader.vue'
+import { computed } from 'vue'
+import { useState } from '#generated/state-fe.ts'
 import DocumentEditor from './components/DocumentEditor.vue'
 // [SEARCH_INDEX_FF] import CreateIndexView from './components/search-index/CreateIndexView.vue'
 // [SEARCH_INDEX_FF] import TestIndexView from './components/search-index/TestIndexView.vue'
 import FileSystemBrowser from './components/FileSystemBrowser.vue'
-import type { LibraryActor } from './state.ts'
 
-const { state: library, send } = useState<LibraryActor>()
-
-// The folder open and each one expanded, each watched by its own reader
-const shownFolders = computed(() => [...new Set([library.value.data.currentFolderId, ...library.value.data.expandedFolderIds])])
-// The document open in the editor, and every document's name and tags
-const editing = useView('library', 'document', () => (library.value.data.currentView === 'edit' && library.value.data.editingDocumentId ? { id: library.value.data.editingDocumentId } : null))
-watch(() => editing.data, (document) => {
-  const documentId = library.value.data.editingDocumentId
-  if (document && documentId) send({ type: 'DOCUMENT.READ', documentId, document })
-})
-const index = useView('library', 'index')
-watch(() => index.data, (data) => { if (data) send({ type: 'INDEX.READ', index: data }) }, { immediate: true })
+const { state: library, send } = useState('library')
 
 const currentComponent = computed(() => {
   switch (library.value.data.currentView) {
@@ -119,13 +104,6 @@ const currentEvents = computed(() => {
     // UPDATE_SEARCH_INDEX: (payload: { indexId: string; config: any }) => send({ type: 'UPDATE_SEARCH_INDEX', ...payload }),
     // DELETE_SEARCH_INDEX: (payload: { indexId: string }) => send({ type: 'DELETE_SEARCH_INDEX', ...payload }),
     // CANCEL_EDIT_INDEX: () => send({ type: 'CANCEL_EDIT_INDEX' }),
-
-    CREATE_COLLECTION: (payload: { name: string; description?: string; parentId?: EARS.EntityId }) =>
-      send({ type: 'CREATE_COLLECTION', ...payload }),
-    
-    // Navigation
-    TRAIL_CLICK: (payload: { trail: string[] }) =>
-      send({ type: 'TRAIL_CLICK', ...payload }),
   }
 
   const fileBrowserEvents = {

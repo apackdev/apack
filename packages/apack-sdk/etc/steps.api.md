@@ -4,7 +4,6 @@
 
 ```ts
 
-import type { AnyActorRef } from 'xstate';
 import type { BaseEntity } from '@elmdb/ears';
 import { EARS as EARS_2 } from '@elmdb/ears';
 import type { ShortCode } from '@elmdb/ears';
@@ -148,7 +147,7 @@ export type RunStatus = 'active' | 'completed' | 'failed' | 'stopped';
 // @public (undocumented)
 export interface RuntimeServices {
     // (undocumented)
-    getFlowActor: (flowRunNodeId: EARS.EntityId) => AnyActorRef | undefined;
+    killFlow: (flowRunNodeId: EARS.EntityId) => void;
     // (undocumented)
     servicesForAction: PackServiceAccess['servicesForAction'];
 }
@@ -454,7 +453,7 @@ export interface TriggerFacet {
     decompile(node: Record<string, unknown>): Record<string, unknown>;
     persistent?: boolean;
     queryFields?: string[];
-    register?(node: TriggerRuntimeNode, ctx: TriggerRuntimeContext): void | Promise<void>;
+    register?(node: TriggerRuntimeNode, ctx: TriggerRuntimeContext): void | (() => void) | Promise<void | (() => void)>;
     trackField: string;
     validate?(node: Record<string, unknown>): {
         valid: boolean;
@@ -470,6 +469,7 @@ export interface TriggerFacet {
 export interface TriggerRuntimeContext {
     // (undocumented)
     flowRunNodeId: EARS.EntityId;
+    schedule: (nodeId: string, cronExpression: string) => void;
     tell: (target: {
         role: string;
     }, event: {

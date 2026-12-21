@@ -43,13 +43,13 @@ src/
 
 Each feature lives in `src/features/<name>/` with this layout:
 
-- `be/system.ts` — XState backend system machine
+- `be/system.ts` — `@apackdev/state` backend system
 - `be/contract.ts` — the feature's backend leaf: its system's `Contract` (`context`, `incoming`, `internal`, `outgoing`), which `apack.json` names at `features.<id>.system.contract`. Its own module rather than the types barrel, since `#generated/types` star-exports that and one `Contract` per feature would collide there; codegen reads it as a declared type, without resolving the machine
 - `be/repository/` — EARS read/write layer: `xQueries`/`xCommands` objects declared in `apack.json` `features.<id>.repositories`, carried by the generated pack entry's registration and registered by the host with the app's engine; use them through `repository` from `#generated/repository`
 - `be/services/` — Service modules, each exporting the `<key>Service` object exposed to systems and actions (see Services)
 - `be/types.ts` — Shared types
 - `apack.json` `features.<id>.surface` — presentation, state and component targets; codegen assembles the frontend binding
-- `fe/state.ts` — XState frontend state machine
+- `fe/state.ts` — `@apackdev/state` frontend surface state
 - `fe/contract.ts` — the feature's frontend leaf: its surface's published state, the events its `Contract` opens an inbox to, and the `Contract` itself. It imports no machine, no other feature and nothing from `#generated/*` but `types` and `ears`, which is what lets codegen read the contract without resolving the machine (`check:specifiers`); `apack.json` names it at `features.<id>.surface.contract`
 - `fe/canvas/` — Main view components
 - `fe/references.ts` — which of the feature's things are linkable from an editor, and how (if applicable)
@@ -77,7 +77,10 @@ Frontend components don't render untrusted text as markup: script injected into 
 
 Backend systems wired via `__generated__/pack-entry.ts`, each feature's with `packSystem()` from the SDK. Each system file default-exports a `SystemEntry` (the manifest names only the path, not an export name). The logs system is the bus's like any other: what the in-app viewer shows is what `onLog` delivers from the moment the bus starts it, so the boot lines before that — the boot reading, each `onInit`, the migrations, the content — reach stdout and the log file only.
 
-Code names a system by feature id, and reaches another system with the typed `tell(name, event)` from `__generated__/events`, never its actor. Each system file defines its events with `defineSystem()`; its identity is its feature's, from `apack.json`. A feature's designation comes only from `apack.json` `features.<id>.designation`. It is a role, not a name: it need not equal the feature id, and every one default-setup declares happens to.
+Code names a system by feature id, and reaches another system with the typed `tell(name, event)` from `#generated/events`, never its actor. Each system file defines its `@apackdev/state` system matching its `be/contract.ts`; its identity is its feature's, from `apack.json`. A feature's designation comes only from `apack.json` `features.<id>.designation`. It is a role, not a name: it need not equal the feature id, and every one default-setup declares happens to.
+
+- **Register independent backend domains as headless system-only features** (`system` + `contract`, no `surface` in `apack.json`) so multi-panel surfaces `load`/`call`/`ask` sibling systems directly over `PackNet` instead of routing dozens of asks through one parent delegation wrapper.
+- **Address started frontend child states directly in Vue** with `useState(() => child('...'))` (`#generated/state-fe.ts`) and call `send(...)` on the child directly — never forward child UI events through a parent trampoline. Scope `calls` and `{}`-arg `follows`/`loads` to the substate that owns their lifetime, and gate field-dependent `follows`/`loads` with `if (!id) return` in `args`.
 
 ## What a system sends a surface: data is a view, a result is an ask's answer, news is a broadcast
 
@@ -87,7 +90,7 @@ navigated every window, six features announced an import to windows that had not
 
 | the kind | the channel | correlation |
 |---|---|---|
-| **data** — what the feature stores, as a window shows it | a **view** (`useView`, `fromView`) | none: it is the window's own subscription |
+| **data** — what the feature stores, as a window shows it | a **view** (`follows` in machine, `useView` in components) | none: it is the window's own subscription |
 | a **result** — the answer to one window's read, write or command | an **ask** (`asks` in the contract, answered by `answers`) | the envelope's call, which every send already carries |
 | **news** — something happened that every window should know | `broadcast` | none, and guarding one is a category error |
 
@@ -106,18 +109,20 @@ actions (`list`, `byId`), flows (`list`, `graph`), notes (`tree`, `note`, `recen
   disk as news (`FOLDER_CHANGED`) for the windows showing it to ask again.
 - **Arguments come from the window.** A view that read the settings would not re-run when they change, so the
   threads' recent list takes its limit and order as arguments from the settings the surface holds.
-- **An editor holds its views behind its own writes** (`ViewWrites`, `@apackdev/sdk/fe`): it applies an edit at
-  once, so a result from before the write landed would undo it. Once the last write is answered it reads the views
-  again. Every write such a surface records must be answered, a refusal included. The commit panel does the same
-  over a list it fetches: a staged file moves on the click to where git will list it (`@apackdev/git/staging`),
-  and no status is shown until the write is answered.
-- **A surface drawn in several areas follows its views from its machine** (`fromView`, `#generated/fe`), since no one
-  component is mounted for as long as it runs — threads is the example.
+- **An editor buffers `follows` updates behind its own writes**: it applies an edit optimistically, holds incoming
+  `follows` snapshots while any write ask is unanswered, and applies the buffered server state (or rolls back on
+  refusal) when the last write settles. Every write such a surface records must be answered, a refusal included. The
+  commit panel does the same over a list it fetches: a staged file moves on the click to where git will list it
+  (`@apackdev/git/staging`), and no status is shown until the write is answered.
+- **Surfaces follow their state-driving views directly in machine `follows`**: views whose results feed machine data
+  (actions, prompts, library, flows, notes, threads) live in `follows` rather than bouncing through component `useView`
+  watchers. Component-level `useView` is reserved for leaf UI display (such as live search popovers or trash dialogs)
+  that never sends synthetic `*.READ`/`*.LOADED` events back into a machine.
 
 **A result is an ask's answer.** Whatever a window or another system needs an answer to — a fetch, a write a surface
 holds its views behind, a command whose outcome the user is shown — is declared in the system's contract under `asks`,
-with what it takes, what it answers with and the kinds it may fail as, and answered by the system's `answers` table
-(`defineSystem`): a handler returns its answer and throws its refusal, so no path through it leaves the asker waiting,
+with what it takes, what it answers with and the kinds it may fail as, and answered by the system's `answers` handlers
+(`@apackdev/state`): a handler returns its answer and throws its refusal, so no path through it leaves the asker waiting,
 and the window that asked hears it and no other. `docs/public-facing/features.md#asks` is the reference; the library
 is the worked example of a read, notes of writes, threads of commands.
 
@@ -326,13 +331,13 @@ check beside its key because its answer opens a tab (`tests/features/code/fe/fea
 
 Service aggregation generated in `__generated__/services.ts`. Feature services are declared in `apack.json` `features.<id>.services` and live in `src/features/<name>/be/services/`; the pack declares no pack-level `extensions.services`. Systems and actions call them through `services.<key>`, next to the host's (`logger`, `emitter`, `repository`, `onboarding`, `appData`, `runHistory`, `inference`, `secrets`, `filesystem`):
 
-`chat`, `artifact`, `threads`, `cli`, `codex`, `library`, `action`, `prompt`, `brain`, `scheduler`, `database`
+`chat`, `artifact`, `threads`, `cli`, `codex`, `library`, `action`, `prompt`, `database`
 
 `services.settings` is the host's, not one of these (`@apackdev/sdk/services/settings.ts`).
 
 Each service entry names one value export, `"<key>": "<path>.ts#<key>Service"`, and the module exports it as `export const <key>Service = { ... }` (or a class instance). No factories and no whole-module services. `Services` is `typeof featureServices`, so that object is the contract dependent packs build against:
 
-- List only what callers use through `services.<key>` (actions, steps, systems, tests). Helpers used inside the pack stay plain exports and are imported directly (`hooks.ts` imports `clearAllSchedules`/`removeAllListeners`; the brain system imports `notify`)
+- List only what callers use through `services.<key>` (actions, steps, systems, tests). Helpers used inside the pack stay plain exports and are imported directly (`hooks.ts` imports `endAllTurns`/`stopCodex`)
 - Don't re-export `query`/`create`/`write`/`EARS` or other SDK modules: pack code imports those itself. Actions can import nothing but `@apackdev/sdk/actions`, so they read and write entities through `services.repository`
 - No third-party types in the contract: the published facade may import only `@apackdev/*` and the SDK's peers. Give the export an explicit type when inference would name one, so the third-party types stay inside the service module and raw handles surface as `unknown` or an opaque branded type
 
@@ -354,7 +359,7 @@ Import `EARS` from `#generated/ears` by default. The SDK's `EARS` (`@apackdev/sd
 
 Typed facades (no module augmentation):
 - `__generated__/ears.ts` — `PackShapes` (entity type → attribute interface; a numbered entity's shape gains the `shortCode` the engine writes, typed from its `apack.json` entry, so `ThreadEntity` declares none), `ShortCodeOf<E>` (a numbered entity's code type, `ShortCodeOf<'Thread'>` is `` `THR-${number}` ``), `EntityName`, and the typed `query`/`create`/`upsert`/`write`/`transact`/`newId`/`getAttr` helpers built with `defineEars`. Feature code imports its writes from here; migrations write with the unchecked `untypedCreate`/`untypedUpsert`/`untypedWrite` from `@apackdev/sdk/ears`, as does the Database console's transaction code (which exposes them to console code as `create`, `upsert` and `write`), which runs through `@apackdev/sdk/database-console` (`features/database/be/execute/`)
-- `__generated__/events.ts` — `SendableSurfaceEvents` (receiving surface ID → the events it gets: its own system's, plus the inbox that surface's `Contract` declares — the flows surface takes the three action events it handles, the logs surface `LOG_ADDED` from any pack), `PackSystemEvents` (system → the events it receives), and typed `broadcast`/`sendToSurface`/`tell` built with `defineEvents`. Frontend state machines and systems send to systems with `tell` (to the brain's role with `{ role: 'brain' }`); backend code sends to surfaces with `broadcast`, which reaches every window, and frontend code with `sendToSurface`, which reaches this window's actor. Don't import these from `@apackdev/sdk/events`; a surface that takes events from anywhere but its own system declares them in its `Contract`'s `inbox` (`fe/contract.ts`). Subscriptions (`onConnected`, `onIncoming`) come from `@apackdev/sdk/events`, `onLog` from `@apackdev/sdk/logger`. A system answers whoever asked through its `answers` table, which is the only way an ask is answered; `ask` and `fromAsk`, from the same module, ask one of the pack's or its dependencies' systems and resolve to its `Outcome`
+- `__generated__/events.ts` — `SendableSurfaceEvents` (receiving surface ID → the events it gets: its own system's, plus the inbox that surface's `Contract` declares — the flows surface takes the three action events it handles, the logs surface `LOG_ADDED` from any pack), `PackSystemEvents` (system → the events it receives), and typed `broadcast`/`sendToSurface`/`tell` built with `defineEvents`. Frontend state machines and systems send to systems with `tell` (to the brain's role with `{ role: 'brain' }`); backend code sends to surfaces with `broadcast`, which reaches every window, and frontend code with `sendToSurface`, which reaches this window's actor. Don't import these from `@apackdev/sdk/events`; a surface that takes events from anywhere but its own system declares them in its `Contract`'s `inbox` (`fe/contract.ts`). Subscriptions (`onConnected`, `onIncoming`) come from `@apackdev/sdk/events`, `onLog` from `@apackdev/sdk/logger`. A system answers whoever asked through its `@apackdev/state` `answers` handlers, which is the only way an ask is answered; `ask`, from the same module, asks one of the pack's or its dependencies' systems and resolves to its `Outcome`, and `@apackdev/state` machines declare asks under `calls` or `loads`
 - `__generated__/services.ts` — the `services` proxy typed as `Services` (with `services.repository` typed as `Repositories`, and `services.emitter`'s sends typed with the pack's events; actions name systems `default-setup/<feature>`)
 - `__generated__/repository.ts` — `repository`, typed with every repository in `features.<id>.repositories`
 
@@ -443,11 +448,11 @@ whole point of an artifact: a new type is a definition and a component, never a 
   any `eventType` to the brain and a flow listens for it, so the decision travels without threads knowing what
   a todo is.
 
-**A viewer addresses a surface by its ref, and that is the whole of its reach.** It is rendered by the host in
-no `SurfaceScope`, and by no single surface — the same viewer can be shown by several — so `useSurface()` has no
-answer for it. `useSurfaceState` reads by ref and `sendToSurface` sends by ref; both are sanctioned here
-(`apack-sdk/src/fe/surface-state.ts` states the rule). This is why the `component-sends` pack rule refuses
-`sendToSurface` from a *feature's* component and not from a viewer: a feature's component has `useSurface()` and
+**A viewer addresses a surface by its ref, and that is the whole of its reach.** It is rendered by the host outside
+any single feature component tree — the same viewer can be shown by several surfaces — so feature-scoped `useState('<feature>')`
+has no single owning surface for it. `useSurfaceState` reads by ref and `sendToSurface` sends by ref; both are sanctioned here
+(`apack-sdk/src/fe/surface-data.ts` states the rule). This is why the `component-sends` pack rule refuses
+`sendToSurface` from a *feature's* component and not from a viewer: a feature's component has `useState('<feature>')` and
 somewhere better to send, and a viewer does not. What a by-ref send lacks is a return address, so the surface it
 reaches cannot answer it — fine for the notification these are, and the thing to solve first if one ever needs
 an answer.
@@ -483,7 +488,7 @@ supported data changes may declare versioned migrations in `apack.json`; see
 
 The pack registers lifecycle hooks via `__generated__/pack-entry.ts`:
 - `onInit` — from `boot.onInit` (`src/features/hooks.ts`): nothing to do at present. The Settings row is the host's and is written on the user's first change
-- `onShutdown` — from `boot.onShutdown`: kills terminal processes, clears brain schedules, removes ad-hoc listeners and clears the flow actor registry
+- `onShutdown` — from `boot.onShutdown`: kills agent processes, clears brain schedules and stops terminal sizing
 
 ## Build
 

@@ -1,7 +1,7 @@
 <template>
   <div v-if="visible" class="shrink-0 bg-neutral-900" :class="$style.wrapper">
     <div class="flex items-center">
-      <TabBar class="flex-1 min-w-0" :tabs="threads.data.tabs" :activeTabId="threads.data.activeTabId" :tabGroups="threads.data.tabGroups" />
+      <TabBar v-if="tabBar" class="flex-1 min-w-0" :tabs="tabBar.data.tabs" :activeTabId="tabBar.data.activeTabId" :tabGroups="tabBar.data.tabGroups" />
       <div class="shrink-0 relative flex items-center self-stretch" :class="$style.closeContainer">
         <div class="absolute top-0 bottom-0 right-full w-16 bg-gradient-to-l from-neutral-900 to-transparent pointer-events-none z-10" />
         <button
@@ -18,10 +18,8 @@
 </template>
 
 <script setup lang="ts">
-import { useState, useSurface } from '@apackdev/sdk/fe'
-
 import { X } from 'lucide-vue-next';
-import type { ThreadsState } from '#features/threads/fe/state.ts';
+import { useState } from '#generated/state-fe.ts';
 import TabBar from '#features/threads/fe/canvas/agent/tabs/tab-bar.vue';
 
 defineProps<{
@@ -32,9 +30,8 @@ defineEmits<{
   close: [];
 }>();
 
-const actor: ThreadsState = useSurface();
-
-const { state: threads } = useState(actor);
+const { child } = useState('threads');
+const { state: tabBar } = useState(() => child('tabBar'));
 </script>
 
 <style module>

@@ -2,38 +2,48 @@
 // loading: a surface asked for while its pack loads opens once it arrives, one no pack provides is refused once
 // loading settles, and one whose pack goes away meanwhile is dropped.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createActor, setup, type Actor } from 'xstate';
-import type { Surface } from '@apackdev/sdk/fe';
-import { createShellMachine, type ShellMachine } from '../../../../src/fe/index.ts';
+import { state } from '@apackdev/state';
+import type { Surface, SurfaceLifecycleEvent } from '@apackdev/sdk/fe';
+import { createShell, type ShellRuntime } from '../../../../src/fe/index.ts';
 import type { ShellEvent } from '../../../../src/features/application/fe/types.ts';
 import { fakeShell, settle } from './fakes.ts';
 
 /** What reached each surface, in order, and whether it was open then */
 let heard: Array<{ surface: string; type: string; open: boolean }>;
-let app: Actor<ShellMachine>;
+let app: ShellRuntime;
 let shell: ReturnType<typeof fakeShell>;
 
-/** A surface whose actor records every event it receives, and whether the shell had it open */
+type RecordingEvent =
+  | SurfaceLifecycleEvent
+  | { type: 'FEATURE.SELECT'; featureId: string }
+  | { type: 'MEMO.OPEN'; id: string }
+  | { type: 'MEMO.HIGHLIGHT'; memoId: string };
+
+/** A surface whose state records every event it receives, and whether the shell had it open */
 function recording(id: string): Surface {
-  const state = setup({}).createMachine({
+  const record = (event: { type: string }) => {
+    heard.push({ surface: id, type: event.type, open: app?.read()?.data.activeSurfaceId === id });
+  };
+  const s = state<{}, RecordingEvent>()({
     on: {
-      '*': {
-        actions: ({ event }) => {
-          heard.push({ surface: id, type: event.type, open: app?.getSnapshot().context.activeSurface.id === id });
-        },
-      },
+      SURFACE_STARTED: record,
+      SURFACE_ACTIVATED: record,
+      SURFACE_DEACTIVATED: record,
+      'FEATURE.SELECT': record,
+      'MEMO.OPEN': record,
+      'MEMO.HIGHLIGHT': record,
     },
   });
-  return { id, label: id, icon: 'Zap', state, canvas: {} } as unknown as Surface;
+  return { id, label: id, icon: 'Zap', state: s, canvas: {} } as unknown as Surface;
 }
 
-const opened = () => app.getSnapshot().context.activeSurface.id;
+const opened = () => app.read()!.data.activeSurfaceId;
 const eventsOf = (surface: string) => heard.filter((h) => h.surface === surface && !h.type.startsWith('SURFACE_'));
 
 beforeEach(() => {
   heard = [];
   shell = fakeShell({ surfaces: [recording('default-setup/notes'), recording('default-setup/settings')] });
-  app = createActor(createShellMachine(shell.options), { systemId: 'host/application', input: { ownsLastActiveSurface: false } }).start();
+  app = createShell(shell.options, { ownsLastActiveSurface: false }).start();
 });
 
 afterEach(() => app.stop());
@@ -107,7 +117,7 @@ it('drops a request whose pack is unloaded while it waits', async () => {
   loaded();
   await settle();
 
-  expect(app.getSnapshot().context.awaitingSurface).toEqual([]);
+  expect(app.read()!.data.awaitingSurface).toEqual([]);
   expect(opened()).toBe('default-setup/notes');
   expect(eventsOf('memo-pack/memos')).toEqual([]);
   expect(shell.notify.error).not.toHaveBeenCalled();
@@ -221,7 +231,7 @@ it('logs rather than toasts for an answer refused after waiting', async () => {
   await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }], release);
 
   app.send({ type: 'SEND_TO_SURFACE', surface: 'memo-pack/memoz', events: [{ type: 'ANSWER' }], asker: { kind: 'window', ref: 'default-setup/notes' }, answering: 'c-asked', from: 'memo-pack' });
-  expect(app.getSnapshot().context.awaitingSurface, 'it waited like any other send').toHaveLength(1);
+  expect(app.read()!.data.awaitingSurface, 'it waited like any other send').toHaveLength(1);
 
   loaded();
   await settle();
@@ -254,7 +264,7 @@ describe('a request from the app to open a surface', () => {
   it('opens the surface in a main window, with the events', async () => {
     // The fake client holds one window's subscription: this test's window is a main one
     app.stop();
-    app = createActor(createShellMachine(shell.options), { systemId: 'host/application', input: { ownsLastActiveSurface: true } }).start();
+    app = createShell(shell.options, { ownsLastActiveSurface: true }).start();
     shell.client.connect();
     shell.client.receive({ to: 'host/application', event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {} } });
     await settle();
@@ -274,7 +284,7 @@ describe('a request from the app to open a surface', () => {
     ['an event without a type', [{ id: 'm1' }]],
   ])('refuses %s, and opens nothing', async (_, events) => {
     app.stop();
-    app = createActor(createShellMachine(shell.options), { systemId: 'host/application', input: { ownsLastActiveSurface: true } }).start();
+    app = createShell(shell.options, { ownsLastActiveSurface: true }).start();
     shell.client.connect();
     shell.client.receive({ to: 'host/application', event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {} } });
     await settle();
@@ -285,7 +295,7 @@ describe('a request from the app to open a surface', () => {
     expect(opened()).toBe('default-setup/notes');
     expect(eventsOf('default-setup/settings')).toEqual([]);
     expect(shell.notify.error).toHaveBeenCalledWith("Couldn't open a surface", expect.stringContaining('default-setup/settings'));
-    expect(app.getSnapshot().status).toBe('active');
+    expect(app.read()).toBeDefined();
   });
 
   it('leaves a popout on the surface it shows', async () => {

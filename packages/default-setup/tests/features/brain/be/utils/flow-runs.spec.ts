@@ -1,16 +1,16 @@
 import { featureSettings } from '#generated/settings.ts';
 // Flows on the brain through @apackdev/testing, run as the app runs them: the brain starts the root flow (root: true)
 // and the subflows it spawns, runFlow sends an event and waits for one flow's tracks. Also waiting steps, schedule
-// ticks through the scheduler service, the steps a flow ran, and how the brain starts.
-import { describe, expect, it, vi } from 'vitest'
-import { importFlows, mockService, startApp, takeSystemErrors, type TestApp } from '@apackdev/testing/harness'
+// ticks via flow state arms (`manualClock`), the steps a flow ran, and how the brain starts.
+import { describe, expect, it } from 'vitest'
+import { importFlows, manualClock, startApp, takeSystemErrors, type StartAppOptions, type TestApp } from '@apackdev/testing/harness'
+import { settles } from '@apackdev/sdk/testing'
 import { action, entry, on, keepAlive, schedule, subflow, transform } from '#generated/flow-helpers.ts'
 import { repository } from '#generated/repository.ts'
-import { services, type Services } from '#generated/services.ts'
-import { isBrainPaused } from '#features/brain/be/utils/brain-pause.ts'
+import { services } from '#generated/services.ts'
 
 const step = (label: string) => transform('return true', { label })
-const startBrain = () => startApp({ systems: ['brain'] })
+const startBrain = (options?: Partial<StartAppOptions>) => startApp({ systems: ['brain'], ...options })
 
 describe('runFlow', () => {
   it("returns the root flow's entry tracks, finishing a track whose other step waits by design (keep-alive)", async () => {
@@ -123,8 +123,13 @@ describe('runFlow', () => {
 
 describe('brain start', () => {
   const brainState = (app: TestApp) => {
-    const snapshot = app.system('brain').getSnapshot() as { matches(state: string): boolean; context: { brainActor?: unknown } }
-    return { running: snapshot.matches('running'), hasActor: snapshot.context.brainActor !== undefined }
+    const snapshot = app.system('brain').read() as {
+      at?: string
+      data: { rootRunId?: string; flows?: Record<string, unknown> }
+    }
+    const running = snapshot.at === 'running' || (snapshot.at?.startsWith('running.') ?? false)
+    const hasActor = Boolean(snapshot.data.rootRunId && snapshot.data.flows?.[snapshot.data.rootRunId])
+    return { running, hasActor }
   }
   /** A root flow's tracks that keep it running, as the app's root flow does */
   const staysRunning = [entry([keepAlive()])]
@@ -213,7 +218,7 @@ describe('brain start', () => {
     importFlows({ 'Root Flow': { root: true, tracks: staysRunning } })
     const app = await startBrain()
     const rootFlowId = repository.flowsQueries.rootFlow()!
-    const runningRootFlow = () => (app.system('brain').getSnapshot().context as { runningRootFlowId?: string }).runningRootFlowId
+    const runningRootFlow = () => (app.system('brain').read().data as { runningRootFlowId?: string }).runningRootFlowId
     expect(runningRootFlow()).toBe(rootFlowId)
 
     await app.connect()
@@ -233,40 +238,30 @@ describe('brain start', () => {
     const paused = await startBrain()
     await paused.connect()
     await paused.send('brain', { type: 'PAUSE_BRAIN' })
-    expect(isBrainPaused()).toBe(true)
+    expect(paused.system('brain').read().at).toBe('running.paused')
     paused.stop()
 
-    await startBrain()
+    const fresh = await startBrain()
 
-    expect(isBrainPaused()).toBe(false)
+    expect(fresh.system('brain').read().at).toBe('running.active')
   })
 })
 
 describe('schedule triggers', () => {
-  it('run on the ticks the scheduler service fires', async () => {
-    const ticks = new Map<string, () => void>()
-    // The schedule trigger loads its runtime before registering: resolved when the scheduler gets the job
-    let registered!: () => void
-    const scheduled = new Promise<void>((resolve) => { registered = resolve })
-    mockService<Services, 'scheduler'>('scheduler', {
-      registerSchedule: vi.fn((key: string, _cron: string, tick: () => void) => { ticks.set(key, tick); registered() }),
-      unregisterByPrefix: vi.fn(),
-      clearAllSchedules: vi.fn(),
-    })
+  it('run when the flow state schedule arm reaches the cron target', async () => {
+    const clock = manualClock(new Date(2026, 0, 5, 2, 59, 59).getTime())
     importFlows({ Nightly: { root: true, tracks: [schedule('0 3 * * *', [[step('cleanup')]])] } })
-    const app = await startBrain()
+    const app = await startBrain({ clock })
     // A tick reaches the brain through the bus, which routes events once a client is connected
     await app.connect()
-    await scheduled
+    // The schedule trigger loads its runtime asynchronously before arming the flow state's schedule arm
+    await settles(() => expect(clock.pending).toBeGreaterThan(0))
 
-    // Keyed by the flow run that registered it: the session's root run
     const root = services.runHistory.findRuns().find((run) => run.parentId === undefined && run.status === 'active')
     expect(root).toBeDefined()
-    expect([...ticks.keys()]).toEqual([expect.stringMatching(new RegExp(`^${root!.id}:`))])
     expect(app.flowSteps('Nightly')).toEqual([])
 
-    for (const tick of ticks.values()) tick()
-    await app.settle()
-    expect(app.flowSteps('Nightly').map((s) => [s.label, s.status])).toEqual([['cleanup', 'completed']])
+    clock.advance(1_000)
+    await settles(() => expect(app.flowSteps('Nightly').map((s) => [s.label, s.status])).toEqual([['cleanup', 'completed']]))
   })
 })

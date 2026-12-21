@@ -17,7 +17,7 @@
             v-for="event in database.data.flowEvents"
             :key="event.id"
             :node="event"
-            :node-details="database.data.nodeDetails.get(event.id)"
+            :node-details="database.data.nodeDetails[event.id]"
             :node-details-map="database.data.nodeDetails"
             :depth="0"
             @toggle="toggleNode"
@@ -43,18 +43,15 @@
 </template>
 
 <script setup lang="ts">
-import { useState, useSurface } from '@apackdev/sdk/fe'
-
 import { computed } from 'vue'
-import { isLoadingRuns as readingRuns, type DatabaseState } from '../../state.ts'
+import { useState } from '#generated/state-fe.ts'
+import { isLoadingRuns as readingRuns } from '../../state.ts'
 import { Loader2 } from 'lucide-vue-next'
 import RunNodeListItem from '@apackdev/ui/components/RunNodeListItem'
 
-const databaseActor: DatabaseState = useSurface()
-
 // State selectors
-const { state: database, send } = useState(databaseActor)
-const isLoadingRuns = computed(() => readingRuns(database.value.data.making))
+const { state: database, send } = useState('database')
+const isLoadingRuns = computed(() => readingRuns(database.value.pending))
 
 // Actions
 function toggleNode(nodeId: string) {
@@ -63,7 +60,7 @@ function toggleNode(nodeId: string) {
 
 function requestNodeDetails(nodeId: string) {
   // Request node details if not already loaded
-  if (!database.value.data.nodeDetails.has(nodeId)) {
+  if (!(nodeId in database.value.data.nodeDetails)) {
     send({ type: 'RUNS.EXPAND_NODE', nodeId })
   }
 }

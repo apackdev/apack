@@ -10,6 +10,7 @@ import { installShippedPacks, readInstalledPacks, recordHostCompatibility, readP
 import { restore } from '../../src/commands/pack-restore';
 import { replace } from '../../src/commands/pack-replace';
 import { install } from '../../src/commands/pack-install';
+import { upgradePack } from '../../src/commands/pack-upgrade';
 import { uninstall } from '../../src/commands/pack-uninstall';
 import { _appDataPaths } from '@apackdev/sdk/utils';
 import { type EARS } from '@elmdb/ears';
@@ -199,6 +200,39 @@ it('uses explicit host precedence and keeps profile selection independent from a
   await expect(install([unrelated])).rejects.toThrow('no packages directory');
 });
 
+
+it('records the chosen GitHub releases and clears their source on local replacement without re-enabling a disabled pack', async () => {
+  const { host, context } = fixture();
+  const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected request'));
+  async function serveRelease(version: string) {
+    const root = builtPack(path.join(tmp, version), 'demo', version);
+    const stage = path.join(tmp, 'staged', version);
+    stagePack(root, stage);
+    const { file, checksumFile } = await createPackArchive(stage, path.join(tmp, 'archive'));
+    const assets = [file, checksumFile].map(asset => ({
+      name: path.basename(asset), browser_download_url: `https://example.test/${path.basename(asset)}`,
+    }));
+    fetch.mockResolvedValueOnce(Response.json({ assets }))
+      .mockResolvedValueOnce(new Response(fs.readFileSync(checksumFile)))
+      .mockResolvedValueOnce(new Response(fs.readFileSync(file)));
+    return root;
+  }
+
+  const local = await serveRelease('1.0.0');
+  await install(['owner/repo@v1.0.0', '--host', host]);
+  const records = () => readInstalledPacks(context.installedPacksFile, { strict: true });
+  const [first] = records();
+  expect(first).toEqual({ id: 'demo', enabled: true, installedFrom: 'owner/repo@v1.0.0', installedAt: expect.any(String), updatesWith: 'user' });
+  const kept = { id: 'demo', installedAt: first.installedAt, enabled: false, lastError: 'content failed', updatesWith: 'user' as const };
+  writeInstalledPacks([{ ...kept, installedFrom: first.installedFrom, availableTag: 'v1.1.0', availableVersion: '1.1.0' }], context.installedPacksFile);
+
+  await serveRelease('1.1.0');
+  await upgradePack(context, 'demo', { find: async () => ({ version: '1.1.0', tag: 'v1.1.0' }) });
+  expect(records()).toEqual([{ ...kept, installedFrom: 'owner/repo@v1.1.0' }]);
+  expect(readPackBuild(path.join(context.packsDir, 'demo')).snapshot.manifest.version).toBe('1.1.0');
+  await replace(['demo', local]);
+  expect(records()).toEqual([kept]);
+});
 
 it('checks current advertisements after download before publishing the candidate', async () => {
   const { host, context } = fixture();
