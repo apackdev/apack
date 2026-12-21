@@ -1002,6 +1002,37 @@ describe('what a reinstall does not redo', () => {
 // Unchanged content gets no second apply. The installation row must retain its last error so
 // activationProblem can still explain the failure.
 describe('reinstalling a pack whose content failed to apply', () => {
+  beforeEach(() => { resetTestData(); });
+
+  it('reports a failed apply even when reading the record to save the error fails once', async () => {
+    const { installedPacksFile } = resolveAppEnvironment();
+    const source = packSource('1.0.0', { failsImport: true });
+    const system = runPacksSystem();
+    const read = fs.readFileSync;
+    let failed = false;
+    vi.spyOn(fs, 'readFileSync').mockImplementation((file, options) => {
+      if (file === installedPacksFile && !failed && Object.hasOwn(appState.get().failedAgainst, PACK_ID)) {
+        failed = true;
+        throw Object.assign(new Error('cannot read to save apply outcome'), { code: 'EIO' });
+      }
+      return read(file, options);
+    });
+    syncBuiltinESMExports();
+    try {
+      const install = () => system.ask('INSTALL_PACK', { packSlug: source, sourceKind: 'local' });
+      const first = await install();
+      expect(failed).toBe(true);
+      expect(readInstalledPacks().find(row => row.id === PACK_ID)?.lastError).toBeUndefined();
+      const refusal = { ok: false, failure: { kind: 'refused', message: expect.stringContaining('content failed to apply') } };
+      expect(first).toMatchObject(refusal);
+      expect(await install()).toMatchObject(refusal);
+    } finally {
+      vi.restoreAllMocks();
+      syncBuiltinESMExports();
+      system.stop();
+    }
+  });
+
   it('says so again, rather than reporting the reinstall as clean', async () => {
     const source = packSource('1.0.0', { failsImport: true });
 
