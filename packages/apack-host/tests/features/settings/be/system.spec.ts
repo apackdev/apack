@@ -86,6 +86,7 @@ beforeEach(() => {
     id: 'demo',
     features: {
       panel: { settings: featureDef },
+      summary: { settings: featureDef },
     },
   });
 });
@@ -227,16 +228,22 @@ describe('host settings system (@apackdev/state)', () => {
       await vi.waitFor(() => expect(run.sys.read(run.handle).at).toBe('idle'));
       expect(run.peers).toEqual([{ peer: 'role:brain', event: { type: 'RESTART_BRAIN' } }]);
       expect(run.broadcasts).toContainEqual({ to: HOST.settings, event: { type: 'APP_RESET_COMPLETE' } });
+      expect(run.featureTells).toContainEqual({
+        to: 'demo/summary',
+        event: { type: 'FEATURE_SETTINGS_UPDATED', settings: { count: 1 }, changes: null },
+      });
 
       // Busy error: broadcasts APP_RESET_FAILED and returns to idle without restarting brain
       run.broadcasts.length = 0;
       run.peers.length = 0;
+      run.featureTells.length = 0;
       resetMock = vi.fn(async () => { throw new AppDataBusyError('Another reset is running'); });
       const busyReset = { type: 'RESET_APP' as const };
       bindSettingsRequest(busyReset, () => ({ kind: 'host', service: admin }));
       run.sys.send(run.handle, busyReset);
       await vi.waitFor(() => expect(run.sys.read(run.handle).at).toBe('idle'));
       expect(run.peers).toEqual([]);
+      expect(run.featureTells).toEqual([]);
       expect(run.broadcasts).toEqual([{
         to: HOST.settings,
         event: { type: 'APP_RESET_FAILED', error: 'Another reset is running' },
@@ -251,6 +258,47 @@ describe('host settings system (@apackdev/state)', () => {
       await vi.waitFor(() => expect(run.sys.read(run.handle).at).toBe('idle'));
       expect(run.broadcasts).toContainEqual({ to: HOST.settings, event: { type: 'APP_RESET_FAILED', error: 'disk full' } });
       expect(run.broadcasts.some((b) => b.event.type === 'SETTINGS_UPDATED')).toBe(true);
+      expect(run.featureTells).toContainEqual({
+        to: 'demo/summary',
+        event: { type: 'FEATURE_SETTINGS_UPDATED', settings: { count: 1 }, changes: null },
+      });
+    } finally {
+      run.stop();
+    }
+  });
+
+  it.each([
+    { order: ['pack change'] },
+    { order: ['writes'] },
+    { order: ['pack change', 'writes'] },
+    { order: ['writes', 'pack change'] },
+  ])('reconciles pending changes once after a busy reset ($order)', async ({ order }) => {
+    const run = runSettingsSystem();
+    try {
+      resetMock = vi.fn(async () => { throw new AppDataBusyError('A pack is busy'); });
+      const reset = { type: 'RESET_APP' as const };
+      bindSettingsRequest(reset, () => ({ kind: 'host', service: admin }));
+      run.sys.send(run.handle, reset);
+      expect(run.sys.read(run.handle).at).toBe('resetting');
+
+      for (const change of order) {
+        if (change === 'pack change') {
+          run.sys.send(run.handle, { type: 'PACK_CHANGED', packId: 'demo' });
+        } else {
+          const target = { kind: 'feature', featureRef: 'demo/panel' } as const;
+          admin.set(target, ['count'], 2);
+          admin.set(target, ['count'], 3);
+        }
+      }
+      expect(run.broadcasts).toEqual([]);
+      expect(run.featureTells).toEqual([]);
+
+      await vi.waitFor(() => expect(run.sys.read(run.handle).at).toBe('idle'));
+      expect(run.broadcasts.map(b => b.event.type)).toEqual(['APP_RESET_FAILED', 'SETTINGS_UPDATED', 'APPLICATION_HOTKEYS']);
+      const panel = { to: 'demo/panel', event: { type: 'FEATURE_SETTINGS_UPDATED', settings: { count: 3 } } };
+      const changes = order.includes('writes') ? [panel] : [];
+      expect(run.featureTells).toMatchObject(changes);
+      expect(run.featureBroadcasts).toEqual(changes);
     } finally {
       run.stop();
     }

@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { state } from '@apackdev/state';
 import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { WROTE_OUTSIDE_A_STEP, WriteOutsideUnitError } from '@apackdev/sdk/ears';
@@ -10,8 +10,10 @@ import { _createPackServices } from '@apackdev/sdk/services';
 import { _openTestDatabase, _openTestRunHistory, nativePackDeclarationFixture, testRootEvents } from '@apackdev/sdk/testing';
 import { bindHost } from '@apackdev/sdk/runtime';
 import { unbindHost } from '@apackdev/sdk/runtime/internals';
+import { createAppBus } from '../../src/bus/app.ts';
 import { createBus } from '../../src/bus/bus.ts';
 import { openDatabaseStore } from '../../src/database/open.ts';
+import { createWindowSettingsRuntime } from '../../src/fe/settings-runtime.ts';
 import { PACK_LAYOUT } from '../../src/packs/layout.ts';
 import { eventContractsFixture, sealBuild } from '../packs/runtime/build-fixture.ts';
 import {
@@ -57,13 +59,7 @@ function startRuntimeWithBus() {
     settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
   }));
 
-  const bus = createBus({
-    registry: packs,
-    transact: (fn) => runtime.ears.transact(fn),
-    onOutgoing: () => {},
-    listen: (send) => testRootEvents.onIncoming((message) => send({ type: 'INCOMING', message })),
-  });
-  bus.start();
+  const bus = createAppBus(packs).start();
 
   return {
     runtime,
@@ -93,10 +89,7 @@ describe('host write ownership under enforced bare-write guard', () => {
     expect(env.runtime.services.onboarding.isComplete()).toBe(true);
   });
 
-  it('commits pack/action services.settings writes under the enforced guard and refuses them during data replacement', async () => {
-    const env = startRuntimeWithBus();
-    cleanup = env.cleanup;
-
+  function registerOwnerPack(env: ReturnType<typeof startRuntimeWithBus>) {
     const generated = _createPackServices();
     const settingsDecl = {
       schema: {
@@ -137,6 +130,14 @@ describe('host write ownership under enforced bare-write guard', () => {
     };
 
     const target = { kind: 'pack' as const, packId: 'owner-pack', groupId: 'schema' };
+    return { actionServices, target };
+  }
+
+  it('commits pack/action services.settings writes under the enforced guard and refuses them during data replacement', async () => {
+    const env = startRuntimeWithBus();
+    cleanup = env.cleanup;
+    const { actionServices, target } = registerOwnerPack(env);
+
     actionServices.settings.set(target, ['count'], 42);
     expect(actionServices.settings.get<{ count: number }>(target)).toEqual({ count: 42 });
 
@@ -511,5 +512,48 @@ describe('host write ownership under enforced bare-write guard', () => {
     await resetDone;
     expect(outgoing.some((m) => m.to === 'host/settings' && m.event.type === 'APP_RESET_COMPLETE')).toBe(true);
     expect(runtime.services.onboarding.isComplete()).toBe(false);
+  });
+
+  it('publishes a pack action write to the window when another pack blocks an app reset', async ({ onTestFinished }) => {
+    using profile = fs.mkdtempDisposableSync(path.join(os.tmpdir(), 'write-ownership-busy-'));
+    vi.stubEnv('APACK_ENV', 'test');
+    vi.stubEnv('APACK_USER_DATA_DIR', profile.path);
+    onTestFinished(() => { vi.unstubAllEnvs(); });
+
+    const env = startRuntimeWithBus();
+    cleanup = env.cleanup;
+    const { actionServices, target } = registerOwnerPack(env);
+    const window = createWindowSettingsRuntime({
+      send: async message => testRootEvents.emitIncoming({ ...message, client: 'window' }),
+    });
+    const events: string[] = [];
+    const off = testRootEvents.onOutgoing(message => {
+      if (message.to === 'host/settings') events.push(message.event.type);
+      window.receive(message);
+    });
+    try {
+      testRootEvents.emitConnected();
+      window.connected();
+      await expect.poll(() => window.port.status()).toBe('ready');
+      actionServices.settings.set(target, ['count'], 20);
+      await expect.poll(() => window.port.get(target)).toEqual({ count: 20 });
+      events.length = 0;
+
+      using claim = env.packs.claimPackOperation('another-pack');
+      expect(claim).toBeTruthy();
+      const reset = { type: 'RESET_APP' };
+      bindSettingsRequest(reset, () => ({ kind: 'host', service: env.runtime.services.settings }));
+      testRootEvents.emitIncoming({ to: 'host/settings', event: reset });
+      expect(env.bus.read('host/settings')?.at).toBe('resetting');
+      actionServices.settings.set(target, ['count'], 42);
+
+      await expect.poll(() => env.bus.read('host/settings')?.at).toBe('idle');
+      expect(actionServices.settings.get(target)).toEqual({ count: 42 });
+      expect(window.port.get(target)).toEqual({ count: 42 });
+      expect(events).toEqual(['APP_RESET_FAILED', 'SETTINGS_UPDATED']);
+    } finally {
+      off();
+      window.dispose();
+    }
   });
 });
