@@ -4,9 +4,9 @@ import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { HOST_PACK_ID } from '@apackdev/sdk/ids';
 import type { PackRegistry } from '../registry.ts';
 import { installPackFromLocal } from '../installer.ts';
-import { recordUserInstall } from '../installed.ts';
+import { readPackRecord } from '../installed.ts';
 import { acceptInstalledPack, type PackBusTarget } from './lifecycle.ts';
-import type { DevPackCommitOutcome } from './reload.ts';
+import { devPackCommitOutcome, type DevPackCommitOutcome } from './reload.ts';
 
 const logger = createLogger('pack-dev-install');
 
@@ -55,9 +55,11 @@ export async function prepareDevPackInstall(
     }
   };
   let start: (() => boolean) | undefined;
+  let unconfirmed: Error | undefined;
   try {
     const result = await installPackFromLocal(packRoot, packsDir, {
       installedPacksFile,
+      onUnconfirmed: error => { unconfirmed = error; },
       hostVersion: getAppVersion(),
       packFormat: PACK_SNAPSHOT_FORMAT,
       beforePlace: manifest => {
@@ -68,7 +70,7 @@ export async function prepareDevPackInstall(
         claims.use(claim);
       },
       accept: candidate => {
-        if (recordUserInstall(installedPacksFile, candidate.id)) {
+        if (readPackRecord(candidate.id).enabled) {
           hadPrevious = registry.getPackRegistration(candidate.id) !== null;
           start = acceptInstalledPack(registry, candidate.id, deferredBus);
         }
@@ -84,14 +86,14 @@ export async function prepareDevPackInstall(
         for (const event of pendingEvents.splice(0)) backendActor.send(event);
         if (start) {
           if (!start()) {
-            return { ok: false, problem: `Installed ${result.id}, but ${registry.loadProblem(result.id) ?? 'it failed to start'}` };
+            return devPackCommitOutcome(unconfirmed, `Installed ${result.id}, but ${registry.loadProblem(result.id) ?? 'it failed to start'}`);
           }
         } else {
           registry.refreshCatalog(packsDir);
           backendActor.send({ type: 'PACK_CHANGED', packId: result.id });
           logger.info(`Installed ${result.id}, which is disabled, so it was not started`);
         }
-        return { ok: true };
+        return devPackCommitOutcome(unconfirmed);
       },
       abort(): void {
         if (committed) return;

@@ -1,8 +1,8 @@
 import { assertPackSettings } from './settings-admission.ts';
 import * as fs from 'fs';
-import { placePack, removePack } from './staging.ts';
+import { placePack, removePack, PlacementUnconfirmedError } from './staging.ts';
 import { readAppPackSources } from './app-sources.ts';
-import { readInstalledPacks, writeInstalledPacks, type PackRecord } from './installed.ts';
+import { readInstalledPacks, writeInstalledPacks, userInstallRow, type PackRecord } from './installed.ts';
 import * as path from 'path';
 import * as os from 'os';
 import { execFileSync } from 'child_process';
@@ -53,6 +53,11 @@ export interface InstallOptions {
    * user ownership when absent. The app's own install paths record app ownership through it. Throw to refuse.
    */
   recordRow?: (previous: PackRecord, candidate: Readonly<InstallResult>) => PackRecord;
+  /**
+   * After journal removal only, the running app must finish activating the visible build and tell the
+   * user its durability is unconfirmed. Callers without a live runtime receive the error directly.
+   */
+  onUnconfirmed?: (error: Error) => void;
   /**
    * Accept the verified candidate at its final path, after its row is recorded and before the previous
    * directory is retired. Throw to restore the previous files and row. Keep initialization and other
@@ -279,10 +284,13 @@ function withInstallationRecord(
   return accept();
 }
 
-/** The row a user's own install records: user ownership, keeping the enabled choice unless the pack was removed */
-function userInstallationRecord(previous: PackRecord): PackRecord {
-  const { shippedRevision: _revision, suppressAppInstall: _suppression, ...record } = previous;
-  return { ...record, enabled: previous.suppressAppInstall ? true : previous.enabled, updatesWith: 'user' };
+/** A sync failure before the journal is removed still belongs to placement's rollback path. */
+function runPlacement(place: () => void, onUnconfirmed: InstallOptions['onUnconfirmed']): void {
+  try { place(); }
+  catch (error) {
+    if (!onUnconfirmed || !(error instanceof PlacementUnconfirmedError)) throw error;
+    onUnconfirmed(error);
+  }
 }
 
 /** Copy across filesystems into a private candidate, retaining the exact accepted receipt. */
@@ -339,17 +347,17 @@ async function installFromDirectory(dir: string, packsDir: string, options: Inst
     id: manifest.id, name: manifest.name, version: manifest.version, dir: destDir,
     missingDependencies: [], integrity,
   };
-  const { installedPacksFile, recordRow } = options;
-  placePack(packsDir, manifest.id, incoming, {
+  const { installedPacksFile, recordRow = userInstallRow(undefined, 'preserve') } = options;
+  runPlacement(() => placePack(packsDir, manifest.id, incoming, {
     recordFile: installedPacksFile,
     accept: () => {
       result.missingDependencies = checkDependencies(manifest, packsDir);
       const accept = () => options.accept?.(structuredClone(result));
       if (!installedPacksFile) return accept();
       return withInstallationRecord(installedPacksFile, manifest.id,
-        previous => recordRow ? recordRow(previous, structuredClone(result)) : userInstallationRecord(previous), accept);
+        previous => recordRow(previous, structuredClone(result)), accept);
     },
-  });
+  }), options.onUnconfirmed);
   incomingGuard.move();
   log.info(`Installed "${manifest.name}" v${manifest.version} to ${destDir}`);
   return result;
@@ -446,7 +454,9 @@ export async function installPackFromGitHub(slug: string, targetPacksDir?: strin
   using tmp = fs.mkdtempDisposableSync(path.join(os.tmpdir(), 'apack-install-'));
   const downloadPath = path.join(tmp.path, tgzAsset.name);
   fs.writeFileSync(downloadPath, Buffer.from(await (await fetchReleaseAsset(tgzAsset)).arrayBuffer()));
-  return await installPackFromLocal(downloadPath, targetPacksDir, { ...options, sha256 });
+  return await installPackFromLocal(downloadPath, targetPacksDir, {
+    ...options, sha256, recordRow: options.recordRow ?? userInstallRow(slug, 'preserve'),
+  });
 }
 
 /** The route the installer will use, also needed when recording whether GitHub updates are available. */
@@ -466,7 +476,10 @@ export async function installPack(packSlug: string, sourceKind?: string, targetP
   return installPackFromGitHub(packSlug, targetPacksDir, options);
 }
 
-export async function uninstallPack(packId: string, targetPacksDir: string | undefined, { installedPacksFile }: { installedPacksFile: string }): Promise<void> {
+export async function uninstallPack(
+  packId: string, targetPacksDir: string | undefined,
+  { installedPacksFile, onUnconfirmed }: Pick<InstallOptions, 'onUnconfirmed'> & { installedPacksFile: string },
+): Promise<void> {
   // The id becomes a path that is deleted recursively: `..` would be the data dir, and `''` every pack
   if (!PACK_ID_PATTERN.test(packId)) throw new Error(`"${packId}" is not a pack id`);
   const packsDir = path.resolve(targetPacksDir ?? resolveAppEnvironment().packsDir);
@@ -477,12 +490,12 @@ export async function uninstallPack(packId: string, targetPacksDir: string | und
     throw new Error(`Pack "${packId}" is not installed`);
   }
 
-  removePack(packsDir, packId, {
+  runPlacement(() => removePack(packsDir, packId, {
     recordFile: installedPacksFile,
     accept: () => withInstallationRecord(installedPacksFile, packId, previous => ({
       id: packId, enabled: previous.enabled, suppressAppInstall: true,
     }), () => undefined),
-  });
+  }), onUnconfirmed);
   log.info(`Uninstalled pack "${packId}"`);
 }
 

@@ -61,9 +61,6 @@ it('enables an explicitly reinstalled pack but preserves enablement on an ordina
     const context = resolveAppEnvironment({ env: 'test', userDataDir: root });
     fs.mkdirSync(path.join(context.packsDir, 'demo'), { recursive: true });
     writeInstalledPacks([{ id: 'demo', enabled: false }], context.installedPacksFile);
-    recordUserInstall(context.installedPacksFile, 'demo');
-    expect(readInstalledPacks(context.installedPacksFile)).toMatchObject([{ id: 'demo', enabled: false }]);
-    await uninstallPack('demo', context.packsDir, { installedPacksFile: context.installedPacksFile });
     const source = path.join(root, 'source');
     const manifest = { id: 'demo', name: 'Demo', version: '1.0.0' };
     fs.mkdirSync(path.join(source, 'runtime'), { recursive: true });
@@ -75,13 +72,13 @@ it('enables an explicitly reinstalled pack but preserves enablement on an ordina
       types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {},
     }));
     sealPackBuild(source, manifest);
-    await installPackFromLocal(source, context.packsDir, {
-      installedPacksFile: context.installedPacksFile,
-      accept: candidate => { recordUserInstall(context.installedPacksFile, candidate.id, 'owner/repo'); },
-    });
+    const options = { installedPacksFile: context.installedPacksFile };
+    await installPackFromLocal(source, context.packsDir, options);
+    expect(readInstalledPacks(context.installedPacksFile)).toMatchObject([{ id: 'demo', enabled: false }]);
+    await uninstallPack('demo', context.packsDir, options);
+    await installPackFromLocal(source, context.packsDir, options);
     expect(readInstalledPacks(context.installedPacksFile)).toEqual([
-      expect.objectContaining({ id: 'demo', enabled: true, installedFrom: 'owner/repo', updatesWith: 'user' }),
+      { id: 'demo', enabled: true, installedAt: expect.any(String), updatesWith: 'user' },
     ]);
-    expect(readInstalledPacks(context.installedPacksFile)[0]).not.toHaveProperty('suppressAppInstall');
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

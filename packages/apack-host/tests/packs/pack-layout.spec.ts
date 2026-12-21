@@ -19,6 +19,7 @@ import {
   verifyPack,
 } from '../../src/packs/layout.ts';
 import { installPack, installPackFromGitHub, installPackFromLocal, installPackFromUrl, uninstallPack } from '../../src/packs/installer.ts';
+import { readInstalledPacks, writeInstalledPacks } from '../../src/packs/installed.ts';
 import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { packBuildRevision, readPackAsset } from '../../src/packs/assets.ts';
@@ -898,6 +899,26 @@ describe('installPackFromGitHub', () => {
     await mockRelease();
     await installPackFromGitHub('acme/pack@release/v1.2.3', path.join(tmp, 'packs'));
     expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe('https://api.github.com/repos/acme/pack/releases/tags/release%2Fv1.2.3');
+  });
+
+  it('publishes the source and keeps the disabled choice before CLI or development acceptance', async () => {
+    await mockRelease();
+    const installedPacksFile = path.join(tmp, 'installed-packs.json');
+    const packsDir = path.join(tmp, 'packs');
+    const rows = () => readInstalledPacks(installedPacksFile, { strict: true });
+    const retained = { id: 'demo-pack', enabled: false, updatesWith: 'user' as const,
+      installedAt: new Date(0).toISOString(), lastError: 'content failed' };
+    writeInstalledPacks([{ ...retained, installedFrom: 'old/source', availableVersion: '1.2.3',
+      availableTag: 'v1.2.3', updateCheckError: 'stale check' }], installedPacksFile);
+    const installedFrom = 'acme/pack@v1.2.3';
+    await installPackFromGitHub(installedFrom, packsDir, {
+      installedPacksFile, accept: () => { expect(rows()).toEqual([{ ...retained, installedFrom }]); },
+    });
+    expect(rows()).toEqual([{ ...retained, installedFrom }]);
+    await installPackFromLocal(builtPack({ version: '2.0.0' }), packsDir, {
+      installedPacksFile, accept: () => { expect(rows()).toEqual([retained]); },
+    });
+    expect(rows()).toEqual([retained]);
   });
 
   it('refuses a release with no checksum asset, naming how to publish one', async () => {

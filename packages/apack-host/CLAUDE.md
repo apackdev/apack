@@ -136,7 +136,7 @@ All paths come from `resolveAppEnvironment()` (`@apackdev/sdk/env`). The context
 **Discovery and registry** (`packs/discovery.ts`, `packs/installed.ts`)
 - `readInstalledPackBuilds(packsDir)` lists visible directories and reads each through the common installed admission boundary: validated snapshot/manifest, receipt verification, directory-owner agreement and a receipt-owned backend entry. Invalid builds return explicit problems and remain installation evidence.
 - `discoverPacks()` selects admitted builds; `installedPacks()` joins them to user choices/update provenance. Catalog consumers retain refusal diagnostics and the last accepted declarations.
-- Boot prunes installation records for directories that are gone, retaining deliberate removal markers; a malformed manifest never erases a disabled choice or update source. Hidden install candidates are unpublished.
+- Boot prunes installation records for directories that are gone, retaining deliberate removal markers and decisions for packs with unresolved journals or previous builds; a malformed manifest never erases a disabled choice or update source. Hidden install candidates are unpublished.
 - `packContentOrder(packs)` applies in dependency order; cycles are reported and still applied. See [the pack runtime guide](src/packs/runtime/CLAUDE.md).
 
 **Pack layout** (`packs/layout.ts`): the one layout used for `dist/`, release archives and installed packs. The layout is documented in the file header, with paths in `PACK_LAYOUT`.
@@ -166,10 +166,11 @@ All paths come from `resolveAppEnvironment()` (`@apackdev/sdk/env`). The context
 
 
 **Staging recovery** (`packs/staging.ts`)
-- **Every install, update and removal is journaled.** `placePack` and `removePack` write `.<id>.placing.json` before their first rename: the candidate, previous and retired names they will use, the record file (relative to the packs dir) and the pack's row as it was, and the writer (`WriterRecord`: pid, machine, start time). It is created exclusively, so a second placement of the pack is refused while it exists, and synced with its directory. Then, each synced before the next: the candidate's whole tree (`syncTree`), the incumbent moved aside and the candidate renamed in, acceptance (which writes the row), the incumbent renamed retired, and the journal removed. The journal's removal is the commit point, and the packs system answers only after it — so **a journal on disk always means the placement was never answered for, and recovery always rolls it back**: the row as the journal holds it, then the incumbent to the pack's path. It never infers what happened from directory names.
-- `stagingDirName(id, kind)` produces `.<id>.<installing|previous|retired>-<pid>-<hex>`.
-- `recoverStagingDirs(dir, { held? })` rolls back every journal whose writer is gone (`recordIsStale`, or this process's pid in a journal this process isn't writing), leaves a live one's directories alone (its writer still running, or on another machine), and removes a journal that cannot be parsed, which was cut short before anything moved. Of the leftovers no journal names, a stale candidate or retired tree is swept, and a stale previous tree is reported and kept: nothing says whether it was replaced, and installed discovery refuses the pack while it is there (`interruptedReplacementProblem`, as for a journal this process isn't writing). **A pid is never ownership**: at boot every leftover is judged by `recordIsStale` alone, one naming this process's pid included, and a caller protecting directories it is making passes the set it holds as `held`. Failures are reported without terminating boot.
-- A commit that fails after acceptance (the retire rename or the journal's removal) throws with the journal kept, so the next boot puts the incumbent back; the runtime acceptance registered in this process stays registered until then.
+- **Every install, update and removal is journaled.** After syncing the candidate tree, the host writes the whole journal to a private file, syncs it, links it exclusively at `.<id>.placing.json` and syncs the directory before moving a pack. A filesystem without hard links refuses placement before the first move. A second writer cannot overwrite the journal. It names the staging trees, the original row and record file, and the writer.
+- The live app supplies the final installation row to `recordRow` during placement. Install and replace enable the pack and select its update source. Updating a build keeps the user's enablement and clears the applied offer. The CLI and development paths retain their own enablement policy. The row and build roll back together. Database initialization and the running system have their own acceptance boundaries.
+- `stagingDirName(id, kind)` produces `.<id>.<installing|previous|retired>-<pid>-<hex>`. Before discovery, `recoverStagingDirs` restores a dead writer's journaled row and incumbent. An unreadable or incomplete published journal blocks that pack and protects every one of its staging trees. Boot logs the problem and continues with other packs. Retry on a healthy boot. A malformed journal needs explicit repair. Private temporary names left by dead writers are safe to sweep.
+- Recovery leaves other machines' journals and live local writers alone. This process recognizes its own placement by its in-memory writer record. A caller protects its staging directories with `held`. Recovery sweeps stale candidate and retired trees outside protected placements and retains an unclaimed previous build for explicit recovery.
+- After acceptance, the host retires the incumbent, syncs the directory, removes the journal and syncs the directory again. A failure before removal leaves the journal for rollback. If the last sync fails, the change is visible and durability is unconfirmed. The app reconciles the visible change and warns the user. Recovery follows whichever journal survived. A rollback retry confirms the record directory even if the restored row already appears correct.
 - `prepareHostDataDirs({ userDataDir, packsDir, version })` records the host version and recovers staging dirs in `packsDir`. The API calls it before discovery.
 
 **Updater** (`packs/updater.ts`, `packs/github.ts`)
@@ -314,8 +315,9 @@ through the supplied provider because a test reset replaces it.
   reasons as `problems` — a drive session's `/set-setting` and a settings form both say what happened only from that
   answer. A change nobody asked for (an applier, a migration, a timer) is answered to nobody: every window hears the
   settings changed through `SETTINGS_UPDATED` either way. A refusal is the sender's to fix, so only an unexpected
-  error is reported as a system error. While the data is being replaced or reset every change is refused, with the
-  reason the busy state puts in the system's context (`busy`).
+  error is reported as a system error. The system refuses settings asks during reset and data replacement.
+  Before reset acquires its claims, a pack service can still commit a write. If the host refuses to begin reset,
+  the system reconciles pending writes and pack changes in one refresh. A successful or partial reset refreshes all features.
 - **`whileReplacingData`** brackets a wholesale replacement (reset or backup import): the writer tells listeners that one
   is running and, once it settles, that it ended, so those arrive in order with the writes they bracket and nothing
   is told a change in between. While one runs the system takes no pack change and refuses an app reset.
@@ -423,6 +425,6 @@ What opening an app's database needs, shared by the API's boot and `apack db`, s
 
 ## Gotchas
 
-- `writeInstalledPacks` reports a failed write rather than throwing; the enable/disable path turns that into an error the user sees. A background write (a content item outcome, an update check) still only logs. Every write is durable (file and directory synced), because the packs system answers for the decisions it records.
+- Installation record mutations require a successful, validated read. Only a missing file starts empty. A write succeeds after file and directory sync. If a toggle is already visible when sync fails, the live app follows that choice and reports unconfirmed durability. Background writes log their failures.
 - External pack FE code can't reach the renderer's `createFePackRegistry()` instance: the renderer calls `registerPackFE` on its behalf (see the pack runtime doc's FE entry section), and pack frontends read it through the SDK's lookups.
 - Adding a host service means updating `HostServices` and `HostRuntimeServices` in the SDK, `_HOST_SERVICE_NAMES` (SDK `framework/service-consumption.ts`), `createHostRuntime`'s `services` (`services/index.ts`, with the implementation in `services/<kebab-case key>.ts`) and `HOST_SERVICE_KEYS` in `tests/boundaries.spec.ts`. All are type-checked against the SDK types. Helpers that aren't a service don't go in `services/`.

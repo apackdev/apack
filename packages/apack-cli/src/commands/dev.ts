@@ -24,7 +24,7 @@ import type { AppEnv } from '@apackdev/sdk/env';
 import { readApiRuntime } from '@apackdev/host/transport/tool-client';
 import { runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 import { withoutSourceCondition } from '@apackdev/host/build/source-resolution';
-import { installPackFromLocal, readHostCompatibility, recordUserInstall } from '@apackdev/host/packs';
+import { installPackFromLocal, readHostCompatibility } from '@apackdev/host/packs';
 import { removeDevServerMarker, writeDevServerMarker, DEV_SERVER_HOST } from '@apackdev/host/packs/dev-server';
 
 const HELP = `
@@ -82,7 +82,6 @@ export function installToApp(root: string, place: AppPlace = { env: 'development
   const { version: hostVersion, packFormat } = readHostCompatibility(userDataDir);
   return installPackFromLocal(root, packsDir, { hostVersion, packFormat, installedPacksFile,
     settingsOverrides: () => readSettingsOverrides(userDataDir),
-    accept: candidate => { recordUserInstall(installedPacksFile, candidate.id); },
   });
 }
 

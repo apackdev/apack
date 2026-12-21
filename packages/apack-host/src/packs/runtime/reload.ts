@@ -4,7 +4,7 @@ import { createLogger } from '@apackdev/sdk/logger';
 import { resolveAppEnvironment, getAppVersion } from '@apackdev/sdk/env';
 import { packSystemIds, type PackRegistry } from '../registry.ts';
 import { installShippedPacks } from '../installer.ts';
-import { disabledPackIds } from '../installed.ts';
+import { readPackRecord } from '../installed.ts';
 import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { loadSingleExternalPack, clearPackRequireCache, registerExternalPacks } from './loader.ts';
 import { acceptInstalledPack, initializePack, replacePackRuntime, type PackBusTarget } from './lifecycle.ts';
@@ -12,6 +12,12 @@ import { acceptInstalledPack, initializePack, replacePackRuntime, type PackBusTa
 const logger = createLogger('pack-reload');
 
 export type DevPackCommitOutcome = { readonly ok: true } | { readonly ok: false; readonly problem: string };
+
+/** Report both problems after the runtime has caught up with the visible installation. */
+export function devPackCommitOutcome(unconfirmed?: Error, startup?: string): DevPackCommitOutcome {
+  const problem = [unconfirmed?.message, startup].filter(Boolean).join(' ');
+  return problem ? { ok: false, problem } : { ok: true };
+}
 
 export interface PreparedPackReload {
   commit(backendActor: PackBusTarget): DevPackCommitOutcome;
@@ -57,15 +63,19 @@ export async function preparePackReload(
   const shippedDir = process.env.SHIPPED_PACKS_DIR;
   let startInstalled: (() => boolean) | undefined;
   let shippedHadPrevious = false;
+  let enabled: boolean | undefined;
+  let unconfirmed: Error | undefined;
   if (shippedDir) {
     for (const result of await installShippedPacks(shippedDir, packsDir, {
       installedPacksFile: resolveAppEnvironment().installedPacksFile,
       only: packId,
+      onUnconfirmed: error => { unconfirmed = error; },
       beforePlace: manifest => registry.catalog.assertPackSettings(manifest),
       hostVersion: getAppVersion(),
       packFormat: PACK_SNAPSHOT_FORMAT,
       accept: candidate => {
-        if (!disabledPackIds().has(candidate.id)) {
+        enabled = readPackRecord(candidate.id).enabled;
+        if (enabled) {
           shippedHadPrevious = registry.getPackRegistration(candidate.id) !== null;
           startInstalled = acceptInstalledPack(registry, candidate.id, deferredBus);
         }
@@ -78,8 +88,9 @@ export async function preparePackReload(
     }
   }
 
-  const disabled = disabledPackIds().has(packId);
-  if (disabled) {
+  // A shipped refresh has already decided whether to start the candidate during acceptance.
+  enabled ??= readPackRecord(packId).enabled;
+  if (!enabled) {
     return {
       commit(backendActor: PackBusTarget): DevPackCommitOutcome {
         committed = true;
@@ -87,7 +98,7 @@ export async function preparePackReload(
         for (const event of pendingEvents.splice(0)) backendActor.send(event);
         registry.refreshCatalog(packsDir);
         backendActor.send({ type: 'PACK_CHANGED', packId });
-        return { ok: true };
+        return devPackCommitOutcome(unconfirmed);
       },
       abort() {
         if (committed) return;
@@ -104,9 +115,9 @@ export async function preparePackReload(
         activeBus = backendActor;
         for (const event of pendingEvents.splice(0)) backendActor.send(event);
         if (!startInstalled!()) {
-          return { ok: false, problem: `Accepted ${packId}, but ${registry.loadProblem(packId)}` };
+          return devPackCommitOutcome(unconfirmed, `Accepted ${packId}, but ${registry.loadProblem(packId) ?? 'it failed to start'}`);
         }
-        return { ok: true };
+        return devPackCommitOutcome(unconfirmed);
       },
       abort() {
         if (committed) return;

@@ -5,7 +5,7 @@ import type { AppEnvironment } from '@apackdev/sdk/env';
 import { withPackMutation } from '../app/pack-mutation';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { installPack, installPackFromLocal, readHostCompatibility, readInstalledPacks, readAppPackSources, recordUserInstall } from '@apackdev/host/packs';
+import { installPack, installPackFromLocal, readHostCompatibility, readInstalledPacks, readAppPackSources } from '@apackdev/host/packs';
 import { parseStorageProfile, targetDataContext, profileLabel, TARGET_ENV_USAGE } from '../utils';
 
 /** `registry` is a bare pack name, resolvable only through apack.dev; `undefined` is a GitHub slug. */
@@ -90,10 +90,6 @@ export async function installPackSource(
             throw new Error(`"${manifest.id}" is an app default. Use apack pack replace ${manifest.id} <source>.`);
           }
         }
-      },
-      accept: (candidate: Awaited<ReturnType<typeof installPack>>) => {
-        recordUserInstall(installedPacksFile, candidate.id, sourceKind === undefined ? source : undefined);
-        return undefined;
       },
     };
     const result = sourceKind === 'local'

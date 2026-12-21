@@ -48,7 +48,10 @@ describe('apack pack dev', () => {
 
     await installToApp('/pack');
 
-    expect(installPackFromLocal).toHaveBeenCalledWith('/pack', path.join(userDataDir, 'packs'), expect.objectContaining({ hostVersion: '0.9.1', packFormat: 3, installedPacksFile: path.join(userDataDir, 'installed-packs.json'), accept: expect.any(Function) }));
+    expect(installPackFromLocal).toHaveBeenCalledWith('/pack', path.join(userDataDir, 'packs'), {
+      hostVersion: '0.9.1', packFormat: 3, installedPacksFile: path.join(userDataDir, 'installed-packs.json'),
+      settingsOverrides: expect.any(Function),
+    });
   });
 
   it('reads the version at each install, as the dev app may start in between', async () => {

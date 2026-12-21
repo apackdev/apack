@@ -31,8 +31,9 @@ export function runPackCommit<T>(
 }
 
 /**
- * Unregister and revoke a pack only after the bus finishes stopping its actors and subscriptions. Resolves once
- * that has happened, so a caller holding the pack's claim can keep it until the pack is gone.
+ * Resolve when the bus has requested stop, drained earlier messages and run the retirement callback.
+ * The pinned runtime can still be awaiting an asynchronous exit handler then. A caller that wants to reuse
+ * an exclusive resource must wait separately for its owner to confirm release.
  */
 export function teardownPack(
   registry: PackRegistry,

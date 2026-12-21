@@ -8,11 +8,14 @@ import { satisfies } from 'semver';
 import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/env';
 import { PACK_SNAPSHOT_FORMAT, parsePackDependency } from '@apackdev/pack-format';
 import { HOST_PACK_ID, PACK_ID_PATTERN, resolveName } from '@apackdev/sdk/ids';
-import { packRecord, packRecords, recordInstalled, recordUpdateInstalled, setPackEnabled } from '../../../packs/installed.ts';
+import {
+  packRecord, packRecords, readPackRecord, savePackEnabled, updatedPackRow, userInstallRow,
+} from '../../../packs/installed.ts';
 import { reportError } from '@apackdev/sdk/logger';
 import { installPack as runInstall, uninstallPack as runUninstall, restoreShippedPack, updateShippedPack, installPackFromGitHub, resolveInstallSourceKind } from '../../../packs/installer.ts';
 import type { InstalledPackSummary, PackRegistry } from '../../../packs/registry.ts';
 import { PACK_LAYOUT } from '../../../packs/layout.ts';
+import { interruptedReplacementProblem } from '../../../packs/staging.ts';
 import { discoverPackDirectories, installedPacks } from '../../../packs/discovery.ts';
 import { checkForUpdates } from '../../../packs/updater.ts';
 import { teardownPack, prepareActivatePack, acceptInstalledPack, runPackCommit, type PackBusTarget } from '../../../packs/runtime/lifecycle.ts';
@@ -177,6 +180,18 @@ function emitPacksList(registry: PackRegistry, broadcast: HostBroadcast) {
 /** Why an operation on a pack was refused: another holds it, or the app's data is being replaced */
 function operationInProgress(key: string): string {
   return `Another operation on ${key} is in progress (an install, update, removal or app data replacement). Try again once it finishes.`;
+}
+
+/**
+ * A placement can leave the build and row visible without confirming they will survive power loss.
+ * Finish the live change before answering, reporting both persistence and startup problems if needed.
+ */
+function placementStatus() {
+  let warning: string | undefined;
+  return {
+    onUnconfirmed: (error: Error) => { warning = error.message; },
+    problem: (startup?: string) => [warning, startup].filter(Boolean).join(' '),
+  };
 }
 
 class PackBusyError extends Error {
@@ -579,7 +594,10 @@ export function createPacksSystem(registry: PackRegistry) {
           // Yield out of `@apackdev/state`'s initial step transaction so `acceptInstalledPack`
           // runs schema DDL (`admin.declare`) outside any EARS data unit.
           await Promise.resolve();
+          const placement = placementStatus();
           const result = await runInstall(packSlug, sourceKind, undefined, {
+            recordRow: userInstallRow(isGitHub ? packSlug : undefined, 'enable'),
+            onUnconfirmed: placement.onUnconfirmed,
             installedPacksFile: resolveAppEnvironment().installedPacksFile,
             sha256,
             hostVersion: getAppVersion(),
@@ -589,7 +607,7 @@ export function createPacksSystem(registry: PackRegistry) {
               registry.catalog.assertPackSettings(manifest);
               registry.refreshCatalog();
               const catalog = registry.catalog.getSnapshot();
-              if (packRecord(manifest.id).updatesWith === 'app'
+              if (readPackRecord(manifest.id).updatesWith === 'app'
                 || catalog.appPackSources.some(source => source.id === manifest.id)
                 || catalog.appPackSourceProblems.some(problem => problem.id === manifest.id)) {
                 throw new Error(`"${manifest.id}" is an app default. Use Replace to install your own version.`);
@@ -604,10 +622,6 @@ export function createPacksSystem(registry: PackRegistry) {
               startAccepted = acceptInstalledPack(registry, candidate.id, deferredBus);
             },
           });
-          if (!recordInstalled(result.id, isGitHub ? packSlug : undefined)) {
-            await teardownPack(registry, result.id, busTarget(tell));
-            throw new Error(`${result.name} was installed, but its install source and enablement could not be saved`);
-          }
           const committed = await commitInStep<{ problem?: string }>(
             (settle) => raise({
               type: 'COMMIT_INSTALL',
@@ -619,9 +633,8 @@ export function createPacksSystem(registry: PackRegistry) {
               settle,
             }),
           );
-          if (committed.problem) {
-            throw refuse('refused', `${result.name} was installed but ${committed.problem}`);
-          }
+          const problem = placement.problem(committed.problem ? `${result.name} was installed but ${committed.problem}` : undefined);
+          if (problem) throw refuse('refused', problem);
           return { packSlug, packId: result.id, packName: result.name, version: result.version };
         } catch (err) {
           if (err instanceof PackBusyError) {
@@ -651,7 +664,10 @@ export function createPacksSystem(registry: PackRegistry) {
           // Yield out of `@apackdev/state`'s initial step transaction so `acceptInstalledPack`
           // runs schema DDL (`admin.declare`) outside any EARS data unit.
           await Promise.resolve();
+          const placement = placementStatus();
           const result = await runInstall(packSlug, sourceKind, undefined, {
+            recordRow: userInstallRow(isGitHub ? packSlug : undefined, 'enable'),
+            onUnconfirmed: placement.onUnconfirmed,
             installedPacksFile: resolveAppEnvironment().installedPacksFile,
             sha256,
             hostVersion: getAppVersion(),
@@ -670,10 +686,6 @@ export function createPacksSystem(registry: PackRegistry) {
               startAccepted = acceptInstalledPack(registry, candidate.id, deferredBus);
             },
           });
-          if (!recordInstalled(result.id, isGitHub ? packSlug : undefined)) {
-            await teardownPack(registry, result.id, busTarget(tell));
-            throw new Error(`${result.name} was installed, but its install source and enablement could not be saved`);
-          }
           const committed = await commitInStep<{ problem?: string }>(
             (settle) => raise({
               type: 'COMMIT_INSTALL',
@@ -685,9 +697,8 @@ export function createPacksSystem(registry: PackRegistry) {
               settle,
             }),
           );
-          if (committed.problem) {
-            throw refuse('refused', `${result.name} was installed but ${committed.problem}`);
-          }
+          const problem = placement.problem(committed.problem ? `${result.name} was installed but ${committed.problem}` : undefined);
+          if (problem) throw refuse('refused', problem);
           return { packSlug, packId: result.id, packName: result.name, version: result.version };
         } catch (err) {
           if (err instanceof PackBusyError) {
@@ -726,7 +737,9 @@ export function createPacksSystem(registry: PackRegistry) {
           const { packsDir, installedPacksFile } = resolveAppEnvironment();
           // Yield out of `@apackdev/state`'s initial step transaction before `acceptInstalledPack` runs schema DDL.
           await Promise.resolve();
+          const placement = placementStatus();
           const result = await restoreShippedPack(packId, source.dir, packsDir, {
+            onUnconfirmed: placement.onUnconfirmed,
             installedPacksFile,
             expectedSourceRevision: sourceRevision,
             hostVersion: getAppVersion(),
@@ -747,9 +760,8 @@ export function createPacksSystem(registry: PackRegistry) {
               settle,
             }),
           );
-          if (committed.problem) {
-            throw refuse('refused', `${result.name} was restored but ${committed.problem}`);
-          }
+          const problem = placement.problem(committed.problem ? `${result.name} was restored but ${committed.problem}` : undefined);
+          if (problem) throw refuse('refused', problem);
           return { packId, packName: result.name, version: result.version };
         } catch (err) {
           if (isRefusal(err) || err instanceof Cancelled) throw err;
@@ -772,9 +784,15 @@ export function createPacksSystem(registry: PackRegistry) {
         console.log(`[packs] Uninstall requested: ${packId}`);
         try {
           const cacheDir = fs.realpathSync(path.join(resolveAppEnvironment().packsDir, packId));
-          await runUninstall(packId, undefined, { installedPacksFile: resolveAppEnvironment().installedPacksFile });
+          const placement = placementStatus();
+          await runUninstall(packId, undefined, {
+            installedPacksFile: resolveAppEnvironment().installedPacksFile,
+            onUnconfirmed: placement.onUnconfirmed,
+          });
           await teardownPack(registry, packId, busTarget(tell));
           await commitInStep<void>((settle) => raise({ type: 'COMMIT_UNINSTALL', packId, cacheDir, settle }));
+          const problem = placement.problem();
+          if (problem) throw refuse('refused', problem);
           return { packId };
         } catch (err) {
           if (isRefusal(err) || err instanceof Cancelled) throw err;
@@ -806,14 +824,16 @@ export function createPacksSystem(registry: PackRegistry) {
           const { packsDir, installedPacksFile } = resolveAppEnvironment();
           // Yield out of `@apackdev/state`'s initial step transaction before `acceptInstalledPack` runs schema DDL.
           await Promise.resolve();
+          const placement = placementStatus();
           const result = await updateShippedPack(packId, source.dir, packsDir, {
+            onUnconfirmed: placement.onUnconfirmed,
             installedPacksFile,
             expectedSourceRevision: sourceRevision,
             hostVersion: getAppVersion(),
             packFormat: PACK_SNAPSHOT_FORMAT,
             beforePlace: manifest => registry.catalog.assertPackSettings(manifest),
             accept: candidate => {
-              enabled = packRecord(packId).enabled;
+              enabled = readPackRecord(packId).enabled;
               if (enabled) startAccepted = acceptInstalledPack(registry, candidate.id, deferredBus);
             },
           });
@@ -833,9 +853,8 @@ export function createPacksSystem(registry: PackRegistry) {
               settle,
             }),
           );
-          if (committed.problem) {
-            throw refuse('refused', `${result.name} was updated but ${committed.problem}`);
-          }
+          const problem = placement.problem(committed.problem ? `${result.name} was updated but ${committed.problem}` : undefined);
+          if (problem) throw refuse('refused', problem);
           return { packId, version: result.version };
         } catch (err) {
           if (isRefusal(err) || err instanceof Cancelled) throw err;
@@ -845,7 +864,9 @@ export function createPacksSystem(registry: PackRegistry) {
       },
 
       UPDATE_PACK: async ({ packId }, { raise, tell, refuse }) => {
-        const entry = packRecord(packId);
+        let entry;
+        try { entry = readPackRecord(packId); }
+        catch (error) { throw refuse('refused', errorMessage(error)); }
         if (entry.updatesWith === 'app' || !entry.installedFrom) {
           throw refuse(
             'refused',
@@ -867,7 +888,16 @@ export function createPacksSystem(registry: PackRegistry) {
         let startAccepted: (() => boolean) | undefined;
         try {
           await Promise.resolve();
+          const placement = placementStatus();
           const result = await installPackFromGitHub(target, undefined, {
+            installedPacksFile: resolveAppEnvironment().installedPacksFile,
+            recordRow: previous => {
+              if (previous.updatesWith === 'app' || previous.installedFrom !== entry.installedFrom || previous.enabled !== entry.enabled) {
+                throw new Error(`The installation of ${packId} changed during the download. Check for updates again.`);
+              }
+              return updatedPackRow(previous);
+            },
+            onUnconfirmed: placement.onUnconfirmed,
             hostVersion: getAppVersion(),
             packFormat: PACK_SNAPSHOT_FORMAT,
             beforePlace: manifest => {
@@ -878,11 +908,6 @@ export function createPacksSystem(registry: PackRegistry) {
               if (entry.enabled) startAccepted = acceptInstalledPack(registry, candidate.id, deferredBus);
             },
           });
-          if (!recordUpdateInstalled(packId)) {
-            if (entry.enabled) await teardownPack(registry, packId, busTarget(tell));
-            else registry.refreshCatalog();
-            throw new Error(`Updated ${packId}, but its update record could not be saved`);
-          }
           const committed = await commitInStep<{ problem?: string }>(
             (settle) => raise({
               type: 'COMMIT_UPDATE',
@@ -899,9 +924,8 @@ export function createPacksSystem(registry: PackRegistry) {
               settle,
             }),
           );
-          if (committed.problem) {
-            throw refuse('refused', `Updated to ${result.version} but ${committed.problem}`);
-          }
+          const problem = placement.problem(committed.problem ? `Updated to ${result.version} but ${committed.problem}` : undefined);
+          if (problem) throw refuse('refused', problem);
           return { packId, version: result.version };
         } catch (err) {
           if (isRefusal(err) || err instanceof Cancelled) throw err;
@@ -940,7 +964,16 @@ export function createPacksSystem(registry: PackRegistry) {
           reportError({ source: 'packs', operation: 'setPackEnabled', severity: 'error', error: new Error(message) });
           throw refuse('refused', message);
         }
-        const entry = packRecord(packId);
+        let entry;
+        try {
+          const interrupted = interruptedReplacementProblem(path.join(resolveAppEnvironment().packsDir, packId));
+          if (interrupted) throw new Error(interrupted);
+          entry = readPackRecord(packId);
+        } catch (error) {
+          const message = errorMessage(error);
+          reportError({ source: 'packs', operation: 'setPackEnabled', severity: 'error', error: new Error(message) });
+          throw refuse('refused', message);
+        }
         const newEnabled = !entry.enabled;
 
         try {
@@ -955,12 +988,22 @@ export function createPacksSystem(registry: PackRegistry) {
           throw refuse('refused', message);
         }
 
-        if (!setPackEnabled(packId, newEnabled)) {
-          const message = `Couldn't save that ${packId} is ${newEnabled ? 'enabled' : 'disabled'}; the current state is unchanged.`;
+        const saved = savePackEnabled(packId, newEnabled);
+        if (saved === 'failed') {
+          const message = `Couldn't save that ${packId} is ${newEnabled ? 'enabled' : 'disabled'}. The current state is unchanged.`;
           reportError({ source: 'packs', operation: 'setPackEnabled', severity: 'error', error: new Error(message) });
           await commitInStep<void>((settle) => raise({ type: 'EMIT_ENABLED', packId, enabled: entry.enabled, settle }));
           throw refuse('refused', message);
         }
+
+        const answer = () => {
+          if (saved === 'NOT_DURABLE') {
+            const message = `${packId} is now ${newEnabled ? 'enabled' : 'disabled'}, but this choice may not survive a power loss.`;
+            reportError({ source: 'packs', operation: 'setPackEnabled', severity: 'error', error: new Error(message) });
+            throw refuse('refused', message);
+          }
+          return { packId, enabled: newEnabled };
+        };
 
         if (!newEnabled) {
           const hadSystems = registry.getRegisteredPackSystemIds(packId).length > 0;
@@ -968,7 +1011,7 @@ export function createPacksSystem(registry: PackRegistry) {
             await Promise.resolve();
             await teardownPack(registry, packId, busTarget(tell));
             await commitInStep<void>((settle) => raise({ type: 'COMMIT_DISABLE', packId, emitEnabled: true, settle }));
-            return { packId, enabled: false };
+            return answer();
           }
           let resolveTeardown!: () => void;
           const teardownGate = new Promise<void>((resolve) => { resolveTeardown = resolve; });
@@ -977,7 +1020,7 @@ export function createPacksSystem(registry: PackRegistry) {
             await commitInStep<void>((settle) => raise({ type: 'EMIT_ENABLED', packId, enabled: false, settle }));
             await teardownPack(registry, packId, busTarget(tell));
             await commitInStep<void>((settle) => raise({ type: 'COMMIT_DISABLE', packId, emitEnabled: false, settle }));
-            return { packId, enabled: false };
+            return answer();
           } finally {
             teardowns.delete(packId);
             claims.dispose();
@@ -1000,7 +1043,7 @@ export function createPacksSystem(registry: PackRegistry) {
           prepared?.abort();
           throw err;
         }
-        return { packId, enabled: true };
+        return answer();
       },
 
       DEV_RELOAD: async (args, { raise, refuse }) => {
