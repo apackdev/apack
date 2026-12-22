@@ -161,11 +161,11 @@ it('does not broadcast terminal api:error from handleProcessError while automati
   };
 
   api.handleProcessError(new Error('transient v8 failure'));
-  expect(vi.mocked(broadcastEvent).mock.calls.filter(([ev]) => ev === API_EVENTS.ERROR)).toEqual([]);
+  expect(vi.mocked(broadcastEvent).mock.calls.filter(([event]) => event.type === API_EVENTS.ERROR)).toEqual([]);
 
   api.restartAttempts = API_CONFIG.MAX_RESTART_ATTEMPTS;
   api.handleProcessError(new Error('final v8 failure'));
-  expect(vi.mocked(broadcastEvent).mock.calls.filter(([ev]) => ev === API_EVENTS.ERROR)).toEqual([
-    [API_EVENTS.ERROR, { error: 'final v8 failure' }],
+  expect(vi.mocked(broadcastEvent).mock.calls.filter(([event]) => event.type === API_EVENTS.ERROR)).toEqual([
+    [{ type: API_EVENTS.ERROR, error: 'final v8 failure' }],
   ]);
 });

@@ -1,6 +1,6 @@
 import {ipcRenderer, contextBridge, webFrame, webUtils} from 'electron';
 import {connect} from 'node:net';
-import type {_HostBridge, SpeechEvent, TerminalViewStream} from '@apackdev/sdk/fe';
+import type {_ApiStatusEvent, _HostBridge, SpeechEvent, TerminalViewStream} from '@apackdev/sdk/fe';
 import {createBackendPortBridge, type BackendPortIpc} from './backend-port.ts';
 
 function getStartupId(): string | undefined {
@@ -94,18 +94,11 @@ const apiStatus = {
   relaunch: () => ipcRenderer.invoke('app:relaunch'),
   reload: () => ipcRenderer.invoke('app:reload'),
   openLogFile: () => ipcRenderer.invoke('api:open-log-file'),
-  onEvent: (callback: (event: { type: string; error?: string; attempt?: number; maxAttempts?: number; reloaded?: boolean }) => void) => {
-    const channels = ['api:stopped', 'api:error', 'api:restarting', 'api:started', 'api:fatal'];
-    const handlers = channels.map(channel => {
-      const handler = (_: Electron.IpcRendererEvent, data?: any) => {
-        callback({ type: channel, ...data });
-      };
-      ipcRenderer.on(channel, handler);
-      return { channel, handler };
-    });
-    return () => {
-      handlers.forEach(({ channel, handler }) => ipcRenderer.removeListener(channel, handler));
-    };
+  onEvent: (callback: (event: _ApiStatusEvent) => void) => {
+    const channels = ['api:stopped', 'api:error', 'api:restarting', 'api:started', 'api:fatal'] satisfies _ApiStatusEvent['type'][];
+    const handler = (_: Electron.IpcRendererEvent, event: _ApiStatusEvent) => callback(event);
+    for (const channel of channels) ipcRenderer.on(channel, handler);
+    return () => { for (const channel of channels) ipcRenderer.removeListener(channel, handler); };
   },
 } satisfies _HostBridge['apiStatus'];
 

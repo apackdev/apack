@@ -7,6 +7,7 @@
 // undone. Everything else about this module is a list of channels, which `CLAUDE.md` tables and a spec
 // could only restate.
 import { describe, expect, it, vi } from 'vitest';
+import type { _ApiStatusEvent } from '@apackdev/sdk/fe';
 import type { contextBridge as Bridge, ipcRenderer as Renderer } from '../tests/electron-stub';
 
 /**
@@ -75,6 +76,25 @@ describe('every subscription', () => {
     }
 
     expect(listening()).toBe(0);
+  });
+});
+
+describe('an API status event', () => {
+  /** Main sends the whole event on the channel its `type` names, and the window's callback is handed that event */
+  it.each([
+    { type: 'api:started', startupId: 's1', reloaded: true },
+    { type: 'api:stopped', error: { message: 'exited', stack: 'at api' }, restarting: true },
+    { type: 'api:restarting', attempt: 1, maxAttempts: 3, startupId: 's1' },
+    { type: 'api:error', error: 'no server file' },
+    { type: 'api:fatal', message: 'database unreadable', stack: 'at boot', source: 'setupBackend' },
+  ] satisfies _ApiStatusEvent[])('reaches the window as main sent it: $type', async (event) => {
+    const { api, renderer } = await load();
+    const heard: _ApiStatusEvent[] = [];
+    api.apiStatus.onEvent((each: _ApiStatusEvent) => heard.push(each));
+
+    for (const listener of renderer.listeners.get(event.type) ?? []) listener({}, event);
+
+    expect(heard).toEqual([event]);
   });
 });
 

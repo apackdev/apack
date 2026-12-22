@@ -19,6 +19,41 @@ import { Ref } from 'vue';
 // @public
 export const ALL_COLORS: readonly ["blue", "orange", "purple", "green", "red", "teal", "yellow", "pink", "gray"];
 
+// @internal
+export type _ApiStatusEvent =
+/** Up and answering. `reloaded` marks one whose predecessor was replaced on purpose: a development rebuild, not a crash */
+    {
+    type: 'api:started';
+    startupId: string;
+    reloaded?: boolean;
+}
+/** Exited, with why; `restarting` says whether main starts it again */
+| {
+    type: 'api:stopped';
+    error: {
+        message: string;
+        stack?: string;
+    };
+    restarting: boolean;
+} | {
+    type: 'api:restarting';
+    attempt: number;
+    maxAttempts: number;
+    startupId: string;
+}
+/** Not started again: it can't be, or its restarts are used up */
+| {
+    type: 'api:error';
+    error: string;
+}
+/** A fatal error the process wrote before it exited; `source` is the part of it that caught the error */
+| {
+    type: 'api:fatal';
+    message: string;
+    stack?: string;
+    source?: string;
+};
+
 // @public (undocumented)
 export type ArtifactFrontendBinding = ViewerFrontendBinding<ArtifactDeclaration, ArtifactDefinition>;
 
@@ -297,13 +332,7 @@ export interface _HostBridge {
         relaunch: () => Promise<void>;
         openLogFile: () => Promise<void>;
         reload: () => Promise<void>;
-        onEvent: (callback: (event: {
-            type: string;
-            error?: string;
-            attempt?: number;
-            maxAttempts?: number;
-            reloaded?: boolean;
-        }) => void) => () => void;
+        onEvent: (callback: (event: _ApiStatusEvent) => void) => () => void;
     };
     backendPort: {
         connect: (onPort: (transport: _BackendPortTransport, info: {

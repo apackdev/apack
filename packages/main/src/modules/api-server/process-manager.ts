@@ -1,5 +1,6 @@
 import type { EventEmitter } from 'node:events';
 import { BrowserWindow, app, type MessagePortMain } from 'electron';
+import type { _ApiStatusEvent } from '@apackdev/sdk/fe';
 import { API_EVENTS } from './config.ts';
 import { logInfo, logError, logWarn } from './logger.ts';
 
@@ -82,7 +83,7 @@ export class ProcessManager {
       if (parsed.__fatal) {
         const entry = { message: parsed.message, stack: parsed.stack, source: parsed.source };
         this.fatalErrors.push(entry);
-        broadcastEvent('api:fatal', entry);
+        broadcastEvent({ type: API_EVENTS.FATAL, ...entry });
       }
     } catch { /* not valid JSON, ignore */ }
   }
@@ -123,8 +124,9 @@ export class ProcessManager {
           logInfo(`[API Server]: ${message.trim()}`);
 
           // Broadcast stdout to renderer in dev mode
-          broadcastEvent(API_EVENTS.LOG, {
-            type: 'stdout',
+          broadcastEvent({
+            type: API_EVENTS.LOG,
+            stream: 'stdout',
             message,
             timestamp: new Date().toISOString()
           });
@@ -158,8 +160,9 @@ export class ProcessManager {
 
         // Broadcast stderr to renderer in dev mode
         if (isDev) {
-          broadcastEvent(API_EVENTS.LOG, { 
-            type: 'stderr', 
+          broadcastEvent({
+            type: API_EVENTS.LOG,
+            stream: 'stderr',
             message,
             timestamp: new Date().toISOString()
           });
@@ -314,9 +317,15 @@ export class ProcessManager {
   }
 }
 
-// Event broadcaster utility
-export function broadcastEvent(event: string, data?: any): void {
+/** What main tells every window about the API: what preload hands on, and two events it does not */
+export type ApiBroadcast =
+  | _ApiStatusEvent
+  | { type: 'api:starting' }
+  | { type: 'api:log'; stream: 'stdout' | 'stderr'; message: string; timestamp: string };
+
+/** Sends an event to every window, on the channel its `type` names */
+export function broadcastEvent(event: ApiBroadcast): void {
   BrowserWindow.getAllWindows().forEach(window => {
-    window.webContents.send(event, data);
+    window.webContents.send(event.type, event);
   });
 }

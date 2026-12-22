@@ -20,6 +20,7 @@ export const API_EVENTS = {
   STOPPED: 'api:stopped',
   ERROR: 'api:error',
   RESTARTING: 'api:restarting',
+  FATAL: 'api:fatal',
   LOG: 'api:log',
 } as const;
 
