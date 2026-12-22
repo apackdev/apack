@@ -120,7 +120,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { X, ExternalLink } from 'lucide-vue-next';
-import type { RunNode } from '@apackdev/sdk/steps';
+import type { RunNode, StepRuntimeError } from '@apackdev/sdk/steps';
 import type { EARS } from '@apackdev/sdk';
 type EntityId = EARS.EntityId;
 import DataRenderer from '@apackdev/ui/components/DataRenderer';
@@ -183,9 +183,13 @@ const inputParams = computed(() => {
 
 const outputResult = computed(() => props.node?.result);
 
-const runtimeError = computed(() => {
-  const result = outputResult.value as any;
-  return result?.error && typeof result.error === 'object' ? result.error : undefined;
+// A step that reported its error left where it came from too; one that threw left the message alone. A step that ended
+// well may answer with an `error` of its own, which is its result
+const runtimeError = computed((): Partial<Pick<StepRuntimeError, 'message' | 'source' | 'phase'>> | undefined => {
+  const result = outputResult.value;
+  if (typeof result !== 'object' || result === null || !('error' in result) || !result.error) return undefined;
+  if (typeof result.error === 'object') return result.error;
+  return props.node?.status === 'failed' ? { message: String(result.error) } : undefined;
 });
 
 const hasInputParams = computed(() => Object.keys(inputParams.value).length > 0);
