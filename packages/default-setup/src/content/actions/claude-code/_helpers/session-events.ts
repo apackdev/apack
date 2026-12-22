@@ -1,11 +1,13 @@
 /** What the CLI says of the session a turn runs in, kept on the thread so the next turn can go on with it */
 
+import { startOfTurn } from '../../_helpers/turn-changes.ts';
 import type { TurnContext } from './turn-types.ts';
 import { persistClaudeState } from './thread-context.ts';
 
 export type SessionEvents = ReturnType<typeof createSessionEvents>;
 
-export function createSessionEvents({ services, threadId, userMessageId, useWorktree }: TurnContext) {
+export function createSessionEvents(turn: TurnContext) {
+  const { services, threadId, userMessageId, useWorktree } = turn;
   const log = services.logger;
   let reached = false;
   let promptKept = false;
@@ -14,8 +16,16 @@ export function createSessionEvents({ services, threadId, userMessageId, useWork
     /** Whether the CLI said it has the session, so that a process that dies later leaves one to resume */
     get reached() { return reached; },
 
-    /** The first `system/init` line, which carries the session's id, model and folder */
-    started(line: any) {
+    /**
+     * The first `system/init` line, which carries the session's id, model and folder. The CLI makes a session's worktree
+     * as it starts, so this is the first the folder of a turn in a new one is known. It is copied here: the line comes
+     * before the model is asked anything, so before the turn changes a file.
+     */
+    async started(line: { session_id?: string; model?: string; cwd?: string }): Promise<void> {
+      if (useWorktree && line.cwd && line.cwd !== turn.sessionCwd) {
+        turn.sessionCwd = line.cwd;
+        turn.turnStart = await startOfTurn(services, line.cwd);
+      }
       if (line.session_id) {
         reached = true;
         log.debug('[stream] persisting sessionId from system/init', { threadId, sessionId: line.session_id, cwd: line.cwd || 'NONE' });

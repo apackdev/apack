@@ -186,7 +186,7 @@ async function readLine(line: any, { message, tools, session, requests }: TurnRe
 
   switch (line.type) {
     case 'system':
-      if (line.subtype === 'init') session.started(line);
+      if (line.subtype === 'init') await session.started(line);
       return;
     case 'stream_event':
       readStreamedText(message, line.event);

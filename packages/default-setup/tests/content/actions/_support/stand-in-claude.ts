@@ -75,10 +75,11 @@ function playTurn(options: Record<string, any>): PlayedTurn {
 /**
  * Stands `claude` in for the current test. `turns` is each chat turn's process in order; `held` makes the next ones
  * wait to start, as a slow launch does, until `launch()`. With `run`, a turn is whatever that starts instead, and
- * `context` is what the CLI says of its context window after one.
+ * `context` is what the CLI says of its context window after one, asked with `contextReads`.
  */
 export function standInClaude({ run, context = '' }: { run?: (options: any) => Promise<QueryHandle>; context?: string } = {}) {
   const turns: PlayedTurn[] = [];
+  const contextReads: Record<string, any>[] = [];
   const brainEvents: { eventType: string; payload: Record<string, any> }[] = [];
   let gate: Promise<void> | undefined;
   let open = () => {};
@@ -92,6 +93,7 @@ export function standInClaude({ run, context = '' }: { run?: (options: any) => P
         const turn = playTurn(options);
         // The reading of the context window after a turn, which is no turn of the thread's
         if (options.prompt === '/context') {
+          contextReads.push(options);
           turn.finish(context);
           return turn.handle;
         }
@@ -116,6 +118,7 @@ export function standInClaude({ run, context = '' }: { run?: (options: any) => P
 
   return {
     turns,
+    contextReads,
     brainEvents,
     completed: () => brainEvents.filter(event => event.eventType === 'cc.stream.completed').map(event => event.payload),
     hold() { gate = new Promise<void>((resolve) => { open = resolve; }); },

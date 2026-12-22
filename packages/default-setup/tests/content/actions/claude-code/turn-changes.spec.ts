@@ -6,8 +6,8 @@ import { action as denyTool } from '../../../../src/content/actions/claude-code/
 import { action as pauseTurn } from '../../../../src/content/actions/claude-code/pause-turn.ts';
 import { action as turnCompleted } from '../../../../src/content/actions/claude-code/turn-completed.ts';
 import { action as takeBackTurn } from '../../../../src/content/actions/git/take-back-turn.ts';
-import { claudeState, claudeThread, messageOf, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
-import { diffsOf, linesOf, repositoryFolder } from '../_support/repository-folder.ts';
+import { claudeState, claudeThread, messageOf, sendToClaude, standInClaude, type PlayedTurn } from '../_support/stand-in-claude.ts';
+import { diffsOf, folderAt, linesOf, repositoryFolder } from '../_support/repository-folder.ts';
 
 type Claude = ReturnType<typeof standInClaude>;
 
@@ -220,5 +220,45 @@ describe('a turn whose process dies', () => {
     expect(linesOf(content)).toEqual({ 'a.txt': ['-committed', "+the turn's"] });
     expect(await takeBackTurn({ artifactId: id }, services)).toEqual({ success: true });
     expect(folder.read('a.txt')).toBe('committed\n');
+  });
+});
+
+describe('a turn in a worktree of its own', () => {
+  const init = (cwd: string) => ({ type: 'system', subtype: 'init', session_id: 'session-1', model: 'a-model', cwd });
+
+  /** What the CLI does with a turn: says where it runs, then asks before it writes */
+  async function writesIn(turn: PlayedTurn, cwd: string, write: () => void) {
+    turn.say(init(cwd));
+    turn.say(asks('Write'));
+    await vi.waitFor(() => expect(turn.responses).toHaveLength(1));
+    write();
+    turn.finish();
+  }
+
+  it('leaves what it changed there, from the first turn on', async () => {
+    const claude = standInClaude();
+    const main = await repositoryFolder();
+    main.write('b.txt', 'mine, in the checkout\n');
+    const worktree = folderAt(`${main.directory}-worktree`);
+    const threadId = claudeThread(main.directory, { useWorktree: true });
+
+    await sendToClaude(threadId, 'do it');
+    expect(claude.turns[0]!.options).toMatchObject({ cwd: main.directory, worktree: true });
+    // The CLI makes the worktree as it starts
+    await main.git('worktree', 'add', '--quiet', '-b', 'its-own', worktree.directory);
+    await writesIn(claude.turns[0]!, worktree.directory, () => worktree.write('a.txt', "the turn's\n"));
+    await seenTo(claude);
+
+    const { id, content } = onlyDiffOf(threadId);
+    expect(content.turn).toMatchObject({ directory: worktree.directory, changes: [{ path: 'a.txt', change: 'modified' }] });
+    expect(linesOf(content)).toEqual({ 'a.txt': ['-committed', "+the turn's"] });
+    expect(claude.contextReads, 'the session is looked for where it is').toMatchObject([{ cwd: worktree.directory }]);
+    expect(await takeBackTurn({ artifactId: id }, services)).toEqual({ success: true });
+    expect([worktree.read('a.txt'), main.read('b.txt')]).toEqual(['committed\n', 'mine, in the checkout\n']);
+
+    await sendToClaude(threadId, 'and this');
+    await writesIn(claude.turns[1]!, worktree.directory, () => worktree.write('made.txt', 'made\n'));
+    await vi.waitFor(() => expect(claude.completed()).toHaveLength(2));
+    expect(claude.completed()[1]!.turn).toMatchObject({ directory: worktree.directory, changes: [{ path: 'made.txt', change: 'added' }] });
   });
 });
