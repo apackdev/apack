@@ -1,9 +1,8 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
+import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { releaseUrl } from '../../../scripts/lib/external-packages.mjs';
 import {
   STORAGE_CASES, STORAGE_WORK_VERSION, STORAGE_INSTRUMENT, byteTable, readBudgets, storageDifferences, storageWork,
@@ -127,7 +126,7 @@ it('rejects invalid CLI inputs before running Vitest or creating the output', as
   const out = path.join(dir, 'after.json');
   const run = (file: string) => measureStorage(['--against', file, '--out', out]);
   const cli = path.resolve(import.meta.dirname, '../../../scripts/measure-storage.ts');
-  await expect(promisify(execFile)(process.execPath, [cli, '--against=', '--out', out]))
+  await expect(execFileWhileWorking(process.execPath, [cli, '--against=', '--out', out]))
     .rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('--against requires a path') });
   await expect(measureStorage(['--out', '  '])).rejects.toThrow('--out requires a path');
   const report = fixture();
