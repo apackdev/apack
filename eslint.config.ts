@@ -1,9 +1,6 @@
-// The rules oxlint can't check, over every workspace: a Vue template's (oxlint reads only the script), and the count of
-// `any` each file is held to. oxlint has the rest (`npm run lint:check` runs both), and eslint leaves to it what both know.
-//
-// **`any` is held rather than allowed.** `eslint-suppressions.json` records how many each file still has; one more in any
-// file fails, and so does one fewer until `npm run lint:update` takes the lower count. A file with no entry
-// has none. The update can't raise a count.
+// The rules oxlint can't check, over every workspace: a Vue template's (oxlint reads only the script), and that no source
+// says `any`, where `unknown` or the value's own type goes. oxlint has the rest (`npm run lint:check` runs both), and eslint
+// leaves to it what both know.
 import { globalIgnores } from 'eslint/config';
 import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript';
 import pluginVue from 'eslint-plugin-vue';

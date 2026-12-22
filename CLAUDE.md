@@ -493,9 +493,8 @@ npm run deps:local -- <repo> [path]  # ...from a local, built checkout instead (
 npm run check:specifiers         # Every import rule over the repo; paths for per-file rules; --rule, --list
 npm run specifiers:fix           # Rewrite the specifiers the rules can repair; --dry prints
 npm run lint:check               # oxlint (correctness rules only), then eslint for what oxlint can't read: Vue templates
-                                 # (keyboard and screen reader use included) and how many `any` each file has
+                                 # (keyboard and screen reader use included) and that no source says `any`
 npm run lint:fix                 # Rewrite what it can
-npm run lint:update              # Record a lower `any` count in eslint-suppressions.json; it can't record a higher one
 
 npm run packages:build           # Build the published packages' dist and bundles
 npm run packages:check           # publint + attw over a tarball packed from each published tree

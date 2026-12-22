@@ -193,7 +193,7 @@ describe('the chain reads every source file', () => {
     const covered = coveredBy([step]);
     const missing = [...linted].filter((file) => !covered.has(file)).sort();
     expect(missing, 'lint:check walks these and declares none of them, so it caches over their changes').toEqual([]);
-    for (const config of ['eslint.config.ts', 'eslint-suppressions.json', '.oxlintrc.type-aware.json']) expect(covered, config).toContain(config);
+    for (const config of ['eslint.config.ts', '.oxlintrc.type-aware.json']) expect(covered, config).toContain(config);
   });
 
   // None of these is code by its extension, so the coverage case above says nothing of one left out: the step that

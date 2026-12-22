@@ -61,7 +61,6 @@
     "lint:type-aware": "oxlint --type-aware -c .oxlintrc.type-aware.json packages/main/src/modules/api-server/port-broker.ts packages/main/src/modules/api-server/process-manager.ts packages/preload/src/backend-port.ts packages/server/src/boot packages/apack-host/src/database packages/main/tests/port-broker.spec.ts packages/preload/tests/backend-port.spec.ts packages/server/tests/boot/lifecycle.spec.ts",
     "lint:check": "oxlint . -D correctness --ignore-path .gitignore --ignore-pattern 'docs/**' --ignore-pattern 'packages/apack-cli/templates/**' && eslint . && npm run lint:type-aware",
     "lint:fix": "oxlint . -D correctness --ignore-path .gitignore --ignore-pattern 'docs/**' --ignore-pattern 'packages/apack-cli/templates/**' --fix && eslint . --fix",
-    "lint:update": "eslint . --prune-suppressions",
     "check:specifiers": "node scripts/check-import-specifiers.ts",
     "specifiers:fix": "node scripts/fix-specifiers.ts",
     "check:tiers": "node scripts/check-test-tiers.ts",
