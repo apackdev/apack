@@ -6,7 +6,7 @@
 props {
   actions?: EditorAction[] | undefined;
   diffModified?: string | undefined;
-  diffOptions?: Record<string, any> | undefined;
+  diffOptions?: editor.IDiffEditorOptions | undefined;
   diffOriginal?: string | undefined;
   dslParams?: Record<string, { type: string; }> | undefined;
   dslType?: "action" | "database" | "prompt" | undefined;

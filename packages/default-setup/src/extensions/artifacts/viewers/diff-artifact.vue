@@ -104,7 +104,7 @@ import { useState } from '#generated/state-fe.ts'
 import { FilePlus2, FileMinus2, FilePenLine, ArrowRightLeft } from 'lucide-vue-next'
 import type { ArtifactItem } from '@apackdev/sdk/artifacts'
 import type { DiffArtifactContent } from '#features/threads/be/types.ts'
-import UnifiedMonacoEditor from '@apackdev/ui/components/UnifiedMonacoEditor'
+import UnifiedMonacoEditor, { type UnifiedMonacoEditorProps } from '@apackdev/ui/components/UnifiedMonacoEditor'
 import { getLanguageFromPath } from '@apackdev/ui/components/monaco-config'
 
 type DiffFile = DiffArtifactContent['files'][number]
@@ -189,7 +189,7 @@ const versions = computed(() =>
   selectedFile.value ? patchToVersions(selectedFile.value.patch) : { original: '', modified: '' }
 )
 
-const diffEditorOptions = {
+const diffEditorOptions: UnifiedMonacoEditorProps['diffOptions'] = {
   // Diff-specific
   renderSideBySide: false,
   renderMarginRevertIcon: false,

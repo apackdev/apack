@@ -87,7 +87,8 @@ export interface UnifiedMonacoEditorProps {
   // Diff mode props
   diffOriginal?: string
   diffModified?: string
-  diffOptions?: Record<string, any>
+  /** For the diff and for both editors it is drawn in */
+  diffOptions?: editor.IDiffEditorOptions
   
   // Dynamic DSL params for autocomplete
   dslParams?: Record<string, { type: string }>

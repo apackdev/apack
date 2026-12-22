@@ -20,8 +20,7 @@ export interface UnifiedMonacoEditorProps {
     actions?: EditorAction[];
     // (undocumented)
     diffModified?: string;
-    // (undocumented)
-    diffOptions?: Record<string, any>;
+    diffOptions?: editor.IDiffEditorOptions;
     // (undocumented)
     diffOriginal?: string;
     // (undocumented)

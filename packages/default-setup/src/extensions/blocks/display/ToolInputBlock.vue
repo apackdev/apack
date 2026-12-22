@@ -62,7 +62,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { FileCode } from 'lucide-vue-next'
-import UnifiedMonacoEditor from '@apackdev/ui/components/UnifiedMonacoEditor'
+import UnifiedMonacoEditor, { type UnifiedMonacoEditorProps } from '@apackdev/ui/components/UnifiedMonacoEditor'
 
 const props = withDefaults(defineProps<{
   toolName: string
@@ -109,7 +109,7 @@ const fileName = computed(() => {
   return filePath.value.split('/').pop() || filePath.value
 })
 
-const diffOptions = {
+const diffOptions: UnifiedMonacoEditorProps['diffOptions'] = {
   // Diff-specific
   renderSideBySide: false,
   renderMarginRevertIcon: false,
