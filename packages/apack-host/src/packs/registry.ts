@@ -1,81 +1,52 @@
-import type { AppMigrationTarget, PackMigrationTarget } from '../migrations/index.ts';
-import { captureData } from './captured-data.ts';
-import type { StepBackendBinding } from '@apackdev/sdk/steps';
-import type { DeclarationData } from '@apackdev/sdk/framework';
-import type { StepEntry } from '@apackdev/pack-format';
-import { captureStepBinding, captureStepDeclaration } from './step-bindings.ts';
-import { lifecycleBindingProblem } from './lifecycle-binding.ts';
-import { _packEntityTypes, _packRanks, _packRelationTypes, _packRoles, _shortCodeTypes } from '@apackdev/sdk/framework';
-import { apiBindingProblem, backendBindingProblem, backendContentBindingProblem, backendViewerBindingProblem, backendStepBindingProblem, contentBindingProblem, migrationBindingProblem } from './declaration-binding.ts';
-import { eventBindingProblem } from './event-binding.ts';
-import { SYSTEM_EVENT_TYPES, type PackEventContracts } from '@apackdev/sdk/framework';
 /**
  * Pack Registration
  *
  * The registered packs, as an instance: the app's composition root, the test harness and the CLI each create one.
  * It holds what packs contributed and the only writes to it (register, unregister), and implements the read-only
- * view the SDK's lookups read once it's bound (`HostRuntime.packs`).
+ * view the SDK's lookups read once it's bound (`HostRuntime.packs`). What a registration is checked against before
+ * any of it is kept is `admission.ts` and `collisions.ts`.
  */
-
-import { isDeepStrictEqual } from 'node:util';
-import { randomUUID } from 'node:crypto';
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
-import type { PackRegistration, PackLifecycleHooks, PackEARS, PackMigration, PackFeature, PackFeatureSystem, PackSystemLogic } from '@apackdev/sdk/framework';
-import { _packDeclarationProblem, type ContentRuntime } from '@apackdev/sdk/framework';
-import type { MigrationLine, PackManifest } from '@apackdev/pack-format';
+import { _packServiceSelection, type MigrationLine, type PackManifest } from '@apackdev/pack-format';
+import {
+  _packDeclarationProblem,
+  type ContentRuntime,
+  type NativePackDeclaration,
+  type PackEARS,
+  type PackEventContracts,
+  type PackLifecycleHooks,
+  type PackMigration,
+  type PackRegistration,
+  type PackSystemLogic,
+  type ReferenceDeclarations,
+  type SurfaceDeclaration,
+} from '@apackdev/sdk/framework';
+import { HOST_SYSTEM_EVENT_TYPES } from '@apackdev/sdk/events';
+import { HOST_PACK_ID, type FeatureRef } from '@apackdev/sdk/ids';
 import type { PackRegistryView } from '@apackdev/sdk/runtime';
 import type { SettingsService } from '@apackdev/sdk/services';
-import { _HOST_SERVICE_NAMES } from '@apackdev/sdk/framework';
-import { _packServiceSelection } from '@apackdev/pack-format';
-import { assertPackServiceRequirements, packServiceDeclaration, type PackServiceOwner } from './service-requirements.ts';
-import type { ContentOffer, ContentApplier } from '@apackdev/sdk/utils';
-import type { ArtifactDefinition } from '@apackdev/sdk/artifacts';
-import type { BlockDefinition } from '@apackdev/sdk/blocks';
-import { SDK_ENTITIES, SDK_REL_KINDS, SDK_RELATION_RULES, SDK_ROW_RULES, SDK_ROLES, SDK_SHORT_CODES, _reservedEntries } from '@apackdev/sdk/types';
-import { HOST_SYSTEM_EVENT_TYPES, SURFACE_EVENT_TYPES } from '@apackdev/sdk/events';
-import { HOST_PACK_ID, resolveName, type FeatureRef } from '@apackdev/sdk/ids';
-import { HOST_ENTITY_TYPES } from '../app-state/index.ts';
-import { readInstalledPackBuilds, packContentOrder, type InstalledPackBuild } from './discovery.ts';
-import type { PackContentTarget } from './runtime/apply.ts';
-import { createOwnedStepStore, createDesignationStore } from './extensions.ts';
-import { createContentWriterStore, createApplierStore, createShutdownHooks } from './backend-extensions.ts';
-import { checkFeatureIds } from './feature-ids.ts';
-import { readAppPackSources } from './app-sources.ts';
-import { createContributionCatalog, type ContributionCatalog, type PackCatalogProblem, type PackCatalogSource } from './catalog.ts';
-import { disabledPackIds } from './installed.ts';
+import type { ContentApplier, ContentOffer } from '@apackdev/sdk/utils';
 import { appSettingsDefinition } from '../features/settings/be/app-definition.ts';
+import type { AppMigrationTarget, PackMigrationTarget } from '../migrations/index.ts';
+import { checkAdmission } from './admission.ts';
+import { readAppPackSources } from './app-sources.ts';
+import { createShutdownHooks } from './backend-extensions.ts';
+import { captureData } from './captured-data.ts';
+import { createContributionCatalog, type ContributionCatalog, type PackCatalogProblem, type PackCatalogSource } from './catalog.ts';
+import { checkEARS, checkProjections, checkProvided } from './collisions.ts';
+import { admitContributions, buildContributionTables, type AdmittedPackContributions } from './contributions.ts';
+import { backendBindingProblem, contentBindingProblem } from './declaration-binding.ts';
+import { packContentOrder, readInstalledPackBuilds, type InstalledPackBuild } from './discovery.ts';
+import { checkFeatureIds } from './feature-ids.ts';
+import { disabledPackIds } from './installed.ts';
+import { createOperationClaims, type PackOperationClaim } from './operation-claims.ts';
+import { createRegisteredEars } from './registered-ears.ts';
+import type { PackContentTarget } from './runtime/apply.ts';
 import { createPackServiceBinding } from './service-binding.ts';
+import { assertPackServiceRequirements, packServiceDeclaration, type PackServiceOwner } from './service-requirements.ts';
+import { captureStepBinding } from './step-bindings.ts';
 
 export type { PackRegistration, PackLifecycleHooks, PackEARS, PackMigration };
-
-/** Entity types no pack may declare: the SDK's and the host's */
-const RESERVED_ENTITIES: readonly string[] = [...Object.values(SDK_ENTITIES), ...HOST_ENTITY_TYPES] as const;
-/** The app's own EARS names, as a manifest writes them, which no pack may use as a key or a value */
-const appEARS = (): PackEARS => ({
-  entities: { ...SDK_ENTITIES, ...Object.fromEntries(HOST_ENTITY_TYPES.map((type) => [type, type])) },
-  relKinds: SDK_REL_KINDS,
-  roles: SDK_ROLES,
-});
-
-/** A registration's features, each with the ref it runs at, `<packId>/<featureId>` */
-function featuresOf({ id, features = {} }: PackRegistration): Array<{ featureId: string; ref: FeatureRef; feature: PackFeature }> {
-  return Object.entries(features).map(([featureId, feature]) => ({ featureId, ref: resolveName(featureId, id), feature }));
-}
-
-/** A registration's systems at their refs; `early` ones too, which the app starts itself, outside the bus */
-function systemsOf(reg: PackRegistration): Array<{ ref: FeatureRef; system: PackFeatureSystem }> {
-  return featuresOf(reg).flatMap(({ ref, feature }) => (feature.system ? [{ ref, system: feature.system }] : []));
-}
-
-/** The refs of the systems the bus runs for a registration, before or after it registers */
-export function packSystemIds(reg: PackRegistration): FeatureRef[] {
-  return systemsOf(reg).map(({ ref }) => ref);
-}
-
-/** Role → the ref of the feature playing it: its system and its surface share it */
-function designationsOf(reg: PackRegistration): Record<string, FeatureRef> {
-  return Object.fromEntries(featuresOf(reg).flatMap(({ ref, feature }) => (feature.designation ? [[feature.designation, ref]] : [])));
-}
 
 /** What the app lists of a pack's feature (the Packs surface shows it) */
 export interface PackFeatureSummary {
@@ -83,8 +54,8 @@ export interface PackFeatureSummary {
   description: string;
   designation?: string;
   hasSystem: boolean;
-  surface?: import('@apackdev/sdk/framework').SurfaceDeclaration;
-  references?: import('@apackdev/sdk/framework').ReferenceDeclarations;
+  surface?: SurfaceDeclaration;
+  references?: ReferenceDeclarations;
   services: readonly string[];
 }
 
@@ -170,11 +141,6 @@ export interface PackContentOffer extends ContentOffer {
   label: string;
 }
 
-/** An exclusive operation claim held against a `PackRegistry`; idempotent on repeated release/disposal. */
-export interface PackOperationClaim extends Disposable {
-  release(): void;
-}
-
 /** What a surface's sends are checked against: the event types it receives */
 export type SurfaceEventTypes = Set<string>;
 
@@ -203,12 +169,12 @@ export interface PackOrigin {
   manifest?: PackManifest;
 }
 
-/** The registered packs, the host's own (`hostRegistration`) among them, and their shutdown hooks */
 /** Runtime coordinators retain incumbent bindings until their actors finish stopping. */
 export interface PackReplacementOptions {
   retireBinding(dispose: () => string[]): void;
 }
 
+/** The registered packs, the host's own (`hostRegistration`) among them, and their shutdown hooks */
 export interface PackRegistry extends PackRegistryView {
   readonly catalog: ContributionCatalog;
   refreshCatalog(packsDir?: string, disabled?: ReadonlySet<string>): InstalledPackBuild[];
@@ -315,74 +281,9 @@ export interface PackRegistry extends PackRegistryView {
   removeShutdownHooksForKey(key: string): void;
 }
 
-/** Capture ownership and collection membership once; executable values retain their identity. */
-function admitContributions(registration: PackRegistration, { steps: declarations, eventContracts, migrationOwner, serviceOwner, servicesForAction }: {
-  serviceOwner?: PackServiceOwner;
-  servicesForAction: import('@apackdev/sdk/services').PackServiceAccess['servicesForAction'];
-  steps?: DeclarationData<Record<string, StepEntry>>;
-  eventContracts?: Readonly<PackEventContracts>;
-  migrationOwner?: { version?: string; dependencies?: Readonly<Record<string, string>> };
-}, origin?: PackOrigin) {
-  const registrationId = randomUUID();
-  const migrations = (line: MigrationLine) => registration.migrations?.[line]?.map(({ target, description, up }) =>
-    Object.freeze({ target, description, up }));
-  const steps = (registration.steps ?? []).map(binding => {
-    if (!declarations || !Object.hasOwn(declarations, binding.type)) throw new Error(`Pack "${registration.id}" needs accepted declarations for step "${binding.type}"`);
-    return [binding.type, Object.freeze({ packId: registration.id, registrationId, servicesForAction,
-      declaration: captureStepDeclaration(declarations[binding.type]), binding,
-      ...(origin && { declarationRevision: origin.declarationRevision, buildRevision: origin.buildRevision }),
-    })] as const;
-  });
-  return {
-    id: registration.id,
-    registrationId,
-    serviceOwner,
-    migrationOwner: migrationOwner && { id: registration.id, version: migrationOwner.version,
-      dependencies: migrationOwner.dependencies, migrations: { app: migrations('app'), pack: migrations('pack') } },
-    steps,
-    systems: new Map(featuresOf(registration).flatMap(({ featureId, ref, feature }) => feature.system
-      ? [[ref, { machine: feature.system.machine, receives: [...eventContracts![featureId].system!.incoming, ...SYSTEM_EVENT_TYPES],
-        asks: new Map(Object.entries(eventContracts![featureId].system!.asks ?? {})) }] as const] : [])),
-    surfaceEvents: new Map(featuresOf(registration).flatMap(({ featureId, ref, feature }) => feature.surface
-      ? [[ref, [...eventContracts![featureId].surface!.receives, ...SURFACE_EVENT_TYPES]] as const] : [])),
-    designations: designationsOf(registration),
-    repositories: new Map(Object.entries(registration.repositories ?? {})),
-    services: new Map(Object.entries(registration.services ?? {})),
-    artifacts: (registration.artifacts ?? []).map(value => [value.type, value] as const),
-    blocks: (registration.blocks ?? []).map(value => [value.type, value] as const),
-    contentWriters: Object.entries(registration.contentWriters ?? {}),
-    appliers: [...(registration.appliers ?? [])],
-  };
-}
-type AdmittedPackContributions = ReturnType<typeof admitContributions>;
-
-/** Build candidate lookups without binding services or writing to the engine. */
-function buildContributionTables(packs: Iterable<AdmittedPackContributions>) {
-  const tables = {
-    designations: createDesignationStore(),
-    steps: createOwnedStepStore<StepBackendBinding>(),
-    artifacts: new Map<string, ArtifactDefinition>(),
-    blocks: new Map<string, BlockDefinition>(),
-    contentWriters: createContentWriterStore(),
-    appliers: createApplierStore(),
-    repositories: new Map<string, unknown>(),
-  };
-  for (const pack of packs) {
-    tables.designations.register(pack.designations);
-    for (const [type, value] of pack.steps) tables.steps.set(type, value, pack.id);
-    for (const [type, value] of pack.artifacts) tables.artifacts.set(type, value);
-    for (const [type, value] of pack.blocks) tables.blocks.set(type, value);
-    for (const [name, value] of pack.contentWriters) tables.contentWriters.register(name, value, pack.id);
-    tables.appliers.register(pack.id, pack.appliers);
-    for (const [name, value] of pack.repositories) tables.repositories.set(name, value);
-  }
-  return tables;
-}
-
-/** A new, empty registry */
 export interface PackRegistryOptions {
   /** Native data is admitted before executable registration and survives runtime unload. */
-  nativeDeclarations?: readonly import('@apackdev/sdk/framework').NativePackDeclaration[];
+  nativeDeclarations?: readonly NativePackDeclaration[];
   /**
    * The app's packs dir: the installed packs, running or not. A pack there that isn't registered (disabled, or one that
    * didn't load) keeps its settings, so its features count among the features with settings. None when omitted (a
@@ -397,14 +298,13 @@ export interface PackRegistryOptions {
   serviceOverrides?: ReadonlyMap<string, unknown>;
 }
 
+/** A new, empty registry */
 export function createPackRegistry({ installedPacksDir, appPackSourcesDir, settingsForPack, serviceOverrides, nativeDeclarations = [] }: PackRegistryOptions = {}): PackRegistry {
   let registrations = new Map<string, PackRegistration>();
   /** Where each registered pack came from. Same keys as `registrations`, so it comes and goes with them */
   let origins = new Map<string, PackOrigin>();
   /** Pack id → why it failed to load. Only for packs not in `registrations`: registering one removes its entry */
   const loadProblems = new Map<string, string>();
-  const operations = new Set<string>();
-  let allClaimed = false;
   let admitted = new Map<string, AdmittedPackContributions>();
   let tables = buildContributionTables(admitted.values());
   const bindings = new Map<string, ReturnType<typeof createPackServiceBinding>>();
@@ -461,7 +361,6 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
     return discovered;
   }
 
-
   /** Bumped by every write, so whatever is derived from the registrations is rebuilt on its next read */
   let revision = 0;
   function changed(): void {
@@ -481,41 +380,6 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
     };
   }
 
-  /**
-   * Throws when a pack's EARS entry uses a name (key or value) the app or another registered pack declares:
-   * the rule the manifest schema and the code generator apply
-   */
-  function checkEARS(registration: PackRegistration, replacing?: string): void {
-    if (!registration.ears) return;
-    const kinds = [
-      ['entity type', (ears: PackEARS) => ears.entities],
-      ['relation kind', (ears: PackEARS) => ears.relKinds],
-      ['role', (ears: PackEARS) => ears.roles],
-      ['rank index', (ears: PackEARS) => Object.fromEntries(Object.keys(ears.ranks ?? {}).map((name) => [name, name]))],
-    ] as const;
-    for (const [kind, namesOf] of kinds) {
-      const declared = namesOf(registration.ears);
-      const [reserved] = _reservedEntries(declared, namesOf(appEARS()));
-      if (reserved) throw new Error(`EARS collision: ${kind} ${reserved} — pack "${registration.id}" vs the app's own`);
-      for (const [existingId, existing] of registrations) {
-        if (existingId === replacing) continue;
-        const [taken] = existing.ears ? _reservedEntries(declared, namesOf(existing.ears)) : [];
-        if (taken) throw new Error(`EARS collision: ${kind} ${taken} — pack "${registration.id}" vs "${existingId}"`);
-      }
-    }
-    // A short code names one entity type across the app, so two types may not number with one prefix
-    const prefixes = (ears: PackEARS) => Object.entries(ears.rowRules ?? {}).flatMap(([type, { shortCode }]) => (shortCode ? [[shortCode, type] as const] : []));
-    const owners = new Map<string, string>(Object.entries(SDK_SHORT_CODES).map(([type, prefix]) => [prefix, `the SDK's ${type}`]));
-    for (const [existingId, existing] of registrations) {
-      if (existingId === replacing || !existing.ears) continue;
-      for (const [prefix, type] of prefixes(existing.ears)) owners.set(prefix, `${type} of pack "${existingId}"`);
-    }
-    for (const [prefix, type] of prefixes(registration.ears)) {
-      const owner = owners.get(prefix);
-      if (owner) throw new Error(`EARS collision: short code prefix ${prefix} — ${type} of pack "${registration.id}" vs ${owner}`);
-    }
-  }
-
   /** Order admitted owners once per registration set, before narrowing either line or caller subset. */
   const orderedMigrationOwners = derived(() => packContentOrder([...admitted.values()]
     .flatMap(pack => pack.migrationOwner ? [pack.migrationOwner] : [])));
@@ -529,17 +393,6 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
     if (line === 'app') return owners.map(owner => ({ packId: owner.id, migrations: owner.migrations.app }));
     return owners.flatMap(owner => owner.version === undefined ? []
       : [{ packId: owner.id, version: owner.version, migrations: owner.migrations.pack }]);
-  }
-
-  /** The first of `keys` a registered pack already holds in what `held` reads off it, and that pack */
-  function firstTaken(keys: readonly string[], held: (reg: AdmittedPackContributions) => ReadonlyMap<string, unknown>, replacing?: string): { key: string; holder: string } | undefined {
-    for (const [holder, existing] of admitted) {
-      if (holder === replacing) continue;
-      const holds = held(existing);
-      const key = keys.find((k) => holds.has(k));
-      if (key) return { key, holder };
-    }
-    return undefined;
   }
 
   function registerPack(registration: PackRegistration, origin?: PackOrigin): void {
@@ -584,100 +437,24 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
       throw new Error(`Pack "${registration.id}" runtime identity does not match its accepted origin "${origin.id}"`);
     }
     const stepBindings = Array.isArray(registration.steps) ? registration.steps.map(captureStepBinding) : registration.steps;
-    const checkedRegistration = { ...registration, steps: stepBindings };
+    const checked = { ...registration, steps: stepBindings };
     checkFeatureIds(registration.id, Object.keys(registration.features ?? {}));
-    if (!origin) {
-      const declaration = catalog.getSnapshot().native.find(pack => pack.id === registration.id);
-      if (!declaration) throw new Error(`Native pack "${registration.id}" must declare its data before binding`);
-      const eventsProblem = eventBindingProblem(declaration.eventContracts, registration.features ?? {}, true);
-      if (eventsProblem) throw new Error(`Native pack "${registration.id}" runtime ${eventsProblem} does not match its admitted declarations`);
-      const contentProblem = backendContentBindingProblem(declaration, registration);
-      if (contentProblem) throw new Error(`Native pack "${registration.id}" runtime ${contentProblem} does not match its admitted declarations`);
-      const viewerProblem = backendViewerBindingProblem(declaration, registration);
-      if (viewerProblem) throw new Error(`Native pack "${registration.id}" runtime ${viewerProblem} does not match its admitted declarations`);
-      const apiProblem = apiBindingProblem(declaration.features, declaration, registration);
-      if (apiProblem) throw new Error(`Native pack "${registration.id}" runtime ${apiProblem} does not match its admitted declarations`);
-      if (!isDeepStrictEqual(registration.ears?.relKinds ?? {}, _packRelationTypes(declaration))) {
-        throw new Error(`Native pack "${registration.id}" runtime ears.relKinds does not match its admitted declarations`);
-      }
-      if (!isDeepStrictEqual(registration.ears?.ranks ?? {}, _packRanks(declaration))) {
-        throw new Error(`Native pack "${registration.id}" runtime ears.ranks does not match its admitted declarations`);
-      }
-      if (!isDeepStrictEqual(registration.ears?.roles ?? {}, _packRoles(declaration))) {
-        throw new Error(`Native pack "${registration.id}" runtime ears.roles does not match its admitted declarations`);
-      }
-      const migrationProblem = migrationBindingProblem(declaration.migrations, registration.migrations);
-      if (migrationProblem) throw new Error(`Native pack "${registration.id}" runtime ${migrationProblem} does not match its admitted declarations`);
-      const lifecycleProblem = lifecycleBindingProblem(declaration.lifecycle, registration.lifecycle);
-      if (lifecycleProblem) throw new Error(`Native pack "${registration.id}" runtime ${lifecycleProblem} does not match its admitted declarations`);
-      const stepProblem = backendStepBindingProblem(declaration.steps, stepBindings);
-      if (stepProblem) throw new Error(`Native pack "${registration.id}" runtime ${stepProblem} does not match its admitted declarations`);
-      const runtimeFeatures = registration.features === undefined ? {} : registration.features;
-      const settingsOf = (features: Record<string, { settings?: unknown }> = {}) => Object.fromEntries(
-        Object.entries(features).filter(([, feature]) => feature.settings !== undefined).map(([id, feature]) => [id, feature.settings]));
-      if (!runtimeFeatures || typeof runtimeFeatures !== 'object' || Array.isArray(runtimeFeatures)
-        || Object.values(runtimeFeatures).some(feature => !feature || typeof feature !== 'object' || Array.isArray(feature))
-        || !isDeepStrictEqual(Object.keys(runtimeFeatures).sort(), Object.keys(declaration.features ?? {}).sort())
-        || !isDeepStrictEqual(registration.ears?.entities ?? {}, _packEntityTypes(declaration))
-        || !isDeepStrictEqual(registration.dependencies === undefined ? {} : registration.dependencies, declaration.dependencies ?? {})
-        || !isDeepStrictEqual(registration.settings === undefined ? {} : registration.settings, declaration.settings ?? {})
-        || !isDeepStrictEqual(settingsOf(runtimeFeatures), settingsOf(declaration.features))) {
-        throw new Error(`Native pack "${registration.id}" runtime does not match its admitted declarations`);
-      }
-      for (const [id, feature] of Object.entries(runtimeFeatures)) {
-        if (feature.designation !== declaration.features?.[id]?.designation) {
-          throw new Error(`Native pack "${registration.id}" runtime features.${id}.designation does not match its admitted declarations`);
-        }
-      }
-    }
-
-
-    const source = catalog.getSnapshot().sourcePacks.find(pack => pack.manifest.id === registration.id);
-    if (source && (registration.declarationRevision !== source.declarationRevision || origin?.declarationRevision !== source.declarationRevision)) {
-      throw new Error(`Pack "${registration.id}" runtime does not match its accepted source declarations`);
-    }
-    if (source?.eventContracts && checkBinding === backendBindingProblem
-      && !isDeepStrictEqual(source.eventContracts, origin?.eventContracts)) {
-      throw new Error(`Pack "${registration.id}" runtime event contracts do not match its accepted source declarations`);
-    }
-
-    if (origin?.manifest) {
-      const definitions = (features: Record<string, { settings?: unknown }> = {}) => Object.fromEntries(
-        Object.entries(features).filter(([, feature]) => feature.settings !== undefined).map(([id, feature]) => [id, feature.settings]),
-      );
-      if (!isDeepStrictEqual(definitions(registration.features), definitions(origin.manifest.features))
-        || !isDeepStrictEqual(registration.settings === undefined ? {} : registration.settings, origin.manifest.extensions?.settings ?? {})) {
-        throw new Error(`Pack "${registration.id}" runtime settings do not match its accepted declarations`);
-      }
-      const problem = checkBinding(origin.manifest, checkedRegistration, origin.eventContracts);
-      if (problem) throw new Error(problem);
-    }
-    if (origin && !origin.manifest && checkBinding === backendBindingProblem) {
-      const migrationProblem = migrationBindingProblem(undefined, registration.migrations);
-      if (migrationProblem) throw new Error(`Pack "${registration.id}" runtime ${migrationProblem} has no accepted migration declarations`);
-      const problem = eventBindingProblem(origin.eventContracts, registration.features ?? {});
-      if (problem) throw new Error(`Pack "${registration.id}" runtime ${problem} has no matching admitted event contract`);
-    }
-
-    checkEARS(registration, replacing ? registration.id : undefined);
-    checkProjections(registration);
-
-    const providedServices = Object.keys(registration.services ?? {});
-    const hostService = providedServices.find((key) => (_HOST_SERVICE_NAMES as readonly string[]).includes(key));
-    if (hostService) throw new Error(`Service collision: key "${hostService}" — pack "${registration.id}" vs the host's own "${hostService}" service`);
-    const service = firstTaken(providedServices, (reg) => reg.services, replacing ? registration.id : undefined);
-    if (service) throw new Error(`Service collision: key "${service.key}" — pack "${registration.id}" vs "${service.holder}"`);
-    const repository = firstTaken(Object.keys(registration.repositories ?? {}), (reg) => reg.repositories, replacing ? registration.id : undefined);
-    if (repository) throw new Error(`Repository collision: "${repository.key}" — pack "${registration.id}" vs "${repository.holder}"`);
+    const declarations = catalog.getSnapshot();
+    checkAdmission({ registration: checked, origin, declarations, checkBinding });
+    const staying = [...registrations.values()].filter((other) => other.id !== registration.id);
+    checkEARS(registration, staying);
+    checkProjections(registration, staying, registrations.get(registration.id));
+    checkProvided(registration, [...admitted.values()].filter((other) => other.id !== registration.id));
 
     let binding: ReturnType<typeof createPackServiceBinding> | undefined;
     const candidate = new Map(admitted);
-    const native = origin ? undefined : catalog.getSnapshot().native.find(pack => pack.id === registration.id);
+    const native = origin ? undefined : declarations.native.find(pack => pack.id === registration.id);
+    const authored = declarations.sourcePacks.some(pack => pack.manifest.id === registration.id);
     const serviceOwner: PackServiceOwner | undefined = origin?.manifest
-      ? { origin: source ? 'source' : 'installed', declaration: origin.manifest }
+      ? { origin: authored ? 'source' : 'installed', declaration: origin.manifest }
       : native ? { origin: 'native', declaration: native } : undefined;
-    const selection = serviceOwner && assertPackServiceRequirements(catalog.getSnapshot(), serviceOwner);
-    candidate.set(registration.id, admitContributions(checkedRegistration, {
+    const selection = serviceOwner && assertPackServiceRequirements(declarations, serviceOwner);
+    candidate.set(registration.id, admitContributions(checked, {
       steps: origin ? origin.manifest?.extensions?.steps : native?.steps,
       eventContracts: origin ? origin.eventContracts : native?.eventContracts,
       migrationOwner: origin ? origin.manifest : native,
@@ -795,58 +572,6 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
 
   const eventValidationMap = derived(buildEventValidationMap);
   const surfaceEventValidationMap = derived(buildSurfaceEventValidationMap);
-  const entityTypes = derived((): ReadonlySet<string> => new Set<string>([
-    ...RESERVED_ENTITIES,
-    ...[...registrations.values()].flatMap((reg) => Object.values(reg.ears?.entities ?? {})),
-  ]));
-  const relationKinds = derived((): ReadonlySet<string> => new Set<string>([
-    ...Object.values(SDK_REL_KINDS),
-    ...[...registrations.values()].flatMap((reg) => Object.values(reg.ears?.relKinds ?? {})),
-  ]));
-  const roles = derived((): ReadonlySet<string> => new Set<string>([
-    ...Object.values(SDK_ROLES),
-    ...[...registrations.values()].flatMap((reg) => Object.values(reg.ears?.roles ?? {})),
-  ]));
-  const rowRules = derived((): ReadonlyMap<string, RowRules> => new Map<string, RowRules>([
-    ...Object.entries(SDK_ROW_RULES),
-    ...[...registrations.values()].flatMap((reg) => Object.entries(reg.ears?.rowRules ?? {})),
-  ]));
-  /**
-   * A projection reads what changed in each type it derives from, which the database keeps only for a type whose owner
-   * declares `changeOrder`: one without it would derive everything again on every catch-up. The owner may be the pack
-   * itself, a dependency or the SDK. Another pack's projections are checked over the types this one declares, now or
-   * in the version it replaces, so a new version that stops keeping an order another's projection reads is refused, and
-   * nothing this pack doesn't declare can refuse it
-   */
-  function checkProjections(registration: PackRegistration): void {
-    const staying = [...registrations.values()].filter((reg) => reg.id !== registration.id);
-    const ordered = new Map<string, RowRules>([
-      ...Object.entries(SDK_ROW_RULES),
-      ...[...staying, registration].flatMap((reg) => Object.entries(reg.ears?.rowRules ?? {})),
-    ]);
-    const declares = new Set([registration, registrations.get(registration.id)].flatMap((reg) => Object.keys(reg?.ears?.rowRules ?? {})));
-    for (const reg of [registration, ...staying]) {
-      for (const [featureId, feature] of Object.entries(reg.features ?? {})) {
-        for (const [name, projection] of Object.entries(feature.projections ?? {})) {
-          const unordered = projection.from.find((type) =>
-            (reg === registration || declares.has(type)) && ordered.get(type)?.changeOrder !== true);
-          if (unordered === undefined) continue;
-          const whose = reg === registration ? '' : `, which "${registration.id}" would stop keeping`;
-          throw new Error(`Pack "${registration.id}" can't register: projection "${reg.id}/${featureId}/${name}" derives from `
-            + `"${unordered}", which keeps no change order${whose}: give "${unordered}" "changeOrder": true in the apack.json `
-            + 'of the pack that declares it');
-        }
-      }
-    }
-  }
-  const relationRules = derived((): ReadonlyMap<string, RelationRules> => new Map<string, RelationRules>([
-    ...Object.entries(SDK_RELATION_RULES),
-    ...[...registrations.values()].flatMap((reg) => Object.entries(reg.ears?.relationRules ?? {})),
-  ]));
-  const rankIndexes = derived((): Readonly<Record<string, RankDeclaration>> => Object.assign({},
-    ...[...registrations.values()].map((reg) => reg.ears?.ranks ?? {})));
-  // Each prefix's entity type, from those same rules, so a pack's codes come and go with it
-  const shortCodeTypes = derived(() => _shortCodeTypes([...rowRules()]));
   const services = derived((): Record<string, unknown> =>
     Object.fromEntries([...admitted.values()].flatMap(pack => [...pack.services])));
 
@@ -868,28 +593,7 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
     recordLoadProblem(packId, problem) {
       loadProblems.set(packId, problem);
     },
-    claimPackOperation(key) {
-      if (allClaimed || operations.has(key)) return null;
-      operations.add(key);
-      let released = false;
-      const release = () => {
-        if (released) return;
-        released = true;
-        operations.delete(key);
-      };
-      return { release, [Symbol.dispose]: release };
-    },
-    claimAllPackOperations() {
-      if (allClaimed || operations.size > 0) return null;
-      allClaimed = true;
-      let released = false;
-      const release = () => {
-        if (released) return;
-        released = true;
-        allClaimed = false;
-      };
-      return { release, [Symbol.dispose]: release };
-    },
+    ...createOperationClaims(),
     loadProblem: (packId) => catalog.getSnapshot().problems.find(problem => problem.id === packId)?.message ?? loadProblems.get(packId),
     clearLoadProblem(packId) {
       loadProblems.delete(packId);
@@ -927,24 +631,7 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir, setti
     },
     getSurfaceEventValidationMap: surfaceEventValidationMap,
 
-    earsNames() {
-      const { entities, relKinds, roles } = appEARS();
-      const names = { entities: { ...entities }, relKinds: { ...relKinds }, roles: { ...roles } };
-      for (const reg of registrations.values()) {
-        Object.assign(names.entities, reg.ears?.entities ?? {});
-        Object.assign(names.relKinds, reg.ears?.relKinds ?? {});
-        Object.assign(names.roles, reg.ears?.roles ?? {});
-      }
-      return names;
-    },
-
-    getRegisteredEntityTypes: entityTypes,
-    getRegisteredRelationKinds: relationKinds,
-    getRegisteredRoles: roles,
-    getRowRules: (type) => rowRules().get(type),
-    getRelationRules: (kind) => relationRules().get(kind),
-    getRankIndexes: () => rankIndexes(),
-    entityTypeOfShortCode: (code) => shortCodeTypes()(code),
+    ...createRegisteredEars(() => registrations.values(), derived),
     getRegisteredServices: services,
 
     getLifecycleHooks: () => [...registrations.values()].flatMap((reg) => (reg.lifecycle ? [reg.lifecycle] : [])),
