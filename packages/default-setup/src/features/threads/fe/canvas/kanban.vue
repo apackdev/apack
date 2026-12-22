@@ -5,6 +5,7 @@ import { threadsFromStore, type ThreadListItem } from '#features/threads/fe/stat
 import { useState } from '#generated/state-fe.ts'
 import ThreadsHeader from './components/ThreadsHeader.vue'
 import { SquarePen } from 'lucide-vue-next'
+import { useMoveKeys } from '@apackdev/ui/composables/useMoveKeys'
 
 // import type { ThreadsSettings } from '#generated/types.ts'
 
@@ -197,6 +198,25 @@ function onCardClick(item: WorkItem) {
   send({ type: 'OPEN_THREAD_CHAT', threadId: item.id })
 }
 
+const board = ref<HTMLElement | null>(null)
+const columnOf = (id: string) => lists.value.findIndex((list) => list.id === items.value.find((item) => item.id === id)?.listId)
+
+/** Gives a thread the status of the column beside its own. Where a card is within a column is not kept, so no key sets it */
+function moveCard(id: string, by: 1 | -1) {
+  const column = columnOf(id)
+  const status = column === -1 ? undefined : lists.value[column + by]?.name
+  if (status === undefined) return false
+  sendCatalog({ type: 'UPDATE_THREAD_STATUS', id, status })
+}
+
+const { onMoveKey, shortcuts } = useMoveKeys<string>({
+  moves: { ArrowLeft: (id) => moveCard(id, -1), ArrowRight: (id) => moveCard(id, 1) },
+  placeOf: (id) => lists.value[columnOf(id)]?.name,
+  nameOf: (id) => items.value.find((item) => item.id === id)?.topic || 'Untitled Thread',
+  // In its own column: the one it left keeps a card on the page until its transition has played
+  controlOf: (id) => board.value?.children[columnOf(id)]?.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"] [data-card-name]`),
+})
+
 async function dropItem<T extends KanbanList | WorkItem>(moving: MovingItem<T>) {
   const targetTable = 'listId' in moving.payload ? items : lists
 
@@ -245,7 +265,7 @@ async function dropItem<T extends KanbanList | WorkItem>(moving: MovingItem<T>) 
     <div v-if="lists.length === 0" class="flex items-center justify-center h-full">
       <p class="text-neutral-500">No status columns configured. Please configure thread statuses in settings.</p>
     </div>
-    <div v-else class="flex flex-1 gap-4 min-h-0 w-full select-none">
+    <div v-else ref="board" class="flex flex-1 gap-4 min-h-0 w-full select-none">
       <section
         v-for="list in lists"
         :key="String(list.id)"
@@ -268,6 +288,7 @@ async function dropItem<T extends KanbanList | WorkItem>(moving: MovingItem<T>) 
           :group="dropGroup"
           :targets="[dropGroup]"
           :list="visibleColumnItems(list.id)"
+          list-key="id"
           class="kanban-list flex-1 flex flex-col p-3 space-y-2 overflow-y-auto min-h-[6rem]"
           @scroll="onColumnScroll($event, list.id)"
           :options="arrangeableOptions"
@@ -276,12 +297,15 @@ async function dropItem<T extends KanbanList | WorkItem>(moving: MovingItem<T>) 
           <template #default="{ item: card }">
             <article
               data-handle
+              :data-card="card.id"
               class="group p-3 transition-all duration-200 border rounded-lg cursor-grab bg-neutral-800/50 hover:bg-neutral-800/80 border-neutral-800/50 hover:border-neutral-700/50"
             >
-              <div class="flex items-center justify-between gap-2 mb-1 pointer-events-none" :title="card.topic || 'Untitled Thread'">
+              <div class="flex items-center justify-between gap-2 mb-1 pointer-events-none" role="presentation" @keydown="onMoveKey($event, card.id)" :title="card.topic || 'Untitled Thread'">
                 <p class="flex-1 min-w-0 text-sm font-medium leading-snug text-neutral-100">
                   <button
                     type="button"
+                    data-card-name
+                    :aria-keyshortcuts="shortcuts"
                     class="block max-w-full truncate pointer-events-auto cursor-pointer hover:underline underline-offset-2 decoration-neutral-400"
                     @click.stop="onCardClick(card)"
                   >

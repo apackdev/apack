@@ -88,21 +88,20 @@
               :group="reorderGroup"
               :targets="[reorderGroup]"
               :list="localPrompts"
+              list-key="id"
               :options="arrangeableOptions"
               class="quick-prompts-list"
               @drop-item="reorderPrompt"
             >
               <template #default="{ item: prompt }">
                 <div class="flex items-start gap-1 px-1 pr-3 pb-1 pt-2 bg-neutral-900 rounded-md">
-                  <span
-                    data-handle
-                    role="presentation"
-                    class="flex-shrink-0 cursor-grab text-neutral-600 hover:text-neutral-400 p-1 mt-0.5 pointer-events-auto"
-                    title="Drag to reorder"
-                    @click.stop
-                  >
-                    <GripVertical :size="12" class="pointer-events-none" />
-                  </span>
+                  <ReorderHandle
+                    class="p-1 mt-0.5"
+                    :name="prompt.text.split('\n')[0]"
+                    :index="localPrompts.indexOf(prompt)"
+                    :count="localPrompts.length"
+                    @move="(from, to) => placePrompts(moved(localPrompts, from, to))"
+                  />
                   <textarea
                     v-if="editingId === prompt.id"
                     v-model="editingText"
@@ -167,10 +166,12 @@
 
 <script setup lang="ts">
 import { ref, reactive, watch, nextTick, onBeforeUnmount } from 'vue'
-import { Sparkle, Pencil, X, Plus, Copy, GripVertical } from 'lucide-vue-next'
+import { Sparkle, Pencil, X, Plus, Copy } from 'lucide-vue-next'
 import { PopoverRoot, PopoverTrigger, PopoverAnchor, PopoverPortal, PopoverContent, TooltipRoot, TooltipTrigger, TooltipPortal, TooltipContent, TooltipProvider } from 'reka-ui'
 import type { ReferenceElement } from '@floating-ui/vue'
 import { ArrangeableList, type MovingItem } from 'vue-arrange'
+import { moved } from '@apackdev/ui/composables/useMoveKeys'
+import ReorderHandle from '@apackdev/ui/design/ReorderHandle'
 import type { QuickPrompt } from '#generated/types.ts'
 import { pasteIntoElement } from '@apackdev/sdk/fe'
 
@@ -300,9 +301,12 @@ function selectPrompt(text: string) {
 }
 
 function reorderPrompt(moving: MovingItem<QuickPrompt>) {
-  if (!moving.destination?.listItems) return
+  if (moving.destination?.listItems) placePrompts(moving.destination.listItems)
+}
+
+function placePrompts(reordered: readonly QuickPrompt[]) {
   droppingItem = true
-  const updated = [...moving.destination.listItems]
+  const updated = [...reordered]
   localPrompts.value = updated
   emit('update', updated)
 }

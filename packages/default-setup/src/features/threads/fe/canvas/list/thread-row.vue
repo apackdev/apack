@@ -18,7 +18,7 @@
           dragClass,
         ]"
         @click="handleRowClick"
-        @select="$emit('select', thread.id)"
+        @select="handleNameClick"
         @status-change="(id, status) => $emit('status-change', id, status)"
         @drag-start="(e, id) => $emit('drag-start', e, id)"
         @drag-over="(e, id) => $emit('drag-over', e, id)"
@@ -151,13 +151,17 @@
           <PanelLeft :size="14" class="text-neutral-400" />
           Open in Dashboard
         </ContextMenuItem>
+        <ContextMenuItem v-if="selectedElsewhere" :class="itemClass" @select="$emit('adopt-selected', thread.id)">
+          <CornerDownRight :size="14" class="text-neutral-400" />
+          Move {{ selectedElsewhere }} Selected Under This
+        </ContextMenuItem>
       </template>
     </ThreadContextMenu>
   </ContextMenuRoot>
 </template>
 
 <script setup lang="ts">
-import { Archive, ArchiveRestore, MessageCircleMore, PanelLeft, Pin, SquarePen, Trash2 } from 'lucide-vue-next'
+import { Archive, ArchiveRestore, CornerDownRight, MessageCircleMore, PanelLeft, Pin, SquarePen, Trash2 } from 'lucide-vue-next'
 import {
   ContextMenuContent, ContextMenuItem, ContextMenuPortal,
   ContextMenuRoot, ContextMenuTrigger,
@@ -174,6 +178,8 @@ const props = defineProps<{
   chatStates?: Record<string, string>;
   chatStateOverrides?: Record<string, { id: string; expiresAt: number }>;
   isSelected?: boolean;
+  /** How many other threads are selected, which the menu offers to put under this one as dropping them on it does */
+  selectedElsewhere?: number;
   dragClass?: string;
   showArchived?: boolean;
   renamingName?: string | null;
@@ -182,6 +188,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   select: [id: string]
   'multi-select': [id: string, event: MouseEvent]
+  'adopt-selected': [id: string]
   'status-change': [id: string, status: string]
   'chat-click': [id: string]
   'archive-click': [id: string]
@@ -199,8 +206,15 @@ const emit = defineEmits<{
   'drop': [e: DragEvent, id: string]
 }>();
 
+const selectsSeveral = (event: MouseEvent) => event.metaKey || event.ctrlKey || event.shiftKey
+
+function handleNameClick(id: string, event: MouseEvent) {
+  if (selectsSeveral(event)) emit('multi-select', id, event)
+  else emit('select', id)
+}
+
 function handleRowClick(event: MouseEvent) {
-  if (event.metaKey || event.ctrlKey || event.shiftKey) {
+  if (selectsSeveral(event)) {
     // Modifier key: toggle/range selection only
     emit('multi-select', props.thread.id, event)
   } else {

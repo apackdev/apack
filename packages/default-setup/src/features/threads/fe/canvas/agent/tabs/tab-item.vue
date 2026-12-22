@@ -22,6 +22,7 @@
         :data-group-id="groupId"
         :data-context="!groupId ? (isPinned ? 'pinned' : 'ungrouped') : undefined"
         @click="$emit('select')"
+        @keydown="$emit('tab-key', $event)"
         @dragstart="$emit('dragstart', $event)"
         @dragend="$emit('dragend', $event)"
       >
@@ -67,7 +68,9 @@
           v-else
           ref="nameButton"
           type="button"
+          data-tab-name
           class="truncate"
+          :aria-keyshortcuts="shortcuts"
           :aria-current="isActive || undefined"
           @click.stop="$emit('select')"
         >{{ tab.label }}</button>
@@ -135,6 +138,8 @@ const props = defineProps<{
   groupId?: string;
   tabGroups: readonly TabGroup[];
   isDragging?: boolean;
+  /** The keys the bar gives the tab, for its name to say */
+  shortcuts?: string;
 }>();
 
 defineEmits<{
@@ -145,6 +150,7 @@ defineEmits<{
   'unpin-thread': [];
   'pin-thread': [];
   'archive-thread': [];
+  'tab-key': [event: KeyboardEvent];
   'dragstart': [event: DragEvent];
   'dragend': [event: DragEvent];
   'add-to-group': [groupId: string];

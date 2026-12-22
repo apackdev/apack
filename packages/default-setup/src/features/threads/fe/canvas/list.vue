@@ -24,10 +24,12 @@
               :chat-states="catalog?.data.chatStates ?? {}"
               :chat-state-overrides="catalog?.data.chatStateOverrides ?? {}"
               :is-selected="selectedThreadIds.includes(thread.id)"
+              :selected-elsewhere="selectedThreadIds.includes(thread.id) ? 0 : selectedThreadIds.length"
               :drag-class="getRowClass(thread.id)"
               :show-archived="showArchived"
               @select="send({ type: 'SELECT_THREAD', id: $event })"
               @multi-select="(id, event) => selectItem(thread, filteredThreads, event)"
+              @adopt-selected="reparent(selectedThreadIds, $event)"
               @status-change="(id, status) => sendCatalog({ type: 'UPDATE_THREAD_STATUS', id, status })"
               @chat-click="(threadId) => send({ type: 'OPEN_THREAD_CHAT', threadId })"
               @archive-click="handleArchiveThread"
@@ -111,6 +113,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { Archive, MessageCircleMore, Plus, SearchX } from 'lucide-vue-next'
+import { announce } from '@apackdev/ui/composables/announce'
 import Button from '@apackdev/ui/design/button'
 import ThreadRow from './list/thread-row.vue'
 import ThreadsHeader from './components/ThreadsHeader.vue'
@@ -129,12 +132,17 @@ const selectedThreadIds = computed(() => catalog.value?.data.selectedThreadIds ?
 const { selectItem, clearSelection } = useThreadSelection(
   () => filteredThreads.value,
   () => selectedThreadIds.value,
-  (itemIds) => sendCatalog({ type: 'SELECT_THREAD_ITEMS', itemIds })
+  (itemIds) => {
+    sendCatalog({ type: 'SELECT_THREAD_ITEMS', itemIds })
+    announce(`${itemIds.length} selected`)
+  }
 )
+
+const reparent = (childIds: readonly string[], parentId: string) => sendCatalog({ type: 'SET_THREAD_PARENT', childIds: [...childIds], parentId })
 
 const { handleDragStart, handleDragOver, handleDragLeave, handleDrop, handleDragEnd, getRowClass } = useThreadDragDrop({
   selectedItems: selectedThreadIds,
-  onReparent: (childIds, parentId) => sendCatalog({ type: 'SET_THREAD_PARENT', childIds, parentId })
+  onReparent: reparent
 })
 
 const BATCH_SIZE = 20

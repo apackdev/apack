@@ -43,7 +43,7 @@
           type="button"
           class="min-w-0 text-left"
           :title="thread.topic || 'Untitled thread'"
-          @click.stop="$emit('select', thread.id)"
+          @click.stop="$emit('select', thread.id, $event)"
         >
           <span class="text-sm font-medium text-neutral-100 line-clamp-1 hover:underline hover:text-blue-400 transition-colors cursor-pointer">
             {{ thread.topic || 'Untitled thread' }}
@@ -116,7 +116,7 @@ const props = defineProps<{
 }>()
 
 defineEmits<{
-  select: [id: string]
+  select: [id: string, event: MouseEvent]
   'status-change': [id: string, status: string]
   'drag-start': [e: DragEvent, id: string]
   'drag-over': [e: DragEvent, id: string]
