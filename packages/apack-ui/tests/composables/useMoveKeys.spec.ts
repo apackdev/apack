@@ -81,3 +81,23 @@ it('does not take the focus back from where the user went meanwhile', async () =
   await answer()
   expect(focused()).toBe('Three')
 })
+
+it('focuses an item drawn in another list, while the one it left is still leaving the page', async () => {
+  const column = ref('Left')
+  await mount({
+    setup() {
+      const { onMoveKey } = useMoveKeys<string>({
+        moves: { ArrowRight: () => { column.value = 'Right' } },
+        placeOf: () => column.value,
+        nameOf: (id) => id,
+        controlOf: () => document.querySelector<HTMLElement>(`[data-column="${column.value}"]`),
+      })
+      const card = (name: string) => h('button', { key: name, 'data-column': name, onKeydown: (event: KeyboardEvent) => onMoveKey(event, 'Card') }, `Card in ${name}`)
+      return () => h('div', column.value === 'Left' ? [card('Left')] : [card('Left'), card('Right')])
+    },
+  })
+  byRole('button', 'Card in Left').focus()
+  await press('ArrowRight', { altKey: true })
+  expect(focused()).toBe('Card in Right')
+  expect(said()).toBe('Card, Right')
+})

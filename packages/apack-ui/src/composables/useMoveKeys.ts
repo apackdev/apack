@@ -1,4 +1,4 @@
-import { onMounted, ref, watch } from 'vue'
+import { onMounted, shallowRef, watch } from 'vue'
 import { announce, announcementRegion } from './announce.ts'
 
 export type MoveKey = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'
@@ -9,7 +9,7 @@ export interface MoveKeysOptions<Id> {
   /** Where an item is, in the words that say it: "2 of 5". It is read again whenever what it reads changes */
   placeOf: (id: Id) => string | undefined
   nameOf: (id: Id) => string
-  /** The control of an item to focus when moving it drew another in place of the one that had the focus */
+  /** An item's own control, which gets the focus when moving the item drew it anew */
   controlOf?: (id: Id) => HTMLElement | null | undefined
 }
 
@@ -44,7 +44,7 @@ export function moved<Item>(list: readonly Item[], from: number, to: number): It
  * shows when the answer comes, and one that is refused says nothing.
  */
 export function useMoveKeys<Id extends string | number>({ moves, placeOf, nameOf, controlOf }: MoveKeysOptions<Id>) {
-  const moving = ref<{ id: Id; from: string | undefined; focused: Element | null }>()
+  const moving = shallowRef<{ id: Id; from: string | undefined; focused: Element | null; control: HTMLElement | null | undefined }>()
 
   const say = (id: Id) => announce([nameOf(id), placeOf(id)].filter(Boolean).join(', '))
 
@@ -57,20 +57,25 @@ export function useMoveKeys<Id extends string | number>({ moves, placeOf, nameOf
     if (event.repeat && moving.value) return
     const from = placeOf(id)
     const focused = document.activeElement
+    const control = controlOf?.(id)
     if (move(id) === false) say(id)
-    else moving.value = { id, from, focused }
+    else moving.value = { id, from, focused, control }
   }
 
-  watch(() => moving.value && placeOf(moving.value.id as Id), (place) => {
-    const { id, from, focused } = moving.value ?? {}
-    if (id === undefined || place === undefined || place === from) return
+  watch(() => moving.value && placeOf(moving.value.id), (place) => {
+    if (!moving.value || place === undefined || place === moving.value.from) return
+    const { id, focused, control } = moving.value
     moving.value = undefined
-    // Moving an element in the page takes the focus from it, and only that: the user may have gone elsewhere since
-    if (document.activeElement === document.body) {
-      const control = focused?.isConnected ? focused : controlOf?.(id as Id)
-      if (control instanceof HTMLElement) control.focus()
+    const drawn = controlOf?.(id)
+    const isRedrawn = Boolean(drawn) && drawn !== control
+    // Moving an element in the page takes the focus from it, and a transition may keep the one an item was drawn as,
+    // focus and all, until it has played. Anywhere else the focus is by now, the user took it there
+    const active = document.activeElement
+    if (active === document.body || (isRedrawn && active === focused)) {
+      const target = isRedrawn || !focused?.isConnected ? drawn : focused
+      if (target instanceof HTMLElement) target.focus()
     }
-    say(id as Id)
+    say(id)
   }, { flush: 'post' })
 
   onMounted(announcementRegion)
