@@ -2,6 +2,7 @@
   <div class="flex flex-col h-full">
     <!-- Header -->
     <div
+      role="presentation"
       class="relative z-20 flex items-center justify-between h-header px-4 border-b border-neutral-800"
       :class="{ 'panel-drag': !dropdownOpen }"
       @dragover.prevent="!notesMachine.data.showTrash && handleRootDragOver($event)"
@@ -42,6 +43,7 @@
             class="flex items-center justify-center w-6 h-6 text-neutral-400 hover:text-neutral-200 transition-colors rounded"
             :class="notesMachine.data.panelSearchActive && 'text-neutral-200 bg-neutral-700'"
             title="Search notes"
+            :aria-expanded="notesMachine.data.panelSearchActive"
             @click="toggleSearch"
           >
             <Search :size="16" />
@@ -92,7 +94,7 @@
           <span v-if="note.icon" class="shrink-0 text-xs">{{ note.icon }}</span>
           <span class="truncate flex-1">{{ note.title || 'Untitled' }}</span>
           <span class="shrink-0 text-[10px] text-neutral-600">{{ formatDeletedAge(note.trashedAt) }}</span>
-          <div class="shrink-0 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+          <div class="shrink-0 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 transition-opacity">
             <button
               class="flex items-center justify-center w-5 h-5 text-neutral-500 hover:text-neutral-200 rounded"
               title="Restore"
@@ -121,6 +123,13 @@
           <input
             ref="searchInputRef"
             v-model="searchQuery"
+            type="text"
+            role="combobox"
+            aria-label="Search notes"
+            aria-autocomplete="list"
+            :aria-expanded="filteredNotes.length > 0"
+            :aria-controls="resultsId"
+            :aria-activedescendant="filteredNotes.length > 0 ? `${resultsId}-${highlightedIndex}` : undefined"
             placeholder="Search notes..."
             class="w-full pl-8 pr-7 py-1.5 text-sm bg-neutral-800 border border-neutral-700 rounded text-neutral-200 placeholder-neutral-500 outline-none focus:border-neutral-500"
             @focus="($event.target as HTMLInputElement).select()"
@@ -130,6 +139,8 @@
             @keydown.enter.prevent="filteredNotes.length > 0 && handleSelectNote(filteredNotes[highlightedIndex].id)"
           />
           <button
+            type="button"
+            aria-label="Close search"
             class="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-500 hover:text-neutral-300"
             @click="toggleSearch"
           >
@@ -139,13 +150,25 @@
       </div>
 
       <!-- Search Results -->
-      <div v-if="notesMachine.data.panelSearchActive && searchQuery.trim()" ref="searchResultsRef" class="flex-1 overflow-y-auto overflow-x-hidden p-2">
+      <div
+        v-if="notesMachine.data.panelSearchActive && searchQuery.trim()"
+        :id="resultsId"
+        ref="searchResultsRef"
+        :role="filteredNotes.length > 0 ? 'listbox' : undefined"
+        :aria-label="filteredNotes.length > 0 ? 'Notes found' : undefined"
+        class="flex-1 overflow-y-auto overflow-x-hidden p-2"
+      >
         <div v-if="filteredNotes.length === 0" class="px-3 py-4 text-sm text-neutral-500 text-center">
           No notes found
         </div>
         <button
           v-for="(note, index) in filteredNotes"
+          :id="`${resultsId}-${index}`"
           :key="note.id"
+          type="button"
+          role="option"
+          tabindex="-1"
+          :aria-selected="index === highlightedIndex"
           class="w-full flex items-center gap-2 px-3 py-1.5 rounded text-sm text-neutral-300 transition-colors text-left"
           :class="index === highlightedIndex ? 'bg-neutral-700' : 'hover:bg-neutral-800'"
           @click="handleSelectNote(note.id)"
@@ -163,15 +186,17 @@
       <!-- Favorites -->
       <div v-if="showFavorites && favoriteNotes.length > 0" class="border-b border-neutral-800 px-2 py-3">
         <button
+          type="button"
           class="group flex items-center gap-2 px-1.5 w-full text-left ml-2.5"
+          :aria-expanded="favoritesExpanded"
           :class="favoritesExpanded && 'mb-1'"
           @click="favoritesExpanded = !favoritesExpanded"
         >
           <span class="relative shrink-0 w-[12px] h-[12px]">
-            <Star :size="12" class="absolute inset-0 text-yellow-500/60 transition-opacity group-hover:opacity-0" />
+            <Star :size="12" class="absolute inset-0 text-yellow-500/60 transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0" />
             <ChevronRight
               :size="12"
-              class="absolute inset-0 text-neutral-500 opacity-0 transition-all duration-150 group-hover:opacity-100"
+              class="absolute inset-0 text-neutral-500 opacity-0 transition-all duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
               :class="favoritesExpanded && 'rotate-90'"
             />
           </span>
@@ -212,6 +237,7 @@
 
       <!-- Tree -->
       <div
+        role="presentation"
         class="p-3 px-2"
         @click="handleOutsideClick"
         @dragover.prevent="handleRootDragOver"
@@ -259,7 +285,7 @@
 import { useView } from '#generated/fe.ts'
 import { useSettings } from '#generated/settings-fe.ts'
 import { useState } from '#generated/state-fe.ts'
-import { computed, ref, nextTick, watch } from 'vue'
+import { computed, ref, nextTick, useId, watch } from 'vue'
 import NoteTreeItem from './components/NoteTreeItem.vue'
 import { Plus, ListChecks, MoreVertical, Star, ChevronRight, Trash2, ArrowLeft, Undo2, Search, X, FileText, CircleCheck } from 'lucide-vue-next'
 import {
@@ -282,6 +308,7 @@ const searchQuery = ref('')
 const searchInputRef = ref<HTMLInputElement | null>(null)
 const highlightedIndex = ref(0)
 const searchResultsRef = ref<HTMLElement | null>(null)
+const resultsId = useId()
 useTrackedMenuOpen(dropdownOpen)
 
 const createMenuItems = computed<MenuItem[]>(() => [

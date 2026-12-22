@@ -218,3 +218,27 @@ describe('closing a tab with text nobody saved', () => {
     expect(data().openFiles[0]).toMatchObject({ path: '/work/a.ts', content: 'typed, not saved\n' })
   })
 })
+
+describe('quick open', () => {
+  it('walks its files from the field, naming the one it is on, and gives the focus back when Escape closes it', async () => {
+    const before = document.body.appendChild(document.createElement('button'))
+    before.focus()
+    h.send({ type: 'SHOW_QUICK_OPEN' })
+    await h.latestAsk('explorer.QUICK_OPEN_SEARCH').answer(['a.ts', 'b.ts'].map((name) =>
+      ({ name, path: `/work/${name}`, relativePath: name, type: 'file', extension: 'ts' })))
+    await settle()
+    const field = document.querySelector<HTMLInputElement>('[role="combobox"][aria-label="Search files by name"]')!
+    const current = () => document.getElementById(field.getAttribute('aria-activedescendant') ?? '')?.textContent?.trim()
+    const key = async (name: string) => {
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+      await settle()
+    }
+    expect(document.activeElement).toBe(field)
+    expect(current()).toContain('a.ts')
+    await key('ArrowDown')
+    expect(current()).toContain('b.ts')
+
+    await key('Escape')
+    await vi.waitFor(() => expect(document.activeElement).toBe(before))
+  })
+})

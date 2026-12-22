@@ -12,7 +12,7 @@
     />
 
     <!-- Toolbar -->
-    <div class="pl-3 pr-6 py-3 border-b border-neutral-800" @click.stop>
+    <div role="presentation" class="pl-3 pr-6 py-3 border-b border-neutral-800" @click.stop>
       <!-- Navigation Row -->
       <div class="flex items-center justify-between gap-4">
         <!-- Back Button and Breadcrumbs -->
@@ -65,6 +65,8 @@
                       <input
                         :id="'edit-input-' + crumb.id"
                         v-model="editingBreadcrumbName"
+                        type="text"
+                        aria-label="Folder name"
                         class="px-1.5 py-0.5 text-sm bg-neutral-800 border border-blue-500 rounded-md text-neutral-100 outline-none max-w-[160px]"
                         @keydown.enter="confirmBreadcrumbEdit(crumb.id!)"
                         @keydown.escape="cancelBreadcrumbEdit()"
@@ -194,23 +196,25 @@
             <FileText class="w-4 h-4" />
             <span class="hidden @lg:inline">{{ isInSymlinkContext ? 'New File' : 'New Document' }}</span>
           </Button>
-          <div v-if="symlinkInput.show" class="fixed inset-0 z-40" @click="symlinkInput.show = false"></div>
+          <div v-if="symlinkInput.show" role="presentation" class="fixed inset-0 z-40" @click="symlinkInput.show = false"></div>
           <div
             v-if="symlinkInput.show"
+            role="presentation"
             class="absolute top-full right-0 mt-2 z-50 flex items-center gap-2 p-3 rounded-md border border-neutral-700 bg-neutral-800 shadow-lg"
+            @keydown.escape.stop="closeSymlinkInput"
           >
             <input
+              ref="symlinkPathInput"
               v-model="symlinkInput.path"
               type="text"
               class="w-96 px-3 py-1.5 text-sm border rounded-md bg-neutral-800 border-neutral-700 text-neutral-100 focus:outline-none focus:border-blue-500"
               placeholder="Enter directory path"
-              autofocus
+              aria-label="Directory path"
               @keydown.enter="confirmSymlink"
-              @keydown.escape="symlinkInput.show = false"
             />
             <Button @click="browseSymlinkPath" variant="transparent" size="sm">Browse</Button>
             <Button @click="confirmSymlink" variant="primary" size="sm">Create</Button>
-            <button @click="symlinkInput.show = false" class="p-1 text-neutral-400 hover:text-neutral-200">
+            <button type="button" aria-label="Close" @click="closeSymlinkInput" class="p-1 text-neutral-400 hover:text-neutral-200">
               <X class="w-4 h-4" />
             </button>
           </div>
@@ -231,8 +235,8 @@
     />
 
     <!-- File Table -->
-    <div v-else class="flex-1 overflow-hidden" @click="handleTableContainerClick">
-      <div class="h-full overflow-y-auto overflow-x-auto custom-scrollbar" @click="handleScrollAreaClick">
+    <div v-else role="presentation" class="flex-1 overflow-hidden" @click="handleTableContainerClick">
+      <div role="presentation" class="h-full overflow-y-auto overflow-x-auto custom-scrollbar" @click="handleScrollAreaClick">
         <table class="w-full min-w-[480px]"  data-onboarding-id="library-table">
           <thead class="sticky top-0 z-10 bg-neutral-900 shadow-[inset_0_-1px_0_0_theme(colors.neutral.800)]">
             <tr class="text-xs font-medium text-left text-neutral-500">
@@ -253,9 +257,23 @@
                 :item="item"
                 :depth="0"
               />
+              <!-- Fill remaining space with empty rows (also acts as drop zone) -->
+              <tr
+                v-for="n in Math.max(0, 8 - sortedItems.length)"
+                :key="`empty-${n}`"
+                class="empty-drop-zone"
+                @click="handleEmptyRowClick"
+                @dragover.prevent="handleDragOver($event, null)"
+                @drop="handleDropOnEmpty($event)"
+              >
+                <td class="px-6 py-3">&nbsp;</td>
+                <td class="px-6 py-3">&nbsp;</td>
+                <td class="px-6 py-3">&nbsp;</td>
+                <td class="px-6 py-3">&nbsp;</td>
+              </tr>
             </template>
 
-            <tr v-if="sortedItems.length === 0">
+            <tr v-else>
               <td colspan="4" class="h-64">
                 <div class="flex flex-col items-center justify-center h-full text-center">
                   <FolderOpen class="w-10 h-10 mb-3 text-neutral-600" />
@@ -263,21 +281,7 @@
                 </div>
               </td>
             </tr>
-            <!-- Fill remaining space with empty rows (also acts as drop zone) -->
-            <tr
-              v-if="sortedItems.length > 0"
-              v-for="n in Math.max(0, 8 - sortedItems.length)"
-              :key="`empty-${n}`"
-              class="empty-drop-zone"
-              @click="handleEmptyRowClick"
-              @dragover.prevent="handleDragOver($event, null)"
-              @drop="handleDropOnEmpty($event)"
-            >
-              <td class="px-6 py-3">&nbsp;</td>
-              <td class="px-6 py-3">&nbsp;</td>
-              <td class="px-6 py-3">&nbsp;</td>
-              <td class="px-6 py-3">&nbsp;</td>
-            </tr>
+
           </tbody>
         </table>
       </div>
@@ -459,6 +463,8 @@ const deleteDialog = reactive({
 })
 
 const symlinkInput = reactive({ show: false, path: '' })
+const symlinkPathInput = ref<HTMLInputElement | null>(null)
+
 
 
 // Breadcrumb inline editing (reuse composable)
@@ -522,6 +528,14 @@ function sortItems(items: LibraryItem[]): LibraryItem[] {
 
 const sortedItems = computed(() => sortItems(props.items))
 
+// A row that goes takes the focus with it, and the keys are heard only from inside the browser
+watch(flattenedTreeItems, () => {
+  if (!containerRef.value?.contains(document.activeElement)) return
+  nextTick(() => {
+    if (document.activeElement === document.body) containerRef.value?.focus()
+  })
+})
+
 function navigateBack() {
   const parentId = props.breadcrumbs.length > 1
     ? props.breadcrumbs[props.breadcrumbs.length - 2].id
@@ -569,6 +583,12 @@ function createFolder() {
 function createSymlinkFolder() {
   symlinkInput.path = ''
   symlinkInput.show = true
+  nextTick(() => symlinkPathInput.value?.focus())
+}
+
+function closeSymlinkInput() {
+  symlinkInput.show = false
+  nextTick(() => containerRef.value?.focus())
 }
 
 async function browseSymlinkPath() {
@@ -711,6 +731,8 @@ function handleKeyDown(event: KeyboardEvent) {
 
   const hasSelection = props.selectedItems.length > 0
   const isModified = event.metaKey || event.ctrlKey
+  // Enter renames the selected item, but on any button other than that item's name it presses the button
+  const enterPresses = target.closest('button, a') !== null && target.dataset.itemName !== props.selectedItems[0]
 
   if (isModified && event.key === 'a') {
     event.preventDefault()
@@ -721,7 +743,7 @@ function handleKeyDown(event: KeyboardEvent) {
   } else if (event.key === 'Escape' && hasSelection) {
     event.preventDefault()
     clearSelection()
-  } else if (event.key === 'Enter' && props.selectedItems.length === 1) {
+  } else if (event.key === 'Enter' && props.selectedItems.length === 1 && !enterPresses) {
     event.preventDefault()
     const item = flattenedTreeItems.value.find(i => i.id === props.selectedItems[0])
     if (item) {
@@ -738,11 +760,14 @@ function handleKeyDown(event: KeyboardEvent) {
 
     if (event.key === 'ArrowRight' && !props.expandedFolderIds.includes(lastSelectedId)) {
       emit('EXPAND_FOLDER', { folderId: lastSelectedId })
-      nextTick(() => containerRef.value?.focus())
     } else if (event.key === 'ArrowLeft' && props.expandedFolderIds.includes(lastSelectedId)) {
       emit('COLLAPSE_FOLDER', { folderId: lastSelectedId })
-      nextTick(() => containerRef.value?.focus())
     }
+  } else if (isModified && event.key === 'ArrowDown') {
+    // Opens the selected item, as a double click does and as the file manager's own shortcut would
+    event.preventDefault()
+    const item = props.selectedItems.length === 1 && flattenedTreeItems.value.find(i => i.id === props.selectedItems[0])
+    if (item) doubleClickItem(item)
   } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault()
     const items = flattenedTreeItems.value
@@ -760,7 +785,11 @@ function handleKeyDown(event: KeyboardEvent) {
       nextIndex = currentIndex === -1 ? items.length - 1 : Math.max(currentIndex - 1, 0)
     }
 
-    emit('SELECT_ITEMS', { itemIds: [items[nextIndex].id] })
+    const { id } = items[nextIndex]
+    emit('SELECT_ITEMS', { itemIds: [id] })
+    // The focus goes with the selection, so the item selected is the one a screen reader says
+    const names = containerRef.value?.querySelectorAll<HTMLElement>('[data-item-name]') ?? []
+    Array.from(names).find(name => name.dataset.itemName === id)?.focus()
   }
 }
 

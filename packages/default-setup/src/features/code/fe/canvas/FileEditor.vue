@@ -93,14 +93,14 @@
           <div v-if="isImageDiff" class="flex-1 min-w-0 flex flex-col border-r border-neutral-700">
             <div class="text-neutral-500 text-xs px-3 py-1.5 border-b border-neutral-800 shrink-0">Original</div>
             <div class="flex-1 min-h-0 overflow-auto flex items-center justify-center p-6">
-              <img v-if="diffOriginalContent" :src="diffOriginalContent" class="max-w-full max-h-full object-contain" />
+              <img v-if="diffOriginalContent" :src="diffOriginalContent" alt="Original image" class="max-w-full max-h-full object-contain" />
               <span v-else class="text-neutral-500 text-sm italic">File added</span>
             </div>
           </div>
           <div v-if="isImageDiff" class="flex-1 min-w-0 flex flex-col">
             <div class="text-neutral-500 text-xs px-3 py-1.5 border-b border-neutral-800 shrink-0">Modified</div>
             <div class="flex-1 min-h-0 overflow-auto flex items-center justify-center p-6">
-              <img v-if="diffModifiedContent" :src="diffModifiedContent" class="max-w-full max-h-full object-contain" />
+              <img v-if="diffModifiedContent" :src="diffModifiedContent" alt="Modified image" class="max-w-full max-h-full object-contain" />
               <span v-else class="text-neutral-500 text-sm italic">File deleted</span>
             </div>
           </div>

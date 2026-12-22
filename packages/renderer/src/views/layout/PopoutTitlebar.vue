@@ -9,15 +9,16 @@
       <WindowControls v-else />
     </div>
 
+    <!-- A right click on the strip opens the menu its trigger does -->
+    <div v-if="breadcrumbs?.length" class="contents" role="presentation" @contextmenu.prevent="menuItems.length > 0 && (menuOpen = true)">
     <nav
-      v-if="breadcrumbs?.length"
       aria-label="Breadcrumb"
       class="no-drag flex min-w-0 items-center gap-1 py-2 text-sm text-neutral-500 whitespace-nowrap"
-      @contextmenu.prevent="menuItems.length > 0 && (menuOpen = true)"
     >
       <DropdownMenuRoot v-model:open="menuOpen">
         <DropdownMenuTrigger v-if="menuItems.length > 0" as-child>
           <button
+            type="button"
             class="mr-1 rounded p-0.5 text-neutral-500 transition-colors hover:bg-neutral-800 hover:text-neutral-300"
             title="Surface menu"
           >
@@ -42,12 +43,13 @@
       </DropdownMenuRoot>
 
       <div v-for="(crumb, idx) in breadcrumbs" :key="idx" class="flex min-w-0 items-center">
-        <span
+        <button
+          type="button"
           class="cursor-pointer text-xs font-semibold uppercase transition-colors hover:text-white"
           @click="$emit('crumb-click', crumb.target || '', crumb.info)"
         >
           {{ crumb.label }}
-        </span>
+        </button>
         <ChevronRight
           v-if="idx < breadcrumbs.length - 1"
           :size="12"
@@ -55,6 +57,7 @@
         />
       </div>
     </nav>
+    </div>
   </header>
 </template>
 

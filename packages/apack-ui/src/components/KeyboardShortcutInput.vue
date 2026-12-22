@@ -1,6 +1,8 @@
 <template>
   <div class="flex items-center gap-3" :class="containerClass">
-    <div 
+    <button
+      :id="id"
+      type="button"
       class="relative flex-1 flex items-center px-3 py-2 bg-neutral-800 border rounded-lg text-sm cursor-pointer transition-all min-w-0"
       :class="[
         isRecording 
@@ -9,11 +11,10 @@
         inputClass
       ]"
       :title="tooltipValue"
+      :aria-label="`${label ?? 'Shortcut'}: ${isRecording ? recordingPlaceholder : tooltipValue || emptyText}`"
       @click="startRecording"
-      tabindex="0"
-      @focus="startRecording"
       @blur="stopRecording"
-      @keydown.prevent="recordKeyPress"
+      @keydown="recordKeyPress"
     >
       <!-- Label on the left -->
       <span v-if="label" class="text-neutral-400 text-xs uppercase tracking-wider truncate mr-3 min-w-0">
@@ -44,8 +45,9 @@
         v-if="!isRecording && showIcon && isEmpty" 
         class="ml-2 w-4 h-4 text-neutral-500" 
       />
-    </div>
+    </button>
     <button
+      type="button"
       v-if="modelValue && showResetButton && !isEmpty"
       @click="resetShortcut"
       class="px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-neutral-400 hover:text-neutral-300 hover:border-neutral-500 transition-all"
@@ -208,8 +210,9 @@ const formatKey = (key: string): string => {
   return keyMap[key] || key.toUpperCase()
 }
 
-// Start recording when input is focused
+// Pressing the button starts recording; focusing it doesn't, so Tab moves past it instead of becoming the shortcut
 const startRecording = () => {
+  if (isRecording.value) return
   isRecording.value = true
   pressedKeys.value.clear()
   // Notify application state to disable global hotkeys
@@ -217,7 +220,7 @@ const startRecording = () => {
   emit('recording-start')
 }
 
-// Stop recording when input loses focus
+// Stop recording when the button loses focus
 const stopRecording = () => {
   setTimeout(() => {
     isRecording.value = false
@@ -235,6 +238,9 @@ const stopRecording = () => {
 // Record key press
 const recordKeyPress = (event: KeyboardEvent) => {
   if (!isRecording.value) return
+  event.preventDefault()
+  // The Enter that started the recording, still held down
+  if (event.repeat) return
   
   // Collect modifiers
   const modifiers: string[] = []

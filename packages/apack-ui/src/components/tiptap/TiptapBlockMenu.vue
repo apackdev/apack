@@ -3,12 +3,16 @@
     class="block-handle"
     :class="{ 'is-visible': buttonVisible }"
     :style="{ top: buttonTop + 'px' }"
+    role="presentation"
+    @focusin="pointAtSelection"
     @mouseenter="buttonVisible = true"
     @mouseleave="buttonVisible = !open"
   >
     <button
       ref="plusBtnRef"
       type="button"
+      aria-label="Add block"
+      :aria-expanded="open"
       class="plus-btn flex items-center justify-center w-5 h-5 text-neutral-500 hover:text-neutral-300 transition-colors"
       @click.stop="onPlusClick"
     >
@@ -18,6 +22,9 @@
       type="button"
       class="drag-btn flex items-center justify-center w-5 h-5 text-neutral-500 hover:text-neutral-300 transition-colors"
       draggable="true"
+      aria-label="Move block (up and down arrow keys)"
+      @keydown.up.prevent="moveBlock(-1)"
+      @keydown.down.prevent="moveBlock(1)"
       @mousedown.stop="onDragHandleMouseDown"
       @mouseup="onDragHandleMouseUp"
       @dragstart="onDragStart"
@@ -56,6 +63,7 @@ import { ref, reactive, computed, watch, nextTick, inject, onMounted, onBeforeUn
 import { EXTRA_BLOCK_ITEMS_KEY, type BlockItem } from '@apackdev/sdk/fe'
 import type { Editor } from '@tiptap/vue-3'
 import { useBlockHandle } from './composables/useBlockHandle.ts'
+import { usePopupKeys } from '../../composables/internal/usePopupKeys.ts'
 import {
   Plus,
   GripVertical,
@@ -76,6 +84,7 @@ const props = defineProps<{ editor: Editor }>()
 
 const open = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
+usePopupKeys({ isOpen: () => open.value, close: () => { open.value = false }, menu: () => dropdownRef.value })
 const plusBtnRef = ref<HTMLElement | null>(null)
 const dropdownStyle = reactive({ top: '0px', left: '0px' })
 
@@ -90,6 +99,8 @@ const {
   onDragHandleMouseUp,
   onDragStart,
   onDragEnd,
+  pointAtSelection,
+  moveBlock,
   mount,
 } = useBlockHandle(() => props.editor)
 
@@ -167,9 +178,6 @@ function onClickOutside(event: MouseEvent) {
   }
 }
 
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && open.value) open.value = false
-}
 
 function onTransaction({ transaction }: { transaction: any }) {
   if (transaction.docChanged) {
@@ -183,14 +191,12 @@ let unmountHandle: (() => void) | null = null
 onMounted(() => {
   unmountHandle = mount(() => open.value)
   document.addEventListener('click', onClickOutside)
-  document.addEventListener('keydown', onKeydown)
   props.editor.on('transaction', onTransaction)
 })
 
 onBeforeUnmount(() => {
   unmountHandle?.()
   document.removeEventListener('click', onClickOutside)
-  document.removeEventListener('keydown', onKeydown)
   props.editor.off('transaction', onTransaction)
 })
 </script>

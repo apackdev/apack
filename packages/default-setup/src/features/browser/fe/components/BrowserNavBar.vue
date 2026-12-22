@@ -2,6 +2,8 @@
   <div class="flex items-center gap-2 px-3 py-1.5 bg-neutral-900 border-b border-neutral-800">
     <!-- Back -->
     <button
+      type="button"
+      aria-label="Go back"
       class="p-1.5 rounded-md transition-colors"
       :class="canGoBack ? 'text-neutral-300 hover:bg-neutral-800' : 'text-neutral-600 cursor-default'"
       :disabled="!canGoBack"
@@ -12,6 +14,8 @@
 
     <!-- Forward -->
     <button
+      type="button"
+      aria-label="Go forward"
       class="p-1.5 rounded-md transition-colors"
       :class="canGoForward ? 'text-neutral-300 hover:bg-neutral-800' : 'text-neutral-600 cursor-default'"
       :disabled="!canGoForward"
@@ -22,6 +26,8 @@
 
     <!-- Reload / Stop -->
     <button
+      type="button"
+      :aria-label="props.isLoading ? 'Stop loading' : 'Reload'"
       class="p-1.5 rounded-md text-neutral-300 hover:bg-neutral-800 transition-colors"
       @click="props.isLoading ? emit('stop') : emit('reload')"
     >
@@ -34,6 +40,12 @@
       <input
         ref="addressInput"
         type="text"
+        role="combobox"
+        aria-label="Address"
+        aria-autocomplete="both"
+        :aria-expanded="showSuggestions"
+        :aria-controls="suggestionListId"
+        :aria-activedescendant="showSuggestions && props.selectedSuggestionIndex >= 0 ? `${suggestionListId}-${props.selectedSuggestionIndex}` : undefined"
         @input="onInput"
         @focus="isFocused = true; emit('focus')"
         @blur="handleBlur"
@@ -44,7 +56,8 @@
       />
 
       <BrowserAutocomplete
-        v-if="props.suggestions.length > 0 && isFocused"
+        v-if="showSuggestions"
+        :listId="suggestionListId"
         :suggestions="props.suggestions"
         :selectedIndex="props.selectedSuggestionIndex"
         @select="onSuggestionClick"
@@ -54,6 +67,7 @@
 
     <!-- Bookmark star -->
     <button
+      type="button"
       class="p-1.5 rounded-md transition-colors"
       :class="props.isBookmarked ? 'text-yellow-400' : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800'"
       :title="props.isBookmarked ? 'Remove bookmark' : 'Bookmark this page'"
@@ -65,8 +79,11 @@
     <!-- Bookmarks dropdown trigger -->
     <div class="relative">
       <button
+        ref="bookmarksButton"
+        type="button"
         class="p-1.5 rounded-md text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 transition-colors"
         title="All bookmarks"
+        :aria-expanded="showBookmarkDropdown"
         @click="showBookmarkDropdown = !showBookmarkDropdown"
       >
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
@@ -76,12 +93,13 @@
         :bookmarks="props.bookmarks"
         @navigate="showBookmarkDropdown = false; emit('bookmark-navigate', $event)"
         @remove="emit('bookmark-remove', $event)"
-        @close="showBookmarkDropdown = false"
+        @close="closeBookmarks"
       />
     </div>
 
     <!-- DevTools -->
     <button
+      type="button"
       class="p-1.5 rounded-md text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 transition-colors"
       title="Toggle DevTools"
       @click="emit('toggle-devtools')"
@@ -92,7 +110,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue';
+import { computed, ref, watch, nextTick, useId } from 'vue';
 import type { AutocompleteSuggestion, Bookmark } from '../state.ts';
 import BrowserAutocomplete from './BrowserAutocomplete.vue';
 import BrowserBookmarkDropdown from './BrowserBookmarkDropdown.vue';
@@ -100,6 +118,8 @@ import BrowserBookmarkDropdown from './BrowserBookmarkDropdown.vue';
 const addressInput = ref<HTMLInputElement | null>(null);
 const isFocused = ref(false);
 const showBookmarkDropdown = ref(false);
+const bookmarksButton = ref<HTMLButtonElement | null>(null);
+const suggestionListId = useId();
 // Track whether we're programmatically setting the input value to avoid emitting
 let suppressInput = false;
 
@@ -133,6 +153,13 @@ const emit = defineEmits<{
   'bookmark-navigate': [url: string];
   'bookmark-remove': [url: string];
 }>();
+
+const showSuggestions = computed(() => props.suggestions.length > 0 && isFocused.value);
+
+function closeBookmarks() {
+  showBookmarkDropdown.value = false;
+  bookmarksButton.value?.focus();
+}
 
 // Sync input value from props + inline completion
 watch(

@@ -85,7 +85,7 @@
     </Transition>
 
     <!-- Center: RunNode Graph (Always visible) -->
-    <div class="relative flex-1 overflow-hidden bg-neutral-900" @click="handleCanvasClick">
+    <div role="presentation" class="relative flex-1 overflow-hidden bg-neutral-900" @click="handleCanvasClick">
       <RunNodeGraph
         :run-node-tree="brain.data.runNodeTree"
         :flow-run-node-id="brain.data.flowRunNodeId"
@@ -179,7 +179,7 @@ const handleDismissRuntimeError = () => {
   send({ type: 'DISMISS_RUNTIME_ERROR' });
 };
 
-const handleCanvasClick = (event: MouseEvent) => {
+const handleCanvasClick = () => {
   // Only close if we have a selected node and the click is directly on the canvas
   // The StepNodeDetails panel has @click.stop to prevent propagation
   if (brain.value.data.selectedStepNode) {

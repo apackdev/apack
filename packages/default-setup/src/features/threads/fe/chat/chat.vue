@@ -12,6 +12,7 @@
       />
       <PanelResizer
         v-if="showThreadSidebar && !isOnboarding"
+        label="Resize thread sidebar"
         orientation="horizontal"
         @resize="handleDashboardResize"
         @click="showThreadSidebar = false"
@@ -22,6 +23,7 @@
       </div>
       <PanelResizer
         v-if="showInlineDashboard && !isOnboarding"
+        label="Resize dashboard"
         orientation="horizontal"
         @resize="handleDashboardResize"
       />

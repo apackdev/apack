@@ -10,18 +10,28 @@
       :type="type"
       :placeholder="placeholder"
       :class="inputClass"
+      role="combobox"
+      aria-autocomplete="list"
+      :aria-label="label ?? placeholder"
+      :aria-expanded="isListShown"
+      :aria-controls="listId"
+      :aria-activedescendant="isListShown && selectedIndex >= 0 ? optionId(selectedIndex) : undefined"
     />
     <teleport to="body">
       <Transition name="dropdown">
         <div
-          v-if="showDropdown && filteredSuggestions.length > 0"
+          v-if="isListShown"
           :style="dropdownStyle"
           class="fixed z-50 overflow-hidden bg-neutral-900 border border-neutral-700 rounded-md shadow-lg"
         >
-          <ul class="max-h-48 overflow-y-auto">
+          <ul :id="listId" role="listbox" :aria-label="label ?? placeholder" class="max-h-48 overflow-y-auto">
             <li
               v-for="(suggestion, index) in filteredSuggestions"
+              :id="optionId(index)"
               :key="suggestion"
+              role="option"
+              tabindex="-1"
+              :aria-selected="selectedIndex === index"
               @mousedown.prevent="selectSuggestion(suggestion)"
               :class="[
                 'px-3 py-2 text-sm cursor-pointer transition-colors',
@@ -40,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick, useId } from 'vue'
 
 const props = defineProps<{
   modelValue: string
@@ -48,6 +58,8 @@ const props = defineProps<{
   placeholder?: string
   type?: string
   inputClass?: string
+  /** What a screen reader calls the input; the placeholder when absent */
+  label?: string
 }>()
 
 const emit = defineEmits<{
@@ -56,6 +68,8 @@ const emit = defineEmits<{
 }>()
 
 const inputRef = ref<HTMLInputElement>()
+const listId = useId()
+const optionId = (index: number) => `${listId}-${index}`
 const showDropdown = ref(false)
 const selectedIndex = ref(-1)
 const dropdownStyle = ref<{ top: string; left: string; width: string }>({
@@ -72,6 +86,8 @@ const filteredSuggestions = computed(() => {
     .filter(s => s.toLowerCase().startsWith(value))
     .slice(0, 5)
 })
+
+const isListShown = computed(() => showDropdown.value && filteredSuggestions.value.length > 0)
 
 watch(filteredSuggestions, () => {
   selectedIndex.value = -1

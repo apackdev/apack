@@ -4,6 +4,8 @@
       type="button"
       class="flex items-center gap-1 px-2 py-1 text-sm hover:bg-neutral-700 rounded transition-colors"
       :style="{ color: currentColor }"
+      aria-label="Text and background color"
+      :aria-expanded="open"
       @click="open = !open"
     >
       <span class="font-semibold text-base leading-none">A</span>
@@ -24,6 +26,8 @@
           class="w-6 h-6 rounded-full border border-neutral-600 hover:border-neutral-400 transition-colors flex items-center justify-center"
           :style="{ backgroundColor: c.value === null ? 'transparent' : c.value }"
           :title="c.name"
+          :aria-label="`${c.name} text`"
+          :aria-pressed="isActiveColor(c.value)"
           @click="setTextColor(c.value)"
         >
           <Check v-if="isActiveColor(c.value)" :size="12" class="text-white drop-shadow-sm" />
@@ -41,6 +45,8 @@
           class="w-6 h-6 rounded-full border border-neutral-600 hover:border-neutral-400 transition-colors flex items-center justify-center"
           :style="{ backgroundColor: c.value === null ? 'transparent' : c.value }"
           :title="c.name"
+          :aria-label="c.value === null ? 'No background' : `${c.name} background`"
+          :aria-pressed="isActiveHighlight(c.value)"
           @click="setHighlight(c.value)"
         >
           <Check v-if="isActiveHighlight(c.value)" :size="12" class="text-white drop-shadow-sm" />
@@ -55,11 +61,13 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import type { Editor } from '@tiptap/vue-3'
 import { ChevronDown, Check } from 'lucide-vue-next'
+import { usePopupKeys } from '../../../composables/internal/usePopupKeys.ts'
 
 const props = defineProps<{ editor: Editor }>()
 
 const open = ref(false)
 const wrapperRef = ref<HTMLElement>()
+usePopupKeys({ isOpen: () => open.value, close: () => { open.value = false } })
 
 const textColors = [
   { name: 'Default', value: null },

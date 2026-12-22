@@ -1,6 +1,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import type { Component } from 'vue'
 import { useTrackedMenuOpen } from '@apackdev/sdk/fe'
+import { usePopupKeys } from './internal/usePopupKeys.ts'
 
 export interface MenuItem {
   label: string
@@ -35,6 +36,7 @@ export function useContextMenu() {
   onUnmounted(() => document.removeEventListener('mousedown', handleClickOutside))
 
   useTrackedMenuOpen(showMenu)
+  usePopupKeys({ isOpen: () => showMenu.value, close: () => { showMenu.value = false }, menu: () => menuRef.value })
 
   return { showMenu, menuRef, menuPos, open }
 }

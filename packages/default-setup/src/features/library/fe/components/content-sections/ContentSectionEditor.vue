@@ -5,6 +5,8 @@
         <button
           @click="isExpanded = !isExpanded"
           type="button"
+          aria-label="Section content"
+          :aria-expanded="isExpanded"
           class="p-1 text-neutral-400 hover:text-neutral-200 transition-all"
           :class="{ 'rotate-90': isExpanded }"
         >
@@ -13,6 +15,7 @@
         <!-- Content type selector -->
         <select
           v-if="section"
+          aria-label="Content type"
           :value="section.type"
           :disabled="hasContent"
           @change="handleTypeChange($event)"
@@ -27,6 +30,7 @@
         <select
           v-else
           v-model="selectedType"
+          aria-label="Content type"
           @change="initializeSection"
           class="px-3 py-1.5 text-sm transition-colors border rounded-md bg-neutral-800 border-neutral-700 text-neutral-100 focus:outline-none focus:border-blue-500"
         >
@@ -69,7 +73,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, nextTick, type Component } from 'vue'
 import { X, ChevronRight } from 'lucide-vue-next'
 import FieldEditor from './FieldEditor.vue'
 import ListEditor from './ListEditor.vue'
@@ -116,16 +120,15 @@ const hasContent = computed(() => {
   }
 })
 
-const editorComponent = computed(() => {
-  if (!props.section) return null
-  switch (props.section.type) {
-    case 'field': return FieldEditor as any
-    case 'list': return ListEditor as any
-    case 'markdown': return MarkdownEditor as any
-    case 'text': return TextEditor as any
-    case 'code': return CodeEditor as any
-  }
-})
+const EDITORS: Record<ContentType, Component> = {
+  field: FieldEditor,
+  list: ListEditor,
+  markdown: MarkdownEditor,
+  text: TextEditor,
+  code: CodeEditor,
+}
+
+const editorComponent = computed(() => props.section ? EDITORS[props.section.type] : null)
 
 const initializeSection = () => {
   if (!selectedType.value) return

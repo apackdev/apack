@@ -7,9 +7,9 @@
       </p>
       <div class="space-y-3">
         <div class="flex items-center justify-between">
-          <label class="text-sm font-medium text-neutral-200">
+          <div class="text-sm font-medium text-neutral-200">
             Default Base Directory
-          </label>
+          </div>
           <button
             @click="goToProjects"
             class="text-xs text-blue-400 hover:text-blue-300 transition-colors"
@@ -19,6 +19,7 @@
         </div>
         <DirectorySelect
           v-model="defaultBaseDirectory"
+          label="Default Base Directory"
           :projects="projects"
           :disabled="getAllProjects().length === 0"
           @update:modelValue="saveDefaultDirectory"
@@ -568,6 +569,7 @@
             <input
               v-model="terminalTargets[index].label"
               placeholder="Name"
+              :aria-label="`Target ${index + 1}'s name`"
               @blur="saveTargets"
               @keydown.enter="($event.target as HTMLInputElement).blur()"
               class="w-32 px-2 py-1 text-sm bg-neutral-800 border border-neutral-600 rounded text-neutral-200 focus:ring-blue-500 focus:border-blue-500 focus:outline-none"
@@ -575,6 +577,7 @@
             <input
               v-model="terminalTargets[index].command"
               placeholder="Command"
+              :aria-label="`Target ${index + 1}'s command`"
               @blur="saveTargets"
               @keydown.enter="($event.target as HTMLInputElement).blur()"
               class="flex-1 px-2 py-1 text-sm bg-neutral-800 border border-neutral-600 rounded text-neutral-200 font-mono focus:ring-blue-500 focus:border-blue-500 focus:outline-none"
@@ -632,6 +635,7 @@
             <input
               v-model="localScripts[index].label"
               placeholder="Label"
+              :aria-label="`Script ${index + 1}'s label`"
               @blur="saveScripts"
               @keydown.enter="($event.target as HTMLInputElement).blur()"
               class="w-32 px-2 py-1 text-sm bg-neutral-800 border border-neutral-600 rounded text-neutral-200 focus:ring-blue-500 focus:border-blue-500 focus:outline-none"
@@ -639,6 +643,7 @@
             <input
               v-model="localScripts[index].command"
               placeholder="Command"
+              :aria-label="`Script ${index + 1}'s command`"
               @blur="saveScripts"
               @keydown.enter="($event.target as HTMLInputElement).blur()"
               class="flex-1 px-2 py-1 text-sm bg-neutral-800 border border-neutral-600 rounded text-neutral-200 font-mono focus:ring-blue-500 focus:border-blue-500 focus:outline-none"
@@ -657,12 +662,14 @@
             <input
               v-model="newScriptLabel"
               placeholder="Label"
+              aria-label="New script's label"
               @keydown.enter="addScript"
               class="w-32 px-2 py-1 text-sm bg-neutral-800 border border-neutral-700 rounded text-neutral-200 placeholder-neutral-600 focus:ring-blue-500 focus:border-blue-500 focus:outline-none"
             />
             <input
               v-model="newScriptCommand"
               placeholder="Command"
+              aria-label="New script's command"
               @keydown.enter="addScript"
               class="flex-1 px-2 py-1 text-sm bg-neutral-800 border border-neutral-700 rounded text-neutral-200 placeholder-neutral-600 font-mono focus:ring-blue-500 focus:border-blue-500 focus:outline-none"
             />

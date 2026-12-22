@@ -22,6 +22,9 @@
       >
         <button
           type="button"
+          role="switch"
+          :aria-checked="!!values[toggle.id]"
+          :aria-label="toggle.label"
           @click="values[toggle.id] = !values[toggle.id]"
           :class="[
             'relative w-8 h-[18px] rounded-full transition-colors flex-shrink-0',

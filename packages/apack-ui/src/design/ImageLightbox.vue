@@ -6,40 +6,53 @@
         <DialogTitle class="sr-only">Image preview</DialogTitle>
 
         <div class="lightbox-image-wrapper">
-          <img
-            :src="imageSrc"
-            class="max-w-[90vw] max-h-[90vh] min-w-[120px] min-h-[120px] object-contain rounded-lg"
+          <button
+            type="button"
+            class="block cursor-default rounded-lg"
+            aria-label="Image actions"
+            aria-haspopup="menu"
+            :aria-expanded="showMenu"
+            @click="handlePress"
             @contextmenu.prevent="handleContextMenu"
-          />
+          >
+            <img
+              :src="imageSrc"
+              alt=""
+              class="max-w-[90vw] max-h-[90vh] min-w-[120px] min-h-[120px] object-contain rounded-lg"
+            />
+          </button>
 
-          <button class="lightbox-close" @click="isOpen = false">
+          <button type="button" class="lightbox-close" aria-label="Close image preview" @click="isOpen = false">
             <X :size="18" />
+          </button>
+        </div>
+
+        <!-- Inside the dialog, which keeps the focus from leaving it -->
+        <div
+          v-if="showMenu"
+          :ref="(el) => (menuRef = el as HTMLDivElement | null)"
+          role="menu"
+          aria-label="Image actions"
+          class="pointer-events-auto fixed z-[10003] bg-neutral-800 border border-neutral-700 rounded-md shadow-lg py-1 min-w-[140px]"
+          :style="{ left: `${menuPos.x}px`, top: `${menuPos.y}px` }"
+        >
+          <button
+            v-for="item in contextMenuItems"
+            :key="item.label"
+            type="button"
+            role="menuitem"
+            class="w-full flex items-center gap-2 text-left px-3 py-1.5 text-sm hover:bg-neutral-700 transition-colors"
+            :class="item.class"
+            @click="item.action(); showMenu = false"
+          >
+            <component :is="item.icon" :size="14" class="shrink-0" :class="item.iconClass || 'text-neutral-500'" />
+            {{ item.label }}
           </button>
         </div>
 
       </DialogContent>
     </DialogPortal>
   </DialogRoot>
-
-  <Teleport to="body">
-    <div
-      v-if="showMenu"
-      :ref="(el) => (menuRef = el as HTMLDivElement | null)"
-      class="pointer-events-auto fixed z-[10003] bg-neutral-800 border border-neutral-700 rounded-md shadow-lg py-1 min-w-[140px]"
-      :style="{ left: `${menuPos.x}px`, top: `${menuPos.y}px` }"
-    >
-      <button
-        v-for="item in contextMenuItems"
-        :key="item.label"
-        class="w-full flex items-center gap-2 text-left px-3 py-1.5 text-sm hover:bg-neutral-700 transition-colors"
-        :class="item.class"
-        @click="item.action(); showMenu = false"
-      >
-        <component :is="item.icon" :size="14" class="shrink-0" :class="item.iconClass || 'text-neutral-500'" />
-        {{ item.label }}
-      </button>
-    </div>
-  </Teleport>
 </template>
 
 <script setup lang="ts">
@@ -71,7 +84,14 @@ const isOpen = computed({
 const { showMenu, menuRef, menuPos, open } = useContextMenu()
 
 function handleContextMenu(e: MouseEvent) {
-  open(e, 2)
+  open(e, contextMenuItems.value.length)
+}
+
+// The keyboard's way to the menu a right click opens. A click with the mouse, which counts its presses, does nothing
+function handlePress(e: MouseEvent) {
+  if (e.detail > 0) return
+  const { left, top, width, height } = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  handleContextMenu(new MouseEvent('contextmenu', { clientX: left + width / 2, clientY: top + height / 2 }))
 }
 
 function onInteractOutside(event: Event) {
@@ -134,11 +154,13 @@ const contextMenuItems = computed<MenuItem[]>(() => [
   animation: overlayShow 150ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Centred by its margins: a transform would make the menu's fixed position relative to it rather than the window */
 .lightbox-content {
   position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
   z-index: 10001;
   display: flex;
   align-items: center;
@@ -185,11 +207,11 @@ const contextMenuItems = computed<MenuItem[]>(() => [
 @keyframes contentShow {
   from {
     opacity: 0;
-    transform: translate(-50%, -48%) scale(0.96);
+    transform: translateY(2%) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    transform: none;
   }
 }
 </style>

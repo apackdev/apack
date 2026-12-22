@@ -35,15 +35,15 @@
       @edge-update-end="handleEdgeUpdateEnd"
       :min-zoom="0.2"
       :max-zoom="2"
+      @keydown="handleNodeKeydown"
     >
-      <template v-for="(_, type) in nodeTypes" #[`node-${type}`]="nodeProps">
+      <template v-for="(_, type) in nodeTypes" :key="type" #[`node-${type}`]="nodeProps">
         <component
           :is="nodeTypes[type]"
           v-bind="nodeProps"
           :is-editing="nodeProps.id === editingNodeId"
           :selected-handle="props.selectedHandle"
           :connected-handles="connectedHandles"
-          :key="type"
           @create-connected="(nodeType: string, sourceHandle?: string) => $emit('create-connected', nodeType, nodeProps.id, sourceHandle)"
           @handle-select="(nodeId: string, handleId?: string) => $emit('handle-select', nodeId, handleId)"
           @edge-select="(nodeId: string, handleId?: string) => $emit('edge-select', nodeId, handleId)"
@@ -88,18 +88,20 @@
     </VueFlow>
 
     <!-- Backdrop overlay when in list state -->
-    <div
+    <button
       v-if="showOverlay"
-      class="absolute inset-0 z-10 cursor-pointer bg-black/30 hover:bg-black/20 transition-all duration-200 flex items-center justify-center group"
+      type="button"
+      class="absolute inset-0 z-10 w-full h-full cursor-pointer bg-black/30 hover:bg-black/20 transition-all duration-200 flex items-center justify-center group"
+      :aria-label="props.selectedFlowLabel ? `Edit ${props.selectedFlowLabel}` : 'Edit Flow'"
       @click="$emit('overlay-click')"
     >
-      <div class="pointer-events-none flex items-center gap-2.5 px-5 py-2.5 rounded-lg bg-neutral-800/80 border border-neutral-600/40 shadow-xl shadow-black/30 group-hover:bg-neutral-700/80 group-hover:border-neutral-500/50 group-hover:scale-105 transition-all duration-200">
+      <span class="pointer-events-none flex items-center gap-2.5 px-5 py-2.5 rounded-lg bg-neutral-800/80 border border-neutral-600/40 shadow-xl shadow-black/30 group-hover:bg-neutral-700/80 group-hover:border-neutral-500/50 group-hover:scale-105 transition-all duration-200">
         <Pencil :size="15" class="text-neutral-400 group-hover:text-neutral-200 transition-colors" />
         <span class="text-sm font-medium text-neutral-200 group-hover:text-white transition-colors">
           {{ props.selectedFlowLabel || 'Edit Flow' }}
         </span>
-      </div>
-    </div>
+      </span>
+    </button>
   </div>
 </template>
 
@@ -109,6 +111,7 @@ import {
   VueFlow,
   ConnectionLineType,
   MarkerType,
+  useVueFlow,
 } from '@vue-flow/core'
 import type { Connection, NodeMouseEvent, Node as VueFlowNode, Edge, EdgeMouseEvent, EdgeUpdateEvent, GraphEdge, GraphNode } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
@@ -142,6 +145,7 @@ interface Props {
 
 const props = defineProps<Props>()
 const nodeTypes = useNodeTypes()
+const { findNode } = useVueFlow()
 const { centerNodeInView } = useNodeViewport()
 
 // Build a set of connected source handles: "nodeId" or "nodeId:handleId"
@@ -158,8 +162,8 @@ const connectedHandles = computed(() => {
 })
 
 const emit = defineEmits<{
-  'node-click': [event: NodeMouseEvent]
-  'node-double-click': [event: NodeMouseEvent]
+  'node-click': [event: Pick<NodeMouseEvent, 'node'>]
+  'node-double-click': [event: Pick<NodeMouseEvent, 'node'>]
   'connect': [params: Connection]
   'drop': [event: DragEvent]
   'go-back': []
@@ -235,6 +239,18 @@ async function handleNodeDoubleClick(event: NodeMouseEvent) {
   emit('node-double-click', event)
 }
 
+// A node with the keyboard focus: Space does what a click on it does, Enter what a double click does
+function handleNodeKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  const focused = event.target as HTMLElement
+  const node = focused.classList.contains('vue-flow__node') && focused.dataset.id && findNode(focused.dataset.id)
+  if (!node) return
+
+  event.preventDefault()
+  if (event.key === 'Enter') emit('node-double-click', { node })
+  else emit('node-click', { node })
+}
+
 function handlePaneClick() {
   // Deselect handle when clicking on canvas background
   if (props.selectedHandle) {
@@ -243,7 +259,7 @@ function handlePaneClick() {
 }
 
 // Edge reconnection handlers
-function handleEdgeUpdateStart(event: EdgeMouseEvent) {
+function handleEdgeUpdateStart() {
   // Edge update start - Vue Flow handles the drag state internally
 }
 

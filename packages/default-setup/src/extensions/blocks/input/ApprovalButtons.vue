@@ -22,10 +22,11 @@
     <template v-else>
       <!-- Reason Input (opt-in) -->
       <div v-if="requireReason || allowReason" class="space-y-2">
-        <label class="text-xs text-neutral-400">
+        <label :for="reasonId" class="text-xs text-neutral-400">
           Reason {{ requireReason ? '(required)' : '(optional)' }}:
         </label>
         <textarea
+          :id="reasonId"
           v-model="reason"
           :placeholder="reasonPlaceholder"
           :rows="reasonRows"
@@ -104,7 +105,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, useId } from 'vue'
 import { CheckCircle, XCircle } from 'lucide-vue-next'
 
 interface ApprovalOption {
@@ -145,6 +146,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<Emits>()
 
+const reasonId = useId()
 const reason = ref(props.modelValue)
 const autoAcceptChecked = ref(false)
 

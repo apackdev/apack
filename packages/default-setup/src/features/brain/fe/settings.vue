@@ -120,10 +120,14 @@
       </p>
 
       <div class="flex items-center gap-3">
-        <label class="text-sm font-medium text-neutral-300 min-w-[120px]">
+        <div :id="inspectLabelId" class="text-sm font-medium text-neutral-300 min-w-[120px]">
           Inspect Mode:
-        </label>
+        </div>
         <button
+          type="button"
+          role="switch"
+          :aria-checked="inspectEnabled"
+          :aria-labelledby="inspectLabelId"
           @click="toggleInspect"
           :class="[
             'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
@@ -143,7 +147,7 @@
 import { RefreshCw, AlertTriangle, Power, CheckCircle, PlayCircle } from 'lucide-vue-next'
 import type { SettingsOf } from '#generated/settings-fe.ts'
 import { useState } from '#generated/state-fe.ts'
-import { ref, computed } from 'vue'
+import { ref, computed, useId } from 'vue'
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection'
 
 import { tell } from '#generated/events.ts'
@@ -153,9 +157,11 @@ interface Props {
   settings?: SettingsOf<'brain'>
 }
 
-const props = withDefaults(defineProps<Props>(), {
+withDefaults(defineProps<Props>(), {
   settings: undefined
 })
+
+const inspectLabelId = useId()
 
 // Get brain state from brain state machine
 const { state: brain } = useState('brain');

@@ -31,6 +31,7 @@
             ref="aiPromptInput"
             v-model="aiPrompt"
             placeholder="Describe what you want to query..."
+            aria-label="Describe what you want to query"
             class="flex-1 bg-transparent text-sm text-neutral-100 placeholder-neutral-500 resize-none focus:outline-none leading-5"
             rows="1"
             @keydown="handleAiPromptKeydown"
@@ -38,6 +39,8 @@
           />
           <button
             v-if="aiPrompt.trim()"
+            type="button"
+            aria-label="Generate"
             class="mt-0.5 text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 transition-colors shrink-0"
             @click="submitAiPrompt"
           >

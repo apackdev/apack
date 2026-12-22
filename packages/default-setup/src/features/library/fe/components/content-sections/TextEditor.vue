@@ -4,6 +4,7 @@
       ref="textareaRef"
       :value="content.text"
       placeholder="Plain text content..."
+      aria-label="Plain text content"
       class="w-full min-h-[12rem] bg-transparent text-neutral-200 resize-none outline-none"
       @input="onInput"
     />

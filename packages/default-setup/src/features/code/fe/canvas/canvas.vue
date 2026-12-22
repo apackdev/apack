@@ -1,5 +1,6 @@
 <template>
   <div
+    role="presentation"
     class="relative flex flex-col h-full bg-neutral-900"
     @dragenter="handleDragEnter"
     @dragleave="handleDragLeave"

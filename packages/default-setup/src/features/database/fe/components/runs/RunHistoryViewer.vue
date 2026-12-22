@@ -9,12 +9,16 @@
       <RunSelector />
       
       <!-- Resize Handle -->
-      <div
-        class="absolute top-0 right-0 w-1 h-full cursor-col-resize group hover:bg-neutral-600/20"
-        @mousedown="startResizeFlow"
-      >
-        <div class="absolute inset-y-0 right-0 w-4 -mr-2"></div>
-      </div>
+      <ResizeHandle
+        v-model:value="flowPanelWidth"
+        label="Resize flow list"
+        orientation="vertical"
+        :min="minFlowPanelWidth"
+        :max="maxFlowPanelWidth"
+        :step="20"
+        class="hover:bg-neutral-600/20"
+        @start="startResizeFlow"
+      />
     </div>
     
     <!-- The selected run -->
@@ -73,6 +77,7 @@ import { isLoadingRuns as readingRuns } from '../../state.ts'
 import { RefreshCw, History } from 'lucide-vue-next'
 import RunSelector from './RunSelector.vue'
 import RunEventList from './RunEventList.vue'
+import ResizeHandle from '../ResizeHandle.vue'
 
 // State selectors
 const { state: database, send } = useState('database')

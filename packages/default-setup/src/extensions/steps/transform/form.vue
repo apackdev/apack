@@ -8,9 +8,9 @@
     <div class="space-y-6">
       <!-- Script -->
       <div>
-        <label class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
+        <h3 class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
           Script
-        </label>
+        </h3>
         <p class="mb-3 text-xs text-neutral-500">
           An async function body receiving <code class="text-neutral-400">params</code> (<code class="text-neutral-400">params.input</code> is the previous step's result, then the mapped fields) and <code class="text-neutral-400">services</code>. Return the output.
         </p>
@@ -27,15 +27,16 @@
       </div>
 
       <!-- Output type -->
-      <div>
-        <label class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
+      <div role="group" :aria-labelledby="outputLabelId">
+        <div :id="outputLabelId" class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
           Output
-        </label>
+        </div>
         <div class="flex overflow-hidden border rounded-lg border-neutral-700">
           <button
             v-for="option in outputOptions"
             :key="option.value"
             type="button"
+            :aria-pressed="outputType === option.value"
             :class="[
               'flex-1 px-3 py-2 text-xs font-medium transition-all duration-200',
               outputType === option.value
@@ -71,7 +72,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import BaseForm from '@apackdev/ui/components/BaseForm'
 import SimpleMonacoEditor from '@apackdev/ui/components/SimpleMonacoEditor'
 import Fields from '../create/fields.vue'
@@ -82,11 +83,12 @@ const props = defineProps<{
   node: NodeEntity
 }>()
 
-const emit = defineEmits<{
+defineEmits<{
   'update-node': [updates: Record<string, unknown>]
   'close': []
 }>()
 
+const outputLabelId = useId()
 const nodeData = computed(() => props.node as Partial<TransformNode>)
 const outputType = computed<TransformOutputType>(() => nodeData.value.outputType ?? 'json')
 

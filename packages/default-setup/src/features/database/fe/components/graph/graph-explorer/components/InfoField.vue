@@ -1,13 +1,13 @@
 <template>
   <div>
-    <label 
+    <div
       :class="[
         'block font-medium text-gray-500 dark:text-gray-400',
         small ? 'text-xs' : 'text-xs'
       ]"
     >
       {{ label }}
-    </label>
+    </div>
     <p 
       :class="[
         'text-neutral-100 dark:text-gray-100 break-all',

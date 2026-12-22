@@ -10,10 +10,13 @@
             v-model="searchQuery"
             type="text"
             placeholder="Search schema..."
+            aria-label="Search schema"
             class="w-full py-2 pl-10 pr-4 text-sm border rounded-lg border-neutral-800 bg-neutral-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           />
           <button
             v-if="searchQuery"
+            type="button"
+            aria-label="Clear search"
             @click="searchQuery = ''"
             class="absolute p-1 transform -translate-y-1/2 rounded right-2 top-1/2 hover:bg-neutral-700"
           >
@@ -31,8 +34,10 @@
         class="mb-2"
       >
         <!-- Category header -->
-        <div 
-          class="flex items-center px-3 py-2 transition-colors duration-150 rounded-lg cursor-pointer hover:bg-neutral-700/50 group"
+        <button
+          type="button"
+          class="flex items-center w-full px-3 py-2 text-left transition-colors duration-150 rounded-lg cursor-pointer hover:bg-neutral-700/50 group"
+          :aria-expanded="expandedItems.includes(category.id)"
           @click="toggleExpanded(category.id)"
         >
           <ChevronRight
@@ -55,7 +60,7 @@
           <span class="text-xs text-neutral-400 bg-neutral-700 px-2 py-0.5 rounded-full">
             {{ category.children.length }}
           </span>
-        </div>
+        </button>
         
         <!-- Category items -->
         <Transition
@@ -70,11 +75,13 @@
             v-if="expandedItems.includes(category.id) && category.children.length > 0"
             class="ml-3 mt-1 space-y-0.5"
           >
-            <div
+            <button
               v-for="child in category.children"
               :key="child.id"
+              type="button"
+              :aria-current="selectedItemId === child.id ? 'true' : undefined"
               :class="[
-                'group flex items-center py-1.5 px-3 rounded-lg cursor-pointer text-sm transition-all duration-150',
+                'group flex items-center w-full py-1.5 px-3 rounded-lg text-left cursor-pointer text-sm transition-all duration-150',
                 selectedItemId === child.id 
                   ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300' 
                   : 'hover:bg-neutral-700/50 text-neutral-400 dark:text-neutral-400'
@@ -98,7 +105,7 @@
                   selectedItemId === child.id && 'opacity-100'
                 ]" 
               />
-            </div>
+            </button>
           </div>
         </Transition>
       </div>

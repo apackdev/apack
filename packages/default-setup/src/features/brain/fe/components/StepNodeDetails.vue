@@ -28,6 +28,8 @@
           </span>
         </div>
         <button
+          ref="closeButton"
+          type="button"
           @click="$emit('close')"
           class="rounded p-1 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200 transition-colors flex-shrink-0"
           aria-label="Close details"
@@ -116,7 +118,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { X, ExternalLink } from 'lucide-vue-next';
 import type { RunNode } from '@apackdev/sdk/steps';
 import type { EARS } from '@apackdev/sdk';
@@ -133,6 +135,21 @@ const props = defineProps<Props>();
 const emit = defineEmits<{
   close: [];
 }>();
+
+const closeButton = ref<HTMLButtonElement | null>(null);
+
+// Opened from the keyboard, the panel takes the focus, and gives it back to the node it was opened from
+let openedFrom: HTMLElement | null = null;
+watch(() => props.node, (node, previous) => {
+  if (node && !previous) {
+    const focused = document.activeElement as HTMLElement | null;
+    openedFrom = focused?.matches('.vue-flow__node:focus-visible') ? focused : null;
+    if (openedFrom) nextTick(() => closeButton.value?.focus());
+  } else if (!node) {
+    openedFrom?.focus();
+    openedFrom = null;
+  }
+});
 
 const openBlueprint = () => {
   const revealIn = props.node?.revealIn;

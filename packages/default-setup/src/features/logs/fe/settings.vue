@@ -8,6 +8,7 @@
           <input
             v-model.number="maxLogs"
             type="number"
+            aria-label="Maximum logs"
             min="100"
             max="10000"
             step="100"
@@ -24,6 +25,7 @@
           <input
             v-model.number="maxLogs"
             type="range"
+            aria-label="Maximum logs"
             min="100"
             max="10000"
             step="100"
@@ -72,6 +74,7 @@
             v-model="newExclusion"
             type="text"
             placeholder="Add pattern, e.g. debug.*"
+            aria-label="Source to exclude"
             class="flex-1 px-3 py-1.5 bg-neutral-800/50 border border-neutral-700/30 rounded text-white text-sm placeholder-neutral-600 focus:outline-none focus:border-neutral-600 transition-all"
             @keyup.enter="addExclusion"
           />

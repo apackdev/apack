@@ -25,6 +25,7 @@
           </div>
           <button
             type="button"
+            :aria-label="`Remove ${doc.name}`"
             @click="removeDocument(doc.id)"
             class="opacity-0 group-hover:opacity-100 p-1 text-neutral-500 hover:text-red-400"
           >
@@ -41,7 +42,14 @@
               @input="searchDocuments"
               @focus="showDocumentSuggestions = true"
               @blur="hideDocumentSuggestions"
+              @keydown="documentKeys.onKeydown"
               type="text"
+              role="combobox"
+              aria-label="Search documents to exclude"
+              aria-autocomplete="list"
+              :aria-expanded="documentKeys.isShown.value"
+              :aria-controls="documentKeys.listId"
+              :aria-activedescendant="documentKeys.activeId.value"
               placeholder="Search documents to exclude..."
               class="w-full pl-10 pr-3 py-2 bg-neutral-800/50 border border-dashed border-neutral-600 rounded-md text-neutral-100 text-sm focus:outline-none focus:border-solid focus:border-neutral-500 placeholder-neutral-400 hover:border-solid hover:border-neutral-500"
             />
@@ -50,14 +58,22 @@
           
           <!-- Autocomplete dropdown -->
           <div
-            v-if="showDocumentSuggestions && filteredDocumentSuggestions.length > 0"
+            v-if="documentKeys.isShown.value"
+            :id="documentKeys.listId"
+            role="listbox"
+            aria-label="Documents"
             class="absolute top-full left-0 right-0 mt-1 bg-neutral-850 border border-neutral-700 rounded-md shadow-lg z-10 max-h-48 overflow-y-auto"
           >
             <div
-              v-for="doc in filteredDocumentSuggestions"
+              v-for="(doc, index) in filteredDocumentSuggestions"
+              :id="documentKeys.optionId(index)"
               :key="doc.id"
+              role="option"
+              tabindex="-1"
+              :aria-selected="index === documentKeys.activeIndex.value"
               @mousedown="selectDocument(doc)"
               class="px-3 py-2 hover:bg-neutral-800 cursor-pointer flex items-center gap-2 text-sm"
+              :class="index === documentKeys.activeIndex.value && 'bg-neutral-800'"
             >
               <FileText class="w-4 h-4 text-neutral-500" />
               <span class="text-neutral-200">{{ doc.name }}</span>
@@ -72,10 +88,11 @@
     <div class="pt-6 border-t border-neutral-800 relative">
       <!-- Toggle absolutely positioned at the top right -->
       <div class="absolute top-6 right-0 flex items-center gap-3">
-        <label class="text-xs text-neutral-500">
+        <span :id="subfoldersLabelId" class="text-xs text-neutral-500">
           Exclude all subfolders
-        </label>
+        </span>
         <ToggleSwitch
+          :label-id="subfoldersLabelId"
           v-model="localData.excludeAllSubfolders"
           @update:modelValue="updateValue"
         />
@@ -102,6 +119,7 @@
             </div>
             <button
               type="button"
+              :aria-label="`Remove ${folder.name}`"
               @click="removeFolder(folder.id)"
               class="opacity-0 group-hover:opacity-100 p-1 text-neutral-500 hover:text-red-400"
             >
@@ -118,7 +136,14 @@
                 @input="searchFolders"
                 @focus="showFolderSuggestions = true"
                 @blur="hideFolderSuggestions"
+                @keydown="folderKeys.onKeydown"
                 type="text"
+                role="combobox"
+                aria-label="Search for specific folders to exclude"
+                aria-autocomplete="list"
+                :aria-expanded="folderKeys.isShown.value"
+                :aria-controls="folderKeys.listId"
+                :aria-activedescendant="folderKeys.activeId.value"
                 placeholder="Search for specific folders to exclude..."
                 class="w-full pl-10 pr-3 py-2 bg-neutral-800/50 border border-dashed border-neutral-600 rounded-md text-neutral-100 text-sm focus:outline-none focus:border-solid focus:border-neutral-500 placeholder-neutral-400 hover:border-solid hover:border-neutral-500"
               />
@@ -127,14 +152,22 @@
             
             <!-- Autocomplete dropdown -->
             <div
-              v-if="showFolderSuggestions && filteredFolderSuggestions.length > 0"
+              v-if="folderKeys.isShown.value"
+              :id="folderKeys.listId"
+              role="listbox"
+              aria-label="Folders"
               class="absolute top-full left-0 right-0 mt-1 bg-neutral-850 border border-neutral-700 rounded-md shadow-lg z-10 max-h-48 overflow-y-auto"
             >
               <div
-                v-for="folder in filteredFolderSuggestions"
+                v-for="(folder, index) in filteredFolderSuggestions"
+                :id="folderKeys.optionId(index)"
                 :key="folder.id"
+                role="option"
+                tabindex="-1"
+                :aria-selected="index === folderKeys.activeIndex.value"
                 @mousedown="selectFolder(folder)"
                 class="px-3 py-2 hover:bg-neutral-800 cursor-pointer flex items-center gap-2 text-sm"
+                :class="index === folderKeys.activeIndex.value && 'bg-neutral-800'"
               >
                 <Folder class="w-4 h-4 text-neutral-500" />
                 <span class="text-neutral-200">{{ folder.name }}</span>
@@ -153,10 +186,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, useId, watch } from 'vue'
 import { Folder, FileText, X, Plus, ChevronRight } from 'lucide-vue-next'
 import ToggleSwitch from './form/ToggleSwitch.vue'
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection'
+import { useSuggestionKeys } from '../../composables/useSuggestionKeys.ts'
 import type { SearchIndexFormData } from '../../types/search-index.ts'
 import type { EARS } from '@apackdev/sdk'
 
@@ -169,7 +203,7 @@ const emit = defineEmits<{
 }>()
 
 const localData = ref<SearchIndexFormData>({ ...props.modelValue })
-
+const subfoldersLabelId = useId()
 
 // Autocomplete state
 const folderSearchQuery = ref('')
@@ -219,6 +253,9 @@ const filteredDocumentSuggestions = computed(() => {
     (doc.name.toLowerCase().includes(query) || doc.shortCode.toLowerCase().includes(query))
   )
 })
+
+const folderKeys = useSuggestionKeys(filteredFolderSuggestions, showFolderSuggestions, selectFolder)
+const documentKeys = useSuggestionKeys(filteredDocumentSuggestions, showDocumentSuggestions, selectDocument)
 
 // Mock data for excluded items display
 const excludedFolders = computed(() => {

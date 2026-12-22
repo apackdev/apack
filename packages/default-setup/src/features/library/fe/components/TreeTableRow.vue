@@ -25,6 +25,9 @@
             <!-- Disclosure triangle for folders (hidden for broken symlinks) -->
             <button
               v-if="item.type === 'folder' && !isBrokenSymlink"
+              type="button"
+              :aria-label="`Contents of ${item.name}`"
+              :aria-expanded="isExpanded"
               @click.stop="toggleExpand"
               class="w-4 h-4 flex items-center justify-center text-neutral-400 hover:text-neutral-200 transition-transform duration-150 flex-shrink-0"
               :class="{ 'rotate-90': isExpanded }"
@@ -40,9 +43,12 @@
             <Folder v-else-if="item.type === 'folder'" class="w-5 h-5 text-blue-400 flex-shrink-0" />
             <FileText v-else class="w-4 h-4 text-neutral-400 flex-shrink-0" />
             <div class="min-w-0 relative">
-              <span
+              <button
+                type="button"
+                :data-item-name="item.id"
+                :aria-pressed="isSelected"
                 @click.stop="handleClick($event)"
-                class="text-sm truncate block"
+                class="text-sm truncate block w-full text-left"
                 :class="[
                   item.type === 'folder' ? 'font-medium' : 'font-normal',
                   isEditing ? 'invisible' : 'cursor-pointer',
@@ -50,7 +56,7 @@
                 ]"
               >
                 {{ item.name }}
-              </span>
+              </button>
               <input
                 v-if="isEditing"
                 :id="`edit-input-${item.id}`"
@@ -61,6 +67,7 @@
                 @keydown.escape.stop="onCancelEdit"
                 @blur="onConfirmEdit"
                 type="text"
+                :aria-label="item.type === 'folder' ? 'Folder name' : 'Document name'"
                 class="absolute inset-0 px-0.5 text-sm bg-neutral-850 border border-blue-400 text-neutral-100 focus:outline-none rounded-sm"
                 :class="item.type === 'folder' ? 'font-medium' : 'font-normal'"
                 :style="`width: min(max(${(editingName || '').length + 2}ch, 10ch), 40ch);`"
@@ -145,13 +152,14 @@
           type="text"
           class="flex-1 min-w-0 px-2.5 py-1 text-sm border rounded-md bg-neutral-900/60 border-neutral-700 text-neutral-100 placeholder-neutral-600 focus:outline-none focus:border-blue-500/70"
           placeholder="Enter directory path"
+          aria-label="Directory path"
           @keydown.enter.stop="confirmRelink"
           @keydown.escape.stop="relinkForm.show = false"
           @click.stop
         />
         <Button @click.stop="browseRelinkPath" variant="transparent" size="sm">Browse</Button>
         <Button @click.stop="confirmRelink" variant="primary" size="sm" :disabled="!relinkForm.path.trim()">Re-link</Button>
-        <button @click.stop="relinkForm.show = false" class="p-1 text-neutral-500 hover:text-neutral-300">
+        <button type="button" aria-label="Close" @click.stop="relinkForm.show = false" class="p-1 text-neutral-500 hover:text-neutral-300">
           <span class="text-xs">&#x2715;</span>
         </button>
       </div>

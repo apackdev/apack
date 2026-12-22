@@ -1,5 +1,5 @@
 <template>
-  <div class="absolute bottom-4 right-4 z-50 pointer-events-none">
+  <div class="absolute bottom-4 right-4 z-50 pointer-events-none" aria-live="polite">
     <TransitionGroup name="toast">
       <div
         v-for="notification in notifications"
@@ -28,6 +28,8 @@
             </p>
           </div>
           <button
+            type="button"
+            aria-label="Dismiss notification"
             @click="removeNotification(notification.id)"
             class="p-1 rounded hover:bg-white/10 transition-colors"
           >

@@ -15,13 +15,16 @@
         :side-offset="8"
         align="end"
         class="w-fit max-w-72 bg-neutral-900 border border-neutral-700 rounded-lg shadow-xl z-50 overflow-hidden"
-        @close-auto-focus="(e: Event) => e.preventDefault()"
+        @escape-key-down="noteEscape"
+        @close-auto-focus="leaveFocus"
       >
         <!-- Header -->
         <div class="flex items-center justify-between px-3 py-2 border-b border-neutral-700/50">
           <span class="text-sm font-medium text-neutral-300">Scripts</span>
           <button
             type="button"
+            aria-label="Edit scripts"
+            :aria-pressed="editing"
             class="p-1 rounded"
             :class="editing ? 'text-blue-400 hover:text-blue-300' : 'text-neutral-500 hover:text-neutral-300'"
             @click="editing = !editing"
@@ -85,6 +88,7 @@
               <template #default="{ item: script }">
                 <div class="flex items-center gap-1 px-1 py-1.5 bg-neutral-900 rounded-md">
                   <span
+                    role="presentation"
                     data-handle
                     class="flex-shrink-0 cursor-grab text-neutral-600 hover:text-neutral-400 p-1 pointer-events-auto"
                     title="Drag to reorder"
@@ -95,34 +99,45 @@
                   <div class="flex-1 min-w-0 flex flex-col gap-0.5">
                     <input
                       v-if="editingId === script.id"
+                      ref="editLabelInput"
                       v-model="editLabel"
+                      type="text"
+                      aria-label="Label"
                       placeholder="Label"
                       class="w-full px-1 py-0.5 text-xs bg-transparent border border-neutral-700 rounded text-neutral-200 focus:outline-none focus:border-primary-500"
                       @keydown.enter="finishEdit(script.id)"
                       @keydown.escape="cancelEdit"
                     />
-                    <span
+                    <button
                       v-else
-                      class="text-sm text-neutral-300 truncate cursor-text hover:text-white"
-                      @click="startEdit(script)"
-                    >{{ script.label }}</span>
+                      type="button"
+                      :aria-label="`Edit ${script.label}`"
+                      class="text-left text-sm text-neutral-300 truncate cursor-text hover:text-white"
+                      @click="startEdit(script, 'label')"
+                    >{{ script.label }}</button>
 
                     <input
                       v-if="editingId === script.id"
+                      ref="editCommandInput"
                       v-model="editCommand"
+                      type="text"
+                      aria-label="Command"
                       placeholder="Command"
                       class="w-full px-1 py-0.5 text-xs bg-transparent border border-neutral-700 rounded text-neutral-400 focus:outline-none focus:border-primary-500 font-mono"
                       @keydown.enter="finishEdit(script.id)"
                       @keydown.escape="cancelEdit"
                     />
-                    <span
+                    <button
                       v-else
-                      class="text-xs text-neutral-500 truncate cursor-text font-mono"
-                      @click="startEdit(script)"
-                    >{{ script.command }}</span>
+                      type="button"
+                      :aria-label="`Edit ${script.command}`"
+                      class="text-left text-xs text-neutral-500 truncate cursor-text font-mono"
+                      @click="startEdit(script, 'command')"
+                    >{{ script.command }}</button>
                   </div>
                   <button
                     type="button"
+                    :aria-label="`Delete ${script.label}`"
                     class="p-1 mr-2 text-neutral-500 hover:text-red-400 flex-shrink-0"
                     @click="deleteScript(script.id)"
                   >
@@ -139,12 +154,16 @@
           <div class="flex-1 min-w-0 flex flex-col gap-0.5">
             <input
               v-model="newLabel"
+              type="text"
+              aria-label="New script's label"
               placeholder="Label"
               class="w-full px-1 py-0.5 text-xs bg-transparent border border-neutral-700 rounded text-neutral-200 placeholder-neutral-600 focus:outline-none focus:border-primary-500"
               @keydown.enter="addScript"
             />
             <input
               v-model="newCommand"
+              type="text"
+              aria-label="New script's command"
               placeholder="Command"
               class="w-full px-1 py-0.5 text-xs bg-transparent border border-neutral-700 rounded text-neutral-400 placeholder-neutral-600 focus:outline-none focus:border-primary-500 font-mono"
               @keydown.enter="addScript"
@@ -152,6 +171,7 @@
           </div>
           <button
             type="button"
+            aria-label="Add script"
             class="p-1 rounded flex-shrink-0"
             :class="canAdd ? 'text-neutral-400 hover:text-white hover:bg-neutral-700/50' : 'text-neutral-700 cursor-not-allowed'"
             :disabled="!canAdd"
@@ -166,7 +186,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, nextTick, useTemplateRef, watch } from 'vue'
 import { Play, Pencil, X, Plus, Copy, Check, SquarePlus, GripVertical } from 'lucide-vue-next'
 import { PopoverRoot, PopoverTrigger, PopoverPortal, PopoverContent } from 'reka-ui'
 import { ArrangeableList, type MovingItem } from 'vue-arrange'
@@ -190,6 +210,18 @@ const localScripts = ref<TerminalScript[]>([...props.scripts])
 const editingId = ref<string | null>(null)
 const editLabel = ref('')
 const editCommand = ref('')
+const editLabelInput = useTemplateRef<HTMLInputElement>('editLabelInput')
+const editCommandInput = useTemplateRef<HTMLInputElement>('editCommandInput')
+
+// Escape gives the focus back to the button that opened it; however else it closes, the focus stays where it was put
+let closedByEscape = false
+function noteEscape() {
+  closedByEscape = true
+}
+function leaveFocus(event: Event) {
+  if (!closedByEscape) event.preventDefault()
+  closedByEscape = false
+}
 
 // Add new script
 const newLabel = ref('')
@@ -244,10 +276,12 @@ function runScriptInNew(script: TerminalScript) {
   open.value = false
 }
 
-function startEdit(script: TerminalScript) {
+async function startEdit(script: TerminalScript, field: 'label' | 'command') {
   editingId.value = script.id
   editLabel.value = script.label
   editCommand.value = script.command
+  await nextTick()
+  ;(field === 'label' ? editLabelInput : editCommandInput).value?.focus()
 }
 
 function finishEdit(id: string) {

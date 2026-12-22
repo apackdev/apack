@@ -1,6 +1,8 @@
 <template>
   <div class="border-t border-neutral-700 bg-neutral-900/30">
     <button
+      type="button"
+      :aria-expanded="isExpanded"
       @click="isExpanded = !isExpanded"
       class="w-full px-3 py-2 flex items-center justify-between text-xs font-medium text-neutral-400 hover:text-neutral-300 hover:bg-neutral-800/30 transition-colors"
     >
@@ -23,9 +25,11 @@
         <div v-for="category in exampleCategories" :key="category.label">
           <div class="text-xs font-semibold text-neutral-300 mb-2 uppercase tracking-wider">{{ category.label }}</div>
           <div class="space-y-1.5">
+            <!-- The whole row copies; its button is the same thing for the keyboard -->
             <div
               v-for="(example, index) in category.examples"
               :key="index"
+              role="presentation"
               class="group relative flex items-center gap-2 px-2.5 py-2 rounded-md bg-neutral-800/70 hover:bg-neutral-800 border border-neutral-700/50 hover:border-neutral-600 transition-all cursor-pointer"
               @click="copyToClipboard(example)"
             >
@@ -35,6 +39,7 @@
                 {{ example }}
               </code>
               <button
+                type="button"
                 @click.stop="copyToClipboard(example)"
                 class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-neutral-700 transition-all"
                 :title="`Copy ${example}`"
@@ -68,6 +73,7 @@
     <Transition name="fade">
       <div
         v-if="showCopyFeedback"
+        role="status"
         class="fixed bottom-4 right-4 px-3 py-2 bg-neutral-700 text-neutral-200 text-xs rounded-lg shadow-lg z-50"
       >
         Copied to clipboard!

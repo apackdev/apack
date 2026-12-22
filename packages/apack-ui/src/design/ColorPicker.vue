@@ -6,6 +6,7 @@
       :class="triggerClass"
       :style="{ backgroundColor: modelValue || 'transparent' }"
       :title="title"
+      :aria-expanded="open"
       @click.stop="open = !open"
     />
     <div
@@ -17,6 +18,8 @@
         :key="c"
         type="button"
         class="w-7 h-7 rounded hover:scale-110 transition-transform"
+        :aria-label="COLOR_NAMES[c] ?? c"
+        :aria-pressed="c === modelValue"
         :style="{ backgroundColor: c }"
         @click="select(c)"
       />
@@ -34,28 +37,31 @@
 </template>
 
 <script lang="ts">
-export const DEFAULT_COLORS = [
-  '#6B7280', // Gray
-  '#EF4444', // Red
-  '#F59E0B', // Amber
-  '#10B981', // Emerald
-  '#3B82F6', // Blue
-  '#6366F1', // Indigo
-  '#8B5CF6', // Violet
-  '#A855F7', // Purple
-  '#EC4899', // Pink
-  '#14B8A6', // Teal
-  '#84CC16', // Lime
-  '#F97316', // Orange
-  '#06B6D4', // Cyan
-  '#0EA5E9', // Sky
-  '#78716C', // Stone
-]
+const COLOR_NAMES: Record<string, string> = {
+  '#6B7280': 'Gray',
+  '#EF4444': 'Red',
+  '#F59E0B': 'Amber',
+  '#10B981': 'Emerald',
+  '#3B82F6': 'Blue',
+  '#6366F1': 'Indigo',
+  '#8B5CF6': 'Violet',
+  '#A855F7': 'Purple',
+  '#EC4899': 'Pink',
+  '#14B8A6': 'Teal',
+  '#84CC16': 'Lime',
+  '#F97316': 'Orange',
+  '#06B6D4': 'Cyan',
+  '#0EA5E9': 'Sky',
+  '#78716C': 'Stone',
+}
+
+export const DEFAULT_COLORS = Object.keys(COLOR_NAMES)
 </script>
 
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { X } from 'lucide-vue-next'
+import { usePopupKeys } from '../composables/internal/usePopupKeys.ts'
 
 withDefaults(defineProps<{
   modelValue?: string | null
@@ -78,6 +84,7 @@ const emit = defineEmits<{
 
 const rootRef = ref<HTMLElement | null>(null)
 const open = ref(false)
+usePopupKeys({ isOpen: () => open.value, close: () => { open.value = false } })
 
 function select(c: string) {
   emit('update:modelValue', c)
@@ -98,17 +105,11 @@ function onDocMousedown(e: MouseEvent) {
   if (!root.contains(e.target as Node)) open.value = false
 }
 
-function onKeydown(e: KeyboardEvent) {
-  if (open.value && e.key === 'Escape') open.value = false
-}
-
 onMounted(() => {
   document.addEventListener('mousedown', onDocMousedown)
-  document.addEventListener('keydown', onKeydown)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('mousedown', onDocMousedown)
-  document.removeEventListener('keydown', onKeydown)
 })
 </script>

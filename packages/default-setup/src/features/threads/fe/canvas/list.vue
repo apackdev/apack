@@ -4,7 +4,7 @@
 
     <!-- Threads Table -->
     <div class="flex-1 overflow-hidden">
-      <div v-if="filteredThreads.length > 0" ref="scrollContainer" class="h-full overflow-y-auto custom-scrollbar" @scroll="onScroll" @dragend="handleDragEnd" @click="handleBackgroundClick">
+      <div v-if="filteredThreads.length > 0" ref="scrollContainer" role="presentation" class="h-full overflow-y-auto custom-scrollbar" @scroll="onScroll" @dragend="handleDragEnd" @click="handleBackgroundClick">
         <table class="w-full">
           <thead class="sticky top-0 z-10 bg-neutral-900">
             <tr class="text-xs font-medium tracking-wider text-left uppercase border-b text-neutral-400 border-neutral-800">

@@ -1,21 +1,24 @@
 <template>
   <div :class="['flex flex-col h-full w-[250px] min-w-[250px] border-neutral-800', panelPosition === 'right' ? 'border-l' : 'border-r']">
-    <!-- Header -->
-    <div class="flex items-center justify-between px-3 py-2 border-b border-neutral-800 cursor-pointer transition-colors"
+    <!-- Header. A click anywhere on it leaves the selected task, as pressing the list's title does -->
+    <div role="presentation" class="flex items-center justify-between px-3 py-2 border-b border-neutral-800 cursor-pointer transition-colors"
       :class="!selectedTaskId ? 'bg-neutral-700' : 'hover:bg-neutral-800'"
       @click="$emit('deselect-task')"
       @contextmenu.prevent="handleHeaderContextMenu"
       @dragover.prevent="handleRootDragOver"
       @drop="handleRootDrop"
     >
-      <div
-        class="flex items-center gap-1.5 flex-1 min-w-0 text-sm font-medium transition-colors rounded px-1 -ml-1"
+      <button
+        type="button"
+        class="flex items-center gap-1.5 flex-1 min-w-0 text-left text-sm font-medium transition-colors rounded px-1 -ml-1"
         :class="!selectedTaskId ? 'text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'"
+        :aria-current="!selectedTaskId || undefined"
+        @click.stop="$emit('deselect-task')"
       >
         <span v-if="currentNoteIcon" class="text-sm leading-none shrink-0">{{ currentNoteIcon }}</span>
         <ListChecks v-else :size="16" class="text-neutral-500 shrink-0" />
         <span class="truncate">{{ currentNoteTitle || 'Untitled' }}</span>
-      </div>
+      </button>
       <div class="flex items-center gap-0.5 shrink-0">
         <DropdownMenuRoot v-model:open="dropdownOpen">
           <DropdownMenuTrigger as-child>
@@ -65,6 +68,7 @@
 
     <!-- Task list -->
     <div
+      role="presentation"
       class="flex-1 overflow-y-auto py-1"
       @dragover.prevent="handleRootDragOver"
       @drop="handleRootDrop"

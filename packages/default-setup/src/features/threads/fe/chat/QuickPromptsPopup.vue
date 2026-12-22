@@ -28,6 +28,8 @@
             type="button"
             class="p-1 rounded"
             :class="editing ? 'text-blue-400 hover:text-blue-300' : 'text-neutral-500 hover:text-neutral-300'"
+            aria-label="Edit prompts"
+            :aria-pressed="editing"
             @click="editing = !editing"
           >
             <Pencil :size="14" />
@@ -94,6 +96,7 @@
                 <div class="flex items-start gap-1 px-1 pr-3 pb-1 pt-2 bg-neutral-900 rounded-md">
                   <span
                     data-handle
+                    role="presentation"
                     class="flex-shrink-0 cursor-grab text-neutral-600 hover:text-neutral-400 p-1 mt-0.5 pointer-events-auto"
                     title="Drag to reorder"
                     @click.stop
@@ -103,21 +106,25 @@
                   <textarea
                     v-if="editingId === prompt.id"
                     v-model="editingText"
+                    aria-label="Prompt text"
                     rows="1"
                     class="flex-1 min-w-0 px-0 py-0.5 text-sm bg-transparent border-none text-white focus:outline-none resize-none overflow-hidden"
                     @input="autoResize($event)"
                     @blur="finishEdit(prompt.id)"
-                    @keydown.enter.exact.prevent="finishEdit(prompt.id)"
-                    @keydown.escape.prevent="cancelEdit"
+                    @keydown.enter.exact.prevent="endEditByKey(prompt.id, () => finishEdit(prompt.id))"
+                    @keydown.escape.prevent="endEditByKey(prompt.id, cancelEdit)"
                   />
-                  <span
+                  <button
                     v-else
-                    class="flex-1 min-w-0 text-sm text-neutral-300 truncate cursor-text hover:text-white"
+                    type="button"
+                    :data-edit-prompt="prompt.id"
+                    class="flex-1 min-w-0 text-left text-sm text-neutral-300 truncate cursor-text hover:text-white"
                     :title="prompt.text"
                     @click="startEdit(prompt)"
-                  >{{ prompt.text.split('\n')[0] }}<span v-if="prompt.text.includes('\n')" class="text-neutral-500">...</span></span>
+                  >{{ prompt.text.split('\n')[0] }}<span v-if="prompt.text.includes('\n')" class="text-neutral-500">...</span></button>
                   <button
                     type="button"
+                    aria-label="Delete prompt"
                     class="p-1 text-neutral-500 hover:text-red-400 flex-shrink-0"
                     @click="deletePrompt(prompt.id)"
                   >
@@ -135,6 +142,7 @@
             ref="addPromptRef"
             v-model="newPromptText"
             rows="1"
+            aria-label="Add prompt"
             placeholder="Add prompt..."
             class="flex-1 px-0 py-0.5 text-sm bg-transparent border-none text-white placeholder-neutral-600 focus:outline-none resize-none"
             style="max-height: calc(1.5em * 3 + 12px)"
@@ -145,6 +153,7 @@
             type="button"
             class="p-1 rounded flex-shrink-0"
             :class="newPromptText.trim() ? 'text-neutral-400 hover:text-white hover:bg-neutral-700/50' : 'text-neutral-700 cursor-not-allowed'"
+            aria-label="Add prompt"
             :disabled="!newPromptText.trim()"
             @click="addPrompt"
           >
@@ -170,6 +179,8 @@ const props = defineProps<{
   insertOnNumberKey?: boolean
   disabled?: boolean
   virtualReference?: ReferenceElement | null
+  /** The chat's own text, which takes a prompt picked while no other field had the focus */
+  chatText?: () => HTMLElement | null
 }>()
 
 const emit = defineEmits<{
@@ -278,7 +289,9 @@ function checkTruncation(prompt: QuickPrompt) {
 }
 
 function selectPrompt(text: string) {
-  const target = previousFocus.value
+  // Opened with a button pressed, and a button takes no text
+  const pressed = previousFocus.value?.closest('button, [role="menu"]')
+  const target = (pressed ? null : previousFocus.value) ?? props.chatText?.()
   previousFocus.value = null // consumed — skip redundant refocus in close watcher
   if (target) {
     pasteIntoElement(target, text)
@@ -330,6 +343,13 @@ function finishEdit(id: string) {
 
 function cancelEdit() {
   editingId.value = null
+}
+
+/** Ends the edit from the keyboard, which goes on from the prompt */
+async function endEditByKey(id: string, end: () => void) {
+  end()
+  await nextTick()
+  document.querySelector<HTMLElement>(`[data-edit-prompt="${id}"]`)?.focus()
 }
 
 function deletePrompt(id: string) {

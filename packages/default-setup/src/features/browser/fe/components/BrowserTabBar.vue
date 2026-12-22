@@ -18,7 +18,9 @@
       <template v-else>
         <ContextMenuRoot>
           <ContextMenuTrigger as-child>
+            <!-- A click anywhere on the tab selects it, as pressing its title does -->
             <div
+              role="presentation"
               class="flex items-center gap-1.5 px-3 py-1 rounded-md text-xs max-w-[200px] min-w-[80px] cursor-pointer transition-colors group"
               :class="item.tab.id === activeTabId
                 ? 'bg-neutral-800 text-neutral-100'
@@ -28,6 +30,8 @@
               @mousedown.middle.prevent="$emit('close', item.tab.id)"
             >
               <button
+                type="button"
+                :aria-label="`Close ${item.tab.title || 'New Tab'}`"
                 class="flex-shrink-0 p-0.5 rounded hover:bg-neutral-700 text-neutral-500 hover:text-neutral-200"
                 @click.stop="$emit('close', item.tab.id)"
               >
@@ -37,11 +41,19 @@
               <img
                 v-else-if="item.tab.favicon && !failedFavicons.has(item.tab.id)"
                 :src="item.tab.favicon"
+                alt=""
                 class="w-3.5 h-3.5 flex-shrink-0"
                 @error="failedFavicons.add(item.tab.id)"
               />
               <div v-else class="w-3.5 h-3.5 flex-shrink-0 rounded-sm bg-neutral-700" />
-              <span class="truncate flex-1">{{ item.tab.title || 'New Tab' }}</span>
+              <button
+                type="button"
+                class="truncate flex-1 text-left"
+                :aria-current="item.tab.id === activeTabId ? 'page' : undefined"
+                @click.stop="$emit('select', item.tab.id)"
+              >
+                {{ item.tab.title || 'New Tab' }}
+              </button>
             </div>
           </ContextMenuTrigger>
           <ContextMenuPortal>
@@ -120,6 +132,8 @@
 
     <!-- New tab button -->
     <button
+      type="button"
+      aria-label="New tab"
       class="flex items-center justify-center w-6 h-6 rounded-md text-neutral-500 hover:text-neutral-200 hover:bg-neutral-800 transition-colors flex-shrink-0"
       @click="$emit('create')"
     >

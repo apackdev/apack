@@ -23,6 +23,7 @@
               v-model="category.name"
               type="text"
               placeholder="Category name"
+              aria-label="Category name"
               class="flex-1 px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white placeholder-neutral-600 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
               @input="debouncedSave"
             />
@@ -109,6 +110,7 @@
             :value="exportDirectory"
             readonly
             placeholder="Select output directory..."
+            aria-label="Output directory"
             class="flex-1 px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-white text-sm focus:outline-none cursor-default placeholder-neutral-500"
           />
           <button

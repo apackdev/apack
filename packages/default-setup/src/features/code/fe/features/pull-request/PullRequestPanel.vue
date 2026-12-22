@@ -139,17 +139,23 @@
       <template v-else>
       <!-- PR view (create form or info) -->
       <template v-if="isInPrView">
-        <!-- Back to files bar -->
+        <!-- Back to files bar: a click anywhere on it goes back, as pressing its text does -->
         <div
+          role="presentation"
           @click="send({ type: 'pr.SET_VIEW_MODE', mode: 'files' })"
           class="flex items-center px-3 border-b border-neutral-800 bg-neutral-800/50 cursor-pointer text-neutral-500 hover:text-neutral-300 transition-colors h-[42px]"
         >
-          <div class="flex items-center gap-1.5 text-sm">
+          <button
+            type="button"
+            class="flex items-center gap-1.5 text-sm"
+            @click.stop="send({ type: 'pr.SET_VIEW_MODE', mode: 'files' })"
+          >
             <ArrowLeft :size="12" />
             Back to files
-          </div>
+          </button>
           <button
             v-if="selectedPR"
+            type="button"
             @click.stop="handleRefreshPR()"
             :disabled="isLoadingDetails"
             class="ml-auto p-0.5 rounded text-neutral-500 hover:text-neutral-200 hover:bg-neutral-700 transition-colors disabled:opacity-50"
@@ -260,6 +266,8 @@
           <AlertCircle :size="12" class="shrink-0" />
           <span class="flex-1">{{ openPr.data.prError }}</span>
           <button
+            type="button"
+            aria-label="Dismiss"
             @click="send({ type: 'pr.CLEAR_ERROR' })"
             class="p-0.5 rounded text-red-500 hover:text-red-300 hover:bg-red-900/30 transition-colors shrink-0"
           >

@@ -35,7 +35,7 @@
           </slot>
         </div>
 
-        <DialogClose v-if="props.showCloseButton" class="dialog-close">
+        <DialogClose v-if="props.showCloseButton" class="dialog-close" aria-label="Close">
           <X :size="20" />
         </DialogClose>
       </DialogContent>

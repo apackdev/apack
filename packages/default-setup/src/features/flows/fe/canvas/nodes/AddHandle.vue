@@ -11,25 +11,35 @@
   />
 
   <!-- Clickable overlay for our custom click-to-connect behavior -->
-  <div
+  <button
     v-if="!isConnected"
+    ref="addButton"
+    type="button"
     class="add-handle-overlay"
     :class="{ 'is-selected': isSelected }"
     :style="overlayStyle"
+    aria-label="Add next step"
+    aria-haspopup="menu"
+    :aria-expanded="showDropdown"
     @pointerdown.stop
     @click.stop="handleClick"
     @dblclick.stop="handleDoubleClick"
-    tabindex="0"
+    @keydown.enter.stop
+    @keydown.space.stop
   >
     <Plus class="plus-icon" />
-  </div>
+  </button>
 
   <!-- Clickable dot for connected handles - selects the edge -->
-  <div
+  <button
     v-else
+    type="button"
     class="connected-handle-dot"
     :style="connectedDotStyle"
+    aria-label="Select connection"
     @click.stop="handleConnectedClick"
+    @keydown.enter.stop
+    @keydown.space.stop
   />
 
   <!-- Dropdown for quick node creation (opens on dblclick) -->
@@ -38,7 +48,7 @@
     side="right"
     align="start"
     :extra-items="extraMenuItems"
-    @update:open="showDropdown = $event"
+    @update:open="handleMenuOpenChange"
     @select="handleSelectNode($event)"
   >
     <template #trigger>
@@ -49,7 +59,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, nextTick } from 'vue'
 import { Handle, Position } from '@vue-flow/core'
 import { Plus, Minus } from 'lucide-vue-next'
 import NodeTypeMenu from '../components/NodeTypeMenu.vue'
@@ -91,6 +101,13 @@ const extraMenuItems = computed<ExtraMenuItem[]>(() => {
 })
 
 const showDropdown = ref(false)
+const addButton = ref<HTMLButtonElement | null>(null)
+
+// The menu's own trigger only places it, so the button that opened the menu takes the focus back
+function handleMenuOpenChange(open: boolean) {
+  showDropdown.value = open
+  if (!open) nextTick(() => addButton.value?.focus())
+}
 
 const hasCustomOffset = computed(() => props.offsetY !== undefined || props.offsetPercent !== undefined)
 
@@ -185,6 +202,7 @@ function handleConnectedClick() {
   background: #404040;
   border: 1px solid #525252;
   border-radius: 50%;
+  padding: 0;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -221,6 +239,7 @@ function handleConnectedClick() {
   background: #666666;
   border: 1.5px solid #888888;
   border-radius: 1px;
+  padding: 0;
   cursor: pointer;
 }
 

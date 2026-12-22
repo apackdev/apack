@@ -2,6 +2,7 @@
   <div
     class="tiptap-wrapper"
     :class="[`tiptap-${mode}`, `tiptap-${mode}-${variant}`, $attrs.class]"
+    role="presentation"
     @mousedown="onWrapperMouseDown"
     @click="onWrapperClick"
   >
@@ -38,12 +39,15 @@ import { createImageHandlers } from './composables/createImageHandlers.ts'
 import { createEditorClickHandler, createViewerClickHandler } from './composables/createEditorClickHandler.ts'
 import { useSubDocumentTracking } from './composables/useSubDocumentTracking.ts'
 import { createKeyboardHandler } from './composables/createEditorKeyboard.ts'
+import { createTabExit, TAB_EXIT_HINT } from './composables/internal/tab-exit.ts'
 
 const props = withDefaults(defineProps<{
   mode: TiptapMode
   variant?: TiptapVariant
   modelValue?: string
   placeholder?: string
+  /** What a screen reader calls the text being written: its placeholder, where this isn't given */
+  label?: string
   disabled?: boolean
   editorClass?: string
   entityId?: string
@@ -57,6 +61,7 @@ const props = withDefaults(defineProps<{
   variant: 'full',
   modelValue: '',
   placeholder: '',
+  label: '',
   disabled: false,
   editorClass: '',
   entityId: undefined,
@@ -152,16 +157,19 @@ const clickHandler = cfg.editorInteractions
     ? { handleDOMEvents: { click: createViewerClickHandler({ imageClick: (src) => emit('imageClick', src), openLink: props.openViewerLink }) } }
     : {}
 
+// A suggestion holds Escape, whoever owns it: the editor's own built-ins answer for their keys, and each
+// contributed group answers for its own through the predicate it declares. Without the first half Escape
+// reaches the chat's handler while the command popup is open, and pauses the turn instead of closing it.
+const isSuggestionActive = (view: import('@tiptap/pm/view').EditorView) =>
+  commandSuggestionKey.getState(view.state)?.active === true
+  || groups.value.some(group => group.binding.isSuggestionActive?.(view.state))
+
 const handleKeyDown = createKeyboardHandler({
   cfg,
   getEditor: () => editor.value,
   getInHistoryMode: () => props.inHistoryMode,
   getPauseAvailable: () => props.pauseAvailable,
-  // A suggestion holds Escape, whoever owns it: the editor's own built-ins answer for their keys, and each
-  // contributed group answers for its own through the predicate it declares. Without the first half Escape
-  // reaches the chat's handler while the command popup is open, and pauses the turn instead of closing it.
-  isSuggestionActive: view => commandSuggestionKey.getState(view.state)?.active === true
-    || groups.value.some(group => group.binding.isSuggestionActive?.(view.state)),
+  isSuggestionActive,
   emit: {
     submit: () => emit('submit'),
     focusTitle: () => emit('focusTitle'),
@@ -183,7 +191,14 @@ const { editor, groups, generation, problem, resetDocument } = useContributedEdi
   content: props.modelValue,
   editable: cfg.editable && !props.disabled,
   editorProps: {
+    // Text only shown is not a field, which is what an editor calls itself unless told
+    attributes: (): Record<string, string> => {
+      if (!cfg.editable) return { role: 'none' }
+      const label = props.label || props.placeholder
+      return { 'aria-description': TAB_EXIT_HINT, ...(label && { 'aria-label': label }) }
+    },
     handleKeyDown,
+    ...(cfg.editable && { handleDOMEvents: createTabExit(isSuggestionActive) }),
     ...clickHandler,
     ...imageHandlers,
   },

@@ -22,11 +22,14 @@
           @keyup.enter="performSearch"
           @input="performSearch"
           type="text"
+          aria-label="Search in files"
           :placeholder="searchPlaceholder"
           class="flex-1 px-3 py-1.5 text-sm bg-transparent border-none outline-none text-neutral-100 placeholder-neutral-500"
         />
         <div class="flex items-stretch">
           <button
+            type="button"
+            :aria-pressed="search?.data.searchOptions.caseSensitive ?? false"
             @click="toggleOption('caseSensitive')"
             :class="[
               'px-2 py-1.5 text-xs transition-colors border-r border-l border-neutral-700',
@@ -35,10 +38,13 @@
                 : 'text-neutral-400 hover:bg-neutral-700'
             ]"
             title="Match Case"
+            aria-label="Match Case"
           >
             Aa
           </button>
           <button
+            type="button"
+            :aria-pressed="search?.data.searchOptions.wholeWord ?? false"
             @click="toggleOption('wholeWord')"
             :class="[
               'px-2 py-1.5 text-xs transition-colors border-r border-neutral-700',
@@ -47,10 +53,13 @@
                 : 'text-neutral-400 hover:bg-neutral-700'
             ]"
             title="Match Whole Word"
+            aria-label="Match Whole Word"
           >
             ab
           </button>
           <button
+            type="button"
+            :aria-pressed="search?.data.searchOptions.useRegex ?? false"
             @click="toggleOption('useRegex')"
             :class="[
               'px-2 py-1.5 text-xs transition-colors',
@@ -59,6 +68,7 @@
                 : 'text-neutral-400 hover:bg-neutral-700'
             ]"
             title="Use Regular Expression"
+            aria-label="Use Regular Expression"
           >
             .*
           </button>
@@ -69,8 +79,9 @@
       <!-- Include/Exclude Patterns -->
       <div class="space-y-2">
         <div class="flex items-center gap-2">
-          <label class="w-20 text-xs text-neutral-400">Include:</label>
+          <label :for="includeId" class="w-20 text-xs text-neutral-400">Include:</label>
           <input
+            :id="includeId"
             v-model="includePattern"
             @change="performSearch"
             type="text"
@@ -79,8 +90,9 @@
           />
         </div>
         <div class="flex items-center gap-2">
-          <label class="w-20 text-xs text-neutral-400">Exclude:</label>
+          <label :for="excludeId" class="w-20 text-xs text-neutral-400">Exclude:</label>
           <input
+            :id="excludeId"
             v-model="excludePattern"
             @change="performSearch"
             type="text"
@@ -126,9 +138,11 @@
           class="mb-0.5"
         >
           <!-- File header -->
-          <div
+          <button
+            type="button"
+            :aria-expanded="expandedResults.has(result.path)"
             @click="toggleResultExpanded(result.path)"
-            class="flex items-center gap-1.5 px-3 py-[5px] cursor-pointer hover:bg-neutral-800/60"
+            class="flex items-center w-full text-left gap-1.5 px-3 py-[5px] hover:bg-neutral-800/60"
           >
             <ChevronRight
               :class="[
@@ -139,23 +153,24 @@
             <span class="text-[13px] truncate text-neutral-200 font-medium">{{ getFileName(result.path) }}</span>
             <span class="shrink-0 text-[11px] tabular-nums text-neutral-500 bg-neutral-700/40 px-1.5 py-0.5 rounded-full leading-none">{{ result.matches.length }}</span>
             <span class="text-xs truncate text-neutral-600 ml-auto">{{ getFileDirectory(result.path) }}</span>
-          </div>
+          </button>
 
           <!-- Match lines -->
           <div v-if="expandedResults.has(result.path)" class="ml-5 mr-3 mb-1 border-l-2 border-neutral-700/60">
-            <div
+            <button
               v-for="(match, index) in result.matches"
               :key="`${result.path}-${index}`"
+              type="button"
               @click="openMatch(result, match)"
-              class="flex items-baseline gap-0 py-[3px] pl-2.5 pr-2 cursor-pointer hover:bg-neutral-700/30 rounded-r-sm"
+              class="flex items-baseline w-full text-left gap-0 py-[3px] pl-2.5 pr-2 hover:bg-neutral-700/30 rounded-r-sm"
             >
               <span class="text-[11px] tabular-nums text-neutral-600 min-w-[3em] text-right shrink-0 select-none pr-3">{{ match.line }}</span>
-              <div class="overflow-hidden font-mono text-[12px] text-neutral-400 whitespace-nowrap text-ellipsis">
+              <span class="overflow-hidden font-mono text-[12px] text-neutral-400 whitespace-nowrap text-ellipsis">
                 <span>{{ match.lineText.substring(0, match.matchStart) }}</span>
                 <span class="text-yellow-200 bg-yellow-500/25 rounded-sm px-[2px]">{{ match.lineText.substring(match.matchStart, match.matchEnd) }}</span>
                 <span>{{ match.lineText.substring(match.matchEnd) }}</span>
-              </div>
-            </div>
+              </span>
+            </button>
           </div>
         </div>
 
@@ -187,7 +202,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted, nextTick, useId } from 'vue'
 import { useState } from '#generated/state-fe.ts'
 import { ChevronRight, ChevronsDownUp, Search } from 'lucide-vue-next'
 import CodePanelHeader from '#features/code/fe/features/CodePanelHeader.vue'
@@ -203,6 +218,8 @@ const searchResults = computed(() => search.value?.data.searchResults ?? [])
 const baseDirectory = computed(() => code.value.data.baseDirectory)
 
 const searchInput = ref<HTMLInputElement | null>(null)
+const includeId = useId()
+const excludeId = useId()
 
 onMounted(() => {
   nextTick(() => {

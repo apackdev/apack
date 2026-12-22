@@ -6,17 +6,23 @@
       class="command-suggestion-popup"
       :style="popupStyle"
     >
-      <div
-        v-for="(cmd, index) in filteredCommands"
-        :key="cmd.name"
-        class="command-suggestion-item"
-        :class="{ 'is-selected': index === selectedIndex }"
-        @mousedown.prevent="selectCommand(cmd)"
-        @mouseenter="selectedIndex = index"
-      >
-        <span class="command-suggestion-name">/{{ cmd.name }}</span>
+      <div v-if="filteredCommands.length > 0" :id="listId" role="listbox" aria-label="Commands">
+        <div
+          v-for="(cmd, index) in filteredCommands"
+          :id="optionId(index)"
+          :key="cmd.name"
+          role="option"
+          tabindex="-1"
+          :aria-selected="index === selectedIndex"
+          class="command-suggestion-item"
+          :class="{ 'is-selected': index === selectedIndex }"
+          @mousedown.prevent="selectCommand(cmd)"
+          @mouseenter="selectedIndex = index"
+        >
+          <span class="command-suggestion-name">/{{ cmd.name }}</span>
+        </div>
       </div>
-      <div v-if="filteredCommands.length === 0" class="command-suggestion-empty">
+      <div v-else class="command-suggestion-empty">
         No matching commands
       </div>
     </div>
@@ -24,7 +30,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick, useId } from 'vue'
 import type { Editor } from '@tiptap/core'
 import { commandSuggestionKey, COMMAND_TRIGGER_POS } from './extensions/command-suggestion.ts'
 import { useCommandItems } from './composables/useCommandItems.ts'
@@ -35,6 +41,8 @@ const props = defineProps<{
 }>()
 
 const selectedIndex = ref(0)
+const listId = useId()
+const optionId = (index: number) => `${listId}-${index}`
 const popupEl = ref<HTMLElement | null>(null)
 const popupStyle = ref<Record<string, string>>({ bottom: '0px', left: '0px' })
 
@@ -53,6 +61,19 @@ const { commands: filteredCommands } = useCommandItems(query)
 watch(filteredCommands, () => {
   selectedIndex.value = 0
 })
+
+// The editor keeps the focus, so it is what tells a screen reader which command is highlighted
+watch([isPopupVisible, filteredCommands, selectedIndex], () => {
+  if (props.editor.isDestroyed) return
+  const { dom } = props.editor.view
+  if (isPopupVisible.value && filteredCommands.value.length > 0) {
+    dom.setAttribute('aria-controls', listId)
+    dom.setAttribute('aria-activedescendant', optionId(selectedIndex.value))
+  } else {
+    dom.removeAttribute('aria-controls')
+    dom.removeAttribute('aria-activedescendant')
+  }
+}, { flush: 'post' })
 
 function updatePosition() {
   if (!isPopupVisible.value || !suggestionState.value) return

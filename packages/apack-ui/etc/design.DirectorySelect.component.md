@@ -5,6 +5,7 @@
 ```ts
 props {
   disabled?: boolean | undefined;
+  label?: string | undefined;
   modelValue: null | string;
   onUpdate:modelValue?: ((value: string | null) => any) | undefined;
   projects: Project[];

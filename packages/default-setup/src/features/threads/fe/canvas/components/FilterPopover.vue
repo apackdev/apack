@@ -11,7 +11,7 @@
         class="w-64 bg-neutral-900 border border-neutral-700 rounded-lg shadow-xl z-50 overflow-hidden"
       >
         <!-- Status section -->
-        <div v-if="statuses.length > 0" class="px-3 pt-3 pb-2">
+        <div v-if="statuses.length > 0" role="group" aria-label="Status" class="px-3 pt-3 pb-2">
           <span class="text-[11px] font-medium uppercase tracking-wider text-neutral-500">Status</span>
           <div class="flex flex-wrap gap-1.5 mt-2">
             <button
@@ -25,6 +25,7 @@
               :style="selectedStatuses.includes(status.label)
                 ? { backgroundColor: status.color }
                 : { backgroundColor: status.color + '20' }"
+              :aria-pressed="selectedStatuses.includes(status.label)"
               @click="toggleStatus(status.label)"
             >
               {{ status.label }}
@@ -33,7 +34,7 @@
         </div>
 
         <!-- Chat State section -->
-        <div v-if="chatStateConfigs.length > 0" class="px-3 pt-2 pb-2" :class="statuses.length > 0 ? 'border-t border-neutral-800' : 'pt-3'">
+        <div v-if="chatStateConfigs.length > 0" role="group" aria-label="Chat State" class="px-3 pt-2 pb-2" :class="statuses.length > 0 ? 'border-t border-neutral-800' : 'pt-3'">
           <span class="text-[11px] font-medium uppercase tracking-wider text-neutral-500">Chat State</span>
           <div class="flex flex-wrap gap-1.5 mt-2">
             <button
@@ -47,6 +48,7 @@
               :style="selectedChatStates.includes(config.id)
                 ? { backgroundColor: config.color }
                 : { backgroundColor: config.color + '20' }"
+              :aria-pressed="selectedChatStates.includes(config.id)"
               @click="toggleChatState(config.id)"
             >
               {{ config.label }}
@@ -55,7 +57,7 @@
         </div>
 
         <!-- Tags section -->
-        <div v-if="tags.length > 0" class="px-3 pt-2 pb-3" :class="statuses.length > 0 || chatStateConfigs.length > 0 ? 'border-t border-neutral-800' : 'pt-3'">
+        <div v-if="tags.length > 0" role="group" aria-label="Tags" class="px-3 pt-2 pb-3" :class="statuses.length > 0 || chatStateConfigs.length > 0 ? 'border-t border-neutral-800' : 'pt-3'">
           <span class="text-[11px] font-medium uppercase tracking-wider text-neutral-500">Tags</span>
           <div class="flex flex-wrap gap-1.5 mt-2">
             <button
@@ -69,6 +71,7 @@
               :style="selectedTags.includes(tag.name)
                 ? { backgroundColor: tag.color || '#525252' }
                 : { backgroundColor: (tag.color || '#525252') + '20' }"
+              :aria-pressed="selectedTags.includes(tag.name)"
               @click="toggleTag(tag.name)"
             >
               {{ tag.name }}
@@ -84,6 +87,7 @@
             :class="showRootOnly
               ? 'bg-neutral-800 text-neutral-100'
               : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/50'"
+            :aria-pressed="showRootOnly"
             @click="emit('toggle-root-only')"
           >
             <span class="text-xs">Root threads only</span>
@@ -95,6 +99,7 @@
             :class="showArchived
               ? 'bg-neutral-800 text-neutral-100'
               : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/50'"
+            :aria-pressed="showArchived"
             @click="emit('toggle-view-archive')"
           >
             <span class="text-xs">View Archive</span>

@@ -1,7 +1,9 @@
 <template>
   <ContextMenuRoot>
     <ContextMenuTrigger as-child>
+      <!-- A click anywhere on the tab selects it, as pressing its name does -->
       <div
+        role="presentation"
         draggable="true"
         class="tab-item relative flex items-center px-4 h-[30px] text-sm transition-colors cursor-pointer group border-r border-neutral-800 max-w-[200px]"
         :class="[
@@ -24,9 +26,9 @@
         @dragend="$emit('dragend', $event)"
       >
         <!-- Dot / Close button swap container -->
-        <span class="relative flex items-center justify-center w-[22px] h-[22px] mr-1 shrink-0">
-          <!-- State dot (default, hides on hover) -->
-          <span class="transition-opacity relative inline-block w-1.5 h-1.5" :class="{ 'group-hover:opacity-0': !isPinned }">
+        <span class="relative group/close flex items-center justify-center w-[22px] h-[22px] mr-1 shrink-0">
+          <!-- State dot (default, hides on hover and while the button over it has the focus) -->
+          <span class="transition-opacity relative inline-block w-1.5 h-1.5" :class="{ 'group-hover:opacity-0 group-has-[:focus-visible]/close:opacity-0': !isPinned }">
             <span
               class="block w-full h-full rounded-full transition-colors"
               :class="isThreadBusy(tab.id) ? 'mosaic-dot' : ''"
@@ -41,6 +43,8 @@
           <!-- Close X (hidden, shows on hover) -->
           <button
             v-if="!isPinned"
+            type="button"
+            :aria-label="`Close ${tab.label}`"
             class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded hover:bg-neutral-700"
             @click.stop="$emit('close')"
           >
@@ -51,21 +55,33 @@
           v-if="isRenaming"
           ref="renameInput"
           v-model="renamingName"
+          type="text"
+          aria-label="Thread name"
           class="truncate text-sm bg-neutral-800 border border-blue-500 rounded px-1 py-0 outline-none w-full min-w-[120px]"
-          @keydown.enter="confirmRename"
-          @keydown.escape="cancelRename"
+          @keydown.enter.prevent="endByKey(confirmRename)"
+          @keydown.escape="endByKey(cancelRename)"
           @blur="confirmRename"
           @click.stop
         />
-        <span v-else class="truncate">{{ tab.label }}</span>
-        <Pin
-          :size="12"
+        <button
+          v-else
+          ref="nameButton"
+          type="button"
+          class="truncate"
+          :aria-current="isActive || undefined"
+          @click.stop="$emit('select')"
+        >{{ tab.label }}</button>
+        <button
+          type="button"
           class="shrink-0 ml-1.5 cursor-pointer transition-opacity"
           :class="isPinned
             ? 'text-blue-400 hover:text-blue-300'
             : 'text-neutral-500 hover:text-neutral-300 opacity-0 group-hover:opacity-100'"
+          :aria-label="`${isPinned ? 'Unpin' : 'Pin'} ${tab.label}`"
           @click.stop="isPinned ? $emit('unpin-thread') : $emit('pin-thread')"
-        />
+        >
+          <Pin :size="12" />
+        </button>
       </div>
     </ContextMenuTrigger>
 
@@ -101,7 +117,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, nextTick } from 'vue';
 import { X, SquarePen, Pin } from 'lucide-vue-next';
 import {
   ContextMenuRoot, ContextMenuTrigger, ContextMenuItem,
@@ -173,6 +189,7 @@ const groupColorStyle = computed(() => {
 const isRenaming = ref(false)
 const renamingName = ref('')
 const renameInput = ref<HTMLInputElement | null>(null)
+const nameButton = ref<HTMLButtonElement | null>(null)
 
 function handleRename() {
   isRenaming.value = true
@@ -196,5 +213,12 @@ function confirmRename() {
 function cancelRename() {
   isRenaming.value = false
   renamingName.value = ''
+}
+
+/** Ends the rename from the keyboard, which goes on from the tab's name */
+async function endByKey(end: () => void) {
+  end()
+  await nextTick()
+  nameButton.value?.focus()
 }
 </script>

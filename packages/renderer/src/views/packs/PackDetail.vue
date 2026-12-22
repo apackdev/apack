@@ -3,6 +3,8 @@
     <!-- Header -->
     <div class="flex items-center gap-3 mb-6">
       <button
+        type="button"
+        aria-label="Back to packs"
         class="text-neutral-400 hover:text-neutral-200 transition-colors p-1 -ml-1"
         @click="$emit('back')"
       >
@@ -171,7 +173,8 @@
         <p class="text-xs text-neutral-400">{{ pack.updatesWith === 'app' ? 'Updates with the app.' : 'Updates are user-managed.' }}
           Replacing changes this pack's files and keeps your stored settings.</p>
         <div class="flex gap-2">
-          <input v-model="replacement" placeholder="Local path, URL, or owner/repo" class="flex-1 min-w-0 px-2 py-1 bg-neutral-900 text-sm rounded" :disabled="busy" />
+          <input v-model="replacement" placeholder="Local path, URL, or owner/repo" aria-label="Pack to replace this one with"
+            class="flex-1 min-w-0 px-2 py-1 bg-neutral-900 text-sm rounded" :disabled="busy" />
           <button :disabled="busy || !replacement.trim()" class="text-xs text-primary-400 disabled:opacity-50"
             data-testid="pack-replace" @click="$emit('replace', replacement.trim())">Replace</button>
         </div>

@@ -71,6 +71,7 @@
                 v-model="hotkey.eventName"
                 type="text"
                 placeholder="EVENT_NAME"
+                aria-label="Event name"
                 class="flex-1 px-3 py-1.5 text-sm bg-neutral-800 border border-neutral-700 rounded-md text-white placeholder-neutral-600 font-mono uppercase focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 hover:border-neutral-600 transition-all"
                 @input="debouncedSave"
               />

@@ -45,7 +45,9 @@
 
           <span class="text-neutral-500">Thread</span>
           <div class="flex items-center gap-2">
+            <!-- A click on the id does what the button beside it does -->
             <span
+              role="presentation"
               class="text-neutral-200 font-mono truncate flex-1"
               :class="content.threadId ? 'cursor-pointer hover:text-neutral-100' : ''"
               :title="copied ? 'Copied!' : content.threadId ? 'Click to copy' : ''"
@@ -294,7 +296,6 @@ interface CodexThreadState {
   recentTools?: Array<{ name: string; summary?: string; at: number }>
   sessionError?: string
   pendingApproval?: { method?: string; summary?: string; reason?: string }
-  isRunning?: boolean
   additionalDirs?: string[]
 }
 

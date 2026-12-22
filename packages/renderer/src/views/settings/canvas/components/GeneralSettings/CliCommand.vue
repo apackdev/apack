@@ -1,13 +1,15 @@
 <template>
-  <div
+  <button
+    type="button"
     class="inline-flex items-center gap-1.5 px-2 py-0.5 bg-neutral-800/60 border border-neutral-700/30 rounded font-mono text-xs text-neutral-400 cursor-pointer hover:bg-neutral-700/60 transition-colors group"
     @click="copy"
   >
-    <span class="text-neutral-600 select-none">$</span>
+    <span class="sr-only">Copy command</span>
+    <span class="text-neutral-600 select-none" aria-hidden="true">$</span>
     <span ref="commandRef"><slot /></span>
     <Copy v-if="!copied" class="w-3 h-3 text-neutral-600 group-hover:text-neutral-400 transition-colors shrink-0" />
     <Check v-else class="w-3 h-3 text-green-400 shrink-0" />
-  </div>
+  </button>
 </template>
 
 <script setup lang="ts">

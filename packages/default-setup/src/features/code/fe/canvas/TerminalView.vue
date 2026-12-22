@@ -5,6 +5,7 @@
         <!-- The bell's flash: the terminal's state says when a bell is flashing (it owns the timing), and this only paints it -->
         <div
           ref="container"
+          role="presentation"
           :class="['h-full w-full p-2', bellFlashing ? 'bg-neutral-600' : 'bg-[#1e1e1e]']"
           @dragover="onDragOver"
           @drop="onDrop"
@@ -16,6 +17,7 @@
           <button
             type="button"
             data-testid="command-blocks-toggle"
+            :aria-expanded="showCommands"
             class="rounded bg-neutral-800/90 border border-neutral-700 px-2 py-0.5 text-xs text-neutral-200 hover:bg-neutral-700"
             @click="showCommands = !showCommands"
           >

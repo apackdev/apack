@@ -8,10 +8,11 @@
     <div class="space-y-6">
       <!-- Event Type -->
       <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-neutral-500 mb-3">
+        <label :for="`${formId}-event`" class="block text-xs font-semibold uppercase tracking-wider text-neutral-500 mb-3">
           EVENT TYPE
         </label>
         <input
+          :id="`${formId}-event`"
           :value="nodeData.eventType || ''"
           @input="$emit('update-node', { eventType: ($event.target as HTMLInputElement).value })"
           placeholder="user.message"
@@ -20,10 +21,10 @@
       </div>
 
       <!-- Scope -->
-      <div>
-        <label class="block text-xs font-semibold uppercase tracking-wider text-neutral-500 mb-3">
+      <div role="group" :aria-labelledby="`${formId}-scope`">
+        <div :id="`${formId}-scope`" class="block text-xs font-semibold uppercase tracking-wider text-neutral-500 mb-3">
           SCOPE
-        </label>
+        </div>
         <div class="flex rounded-lg border border-neutral-700 overflow-hidden">
           <button
             v-for="option in scopeOptions"
@@ -36,6 +37,7 @@
                 : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-300'
             ]"
             type="button"
+            :aria-pressed="(nodeData.scope || 'local') === option.value"
           >
             {{ option.label }}
           </button>
@@ -52,16 +54,17 @@
 
       <!-- Payload Field Mapping -->
       <div class="pt-6 border-t border-neutral-800">
-        <label class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
+        <h3 class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
           Payload Mapping
-        </label>
+        </h3>
         <div class="border rounded-md bg-neutral-800/30 border-neutral-700">
           <div class="p-4">
-            <label class="flex items-baseline gap-1 mb-2 text-sm font-medium text-neutral-400">
+            <label :for="`${formId}-payload`" class="flex items-baseline gap-1 mb-2 text-sm font-medium text-neutral-400">
               payload
               <span class="text-xs text-neutral-600">(any)</span>
             </label>
             <input
+              :id="`${formId}-payload`"
               :value="getPayloadMapping()"
               type="text"
               placeholder="e.g. $.event.data.message or $.lastStep.result"
@@ -80,7 +83,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import type { NodeEntity } from '#generated/types.ts'
 import BaseForm from '@apackdev/ui/components/BaseForm'
 import TipSection from '@apackdev/ui/components/TipSection'
@@ -93,6 +96,8 @@ const emit = defineEmits<{
   'update-node': [updates: Record<string, any>]
   'close': []
 }>()
+
+const formId = useId()
 
 // Type assertion for fire node properties
 const nodeData = computed(() => props.node as any)

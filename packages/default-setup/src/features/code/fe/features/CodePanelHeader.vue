@@ -4,11 +4,15 @@
       <div class="flex items-center gap-2 min-w-0">
         <component :is="icon" :size="16" class="text-neutral-400 shrink-0" />
         <div class="flex items-center gap-1.5 text-sm min-w-0">
-          <span
-            class="font-medium transition-colors whitespace-nowrap truncate"
-            :class="clickable ? 'text-neutral-400 hover:text-neutral-200 cursor-pointer' : 'text-neutral-200'"
-            @click="clickable ? $emit('title-click') : null"
+          <button
+            v-if="clickable"
+            type="button"
+            class="font-medium transition-colors whitespace-nowrap truncate text-neutral-400 hover:text-neutral-200"
+            @click="$emit('title-click')"
           >
+            {{ title }}
+          </button>
+          <span v-else class="font-medium transition-colors whitespace-nowrap truncate text-neutral-200">
             {{ title }}
           </span>
           <slot name="title-extra" />
@@ -38,6 +42,9 @@
         <button
           v-for="panel in codePanels"
           :key="panel.id"
+          type="button"
+          :aria-label="panel.id === 'commit' && changeCount > 0 ? `${panel.label} (${changeCount})` : panel.label"
+          :aria-pressed="code.data.selectedPanel === panel.id"
           @click="selectPanel(panel.id)"
           :class="[
             'relative p-1.5 rounded transition-colors',
@@ -59,6 +66,9 @@
         <button
           v-for="panel in internalsPanels"
           :key="panel.id"
+          type="button"
+          :aria-label="panel.label"
+          :aria-pressed="code.data.selectedPanel === panel.id"
           @click="selectPanel(panel.id)"
           :class="[
             'p-1.5 rounded transition-colors',

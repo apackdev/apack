@@ -2,15 +2,16 @@
   <div class="flex flex-col w-full">
     <form
       @submit.prevent="handleSubmit"
-      @keydown.shift.tab.prevent="cyclePhase"
-      @keydown.ctrl.tab.prevent="cycleMode"
       class="@container pb-4 max-w-[80%] mx-auto w-full flex-shrink-0 overflow-visible"
     >
       <div
         ref="inputCardRef"
+        role="presentation"
         class="relative flex flex-col border rounded-lg bg-neutral-800 overflow-visible"
         :class="[$style.input, { 'opacity-50': disabled, [$style.inputCommandActive]: commandHighlight, [$style.inputDropActive]: isDraggingFile, [$style.inputRecording]: isListening }]"
         data-onboarding-id="agent-chat-input"
+        @keydown.shift.tab="onShiftTab"
+        @keydown.ctrl.tab.prevent="cycleMode"
         @paste.capture="handlePaste"
         @dragenter="onDragEnter"
         @dragleave="onDragLeave"
@@ -23,7 +24,7 @@
           class="flex items-end gap-2 mx-4 pt-3 overflow-x-auto scrollbar-thin">
           <ImageThumbnail v-for="(img, index) in pendingImages" :key="'i-'+index"
             :src="img.dataUrl" :name="img.name" class="group" @click="$emit('open-lightbox', img.dataUrl)">
-            <button type="button" @click="removeImage(index)"
+            <button type="button" :aria-label="`Remove ${img.name}`" @click="removeImage(index)"
               class="absolute -top-1.5 -right-1.5 w-4 h-4 bg-neutral-900/80 rounded-full flex items-center justify-center text-neutral-400 hover:text-white hover:bg-neutral-700 transition-colors opacity-0 group-hover:opacity-100">
               <X :size="10" />
             </button>
@@ -122,7 +123,7 @@
               :insert-on-number-key="quickPromptNumberKeyInserts ?? true"
               :disabled="disabled"
               :virtual-reference="virtualRef"
-
+              :chat-text="() => tiptapRef?.editor?.view.dom ?? null"
               @update="(prompts) => emit('update-quick-prompts', prompts)"
             />
 
@@ -472,7 +473,7 @@ const handleVoiceKeydown = (e: KeyboardEvent) => {
     startSpeech()
   }
 }
-const handleVoiceKeyup = (e: KeyboardEvent) => {
+const handleVoiceKeyup = () => {
   if (isListening.value) stopSpeech()
 }
 // Global ESC handling (works regardless of which element has focus):
@@ -605,6 +606,13 @@ const cyclePhase = () => {
   const currentIndex = phases.findIndex(p => p.id === props.currentPhase)
   const nextPhase = phases[(currentIndex + 1) % phases.length]
   emit('phase-change', nextPhase.id)
+}
+
+/** In the text, Shift+Tab takes the next phase. On the buttons around it, it goes back to the one before. */
+const onShiftTab = (e: KeyboardEvent) => {
+  if (!(e.target as HTMLElement).closest('.ProseMirror')) return
+  e.preventDefault()
+  cyclePhase()
 }
 
 const handleModeChange = (newMode: string) => {

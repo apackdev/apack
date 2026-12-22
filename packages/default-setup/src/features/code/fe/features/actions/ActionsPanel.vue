@@ -30,9 +30,12 @@
             type="text"
             class="w-full py-2 pr-8 text-xs transition-all duration-200 border rounded-md outline-none pl-9 bg-neutral-800/50 border-neutral-700/50 text-neutral-100 placeholder-neutral-500 focus:border-neutral-600 focus:bg-neutral-800/70"
             placeholder="Search actions..."
+            aria-label="Search actions"
             @keyup.escape="closeSearch"
           />
           <button
+            type="button"
+            aria-label="Close search"
             class="absolute p-1 transition-colors -translate-y-1/2 rounded right-2 top-1/2 hover:bg-neutral-700/50 text-neutral-500 hover:text-neutral-300"
             @click="closeSearch"
           >
@@ -70,7 +73,10 @@
 
       <ContextMenuRoot v-for="action in filteredActions" :key="action.id">
         <ContextMenuTrigger as-child>
+          <!-- A click anywhere on the row opens the action, as pressing its name does -->
           <div
+            role="presentation"
+            data-action-row
             @click="selectAction(action)"
             class="px-4 py-2 transition-colors border-b cursor-pointer border-neutral-800 hover:bg-neutral-800/50"
           >
@@ -78,18 +84,23 @@
             <div class="flex items-start gap-2">
               <div class="flex-1 min-w-0">
                 <template v-if="editingNameForAction === action.id">
-                  <div class="relative w-full" @click.stop>
+                  <div class="relative w-full" role="presentation" @click.stop>
                     <input
                       v-model="editedName"
+                      type="text"
+                      aria-label="Action name"
                       :data-edit-name="action.id"
-                      @keydown.enter.stop="confirmEditName(action)"
-                      @keydown.escape.stop="cancelEditName"
+                      @keydown.enter.stop.prevent="endNameByKey($event, () => confirmEditName(action))"
+                      @keydown.escape.stop="endNameByKey($event, cancelEditName)"
                       @blur="confirmEditName(action)"
                       @click.stop
                       class="text-sm font-medium bg-transparent border-b border-blue-500 focus:outline-none text-neutral-200 w-full pr-5"
                     />
                     <button
+                      type="button"
+                      tabindex="-1"
                       @mousedown.prevent.stop="cancelEditName"
+                      @click.stop="cancelEditName"
                       class="absolute right-0 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-neutral-700 text-neutral-500 hover:text-red-400 transition-colors"
                       title="Cancel"
                     >
@@ -98,9 +109,14 @@
                   </div>
                 </template>
                 <template v-else>
-                  <div class="text-sm font-medium truncate text-neutral-200" :title="action.description">
+                  <button
+                    type="button"
+                    class="block w-full text-left text-sm font-medium truncate text-neutral-200"
+                    :title="action.description"
+                    @click.stop="selectAction(action)"
+                  >
                     {{ action.label }}
-                  </div>
+                  </button>
                   <div v-if="action.category" class="text-[11px] text-neutral-500 truncate">
                     {{ action.category }}
                   </div>
@@ -110,6 +126,8 @@
               <!-- Controls -->
               <div class="flex items-center gap-1 shrink-0">
                 <button
+                  type="button"
+                  :aria-expanded="expandedActions.has(action.id)"
                   @click.stop="toggleInputs(action.id)"
                   class="p-1 transition-colors rounded text-neutral-500 hover:text-neutral-200 hover:bg-neutral-700"
                   :title="expandedActions.has(action.id) ? 'Hide inputs' : 'Show inputs'"
@@ -118,6 +136,7 @@
                   <ChevronRight v-else :size="14" />
                 </button>
                 <button
+                  type="button"
                   @click.stop="goToAction(action)"
                   class="p-1 transition-colors rounded text-neutral-500 hover:text-neutral-200 hover:bg-neutral-700"
                   title="Go to action"
@@ -133,12 +152,15 @@
                 <ContextMenuRoot v-for="(param, key) in action.input" :key="key">
                   <ContextMenuTrigger as-child>
                     <span
+                      role="presentation"
                       @contextmenu.stop
                       class="inline-flex items-center gap-1 px-1.5 py-0.5 text-xs rounded bg-neutral-800 text-neutral-400 transition-colors"
                     >
                       <template v-if="editingParameter?.actionId === action.id && editingParameter?.key === String(key)">
                         <input
                           v-model="editedParameterName"
+                          type="text"
+                          aria-label="Parameter name"
                           :data-edit-param="`${action.id}-${key}`"
                           @keydown.enter.stop="confirmEditParameter(action)"
                           @keydown.escape.stop="cancelEditParameter"
@@ -147,7 +169,10 @@
                           class="w-16 px-1 text-xs bg-transparent border-b border-blue-500 focus:outline-none text-neutral-200"
                         />
                         <button
+                          type="button"
+                          tabindex="-1"
                           @mousedown.prevent.stop="cancelEditParameter"
+                          @click.stop="cancelEditParameter"
                           class="p-0.5 rounded hover:bg-neutral-600 text-neutral-500 hover:text-red-400 transition-colors"
                           title="Cancel edit"
                         >
@@ -155,14 +180,19 @@
                         </button>
                       </template>
                       <template v-else>
-                        <span
+                        <!-- A double click renames it, as pressing it does from the keyboard -->
+                        <button
+                          type="button"
+                          :aria-label="`Rename ${key} (${param.type})`"
                           @dblclick.stop="startEditParameter(action.id, String(key))"
-                          class="cursor-pointer hover:text-neutral-200"
+                          @keydown.enter.prevent.stop="startEditParameter(action.id, String(key))"
+                          @keydown.space.prevent.stop="startEditParameter(action.id, String(key))"
+                          class="hover:text-neutral-200"
                         >
                           <span class="font-medium">{{ key }}</span>
                           <span class="text-neutral-500">({{ param.type }})</span>
                           <span v-if="param.required" class="text-red-400">*</span>
-                        </span>
+                        </button>
                       </template>
                     </span>
                   </ContextMenuTrigger>
@@ -188,6 +218,8 @@
               <div v-if="addingParameterForAction === action.id" class="mt-1 relative">
                 <input
                   v-model="newParameterName"
+                  type="text"
+                  aria-label="Parameter name"
                   :data-add-param="action.id"
                   @keydown.enter.stop="confirmAddParameter(action)"
                   @keydown.escape.stop="cancelAddParameter"
@@ -197,7 +229,10 @@
                   placeholder="Parameter name"
                 />
                 <button
+                  type="button"
+                  tabindex="-1"
                   @mousedown.prevent.stop="cancelAddParameter"
+                  @click.stop="cancelAddParameter"
                   class="absolute right-1 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-neutral-700 text-neutral-500 hover:text-red-400 transition-colors"
                   title="Cancel"
                 >
@@ -441,6 +476,14 @@ function confirmEditName(action: ActionEntity) {
 function cancelEditName() {
   editingNameForAction.value = null
   editedName.value = ''
+}
+
+/** Ends the rename from the keyboard, which goes on from the row's name */
+async function endNameByKey(event: KeyboardEvent, end: () => void) {
+  const row = (event.target as HTMLElement).closest('[data-action-row]')
+  end()
+  await nextTick()
+  row?.querySelector('button')?.focus()
 }
 
 function deleteAction(action: ActionEntity) {

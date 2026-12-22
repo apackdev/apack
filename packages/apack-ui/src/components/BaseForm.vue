@@ -40,10 +40,11 @@
     <div class="flex-1 p-6 space-y-4 overflow-y-auto">
       <!-- Common fields for all nodes -->
       <div>
-        <label class="block mb-2 text-xs font-medium tracking-wider uppercase text-neutral-400">
+        <label :for="labelInputId" class="block mb-2 text-xs font-medium tracking-wider uppercase text-neutral-400">
           LABEL
         </label>
         <input
+          :id="labelInputId"
           :value="node.label"
           @input="$emit('update-node', { label: ($event.target as HTMLInputElement).value })"
           data-onboarding-id="flow-node-label-input"
@@ -59,8 +60,10 @@
 </template>
 
 <script setup lang="ts">
-import { inject, type Ref, type ComputedRef, type Component } from 'vue'
+import { inject, useId, type Ref, type ComputedRef, type Component } from 'vue'
 import { X, ArrowRight } from 'lucide-vue-next'
+
+const labelInputId = useId()
 
 const NodeTypeMenu = inject<Component | null>('BaseFormNodeTypeMenu', null)
 

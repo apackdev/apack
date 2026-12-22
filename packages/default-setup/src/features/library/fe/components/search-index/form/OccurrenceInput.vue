@@ -1,6 +1,7 @@
 <template>
-  <div class="relative">
+  <div ref="root" class="relative">
     <input
+      :id="inputId"
       v-model="localValue"
       type="text"
       placeholder="all"
@@ -11,13 +12,16 @@
       @input="handleInput"
       @blur="handleBlur"
       @focus="handleFocus"
+      @keydown.escape="showDropdown = false"
     />
     
     <!-- Dropdown with hints -->
     <div 
       v-if="showDropdown"
+      role="presentation"
       @mouseenter="keepDropdownOpen = true"
       @mouseleave="keepDropdownOpen = false"
+      @focusout="handleBlur"
       class="absolute top-full left-0 mt-1 bg-neutral-900 border border-neutral-700 rounded-md shadow-xl z-10 whitespace-nowrap overflow-hidden"
     >
       <!-- Quick Select Options -->
@@ -52,6 +56,8 @@ import { ref, watch } from 'vue'
 
 const props = defineProps<{
   modelValue: string
+  /** The input's id, for the label beside it to name it by */
+  inputId: string
 }>()
 
 const emit = defineEmits<{
@@ -62,6 +68,7 @@ const localValue = ref(props.modelValue)
 const isValid = ref(true)
 const showDropdown = ref(false)
 const keepDropdownOpen = ref(false)
+const root = ref<HTMLElement | null>(null)
 
 const quickOptions = [
   { value: 'first', label: 'First occurrence' },
@@ -99,7 +106,8 @@ function handleFocus() {
 
 function handleBlur() {
   setTimeout(() => {
-    if (!keepDropdownOpen.value) {
+    // The hints stay while the pointer or the focus is in them
+    if (!keepDropdownOpen.value && !root.value?.contains(document.activeElement)) {
       showDropdown.value = false
     }
   }, 200)

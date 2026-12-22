@@ -1,7 +1,9 @@
 <template>
   <ContextMenuRoot v-model:open="contextMenuOpen">
     <ContextMenuTrigger as-child>
+      <!-- A click anywhere on the label folds the group, as pressing its name does -->
       <div
+        role="presentation"
         class="flex items-center gap-1.5 px-2 py-0 min-h-[2.5rem] cursor-pointer group-label flex-shrink-0 transition-all hover:brightness-110"
         :style="{
           backgroundColor: (isDragOver || !isCollapsed) ? `var(--color-${color})` : `color-mix(in srgb, var(--color-${color}) 10%, transparent)`,
@@ -15,22 +17,33 @@
         @drop.prevent.stop="$emit('group-drop', $event)"
       >
         <!-- Group name -->
-        <span class="text-xs font-medium whitespace-nowrap select-none group-label-text">
+        <button
+          type="button"
+          class="text-xs font-medium whitespace-nowrap select-none group-label-text"
+          :aria-expanded="!isCollapsed"
+          @click.stop="$emit('toggle')"
+        >
           {{ name }}
-        </span>
+        </button>
 
         <!-- Pin icon (shown when group is pinned) -->
-        <Pin
+        <button
           v-if="isPinned"
-          class="w-3 h-3 ml-0.5 cursor-pointer transition-colors"
-          @click.stop="$emit('unpin-group')"
+          type="button"
+          class="ml-0.5 transition-colors"
           title="Click to unpin group"
-        />
+          :aria-label="`Unpin ${name} group`"
+          @click.stop="$emit('unpin-group')"
+        >
+          <Pin class="w-3 h-3" />
+        </button>
 
         <!-- Dropdown menu trigger button -->
         <DropdownMenuRoot v-model:open="dropdownOpen">
           <DropdownMenuTrigger as-child>
             <button
+              type="button"
+              :aria-label="`${name} group actions`"
               @click.stop
               class="flex items-center justify-center w-4 h-4 transition-opacity rounded-sm hover:bg-neutral-700/50"
             >

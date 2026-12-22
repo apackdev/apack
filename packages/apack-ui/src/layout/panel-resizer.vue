@@ -1,5 +1,7 @@
 <template>
   <div
+    ref="barRef"
+    role="presentation"
     :class="[
       'flex-shrink-0 z-10 transition-colors',
       subtle
@@ -11,32 +13,35 @@
     ]"
     @mousedown="startDrag"
     @contextmenu="onContextMenu"
+    @focusin="measurePosition"
+    @keydown="onKeydown"
   >
-    <!-- Subtle: invisible handle, shows on hover/drag -->
+    <!-- The handle: invisible until hovered or dragged when subtle, a pill otherwise -->
     <div
-      v-if="subtle"
-      :class="[
-        'panel-resizer__handle absolute z-[11] bg-transparent transition-colors',
-        isHorizontal
-          ? 'top-0 left-0 bottom-0 -right-2'
-          : 'left-0 -top-1 bottom-0 right-0',
-      ]"
-    />
-    <!-- Regular: visible pill indicator -->
-    <div
-      v-else
-      :class="[
-        'rounded-full bg-neutral-500',
-        isHorizontal
-          ? 'h-8 w-px ml-px shadow-[-1px_0_0_rgba(255,255,255,0.15)]'
-          : 'w-8 h-px shadow-[0_-1px_0_rgba(255,255,255,0.15)]',
-      ]"
+      role="separator"
+      tabindex="0"
+      :aria-label="label"
+      :aria-orientation="isHorizontal ? 'vertical' : 'horizontal'"
+      :aria-valuenow="percentBefore"
+      :class="subtle
+        ? [
+          'panel-resizer__handle absolute z-[11] bg-transparent transition-colors',
+          isHorizontal
+            ? 'top-0 left-0 bottom-0 -right-2'
+            : 'left-0 -top-1 bottom-0 right-0',
+        ]
+        : [
+          'rounded-full bg-neutral-500',
+          isHorizontal
+            ? 'h-8 w-px ml-px shadow-[-1px_0_0_rgba(255,255,255,0.15)]'
+            : 'w-8 h-px shadow-[0_-1px_0_rgba(255,255,255,0.15)]',
+        ]"
     />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onUnmounted } from 'vue'
+import { ref, computed, nextTick, onUnmounted } from 'vue'
 
 interface Props {
   orientation: 'horizontal' | 'vertical'
@@ -44,13 +49,16 @@ interface Props {
   max?: number
   collapsed?: boolean
   subtle?: boolean
+  /** What a screen reader calls it */
+  label?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
   min: 200,
   max: Infinity,
   collapsed: false,
-  subtle: false
+  subtle: false,
+  label: 'Resize panel'
 })
 
 const emit = defineEmits<{
@@ -60,6 +68,30 @@ const emit = defineEmits<{
 }>()
 
 const isHorizontal = computed(() => props.orientation === 'horizontal')
+
+const barRef = ref<HTMLElement>()
+// How much of the space it divides is before it
+const percentBefore = ref<number>()
+
+const measurePosition = () => {
+  const { previousElementSibling: before, parentElement: whole } = barRef.value!
+  const sizeOf = (element: Element | null) => element?.getBoundingClientRect()[isHorizontal.value ? 'width' : 'height'] ?? 0
+  percentBefore.value = sizeOf(whole) > 0 ? Math.round((sizeOf(before) / sizeOf(whole)) * 100) : 0
+}
+
+const KEYBOARD_STEP = 16
+
+// An arrow moves the bar a step, and Enter does what a click on it does
+const onKeydown = async (e: KeyboardEvent) => {
+  const [back, forward] = isHorizontal.value ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown']
+  if (e.key === back) emit('resize', -KEYBOARD_STEP)
+  else if (e.key === forward) emit('resize', KEYBOARD_STEP)
+  else if (e.key === 'Enter') emit('click')
+  else return
+  e.preventDefault()
+  await nextTick()
+  if (barRef.value) measurePosition()
+}
 
 const DRAG_THRESHOLD = 3
 

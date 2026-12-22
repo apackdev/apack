@@ -5,6 +5,7 @@
 ```ts
 props {
   class?: string | undefined;
+  label?: string | undefined;
   modelValue: number | string;
   onUpdate:modelValue?: ((value: string | number) => any) | undefined;
 }

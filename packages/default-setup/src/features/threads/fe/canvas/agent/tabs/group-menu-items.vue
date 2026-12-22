@@ -26,6 +26,7 @@ const emit = defineEmits<{
 }>()
 
 const editingName = ref(props.name)
+// The menu's arrow keys walk its items alone, so the field gives the focus to the first and takes it back from it
 const nameInput = ref<HTMLInputElement | null>(null)
 
 onMounted(() => {
@@ -55,6 +56,9 @@ const handleKeydown = (event: KeyboardEvent) => {
     editingName.value = props.name
     ;(event.target as HTMLInputElement).blur()
     emit('request-close')
+  } else if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    ;(event.target as HTMLElement).closest('[role="menu"]')?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
   }
 }
 
@@ -68,6 +72,8 @@ const ITEM_CLASS = "flex items-center gap-2 px-3 py-2 text-sm transition-colors 
     <input
       ref="nameInput"
       v-model="editingName"
+      type="text"
+      aria-label="Group name"
       @blur="handleRename"
       @keydown="handleKeydown"
       @click.stop
@@ -78,12 +84,12 @@ const ITEM_CLASS = "flex items-center gap-2 px-3 py-2 text-sm transition-colors 
 
   <component :is="SeparatorComponent" class="h-px my-1 bg-neutral-700" />
 
-  <component :is="ItemComponent" v-if="isPinned" @select="$emit('unpin-group')" :class="ITEM_CLASS">
+  <component :is="ItemComponent" v-if="isPinned" @select="$emit('unpin-group')" @keydown.up.prevent.stop="nameInput?.focus()" :class="ITEM_CLASS">
     <Pin class="w-4 h-4" />
     Unpin Group
   </component>
 
-  <component :is="ItemComponent" v-else @select="$emit('pin-group')" :class="ITEM_CLASS">
+  <component :is="ItemComponent" v-else @select="$emit('pin-group')" @keydown.up.prevent.stop="nameInput?.focus()" :class="ITEM_CLASS">
     <Pin class="w-4 h-4" />
     Pin Group
   </component>

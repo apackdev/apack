@@ -4,10 +4,11 @@
     <div class="relative">
       <!-- Toggle absolutely positioned at the top right -->
       <div class="absolute top-0 right-0 flex items-center gap-3">
-        <label class="text-xs text-neutral-500">
+        <span :id="`${formId}-enable`" class="text-xs text-neutral-500">
           Enable section-based indexing
-        </label>
+        </span>
         <ToggleSwitch
+          :label-id="`${formId}-enable`"
           v-model="localData.enableSectionIndexing"
           @update:modelValue="updateValue"
         />
@@ -30,8 +31,9 @@
           >
             <!-- Content Type -->
             <div class="flex flex-col gap-1">
-              <label class="text-xs text-neutral-500">Type</label>
+              <label :for="`${formId}-${rule.id}-type`" class="text-xs text-neutral-500">Type</label>
               <select
+                :id="`${formId}-${rule.id}-type`"
                 v-model="rule.type"
                 @change="updateValue"
                 class="w-32 px-2 py-1 bg-neutral-800/50 border border-neutral-700/50 rounded-md text-sm text-neutral-100 focus:border-neutral-600"
@@ -45,8 +47,9 @@
             
             <!-- Occurrence -->
             <div class="flex flex-col gap-1">
-              <label class="text-xs text-neutral-500">Occurrence</label>
+              <label :for="`${formId}-${rule.id}-occurrence`" class="text-xs text-neutral-500">Occurrence</label>
               <OccurrenceInput
+                :input-id="`${formId}-${rule.id}-occurrence`"
                 v-model="rule.occurrence"
                 @update:modelValue="updateValue"
               />
@@ -54,9 +57,11 @@
             
             <!-- Field Key (only for field type) -->
             <div v-if="rule.type === 'field'" class="flex flex-col gap-1">
-              <label class="text-xs text-neutral-500">Key</label>
+              <label :for="`${formId}-${rule.id}-key`" class="text-xs text-neutral-500">Key</label>
               <input
+                :id="`${formId}-${rule.id}-key`"
                 v-model="rule.key"
+                type="text"
                 placeholder="e.g., action"
                 class="w-32 px-2 py-1 bg-neutral-800/50 border border-neutral-700/50 rounded-md text-sm text-neutral-100 outline-none focus:border-neutral-600 placeholder-neutral-600"
                 @input="updateValue"
@@ -65,8 +70,9 @@
             
             <!-- Index Mode (for list and field types) -->
             <div v-if="rule.type === 'list' || rule.type === 'field'" class="flex flex-col gap-1">
-              <label class="text-xs text-neutral-500">Items</label>
+              <label :for="`${formId}-${rule.id}-items`" class="text-xs text-neutral-500">Items</label>
               <select
+                :id="`${formId}-${rule.id}-items`"
                 v-model="rule.indexMode"
                 @change="updateValue"
                 class="w-28 px-2 py-1 bg-neutral-800/50 border border-neutral-700/50 rounded-md text-sm text-neutral-100 focus:border-neutral-600"
@@ -130,6 +136,7 @@
         
         <textarea
           v-model="localData.constructTemplate"
+          aria-label="Document template"
           placeholder="e.g., {{segment 1}}: {{segment 2}}"
           rows="3"
           class="w-full px-3 pt-2 bg-neutral-800/50 border border-neutral-700/50 rounded-md text-neutral-100 text-sm outline-none focus:border-neutral-600 placeholder-neutral-500 resize-none font-mono"
@@ -140,6 +147,7 @@
         <div v-if="localData.constructTemplate">
           <button
             type="button"
+            :aria-expanded="showPreview"
             @click="showPreview = !showPreview"
             class="text-xs text-neutral-500 mb-3 hover:text-neutral-400 transition-colors"
           >
@@ -164,7 +172,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
+import { ref, useId, watch, computed } from 'vue'
 import { fillSegments } from '../../../segment-template.ts'
 import { X, Plus, ChevronRight } from 'lucide-vue-next'
 import ToggleSwitch from './form/ToggleSwitch.vue'
@@ -181,6 +189,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: SearchIndexFormData]
 }>()
 
+const formId = useId()
 const localData = ref<SearchIndexFormData>({ ...props.modelValue })
 
 

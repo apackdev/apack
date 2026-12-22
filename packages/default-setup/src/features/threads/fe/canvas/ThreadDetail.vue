@@ -20,34 +20,38 @@
           <span>Chat</span>
         </Button>
       </template>
-      <input
-        :value="topic"
-        @input="e => updateField('topic', (e.target as HTMLInputElement).value)"
-        type="text"
-        placeholder="Enter thread topic"
-        data-onboarding-id="thread-topic-input"
-        class="flex-1 min-w-0 px-4 py-2 text-sm font-medium transition-colors border rounded-md bg-neutral-800 border-neutral-700 text-neutral-100 focus:outline-none focus:border-blue-500"
-      />
-      <select
-        :disabled="!isViewMode"
-        :value="statusValue"
-        @input="e => updateField('status', (e.target as HTMLSelectElement).value ?? '')"
-        :class="[
-          'px-3 py-2 text-sm font-medium transition-colors border rounded-md shrink-0 bg-neutral-800 border-neutral-700',
-          isViewMode
-            ? 'text-neutral-100 hover:border-neutral-600 focus:outline-none focus:border-blue-500'
-            : 'text-neutral-300 opacity-50 cursor-not-allowed'
-        ]"
-      >
-        <option
-          v-for="statusOption in (catalog?.data.settings?.statuses || [])"
-          :key="statusOption.label"
-          :value="statusOption.label"
+      <template #default="{ inputId }">
+        <input
+          :id="inputId"
+          :value="topic"
+          @input="e => updateField('topic', (e.target as HTMLInputElement).value)"
+          type="text"
+          placeholder="Enter thread topic"
+          data-onboarding-id="thread-topic-input"
+          class="flex-1 min-w-0 px-4 py-2 text-sm font-medium transition-colors border rounded-md bg-neutral-800 border-neutral-700 text-neutral-100 focus:outline-none focus:border-blue-500"
+        />
+        <select
+          aria-label="Status"
+          :disabled="!isViewMode"
+          :value="statusValue"
+          @input="e => updateField('status', (e.target as HTMLSelectElement).value ?? '')"
+          :class="[
+            'px-3 py-2 text-sm font-medium transition-colors border rounded-md shrink-0 bg-neutral-800 border-neutral-700',
+            isViewMode
+              ? 'text-neutral-100 hover:border-neutral-600 focus:outline-none focus:border-blue-500'
+              : 'text-neutral-300 opacity-50 cursor-not-allowed'
+          ]"
         >
-          {{ statusOption.label }}
-        </option>
-        <option v-if="!catalog?.data.settings?.statuses?.length" value="Backlog">Backlog</option>
-      </select>
+          <option
+            v-for="statusOption in (catalog?.data.settings?.statuses || [])"
+            :key="statusOption.label"
+            :value="statusOption.label"
+          >
+            {{ statusOption.label }}
+          </option>
+          <option v-if="!catalog?.data.settings?.statuses?.length" value="Backlog">Backlog</option>
+        </select>
+      </template>
     </NameSaveHeader>
 
     <!-- Content -->
@@ -56,10 +60,11 @@
         <div class="space-y-4">
           <!-- Instructions -->
           <div data-onboarding-id="thread-instructions-input">
-            <label class="block mb-2 text-xs font-medium tracking-wider uppercase text-neutral-400">Instructions</label>
+            <div class="block mb-2 text-xs font-medium tracking-wider uppercase text-neutral-400">Instructions</div>
             <div class="border rounded-md border-neutral-700 p-3 pr-6 pl-1">
               <TiptapEditor
                 mode="editor"
+                label="Instructions"
                 show-gutter
                 :model-value="instructions"
                 :entity-id="viewData?.view.id || mediaEntityId"

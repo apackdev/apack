@@ -1,12 +1,13 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { system } from '@apackdev/state';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import TabBar from '#features/threads/fe/canvas/agent/tabs/tab-bar.vue';
+import TabItem from '#features/threads/fe/canvas/agent/tabs/tab-item.vue';
 import threadsState from '#features/threads/fe/state.ts';
 import { provide } from '#generated/state-fe.ts';
 import type { Tab } from '#generated/types.ts';
-import { mount, unmountAll } from '../../../_support/page.ts';
+import { button, input, mount, press, unmountAll } from '../../../_support/page.ts';
 
 let sys: ReturnType<typeof system>;
 
@@ -37,4 +38,40 @@ it('keeps a thread pinned out of its group in the pinned row', async () => {
   await bar([{ id: 'a', label: 'One', groupId: 'g', pinned: true }, { id: 'b', label: 'Two' }]);
   await nextTick();
   expect([rowOf('a'), rowOf('b')]).toEqual(['pinned', 'main']);
+});
+
+it('answers the keyboard: a tab by its thread, and what is done with it by buttons that name it', async () => {
+  const asked: string[] = [];
+  const on = (what: string) => () => { asked.push(what); };
+  const tab = { id: 'b', label: 'Two', artifacts: [] };
+  await mount(TabItem, { tab, isActive: false, isPinned: false, tabGroups: [group],
+    onSelect: on('select'), onClose: on('close'), onPinThread: on('pin') }, (app) => provide(app, sys));
+
+  button('Two').focus();
+  await press('Enter');
+  expect(asked).toEqual(['select']);
+  button('Close Two').focus();
+  await press('Enter');
+  button('Pin Two').focus();
+  await press(' ');
+  expect(asked).toEqual(['select', 'close', 'pin']);
+});
+
+it('goes on from the name of a tab once it is renamed', async () => {
+  await bar([{ id: 'b', label: 'Two' }]);
+  button('Two').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
+  const rename = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'Rename')!;
+  rename.focus();
+  await press('Enter');
+  await vi.waitFor(() => expect(document.activeElement).toBe(input('Thread name')));
+
+  await press('Escape');
+  expect(document.activeElement).toBe(button('Two'));
+});
+
+it('says whether a group is folded, on the button that folds it', async () => {
+  await bar([{ id: 'a', label: 'One', groupId: 'g' }]);
+  expect(button('Reviews').getAttribute('aria-expanded')).toBe('true');
+  expect(button('Reviews group actions')).toBeInstanceOf(HTMLButtonElement);
 });

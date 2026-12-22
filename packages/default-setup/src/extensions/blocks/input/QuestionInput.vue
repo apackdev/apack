@@ -34,37 +34,40 @@
       </div>
 
       <!-- Choices for current question -->
-      <div class="space-y-2">
-        <div
+      <div role="group" :aria-label="currentQ.question" class="space-y-2">
+        <button
           v-for="choice in currentQ.options"
           :key="choice.id"
-          @click="!disabled && toggleChoice(choice.id)"
+          type="button"
+          :disabled="disabled"
+          :aria-pressed="isSelected(choice.id)"
+          @click="toggleChoice(choice.id)"
           :class="[
-            'px-4 py-3 rounded-lg border transition-all duration-200',
+            'block w-full text-left px-4 py-3 rounded-lg border transition-all duration-200',
             disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
             isSelected(choice.id)
               ? 'bg-primary-600/20 border-primary-600 ring-2 ring-primary-600/50'
               : 'bg-neutral-700/50 border-neutral-600 hover:border-neutral-500'
           ]"
         >
-          <div class="flex items-start gap-3">
-            <div :class="[
+          <span class="flex items-start gap-3">
+            <span :class="[
               'flex-shrink-0 w-5 h-5 rounded transition-all',
               currentQ.multiSelect ? 'rounded-md' : 'rounded-full',
               isSelected(choice.id)
                 ? 'bg-primary-600 border-2 border-primary-600'
                 : 'bg-neutral-600 border-2 border-neutral-500'
             ]">
-              <div v-if="isSelected(choice.id)" class="w-full h-full flex items-center justify-center">
+              <span v-if="isSelected(choice.id)" class="w-full h-full flex items-center justify-center">
                 <Check class="w-3 h-3 text-white" />
-              </div>
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="text-sm font-medium text-neutral-200">{{ choice.label }}</div>
-              <div v-if="choice.description" class="text-xs text-neutral-400 mt-1">{{ choice.description }}</div>
-            </div>
-          </div>
-        </div>
+              </span>
+            </span>
+            <span class="flex-1 min-w-0">
+              <span class="block text-sm font-medium text-neutral-200">{{ choice.label }}</span>
+              <span v-if="choice.description" class="block text-xs text-neutral-400 mt-1">{{ choice.description }}</span>
+            </span>
+          </span>
+        </button>
       </div>
 
       <!-- Custom input -->
@@ -75,6 +78,7 @@
           rows="1"
           :disabled="disabled"
           placeholder="Type your response..."
+          aria-label="Custom response"
           class="w-full px-3 py-2 border rounded-lg text-sm placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-transparent bg-neutral-700 border-neutral-600 text-neutral-200 resize-none max-h-32 overflow-y-auto"
           @keydown="onCustomKeydown"
           @input="autoResize"

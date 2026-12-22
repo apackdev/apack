@@ -3,6 +3,8 @@
     <button
       type="button"
       class="flex items-center gap-1 px-2 py-1 text-sm text-neutral-300 hover:bg-neutral-700 rounded transition-colors whitespace-nowrap"
+      :aria-label="`Text style: ${activeLabel}`"
+      :aria-expanded="open"
       @click="open = !open"
     >
       {{ activeLabel }}
@@ -11,12 +13,14 @@
 
     <div
       v-if="open"
+      ref="menuRef"
       class="absolute left-0 top-full mt-1 w-44 py-1 bg-neutral-800 border border-neutral-700 rounded-lg shadow-lg z-50 animation-bubble-in"
     >
       <button
         v-for="item in nodeTypes"
         :key="item.name"
         type="button"
+        :aria-pressed="item.isActive()"
         class="flex items-center gap-2 w-full px-3 py-1.5 text-sm text-neutral-300 hover:bg-neutral-700 transition-colors"
         @click="runCommand(item)"
       >
@@ -44,11 +48,14 @@ import {
   Quote,
   CodeSquare,
 } from 'lucide-vue-next'
+import { usePopupKeys } from '../../../composables/internal/usePopupKeys.ts'
 
 const props = defineProps<{ editor: Editor }>()
 
 const open = ref(false)
 const wrapperRef = ref<HTMLElement>()
+const menuRef = ref<HTMLElement>()
+usePopupKeys({ isOpen: () => open.value, close: () => { open.value = false }, menu: () => menuRef.value })
 
 const nodeTypes = computed(() => {
   const e = props.editor

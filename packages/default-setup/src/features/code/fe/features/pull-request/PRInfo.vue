@@ -9,6 +9,8 @@
             <input
               v-if="edit"
               v-model="edit.title"
+              type="text"
+              aria-label="Title"
               class="w-full text-sm font-medium bg-neutral-800 border border-neutral-700 rounded px-2 py-1 text-neutral-100 focus:outline-none focus:border-blue-600"
             />
             <div v-else class="text-base font-medium text-neutral-100 leading-snug">
@@ -24,6 +26,7 @@
               <select
                 v-if="edit"
                 v-model="edit.base"
+                aria-label="Merge into"
                 class="bg-neutral-800 border border-neutral-700 rounded px-1 py-0.5 text-xs text-neutral-200 focus:outline-none focus:border-blue-600 cursor-pointer truncate"
                 :style="{ maxWidth: `${Math.min(edit.base.length + 4, 24)}ch` }"
               >
@@ -58,7 +61,7 @@
           <span>{{ formatDate(pr.createdAt) }}</span>
           <template v-if="pr.commits?.length">
             <span>&middot;</span>
-            <button @click="showCommits = !showCommits" :class="['transition-colors cursor-pointer', showCommits ? 'text-neutral-200 underline' : 'hover:text-neutral-300']">
+            <button type="button" :aria-expanded="showCommits" @click="showCommits = !showCommits" :class="['transition-colors cursor-pointer', showCommits ? 'text-neutral-200 underline' : 'hover:text-neutral-300']">
               {{ pr.commits.length }} commit{{ pr.commits.length !== 1 ? 's' : '' }}
             </button>
           </template>
@@ -76,6 +79,7 @@
       <div v-if="edit" class="min-h-[120px] max-h-[350px] overflow-y-auto rounded bg-neutral-800 border border-neutral-700 p-2">
         <TiptapEditor
           mode="editor"
+          label="Description"
           :modelValue="edit.body"
           @update:modelValue="edit.body = $event"
           placeholder="Describe your changes..."

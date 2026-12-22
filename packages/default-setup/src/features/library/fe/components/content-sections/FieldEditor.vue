@@ -19,6 +19,7 @@
         @keydown.enter.prevent="handleValueEnter(index)"
         type="text"
         placeholder="Value"
+        aria-label="Value"
         class="field-editor-value flex-1 px-3 py-2 text-sm transition-colors border rounded-md bg-neutral-800 border-neutral-700 text-neutral-100 focus:outline-none focus:border-blue-500"
       />
       <button

@@ -1,8 +1,10 @@
 <template>
-  <div class="welcome-container" @click.self="closeDevLetter">
-    <div class="welcome-content">
+  <div role="presentation" class="welcome-container" @click.self="closeDevLetter">
+    <!-- The app is behind the letter, so the focus stays in it. It starts on the letter rather than on its first link -->
+    <FocusScope as-child trapped loop @mount-auto-focus.prevent="letter?.focus()">
+    <div ref="letter" role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1" class="welcome-content">
       <div class="welcome-header">
-        <h1 class="title">A Letter from the Dev</h1>
+        <h1 :id="titleId" class="title">A Letter from the Dev</h1>
       </div>
 
       <div class="letter-body">
@@ -40,6 +42,7 @@
 
       <div class="welcome-actions">
         <button
+          type="button"
           @click="closeDevLetter"
           class="btn btn-primary"
         >
@@ -47,11 +50,13 @@
         </button>
       </div>
     </div>
+    </FocusScope>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue';
+import { onMounted, onUnmounted, useId, useTemplateRef } from 'vue';
+import { FocusScope } from 'reka-ui';
 import { openLink, useShell } from '@apackdev/sdk/fe';
 
 /**
@@ -71,13 +76,17 @@ import { openLink, useShell } from '@apackdev/sdk/fe';
 const DISCORD_URL = 'https://discord.gg/JvbHRXcYp6';
 
 const shell = useShell();
+const letter = useTemplateRef<HTMLElement>('letter');
+const titleId = useId();
 
 const closeDevLetter = () => {
   shell.closeDevLetter();
 };
 
+// Enter on the letter's link or button is that control's
 const handleKeydown = (event: KeyboardEvent) => {
-  if (event.key === 'Enter') {
+  const onControl = event.target instanceof Element && event.target.closest('a, button');
+  if (event.key === 'Escape' || (event.key === 'Enter' && !onControl)) {
     closeDevLetter();
   }
 };
@@ -115,6 +124,7 @@ onUnmounted(() => {
   width: 100%;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
   cursor: default;
+  outline: none;
 }
 
 .welcome-header {

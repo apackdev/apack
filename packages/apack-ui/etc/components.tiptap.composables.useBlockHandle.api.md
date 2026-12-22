@@ -19,6 +19,8 @@ export function useBlockHandle(getEditor: () => Editor): {
     onDragHandleMouseUp: () => void;
     onDragStart: (event: DragEvent) => void;
     onDragEnd: () => void;
+    pointAtSelection: () => void;
+    moveBlock: (direction: -1 | 1) => void;
     mount: (isOpen: () => boolean) => () => void;
 };
 

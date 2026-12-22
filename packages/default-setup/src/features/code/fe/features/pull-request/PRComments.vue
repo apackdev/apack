@@ -3,6 +3,8 @@
     <!-- Tab switcher -->
     <div class="flex items-center gap-0.5 px-3 py-2">
       <button
+        type="button"
+        :aria-pressed="tab === 'discussion'"
         @click="$emit('set-tab', 'discussion')"
         class="flex items-center gap-1 px-2 py-1 text-xs rounded transition-colors"
         :class="tab === 'discussion'
@@ -14,6 +16,8 @@
         <span v-if="comments.length" class="text-xs text-neutral-500">({{ comments.length }})</span>
       </button>
       <button
+        type="button"
+        :aria-pressed="tab === 'reviews'"
         @click="$emit('set-tab', 'reviews')"
         class="flex items-center gap-1 px-2 py-1 text-xs rounded transition-colors"
         :class="tab === 'reviews'
@@ -65,6 +69,7 @@
           <div class="rounded bg-neutral-800 border border-neutral-700 p-2 min-h-[60px] max-h-[150px] overflow-y-auto">
             <TiptapEditor
               mode="editor"
+              label="Comment"
               :modelValue="draft.edit.body"
               @update:modelValue="draft.edit.body = $event"
               editorClass="pr-comment-editor"
@@ -127,8 +132,10 @@
         class="rounded bg-neutral-800/40 border border-neutral-800 overflow-hidden"
       >
         <!-- Thread header -->
-        <div
-          class="flex items-center gap-2 px-3 py-1.5 bg-neutral-800/60 cursor-pointer hover:bg-neutral-700/40 transition-colors"
+        <button
+          type="button"
+          class="flex items-center w-full text-left gap-2 px-3 py-1.5 bg-neutral-800/60 hover:bg-neutral-700/40 transition-colors"
+          :aria-expanded="expandedThreads.has(thread.id)"
           @click="toggleThread(thread.id)"
         >
           <ChevronRight
@@ -136,21 +143,21 @@
             class="shrink-0 text-neutral-500 transition-transform"
             :class="{ 'rotate-90': expandedThreads.has(thread.id) }"
           />
-          <div class="min-w-0 flex-1">
-            <div class="text-xs text-neutral-300 truncate" :title="thread.path">
+          <span class="min-w-0 flex-1">
+            <span class="block text-xs text-neutral-300 truncate" :title="thread.path">
               {{ thread.path }}
-            </div>
-            <div class="text-[11px] text-neutral-500 truncate">
+            </span>
+            <span class="block text-[11px] text-neutral-500 truncate">
               {{ getThreadLocationLabel(thread) }}
-            </div>
-          </div>
+            </span>
+          </span>
           <span
             class="text-[11px] px-1.5 py-0.5 rounded-full shrink-0"
             :class="thread.isResolved
               ? 'bg-green-900/40 text-green-400'
               : 'bg-yellow-900/40 text-yellow-400'"
           >{{ thread.isResolved ? 'Resolved' : 'Unresolved' }}</span>
-        </div>
+        </button>
 
         <!-- Thread comments (collapsible) -->
         <div v-if="expandedThreads.has(thread.id)" class="border-t border-neutral-800">
@@ -195,6 +202,7 @@
               <div class="rounded bg-neutral-800 border border-neutral-700 p-2 min-h-[60px] max-h-[150px] overflow-y-auto">
                 <TiptapEditor
                   mode="editor"
+                  label="Comment"
                   :modelValue="draft.reviewEdit.body"
                   @update:modelValue="draft.reviewEdit.body = $event"
                   editorClass="pr-comment-editor"

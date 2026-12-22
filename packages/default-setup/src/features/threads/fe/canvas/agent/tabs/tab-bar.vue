@@ -4,6 +4,7 @@
     <div
       v-if="rows.pinned.tabs.length > 0 || rows.pinned.groups.length > 0"
       ref="pinnedContainer"
+      role="presentation"
       class="tab-container relative flex items-center min-w-full overflow-x-auto overflow-y-visible border-b border-neutral-800"
       data-container="pinned"
       @dragover="handleDragOver"
@@ -94,6 +95,7 @@
     <!-- Main/unpinned row -->
     <div
       ref="mainContainer"
+      role="presentation"
       class="tab-container relative flex items-center min-w-full overflow-x-auto overflow-y-visible"
       data-container="main"
       @dragover="handleDragOver"

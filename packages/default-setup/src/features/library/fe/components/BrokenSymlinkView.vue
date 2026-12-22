@@ -26,6 +26,7 @@
             type="text"
             class="flex-1 min-w-0 px-2.5 py-1.5 text-sm border rounded-md bg-neutral-900/60 border-neutral-700 text-neutral-100 placeholder-neutral-600 focus:outline-none focus:border-blue-500/70"
             placeholder="Enter directory path"
+          aria-label="Directory path"
             @keydown.enter="confirmRelink"
             @keydown.escape="relinkPath = ''"
           />

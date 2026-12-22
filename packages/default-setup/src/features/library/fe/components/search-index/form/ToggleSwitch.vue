@@ -3,6 +3,7 @@
     type="button"
     role="switch"
     :aria-checked="modelValue"
+    :aria-labelledby="labelId"
     @click="toggle"
     class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none"
     :class="modelValue ? 'bg-primary-600' : 'bg-neutral-700'"
@@ -17,6 +18,8 @@
 <script setup lang="ts">
 const props = defineProps<{
   modelValue: boolean
+  /** The id of the text beside the switch that says what it turns on */
+  labelId: string
 }>()
 
 const emit = defineEmits<{

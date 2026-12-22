@@ -2,6 +2,8 @@
   <div class="collapsible-section">
     <div class="flex items-center w-full" :class="buttonClass">
       <button
+        type="button"
+        :aria-expanded="isOpen"
         @click="toggle"
         class="flex items-center gap-2 text-left focus:outline-none"
       >
@@ -9,9 +11,9 @@
           class="w-4 h-4 transition-transform text-neutral-500"
           :class="{ 'rotate-90': isOpen }"
         />
-        <label class="text-xs font-medium tracking-wider uppercase text-neutral-400 cursor-pointer">
+        <span class="text-xs font-medium tracking-wider uppercase text-neutral-400 cursor-pointer">
           <slot name="label">{{ label }}</slot>
-        </label>
+        </span>
       </button>
       <div v-if="isOpen && $slots['header-actions']" class="ml-auto flex items-center gap-2">
         <slot name="header-actions" />

@@ -64,7 +64,7 @@ const handleChange = (newValue: string) => {
     const parsed = JSON.parse(newValue);
     hasError.value = false;
     emit('update', parsed);
-  } catch (e) {
+  } catch {
     hasError.value = true;
     // Don't emit if invalid
   }

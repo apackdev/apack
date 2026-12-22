@@ -38,6 +38,7 @@
             <PanelResizer
                 v-if="!isOnboarding"
                 orientation="vertical"
+                label="Resize canvas"
                 :collapsed="chatMaximized || shell.data.panelSizes.canvasHeight >= 93"
                 @resize="handleCanvasResize"
                 @click="handleCanvasClick"
@@ -61,6 +62,7 @@
         <PanelResizer
             v-if="canShowPanel && !isOnboarding"
             orientation="horizontal"
+            label="Resize inspection panel"
             :collapsed="!isPanelOpen"
             @resize="handleInspectionResize"
             @click="handleInspectionClick"

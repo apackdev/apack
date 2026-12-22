@@ -8,7 +8,7 @@
     <div class="space-y-6">
       <!-- Model Selection -->
       <div>
-        <label class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
+        <label :for="`${formId}-model`" class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
           Model
         </label>
         <ComboboxRoot
@@ -23,6 +23,7 @@
             <ComboboxTrigger as-child>
               <div class="inline-flex items-center justify-between w-full gap-2 px-3 py-2.5 text-sm leading-none transition-all duration-200 border rounded-md outline-none bg-neutral-800/50 border-neutral-700 text-neutral-200 hover:border-neutral-600 focus-within:border-neutral-600 focus-within:bg-neutral-800/70" :data-open="isModelDropdownOpen">
                 <ComboboxInput
+                  :id="`${formId}-model`"
                   class="flex-1 bg-transparent outline-none placeholder-neutral-500"
                   :placeholder="selectedModel ? '' : 'Select a model...'"
                   :value="selectedModel ? selectedModel.name : modelQuery"
@@ -99,7 +100,7 @@
       
       <!-- Prompt Template Dropdown -->
       <div>
-        <label class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
+        <label :for="`${formId}-prompt`" class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
           Prompt Template
         </label>
         <ComboboxRoot
@@ -115,6 +116,7 @@
             <ComboboxTrigger as-child>
               <div class="inline-flex items-center justify-between w-full gap-2 px-3 py-2.5 text-sm leading-none transition-all duration-200 border rounded-md outline-none bg-neutral-800/50 border-neutral-700 text-neutral-200 hover:border-neutral-600 focus-within:border-neutral-600 focus-within:bg-neutral-800/70" :class="{ 'opacity-50 cursor-not-allowed': noPrompts }" :data-open="isPromptDropdownOpen">
                 <ComboboxInput
+                  :id="`${formId}-prompt`"
                   class="flex-1 bg-transparent outline-none placeholder-neutral-500"
                   :placeholder="selectedPrompt ? '' : 'Select a prompt template...'"
                   :value="selectedPrompt ? selectedPrompt.label : promptQuery"
@@ -165,9 +167,9 @@
 
       <!-- Field Mappings with Optimized Updates -->
       <div v-if="selectedPrompt" class="pt-6 border-t border-neutral-800">
-        <label class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
+        <h3 class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
           Field Mappings
-        </label>
+        </h3>
         <div class="border rounded-md bg-neutral-800/30 border-neutral-700">
           <div v-if="!promptInputKeys.length" class="p-4 text-sm text-neutral-600">
             No input fields required for this prompt template.
@@ -179,12 +181,13 @@
               class="flex items-center gap-3"
             >
               <div class="flex-1">
-                <label class="flex items-baseline gap-1 mb-2 text-sm font-medium text-neutral-400">
+                <label :for="`${formId}-field-${key}`" class="flex items-baseline gap-1 mb-2 text-sm font-medium text-neutral-400">
                   {{ key }}
                   <span v-if="selectedPrompt.inputs[key].required" class="text-xs text-red-500">*</span>
                 </label>
                 <div class="flex items-center gap-2">
                   <input
+                    :id="`${formId}-field-${key}`"
                     :value="getFieldMapping(key)"
                     type="text"
                     :placeholder="`e.g. $.event.data.${key}`"
@@ -195,6 +198,7 @@
                     :value="getFieldDefault(key)"
                     type="text"
                     placeholder="fallback"
+                    :aria-label="`Fallback for ${key}`"
                     title="Used when the source resolves to nothing. Leave empty for no fallback."
                     class="w-1/4 px-3 py-2 text-sm border rounded-md bg-neutral-800/50 border-neutral-700 text-neutral-200 placeholder-neutral-500 focus:border-neutral-600 focus:outline-none focus:ring-1 focus:ring-neutral-600"
                     @input="updateFieldDefault(key, ($event.target as HTMLInputElement).value)"
@@ -214,7 +218,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, useId } from 'vue'
 import { Check, ChevronDown } from 'lucide-vue-next'
 import {
   ComboboxAnchor,
@@ -246,6 +250,8 @@ const emit = defineEmits<{
   'update-node': [updates: Record<string, any>]
   'close': []
 }>()
+
+const formId = useId()
 
 // Type assertion for llm node properties
 const nodeData = computed(() => props.node as any)

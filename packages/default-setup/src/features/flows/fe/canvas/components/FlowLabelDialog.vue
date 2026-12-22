@@ -12,6 +12,7 @@
         type="text"
         class="w-full px-4 py-2 bg-[#0a0a0a] border border-[#262626] rounded-lg text-[#e0e0e0] text-sm outline-none transition-all duration-200 focus:border-primary-400 focus:shadow-[0_0_0_2px_rgba(59,130,246,0.1)]"
         placeholder="Enter flow label"
+        aria-label="Flow label"
         autofocus
       />
     </form>

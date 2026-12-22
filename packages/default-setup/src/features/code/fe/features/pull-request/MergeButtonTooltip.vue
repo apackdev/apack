@@ -2,10 +2,10 @@
   <div class="w-72 rounded border border-neutral-700 bg-neutral-900 p-3 shadow-xl text-xs">
     <!-- Header -->
     <div class="flex items-start gap-2">
-      <component :is="headerIcon" :size="14" :class="[headerIconClass, 'mt-0.5 shrink-0']" />
+      <component :is="HEADER_ICONS[variant]" :size="14" :class="[HEADER_ICON_CLASSES[variant], 'mt-0.5 shrink-0']" />
       <div class="flex-1 min-w-0">
-        <div class="font-semibold text-neutral-100">{{ headerTitle }}</div>
-        <div class="text-neutral-400 mt-0.5 leading-snug">{{ headerDescription }}</div>
+        <div class="font-semibold text-neutral-100">{{ titleOf(variant, pr) }}</div>
+        <div class="text-neutral-400 mt-0.5 leading-snug">{{ descriptionOf(variant, pr) }}</div>
       </div>
     </div>
 
@@ -42,7 +42,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type Component } from 'vue'
 import {
   CheckCircle2, Loader2, AlertTriangle, Ban, XCircle,
   GitBranch, ArrowRight,
@@ -57,29 +57,24 @@ const props = defineProps<{
   pr: GhPullRequest | null
 }>()
 
-const headerIcon = computed(() => {
-  switch (props.variant) {
-    case 'clean':   return CheckCircle2
-    case 'merging': return Loader2
-    case 'pending': return Loader2
-    case 'error':   return AlertTriangle
-    case 'blocked': return Ban
-  }
-})
+const HEADER_ICONS: Record<MergeVariant, Component> = {
+  clean: CheckCircle2,
+  merging: Loader2,
+  pending: Loader2,
+  error: AlertTriangle,
+  blocked: Ban,
+}
 
-const headerIconClass = computed(() => {
-  switch (props.variant) {
-    case 'clean':   return 'text-green-400'
-    case 'merging': return 'text-green-400 animate-spin'
-    case 'pending': return 'text-amber-400 animate-spin'
-    case 'error':   return 'text-red-400'
-    case 'blocked': return 'text-neutral-400'
-  }
-})
+const HEADER_ICON_CLASSES: Record<MergeVariant, string> = {
+  clean: 'text-green-400',
+  merging: 'text-green-400 animate-spin',
+  pending: 'text-amber-400 animate-spin',
+  error: 'text-red-400',
+  blocked: 'text-neutral-400',
+}
 
-const headerTitle = computed(() => {
-  const pr = props.pr
-  switch (props.variant) {
+const titleOf = (variant: MergeVariant, pr: GhPullRequest | null): string => {
+  switch (variant) {
     case 'clean':   return 'Ready to merge'
     case 'merging': return 'Merging…'
     case 'pending':
@@ -97,12 +92,11 @@ const headerTitle = computed(() => {
       if (pr.mergeStateStatus === 'BLOCKED') return 'Blocked by branch protection'
       return 'Cannot merge'
   }
-})
+}
 
-const headerDescription = computed(() => {
-  const pr = props.pr
+const descriptionOf = (variant: MergeVariant, pr: GhPullRequest | null): string => {
   const base = pr?.baseRefName ?? 'the base branch'
-  switch (props.variant) {
+  switch (variant) {
     case 'clean':   return 'All checks passed and no blockers.'
     case 'merging': return 'Your merge is in progress.'
     case 'pending':
@@ -126,7 +120,7 @@ const headerDescription = computed(() => {
         return "This repository's branch protection rules are blocking the merge."
       return 'This pull request cannot be merged right now.'
   }
-})
+}
 
 const actionHint = computed<string | null>(() => {
   if (props.variant === 'blocked' && props.pr?.isDraft) {

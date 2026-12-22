@@ -1,50 +1,51 @@
 <template>
   <div class="h-full overflow-y-auto">
-    <div
+    <button
       v-for="event in displayEvents"
       :key="event.id"
-      class="group relative cursor-pointer hover:bg-white/[0.03] transition-all duration-200"
+      type="button"
+      class="group relative block w-full text-left cursor-pointer hover:bg-white/[0.03] transition-all duration-200"
       :class="{ 'opacity-40': pulsingEventType && !event.active }"
       @click="$emit('event-click', event.eventType)"
     >
       <!-- Pulse overlay -->
-      <div 
+      <span
         v-if="pulsingEventType === event.eventType"
         class="absolute inset-0 pointer-events-none"
       >
         <!-- Glow effect -->
-        <div :class="['absolute inset-0 animate-glow bg-gradient-to-r from-transparent to-transparent', event.glowClass]" />
+        <span :class="['absolute inset-0 animate-glow bg-gradient-to-r from-transparent to-transparent', event.glowClass]" />
         <!-- Border highlight -->
-        <div :class="['absolute inset-x-0 top-0 h-px animate-scan bg-gradient-to-r from-transparent to-transparent', event.scanClass]" />
-      </div>
+        <span :class="['absolute inset-x-0 top-0 h-px animate-scan bg-gradient-to-r from-transparent to-transparent', event.scanClass]" />
+      </span>
 
-      <div class="relative px-5 py-2.5 border-b border-neutral-800/50">
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex-1 min-w-0">
-            <div class="text-sm font-medium text-neutral-100 mb-0.5 truncate transition-colors duration-300"
+      <span class="relative block px-5 py-2.5 border-b border-neutral-800/50">
+        <span class="flex items-center justify-between gap-3">
+          <span class="flex-1 min-w-0">
+            <span class="block text-sm font-medium text-neutral-100 mb-0.5 truncate transition-colors duration-300"
                 :class="event.active ? event.activeTextClass : ''">
               {{ event.label }}
-            </div>
-            <div class="flex items-center gap-2 text-xs text-neutral-500">
+            </span>
+            <span class="flex items-center gap-2 text-xs text-neutral-500">
               <span class="font-mono">{{ event.subtitle }}</span>
               <span class="text-neutral-600">•</span>
               <span class="capitalize">{{ event.kindLabel }}</span>
-            </div>
-          </div>
-          <div class="relative flex items-center justify-center flex-shrink-0 w-5 h-5 transition-all duration-300 rounded"
+            </span>
+          </span>
+          <span class="relative flex items-center justify-center flex-shrink-0 w-5 h-5 transition-all duration-300 rounded"
             :class="event.iconBgClass">
             <!-- Ripple effect for active event -->
-            <div v-if="pulsingEventType === event.eventType"
+            <span v-if="pulsingEventType === event.eventType"
                 :class="['absolute inset-0 rounded animate-ripple', event.rippleClass]" />
             <component
               :is="event.icon"
               class="relative z-10 w-3.5 h-3.5 transition-all duration-300"
               :class="event.iconClass"
             />
-          </div>
-        </div>
-      </div>
-    </div>
+          </span>
+        </span>
+      </span>
+    </button>
     
     <div v-if="events.length === 0" class="flex flex-col items-center justify-center h-48 px-4 text-center">
       <div class="flex items-center justify-center w-12 h-12 mb-3">

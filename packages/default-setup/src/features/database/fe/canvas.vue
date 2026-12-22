@@ -13,12 +13,16 @@
       <SchemaPanel />
       
       <!-- Resize Handle -->
-      <div
-        class="absolute top-0 right-0 w-1 h-full cursor-col-resize group hover:bg-neutral-600/20"
-        @mousedown="startResizeSchema"
-      >
-        <div class="absolute inset-y-0 right-0 w-4 -mr-2"></div>
-      </div>
+      <ResizeHandle
+        v-model:value="schemaPanelWidth"
+        label="Resize schema panel"
+        orientation="vertical"
+        :min="minSchemaPanelWidth"
+        :max="maxSchemaPanelWidth"
+        :step="1"
+        class="hover:bg-neutral-600/20"
+        @start="startResizeSchema"
+      />
     </div>
     
     <!-- Main Content Area (Vertical Stack) -->
@@ -32,13 +36,17 @@
         <QueryEditor v-model:active-mode="activeMode" />
         
         <!-- Resize Handle (Horizontal) - Hidden in examples view -->
-        <div
+        <ResizeHandle
           v-if="activeMode !== 'examples'"
-          class="absolute bottom-0 left-0 right-0 h-1 cursor-row-resize group hover:bg-neutral-600/20"
-          @mousedown="startResizeQuery"
-        >
-          <div class="absolute inset-x-0 bottom-0 h-4 -mb-2"></div>
-        </div>
+          v-model:value="queryPanelHeight"
+          label="Resize query editor"
+          orientation="horizontal"
+          :min="minQueryPanelHeight"
+          :max="maxQueryPanelHeight"
+          :step="5"
+          class="hover:bg-neutral-600/20"
+          @start="startResizeQuery"
+        />
       </div>
       
       <!-- Results Table - Hidden in examples view -->
@@ -58,6 +66,7 @@ import SchemaPanel from './components/SchemaPanel.vue'
 import QueryEditor from './components/QueryEditor.vue'
 import RunHistoryViewer from './components/runs/RunHistoryViewer.vue'
 import BackupRestore from './components/BackupRestore.vue'
+import ResizeHandle from './components/ResizeHandle.vue'
 
 const { state: database } = useState('database')
 

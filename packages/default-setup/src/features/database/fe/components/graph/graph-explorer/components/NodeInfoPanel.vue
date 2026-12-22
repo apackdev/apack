@@ -1,5 +1,6 @@
 <template>
   <Transition
+    appear
     enter-active-class="transition-all duration-200 ease-out"
     enter-from-class="translate-x-full opacity-0"
     enter-to-class="translate-x-0 opacity-100"

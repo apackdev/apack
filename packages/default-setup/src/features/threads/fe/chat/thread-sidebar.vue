@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="flex items-center justify-between px-3 py-2.5 border-b border-neutral-800">
       <span class="text-xs font-medium text-neutral-400 uppercase tracking-wider">{{ showArchive ? 'Archived' : 'Threads' }}</span>
-      <button @click="emit('close')" class="text-neutral-500 hover:text-neutral-300 transition-colors">
+      <button aria-label="Close sidebar" @click="emit('close')" class="text-neutral-500 hover:text-neutral-300 transition-colors">
         <X :size="14" />
       </button>
     </div>
@@ -58,13 +58,14 @@
         </div>
         <ContextMenuRoot v-for="thread in sidebarArchivedThreads.slice(0, archiveDisplayCount)" :key="thread.id">
           <ContextMenuTrigger as-child>
-            <div
-              class="flex items-center gap-2.5 px-3 py-1.5 cursor-pointer transition-colors group hover:bg-neutral-800 text-neutral-300 hover:text-white"
+            <button
+              type="button"
+              class="flex w-full text-left items-center gap-2.5 px-3 py-1.5 cursor-pointer transition-colors group hover:bg-neutral-800 text-neutral-300 hover:text-white"
               @click="emit('select-thread', thread.id!)"
             >
               <span class="shrink-0 w-1.5 h-1.5 rounded-full bg-neutral-600" />
               <span class="flex-1 min-w-0 truncate text-sm">{{ thread.topic || 'Untitled' }}</span>
-            </div>
+            </button>
           </ContextMenuTrigger>
           <ThreadContextMenu
             :is-pinned="false" :is-archived="true" :copy-text="thread.shortCode || thread.id"
@@ -83,27 +84,31 @@
         <template v-else>
           <!-- Pinned section -->
           <template v-if="pinnedThreads.length > 0">
-            <div
-              class="flex items-center gap-1.5 px-3 pt-2.5 pb-0.5 cursor-pointer select-none"
+            <button
+              type="button"
+              class="flex w-full text-left items-center gap-1.5 px-3 pt-2.5 pb-0.5 cursor-pointer select-none"
+              :aria-expanded="!collapsed.has('pinned')"
               @click="toggleCollapsed('pinned')"
             >
               <ChevronRight v-if="collapsed.has('pinned')" :size="10" class="text-neutral-600 transition-transform" />
               <ChevronDown v-else :size="10" class="text-neutral-600 transition-transform" />
               <span class="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Pinned</span>
-            </div>
+            </button>
 
             <div v-if="!collapsed.has('pinned')" class="ml-[15px] border-l border-neutral-700/30">
               <!-- Pinned groups -->
               <template v-for="pg in pinnedGroups" :key="pg.group.id">
-                <div
-                  class="flex items-center gap-1.5 pl-2.5 pr-3 py-1.5 cursor-pointer hover:bg-neutral-800/50 transition-colors"
+                <button
+                  type="button"
+                  class="flex w-full text-left items-center gap-1.5 pl-2.5 pr-3 py-1.5 cursor-pointer hover:bg-neutral-800/50 transition-colors"
+                  :aria-expanded="!collapsed.has(pg.group.id)"
                   @click="toggleCollapsed(pg.group.id)"
                 >
                   <ChevronRight v-if="collapsed.has(pg.group.id)" :size="11" class="text-neutral-600 shrink-0 transition-transform" />
                   <ChevronDown v-else :size="11" class="text-neutral-600 shrink-0 transition-transform" />
                   <span class="w-2 h-2 rounded-full shrink-0" :style="{ backgroundColor: groupColor(pg.group.color) }" />
                   <span class="text-xs font-medium text-neutral-400 truncate">{{ pg.group.name }}</span>
-                </div>
+                </button>
                 <div v-if="!collapsed.has(pg.group.id)" class="ml-[13px] border-l border-neutral-700/25">
                   <SidebarThreadItem
                     v-for="thread in pg.threads" :key="thread.id"
@@ -137,15 +142,17 @@
 
           <!-- Unpinned groups -->
           <template v-for="ug in unpinnedGroups" :key="ug.group.id">
-            <div
-              class="flex items-center gap-1.5 px-3 py-1.5 cursor-pointer hover:bg-neutral-800/50 transition-colors"
+            <button
+              type="button"
+              class="flex w-full text-left items-center gap-1.5 px-3 py-1.5 cursor-pointer hover:bg-neutral-800/50 transition-colors"
+              :aria-expanded="!collapsed.has(ug.group.id)"
               @click="toggleCollapsed(ug.group.id)"
             >
               <ChevronRight v-if="collapsed.has(ug.group.id)" :size="11" class="text-neutral-600 shrink-0 transition-transform" />
               <ChevronDown v-else :size="11" class="text-neutral-600 shrink-0 transition-transform" />
               <span class="w-2 h-2 rounded-full shrink-0" :style="{ backgroundColor: groupColor(ug.group.color) }" />
               <span class="text-xs font-medium text-neutral-400 truncate">{{ ug.group.name }}</span>
-            </div>
+            </button>
             <div v-if="!collapsed.has(ug.group.id)" class="ml-[15px] border-l border-neutral-700/30">
               <SidebarThreadItem
                 v-for="thread in ug.threads" :key="thread.id"
@@ -164,14 +171,16 @@
 
           <!-- Time-based sections -->
           <template v-for="tg in timeGroups" :key="tg.label">
-            <div
-              class="flex items-center gap-1.5 px-3 pt-2.5 pb-0.5 cursor-pointer select-none"
+            <button
+              type="button"
+              class="flex w-full text-left items-center gap-1.5 px-3 pt-2.5 pb-0.5 cursor-pointer select-none"
+              :aria-expanded="!collapsed.has(tg.label)"
               @click="toggleCollapsed(tg.label)"
             >
               <ChevronRight v-if="collapsed.has(tg.label)" :size="10" class="text-neutral-600 transition-transform" />
               <ChevronDown v-else :size="10" class="text-neutral-600 transition-transform" />
               <span class="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">{{ tg.label }}</span>
-            </div>
+            </button>
             <div v-if="!collapsed.has(tg.label)" class="ml-[15px] border-l border-neutral-700/30">
               <SidebarThreadItem
                 v-for="thread in tg.threads" :key="thread.id"

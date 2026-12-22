@@ -5,10 +5,10 @@
     @update-node="handleUpdate"
     @close="$emit('close')"
   >
-    <div>
-      <label class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
+    <div role="group" :aria-labelledby="`${formId}-scope`">
+      <div :id="`${formId}-scope`" class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
         SCOPE
-      </label>
+      </div>
       <div class="flex rounded-lg border border-neutral-700 overflow-hidden">
         <button
           v-for="option in scopeOptions"
@@ -21,16 +21,18 @@
               : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-300'
           ]"
           type="button"
+          :aria-pressed="nodeData.scope === option.value"
         >
           {{ option.label }}
         </button>
       </div>
     </div>
     <div v-if="nodeData.scope !== 'entry'">
-      <label class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
+      <label :for="`${formId}-event`" class="block text-xs font-medium uppercase tracking-wider text-neutral-400 mb-2">
         EVENT TAG
       </label>
       <input
+        :id="`${formId}-event`"
         :value="nodeData.eventType || ''"
         @input="$emit('update-node', { eventType: ($event.target as HTMLInputElement).value })"
         @keydown.enter="$emit('close')"
@@ -59,6 +61,7 @@
           @input="$emit('update-node', { debounceMs: parseInt(($event.target as HTMLInputElement).value) || 0 })"
           type="number"
           placeholder="Milliseconds"
+          aria-label="Debounce in milliseconds"
           class="w-full px-3 py-2 text-sm border rounded-md bg-neutral-800 border-neutral-700 text-neutral-200 placeholder-neutral-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
         />
       </div>
@@ -67,7 +70,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import type { NodeEntity } from '#generated/types.ts'
 import BaseForm from '@apackdev/ui/components/BaseForm'
 
@@ -80,6 +83,7 @@ const emit = defineEmits<{
   'close': []
 }>()
 
+const formId = useId()
 const nodeData = computed(() => props.node as any)
 
 const scopeOptions = [

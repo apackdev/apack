@@ -1,9 +1,11 @@
 <template>
   <ContextMenuRoot>
     <ContextMenuTrigger as-child>
-      <div
-        class="flex items-center gap-2 pl-3 pr-3 py-1.5 cursor-pointer transition-colors group"
+      <button
+        type="button"
+        class="flex w-full text-left items-center gap-2 pl-3 pr-3 py-1.5 cursor-pointer transition-colors group"
         :class="isActive ? 'bg-blue-500/15 text-white' : 'hover:bg-neutral-800 text-neutral-300 hover:text-white'"
+        :aria-current="isActive"
         @click="emit('select')"
       >
         <span class="shrink-0 relative inline-block w-1.5 h-1.5">
@@ -12,7 +14,7 @@
         </span>
         <span class="flex-1 min-w-0 truncate text-sm">{{ thread.topic || 'Untitled' }}</span>
         <Pin v-if="isPinned" :size="10" class="shrink-0 text-blue-400/60" />
-      </div>
+      </button>
     </ContextMenuTrigger>
     <ThreadContextMenu
       :is-pinned="isPinned" :is-archived="false" :copy-text="thread.shortCode || thread.id"

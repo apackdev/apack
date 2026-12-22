@@ -21,6 +21,7 @@
                 :value="logsMachine.data.filter.search"
                 @input="setSearch"
                 type="text"
+                aria-label="Filter logs"
                 placeholder="Filter logs by message, level, or source..."
                 class="w-full py-2 pl-10 pr-3 text-sm transition-colors border rounded-lg outline-none bg-neutral-900 placeholder-neutral-500"
                 :class="logsMachine.data.filter.search ? 'border-neutral-600' : 'border-neutral-700 focus:border-neutral-600'"
@@ -28,6 +29,8 @@
               <!-- Clear search button -->
               <button
                 v-if="logsMachine.data.filter.search"
+                type="button"
+                aria-label="Clear filter"
                 @click="clearSearch"
                 class="absolute p-1 transition-colors -translate-y-1/2 right-2 top-1/2 text-neutral-500 hover:text-neutral-300"
               >
@@ -38,6 +41,8 @@
             <!-- Level Filter Pills -->
             <div class="flex items-center gap-1 px-3 py-1 rounded-lg bg-neutral-900">
               <button
+                type="button"
+                :aria-pressed="logsMachine.data.filter.level === 'all'"
                 @click="setFilterLevelDirect('all')"
                 class="px-3 py-1 text-sm font-medium transition-colors rounded"
                 :class="logsMachine.data.filter.level === 'all'
@@ -55,6 +60,8 @@
 
               <button
                 v-if="debugCount > 0"
+                type="button"
+                :aria-pressed="logsMachine.data.filter.level === 'debug'"
                 @click="setFilterLevelDirect('debug')"
                 class="flex items-center gap-1 px-3 py-1 text-sm font-medium transition-colors rounded"
                 :class="logsMachine.data.filter.level === 'debug'
@@ -62,11 +69,14 @@
                   : 'text-neutral-500 hover:text-neutral-300'"
               >
                 <Bug :size="14" />
+                <span class="sr-only">Debug</span>
                 {{ logsMachine.data.filter.level === 'debug' && logsMachine.data.filter.search ? filteredLogs.length : debugCount }}
               </button>
 
               <button
                 v-if="infoCount > 0"
+                type="button"
+                :aria-pressed="logsMachine.data.filter.level === 'info'"
                 @click="setFilterLevelDirect('info')"
                 class="flex items-center gap-1 px-3 py-1 text-sm font-medium transition-colors rounded"
                 :class="logsMachine.data.filter.level === 'info'
@@ -74,11 +84,14 @@
                   : 'text-blue-400/60 hover:text-blue-400'"
               >
                 <Info :size="14" />
+                <span class="sr-only">Info</span>
                 {{ logsMachine.data.filter.level === 'info' && logsMachine.data.filter.search ? filteredLogs.length : infoCount }}
               </button>
 
               <button
                 v-if="warnCount > 0"
+                type="button"
+                :aria-pressed="logsMachine.data.filter.level === 'warn'"
                 @click="setFilterLevelDirect('warn')"
                 class="flex items-center gap-1 px-3 py-1 text-sm font-medium transition-colors rounded"
                 :class="logsMachine.data.filter.level === 'warn'
@@ -86,11 +99,14 @@
                   : 'text-yellow-400/60 hover:text-yellow-400'"
               >
                 <AlertTriangle :size="14" />
+                <span class="sr-only">Warnings</span>
                 {{ logsMachine.data.filter.level === 'warn' && logsMachine.data.filter.search ? filteredLogs.length : warnCount }}
               </button>
 
               <button
                 v-if="errorCount > 0"
+                type="button"
+                :aria-pressed="logsMachine.data.filter.level === 'error'"
                 @click="setFilterLevelDirect('error')"
                 class="flex items-center gap-1 px-3 py-1 text-sm font-medium transition-colors rounded"
                 :class="logsMachine.data.filter.level === 'error'
@@ -98,12 +114,15 @@
                   : 'text-red-400/60 hover:text-red-400'"
               >
                 <AlertCircle :size="14" />
+                <span class="sr-only">Errors</span>
                 {{ logsMachine.data.filter.level === 'error' && logsMachine.data.filter.search ? filteredLogs.length : errorCount }}
               </button>
             </div>
 
             <!-- App-events toggle -->
             <button
+              type="button"
+              :aria-pressed="logsMachine.data.settings.showAppEvents"
               @click="toggleShowAppEvents"
               class="flex items-center gap-1.5 px-3 py-1 text-sm font-medium rounded transition-colors"
               :class="logsMachine.data.settings.showAppEvents
@@ -199,13 +218,15 @@
             :key="log.id"
             class="border-b border-neutral-800/30 group hover:bg-neutral-800/30"
           >
+            <!-- A click anywhere on the row shows the log's details, as the arrow at its end does -->
             <div
+              role="presentation"
               class="flex items-center gap-2 px-4 py-1.5 cursor-pointer"
               :class="hasExpandableContent(log) ? 'cursor-pointer' : ''"
               @click="cycleExpansion(log)"
             >
               <!-- Level Icon -->
-              <div :class="[
+              <div role="img" :aria-label="log.level" :class="[
                 'flex-shrink-0',
                 {
                   'text-neutral-500': log.level === 'debug',
@@ -228,14 +249,18 @@
               <!-- Right side metadata -->
               <div class="flex items-center flex-shrink-0 gap-3 ml-auto text-sm">
                 <!-- Source Badge (if exists) -->
-                <span
+                <button
                   v-if="log.source"
-                  @contextmenu.prevent="(e) => openContextMenu(e, log.source!)"
+                  type="button"
+                  aria-haspopup="true"
+                  @contextmenu.prevent="(e) => openContextMenu(e.clientX, e.clientY, log.source!)"
+                  @keydown.enter.prevent="(e) => openContextMenuFromKey(e, log.source!)"
+                  @keydown.space.prevent="(e) => openContextMenuFromKey(e, log.source!)"
                   class="px-2 py-0.5 text-[11px] font-mono bg-neutral-800 text-neutral-400 rounded cursor-pointer hover:bg-neutral-700 transition-colors"
                   :title="`Right-click to exclude '${log.source}' from logs`"
                 >
                   {{ log.source }}
-                </span>
+                </button>
 
                 <!-- Timestamp -->
                 <span class="text-neutral-500 tabular-nums">
@@ -243,14 +268,21 @@
                 </span>
 
                 <!-- Expansion Indicator or spacer -->
-                <div class="flex items-center justify-center w-4">
+                <button
+                  v-if="hasExpandableContent(log)"
+                  type="button"
+                  class="flex items-center justify-center w-4"
+                  aria-label="Log details"
+                  :aria-expanded="isExpanded(log.id)"
+                  @click.stop="cycleExpansion(log)"
+                >
                   <ChevronRight
-                    v-if="hasExpandableContent(log)"
                     :size="12"
                     class="transition-transform text-neutral-400"
                     :class="isExpanded(log.id) ? 'rotate-90' : ''"
                   />
-                </div>
+                </button>
+                <div v-else class="w-4"></div>
               </div>
             </div>
 
@@ -277,6 +309,8 @@
                   <div v-if="getAvailableContent(log).length > 1" class="flex gap-2 mt-2">
                     <button
                       v-if="log.meta && Object.keys(log.meta).length > 0"
+                      type="button"
+                      :aria-pressed="expandedContent.get(log.id) === 'meta'"
                       @click.stop="toggleContent(log.id, 'meta')"
                       class="px-2 py-1 text-sm transition-colors rounded"
                       :class="expandedContent.get(log.id) === 'meta'
@@ -287,6 +321,8 @@
                     </button>
                     <button
                       v-if="log.stack"
+                      type="button"
+                      :aria-pressed="expandedContent.get(log.id) === 'stack'"
                       @click.stop="toggleContent(log.id, 'stack')"
                       class="px-2 py-1 text-sm transition-colors rounded"
                       :class="expandedContent.get(log.id) === 'stack'
@@ -311,15 +347,19 @@
     <Teleport to="body">
       <div
         v-if="contextMenu.visible"
+        role="presentation"
         @click="closeContextMenu"
         class="fixed inset-0 z-50"
       >
         <div
+          role="presentation"
           class="absolute bg-neutral-800 border border-neutral-700 rounded-md p-1 min-w-[220px] shadow-xl"
           :style="{ top: `${contextMenu.y}px`, left: `${contextMenu.x}px` }"
           @click.stop
         >
           <button
+            ref="excludeButton"
+            type="button"
             @click="() => excludeSource(contextMenu.source)"
             class="w-full flex items-center gap-2 px-3 py-2 text-sm rounded text-neutral-50 hover:bg-neutral-700 transition-colors text-left"
             :disabled="logsMachine.data.settings.excludedSources.includes(contextMenu.source)"
@@ -340,7 +380,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, reactive, watch, onMounted, onUnmounted } from 'vue';
+import { computed, ref, reactive, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import { Search, ChevronRight, AlertCircle, Info, AlertTriangle, Bug, FileWarning, Terminal, X, Trash, Radio, Copy, Check } from 'lucide-vue-next';
 import type { LogEntry } from './state.ts';
 import DataRenderer from '@apackdev/ui/components/DataRenderer';
@@ -396,6 +436,9 @@ const contextMenu = reactive({
   y: 0,
   source: ''
 });
+const excludeButton = ref<HTMLButtonElement | null>(null);
+// The source whose menu was opened from the keyboard, which gets the focus back when the menu closes
+let openedFrom: HTMLElement | null = null;
 
 const { state: logsMachine, send } = useState('logs')
 
@@ -421,7 +464,8 @@ const displayLimit = ref(BATCH_SIZE);
 const displayedLogs = computed(() => filteredLogs.value.slice(0, displayLimit.value));
 const hasMore = computed(() => displayLimit.value < filteredLogs.value.length);
 
-watch(filteredLogs, () => {
+// Another filter is another list, read from its top. A line logged is more of the same one, and leaves it where it is
+watch(() => [logsMachine.value.data.filter.level, logsMachine.value.data.filter.search], () => {
   displayLimit.value = BATCH_SIZE;
 });
 
@@ -595,13 +639,13 @@ const getAvailableContent = (log: LogEntry): ContentType[] => {
 };
 
 // Context menu methods
-const openContextMenu = (event: MouseEvent, source: string) => {
+const openContextMenu = (atX: number, atY: number, source: string) => {
   // Calculate position to ensure menu stays within viewport
   const menuWidth = 250; // Approximate width
   const menuHeight = 100; // Approximate height
 
-  let x = event.clientX;
-  let y = event.clientY;
+  let x = atX;
+  let y = atY;
 
   // Adjust if menu would go off right edge
   if (x + menuWidth > window.innerWidth) {
@@ -619,8 +663,19 @@ const openContextMenu = (event: MouseEvent, source: string) => {
   contextMenu.source = source;
 };
 
+// The menu a right click on a source opens, under that source
+const openContextMenuFromKey = async (event: KeyboardEvent, source: string) => {
+  openedFrom = event.currentTarget as HTMLElement;
+  const { left, bottom } = openedFrom.getBoundingClientRect();
+  openContextMenu(left, bottom, source);
+  await nextTick();
+  excludeButton.value?.focus();
+};
+
 const closeContextMenu = () => {
   contextMenu.visible = false;
+  openedFrom?.focus();
+  openedFrom = null;
 };
 
 const toggleShowAppEvents = () => {

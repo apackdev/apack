@@ -2,6 +2,8 @@
   <div class="category-filter relative">
     <!-- Header Button -->
     <button
+      type="button"
+      :aria-expanded="showDropdown"
       @click.stop="showDropdown = !showDropdown"
       class="px-6 py-3 text-xs font-medium tracking-wider text-left uppercase text-neutral-400 hover:text-neutral-300 transition-colors flex items-center gap-2"
     >
@@ -15,21 +17,26 @@
     <Transition name="dropdown">
       <div
         v-if="showDropdown"
+        ref="dropdownRef"
+        role="group"
+        aria-label="Categories to show"
         class="absolute z-50 mt-1 min-w-[200px] p-2 bg-neutral-800 border border-neutral-700 rounded-lg shadow-xl"
       >
         <!-- "All" Option -->
-        <div
+        <button
+          type="button"
+          :aria-pressed="activeFilterCount === 0"
           @click="selectAll"
           :class="[
-            'px-3 py-2 rounded-lg border transition-all duration-200 cursor-pointer mb-2',
+            'block w-full text-left px-3 py-2 rounded-lg border transition-all duration-200 cursor-pointer mb-2',
             activeFilterCount === 0
               ? 'bg-primary-600/20 border-primary-600 ring-2 ring-primary-600/50'
               : 'bg-neutral-700/50 border-neutral-600 hover:border-neutral-500'
           ]"
         >
-          <div class="flex items-center gap-2">
+          <span class="flex items-center gap-2">
             <!-- Checkbox Icon -->
-            <div
+            <span
               :class="[
                 'flex-shrink-0 w-4 h-4 rounded-md transition-all',
                 activeFilterCount === 0
@@ -37,33 +44,35 @@
                   : 'bg-neutral-600 border-2 border-neutral-500'
               ]"
             >
-              <div
+              <span
                 v-if="activeFilterCount === 0"
                 class="w-full h-full flex items-center justify-center"
               >
                 <Check class="w-3 h-3 text-white" />
-              </div>
-            </div>
+              </span>
+            </span>
             <span class="text-sm font-medium text-neutral-200">All</span>
-          </div>
-        </div>
+          </span>
+        </button>
 
         <!-- Category Options -->
         <div class="space-y-1">
-          <div
+          <button
             v-for="category in categories"
             :key="category.name"
+            type="button"
+            :aria-pressed="isSelected(category.name)"
             @click="toggleCategory(category.name)"
             :class="[
-              'px-3 py-2 rounded-lg border transition-all duration-200 cursor-pointer',
+              'block w-full text-left px-3 py-2 rounded-lg border transition-all duration-200 cursor-pointer',
               isSelected(category.name)
                 ? 'bg-primary-600/20 border-primary-600 ring-2 ring-primary-600/50'
                 : 'bg-neutral-700/50 border-neutral-600 hover:border-neutral-500'
             ]"
           >
-            <div class="flex items-center gap-2">
+            <span class="flex items-center gap-2">
               <!-- Checkbox Icon -->
-              <div
+              <span
                 :class="[
                   'flex-shrink-0 w-4 h-4 rounded-md transition-all',
                   isSelected(category.name)
@@ -71,13 +80,13 @@
                     : 'bg-neutral-600 border-2 border-neutral-500'
                 ]"
               >
-                <div
+                <span
                   v-if="isSelected(category.name)"
                   class="w-full h-full flex items-center justify-center"
                 >
                   <Check class="w-3 h-3 text-white" />
-                </div>
-              </div>
+                </span>
+              </span>
 
               <!-- Category Label with Color -->
               <span
@@ -90,8 +99,8 @@
               >
                 {{ category.name }}
               </span>
-            </div>
-          </div>
+            </span>
+          </button>
         </div>
 
         <!-- Empty State -->
@@ -106,6 +115,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Check } from 'lucide-vue-next'
+import { usePopupKeys } from '../composables/internal/usePopupKeys.ts'
 
 interface Category {
   name: string
@@ -126,6 +136,8 @@ const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 
 const showDropdown = ref(false)
+const dropdownRef = ref<HTMLElement>()
+usePopupKeys({ isOpen: () => showDropdown.value, close: () => { showDropdown.value = false }, menu: () => dropdownRef.value })
 
 const activeFilterCount = computed(() => props.selectedCategories.length)
 
