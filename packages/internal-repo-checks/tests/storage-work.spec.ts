@@ -1,33 +1,146 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { expect, it } from 'vitest';
-import { STORAGE_CASES, STORAGE_WORK_VERSION, storageDifferences, storageWork } from '../../../scripts/lib/storage-work.ts';
+import { releaseUrl } from '../../../scripts/lib/external-packages.mjs';
+import {
+  STORAGE_CASES, STORAGE_WORK_VERSION, STORAGE_INSTRUMENT, byteTable, readBudgets, storageDifferences, storageWork,
+  validateReport, type StorageReport, type StorageWork,
+} from '../../../scripts/lib/storage-work.ts';
+import { installedReleases, measureStorage } from '../../../scripts/measure-storage.ts';
 
-function fixture() {
-  return [...STORAGE_CASES].map(([name, metrics]) => ({ [name]: Object.fromEntries(metrics.map(key => [key, 0])) }));
+function samples(): StorageWork[] {
+  return [...STORAGE_CASES].map(([name, { counts }]) => {
+    const row = Object.fromEntries(counts.map(key => [key, 0]));
+    if ('readCalls' in row) row.readResponseBytes = 0;
+    return { [name]: row };
+  });
 }
 
-it('compares matching workloads in fixture order, independently of worker completion order', () => {
-  const previous = { version: STORAGE_WORK_VERSION, work: storageWork(fixture()) };
-  const work = storageWork(fixture().reverse());
-  expect(storageDifferences(previous, work)).toEqual([]);
-  work['tools.append-50']!.priorEntryIds = 1225;
-  work['direct.page-1']!.readCalls = 2;
-  expect(storageDifferences(previous, work)).toEqual([
+function fixture(commit = 'a'.repeat(40)): StorageReport {
+  const target = `${process.platform}-${process.arch}` + (process.platform === 'win32' ? '-msvc' : process.platform === 'linux' ? '-gnu' : '');
+  return {
+    version: STORAGE_WORK_VERSION, instrument: STORAGE_INSTRUMENT,
+    at: new Date().toISOString(), revision: '0'.repeat(40), dirty: false,
+    node: process.version, platform: process.platform, arch: process.arch,
+    dependencies: {
+      elmdb: releaseUrl('elmdb', commit, 'elmdb'),
+      '@elmdb/ears': releaseUrl('elmdb', commit, '@elmdb/ears'),
+      [`@elmdb/binding-${target}`]: `https://github.com/spankyed/elmdb/releases/download/pkg-${commit}/elmdb-binding-${target}-0.1.0.tgz`,
+      '@apackdev/state': releaseUrl('apack-state', 'b'.repeat(40), '@apackdev/state'),
+    },
+    ...storageWork(samples()),
+  };
+}
+
+it('compares exact counts in registry order and shows raw and normalized observations separately', () => {
+  const previous = fixture();
+  const next = { ...fixture(), ...storageWork(samples().reverse()) };
+  expect(storageDifferences(previous, next)).toEqual([]);
+  next.work['tools.append-50'].priorEntryIds = 1225;
+  next.work['direct.page-1'].readCalls = 2;
+  next.readResponseBytes['direct.page-1'] = 2039;
+  expect(storageDifferences(previous, next)).toEqual([
     'direct.page-1.readCalls  0 → 2',
     'tools.append-50.priorEntryIds  0 → 1225',
   ]);
-  expect(() => storageDifferences({ ...previous, version: -1 }, work)).toThrow('versions differ');
-  delete previous.work['chat.open']!.deliveries;
-  expect(() => storageDifferences(previous, work)).toThrow('chat.open.deliveries');
+  next.work['writer.resume-100'].readCalls = 502;
+  next.readResponseBytes['writer.resume-100'] = 1776500;
+  const repeat = structuredClone(next);
+  repeat.readResponseBytes['writer.resume-100'] += 10;
+  expect(storageDifferences(next, repeat)).toEqual([]);
+  expect(byteTable(repeat, next).join('\n')).toContain('1776500 (17765.0/tool) → 1776510 (17765.1/tool)');
+  expect(readBudgets(repeat)).toEqual([]);
+  repeat.readResponseBytes['direct.page-1'] = 7500;
+  repeat.readResponseBytes['tools.append-100'] = 7365408;
+  expect(readBudgets(repeat)).toEqual([
+    'direct.page-1: 7500 read response bytes exceed 3072',
+    'tools.append-100: 7365408 read response bytes exceed 2280400',
+  ]);
 });
 
-it('refuses partial, duplicate and unknown measurements', () => {
-  const all = fixture();
-  expect(() => storageWork(all.slice(1))).toThrow('Missing storage workloads');
-  expect(() => storageWork([...all, all[0]!])).toThrow('Duplicate storage workload');
+it('refuses partial, duplicate and unknown measurements and missing or unsupported bytes', () => {
+  const all = samples();
+  expect(() => storageWork(all.slice(1))).toThrow('Missing storage workload');
+  expect(() => storageWork([...all, all[0]])).toThrow('Duplicate storage workload');
   expect(() => storageWork([...all, { mystery: {} }])).toThrow('Unexpected storage workload');
-  expect(() => storageWork([{ 'direct.page-1': { readCalls: 0, readOps: 0, extra: 1 } }])).toThrow('Unexpected counter');
+  const row = all[0]['direct.page-1'];
+  row.extra = 1;
+  expect(() => storageWork(all)).toThrow('Unexpected counter');
+  delete row.extra;
+  row.readOps = 2;
+  expect(() => storageWork(all)).toThrow('Read work without read calls');
+  row.readCalls = 1;
+  expect(() => storageWork(all)).toThrow('Inconsistent read response bytes');
+  delete row.readResponseBytes;
+  expect(() => storageWork(all)).toThrow('direct.page-1.readResponseBytes');
 });
 
 it.each([-1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])('refuses an invalid count of %s', readOps => {
-  expect(() => storageWork([{ 'direct.page-1': { readCalls: 0, readOps } }])).toThrow('direct.page-1.readOps');
+  const data = fixture();
+  data.work['direct.page-1'].readOps = readOps;
+  expect(() => validateReport(data)).toThrow('direct.page-1.readOps');
+});
+
+it('shows different environments and pins between reports and refuses mixed releases within a report', () => {
+  const previous = fixture();
+  const next = fixture('d'.repeat(40));
+  next.node = 'v24.0.1';
+  validateReport(next);
+  expect(storageDifferences(previous, next).map(change => change.split(' ')[0])).toEqual([
+    'node', 'elmdb', '@elmdb/ears', Object.keys(next.dependencies)[2],
+  ]);
+  for (const name of Object.keys(next.dependencies)) {
+    const dependencies = { ...next.dependencies, [name]: name === '@apackdev/state' ? 'https://example.org/file.tgz' : previous.dependencies[name] };
+    expect(() => validateReport({ ...next, dependencies })).toThrow('matching elmdb');
+  }
+});
+
+it('checks the installed tree even when both lockfiles still agree', ({ onTestFinished }) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storage-install-'));
+  onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const { dependencies } = fixture();
+  const packages = Object.fromEntries(Object.entries(dependencies).map(([name, resolved]) => {
+    const key = `node_modules/${name}`;
+    fs.mkdirSync(path.join(dir, key), { recursive: true });
+    fs.writeFileSync(path.join(dir, key, 'package.json'), JSON.stringify({ name }));
+    return [key, { resolved, integrity: 'fixture' }];
+  }));
+  for (const file of ['package-lock.json', 'node_modules/.package-lock.json']) {
+    fs.writeFileSync(path.join(dir, file), JSON.stringify({ packages }));
+  }
+  expect(installedReleases(dir)).toEqual(dependencies);
+  for (const shadow of ['packages/sdk/node_modules', 'packages/node_modules', 'node_modules/@elmdb/node_modules']) {
+    const nested = path.join(dir, shadow, 'elmdb');
+    fs.mkdirSync(nested, { recursive: true });
+    expect(() => installedReleases(dir)).toThrow('elmdb');
+    fs.rmdirSync(nested);
+  }
+});
+
+it('rejects invalid CLI inputs before running Vitest or creating the output', async ({ onTestFinished }) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storage-reports-'));
+  onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const against = path.join(dir, 'before.json');
+  const out = path.join(dir, 'after.json');
+  const run = (file: string) => measureStorage(['--against', file, '--out', out]);
+  const cli = path.resolve(import.meta.dirname, '../../../scripts/measure-storage.ts');
+  await expect(promisify(execFile)(process.execPath, [cli, '--against=', '--out', out]))
+    .rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('--against requires a path') });
+  await expect(measureStorage(['--out', '  '])).rejects.toThrow('--out requires a path');
+  const report = fixture();
+  for (const [change, reason] of [
+    [{ version: 1 }, 'versions differ'], [{ instrument: 'unsupported' }, 'instruments differ'],
+    [{ revision: '' }, 'revision'], [{ dirty: undefined }, 'metadata'], [{ arch: null }, 'arch'],
+    [{ readResponseBytes: {} }, 'readResponseBytes'], [{ dependencies: {} }, 'binding'],
+  ] as const) {
+    fs.writeFileSync(against, JSON.stringify({ ...report, ...change }));
+    await expect(run(against)).rejects.toThrow(reason);
+  }
+  delete report.work['chat.open'].deliveries;
+  fs.writeFileSync(against, JSON.stringify(report));
+  await expect(run(against)).rejects.toThrow('chat.open.deliveries');
+  expect(fs.existsSync(out)).toBe(false);
 });

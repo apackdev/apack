@@ -1,60 +1,114 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { startVitest } from 'vitest/node';
 import type { Reporter } from 'vitest/reporters';
-import { STORAGE_WORK_VERSION, storageDifferences, storageWork, type StorageWork } from './lib/storage-work.ts';
+import { verifyHoistedOverrides } from './lib/external-packages.mjs';
+import {
+  STORAGE_WORK_VERSION, STORAGE_INSTRUMENT, byteTable, readBudgets, storageDifferences, storageWork,
+  validateReport, verifyReleases, type StorageReport, type StorageWork,
+} from './lib/storage-work.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
-const { values } = parseArgs({ options: { out: { type: 'string' }, against: { type: 'string' } } });
 const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
-const revision = git('rev-parse', 'HEAD');
-const dirty = !!git('status', '--porcelain');
-const at = new Date().toISOString();
-const out = path.resolve(values.out ?? path.join(root, '.apack', 'storage', at.replaceAll(':', '-') + '.json'));
-const previous = values.against ? JSON.parse(readFileSync(values.against, 'utf8')) : undefined;
+const json = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 
-// Record the install, which may differ from the checkout's requested pins.
-const installed = JSON.parse(readFileSync(path.join(root, 'node_modules/.package-lock.json'), 'utf8')).packages;
-if (process.env.NAPI_RS_NATIVE_LIBRARY_PATH) throw new Error('Unset the native library override for a comparable run.');
-const bindings = Object.keys(installed).filter(key => key.startsWith('node_modules/@elmdb/binding-'))
-  .map(key => key.slice('node_modules/'.length));
-if (!bindings.length) throw new Error('No installed elmdb platform binding. Run npm ci first.');
-const dependencies = Object.fromEntries(['elmdb', '@elmdb/ears', '@apackdev/state', ...bindings].map(name => {
-  const entry = installed[`node_modules/${name}`];
-  if (entry?.link || !entry?.resolved?.startsWith('https://')) {
-    throw new Error(`Cannot identify released ${name}. Use the pinned install from npm ci.`);
+/** Compare npm's actual installation with both the released assets and this checkout's lock. */
+export function installedReleases(directory: string) {
+  if (process.env.NAPI_RS_NATIVE_LIBRARY_PATH) throw new Error('Unset the native library override for a comparable run.');
+  const installed = json(path.join(directory, 'node_modules/.package-lock.json')).packages;
+  const locked = json(path.join(directory, 'package-lock.json')).packages;
+  const bindings = Object.keys(installed).filter(key => key.startsWith('node_modules/@elmdb/binding-'))
+    .map(key => key.slice('node_modules/'.length));
+  const dependencies: Record<string, string> = {};
+  for (const name of ['elmdb', '@elmdb/ears', '@apackdev/state', ...bindings]) {
+    const key = `node_modules/${name}`;
+    const entry = installed[key];
+    if (entry?.link || !entry?.resolved || entry.resolved !== locked[key]?.resolved || !entry.integrity
+      || entry.integrity !== locked[key]?.integrity || json(path.join(directory, key, 'package.json')).name !== name) {
+      throw new Error(`Cannot identify released ${name}. Use the pinned install from npm ci.`);
+    }
+    dependencies[name] = entry.resolved;
   }
-  return [name, entry.resolved];
-}));
-
-const samples: StorageWork[] = [];
-const reporter: Reporter = {
-  onTestRunEnd(modules, errors, reason) {
-    if (reason !== 'passed' || errors.length) return;
-    for (const module of modules) {
-      for (const test of module.children.allTests()) {
-        if (test.result().state !== 'passed') throw new Error(`Missing verdict for ${test.name}`);
-        const { storageWork } = test.meta() as { storageWork?: StorageWork };
-        if (storageWork) samples.push(storageWork);
+  verifyReleases({ dependencies, platform: process.platform, arch: process.arch });
+  const problems = verifyHoistedOverrides(directory, dependencies);
+  // A package can also resolve an intermediate install above its workspace, or inside
+  // a scoped dependency. Ask Node for the search order up to the checked hoist.
+  const modules = path.join(directory, 'node_modules');
+  const parents = ['packages', 'node_modules/@elmdb/ears/dist', 'node_modules/elmdb', 'node_modules/@apackdev/state'];
+  for (const parent of parents) {
+    const from = createRequire(path.join(directory, parent, 'index.js'));
+    for (const dir of from.resolve.paths('elmdb') ?? []) {
+      if (dir === modules) break;
+      for (const name of Object.keys(dependencies)) {
+        if (existsSync(path.join(dir, name))) problems.push(`${name} shadowed in ${dir}`);
       }
     }
-  },
-};
+  }
+  if (problems.length) throw new Error(problems.join('\n'));
+  return dependencies;
+}
 
-const specs = ['threads/be/query-work', 'threads/be/storage-chat', 'threads/be/storage-tools', 'brain/be/storage-history'];
-const run = await startVitest('test', specs.map(spec => `tests/features/${spec}.spec.ts`), {
-  root: path.join(root, 'packages/default-setup'), watch: false, maxWorkers: 1, silent: 'passed-only', reporters: ['default', reporter],
-});
-await run.close();
-if (!process.exitCode) {
-  const work = storageWork(samples);
-  const changes = previous === undefined ? undefined : storageDifferences(previous, work);
-  const result = { version: STORAGE_WORK_VERSION, at, revision, dirty, dependencies,
-    node: process.version, platform: process.platform, arch: process.arch, work };
+export async function measureStorage(argv: string[]) {
+  const { values } = parseArgs({ args: argv, options: { out: { type: 'string' }, against: { type: 'string' } } });
+  for (const [key, value] of Object.entries(values)) {
+    if (!value.trim()) throw new Error(`--${key} requires a path`);
+  }
+  let previous: StorageReport | undefined;
+  if (values.against !== undefined) {
+    const input: unknown = json(values.against);
+    validateReport(input);
+    previous = input;
+  }
+  const at = new Date().toISOString();
+  const out = path.resolve(values.out ?? path.join(root, '.apack', 'storage', at.replaceAll(':', '-') + '.json'));
+  if (existsSync(out)) throw new Error(`Refusing to overwrite ${out}`);
+  const dependencies = installedReleases(root);
+  // The native loader prefers a local .node file. Check which module it actually loaded.
+  const load = createRequire(import.meta.url);
+  const binding = Object.keys(dependencies).find(name => name.startsWith('@elmdb/binding-'))!;
+  if (load('elmdb') !== load.cache[load.resolve(binding)]?.exports) {
+    throw new Error(`elmdb did not load the installed ${binding}`);
+  }
+  const revision = git('rev-parse', 'HEAD');
+  const dirty = !!git('status', '--porcelain');
+  const { startVitest } = await import('vitest/node');
+  const samples: StorageWork[] = [];
+  const reporter: Reporter = {
+    onTestRunEnd(modules, errors, reason) {
+      if (reason !== 'passed' || errors.length) return;
+      for (const module of modules) {
+        for (const test of module.children.allTests()) {
+          if (test.result().state !== 'passed') throw new Error(`Missing verdict for ${test.name}`);
+          const { storageWork } = test.meta() as { storageWork?: StorageWork };
+          if (storageWork) samples.push(storageWork);
+        }
+      }
+    },
+  };
+
+  const specs = ['threads/be/query-work', 'threads/be/storage-chat', 'threads/be/storage-tools',
+    'threads/be/storage-writer', 'brain/be/storage-history'];
+  const run = await startVitest('test', specs.map(spec => `tests/features/${spec}.spec.ts`), {
+    root: path.join(root, 'packages/default-setup'), watch: false, maxWorkers: 1, silent: 'passed-only', reporters: ['default', reporter],
+  });
+  await run.close();
+  if (process.exitCode) return;
+  const result: StorageReport = {
+    version: STORAGE_WORK_VERSION, instrument: STORAGE_INSTRUMENT, at, revision, dirty, dependencies,
+    node: process.version, platform: process.platform, arch: process.arch, ...storageWork(samples),
+  };
+  if (previous) console.log(storageDifferences(previous, result).join('\n') || 'All exact storage counts and environment match.');
+  console.log(byteTable(result, previous).join('\n'));
   mkdirSync(path.dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(result, null, 2) + '\n', { flag: 'wx' });
-  console.log(`Recorded ${Object.keys(work).length} storage workloads in ${out}`);
-  if (changes) console.log(changes.join('\n') || 'All storage counts match.');
+  const failures = readBudgets(result);
+  if (failures.length) throw new Error([...failures, `Measurements saved in ${out}`].join('\n'));
+  console.log(`Recorded ${Object.keys(result.work).length} storage workloads in ${out}`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  await measureStorage(process.argv.slice(2));
 }

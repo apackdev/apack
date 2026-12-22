@@ -1,6 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { boundEars, type CallReport } from '@apackdev/sdk/ears'
-import { testCalls } from '@apackdev/sdk/testing'
+import { boundEars } from '@apackdev/sdk/ears'
 import { startApp, type TestView } from '@apackdev/testing/harness'
 import { transact, type EARS } from '#generated/ears.ts'
 import { ref } from '#generated/ref.ts'
@@ -8,7 +7,7 @@ import { repository } from '#generated/repository.ts'
 import type { ChatPage, MessageEntity } from '#generated/types.ts'
 import { chatService } from '#features/threads/be/services/chat.ts'
 import { MESSAGE_PAGE_SIZE } from '#features/threads/fe/state/shared.ts'
-import { recordStorageWork } from '../../../storage-work.ts'
+import { recordStorageWork, startStorage } from '../../../storage-work.ts'
 
 function seedChat() {
   return transact(() => {
@@ -39,7 +38,6 @@ it('shares a page across windows, loads only older messages and follows one stre
   const { threadId, history, queued } = seedChat()
   const app = await startApp({ systems: ['threads'] })
   using watched = vi.spyOn(boundEars(), 'watch')
-  const calls = testCalls()
   const subscriptions: TestView<unknown>[] = []
   const deliveries = () => subscriptions.reduce((sum, view) => sum + view.updates.length, 0)
 
@@ -47,14 +45,14 @@ it('shares a page across windows, loads only older messages and follows one stre
   const measure = async <T>(action: () => Promise<T>) => {
     const before = deliveries()
     let result: T
-    let report: CallReport
-    calls.start()
+    const finish = startStorage()
+    let measured: ReturnType<typeof finish>
     try {
       result = await action()
     } finally {
-      report = calls.stop()
+      measured = finish()
     }
-    const { sites, totals, watches } = report
+    const { sites, totals, watches } = measured.report
     const runs = (view: 'chat' | 'message') =>
       watches.find(w => w.label === `${ref('threads')} · ${view}`)?.runs ?? 0
     const work = {
@@ -63,10 +61,7 @@ it('shares a page across windows, loads only older messages and follows one stre
       pageRuns: runs('chat'),
       messageRuns: runs('message'),
       watchReads: sites.filter(site => site.watch && site.kind === 'read').reduce((sum, site) => sum + site.calls, 0),
-      readCalls: totals.read.calls,
-      readOps: totals.read.ops,
-      units: totals.unit.calls,
-      writeOps: totals.unit.ops + totals.write.ops,
+      ...measured.work,
     }
     expect(work.pageRuns + work.messageRuns).toBe(totals.watchRuns.calls)
     if (totals.watchRuns.calls) expect(work.watchReads).toBeGreaterThan(0)

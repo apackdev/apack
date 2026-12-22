@@ -8,41 +8,59 @@ npm run measure:storage -- --out /tmp/apack-before.json
 npm run measure:storage -- --against /tmp/apack-before.json --out /tmp/apack-after.json
 ```
 
-The command builds missing packages, generates the default pack's entries and runs the four backend
-specs in sequence. The fixtures use the test harness with real repositories and local databases.
-No live profile is needed. Without `--out` the report goes under `.apack/storage/`. The command
-refuses to overwrite a file. Keep reports with the review evidence.
+The command builds missing packages, generates the default pack’s entries and runs five backend
+specs in sequence against local test databases. It needs no live profile. The output defaults to
+`.apack/storage/`. Existing files are never overwritten. Keep both raw JSON files with the review.
 
-`--against` prints every changed count, including improvements. A difference alone has no pass or
-fail meaning. The specs enforce result semantics, call ceilings and sharing. A failed spec,
-missing or duplicate workload, changed metric set, invalid count or incompatible workload version
-prevents a new report. The tests also run in the normal suite. Only this command writes a report.
+## Reading a report
 
-## What the report measures
+The [registry](../../scripts/lib/storage-work.ts) defines the 58 version 2 workloads, exact counters
+and read response budgets. `--against` prints every changed count and differences in revision,
+dirty status, Node, platform, architecture and installed releases. It shows both sets of raw bytes
+for every measured read workload. For block-wide tool operations it also prints bytes per tool.
+If that figure grows with the number of tools, one update can still do more than linear work.
 
-The [runner](../../scripts/measure-storage.ts) records time in UTC, Git revision and dirty state,
-Node version, platform, architecture and dependency URLs from npm's installed lock including the
-elmdb platform package. A local link or native binding override cannot establish a release baseline.
-Use clean installs, match the environment and review the reported pins. The URLs describe installation
-provenance and cannot detect manual changes to files inside `node_modules`.
+- `work` contains deterministic counts. `readCalls` counts EARS read calls and `readOps` the operations
+  they carried. `units` counts transactions and `writeOps` includes unit and standalone writes.
+  Counts are compared exactly. A change calls for review. The fixtures enforce their own correctness
+  and work limits.
+- `readResponseBytes` sums encoded read responses reported by the connection observer during each
+  operation. Generated IDs vary in length. Compare the observations with ceilings and growth,
+  allowing that variation. A complete run over budget saves the raw report, names each exceeded limit
+  and exits unsuccessfully. A missing sample, failed fixture or incomplete comparison input fails
+  without creating a report.
+- The `ears-v1` instrument requires a positive response size for every read. It checks coverage
+  against the call report. Zero bytes are valid for an operation that made no reads. History
+  measures service calls only and has no byte value. V3’s draft observer returns zero for some
+  reads. A future adapter must mark unavailable observations explicitly and use a separate instrument
+  series. Reuse the semantic fixtures. Compare only equivalent observations.
+- Runs may use different released revisions. Within a run, elmdb, EARS and the platform binding
+  must share a release. The runner checks npm’s installed lock against the checkout lock, checks
+  hoisting and verifies which native binding loaded. Use the released State package, with no local
+  links or native override. Manual edits inside installed packages can still invalidate a comparison.
+
+Revise the fixture version when the caller, data, expected behavior or unit changes. Recollect the
+baseline on both revisions using the same fixtures. Older version 1 reports cannot be compared
+with version 2.
+
+## What each workload measures
 
 | Workload | Operation and fixture | How to read it |
 | --- | --- | --- |
-| [direct](../../packages/default-setup/tests/features/threads/be/query-work.spec.ts) | Page, list, search, notes, transcript, thread data, one message, tab and chat start at two scales. Scale 1 has 40 threads, 300 regular messages in the main thread and 60 notes. Scale 2 doubles those counts. Both add five markers and three queued messages. Also read one message with 0/5/40 tool entries and transcripts of 10/40 messages with two tools each. | Compare calls and operations as size grows. The answers must retain order, content and membership. A fixed number of calls can still process the whole data set. |
-| [chat](../../packages/default-setup/tests/features/threads/be/storage-chat.spec.ts) | Follow a page of 50 plus three queued items and their individual message views. Subscribe a second consumer to the same keys. Expand the first to 100 plus the queue. Append text to one visible reply. | `views` and `subscriptions` are live totals at the end of each phase. Every other count is a phase delta. `pageRuns` and `messageRuns` count evaluations, `watchReads` counts reads in watches and `deliveries` counts updates to subscribers. For the append, wait for both updates and all watches to catch up. |
-| [tools](../../packages/default-setup/tests/features/threads/be/storage-tools.spec.ts) | Append 10/50/100 distinct entries to one block with a 1 KiB input field each. Separately patch one by stored row ID. Verify order, input preservation and new output. | `priorBatches` and `priorEntryIds` count earlier entries requested in batched `query.ids` picks. `priorFieldJsonBytes` counts UTF-8 JSON of their returned fields excluding row ID. `entryEdges` counts returned `HAS_ENTRY` edges. Controls exercise narrow and full picks. |
-| [history](../../packages/default-setup/tests/features/brain/be/storage-history.spec.ts) | Start and stop a Brain flow, checking the run tree. Compare total starts with starts during an app transaction. A separate rollback test checks savepoint and outer aborts. | A calibrated `afterCommit` callback detects an active app unit at the service boundary. This says where the caller runs. Test the eventual history database owner separately. |
+| [direct](../../packages/default-setup/tests/features/threads/be/query-work.spec.ts) | 40 threads, 300 regular messages in the main thread, 60 notes, then double all three. Both sizes add five markers and three queued messages. Read the page, list, searches, both transcripts, message, tab and startup. Also read one message with 0/5/40 tools and 10/40 messages with two tools each. | Expected order, content, parents, hits and visible IDs come from fixture writes. Two readers sharing one implementation must each match those expectations. |
+| [direct.queue](../../packages/default-setup/tests/features/threads/be/query-work.spec.ts) | Page 50 of 120 nonqueued messages plus 0/3/4/55 queued. | `messageRows` counts rows returned before slicing, including repeated windows. `selectedFields` counts requested field slots across those rows. Only status is projected. `overfetch` is rows minus `visibleIds`. Four queued items force a second window on this release. |
+| [chat](../../packages/default-setup/tests/features/threads/be/storage-chat.spec.ts) | Open 50 messages plus three queued, add a second subscriber, expand the first to 100 and append text. Wait for both consumers and all watches. | `views` and `subscriptions` are live totals. Other counts are phase deltas. `pageRuns` and `messageRuns` count evaluations, `watchReads` counts reads in watches and `deliveries` counts updates to subscribers. |
+| [tools](../../packages/default-setup/tests/features/threads/be/storage-tools.spec.ts) | Append 10/50/100 tools with a 1 KiB input field. Patch one by row ID. | `priorBatches` counts terminal answers containing earlier entries. `priorEntryIds` counts their actual rows, including a single-row lookup. `priorFieldJsonBytes` measures UTF-8 JSON of returned fields excluding row ID. `entryEdges` counts returned `HAS_ENTRY` edges. |
+| [writer](../../packages/default-setup/tests/features/threads/be/storage-writer.spec.ts) | Update an open block, pause for permission, repeat a tool, resume with a new result and finalize again at each tool count. | Compare open with resume. Verify order, retained input, latest output, detail visibility and row cleanup outside the meter. The resume ceiling reflects today’s quadratic reconstruction. Tighten it when that path changes. |
+| [text](../../packages/default-setup/tests/features/threads/be/storage-writer.spec.ts) | Drive 33 flushes of the streaming writer on a controlled clock, then finalize. | Check appends 31/32/33, final searchable text and segment cleanup. `text.turn` includes all appends and finalization. Check the peak and total separately. |
+| [history](../../packages/default-setup/tests/features/brain/be/storage-history.spec.ts) | Start and stop a Brain flow. Compare `starts` with `startsInsideAppUnit`. A second test checks rollback. | A calibrated `afterCommit` detects an active app unit at service entry. Test the eventual history database owner separately. |
 
-`readCalls` and `readOps` come from the EARS call report. `units` counts reported transaction
-calls. `writeOps` includes operations in units and standalone writes. Tool probes observe the current
-builders, including `pick`, `pickAll` and `outEdges`. When changing the access path, follow it with
-the probes and recheck both controls. A path that bypasses a probe can produce a misleading zero.
-The JSON byte measure describes a selected JS payload. It says nothing about native transfer or disk I/O.
-
-Fixture version 1 has 34 workloads. Keep the [schema](../../scripts/lib/storage-work.ts) and
-the controls together. Bump the version when the operation, fixture, counter semantics or shape
-changes. To compare new instrumentation, run it on both revisions before drawing conclusions.
-Keep semantic fixtures across the engine switch even if some engine-specific counters need a new series.
+The [test adapter](../../packages/default-setup/tests/storage-work.ts) observes `pick`, `pickAll`,
+`pickOne` and `outEdges` at execution on the test engine, including derived builders. It restores
+the getters and detaches the connection observer on failure. When a query changes terminals,
+update the adapter and its controls together. Keep the production reader control alongside direct,
+chained, full-row, single-row and no-op probes. Neither selected JSON size nor encoded response
+size measures physical I/O.
 
 ## Separate measurements
 
