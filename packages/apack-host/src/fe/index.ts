@@ -21,13 +21,9 @@ export { runWindowStorageMigrations, type WindowStorageMigration, type WindowSto
 export type { ShellPackFrontends } from './pack-frontends.ts';
 
 // The app shell (`features/application/fe/`)
-export {
-  createShell,
-  createShellState,
-  type ShellRuntime,
-  type ShellShape,
-  type ShellState,
-} from '../features/application/fe/machine.ts';
+export { createShell, type ShellRuntime } from '../features/application/fe/shell.ts';
+export { createShellState, type ShellState } from '../features/application/fe/machine.ts';
+export type { ShellShape } from '../features/application/fe/shell-scope.ts';
 export { withHostLast } from '../features/application/fe/surfaces.ts';
 export { surfaceNavigationItems, type SurfaceNavigationItem } from './surface-navigation.ts';
 export { notifySurfaceActor, sendToSurfaceActor, type SurfaceEventTarget } from './surface-delivery.ts';

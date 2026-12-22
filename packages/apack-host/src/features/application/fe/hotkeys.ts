@@ -1,0 +1,48 @@
+// What a hotkey does: the app's own first, then the open surface's, and any other surface's global ones.
+import { processHotkeys } from '@apackdev/sdk/fe';
+import type { ShellHandlers, ShellScope } from './shell-scope.ts';
+
+export const hotkeyHandlers = ({ packs }: ShellScope) => ({
+  APPLICATION_HOTKEYS: (event) => ({ data: { hotkeys: event.hotkeys } }),
+
+  PROCESS_GLOBAL_HOTKEY: (event, { data, raise }) => {
+    if (data.hotkeysDisabled) return;
+    const { hotkeyEvent, originalEvent } = event;
+    const actionType = processHotkeys(hotkeyEvent, data.hotkeys, {
+      toggleInspectionPanel: 'TOGGLE_INSPECTION_PANEL',
+      switchSurfaceUp: 'SWITCH_SURFACE_UP',
+      switchSurfaceDown: 'SWITCH_SURFACE_DOWN',
+    });
+    if (actionType) {
+      originalEvent?.preventDefault();
+      raise({ type: actionType });
+    } else {
+      raise({ type: 'FORWARD_HOTKEY', event: hotkeyEvent });
+    }
+  },
+
+  FORWARD_HOTKEY: (event, { data, tell }) => {
+    const hotkeyEvent = event.event;
+    const activeId = data.activeSurfaceId;
+    const bindings = packs.surfaceBindings();
+    // Surfaces not open receive only their global hotkeys
+    for (const id of data.surfaceIds) {
+      if (id === activeId) continue;
+      const surface = bindings.get(id)?.binding;
+      const globalActions = surface?.hotkeys?.filter((h) => h.global).map((h) => h.action);
+      if (globalActions?.length) {
+        tell({ peer: 'shellDeliver' }, {
+          type: 'DELIVER',
+          ref: id,
+          event: { ...hotkeyEvent, allowedActions: new Set(globalActions) },
+        });
+      }
+    }
+    // The surface open receives all of them
+    tell({ peer: 'shellDeliver' }, { type: 'DELIVER', ref: activeId, event: { ...hotkeyEvent } });
+  },
+
+  HOTKEYS_RECORDING_START: () => ({ data: { hotkeysDisabled: true } }),
+
+  HOTKEYS_RECORDING_END: () => ({ data: { hotkeysDisabled: false } }),
+} satisfies ShellHandlers);
