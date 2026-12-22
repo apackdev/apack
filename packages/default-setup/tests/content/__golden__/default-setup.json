@@ -619,6 +619,11 @@
             "description": "Whether errors occurred",
             "required": false
           },
+          "stopped": {
+            "type": "boolean",
+            "description": "Whether the user stopped the turn",
+            "required": false
+          },
           "error": {
             "type": "string",
             "description": "Error message if failed",
@@ -1141,6 +1146,11 @@
             "type": "boolean",
             "required": false
           },
+          "stopped": {
+            "type": "boolean",
+            "description": "Whether the user stopped the turn",
+            "required": false
+          },
           "turn": {
             "type": "object",
             "description": "What the turn changed, and the copies it can be taken back from",
@@ -1266,6 +1276,21 @@
             "type": "string",
             "description": "User message entity ID (for queued-state UI)",
             "required": false
+          },
+          "references": {
+            "type": "object",
+            "description": "Files, images and context attached to the message",
+            "required": false
+          },
+          "cwdOverride": {
+            "type": "string",
+            "description": "Folder the turn runs in, in place of the thread's",
+            "required": false
+          },
+          "forceDirectoryPicker": {
+            "type": "boolean",
+            "description": "Ask for the folder even when the thread has one",
+            "required": false
           }
         },
         "label": "Claude Code Chat",
@@ -1378,6 +1403,21 @@
           },
           "messageId": {
             "type": "string",
+            "required": false
+          },
+          "references": {
+            "type": "object",
+            "description": "Files, images and context attached to the message",
+            "required": false
+          },
+          "cwdOverride": {
+            "type": "string",
+            "description": "Folder the turn runs in, in place of the thread's",
+            "required": false
+          },
+          "forceDirectoryPicker": {
+            "type": "boolean",
+            "description": "Ask for the folder even when the thread has one",
             "required": false
           }
         },
