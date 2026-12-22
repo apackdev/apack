@@ -382,7 +382,7 @@ one — `--eval`, `--query` and `--state` attach to a development app, ask one t
 
 ```bash
 apack pack drive --eval 'return document.title'
-{"value":"Agent X","state":"attached","startedBy":"dev","supervisorPid":12345}
+{"value":"apack","state":"attached","startedBy":"dev","supervisorPid":12345}
 ```
 
 The answer is one object with `value`, `state`, `startedBy` and `supervisorPid`, as **one JSON line on stdout and

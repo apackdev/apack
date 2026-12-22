@@ -24,7 +24,7 @@ Modules, in order (`src/modules/`):
 | Factory | File | Does |
 |---|---|---|
 | `disallowMultipleAppInstance` | `SingleInstanceApp.ts` | `requestSingleInstanceLock()`, **scoped by the data dir**, so dev, beta, test and production run side by side — they have different ones — and two apps on one dir cannot; exits if the lock is taken |
-| `createProtocolHandler` | `ProtocolHandler.ts` | Registers the app as handler for `urlScheme` (`apack`, or `apack-beta`); `open-url` / `second-instance` URLs go to the first window as `protocol-action` `{ action: hostname, params }` |
+| `createProtocolHandler` | `ProtocolHandler.ts` | Registers the app as handler for `urlScheme` (`apack`, or `apack-beta`); `open-url`, `second-instance` and the app's own launch arguments go to the main window as `protocol-action` `{ action: hostname, params }`, once its page is listening |
 | `hardwareAccelerationMode` | `HardwareAccelerationModule.ts` | Currently `{ enable: true }`, so a no-op |
 | `createPrivilegedSchemes` | `privileged-schemes/` | The one list of custom schemes' privileges; Electron keeps only the last registration, so nothing else registers |
 | `createMediaProtocol` | `media-protocol/` | `media://` and `local-file://` (see Protocols) |
@@ -35,7 +35,7 @@ Modules, in order (`src/modules/`):
 | `createSpeechRecognition` | `speech-recognition/` | `speech:*` IPC; spawns the native helper (`native/speech/…`) on first `speech:start` |
 | `createWindowManagerModule` | `window-manager/` | Main and popout windows, most IPC handlers (see Windows) |
 | `terminateAppOnLastWindowClose` | `ApplicationTerminatorOnLastWindowClose.ts` | Quits on `window-all-closed` except on macOS |
-| `createBrowserModule` | `browser/` | The browser surface's tabs: `WebContentsView`s in the `persist:browser` session, driven by `browser:*` IPC (`BrowserTabManager.ts`) |
+| `createBrowserModule` | `browser/` | The browser surface's tabs: `WebContentsView`s in the `persist:browser` session, driven by `browser:*` IPC (`BrowserTabManager.ts`). What a site may do unasked is `site-permissions.ts`; reading the clipboard isn't in it |
 | `createAppMenu` | `app-menu.ts` | The application menu, per platform (`appMenuTemplate`, a function of the platform so it is testable from any of them). macOS: the whole menu bar — Cmd+Q hides, Cmd+Shift+Q quits; packaged builds add "Install 'apack' command in PATH" (`cli-command.ts`, symlinks `Resources/cli/apack` into `/usr/local/bin`, `apack-beta` for beta, via `osascript` on EACCES). Everywhere else no menu bar is drawn (every window is `frame: false`), so the menu is only its global accelerators and it carries the two that are not a shell's keys — devtools and fullscreen. Installing *something* is the point: nothing installed means Electron's default, whose Ctrl+R, Ctrl+W and Ctrl+C fire wherever focus is, including a terminal |
 | `allowInternalOrigins` | `BlockNotAllowdOrigins.ts` | Blocks `will-navigate` to origins other than the dev server's |
 | `allowExternalUrls` | `ExternalUrls.ts` | `setWindowOpenHandler` always denies, and sends the URL to the system browser through `shell-access.ts` (see Shell access) |
@@ -92,7 +92,7 @@ is untrusted whoever asked, and the two rules live in one module rather than at 
 ## Windows (`src/modules/window-manager/`)
 
 - `WindowManager.enable` waits for `apiServer.waitForReady()` (60 s). On failure it shows a Relaunch/Quit dialog and exits.
-- `restoreOrCreateWindow` creates the main window (title `apack-Main`, the key `isMainWindow` matches on) and waits for the renderer's `renderer:ready` IPC (15 s timeout) before showing it and closing the splash. `second-instance` and macOS `activate` restore or recreate it.
+- `restoreOrCreateWindow` creates the main window, which it holds in a field (a page can rename its window, so no lookup finds it), and waits for the renderer's `renderer:ready` IPC (15 s timeout) before showing it and closing the splash. Everyone who asks while one is opening gets that one. `second-instance` and macOS `activate` restore or recreate it, and `openMainWindow` does the same for a link, waiting for the backend when the link launched the app.
 - Windows get `contextIsolation: true`, `nodeIntegration: false`, `sandbox: false`, the preload script, and `additionalArguments` `--api-port=<port>` and `--startup-id=<id>`, which the preload reads. The port is read when the window is created; later moves reach the renderer through `api:started`.
 - `surface:popout` opens one popout per surface id (`apack-Popout-<id>`), loading the renderer with `?popout=surface&surfaceId=…&title=…`; Cmd/Ctrl+W closes it.
 - Size: 1400×900 in a dev build, 1920×1200 otherwise (`constants.ts`, `import.meta.env.DEV`).

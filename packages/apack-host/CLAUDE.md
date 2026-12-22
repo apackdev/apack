@@ -251,9 +251,11 @@ which is all that is left there.
   `[pack-loader] Failed to load FE entry pack://<id>/…`, is matched by the E2E fixture to fail a pack under test
   fast: its text is a contract, not a message.
 - `install-url.ts` — `installFromProtocol(params)`, what `apack://install?pack=…&sourceKind=…&sha256=…` asks for; a window
-  subscribes to the protocol and passes on the parameters. An optional checksum is validated and carried through
-  `INSTALL_PACK` to the installer; malformed pins are refused rather than treated as absent. Checksum verification
-  happens before the running copy is torn down or its files replaced.
+  subscribes to the protocol and passes on the parameters. **A link never installs**: any web page can open one, so it
+  opens the Packs surface with the request in `reviewingInstall`, and `UI.CONFIRM_INSTALL` is what sends
+  `INSTALL_PACK`. `readInstallLink` takes a GitHub `owner/repo[@tag]` or an https archive with its checksum, and
+  refuses a local path, plain http, an unpinned address and a malformed checksum, which the surface shows as an error.
+  The checksum is verified before the running copy is torn down or its files replaced.
 
 ## App shell (`features/application/fe/`)
 

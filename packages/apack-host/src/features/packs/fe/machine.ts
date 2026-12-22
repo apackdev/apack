@@ -7,6 +7,7 @@ import { hostState } from '../../../state.ts';
 import type { AppPackSourceSummary, InstalledPackSummary } from '../../../packs/registry.ts';
 import type { OutgoingPacksEvents } from '../../event-contracts.ts';
 import type { PacksAsks } from '../be/types.ts';
+import type { PackInstallRequest } from './install-url.ts';
 
 export type { AppPackSourceSummary, InstalledPackSummary };
 
@@ -16,6 +17,8 @@ export interface PacksContext {
   appPackSourceProblems: { id: string; message: string }[];
   selectedPackId: string | null;
   installing: string | null;
+  /** An install a link outside the app asked for, waiting for the user's yes */
+  reviewingInstall: PackInstallRequest | null;
   confirmingUninstall: string | null;
   updatingPackId: string | null;
   error: string | null;
@@ -24,6 +27,10 @@ export interface PacksContext {
 type PacksEvent = OutgoingPacksEvents
   | { type: 'CLIENT_CONNECTED' }
   | { type: 'UI.INSTALL'; packSlug: string; sourceKind?: string }
+  | { type: 'UI.REVIEW_INSTALL'; request: PackInstallRequest }
+  | { type: 'UI.CONFIRM_INSTALL' }
+  | { type: 'UI.DECLINE_INSTALL' }
+  | { type: 'UI.INSTALL_LINK_REFUSED'; problem: string }
   | { type: 'UI.REPLACE'; packId: string; packSlug: string; sourceKind?: string }
   | { type: 'UI.RESTORE'; packId: string; sourceRevision: string }
   | { type: 'UI.UNINSTALL'; packId: string }
@@ -69,6 +76,7 @@ const packsState = hostState<PacksShape, PacksEvent>()({
     appPackSourceProblems: [],
     selectedPackId: null,
     installing: null,
+    reviewingInstall: null,
     confirmingUninstall: null,
     updatingPackId: null,
     error: null,
@@ -145,6 +153,26 @@ const packsState = hostState<PacksShape, PacksEvent>()({
       call('install', { packSlug: event.packSlug, sourceKind: event.sourceKind });
       return { data: { installing: event.packSlug, error: null } };
     },
+    // The first link stays until it is answered: a second one can't change what the user is about to agree to
+    'UI.REVIEW_INSTALL': (event, { data }) => {
+      if (data.reviewingInstall) return;
+      return { data: { reviewingInstall: event.request, selectedPackId: null } };
+    },
+    'UI.CONFIRM_INSTALL': (_event, { call, data, snapshot }) => {
+      const request = data.reviewingInstall;
+      if (!request) return;
+      if (snapshot.pending.install || snapshot.pending.replace || snapshot.pending.restore) {
+        return { data: { reviewingInstall: null, error: `${request.packSlug} was not installed: another pack is being installed. Open the link again once it is done.` } };
+      }
+      call('install', request);
+      return { data: { reviewingInstall: null, installing: request.packSlug, error: null } };
+    },
+    'UI.DECLINE_INSTALL': () => ({
+      data: { reviewingInstall: null },
+    }),
+    'UI.INSTALL_LINK_REFUSED': (event) => ({
+      data: { error: `apack didn't install the pack a link asked for: ${event.problem}.` },
+    }),
     'UI.REPLACE': (event, { call, snapshot }) => {
       if (snapshot.pending.install || snapshot.pending.replace || snapshot.pending.restore) return;
       call('replace', { packId: event.packId, packSlug: event.packSlug, sourceKind: event.sourceKind });

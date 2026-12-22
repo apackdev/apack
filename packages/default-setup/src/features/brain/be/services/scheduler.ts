@@ -5,10 +5,11 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 const logger = createLogger('scheduler');
 
 /**
- * Maximum delay passed to a single timer arm (Node.js 32-bit signed `setTimeout` cap, ~24.8 days).
- * Longer waits are chunked across consecutive arms until `now >= targetAt`.
+ * The longest one timer is armed for. A schedule names a time of day, and the app's clock stops counting while the
+ * computer sleeps, so one timer spanning a night's sleep would fire that much late. A longer wait is made of these,
+ * each reading the time of day again, so a schedule that came due during sleep fires within a minute of waking.
  */
-export const MAX_ARM_DELAY_MS = 0x7fffffff;
+export const MAX_ARM_DELAY_MS = 60_000;
 
 /**
  * Pure cron calculation: returns the next timestamp (epoch ms) strictly after `afterMs` matching

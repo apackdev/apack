@@ -34,10 +34,11 @@ export async function initApp(initConfig: AppInitConfig) {
   // Create instances that need to be shared between modules
   const apiServer = createApiServer();
   const splashScreen = createSplashScreen();
+  const windowManager = createWindowManagerModule({initConfig, openDevTools: false, apiServer, splashScreen});
 
   const moduleRunner = createModuleRunner()
     .init(disallowMultipleAppInstance())
-    .init(createProtocolHandler())
+    .init(createProtocolHandler({openMainWindow: () => windowManager.openMainWindow()}))
     .init(hardwareAccelerationMode({enable: true}))
     .init(createPrivilegedSchemes())  // Before app ready, which Electron requires
     .init(createMediaProtocol())
@@ -50,8 +51,7 @@ export async function initApp(initConfig: AppInitConfig) {
     .init(createDevApiReloader(apiServer))
     .init(createSpeechRecognition())
     .init(createPerformanceModule())
-    // .init(createWindowManagerModule({initConfig, openDevTools: import.meta.env.DEV}))
-    .init(createWindowManagerModule({initConfig, openDevTools: false, apiServer, splashScreen}))
+    .init(windowManager)
     .init(terminateAppOnLastWindowClose())
     .init(createBrowserModule())
     .init(createAppMenu())

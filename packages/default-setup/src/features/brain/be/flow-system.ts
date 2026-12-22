@@ -581,7 +581,7 @@ export const flowState = state<FlowShape, FlowEvent>()({
           expired: ({ key: nodeId, data, now, arm, tell }) => {
             const entry = data.schedules[nodeId];
             if (!entry) return;
-            // Guard against Node's 32-bit setTimeout chunking (>24.8 days) or 1ms early wakeups.
+            // Not there yet: one arm of a longer wait (`MAX_ARM_DELAY_MS`), or a timer a millisecond early
             if (now < entry.targetAt) {
               arm('schedule', nodeId, armDelayFor(entry.targetAt, now));
               return;

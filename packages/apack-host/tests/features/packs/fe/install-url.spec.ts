@@ -1,50 +1,100 @@
-// An install asked for from outside the app (`apack://install?pack=…&sourceKind=…`): the window passes the platform's
-// parameters on, and the app reads them and asks the Packs system.
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Message } from '@apackdev/sdk/events';
+// An install asked for from outside the app: `apack://install?pack=…&sourceKind=…&sha256=…`. Any web page can open
+// one, so what is held here is that a link by itself installs nothing, and that the user agrees to exactly what it named.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { Surface } from '@apackdev/sdk/fe';
 import { startFeTestRuntime } from '@apackdev/sdk/testing';
-import { installFromProtocol, packInstallRequest } from '../../../../src/features/packs/fe/install-url.ts';
+import { createShell, type ShellRuntime } from '../../../../src/fe/index.ts';
+import packsMachine, { packsChrome } from '../../../../src/features/packs/fe/machine.ts';
+import { installFromProtocol, readInstallLink } from '../../../../src/features/packs/fe/install-url.ts';
+import { fakeShell, surface } from '../../application/fe/fakes.ts';
 
-const sent = vi.fn<(message: Message) => void>();
-afterAll(startFeTestRuntime({ client: { send: sent } }));
-beforeEach(() => sent.mockClear());
+const SHA = 'a'.repeat(64);
 
-describe('packInstallRequest', () => {
-  it('takes the pack a deep link names, with the sourceKind it gives', () => {
-    expect(packInstallRequest({ pack: 'awesome-pack' })).toEqual({ packSlug: 'awesome-pack', sourceKind: undefined });
-    expect(packInstallRequest({ pack: 'my-pack', sourceKind: 'github' })).toEqual({ packSlug: 'my-pack', sourceKind: 'github' });
+describe('what a link may ask for', () => {
+  it('takes a GitHub pack, with the checksum it gives', () => {
+    expect(readInstallLink({ pack: 'acme/memos' })).toEqual({ request: { packSlug: 'acme/memos', sourceKind: 'github' } });
+    expect(readInstallLink({ pack: 'acme/memos@v1.0.0', sourceKind: 'github', sha256: 'A'.repeat(64) }))
+      .toEqual({ request: { packSlug: 'acme/memos@v1.0.0', sourceKind: 'github', sha256: SHA } });
   });
 
-  it('is null for parameters that name no pack, saying so', () => {
-    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('takes an https archive whose checksum it carries', () => {
+    const pack = 'https://example.com/memos-1.0.0.tgz';
+    expect(readInstallLink({ pack, sha256: SHA })).toEqual({ request: { packSlug: pack, sourceKind: 'url', sha256: SHA } });
+  });
 
-    expect(packInstallRequest({})).toBeNull();
-
-    expect(warned).toHaveBeenCalledWith(expect.stringContaining('Missing pack parameter'));
-    warned.mockRestore();
+  it.each([
+    ['no pack', {}],
+    ['a folder on this computer', { pack: '/Users/someone/Downloads/pack', sourceKind: 'local' }],
+    ['a folder named as if it were a repository', { pack: '../../Downloads/pack' }],
+    ['a source kind nobody defined', { pack: 'acme/memos', sourceKind: 'ftp' }],
+    ['a plain http address', { pack: 'http://example.com/memos.tgz', sha256: SHA }],
+    ['an address with nothing to check the download against', { pack: 'https://example.com/memos.tgz' }],
+    ['an address with another scheme', { pack: 'file:///tmp/memos.tgz', sourceKind: 'url', sha256: SHA }],
+    ['an empty checksum', { pack: 'acme/memos', sha256: '' }],
+    ['a checksum of the wrong length', { pack: 'acme/memos', sha256: 'a'.repeat(63) }],
+  ])('refuses %s', (_what, params) => {
+    expect(readInstallLink(params as Record<string, string>)).toEqual({ problem: expect.any(String) });
   });
 });
 
-describe('installFromProtocol', () => {
-  it('asks the Packs system to install what the link names', () => {
-    installFromProtocol({ pack: 'fixture/pack@v1.0.0', sha256: 'A'.repeat(64) });
+describe('a link opened', () => {
+  let app: ShellRuntime;
+  let shell: ReturnType<typeof fakeShell>;
+  let unbind: () => void;
 
-    expect(sent).toHaveBeenCalledWith({ to: 'host/packs', from: 'host', call: expect.any(String), event: { type: 'INSTALL_PACK', packSlug: 'fixture/pack@v1.0.0', sourceKind: undefined, sha256: 'a'.repeat(64) } });
+  beforeEach(() => {
+    const packs = { id: 'host/packs', label: 'Packs', icon: 'Package', state: packsMachine, chrome: packsChrome, canvas: {} } as unknown as Surface;
+    shell = fakeShell({ surfaces: [surface('notes'), packs] });
+    app = createShell(shell.options, { ownsLastActiveSurface: false }).start();
+    unbind = startFeTestRuntime({ stateSystem: app.system });
+    shell.client.connect();
+    shell.client.receive({ to: 'host/application', event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {} } });
+  });
+  afterEach(() => { app.stop(); unbind(); });
+
+  const packsData = () => (app.system.read({ ref: 'host/packs' }) as { data: Record<string, unknown> }).data;
+  const answer = (type: 'UI.CONFIRM_INSTALL' | 'UI.DECLINE_INSTALL') => app.sendToSurface('host/packs', { type } as never);
+  const installs = () => shell.client.send.mock.calls
+    .map(([message]) => (message as { event: Record<string, unknown> }).event)
+    .filter(event => event.type === 'INSTALL_PACK');
+
+  it('shows what it asks for, on the Packs surface, and installs nothing', () => {
+    installFromProtocol({ pack: 'acme/memos@v1.0.0', sha256: SHA });
+
+    expect(packsData().reviewingInstall).toEqual({ packSlug: 'acme/memos@v1.0.0', sourceKind: 'github', sha256: SHA });
+    expect((app.system.read({ ref: 'host/application' }) as { data: { activeSurfaceId: string } }).data.activeSurfaceId).toBe('host/packs');
+    expect(installs()).toEqual([]);
   });
 
-  it.each(['', 'invalid', 'a'.repeat(63)])('refuses an invalid checksum rather than installing without its pin: %s', sha256 => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    installFromProtocol({ pack: 'fixture/pack@v1.0.0', sha256 });
-    expect(sent).not.toHaveBeenCalled();
-    vi.restoreAllMocks();
+  it('installs what was shown, checksum and all, once the user says yes', () => {
+    installFromProtocol({ pack: 'acme/memos@v1.0.0', sha256: SHA });
+    answer('UI.CONFIRM_INSTALL');
+
+    expect(installs()).toEqual([{ type: 'INSTALL_PACK', packSlug: 'acme/memos@v1.0.0', sourceKind: 'github', sha256: SHA }]);
+    expect(packsData().reviewingInstall).toBeNull();
   });
 
-  it('asks for nothing when the link names no pack', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('installs nothing when the user says no', () => {
+    installFromProtocol({ pack: 'acme/memos' });
+    answer('UI.DECLINE_INSTALL');
+    answer('UI.CONFIRM_INSTALL');
 
-    installFromProtocol({ sourceKind: 'github' });
+    expect(packsData().reviewingInstall).toBeNull();
+    expect(installs()).toEqual([]);
+  });
 
-    expect(sent).not.toHaveBeenCalled();
-    vi.restoreAllMocks();
+  it("can't be swapped for another while the user is deciding", () => {
+    installFromProtocol({ pack: 'acme/memos' });
+    installFromProtocol({ pack: 'mallory/memos' });
+    answer('UI.CONFIRM_INSTALL');
+
+    expect(installs()).toEqual([expect.objectContaining({ packSlug: 'acme/memos' })]);
+  });
+
+  it('says why when it is refused', () => {
+    installFromProtocol({ pack: '/tmp/pack', sourceKind: 'local' });
+
+    expect(packsData().reviewingInstall).toBeNull();
+    expect(packsData().error).toContain('"local" source');
   });
 });
