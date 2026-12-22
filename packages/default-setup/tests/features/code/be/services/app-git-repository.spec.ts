@@ -249,7 +249,8 @@ it('logs each command with how long it took and why it failed when asked to, and
     fs.rmSync(remote, { recursive: true, force: true });
     await repo.pushBranch().catch(() => {});
 
-    expect(logged[0]).toMatch(/^git rev-parse --abbrev-ref HEAD: ok in \d+ ms$/);
+    // Not the first line: the settings are listed again whenever a git config file looks different
+    expect(logged).toContainEqual(expect.stringMatching(/^git rev-parse --abbrev-ref HEAD: ok in \d+ ms$/));
     expect(logged.at(-1)).toMatch(/^git push --progress: failed \(remote-unreachable\) in \d+ ms$/);
   } finally {
     stop();
