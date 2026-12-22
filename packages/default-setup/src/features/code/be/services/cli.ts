@@ -44,6 +44,11 @@ export interface CliServiceType {
     checkpoint(opts?: GitFolderOptions & { paths?: string[] }): Promise<{ id: string; notKept: string[] }>
     /** What differs now from a copy, each file with whether it was added, modified or deleted since; of `paths` alone when given */
     changedSince(id: string, opts?: GitFolderOptions & { paths?: string[] }): Promise<{ path: string; change: 'added' | 'modified' | 'deleted' }[]>
+    /**
+     * The patch from one copy to another, of the files `paths` names from the top of the checkout. It reads only the
+     * copies: nothing of the repository's is refreshed or locked, and its configuration does not change the text
+     */
+    diffBetween(from: string, to: string, opts: GitFolderOptions & { paths: string[] }): Promise<string>
     /** Puts the working tree back as a copy has it, removing what was made since; `paths` alone when given */
     restoreCheckpoint(id: string, opts?: GitFolderOptions & { paths?: string[] }): Promise<void>
   }
@@ -185,6 +190,9 @@ function createCliService(): CliServiceType {
       },
       async changedSince(id, opts) {
         return withGitRepo((repo) => repo.changedSince(id, opts?.paths), opts?.cwd)
+      },
+      async diffBetween(from, to, opts) {
+        return withGitRepo((repo) => repo.diffBetween(from, to, opts.paths), opts.cwd)
       },
       async restoreCheckpoint(id, opts): Promise<void> {
         await withGitRepo((repo) => repo.restoreCheckpoint(id, opts?.paths), opts?.cwd)

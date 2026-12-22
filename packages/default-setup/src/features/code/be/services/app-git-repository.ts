@@ -4,6 +4,7 @@
 // run with.
 import * as path from 'path'
 import { createHash } from 'node:crypto'
+import { realpath } from 'node:fs/promises'
 import { createLogger, setDebugEnabled } from '@apackdev/sdk/logger'
 import { execFileWhileWorking, processWork, watchWork } from '@apackdev/sdk/progress'
 import {
@@ -167,7 +168,12 @@ const PR_BASE_KEPT_MS = 5000
 /** How far back a branch's tip may be for it to be the branch this one was made from */
 const PARENT_BRANCH_SEARCH_DEPTH = 25
 
+/** How many paths one git command is given, so that a turn over thousands of files stays within a command line */
+const PATHS_PER_COMMAND = 200
+
 export class AppGitRepository extends GitRepository {
+  /** What this repository runs with, for the one git it starts itself (`diffBetween`) */
+  private readonly ties: RepositoryTies
   private lastFetchTimestamp = 0
   private autoFetchEnabled = false
   private fetchThrottleMs = 180_000
@@ -184,6 +190,7 @@ export class AppGitRepository extends GitRepository {
 
   constructor(workingDirectory: string, ties: RepositoryTies = APP_TIES) {
     super(workingDirectory, ties)
+    this.ties = ties
     this.suspend(false)
   }
 
@@ -311,6 +318,42 @@ export class AppGitRepository extends GitRepository {
       this.fetching = false
       this.armFetchTimer()
     }
+  }
+
+  /**
+   * The patch from one copy of the working tree to another (`checkpoint`), of these files alone, each named from the
+   * top of the checkout. A renamed file reads as one deleted and one added, as `changedSince` names it.
+   *
+   * It is read in the store the copies are kept in, never in the repository: nothing of the user's is refreshed or
+   * locked, and neither their configuration nor their attributes say what git runs or how the patch is written.
+   */
+  async diffBetween(from: string, to: string, paths: string[]): Promise<string> {
+    for (const id of [from, to]) if (!/^[0-9a-f]{40,64}$/.test(id)) throw new Error(`Invalid checkpoint: ${JSON.stringify(id)}`)
+    const directories = await this.resolveGitDirectories()
+    if (!directories) throw new GitError('Not a git repository', 'not-a-repository')
+    const store = this.ties.checkpointDirectory?.(await realpath(directories.commonDir))
+    if (!store) throw new Error('This repository keeps no copies of its working tree')
+
+    const env = {
+      ...(this.ties.environment?.() ?? process.env),
+      // A path is that path, whatever it holds: never an option, a pattern or a pathspec's magic
+      GIT_LITERAL_PATHSPECS: '1',
+      GIT_OPTIONAL_LOCKS: '0',
+      // What a hook this process was started from may have set, which would point git at the hook's repository
+      GIT_OBJECT_DIRECTORY: undefined,
+      GIT_ALTERNATE_OBJECT_DIRECTORIES: undefined,
+      GIT_WORK_TREE: undefined,
+    }
+    const patches: string[] = []
+    for (let at = 0; at < paths.length; at += PATHS_PER_COMMAND) {
+      const { stdout } = await execFileWhileWorking(this.ties.git ?? 'git', [
+        '--git-dir', store, '-c', 'core.quotePath=false', '-c', 'core.attributesFile=',
+        'diff-tree', '-r', '--patch', '--no-renames', '--no-ext-diff', '--no-textconv', '--no-color', '--src-prefix=a/', '--dst-prefix=b/',
+        from, to, '--', ...paths.slice(at, at + PATHS_PER_COMMAND),
+      ], { cwd: store, env })
+      patches.push(stdout)
+    }
+    return patches.join('')
   }
 
   override async commit(message: string): Promise<void> {
