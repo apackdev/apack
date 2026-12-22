@@ -164,11 +164,14 @@ const isSuggestionActive = (view: import('@tiptap/pm/view').EditorView) =>
   commandSuggestionKey.getState(view.state)?.active === true
   || groups.value.some(group => group.binding.isSuggestionActive?.(view.state))
 
+const tabExit = createTabExit(isSuggestionActive)
+
 const handleKeyDown = createKeyboardHandler({
   cfg,
   getEditor: () => editor.value,
   getInHistoryMode: () => props.inHistoryMode,
   getPauseAvailable: () => props.pauseAvailable,
+  getEscapes: tabExit.escapes,
   isSuggestionActive,
   emit: {
     submit: () => emit('submit'),
@@ -198,7 +201,7 @@ const { editor, groups, generation, problem, resetDocument } = useContributedEdi
       return { 'aria-description': TAB_EXIT_HINT, ...(label && { 'aria-label': label }) }
     },
     handleKeyDown,
-    ...(cfg.editable && { handleDOMEvents: createTabExit(isSuggestionActive) }),
+    ...(cfg.editable && { handleDOMEvents: tabExit.handleDOMEvents }),
     ...clickHandler,
     ...imageHandlers,
   },

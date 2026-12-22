@@ -32,6 +32,8 @@ interface KeyboardOptions {
   getEditor: () => Editor | undefined
   getInHistoryMode: () => boolean
   getPauseAvailable: () => boolean
+  /** How many times in a row Escape has been pressed, this one included */
+  getEscapes: () => number
   isSuggestionActive?: (view: EditorView) => boolean
   emit: {
     submit: () => void
@@ -47,7 +49,7 @@ interface KeyboardOptions {
   }
 }
 
-export function createKeyboardHandler({ cfg, getEditor, getInHistoryMode, getPauseAvailable, isSuggestionActive, emit }: KeyboardOptions) {
+export function createKeyboardHandler({ cfg, getEditor, getInHistoryMode, getPauseAvailable, getEscapes, isSuggestionActive, emit }: KeyboardOptions) {
   // Per-handler-instance state for ESC double-tap. Do NOT lift this out
   // of the closure — multiple TiptapEditors must not share this.
   let lastEscTime = 0
@@ -57,10 +59,10 @@ export function createKeyboardHandler({ cfg, getEditor, getInHistoryMode, getPau
     // don't hijack composition commit.
     if (event.isComposing) return false
 
-    // ESC handling:
+    // Each press of Escape does one thing:
     //   1. popup active → let popup close (return false)
-    //   2. pause available (streaming) → emit pause
-    //   3. otherwise → double-tap to clear input
+    //   2. pause available (streaming) → the first lets Tab leave the text (`internal/tab-exit.ts`), the next pauses
+    //   3. otherwise → the first lets Tab leave the text, and a double-tap clears the input
     if (event.key === 'Escape') {
       if (isSuggestionActive?.(view)) {
         lastEscTime = 0
@@ -68,6 +70,7 @@ export function createKeyboardHandler({ cfg, getEditor, getInHistoryMode, getPau
       }
       if (getPauseAvailable()) {
         lastEscTime = 0
+        if (getEscapes() < 2) return false
         emit.pause()
         return true
       }

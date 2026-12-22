@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // What the keyboard and a screen reader get from an editor: a name, and a way out of text that keeps Tab for itself
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { h, nextTick } from 'vue'
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing/fe'
 import ConversationViewer from '../../../src/components/tiptap/ConversationViewer.vue'
@@ -50,4 +50,20 @@ it('keeps Tab for the text, and lets it leave right after Escape', async () => {
   await press('Escape')
   await press('ArrowDown')
   expect(await press('Tab')).toBe(false)
+})
+
+it('pauses on an Escape that has nothing else to do: not the one that lets Tab leave, and not a later one after a key', async () => {
+  const paused = vi.fn()
+  const text = await textOf({ mode: 'editor', modelValue: 'Hello', pauseAvailable: true, onPause: paused })
+  text.focus()
+
+  await press('Escape')
+  expect(await press('Tab')).toBe(true)
+  await press('Escape')
+  await press('ArrowDown')
+  await press('Escape')
+  expect(paused).not.toHaveBeenCalled()
+
+  await press('Escape')
+  expect(paused).toHaveBeenCalledOnce()
 })
