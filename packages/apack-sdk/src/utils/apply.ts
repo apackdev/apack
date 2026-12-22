@@ -113,7 +113,10 @@ export function importCompiledContent(options: {
     throw new Error('force overwrites the user\'s edits and so belongs to an import; an apply reads what it last wrote and must not pass it');
   }
 
-  for (const applier of boundHost().packs.appliers(packId)) {
+  // A flow is refused when an action or prompt it names isn't stored, so flows come after what they name, wherever the
+  // manifest lists them
+  const appliers = boundHost().packs.appliers(packId).toSorted((a, b) => Number(a.key === 'flows') - Number(b.key === 'flows'));
+  for (const applier of appliers) {
     const inc = options.include?.[applier.key];
     if (inc instanceof Set && inc.size === 0) {
       log(`  ${applier.key} section skipped by include filter`);
