@@ -400,6 +400,9 @@ export const WORKSPACE_PARTS = [
   // and the walk skips what is not there, so for those this adds a path and no bytes
   'apack.json',
   'package.json', 'tsconfig.json', 'tsconfig.package.json',
+  // The renderer's page and what it serves beside it, and the tsconfigs a workspace has for its other programs
+  'index.html', 'public', 'tsconfig.app.json', 'tsconfig.node.json', 'tsconfig.vitest.json', 'tsconfig.test.json', 'tsconfig.build.json',
+  'tsconfig.api-extractor.json',
   // The two vitest configs from `CONFIG_BY_HALF`, which is where that naming is declared
   ...Object.values(CONFIG_BY_HALF), 'vite.config.ts', 'vite.config.js',
   'postcss.config.cjs', 'tailwind.config.ts', 'tsdown.config.ts', 'env.d.ts',

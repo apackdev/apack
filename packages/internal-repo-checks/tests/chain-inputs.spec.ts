@@ -196,6 +196,16 @@ describe('the chain reads every source file', () => {
     for (const config of ['eslint.config.ts', 'eslint-suppressions.json', '.oxlintrc.type-aware.json']) expect(covered, config).toContain(config);
   });
 
+  // None of these is code by its extension, so the coverage case above says nothing of one left out: the step that
+  // compiles or serves it would stay cached over an edit to it
+  it("reads every program a workspace compiles and every page it serves", () => {
+    const parts = new Set<string>(WORKSPACE_PARTS);
+    const found = repoFiles('packages').map((file) => file.split('/').slice(2)).filter(([part, ...rest]) =>
+      part === 'public' || (rest.length === 0 && /^tsconfig.*\.json$|\.html$/.test(part ?? '')));
+    expect(found.map(([part]) => part)).toEqual(expect.arrayContaining(['tsconfig.json', 'index.html', 'public']));
+    expect([...new Set(found.map(([part]) => part!))].filter((part) => !parts.has(part)), 'add these to WORKSPACE_PARTS').toEqual([]);
+  });
+
   it('rebuilds the app when its host implementations change', () => {
     const step = CHAIN_STEPS.find(candidate => candidate.name === 'build:runtime')!;
     const host = 'packages/apack-host/';
