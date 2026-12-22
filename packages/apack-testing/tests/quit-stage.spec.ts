@@ -34,10 +34,7 @@ describe('will-quit helper PID capture and cleanup', () => {
   });
 
   it('deduplicates helper PIDs and excludes main, API, and test runner PIDs', () => {
-    const pids = chromiumHelperPidsToKill(
-      [100, 200, 300, 200, 400, 500, 0, -1, 1.5],
-      { mainPid: 100, apiPid: 300, selfPid: 500 },
-    );
+    const pids = chromiumHelperPidsToKill([100, 200, 300, 200, 400, 500, 0, -1, 1.5], { mainPid: 100, apiPid: 300, selfPid: 500 });
     expect(pids).toEqual([200, 400]);
   });
 
@@ -48,13 +45,20 @@ describe('will-quit helper PID capture and cleanup', () => {
       if (pid === 22) throw Object.assign(new Error('no such process'), { code: 'ESRCH' });
       if (pid === 33) throw Object.assign(new Error('not permitted'), { code: 'EPERM' });
     });
-    expect(signaled).toEqual([[11, 'SIGKILL'], [22, 'SIGKILL'], [33, 'SIGKILL'], [44, 'SIGKILL']]);
+    expect(signaled).toEqual([
+      [11, 'SIGKILL'],
+      [22, 'SIGKILL'],
+      [33, 'SIGKILL'],
+      [44, 'SIGKILL'],
+    ]);
     expect(killed).toEqual([11, 44]);
   });
 
   it('rethrows unexpected kill errors', () => {
-    expect(() => terminateHelperPids([99], () => {
-      throw Object.assign(new Error('invalid'), { code: 'EINVAL' });
-    })).toThrow('invalid');
+    expect(() =>
+      terminateHelperPids([99], () => {
+        throw Object.assign(new Error('invalid'), { code: 'EINVAL' });
+      }),
+    ).toThrow('invalid');
   });
 });

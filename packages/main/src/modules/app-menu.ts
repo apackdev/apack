@@ -1,7 +1,7 @@
-import {Menu, app} from 'electron';
-import type {AppModule} from '../AppModule.ts';
-import type {MainModuleScope} from '../MainModuleScope.ts';
-import {cliCommandName, installCliCommand} from './cli-command.ts';
+import { Menu, app } from 'electron';
+import type { AppModule } from '../AppModule.ts';
+import type { MainModuleScope } from '../MainModuleScope.ts';
+import { cliCommandName, installCliCommand } from './cli-command.ts';
 
 /** What the template needs to know about this run, so that building one is a function of its inputs */
 export interface AppMenuEnvironment {
@@ -30,23 +30,23 @@ export interface AppMenuEnvironment {
  */
 export function appMenuTemplate(
   platform: NodeJS.Platform,
-  {appName, isPackaged}: AppMenuEnvironment,
+  { appName, isPackaged }: AppMenuEnvironment,
 ): Electron.MenuItemConstructorOptions[] {
   if (platform !== 'darwin') {
     return [
       {
         label: 'View',
         submenu: [
-          {role: 'toggleDevTools', accelerator: 'Control+Shift+I'},
-          {role: 'togglefullscreen', accelerator: 'F11'},
+          { role: 'toggleDevTools', accelerator: 'Control+Shift+I' },
+          { role: 'togglefullscreen', accelerator: 'F11' },
           // **Page zoom is kept, because `+`, `-` and `0` are not a shell's keys** — the rule above is about
           // the accelerators a terminal cannot refuse, and these are not among them. Installing a menu
           // replaces Electron's default, which is where Ctrl+0 / Ctrl+Plus / Ctrl+Minus came from off macOS,
           // and nothing else in the app binds them: without these entries page zoom simply became
           // unreachable there, where the macOS menu beside them keeps all three.
-          {role: 'resetZoom', accelerator: 'Control+0'},
-          {role: 'zoomIn', accelerator: 'Control+Plus'},
-          {role: 'zoomOut', accelerator: 'Control+-'},
+          { role: 'resetZoom', accelerator: 'Control+0' },
+          { role: 'zoomIn', accelerator: 'Control+Plus' },
+          { role: 'zoomOut', accelerator: 'Control+-' },
         ],
       },
     ];
@@ -56,8 +56,8 @@ export function appMenuTemplate(
     {
       label: appName,
       submenu: [
-        {role: 'about'},
-        {type: 'separator'},
+        { role: 'about' },
+        { type: 'separator' },
         // Only packaged apps bundle the CLI; source runs use the workspace `apack`
         ...(isPackaged
           ? [
@@ -65,20 +65,20 @@ export function appMenuTemplate(
                 label: `Install '${cliCommandName()}' command in PATH`,
                 click: () => void installCliCommand(),
               },
-              {type: 'separator'} as const,
+              { type: 'separator' } as const,
             ]
           : []),
-        {role: 'services'},
-        {type: 'separator'},
+        { role: 'services' },
+        { type: 'separator' },
         {
           label: `Hide ${appName}`,
           accelerator: 'CommandOrControl+Q',
           click: () => app.hide(),
         },
-        {role: 'hide', accelerator: 'CommandOrControl+H'},
-        {role: 'hideOthers'},
-        {role: 'unhide'},
-        {type: 'separator'},
+        { role: 'hide', accelerator: 'CommandOrControl+H' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
         {
           label: 'Quit',
           accelerator: 'CommandOrControl+Shift+Q',
@@ -86,25 +86,25 @@ export function appMenuTemplate(
         },
       ],
     },
-    {role: 'editMenu'},
+    { role: 'editMenu' },
     {
       label: 'View',
       submenu: [
-        {role: 'toggleDevTools'},
-        {type: 'separator'},
-        {role: 'resetZoom'},
-        {role: 'zoomIn'},
-        {role: 'zoomOut'},
-        {type: 'separator'},
-        {role: 'togglefullscreen'},
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
       ],
     },
-    {role: 'windowMenu'},
+    { role: 'windowMenu' },
   ];
 }
 
 class AppMenu implements AppModule {
-  async enable({app: electronApp}: MainModuleScope): Promise<void> {
+  async enable({ app: electronApp }: MainModuleScope): Promise<void> {
     await electronApp.whenReady();
 
     const template = appMenuTemplate(process.platform, {

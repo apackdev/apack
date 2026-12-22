@@ -8,16 +8,28 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JSONSchema7 } from 'ai';
-import { availableModels, parseModelId, providerCapabilities, providerLabels, PROVIDER_BASE_URLS, type ModelKind, type ProviderName } from '@apackdev/sdk/models';
+import {
+  availableModels,
+  parseModelId,
+  providerCapabilities,
+  providerLabels,
+  PROVIDER_BASE_URLS,
+  type ModelKind,
+  type ProviderName,
+} from '@apackdev/sdk/models';
 import { _createInferenceService, type InferenceService } from '@apackdev/sdk/services';
 
 // The app's store, on a temporary file with keys in memory
 const secretsDir = vi.hoisted(() => ({ path: '' }));
 vi.mock('../../src/secrets/index.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/secrets/index.ts')>();
-  const dir = secretsDir.path = fs.mkdtempSync(path.join(os.tmpdir(), 'inference-secrets-'));
+  const dir = (secretsDir.path = fs.mkdtempSync(path.join(os.tmpdir(), 'inference-secrets-')));
   const vault = actual.memoryKeyVault();
-  const secretsStore = actual.createSecretsStore({ filePath: path.join(dir, 'secrets.json'), osVault: () => vault, fileVault: () => vault });
+  const secretsStore = actual.createSecretsStore({
+    filePath: path.join(dir, 'secrets.json'),
+    osVault: () => vault,
+    fileVault: () => vault,
+  });
   return { ...actual, secretsStore };
 });
 
@@ -56,22 +68,42 @@ function modelBaseURL(model: unknown): string | undefined {
 
 /** An OpenAI Responses API reply with `text` as the model's output */
 const openaiReply = (text: string) => ({
-  id: 'resp_1', object: 'response', created_at: 0, status: 'completed', model: 'gpt-5',
-  output: [{ type: 'message', id: 'msg_1', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text, annotations: [] }] }],
-  usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } },
+  id: 'resp_1',
+  object: 'response',
+  created_at: 0,
+  status: 'completed',
+  model: 'gpt-5',
+  output: [
+    { type: 'message', id: 'msg_1', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text, annotations: [] }] },
+  ],
+  usage: {
+    input_tokens: 1,
+    output_tokens: 1,
+    total_tokens: 2,
+    input_tokens_details: { cached_tokens: 0 },
+    output_tokens_details: { reasoning_tokens: 0 },
+  },
 });
 
 /**
  * A local server answering every request with `body` (JSON, or bytes as they are), recording each request's headers
  * and body (JSON, or text), and an inference service — built as the host builds the app's — calling it for every provider
  */
-async function provider(body: object = {}): Promise<{ baseURL: string; inference: InferenceService; requests: http.IncomingHttpHeaders[]; bodies: Array<Record<string, unknown>>; paths: string[] }> {
+async function provider(body: object = {}): Promise<{
+  baseURL: string;
+  inference: InferenceService;
+  requests: http.IncomingHttpHeaders[];
+  bodies: Array<Record<string, unknown>>;
+  paths: string[];
+}> {
   const requests: http.IncomingHttpHeaders[] = [];
   const bodies: Array<Record<string, unknown>> = [];
   const paths: string[] = [];
   const server = http.createServer((req, res) => {
     let received = '';
-    req.on('data', (chunk) => { received += chunk; });
+    req.on('data', (chunk) => {
+      received += chunk;
+    });
     req.on('end', () => {
       requests.push(req.headers);
       paths.push(req.url ?? '');
@@ -103,7 +135,7 @@ describe("the app's inference service", () => {
   ] as const)('resolves %s to a model of that provider', async (id) => {
     const parts = parseModelId(id)!;
     secrets.set(parts.provider, 'stored-key');
-    const model = await languageModel(id) as { provider: string; modelId: string };
+    const model = (await languageModel(id)) as { provider: string; modelId: string };
     expect(model.provider.split('.')[0]).toBe(parts.provider);
     expect(model.modelId).toBe(parts.model);
   });
@@ -111,7 +143,7 @@ describe("the app's inference service", () => {
   it("resolves every catalog model to its provider's model", async () => {
     for (const provider of PROVIDERS) secrets.set(provider, 'stored-key');
     for (const entry of availableModels) {
-      const model = await languageModel(entry.id) as { provider: string; modelId: string };
+      const model = (await languageModel(entry.id)) as { provider: string; modelId: string };
       const parts = parseModelId(entry.id)!;
       expect(model.provider.split('.')[0], entry.id).toBe(parts.provider);
       expect(model.modelId).toBe(parts.model);
@@ -125,11 +157,13 @@ describe("the app's inference service", () => {
       for (const kind of kinds) {
         const id = `${provider}:some-model` as never;
         if ((gives as readonly ModelKind[]).includes(kind)) {
-          const resolved = await resolveModel(kind, id) as { provider: string; modelId: string };
+          const resolved = (await resolveModel(kind, id)) as { provider: string; modelId: string };
           expect(resolved.provider.split('.')[0], `${provider} ${kind}`).toBe(provider);
           expect(resolved.modelId).toBe('some-model');
         } else {
-          await expect(resolveModel(kind, id), `${provider} ${kind}`).rejects.toThrow(`${providerLabels[provider as keyof typeof providerLabels]} doesn't provide ${kind} models`);
+          await expect(resolveModel(kind, id), `${provider} ${kind}`).rejects.toThrow(
+            `${providerLabels[provider as keyof typeof providerLabels]} doesn't provide ${kind} models`,
+          );
         }
       }
     }
@@ -178,8 +212,13 @@ describe("the app's inference service", () => {
     vi.stubEnv('ANTHROPIC_BASE_URL', decoy.baseURL);
     vi.stubEnv('OPENAI_BASE_URL', decoy.baseURL);
     const anthropic = await provider({
-      id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-4-5',
-      content: [{ type: 'text', text: 'Hello from Anthropic' }], stop_reason: 'end_turn', stop_sequence: null,
+      id: 'msg_1',
+      type: 'message',
+      role: 'assistant',
+      model: 'claude-sonnet-4-5',
+      content: [{ type: 'text', text: 'Hello from Anthropic' }],
+      stop_reason: 'end_turn',
+      stop_sequence: null,
       usage: { input_tokens: 1, output_tokens: 1 },
     });
     const openai = await provider(openaiReply('Hello from OpenAI'));
@@ -196,8 +235,13 @@ describe("the app's inference service", () => {
 
   it('calls Anthropic with the key stored for it', async () => {
     const { inference, requests } = await provider({
-      id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-sonnet-4-5',
-      content: [{ type: 'text', text: 'Hello from Anthropic' }], stop_reason: 'end_turn', stop_sequence: null,
+      id: 'msg_1',
+      type: 'message',
+      role: 'assistant',
+      model: 'claude-sonnet-4-5',
+      content: [{ type: 'text', text: 'Hello from Anthropic' }],
+      stop_reason: 'end_turn',
+      stop_sequence: null,
       usage: { input_tokens: 1, output_tokens: 1 },
     });
     secrets.set('anthropic', 'stored-anthropic-key');
@@ -208,7 +252,7 @@ describe("the app's inference service", () => {
     expect(requests.map((headers) => headers['x-api-key'])).toEqual(['stored-anthropic-key']);
   });
 
-  it("calls OpenAI with the selected key, switching on the next call when another is selected", async () => {
+  it('calls OpenAI with the selected key, switching on the next call when another is selected', async () => {
     const { inference, requests } = await provider(openaiReply('Hello from OpenAI'));
     vi.stubEnv('OPENAI_API_KEY', 'env-openai-key');
     secretsStore.add('openai', 'Work', 'sk-work-1234567890');
@@ -224,7 +268,8 @@ describe("the app's inference service", () => {
 
   it('embeds through OpenAI with the key stored for it', async () => {
     const { inference, requests, bodies } = await provider({
-      object: 'list', model: 'text-embedding-3-small',
+      object: 'list',
+      model: 'text-embedding-3-small',
       data: [{ object: 'embedding', index: 0, embedding: [0.25, 0.5] }],
       usage: { prompt_tokens: 1, total_tokens: 1 },
     });
@@ -298,18 +343,33 @@ describe("the app's inference service", () => {
     const { inference, bodies } = await provider(openaiReply('{"result":"bug"}'));
     secrets.set('openai', 'stored-key');
 
-    const result = await inference.generateText({ model: 'openai:gpt-5', prompt: 'Label this issue', output: { type: 'choice', options: ['bug', 'feature'], name: 'label' } });
+    const result = await inference.generateText({
+      model: 'openai:gpt-5',
+      prompt: 'Label this issue',
+      output: { type: 'choice', options: ['bug', 'feature'], name: 'label' },
+    });
 
     expect(result.output).toBe('bug');
-    expect(bodies[0].text).toMatchObject({ format: { type: 'json_schema', name: 'label', schema: { properties: { result: { enum: ['bug', 'feature'] } } } } });
+    expect(bodies[0].text).toMatchObject({
+      format: { type: 'json_schema', name: 'label', schema: { properties: { result: { enum: ['bug', 'feature'] } } } },
+    });
   });
 
   it('asks the provider for the plain JSON Schema a stored object spec holds', async () => {
     const { inference, bodies } = await provider(openaiReply('{"city":"Paris"}'));
     secrets.set('openai', 'stored-key');
-    const schema: JSONSchema7 = { type: 'object', properties: { city: { type: 'string' } }, required: ['city'], additionalProperties: false };
+    const schema: JSONSchema7 = {
+      type: 'object',
+      properties: { city: { type: 'string' } },
+      required: ['city'],
+      additionalProperties: false,
+    };
 
-    const result = await inference.generateText({ model: 'openai:gpt-5', prompt: 'Where?', output: { type: 'object', schema, name: 'place' } });
+    const result = await inference.generateText({
+      model: 'openai:gpt-5',
+      prompt: 'Where?',
+      output: { type: 'object', schema, name: 'place' },
+    });
 
     expect(result.output).toEqual({ city: 'Paris' });
     expect(bodies[0].text).toMatchObject({ format: { type: 'json_schema', name: 'place', schema } });

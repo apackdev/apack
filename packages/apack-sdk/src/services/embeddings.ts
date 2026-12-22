@@ -17,7 +17,10 @@ export interface EmbedPendingResult {
  * entry names (`embed.model`), with the user's key for its provider. A chunk whose text changed while its batch was
  * being embedded is stale: its embedding isn't stored, and it is embedded again under its new text.
  */
-export async function embedPending({ types, batch = 100 }: { types?: readonly string[]; batch?: number } = {}): Promise<EmbedPendingResult> {
+export async function embedPending({
+  types,
+  batch = 100,
+}: { types?: readonly string[]; batch?: number } = {}): Promise<EmbedPendingResult> {
   const ears = boundEars();
   const { inference } = boundHost().services;
   const result: EmbedPendingResult = { stored: 0, stale: 0 };

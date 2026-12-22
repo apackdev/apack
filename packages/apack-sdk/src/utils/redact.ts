@@ -10,7 +10,8 @@ import { isError } from './is-error.ts';
 const KEY_SHAPED = /(?<![A-Za-z0-9])(?:sk-(?:ant-|proj-)?|gsk_|AIza)[A-Za-z0-9_\-*.…]{16,}/g;
 
 /** Names of fields whose values are credentials, whatever they hold */
-const SECRET_FIELD_NAMES = 'api[-_]?key|apikey|secret|client[-_]?secret|token|access[-_]?token|refresh[-_]?token|password|authorization|x-api-key';
+const SECRET_FIELD_NAMES =
+  'api[-_]?key|apikey|secret|client[-_]?secret|token|access[-_]?token|refresh[-_]?token|password|authorization|x-api-key';
 const SECRET_FIELDS = new RegExp(`^(?:${SECRET_FIELD_NAMES})$`, 'i');
 
 /**
@@ -47,8 +48,7 @@ export function setSecretValueMatcher(matches: ((text: string, from: number, to:
 }
 
 const isRunChar = (code: number): boolean =>
-  (code >= 97 && code <= 122) || (code >= 65 && code <= 90) || (code >= 48 && code <= 57)
-  || code === 95 || code === 45 || code === 46; // _ - .
+  (code >= 97 && code <= 122) || (code >= 65 && code <= 90) || (code >= 48 && code <= 57) || code === 95 || code === 45 || code === 46; // _ - .
 
 const isSeparator = (code: number): boolean => code === 95 || code === 45 || code === 46;
 
@@ -63,7 +63,10 @@ function maskKnownValues(text: string): string {
   let out = '';
   let copiedTo = 0;
   for (let start = 0; start < text.length;) {
-    if (!isRunChar(text.charCodeAt(start))) { start++; continue; }
+    if (!isRunChar(text.charCodeAt(start))) {
+      start++;
+      continue;
+    }
     let end = start;
     while (end < text.length && isRunChar(text.charCodeAt(end))) end++;
     // The run itself, then the pieces its separators cut it into: a key keeps its own characters either way
@@ -127,12 +130,19 @@ export function redactSecrets<T>(value: T): T {
     depth++;
     try {
       if (Array.isArray(current)) return current.map(visit);
-      const fields = Object.fromEntries(Object.entries(current).map(([key, field]) =>
-        [key, SECRET_FIELDS.test(key) && field !== null && field !== undefined && field !== '' ? REDACTED : visit(field)]));
+      const fields = Object.fromEntries(
+        Object.entries(current).map(([key, field]) => [
+          key,
+          SECRET_FIELDS.test(key) && field !== null && field !== undefined && field !== '' ? REDACTED : visit(field),
+        ]),
+      );
       if (!isError(current)) return fields;
       // cause, AggregateError.errors, and SuppressedError.error/suppressed are non-enumerable own fields
       const { cause, errors, error, suppressed } = current as Error & {
-        cause?: unknown; errors?: unknown; error?: unknown; suppressed?: unknown;
+        cause?: unknown;
+        errors?: unknown;
+        error?: unknown;
+        suppressed?: unknown;
       };
       return {
         name: current.name,

@@ -22,30 +22,48 @@ function workspaceSourceTrees(inputs: readonly string[]): string[] {
 
 /** The directories a `tsup … --watch <dir>` script names, repo-relative. */
 function watchedTrees(script: string): string[] {
-  return [...script.matchAll(/--watch\s+(\S+)/g)]
-    .map(([, directory]) => path.relative(REPO_ROOT, path.resolve(SERVER_DIR, directory!)).split(path.sep).join('/'));
+  return [...script.matchAll(/--watch\s+(\S+)/g)].map(([, directory]) =>
+    path.relative(REPO_ROOT, path.resolve(SERVER_DIR, directory!)).split(path.sep).join('/'),
+  );
 }
 
 function unwatchedTrees(inputs: readonly string[], script: string): string[] {
   const watched = new Set(watchedTrees(script));
-  return workspaceSourceTrees(inputs).filter(tree => !watched.has(tree));
+  return workspaceSourceTrees(inputs).filter((tree) => !watched.has(tree));
 }
 
 /** What the bundle reads: the `@apackdev/source` condition is what inlines a workspace package. */
 async function bundledInputs(): Promise<string[]> {
   const { metafile } = await build({
-    absWorkingDir: SERVER_DIR, entryPoints: ['src/server.ts'], bundle: true, write: false, metafile: true, logLevel: 'silent',
-    format: 'esm', platform: 'node', outdir: 'unwritten', conditions: ['@apackdev/source', 'module'],
+    absWorkingDir: SERVER_DIR,
+    entryPoints: ['src/server.ts'],
+    bundle: true,
+    write: false,
+    metafile: true,
+    logLevel: 'silent',
+    format: 'esm',
+    platform: 'node',
+    outdir: 'unwritten',
+    conditions: ['@apackdev/source', 'module'],
     // What is left outside changes nothing here: only the workspace's own sources are compared. elmdb is left out as
     // tsup leaves it (tsup.config.ts): its loader requires its binary's platform package, a `.node` file by name
     external: ['typescript', 'esbuild', '*.node', 'electron', 'vue', 'elmdb', '@elmdb/binding-*'],
-    plugins: [{ name: 'externalize-vue', setup(bundler) { bundler.onResolve({ filter: /\.vue$/ }, () => ({ path: '__vue_stub__', external: true })); } }],
+    plugins: [
+      {
+        name: 'externalize-vue',
+        setup(bundler) {
+          bundler.onResolve({ filter: /\.vue$/ }, () => ({ path: '__vue_stub__', external: true }));
+        },
+      },
+    ],
   });
   return Object.keys(metafile.inputs);
 }
 
 const script = (): string =>
-  (JSON.parse(fs.readFileSync(path.join(SERVER_DIR, 'package.json'), 'utf8')) as { scripts: Record<string, string> }).scripts['build:dev:watch']!;
+  (JSON.parse(fs.readFileSync(path.join(SERVER_DIR, 'package.json'), 'utf8')) as { scripts: Record<string, string> }).scripts[
+    'build:dev:watch'
+  ]!;
 
 describe('the API dev watch', () => {
   it('names every workspace source the API bundle inlines', async () => {

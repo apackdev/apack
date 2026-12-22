@@ -19,20 +19,17 @@ import {
 } from '#features/code/fe/features/commit/state.ts';
 import { startMachine } from '../../_support/asks.ts';
 
-export const COMMIT_REPORTS = [
-  'OPEN_DIFF_TAB',
-  'ACTIVATE_DIFF_TAB',
-  'REFRESH_DIFF_TAB',
-  'OPEN_FILE_TAB',
-] as const;
+export const COMMIT_REPORTS = ['OPEN_DIFF_TAB', 'ACTIVATE_DIFF_TAB', 'REFRESH_DIFF_TAB', 'OPEN_FILE_TAB'] as const;
 
 type OpenCommitValue = Extract<Value<CommitShape>, { at: 'open.hidden' | 'open.shown' }>;
 
-export function startCommit(options: {
-  directory?: string | null;
-  openDiffs?: OpenDiffRef[];
-  resetAfterOpen?: boolean;
-} = {}) {
+export function startCommit(
+  options: {
+    directory?: string | null;
+    openDiffs?: OpenDiffRef[];
+    resetAfterOpen?: boolean;
+  } = {},
+) {
   const h = startMachine(commitState, { reports: COMMIT_REPORTS });
   const dir = options.directory === undefined ? '/work/one' : options.directory;
   if (dir !== null) {

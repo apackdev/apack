@@ -20,7 +20,9 @@ function detectSourceKind(input: string): 'local' | 'url' | 'registry' | undefin
 
 async function resolveFromRemoteRegistry(name: string): Promise<string> {
   // TODO: resolve pack name from apack.dev registry API
-  throw new Error(`Registry install not yet available. Could not resolve "${name}" from apack.dev.\n\nUse a local path, URL, or GitHub slug (owner/repo) instead.`);
+  throw new Error(
+    `Registry install not yet available. Could not resolve "${name}" from apack.dev.\n\nUse a local path, URL, or GitHub slug (owner/repo) instead.`,
+  );
 }
 
 export async function install(args: string[]) {
@@ -28,10 +30,12 @@ export async function install(args: string[]) {
   const flags = parseHostFlags(rest);
   const filtered = flags.args;
   const source = filtered[0];
-  if (flags.release || flags.prebuilt || filtered.length > 1 || (source?.startsWith('-') && source !== '--help' && source !== '-h')) throw new Error('Usage: apack pack install <source> --host <path|beta> [--profile <name>]');
+  if (flags.release || flags.prebuilt || filtered.length > 1 || (source?.startsWith('-') && source !== '--help' && source !== '-h'))
+    throw new Error('Usage: apack pack install <source> --host <path|beta> [--profile <name>]');
 
   if (!source || source === '--help' || source === '-h') {
-    console.log(`
+    console.log(
+      `
 Usage: apack pack install <source> --host <path|beta> [--profile <name>]
 
 Source can be:
@@ -44,7 +48,8 @@ Source can be:
 Options:
   --host <path|beta>    Source app; an associated host can supply it
   ${TARGET_ENV_USAGE}
-`.trim());
+`.trim(),
+    );
     return;
   }
 
@@ -57,7 +62,9 @@ Options:
   }
 
   if (!hostVersion) {
-    console.warn(`\n  Note: the pack's hostVersion wasn't checked. apack${profileLabel(env, profile)} records its version when it starts with this data dir.`);
+    console.warn(
+      `\n  Note: the pack's hostVersion wasn't checked. apack${profileLabel(env, profile)} records its version when it starts with this data dir.`,
+    );
   }
 
   console.log(`\nInstalled "${result.name}" v${result.version}${profileLabel(env, profile)}`);
@@ -67,7 +74,9 @@ Options:
 
 /** Install and replace share validation/publication; the explicit operation determines intent. */
 export async function installPackSource(
-  context: AppEnvironment, source: string, action: { kind: 'install'; host?: string } | { kind: 'replace'; id: string },
+  context: AppEnvironment,
+  source: string,
+  action: { kind: 'install'; host?: string } | { kind: 'replace'; id: string },
 ) {
   return withPackMutation(context, action.kind, async () => {
     const { packsDir, userDataDir, installedPacksFile } = context;
@@ -76,7 +85,11 @@ export async function installPackSource(
     const { version: hostVersion, packFormat } = readHostCompatibility(userDataDir);
     const sourceKind = detectSourceKind(source);
     const resolvedInput = sourceKind === 'registry' ? await resolveFromRemoteRegistry(source) : source;
-    const options = { hostVersion, packFormat, installedPacksFile, settingsOverrides: () => readSettingsOverrides(userDataDir),
+    const options = {
+      hostVersion,
+      packFormat,
+      installedPacksFile,
+      settingsOverrides: () => readSettingsOverrides(userDataDir),
       beforePlace: (manifest: { id: string }) => {
         if (manifest.id === HOST_PACK_ID) throw new Error('The native host is not an installable pack');
         if (action.kind === 'replace') {
@@ -84,16 +97,20 @@ export async function installPackSource(
         } else {
           if (!host || !fs.statSync(host.dir).isDirectory()) throw new Error('The selected source app packages are unavailable');
           const catalog = readAppPackSources(host.dir);
-          const advertised = new Set([...catalog.sources, ...catalog.problems].map(source => source.id));
-          if (advertised.has(manifest.id) || readInstalledPacks(installedPacksFile, { strict: true }).find(record => record.id === manifest.id)?.updatesWith === 'app') {
+          const advertised = new Set([...catalog.sources, ...catalog.problems].map((source) => source.id));
+          if (
+            advertised.has(manifest.id)
+            || readInstalledPacks(installedPacksFile, { strict: true }).find((record) => record.id === manifest.id)?.updatesWith === 'app'
+          ) {
             throw new Error(`"${manifest.id}" is an app default. Use apack pack replace ${manifest.id} <source>.`);
           }
         }
       },
     };
-    const result = sourceKind === 'local'
-      ? await installPackFromLocal(resolvedInput, packsDir, options)
-      : await installPack(resolvedInput, sourceKind === 'registry' ? 'url' : sourceKind, packsDir, options);
+    const result =
+      sourceKind === 'local'
+        ? await installPackFromLocal(resolvedInput, packsDir, options)
+        : await installPack(resolvedInput, sourceKind === 'registry' ? 'url' : sourceKind, packsDir, options);
     return { result, hostVersion };
   });
 }

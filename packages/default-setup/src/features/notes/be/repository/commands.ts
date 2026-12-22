@@ -60,7 +60,8 @@ export const noteCommands = {
     let displayOrder = input.displayOrder;
     if (displayOrder == null) {
       if (input.parentId) {
-        const siblings = query.ids(input.parentId as EARS.EntityId)
+        const siblings = query
+          .ids(input.parentId as EARS.EntityId)
           .out(EARS.RelKind.CONTAINS, EARS.Entity.Note)
           .ids();
         displayOrder = siblings.length;
@@ -72,11 +73,17 @@ export const noteCommands = {
     } else {
       // Explicit displayOrder: shift existing siblings at/after this index up by 1
       const siblingIds = input.parentId
-        ? query.ids(input.parentId as EARS.EntityId).out(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids()
+        ? query
+            .ids(input.parentId as EARS.EntityId)
+            .out(EARS.RelKind.CONTAINS, EARS.Entity.Note)
+            .ids()
         : query(EARS.Entity.Note).unlinkedFrom(EARS.RelKind.CONTAINS).ids();
 
       for (const sid of siblingIds) {
-        const sib = query.ids(sid as EARS.EntityId).ofType(EARS.Entity.Note).pickOne();
+        const sib = query
+          .ids(sid as EARS.EntityId)
+          .ofType(EARS.Entity.Note)
+          .pickOne();
         if (sib && sib.displayOrder >= displayOrder) {
           write(sib.id).setMany({ displayOrder: sib.displayOrder + 1 });
         }
@@ -103,18 +110,22 @@ export const noteCommands = {
     return note;
   },
 
-  update: (id: EARS.EntityId, updates: {
-    title?: string;
-    content?: string;
-    icon?: string | null;
-    displayOrder?: number;
-    savedDisplayOrder?: number | null;
-    lastSeen?: number;
-    completed?: boolean;
-    hideCompletedChildren?: boolean;
-    favorite?: boolean;
-    noteType?: 'document' | 'tasklist' | 'task';
-  }, skipTimestamp?: boolean): void => {
+  update: (
+    id: EARS.EntityId,
+    updates: {
+      title?: string;
+      content?: string;
+      icon?: string | null;
+      displayOrder?: number;
+      savedDisplayOrder?: number | null;
+      lastSeen?: number;
+      completed?: boolean;
+      hideCompletedChildren?: boolean;
+      favorite?: boolean;
+      noteType?: 'document' | 'tasklist' | 'task';
+    },
+    skipTimestamp?: boolean,
+  ): void => {
     const existing = query.ids(id).ofType(EARS.Entity.Note).pickOne();
     if (!existing) {
       throw new RepositoryError(`Note ${id} not found`, RepositoryErrorCode.NOT_FOUND);
@@ -151,8 +162,10 @@ export const noteCommands = {
   /** Moves a note and its sub-notes to the trash; returns the ids moved */
   softDelete: (id: EARS.EntityId): string[] => {
     if (!query.ids(id).ofType(EARS.Entity.Note).pickOne()) return [];
-    const subtree = (noteId: EARS.EntityId): EARS.EntityId[] =>
-      [noteId, ...query.ids(noteId).out(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids().flatMap(subtree)];
+    const subtree = (noteId: EARS.EntityId): EARS.EntityId[] => [
+      noteId,
+      ...query.ids(noteId).out(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids().flatMap(subtree),
+    ];
     // A note in the trash takes its sub-notes with it; any already there keep when they went
     const ids = subtree(id);
     for (const noteId of ids) write(noteId).trash();
@@ -204,7 +217,11 @@ export const noteCommands = {
     return { oldParentId };
   },
 
-  reorder: (id: EARS.EntityId, newParentId: EARS.EntityId | null, newIndex: number): { oldParentId: string | null; affectedIds: string[] } => {
+  reorder: (
+    id: EARS.EntityId,
+    newParentId: EARS.EntityId | null,
+    newIndex: number,
+  ): { oldParentId: string | null; affectedIds: string[] } => {
     const note = query.ids(id).ofType(EARS.Entity.Note).pickOne();
     if (!note) {
       throw new RepositoryError(`Note ${id} not found`, RepositoryErrorCode.NOT_FOUND);
@@ -227,12 +244,17 @@ export const noteCommands = {
       : query(EARS.Entity.Note).unlinkedFrom(EARS.RelKind.CONTAINS).ids();
 
     const siblings = siblingIds
-      .map(sid => query.ids(sid as EARS.EntityId).ofType(EARS.Entity.Note).pickOne())
+      .map((sid) =>
+        query
+          .ids(sid as EARS.EntityId)
+          .ofType(EARS.Entity.Note)
+          .pickOne(),
+      )
       .filter((n): n is NoteEntity => n !== undefined)
       .sort((a, b) => a.displayOrder - b.displayOrder);
 
     // Remove the moved note from siblings list
-    const filteredSiblings = siblings.filter(s => s.id !== id);
+    const filteredSiblings = siblings.filter((s) => s.id !== id);
 
     // Insert at clamped index
     const insertAt = Math.min(newIndex, filteredSiblings.length);
@@ -251,7 +273,12 @@ export const noteCommands = {
     if (parentChanged && oldParentId) {
       const oldSiblingIds = query.ids(oldParentId).out(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
       const oldSiblings = oldSiblingIds
-        .map(sid => query.ids(sid as EARS.EntityId).ofType(EARS.Entity.Note).pickOne())
+        .map((sid) =>
+          query
+            .ids(sid as EARS.EntityId)
+            .ofType(EARS.Entity.Note)
+            .pickOne(),
+        )
         .filter((n): n is NoteEntity => n !== undefined)
         .sort((a, b) => a.displayOrder - b.displayOrder);
       for (let i = 0; i < oldSiblings.length; i++) {

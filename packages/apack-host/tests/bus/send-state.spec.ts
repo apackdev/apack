@@ -18,9 +18,17 @@ startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
 const seen: Record<string, string[]> = {};
 
 /** A system whose whole behaviour is recording the events it declares, in the order they arrive */
-const records = (feature: string, ...types: string[]) => state<{}, { type: string }>()({
-  on: Object.fromEntries(types.map((type) => [type, () => { seen[feature].push(type); }])) as Record<string, () => void>,
-});
+const records = (feature: string, ...types: string[]) =>
+  state<{}, { type: string }>()({
+    on: Object.fromEntries(
+      types.map((type) => [
+        type,
+        () => {
+          seen[feature].push(type);
+        },
+      ]),
+    ) as Record<string, () => void>,
+  });
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -34,7 +42,9 @@ beforeEach(async () => {
     features: {
       // One system with something to tear down, and one with nothing. The second is the case that matters:
       // it is every system that never thought about any of this, and it must stay correct anyway
-      watcher: { system: { machine: records('watcher', 'SEND_STATE', 'DATA_REPLACED', 'DATA_CHANGED_ELSEWHERE', 'CLIENT_CONNECTED'), receives: [] } },
+      watcher: {
+        system: { machine: records('watcher', 'SEND_STATE', 'DATA_REPLACED', 'DATA_CHANGED_ELSEWHERE', 'CLIENT_CONNECTED'), receives: [] },
+      },
       quiet: { system: { machine: records('quiet', 'SEND_STATE'), receives: [] } },
     },
   });

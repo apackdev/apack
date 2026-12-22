@@ -29,9 +29,11 @@ function readPublishedEntryPoints(packageDir: string): Set<string> {
   const manifest = path.join(packageDir, 'package.json');
   if (!fs.existsSync(manifest)) return new Set();
   const { exports: entries } = JSON.parse(fs.readFileSync(manifest, 'utf-8')) as { exports?: Record<string, unknown> };
-  return new Set(Object.values(entries ?? {})
-    .filter((target): target is string => typeof target === 'string')
-    .map((target) => path.resolve(packageDir, target)));
+  return new Set(
+    Object.values(entries ?? {})
+      .filter((target): target is string => typeof target === 'string')
+      .map((target) => path.resolve(packageDir, target)),
+  );
 }
 
 /**
@@ -141,11 +143,9 @@ export function crossFeatureFindings(view: SourceView, at: PackPlace): PackFindi
   });
 }
 
-
 /** The file a path without an extension names: itself, `<path>.ts`, or `<path>/index.ts` */
 function sourceFile(base: string): string | undefined {
-  return [base, `${base}.ts`, path.join(base, 'index.ts')]
-    .find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
+  return [base, `${base}.ts`, path.join(base, 'index.ts')].find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
 }
 
 /**
@@ -226,7 +226,8 @@ export const GENERATED_BEHIND_A_CONTRACT = ['system-specs', 'events', 'fe', 'pac
 function byLayout(src: string): string[] {
   const features = path.join(src, 'features');
   if (!fs.existsSync(features)) return [];
-  return fs.readdirSync(features, { withFileTypes: true })
+  return fs
+    .readdirSync(features, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .flatMap((entry) => ['be', 'fe'].map((half) => path.join(features, entry.name, half, 'contract.ts')))
     .filter((file) => fs.existsSync(file));
@@ -236,16 +237,21 @@ export function contractLeafFindings(packDir: string): PackWideFinding[] {
   const src = path.join(packDir, 'src');
   const manifestPath = path.join(packDir, 'apack.json');
   const manifest = fs.existsSync(manifestPath)
-    ? JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as {
-      features?: Record<string, { surface?: { contract?: string; state?: string }; system?: { contract?: string; entry?: string } }>;
-    }
+    ? (JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as {
+        features?: Record<string, { surface?: { contract?: string; state?: string }; system?: { contract?: string; entry?: string } }>;
+      })
     : undefined;
   /** A `"path"` or `"path#Export"` the manifest names, as a file in the pack */
   const named = (target: string | undefined): string | undefined =>
     target ? sourceFile(path.join(packDir, target.split('#')[0]!)) : undefined;
   type Feature = NonNullable<NonNullable<typeof manifest>['features']>[string];
   const files = (pick: (f: Feature) => Array<string | undefined>) =>
-    Object.values(manifest?.features ?? {}).flatMap((feature) => pick(feature).flatMap((t) => { const f = named(t); return f ? [f] : []; }));
+    Object.values(manifest?.features ?? {}).flatMap((feature) =>
+      pick(feature).flatMap((t) => {
+        const f = named(t);
+        return f ? [f] : [];
+      }),
+    );
 
   const leaves = manifest ? files((f) => [f.surface?.contract, f.system?.contract]) : byLayout(src);
   /**
@@ -291,19 +297,23 @@ export function contractLeafFindings(packDir: string): PackWideFinding[] {
           // six generated modules reach neither a contract nor an actor, and the other four are simply not
           // something a contract has business naming. Deeper in the closure the population is
           // `GENERATED_BEHIND_A_CONTRACT` above, so a module the leaf reaches may use the rest.
-          const offends = viaLeaf
-            ? !['types', 'ears'].includes(generated[1])
-            : GENERATED_BEHIND_A_CONTRACT.includes(generated[1]);
+          const offends = viaLeaf ? !['types', 'ears'].includes(generated[1]) : GENERATED_BEHIND_A_CONTRACT.includes(generated[1]);
           if (offends) found.push(at);
           continue;
         }
         const target = resolveFrom(file, specifier);
         if (target === undefined) continue;
         const into = /^features\/([^/]+)\//.exec(relative(target));
-        if (viaLeaf && into && into[1] !== ownFeature) { found.push(at); continue; }
+        if (viaLeaf && into && into[1] !== ownFeature) {
+          found.push(at);
+          continue;
+        }
         // The surface and the system definitions, which the manifest names: reaching either puts the actor in
         // front of the contract, at any depth — a leaf's own types module has no business importing one either.
-        if (actorEntries.has(target)) { found.push(at); continue; }
+        if (actorEntries.has(target)) {
+          found.push(at);
+          continue;
+        }
         // The machines themselves, by the filenames the scaffold writes. A guess, deliberately: `Surface.state`
         // is a value, so no manifest field names the machine, and this is what makes the report say "your leaf
         // imports ./state" instead of naming a module three hops away that happens to reach #generated/events.
@@ -314,7 +324,10 @@ export function contractLeafFindings(packDir: string): PackWideFinding[] {
         // `fe/` there only re-attributes the identical finding to this line. Narrowing both loses the precise
         // report this guess exists to give, and letting the walk through recurses the other feature's whole
         // frontend closure. The overlap is settled where it belongs, in `packRuleProblems`' site dedupe.
-        if (viaLeaf && /(?:^|\/)(?:state|system)(?:\.ts)?$/.test(relative(target))) { found.push(at); continue; }
+        if (viaLeaf && /(?:^|\/)(?:state|system)(?:\.ts)?$/.test(relative(target))) {
+          found.push(at);
+          continue;
+        }
         walk(target, false);
       }
     };

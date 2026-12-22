@@ -9,13 +9,11 @@ describe('population', () => {
   });
 
   it('refuses an empty subject, naming it — the case it exists to stop passing', () => {
-    expect(() => population('the scaffold templates', []))
-      .toThrow(/the scaffold templates: found 0, expected at least 1/);
+    expect(() => population('the scaffold templates', [])).toThrow(/the scaffold templates: found 0, expected at least 1/);
   });
 
   it('refuses a subject that collapsed without reaching zero, which a bare emptiness test would let through', () => {
-    expect(() => population('the published declarations', ['one.d.ts'], { atLeast: 100 }))
-      .toThrow(/found 1, expected at least 100/);
+    expect(() => population('the published declarations', ['one.d.ts'], { atLeast: 100 })).toThrow(/found 1, expected at least 100/);
   });
 
   it('says what would otherwise be asserted for the wrong reason', () => {

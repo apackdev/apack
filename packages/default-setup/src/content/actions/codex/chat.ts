@@ -12,8 +12,13 @@ import { createStreamWriter } from '../claude-code/_helpers/stream-writer.ts';
 import { createToolActivityWriter } from '../claude-code/_helpers/tool-activity-writer.ts';
 import { createThinkingWriter } from '../claude-code/_helpers/thinking-writer.ts';
 import {
-  getCodexState, persistCodexState, enqueueMessage,
-  killTurn, requestTurnInterrupt, ensureSessionMarker, updateChatState,
+  getCodexState,
+  persistCodexState,
+  enqueueMessage,
+  killTurn,
+  requestTurnInterrupt,
+  ensureSessionMarker,
+  updateChatState,
 } from './_helpers/thread-context.ts';
 import { createStreamConsumer } from './_helpers/stream-consumer.ts';
 import { giveThreadBack } from './_helpers/queued-message.ts';
@@ -22,9 +27,7 @@ import { startOfTurn } from '../_helpers/turn-changes.ts';
 import { threadFolder } from '../_helpers/working-folder.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 import type { TurnClaim } from '#features/code/be/services/claude-code/turn-slots.ts';
-import {
-  renderContinuationPrompt, renderBudgetLimitPrompt, renderObjectiveUpdatedPrompt,
-} from './_helpers/goal-prompts.ts';
+import { renderContinuationPrompt, renderBudgetLimitPrompt, renderObjectiveUpdatedPrompt } from './_helpers/goal-prompts.ts';
 
 export const meta: ActionMeta = {
   label: 'Codex Chat',
@@ -109,16 +112,28 @@ async function startTurn(params: ChatParams, services: Services, claim: TurnClai
   if (forceDirectoryPicker || !threadFolder(services, prior, cwdOverride)) {
     const projects = services.settings.get<AppSettings>({ kind: 'app' }).projects;
     const picker = services.chat.sendBlockMessage({
-      threadId, text: 'Which project directory should I work in?',
+      threadId,
+      text: 'Which project directory should I work in?',
       blocks: [
         { type: 'prompt', props: { content: 'Select a project directory' } },
         { type: 'project-select', props: { projects } },
         { type: 'file-picker', props: { fileType: 'directory' } },
       ],
-      forkable: false, autoHide: true, asUser: true, asideContext: 'Project',
+      forkable: false,
+      autoHide: true,
+      asUser: true,
+      asideContext: 'Project',
     });
     persistCodexState(services, threadId, {
-      pendingDirectorySelect: { pickerMessageId: picker.messageId as string, text, mode, phase, model: effectiveModel, messageId: userMessageId, references },
+      pendingDirectorySelect: {
+        pickerMessageId: picker.messageId as string,
+        text,
+        mode,
+        phase,
+        model: effectiveModel,
+        messageId: userMessageId,
+        references,
+      },
     });
     return { success: true, awaitingDirectory: true };
   }
@@ -132,7 +147,11 @@ async function startTurn(params: ChatParams, services: Services, claim: TurnClai
 
   ensureSessionMarker(services, threadId);
   persistCodexState(services, threadId, {
-    startedAt: prior?.startedAt ?? Date.now(), sessionError: undefined, turnId: undefined, stopRequested: undefined, ...(effectiveModel && { model: effectiveModel }),
+    startedAt: prior?.startedAt ?? Date.now(),
+    sessionError: undefined,
+    turnId: undefined,
+    stopRequested: undefined,
+    ...(effectiveModel && { model: effectiveModel }),
   });
   updateChatState(services, threadId, 'working');
 
@@ -199,31 +218,33 @@ async function startTurn(params: ChatParams, services: Services, claim: TurnClai
 
     // The plan phase is the app server's plan mode. A mode names its model and effort, which override the turn's, so
     // it is sent only where it changes something: to plan, and to build again on a thread last put in plan mode
-    const turnMode = phase === 'plan' ? 'plan' as const : 'default' as const;
+    const turnMode = phase === 'plan' ? ('plan' as const) : ('default' as const);
     const turnModel = effectiveModel || running.model;
     if (turnMode === 'plan' && !turnModel) throw new Error('Codex did not say which model the thread runs on, which planning needs');
-    const collaborationMode = turnModel && (turnMode === 'plan' || prior?.collaborationMode === 'plan')
-      ? { mode: turnMode, settings: { model: turnModel, reasoning_effort: running.reasoningEffort ?? null, developer_instructions: null } }
-      : undefined;
+    const collaborationMode =
+      turnModel && (turnMode === 'plan' || prior?.collaborationMode === 'plan')
+        ? {
+            mode: turnMode,
+            settings: { model: turnModel, reasoning_effort: running.reasoningEffort ?? null, developer_instructions: null },
+          }
+        : undefined;
 
     // Attached notes, documents, threads and files go before the text, as Claude Code's chat does
     const resolved = await services.chat.resolveReferences(references);
     const fullText = resolved.textPrefix ? `${resolved.textPrefix}\n\n${text}` : text;
     let turnText = !codexThreadId
       ? buildSessionBootstrapPrompt(services, {
-        threadId,
-        currentMessageId: userMessageId,
-        currentText: fullText,
-        providerName: 'Codex',
-      })
+          threadId,
+          currentMessageId: userMessageId,
+          currentText: fullText,
+          providerName: 'Codex',
+        })
       : fullText;
 
     // ─── Goal prompt injection ───────────────────────────────────────
     const goalState = prior?.goal;
     if (goalState && goalState.status === 'active') {
-      const goalPrompt = goalState.objectiveEdited
-        ? renderObjectiveUpdatedPrompt(goalState)
-        : renderContinuationPrompt(goalState);
+      const goalPrompt = goalState.objectiveEdited ? renderObjectiveUpdatedPrompt(goalState) : renderContinuationPrompt(goalState);
       turnText = turnText + '\n\n' + goalPrompt;
     } else if (goalState?.status === 'budget_limited') {
       turnText = turnText + '\n\n' + renderBudgetLimitPrompt(goalState);
@@ -271,7 +292,11 @@ async function startTurn(params: ChatParams, services: Services, claim: TurnClai
     writer.finalize(`⚠️ ${message}`);
     // Clean up consumer if it was registered
     if (activeThreadId) {
-      try { codex.unregisterConsumer(activeThreadId); } catch { /* may not exist */ }
+      try {
+        codex.unregisterConsumer(activeThreadId);
+      } catch {
+        /* may not exist */
+      }
     }
     updateChatState(services, threadId, 'idle');
     return { success: false, error: message, messageId: currentMessageId };

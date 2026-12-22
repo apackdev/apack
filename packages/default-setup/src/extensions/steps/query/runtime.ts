@@ -22,7 +22,11 @@ const WRITE_HELPERS = new Set(WRITE_HELPER_NAMES);
 
 /** The model's reply without a markdown code fence around it */
 function stripCodeFence(text: string): string {
-  return text.trim().replace(/^```(?:typescript|ts|javascript|js)?\n?/, '').replace(/\n?```$/, '').trim();
+  return text
+    .trim()
+    .replace(/^```(?:typescript|ts|javascript|js)?\n?/, '')
+    .replace(/\n?```$/, '')
+    .trim();
 }
 
 export async function handler(input: StepInput, node: unknown, ctx: ExecutionContext, actor: unknown) {

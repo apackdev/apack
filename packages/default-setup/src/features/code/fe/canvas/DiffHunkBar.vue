@@ -1,10 +1,25 @@
 <template>
   <!-- The pieces of a file's change, one at a time: where each is, and staging it or taking it back by itself -->
-  <div class="flex items-center gap-2 px-3 py-1 text-xs border-b border-neutral-800 bg-neutral-900 text-neutral-400 shrink-0" data-testid="diff-hunks">
-    <button type="button" class="p-0.5 rounded hover:bg-neutral-800 disabled:opacity-40" title="Previous change" :disabled="hunks.length < 2" @click="step(-1)">
+  <div
+    class="flex items-center gap-2 px-3 py-1 text-xs border-b border-neutral-800 bg-neutral-900 text-neutral-400 shrink-0"
+    data-testid="diff-hunks"
+  >
+    <button
+      type="button"
+      class="p-0.5 rounded hover:bg-neutral-800 disabled:opacity-40"
+      title="Previous change"
+      :disabled="hunks.length < 2"
+      @click="step(-1)"
+    >
       <ChevronUp :size="14" />
     </button>
-    <button type="button" class="p-0.5 rounded hover:bg-neutral-800 disabled:opacity-40" title="Next change" :disabled="hunks.length < 2" @click="step(1)">
+    <button
+      type="button"
+      class="p-0.5 rounded hover:bg-neutral-800 disabled:opacity-40"
+      title="Next change"
+      :disabled="hunks.length < 2"
+      @click="step(1)"
+    >
       <ChevronDown :size="14" />
     </button>
     <button type="button" class="hover:text-neutral-200" :title="`Go to ${where}`" @click="emit('reveal', firstChangedLine(hunk))">
@@ -19,35 +34,41 @@
       data-testid="apply-hunk"
       :disabled="busy"
       @click="emit('apply', hunk)"
-    >{{ staged ? 'Unstage this change' : 'Stage this change' }}</button>
+      >{{ staged ? 'Unstage this change' : 'Stage this change' }}</button
+    >
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { ChevronDown, ChevronUp } from 'lucide-vue-next'
-import type { DiffHunk } from '#features/code/be/types.ts'
-import { firstChangedLine, hunkLines } from '#features/code/fe/utils/diff-hunks.ts'
+import { computed, ref, watch } from 'vue';
+import { ChevronDown, ChevronUp } from 'lucide-vue-next';
+import type { DiffHunk } from '#features/code/be/types.ts';
+import { firstChangedLine, hunkLines } from '#features/code/fe/utils/diff-hunks.ts';
 
 const props = defineProps<{
-  hunks: DiffHunk[]
+  hunks: DiffHunk[];
   /** Whether these are the pieces of what is staged, which are taken back rather than staged */
-  staged: boolean
+  staged: boolean;
   /** Whether the tab holds edits that are not saved: the pieces are of the file as it was saved */
-  unsaved: boolean
-  busy: boolean
-}>()
-const emit = defineEmits<{ reveal: [line: number]; apply: [hunk: DiffHunk] }>()
+  unsaved: boolean;
+  busy: boolean;
+}>();
+const emit = defineEmits<{ reveal: [line: number]; apply: [hunk: DiffHunk] }>();
 
-const current = ref(0)
+const current = ref(0);
 // A piece staged leaves fewer: the one that took its place is shown, or the last when it was the last
-watch(() => props.hunks.length, (count) => { current.value = Math.min(current.value, Math.max(0, count - 1)) })
+watch(
+  () => props.hunks.length,
+  (count) => {
+    current.value = Math.min(current.value, Math.max(0, count - 1));
+  },
+);
 
-const hunk = computed(() => props.hunks[current.value]!)
-const where = computed(() => hunkLines(hunk.value))
+const hunk = computed(() => props.hunks[current.value]!);
+const where = computed(() => hunkLines(hunk.value));
 
 function step(by: number) {
-  current.value = (current.value + by + props.hunks.length) % props.hunks.length
-  emit('reveal', firstChangedLine(hunk.value))
+  current.value = (current.value + by + props.hunks.length) % props.hunks.length;
+  emit('reveal', firstChangedLine(hunk.value));
 }
 </script>

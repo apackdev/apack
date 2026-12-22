@@ -6,25 +6,39 @@ import { expect, it } from 'vitest';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { releaseUrl } from '../../../scripts/lib/external-packages.mjs';
 import {
-  STORAGE_CASES, STORAGE_WORK_VERSION, STORAGE_INSTRUMENT, byteTable, readBudgets, storageDifferences, storageWork,
-  validateReport, type StorageReport, type StorageWork,
+  STORAGE_CASES,
+  STORAGE_WORK_VERSION,
+  STORAGE_INSTRUMENT,
+  byteTable,
+  readBudgets,
+  storageDifferences,
+  storageWork,
+  validateReport,
+  type StorageReport,
+  type StorageWork,
 } from '../../../scripts/lib/storage-work.ts';
 import { installedReleases, measureStorage } from '../../../scripts/measure-storage.ts';
 
 function samples(): StorageWork[] {
   return [...STORAGE_CASES].map(([name, { counts }]) => {
-    const row = Object.fromEntries(counts.map(key => [key, 0]));
+    const row = Object.fromEntries(counts.map((key) => [key, 0]));
     if ('readCalls' in row) row.readResponseBytes = 0;
     return { [name]: row };
   });
 }
 
 function fixture(commit = 'a'.repeat(40)): StorageReport {
-  const target = `${process.platform}-${process.arch}` + (process.platform === 'win32' ? '-msvc' : process.platform === 'linux' ? '-gnu' : '');
+  const target =
+    `${process.platform}-${process.arch}` + (process.platform === 'win32' ? '-msvc' : process.platform === 'linux' ? '-gnu' : '');
   return {
-    version: STORAGE_WORK_VERSION, instrument: STORAGE_INSTRUMENT,
-    at: new Date().toISOString(), revision: '0'.repeat(40), dirty: false,
-    node: process.version, platform: process.platform, arch: process.arch,
+    version: STORAGE_WORK_VERSION,
+    instrument: STORAGE_INSTRUMENT,
+    at: new Date().toISOString(),
+    revision: '0'.repeat(40),
+    dirty: false,
+    node: process.version,
+    platform: process.platform,
+    arch: process.arch,
     dependencies: {
       elmdb: releaseUrl('elmdb', commit, 'elmdb'),
       '@elmdb/ears': releaseUrl('elmdb', commit, '@elmdb/ears'),
@@ -42,10 +56,7 @@ it('compares exact counts in registry order and shows raw and normalized observa
   next.work['tools.append-50'].priorEntryIds = 1225;
   next.work['direct.page-1'].readCalls = 2;
   next.readResponseBytes['direct.page-1'] = 2039;
-  expect(storageDifferences(previous, next)).toEqual([
-    'direct.page-1.readCalls  0 → 2',
-    'tools.append-50.priorEntryIds  0 → 1225',
-  ]);
+  expect(storageDifferences(previous, next)).toEqual(['direct.page-1.readCalls  0 → 2', 'tools.append-50.priorEntryIds  0 → 1225']);
   next.work['writer.resume-100'].readCalls = 502;
   next.readResponseBytes['writer.resume-100'] = 1776500;
   const repeat = structuredClone(next);
@@ -62,9 +73,12 @@ it('compares exact counts in registry order and shows raw and normalized observa
 });
 
 it.each([
-  ['direct.live-60', 24_000], ['direct.folded-60', 24_000],
-  ['direct.blocks-10', 16_000], ['direct.blocks-40', 64_000],
-  ['direct.data-blocks-10', 16_000], ['direct.data-blocks-40', 64_000],
+  ['direct.live-60', 24_000],
+  ['direct.folded-60', 24_000],
+  ['direct.blocks-10', 16_000],
+  ['direct.blocks-40', 64_000],
+  ['direct.data-blocks-10', 16_000],
+  ['direct.data-blocks-40', 64_000],
 ] as const)('limits %s to a %i-byte read response', (name, ceiling) => {
   const report = fixture();
   expect(report.work).toHaveProperty([name]);
@@ -97,7 +111,7 @@ it('refuses partial, duplicate and unknown measurements and missing or unsupport
   expect(() => storageWork(all)).toThrow('direct.page-1.readResponseBytes');
 });
 
-it.each([-1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])('refuses an invalid count of %s', readOps => {
+it.each([-1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])('refuses an invalid count of %s', (readOps) => {
   const data = fixture();
   data.work['direct.page-1'].readOps = readOps;
   expect(() => validateReport(data)).toThrow('direct.page-1.readOps');
@@ -108,11 +122,17 @@ it('shows different environments and pins between reports and refuses mixed rele
   const next = fixture('d'.repeat(40));
   next.node = 'v24.0.1';
   validateReport(next);
-  expect(storageDifferences(previous, next).map(change => change.split(' ')[0])).toEqual([
-    'node', 'elmdb', '@elmdb/ears', Object.keys(next.dependencies)[2],
+  expect(storageDifferences(previous, next).map((change) => change.split(' ')[0])).toEqual([
+    'node',
+    'elmdb',
+    '@elmdb/ears',
+    Object.keys(next.dependencies)[2],
   ]);
   for (const name of Object.keys(next.dependencies)) {
-    const dependencies = { ...next.dependencies, [name]: name === '@apackdev/state' ? 'https://example.org/file.tgz' : previous.dependencies[name] };
+    const dependencies = {
+      ...next.dependencies,
+      [name]: name === '@apackdev/state' ? 'https://example.org/file.tgz' : previous.dependencies[name],
+    };
     expect(() => validateReport({ ...next, dependencies })).toThrow('matching elmdb');
   }
 });
@@ -129,12 +149,14 @@ it.for([
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storage-install-'));
   onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
   const { dependencies } = fixture();
-  const packages = Object.fromEntries(Object.entries(dependencies).map(([name, resolved]) => {
-    const key = `node_modules/${name}`;
-    fs.mkdirSync(path.join(dir, key), { recursive: true });
-    fs.writeFileSync(path.join(dir, key, 'package.json'), JSON.stringify({ name }));
-    return [key, { resolved, integrity: 'fixture' }];
-  }));
+  const packages = Object.fromEntries(
+    Object.entries(dependencies).map(([name, resolved]) => {
+      const key = `node_modules/${name}`;
+      fs.mkdirSync(path.join(dir, key), { recursive: true });
+      fs.writeFileSync(path.join(dir, key, 'package.json'), JSON.stringify({ name }));
+      return [key, { resolved, integrity: 'fixture' }];
+    }),
+  );
   for (const file of ['package-lock.json', 'node_modules/.package-lock.json']) {
     fs.writeFileSync(path.join(dir, file), JSON.stringify({ packages }));
   }
@@ -158,18 +180,26 @@ it('rejects invalid CLI inputs before running Vitest or creating the output', as
   const out = path.join(dir, 'after.json');
   const run = (file: string) => measureStorage(['--against', file, '--out', out]);
   const cli = path.resolve(import.meta.dirname, '../../../scripts/measure-storage.ts');
-  await expect(execFileWhileWorking(process.execPath, [cli, '--out', out], {
-    env: { ...process.env, NAPI_RS_NATIVE_LIBRARY_PATH: path.join(dir, 'custom.node') },
-  })).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('Unset the native library override') });
-  await expect(execFileWhileWorking(process.execPath, [cli, '--against=', '--out', out]))
-    .rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('--against requires a path') });
+  await expect(
+    execFileWhileWorking(process.execPath, [cli, '--out', out], {
+      env: { ...process.env, NAPI_RS_NATIVE_LIBRARY_PATH: path.join(dir, 'custom.node') },
+    }),
+  ).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('Unset the native library override') });
+  await expect(execFileWhileWorking(process.execPath, [cli, '--against=', '--out', out])).rejects.toMatchObject({
+    code: 1,
+    stderr: expect.stringContaining('--against requires a path'),
+  });
   await expect(measureStorage(['--out', '  '])).rejects.toThrow('--out requires a path');
   const report = fixture();
   for (const [change, reason] of [
-    [{ version: 1 }, 'versions differ'], [{ version: 2 }, 'versions differ'],
+    [{ version: 1 }, 'versions differ'],
+    [{ version: 2 }, 'versions differ'],
     [{ instrument: 'unsupported' }, 'instruments differ'],
-    [{ revision: '' }, 'revision'], [{ dirty: undefined }, 'metadata'], [{ arch: null }, 'arch'],
-    [{ readResponseBytes: {} }, 'readResponseBytes'], [{ dependencies: {} }, 'binding'],
+    [{ revision: '' }, 'revision'],
+    [{ dirty: undefined }, 'metadata'],
+    [{ arch: null }, 'arch'],
+    [{ readResponseBytes: {} }, 'readResponseBytes'],
+    [{ dependencies: {} }, 'binding'],
   ] as const) {
     fs.writeFileSync(against, JSON.stringify({ ...report, ...change }));
     await expect(run(against)).rejects.toThrow(reason);

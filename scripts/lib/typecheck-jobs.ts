@@ -31,7 +31,9 @@ const defaultSetupDirectory = path.join(REPO_ROOT, 'packages/default-setup');
 export const CODEGEN = 'generate:entries';
 // npm lifecycle metadata is a compiler input: both phases must inherit this coordinator's context.
 export const GENERATE_ENTRIES: TypecheckCommand = {
-  name: CODEGEN, command: 'node ../apack-cli/bin/apack.mjs pack generate-entries', cwd: defaultSetupDirectory,
+  name: CODEGEN,
+  command: 'node ../apack-cli/bin/apack.mjs pack generate-entries',
+  cwd: defaultSetupDirectory,
 };
 
 /**
@@ -50,8 +52,12 @@ export const RECORDED_FILE_CHECKS: readonly TypecheckCommand[] = [
   // `--skip-generate`, because `CODEGEN` above has just done it. Without the flag this writes into the pack
   // while the legs read it, which is the one reason it is not a leg itself
   // The chain reads a verified build; standalone typechecking bundles declarations from source.
-  { name: 'facade:check', command: 'node ../apack-cli/bin/apack.mjs pack facade-report --skip-generate',
-    cwd: defaultSetupDirectory, budget: 'suite' },
+  {
+    name: 'facade:check',
+    command: 'node ../apack-cli/bin/apack.mjs pack facade-report --skip-generate',
+    cwd: defaultSetupDirectory,
+    budget: 'suite',
+  },
 ];
 
 /** Both prerequisites, in the order they must run: each writes what every job after it reads */

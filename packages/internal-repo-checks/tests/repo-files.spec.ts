@@ -19,8 +19,7 @@ describe('repoFiles', () => {
    * holds it: a pattern matching no file is a failure with a name, not six green checks over nothing.
    */
   it('refuses a population with nothing in it, rather than handing back none', () => {
-    expect(() => repoFiles('*.not-an-extension-this-repo-has'))
-      .toThrow(/passed? for the wrong reason|wrong reason/);
+    expect(() => repoFiles('*.not-an-extension-this-repo-has')).toThrow(/passed? for the wrong reason|wrong reason/);
   });
 
   it('is not empty, so everything below is about something', () => {
@@ -32,8 +31,7 @@ describe('repoFiles', () => {
   it('hands back only files that are on disk', () => {
     const missing = repoFiles().filter((file) => !fs.existsSync(path.join(REPO_ROOT, file)));
 
-    expect(missing, 'these are in git or untracked but not on disk; a caller that reads one throws ENOENT')
-      .toEqual([]);
+    expect(missing, 'these are in git or untracked but not on disk; a caller that reads one throws ENOENT').toEqual([]);
   });
 
   it('narrows to a pattern, which is how two of its callers ask', () => {
@@ -54,7 +52,6 @@ describe('repoFiles', () => {
     const args = fs.readFileSync(path.join(REPO_ROOT, 'packages/internal-repo-checks/tests/_support/repo-files.ts'), 'utf-8');
 
     expect(args, 'without -co an untracked file is invisible to every check built on this').toContain("'-co'");
-    expect(args, "without --exclude-standard a gitignored file is visible, and node_modules with it")
-      .toContain("'--exclude-standard'");
+    expect(args, 'without --exclude-standard a gitignored file is visible, and node_modules with it').toContain("'--exclude-standard'");
   });
 });

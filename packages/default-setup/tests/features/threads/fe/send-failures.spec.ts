@@ -41,8 +41,11 @@ function startThreads() {
 /** Sends a message and ends its ask refused with `message` */
 async function sendRefused(ctx: ReturnType<typeof startThreads>, message: string) {
   ctx.sendChat({ type: 'SEND_MESSAGE', text: 'hello' });
-  ctx.asks.filter(ask => ask.name === 'USER_MSG').at(-1)!.done({ ok: false, failure: { kind: 'failed', message } });
-  await waitFor(ctx.sys, ctx.activeChat, v => v.pending.sent === 0);
+  ctx.asks
+    .filter((ask) => ask.name === 'USER_MSG')
+    .at(-1)!
+    .done({ ok: false, failure: { kind: 'failed', message } });
+  await waitFor(ctx.sys, ctx.activeChat, (v) => v.pending.sent === 0);
 }
 
 it('holds each message that was not sent until the chat says it told the person', async () => {
@@ -66,8 +69,11 @@ it('holds nothing for a message that was sent', async () => {
   const ctx = startThreads();
   try {
     ctx.sendChat({ type: 'SEND_MESSAGE', text: 'hello' });
-    ctx.asks.filter(ask => ask.name === 'USER_MSG').at(-1)!.done({ ok: true, value: { threadId: 'Thread-a', started: false } });
-    await waitFor(ctx.sys, ctx.activeChat, v => v.pending.sent === 0);
+    ctx.asks
+      .filter((ask) => ask.name === 'USER_MSG')
+      .at(-1)!
+      .done({ ok: true, value: { threadId: 'Thread-a', started: false } });
+    await waitFor(ctx.sys, ctx.activeChat, (v) => v.pending.sent === 0);
     expect(ctx.readChat().data.sendFailures).toEqual([]);
   } finally {
     ctx.cleanup();

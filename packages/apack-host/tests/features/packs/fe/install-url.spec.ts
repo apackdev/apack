@@ -13,8 +13,9 @@ const SHA = 'a'.repeat(64);
 describe('what a link may ask for', () => {
   it('takes a GitHub pack, with the checksum it gives', () => {
     expect(readInstallLink({ pack: 'acme/memos' })).toEqual({ request: { packSlug: 'acme/memos', sourceKind: 'github' } });
-    expect(readInstallLink({ pack: 'acme/memos@v1.0.0', sourceKind: 'github', sha256: 'A'.repeat(64) }))
-      .toEqual({ request: { packSlug: 'acme/memos@v1.0.0', sourceKind: 'github', sha256: SHA } });
+    expect(readInstallLink({ pack: 'acme/memos@v1.0.0', sourceKind: 'github', sha256: 'A'.repeat(64) })).toEqual({
+      request: { packSlug: 'acme/memos@v1.0.0', sourceKind: 'github', sha256: SHA },
+    });
   });
 
   it('takes an https archive whose checksum it carries', () => {
@@ -43,20 +44,31 @@ describe('a link opened', () => {
   let unbind: () => void;
 
   beforeEach(() => {
-    const packs = { id: 'host/packs', label: 'Packs', icon: 'Package', state: packsMachine, chrome: packsChrome, canvas: {} } as unknown as Surface;
+    const packs = {
+      id: 'host/packs',
+      label: 'Packs',
+      icon: 'Package',
+      state: packsMachine,
+      chrome: packsChrome,
+      canvas: {},
+    } as unknown as Surface;
     shell = fakeShell({ surfaces: [surface('notes'), packs] });
     app = createShell(shell.options, { ownsLastActiveSurface: false }).start();
     unbind = startFeTestRuntime({ stateSystem: app.system });
     shell.client.connect();
     shell.client.receive({ to: 'host/application', event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {} } });
   });
-  afterEach(() => { app.stop(); unbind(); });
+  afterEach(() => {
+    app.stop();
+    unbind();
+  });
 
   const packsData = () => (app.system.read({ ref: 'host/packs' }) as { data: Record<string, unknown> }).data;
   const answer = (type: 'UI.CONFIRM_INSTALL' | 'UI.DECLINE_INSTALL') => app.sendToSurface('host/packs', { type } as never);
-  const installs = () => shell.client.send.mock.calls
-    .map(([message]) => (message as { event: Record<string, unknown> }).event)
-    .filter(event => event.type === 'INSTALL_PACK');
+  const installs = () =>
+    shell.client.send.mock.calls
+      .map(([message]) => (message as { event: Record<string, unknown> }).event)
+      .filter((event) => event.type === 'INSTALL_PACK');
 
   it('shows what it asks for, on the Packs surface, and installs nothing', () => {
     installFromProtocol({ pack: 'acme/memos@v1.0.0', sha256: SHA });

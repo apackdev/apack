@@ -8,17 +8,15 @@
           <div class="flex items-start gap-3 mb-4">
             <Power class="w-5 h-5 text-neutral-500 mt-0.5" />
             <div class="flex-1">
-              <h4 class="text-sm font-medium text-neutral-400 mb-1">
-                Brain Stopped
-              </h4>
+              <h4 class="text-sm font-medium text-neutral-400 mb-1"> Brain Stopped </h4>
               <p class="text-sm text-neutral-500">
                 {{ brain.data.startError ?? 'The brain system is currently inactive. Start it to begin dialog execution.' }}
               </p>
             </div>
           </div>
-          
+
           <div class="mt-4 pt-4 border-t border-neutral-700/30">
-            <button 
+            <button
               @click="handleRestart"
               data-onboarding-id="settings-restart-brain-button"
               class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2 text-sm font-medium"
@@ -34,18 +32,16 @@
           <div class="flex items-start gap-3 mb-4">
             <AlertTriangle class="w-5 h-5 text-amber-500 mt-0.5" />
             <div class="flex-1">
-              <h4 class="text-sm font-medium text-amber-400 mb-1">
-                Root Flow Changed
-              </h4>
+              <h4 class="text-sm font-medium text-amber-400 mb-1"> Root Flow Changed </h4>
               <p class="text-sm text-neutral-400">
                 Restart the brain to apply the changes and ensure the brain system utilizes the latest flow configuration.
               </p>
             </div>
           </div>
-          
+
           <div class="mt-4 pt-4 border-t border-amber-700/30">
             <div class="flex gap-2">
-              <button 
+              <button
                 @click="handleRestart"
                 data-onboarding-id="settings-restart-brain-button"
                 class="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors flex items-center gap-2 text-sm font-medium"
@@ -53,7 +49,7 @@
                 <RefreshCw class="w-4 h-4" />
                 Restart Brain
               </button>
-              <button 
+              <button
                 @click="handleKill"
                 data-onboarding-id="settings-kill-brain-button"
                 class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors flex items-center gap-2 text-sm font-medium"
@@ -69,20 +65,14 @@
           <div class="flex items-start gap-3 mb-3">
             <CheckCircle class="w-5 h-5 text-green-500 mt-0.5" />
             <div class="flex-1">
-              <h4 class="text-sm font-medium text-green-400 mb-1">
-                Brain Running
-              </h4>
-              <p class="text-sm text-neutral-400">
-                The brain system is active and executing the current root flow.
-              </p>
+              <h4 class="text-sm font-medium text-green-400 mb-1"> Brain Running </h4>
+              <p class="text-sm text-neutral-400"> The brain system is active and executing the current root flow. </p>
             </div>
           </div>
           <div class="mt-4 pt-3 border-t border-neutral-700/30">
-            <p class="text-sm text-neutral-500 mb-3">
-              Caution: this will stop everything that's currently running.
-            </p>
+            <p class="text-sm text-neutral-500 mb-3"> Caution: this will stop everything that's currently running. </p>
             <div class="flex gap-2">
-              <button 
+              <button
                 @click="handleRestart"
                 data-onboarding-id="settings-restart-brain-button"
                 class="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 transition-colors flex items-center gap-2 text-sm font-medium"
@@ -90,7 +80,7 @@
                 <RefreshCw class="w-4 h-4" />
                 Restart Brain
               </button>
-              <button 
+              <button
                 v-if="!brain.data.brainIsDead"
                 @click="handleKill"
                 data-onboarding-id="settings-kill-brain-button"
@@ -99,7 +89,7 @@
                 <Power class="w-4 h-4" />
                 Kill Brain
               </button>
-              <button 
+              <button
                 v-else
                 @click="handleRestart"
                 class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2 text-sm font-medium"
@@ -115,14 +105,10 @@
 
     <!-- Inspect Mode Section -->
     <CollapsibleSection label="Inspect Mode" :default-open="false" class="mb-8">
-      <p class="text-sm text-neutral-500 mb-4">
-        Enable inspect mode to see detailed brain execution information in the inspection panel
-      </p>
+      <p class="text-sm text-neutral-500 mb-4"> Enable inspect mode to see detailed brain execution information in the inspection panel </p>
 
       <div class="flex items-center gap-3">
-        <div :id="inspectLabelId" class="text-sm font-medium text-neutral-300 min-w-[120px]">
-          Inspect Mode:
-        </div>
+        <div :id="inspectLabelId" class="text-sm font-medium text-neutral-300 min-w-[120px]"> Inspect Mode: </div>
         <button
           type="button"
           role="switch"
@@ -133,7 +119,7 @@
             'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
             inspectEnabled
               ? 'bg-blue-600 text-white hover:bg-blue-700'
-              : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-300 border border-neutral-700/50'
+              : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-300 border border-neutral-700/50',
           ]"
         >
           {{ inspectEnabled ? 'Enabled' : 'Disabled' }}
@@ -144,45 +130,45 @@
 </template>
 
 <script setup lang="ts">
-import { RefreshCw, AlertTriangle, Power, CheckCircle, PlayCircle } from 'lucide-vue-next'
-import type { SettingsOf } from '#generated/settings-fe.ts'
-import { useState } from '#generated/state-fe.ts'
-import { ref, computed, useId } from 'vue'
-import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection'
+import { RefreshCw, AlertTriangle, Power, CheckCircle, PlayCircle } from 'lucide-vue-next';
+import type { SettingsOf } from '#generated/settings-fe.ts';
+import { useState } from '#generated/state-fe.ts';
+import { ref, computed, useId } from 'vue';
+import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 
-import { tell } from '#generated/events.ts'
-import { useView } from '#generated/fe.ts'
+import { tell } from '#generated/events.ts';
+import { useView } from '#generated/fe.ts';
 
 interface Props {
-  settings?: SettingsOf<'brain'>
+  settings?: SettingsOf<'brain'>;
 }
 
 withDefaults(defineProps<Props>(), {
-  settings: undefined
-})
+  settings: undefined,
+});
 
-const inspectLabelId = useId()
+const inspectLabelId = useId();
 
 // Get brain state from brain state machine
 const { state: brain } = useState('brain');
 // The root flow is the flows feature's (the flow with the root role), as its list view reads it
-const flowList = useView('flows', 'list')
-const rootFlowId = computed(() => flowList.data?.rootFlowId)
+const flowList = useView('flows', 'list');
+const rootFlowId = computed(() => flowList.data?.rootFlowId);
 
 // Compute if restart is needed by comparing root flow IDs
 const needsRestart = computed(() => {
-  const flowsRootId = rootFlowId.value
-  const brainRunningId = brain.value.data.runningRootFlowId
-  
+  const flowsRootId = rootFlowId.value;
+  const brainRunningId = brain.value.data.runningRootFlowId;
+
   // Need restart if:
   // 1. Brain is running (not dead) AND
   // 2. Flows has a root ID AND
   // 3. It's different from what's running
-  return brainRunningId !== undefined && flowsRootId && flowsRootId !== brainRunningId
-})
+  return brainRunningId !== undefined && flowsRootId && flowsRootId !== brainRunningId;
+});
 
 // State
-const inspectEnabled = ref<boolean>(false)
+const inspectEnabled = ref<boolean>(false);
 
 // Methods
 const handleRestart = () => {
@@ -190,26 +176,26 @@ const handleRestart = () => {
   if (brain.value.data.brainIsDead) {
     tell('brain', {
       type: 'START_BRAIN',
-    })
+    });
   } else {
     tell('brain', {
       type: 'RESTART_BRAIN',
-    })
+    });
   }
-}
+};
 
 const handleKill = () => {
   // Send kill event to backend brain system
   tell('brain', {
     type: 'KILL_BRAIN',
-  })
-}
+  });
+};
 
 const toggleInspect = () => {
-  inspectEnabled.value = !inspectEnabled.value
+  inspectEnabled.value = !inspectEnabled.value;
   // Send toggle inspect event to backend
   tell('brain', {
     type: 'TOGGLE_INSPECT',
-  })
-}
+  });
+};
 </script>

@@ -6,9 +6,10 @@
         role="presentation"
         class="flex items-center gap-1.5 px-2 h-[30px] cursor-pointer group-label flex-shrink-0 transition-all hover:brightness-110"
         :style="{
-          backgroundColor: (isDragOver || !isCollapsed) ? `var(--color-${color})` : `color-mix(in srgb, var(--color-${color}) 10%, transparent)`,
+          backgroundColor:
+            isDragOver || !isCollapsed ? `var(--color-${color})` : `color-mix(in srgb, var(--color-${color}) 10%, transparent)`,
           borderBottom: !isCollapsed ? `2px solid var(--color-${color})` : 'none',
-          '--text-color': (isDragOver || !isCollapsed) ? `var(--color-${color}-text)` : 'rgb(156, 163, 175)'
+          '--text-color': isDragOver || !isCollapsed ? `var(--color-${color}-text)` : 'rgb(156, 163, 175)',
         }"
         :data-group-id="groupId"
         @click.stop="$emit('toggle')"
@@ -102,8 +103,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue'
-import { MoreHorizontal, Pin } from 'lucide-vue-next'
+import { ref, watch, nextTick } from 'vue';
+import { MoreHorizontal, Pin } from 'lucide-vue-next';
 import {
   ContextMenuRoot,
   ContextMenuTrigger,
@@ -123,57 +124,60 @@ import {
   DropdownMenuSub,
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
-} from 'reka-ui'
-import type { TabGroupColor } from '@apackdev/sdk/fe'
-import GroupMenuItems from './group-menu-items.vue'
+} from 'reka-ui';
+import type { TabGroupColor } from '@apackdev/sdk/fe';
+import GroupMenuItems from './group-menu-items.vue';
 
 const props = defineProps<{
-  name: string
-  color: TabGroupColor
-  isCollapsed: boolean
-  tabCount: number
-  groupId: string
-  isPinned?: boolean
-  isDragOver?: boolean
-  autoEdit?: boolean
-}>()
+  name: string;
+  color: TabGroupColor;
+  isCollapsed: boolean;
+  tabCount: number;
+  groupId: string;
+  isPinned?: boolean;
+  isDragOver?: boolean;
+  autoEdit?: boolean;
+}>();
 
 const emit = defineEmits<{
-  toggle: []
-  rename: [name: string]
-  'change-color': [color: TabGroupColor]
-  'ungroup-all': []
-  'close-all': []
-  'pin-group': []
-  'unpin-group': []
-  'group-drag-over': [event: DragEvent]
-  'group-drag-leave': [event: DragEvent]
-  'group-drop': [event: DragEvent]
-  'edit-started': []
-}>()
+  toggle: [];
+  rename: [name: string];
+  'change-color': [color: TabGroupColor];
+  'ungroup-all': [];
+  'close-all': [];
+  'pin-group': [];
+  'unpin-group': [];
+  'group-drag-over': [event: DragEvent];
+  'group-drag-leave': [event: DragEvent];
+  'group-drop': [event: DragEvent];
+  'edit-started': [];
+}>();
 
-const dropdownOpen = ref(false)
-const contextMenuOpen = ref(false)
-const shouldAutoFocus = ref(false)
+const dropdownOpen = ref(false);
+const contextMenuOpen = ref(false);
+const shouldAutoFocus = ref(false);
 
-watch(() => props.autoEdit, (val) => {
-  if (val) {
-    shouldAutoFocus.value = true
-    nextTick(() => {
-      dropdownOpen.value = true
-      emit('edit-started')
-    })
-  }
-})
+watch(
+  () => props.autoEdit,
+  (val) => {
+    if (val) {
+      shouldAutoFocus.value = true;
+      nextTick(() => {
+        dropdownOpen.value = true;
+        emit('edit-started');
+      });
+    }
+  },
+);
 
 watch(dropdownOpen, (val) => {
-  if (!val) shouldAutoFocus.value = false
-})
+  if (!val) shouldAutoFocus.value = false;
+});
 
 const closeMenus = () => {
-  dropdownOpen.value = false
-  contextMenuOpen.value = false
-}
+  dropdownOpen.value = false;
+  contextMenuOpen.value = false;
+};
 </script>
 
 <style scoped>

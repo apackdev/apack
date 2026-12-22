@@ -10,8 +10,13 @@ export function previewVersion(args: string[]): string {
 }
 
 export function previewEnvironment(version: string, inherited: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...inherited, APACK_ENV: 'preview', APACK_BUILD_VERSION: version,
-    CSC_IDENTITY_AUTO_DISCOVERY: 'false', PUBLISH_TO_GITHUB: 'false' };
+  const env: NodeJS.ProcessEnv = {
+    ...inherited,
+    APACK_ENV: 'preview',
+    APACK_BUILD_VERSION: version,
+    CSC_IDENTITY_AUTO_DISCOVERY: 'false',
+    PUBLISH_TO_GITHUB: 'false',
+  };
   delete env.NODE_ENV;
   delete env.ELECTRON_RUN_AS_NODE;
   return env;

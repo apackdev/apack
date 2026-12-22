@@ -1,18 +1,36 @@
 import type { AppSettings } from './app-settings.ts';
 
 /** Object fields are addressable; arrays are replaced as a whole. */
-export type SettingsPath<T, Depth extends unknown[] = []> = Depth['length'] extends 6 ? never : {
-  [K in keyof T & string]: readonly [K] | (NonNullable<T[K]> extends readonly unknown[] ? never
-    : NonNullable<T[K]> extends object ? readonly [K, ...SettingsPath<NonNullable<T[K]>, [...Depth, unknown]>] : never)
-}[keyof T & string];
+export type SettingsPath<T, Depth extends unknown[] = []> = Depth['length'] extends 6
+  ? never
+  : {
+      [K in keyof T & string]:
+        | readonly [K]
+        | (NonNullable<T[K]> extends readonly unknown[]
+            ? never
+            : NonNullable<T[K]> extends object
+              ? readonly [K, ...SettingsPath<NonNullable<T[K]>, [...Depth, unknown]>]
+              : never);
+    }[keyof T & string];
 
 /** A path and its value remain paired, including optional fields and record keys. */
-export type SettingUpdate<T = unknown> = (unknown extends T ? { path: readonly string[]; value: unknown } : SettingsPath<T> extends infer P
-  ? P extends readonly string[] ? { path: P; value: Exclude<SettingsValue<T, P>, undefined> } : never : never) & { condition?: SettingsWriteCondition };
+export type SettingUpdate<T = unknown> = (unknown extends T
+  ? { path: readonly string[]; value: unknown }
+  : SettingsPath<T> extends infer P
+    ? P extends readonly string[]
+      ? { path: P; value: Exclude<SettingsValue<T, P>, undefined> }
+      : never
+    : never) & { condition?: SettingsWriteCondition };
 
 export type SettingsValue<T, P extends readonly string[]> = P extends readonly [infer K, ...infer Rest]
-  ? K extends keyof NonNullable<T> ? Rest extends readonly string[]
-    ? Rest extends [] ? NonNullable<T>[K] : SettingsValue<NonNullable<T>[K], Rest> : never : never : never;
+  ? K extends keyof NonNullable<T>
+    ? Rest extends readonly string[]
+      ? Rest extends []
+        ? NonNullable<T>[K]
+        : SettingsValue<NonNullable<T>[K], Rest>
+      : never
+    : never
+  : never;
 
 /** The store validates every write; reset removes overrides so current defaults apply. */
 export interface ReadonlySettingsHandle<T> {
@@ -49,10 +67,14 @@ export interface SettingsOverrides {
 /** Relative paths below an explicit settings owner. */
 export function settingsTargetPath(target: SettingsTarget): readonly string[] {
   switch (target.kind) {
-    case 'app': return ['app'];
-    case 'pack': return ['packs', target.packId, target.groupId];
-    case 'feature': return ['features', target.featureRef];
-    default: throw new Error('A settings target must identify app, pack/group or feature ownership');
+    case 'app':
+      return ['app'];
+    case 'pack':
+      return ['packs', target.packId, target.groupId];
+    case 'feature':
+      return ['features', target.featureRef];
+    default:
+      throw new Error('A settings target must identify app, pack/group or feature ownership');
   }
 }
 
@@ -96,6 +118,4 @@ export interface SettingsSnapshot {
   catalog: import('../framework/pack-settings.ts').SettingsCatalog;
 }
 
-export type SettingsWriteResult =
-  | { status: 'saved' }
-  | { status: 'refused'; problems: string[] };
+export type SettingsWriteResult = { status: 'saved' } | { status: 'refused'; problems: string[] };

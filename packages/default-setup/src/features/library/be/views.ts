@@ -11,11 +11,13 @@ export const libraryViews = defineViews({
   /** Every document and folder by name: what the reference picker offers and the panel counts */
   index: () => repository.libraryQueries.getIndex(),
   /** A folder's contents as the library stores them, or that they are on disk */
-  folder: ({ folderId }: { folderId: string | null }): FolderView => (repository.libraryQueries.isDiskFolder(folderId)
-    ? { onDisk: true }
-    : { onDisk: false, contents: repository.libraryQueries.engineFolderContents(folderId as EARS.EntityId | null) }),
+  folder: ({ folderId }: { folderId: string | null }): FolderView =>
+    repository.libraryQueries.isDiskFolder(folderId)
+      ? { onDisk: true }
+      : { onDisk: false, contents: repository.libraryQueries.engineFolderContents(folderId as EARS.EntityId | null) },
   /** A document as the library stores it, `null` once it's gone, or that it is a file on disk */
-  document: ({ id }: { id: string }): DocumentView => (repository.libraryQueries.isDiskDocument(id)
-    ? { onDisk: true }
-    : { onDisk: false, document: repository.libraryQueries.findDocument(id as EARS.EntityId) }),
+  document: ({ id }: { id: string }): DocumentView =>
+    repository.libraryQueries.isDiskDocument(id)
+      ? { onDisk: true }
+      : { onDisk: false, document: repository.libraryQueries.findDocument(id as EARS.EntityId) },
 });

@@ -11,7 +11,11 @@ export class ActionService {
   }
 
   /** Runs action code; `label` names its logger (`action:<label>`) */
-  async executeAction(actionFn: string, params: Record<string, unknown> = {}, { label = 'inline' }: { label?: string } = {}): Promise<unknown> {
+  async executeAction(
+    actionFn: string,
+    params: Record<string, unknown> = {},
+    { label = 'inline' }: { label?: string } = {},
+  ): Promise<unknown> {
     try {
       return await runActionCode(actionFn, { label, params, servicesForAction });
     } catch (error) {

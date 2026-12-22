@@ -35,20 +35,38 @@ test('an app starts while a script writes rows, and both come through', async ()
     // A note written with no app running gets its references when one next starts
     const env = { ...process.env, APACK_ENV: 'test' };
     const fields = "{ completed: false, displayOrder: 0, hideCompletedChildren: false, icon: '', lastSeen: 0, noteType: 'document' }";
-    const { stdout: created } = await promisify(execFile)(process.execPath, [CLI, 'db', 'exec', `
+    const { stdout: created } = await promisify(execFile)(
+      process.execPath,
+      [
+        CLI,
+        'db',
+        'exec',
+        `
       const target = create(EARS.Entity.Note, { ...${fields}, title: 'target', content: '' }).id();
       return create(EARS.Entity.Note, { ...${fields}, title: 'source', content: '[t](apack-ref://note/' + target + ')' }).id();`,
-    '--data-dir', userDataDir, '-o', 'json'], { env });
+        '--data-dir',
+        userDataDir,
+        '-o',
+        'json',
+      ],
+      { env },
+    );
     const source = JSON.parse(created.trim().split('\n').at(-1)!) as string;
     const references = `return findRelations({ source: ${JSON.stringify(source)}, kind: 'references' }).length`;
-    const countReferences = async () => (await promisify(execFile)(process.execPath, [CLI, 'db', 'query', references, '--data-dir', userDataDir], { env })).stdout.trim().split('\n').at(-1);
+    const countReferences = async () =>
+      (await promisify(execFile)(process.execPath, [CLI, 'db', 'query', references, '--data-dir', userDataDir], { env })).stdout
+        .trim()
+        .split('\n')
+        .at(-1);
     expect(await countReferences(), 'no pack code ran in the tool').toBe('0');
     await launch();
     expect(await countReferences()).toBe('1');
     await app!.close({ keepProfile: false });
     app = undefined;
 
-    fs.writeFileSync(script, `import fs from 'node:fs';
+    fs.writeFileSync(
+      script,
+      `import fs from 'node:fs';
       export default async ({ db, EARS, log }) => {
         let written = 0;
         while (!fs.existsSync(${JSON.stringify(stop)})) {
@@ -61,16 +79,24 @@ test('an app starts while a script writes rows, and both come through', async ()
           await new Promise((resolve) => setTimeout(resolve, 5));
         }
         return written;
-      };`);
-    const tool = spawn(process.execPath, [CLI, 'db', 'script', script, '--allow-running-app', '--data-dir', userDataDir],
-      { env: { ...process.env, APACK_ENV: 'test' }, stdio: ['ignore', 'pipe', 'pipe'] });
+      };`,
+    );
+    const tool = spawn(process.execPath, [CLI, 'db', 'script', script, '--allow-running-app', '--data-dir', userDataDir], {
+      env: { ...process.env, APACK_ENV: 'test' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     let stdout = '';
     let stderr = '';
-    tool.stderr.on('data', (chunk) => { stderr += chunk; });
+    tool.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
     const exited = new Promise<number | null>((resolve) => tool.once('close', resolve));
     // Writing before the app starts, so its boot runs entirely beside the tool
     await new Promise<void>((resolve, reject) => {
-      tool.stdout.on('data', (chunk) => { stdout += chunk; if (stdout.includes('writing')) resolve(); });
+      tool.stdout.on('data', (chunk) => {
+        stdout += chunk;
+        if (stdout.includes('writing')) resolve();
+      });
       void exited.then(() => reject(new Error(`The script ended before writing: ${stderr}`)));
     });
 
@@ -82,9 +108,18 @@ test('an app starts while a script writes rows, and both come through', async ()
     expect(written, stderr).toBeGreaterThan(0);
 
     await expect(page.getByRole('heading', { name: 'Settings need attention' })).toHaveCount(0);
-    const { stdout: counted } = await promisify(execFile)(process.execPath, [CLI, 'db', 'query',
-      "return query(EARS.Entity.Note).pickAll(['title']).filter((note) => String(note.title).startsWith('written through boot')).length",
-      '--data-dir', userDataDir], { env: { ...process.env, APACK_ENV: 'test' } });
+    const { stdout: counted } = await promisify(execFile)(
+      process.execPath,
+      [
+        CLI,
+        'db',
+        'query',
+        "return query(EARS.Entity.Note).pickAll(['title']).filter((note) => String(note.title).startsWith('written through boot')).length",
+        '--data-dir',
+        userDataDir,
+      ],
+      { env: { ...process.env, APACK_ENV: 'test' } },
+    );
     expect(Number(counted.trim().split('\n').at(-1)), 'every commit landed').toBe(written);
   } finally {
     fs.writeFileSync(stop, '');

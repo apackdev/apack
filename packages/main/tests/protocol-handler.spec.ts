@@ -1,28 +1,30 @@
-import {EventEmitter} from 'node:events';
-import {afterEach, beforeEach, expect, it, vi} from 'vitest';
-import type {BrowserWindow} from 'electron';
-import type {MainModuleScope} from '../src/MainModuleScope.ts';
+import { EventEmitter } from 'node:events';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { BrowserWindow } from 'electron';
+import type { MainModuleScope } from '../src/MainModuleScope.ts';
 
-const fixture = vi.hoisted(() => ({context: {env: 'test', urlScheme: 'apack'}}));
-vi.mock('../src/app-environment.ts', () => ({getAppEnvironment: () => fixture.context}));
+const fixture = vi.hoisted(() => ({ context: { env: 'test', urlScheme: 'apack' } }));
+vi.mock('../src/app-environment.ts', () => ({ getAppEnvironment: () => fixture.context }));
 
-import {createProtocolHandler} from '../src/modules/ProtocolHandler.ts';
+import { createProtocolHandler } from '../src/modules/ProtocolHandler.ts';
 
 const LINK = 'apack://install?pack=fixture%2Fpack%40v1.0.0';
-const ACTION = {action: 'install', params: {pack: 'fixture/pack@v1.0.0'}};
+const ACTION = { action: 'install', params: { pack: 'fixture/pack@v1.0.0' } };
 
 const send = vi.fn();
-const mainWindow = {isDestroyed: () => false, webContents: {send}} as unknown as BrowserWindow;
+const mainWindow = { isDestroyed: () => false, webContents: { send } } as unknown as BrowserWindow;
 const argv = process.argv;
 beforeEach(() => {
   fixture.context.env = 'test';
   send.mockClear();
 });
-afterEach(() => { process.argv = argv; });
+afterEach(() => {
+  process.argv = argv;
+});
 
 function enable(openMainWindow = () => Promise.resolve(mainWindow)) {
-  const app = Object.assign(new EventEmitter(), {setAsDefaultProtocolClient: vi.fn()});
-  createProtocolHandler({openMainWindow}).enable({app} as unknown as MainModuleScope);
+  const app = Object.assign(new EventEmitter(), { setAsDefaultProtocolClient: vi.fn() });
+  createProtocolHandler({ openMainWindow }).enable({ app } as unknown as MainModuleScope);
   return app;
 }
 
@@ -30,7 +32,7 @@ it('receives install links in an isolated test without claiming the system proto
   const app = enable();
   expect(app.setAsDefaultProtocolClient).not.toHaveBeenCalled();
   const preventDefault = vi.fn();
-  app.emit('open-url', {preventDefault}, LINK);
+  app.emit('open-url', { preventDefault }, LINK);
   expect(preventDefault).toHaveBeenCalledOnce();
   await vi.waitFor(() => expect(send).toHaveBeenCalledWith('protocol-action', ACTION));
 });

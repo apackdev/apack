@@ -10,12 +10,7 @@ import * as path from 'node:path';
 import type { PerformanceRecordingReport, RecordingMode } from '@apackdev/host/diagnostics';
 import type { LoadedPackEntry, PackCatalogFrame } from '@apackdev/host/packs';
 import { SettingsRefusedError } from '@apackdev/host/settings';
-import {
-  ControlRpcError,
-  createControlServer,
-  type ControlLane,
-  type ControlServer,
-} from '@apackdev/host/transport/mux';
+import { ControlRpcError, createControlServer, type ControlLane, type ControlServer } from '@apackdev/host/transport/mux';
 import {
   createHostControlClient,
   type HostControlContract,
@@ -34,19 +29,11 @@ const SECRET_LABEL_MAX_LENGTH = 100;
 const SECRET_VALUE_MIN_LENGTH = 1;
 const SECRET_VALUE_MAX_LENGTH = 10_000;
 
-const VALID_SECRET_PROVIDERS: ReadonlySet<string> = new Set([
-  ...Object.keys(providerLabels),
-  'custom',
-]);
+const VALID_SECRET_PROVIDERS: ReadonlySet<string> = new Set([...Object.keys(providerLabels), 'custom']);
 
 const VALID_RECORDING_MODES: ReadonlySet<string> = new Set(_RECORDING_MODES);
 
-const SETTINGS_OPEN_PACK_KEYS: ReadonlySet<string> = new Set([
-  'id',
-  'registrationId',
-  'declarationRevision',
-  'buildRevision',
-]);
+const SETTINGS_OPEN_PACK_KEYS: ReadonlySet<string> = new Set(['id', 'registrationId', 'declarationRevision', 'buildRevision']);
 const SETTINGS_CLOSE_KEYS: ReadonlySet<string> = new Set(['credential']);
 const SETTINGS_MUTATE_KEYS: ReadonlySet<string> = new Set(['credential', 'event', 'sender', 'call', 'from']);
 const PACKS_CLIENT_READY_KEYS: ReadonlySet<string> = new Set(['packId', 'registrationId']);
@@ -55,11 +42,7 @@ const DEV_INSTALL_KEYS: ReadonlySet<string> = new Set(['root']);
 
 export interface HostControlSecretsDeps {
   snapshot(): SecretsSnapshot | Promise<SecretsSnapshot>;
-  add(
-    provider: SecretProvider,
-    label: string,
-    value: string,
-  ): SecretMetadata | void | Promise<SecretMetadata | void>;
+  add(provider: SecretProvider, label: string, value: string): SecretMetadata | void | Promise<SecretMetadata | void>;
   replaceValue(id: string, value: string): void | Promise<void>;
   select(id: string): void | Promise<void>;
   rename(id: string, label: string): void | Promise<void>;
@@ -156,7 +139,12 @@ export function createHostPerformanceControl(
     claim.stopping = true;
     // Ownership is held until stop() settles so a recording started in between belongs to its own claim.
     try {
-      void controller.stop().finally(() => { release(claim); }).catch(() => {});
+      void controller
+        .stop()
+        .finally(() => {
+          release(claim);
+        })
+        .catch(() => {});
     } catch {
       release(claim);
     }
@@ -227,11 +215,7 @@ function asPlainObject(value: unknown, context: string): Record<string, unknown>
   return value as Record<string, unknown>;
 }
 
-function assertStrictKeys(
-  obj: Record<string, unknown>,
-  allowed: ReadonlySet<string>,
-  context: string,
-): void {
+function assertStrictKeys(obj: Record<string, unknown>, allowed: ReadonlySet<string>, context: string): void {
   for (const key of Object.keys(obj)) {
     if (!allowed.has(key)) {
       throw new ControlRpcError('BAD_REQUEST', `${context}: unexpected property "${key}"`);
@@ -239,20 +223,12 @@ function assertStrictKeys(
   }
 }
 
-function assertBoundedString(
-  value: unknown,
-  field: string,
-  min: number,
-  max?: number,
-): string {
+function assertBoundedString(value: unknown, field: string, min: number, max?: number): string {
   if (typeof value !== 'string') {
     throw new ControlRpcError('BAD_REQUEST', `${field} must be a string`);
   }
   if (value.length < min) {
-    throw new ControlRpcError(
-      'BAD_REQUEST',
-      `${field} must be at least ${min} character${min === 1 ? '' : 's'}`,
-    );
+    throw new ControlRpcError('BAD_REQUEST', `${field} must be at least ${min} character${min === 1 ? '' : 's'}`);
   }
   if (max !== undefined && value.length > max) {
     throw new ControlRpcError('BAD_REQUEST', `${field} must be at most ${max} characters`);
@@ -277,9 +253,8 @@ function assertRecordingMode(value: unknown): RecordingMode {
 function scrubSecretError(error: unknown, secretValue: string): ControlRpcError {
   const code = error instanceof ControlRpcError ? error.code : 'INTERNAL_ERROR';
   const rawMessage = error instanceof Error ? error.message : String(error);
-  const message = secretValue.length > 0 && rawMessage.includes(secretValue)
-    ? rawMessage.replaceAll(secretValue, '[REDACTED]')
-    : rawMessage;
+  const message =
+    secretValue.length > 0 && rawMessage.includes(secretValue) ? rawMessage.replaceAll(secretValue, '[REDACTED]') : rawMessage;
   return new ControlRpcError(code, message);
 }
 
@@ -297,10 +272,7 @@ function mapSettingsError(error: unknown): never {
  * Connection-scoped resources (settings leases and any active performance recording owned by
  * `deps.connectionId`) are released atomically and at most once when `lane` closes or `dispose()` runs.
  */
-export function createHostControlServer(
-  lane: ControlLane,
-  deps: HostControlServerDeps,
-): ControlServer {
+export function createHostControlServer(lane: ControlLane, deps: HostControlServerDeps): ControlServer {
   let connectionReleased = false;
 
   const releaseConnection = (): void => {
@@ -392,7 +364,11 @@ export function createHostControlServer(
         try {
           const credential = await deps.settings.openHost(deps.connectionId);
           if (connectionReleased || lane.closed || meta.signal.aborted) {
-            try { await deps.settings.close(deps.connectionId, credential); } catch { /* best-effort revoke */ }
+            try {
+              await deps.settings.close(deps.connectionId, credential);
+            } catch {
+              /* best-effort revoke */
+            }
             throw new ControlRpcError('FORBIDDEN', 'The settings connection is closed.');
           }
           return { credential };
@@ -414,7 +390,11 @@ export function createHostControlServer(
         try {
           const credential = await deps.settings.openPack(deps.connectionId, expected);
           if (connectionReleased || lane.closed || meta.signal.aborted) {
-            try { await deps.settings.close(deps.connectionId, credential); } catch { /* best-effort revoke */ }
+            try {
+              await deps.settings.close(deps.connectionId, credential);
+            } catch {
+              /* best-effort revoke */
+            }
             throw new ControlRpcError('FORBIDDEN', 'The settings connection is closed.');
           }
           return { credential };
@@ -444,13 +424,14 @@ export function createHostControlServer(
         const sender = obj.sender === undefined ? undefined : assertBoundedString(obj.sender, 'sender', 1);
         const call = obj.call === undefined ? undefined : assertBoundedString(obj.call, 'call', 1);
         const from = obj.from === undefined ? undefined : assertBoundedString(obj.from, 'from', 1);
-        const mutateMeta: HostControlSettingsMutateMeta | undefined = sender !== undefined || call !== undefined || from !== undefined
-          ? {
-              ...(sender !== undefined ? { sender } : {}),
-              ...(call !== undefined ? { call } : {}),
-              ...(from !== undefined ? { from } : {}),
-            }
-          : undefined;
+        const mutateMeta: HostControlSettingsMutateMeta | undefined =
+          sender !== undefined || call !== undefined || from !== undefined
+            ? {
+                ...(sender !== undefined ? { sender } : {}),
+                ...(call !== undefined ? { call } : {}),
+                ...(from !== undefined ? { from } : {}),
+              }
+            : undefined;
         assertSettingsConnectionOpen(meta.signal);
         try {
           await deps.settings.mutate(deps.connectionId, credential, event, mutateMeta);
@@ -483,11 +464,7 @@ export function createHostControlServer(
         if (obj.startup !== undefined && typeof obj.startup !== 'boolean') {
           throw new ControlRpcError('BAD_REQUEST', 'startup must be a boolean');
         }
-        await performance.start(
-          deps.connectionId,
-          obj.startup === undefined ? { mode } : { mode, startup: obj.startup },
-          meta.signal,
-        );
+        await performance.start(deps.connectionId, obj.startup === undefined ? { mode } : { mode, startup: obj.startup }, meta.signal);
       },
 
       'performance.stop': async () => {

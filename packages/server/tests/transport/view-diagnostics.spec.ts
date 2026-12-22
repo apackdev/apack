@@ -6,13 +6,23 @@ import { createViewSubscriptionDiagnostics } from '../../src/transport/diagnosti
 afterEach(stopFeTestRuntime);
 it('owns a receipt sequence per subscription and preserves the original view value', () => {
   let current: PerformanceCarrier | undefined;
-  startFeTestRuntime({ diagnostics: {
-    capture: () => current ?? {}, carryEvent() {}, withEvent: (_event, fn) => fn(), record() {},
-    withCarrier(carrier, fn) {
-      const previous = current; current = carrier as PerformanceCarrier | undefined;
-      try { return fn(); } finally { current = previous; }
+  startFeTestRuntime({
+    diagnostics: {
+      capture: () => current ?? {},
+      carryEvent() {},
+      withEvent: (_event, fn) => fn(),
+      record() {},
+      withCarrier(carrier, fn) {
+        const previous = current;
+        current = carrier as PerformanceCarrier | undefined;
+        try {
+          return fn();
+        } finally {
+          current = previous;
+        }
+      },
     },
-  } });
+  });
   const a = createViewSubscriptionDiagnostics({ traceparent: 'first' });
   const b = createViewSubscriptionDiagnostics({ traceparent: 'second' });
   const value = Object.freeze({ id: 'business row' });
@@ -30,11 +40,29 @@ it('owns a receipt sequence per subscription and preserves the original view val
 });
 it('preserves a subscription error and restores the prior execution context', () => {
   let current: unknown;
-  startFeTestRuntime({ diagnostics: { capture: () => ({}), carryEvent() {}, withEvent: (_event, fn) => fn(), record() {},
-    withCarrier(carrier, fn) { const previous = current; current = carrier; try { return fn(); } finally { current = previous; } },
-  } });
+  startFeTestRuntime({
+    diagnostics: {
+      capture: () => ({}),
+      carryEvent() {},
+      withEvent: (_event, fn) => fn(),
+      record() {},
+      withCarrier(carrier, fn) {
+        const previous = current;
+        current = carrier;
+        try {
+          return fn();
+        } finally {
+          current = previous;
+        }
+      },
+    },
+  });
   const observation = createViewSubscriptionDiagnostics({ traceparent: 'request' });
   const failure = Error('subscription refused');
-  expect(() => observation.within(() => { throw failure; })).toThrow(failure);
+  expect(() =>
+    observation.within(() => {
+      throw failure;
+    }),
+  ).toThrow(failure);
   expect(current).toBeUndefined();
 });

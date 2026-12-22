@@ -25,7 +25,11 @@ const PACK = '/packs/demo';
 
 /** The order declarations appear in the report body, which is what the normalisation decides */
 const order = (text: string, names: readonly string[]): string[] =>
-  names.map((name) => ({ name, at: text.indexOf(name) })).filter((e) => e.at >= 0).sort((a, b) => a.at - b.at).map((e) => e.name);
+  names
+    .map((name) => ({ name, at: text.indexOf(name) }))
+    .filter((e) => e.at >= 0)
+    .sort((a, b) => a.at - b.at)
+    .map((e) => e.name);
 
 describe('facadeReportText', () => {
   /**
@@ -34,19 +38,19 @@ describe('facadeReportText', () => {
    * bundle through would fail this rather than pass it by luck.
    */
   it('puts imports first, then declarations by name, then the export list', () => {
-    const report = facadeReportText([
-      'export { Zeta, Alpha };',
-      'declare type Zeta = 1;',
-      "import type { b, a } from 'x';",
-      'declare type Alpha = 2;',
-    ].join('\n'), PACK, 'demo');
+    const report = facadeReportText(
+      ['export { Zeta, Alpha };', 'declare type Zeta = 1;', "import type { b, a } from 'x';", 'declare type Alpha = 2;'].join('\n'),
+      PACK,
+      'demo',
+    );
 
     expect(order(report, ['import type', 'Alpha', 'Zeta', 'export {'])).toEqual(['import type', 'Alpha', 'Zeta', 'export {']);
   });
 
   it("sorts an import's names, so `{ b, a }` and `{ a, b }` give one report", () => {
-    expect(facadeReportText("import type { b, a } from 'x';\ndeclare type T = 1;\n", PACK, 'demo'))
-      .toContain("import type { a, b } from 'x';");
+    expect(facadeReportText("import type { b, a } from 'x';\ndeclare type T = 1;\n", PACK, 'demo')).toContain(
+      "import type { a, b } from 'x';",
+    );
   });
 
   it('names the pack it reports on', () => {
@@ -93,8 +97,14 @@ describe('compareFacadeReport', () => {
   it('ignores reordered inferred properties but detects changed types and overload order', () => {
     const report = (body: string) => facadeReportText(body, dir, 'demo');
     record(report('type T = { hidden?: boolean; phases?: { name: string; color?: string }[]; disabled?: boolean };'));
-    expect(compareFacadeReport(dir, report('type T = { disabled?: boolean; hidden?: boolean; phases?: { color?: string; name: string }[] };')).state).toBe('current');
-    expect(compareFacadeReport(dir, report('type T = { disabled?: string; hidden?: boolean; phases?: { color?: string; name: string }[] };')).state).toBe('stale');
+    expect(
+      compareFacadeReport(dir, report('type T = { disabled?: boolean; hidden?: boolean; phases?: { color?: string; name: string }[] };'))
+        .state,
+    ).toBe('current');
+    expect(
+      compareFacadeReport(dir, report('type T = { disabled?: string; hidden?: boolean; phases?: { color?: string; name: string }[] };'))
+        .state,
+    ).toBe('stale');
     record(report('type T = { (value: string): number; (value: unknown): string };'));
     expect(compareFacadeReport(dir, report('type T = { (value: unknown): string; (value: string): number };')).state).toBe('stale');
   });
@@ -103,13 +113,17 @@ describe('compareFacadeReport', () => {
     const header = '## Facade types report\n\n```ts\n';
     const report = (body: string) => header + body + '\n```\n';
     record(report('type T = { copyState?: "error" | "idle" | "pending" | "saved" | undefined; readonly id: string };'));
-    expect(compareFacadeReport(dir, report('type T = { readonly id: string; copyState?: "error" | "pending" | "idle" | "saved" | undefined };')).state).toBe('current');
+    expect(
+      compareFacadeReport(dir, report('type T = { readonly id: string; copyState?: "error" | "pending" | "idle" | "saved" | undefined };'))
+        .state,
+    ).toBe('current');
     for (const mutation of [
       'copyState?: "error" | "idle" | "pending" | undefined; readonly id: string',
       'copyState?: "error" | "idle" | "pending" | "saved" | "new" | undefined; readonly id: string',
       'copyState: "error" | "idle" | "pending" | "saved" | undefined; readonly id: string',
       'copyState?: "error" | "idle" | "pending" | "saved" | undefined; id: string',
-    ]) expect(compareFacadeReport(dir, report(`type T = { ${mutation} };`)).state).toBe('stale');
+    ])
+      expect(compareFacadeReport(dir, report(`type T = { ${mutation} };`)).state).toBe('stale');
     record(report('type T = "b" | /* explanation */ "a" | undefined;'));
     expect(compareFacadeReport(dir, report('type T = "b" | /* changed */ "a" | undefined;')).state).toBe('stale');
     record(report('type T = Foo | Bar | undefined;'));
@@ -133,7 +147,6 @@ describe('compareFacadeReport', () => {
   });
 });
 
-
 describe('readBuiltFacadeReport', () => {
   let root: string;
   beforeEach(() => {
@@ -156,14 +169,28 @@ describe('readBuiltFacadeReport', () => {
     fs.mkdirSync(path.join(directory, 'types'), { recursive: true });
     fs.mkdirSync(path.join(directory, 'runtime'));
     fs.writeFileSync(path.join(directory, PACK_LAYOUT.runtimeEntry), 'throw new Error("Report activated runtime");');
-    fs.writeFileSync(path.join(directory, PACK_LAYOUT.snapshot), JSON.stringify({
-      manifest, declarationRevision: _declarationRevision(manifest), format: PACK_SNAPSHOT_FORMAT,
-      types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {},
-      facades: { [PACK_TYPES_FACADE]: 'export interface Memo { title: string }' },
-    }));
-    writePackBuildInputs(directory, { compiler: 'a'.repeat(64), execution: 'b'.repeat(64), options: [], observations,
-      packages: { hash: readPackageInputs([{ id: 'pack', directory: root }], { dependencyContents: 'resolution' }).hash,
-        owners: [{ id: 'pack', directory: '' }], discovered: [] } });
+    fs.writeFileSync(
+      path.join(directory, PACK_LAYOUT.snapshot),
+      JSON.stringify({
+        manifest,
+        declarationRevision: _declarationRevision(manifest),
+        format: PACK_SNAPSHOT_FORMAT,
+        types: { entities: {}, relKinds: {}, roles: {} },
+        entityDestinations: {},
+        facades: { [PACK_TYPES_FACADE]: 'export interface Memo { title: string }' },
+      }),
+    );
+    writePackBuildInputs(directory, {
+      compiler: 'a'.repeat(64),
+      execution: 'b'.repeat(64),
+      options: [],
+      observations,
+      packages: {
+        hash: readPackageInputs([{ id: 'pack', directory: root }], { dependencyContents: 'resolution' }).hash,
+        owners: [{ id: 'pack', directory: '' }],
+        discovered: [],
+      },
+    });
     sealPackBuild(directory, manifest);
   });
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -185,11 +212,15 @@ describe('readBuiltFacadeReport', () => {
       expect(log).toHaveBeenLastCalledWith('etc/pack-types.api.md is up to date');
       await expect(facadeReport(['--from-build', '--skip-generate'])).rejects.toThrow('Usage:');
       await expect(facadeReport(['--from-build', '--update'])).rejects.toThrow('Usage:');
-    } finally { cwd.mockRestore(); log.mockRestore(); }
+    } finally {
+      cwd.mockRestore();
+      log.mockRestore();
+    }
   });
 
   it.each(['src/types.ts', 'src/__generated__/pack-types.ts', 'src/__generated__/.generating.lock'])(
-    'refuses changed %s instead of regenerating or accepting the old build', file => {
+    'refuses changed %s instead of regenerating or accepting the old build',
+    (file) => {
       fs.appendFileSync(path.join(root, file), '\n// changed');
       expect(() => readBuiltFacadeReport(root)).toThrow(/input changed|package inputs changed/);
     },

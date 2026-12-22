@@ -15,52 +15,86 @@ beforeEach(() => {
   engine = _createTestEngine();
   previousEngine = _bindEars(engine);
 });
-afterEach(() => { _bindEars(previousEngine); vi.restoreAllMocks(); });
+afterEach(() => {
+  _bindEars(previousEngine);
+  vi.restoreAllMocks();
+});
 
 function fixture() {
   const listeners = new Set<() => void>();
   const service: SettingsService = {
-    get: <T,>() => ({ value: 1 }) as T,
-    set() {}, reset() {},
-    onChange(listener) { const notify = () => listener('written'); listeners.add(notify); return () => { listeners.delete(notify); }; },
+    get: <T>() => ({ value: 1 }) as T,
+    set() {},
+    reset() {},
+    onChange(listener) {
+      const notify = () => listener('written');
+      listeners.add(notify);
+      return () => {
+        listeners.delete(notify);
+      };
+    },
   };
   const registry = createPackRegistry({
-    nativeDeclarations: [{ id: 'incumbent', services: { value: 'fixtures/services.ts#value' },
-      repositories: { records: 'fixtures/repositories.ts#records' },
-      features: { widget: { description: 'Feature declaration fixture.', designation: 'before' } } }, { id: 'peer', features: {} }],
+    nativeDeclarations: [
+      {
+        id: 'incumbent',
+        services: { value: 'fixtures/services.ts#value' },
+        repositories: { records: 'fixtures/repositories.ts#records' },
+        features: { widget: { description: 'Feature declaration fixture.', designation: 'before' } },
+      },
+      { id: 'peer', features: {} },
+    ],
     settingsForPack: () => service,
   });
   const generated = _createPackServices();
   const handle = generated.settingsHandle(target);
   const records = { owner: 'old' };
   const registration: PackRegistration = {
-    id: 'incumbent', bindServices: generated.bindServices,
+    id: 'incumbent',
+    bindServices: generated.bindServices,
     features: { widget: { designation: 'before' } },
-    repositories: { records }, services: { value: 'old' },
+    repositories: { records },
+    services: { value: 'old' },
   };
   registry.registerPack(registration);
   const heard = vi.fn();
   handle.onChange(heard);
   const fresh = _createPackServices();
   const next: PackRegistration = {
-    ...registration, bindServices: fresh.bindServices,
+    ...registration,
+    bindServices: fresh.bindServices,
     features: { widget: { designation: 'after' } },
-    repositories: { records: { owner: 'new' } }, services: { value: 'new' },
+    repositories: { records: { owner: 'new' } },
+    services: { value: 'new' },
   };
   return { registry, handle, heard, listeners, records, registration, fresh, next };
 }
 
 function declareRepositories(registry: ReturnType<typeof createPackRegistry>, names: string[]) {
-  registry.catalog.setNative(registry.catalog.getSnapshot().native.map(pack => pack.id !== 'incumbent' ? pack : {
-    ...pack, repositories: Object.fromEntries(names.map(name => [name, `fixtures/repositories.ts#${name}`])),
-  }));
+  registry.catalog.setNative(
+    registry.catalog.getSnapshot().native.map((pack) =>
+      pack.id !== 'incumbent'
+        ? pack
+        : {
+            ...pack,
+            repositories: Object.fromEntries(names.map((name) => [name, `fixtures/repositories.ts#${name}`])),
+          },
+    ),
+  );
 }
 
 /** Native composition admits the new role before its replacement runtime can bind it. */
 function declareCandidateRole(registry: ReturnType<typeof createPackRegistry>) {
-  registry.catalog.setNative(registry.catalog.getSnapshot().native.map(pack => pack.id !== 'incumbent' ? pack : {
-    ...pack, features: { ...pack.features, widget: { ...pack.features!.widget, designation: 'after' } },
-  }));
+  registry.catalog.setNative(
+    registry.catalog.getSnapshot().native.map((pack) =>
+      pack.id !== 'incumbent'
+        ? pack
+        : {
+            ...pack,
+            features: { ...pack.features, widget: { ...pack.features!.widget, designation: 'after' } },
+          },
+    ),
+  );
 }
 
 function assertIncumbent(f: ReturnType<typeof fixture>) {
@@ -80,7 +114,13 @@ describe('accepted pack replacement', () => {
     let dispose!: () => string[];
     const candidate = f.fresh.settingsHandle(target);
     declareCandidateRole(f.registry);
-    expect(f.registry.replacePack(f.next, undefined, { retireBinding: cleanup => { dispose = cleanup; } })).toEqual([]);
+    expect(
+      f.registry.replacePack(f.next, undefined, {
+        retireBinding: (cleanup) => {
+          dispose = cleanup;
+        },
+      }),
+    ).toEqual([]);
     expect(f.registry.getPackRegistration('incumbent')).toBe(f.next);
     expect(candidate.get()).toEqual({ value: 1 });
     expect(f.handle.get()).toEqual({ value: 1 });
@@ -91,7 +131,7 @@ describe('accepted pack replacement', () => {
     expect(candidate.get()).toEqual({ value: 1 });
   });
 
-  it.each(['__proto__', 'constructor', 'toString'])('publishes, replaces and removes the exact repository key %s', name => {
+  it.each(['__proto__', 'constructor', 'toString'])('publishes, replaces and removes the exact repository key %s', (name) => {
     const f = fixture();
     f.next.repositories = { [name]: { owner: 'candidate' } };
     declareRepositories(f.registry, [name]);
@@ -120,7 +160,10 @@ describe('accepted pack replacement', () => {
   it('revokes a port captured by a hook that binds and then throws before returning cleanup', () => {
     const f = fixture();
     const provisional = f.fresh.settingsHandle(target);
-    f.next.bindServices = port => { f.fresh.bindServices(port); throw new Error('hook refused after capture'); };
+    f.next.bindServices = (port) => {
+      f.fresh.bindServices(port);
+      throw new Error('hook refused after capture');
+    };
     declareCandidateRole(f.registry);
     expect(() => f.registry.replacePack(f.next)).toThrow('hook refused after capture');
     expect(() => provisional.get()).toThrow('revoked');
@@ -129,7 +172,7 @@ describe('accepted pack replacement', () => {
 
   it('does not grant candidate operations until publication accepts its runtime', () => {
     const f = fixture();
-    f.next.bindServices = port => {
+    f.next.bindServices = (port) => {
       expect(() => (port.services.settings as SettingsService).get(target)).toThrow('until the host accepts');
       expect(() => (port.services.settings as SettingsService).set(target, ['value'], 2)).toThrow('until the host accepts');
       return f.fresh.bindServices(port);
@@ -160,10 +203,15 @@ describe('accepted pack replacement', () => {
     const f = fixture();
     f.registry.unregisterPack('incumbent');
     const rebound = _createPackServices();
-    const cleanup = vi.fn(() => { throw new Error('cleanup refused'); });
-    f.registration.bindServices = port => {
+    const cleanup = vi.fn(() => {
+      throw new Error('cleanup refused');
+    });
+    f.registration.bindServices = (port) => {
       const dispose = rebound.bindServices(port);
-      return () => { dispose(); cleanup(); };
+      return () => {
+        dispose();
+        cleanup();
+      };
     };
     f.registry.registerPack(f.registration);
     const old = rebound.settingsHandle(target);
@@ -178,7 +226,10 @@ describe('accepted pack replacement', () => {
 
   it('revokes host-owned authority and subscriptions even when the hook omits generated cleanup', () => {
     const f = fixture();
-    f.next.bindServices = port => { f.fresh.bindServices(port); return () => {}; };
+    f.next.bindServices = (port) => {
+      f.fresh.bindServices(port);
+      return () => {};
+    };
     declareCandidateRole(f.registry);
     f.registry.replacePack(f.next);
     const current = f.fresh.settingsHandle(target);
@@ -204,9 +255,12 @@ describe('accepted pack replacement', () => {
   it('retires all accepted state on unload even when binding cleanup throws', () => {
     const f = fixture();
     const dispose = f.fresh.bindServices;
-    f.next.bindServices = port => {
+    f.next.bindServices = (port) => {
       const stop = dispose(port);
-      return () => { stop(); throw new Error('unload cleanup refused'); };
+      return () => {
+        stop();
+        throw new Error('unload cleanup refused');
+      };
     };
     declareCandidateRole(f.registry);
     f.registry.replacePack(f.next);
@@ -221,7 +275,11 @@ describe('accepted pack replacement', () => {
   it('retires incumbent authority if coordinated cleanup cannot be scheduled', () => {
     const f = fixture();
     declareCandidateRole(f.registry);
-    const errors = f.registry.replacePack(f.next, undefined, { retireBinding() { throw new Error('coordinator refused'); } });
+    const errors = f.registry.replacePack(f.next, undefined, {
+      retireBinding() {
+        throw new Error('coordinator refused');
+      },
+    });
     expect(errors).toEqual([expect.stringContaining('retirement could not be scheduled')]);
     expect(() => f.handle.get()).toThrow('revoked');
     expect(f.fresh.settingsHandle(target).get()).toEqual({ value: 1 });

@@ -23,7 +23,7 @@
  * listing is what the command is for, and for that the understatement is uniform and harmless.
  */
 import * as path from 'node:path';
-import { CHAIN_STEPS , needsApp as needsAppStep } from './chain-steps.ts';
+import { CHAIN_STEPS, needsApp as needsAppStep } from './chain-steps.ts';
 import { UNIT_SUITES } from './unit-suites.ts';
 import { halfOfPath, specFiles } from './spec-halves.ts';
 import { readDurationRuns, trendIn, type DurationRecord } from './spec-durations.ts';
@@ -92,7 +92,9 @@ export async function collectFor(run: Run, root: string): Promise<string[]> {
   if (run.collects === undefined) return [];
   const { createVitest } = await import('vitest/node');
   const vitest = await createVitest('test', {
-    root: run.cwd, watch: false, silent: true,
+    root: run.cwd,
+    watch: false,
+    silent: true,
     ...(run.collects.related === undefined ? {} : { related: [...run.collects.related] }),
     ...(run.collects.changed === true ? { changed: true } : {}),
   });

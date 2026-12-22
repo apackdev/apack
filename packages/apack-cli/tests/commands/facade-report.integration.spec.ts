@@ -22,22 +22,31 @@ import { cpuBudget } from '@apackdev/testing/vitest';
 const PACKAGES_BUILT = packagesBuiltOrRefuse('npm run packages:build (or npm test -w @apackdev/cli, which builds them)');
 
 const ID = 'report-pack';
-const CONTRACT = (extra = '') => [
-  `export type OutgoingNotifierEvents = { type: 'NOTIFIED'; text: string }${extra};`,
-  "export type Contract = { incoming: { type: 'NOTIFY' }; outgoing: OutgoingNotifierEvents };",
-].join('\n') + '\n';
+const CONTRACT = (extra = '') =>
+  [
+    `export type OutgoingNotifierEvents = { type: 'NOTIFIED'; text: string }${extra};`,
+    "export type Contract = { incoming: { type: 'NOTIFY' }; outgoing: OutgoingNotifierEvents };",
+  ].join('\n') + '\n';
 
 /**
  * The pack's manifest, declaring `entities` with their shapes. Both shape types are in `src/types.ts` from the
  * start, so the one case that edits this file changes the manifest and nothing else — which is what makes it a
  * case about the manifest reaching the facade rather than about a source edit.
  */
-const manifest = (...entities: string[]) => JSON.stringify({
-  id: ID, name: ID, version: '1.0.0',
-  data: { entities: Object.fromEntries(entities.map(name => [name, { shape: `src/types.ts#${name}Entity` }])) },
+const manifest = (...entities: string[]) =>
+  JSON.stringify({
+    id: ID,
+    name: ID,
+    version: '1.0.0',
+    data: { entities: Object.fromEntries(entities.map((name) => [name, { shape: `src/types.ts#${name}Entity` }])) },
 
-  features: { notifier: { description: 'Feature declaration fixture.', system: { entry: 'src/system.ts', contract: 'src/system.contract.ts#Contract' } } },
-});
+    features: {
+      notifier: {
+        description: 'Feature declaration fixture.',
+        system: { entry: 'src/system.ts', contract: 'src/system.contract.ts#Contract' },
+      },
+    },
+  });
 
 let parent: string;
 let pack: string;
@@ -46,20 +55,26 @@ let initialBuildOutput: string;
 beforeAll(async () => {
   if (!PACKAGES_BUILT) return;
   parent = fs.mkdtempSync(path.join(os.tmpdir(), 'facade-report-cmd-'));
-  pack = preparePack(parent, ID, {
-    'package.json': packageJson(ID),
-    'tsconfig.json': tsconfig,
-    'apack.json': manifest('Memo'),
-    'src/types.ts': 'export interface MemoEntity { title: string; copyState?: "saved" | "pending" | "idle" | "error" | undefined }\nexport interface ReminderEntity { at: string }\n',
-    'src/system.contract.ts': CONTRACT(),
-    'src/system.ts': [
-      "import { state } from '@apackdev/state';",
-      "import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';",
-      "import type { Contract } from './system.contract.ts';",
-      'const entry = state<{}, IncomingOnlyEventsOf<Contract>>()({});',
-      'export default entry;',
-    ].join('\n'),
-  }, path.join(REPO_ROOT, 'node_modules'));
+  pack = preparePack(
+    parent,
+    ID,
+    {
+      'package.json': packageJson(ID),
+      'tsconfig.json': tsconfig,
+      'apack.json': manifest('Memo'),
+      'src/types.ts':
+        'export interface MemoEntity { title: string; copyState?: "saved" | "pending" | "idle" | "error" | undefined }\nexport interface ReminderEntity { at: string }\n',
+      'src/system.contract.ts': CONTRACT(),
+      'src/system.ts': [
+        "import { state } from '@apackdev/state';",
+        "import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';",
+        "import type { Contract } from './system.contract.ts';",
+        'const entry = state<{}, IncomingOnlyEventsOf<Contract>>()({});',
+        'export default entry;',
+      ].join('\n'),
+    },
+    path.join(REPO_ROOT, 'node_modules'),
+  );
   // produces: dist/, which three cases below go on to corrupt, remove and have rebuilt
   initialBuildOutput = await buildPack(pack, ID);
 });
@@ -122,7 +137,9 @@ describe.skipIf(!PACKAGES_BUILT)('apack pack facade-report', () => {
       expect(code).toBe(1);
       expect(output).toContain('modified src/__generated__/pack-types.ts');
       expect(readReport()).toBe(report);
-    } finally { fs.writeFileSync(entry, original); }
+    } finally {
+      fs.writeFileSync(entry, original);
+    }
     expect((await callCli(pack, 'facade-report', ['--skip-generate'])).code).toBe(0);
   });
 

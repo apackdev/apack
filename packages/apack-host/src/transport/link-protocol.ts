@@ -43,9 +43,7 @@ function nonEmptyString(value: unknown): string | undefined {
 /**
  * Strips host-owned fields (`client`, `diagnostics`) and builds a clean wire envelope for `Message`.
  */
-export function encodeBusEnvelope(
-  message: Pick<Message, 'event' | 'from' | 'via' | 'sender' | 'call' | 'answering'>,
-): BusWireEnvelope {
+export function encodeBusEnvelope(message: Pick<Message, 'event' | 'from' | 'via' | 'sender' | 'call' | 'answering'>): BusWireEnvelope {
   return {
     event: message.event,
     ...(message.from ? { from: message.from } : {}),
@@ -74,11 +72,7 @@ export function encodeBusSendPayload(
  *
  * Accepts either a full `BusWireEnvelope` (`{ event: { type }, ... }`) or a raw event object (`{ type, ... }`).
  */
-export function decodeBusEnvelope(
-  to: string,
-  payload: unknown,
-  diagnostics?: PerformanceCarrier,
-): Message | undefined {
+export function decodeBusEnvelope(to: string, payload: unknown, diagnostics?: PerformanceCarrier): Message | undefined {
   if (!nonEmptyString(to) || !isPlainRecord(payload)) return undefined;
 
   if (isPlainRecord(payload.event) && nonEmptyString(payload.event.type)) {
@@ -113,10 +107,7 @@ export function decodeBusEnvelope(
 /**
  * Decodes the input of `ask(BUS_LINK_TARGET, BUS_SEND_ASK, payload)` into a strict `Message`.
  */
-export function decodeBusSendPayload(
-  payload: unknown,
-  diagnostics?: PerformanceCarrier,
-): Message | undefined {
+export function decodeBusSendPayload(payload: unknown, diagnostics?: PerformanceCarrier): Message | undefined {
   if (!isPlainRecord(payload)) return undefined;
   const to = nonEmptyString(payload.to);
   if (!to) return undefined;

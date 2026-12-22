@@ -29,16 +29,28 @@ const consumes = properties.consumes.properties as { services: Record<string, un
 Object.assign(consumes.services, { uniqueItems: true });
 // Editors validate the inline value schema with the same draft the runtime compiler accepts.
 const extensions = properties.extensions.properties as Record<string, Record<string, unknown>>;
-const settingsDefinition = extensions.settings.additionalProperties as { properties: { schema: Record<string, unknown>; defaults: Record<string, unknown> } };
+const settingsDefinition = extensions.settings.additionalProperties as {
+  properties: { schema: Record<string, unknown>; defaults: Record<string, unknown> };
+};
 Object.assign(settingsDefinition.properties.schema, { $ref: 'http://json-schema.org/draft-07/schema#' });
-const feature = properties.features.additionalProperties as { properties: { settings: typeof settingsDefinition; entities: Record<string, unknown> } };
+const feature = properties.features.additionalProperties as {
+  properties: { settings: typeof settingsDefinition; entities: Record<string, unknown> };
+};
 Object.assign(feature.properties.settings.properties.schema, { $ref: 'http://json-schema.org/draft-07/schema#' });
 // Defaults are opaque JSON objects: runtime validation clones them without Zod record decoding.
 const step = extensions.steps.additionalProperties as { properties: { node: { properties: { defaults: Record<string, unknown> } } } };
-for (const defaults of [settingsDefinition.properties.defaults, feature.properties.settings.properties.defaults, step.properties.node.properties.defaults]) {
+for (const defaults of [
+  settingsDefinition.properties.defaults,
+  feature.properties.settings.properties.defaults,
+  step.properties.node.properties.defaults,
+]) {
   Object.assign(defaults, { type: 'object', additionalProperties: {} });
 }
-const data = properties.data.properties as { entities: Record<string, unknown>; relations: Record<string, unknown>; roles: Record<string, unknown> };
+const data = properties.data.properties as {
+  entities: Record<string, unknown>;
+  relations: Record<string, unknown>;
+  roles: Record<string, unknown>;
+};
 for (const entities of [data.entities, feature.properties.entities]) {
   Object.assign(entities, { propertyNames: { ...(entities.propertyNames as object), not: { enum: Object.keys(SDK_ENTITIES) } } });
 }
@@ -56,7 +68,8 @@ Object.assign(jsonSchema, {
   $id: 'https://apack.dev/schemas/apack.json',
   $comment: 'Auto-generated from packages/apack-pack-format/src/declaration-schema.ts — do not edit by hand. Run: npm run schema:update',
   title: 'apack Pack Manifest',
-  description: 'Configuration manifest for an apack pack. Declares metadata, features, entities, services, extensions, content, and build-time codegen inputs.',
+  description:
+    'Configuration manifest for an apack pack. Declares metadata, features, entities, services, extensions, content, and build-time codegen inputs.',
 });
 
 const outPath = path.resolve(import.meta.dirname, '..', 'apack.schema.json');

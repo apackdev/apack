@@ -41,10 +41,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, unknown>,
-  services: Services,
-) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId, messageId } = params as {
     threadId: string;
     messageId: string;
@@ -78,9 +75,7 @@ export async function action(
   // after it, so this scans only the pre-pivot messages.
   const threadData = services.repository.chatQueries.threadData(threadId as EntityId);
   const messages = threadData?.messages ?? [];
-  const lastAssistant = messages.findLast(
-    (m) => m.sender === 'assistant' && m.context?.cliUuid,
-  );
+  const lastAssistant = messages.findLast((m) => m.sender === 'assistant' && m.context?.cliUuid);
   const cliUuid = lastAssistant?.context?.cliUuid as string | undefined;
 
   if (!cliUuid) return bail('⚠️ Nothing to summarize — no prior assistant turn before this point.', 'no prior assistant turn');

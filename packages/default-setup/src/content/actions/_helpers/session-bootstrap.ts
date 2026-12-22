@@ -32,26 +32,22 @@ function shouldIncludeMessage(message: ThreadMessage, currentMessageId?: string)
   return message.sender === 'user' || message.sender === 'assistant' || message.sender === 'system';
 }
 
-export function buildSessionBootstrapPrompt(
-  services: Services,
-  options: BootstrapPromptOptions,
-): string {
+export function buildSessionBootstrapPrompt(services: Services, options: BootstrapPromptOptions): string {
   const thread = services.repository.chatQueries.threadData(options.threadId as EntityId);
-  const messages = ((thread?.messages ?? []) as ThreadMessage[])
-    .filter((message) => shouldIncludeMessage(message, options.currentMessageId));
+  const messages = ((thread?.messages ?? []) as ThreadMessage[]).filter((message) =>
+    shouldIncludeMessage(message, options.currentMessageId),
+  );
 
   if (messages.length === 0) return options.currentText;
 
-  const transcriptMessages: TranscriptMessage[] = messages.map(m => ({
+  const transcriptMessages: TranscriptMessage[] = messages.map((m) => ({
     role: m.sender ?? 'user',
     text: m.text ?? '',
   }));
 
   const { transcript, omitted } = buildTranscript(transcriptMessages);
 
-  const omittedLine = omitted > 0
-    ? `\n\n[${omitted} earlier message${omitted === 1 ? '' : 's'} omitted]`
-    : '';
+  const omittedLine = omitted > 0 ? `\n\n[${omitted} earlier message${omitted === 1 ? '' : 's'} omitted]` : '';
 
   return [
     `You are continuing an existing apack thread in ${options.providerName}.`,

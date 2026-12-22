@@ -27,7 +27,8 @@ const backupLog = (io: DbIo): BackupLog => ({
 
 /** Entities per type in the database, for the types that have some */
 function entityCounts(db: AppDatabase): Array<[string, number]> {
-  return [...db.schema.getRegisteredEntityTypes()].sort()
+  return [...db.schema.getRegisteredEntityTypes()]
+    .sort()
     .map((type) => [type, db.admin.getEntitiesOfType(type as EARS.Entity).length] as [string, number])
     .filter(([, count]) => count > 0);
 }
@@ -41,14 +42,17 @@ function countLines(counts: Array<[string, number]>): string[] {
  * again from the provider's own account, and the label says which account it was
  */
 function keyLines(secrets: ReturnType<typeof secretsStoreAt>): string[] {
-  return secrets.list()
+  return secrets
+    .list()
     .map(({ provider, label, selected }) => `  ${_secretProviderLabel(provider)} — ${label}${selected ? ' (selected)' : ''}`)
     .sort();
 }
 
 /** The stored API keys' file, whose keys a reset deletes; listing them needs no data key */
 function secretsStoreAt(db: AppDatabase) {
-  const refuse = () => { throw new Error('apack db never reads a key value'); };
+  const refuse = () => {
+    throw new Error('apack db never reads a key value');
+  };
   const vault = () => ({ backend: 'none', protection: 'unprotected' as const, get: refuse, set: refuse, delete: refuse });
   return createSecretsStore({ filePath: db.paths.secretsFile, osVault: vault, fileVault: vault });
 }
@@ -58,7 +62,7 @@ function secretsStoreAt(db: AppDatabase) {
 export const RESET_USAGE = [
   'Usage: apack db reset [--force] [options]',
   '',
-  'Deletes all of the app\'s data, as Reset Database in the Database settings does: both database partitions and the',
+  "Deletes all of the app's data, as Reset Database in the Database settings does: both database partitions and the",
   'stored API keys, which no backup holds: each is entered again in Settings → Secrets.',
   'apack creates its default data again on its next start, and shows onboarding. A running apack does that as soon as it hears.',
   '',
@@ -173,13 +177,13 @@ export async function dbClearSettings(args: string[], io: DbIo): Promise<void> {
 export const IMPORT_USAGE = [
   'Usage: apack db import <backup-dir> [--force] [options]',
   '',
-  'Replaces the database (and media) with a backup made in the Database settings\' Backup & Restore, after checking',
-  'the backup opens. A backup from a newer apack, holding stores this one doesn\'t have, is refused unless you',
+  "Replaces the database (and media) with a backup made in the Database settings' Backup & Restore, after checking",
+  "the backup opens. A backup from a newer apack, holding stores this one doesn't have, is refused unless you",
   'say to leave those out.',
   '',
   'Options:',
   FORCE_USAGE,
-  '  --skip-unknown         Import a newer apack\'s backup without the stores this one doesn\'t have',
+  "  --skip-unknown         Import a newer apack's backup without the stores this one doesn't have",
   TARGET_USAGE,
 ].join('\n');
 
@@ -200,18 +204,22 @@ export async function dbImport(args: string[], io: DbIo): Promise<void> {
     const skipUnknown = values['skip-unknown'] as boolean;
     if (backup.unknownDatabases.length > 0 && !skipUnknown) {
       throw new Error(
-        `The backup also holds ${backup.unknownDatabases.join(', ')}, which this apack doesn't have: it was made by a newer ` +
-        'one, and importing it would replace your data with an incomplete copy. Run again with --skip-unknown to import it without those.',
+        `The backup also holds ${backup.unknownDatabases.join(', ')}, which this apack doesn't have: it was made by a newer `
+          + 'one, and importing it would replace your data with an incomplete copy. Run again with --skip-unknown to import it without those.',
       );
     }
     io.out(`Backup: ${backupDir}`);
-    if (backup.timestamp) io.out(`  made ${new Date(backup.timestamp).toISOString()}${backup.appVersion ? ` by apack ${backup.appVersion}` : ''}`);
+    if (backup.timestamp)
+      io.out(`  made ${new Date(backup.timestamp).toISOString()}${backup.appVersion ? ` by apack ${backup.appVersion}` : ''}`);
     io.out(`  databases: ${backup.databases.join(', ')}${backup.hasMedia ? ', with media' : ''}`);
     if (backup.unknownDatabases.length > 0) io.out(`  leaving out ${backup.unknownDatabases.join(', ')}, which this apack doesn't have`);
-    if (backup.missingDatabases.length > 0) io.out(`  lists ${backup.missingDatabases.join(', ')} but holds nothing for it, so it comes back empty`);
+    if (backup.missingDatabases.length > 0)
+      io.out(`  lists ${backup.missingDatabases.join(', ')} but holds nothing for it, so it comes back empty`);
     // A pack that was installed when the backup was made and isn't now: its rows come back, unread until it is
     if (backup.unknownEntityTypes.length > 0) {
-      io.out(`  holds ${backup.unknownEntityTypes.map(([type, count]) => `${count} ${type}`).join(', ')} that no installed pack declares; they stay, unread, until that pack is installed again`);
+      io.out(
+        `  holds ${backup.unknownEntityTypes.map(([type, count]) => `${count} ${type}`).join(', ')} that no installed pack declares; they stay, unread, until that pack is installed again`,
+      );
     }
     countLines(backup.counts).forEach((line) => io.out(line));
     io.out(`${force ? 'Replacing' : 'Would replace'} the current database, which holds:`);
@@ -225,7 +233,12 @@ export async function dbImport(args: string[], io: DbIo): Promise<void> {
     // only what the command was asked for
     const runHistory = openRunHistory(db.paths.runHistory);
     try {
-      await importDatabase({ lmdb: databaseBackupStore(db.database), runHistory: databaseBackupStore(runHistory.database) }, backupDir, db.paths.media, { skipUnknownDatabases: skipUnknown, log: backupLog(io), validate });
+      await importDatabase(
+        { lmdb: databaseBackupStore(db.database), runHistory: databaseBackupStore(runHistory.database) },
+        backupDir,
+        db.paths.media,
+        { skipUnknownDatabases: skipUnknown, log: backupLog(io), validate },
+      );
     } finally {
       runHistory.database.close();
     }

@@ -116,8 +116,9 @@ describe('specFilesUnder', () => {
     plant(root, 'node_modules/dep/tests/theirs.spec.ts');
     plant(root, 'tests/ours.spec.ts');
     expect(specFilesUnder(root)).toHaveLength(2);
-    expect(specFilesUnder(path.join(root, 'tests')), 'which is what both callers give it')
-      .toEqual([path.join(root, 'tests', 'ours.spec.ts')]);
+    expect(specFilesUnder(path.join(root, 'tests')), 'which is what both callers give it').toEqual([
+      path.join(root, 'tests', 'ours.spec.ts'),
+    ]);
   });
 
   // Where `specFiles` throws. Its callers walk a directory that need not exist — a package with no

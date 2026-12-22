@@ -6,7 +6,17 @@ import { createBuildOutputs } from '../../src/build/build-outputs.ts';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apackScope, buildInputsHash, dslInputsHash, filesUnder, reuseProblem, takeForward, typesInputsHash, readPhaseCache, writeStamps } from '../../src/build/phase-cache';
+import {
+  apackScope,
+  buildInputsHash,
+  dslInputsHash,
+  filesUnder,
+  reuseProblem,
+  takeForward,
+  typesInputsHash,
+  readPhaseCache,
+  writeStamps,
+} from '../../src/build/phase-cache';
 import { readDependencyBuild, sealPackBuild, PACK_LAYOUT } from '@apackdev/host/packs';
 import { createPackCompilerInputView } from '@apackdev/host/build/compiler-inputs';
 import { writePackBuildInputs } from '@apackdev/host/build/pack-build-inputs';
@@ -18,27 +28,50 @@ const compilation = {
   hash: 'test-compiler',
   configuration: undefined,
   declarationConfiguration: undefined,
-  readTree() { throw new Error('No tree in hash-only fixture'); },
-  sourcePath(file: string) { return file; },
-  diagnostic(message: string) { return message; },
-  isInput() { return true; },
+  readTree() {
+    throw new Error('No tree in hash-only fixture');
+  },
+  sourcePath(file: string) {
+    return file;
+  },
+  diagnostic(message: string) {
+    return message;
+  },
+  isInput() {
+    return true;
+  },
   prepareNative() {},
-  requireParent() { throw new Error('No module loading in hash-only fixture'); },
-  nativeModule() { throw new Error('No native module loading in hash-only fixture'); },
+  requireParent() {
+    throw new Error('No module loading in hash-only fixture');
+  },
+  nativeModule() {
+    throw new Error('No native module loading in hash-only fixture');
+  },
   retainInputs() {},
-  async finish(): Promise<never> { throw new Error('No completion in hash-only fixture'); },
+  async finish(): Promise<never> {
+    throw new Error('No completion in hash-only fixture');
+  },
   prepareNativeSource() {},
-  readMetadata(): never { throw new Error('Unexpected metadata read'); },
-  openDirectory(): never { throw new Error('Unexpected directory open'); },
-  readDirectory(): never { throw new Error('Unexpected directory read'); },
-  readDataPath(): never { throw new Error('Unexpected data read'); },
+  readMetadata(): never {
+    throw new Error('Unexpected metadata read');
+  },
+  openDirectory(): never {
+    throw new Error('Unexpected directory open');
+  },
+  readDirectory(): never {
+    throw new Error('Unexpected directory read');
+  },
+  readDataPath(): never {
+    throw new Error('Unexpected data read');
+  },
   dispose() {},
   [Symbol.dispose]() {},
-  readFile() { return undefined; },
+  readFile() {
+    return undefined;
+  },
   captureGenerated() {},
   assertCurrent() {},
 };
-
 
 const dirs: string[] = [];
 
@@ -54,8 +87,15 @@ function tmp(files: Record<string, string> = {}): string {
 
 function dependency(version: string) {
   const manifest = { id: 'dep', name: 'Dep', version };
-  const dir = tmp({ [PACK_LAYOUT.snapshot]: JSON.stringify({ manifest, declarationRevision: _declarationRevision(manifest),
-    types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }) });
+  const dir = tmp({
+    [PACK_LAYOUT.snapshot]: JSON.stringify({
+      manifest,
+      declarationRevision: _declarationRevision(manifest),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  });
   return new Map([['dep', readDependencyBuild(dir)]]);
 }
 
@@ -66,7 +106,9 @@ afterEach(() => {
 
 it('invalidates every cached phase when captured compiler inputs change', () => {
   const root = tmp({ 'apack.json': '{"id":"p"}' });
-  const phases = [scope => typesInputsHash(root, new Map(), scope), scope => dslInputsHash(root, '', new Map(), scope)] satisfies Array<(scope: typeof compilation) => string>;
+  const phases = [(scope) => typesInputsHash(root, new Map(), scope), (scope) => dslInputsHash(root, '', new Map(), scope)] satisfies Array<
+    (scope: typeof compilation) => string
+  >;
   for (const hash of phases) expect(hash({ ...compilation, hash: 'after' })).not.toBe(hash(compilation));
 });
 
@@ -97,7 +139,8 @@ describe('reuseProblem', () => {
 describe('takeForward', () => {
   it('checks reused bytes against their verified receipt and retains their final output expectation', () => {
     const file = 'types/facade.d.ts';
-    const dist = tmp({ [file]: 'FIRST' }), staged = tmp();
+    const dist = tmp({ [file]: 'FIRST' }),
+      staged = tmp();
     const hashes = { [file]: createHash('sha256').update('FIRST').digest('hex') };
     const outputs = createBuildOutputs(staged);
     fs.writeFileSync(path.join(dist, file), 'OTHER');
@@ -116,7 +159,14 @@ describe('takeForward', () => {
     const staged = tmp();
 
     const files = ['runtime/fe.js', 'runtime/chunks/a.js'];
-    const hashes = Object.fromEntries(files.map(file => [file, createHash('sha256').update(fs.readFileSync(path.join(dist, file))).digest('hex')]));
+    const hashes = Object.fromEntries(
+      files.map((file) => [
+        file,
+        createHash('sha256')
+          .update(fs.readFileSync(path.join(dist, file)))
+          .digest('hex'),
+      ]),
+    );
     takeForward(dist, staged, files, { hashes });
 
     expect(filesUnder(staged)).toEqual(['runtime/chunks/a.js', 'runtime/fe.js']);
@@ -132,8 +182,6 @@ describe('cached input scopes', () => {
     expect(dslInputsHash(root, '', new Map(), compilation)).toBe(dslInputsHash(root, '', new Map(), compilation));
   });
 
-
-
   it('moves when a source changes', () => {
     const root = pack();
     const before = dslInputsHash(root, '', new Map(), compilation);
@@ -141,14 +189,17 @@ describe('cached input scopes', () => {
     expect(dslInputsHash(root, '', new Map(), compilation)).not.toBe(before);
   });
 
-  it.each(['assets/icon.svg', 'components/entry.vue', 'vite.config.mts', 'package-lock.json'])('invalidates for authored input %s outside the old source scope', file => {
-    const root = pack();
-    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-    fs.writeFileSync(path.join(root, file), 'before');
-    const before = dslInputsHash(root, '', new Map(), compilation);
-    fs.writeFileSync(path.join(root, file), 'after');
-    expect(dslInputsHash(root, '', new Map(), compilation)).not.toBe(before);
-  });
+  it.each(['assets/icon.svg', 'components/entry.vue', 'vite.config.mts', 'package-lock.json'])(
+    'invalidates for authored input %s outside the old source scope',
+    (file) => {
+      const root = pack();
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), 'before');
+      const before = dslInputsHash(root, '', new Map(), compilation);
+      fs.writeFileSync(path.join(root, file), 'after');
+      expect(dslInputsHash(root, '', new Map(), compilation)).not.toBe(before);
+    },
+  );
 
   it('ignores unrelated build output while including generated bundle entries', () => {
     const root = pack();
@@ -162,8 +213,6 @@ describe('cached input scopes', () => {
     fs.writeFileSync(path.join(root, 'src/__generated__/pack-entry-fe.ts'), 'new entry');
     expect(dslInputsHash(root, '', new Map(), compilation)).not.toBe(before);
   });
-
-
 
   it('moves when a package it compiles against changes, which is outside the pack', () => {
     const root = pack();
@@ -192,8 +241,7 @@ describe('phase identities and dependencies', () => {
 
   it("the facade hash moves when a dependency's snapshot does, which is what it compiles against", () => {
     const root = pack();
-    expect(typesInputsHash(root, dependency('1.0.0'), compilation))
-      .not.toBe(typesInputsHash(root, dependency('1.0.1'), compilation));
+    expect(typesInputsHash(root, dependency('1.0.0'), compilation)).not.toBe(typesInputsHash(root, dependency('1.0.1'), compilation));
   });
 
   it('the DSL hash moves when the manifest changes, since its entries are what it reads', () => {
@@ -205,12 +253,23 @@ describe('phase identities and dependencies', () => {
 
   it("a whole build's hash moves with each thing it is made of", () => {
     const root = pack();
-    const hash = (options: string[] = [], recordsReads = true, dependencies = new Map<string, never>() as Parameters<typeof buildInputsHash>[3], tools = compilation) =>
-      buildInputsHash(root, options, recordsReads, dependencies, tools);
+    const hash = (
+      options: string[] = [],
+      recordsReads = true,
+      dependencies = new Map<string, never>() as Parameters<typeof buildInputsHash>[3],
+      tools = compilation,
+    ) => buildInputsHash(root, options, recordsReads, dependencies, tools);
     const before = hash();
     expect(hash()).toBe(before);
-    const others = [hash(['--release']), hash(['--skip-fe']), hash([], false), hash([], true, dependency('1.0.0')), hash([], true, dependency('1.0.1')),
-      hash([], true, undefined, { ...compilation, hash: 'another-compiler' }), typesInputsHash(root, new Map(), compilation)];
+    const others = [
+      hash(['--release']),
+      hash(['--skip-fe']),
+      hash([], false),
+      hash([], true, dependency('1.0.0')),
+      hash([], true, dependency('1.0.1')),
+      hash([], true, undefined, { ...compilation, hash: 'another-compiler' }),
+      typesInputsHash(root, new Map(), compilation),
+    ];
     fs.mkdirSync(path.join(root, 'src/__generated__'), { recursive: true });
     fs.writeFileSync(path.join(root, 'src/__generated__/pack-entry.ts'), 'new entry');
     others.push(hash());
@@ -236,9 +295,17 @@ it('refuses phase reuse when a previously consumed external input changes withou
   fs.mkdirSync(path.join(dist, 'types'), { recursive: true });
   fs.writeFileSync(path.join(dist, 'types/facade.d.ts'), 'export {};');
   writeStamps(dist, stamps);
-  writePackBuildInputs(dist, { compiler: 'a'.repeat(64), execution: 'b'.repeat(64), options: [],
-    packages: { hash: readPackageInputs([{ id: 'pack', directory: root }], { dependencyContents: 'resolution' }).hash,
-      owners: [{ id: 'pack', directory: '' }], discovered: [] }, observations });
+  writePackBuildInputs(dist, {
+    compiler: 'a'.repeat(64),
+    execution: 'b'.repeat(64),
+    options: [],
+    packages: {
+      hash: readPackageInputs([{ id: 'pack', directory: root }], { dependencyContents: 'resolution' }).hash,
+      owners: [{ id: 'pack', directory: '' }],
+      discovered: [],
+    },
+    observations,
+  });
   sealPackBuild(dist, { id: 'cache-inputs', name: 'Cache inputs', version: '1.0.0' });
   expect(readPhaseCache(root).stamps).toEqual(stamps);
   fs.writeFileSync(file, 'OTHER');

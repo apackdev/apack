@@ -1,15 +1,17 @@
 <template>
-  <div class="flex items-center justify-between px-4 py-2.5 border-b border-neutral-700 dark:border-gray-700 bg-neutral-800 dark:bg-gray-800">
+  <div
+    class="flex items-center justify-between px-4 py-2.5 border-b border-neutral-700 dark:border-gray-700 bg-neutral-800 dark:bg-gray-800"
+  >
     <div class="flex items-center gap-3">
       <!-- Layout Selector -->
-      <LayoutSelector 
-        :model-value="currentLayout" 
+      <LayoutSelector
+        :model-value="currentLayout"
         :layouts="layouts"
         :disabled="!hasData"
         @update:model-value="$emit('update:currentLayout', $event)"
         @change="$emit('layout-change', $event)"
       />
-      
+
       <!-- Graph Stats -->
       <div class="flex items-center gap-3 px-3 py-1.5 bg-neutral-800 dark:bg-gray-700 rounded-md">
         <div class="flex items-center gap-1.5 text-xs">
@@ -25,7 +27,7 @@
         </div>
       </div>
     </div>
-    
+
     <!-- Action Buttons -->
     <div class="flex items-center gap-2">
       <!-- View Controls Group -->
@@ -40,13 +42,11 @@
           >
             <ZoomOut class="w-4 h-4" />
           </button>
-          
+
           <div class="px-2 min-w-[3.5rem] text-center">
-            <span class="text-xs font-medium text-neutral-400 dark:text-gray-400 select-none">
-              {{ Math.round(zoomLevel * 100) }}%
-            </span>
+            <span class="text-xs font-medium text-neutral-400 dark:text-gray-400 select-none"> {{ Math.round(zoomLevel * 100) }}% </span>
           </div>
-          
+
           <button
             @click="$emit('zoom-in')"
             :disabled="!canZoomIn"
@@ -56,9 +56,9 @@
             <ZoomIn class="w-4 h-4" />
           </button>
         </div>
-        
+
         <div class="w-px h-5 bg-neutral-700 dark:bg-gray-700 mx-0.5" />
-        
+
         <!-- Fit to View -->
         <button
           @click="$emit('fit-view')"
@@ -68,7 +68,7 @@
         >
           <Maximize2 class="w-4 h-4" />
         </button>
-        
+
         <!-- Fullscreen -->
         <button
           @click="$emit('toggle-fullscreen')"
@@ -85,13 +85,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { 
-  ZoomIn, 
-  ZoomOut, 
-  Maximize2, 
-  Maximize,
-  Minimize2
-} from 'lucide-vue-next';
+import { ZoomIn, ZoomOut, Maximize2, Maximize, Minimize2 } from 'lucide-vue-next';
 import LayoutSelector from './LayoutSelector.vue';
 import type { Layout } from './LayoutSelector.vue';
 
@@ -120,4 +114,4 @@ defineEmits<{
 // Computed properties for button states
 const canZoomIn = computed(() => props.hasGraphInstance && props.zoomLevel < 3);
 const canZoomOut = computed(() => props.hasGraphInstance && props.zoomLevel > 0.3);
-</script> 
+</script>

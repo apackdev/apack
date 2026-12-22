@@ -42,27 +42,27 @@
 </template>
 
 <script setup lang="ts">
-import { FolderOpen } from 'lucide-vue-next'
-import { useState } from '#generated/state-fe.ts'
-import { useProjectActions } from './explorer/composables/useProjectActions.ts'
+import { FolderOpen } from 'lucide-vue-next';
+import { useState } from '#generated/state-fe.ts';
+import { useProjectActions } from './explorer/composables/useProjectActions.ts';
 
-const { child } = useState('code')
-const { send: sendExplorer } = useState(() => child('explorer'))
+const { child } = useState('code');
+const { send: sendExplorer } = useState(() => child('explorer'));
 
-const { allProjects } = useProjectActions()
+const { allProjects } = useProjectActions();
 
 const handleDirectorySelect = async () => {
   try {
-    const directoryPath = await window.electronAPI?.fileUtils.selectDirectory()
+    const directoryPath = await window.electronAPI?.fileUtils.selectDirectory();
     if (directoryPath) {
-      sendExplorer({ type: 'explorer.SET_BASE_DIRECTORY', path: directoryPath })
+      sendExplorer({ type: 'explorer.SET_BASE_DIRECTORY', path: directoryPath });
     }
   } catch (error) {
-    console.error('Error selecting directory:', error)
+    console.error('Error selecting directory:', error);
   }
-}
+};
 
 const handleProjectOpen = (path: string) => {
-  sendExplorer({ type: 'explorer.SET_BASE_DIRECTORY', path })
-}
+  sendExplorer({ type: 'explorer.SET_BASE_DIRECTORY', path });
+};
 </script>

@@ -3,7 +3,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { startMachine } from './_support/asks.ts';
 
 // The pool renders a terminal with the emulator, which reaches `self` as it loads; nothing here draws anything
-vi.mock('#features/code/fe/utils/terminal-pool.ts', () => ({ terminalPool: { dispose: vi.fn(), syncProcesses: vi.fn(), describe: vi.fn() } }));
+vi.mock('#features/code/fe/utils/terminal-pool.ts', () => ({
+  terminalPool: { dispose: vi.fn(), syncProcesses: vi.fn(), describe: vi.fn() },
+}));
 vi.mock('#features/code/fe/utils/terminal-events.ts', () => ({
   terminalEventBus: { emit: vi.fn(), clearOutput: vi.fn(), prunePersistedOutputs: vi.fn() },
 }));
@@ -37,7 +39,10 @@ it('asks for the list again on the news, and opens nothing', async () => {
   const other = startTerminal();
 
   other.send({ type: 'terminal.CREATED', data: { terminalId: 't-1' } });
-  expect(other.made.map(({ event }) => event), 'the news names the terminal; the list is an answer').toEqual([{ type: 'terminal.REFRESH_LIST' }]);
+  expect(
+    other.made.map(({ event }) => event),
+    'the news names the terminal; the list is an answer',
+  ).toEqual([{ type: 'terminal.REFRESH_LIST' }]);
   await other.latestAsk('terminal.REFRESH_LIST').answer([aTerminal('t-0'), aTerminal('t-1')]);
 
   expect(terminals(other)).toEqual(['t-0', 't-1']);

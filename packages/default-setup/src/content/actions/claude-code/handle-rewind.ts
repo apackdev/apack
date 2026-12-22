@@ -58,7 +58,7 @@ function classifyRewindFailure(raw: string | undefined): { text: string; isHealt
   }
   if (/did not restore any files|session not found at the spawn cwd/.test(detail)) {
     return {
-      text: '⚠️ Rewind ran but the Claude CLI couldn\'t find the session\'s file-history on disk. The session was likely recorded in a different cwd (e.g. a worktree) than we\'re invoking rewind from. Check the server logs.',
+      text: "⚠️ Rewind ran but the Claude CLI couldn't find the session's file-history on disk. The session was likely recorded in a different cwd (e.g. a worktree) than we're invoking rewind from. Check the server logs.",
       isHealthIssue: false,
     };
   }
@@ -68,10 +68,7 @@ function classifyRewindFailure(raw: string | undefined): { text: string; isHealt
   };
 }
 
-export async function action(
-  params: Record<string, unknown>,
-  services: Services,
-) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId, messageId } = params as {
     threadId: string;
     messageId: string;
@@ -153,7 +150,8 @@ export async function action(
       filesRestored = true;
       log.debug('files restored successfully', { stdout: result.stdout.trim() });
     } else if (result.exitCode === 0) {
-      failureDetail = 'Claude CLI exited cleanly but did not restore any files — session not found at the spawn cwd, or no file-history snapshots were recorded for this turn.';
+      failureDetail =
+        'Claude CLI exited cleanly but did not restore any files — session not found at the spawn cwd, or no file-history snapshots were recorded for this turn.';
       log.warn('rewind silent no-op', {
         threadId,
         sessionId,
@@ -179,10 +177,10 @@ export async function action(
       // "not enabled" error. Seeing it means Claude renamed the flag or
       // the installed version predates SDK file checkpointing — worth
       // surfacing in server logs at error level.
-      log.error(
-        'Claude CLI does not recognize CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING — possible rename in installed Claude version',
-        { threadId, stderr: failureDetail },
-      );
+      log.error('Claude CLI does not recognize CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING — possible rename in installed Claude version', {
+        threadId,
+        stderr: failureDetail,
+      });
     }
     services.chat.sendBlockMessage({
       threadId: threadId as EntityId,

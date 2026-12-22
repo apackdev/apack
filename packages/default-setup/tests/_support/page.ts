@@ -12,7 +12,9 @@ const apps: App[] = [];
 export async function mount(component: Component, props: Record<string, unknown> = {}, install?: (app: App) => void): Promise<void> {
   const isRoot = apps.length === 0;
   const app = createApp({
-    setup: () => { if (isRoot) useGestureKeys(); },
+    setup: () => {
+      if (isRoot) useGestureKeys();
+    },
     render: () => h(component, { ...props }),
   });
   apps.push(app);

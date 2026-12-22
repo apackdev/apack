@@ -27,37 +27,94 @@ import { repoFiles } from './_support/repo-files.ts';
 /** The concept's retired spellings, by group. A group's pattern is built from its own names. */
 const RETIRED = {
   'concept-type': [
-    'PluginDefinition', 'PluginDeclaration', 'PluginScope', 'PluginPane', 'PluginRouter',
-    'PluginInbox', 'PluginInboxOf', 'PublicPluginInboxOf', 'PluginStateOf', 'PluginEvent', 'PluginEvents',
-    'PluginHotkeyDefinition', 'PackPluginEntry', 'PackPluginEvents', 'PackPluginState', 'PackFeaturePlugin',
-    'HostPluginEvents', 'OwnPluginEvents', 'QualifiedPluginEvents', 'TypedSendToPlugin',
-    'PluginFrontendBinding', 'PluginCatalogEntry', 'ShellPluginCatalog', 'SendablePluginEvents',
-    'PluginName', 'OwnPluginName', 'DependencyPluginName',
+    'PluginDefinition',
+    'PluginDeclaration',
+    'PluginScope',
+    'PluginPane',
+    'PluginRouter',
+    'PluginInbox',
+    'PluginInboxOf',
+    'PublicPluginInboxOf',
+    'PluginStateOf',
+    'PluginEvent',
+    'PluginEvents',
+    'PluginHotkeyDefinition',
+    'PackPluginEntry',
+    'PackPluginEvents',
+    'PackPluginState',
+    'PackFeaturePlugin',
+    'HostPluginEvents',
+    'OwnPluginEvents',
+    'QualifiedPluginEvents',
+    'TypedSendToPlugin',
+    'PluginFrontendBinding',
+    'PluginCatalogEntry',
+    'ShellPluginCatalog',
+    'SendablePluginEvents',
+    'PluginName',
+    'OwnPluginName',
+    'DependencyPluginName',
     // A list is completed by enumerating every occurrence, not by sampling greps. These four share no
     // prefix with the names above them, so nothing but reading the whole population puts them here —
     // and one of that kind, `setPluginVisible`, is published API, where a miss ships.
-    'SettingsPluginEvents', 'ApplicationPluginEvents', 'DependencyPluginState', 'SendToPlugin',
+    'SettingsPluginEvents',
+    'ApplicationPluginEvents',
+    'DependencyPluginState',
+    'SendToPlugin',
   ],
   'concept-call': [
-    'usePlugin', 'pluginIsRunning', 'usePluginState', 'readPluginState', 'writePluginState',
-    'useUntypedPluginState', 'readUntypedPluginState', 'openPlugin', 'untypedOpenPlugin',
-    'sendToPlugin', 'broadcastToPlugin', 'untypedBroadcastToPlugin', '_sendToLocalPlugin',
-    'sendToPluginActor', 'notifyPluginActor', 'getRegisteredPlugins', 'getPluginEventValidationMap',
-    '_pluginTargets', 'setPluginVisible', 'setPluginVisibility', 'updatePluginVisibility',
+    'usePlugin',
+    'pluginIsRunning',
+    'usePluginState',
+    'readPluginState',
+    'writePluginState',
+    'useUntypedPluginState',
+    'readUntypedPluginState',
+    'openPlugin',
+    'untypedOpenPlugin',
+    'sendToPlugin',
+    'broadcastToPlugin',
+    'untypedBroadcastToPlugin',
+    '_sendToLocalPlugin',
+    'sendToPluginActor',
+    'notifyPluginActor',
+    'getRegisteredPlugins',
+    'getPluginEventValidationMap',
+    '_pluginTargets',
+    'setPluginVisible',
+    'setPluginVisibility',
+    'updatePluginVisibility',
     'togglePluginVisibility',
   ],
-  'concept-field': [
-    'pluginId', 'pluginIds', 'pluginVisibility', 'lastActivePlugin', 'activePlugin',
-    'pluginBindings', 'pluginDefaults',
-  ],
+  'concept-field': ['pluginId', 'pluginIds', 'pluginVisibility', 'lastActivePlugin', 'activePlugin', 'pluginBindings', 'pluginDefaults'],
   'concept-event': [
-    'OPEN_PLUGIN', 'SEND_TO_PLUGIN', 'SELECT_PLUGIN', 'SELECT_PLUGIN_BY_SHELL', 'SET_PLUGIN_VISIBILITY',
-    'PLUGIN_VISIBILITY_UPDATED', 'PLUGIN_ACTIVATED', 'PLUGIN_DEACTIVATED', 'PLUGIN_PICKED',
-    'PLUGIN_DECLARATIONS_CHANGED', 'PACK_PLUGINS_UNLOADED', 'REQUEST_PLUGIN_DATA', 'RECEIVE_PLUGIN_DATA',
-    'DELIVER_PLUGIN_EVENTS', 'SET_LAST_ACTIVE_PLUGIN', 'TRAIL_NEW_PLUGIN', 'SWITCH_PLUGIN_UP',
-    'SWITCH_PLUGIN_DOWN', 'OPEN_PLUGIN_FROM_APP', 'APP_OPEN_PLUGIN_HELP', 'APP_POPOUT_PLUGIN',
-    'PLUGIN_EVENT_TYPES', 'HOST_PLUGIN_EVENT_TYPES', 'APPLICATION_PLUGIN_EVENT_TYPES',
-    'PACKS_PLUGIN_EVENT_TYPES', 'SETTINGS_PLUGIN_EVENT_TYPES', '__PLUGIN_ID__',
+    'OPEN_PLUGIN',
+    'SEND_TO_PLUGIN',
+    'SELECT_PLUGIN',
+    'SELECT_PLUGIN_BY_SHELL',
+    'SET_PLUGIN_VISIBILITY',
+    'PLUGIN_VISIBILITY_UPDATED',
+    'PLUGIN_ACTIVATED',
+    'PLUGIN_DEACTIVATED',
+    'PLUGIN_PICKED',
+    'PLUGIN_DECLARATIONS_CHANGED',
+    'PACK_PLUGINS_UNLOADED',
+    'REQUEST_PLUGIN_DATA',
+    'RECEIVE_PLUGIN_DATA',
+    'DELIVER_PLUGIN_EVENTS',
+    'SET_LAST_ACTIVE_PLUGIN',
+    'TRAIL_NEW_PLUGIN',
+    'SWITCH_PLUGIN_UP',
+    'SWITCH_PLUGIN_DOWN',
+    'OPEN_PLUGIN_FROM_APP',
+    'APP_OPEN_PLUGIN_HELP',
+    'APP_POPOUT_PLUGIN',
+    'PLUGIN_EVENT_TYPES',
+    'HOST_PLUGIN_EVENT_TYPES',
+    'APPLICATION_PLUGIN_EVENT_TYPES',
+    'PACKS_PLUGIN_EVENT_TYPES',
+    'SETTINGS_PLUGIN_EVENT_TYPES',
+    '__PLUGIN_ID__',
   ],
   /**
    * The editor contribution, which tiptap has no name for because it has no such concept: an entry
@@ -67,8 +124,16 @@ const RETIRED = {
    * list, `TiptapPlugin` sitting inside four of its neighbours.
    */
   'text-editor-concept': [
-    'TiptapPluginDeclaration', 'TiptapPluginBinding', 'TiptapPluginSchema', 'tiptapPluginRegistry',
-    'tiptapPlugins', 'TiptapPlugin', 'editorPlugins', 'editorPlugin', 'tiptap-plugins', 'pluginPopups',
+    'TiptapPluginDeclaration',
+    'TiptapPluginBinding',
+    'TiptapPluginSchema',
+    'tiptapPluginRegistry',
+    'tiptapPlugins',
+    'TiptapPlugin',
+    'editorPlugins',
+    'editorPlugin',
+    'tiptap-plugins',
+    'pluginPopups',
   ],
 } as const;
 
@@ -130,19 +195,38 @@ const DECLARES_PLUGIN = /^\s*(?:export\s+)?(?:declare\s+)?(?:interface|type|clas
 const KEPT = [
   // ProseMirror's own API, constructed in a `tiptap/extensions/` file. This is the whole of what the
   // editor vocabulary keeps: an identifier says what it holds, and the type says whose class it is.
-  'PluginKey', 'new PluginKey<SearchState>(\'search\')', 'new Plugin<SearchState>({ key: searchKey })',
-  'addProseMirrorPlugins', 'editor.registerPlugin(plugin())', 'Plugin<SearchState>',
-  'VitePlugin', 'esbuild.Plugin', "import('esbuild').Plugin", 'plugins: [vue()]', 'plugins.push(x)',
-  'packExternalsPlugin', 'hostSharedModulesPlugin', 'postcssPlugins', 'pluginVue', 'pluginOxlint',
-  "'@vitejs/plugin-vue'", "'eslint-plugin-vue'", "'rollup-plugin-dts'", "name: 'collect-bare-imports'",
+  'PluginKey',
+  "new PluginKey<SearchState>('search')",
+  'new Plugin<SearchState>({ key: searchKey })',
+  'addProseMirrorPlugins',
+  'editor.registerPlugin(plugin())',
+  'Plugin<SearchState>',
+  'VitePlugin',
+  'esbuild.Plugin',
+  "import('esbuild').Plugin",
+  'plugins: [vue()]',
+  'plugins.push(x)',
+  'packExternalsPlugin',
+  'hostSharedModulesPlugin',
+  'postcssPlugins',
+  'pluginVue',
+  'pluginOxlint',
+  "'@vitejs/plugin-vue'",
+  "'eslint-plugin-vue'",
+  "'rollup-plugin-dts'",
+  "name: 'collect-bare-imports'",
   // `claude plugin` — the CLI's own plugin system, which the code feature wraps, and the most dangerous
   // of the four: its names reach a **subprocess argv**, where a rename typechecks and then calls a
   // subcommand that does not exist. A pass over this repo did exactly that, turning
   // `run(['plugin', 'install', …])` into `run(['surface', 'install', …])` — nothing in the compiler or
   // any spec could see it, because the string is only ever handed to another program.
-  'PluginInfo', 'pluginDir', "'--plugin-dir'",
-  "['plugin', 'list', '--json']", "run(['plugin', 'install', plugin, ...scopeArg(opts.scope)], opts)",
-  "['plugin', 'marketplace', 'add', source, ...scopeArg(opts.scope)]", 'claude plugin',
+  'PluginInfo',
+  'pluginDir',
+  "'--plugin-dir'",
+  "['plugin', 'list', '--json']",
+  "run(['plugin', 'install', plugin, ...scopeArg(opts.scope)], opts)",
+  "['plugin', 'marketplace', 'add', source, ...scopeArg(opts.scope)]",
+  'claude plugin',
 ] as const;
 
 /**
@@ -162,11 +246,16 @@ const ALLOWED: Record<string, { groups: readonly Group[]; why: string }> = {
  * manifest (`goal-manifest-redesign.example.json`), which is a document's illustration rather than a
  * module anything imports — and renaming a key inside it would falsify the design it records.
  */
-const trackedCodeFiles = (): string[] => repoFiles().filter((file) =>
-  /\.(ts|tsx|js|mjs|cjs|vue|json|sh)$/.test(file)
-  && !file.startsWith('docs/archive/')
-  && !file.includes('node_modules/') && !file.includes('/dist/') && !file.includes('__generated__/')
-  && !file.includes('/__golden__/'));
+const trackedCodeFiles = (): string[] =>
+  repoFiles().filter(
+    (file) =>
+      /\.(ts|tsx|js|mjs|cjs|vue|json|sh)$/.test(file)
+      && !file.startsWith('docs/archive/')
+      && !file.includes('node_modules/')
+      && !file.includes('/dist/')
+      && !file.includes('__generated__/')
+      && !file.includes('/__golden__/'),
+  );
 
 /**
  * The guides, held to the same identifier lists.
@@ -187,9 +276,15 @@ const trackedCodeFiles = (): string[] => repoFiles().filter((file) =>
  *
  * `CHANGELOG.md` is released history, and `etc/` is generated from source that this already reads.
  */
-const trackedGuides = (): string[] => repoFiles().filter((file) =>
-  file.endsWith('.md') && !file.startsWith('docs/archive/') && file !== 'CHANGELOG.md'
-  && !file.includes('/etc/') && !file.includes('node_modules/'));
+const trackedGuides = (): string[] =>
+  repoFiles().filter(
+    (file) =>
+      file.endsWith('.md')
+      && !file.startsWith('docs/archive/')
+      && file !== 'CHANGELOG.md'
+      && !file.includes('/etc/')
+      && !file.includes('node_modules/'),
+  );
 
 /** Which groups a file actually holds, for the staleness case. */
 function fires(file: string): Group[] {
@@ -214,9 +309,9 @@ describe('the patterns themselves', () => {
 
   it('leaves every spelling that keeps the word alone', () => {
     const groups = Object.keys(RETIRED) as Group[];
-    const caught = population('kept spellings', KEPT).flatMap((sample) => groups
-      .filter((group) => patternFor(group).test(sample))
-      .map((group) => `${group} matches ${sample}`));
+    const caught = population('kept spellings', KEPT).flatMap((sample) =>
+      groups.filter((group) => patternFor(group).test(sample)).map((group) => `${group} matches ${sample}`),
+    );
     expect(caught, "narrow the pattern; these are ProseMirror's, a bundler's, or another program's names").toEqual([]);
   });
 
@@ -262,12 +357,14 @@ describe('the surface vocabulary', () => {
     const violations: string[] = [];
     for (const file of population('tracked guides', trackedGuides(), { atLeast: 30 })) {
       const excused = ALLOWED[file]?.groups ?? [];
-      fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8').split('\n').forEach((line, i) => {
-        for (const group of Object.keys(RETIRED) as Group[]) {
-          if (excused.includes(group) || PARKED.has(group)) continue;
-          if (patternFor(group).test(line)) violations.push(`${file}:${i + 1} ${line.trim()}  ← ${group}`);
-        }
-      });
+      fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8')
+        .split('\n')
+        .forEach((line, i) => {
+          for (const group of Object.keys(RETIRED) as Group[]) {
+            if (excused.includes(group) || PARKED.has(group)) continue;
+            if (patternFor(group).test(line)) violations.push(`${file}:${i + 1} ${line.trim()}  ← ${group}`);
+          }
+        });
     }
     expect(violations, 'a surface is not a plugin; see docs/archive/goals/goal-plugins-to-surfaces.md').toEqual([]);
   });
@@ -280,13 +377,14 @@ describe('the surface vocabulary', () => {
    * The edit that makes it fire is finishing the rename, which is the edit it is for.
    */
   it('parks nothing that has stopped needing it', () => {
-    const obsolete = [...PARKED].filter((group) => !trackedCodeFiles().some((file) => {
-      const excused = ALLOWED[file]?.groups ?? [];
-      return !excused.includes(group)
-        && patternFor(group).test(fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8'));
-    }));
-    expect(obsolete, 'the rename is done — take these out of PARKED and let the scan hold the tree')
-      .toEqual([]);
+    const obsolete = [...PARKED].filter(
+      (group) =>
+        !trackedCodeFiles().some((file) => {
+          const excused = ALLOWED[file]?.groups ?? [];
+          return !excused.includes(group) && patternFor(group).test(fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8'));
+        }),
+    );
+    expect(obsolete, 'the rename is done — take these out of PARKED and let the scan hold the tree').toEqual([]);
   });
 
   it('excuses nothing that has stopped needing it', () => {

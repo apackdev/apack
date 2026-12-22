@@ -37,10 +37,7 @@ describe('a ref two worktrees hold', () => {
    * would move the HEAD of whatever checkout is running the suite.
    */
   it('is found and named when two hold one', () => {
-    const shared = refsClaimedTwice([
-      at('/repo', 'refs/heads/master'),
-      at('/repo/worktrees/b', 'refs/heads/master'),
-    ]);
+    const shared = refsClaimedTwice([at('/repo', 'refs/heads/master'), at('/repo/worktrees/b', 'refs/heads/master')]);
 
     expect(shared).toEqual([{ ref: 'refs/heads/master', worktrees: ['/repo', '/repo/worktrees/b'] }]);
     const problem = sharedRefProblem(shared);

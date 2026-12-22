@@ -11,7 +11,7 @@
             'w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors mb-0.5',
             settings.data.generalNavItem === item.id
               ? 'bg-blue-500/20 text-blue-400'
-              : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800'
+              : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800',
           ]"
         >
           <component :is="item.icon" class="w-4 h-4" />
@@ -27,7 +27,7 @@
             'w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors mb-0.5',
             settings.data.generalNavItem === item.id
               ? 'bg-blue-500/20 text-blue-400'
-              : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800'
+              : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800',
           ]"
         >
           <component :is="item.icon" class="w-4 h-4" />
@@ -62,38 +62,38 @@
 </template>
 
 <script setup lang="ts">
-import { computed, type Component } from 'vue'
-import { User, Key, Settings, CheckCircle, Briefcase, FileJson } from 'lucide-vue-next'
-import PersonalInfo from '../components/GeneralSettings/PersonalInfo.vue'
-import Secrets from '../components/GeneralSettings/Secrets.vue'
-import App from '../components/GeneralSettings/App.vue'
-import Projects from '../components/GeneralSettings/Projects.vue'
-import SettingsJsonEditor from '../components/GeneralSettings/SettingsJsonEditor.vue'
-import { useAppSettings } from '@apackdev/sdk/fe'
-import { useSettingsSaveStatus } from '@/views/settings/save'
-import { useHostState } from '@apackdev/host/fe'
-import type { SettingUpdate } from '@apackdev/sdk/fe'
+import { computed, type Component } from 'vue';
+import { User, Key, Settings, CheckCircle, Briefcase, FileJson } from 'lucide-vue-next';
+import PersonalInfo from '../components/GeneralSettings/PersonalInfo.vue';
+import Secrets from '../components/GeneralSettings/Secrets.vue';
+import App from '../components/GeneralSettings/App.vue';
+import Projects from '../components/GeneralSettings/Projects.vue';
+import SettingsJsonEditor from '../components/GeneralSettings/SettingsJsonEditor.vue';
+import { useAppSettings } from '@apackdev/sdk/fe';
+import { useSettingsSaveStatus } from '@/views/settings/save';
+import { useHostState } from '@apackdev/host/fe';
+import type { SettingUpdate } from '@apackdev/sdk/fe';
 
-const { state: settings, send } = useHostState('settings')
-const appSettings = useAppSettings()
+const { state: settings, send } = useHostState('settings');
+const appSettings = useAppSettings();
 
 // Use the settings save status composable
-const { saveStatus, problems, updateSettings } = useSettingsSaveStatus()
+const { saveStatus, problems, updateSettings } = useSettingsSaveStatus();
 
 // Compute current settings based on selected nav item
 const currentSettings = computed(() => {
   // App forms share the public host contract.
-  const app = appSettings.value
-  if (!app) return null
+  const app = appSettings.value;
+  if (!app) return null;
 
   const settingsMap = {
     personal: app.personal,
     projects: app.projects,
-    application: { hotkeys: app.hotkeys }
-  }
+    application: { hotkeys: app.hotkeys },
+  };
 
-  return settingsMap[settings.value.data.generalNavItem as keyof typeof settingsMap]
-})
+  return settingsMap[settings.value.data.generalNavItem as keyof typeof settingsMap];
+});
 
 // Component mapping
 const componentMap: Record<string, Component> = {
@@ -102,22 +102,20 @@ const componentMap: Record<string, Component> = {
   projects: Projects,
   application: App,
   json: SettingsJsonEditor,
-}
+};
 
 const navItems = [
   { id: 'application', label: 'Application', icon: Settings },
   { id: 'secrets', label: 'Providers', icon: Key },
   { id: 'projects', label: 'Projects', icon: Briefcase },
   { id: 'personal', label: 'Personal', icon: User },
-]
+];
 
-const bottomNavItems = [
-  { id: 'json', label: 'JSON', icon: FileJson },
-]
+const bottomNavItems = [{ id: 'json', label: 'JSON', icon: FileJson }];
 
 const selectNavItem = (itemId: string) => {
-  send({ type: 'GENERAL_NAV.SELECT', item: itemId as 'personal' | 'secrets' | 'projects' | 'application' | 'json' })
-}
+  send({ type: 'GENERAL_NAV.SELECT', item: itemId as 'personal' | 'secrets' | 'projects' | 'application' | 'json' });
+};
 
 // Handle update events from child components
 const handleUpdateSetting = (event: SettingUpdate) => {
@@ -125,17 +123,19 @@ const handleUpdateSetting = (event: SettingUpdate) => {
   const labelMap = {
     personal: 'personal',
     projects: 'projects',
-    application: 'application'
-  } as const
+    application: 'application',
+  } as const;
 
-  const currentNavItem = settings.value.data.generalNavItem as keyof typeof labelMap
-  const backendLabel = labelMap[currentNavItem]
+  const currentNavItem = settings.value.data.generalNavItem as keyof typeof labelMap;
+  const backendLabel = labelMap[currentNavItem];
 
   // Defensive check to prevent undefined labels
   if (!backendLabel) {
-    console.error(`[GeneralTab] Invalid generalNavItem value: "${settings.value.data.generalNavItem}". Expected one of: ${Object.keys(labelMap).join(', ')}`)
-    console.error('[GeneralTab] Skipping settings update to prevent data corruption')
-    return Promise.resolve({ status: 'refused' as const, problems: ['This settings form is no longer selected.'] })
+    console.error(
+      `[GeneralTab] Invalid generalNavItem value: "${settings.value.data.generalNavItem}". Expected one of: ${Object.keys(labelMap).join(', ')}`,
+    );
+    console.error('[GeneralTab] Skipping settings update to prevent data corruption');
+    return Promise.resolve({ status: 'refused' as const, problems: ['This settings form is no longer selected.'] });
   }
 
   // Application displays the hotkeys form; personal and projects select their app fields.
@@ -143,7 +143,7 @@ const handleUpdateSetting = (event: SettingUpdate) => {
     target: { kind: 'app' },
     path: backendLabel === 'application' ? event.path : [backendLabel, ...event.path],
     value: event.value,
-    condition: event.condition
-  })
-}
+    condition: event.condition,
+  });
+};
 </script>

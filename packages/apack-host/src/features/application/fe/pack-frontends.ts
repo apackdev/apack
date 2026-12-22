@@ -5,9 +5,7 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { ShellClient } from '../../../fe/client.ts';
 import type { ShellPackFrontends } from '../../../fe/pack-frontends.ts';
 
-export type PackFrontendLoaderEvent =
-  | { type: 'START'; acceptedPackRuntimes: Record<string, string>; refresh: boolean }
-  | { type: 'STOP' };
+export type PackFrontendLoaderEvent = { type: 'START'; acceptedPackRuntimes: Record<string, string>; refresh: boolean } | { type: 'STOP' };
 
 export type PackFrontendLoaderReport =
   | { type: 'PACK_SURFACES_UNLOADED'; packId: string }

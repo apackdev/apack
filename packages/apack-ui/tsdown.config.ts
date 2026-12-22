@@ -7,8 +7,9 @@ import { readFileSync } from 'node:fs';
 import { computeEntries } from './scripts/exports.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8'));
-const external = [...Object.keys(pkg.dependencies), ...Object.keys(pkg.peerDependencies)]
-  .map((name) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}(/|$)`));
+const external = [...Object.keys(pkg.dependencies), ...Object.keys(pkg.peerDependencies)].map(
+  (name) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}(/|$)`),
+);
 
 export default defineConfig({
   entry: computeEntries(),

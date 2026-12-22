@@ -33,11 +33,9 @@ import { INTEGRATION_SUFFIX, hasSplit } from '../../../scripts/lib/spec-halves.t
 
 const IS_SPEC = /\.(spec|test)\.[cm]?[jt]sx?$/;
 
-const tracked = (): string[] =>
-  repoFiles();
+const tracked = (): string[] => repoFiles();
 
-const packageDirs = (): string[] =>
-  [...PACKAGE_DIRS];
+const packageDirs = (): string[] => [...PACKAGE_DIRS];
 
 /**
  * A package with source and deliberately no suite, and why. An entry here is a claim that nothing in its
@@ -49,16 +47,20 @@ const NO_SUITE: Record<string, string> = {};
 describe('a package with source has a suite', () => {
   const withSource = (): string[] => packageDirs().filter((dir) => fs.existsSync(path.join(REPO_ROOT, 'packages', dir, 'src')));
   const hasSuite = (dir: string): boolean => {
-    const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf-8')) as
-      { scripts?: Record<string, string> };
+    const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf-8')) as {
+      scripts?: Record<string, string>;
+    };
     return manifest.scripts?.test !== undefined;
   };
 
   it('leaves none of them without one', () => {
     const missing = withSource().filter((dir) => !hasSuite(dir) && !(dir in NO_SUITE));
-    expect(missing, 'give these a vitest config and a `test` script, or add them to NO_SUITE with a reason: '
-      + 'a package with no suite has nowhere to put its specs, so they end up in a neighbour where '
-      + 'npm run spec cannot find them from a change to what they cover').toEqual([]);
+    expect(
+      missing,
+      'give these a vitest config and a `test` script, or add them to NO_SUITE with a reason: '
+        + 'a package with no suite has nowhere to put its specs, so they end up in a neighbour where '
+        + 'npm run spec cannot find them from a change to what they cover',
+    ).toEqual([]);
   });
 
   // A list of exceptions is only honest while each one is still an exception
@@ -77,7 +79,7 @@ const SPANS_PACKAGES: Record<string, string> = {
   'packages/apack-cli/tests/build/fe-bundler-ui-theme.spec.ts':
     "its four tests are a chain across three packages: @apackdev/ui's preset defines the shades its components "
     + 'name, the renderer applies that preset instead of copying the colours, and a built build.bundleUi pack '
-    + 'ships CSS for them. Moving it to @apackdev/ui would put a dependency on the app\'s tree and a fixture '
+    + "ships CSS for them. Moving it to @apackdev/ui would put a dependency on the app's tree and a fixture "
     + "pack's build output into a leaf package's suite; splitting it would lose the chain",
 };
 
@@ -143,13 +145,14 @@ describe('a spec about the published packages lives in @app/internal-publish-che
     const elsewhere = specs()
       .filter((file) => !file.startsWith(HOME) && packs(file))
       .filter((file) => !(file in PACKS_AS_A_FIXTURE));
-    expect(elsewhere, `move these to ${HOME}, or record in PACKS_AS_A_FIXTURE why the packed consumer is `
-      + "this spec's fixture rather than its subject").toEqual([]);
+    expect(
+      elsewhere,
+      `move these to ${HOME}, or record in PACKS_AS_A_FIXTURE why the packed consumer is ` + "this spec's fixture rather than its subject",
+    ).toEqual([]);
   });
 
   it('lists no exception that has stopped applying', () => {
-    const stale = Object.keys(PACKS_AS_A_FIXTURE)
-      .filter((file) => !fs.existsSync(path.join(REPO_ROOT, file)) || !packs(file));
+    const stale = Object.keys(PACKS_AS_A_FIXTURE).filter((file) => !fs.existsSync(path.join(REPO_ROOT, file)) || !packs(file));
     expect(stale, 'these are gone or no longer pack a consumer; drop them from PACKS_AS_A_FIXTURE').toEqual([]);
   });
 });
@@ -168,7 +171,8 @@ describe('a spec about the published packages lives in @app/internal-publish-che
  * they drive — but "what it covers is another package's, and this package holds it on purpose".
  */
 const NOT_MIRRORED_YET: Record<string, string> = {
-  'apack-cli/harness': "@apackdev/testing's harness: the scaffolded setup, a dependency's cached runtime, and "
+  'apack-cli/harness':
+    "@apackdev/testing's harness: the scaffolded setup, a dependency's cached runtime, and "
     + 'isolatedDataDir. The CLI owns the commands that launch it (`apack pack test`, `init-tests`) and none of the '
     + 'harness itself, so a tests/commands/ name would say the wrong thing about all three',
 };
@@ -179,51 +183,61 @@ describe("a spec's directory names one under src/", () => {
   /** A directory mirrors `src/` when the same path is a directory there, or a module with an extension */
   const mirrorsSource = (srcRoot: string, rel: string): boolean => {
     const target = path.join(srcRoot, rel);
-    return (fs.existsSync(target) && fs.statSync(target).isDirectory())
-      || SPEC_EXT.some((ext) => fs.existsSync(target + ext));
+    return (fs.existsSync(target) && fs.statSync(target).isDirectory()) || SPEC_EXT.some((ext) => fs.existsSync(target + ext));
   };
 
   const holdsASpec = (dir: string): boolean => {
-    const walk = (at: string): boolean => fs.readdirSync(at, { withFileTypes: true }).some((entry) => {
-      if (entry.name === 'node_modules') return false;
-      const full = path.join(at, entry.name);
-      return entry.isDirectory() ? walk(full) : IS_SPEC.test(entry.name);
-    });
+    const walk = (at: string): boolean =>
+      fs.readdirSync(at, { withFileTypes: true }).some((entry) => {
+        if (entry.name === 'node_modules') return false;
+        const full = path.join(at, entry.name);
+        return entry.isDirectory() ? walk(full) : IS_SPEC.test(entry.name);
+      });
     return fs.existsSync(dir) && walk(dir);
   };
 
   /** Every `tests/` directory holding a spec, as `<package>/<path under tests>` */
-  const specDirs = (): string[] => packageDirs().flatMap((pkg) => {
-    const root = path.join(REPO_ROOT, 'packages', pkg, 'tests');
-    if (!fs.existsSync(root)) return [];
-    const walk = (at: string): string[] => fs.readdirSync(at, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && entry.name !== 'node_modules' && !entry.name.startsWith('_'))
-      .flatMap((entry) => {
-        const full = path.join(at, entry.name);
-        return [path.relative(root, full), ...walk(full)];
-      });
-    return walk(root).filter((rel) => holdsASpec(path.join(root, rel))).map((rel) => `${pkg}/${rel}`);
-  });
+  const specDirs = (): string[] =>
+    packageDirs().flatMap((pkg) => {
+      const root = path.join(REPO_ROOT, 'packages', pkg, 'tests');
+      if (!fs.existsSync(root)) return [];
+      const walk = (at: string): string[] =>
+        fs
+          .readdirSync(at, { withFileTypes: true })
+          .filter((entry) => entry.isDirectory() && entry.name !== 'node_modules' && !entry.name.startsWith('_'))
+          .flatMap((entry) => {
+            const full = path.join(at, entry.name);
+            return [path.relative(root, full), ...walk(full)];
+          });
+      return walk(root)
+        .filter((rel) => holdsASpec(path.join(root, rel)))
+        .map((rel) => `${pkg}/${rel}`);
+    });
 
-  const unmirrored = (): string[] => specDirs().filter((entry) => {
-    const [pkg, ...rest] = entry.split('/');
-    return !mirrorsSource(path.join(REPO_ROOT, 'packages', pkg!, 'src'), rest.join('/'));
-  });
+  const unmirrored = (): string[] =>
+    specDirs().filter((entry) => {
+      const [pkg, ...rest] = entry.split('/');
+      return !mirrorsSource(path.join(REPO_ROOT, 'packages', pkg!, 'src'), rest.join('/'));
+    });
 
   it('there are some, so this check is not vacuous', () => {
     expect(specDirs()).not.toEqual([]);
   });
 
   it('leaves none unaccounted for', () => {
-    expect(unmirrored().filter((entry) => !(entry in NOT_MIRRORED_YET)),
-      "a directory under tests/ names a directory under src/, or takes a _ prefix if it is support, or is "
-      + 'recorded in NOT_MIRRORED_YET while it waits to be moved').toEqual([]);
+    expect(
+      unmirrored().filter((entry) => !(entry in NOT_MIRRORED_YET)),
+      'a directory under tests/ names a directory under src/, or takes a _ prefix if it is support, or is '
+        + 'recorded in NOT_MIRRORED_YET while it waits to be moved',
+    ).toEqual([]);
   });
 
   it('records nothing that has been moved already', () => {
     const live = new Set(unmirrored());
-    expect(Object.keys(NOT_MIRRORED_YET).filter((entry) => !live.has(entry)),
-      'these mirror src/ now, or are gone; drop them from NOT_MIRRORED_YET').toEqual([]);
+    expect(
+      Object.keys(NOT_MIRRORED_YET).filter((entry) => !live.has(entry)),
+      'these mirror src/ now, or are gone; drop them from NOT_MIRRORED_YET',
+    ).toEqual([]);
   });
 });
 
@@ -237,8 +251,9 @@ describe('a spec does not reach into another package', () => {
    * exist (`../../code/fe/state`), so resolving separates them without an exception list.
    */
   const resolves = (target: string): boolean =>
-    ['', '.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs', '.vue', '/index.ts', '/index.js']
-      .some((suffix) => fs.existsSync(path.join(REPO_ROOT, target + suffix)));
+    ['', '.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs', '.vue', '/index.ts', '/index.js'].some((suffix) =>
+      fs.existsSync(path.join(REPO_ROOT, target + suffix)),
+    );
 
   /** Every relative import in a spec that resolves inside a different package under `packages/` */
   const reaches = (spec: string): string[] => {
@@ -260,14 +275,16 @@ describe('a spec does not reach into another package', () => {
     const offenders = specs()
       .filter((spec) => !(spec in SPANS_PACKAGES))
       .flatMap((spec) => reaches(spec).map((target) => `${spec} -> ${target}`));
-    expect(offenders, 'move the spec to the package whose source it reads, or import that package by name if '
-      + 'it publishes what the spec needs; a relative path into another package makes a rename there break a '
-      + 'suite here, and a failure point at the wrong package').toEqual([]);
+    expect(
+      offenders,
+      'move the spec to the package whose source it reads, or import that package by name if '
+        + 'it publishes what the spec needs; a relative path into another package makes a rename there break a '
+        + 'suite here, and a failure point at the wrong package',
+    ).toEqual([]);
   });
 
   it('lists no exception that has stopped applying', () => {
-    const stale = Object.keys(SPANS_PACKAGES)
-      .filter((spec) => !fs.existsSync(path.join(REPO_ROOT, spec)) || reaches(spec).length === 0);
+    const stale = Object.keys(SPANS_PACKAGES).filter((spec) => !fs.existsSync(path.join(REPO_ROOT, spec)) || reaches(spec).length === 0);
     expect(stale, 'these are gone or no longer reach another package; drop them from SPANS_PACKAGES').toEqual([]);
   });
 });
@@ -293,16 +310,18 @@ describe('an integration suffix names a half that exists', () => {
   const homeless = (files: readonly string[]): string[] =>
     files.filter((file) => file.endsWith(INTEGRATION_SUFFIX) && !hasSplit(path.join(REPO_ROOT, packageOf(file))));
 
-  const suffixed = (): string[] =>
-    tracked().filter((file) => file.startsWith('packages/') && file.endsWith(INTEGRATION_SUFFIX));
+  const suffixed = (): string[] => tracked().filter((file) => file.startsWith('packages/') && file.endsWith(INTEGRATION_SUFFIX));
 
   it('there are some, so this check is not vacuous', () => {
     expect(suffixed()).not.toEqual([]);
   });
 
   it('leaves none in a package with only one half', () => {
-    expect(homeless(suffixed()), 'rename these without the suffix: their package has no integration half, so '
-      + 'the name claims a placement that does not exist and no runner treats them differently').toEqual([]);
+    expect(
+      homeless(suffixed()),
+      'rename these without the suffix: their package has no integration half, so '
+        + 'the name claims a placement that does not exist and no runner treats them differently',
+    ).toEqual([]);
   });
 
   // The firing case. The tree is green, so the branch that reports is unreachable from it — and a rule whose
@@ -390,7 +409,7 @@ describe('a spec is collected by some config', () => {
     let depth = 0;
     for (; at < text.length; at++) {
       const ch = text[at]!;
-      if (ch === '\'' || ch === '"' || ch === '`') {
+      if (ch === "'" || ch === '"' || ch === '`') {
         const end = text.indexOf(ch, at + 1);
         if (end === -1) break;
         found.push(text.slice(at + 1, end));
@@ -409,9 +428,10 @@ describe('a spec is collected by some config', () => {
   const rootsOf = (file: string, key: 'include' | 'exclude'): string[] => {
     const own = fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8');
     const delegate = Object.entries(DELEGATES).find(([name]) => own.includes(name))?.[1];
-    const text = [own, ...[delegate]
-      .filter((other) => other !== undefined)
-      .map((other) => fs.readFileSync(path.join(REPO_ROOT, other), 'utf-8'))].join('\n');
+    const text = [
+      own,
+      ...[delegate].filter((other) => other !== undefined).map((other) => fs.readFileSync(path.join(REPO_ROOT, other), 'utf-8')),
+    ].join('\n');
     const found: string[] = [];
     for (const match of text.matchAll(new RegExp(`\\b${key}:\\s*\\[`, 'g'))) {
       for (const glob of globsFrom(text, match.index)) {
@@ -430,32 +450,41 @@ describe('a spec is collected by some config', () => {
   const under = (file: string, root: string): boolean => file === root || file.startsWith(`${root}/`);
 
   /** The rule, over whatever list it is given, so a case can hand it one that breaks */
-  const uncollected = (files: readonly string[]): string[] => files.filter((file) => {
-    const [, dir, ...rest] = file.split('/');
-    const relative = rest.join('/');
-    return !configsOf(dir!).some((config) =>
-      rootsOf(config, 'include').some((root) => under(relative, root))
-      && !rootsOf(config, 'exclude').some((root) => under(relative, root)));
-  });
+  const uncollected = (files: readonly string[]): string[] =>
+    files.filter((file) => {
+      const [, dir, ...rest] = file.split('/');
+      const relative = rest.join('/');
+      return !configsOf(dir!).some(
+        (config) =>
+          rootsOf(config, 'include').some((root) => under(relative, root))
+          && !rootsOf(config, 'exclude').some((root) => under(relative, root)),
+      );
+    });
 
   /**
    * `templates/` is left out: the CLI's scaffold holds two `tests/e2e/*.spec.ts` that belong to whatever
    * pack is generated from them, and no config here should collect one. `specFiles` ignores that directory
    * for the same reason.
    */
-  const specs = (): string[] => tracked()
-    .filter((file) => file.startsWith('packages/') && IS_SPEC.test(file))
-    .filter((file) => !file.split('/').includes('templates'))
-    .filter((file) => configsOf(file.split('/')[1]!).length > 0);
+  const specs = (): string[] =>
+    tracked()
+      .filter((file) => file.startsWith('packages/') && IS_SPEC.test(file))
+      .filter((file) => !file.split('/').includes('templates'))
+      .filter((file) => configsOf(file.split('/')[1]!).length > 0);
 
   it('finds the specs and the configs, so this is not vacuous', () => {
     expect(specs().length, 'no specs derived, so every case below passes over nothing').toBeGreaterThan(300);
-    const parsed = packageDirs().flatMap(configsOf).map((config) => rootsOf(config, 'include'));
+    const parsed = packageDirs()
+      .flatMap(configsOf)
+      .map((config) => rootsOf(config, 'include'));
     expect(parsed.length, 'no configs found').toBeGreaterThan(10);
     // A config whose globs did not parse reads as one that includes nothing, which would fail every spec
     // in its package rather than pass — but say it here, so the cause is named once instead of inferred
     // from a wall of paths
-    expect(parsed.filter((roots) => roots.length === 0), 'these configs declare no include this could read').toEqual([]);
+    expect(
+      parsed.filter((roots) => roots.length === 0),
+      'these configs declare no include this could read',
+    ).toEqual([]);
   });
 
   it('leaves none that nothing would collect', () => {

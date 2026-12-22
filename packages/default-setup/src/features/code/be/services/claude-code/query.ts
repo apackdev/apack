@@ -27,39 +27,26 @@
  * between "internal logic" and "caller" without races.
  */
 
-import { processWork, workSignal } from '@apackdev/sdk/progress'
-import { createLogger } from '@apackdev/sdk/logger'
-import { argsFromOptions } from './args.ts'
-import { createControlRouter } from './control.ts'
-import {
-  ClaudeAbortError,
-  type ClaudeCodeError,
-  ClaudeExitError,
-  ClaudeProtocolError,
-  ClaudeResultError,
-} from './errors.ts'
-import * as runner from './runner.ts'
-import type { StreamHandle } from './runner.ts'
+import { processWork, workSignal } from '@apackdev/sdk/progress';
+import { createLogger } from '@apackdev/sdk/logger';
+import { argsFromOptions } from './args.ts';
+import { createControlRouter } from './control.ts';
+import { ClaudeAbortError, type ClaudeCodeError, ClaudeExitError, ClaudeProtocolError, ClaudeResultError } from './errors.ts';
+import * as runner from './runner.ts';
+import type { StreamHandle } from './runner.ts';
 
-const logger = createLogger('claude-code-query')
-import type {
-  KnownStreamLine,
-  QueryOptions,
-  QueryResult,
-  ResultLine,
-  StreamLine,
-  UserInputMessage,
-} from './types.ts'
+const logger = createLogger('claude-code-query');
+import type { KnownStreamLine, QueryOptions, QueryResult, ResultLine, StreamLine, UserInputMessage } from './types.ts';
 
 export interface QueryHandle {
   /** Resolves with the session id as soon as the CLI emits `system/init`. */
-  readonly sessionId: Promise<string>
+  readonly sessionId: Promise<string>;
   /** Every non-control stream line, in order, until the child exits. */
-  readonly events: AsyncIterable<StreamLine>
+  readonly events: AsyncIterable<StreamLine>;
   /** Final normalised result. Rejects on error result or non-zero exit. */
-  readonly result: Promise<QueryResult>
+  readonly result: Promise<QueryResult>;
   /** Send another user turn. No-op after close(). */
-  send(text: string | UserInputMessage): void
+  send(text: string | UserInputMessage): void;
   /**
    * Send a control_response back to the CLI for a surfaced control_request.
    * Only meaningful when `surfaceControlRequests: true` — in callback mode
@@ -75,13 +62,13 @@ export interface QueryHandle {
    * ZodError: …' }`, and every approved Write, Bash and Edit comes back as a red error on the
    * tool-activity row having never run. That happened once and took a while to find.
    */
-  respond(requestId: string, response: { behavior: 'allow' | 'deny'; message?: string; updatedInput?: unknown }): void
+  respond(requestId: string, response: { behavior: 'allow' | 'deny'; message?: string; updatedInput?: unknown }): void;
   /** Ask the CLI to cancel the current turn (interrupt control request). */
-  interrupt(): void
+  interrupt(): void;
   /** Close stdin and wait for the child to exit. */
-  close(): Promise<void>
+  close(): Promise<void>;
   /** Force-terminate the child process. */
-  kill(): void
+  kill(): void;
 }
 
 /**
@@ -91,43 +78,42 @@ export interface QueryHandle {
  * on the returned handle drive the rest of the lifecycle.
  */
 export async function query(opts: QueryOptions): Promise<QueryHandle> {
-  const args = argsFromOptions(opts)
+  const args = argsFromOptions(opts);
   const stream = await runner.spawnStream(args, {
     cwd: opts.cwd,
     env: opts.env,
     signal: opts.signal,
     cliPath: opts.cliPath,
-  })
+  });
 
   const router = createControlRouter({
     onPermissionRequest: opts.onPermissionRequest,
     onControlRequest: opts.onControlRequest,
-  })
+  });
 
   // ─── Fan-out plumbing ─────────────────────────────────────────────────────
 
-  const eventQueue = new AsyncQueue<StreamLine>()
-  const sessionId = deferred<string>()
-  const resultPromise = deferred<QueryResult>()
+  const eventQueue = new AsyncQueue<StreamLine>();
+  const sessionId = deferred<string>();
+  const resultPromise = deferred<QueryResult>();
 
   // Attach no-op catches immediately so Node doesn't treat a rejection that
   // lands before the caller's `await` as an unhandled rejection. The caller's
   // later `await handle.result` / `await handle.sessionId` still observes the
   // error — attaching a handler doesn't consume it for other awaiters.
-  sessionId.promise.catch(() => {})
-  resultPromise.promise.catch(() => {})
+  sessionId.promise.catch(() => {});
+  resultPromise.promise.catch(() => {});
 
   // Pump: single reader over the child's NDJSON stream. Runs until the
   // generator completes (child exited). It never rejects on its own: the
   // `stream.done()` handler below is the single source of truth for
   // "what happened at child exit".
-  const surfaceControlRequests = opts.surfaceControlRequests ?? false
-  const pumpPromise = pump(stream, router, eventQueue, sessionId, resultPromise, surfaceControlRequests)
-    .catch(err => {
-      sessionId.reject(err)
-      resultPromise.reject(err)
-      eventQueue.fail(err)
-    })
+  const surfaceControlRequests = opts.surfaceControlRequests ?? false;
+  const pumpPromise = pump(stream, router, eventQueue, sessionId, resultPromise, surfaceControlRequests).catch((err) => {
+    sessionId.reject(err);
+    resultPromise.reject(err);
+    eventQueue.fail(err);
+  });
 
   // SDK handshake. The CLI auto-initializes on the first user message
   // (see leaked src/cli/print.ts:4059 — "First prompt message implicitly
@@ -151,8 +137,8 @@ export async function query(opts: QueryOptions): Promise<QueryHandle> {
       subtype: 'initialize',
       hooks: {},
     },
-  })
-  logger.debug('initialize control_request sent')
+  });
+  logger.debug('initialize control_request sent');
 
   // Push the initial user turn, if any.
   //
@@ -181,40 +167,43 @@ export async function query(opts: QueryOptions): Promise<QueryHandle> {
   // Multi-turn callers (`keepStdinOpen: true`) bypass this entirely and
   // own the close lifecycle via `handle.close()`.
   if (opts.prompt !== undefined) {
-    writeUserTurn(stream, opts.prompt)
+    writeUserTurn(stream, opts.prompt);
     if (!opts.keepStdinOpen && !surfaceControlRequests) {
       const autoClose = () => {
-        try { stream.endInput() } catch { /* already closed or child gone */ }
-      }
-      resultPromise.promise.then(autoClose, autoClose)
+        try {
+          stream.endInput();
+        } catch {
+          /* already closed or child gone */
+        }
+      };
+      resultPromise.promise.then(autoClose, autoClose);
     }
   }
 
   // Wire child exit into the result promise. This is the single place that
   // decides "did the query complete successfully?" after the child exits —
   // `finaliseNoResult` classifies the exit state with full stderr context.
-  stream.done().then(async ({ exitCode, signal, stderr }) => {
-    // Drain pump before deciding final state — avoids racing stdout 'end'
-    // (which finishes pump) against child 'close' (which fires stream.done).
-    await pumpPromise
-    eventQueue.close()
+  stream
+    .done()
+    .then(async ({ exitCode, signal, stderr }) => {
+      // Drain pump before deciding final state — avoids racing stdout 'end'
+      // (which finishes pump) against child 'close' (which fires stream.done).
+      await pumpPromise;
+      eventQueue.close();
 
-    if (resultPromise.settled) return
+      if (resultPromise.settled) return;
 
-    const err = finaliseNoResult(
-      { exitCode, signal, stderr },
-      args,
-      opts.signal,
-    )
-    sessionId.reject(err)
-    resultPromise.reject(err)
-  }).catch(err => {
-    // Defensive: stream.done() itself shouldn't throw, but if it does, route
-    // the error into the same rejection channels so nothing is left dangling.
-    sessionId.reject(err)
-    resultPromise.reject(err)
-    eventQueue.fail(err)
-  })
+      const err = finaliseNoResult({ exitCode, signal, stderr }, args, opts.signal);
+      sessionId.reject(err);
+      resultPromise.reject(err);
+    })
+    .catch((err) => {
+      // Defensive: stream.done() itself shouldn't throw, but if it does, route
+      // the error into the same rejection channels so nothing is left dangling.
+      sessionId.reject(err);
+      resultPromise.reject(err);
+      eventQueue.fail(err);
+    });
 
   // ─── Public handle ────────────────────────────────────────────────────────
 
@@ -224,14 +213,14 @@ export async function query(opts: QueryOptions): Promise<QueryHandle> {
     result: resultPromise.promise,
 
     send(text: string | UserInputMessage): void {
-      writeUserTurn(stream, text)
+      writeUserTurn(stream, text);
     },
 
     respond(requestId: string, response: { behavior: 'allow' | 'deny'; message?: string; updatedInput?: unknown }): void {
       stream.write({
         type: 'control_response',
         response: { subtype: 'success', request_id: requestId, response },
-      })
+      });
     },
 
     interrupt(): void {
@@ -239,7 +228,7 @@ export async function query(opts: QueryOptions): Promise<QueryHandle> {
         type: 'control_request',
         request_id: `wrapper-interrupt-${Date.now()}`,
         request: { subtype: 'interrupt' },
-      })
+      });
     },
 
     /**
@@ -258,33 +247,36 @@ export async function query(opts: QueryOptions): Promise<QueryHandle> {
      * the one case where there is nothing left to wait for.
      */
     async close(): Promise<void> {
-      stream.endInput()
-      const exit = stream.done()
-      const pid = stream.child.pid
-      let exited = true
+      stream.endInput();
+      const exit = stream.done();
+      const pid = stream.child.pid;
+      let exited = true;
 
       if (pid !== undefined) {
-        const watch = workSignal({ work: processWork(pid) })
+        const watch = workSignal({ work: processWork(pid) });
         exited = await new Promise<boolean>((resolve) => {
-          exit.then(() => resolve(true), () => resolve(true))
-          watch.signal.addEventListener('abort', () => resolve(false), { once: true })
-        })
-        watch.stop()
+          exit.then(
+            () => resolve(true),
+            () => resolve(true),
+          );
+          watch.signal.addEventListener('abort', () => resolve(false), { once: true });
+        });
+        watch.stop();
       }
 
       if (!exited) {
-        stream.kill()
-        return
+        stream.kill();
+        return;
       }
-      await exit
+      await exit;
       // The pump ends when stdout does, which an exited child's closed pipes cause
-      await pumpPromise
+      await pumpPromise;
     },
 
     kill(): void {
-      stream.kill()
+      stream.kill();
     },
-  }
+  };
 }
 
 // ─── Internals ───────────────────────────────────────────────────────────────
@@ -296,10 +288,10 @@ function writeUserTurn(stream: StreamHandle, turn: string | UserInputMessage): v
       type: 'user',
       message: { role: 'user', content: turn },
       parent_tool_use_id: null,
-    } satisfies UserInputMessage)
-    return
+    } satisfies UserInputMessage);
+    return;
   }
-  stream.write(turn)
+  stream.write(turn);
 }
 
 /**
@@ -328,20 +320,20 @@ async function pump(
         type: '__parse_error',
         raw: decoded.raw,
         error: decoded.error.message,
-      } as StreamLine)
-      continue
+      } as StreamLine);
+      continue;
     }
 
-    const line = decoded.value as KnownStreamLine
+    const line = decoded.value as KnownStreamLine;
 
     switch (line.type) {
       case 'control_request': {
-        const req = (line as unknown as { request?: { subtype?: string }; request_id?: string })
+        const req = line as unknown as { request?: { subtype?: string }; request_id?: string };
         logger.debug('control_request received', {
           subtype: req.request?.subtype,
           request_id: req.request_id,
           surfaced: surfaceControlRequests,
-        })
+        });
         if (surfaceControlRequests && req.request?.subtype !== 'initialize') {
           // Push to the event queue so the consumer handles it inline via
           // handle.respond(). The pump does NOT await a callback — the CLI
@@ -349,42 +341,42 @@ async function pump(
           // consumer's for-await naturally pauses on the next iteration.
           // `initialize` is always handled internally — it's a handshake,
           // not a user-facing permission prompt.
-          break // fall through to eventQueue.push below
+          break; // fall through to eventQueue.push below
         }
         // The caller isn't surfacing control requests, so the router answers this one.
-        const response = await router.handle(line)
-        stream.write(response)
-        continue
+        const response = await router.handle(line);
+        stream.write(response);
+        continue;
       }
 
       case 'control_cancel_request':
-        if (surfaceControlRequests) break // surface to consumer
-        continue
+        if (surfaceControlRequests) break; // surface to consumer
+        continue;
 
       case 'control_response':
       case 'keep_alive':
         // Swallowed — not interesting to the public event iterator.
-        continue
+        continue;
 
       case 'system':
         // First `system/init` gives us the session id. Resolve once.
         if (line.subtype === 'init' && line.session_id && !sessionId.settled) {
-          sessionId.resolve(line.session_id)
+          sessionId.resolve(line.session_id);
         }
-        break
+        break;
 
       case 'result':
-        handleResult(line, resultPromise)
-        break
+        handleResult(line, resultPromise);
+        break;
 
       default:
         // user / assistant / stream_event / tool_progress / rate_limit_event
         // / tool_use_summary / unknown passthrough. Nothing special to do;
         // fall through to the queue push below.
-        break
+        break;
     }
 
-    eventQueue.push(line)
+    eventQueue.push(line);
   }
 
   // Note: we intentionally do NOT reject the result promise here. The
@@ -406,19 +398,17 @@ export function finaliseNoResult(
   abortSignal: AbortSignal | undefined,
 ): ClaudeCodeError {
   if (abortSignal?.aborted) {
-    return new ClaudeAbortError(abortSignal.reason)
+    return new ClaudeAbortError(abortSignal.reason);
   }
   if (exitInfo.exitCode !== 0) {
-    return new ClaudeExitError(exitInfo.exitCode, exitInfo.signal, exitInfo.stderr, args)
+    return new ClaudeExitError(exitInfo.exitCode, exitInfo.signal, exitInfo.stderr, args);
   }
   // Clean exit but no result line — legitimate CLI behaviour for some
   // control_request paths (e.g. `end_session`), but still an error from the
   // caller's perspective. Include stderr tail so future occurrences are
   // actually diagnosable.
-  const tail = exitInfo.stderr ? exitInfo.stderr.trim().slice(-500) : ''
-  return new ClaudeProtocolError(
-    `child stream ended without a result line${tail ? `: ${tail}` : ''}`,
-  )
+  const tail = exitInfo.stderr ? exitInfo.stderr.trim().slice(-500) : '';
+  return new ClaudeProtocolError(`child stream ended without a result line${tail ? `: ${tail}` : ''}`);
 }
 
 /**
@@ -433,26 +423,22 @@ const KNOWN_RESULT_SUBTYPES = new Set<string>([
   'error_max_turns',
   'error_max_budget_usd',
   'error_max_structured_output_retries',
-])
+]);
 
 function handleResult(raw: ResultLine, resultPromise: Deferred<QueryResult>): void {
-  if (resultPromise.settled) return
+  if (resultPromise.settled) return;
 
   if (!KNOWN_RESULT_SUBTYPES.has(raw.subtype)) {
-    resultPromise.reject(
-      new ClaudeProtocolError(`unknown result subtype "${raw.subtype}"`),
-    )
-    return
+    resultPromise.reject(new ClaudeProtocolError(`unknown result subtype "${raw.subtype}"`));
+    return;
   }
 
   if (raw.subtype === 'success') {
-    resultPromise.resolve(normaliseResult(raw))
-    return
+    resultPromise.resolve(normaliseResult(raw));
+    return;
   }
 
-  resultPromise.reject(
-    new ClaudeResultError(raw.subtype, raw.errors ?? [], raw.session_id),
-  )
+  resultPromise.reject(new ClaudeResultError(raw.subtype, raw.errors ?? [], raw.session_id));
 }
 
 /**
@@ -460,12 +446,12 @@ function handleResult(raw: ResultLine, resultPromise: Deferred<QueryResult>): vo
  * Falls back to 0 when the field is absent or malformed.
  */
 function sumModelUsageCost(modelUsage: ResultLine['modelUsage']): number {
-  if (!modelUsage || typeof modelUsage !== 'object') return 0
-  let total = 0
+  if (!modelUsage || typeof modelUsage !== 'object') return 0;
+  let total = 0;
   for (const entry of Object.values(modelUsage)) {
-    if (entry && typeof entry === 'object' && 'costUSD' in entry && typeof entry.costUSD === 'number') total += entry.costUSD
+    if (entry && typeof entry === 'object' && 'costUSD' in entry && typeof entry.costUSD === 'number') total += entry.costUSD;
   }
-  return total
+  return total;
 }
 
 function normaliseResult(raw: ResultLine): QueryResult {
@@ -479,38 +465,41 @@ function normaliseResult(raw: ResultLine): QueryResult {
     structuredOutput: raw.structured_output,
     permissionDenials: (raw.permission_denials ?? []) as Array<Record<string, unknown>>,
     raw,
-  }
+  };
 }
 
 // ─── Tiny async primitives ───────────────────────────────────────────────────
 
 /** A promise with externally-callable resolve/reject + a `settled` flag. */
 interface Deferred<T> {
-  readonly promise: Promise<T>
-  resolve(value: T): void
-  reject(reason: unknown): void
-  readonly settled: boolean
+  readonly promise: Promise<T>;
+  resolve(value: T): void;
+  reject(reason: unknown): void;
+  readonly settled: boolean;
 }
 
 function deferred<T>(): Deferred<T> {
-  let resolveFn!: (v: T) => void
-  let rejectFn!: (r: unknown) => void
-  const promise = new Promise<T>((res, rej) => { resolveFn = res; rejectFn = rej })
+  let resolveFn!: (v: T) => void;
+  let rejectFn!: (r: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolveFn = res;
+    rejectFn = rej;
+  });
   const box = {
     promise,
     settled: false,
     resolve(value: T) {
-      if (box.settled) return
-      box.settled = true
-      resolveFn(value)
+      if (box.settled) return;
+      box.settled = true;
+      resolveFn(value);
     },
     reject(reason: unknown) {
-      if (box.settled) return
-      box.settled = true
-      rejectFn(reason)
+      if (box.settled) return;
+      box.settled = true;
+      rejectFn(reason);
     },
-  }
-  return box
+  };
+  return box;
 }
 
 /**
@@ -520,42 +509,42 @@ function deferred<T>(): Deferred<T> {
  * `push` / `close` / `fail`. Consumers iterate once via `for await`.
  */
 class AsyncQueue<T> implements AsyncIterable<T> {
-  private readonly values: T[] = []
-  private readonly waiters: Array<(r: IteratorResult<T>) => void> = []
-  private closed = false
-  private failure: unknown = null
+  private readonly values: T[] = [];
+  private readonly waiters: Array<(r: IteratorResult<T>) => void> = [];
+  private closed = false;
+  private failure: unknown = null;
 
   push(value: T): void {
-    if (this.closed) return
-    const waiter = this.waiters.shift()
-    if (waiter) waiter({ value, done: false })
-    else this.values.push(value)
+    if (this.closed) return;
+    const waiter = this.waiters.shift();
+    if (waiter) waiter({ value, done: false });
+    else this.values.push(value);
   }
 
   close(): void {
-    if (this.closed) return
-    this.closed = true
+    if (this.closed) return;
+    this.closed = true;
     while (this.waiters.length) {
-      this.waiters.shift()!({ value: undefined as unknown as T, done: true })
+      this.waiters.shift()!({ value: undefined as unknown as T, done: true });
     }
   }
 
   fail(err: unknown): void {
-    if (!this.failure) this.failure = err
-    this.close()
+    if (!this.failure) this.failure = err;
+    this.close();
   }
 
   [Symbol.asyncIterator](): AsyncIterator<T> {
     return {
       next: () => {
-        if (this.failure) return Promise.reject(this.failure)
+        if (this.failure) return Promise.reject(this.failure);
         if (this.values.length) {
-          return Promise.resolve({ value: this.values.shift()!, done: false })
+          return Promise.resolve({ value: this.values.shift()!, done: false });
         }
-        if (this.closed) return Promise.resolve({ value: undefined as unknown as T, done: true })
-        return new Promise<IteratorResult<T>>(resolve => this.waiters.push(resolve))
+        if (this.closed) return Promise.resolve({ value: undefined as unknown as T, done: true });
+        return new Promise<IteratorResult<T>>((resolve) => this.waiters.push(resolve));
       },
       return: () => Promise.resolve({ value: undefined as unknown as T, done: true }),
-    }
+    };
   }
 }

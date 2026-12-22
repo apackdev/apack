@@ -69,10 +69,7 @@ export interface _HostBridge {
   };
   fileUtils: {
     selectDirectory: () => Promise<string | null>;
-    selectPath: (options?: {
-      allowMultiple?: boolean;
-      type: 'file' | 'directory' | 'both';
-    }) => Promise<string | string[] | null>;
+    selectPath: (options?: { allowMultiple?: boolean; type: 'file' | 'directory' | 'both' }) => Promise<string | string[] | null>;
     readFile: (filePath: string) => Promise<string>;
     readFileBase64: (filePath: string) => Promise<string>;
     /**
@@ -157,7 +154,10 @@ export interface _HostBridge {
     }) => Promise<void>;
   };
   browser: {
-    createTab: (url?: string, options?: { lazy?: boolean; title?: string; favicon?: string; activate?: boolean; persistedId?: string }) => Promise<BrowserTabState | null>;
+    createTab: (
+      url?: string,
+      options?: { lazy?: boolean; title?: string; favicon?: string; activate?: boolean; persistedId?: string },
+    ) => Promise<BrowserTabState | null>;
     loadTab: (tabId: number) => Promise<void>;
     closeTab: (tabId: number) => void;
     selectTab: (tabId: number) => void;
@@ -166,7 +166,7 @@ export interface _HostBridge {
     goForward: (tabId: number) => void;
     reload: (tabId: number) => void;
     stop: (tabId: number) => void;
-    setBounds: (bounds: {x: number; y: number; width: number; height: number}) => void;
+    setBounds: (bounds: { x: number; y: number; width: number; height: number }) => void;
     show: () => void;
     hide: () => void;
     onTabCreated: (callback: (tab: BrowserTabState) => void) => () => void;
@@ -231,4 +231,3 @@ declare global {
     isMuted: boolean;
   }
 }
-

@@ -14,16 +14,18 @@ export async function restore(args: string[]): Promise<void> {
   }
   const host = await selectedHostPackages(flags.host, cliDirs());
   const catalog = readAppPackSources(host.dir);
-  const problems = catalog.problems.filter(problem => problem.id === id);
-  if (problems.length) throw new Error(`${host.label} cannot supply "${id}": ${problems.map(problem => problem.message).join('; ')}`);
-  const sources = catalog.sources.filter(source => source.id === id);
+  const problems = catalog.problems.filter((problem) => problem.id === id);
+  if (problems.length) throw new Error(`${host.label} cannot supply "${id}": ${problems.map((problem) => problem.message).join('; ')}`);
+  const sources = catalog.sources.filter((source) => source.id === id);
   if (sources.length !== 1) throw new Error(`${host.label} must ship exactly one pack "${id}"; found ${sources.length}.`);
   const context = targetDataContext(env, profile);
   const result = await withPackMutation(context, 'restore', async () => {
     readInstalledPacks(context.installedPacksFile, { strict: true });
     const { version: hostVersion, packFormat } = readHostCompatibility(context.userDataDir);
     return restoreShippedPack(id, sources[0]!.dir, context.packsDir, {
-      installedPacksFile: context.installedPacksFile, hostVersion, packFormat,
+      installedPacksFile: context.installedPacksFile,
+      hostVersion,
+      packFormat,
       settingsOverrides: () => readSettingsOverrides(context.userDataDir),
       expectedSourceRevision: sources[0]!.sourceRevision,
     });

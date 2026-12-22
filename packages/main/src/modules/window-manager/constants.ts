@@ -6,12 +6,11 @@ export const WINDOW_CONFIG = {
   HEIGHT: isDev ? 900 : 1200,
   MIN_WIDTH: 900,
   MIN_HEIGHT: 600,
-  
+
   // Titles until the page sets its own
   MAIN_TITLE: 'apack',
   POPOUT_TITLE_PREFIX: 'apack-Popout',
-  
+
   // Timing
   SPLASH_CLOSE_DELAY: 200, // ms
-  
 } as const;

@@ -72,15 +72,16 @@ export function collectionPath(collectionId: EARS.EntityId): string[] {
  * answered by either entity's own rows.
  */
 export function nextDisplayOrder(parentId: EARS.EntityId | null): number {
-  const siblings = parentId === null
-    ? [
-      ...(query(EARS.Entity.Collection).unlinkedFrom(EARS.RelKind.PARENT_OF).pickAll() as Array<Record<string, unknown>>),
-      ...(query(EARS.Entity.Document).unlinkedFrom(EARS.RelKind.CONTAINS).pickAll() as Array<Record<string, unknown>>),
-    ]
-    : [
-      ...(query.ids(parentId).out(EARS.RelKind.PARENT_OF, EARS.Entity.Collection).pickAll() as Array<Record<string, unknown>>),
-      ...(query.ids(parentId).out(EARS.RelKind.CONTAINS, EARS.Entity.Document).pickAll() as Array<Record<string, unknown>>),
-    ];
+  const siblings =
+    parentId === null
+      ? [
+          ...(query(EARS.Entity.Collection).unlinkedFrom(EARS.RelKind.PARENT_OF).pickAll() as Array<Record<string, unknown>>),
+          ...(query(EARS.Entity.Document).unlinkedFrom(EARS.RelKind.CONTAINS).pickAll() as Array<Record<string, unknown>>),
+        ]
+      : [
+          ...(query.ids(parentId).out(EARS.RelKind.PARENT_OF, EARS.Entity.Collection).pickAll() as Array<Record<string, unknown>>),
+          ...(query.ids(parentId).out(EARS.RelKind.CONTAINS, EARS.Entity.Document).pickAll() as Array<Record<string, unknown>>),
+        ];
   return Math.max(0, ...siblings.map(displayOrderOf)) + ORDER_GAP;
 }
 
@@ -97,7 +98,8 @@ const documentReads = {
    * an accident of insertion.
    */
   ofType: (documentType: string): DocumentEntity[] =>
-    documentReads.all()
+    documentReads
+      .all()
       .filter((document) => document.documentType === documentType)
       .sort((a, b) => displayOrderOf(a) - displayOrderOf(b) || a.name.localeCompare(b.name)),
 };
@@ -195,14 +197,16 @@ export const documentRepository = {
 
 /** Rows and writes of the folders documents sit in */
 export const collectionRepository = {
-  byId: (id: EARS.EntityId): CollectionEntity | undefined => sdkEntities.query.ids(id).ofType(EARS.Entity.Collection).pickOne() ?? undefined,
+  byId: (id: EARS.EntityId): CollectionEntity | undefined =>
+    sdkEntities.query.ids(id).ofType(EARS.Entity.Collection).pickOne() ?? undefined,
 
   all: (): CollectionEntity[] => sdkEntities.query(EARS.Entity.Collection).pickAll(),
 
   /** The folders directly inside `parentId`, or the root ones */
-  children: (parentId: EARS.EntityId | null): CollectionEntity[] => (parentId === null
-    ? sdkEntities.query(EARS.Entity.Collection).unlinkedFrom(EARS.RelKind.PARENT_OF).pickAll()
-    : query.ids(parentId).out(EARS.RelKind.PARENT_OF, EARS.Entity.Collection).pickAll() as unknown as CollectionEntity[]),
+  children: (parentId: EARS.EntityId | null): CollectionEntity[] =>
+    parentId === null
+      ? sdkEntities.query(EARS.Entity.Collection).unlinkedFrom(EARS.RelKind.PARENT_OF).pickAll()
+      : (query.ids(parentId).out(EARS.RelKind.PARENT_OF, EARS.Entity.Collection).pickAll() as unknown as CollectionEntity[]),
 
   /** The documents directly inside `parentId` */
   documents: (parentId: EARS.EntityId): DocumentEntity[] =>

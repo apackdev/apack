@@ -1,4 +1,10 @@
-import type { StepCompileResult, StepValidationError, StepValidationContext, StepCompileContext, StepDecompileContext } from '@apackdev/sdk/steps';
+import type {
+  StepCompileResult,
+  StepValidationError,
+  StepValidationContext,
+  StepCompileContext,
+  StepDecompileContext,
+} from '@apackdev/sdk/steps';
 import { EARS } from '@apackdev/sdk';
 import { expandRecord, collapseRecord, mapProblems } from '@apackdev/sdk/steps';
 import type { FieldMapping, MapEntry } from '@apackdev/sdk/steps';

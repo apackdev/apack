@@ -9,7 +9,11 @@ export function withHostLast(surfaceIds: readonly string[]): string[] {
 }
 
 /** The adjacent declared tab, wrapping around; absent when the current tab is hidden. */
-export function neighbourOf<T extends { id: string }>(visible: readonly T[], activeSurfaceId: string, direction: 'up' | 'down'): T | undefined {
+export function neighbourOf<T extends { id: string }>(
+  visible: readonly T[],
+  activeSurfaceId: string,
+  direction: 'up' | 'down',
+): T | undefined {
   const index = visible.findIndex((surface) => surface.id === activeSurfaceId);
   if (index === -1) return undefined;
   return visible[(index + (direction === 'up' ? -1 : 1) + visible.length) % visible.length];

@@ -53,7 +53,7 @@ export const promptsSystem = state<
         templateFn: args.templateFn,
         outputSchema: args.outputSchema,
         description: args.description,
-        category: args.category
+        category: args.category,
       });
     },
     UPDATE_PROMPT: (args) => {

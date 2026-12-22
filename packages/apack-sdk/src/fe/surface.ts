@@ -66,7 +66,7 @@ export type SurfaceStateOf<C> = C extends { state: infer State } ? State : never
 export type SurfaceLifecycleEvent =
   | { type: 'SURFACE_STARTED'; ownsAppLayout: boolean }
   | { type: 'SURFACE_ACTIVATED' }
-  | { type: 'SURFACE_DEACTIVATED' }
+  | { type: 'SURFACE_DEACTIVATED' };
 
 /** A registered surface: its definition, at its ref */
 export interface Surface {

@@ -5,12 +5,11 @@
 #root {
 }
 
-
 @layer base {
   html {
     @apply antialiased;
   }
-  
+
   body {
     @apply text-neutral-100 bg-neutral-900;
   }
@@ -97,25 +96,13 @@
 
 /* Mosaic thinking-state animation (status indicator dot) */
 .mosaic-dot {
-  background: conic-gradient(
-    from var(--thinking-angle, 0deg),
-    #a3e635,
-    #a855f7,
-    #3b82f6,
-    #a3e635
-  );
+  background: conic-gradient(from var(--thinking-angle, 0deg), #a3e635, #a855f7, #3b82f6, #a3e635);
   animation: thinking-rotate 3s linear infinite;
   filter: saturate(1.5) brightness(1.2);
 }
 
 .mosaic-glow {
-  background: conic-gradient(
-    from var(--thinking-angle, 0deg),
-    #a3e635,
-    #a855f7,
-    #3b82f6,
-    #a3e635
-  );
+  background: conic-gradient(from var(--thinking-angle, 0deg), #a3e635, #a855f7, #3b82f6, #a3e635);
   animation: thinking-rotate 3s linear infinite;
   filter: blur(3px) saturate(2) brightness(1.3);
   opacity: 0.7;

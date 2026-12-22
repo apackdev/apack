@@ -4,11 +4,21 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { packagedOptions, selectPackagedApp, resetTargets, startPackagedApp, verifyPackagedSigning, REPO_ROOT } from '../../../scripts/lib/packaged-app.ts';
+import {
+  packagedOptions,
+  selectPackagedApp,
+  resetTargets,
+  startPackagedApp,
+  verifyPackagedSigning,
+  REPO_ROOT,
+} from '../../../scripts/lib/packaged-app.ts';
 import { resolveBuildMetadata } from '../../../build/build-metadata.ts';
 
 const roots: string[] = [];
-afterEach(() => { vi.unstubAllEnvs(); for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }); });
+afterEach(() => {
+  vi.unstubAllEnvs();
+  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+});
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'packaged-tools-'));
   roots.push(root);
@@ -19,7 +29,9 @@ function fixture() {
   fs.writeFileSync(path.join(resource, 'build-manifest.json'), JSON.stringify(metadata));
   const executable = path.join(app, 'Contents/MacOS', metadata.productName);
   fs.mkdirSync(path.dirname(executable), { recursive: true });
-  fs.writeFileSync(executable, '#!/bin/sh\necho selected-preview\necho node-mode=${ELECTRON_RUN_AS_NODE:-unset}\nexit 7\n', { mode: 0o755 });
+  fs.writeFileSync(executable, '#!/bin/sh\necho selected-preview\necho node-mode=${ELECTRON_RUN_AS_NODE:-unset}\nexit 7\n', {
+    mode: 0o755,
+  });
   return { root, app };
 }
 it('selects local previews and refuses mismatched channels and unknown arguments', () => {
@@ -36,11 +48,23 @@ it.skipIf(process.platform !== 'darwin')('limits reset to selected data and pres
   const data = path.join(root, 'preview-data');
   const other = path.join(root, 'other-data');
   const diagnostics = path.join(root, 'diagnostics');
-  for (const dir of [data, other, diagnostics]) { fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'keep'), 'data'); }
+  for (const dir of [data, other, diagnostics]) {
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'keep'), 'data');
+  }
   const selected = selectPackagedApp({ channel: 'preview', app, dataDir: data });
   expect(resetTargets(selected)).toContain(data);
   expect(() => resetTargets({ ...selected, context: { ...selected.context, userDataDir: os.homedir() } })).toThrow(/protected/);
-  await execFileWhileWorking(process.execPath, [path.join(REPO_ROOT, 'scripts/packaged-app.ts'), 'reset', '--channel', 'preview', '--app', app, '--data-dir', data]);
+  await execFileWhileWorking(process.execPath, [
+    path.join(REPO_ROOT, 'scripts/packaged-app.ts'),
+    'reset',
+    '--channel',
+    'preview',
+    '--app',
+    app,
+    '--data-dir',
+    data,
+  ]);
   expect(fs.existsSync(data)).toBe(false);
   for (const dir of [other, diagnostics, app]) expect(fs.existsSync(dir)).toBe(true);
 });
@@ -63,7 +87,16 @@ it.skipIf(process.platform !== 'darwin')('collects the selected bundle and profi
   fs.writeFileSync(path.join(app, 'Contents/Info.plist'), '<plist/>');
   fs.mkdirSync(selected.logsDir, { recursive: true });
   fs.writeFileSync(path.join(selected.logsDir, 'main.log'), 'preview-log');
-  const { stdout: output } = await execFileWhileWorking(process.execPath, [path.join(REPO_ROOT, 'scripts/packaged-app.ts'), 'diagnostics', '--channel', 'preview', '--app', app, '--data-dir', selected.context.userDataDir]);
+  const { stdout: output } = await execFileWhileWorking(process.execPath, [
+    path.join(REPO_ROOT, 'scripts/packaged-app.ts'),
+    'diagnostics',
+    '--channel',
+    'preview',
+    '--app',
+    app,
+    '--data-dir',
+    selected.context.userDataDir,
+  ]);
   const out = output.trim().split('\n').at(-1)!;
   expect(out.startsWith(path.join(REPO_ROOT, 'diagnostics/preview') + path.sep)).toBe(true);
   roots.push(out);
@@ -98,9 +131,13 @@ it.skipIf(process.platform !== 'darwin')('returns a failing exit code from the s
   }
   let result: { code?: unknown; stdout: string; stderr: string };
   try {
-    result = await execFileWhileWorking(process.execPath, [path.join(REPO_ROOT, 'scripts/packaged-app.ts'), 'verify-signing', '--channel', 'preview', '--app', app], {
-      env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH },
-    });
+    result = await execFileWhileWorking(
+      process.execPath,
+      [path.join(REPO_ROOT, 'scripts/packaged-app.ts'), 'verify-signing', '--channel', 'preview', '--app', app],
+      {
+        env: { ...process.env, PATH: bin + path.delimiter + process.env.PATH },
+      },
+    );
   } catch (error) {
     result = error as { code: unknown; stdout: string; stderr: string };
   }

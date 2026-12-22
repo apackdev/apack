@@ -27,7 +27,10 @@ function declaredDependency() {
   const input = fixture();
   const dependency = path.join(input.root, 'node_modules/owned-dependency');
   fs.mkdirSync(dependency, { recursive: true });
-  fs.writeFileSync(path.join(input.pack, 'package.json'), JSON.stringify({ dependencies: { 'owned-dependency': '*' }, optionalDependencies: { 'absent-input-fixture': '*' } }));
+  fs.writeFileSync(
+    path.join(input.pack, 'package.json'),
+    JSON.stringify({ dependencies: { 'owned-dependency': '*' }, optionalDependencies: { 'absent-input-fixture': '*' } }),
+  );
   fs.writeFileSync(path.join(dependency, 'package.json'), '{"name":"owned-dependency","main":"index.js"}');
   const entry = path.join(dependency, 'index.js');
   fs.writeFileSync(entry, 'throw new Error("CAPTURED dependency must not execute");');

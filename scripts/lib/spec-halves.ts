@@ -34,7 +34,7 @@ export const HALVES = ['fast', 'integration', 'native'] as const;
 export type Half = (typeof HALVES)[number];
 
 export const halfOfPath = (file: string): Half =>
-  (file.endsWith(NATIVE_SUFFIX) ? 'native' : file.endsWith(INTEGRATION_SUFFIX) ? 'integration' : 'fast');
+  file.endsWith(NATIVE_SUFFIX) ? 'native' : file.endsWith(INTEGRATION_SUFFIX) ? 'integration' : 'fast';
 
 /**
  * Which config runs each half, as one declaration rather than two lists that can disagree.

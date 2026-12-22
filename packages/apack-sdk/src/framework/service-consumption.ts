@@ -3,8 +3,15 @@ import { HOST_PACK_ID, PACK_ID_PATTERN } from '../ids/refs.ts';
 /** @internal The always-available SDK facilities; target settings policy still applies. */
 export const _BASELINE_HOST_SERVICE_NAMES = ['logger', 'emitter', 'repository', 'settings'] as const;
 /** @internal One inventory for schema assistance, selection and host-name collision checks (verified against `keyof HostServices` in `services/index.ts`). */
-export const _HOST_SERVICE_NAMES = [..._BASELINE_HOST_SERVICE_NAMES,
-  'onboarding', 'appData', 'runHistory', 'inference', 'secrets', 'filesystem', 'terminal',
+export const _HOST_SERVICE_NAMES = [
+  ..._BASELINE_HOST_SERVICE_NAMES,
+  'onboarding',
+  'appData',
+  'runHistory',
+  'inference',
+  'secrets',
+  'filesystem',
+  'terminal',
 ] as const;
 
 /** @internal Service keys use the existing JavaScript identifier grammar. */

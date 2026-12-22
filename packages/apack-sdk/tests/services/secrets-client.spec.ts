@@ -11,12 +11,29 @@ describe('secretsClient', () => {
   it("passes each call to the bound frontend host's secrets client, resolving with its snapshot", async () => {
     const snapshot = { secrets: [], status: { protection: 'os-keystore' as const, backend: 'test' } };
     const calls: unknown[][] = [];
-    const record = (name: string) => async (...args: unknown[]) => { calls.push([name, ...args]); return snapshot; };
+    const record =
+      (name: string) =>
+      async (...args: unknown[]) => {
+        calls.push([name, ...args]);
+        return snapshot;
+      };
     const host: SecretsClient = {
-      list: record('list'), add: record('add'), replaceValue: record('replaceValue'), select: record('select'),
-      rename: record('rename'), delete: record('delete'), allowUnprotected: record('allowUnprotected'),
+      list: record('list'),
+      add: record('add'),
+      replaceValue: record('replaceValue'),
+      select: record('select'),
+      rename: record('rename'),
+      delete: record('delete'),
+      allowUnprotected: record('allowUnprotected'),
     };
-    bindFeHost({ catalog: {} as never, stateSystem: {} as never, secrets: host, settings: {} as never, client: { send: () => {}, watchView: () => () => {} }, packs: {} as never });
+    bindFeHost({
+      catalog: {} as never,
+      stateSystem: {} as never,
+      secrets: host,
+      settings: {} as never,
+      client: { send: () => {}, watchView: () => () => {} },
+      packs: {} as never,
+    });
 
     await expect(secretsClient.add('openai', 'Work', 'sk-value')).resolves.toBe(snapshot);
     await secretsClient.list();
@@ -27,8 +44,13 @@ describe('secretsClient', () => {
     await secretsClient.allowUnprotected();
 
     expect(calls).toEqual([
-      ['add', 'openai', 'Work', 'sk-value'], ['list'], ['replaceValue', 's1', 'sk-new'], ['select', 's1'],
-      ['rename', 's1', 'Home'], ['delete', 's1'], ['allowUnprotected'],
+      ['add', 'openai', 'Work', 'sk-value'],
+      ['list'],
+      ['replaceValue', 's1', 'sk-new'],
+      ['select', 's1'],
+      ['rename', 's1', 'Home'],
+      ['delete', 's1'],
+      ['allowUnprotected'],
     ]);
   });
 });

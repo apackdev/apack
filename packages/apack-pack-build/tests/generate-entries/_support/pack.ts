@@ -67,7 +67,12 @@ export function setupPackFixture(): void {
   afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });
   });
-  afterEach(() => new Promise<void>((resolve) => { setImmediate(resolve); }));
+  afterEach(
+    () =>
+      new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      }),
+  );
 }
 
 export function write(file: string, content: string): void {
@@ -93,12 +98,15 @@ export function manifest(fields: Record<string, unknown>): PackManifest {
     ? Object.fromEntries((fields.features as { id: string }[]).map(({ id, ...entry }) => [id, entry]))
     : fields.features;
   const flat = EXTENSION_KEYS.filter((key) => key in fields);
-  const extensions = flat.length > 0 || fields.extensions
-    ? { ...(fields.extensions as object), ...Object.fromEntries(flat.map((key) => [key, fields[key]])) }
-    : undefined;
-  const rest = Object.fromEntries(Object.entries(fields).filter(([key]) => !flat.includes(key as typeof EXTENSION_KEYS[number])));
+  const extensions =
+    flat.length > 0 || fields.extensions
+      ? { ...(fields.extensions as object), ...Object.fromEntries(flat.map((key) => [key, fields[key]])) }
+      : undefined;
+  const rest = Object.fromEntries(Object.entries(fields).filter(([key]) => !flat.includes(key as (typeof EXTENSION_KEYS)[number])));
   return {
-    id: 'demo-pack', name: 'Demo', version: '1.0.0',
+    id: 'demo-pack',
+    name: 'Demo',
+    version: '1.0.0',
     ...rest,
     ...(features ? { features } : {}),
     ...(extensions ? { extensions } : {}),
@@ -131,12 +139,19 @@ export function facade(overrides: Partial<Record<keyof typeof FACADE_DEFAULTS, s
 
 /** A dependency facade whose surfaces declare no state contract, so each publishes never. */
 export function withSurfaceState(facades: Record<string, string>, surfaces: readonly string[]): Record<string, string> {
-  const state = surfaces.map(id => `${JSON.stringify(id)}: never`).join('; ');
+  const state = surfaces.map((id) => `${JSON.stringify(id)}: never`).join('; ');
   return { ...facades, [PACK_TYPES_FACADE]: `${facades[PACK_TYPES_FACADE]}\nexport type PackSurfaceState = { ${state} };` };
 }
 
 export function dependency(fields: Record<string, unknown>, facades: Record<string, string> = facade()): PackSnapshot {
-  return { declarationRevision: _declarationRevision(manifest({ id: 'base-pack', ...fields })), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades, manifest: manifest({ id: 'base-pack', ...fields }), format: PACK_SNAPSHOT_FORMAT };
+  return {
+    declarationRevision: _declarationRevision(manifest({ id: 'base-pack', ...fields })),
+    types: { entities: {}, relKinds: {}, roles: {} },
+    entityDestinations: {},
+    facades,
+    manifest: manifest({ id: 'base-pack', ...fields }),
+    format: PACK_SNAPSHOT_FORMAT,
+  };
 }
 
 export async function generate(fields: Record<string, unknown>, deps: Record<string, PackSnapshot> = {}): Promise<Record<string, string>> {
@@ -149,7 +164,10 @@ export async function generate(fields: Record<string, unknown>, deps: Record<str
  * read — which is the point of reading one rather than a value's phantom property.
  */
 export function writeSurfaceState(file: string, inbox?: string): string {
-  write(file.endsWith('.ts') ? file : `${file}.ts`, ['declare const state: import("@apackdev/state").AnyState;', 'export default state;'].join('\n') + '\n');
+  write(
+    file.endsWith('.ts') ? file : `${file}.ts`,
+    ['declare const state: import("@apackdev/state").AnyState;', 'export default state;'].join('\n') + '\n',
+  );
   if (inbox !== undefined) writeContract(`${file.replace(/(\.ts)?$/, '')}.types.ts`, inbox);
   return file;
 }
@@ -162,19 +180,23 @@ export function writeContract(file: string, inbox?: string, state = '{ ready: bo
 
 /** The manifest `surface` object for a feature whose contract sits beside its entry */
 export const surfaceWithContract = (entry: string, inbox?: string) => ({
-  label: 'Fixture', state: writeSurfaceState(entry, inbox),
+  label: 'Fixture',
+  state: writeSurfaceState(entry, inbox),
   ...(inbox === undefined ? {} : { contract: `${entry.replace(/(\.ts)?$/, '')}.types.ts#Contract` }),
 });
 
 export function writeSystemEntry(id: string, outgoing: string, incoming = `{ type: '${id.toUpperCase()}_RUN' }`): string {
   const entry = `src/features/${id}/be/system.ts`;
   // A real @apackdev/state system: the generated pack entry asserts the state matches the contract apack.json names
-  write(entry, [
-    "import { state } from '@apackdev/state';",
-    "import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';",
-    "import type { Contract } from './contract.ts';",
-    'export default state<{}, IncomingOnlyEventsOf<Contract>>()({});',
-  ].join('\n') + '\n');
+  write(
+    entry,
+    [
+      "import { state } from '@apackdev/state';",
+      "import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';",
+      "import type { Contract } from './contract.ts';",
+      'export default state<{}, IncomingOnlyEventsOf<Contract>>()({});',
+    ].join('\n') + '\n',
+  );
   writeSystemContract(id, outgoing, incoming);
   return entry;
 }
@@ -205,12 +227,15 @@ export const system = (id: string, extra: Record<string, unknown> = {}) => {
     : {};
   return { id, description: `Test system for ${id}.`, system: { entry, ...contract, ...extra } };
 };
-export const withSurface = (feature: Record<string, unknown>, inbox?: string) => ({ ...feature, surface: surfaceWithContract(`src/features/${feature.id}/fe/index.ts`, inbox) });
+export const withSurface = (feature: Record<string, unknown>, inbox?: string) => ({
+  ...feature,
+  surface: surfaceWithContract(`src/features/${feature.id}/fe/index.ts`, inbox),
+});
 
 /** The event types the generated pack entry says a feature's surface receives, or undefined when it has no surface */
 export function receives(files: Record<string, string>, featureId: string): string[] | undefined {
   const entry = files['src/__generated__/pack-entry.ts'];
   const feature = entry.slice(entry.indexOf(`    '${featureId}': {`));
   const match = /^ {4}'[^']+': \{\n(?:(?! {4}\}).*\n)*? {6}surface: \{ receives: \[(.*)\] \}/.exec(feature);
-  return match ? JSON.parse(`[${match[1]}]`) as string[] : undefined;
+  return match ? (JSON.parse(`[${match[1]}]`) as string[]) : undefined;
 }

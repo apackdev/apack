@@ -8,18 +8,25 @@ export function captureStepBinding(step: StepDefinition): StepDefinition {
   if (!isPlainObject(step)) return step;
   const captured = { ...step };
   if (isPlainObject(captured.node)) captured.node = immutableData(captured.node, `Step "${captured.type}": node`);
-  if (isPlainObject(captured.build)) captured.build = Object.freeze({ ...captured.build,
-    ...(captured.build.relation && { relation: immutableData(captured.build.relation, `Step "${captured.type}": relation`) }),
-  });
-  if (isPlainObject(captured.trigger)) captured.trigger = Object.freeze({ ...captured.trigger,
-    ...(captured.trigger.queryFields && { queryFields: immutableData(captured.trigger.queryFields, `Step "${captured.type}": queryFields`) }),
-  });
+  if (isPlainObject(captured.build))
+    captured.build = Object.freeze({
+      ...captured.build,
+      ...(captured.build.relation && { relation: immutableData(captured.build.relation, `Step "${captured.type}": relation`) }),
+    });
+  if (isPlainObject(captured.trigger))
+    captured.trigger = Object.freeze({
+      ...captured.trigger,
+      ...(captured.trigger.queryFields && {
+        queryFields: immutableData(captured.trigger.queryFields, `Step "${captured.type}": queryFields`),
+      }),
+    });
   if (isPlainObject(captured.runtime)) captured.runtime = Object.freeze({ ...captured.runtime });
   if (isPlainObject(captured.fe)) {
     const fe = { ...captured.fe };
     if (isPlainObject(fe.nodeConfig)) {
       const config = { ...fe.nodeConfig };
-      if (isPlainObject(config.connectionRules)) config.connectionRules = immutableData(config.connectionRules, `Step "${captured.type}": connectionRules`);
+      if (isPlainObject(config.connectionRules))
+        config.connectionRules = immutableData(config.connectionRules, `Step "${captured.type}": connectionRules`);
       fe.nodeConfig = Object.freeze(config);
     }
     if (isPlainObject(fe.components)) fe.components = Object.freeze({ ...fe.components });

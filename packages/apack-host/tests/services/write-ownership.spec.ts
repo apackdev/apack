@@ -34,7 +34,7 @@ import { createPackRegistry } from '../../src/packs/registry.ts';
 import { createHostRuntime } from '../../src/services/index.ts';
 import type { EarsDatabase } from '@elmdb/ears';
 
-const mockDatabase = (): EarsDatabase => ({ isOpen: true } as unknown as EarsDatabase);
+const mockDatabase = (): EarsDatabase => ({ isOpen: true }) as unknown as EarsDatabase;
 
 function startRuntimeWithBus() {
   const { database, engine } = _openTestDatabase({
@@ -54,10 +54,12 @@ function startRuntimeWithBus() {
   });
   bindHost(runtime);
 
-  packs.registerPack(hostRegistration({
-    application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
-    settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
-  }));
+  packs.registerPack(
+    hostRegistration({
+      application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
+      settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
+    }),
+  );
 
   const bus = createAppBus(packs).start();
 
@@ -149,8 +151,12 @@ describe('host write ownership under enforced bare-write guard', () => {
     // 2. Unrelated callers outside the replacement scope are refused by the settings store with SettingsRefusedError.
     let releaseReplacement!: () => void;
     let enteredReplacement!: () => void;
-    const replacementEntered = new Promise<void>((resolve) => { enteredReplacement = resolve; });
-    const replacementGate = new Promise<void>((resolve) => { releaseReplacement = resolve; });
+    const replacementEntered = new Promise<void>((resolve) => {
+      enteredReplacement = resolve;
+    });
+    const replacementGate = new Promise<void>((resolve) => {
+      releaseReplacement = resolve;
+    });
     const replacing = env.runtime.services.settings.whileReplacingData(async () => {
       actionServices.settings.set(target, ['count'], 55);
       enteredReplacement();
@@ -287,7 +293,9 @@ describe('host write ownership under enforced bare-write guard', () => {
     // During replacingData, an unrelated re-entrant settings write (outside the replacement scope)
     // is refused synchronously (not enqueued/bypassed).
     let releaseReplacement!: () => void;
-    const replacementGate = new Promise<void>((resolve) => { releaseReplacement = resolve; });
+    const replacementGate = new Promise<void>((resolve) => {
+      releaseReplacement = resolve;
+    });
     const replacing = env.runtime.services.settings.whileReplacingData(() => replacementGate);
     try {
       const duringReplace = await new Promise<any>((resolve) => {
@@ -350,7 +358,10 @@ describe('host write ownership under enforced bare-write guard', () => {
       unbindHost();
       database.close();
       runHistory.database.close();
-      for (const [key, value] of [['APACK_ENV', origEnv.env], ['APACK_USER_DATA_DIR', origEnv.userDataDir]] as const) {
+      for (const [key, value] of [
+        ['APACK_ENV', origEnv.env],
+        ['APACK_USER_DATA_DIR', origEnv.userDataDir],
+      ] as const) {
         if (value === undefined) delete process.env[key];
         else process.env[key] = value;
       }
@@ -358,11 +369,13 @@ describe('host write ownership under enforced bare-write guard', () => {
     };
     bindHost(runtime);
 
-    packs.registerPack(hostRegistration({
-      application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
-      settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
-      packs: { machine: createPacksSystem(packs), receives: [...packsEvents] },
-    }));
+    packs.registerPack(
+      hostRegistration({
+        application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
+        settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
+        packs: { machine: createPacksSystem(packs), receives: [...packsEvents] },
+      }),
+    );
 
     bus = createBus({
       registry: packs,
@@ -389,15 +402,18 @@ describe('host write ownership under enforced bare-write guard', () => {
         path.join(source, 'dist', PACK_LAYOUT.runtimeEntry),
         `module.exports = { registration: { id: '${id}', declarationRevision: '${revision}', ears: { entities: ${JSON.stringify(declaredEntities)}, relKinds: {}, roles: {} } } };`,
       );
-      fs.writeFileSync(path.join(source, 'dist', PACK_LAYOUT.snapshot), JSON.stringify({
-        declarationRevision: revision,
-        format: PACK_SNAPSHOT_FORMAT,
-        manifest,
-        eventContracts: eventContractsFixture(manifest),
-        types: { entities: { [entityType]: `export interface ${entityType} { label: string }` }, relKinds: {}, roles: {} },
-        entityDestinations: {},
-        facades: {},
-      }));
+      fs.writeFileSync(
+        path.join(source, 'dist', PACK_LAYOUT.snapshot),
+        JSON.stringify({
+          declarationRevision: revision,
+          format: PACK_SNAPSHOT_FORMAT,
+          manifest,
+          eventContracts: eventContractsFixture(manifest),
+          types: { entities: { [entityType]: `export interface ${entityType} { label: string }` }, relKinds: {}, roles: {} },
+          entityDestinations: {},
+          facades: {},
+        }),
+      );
       sealBuild(source);
       return { source, entityTypeName: Object.values(declaredEntities)[0]! };
     };
@@ -467,7 +483,10 @@ describe('host write ownership under enforced bare-write guard', () => {
       unbindHost();
       database.close();
       runHistory.database.close();
-      for (const [key, value] of [['APACK_ENV', origEnv.env], ['APACK_USER_DATA_DIR', origEnv.userDataDir]] as const) {
+      for (const [key, value] of [
+        ['APACK_ENV', origEnv.env],
+        ['APACK_USER_DATA_DIR', origEnv.userDataDir],
+      ] as const) {
         if (value === undefined) delete process.env[key];
         else process.env[key] = value;
       }
@@ -475,10 +494,12 @@ describe('host write ownership under enforced bare-write guard', () => {
     };
     bindHost(runtime);
 
-    packs.registerPack(hostRegistration({
-      application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
-      settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
-    }));
+    packs.registerPack(
+      hostRegistration({
+        application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
+        settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
+      }),
+    );
 
     const outgoing: Array<{ to: string; event: { type: string } }> = [];
     let resolveReset!: () => void;
@@ -518,16 +539,18 @@ describe('host write ownership under enforced bare-write guard', () => {
     using profile = fs.mkdtempDisposableSync(path.join(os.tmpdir(), 'write-ownership-busy-'));
     vi.stubEnv('APACK_ENV', 'test');
     vi.stubEnv('APACK_USER_DATA_DIR', profile.path);
-    onTestFinished(() => { vi.unstubAllEnvs(); });
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
 
     const env = startRuntimeWithBus();
     cleanup = env.cleanup;
     const { actionServices, target } = registerOwnerPack(env);
     const window = createWindowSettingsRuntime({
-      send: async message => testRootEvents.emitIncoming({ ...message, client: 'window' }),
+      send: async (message) => testRootEvents.emitIncoming({ ...message, client: 'window' }),
     });
     const events: string[] = [];
-    const off = testRootEvents.onOutgoing(message => {
+    const off = testRootEvents.onOutgoing((message) => {
       if (message.to === 'host/settings') events.push(message.event.type);
       window.receive(message);
     });

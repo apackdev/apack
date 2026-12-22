@@ -28,18 +28,27 @@ const ROOT_FILES = ['main.ts', 'types.ts', 'electron.d.ts', 'web-env.d.ts', 'sty
  */
 const read = <T>(what: string, xs: T[]): T[] => [...population(`${what} in renderer/src`, xs)];
 
-const entries = () => read('entries',
-  fs.readdirSync(SRC, { withFileTypes: true }).filter((e) => !e.name.startsWith('.')));
+const entries = () =>
+  read(
+    'entries',
+    fs.readdirSync(SRC, { withFileTypes: true }).filter((e) => !e.name.startsWith('.')),
+  );
 
 describe('packages/renderer/src', () => {
   it('holds one folder per job, and no folder named for a layer', () => {
-    const folders = entries().filter((e) => e.isDirectory()).map((e) => e.name).sort();
+    const folders = entries()
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort();
 
     expect(folders, 'a new folder here is a new job: put the file under the job it does').toEqual(JOBS);
   });
 
   it('keeps at its root only the entry, the types and what a bundler needs there', () => {
-    const files = entries().filter((e) => e.isFile()).map((e) => e.name).sort();
+    const files = entries()
+      .filter((e) => e.isFile())
+      .map((e) => e.name)
+      .sort();
 
     expect(files).toEqual([...ROOT_FILES].sort());
   });
@@ -68,15 +77,23 @@ describe('packages/renderer/src', () => {
   // own behaviour can't drift back here one component at a time
   it('defines no state machine in views/', () => {
     // `state` is what defines one; a view may take the package's readers (`within`)
-    const defined = read('views', fs.readdirSync(path.join(SRC, 'views'), { recursive: true }).map(String)
-      .filter((f) => /\.(vue|ts)$/.test(f)))
-      .filter((f) => /import\s*\{[^}]*\bstate\b[^}]*\}\s*from\s*['"]@apackdev\/state['"]/.test(fs.readFileSync(path.join(SRC, 'views', f), 'utf8')));
+    const defined = read(
+      'views',
+      fs
+        .readdirSync(path.join(SRC, 'views'), { recursive: true })
+        .map(String)
+        .filter((f) => /\.(vue|ts)$/.test(f)),
+    ).filter((f) =>
+      /import\s*\{[^}]*\bstate\b[^}]*\}\s*from\s*['"]@apackdev\/state['"]/.test(fs.readFileSync(path.join(SRC, 'views', f), 'utf8')),
+    );
 
-    expect(defined, "a view renders: its machine belongs in @apackdev/host/fe, which every frontend gets").toEqual([]);
+    expect(defined, 'a view renders: its machine belongs in @apackdev/host/fe, which every frontend gets').toEqual([]);
   });
 
   it('renders in views/ only: no .vue outside it', () => {
-    const vue = read('paths', fs.readdirSync(SRC, { recursive: true, encoding: 'utf-8' })).map(String).filter((f) => f.endsWith('.vue'));
+    const vue = read('paths', fs.readdirSync(SRC, { recursive: true, encoding: 'utf-8' }))
+      .map(String)
+      .filter((f) => f.endsWith('.vue'));
 
     expect(vue.filter((f) => !f.startsWith('views/'))).toEqual([]);
   });

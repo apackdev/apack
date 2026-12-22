@@ -8,7 +8,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const read = name => {
+const read = (name) => {
   const file = path.join(process.env.RUNNER_TEMP, `${name}.json`);
   if (!fs.existsSync(file)) throw new Error(`${name}: no report at ${file}; its step did not run`);
   const report = JSON.parse(fs.readFileSync(file, 'utf8'));

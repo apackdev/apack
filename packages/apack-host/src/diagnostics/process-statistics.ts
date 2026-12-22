@@ -21,7 +21,7 @@ export function createProcessStatistics() {
     gcCount += entries.length;
     for (const entry of entries) gcDurationMs += entry.duration;
   };
-  const observer = new PerformanceObserver(list => collectGc(list.getEntries()));
+  const observer = new PerformanceObserver((list) => collectGc(list.getEntries()));
   observer.observe({ entryTypes: ['gc'] });
   // As in the loop-measurement tool, retain timer lateness alongside the histogram, which
   // can miss a block when stopped before the loop gets another turn. These are distinct observations.
@@ -33,7 +33,9 @@ export function createProcessStatistics() {
       const memory = process.memoryUsage();
       rssMax = Math.max(rssMax, memory.rss);
       heapMax = Math.max(heapMax, memory.heapUsed);
-    } catch { samplingFailures++; }
+    } catch {
+      samplingFailures++;
+    }
   }, 1000);
   timer.unref();
   return {
@@ -48,10 +50,18 @@ export function createProcessStatistics() {
       const used = process.cpuUsage(cpu);
       result = {
         samplingFailures,
-        durationMs: elapsed - started, cpuUserMicros: used.user, cpuSystemMicros: used.system,
-        rssStartBytes: initial.rss, rssEndBytes: memory.rss, rssSampledMaxBytes: Math.max(rssMax, memory.rss),
-        heapStartBytes: initial.heapUsed, heapEndBytes: memory.heapUsed, heapSampledMaxBytes: Math.max(heapMax, memory.heapUsed),
-        gcCount, gcDurationMs, eventLoopUtilization: performance.eventLoopUtilization(utilization).utilization,
+        durationMs: elapsed - started,
+        cpuUserMicros: used.user,
+        cpuSystemMicros: used.system,
+        rssStartBytes: initial.rss,
+        rssEndBytes: memory.rss,
+        rssSampledMaxBytes: Math.max(rssMax, memory.rss),
+        heapStartBytes: initial.heapUsed,
+        heapEndBytes: memory.heapUsed,
+        heapSampledMaxBytes: Math.max(heapMax, memory.heapUsed),
+        gcCount,
+        gcDurationMs,
+        eventLoopUtilization: performance.eventLoopUtilization(utilization).utilization,
         eventLoopHistogramMaxMs: histogram.max / 1e6,
         eventLoopLateTickMaxMs: Math.max(lateTickMaxMs, elapsed - tickedAt - 1000, 0),
       };

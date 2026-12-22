@@ -9,8 +9,15 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { readPackCompilerConfiguration } from './compiler-configuration.ts';
 
 /** Declaration extensions an import of the facade must resolve to; anything else reads as `any` */
-const DECLARATION_EXTENSIONS: readonly string[] = [ts.Extension.Dts, ts.Extension.Dmts, ts.Extension.Dcts, ts.Extension.Ts, ts.Extension.Mts, ts.Extension.Cts, ts.Extension.Tsx];
-
+const DECLARATION_EXTENSIONS: readonly string[] = [
+  ts.Extension.Dts,
+  ts.Extension.Dmts,
+  ts.Extension.Dcts,
+  ts.Extension.Ts,
+  ts.Extension.Mts,
+  ts.Extension.Cts,
+  ts.Extension.Tsx,
+];
 
 /**
  * Packages a facade may import: every dependent has them. @apackdev/* packages, @apackdev/sdk's peer dependencies and
@@ -53,7 +60,13 @@ function exportTarget(exportsMap: Record<string, unknown>, subpath: string): unk
   if (subpath in exportsMap) return exportsMap[subpath];
   const pattern = Object.keys(exportsMap).find((key) => {
     const [prefix, suffix, extra] = key.split('*');
-    return suffix !== undefined && extra === undefined && subpath.startsWith(prefix!) && subpath.endsWith(suffix) && subpath.length >= prefix!.length + suffix.length;
+    return (
+      suffix !== undefined
+      && extra === undefined
+      && subpath.startsWith(prefix!)
+      && subpath.endsWith(suffix)
+      && subpath.length >= prefix!.length + suffix.length
+    );
   });
   return pattern === undefined ? undefined : exportsMap[pattern];
 }
@@ -89,20 +102,31 @@ function unpublishedReason(packDir: string, name: string, specifier: string): st
   if (manifest.private) return `a private package dependents can't install`;
   const subpath = `.${specifier.slice(name.length)}`;
   const exportsMap = manifest.exports;
-  const target = typeof exportsMap === 'string' || Array.isArray(exportsMap)
-    ? (subpath === '.' ? exportsMap : undefined)
-    : exportsMap && typeof exportsMap === 'object' ? exportTarget(exportsMap as Record<string, unknown>, subpath) : undefined;
+  const target =
+    typeof exportsMap === 'string' || Array.isArray(exportsMap)
+      ? subpath === '.'
+        ? exportsMap
+        : undefined
+      : exportsMap && typeof exportsMap === 'object'
+        ? exportTarget(exportsMap as Record<string, unknown>, subpath)
+        : undefined;
   if (exportsMap !== undefined && !publishedTarget(target)) {
-    return `which ${name} doesn't export to installed dependents: in a checkout it resolves only under the `
-      + `${SOURCE_CONDITION} condition, and the published manifest drops the entry`;
+    return (
+      `which ${name} doesn't export to installed dependents: in a checkout it resolves only under the `
+      + `${SOURCE_CONDITION} condition, and the published manifest drops the entry`
+    );
   }
   return null;
 }
 
 /** The pack's compiler options for checking the bundle: its tsconfig, resolving as the bundler did, with the bundle's own declarations checked */
 function checkOptions(packDir: string): ts.CompilerOptions {
-  const base = readPackCompilerConfiguration(packDir)?.options
-    ?? { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, strict: true };
+  const base = readPackCompilerConfiguration(packDir)?.options ?? {
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    strict: true,
+  };
   // No customConditions: the gate compiles the facade the way an installed dependent does, against the
   // packages' published declarations
   return { ...base, noEmit: true, skipLibCheck: false, customConditions: undefined, allowImportingTsExtensions: true };
@@ -131,15 +155,22 @@ function declaredNames(statement: ts.Statement): string[] {
 function referencedNames(node: ts.Node, into: Set<string> = new Set()): Set<string> {
   if (ts.isIdentifier(node)) {
     const parent = node.parent;
-    const isMemberName = parent && (
-      ((ts.isPropertySignature(parent) || ts.isPropertyDeclaration(parent) || ts.isMethodSignature(parent) || ts.isMethodDeclaration(parent)
-        || ts.isPropertyAssignment(parent) || ts.isParameter(parent)) && parent.name === node)
-      || (ts.isQualifiedName(parent) && parent.right === node)
-      || (ts.isPropertyAccessExpression(parent) && parent.name === node)
-    );
+    const isMemberName =
+      parent
+      && (((ts.isPropertySignature(parent)
+        || ts.isPropertyDeclaration(parent)
+        || ts.isMethodSignature(parent)
+        || ts.isMethodDeclaration(parent)
+        || ts.isPropertyAssignment(parent)
+        || ts.isParameter(parent))
+        && parent.name === node)
+        || (ts.isQualifiedName(parent) && parent.right === node)
+        || (ts.isPropertyAccessExpression(parent) && parent.name === node));
     if (!isMemberName) into.add(node.text);
   }
-  ts.forEachChild(node, (child) => { referencedNames(child, into); });
+  ts.forEachChild(node, (child) => {
+    referencedNames(child, into);
+  });
   return into;
 }
 
@@ -148,7 +179,12 @@ function exportsReaching(file: ts.SourceFile): (name: string) => string[] {
   const references = new Map<string, Set<string>>();
   const exported: Array<{ local: string; as: string }> = [];
   for (const statement of file.statements) {
-    if (ts.isExportDeclaration(statement) && !statement.moduleSpecifier && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
+    if (
+      ts.isExportDeclaration(statement)
+      && !statement.moduleSpecifier
+      && statement.exportClause
+      && ts.isNamedExports(statement.exportClause)
+    ) {
       for (const element of statement.exportClause.elements) {
         exported.push({ local: (element.propertyName ?? element.name).getText(file), as: element.name.getText(file) });
       }
@@ -176,9 +212,17 @@ function exportsReaching(file: ts.SourceFile): (name: string) => string[] {
 function importsOf(file: ts.SourceFile): Array<{ specifier: string; node: ts.Node; locals: string[] }> {
   const imports: Array<{ specifier: string; node: ts.Node; locals: string[] }> = [];
   const visit = (node: ts.Node) => {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+      && node.moduleSpecifier
+      && ts.isStringLiteral(node.moduleSpecifier)
+    ) {
       imports.push({ specifier: node.moduleSpecifier.text, node, locals: ts.isImportDeclaration(node) ? declaredNames(node) : [] });
-    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && ts.isStringLiteral(node.moduleReference.expression)) {
+    } else if (
+      ts.isImportEqualsDeclaration(node)
+      && ts.isExternalModuleReference(node.moduleReference)
+      && ts.isStringLiteral(node.moduleReference.expression)
+    ) {
       imports.push({ specifier: node.moduleReference.expression.text, node, locals: [node.name.text] });
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
       imports.push({ specifier: node.argument.literal.text, node, locals: [] });
@@ -212,7 +256,9 @@ export function facadeProblems(packDir: string, bundleFile: string): string[] {
   try {
     allowed = allowedPackages(packDir);
   } catch (err) {
-    return [`${rel} can't be checked: @apackdev/sdk and what it brings don't resolve from ${packDir} (install the pack's dependencies). ${errorMessage(err)}`];
+    return [
+      `${rel} can't be checked: @apackdev/sdk and what it brings don't resolve from ${packDir} (install the pack's dependencies). ${errorMessage(err)}`,
+    ];
   }
 
   const options = checkOptions(packDir);
@@ -236,7 +282,9 @@ export function facadeProblems(packDir: string, bundleFile: string): string[] {
     const name = packageName(specifier);
     const reason = !allowed.allows(name)
       ? `which dependents don't have: facades may import only ${allowed.description}`
-      : name.startsWith('@apackdev/') ? unpublishedReason(packDir, name, specifier) : null;
+      : name.startsWith('@apackdev/')
+        ? unpublishedReason(packDir, name, specifier)
+        : null;
     if (reason && !reported.has(specifier)) {
       reported.add(specifier);
       const via = [...new Set(locals.flatMap(exportsFor))];
@@ -244,7 +292,9 @@ export function facadeProblems(packDir: string, bundleFile: string): string[] {
     }
     const resolved = ts.resolveModuleName(specifier, bundleFile, options, ts.sys).resolvedModule;
     if (resolved && !DECLARATION_EXTENSIONS.includes(resolved.extension)) {
-      problems.push(`${at(node)} imports "${specifier}", which has no type declarations (resolved to ${path.relative(packDir, resolved.resolvedFileName)}): dependents read it as any`);
+      problems.push(
+        `${at(node)} imports "${specifier}", which has no type declarations (resolved to ${path.relative(packDir, resolved.resolvedFileName)}): dependents read it as any`,
+      );
     }
   }
 
@@ -254,7 +304,10 @@ export function facadeProblems(packDir: string, bundleFile: string): string[] {
     const names = diagnostic.start === undefined ? [] : topLevelNames(file, diagnostic.start);
     const via = [...new Set(names.flatMap(exportsFor))];
     const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ');
-    const context = [...(names.length > 0 ? [`in ${names.join(', ')}`] : []), ...(via.length > 0 ? [`reached from: ${via.join(', ')}`] : [])];
+    const context = [
+      ...(names.length > 0 ? [`in ${names.join(', ')}`] : []),
+      ...(via.length > 0 ? [`reached from: ${via.join(', ')}`] : []),
+    ];
     problems.push(`${where} error TS${diagnostic.code}: ${message}${context.length > 0 ? ` (${context.join('; ')})` : ''}`);
   }
   return problems;

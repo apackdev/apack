@@ -17,13 +17,15 @@ export default async function setup(): Promise<() => Promise<void>> {
   // **A run that was interrupted never reaches its teardown**, and its directory holds a compiler store per worker —
   // gigabytes, accumulating with every Ctrl-C. So each run removes the ones whose process has exited. `lockIsHeld`
   // errs toward a live owner, so a run still going is never removed from under it
-  await Promise.all(fs.readdirSync(parent).map(async (name) => {
-    const pid = RUN_DIRECTORY.exec(name)?.[1];
-    if (pid === undefined || lockIsHeld(Number(pid))) return;
-    await removeCompilerStoreDirectory(path.join(parent, name)).catch(() => {
-      // Another run removing it too, or one this user cannot remove; the next run tries again
-    });
-  }));
+  await Promise.all(
+    fs.readdirSync(parent).map(async (name) => {
+      const pid = RUN_DIRECTORY.exec(name)?.[1];
+      if (pid === undefined || lockIsHeld(Number(pid))) return;
+      await removeCompilerStoreDirectory(path.join(parent, name)).catch(() => {
+        // Another run removing it too, or one this user cannot remove; the next run tries again
+      });
+    }),
+  );
   const root = fs.mkdtempSync(path.join(parent, `apack-test-run-${process.pid}-`));
   process.env.APACK_TEST_RUN_DIRECTORY = root;
   return () => removeCompilerStoreDirectory(root);

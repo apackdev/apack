@@ -7,19 +7,32 @@ import { appSettingsDefinition } from '../../src/features/settings/be/app-defini
 
 const target = { kind: 'app' } as const;
 const snapshot = (runId = 'run-one', revision = 0): SettingsSnapshot => ({
-  runId, revision, status: 'ready',
+  runId,
+  revision,
+  status: 'ready',
   catalog: { ...createContributionCatalog(appSettingsDefinition).settings(), dependencies: { owner: [] } },
   values: { app: structuredClone(appSettingsDefinition.defaults) as unknown as SettingsSnapshot['values']['app'], packs: {}, features: {} },
 });
-const flush = async () => { await Promise.resolve(); await Promise.resolve(); };
+const flush = async () => {
+  await Promise.resolve();
+  await Promise.resolve();
+};
 afterEach(() => vi.useRealTimers());
 
 async function windowRuntime(initial = snapshot()) {
   const messages: Message[] = [];
-  const runtime = createWindowSettingsRuntime({ send: async message => { messages.push(message); } });
+  const runtime = createWindowSettingsRuntime({
+    send: async (message) => {
+      messages.push(message);
+    },
+  });
   runtime.connected();
   await flush();
-  runtime.receive({ to: 'host/settings', event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot: initial } }, answering: messages[0].call });
+  runtime.receive({
+    to: 'host/settings',
+    event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot: initial } },
+    answering: messages[0].call,
+  });
   return { runtime, messages };
 }
 
@@ -45,9 +58,17 @@ it('settles concurrent changes only from their own correlated reply', async () =
   const second = runtime.port.update(target, ['personal', 'phoneNumber'], '123');
   await flush();
   expect(messages[1].call).not.toBe(messages[2].call);
-  runtime.receive({ to: 'host/settings', answering: messages[2].call, event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: runtime.getSnapshot() } } });
+  runtime.receive({
+    to: 'host/settings',
+    answering: messages[2].call,
+    event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: runtime.getSnapshot() } },
+  });
   expect(await second).toEqual({ status: 'saved' });
-  runtime.receive({ to: 'host/settings', answering: messages[1].call, event: { type: 'ASK_FAILED', asked: 'UPDATE_SETTINGS', failure: { kind: 'refused', message: 'refused', problems: ['invalid name'] } } });
+  runtime.receive({
+    to: 'host/settings',
+    answering: messages[1].call,
+    event: { type: 'ASK_FAILED', asked: 'UPDATE_SETTINGS', failure: { kind: 'refused', message: 'refused', problems: ['invalid name'] } },
+  });
   expect(await first).toEqual({ status: 'refused', problems: ['invalid name'] });
   runtime.dispose();
 });
@@ -57,7 +78,11 @@ it('sends a value comparison and does not treat an acknowledgement as new settin
   const write = runtime.port.update(target, ['projects'], []);
   await flush();
   expect(messages[1].event).toMatchObject({ condition: { runId: 'run-one', expected: { exists: true, value: [] } } });
-  runtime.receive({ to: 'host/settings', answering: messages[1].call, event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: runtime.getSnapshot() } } });
+  runtime.receive({
+    to: 'host/settings',
+    answering: messages[1].call,
+    event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: runtime.getSnapshot() } },
+  });
   await write;
   expect(runtime.getSnapshot()?.revision).toBe(0);
   runtime.dispose();
@@ -74,7 +99,11 @@ it('refuses in-flight requests on disconnect and accepts a new run only under it
   await flush();
   runtime.receive({ to: 'host/settings', event: { type: 'SETTINGS_UPDATED', snapshot: snapshot('run-one', 9) } });
   expect(runtime.port.status()).toBe('loading');
-  runtime.receive({ to: 'host/settings', answering: messages.at(-1)!.call, event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot: snapshot('run-two') } } });
+  runtime.receive({
+    to: 'host/settings',
+    answering: messages.at(-1)!.call,
+    event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot: snapshot('run-two') } },
+  });
   expect(runtime.getSnapshot()?.runId).toBe('run-two');
   runtime.receive({ to: 'host/settings', event: { type: 'SETTINGS_UPDATED', snapshot: snapshot('run-one', 99) } });
   expect(runtime.getSnapshot()?.runId).toBe('run-two');
@@ -127,7 +156,11 @@ it('keeps two window outcomes independent while both follow broadcast values', a
   const second = await windowRuntime();
   const write = first.runtime.port.reset(target);
   await flush();
-  const reply = { to: 'host/settings', answering: first.messages[1].call, event: { type: 'ASK_ANSWERED', asked: 'RESET_SETTINGS', answer: { snapshot: first.runtime.getSnapshot() } } };
+  const reply = {
+    to: 'host/settings',
+    answering: first.messages[1].call,
+    event: { type: 'ASK_ANSWERED', asked: 'RESET_SETTINGS', answer: { snapshot: first.runtime.getSnapshot() } },
+  };
   second.runtime.receive(reply);
   first.runtime.receive(reply);
   expect(await write).toEqual({ status: 'saved' });
@@ -140,7 +173,6 @@ it('keeps two window outcomes independent while both follow broadcast values', a
   }
 });
 
-
 it('correlates whole-document replacement and keeps the caller draft after refusal', async () => {
   const { runtime, messages } = await windowRuntime();
   const draft = structuredClone(runtime.getSnapshot()!.values);
@@ -149,7 +181,11 @@ it('correlates whole-document replacement and keeps the caller draft after refus
   const write = runtime.replaceAll(draft, condition);
   await flush();
   expect(messages[1].event).toMatchObject({ type: 'REPLACE_SETTINGS', data: draft, condition });
-  runtime.receive({ to: 'host/settings', answering: messages[1].call, event: { type: 'ASK_FAILED', asked: 'UPDATE_SETTINGS', failure: { kind: 'refused', message: 'refused', problems: ['stale draft'] } } });
+  runtime.receive({
+    to: 'host/settings',
+    answering: messages[1].call,
+    event: { type: 'ASK_FAILED', asked: 'UPDATE_SETTINGS', failure: { kind: 'refused', message: 'refused', problems: ['stale draft'] } },
+  });
   expect(await write).toEqual({ status: 'refused', problems: ['stale draft'] });
   expect(runtime.getSnapshot()!.values.app.personal).toEqual({});
   expect(draft.app.personal.name).toBe('Draft');
@@ -157,7 +193,9 @@ it('correlates whole-document replacement and keeps the caller draft after refus
 });
 
 it.each([
-  undefined, null, {},
+  undefined,
+  null,
+  {},
   { ...snapshot(), runId: '' },
   { ...snapshot(), revision: -1 },
   { ...snapshot(), revision: 0.5 },
@@ -167,13 +205,22 @@ it.each([
   { ...snapshot(), values: { app: snapshot().values.app } },
   { ...snapshot(), catalog: { ...snapshot().catalog, dependencies: { owner: [12] } } },
   { ...snapshot(), catalog: { ...snapshot().catalog, features: { 'missing/code': { schema: { type: 'object' }, defaults: {} } } } },
-])('rejects an invalid initial snapshot without consuming readiness (case %#)', async initial => {
+])('rejects an invalid initial snapshot without consuming readiness (case %#)', async (initial) => {
   const messages: Message[] = [];
-  const runtime = createWindowSettingsRuntime({ send: async message => { messages.push(message); } });
+  const runtime = createWindowSettingsRuntime({
+    send: async (message) => {
+      messages.push(message);
+    },
+  });
   runtime.connected();
   await flush();
-  expect(() => runtime.receive({ to: 'host/settings', answering: messages[0].call,
-    event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot: initial } } })).not.toThrow();
+  expect(() =>
+    runtime.receive({
+      to: 'host/settings',
+      answering: messages[0].call,
+      event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot: initial } },
+    }),
+  ).not.toThrow();
   expect(runtime.port.status()).toBe('disconnected');
   expect(runtime.getSnapshot()).toBeUndefined();
   expect((await runtime.port.reset(target)).status).toBe('refused');
@@ -200,21 +247,30 @@ it('refuses declarations or values changed under unchanged revisions', async () 
   changedCatalog.catalog = { ...changedCatalog.catalog, app: { ...changedCatalog.catalog.app, title: 'Changed' } };
   const changedValues = snapshot();
   changedValues.values.app.personal.name = 'Unversioned';
-  for (const next of [changedCatalog, changedValues]) runtime.receive({ to: 'host/settings', event: { type: 'SETTINGS_UPDATED', snapshot: next } });
+  for (const next of [changedCatalog, changedValues])
+    runtime.receive({ to: 'host/settings', event: { type: 'SETTINGS_UPDATED', snapshot: next } });
   expect(runtime.getSnapshot()).toEqual(snapshot());
   runtime.dispose();
 });
 
 it('isolates a failed subscriber from other forms and pending request completion', async () => {
   const { runtime, messages } = await windowRuntime();
-  runtime.port.subscribe(() => { throw new Error('broken form'); });
+  runtime.port.subscribe(() => {
+    throw new Error('broken form');
+  });
   const healthy = vi.fn();
   runtime.port.subscribe(healthy);
   const write = runtime.port.reset(target);
   await flush();
-  expect(() => runtime.receive({ to: 'host/settings', event: { type: 'SETTINGS_UPDATED', snapshot: snapshot('run-one', 1) } })).not.toThrow();
+  expect(() =>
+    runtime.receive({ to: 'host/settings', event: { type: 'SETTINGS_UPDATED', snapshot: snapshot('run-one', 1) } }),
+  ).not.toThrow();
   expect(healthy).toHaveBeenCalledOnce();
-  runtime.receive({ to: 'host/settings', answering: messages[1].call, event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: runtime.getSnapshot() } } });
+  runtime.receive({
+    to: 'host/settings',
+    answering: messages[1].call,
+    event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: runtime.getSnapshot() } },
+  });
   expect(await write).toEqual({ status: 'saved' });
   expect(() => runtime.dispose()).not.toThrow();
 });
@@ -225,13 +281,21 @@ it('settles malformed refusals and does not expose the wire array to the caller'
     const write = runtime.port.reset(target);
     await flush();
     // A refusal with neither problems nor a message to show in their place
-    runtime.receive({ to: 'host/settings', answering: messages.at(-1)!.call, event: { type: 'ASK_FAILED', asked: 'RESET_SETTINGS', failure: { kind: 'refused', problems } } });
+    runtime.receive({
+      to: 'host/settings',
+      answering: messages.at(-1)!.call,
+      event: { type: 'ASK_FAILED', asked: 'RESET_SETTINGS', failure: { kind: 'refused', problems } },
+    });
     expect(await write).toEqual({ status: 'refused', problems: ['The backend returned an invalid settings refusal.'] });
   }
   const write = runtime.port.reset(target);
   await flush();
   const problems = ['invalid'];
-  runtime.receive({ to: 'host/settings', answering: messages.at(-1)!.call, event: { type: 'ASK_FAILED', asked: 'RESET_SETTINGS', failure: { kind: 'refused', message: 'refused', problems } } });
+  runtime.receive({
+    to: 'host/settings',
+    answering: messages.at(-1)!.call,
+    event: { type: 'ASK_FAILED', asked: 'RESET_SETTINGS', failure: { kind: 'refused', message: 'refused', problems } },
+  });
   problems.push('mutated');
   expect(await write).toEqual({ status: 'refused', problems: ['invalid'] });
   runtime.dispose();
@@ -252,7 +316,9 @@ it('refuses data that cloning would normalize or drop without invoking accessors
   const accessor = Object.defineProperty({}, 'name', { enumerable: true, get: getter });
   const hidden = Object.defineProperty({}, 'name', { value: 'would be dropped' });
   const symbol = { [Symbol('hidden')]: 'would be dropped' };
-  class SettingsValue { name = 'would lose its prototype'; }
+  class SettingsValue {
+    name = 'would lose its prototype';
+  }
   for (const value of [accessor, hidden, symbol, new SettingsValue()]) {
     expect((await runtime.port.update(target, ['personal'], value)).status).toBe('refused');
     expect((await runtime.replaceAll(value, { runId: 'run-one', expected: { exists: true, value: {} } })).status).toBe('refused');
@@ -265,18 +331,34 @@ it('refuses data that cloning would normalize or drop without invoking accessors
 
 it('terminates a refused initial read immediately', async () => {
   const messages: Message[] = [];
-  const runtime = createWindowSettingsRuntime({ send: async message => { messages.push(message); } });
+  const runtime = createWindowSettingsRuntime({
+    send: async (message) => {
+      messages.push(message);
+    },
+  });
   runtime.connected();
   await flush();
-  runtime.receive({ to: 'host/settings', answering: messages[0].call, event: { type: 'ASK_FAILED', asked: 'GET_SETTINGS', failure: { kind: 'unavailable', message: 'unavailable' } } });
+  runtime.receive({
+    to: 'host/settings',
+    answering: messages[0].call,
+    event: { type: 'ASK_FAILED', asked: 'GET_SETTINGS', failure: { kind: 'unavailable', message: 'unavailable' } },
+  });
   expect(runtime.port.status()).toBe('disconnected');
   runtime.dispose();
 });
 
 it('validates pack and feature values against their own declarations, including missing values', async () => {
   const initial = snapshot();
-  const definition = { schema: { type: 'object', properties: { count: { type: 'integer' } }, required: ['count'] }, defaults: { count: 1 } };
-  initial.catalog = { ...initial.catalog, packs: { owner: { shared: definition } }, features: { 'owner/code': definition }, dependencies: { owner: [] } };
+  const definition = {
+    schema: { type: 'object', properties: { count: { type: 'integer' } }, required: ['count'] },
+    defaults: { count: 1 },
+  };
+  initial.catalog = {
+    ...initial.catalog,
+    packs: { owner: { shared: definition } },
+    features: { 'owner/code': definition },
+    dependencies: { owner: [] },
+  };
   initial.values.packs = { owner: { shared: { count: 2 } } };
   initial.values.features = { 'owner/code': { count: 3 } };
   const { runtime } = await windowRuntime(initial);
@@ -300,20 +382,27 @@ it('accepts changed defaults with a new catalog revision even without a value wr
   const initial = snapshot();
   const { runtime } = await windowRuntime(initial);
   const next = snapshot();
-  next.catalog = { ...next.catalog, revision: 1, app: { ...next.catalog.app, defaults: { ...next.catalog.app.defaults, personal: { name: 'New default' } } } };
+  next.catalog = {
+    ...next.catalog,
+    revision: 1,
+    app: { ...next.catalog.app, defaults: { ...next.catalog.app.defaults, personal: { name: 'New default' } } },
+  };
   next.values.app.personal.name = 'New default';
   runtime.receive({ to: 'host/settings', event: { type: 'SETTINGS_UPDATED', snapshot: next } });
   expect(runtime.getSnapshot()).toEqual(next);
   runtime.dispose();
 });
 
-
 it('keeps pack mutation transports and pending requests separate from window administration', async () => {
   const { runtime, messages } = await windowRuntime();
   const firstMessages: Message[] = [];
   const secondMessages: Message[] = [];
-  const first = runtime.bindPort('owner', async message => { firstMessages.push(message); });
-  const second = runtime.bindPort('owner', async message => { secondMessages.push(message); });
+  const first = runtime.bindPort('owner', async (message) => {
+    firstMessages.push(message);
+  });
+  const second = runtime.bindPort('owner', async (message) => {
+    secondMessages.push(message);
+  });
   const firstWrite = first.port.reset(target);
   const secondWrite = second.port.reset(target);
   const hostWrite = runtime.port.reset(target);
@@ -323,8 +412,16 @@ it('keeps pack mutation transports and pending requests separate from window adm
   expect(messages).toHaveLength(2);
   first.dispose();
   expect(await firstWrite).toMatchObject({ status: 'refused' });
-  runtime.receive({ to: 'host/settings', answering: secondMessages[0].call, event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: runtime.getSnapshot() } } });
-  runtime.receive({ to: 'host/settings', answering: messages[1].call, event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: runtime.getSnapshot() } } });
+  runtime.receive({
+    to: 'host/settings',
+    answering: secondMessages[0].call,
+    event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: runtime.getSnapshot() } },
+  });
+  runtime.receive({
+    to: 'host/settings',
+    answering: messages[1].call,
+    event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: runtime.getSnapshot() } },
+  });
   expect(await secondWrite).toEqual({ status: 'saved' });
   expect(await hostWrite).toEqual({ status: 'saved' });
   expect(first.port.get(target)).toBeUndefined();
@@ -351,14 +448,19 @@ it('disconnect invalidates accepted pack ports permanently and notifies their su
   const { runtime, messages } = await windowRuntime();
   const binding = runtime.bindPort('owner', async () => {});
   const observed: unknown[] = [];
-  binding.port.subscribe(() => { observed.push(binding.port.get(target)); });
+  binding.port.subscribe(() => {
+    observed.push(binding.port.get(target));
+  });
   runtime.disconnected();
   expect(observed).toEqual([undefined]);
   expect(binding.port.status()).toBe('disposed');
   runtime.connected();
   await flush();
-  runtime.receive({ to: 'host/settings', answering: messages.at(-1)!.call,
-    event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot: snapshot('run-two') } } });
+  runtime.receive({
+    to: 'host/settings',
+    answering: messages.at(-1)!.call,
+    event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot: snapshot('run-two') } },
+  });
   expect(runtime.port.status()).toBe('ready');
   expect(binding.port.status()).toBe('disposed');
   expect((await binding.port.reset(target)).status).toBe('refused');
@@ -373,15 +475,17 @@ it('requires an accepted snapshot before creating pack settings access', () => {
   runtime.dispose();
 });
 
-
 it('uses the committed reply snapshot for a sequential write before its broadcast arrives', async () => {
   const { runtime, messages } = await windowRuntime();
   const first = runtime.port.update(target, ['personal', 'name'], 'Ada');
   await flush();
   const committed = snapshot('run-one', 1);
   committed.values.app.personal.name = 'Ada';
-  runtime.receive({ to: 'host/settings', answering: messages[1].call,
-    event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: committed } } });
+  runtime.receive({
+    to: 'host/settings',
+    answering: messages[1].call,
+    event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: committed } },
+  });
   expect(await first).toEqual({ status: 'saved' });
   const second = runtime.port.update(target, ['personal', 'name'], 'Grace');
   await flush();
@@ -390,13 +494,14 @@ it('uses the committed reply snapshot for a sequential write before its broadcas
   await second;
 });
 
-
 it('applies backend dependency read policy to an accepted frontend binding', async () => {
   const initial = snapshot();
-  initial.catalog = { ...initial.catalog,
+  initial.catalog = {
+    ...initial.catalog,
     dependencies: { owner: ['dependency'], dependency: [], unrelated: [] },
-    packs: Object.fromEntries(['dependency', 'unrelated'].map(id =>
-      [id, { preferences: { schema: { type: 'object' }, defaults: { name: id } } }])),
+    packs: Object.fromEntries(
+      ['dependency', 'unrelated'].map((id) => [id, { preferences: { schema: { type: 'object' }, defaults: { name: id } } }]),
+    ),
   };
   for (const id of ['dependency', 'unrelated']) initial.values.packs[id] = { preferences: { name: id } };
   const { runtime } = await windowRuntime(initial);
@@ -413,22 +518,35 @@ it('refuses a malformed save acknowledgement without discarding accepted window 
   try {
     const write = runtime.port.update(target, ['personal', 'name'], 'Ada');
     await flush();
-    runtime.receive({ to: 'host/settings', answering: messages[1].call,
-      event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: {} } } });
+    runtime.receive({
+      to: 'host/settings',
+      answering: messages[1].call,
+      event: { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: {} } },
+    });
     expect(await write).toMatchObject({ status: 'refused', problems: [expect.stringContaining('invalid settings save snapshot')] });
     expect(runtime.port.status()).toBe('ready');
     expect(runtime.getSnapshot()).toEqual(snapshot());
-  } finally { report.mockRestore(); runtime.dispose(); }
+  } finally {
+    report.mockRestore();
+    runtime.dispose();
+  }
 });
-
 
 it('keeps invalid settings distinct from a broken connection and supports an acknowledged recovery', async () => {
   const messages: Message[] = [];
-  const runtime = createWindowSettingsRuntime({ send: async message => { messages.push(message); } });
+  const runtime = createWindowSettingsRuntime({
+    send: async (message) => {
+      messages.push(message);
+    },
+  });
   runtime.connected();
   await flush();
   const recovery = { version: { runId: 'run-one', revision: 0 }, problems: [{ target, path: ['projects'], message: 'must be array' }] };
-  runtime.receive({ to: 'host/settings', answering: messages[0].call, event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { recovery } } });
+  runtime.receive({
+    to: 'host/settings',
+    answering: messages[0].call,
+    event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { recovery } },
+  });
   expect(runtime.port.status()).toBe('loading'); // Packs never see recovery; only this window's screen does.
   expect(runtime.getSnapshot()).toBeUndefined();
   expect(runtime.port.get(target)).toBeUndefined();
@@ -444,7 +562,11 @@ it('keeps invalid settings distinct from a broken connection and supports an ack
   runtime.receive({ to: 'host/settings', event: { type: 'SETTINGS_RECOVERY', recovery: repaired } });
   await flush();
   expect(settled).not.toHaveBeenCalled(); // A broadcast can precede this request's own answer.
-  runtime.receive({ to: 'host/settings', answering: messages[1].call, event: { type: 'ASK_ANSWERED', asked: 'RECOVER_SETTINGS', answer: { recovery: repaired } } });
+  runtime.receive({
+    to: 'host/settings',
+    answering: messages[1].call,
+    event: { type: 'ASK_ANSWERED', asked: 'RECOVER_SETTINGS', answer: { recovery: repaired } },
+  });
   expect(await write).toEqual({ status: 'saved' });
   expect(runtime.getSnapshot()).toBeUndefined();
   expect(runtime.getRecovery()).toEqual(repaired); // Relaunch still owns normal startup.
@@ -456,7 +578,10 @@ it('follows another window repairing settings, and ignores stale diagnostics', a
   const recovery = { version: { runId: 'run-one', revision: 1 }, problems: [{ path: [], message: 'Broken document' }] };
   runtime.receive({ to: 'host/settings', event: { type: 'SETTINGS_RECOVERY', recovery } });
   expect(runtime.getSnapshot()).toBeUndefined();
-  runtime.receive({ to: 'host/settings', event: { type: 'SETTINGS_RECOVERY', recovery: { version: { runId: 'run-one', revision: 2 }, problems: [] } } });
+  runtime.receive({
+    to: 'host/settings',
+    event: { type: 'SETTINGS_RECOVERY', recovery: { version: { runId: 'run-one', revision: 2 }, problems: [] } },
+  });
   expect(runtime.getRecovery()?.problems).toEqual([]);
   runtime.receive({ to: 'host/settings', event: { type: 'SETTINGS_RECOVERY', recovery } });
   expect(runtime.getRecovery()?.problems).toEqual([]);
@@ -467,10 +592,18 @@ it('follows another window repairing settings, and ignores stale diagnostics', a
 
 it('refuses malformed recovery responses as protocol failures rather than displaying their contents', async () => {
   const messages: Message[] = [];
-  const runtime = createWindowSettingsRuntime({ send: async message => { messages.push(message); } });
+  const runtime = createWindowSettingsRuntime({
+    send: async (message) => {
+      messages.push(message);
+    },
+  });
   runtime.connected();
   await flush();
-  runtime.receive({ to: 'host/settings', answering: messages[0].call, event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { recovery: { problems: [] } } } });
+  runtime.receive({
+    to: 'host/settings',
+    answering: messages[0].call,
+    event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { recovery: { problems: [] } } },
+  });
   expect(runtime.port.status()).toBe('disconnected');
   expect(runtime.getRecovery()).toBeUndefined();
   runtime.dispose();

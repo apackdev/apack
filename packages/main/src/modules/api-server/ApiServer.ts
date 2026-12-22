@@ -5,14 +5,7 @@ import * as fs from 'fs';
 import { randomUUID } from 'crypto';
 import { AppModule } from '../../AppModule.ts';
 import { MainModuleScope } from '../../MainModuleScope.ts';
-import {
-  API_CONFIG,
-  API_EVENTS,
-  API_PORT_CHANNELS,
-  getApiPaths,
-  getEnvironment,
-  getUtilityExecArgv,
-} from './config.ts';
+import { API_CONFIG, API_EVENTS, API_PORT_CHANNELS, getApiPaths, getEnvironment, getUtilityExecArgv } from './config.ts';
 import { ProcessManager, broadcastEvent } from './process-manager.ts';
 import { PortBroker } from './port-broker.ts';
 import { logInfo, logError, logWarn, getLogger, logStartupBanner } from './logger.ts';
@@ -84,7 +77,9 @@ export class ApiServer implements AppModule {
     }
 
     // Direct MessagePort handoff between app windows and the API UtilityProcess
-    ipcMain.on(API_PORT_CHANNELS.REQUEST, (event) => { this.portBroker.handleRequest(event); });
+    ipcMain.on(API_PORT_CHANNELS.REQUEST, (event) => {
+      this.portBroker.handleRequest(event);
+    });
 
     // Let renderer query current API status on startup (avoids IPC race condition)
     ipcMain.handle('api:get-status', () => ({
@@ -118,11 +113,11 @@ export class ApiServer implements AppModule {
       powerMonitor.on('resume', () => this.processManager.setPowerState('active'));
       return this.startApiServer();
     });
-    
+
     // The quit waits for the API to have gone, and then finishes whatever the wait ended in. Nothing asks for a
     // quit twice — not a harness, not the OS — so one cancelled for good leaves the app up and idle. An API that
     // outlived it is ended by the next launch, which kills an orphaned one before starting its own.
-    app.on('before-quit', event => {
+    app.on('before-quit', (event) => {
       if (this.shutdownComplete) return;
       event.preventDefault();
       this.isShuttingDown = true;
@@ -131,13 +126,14 @@ export class ApiServer implements AppModule {
       this.portBroker.onBackendStopped();
       const stopProcess = () => this.processManager.stop(API_CONFIG.SHUTDOWN_TIMEOUT);
       this.shutdown ??= (this.starting ? this.starting.catch(() => {}).then(stopProcess) : stopProcess())
-        .catch(error => { logError('[MAIN] API shutdown failed; quitting without it:', error); })
+        .catch((error) => {
+          logError('[MAIN] API shutdown failed; quitting without it:', error);
+        })
         .then(() => {
           this.shutdownComplete = true;
           app.quit();
         });
     });
-
   }
 
   private clearRestartTimer(): void {
@@ -271,7 +267,7 @@ export class ApiServer implements AppModule {
     const reloaded = this.announceReload;
     this.announceReload = false;
     broadcastEvent({ type: API_EVENTS.STARTED, startupId: this.startupId, ...(reloaded && { reloaded: true }) });
-    
+
     if (this.serverReadyResolve) {
       this.serverReadyResolve();
       this.serverReadyResolve = undefined;
@@ -289,7 +285,7 @@ export class ApiServer implements AppModule {
     if (errors.length > 0) {
       this.lastError = {
         message: errors[0].message,
-        stack: errors.map(e => e.stack || e.message).join('\n\n'),
+        stack: errors.map((e) => e.stack || e.message).join('\n\n'),
       };
     } else if (stderr) {
       this.lastError = { message: stderr };

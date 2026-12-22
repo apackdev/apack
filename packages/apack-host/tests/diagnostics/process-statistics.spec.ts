@@ -10,10 +10,12 @@ it('collects finite aggregate process observations and releases its timer exactl
     const report = sampler.stop();
     expect(vi.getTimerCount()).toBe(0);
     expect(sampler.stop()).toBe(report);
-    expect(Object.values(report).every(value => Number.isFinite(value) && value >= 0)).toBe(true);
+    expect(Object.values(report).every((value) => Number.isFinite(value) && value >= 0)).toBe(true);
     expect(report.rssSampledMaxBytes).toBeGreaterThanOrEqual(Math.max(report.rssStartBytes, report.rssEndBytes));
     expect(report.heapSampledMaxBytes).toBeGreaterThanOrEqual(Math.max(report.heapStartBytes, report.heapEndBytes));
-  } finally { vi.useRealTimers(); }
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('keeps disabled recordings inert and attaches totals only to an enabled recording', async () => {
@@ -36,15 +38,26 @@ it('reports failed memory samples and releases its timer without failing diagnos
   const controller = createNodePerformanceController();
   try {
     controller.start('lightweight');
-    const memory = vi.spyOn(process, 'memoryUsage').mockImplementationOnce(() => { throw Error('sample unavailable'); });
+    const memory = vi.spyOn(process, 'memoryUsage').mockImplementationOnce(() => {
+      throw Error('sample unavailable');
+    });
     expect(() => vi.advanceTimersByTime(1000)).not.toThrow();
     memory.mockRestore();
-    expect(await controller.stop()).toMatchObject({ complete: false, processStatisticsFailures: 1, processStatistics: { samplingFailures: 1 } });
+    expect(await controller.stop()).toMatchObject({
+      complete: false,
+      processStatisticsFailures: 1,
+      processStatistics: { samplingFailures: 1 },
+    });
     expect(vi.getTimerCount()).toBe(0);
     controller.start('lightweight');
-    const finalMemory = vi.spyOn(process, 'memoryUsage').mockImplementationOnce(() => { throw Error('final sample unavailable'); });
+    const finalMemory = vi.spyOn(process, 'memoryUsage').mockImplementationOnce(() => {
+      throw Error('final sample unavailable');
+    });
     expect(await controller.stop()).toMatchObject({ complete: false, processStatisticsFailures: 1 });
     finalMemory.mockRestore();
     expect(vi.getTimerCount()).toBe(0);
-  } finally { vi.restoreAllMocks(); vi.useRealTimers(); }
+  } finally {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  }
 });

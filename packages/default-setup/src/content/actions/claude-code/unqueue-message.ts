@@ -17,10 +17,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, unknown>,
-  services: Services,
-) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId, messageId } = params as { threadId: string; messageId: string };
 
   if (!threadId) return { success: false, reason: 'missing threadId' };
@@ -44,7 +41,9 @@ export async function action(
   if (queued?.messageId) {
     try {
       services.chat.updateMessageState(queued.messageId as EntityId, { status: 'cancelled' });
-    } catch { /* entity already deleted */ }
+    } catch {
+      /* entity already deleted */
+    }
   }
 
   return { success: true };

@@ -3,7 +3,20 @@ import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { APP_ONLY_EXPORTS, SHARED_DEPS, SHARED_INSTANCE_PACKAGES, THROUGH_SDK, getSharedBeDeps, getSharedFeDeps, getSdkFeModules, getUiFeModules, sharedFeModules, sharedInstancePackage, unresolvedSubpathPackages, sharedInstanceExports } from '../../src/build/shared-deps.ts';
+import {
+  APP_ONLY_EXPORTS,
+  SHARED_DEPS,
+  SHARED_INSTANCE_PACKAGES,
+  THROUGH_SDK,
+  getSharedBeDeps,
+  getSharedFeDeps,
+  getSdkFeModules,
+  getUiFeModules,
+  sharedFeModules,
+  sharedInstancePackage,
+  unresolvedSubpathPackages,
+  sharedInstanceExports,
+} from '../../src/build/shared-deps.ts';
 import { createRequire } from 'node:module';
 import { readPackageManifest } from '../../src/build/package-identity.ts';
 import { packageName } from '../../src/build/specifiers.ts';
@@ -15,7 +28,9 @@ describe('APP_ONLY_EXPORTS', () => {
   it('names exports their packages have', () => {
     for (const specifier of Object.keys(APP_ONLY_EXPORTS)) {
       const pkg = packageName(specifier);
-      const exported = readPackageManifest(path.dirname(createRequire(import.meta.filename).resolve(`${pkg}/package.json`))) as { exports?: Record<string, unknown> };
+      const exported = readPackageManifest(path.dirname(createRequire(import.meta.filename).resolve(`${pkg}/package.json`))) as {
+        exports?: Record<string, unknown>;
+      };
       expect(Object.keys(exported.exports ?? {})).toContain(`.${specifier.slice(pkg.length)}`);
     }
   });

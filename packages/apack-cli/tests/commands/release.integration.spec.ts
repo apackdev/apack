@@ -4,7 +4,16 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultRunner, executableFor, nextReleaseVersion, preflight, publishRelease, releaseStateReport, runRelease, type Runner } from '../../src/commands/release';
+import {
+  defaultRunner,
+  executableFor,
+  nextReleaseVersion,
+  preflight,
+  publishRelease,
+  releaseStateReport,
+  runRelease,
+  type Runner,
+} from '../../src/commands/release';
 import { readPackIntegrity, sealPackBuild } from '@apackdev/host/packs';
 import { runPackBuild } from '../../src/build/build-process.ts';
 import { createPackCompilerInputView } from '@apackdev/host/build/compiler-inputs';
@@ -46,9 +55,15 @@ function sealBuild(root: string): void {
   const observations = view.observations().entries;
   view.dispose();
   writePackBuildInputs(path.join(root, 'dist'), {
-    compiler: 'a'.repeat(64), execution: 'b'.repeat(64), options: ['--release'], observations,
-    packages: { hash: readPackageInputs([{ id: 'pack', directory: root }], { dependencyContents: 'resolution' }).hash,
-      owners: [{ id: 'pack', directory: '' }], discovered: [] },
+    compiler: 'a'.repeat(64),
+    execution: 'b'.repeat(64),
+    options: ['--release'],
+    observations,
+    packages: {
+      hash: readPackageInputs([{ id: 'pack', directory: root }], { dependencyContents: 'resolution' }).hash,
+      owners: [{ id: 'pack', directory: '' }],
+      discovered: [],
+    },
   });
   sealPackBuild(path.join(root, 'dist'), JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf8')));
 }
@@ -70,9 +85,22 @@ function builtPack(version = '1.2.3'): string {
   write('apack.json', JSON.stringify({ id: 'demo-pack', name: 'Demo Pack', version, hostVersion: '>=0.3.0' }));
   write('.gitignore', '.apack/\ndist/\n');
   write('package.json', JSON.stringify({ name: 'demo-pack', version }));
-  write('package-lock.json', JSON.stringify({ name: 'demo-pack', version, lockfileVersion: 3, packages: { '': { name: 'demo-pack', version } } }));
+  write(
+    'package-lock.json',
+    JSON.stringify({ name: 'demo-pack', version, lockfileVersion: 3, packages: { '': { name: 'demo-pack', version } } }),
+  );
   write('dist/runtime/index.cjs', 'module.exports = { registration: { id: "demo-pack" } };');
-  write('dist/types/snapshot.json', JSON.stringify({ declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8'))), format: PACK_SNAPSHOT_FORMAT, manifest: JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8')), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
+  write(
+    'dist/types/snapshot.json',
+    JSON.stringify({
+      declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8'))),
+      format: PACK_SNAPSHOT_FORMAT,
+      manifest: JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8')),
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
   sealBuild(root);
   // Which pack the stand-in build above refreshes
   builtAt.root = root;
@@ -189,10 +217,7 @@ describe('preflight', () => {
       'git ls-remote --tags origin refs/tags/v1.0.1': 'abc123\trefs/tags/v1.0.1',
     });
     const { errors } = await preflight(withWorkflow(builtPack()), { local: false, run, env: {}, version: '1.0.1' });
-    expect(errors).toEqual([
-      'branch is 2 commit(s) behind origin; pull first',
-      'tag v1.0.1 already exists on origin',
-    ]);
+    expect(errors).toEqual(['branch is 2 commit(s) behind origin; pull first', 'tag v1.0.1 already exists on origin']);
   });
 
   it('warns when publishing relies on a release workflow that does not exist', async () => {
@@ -202,7 +227,13 @@ describe('preflight', () => {
 });
 
 describe('publishRelease', () => {
-  interface Asset { id: number; name: string; state: string; size: number; digest: string | null }
+  interface Asset {
+    id: number;
+    name: string;
+    state: string;
+    size: number;
+    digest: string | null;
+  }
   /** GitHub, holding a release for the tag with `assets` when given any */
   function mockOctokit(assets?: Asset[]) {
     const createRelease = vi.fn(async () => ({ data: { id: 42, assets: [] } }));
@@ -214,7 +245,10 @@ describe('publishRelease', () => {
     });
     return {
       octokit: { rest: { repos: { createRelease, uploadReleaseAsset, deleteReleaseAsset, getReleaseByTag } } } as any,
-      createRelease, uploadReleaseAsset, deleteReleaseAsset, getReleaseByTag,
+      createRelease,
+      uploadReleaseAsset,
+      deleteReleaseAsset,
+      getReleaseByTag,
     };
   }
 
@@ -227,8 +261,14 @@ describe('publishRelease', () => {
     const result = await publishRelease(root, releaseDir, { octokit, env: { GITHUB_REPOSITORY: 'acme/demo-pack' }, run: fakeGit({}) });
 
     expect(result).toEqual({ tag: 'v1.3.0-beta.2', prerelease: true });
-    expect(createRelease).toHaveBeenCalledWith(expect.objectContaining({ owner: 'acme', repo: 'demo-pack', tag_name: 'v1.3.0-beta.2', prerelease: true }));
-    expect(uploadReleaseAsset.mock.calls.map(([arg]: any[]) => arg.name)).toEqual(['demo-pack-1.3.0-beta.2.tgz', 'demo-pack-1.3.0-beta.2.tgz.sha256', 'demo-pack-1.3.0-beta.2.tgz.integrity.json']);
+    expect(createRelease).toHaveBeenCalledWith(
+      expect.objectContaining({ owner: 'acme', repo: 'demo-pack', tag_name: 'v1.3.0-beta.2', prerelease: true }),
+    );
+    expect(uploadReleaseAsset.mock.calls.map(([arg]: any[]) => arg.name)).toEqual([
+      'demo-pack-1.3.0-beta.2.tgz',
+      'demo-pack-1.3.0-beta.2.tgz.sha256',
+      'demo-pack-1.3.0-beta.2.tgz.integrity.json',
+    ]);
     // The update check reads hostVersion from this asset
     const info = JSON.parse(String((uploadReleaseAsset.mock.calls[2] as any[])[0].data));
     expect(info).toMatchObject({ id: 'demo-pack', version: '1.3.0-beta.2', hostVersion: expect.any(String) });
@@ -239,13 +279,20 @@ describe('publishRelease', () => {
     /** What GitHub reports for a file it holds in full */
     const uploaded = (releaseDir: string, name: string, id = 1): Asset => {
       const file = path.join(releaseDir, name);
-      return { id, name, state: 'uploaded', size: fs.statSync(file).size, digest: `sha256:${hash('sha256', fs.readFileSync(file), 'hex')}` };
+      return {
+        id,
+        name,
+        state: 'uploaded',
+        size: fs.statSync(file).size,
+        digest: `sha256:${hash('sha256', fs.readFileSync(file), 'hex')}`,
+      };
     };
     async function packed() {
       const root = builtPack('1.0.0');
       const releaseDir = path.join(tmp, 'release');
       await buildPackArchive(root, releaseDir);
-      const publish = (octokit: any) => publishRelease(root, releaseDir, { octokit, env: { GITHUB_REPOSITORY: 'acme/demo-pack' }, run: fakeGit({}) });
+      const publish = (octokit: any) =>
+        publishRelease(root, releaseDir, { octokit, env: { GITHUB_REPOSITORY: 'acme/demo-pack' }, run: fakeGit({}) });
       return { releaseDir, publish };
     }
 
@@ -256,7 +303,10 @@ describe('publishRelease', () => {
       await publish(github.octokit);
 
       expect(github.createRelease).not.toHaveBeenCalled();
-      expect(github.uploadReleaseAsset.mock.calls.map(([asset]) => [asset.release_id, asset.name])).toEqual([[41, NAMES[1]], [41, NAMES[2]]]);
+      expect(github.uploadReleaseAsset.mock.calls.map(([asset]) => [asset.release_id, asset.name])).toEqual([
+        [41, NAMES[1]],
+        [41, NAMES[2]],
+      ]);
     });
 
     // GitHub keeps the name of an upload that stopped mid-way, and refuses another of that name
@@ -300,7 +350,9 @@ describe('publishRelease', () => {
     fs.writeFileSync(path.join(releaseDir, 'demo-pack-1.0.0.tgz.sha256'), `${'0'.repeat(64)}  demo-pack-1.0.0.tgz\n`);
     const { octokit, createRelease } = mockOctokit();
 
-    await expect(publishRelease(root, releaseDir, { octokit, env: { GITHUB_REPOSITORY: 'acme/demo-pack' }, run: fakeGit({}) })).rejects.toThrow(/Checksum mismatch/);
+    await expect(
+      publishRelease(root, releaseDir, { octokit, env: { GITHUB_REPOSITORY: 'acme/demo-pack' }, run: fakeGit({}) }),
+    ).rejects.toThrow(/Checksum mismatch/);
     expect(createRelease).not.toHaveBeenCalled();
   });
 
@@ -319,7 +371,9 @@ describe('publishRelease', () => {
     });
     expect(result).toEqual({ tag: 'v2.0.0', prerelease: false });
     expect(createRelease).not.toHaveBeenCalled();
-    expect(log.mock.calls.flat().join('\n')).toMatch(/with demo-pack-2\.0\.0\.tgz, demo-pack-2\.0\.0\.tgz\.sha256 and demo-pack-2\.0\.0\.tgz\.integrity\.json/);
+    expect(log.mock.calls.flat().join('\n')).toMatch(
+      /with demo-pack-2\.0\.0\.tgz, demo-pack-2\.0\.0\.tgz\.sha256 and demo-pack-2\.0\.0\.tgz\.integrity\.json/,
+    );
   });
 });
 
@@ -354,8 +408,7 @@ describe('defaultRunner', () => {
   // author had to rerun tsc or the tests by hand to see what was wrong
   it("puts a failing command's own output in the error", () => {
     const script = 'console.log("a type error"); console.error("a failing test"); process.exit(1);';
-    expect(() => defaultRunner(process.execPath, ['-e', script], tmp))
-      .toThrow(/failed:[\s\S]*a type error[\s\S]*a failing test/);
+    expect(() => defaultRunner(process.execPath, ['-e', script], tmp)).toThrow(/failed:[\s\S]*a type error[\s\S]*a failing test/);
   });
 
   // The release reruns and resumes on top of these, and a caller telling a failed check from a killed one
@@ -388,11 +441,9 @@ describe('defaultRunner', () => {
 
 describe('releaseStateReport', () => {
   it('tells a part-way release to rerun, and a pushed one to publish', () => {
-    expect(releaseStateReport('1.2.4', { committed: true, tagged: true, pushed: false }))
-      .toMatch(/resumes this version/);
+    expect(releaseStateReport('1.2.4', { committed: true, tagged: true, pushed: false })).toMatch(/resumes this version/);
     // Past the push the release exists for everyone: a rerun cuts the next version, so say the other thing
-    expect(releaseStateReport('1.2.4', { committed: true, tagged: true, pushed: true }))
-      .toMatch(/apack pack release publish/);
+    expect(releaseStateReport('1.2.4', { committed: true, tagged: true, pushed: true })).toMatch(/apack pack release publish/);
   });
 });
 
@@ -400,7 +451,8 @@ describe('runRelease', () => {
   it('releases build signal ownership before running synchronous verification checks', async () => {
     const root = builtPack();
     fs.writeFileSync(path.join(root, 'tsconfig.json'), '{}');
-    const interrupt = process.listeners('SIGINT'), terminate = process.listeners('SIGTERM');
+    const interrupt = process.listeners('SIGINT'),
+      terminate = process.listeners('SIGTERM');
     const gitRun = fakeGit({ 'git rev-parse --abbrev-ref HEAD': 'main' });
     let checked = false;
     const run: Runner = (command, args, cwd) => {
@@ -414,7 +466,7 @@ describe('runRelease', () => {
     expect(checked).toBe(true);
   });
 
-  it.each([false, true])('reports aborted verification before signal exit and stops the release (resuming: %s)', async resuming => {
+  it.each([false, true])('reports aborted verification before signal exit and stops the release (resuming: %s)', async (resuming) => {
     const root = builtPack();
     const run = fakeGit({
       'git log -1 --format=%s': resuming ? 'release: v1.2.3' : '',
@@ -422,11 +474,16 @@ describe('runRelease', () => {
     });
     const errors: string[] = [];
     let reportedBeforeExit = '';
-    const errorLog = vi.spyOn(console, 'error').mockImplementation(message => { errors.push(String(message)); });
+    const errorLog = vi.spyOn(console, 'error').mockImplementation((message) => {
+      errors.push(String(message));
+    });
     let terminate!: () => void;
     const originalOn = process.on.bind(process);
     const on = vi.spyOn(process, 'on').mockImplementation((event, listener) => {
-      if (event === 'SIGTERM') { terminate = listener; return process; }
+      if (event === 'SIGTERM') {
+        terminate = listener;
+        return process;
+      }
       if (event === 'SIGINT') return process;
       return originalOn(event, listener);
     });
@@ -447,7 +504,7 @@ describe('runRelease', () => {
       expect(reportedBeforeExit).toContain(resuming ? 'Release v1.2.3 stopped part-way' : 'version files were bumped to 1.2.4');
       expect(JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf8')).version).toBe(resuming ? '1.2.3' : '1.2.4');
       expect(fs.existsSync(path.join(root, '.apack/release'))).toBe(false);
-      expect(run.calls.filter(call => /^git (?:add |commit |tag -a|push(?: |$))/.test(call))).toEqual([]);
+      expect(run.calls.filter((call) => /^git (?:add |commit |tag -a|push(?: |$))/.test(call))).toEqual([]);
     } finally {
       on.mockRestore();
       kill.mockRestore();
@@ -492,8 +549,11 @@ describe('runRelease', () => {
     expect(read('apack.json').version).toBe('1.2.4');
     expect(read('package.json').version).toBe('1.2.4');
     expect(read('package-lock.json')).toMatchObject({ version: '1.2.4', packages: { '': { version: '1.2.4' } } });
-    expect((await git(root, 'show', '--name-only', '--format=', 'HEAD')).split('\n').sort())
-      .toEqual(['apack.json', 'package-lock.json', 'package.json']);
+    expect((await git(root, 'show', '--name-only', '--format=', 'HEAD')).split('\n').sort()).toEqual([
+      'apack.json',
+      'package-lock.json',
+      'package.json',
+    ]);
     // No tracked file left modified; .apack/ and dist/ build output are ignored in generated packs.
     expect(await git(root, 'status', '--porcelain', '--untracked-files=no')).toBe('');
   });
@@ -511,7 +571,10 @@ describe('runRelease', () => {
   it('resumes the committed version instead of bumping past it', async () => {
     const { root, origin, run } = await packRepo();
     // The state a failed pack, tag or push leaves: the version is committed, nothing else happened
-    fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8')), version: '1.2.4' }, null, 2) + '\n');
+    fs.writeFileSync(
+      path.join(root, 'apack.json'),
+      JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8')), version: '1.2.4' }, null, 2) + '\n',
+    );
     await git(root, 'add', 'apack.json');
     await git(root, '-c', 'user.name=author', '-c', 'user.email=author@example.com', 'commit', '--quiet', '-m', 'release: v1.2.4');
 
@@ -526,13 +589,19 @@ describe('runRelease', () => {
   it('reports what the release left behind when a step after the commit fails', async () => {
     const { root, run } = await packRepo();
     const errors: string[] = [];
-    vi.spyOn(console, 'error').mockImplementation(msg => void errors.push(String(msg)));
+    vi.spyOn(console, 'error').mockImplementation((msg) => void errors.push(String(msg)));
     // No origin: preflight passes on the first pass through, the push at the end does not
-    const failing: Runner = (cmd, args, cwd) => (cmd === 'git' && args[0] === 'push' ? (() => { throw new Error('push rejected'); })() : run(cmd, args, cwd));
+    const failing: Runner = (cmd, args, cwd) =>
+      cmd === 'git' && args[0] === 'push'
+        ? (() => {
+            throw new Error('push rejected');
+          })()
+        : run(cmd, args, cwd);
 
     await expect(runRelease(root, { ...releaseOptions, run: failing, env: {} })).rejects.toThrow('push rejected');
 
-    expect(errors.join('\n')).toMatch(/Release v1\.2\.4 stopped part-way[\s\S]*✓ version commit[\s\S]*✓ local tag v1\.2\.4[\s\S]*· tag v1\.2\.4 on origin[\s\S]*resumes this version/);
+    expect(errors.join('\n')).toMatch(
+      /Release v1\.2\.4 stopped part-way[\s\S]*✓ version commit[\s\S]*✓ local tag v1\.2\.4[\s\S]*· tag v1\.2\.4 on origin[\s\S]*resumes this version/,
+    );
   });
 });
-

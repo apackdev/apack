@@ -14,18 +14,25 @@ interface ApiOwnerDeclaration {
 }
 
 /** Declared ownership is independent of constructing services or calling repository methods. */
-export function apiBindingProblem(features: Readonly<Record<string, ApiOwnerDeclaration>> | undefined,
-  pack: ApiOwnerDeclaration, registration: unknown): string | undefined {
+export function apiBindingProblem(
+  features: Readonly<Record<string, ApiOwnerDeclaration>> | undefined,
+  pack: ApiOwnerDeclaration,
+  registration: unknown,
+): string | undefined {
   if (!isPlainObject(registration)) return 'registration';
   const runtimeFeatures = registration.features === undefined ? {} : registration.features;
   if (!isPlainObject(runtimeFeatures)) return 'features';
   for (const [id, feature] of Object.entries(features ?? {})) {
     const runtime = runtimeFeatures[id];
     if (!isPlainObject(runtime)) return `features.${id}`;
-    if (!sameNames(runtime.services === undefined ? [] : runtime.services, Object.keys(feature.services ?? {}))) return `features.${id}.services`;
+    if (!sameNames(runtime.services === undefined ? [] : runtime.services, Object.keys(feature.services ?? {})))
+      return `features.${id}.services`;
   }
   for (const kind of ['services', 'repositories'] as const) {
-    const names = [...Object.keys(pack[kind] ?? {}), ...Object.values(features ?? {}).flatMap(feature => Object.keys(feature[kind] ?? {}))];
+    const names = [
+      ...Object.keys(pack[kind] ?? {}),
+      ...Object.values(features ?? {}).flatMap((feature) => Object.keys(feature[kind] ?? {})),
+    ];
     if (!sameKeys(registration[kind] === undefined ? {} : registration[kind], names)) return kind;
   }
 }
@@ -37,19 +44,33 @@ export function contentBindingProblem(manifest: PackManifest, runtime: unknown, 
   if (!isDeepStrictEqual(runtime.entities, _packEntityTypes(manifest))) return problem('entities');
   if (!isDeepStrictEqual(runtime.relKinds, _packRelationTypes(manifest))) return problem('relKinds');
   if (!isDeepStrictEqual(runtime.roles, _packRoles(manifest))) return problem('roles');
-  const repositories = Object.values(manifest.features ?? {}).flatMap(feature => Object.keys(feature.repositories ?? {}));
+  const repositories = Object.values(manifest.features ?? {}).flatMap((feature) => Object.keys(feature.repositories ?? {}));
   if (!sameKeys(runtime.repositories, repositories)) return problem('repositories');
   if (!sameKeys(runtime.contentWriters, Object.keys(manifest.content?.writers ?? {}))) return problem('contentWriters');
   if (appliers !== undefined) {
     const declared = declaredContentKeys(manifest);
-    if (!Array.isArray(appliers) || appliers.some(applier => !applier || typeof applier !== 'object' || Array.isArray(applier)
-      || typeof applier.key !== 'string' || !declared.includes(applier.key))) return problem('appliers');
-    if (new Set(appliers.map(applier => applier.key)).size !== appliers.length) return problem('appliers');
+    if (
+      !Array.isArray(appliers)
+      || appliers.some(
+        (applier) =>
+          !applier
+          || typeof applier !== 'object'
+          || Array.isArray(applier)
+          || typeof applier.key !== 'string'
+          || !declared.includes(applier.key),
+      )
+    )
+      return problem('appliers');
+    if (new Set(appliers.map((applier) => applier.key)).size !== appliers.length) return problem('appliers');
   }
 }
 
 /** Check contributed identities before any runtime object enters the registry. */
-export function backendBindingProblem(manifest: PackManifest, registration: unknown, eventContracts?: Readonly<PackEventContracts>): string | undefined {
+export function backendBindingProblem(
+  manifest: PackManifest,
+  registration: unknown,
+  eventContracts?: Readonly<PackEventContracts>,
+): string | undefined {
   const problem = (path: string) => `Pack "${manifest.id}" runtime ${path} does not match its accepted declarations`;
   if (!isPlainObject(registration)) return problem('registration');
   const declared = manifest.features ?? {};
@@ -65,13 +86,25 @@ export function backendBindingProblem(manifest: PackManifest, registration: unkn
       if (declaration[kind] && !isPlainObject(feature[kind])) return problem(`features.${id}.${kind}`);
     }
     if ((feature.views !== undefined) !== (declaration.views !== undefined)) return problem(`features.${id}.views`);
-    if (feature.views !== undefined && (!isPlainObject(feature.views)
-      || Object.values(feature.views).some(view => typeof view !== 'function'))) return problem(`features.${id}.views`);
+    if (
+      feature.views !== undefined
+      && (!isPlainObject(feature.views) || Object.values(feature.views).some((view) => typeof view !== 'function'))
+    )
+      return problem(`features.${id}.views`);
     if ((feature.projections !== undefined) !== (declaration.projections !== undefined)) return problem(`features.${id}.projections`);
-    if (feature.projections !== undefined && (!isPlainObject(feature.projections)
-      || Object.values(feature.projections as Record<string, { from?: unknown; apply?: unknown; reset?: unknown }>).some(projection => typeof projection?.apply !== 'function'
-        || (projection.reset !== undefined && typeof projection.reset !== 'function')
-        || !Array.isArray(projection.from) || projection.from.length === 0 || projection.from.some(type => typeof type !== 'string' || type === '')))) return problem(`features.${id}.projections`);
+    if (
+      feature.projections !== undefined
+      && (!isPlainObject(feature.projections)
+        || Object.values(feature.projections as Record<string, { from?: unknown; apply?: unknown; reset?: unknown }>).some(
+          (projection) =>
+            typeof projection?.apply !== 'function'
+            || (projection.reset !== undefined && typeof projection.reset !== 'function')
+            || !Array.isArray(projection.from)
+            || projection.from.length === 0
+            || projection.from.some((type) => typeof type !== 'string' || type === ''),
+        ))
+    )
+      return problem(`features.${id}.projections`);
   }
   const eventsProblem = eventBindingProblem(eventContracts, features);
   if (eventsProblem) return problem(eventsProblem);
@@ -99,7 +132,10 @@ export function backendBindingProblem(manifest: PackManifest, registration: unkn
 }
 
 /** Compare declared step data and executable slot membership without invoking any facet. */
-export function backendStepBindingProblem(declarations: DeclarationData<Record<string, StepEntry>> | undefined, actual: unknown): string | undefined {
+export function backendStepBindingProblem(
+  declarations: DeclarationData<Record<string, StepEntry>> | undefined,
+  actual: unknown,
+): string | undefined {
   const steps = namedBindings(actual, 'type', Object.keys(declarations ?? {}));
   if (!steps) return 'steps';
   for (const [type, declaration] of Object.entries(declarations ?? {})) {
@@ -121,7 +157,7 @@ export function backendStepBindingProblem(declarations: DeclarationData<Record<s
       for (const name of Object.keys(expected.callbacks)) {
         if (typeof actual[name] !== 'function') return `steps.${type}.${facet}.${name}`;
       }
-      const extra = Object.keys(actual).find(name => !declaredKeys.includes(name));
+      const extra = Object.keys(actual).find((name) => !declaredKeys.includes(name));
       if (extra !== undefined) return `steps.${type}.${facet}.${extra}`;
     }
     const runtime = declaration.runtime;
@@ -129,18 +165,24 @@ export function backendStepBindingProblem(declarations: DeclarationData<Record<s
     if ((step.runtime !== undefined) !== hasRuntime) return `steps.${type}.runtime`;
     if (hasRuntime) {
       if (!isPlainObject(step.runtime)) return `steps.${type}.runtime`;
-      if ((step.runtime.handler !== undefined) !== (runtime?.handler !== undefined)
-        || (step.runtime.handler !== undefined && typeof step.runtime.handler !== 'function')) return `steps.${type}.runtime.handler`;
+      if (
+        (step.runtime.handler !== undefined) !== (runtime?.handler !== undefined)
+        || (step.runtime.handler !== undefined && typeof step.runtime.handler !== 'function')
+      )
+        return `steps.${type}.runtime.handler`;
       for (const flag of ['isAsync', 'waits', 'spawnsSubflow'] as const) {
-        if ((step.runtime[flag] === undefined ? false : step.runtime[flag]) !== (runtime?.[flag] ?? false)) return `steps.${type}.runtime.${flag}`;
+        if ((step.runtime[flag] === undefined ? false : step.runtime[flag]) !== (runtime?.[flag] ?? false))
+          return `steps.${type}.runtime.${flag}`;
       }
     }
   }
 }
 
 /** Backend viewers share declared identities and facets across native and built packs. */
-export function backendViewerBindingProblem(declarations: DeclarationData<Pick<NativePackDeclaration, 'artifacts' | 'blocks'>>,
-  registration: unknown): string | undefined {
+export function backendViewerBindingProblem(
+  declarations: DeclarationData<Pick<NativePackDeclaration, 'artifacts' | 'blocks'>>,
+  registration: unknown,
+): string | undefined {
   if (!isPlainObject(registration)) return 'registration';
   const artifacts = namedBindings(registration.artifacts, 'type', Object.keys(declarations.artifacts ?? {}));
   if (!artifacts) return 'artifacts';
@@ -160,24 +202,32 @@ export function backendViewerBindingProblem(declarations: DeclarationData<Pick<N
 /** Match executable content operations to their declared names without applying content. */
 export function backendContentBindingProblem(
   /** The declaration, not just its content: a declared content key can come from `extensions.commands` */
-  declaration: { content?: Pick<NonNullable<PackManifest['content']>, 'sources' | 'writers'>; extensions?: { commands?: unknown } } | undefined,
+  declaration:
+    | { content?: Pick<NonNullable<PackManifest['content']>, 'sources' | 'writers'>; extensions?: { commands?: unknown } }
+    | undefined,
   registration: unknown,
 ): string | undefined {
   if (!isPlainObject(registration)) return 'registration';
-  if (!sameKeys(registration.contentWriters === undefined ? {} : registration.contentWriters,
-    Object.keys(declaration?.content?.writers ?? {}))) return 'contentWriters';
+  if (
+    !sameKeys(
+      registration.contentWriters === undefined ? {} : registration.contentWriters,
+      Object.keys(declaration?.content?.writers ?? {}),
+    )
+  )
+    return 'contentWriters';
   if (!namedBindings(registration.appliers, 'key', declaredContentKeys(declaration ?? {}))) return 'appliers';
 }
 
 /** Match version-line targets, descriptions and callable bindings without executing migrations. */
 export function migrationBindingProblem(declarations: DeclarationData<PackManifest['migrations']>, actual: unknown): string | undefined {
   const migrations = actual === undefined ? {} : actual;
-  if (!isPlainObject(migrations) || Object.keys(migrations).some(line => line !== 'app' && line !== 'pack')) return 'migrations';
+  if (!isPlainObject(migrations) || Object.keys(migrations).some((line) => line !== 'app' && line !== 'pack')) return 'migrations';
   for (const line of ['app', 'pack'] as const) {
     const entries = namedBindings(migrations[line], 'target', Object.keys(declarations?.[line] ?? {}));
     if (!entries) return `migrations.${line}`;
     for (const [target, entry] of entries) {
-      if (typeof entry.up !== 'function' || entry.description !== declarations![line]![target].description) return `migrations.${line}.${target}`;
+      if (typeof entry.up !== 'function' || entry.description !== declarations![line]![target].description)
+        return `migrations.${line}.${target}`;
     }
   }
 }

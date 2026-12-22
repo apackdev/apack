@@ -50,7 +50,9 @@ export async function addFeature(args: string[], root: string) {
   const name = args[0];
   if (!name) throw new Error('Feature name is required');
   if (!FEATURE_ID_PATTERN.test(name)) {
-    throw new Error(`Feature name "${name}" must start with a lowercase letter and contain only letters and digits (e.g. "notes" or "calendarEvents"); it is used as an identifier in generated code`);
+    throw new Error(
+      `Feature name "${name}" must start with a lowercase letter and contain only letters and digits (e.g. "notes" or "calendarEvents"); it is used as an identifier in generated code`,
+    );
   }
 
   const description = parseFlag(args, '--description');
@@ -75,10 +77,14 @@ export async function addFeature(args: string[], root: string) {
   const v = featureValues(name);
   const featureRoot = `src/features/${name}`;
   const layout = {
-    system: `${featureRoot}/be/system.ts`, types: `${featureRoot}/be/types.ts`,
-    systemContract: `${featureRoot}/be/contract.ts`, repositories: `${featureRoot}/be/repository/index.ts`,
-    surfaceContract: `${featureRoot}/fe/contract.ts`, state: `${featureRoot}/fe/state.ts`,
-    canvas: `${featureRoot}/fe/canvas/list.vue`, settingsForm: `${featureRoot}/fe/settings.vue`,
+    system: `${featureRoot}/be/system.ts`,
+    types: `${featureRoot}/be/types.ts`,
+    systemContract: `${featureRoot}/be/contract.ts`,
+    repositories: `${featureRoot}/be/repository/index.ts`,
+    surfaceContract: `${featureRoot}/fe/contract.ts`,
+    state: `${featureRoot}/fe/state.ts`,
+    canvas: `${featureRoot}/fe/canvas/list.vue`,
+    settingsForm: `${featureRoot}/fe/settings.vue`,
   };
 
   const created: string[] = [];
@@ -86,22 +92,61 @@ export async function addFeature(args: string[], root: string) {
   const unitTestSetup = fs.existsSync(path.join(root, 'tests', 'setup.ts')) ? undefined : scaffoldUnitTestSetup(root);
   const files: [string, string][] = systemOnly
     ? [
-        [path.join(root, layout.system), renderTemplate('pack/src/features/system-only/be/system.ts', { CAMEL: v.CAMEL, STATUS_ASK: v.STATUS_ASK })],
-        [path.join(root, layout.types), renderTemplate('pack/src/features/system-only/be/types.ts', { PASCAL: v.PASCAL, STATUS_ASK: v.STATUS_ASK })],
+        [
+          path.join(root, layout.system),
+          renderTemplate('pack/src/features/system-only/be/system.ts', { CAMEL: v.CAMEL, STATUS_ASK: v.STATUS_ASK }),
+        ],
+        [
+          path.join(root, layout.types),
+          renderTemplate('pack/src/features/system-only/be/types.ts', { PASCAL: v.PASCAL, STATUS_ASK: v.STATUS_ASK }),
+        ],
         [path.join(root, layout.systemContract), renderTemplate('pack/src/features/system-only/be/contract.ts', { PASCAL: pascal })],
         [path.join(root, layout.repositories), renderTemplate('pack/src/features/feature/be/repository/index.ts', { CAMEL: camel })],
-        [path.join(root, 'tests', 'features', name, 'be', 'system.spec.ts'), renderTemplate('pack/tests/features/system-only/be/system.spec.ts', { NAME: v.NAME, STATUS_ASK: v.STATUS_ASK })],
+        [
+          path.join(root, 'tests', 'features', name, 'be', 'system.spec.ts'),
+          renderTemplate('pack/tests/features/system-only/be/system.spec.ts', { NAME: v.NAME, STATUS_ASK: v.STATUS_ASK }),
+        ],
       ]
     : [
-        [path.join(root, layout.system), renderTemplate('pack/src/features/feature/be/system.ts', { NAME: v.NAME, CAMEL: v.CAMEL, PASCAL: v.PASCAL, CONNECTED_EVENT: v.CONNECTED_EVENT, REFRESH_EVENT: v.REFRESH_EVENT })],
-        [path.join(root, layout.types), renderTemplate('pack/src/features/feature/be/types.ts', { PASCAL: v.PASCAL, CONNECTED_EVENT: v.CONNECTED_EVENT, REFRESH_EVENT: v.REFRESH_EVENT })],
+        [
+          path.join(root, layout.system),
+          renderTemplate('pack/src/features/feature/be/system.ts', {
+            NAME: v.NAME,
+            CAMEL: v.CAMEL,
+            PASCAL: v.PASCAL,
+            CONNECTED_EVENT: v.CONNECTED_EVENT,
+            REFRESH_EVENT: v.REFRESH_EVENT,
+          }),
+        ],
+        [
+          path.join(root, layout.types),
+          renderTemplate('pack/src/features/feature/be/types.ts', {
+            PASCAL: v.PASCAL,
+            CONNECTED_EVENT: v.CONNECTED_EVENT,
+            REFRESH_EVENT: v.REFRESH_EVENT,
+          }),
+        ],
         [path.join(root, layout.systemContract), renderTemplate('pack/src/features/feature/be/contract.ts', { PASCAL: pascal })],
         [path.join(root, layout.repositories), renderTemplate('pack/src/features/feature/be/repository/index.ts', { CAMEL: camel })],
         [path.join(root, layout.surfaceContract), renderTemplate('pack/src/features/feature/fe/contract.ts', { PASCAL: pascal })],
-        [path.join(root, layout.state), renderTemplate('pack/src/features/feature/fe/state.ts', { NAME: v.NAME, CAMEL: v.CAMEL, PASCAL: v.PASCAL, CONNECTED_EVENT: v.CONNECTED_EVENT })],
-        [path.join(root, layout.canvas), renderTemplate('pack/src/features/feature/fe/canvas/list.vue', { NAME: v.NAME, CAMEL: v.CAMEL, LABEL: label })],
+        [
+          path.join(root, layout.state),
+          renderTemplate('pack/src/features/feature/fe/state.ts', {
+            NAME: v.NAME,
+            CAMEL: v.CAMEL,
+            PASCAL: v.PASCAL,
+            CONNECTED_EVENT: v.CONNECTED_EVENT,
+          }),
+        ],
+        [
+          path.join(root, layout.canvas),
+          renderTemplate('pack/src/features/feature/fe/canvas/list.vue', { NAME: v.NAME, CAMEL: v.CAMEL, LABEL: label }),
+        ],
         [path.join(root, layout.settingsForm), renderTemplate('pack/src/features/feature/fe/settings.vue')],
-        [path.join(root, 'tests', 'features', name, 'be', 'system.spec.ts'), renderTemplate('pack/tests/features/feature/be/system.spec.ts', { NAME: v.NAME, CONNECTED_EVENT: v.CONNECTED_EVENT })],
+        [
+          path.join(root, 'tests', 'features', name, 'be', 'system.spec.ts'),
+          renderTemplate('pack/tests/features/feature/be/system.spec.ts', { NAME: v.NAME, CONNECTED_EVENT: v.CONNECTED_EVENT }),
+        ],
       ];
 
   for (const [filePath, content] of files) {
@@ -114,7 +159,16 @@ export async function addFeature(args: string[], root: string) {
     ...(designation !== undefined && { designation }),
     ...(!systemOnly && { settings: { schema: { type: 'object', additionalProperties: false }, defaults: {}, form: layout.settingsForm } }),
     system: { entry: layout.system, contract: `${layout.systemContract}#Contract` },
-    ...(!systemOnly && { surface: { label, icon, state: layout.state, canvas: layout.canvas, defaultVisible: true, contract: `${layout.surfaceContract}#Contract` } }),
+    ...(!systemOnly && {
+      surface: {
+        label,
+        icon,
+        state: layout.state,
+        canvas: layout.canvas,
+        defaultVisible: true,
+        contract: `${layout.surfaceContract}#Contract`,
+      },
+    }),
     types: layout.types,
     services: {},
     repositories: {
@@ -133,9 +187,13 @@ export async function addFeature(args: string[], root: string) {
 }
 
 function logUnitTestSetup({ keptConfig, addedDependencies, upgrades }: UnitTestSetup): void {
-  console.log(`\nThe pack had no unit test setup, which the feature's system test runs on: added tests/setup.ts (@apackdev/testing/harness).`);
+  console.log(
+    `\nThe pack had no unit test setup, which the feature's system test runs on: added tests/setup.ts (@apackdev/testing/harness).`,
+  );
   if (keptConfig) {
-    console.log(`  ${keptConfig} already exists: give its test options isolatedDataDir()'s env and globalSetup, and setupFiles: [...dataDir.setupFiles, './tests/setup.ts'] (@apackdev/testing/vitest)`);
+    console.log(
+      `  ${keptConfig} already exists: give its test options isolatedDataDir()'s env and globalSetup, and setupFiles: [...dataDir.setupFiles, './tests/setup.ts'] (@apackdev/testing/vitest)`,
+    );
   }
   if (addedDependencies.length > 0) {
     console.log(`  Added ${addedDependencies.join(', ')} to devDependencies. Run: npm install`);

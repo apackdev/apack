@@ -64,18 +64,27 @@ const BASE_PACK = {
   'package.json': packageJson('base-pack'),
   'tsconfig.json': tsconfig,
   'apack.json': JSON.stringify({
-    id: 'base-pack', name: 'Base', version: '1.0.0',
-    data: { entities: { Tag: { shape: "src/types.ts#TagEntity" }, Item: { shape: "src/types.ts#ItemEntity" } }, relations: { tagged: { weighted: true } }, roles: ['featured'], ranks: { itemRank: { types: ['Item'], relations: ['tagged'] } } },
+    id: 'base-pack',
+    name: 'Base',
+    version: '1.0.0',
+    data: {
+      entities: { Tag: { shape: 'src/types.ts#TagEntity' }, Item: { shape: 'src/types.ts#ItemEntity' } },
+      relations: { tagged: { weighted: true } },
+      roles: ['featured'],
+      ranks: { itemRank: { types: ['Item'], relations: ['tagged'] } },
+    },
 
     features: {
-      calendar: { description: 'Feature declaration fixture.',
+      calendar: {
+        description: 'Feature declaration fixture.',
         system: { entry: 'src/system.ts', contract: 'src/system.contract.ts#Contract' },
         surface: { label: 'Fixture', state: 'src/surface.ts', contract: 'src/surface.types.ts#Contract' },
         services: { search: 'src/search.ts#searchService' },
         repositories: { tagQueries: 'src/repository.ts#tagQueries' },
       },
       // A second surface of the dependency, which declares no inbox: nothing may send it
-      inbox: { description: 'Feature declaration fixture.',
+      inbox: {
+        description: 'Feature declaration fixture.',
         system: { entry: 'src/inbox.ts', contract: 'src/inbox.contract.ts#Contract' },
         surface: { label: 'Fixture', state: 'src/inbox-surface.ts' },
       },
@@ -83,10 +92,11 @@ const BASE_PACK = {
   }),
   'src/types.ts': 'export interface TagEntity { name: string }\nexport interface ItemEntity { title: string }\n',
   // The system's contract: a declared type the manifest names, which is what the facade publishes
-  'src/system.contract.ts': [
-    "export type OutgoingThreadsEvents = { type: 'TAG_ADDED'; name: string };",
-    "export type Contract = { incoming: { type: 'ADD_TAG'; name: string }; outgoing: OutgoingThreadsEvents };",
-  ].join('\n') + '\n',
+  'src/system.contract.ts':
+    [
+      "export type OutgoingThreadsEvents = { type: 'TAG_ADDED'; name: string };",
+      "export type Contract = { incoming: { type: 'ADD_TAG'; name: string }; outgoing: OutgoingThreadsEvents };",
+    ].join('\n') + '\n',
   'src/system.ts': [
     "import { state } from '@apackdev/state';",
     "import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';",
@@ -94,17 +104,17 @@ const BASE_PACK = {
     'const entry = state<{}, IncomingOnlyEventsOf<Contract>>()({});',
     'export default entry;',
   ].join('\n'),
-  'src/surface.ts': [
-    "import { state } from '@apackdev/state';",
-    'export default state<{ data: { tags: string[] } }>()({ data: { tags: [] } });',
-  ].join('\n') + '\n',
+  'src/surface.ts':
+    ["import { state } from '@apackdev/state';", 'export default state<{ data: { tags: string[] } }>()({ data: { tags: [] } });'].join('\n')
+    + '\n',
   // The surface's contract: a declared type in a leaf the surface's own module never imports, which is what the
   // dependent's facade carries as this surface's published inbox
   'src/surface.types.ts': "export type Contract = { state: { tags: string[] }; inbox: { public: { type: 'TAG_ADDED'; name: string } } };\n",
-  'src/inbox.contract.ts': [
-    "export type OutgoingInboxEvents = { type: 'MAIL_ARRIVED'; from: string };",
-    "export type Contract = { incoming: { type: 'FETCH_MAIL' }; outgoing: OutgoingInboxEvents };",
-  ].join('\n') + '\n',
+  'src/inbox.contract.ts':
+    [
+      "export type OutgoingInboxEvents = { type: 'MAIL_ARRIVED'; from: string };",
+      "export type Contract = { incoming: { type: 'FETCH_MAIL' }; outgoing: OutgoingInboxEvents };",
+    ].join('\n') + '\n',
   'src/inbox.ts': [
     "import { state } from '@apackdev/state';",
     "import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';",
@@ -124,21 +134,30 @@ const APP_PACK = {
   'package.json': packageJson('app-pack'),
   'tsconfig.json': tsconfig,
   'apack.json': JSON.stringify({
-    id: 'app-pack', name: 'App', version: '1.0.0',
+    id: 'app-pack',
+    name: 'App',
+    version: '1.0.0',
     dependencies: { 'base-pack': 'file:../base-pack' },
     consumes: { services: ['base-pack/search'] },
-    data: { entities: { Memo: { shape: "src/types.ts#ItemEntity" } }, relations: { related: {} }, roles: ['pinned'] },
+    data: { entities: { Memo: { shape: 'src/types.ts#ItemEntity' } }, relations: { related: {} }, roles: ['pinned'] },
     // Same type name as the dependency's Item shape
 
-    features: { memos: { description: 'Feature declaration fixture.', system: { entry: 'src/system.ts', contract: 'src/system.contract.ts#Contract' }, surface: { label: 'Fixture', state: 'src/surface.ts' } } },
+    features: {
+      memos: {
+        description: 'Feature declaration fixture.',
+        system: { entry: 'src/system.ts', contract: 'src/system.contract.ts#Contract' },
+        surface: { label: 'Fixture', state: 'src/surface.ts' },
+      },
+    },
   }),
   'src/types.ts': 'export interface ItemEntity { text: string; pinned: boolean; note?: string }\n',
   'src/surface.ts': "import { state } from '@apackdev/state';\nexport default state()({});\n",
-  'src/system.contract.ts': [
-    "export type OutgoingMemosEvents = { type: 'MEMO_ADDED'; text: string };",
-    "export type IncomingMemosEvents = { type: 'ADD_MEMO'; text: string } | { type: 'CLEAR_MEMOS' } | { type: 'PIN_MEMO' | 'UNPIN_MEMO'; id: string };",
-    'export type Contract = { incoming: IncomingMemosEvents; outgoing: OutgoingMemosEvents };',
-  ].join('\n') + '\n',
+  'src/system.contract.ts':
+    [
+      "export type OutgoingMemosEvents = { type: 'MEMO_ADDED'; text: string };",
+      "export type IncomingMemosEvents = { type: 'ADD_MEMO'; text: string } | { type: 'CLEAR_MEMOS' } | { type: 'PIN_MEMO' | 'UNPIN_MEMO'; id: string };",
+      'export type Contract = { incoming: IncomingMemosEvents; outgoing: OutgoingMemosEvents };',
+    ].join('\n') + '\n',
   'src/system.ts': [
     "import { state } from '@apackdev/state';",
     "import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';",
@@ -355,9 +374,11 @@ async function addBaseStep(dir: string): Promise<void> {
   if (!/export interface PingNode extends NodeBase \{\n {2}nodeType: 'ping';/.test(scaffolded)) {
     throw new Error(`unexpected step types scaffold:\n${scaffolded}`);
   }
-  fs.writeFileSync(types, scaffolded
-    .replace("nodeType: 'ping';", "nodeType: 'ping';\n  target: string;")
-    + '\n/** A node type that doesn\'t narrow nodeType and adds no required field */\nexport interface NoteNode extends NodeBase {\n  note?: string;\n}\n');
+  fs.writeFileSync(
+    types,
+    scaffolded.replace("nodeType: 'ping';", "nodeType: 'ping';\n  target: string;")
+      + "\n/** A node type that doesn't narrow nodeType and adds no required field */\nexport interface NoteNode extends NodeBase {\n  note?: string;\n}\n",
+  );
 }
 
 async function buildPacks(
@@ -369,7 +390,10 @@ async function buildPacks(
   try {
     installed = published ? installPublishedPackages() : undefined;
     const modules = installed ? path.join(installed, 'node_modules') : path.join(REPO_ROOT, 'node_modules');
-    for (const [name, files] of [['base-pack', BASE_PACK], ['app-pack', APP_PACK]] as const) {
+    for (const [name, files] of [
+      ['base-pack', BASE_PACK],
+      ['app-pack', APP_PACK],
+    ] as const) {
       const dir = preparePack(parent, name, files, modules);
       if (name === 'base-pack') await addBaseStep(dir);
       // produces: the built pack whose snapshot and declarations the tests read
@@ -380,11 +404,16 @@ async function buildPacks(
         const snapshot = JSON.parse(fs.readFileSync(file, 'utf8'));
         Object.assign(snapshot, dependencyStamp);
         fs.writeFileSync(file, JSON.stringify(snapshot));
-        fs.writeFileSync(path.join(dir, 'dist/runtime/index.cjs'), 'throw new Error("Dependency runtime must not execute for type inspection");');
-        fs.writeFileSync(path.join(dir, 'dist/build/steps.build.mjs'), 'throw new Error("Dependency build code must not execute for type inspection");');
+        fs.writeFileSync(
+          path.join(dir, 'dist/runtime/index.cjs'),
+          'throw new Error("Dependency runtime must not execute for type inspection");',
+        );
+        fs.writeFileSync(
+          path.join(dir, 'dist/build/steps.build.mjs'),
+          'throw new Error("Dependency build code must not execute for type inspection");',
+        );
         sealPackBuild(path.join(dir, 'dist'), snapshot.manifest, snapshot.sdkVersion);
       }
-
     }
     write(path.join(parent, 'app-pack'), { 'src/consumer.ts': CONSUMER });
     return { parent, installed };
@@ -459,11 +488,41 @@ query.all().withRole('|withRole|');
 write(memoId).grant('pinnned');
 create('Memo', { |createRow| });
 `;
-const FIELD_POSITIONS = ['pick', 'pickOne', 'outPick', 'where', 'has', 'lacks', 'orderBy', 'distinct', 'groupBy', 'searchFields', 'recencyField', 'hitsFields', 'hybridFields', 'getAttr'];
+const FIELD_POSITIONS = [
+  'pick',
+  'pickOne',
+  'outPick',
+  'where',
+  'has',
+  'lacks',
+  'orderBy',
+  'distinct',
+  'groupBy',
+  'searchFields',
+  'recencyField',
+  'hitsFields',
+  'hybridFields',
+  'getAttr',
+];
 /** The fields a write may name: the declared ones, without the engine's own (`createdAt`, `updatedAt`, …) */
 const WRITE_POSITIONS = ['set', 'append', 'removeAt'];
 /** Relation kinds: the pack's own, its dependency's and the SDK's */
-const KIND_POSITIONS = ['outKind', 'linkKind', 'linkedToKind', 'ancestorsKind', 'descendantsKind', 'bothKind', 'pathToKind', 'degreesKind', 'rankKind', 'weakComponentsKind', 'strongComponentsKind', 'communitiesKind', 'topologicalKind', 'similarKind'];
+const KIND_POSITIONS = [
+  'outKind',
+  'linkKind',
+  'linkedToKind',
+  'ancestorsKind',
+  'descendantsKind',
+  'bothKind',
+  'pathToKind',
+  'degreesKind',
+  'rankKind',
+  'weakComponentsKind',
+  'strongComponentsKind',
+  'communitiesKind',
+  'topologicalKind',
+  'similarKind',
+];
 /** Roles: the pack's own, its dependency's and the SDK's */
 const ROLE_POSITIONS = ['grantRole', 'withRole'];
 const NAME_POSITIONS = ['query', 'newId', 'out', 'in', 'ancestors', 'descendants', 'both', 'ofType'];
@@ -479,7 +538,11 @@ function completionsIn(app: string, tsconfig: string): { at: Record<string, stri
     return '';
   });
   fs.writeFileSync(file, text);
-  const config = ts.getParsedCommandLineOfConfigFile(path.join(app, tsconfig), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} })!;
+  const config = ts.getParsedCommandLineOfConfigFile(
+    path.join(app, tsconfig),
+    {},
+    { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} },
+  )!;
   const files = [...config.fileNames, file];
   const service = ts.createLanguageService({
     getScriptFileNames: () => files,
@@ -495,12 +558,14 @@ function completionsIn(app: string, tsconfig: string): { at: Record<string, stri
     getDirectories: ts.sys.getDirectories,
     realpath: ts.sys.realpath,
   });
-  const at = Object.fromEntries(Object.entries(markers).map(([name, position]) => [
-    name,
-    (service.getCompletionsAtPosition(file, position, {})?.entries ?? [])
-      .filter((entry) => entry.kind === ts.ScriptElementKind.string || entry.kind === ts.ScriptElementKind.memberVariableElement)
-      .map((entry) => entry.name),
-  ]));
+  const at = Object.fromEntries(
+    Object.entries(markers).map(([name, position]) => [
+      name,
+      (service.getCompletionsAtPosition(file, position, {})?.entries ?? [])
+        .filter((entry) => entry.kind === ts.ScriptElementKind.string || entry.kind === ts.ScriptElementKind.memberVariableElement)
+        .map((entry) => entry.name),
+    ]),
+  );
   const diagnostics = service.getSemanticDiagnostics(file).map((d) => ts.flattenDiagnosticMessageText(d.messageText, ' '));
   return { at, diagnostics };
 }
@@ -508,22 +573,30 @@ function completionsIn(app: string, tsconfig: string): { at: Record<string, stri
 /** tsconfig for the app pack's consumer under a moduleResolution: the workspace source or the packed SDK */
 function writeTsconfig(app: string, moduleResolution: 'bundler' | 'node16', published: boolean): string {
   const name = `tsconfig.${moduleResolution}.json`;
-  fs.writeFileSync(path.join(app, name), JSON.stringify({
-    compilerOptions: {
-      target: 'ES2022', module: moduleResolution === 'node16' ? 'node16' : 'esnext', moduleResolution,
-      strict: true, skipLibCheck: true, noEmit: true, types: ['node'],
-      // Every pack sets this, the scaffold included, and it is about the pack's *own* generated code rather
-      // than where @apackdev came from: codegen writes `./services.ts`, the file that is there
-      // (`goal-pack-imports-name-the-file.md`), so typechecking a generated facade needs it either way. The
-      // `published` split below stays what it was about — which copy of @apackdev the consumer resolves.
-      allowImportingTsExtensions: true,
-      ...(published ? {} : { customConditions: ['@apackdev/source'] }),
-      ...(moduleResolution === 'bundler' ? { paths: { '#generated/*': ['./src/__generated__/*'] } } : {}),
-    },
-    // Every generated facade, not only the ones the consumer imports
-    include: ['src/__generated__/**/*.ts', 'src/consumer.ts'],
-    exclude: ['src/__generated__/pack-entry-fe.ts', 'src/__generated__/references.ts'],
-  }));
+  fs.writeFileSync(
+    path.join(app, name),
+    JSON.stringify({
+      compilerOptions: {
+        target: 'ES2022',
+        module: moduleResolution === 'node16' ? 'node16' : 'esnext',
+        moduleResolution,
+        strict: true,
+        skipLibCheck: true,
+        noEmit: true,
+        types: ['node'],
+        // Every pack sets this, the scaffold included, and it is about the pack's *own* generated code rather
+        // than where @apackdev came from: codegen writes `./services.ts`, the file that is there
+        // (`goal-pack-imports-name-the-file.md`), so typechecking a generated facade needs it either way. The
+        // `published` split below stays what it was about — which copy of @apackdev the consumer resolves.
+        allowImportingTsExtensions: true,
+        ...(published ? {} : { customConditions: ['@apackdev/source'] }),
+        ...(moduleResolution === 'bundler' ? { paths: { '#generated/*': ['./src/__generated__/*'] } } : {}),
+      },
+      // Every generated facade, not only the ones the consumer imports
+      include: ['src/__generated__/**/*.ts', 'src/consumer.ts'],
+      exclude: ['src/__generated__/pack-entry-fe.ts', 'src/__generated__/references.ts'],
+    }),
+  );
   return name;
 }
 
@@ -532,11 +605,18 @@ function writeTsconfig(app: string, moduleResolution: 'bundler' | 'node16', publ
  * skipLibCheck off for them only: installed packages' declarations stay unchecked.
  */
 function packDeclarationDiagnostics(app: string, tsconfig: string): string[] {
-  const config = ts.getParsedCommandLineOfConfigFile(path.join(app, tsconfig), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} })!;
+  const config = ts.getParsedCommandLineOfConfigFile(
+    path.join(app, tsconfig),
+    {},
+    { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} },
+  )!;
   const declarations = config.fileNames.filter((file) => file.endsWith('.d.ts'));
-  expect(declarations, 'dependency facade declarations').toContainEqual(expect.stringContaining(path.join('src', '__generated__', 'deps', 'base-pack.d.ts')));
+  expect(declarations, 'dependency facade declarations').toContainEqual(
+    expect.stringContaining(path.join('src', '__generated__', 'deps', 'base-pack.d.ts')),
+  );
   const program = ts.createProgram({ rootNames: config.fileNames, options: { ...config.options, skipLibCheck: false } });
-  return declarations.flatMap((file) => program.getSemanticDiagnostics(program.getSourceFile(file)))
+  return declarations
+    .flatMap((file) => program.getSemanticDiagnostics(program.getSourceFile(file)))
     .map((d) => `${path.relative(app, d.file?.fileName ?? '')}: TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
 }
 
@@ -548,111 +628,129 @@ function packDeclarationDiagnostics(app: string, tsconfig: string): string[] {
  * list one short says nothing at all.
  */
 export function facadeSuite(name: string, published: boolean, dependencyStamp?: { format?: number; sdkVersion?: string }): void {
-
-/**
- * Turn the event loop between tests.
- *
- * A pool worker runs each case synchronously, and `await` on a resolved promise only drains microtasks, so
- * a run of them is **one** event-loop block however many `it`s it spans — and a worker that never turns
- * its loop cannot read the reply to the `onTaskUpdate` it already sent. birpc's window is 60s and vitest
- * hardcodes it, so the run fails with `[vitest-worker]: Timeout calling` while every test passes.
- *
- * This caps the file at its longest single case, for one macrotask per test.
- */
-afterEach(() => new Promise<void>((resolve) => { setImmediate(resolve); }));
+  /**
+   * Turn the event loop between tests.
+   *
+   * A pool worker runs each case synchronously, and `await` on a resolved promise only drains microtasks, so
+   * a run of them is **one** event-loop block however many `it`s it spans — and a worker that never turns
+   * its loop cannot read the reply to the `onTaskUpdate` it already sent. birpc's window is 60s and vitest
+   * hardcodes it, so the run fails with `[vitest-worker]: Timeout calling` while every test passes.
+   *
+   * This caps the file at its longest single case, for one macrotask per test.
+   */
+  afterEach(
+    () =>
+      new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      }),
+  );
 
   describe.skipIf(published && !PACKAGES_BUILT)(`generated facades with a dependency ('${name}')`, () => {
-  let parent: string;
-  let installed: string | undefined;
-  beforeAll(async () => { ({ parent, installed } = await buildPacks(published, dependencyStamp)); });
-  afterAll(() => {
-    for (const dir of [parent, installed]) if (dir) fs.rmSync(dir, { recursive: true, force: true });
-  });
+    let parent: string;
+    let installed: string | undefined;
+    beforeAll(async () => {
+      ({ parent, installed } = await buildPacks(published, dependencyStamp));
+    });
+    afterAll(() => {
+      for (const dir of [parent, installed]) if (dir) fs.rmSync(dir, { recursive: true, force: true });
+    });
 
-  it("writes the dependency's facade types into its snapshot", () => {
-    const snapshot = JSON.parse(fs.readFileSync(path.join(parent, 'base-pack', 'dist', PACK_LAYOUT.snapshot), 'utf-8'));
-    expect(snapshot.facades['pack-types']).toMatch(/export type \{[^}]*PackEntityShapes[^}]*\}/);
-  });
+    it("writes the dependency's facade types into its snapshot", () => {
+      const snapshot = JSON.parse(fs.readFileSync(path.join(parent, 'base-pack', 'dist', PACK_LAYOUT.snapshot), 'utf-8'));
+      expect(snapshot.facades['pack-types']).toMatch(/export type \{[^}]*PackEntityShapes[^}]*\}/);
+    });
 
-  it("gives dependents the dependency's system events without its machines", () => {
-    const snapshot = JSON.parse(fs.readFileSync(path.join(parent, 'base-pack', 'dist', PACK_LAYOUT.snapshot), 'utf-8'));
-    expect(snapshot.facades['pack-types']).toMatch(/export type \{[^}]*PackSystemEvents[^}]*\}/);
-    expect(snapshot.facades['pack-types']).toMatch(/type: ["']ADD_TAG["']/);
-    expect(snapshot.facades['pack-types']).not.toContain('StateMachine');
-  });
+    it("gives dependents the dependency's system events without its machines", () => {
+      const snapshot = JSON.parse(fs.readFileSync(path.join(parent, 'base-pack', 'dist', PACK_LAYOUT.snapshot), 'utf-8'));
+      expect(snapshot.facades['pack-types']).toMatch(/export type \{[^}]*PackSystemEvents[^}]*\}/);
+      expect(snapshot.facades['pack-types']).toMatch(/type: ["']ADD_TAG["']/);
+      expect(snapshot.facades['pack-types']).not.toContain('StateMachine');
+    });
 
-  it.each(['bundler', 'node16'] as const)('typechecks own and dependency types under moduleResolution %s', async (moduleResolution) => {
-    const app = path.join(parent, 'app-pack');
-    const tsconfig = writeTsconfig(app, moduleResolution, published);
-    // typecheck: the same program packDeclarationDiagnostics below builds, for the whole tree
-    const result = await typecheckPack(app, tsconfig);
-    expect(result.code, result.output).toBe(0);
-    // skipLibCheck skips the dependency's bundled facade (src/__generated__/deps/*.d.ts), where an invalid declaration reads as any
-    expect(packDeclarationDiagnostics(app, tsconfig)).toEqual([]);
-  });
+    it.each(['bundler', 'node16'] as const)('typechecks own and dependency types under moduleResolution %s', async (moduleResolution) => {
+      const app = path.join(parent, 'app-pack');
+      const tsconfig = writeTsconfig(app, moduleResolution, published);
+      // typecheck: the same program packDeclarationDiagnostics below builds, for the whole tree
+      const result = await typecheckPack(app, tsconfig);
+      expect(result.code, result.output).toBe(0);
+      // skipLibCheck skips the dependency's bundled facade (src/__generated__/deps/*.d.ts), where an invalid declaration reads as any
+      expect(packDeclarationDiagnostics(app, tsconfig)).toEqual([]);
+    });
 
-  it.each(['bundler', 'node16'] as const)('offers field and entity-name completions under moduleResolution %s', (moduleResolution) => {
-    const app = path.join(parent, 'app-pack');
-    const { at, diagnostics } = completionsIn(app, writeTsconfig(app, moduleResolution, published));
-    const missing = (positions: string[], expected: string[]) =>
-      positions.filter((position) => !expected.every((name) => at[position]?.includes(name)));
-    expect(missing(FIELD_POSITIONS, ['text', 'pinned']), 'positions without Memo field completions').toEqual([]);
-    expect(missing(NAME_POSITIONS, ['Memo', 'Tag', 'Flow', 'Prompt']), 'positions without entity-name completions').toEqual([]);
-    expect(missing(WRITE_POSITIONS, ['text', 'pinned']), 'write positions without Memo field completions').toEqual([]);
-    expect(at.where, 'a read offers the engine\'s fields').toContain('createdAt');
-    expect(WRITE_POSITIONS.filter((position) => at[position]?.includes('createdAt')), 'write positions offering an engine field').toEqual([]);
-    // delete offers the optional fields alone: a required one is replaced with set
-    expect(at.delete, 'delete completions').toContain('note');
-    expect(at.delete, 'delete completions').not.toContain('text');
-    // A typo's error lists the fields it could have been, for a read and a write
-    expect(diagnostics.find((message) => message.includes('"txet"'))).toMatch(/"text"/);
-    expect(diagnostics.find((message) => message.includes('"pinnd"'))).toMatch(/"pinned"/);
-    expect(missing(KIND_POSITIONS, ['related', 'tagged', 'contains']), 'positions without relation-kind completions').toEqual([]);
-    expect(diagnostics.find((message) => message.includes('"relatd"'))).toMatch(/"related"/);
-    expect(missing(ROLE_POSITIONS, ['pinned', 'featured', 'root_flow']), 'positions without role completions').toEqual([]);
-    expect(diagnostics.find((message) => message.includes('"pinnned"'))).toMatch(/"pinned"/);
-    // An option naming one of a few modes offers those and no other: a topological order follows each edge one way
-    expect([...at.similarMeasure!].sort(), 'similar measure completions').toEqual(['adamicAdar', 'jaccard']);
-    expect([...at.topologicalDirection!].sort(), 'topological direction completions').toEqual(['in', 'out']);
-    // A created row offers the shape's fields and the identity it may bring, and never the engine's other fields
-    expect(at.createRow, 'created-row completions').toEqual(expect.arrayContaining(['text', 'pinned', 'note', 'id', 'createdAt']));
-    expect(at.createRow, 'created-row completions').not.toContain('entityType');
-    // A link offers a weight for a weighted kind alone, and a rank its walk's options
-    expect(at.weightedLinkOption, 'weighted link options').toEqual(expect.arrayContaining(['info', 'weight']));
-    expect(at.rankedIndex, 'rank indexes').toEqual(['itemRank']);
-    expect(at.linkOption, 'link options').toContain('info');
-    expect(at.linkOption, 'link options').not.toContain('weight');
-    expect(at.rankOption, 'rank options').toEqual(expect.arrayContaining(['direction', 'seeds', 'weights']));
-  });
+    it.each(['bundler', 'node16'] as const)('offers field and entity-name completions under moduleResolution %s', (moduleResolution) => {
+      const app = path.join(parent, 'app-pack');
+      const { at, diagnostics } = completionsIn(app, writeTsconfig(app, moduleResolution, published));
+      const missing = (positions: string[], expected: string[]) =>
+        positions.filter((position) => !expected.every((name) => at[position]?.includes(name)));
+      expect(missing(FIELD_POSITIONS, ['text', 'pinned']), 'positions without Memo field completions').toEqual([]);
+      expect(missing(NAME_POSITIONS, ['Memo', 'Tag', 'Flow', 'Prompt']), 'positions without entity-name completions').toEqual([]);
+      expect(missing(WRITE_POSITIONS, ['text', 'pinned']), 'write positions without Memo field completions').toEqual([]);
+      expect(at.where, "a read offers the engine's fields").toContain('createdAt');
+      expect(
+        WRITE_POSITIONS.filter((position) => at[position]?.includes('createdAt')),
+        'write positions offering an engine field',
+      ).toEqual([]);
+      // delete offers the optional fields alone: a required one is replaced with set
+      expect(at.delete, 'delete completions').toContain('note');
+      expect(at.delete, 'delete completions').not.toContain('text');
+      // A typo's error lists the fields it could have been, for a read and a write
+      expect(diagnostics.find((message) => message.includes('"txet"'))).toMatch(/"text"/);
+      expect(diagnostics.find((message) => message.includes('"pinnd"'))).toMatch(/"pinned"/);
+      expect(missing(KIND_POSITIONS, ['related', 'tagged', 'contains']), 'positions without relation-kind completions').toEqual([]);
+      expect(diagnostics.find((message) => message.includes('"relatd"'))).toMatch(/"related"/);
+      expect(missing(ROLE_POSITIONS, ['pinned', 'featured', 'root_flow']), 'positions without role completions').toEqual([]);
+      expect(diagnostics.find((message) => message.includes('"pinnned"'))).toMatch(/"pinned"/);
+      // An option naming one of a few modes offers those and no other: a topological order follows each edge one way
+      expect([...at.similarMeasure!].sort(), 'similar measure completions').toEqual(['adamicAdar', 'jaccard']);
+      expect([...at.topologicalDirection!].sort(), 'topological direction completions').toEqual(['in', 'out']);
+      // A created row offers the shape's fields and the identity it may bring, and never the engine's other fields
+      expect(at.createRow, 'created-row completions').toEqual(expect.arrayContaining(['text', 'pinned', 'note', 'id', 'createdAt']));
+      expect(at.createRow, 'created-row completions').not.toContain('entityType');
+      // A link offers a weight for a weighted kind alone, and a rank its walk's options
+      expect(at.weightedLinkOption, 'weighted link options').toEqual(expect.arrayContaining(['info', 'weight']));
+      expect(at.rankedIndex, 'rank indexes').toEqual(['itemRank']);
+      expect(at.linkOption, 'link options').toContain('info');
+      expect(at.linkOption, 'link options').not.toContain('weight');
+      expect(at.rankOption, 'rank options').toEqual(expect.arrayContaining(['direction', 'seeds', 'weights']));
+    });
 
-  it.each(['bundler', 'node16'] as const)('offers system-id and event-type completions for tell under moduleResolution %s', (moduleResolution) => {
-    const app = path.join(parent, 'app-pack');
-    const { at } = completionsIn(app, writeTsconfig(app, moduleResolution, published));
-    expect(at.systemId, 'system-id completions').toEqual(expect.arrayContaining(['memos', 'base-pack/calendar']));
-    expect(at.eventType, 'event-type completions').toEqual(expect.arrayContaining(['ADD_MEMO', 'CLEAR_MEMOS', 'PIN_MEMO', 'UNPIN_MEMO']));
-    expect(at.eventType, 'only the chosen system\'s events').not.toContain('ADD_TAG');
-  });
+    it.each(['bundler', 'node16'] as const)(
+      'offers system-id and event-type completions for tell under moduleResolution %s',
+      (moduleResolution) => {
+        const app = path.join(parent, 'app-pack');
+        const { at } = completionsIn(app, writeTsconfig(app, moduleResolution, published));
+        expect(at.systemId, 'system-id completions').toEqual(expect.arrayContaining(['memos', 'base-pack/calendar']));
+        expect(at.eventType, 'event-type completions').toEqual(
+          expect.arrayContaining(['ADD_MEMO', 'CLEAR_MEMOS', 'PIN_MEMO', 'UNPIN_MEMO']),
+        );
+        expect(at.eventType, "only the chosen system's events").not.toContain('ADD_TAG');
+      },
+    );
 
-  // query takes entity names only (ids start from query.ids), so its argument completes to the declared names
-  it.each(['bundler', 'node16'] as const)('offers entity-name completions in query() under moduleResolution %s', (moduleResolution) => {
-    const app = path.join(parent, 'app-pack');
-    const { at } = completionsIn(app, writeTsconfig(app, moduleResolution, published));
-    expect(at.query, 'entity-name completions in query()').toEqual(expect.arrayContaining(['Memo', 'Tag', 'Flow', 'Prompt']));
-    expect(at.query, 'a relation is no entity').not.toContain('Relation');
-    expect(at.query, 'no completion for an entity no pack here declares').not.toContain('Settings');
-  });
+    // query takes entity names only (ids start from query.ids), so its argument completes to the declared names
+    it.each(['bundler', 'node16'] as const)('offers entity-name completions in query() under moduleResolution %s', (moduleResolution) => {
+      const app = path.join(parent, 'app-pack');
+      const { at } = completionsIn(app, writeTsconfig(app, moduleResolution, published));
+      expect(at.query, 'entity-name completions in query()').toEqual(expect.arrayContaining(['Memo', 'Tag', 'Flow', 'Prompt']));
+      expect(at.query, 'a relation is no entity').not.toContain('Relation');
+      expect(at.query, 'no completion for an entity no pack here declares').not.toContain('Settings');
+    });
 
-  if (dependencyStamp) it('refuses incompatible dependency build code when compiling content', async () => {
-    const app = path.join(parent, 'app-pack');
-    const file = path.join(app, 'apack.json');
-    const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
-    manifest.content = { formats: { items: { format: 'json' } }, datasets: { items: { path: 'src/content/items.json', format: 'items' } } };
-    fs.writeFileSync(file, JSON.stringify(manifest));
-    write(app, { 'src/content/items.json': '[]' });
-    const result = await callCli(app, 'build');
-    expect(result.code, result.output).toBe(1);
-    expect(result.output).toContain('Dependency "base-pack" cannot supply build code');
-    expect(result.output).not.toContain('Dependency build code must not execute');
-  });
+    if (dependencyStamp)
+      it('refuses incompatible dependency build code when compiling content', async () => {
+        const app = path.join(parent, 'app-pack');
+        const file = path.join(app, 'apack.json');
+        const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+        manifest.content = {
+          formats: { items: { format: 'json' } },
+          datasets: { items: { path: 'src/content/items.json', format: 'items' } },
+        };
+        fs.writeFileSync(file, JSON.stringify(manifest));
+        write(app, { 'src/content/items.json': '[]' });
+        const result = await callCli(app, 'build');
+        expect(result.code, result.output).toBe(1);
+        expect(result.output).toContain('Dependency "base-pack" cannot supply build code');
+        expect(result.output).not.toContain('Dependency build code must not execute');
+      });
   });
 }

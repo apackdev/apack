@@ -19,7 +19,5 @@ export function activationProblem(registry: Pick<PackRegistry, 'loadProblem'>, p
   // The revision and failure marker commit together. Saving the diagnostic in the separate
   // installation file can fail, and reinstalling unchanged content skips that apply entirely.
   // Even a pack with no dependencies has a marker (the empty string).
-  return Object.hasOwn(appState.get().failedAgainst, packId)
-    ? 'its content failed to apply. See the app logs for details.'
-    : undefined;
+  return Object.hasOwn(appState.get().failedAgainst, packId) ? 'its content failed to apply. See the app logs for details.' : undefined;
 }

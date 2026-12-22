@@ -27,7 +27,11 @@ function validateCron(cron: string | undefined, fieldName: string): string[] {
     if (parts.length < 5 || parts.length > 6) {
       errors.push('Invalid cron expression');
     } else {
-      try { new Cron(cron); } catch { errors.push('Invalid cron expression'); }
+      try {
+        new Cron(cron);
+      } catch {
+        errors.push('Invalid cron expression');
+      }
     }
   }
   return errors;

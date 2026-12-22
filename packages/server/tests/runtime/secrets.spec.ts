@@ -25,9 +25,11 @@ import type { EARS } from '@elmdb/ears';
 const vaultDown = vi.hoisted(() => ({ value: false }));
 vi.mock('@apackdev/host/secrets/vault', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@apackdev/host/secrets/vault')>();
-  const fail = () => { throw new actual.KeyVaultUnavailableError('Secret Service', new Error('no dbus')); };
+  const fail = () => {
+    throw new actual.KeyVaultUnavailableError('Secret Service', new Error('no dbus'));
+  };
   const down = { backend: 'Secret Service', protection: 'os-keystore' as const, get: fail, set: fail, delete: fail };
-  return { ...actual, fileKeyVault: (file: string) => vaultDown.value ? down : actual.fileKeyVault(file) };
+  return { ...actual, fileKeyVault: (file: string) => (vaultDown.value ? down : actual.fileKeyVault(file)) };
 });
 
 // The host init opens the app's stores: point them at a throwaway data dir (the test environment keeps keys' data key in a file)
@@ -72,7 +74,14 @@ const caller = {
 forwardSecretsChanges(packs);
 // A pack with a settings feature, whose system isn't running yet: a system is sent the event because it declares
 // it, not because of any role it plays
-packs.catalog.setNative([...packs.catalog.getSnapshot().native, { id: 'test', eventContracts: { settings: { system: { incoming: ['SECRETS_CHANGED'], outgoing: [] } } }, features: { settings: { description: 'Feature declaration fixture.',} } }]);
+packs.catalog.setNative([
+  ...packs.catalog.getSnapshot().native,
+  {
+    id: 'test',
+    eventContracts: { settings: { system: { incoming: ['SECRETS_CHANGED'], outgoing: [] } } },
+    features: { settings: { description: 'Feature declaration fixture.' } },
+  },
+]);
 packs.registerPack({ id: 'test', features: { settings: {} } });
 // The same pack again, now running that feature's system, which declares the event and so is sent it
 const registerSettingsSystem = () => {
@@ -83,7 +92,9 @@ const registerSettingsSystem = () => {
 /** The incoming events `run` sends */
 async function incomingDuring(run: () => Promise<unknown> | unknown): Promise<Message[]> {
   const incoming: Message[] = [];
-  const stop = rootEvents.onIncoming((event) => { incoming.push(event); });
+  const stop = rootEvents.onIncoming((event) => {
+    incoming.push(event);
+  });
   try {
     await run();
   } finally {
@@ -128,7 +139,10 @@ describe('secrets procedures', () => {
       listed = await caller.list();
     });
 
-    expect(listed.secrets.map((secret) => [secret.label, secret.selected])).toEqual([['Old work', false], ['Personal', true]]);
+    expect(listed.secrets.map((secret) => [secret.label, secret.selected])).toEqual([
+      ['Old work', false],
+      ['Personal', true],
+    ]);
     expect(listed.status).toEqual({ protection: 'unprotected', backend: 'a file on this system' });
     expect(secretsStore.keyFor('openai')).toBe('sk-personal-1234567890abcdef');
     expect(JSON.stringify([added, listed])).not.toContain('sk-');
@@ -148,12 +162,14 @@ describe('secrets procedures', () => {
     expect(incoming).toEqual(Array(3).fill(CHANGED));
   });
 
-  it("tell the settings system when adding a key fails for want of a credential store, so it can offer unprotected storage", async () => {
+  it('tell the settings system when adding a key fails for want of a credential store, so it can offer unprotected storage', async () => {
     // The first key stored: its data key is made now (clearing keeps the one already in use)
     fs.rmSync(_getSecretsFilePath(), { force: true });
     vaultDown.value = true;
     try {
-      const incoming = await incomingDuring(() => expect(caller.add({ provider: 'openai', label: 'Work', value: KEY })).rejects.toThrow("Secret Service isn't available"));
+      const incoming = await incomingDuring(() =>
+        expect(caller.add({ provider: 'openai', label: 'Work', value: KEY })).rejects.toThrow("Secret Service isn't available"),
+      );
       expect(incoming).toEqual([CHANGED]);
       expect((await caller.list()).status).toEqual({ protection: 'unavailable', backend: 'Secret Service' });
     } finally {
@@ -175,7 +191,9 @@ describe('secrets procedures', () => {
 
   it('services.appData.reset deletes stored keys once the database is emptied', async () => {
     await caller.add({ provider: 'openai', label: 'Work', value: KEY });
-    engine.transact(() => engine.create('Prompt', { id: 'Prompt-before-reset' as EARS.EntityId, label: 'gone by then', inputs: {}, templateFn: 'return ""' }));
+    engine.transact(() =>
+      engine.create('Prompt', { id: 'Prompt-before-reset' as EARS.EntityId, label: 'gone by then', inputs: {}, templateFn: 'return ""' }),
+    );
     const rowAtChange: boolean[] = [];
     const stop = secretsStore.onChange(() => rowAtChange.push(engine.getRow('Prompt-before-reset' as EARS.EntityId) !== undefined));
     try {
@@ -206,7 +224,9 @@ describe('secrets procedures', () => {
 describe('logs and error reports', () => {
   it('redact key-shaped strings and credential fields in every sink', () => {
     const logged: Array<Record<string, unknown>> = [];
-    const stop = rootEvents.onLog((event) => { logged.push(event); });
+    const stop = rootEvents.onLog((event) => {
+      logged.push(event);
+    });
     const console = vi.spyOn(originalConsole, 'error').mockImplementation(() => {});
 
     createLogger('spec').error(`Provider said: Incorrect API key provided: ${KEY}`, {
@@ -228,7 +248,9 @@ describe('logs and error reports', () => {
   /** What `run`'s console calls print through the console method `method` replaces, and emit as log events */
   function captureConsole(method: 'log' | 'error', run: () => void) {
     const logged: Array<Record<string, unknown>> = [];
-    const stop = rootEvents.onLog((event) => { logged.push(event); });
+    const stop = rootEvents.onLog((event) => {
+      logged.push(event);
+    });
     // The capture keeps the console method it replaces: spy on it first
     const printed = vi.spyOn(originalConsole, method).mockImplementation(() => {});
     initializeLogCapture();
@@ -260,7 +282,14 @@ describe('logs and error reports', () => {
   it('print console arguments the way the console does, without changing them', () => {
     const error = Object.assign(new Error('request failed', { cause: new Error('socket hang up') }), { code: 'ECONNRESET' });
     const shared = { label: 'Work' };
-    const argument = { at: new Date('2026-01-02T03:04:05Z'), ids: new Map([['a', 1]]), tags: new Set(['x']), first: shared, second: shared, bytes: Buffer.from('hello') };
+    const argument = {
+      at: new Date('2026-01-02T03:04:05Z'),
+      ids: new Map([['a', 1]]),
+      tags: new Set(['x']),
+      first: shared,
+      second: shared,
+      bytes: Buffer.from('hello'),
+    };
     let deep: Record<string, unknown> = {};
     const root = deep;
     for (let depth = 0; depth < 20_000; depth++) deep = (deep.next = {}) as Record<string, unknown>;
@@ -294,8 +323,12 @@ describe('logs and error reports', () => {
 
     const logged: Array<Record<string, unknown>> = [];
     const outgoing: Message[] = [];
-    const stopLog = rootEvents.onLog((event) => { logged.push(event); });
-    const stopOutgoing = rootEvents.onOutgoing((event) => { outgoing.push(event); });
+    const stopLog = rootEvents.onLog((event) => {
+      logged.push(event);
+    });
+    const stopOutgoing = rootEvents.onOutgoing((event) => {
+      outgoing.push(event);
+    });
     const printedError = vi.spyOn(originalConsole, 'error').mockImplementation(() => {});
     createLogger('spec').error(`Provider said: Incorrect API key provided: ${MISTRAL} (job ${OTHER})`);
     reportError({ error: new Error(`401 for ${MISTRAL} (job ${OTHER})`), source: 'spec' });
@@ -304,7 +337,9 @@ describe('logs and error reports', () => {
     const printed = JSON.stringify(printedError.mock.calls);
     printedError.mockRestore();
 
-    const captured = captureConsole('error', () => { console.error(`echo ${MISTRAL} (job ${OTHER})`); });
+    const captured = captureConsole('error', () => {
+      console.error(`echo ${MISTRAL} (job ${OTHER})`);
+    });
     const file = fs.readFileSync(path.join(logDir, 'app-events.log'), 'utf-8');
     for (const sink of [JSON.stringify(logged), printed, JSON.stringify(outgoing), JSON.stringify(captured), file]) {
       expect(sink).not.toContain(MISTRAL);
@@ -315,7 +350,9 @@ describe('logs and error reports', () => {
 
   it('redact keys from system error reports', () => {
     const outgoing: Message[] = [];
-    const stop = rootEvents.onOutgoing((event) => { outgoing.push(event); });
+    const stop = rootEvents.onOutgoing((event) => {
+      outgoing.push(event);
+    });
     reportError({ error: new Error(`Incorrect API key provided: ${KEY}`), source: 'spec' });
     stop();
     expect(JSON.stringify(outgoing)).not.toContain('SPECKEY');

@@ -13,21 +13,8 @@
  *   wire-origin propagation and cancellation (`left`).
  * - `follow(feature, view, args)` binds `views.watch(...)` with diagnostic traceparent propagation via `Sending.cause`.
  */
-import {
-  accept,
-  join,
-  type Accepting,
-  type Link,
-  type Port,
-  type Sending,
-} from '@apackdev/link';
-import {
-  HOST,
-  receiveClientEvent,
-  UnknownClientEventError,
-  type BackendBus,
-  type ParticipantClaims,
-} from '@apackdev/host/bus';
+import { accept, join, type Accepting, type Link, type Port, type Sending } from '@apackdev/link';
+import { HOST, receiveClientEvent, UnknownClientEventError, type BackendBus, type ParticipantClaims } from '@apackdev/host/bus';
 import type { PackRegistry } from '@apackdev/host/packs';
 import { SETTINGS_MUTATIONS } from '@apackdev/host/settings';
 import {
@@ -56,10 +43,7 @@ import { safeJsonCodec } from './encoder.ts';
 
 const logger = createLogger('app-events');
 
-export type LinkBusPacks = Pick<
-  PackRegistry,
-  'getEventValidationMap' | 'getSurfaceEventValidationMap'
->;
+export type LinkBusPacks = Pick<PackRegistry, 'getEventValidationMap' | 'getSurfaceEventValidationMap'>;
 
 export interface LinkBusDeps {
   readonly packs: () => LinkBusPacks;
@@ -74,9 +58,7 @@ export interface LinkBusDeps {
  * or a name a live connection claimed.
  */
 export function isAddressableRef(packs: LinkBusPacks, claims: ParticipantClaims, ref: string): boolean {
-  return packs.getEventValidationMap().has(ref)
-    || packs.getSurfaceEventValidationMap().has(ref)
-    || claims.clientFor(ref) !== undefined;
+  return packs.getEventValidationMap().has(ref) || packs.getSurfaceEventValidationMap().has(ref) || claims.clientFor(ref) !== undefined;
 }
 
 /**
@@ -244,11 +226,7 @@ export function createLinkBus(deps: LinkBusDeps): Accepting<string> {
       if (ended) return;
       if (message.client !== undefined && message.client !== connectionId) return;
       try {
-        remotePort.tell(
-          message.to,
-          encodeBusEnvelope(message),
-          encodeDiagnosticSending(message.diagnostics, messageOrigin(message)),
-        );
+        remotePort.tell(message.to, encodeBusEnvelope(message), encodeDiagnosticSending(message.diagnostics, messageOrigin(message)));
       } catch (error) {
         logger.error('Failed to send outgoing bus message over link', {
           to: message.to,

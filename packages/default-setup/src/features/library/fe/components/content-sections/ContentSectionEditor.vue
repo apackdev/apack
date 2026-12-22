@@ -65,115 +65,120 @@
         :entity-id="entityId"
         @update="$emit('update', { type: 'markdown', text: $event })"
       />
-      <TextEditor v-else-if="section.type === 'text'" class="mx-4" :content="section" @update="$emit('update', { type: 'text', text: $event })" />
+      <TextEditor
+        v-else-if="section.type === 'text'"
+        class="mx-4"
+        :content="section"
+        @update="$emit('update', { type: 'text', text: $event })"
+      />
       <CodeEditor v-else :content="section" :file-name="fileName" @update="$emit('update', { ...section, text: $event })" />
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick } from 'vue'
-import { X, ChevronRight } from 'lucide-vue-next'
-import FieldEditor from './FieldEditor.vue'
-import ListEditor from './ListEditor.vue'
-import MarkdownEditor from './MarkdownEditor.vue'
-import TextEditor from './TextEditor.vue'
-import CodeEditor from './CodeEditor.vue'
-import type { ContentSection, ContentType } from '#features/library/be/types.ts'
+import { ref, computed, nextTick } from 'vue';
+import { X, ChevronRight } from 'lucide-vue-next';
+import FieldEditor from './FieldEditor.vue';
+import ListEditor from './ListEditor.vue';
+import MarkdownEditor from './MarkdownEditor.vue';
+import TextEditor from './TextEditor.vue';
+import CodeEditor from './CodeEditor.vue';
+import type { ContentSection, ContentType } from '#features/library/be/types.ts';
 
 const props = defineProps<{
-  section?: ContentSection
-  showRemove?: boolean
-  fileName?: string
-  isSymlink?: boolean
-  entityId?: string
-}>()
+  section?: ContentSection;
+  showRemove?: boolean;
+  fileName?: string;
+  isSymlink?: boolean;
+  entityId?: string;
+}>();
 
 const emit = defineEmits<{
-  update: [section: ContentSection]
-  remove: []
-  'type-changed': []
-}>()
+  update: [section: ContentSection];
+  remove: [];
+  'type-changed': [];
+}>();
 
-const selectedType = ref<ContentType | ''>('')
-const sectionRef = ref<HTMLDivElement | null>(null)
-const isExpanded = ref(true)
+const selectedType = ref<ContentType | ''>('');
+const sectionRef = ref<HTMLDivElement | null>(null);
+const isExpanded = ref(true);
 
 const hasContent = computed(() => {
-  if (!props.section) return false
+  if (!props.section) return false;
 
   switch (props.section.type) {
     case 'markdown':
     case 'text':
     case 'code':
-      return props.section.text.trim().length > 0
+      return props.section.text.trim().length > 0;
     case 'field':
-      return props.section.fields.some(f => f.key.trim() || f.value.trim())
+      return props.section.fields.some((f) => f.key.trim() || f.value.trim());
     case 'list':
-      return props.section.items.some(item => item.trim())
+      return props.section.items.some((item) => item.trim());
     default:
-      return false
+      return false;
   }
-})
+});
 
 const initializeSection = () => {
-  if (!selectedType.value) return
+  if (!selectedType.value) return;
 
-  let newSection: ContentSection
+  let newSection: ContentSection;
   switch (selectedType.value) {
     case 'field':
-      newSection = { type: 'field', fields: [{ key: '', value: '' }] }
-      break
+      newSection = { type: 'field', fields: [{ key: '', value: '' }] };
+      break;
     case 'list':
-      newSection = { type: 'list', items: [''] }
-      break
+      newSection = { type: 'list', items: [''] };
+      break;
     case 'markdown':
-      newSection = { type: 'markdown', text: '' }
-      break
+      newSection = { type: 'markdown', text: '' };
+      break;
     case 'text':
-      newSection = { type: 'text', text: '' }
-      break
+      newSection = { type: 'text', text: '' };
+      break;
     case 'code':
-      newSection = { type: 'code', text: '', language: 'plaintext' }
-      break
+      newSection = { type: 'code', text: '', language: 'plaintext' };
+      break;
   }
 
-  emit('update', newSection)
-  selectedType.value = ''
-}
+  emit('update', newSection);
+  selectedType.value = '';
+};
 
 const handleTypeChange = async (event: Event) => {
-  const newType = (event.target as HTMLSelectElement).value as ContentType
+  const newType = (event.target as HTMLSelectElement).value as ContentType;
 
-  let newSection: ContentSection
+  let newSection: ContentSection;
   switch (newType) {
     case 'field':
-      newSection = { type: 'field', fields: [{ key: '', value: '' }] }
-      break
+      newSection = { type: 'field', fields: [{ key: '', value: '' }] };
+      break;
     case 'list':
-      newSection = { type: 'list', items: [''] }
-      break
+      newSection = { type: 'list', items: [''] };
+      break;
     case 'markdown':
-      newSection = { type: 'markdown', text: '' }
-      break
+      newSection = { type: 'markdown', text: '' };
+      break;
     case 'text':
-      newSection = { type: 'text', text: '' }
-      break
+      newSection = { type: 'text', text: '' };
+      break;
     case 'code':
-      newSection = { type: 'code', text: '', language: 'plaintext' }
-      break
+      newSection = { type: 'code', text: '', language: 'plaintext' };
+      break;
   }
 
-  emit('update', newSection)
-  await nextTick()
-  emit('type-changed')
-}
+  emit('update', newSection);
+  await nextTick();
+  emit('type-changed');
+};
 
 const scrollIntoView = () => {
-  sectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-}
+  sectionRef.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
 
 defineExpose({
-  scrollIntoView
-})
+  scrollIntoView,
+});
 </script>

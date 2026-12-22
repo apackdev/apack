@@ -39,8 +39,7 @@ export const actionsSystem = state<
       if (!renames.size && !removed.size) return;
 
       // Fallback to first available category or 'Utility'
-      const firstCategoryName = (): string | undefined =>
-        featureSettings.forFeature('actions').get()?.categories?.[0]?.name || 'Utility';
+      const firstCategoryName = (): string | undefined => featureSettings.forFeature('actions').get()?.categories?.[0]?.name || 'Utility';
 
       for (const a of repository.actionQueries.all()) {
         const nextCategory = mapScalar(a.category, renames, removed, firstCategoryName);
@@ -57,7 +56,7 @@ export const actionsSystem = state<
         actionFn: args.actionFn,
         output: args.output,
         description: args.description,
-        category: args.category
+        category: args.category,
       });
     },
     UPDATE_ACTION: (args) => {
@@ -67,7 +66,7 @@ export const actionsSystem = state<
         actionFn: args.actionFn,
         output: args.output,
         description: args.description,
-        category: args.category
+        category: args.category,
       });
     },
     DELETE_ACTION: (args) => {

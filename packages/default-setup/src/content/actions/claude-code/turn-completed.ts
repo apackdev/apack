@@ -36,10 +36,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, unknown>,
-  services: Services,
-) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const {
     threadId,
     costUsd,
@@ -104,9 +101,7 @@ export async function action(
     // Check if model signaled goal met in the most recent assistant message
     const threadData = services.repository.chatQueries.threadData(threadId as EntityId);
     const messages = threadData?.messages ?? [];
-    const lastAssistant = messages.findLast(
-      (m) => m.sender !== 'user' && m.text && !m.compacted,
-    );
+    const lastAssistant = messages.findLast((m) => m.sender !== 'user' && m.text && !m.compacted);
     const goalMet = lastAssistant?.text ? /\bGOAL_MET\b/.test(lastAssistant.text) : false;
 
     if (goalMet) {
@@ -166,12 +161,19 @@ export async function action(
       // A turn the user stopped didn't complete, so it is no success either
       const nextState = !hadErrors && !stopped ? 'success' : 'idle';
       log.debug('turn-completed chatState decision', {
-        threadId, hadErrors, currentChatState, stopped, nextState,
+        threadId,
+        hadErrors,
+        currentChatState,
+        stopped,
+        nextState,
       });
       updateChatState(services, threadId as EntityId, nextState);
       if (nextState === 'success') {
         services.emitter.broadcast('default-setup/threads', {
-          type: 'FLASH_CHAT_STATE', threadId, stateId: 'success', durationMs: 3000,
+          type: 'FLASH_CHAT_STATE',
+          threadId,
+          stateId: 'success',
+          durationMs: 3000,
         });
       }
     }

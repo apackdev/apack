@@ -18,20 +18,47 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { diffableStamp, firstChange, freshnessSweep, REPO_ROOT, stampRecord } from '@apackdev/host/build/packages-built';
 import type { UnitSuite } from './lib/unit-suites.ts';
-import { DIAGNOSTIC_RUN_ENV, holdPoolLock, poolWorkers, POOLS, poolStampFor, poolUnitFor, projectsThatDidNotRun, provenanceOf, prunePoolStamps, recordRun, recordsVerdict, whyItRuns, type Pool, type Provenance } from './lib/unit-pool.ts';
+import {
+  DIAGNOSTIC_RUN_ENV,
+  holdPoolLock,
+  poolWorkers,
+  POOLS,
+  poolStampFor,
+  poolUnitFor,
+  projectsThatDidNotRun,
+  provenanceOf,
+  prunePoolStamps,
+  recordRun,
+  recordsVerdict,
+  whyItRuns,
+  type Pool,
+  type Provenance,
+} from './lib/unit-pool.ts';
 import type { ReportedRun } from './lib/spec-durations-reporter.ts';
 import { boundedSpawn } from './lib/bounded-spawn.ts';
 import { CHAIN_STEPS, poolStepName } from './lib/chain-steps.ts';
 import { budgetMsFor, whyKilled } from './lib/step-budgets.ts';
 import { exitOnEpipe } from './lib/exit-on-epipe.ts';
-import { asDuration, durationsOf, halfTotal, markedSpecs, trendOf, placementOf, pruneDurationCache, slowestFiles, tailBar, uncheckedNote, UNMARKED_NOTE, writeDurations } from './lib/spec-durations.ts';
+import {
+  asDuration,
+  durationsOf,
+  halfTotal,
+  markedSpecs,
+  trendOf,
+  placementOf,
+  pruneDurationCache,
+  slowestFiles,
+  tailBar,
+  uncheckedNote,
+  UNMARKED_NOTE,
+  writeDurations,
+} from './lib/spec-durations.ts';
 import { readReportedRun, SPEC_DURATIONS_FILE } from './lib/spec-durations-reporter.ts';
 import { overBudgetLine, overBudgetPasses } from './lib/over-budget.ts';
 import { HALVES } from './lib/spec-halves.ts';
 import { parseShard, shardArg } from './lib/chain-only.ts';
 
 exitOnEpipe();
-
 
 /** The diff itself, for the one branch of `whyItRuns` that needs it — over the sweep the decision was made on */
 /**
@@ -56,7 +83,13 @@ exitOnEpipe();
  * verdict and an explanation taken from two readings can describe two different trees, which is the shape the
  * chain's report had removed from it a week ago.
  */
-function decide(suites: readonly UnitSuite[], pool: Pool, all: boolean, provenance: Provenance, workers?: number): Array<{ suite: UnitSuite; why: string }> {
+function decide(
+  suites: readonly UnitSuite[],
+  pool: Pool,
+  all: boolean,
+  provenance: Provenance,
+  workers?: number,
+): Array<{ suite: UnitSuite; why: string }> {
   const sweep = freshnessSweep();
   return suites.flatMap((suite) => {
     const stamp = poolStampFor(suite, POOLS[pool].half, provenance);
@@ -107,7 +140,9 @@ function reportDurations(kind: Pool, covered: readonly UnitSuite[], reported: Re
     if (ranked.length === 0) continue;
     const bar = tailBar(rows, half)!;
     const total = halfTotal(rows, half);
-    console.log(`${kind} pool: the ${half} half is ${asDuration(total.ms)} of file time over ${total.files} file(s); its slowest (p90 ${asDuration(bar)})`);
+    console.log(
+      `${kind} pool: the ${half} half is ${asDuration(total.ms)} of file time over ${total.files} file(s); its slowest (p90 ${asDuration(bar)})`,
+    );
     const width = Math.max(...ranked.map((row) => `${row.dir}/${row.file}`.length));
     for (const row of ranked) {
       const named = `${row.dir}/${row.file}`;
@@ -126,23 +161,27 @@ function reportDurations(kind: Pool, covered: readonly UnitSuite[], reported: Re
     // been slow for ten runs or is this run's load, so the prompt needs no figure of its own.
     const unmarked = placement.unmarked.filter((row) => row.half === half).length;
     if (unmarked > 0) {
-      console.log(`${kind} pool: ${unmarked} of those ${unmarked === 1 ? 'carries' : 'carry'} `
-        + `no @slow: marker — ${UNMARKED_NOTE}`);
+      console.log(`${kind} pool: ${unmarked} of those ${unmarked === 1 ? 'carries' : 'carry'} ` + `no @slow: marker — ${UNMARKED_NOTE}`);
     }
   }
   for (const { half, files, why } of placement.unplaceable) {
-    console.log(`${kind} pool: no marker checked in the ${half} half — `
-      + uncheckedNote(why, { files, covered: covered.length, all: all.length }));
+    console.log(
+      `${kind} pool: no marker checked in the ${half} half — ` + uncheckedNote(why, { files, covered: covered.length, all: all.length }),
+    );
   }
   if (placement.stale.length > 0) {
-    const lines = placement.stale.map(({ dir, file, ms, bar, reason }) =>
-      `  ${dir}/${file} ran in ${asDuration(ms)}, inside its half's ${asDuration(bar)} p90 — "${reason}"`);
-    throw new Error([
-      `${placement.stale.length} spec(s) carry a @slow: marker and are no longer in their half's slow tail:`,
-      ...lines,
-      'Drop the marker, or replace it with what makes the spec slow now. Load can only inflate a duration,',
-      'never shorten one, so a marked spec reading fast is a fact about the spec rather than about the machine.',
-    ].join('\n'));
+    const lines = placement.stale.map(
+      ({ dir, file, ms, bar, reason }) =>
+        `  ${dir}/${file} ran in ${asDuration(ms)}, inside its half's ${asDuration(bar)} p90 — "${reason}"`,
+    );
+    throw new Error(
+      [
+        `${placement.stale.length} spec(s) carry a @slow: marker and are no longer in their half's slow tail:`,
+        ...lines,
+        'Drop the marker, or replace it with what makes the spec slow now. Load can only inflate a duration,',
+        'never shorten one, so a marked spec reading fast is a fact about the spec rather than about the machine.',
+      ].join('\n'),
+    );
   }
 }
 
@@ -155,9 +194,9 @@ async function main(): Promise<void> {
   const asked = process.argv[2] ?? '';
   if (!(asked in POOLS)) throw new Error(`no pool named '${asked}' — one of ${Object.keys(POOLS).join(', ')}`);
   const kind = asked as Pool;
-  const step = CHAIN_STEPS.find(step => step.name === poolStepName(kind));
+  const step = CHAIN_STEPS.find((step) => step.name === poolStepName(kind));
   if (!step) throw new Error(`No chain step declares the ${kind} pool's deadline`);
-  const preparation = CHAIN_STEPS.find(step => step.name === 'packages:ensure');
+  const preparation = CHAIN_STEPS.find((step) => step.name === 'packages:ensure');
   if (!preparation) throw new Error('No chain step declares the packages:ensure deadline');
   const workers = poolWorkers(kind);
   // npm `pretest` hooks do not fire under a root run, so the freshness guard the suites share has nothing
@@ -166,9 +205,11 @@ async function main(): Promise<void> {
   // quietly collects 162 fewer tests. It is a stat and a return when nothing is stale.
   const prepared = await boundedSpawn('npm', ['run', preparation.name], budgetMsFor(preparation.budget), { stream: true });
   if (prepared.code !== 0) {
-    throw new Error(prepared.timedOut
-      ? whyKilled({ what: preparation.name, budget: preparation.budget, stalled: prepared.stalled })
-      : `${preparation.name} failed (exit ${prepared.code})`);
+    throw new Error(
+      prepared.timedOut
+        ? whyKilled({ what: preparation.name, budget: preparation.budget, stalled: prepared.stalled })
+        : `${preparation.name} failed (exit ${prepared.code})`,
+    );
   }
   // One run of this pool at a time, from here on: everything below stamps the projects it runs, and two runs
   // would each record what the other's vitest was still doing. Released by `exclusive-lock.ts`'s own exit and
@@ -198,18 +239,21 @@ async function main(): Promise<void> {
   // claim about which projects moved — and `npm run chain -- --dry` cannot answer it, because it reports on the
   // *step*, a different unit with a different input set. It can say what moved under `test:unit:host` while
   // being unable to say which of the eleven projects inside it that was
-  console.log(`${kind} pool: ${stale.length} of ${suites.length} project(s) to run${provenance === 'chain' ? '' : ' (not under the chain, so recorded apart from it)'}`);
+  console.log(
+    `${kind} pool: ${stale.length} of ${suites.length} project(s) to run${provenance === 'chain' ? '' : ' (not under the chain, so recorded apart from it)'}`,
+  );
   const width = Math.max(...stale.map((suite) => suite.workspace.length));
   for (const { suite, why } of running) {
     console.log(`  ${suite.workspace.padEnd(width)}  ${why}`);
   }
 
   // What each run covers is the pool's to say; a suite is stamped only by the run that included it.
-  const runs = run(stale, workers).map((each) => shard === undefined ? each : { ...each, args: [...each.args, shardArg(shard)] });
+  const runs = run(stale, workers).map((each) => (shard === undefined ? each : { ...each, args: [...each.args, shardArg(shard)] }));
   // Said out loud, because a run that records nothing looks exactly like one that does until the next run
   // repeats it. `recordsVerdict` has why.
   if (!recordsVerdict()) console.log(`${kind} pool: recording nothing — this is a diagnostic run`);
-  else if (shard !== undefined) console.log(`${kind} pool: shard ${shard.index} of ${shard.total}, recording nothing — a shard is part of each suite`);
+  else if (shard !== undefined)
+    console.log(`${kind} pool: shard ${shard.index} of ${shard.total}, recording nothing — a shard is part of each suite`);
 
   for (const { suites: covered, command, args } of runs) {
     // `stampedRunAll`, under `recordRun`, fingerprints every suite this run covers before it starts and writes
@@ -221,16 +265,22 @@ async function main(): Promise<void> {
       // filename does: a person opening the cache directory has to be able to tell two records apart. Nothing
       // reads it — `unitStaleReason` consults the fingerprint and nothing else — so this is a diagnostic, and
       // what keeps the two records *distinct* is the command inside that fingerprint.
-      covered.map((suite) => ({ label: `${suite.dir} (${half}, ${provenance})`, unit: poolUnitFor(suite, kind, provenance, workers), stamp: poolStampFor(suite, half, provenance) })),
+      covered.map((suite) => ({
+        label: `${suite.dir} (${half}, ${provenance})`,
+        unit: poolUnitFor(suite, kind, provenance, workers),
+        stamp: poolStampFor(suite, half, provenance),
+      })),
       async () => {
         const reportFile = path.join(reports, `${covered.map((suite) => suite.dir).join('+')}.json`);
-        const { code, timedOut, stalled } = await boundedSpawn(command, [...args], budgetMsFor(step.budget),
-          { stream: true, env: { ...process.env, [SPEC_DURATIONS_FILE]: reportFile } });
+        const { code, timedOut, stalled } = await boundedSpawn(command, [...args], budgetMsFor(step.budget), {
+          stream: true,
+          env: { ...process.env, [SPEC_DURATIONS_FILE]: reportFile },
+        });
         if (code !== 0) {
           // No recorded cost: the chain reports one for the whole step, and this run may cover only part of it
-          throw new Error(timedOut
-            ? whyKilled({ what: poolStepName(kind), budget: step.budget, stalled })
-            : `${kind} pool failed (exit ${code})`);
+          throw new Error(
+            timedOut ? whyKilled({ what: poolStepName(kind), budget: step.budget, stalled }) : `${kind} pool failed (exit ${code})`,
+          );
         }
         // Only what the run reported may be stamped: a `--project` filter matching nothing is dropped
         // silently while the others run, so exiting 0 is not evidence that every project was covered.
@@ -240,12 +290,22 @@ async function main(): Promise<void> {
         // to check, both reporting success.
         const reported = readReportedRun(reportFile);
         if (reported === undefined) {
-          throw new Error(`${kind} pool ran and its durations reporter wrote nothing to ${reportFile} — the reporter did not run, so nothing in this run was measured, no @slow: marker was checked and no project was confirmed to have reported. scripts/lib/spec-durations-reporter.ts pins its hooks against vitest's own interface, so a typecheck will name the cause`);
+          throw new Error(
+            `${kind} pool ran and its durations reporter wrote nothing to ${reportFile} — the reporter did not run, so nothing in this run was measured, no @slow: marker was checked and no project was confirmed to have reported. scripts/lib/spec-durations-reporter.ts pins its hooks against vitest's own interface, so a typecheck will name the cause`,
+          );
         }
         // A shard can hold no file of a project at all, so only a whole run can expect every project to report
-        const absent = shard === undefined ? projectsThatDidNotRun(covered.map((suite) => suite.workspace), reported) : [];
+        const absent =
+          shard === undefined
+            ? projectsThatDidNotRun(
+                covered.map((suite) => suite.workspace),
+                reported,
+              )
+            : [];
         if (absent.length > 0) {
-          throw new Error(`${kind} pool asked vitest for ${covered.length} projects and ${absent.join(', ')} never reported — a --project filter matched nothing, so their names and vitest's project names have diverged`);
+          throw new Error(
+            `${kind} pool asked vitest for ${covered.length} projects and ${absent.join(', ')} never reported — a --project filter matched nothing, so their names and vitest's project names have diverged`,
+          );
         }
         reportDurations(kind, covered, reported);
         // A pass past its budget is a reading, never a failure: printed one line each, for the chain to show

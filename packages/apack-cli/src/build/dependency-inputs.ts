@@ -17,8 +17,12 @@ export function dependencyInputsHash(files: ReadonlyMap<string, ResolvedDepFiles
 export function assertDependencyInputsCurrent(files: ReadonlyMap<string, ResolvedDepFiles>): void {
   for (const [id, expected] of files) {
     const current = readDependencyBuild(expected.directory);
-    if (current.kind !== expected.kind || current.revision !== expected.revision
-      || current.snapshot.manifest.id !== id || !isDeepStrictEqual(current.snapshot, expected.snapshot)) {
+    if (
+      current.kind !== expected.kind
+      || current.revision !== expected.revision
+      || current.snapshot.manifest.id !== id
+      || !isDeepStrictEqual(current.snapshot, expected.snapshot)
+    ) {
       throw new Error(`Dependency "${id}" changed during the build; retry before publishing`);
     }
   }

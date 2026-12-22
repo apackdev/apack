@@ -3,10 +3,10 @@
 // A leaf: no machine, no other feature, and nothing from `#generated/*` but `types` and `ears` — which is what lets
 // codegen read the contract without resolving the machine, whose imports cycle back through `#generated/events`.
 // `apack.json` names it at `features[].surface.contract`.
-import type { SurfaceInbox } from '@apackdev/sdk/fe'
-import type { RunTree, RunNode } from '@apackdev/sdk/steps'
-import type { DatabaseSettings } from '#generated/types.ts'
-import type { DatabaseSchemaInfo } from '../be/types.ts'
+import type { SurfaceInbox } from '@apackdev/sdk/fe';
+import type { RunTree, RunNode } from '@apackdev/sdk/steps';
+import type { DatabaseSettings } from '#generated/types.ts';
+import type { DatabaseSchemaInfo } from '../be/types.ts';
 
 export interface DatabaseContext {
   schema: DatabaseSchemaInfo;
@@ -50,9 +50,9 @@ export interface DatabaseContext {
  * read from this module alone, and an `Extract<>` over `./state` would pull the machine back in. The extracted form
  * also named `VIEW_DASHBOARD`, which that union never had, so it silently declared one event where it meant two.
  */
-export type DatabaseInboxEvent = { type: 'VIEW_BACKUP' }
+export type DatabaseInboxEvent = { type: 'VIEW_BACKUP' };
 
 export type Contract = {
-  state: DatabaseContext
-  inbox: SurfaceInbox<{ pack: DatabaseInboxEvent }>
-}
+  state: DatabaseContext;
+  inbox: SurfaceInbox<{ pack: DatabaseInboxEvent }>;
+};

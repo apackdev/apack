@@ -7,7 +7,7 @@
           isSelected ? 'bg-blue-500/30' : '',
           !isSelected && contextMenuOpen ? 'bg-neutral-700/40' : '',
           !isSelected && !contextMenuOpen && 'hover:bg-neutral-700/30',
-          itemClass
+          itemClass,
         ]"
         :data-folder-id="item.type === 'folder' ? item.id : undefined"
         :draggable="!isEditing"
@@ -52,7 +52,7 @@
                 :class="[
                   item.type === 'folder' ? 'font-medium' : 'font-normal',
                   isEditing ? 'invisible' : 'cursor-pointer',
-                  isBrokenSymlink ? 'text-neutral-600' : (!isEditing && (item.type === 'folder' ? 'text-neutral-100' : 'text-neutral-200'))
+                  isBrokenSymlink ? 'text-neutral-600' : !isEditing && (item.type === 'folder' ? 'text-neutral-100' : 'text-neutral-200'),
                 ]"
               >
                 {{ item.name }}
@@ -186,141 +186,146 @@
 
   <!-- Recursively render children -->
   <template v-if="item.type === 'folder' && isExpanded && !isLoading && children.length > 0">
-    <TreeTableRow
-      v-for="child in children"
-      :key="child.id"
-      :item="child"
-      :depth="depth + 1"
-    />
+    <TreeTableRow v-for="child in children" :key="child.id" :item="child" :depth="depth + 1" />
   </template>
 </template>
 
 <script setup lang="ts">
-import { computed, inject, ref, reactive } from 'vue'
-import { ChevronRight, CornerDownRight, Folder, FileText, Edit2, Trash2, Link2, Link2Off, Unlink, RefreshCw, Copy, FolderOpen } from 'lucide-vue-next'
-import Button from '@apackdev/ui/design/button'
+import { computed, inject, ref, reactive } from 'vue';
 import {
-  ContextMenuRoot, ContextMenuTrigger, ContextMenuContent,
-  ContextMenuItem, ContextMenuPortal, ContextMenuSeparator,
-} from 'reka-ui'
-import type { LibraryItem } from '#generated/types.ts'
-import { formatDate, pathOnDisk } from '../utils/naming.ts'
+  ChevronRight,
+  CornerDownRight,
+  Folder,
+  FileText,
+  Edit2,
+  Trash2,
+  Link2,
+  Link2Off,
+  Unlink,
+  RefreshCw,
+  Copy,
+  FolderOpen,
+} from 'lucide-vue-next';
+import Button from '@apackdev/ui/design/button';
+import { ContextMenuRoot, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuSeparator } from 'reka-ui';
+import type { LibraryItem } from '#generated/types.ts';
+import { formatDate, pathOnDisk } from '../utils/naming.ts';
 
 const props = defineProps<{
-  item: LibraryItem
-  depth: number
-}>()
+  item: LibraryItem;
+  depth: number;
+}>();
 
 // Injected callbacks from FileSystemBrowser
-const selectItem = inject<(item: LibraryItem, event: MouseEvent) => void>('tree-select-item')!
-const doubleClickItem = inject<(item: LibraryItem) => void>('tree-double-click-item')!
-const expandFolder = inject<(folderId: string) => void>('tree-expand-folder')!
-const collapseFolder = inject<(folderId: string) => void>('tree-collapse-folder')!
-const renameItem = inject<(item: LibraryItem) => void>('tree-rename-item')!
-const deleteItem = inject<(item: LibraryItem) => void>('tree-delete-item')!
-const refreshFolder = inject<(folderId: string) => void>('tree-refresh-folder')!
-const copyFolderPath = inject<(item: LibraryItem) => void>('tree-copy-folder-path')!
-const openInFinder = inject<(item: LibraryItem) => void>('tree-open-in-finder')!
-const getEditingItemId = inject<() => string | null>('tree-get-editing-item-id')!
-const getEditingName = inject<() => string>('tree-get-editing-name')!
-const setEditingName = inject<(name: string) => void>('tree-set-editing-name')!
-const confirmEdit = inject<(itemId: string) => void>('tree-confirm-edit')!
-const cancelEdit = inject<() => void>('tree-cancel-edit')!
-const selectedItems = inject<() => string[]>('tree-selected-items')!
-const expandedFolderIds = inject<() => string[]>('tree-expanded-folder-ids')!
-const expandedFolderChildren = inject<() => Record<string, LibraryItem[]>>('tree-expanded-folder-children')!
-const loadingFolderIds = inject<() => string[]>('tree-loading-folder-ids')!
+const selectItem = inject<(item: LibraryItem, event: MouseEvent) => void>('tree-select-item')!;
+const doubleClickItem = inject<(item: LibraryItem) => void>('tree-double-click-item')!;
+const expandFolder = inject<(folderId: string) => void>('tree-expand-folder')!;
+const collapseFolder = inject<(folderId: string) => void>('tree-collapse-folder')!;
+const renameItem = inject<(item: LibraryItem) => void>('tree-rename-item')!;
+const deleteItem = inject<(item: LibraryItem) => void>('tree-delete-item')!;
+const refreshFolder = inject<(folderId: string) => void>('tree-refresh-folder')!;
+const copyFolderPath = inject<(item: LibraryItem) => void>('tree-copy-folder-path')!;
+const openInFinder = inject<(item: LibraryItem) => void>('tree-open-in-finder')!;
+const getEditingItemId = inject<() => string | null>('tree-get-editing-item-id')!;
+const getEditingName = inject<() => string>('tree-get-editing-name')!;
+const setEditingName = inject<(name: string) => void>('tree-set-editing-name')!;
+const confirmEdit = inject<(itemId: string) => void>('tree-confirm-edit')!;
+const cancelEdit = inject<() => void>('tree-cancel-edit')!;
+const selectedItems = inject<() => string[]>('tree-selected-items')!;
+const expandedFolderIds = inject<() => string[]>('tree-expanded-folder-ids')!;
+const expandedFolderChildren = inject<() => Record<string, LibraryItem[]>>('tree-expanded-folder-children')!;
+const loadingFolderIds = inject<() => string[]>('tree-loading-folder-ids')!;
 
 // Drag-drop injected callbacks
-const dragStart = inject<(e: DragEvent, item: LibraryItem) => void>('tree-drag-start')!
-const dragOver = inject<(e: DragEvent, item: LibraryItem, index?: number) => void>('tree-drag-over')!
-const dragEnter = inject<(e: DragEvent, item: LibraryItem) => void>('tree-drag-enter')!
-const dragLeave = inject<(e: DragEvent) => void>('tree-drag-leave')!
-const drop = inject<(e: DragEvent, item: LibraryItem) => void>('tree-drop')!
-const dragEnd = inject<() => void>('tree-drag-end')!
-const getItemClass = inject<(item: LibraryItem) => string>('tree-get-item-class')!
-const sortItems = inject<(items: LibraryItem[]) => LibraryItem[]>('tree-sort-items')!
+const dragStart = inject<(e: DragEvent, item: LibraryItem) => void>('tree-drag-start')!;
+const dragOver = inject<(e: DragEvent, item: LibraryItem, index?: number) => void>('tree-drag-over')!;
+const dragEnter = inject<(e: DragEvent, item: LibraryItem) => void>('tree-drag-enter')!;
+const dragLeave = inject<(e: DragEvent) => void>('tree-drag-leave')!;
+const drop = inject<(e: DragEvent, item: LibraryItem) => void>('tree-drop')!;
+const dragEnd = inject<() => void>('tree-drag-end')!;
+const getItemClass = inject<(item: LibraryItem) => string>('tree-get-item-class')!;
+const sortItems = inject<(items: LibraryItem[]) => LibraryItem[]>('tree-sort-items')!;
 
-const movesFor = inject<(item: LibraryItem) => { label: string; targetFolderId: string | null }[]>('tree-moves')!
-const moveSelected = inject<(targetFolderId: string | null) => void>('tree-move-selected')!
-const relinkSymlink = inject<(collectionId: string, newPath: string) => void>('tree-relink-symlink')!
+const movesFor = inject<(item: LibraryItem) => { label: string; targetFolderId: string | null }[]>('tree-moves')!;
+const moveSelected = inject<(targetFolderId: string | null) => void>('tree-move-selected')!;
+const relinkSymlink = inject<(collectionId: string, newPath: string) => void>('tree-relink-symlink')!;
 
-const contextMenuOpen = ref(false)
-const relinkForm = reactive({ show: false, path: '' })
-const isSymlinkFolder = computed(() => props.item.type === 'folder' && props.item.isSymlink)
-const isBrokenSymlink = computed(() => props.item.type === 'folder' && props.item.isSymlink && props.item.isBroken)
-const isSymlinkedItem = computed(() => props.item.isSymlinked || isSymlinkFolder.value)
-const hasSymlinkPath = computed(() => !!pathOnDisk(props.item))
-const isSelected = computed(() => selectedItems().includes(props.item.id))
-const isExpanded = computed(() => expandedFolderIds().includes(props.item.id))
-const isLoading = computed(() => loadingFolderIds().includes(props.item.id))
-const isEditing = computed(() => getEditingItemId() === props.item.id)
-const editingName = computed(() => isEditing.value ? getEditingName() : '')
-const itemClass = computed(() => getItemClass(props.item))
+const contextMenuOpen = ref(false);
+const relinkForm = reactive({ show: false, path: '' });
+const isSymlinkFolder = computed(() => props.item.type === 'folder' && props.item.isSymlink);
+const isBrokenSymlink = computed(() => props.item.type === 'folder' && props.item.isSymlink && props.item.isBroken);
+const isSymlinkedItem = computed(() => props.item.isSymlinked || isSymlinkFolder.value);
+const hasSymlinkPath = computed(() => !!pathOnDisk(props.item));
+const isSelected = computed(() => selectedItems().includes(props.item.id));
+const isExpanded = computed(() => expandedFolderIds().includes(props.item.id));
+const isLoading = computed(() => loadingFolderIds().includes(props.item.id));
+const isEditing = computed(() => getEditingItemId() === props.item.id);
+const editingName = computed(() => (isEditing.value ? getEditingName() : ''));
+const itemClass = computed(() => getItemClass(props.item));
 
 const children = computed(() => {
-  if (props.item.type !== 'folder') return []
-  const items = expandedFolderChildren()[props.item.id] || []
-  return sortItems(items)
-})
+  if (props.item.type !== 'folder') return [];
+  const items = expandedFolderChildren()[props.item.id] || [];
+  return sortItems(items);
+});
 
 function toggleExpand() {
   if (isExpanded.value) {
-    collapseFolder(props.item.id)
+    collapseFolder(props.item.id);
   } else {
-    expandFolder(props.item.id)
+    expandFolder(props.item.id);
   }
 }
 
 function handleClick(event: MouseEvent) {
-  selectItem(props.item, event)
+  selectItem(props.item, event);
 }
 
 function handleDoubleClick() {
-  doubleClickItem(props.item)
+  doubleClickItem(props.item);
 }
 
 function onEditInput(event: Event) {
-  setEditingName((event.target as HTMLInputElement).value)
+  setEditingName((event.target as HTMLInputElement).value);
 }
 
 function onConfirmEdit() {
-  confirmEdit(props.item.id)
+  confirmEdit(props.item.id);
 }
 
 function onCancelEdit() {
-  cancelEdit()
+  cancelEdit();
 }
 
 function onRename() {
-  renameItem(props.item)
+  renameItem(props.item);
 }
 
 function onDelete() {
-  deleteItem(props.item)
+  deleteItem(props.item);
 }
 
 function copyId() {
-  const text = props.item.type === 'document' ? props.item.shortCode ?? props.item.id : props.item.id
-  navigator.clipboard.writeText(text)
+  const text = props.item.type === 'document' ? (props.item.shortCode ?? props.item.id) : props.item.id;
+  navigator.clipboard.writeText(text);
 }
 
 function showRelinkForm() {
-  relinkForm.path = ''
-  relinkForm.show = true
+  relinkForm.path = '';
+  relinkForm.show = true;
   // Delay focus to let the context menu finish closing
   setTimeout(() => {
-    document.getElementById(`relink-input-${props.item.id}`)?.focus()
-  }, 50)
+    document.getElementById(`relink-input-${props.item.id}`)?.focus();
+  }, 50);
 }
 
 async function browseRelinkPath() {
-  if (!window.electronAPI?.fileUtils.selectDirectory) return
+  if (!window.electronAPI?.fileUtils.selectDirectory) return;
   try {
-    const dir = await window.electronAPI.fileUtils.selectDirectory()
+    const dir = await window.electronAPI.fileUtils.selectDirectory();
     if (dir) {
-      relinkForm.path = dir
-      confirmRelink()
+      relinkForm.path = dir;
+      confirmRelink();
     }
   } catch {
     // User cancelled
@@ -328,35 +333,35 @@ async function browseRelinkPath() {
 }
 
 function confirmRelink() {
-  const path = relinkForm.path.trim()
-  if (!path) return
-  relinkSymlink(props.item.id, path)
-  relinkForm.show = false
-  relinkForm.path = ''
+  const path = relinkForm.path.trim();
+  if (!path) return;
+  relinkSymlink(props.item.id, path);
+  relinkForm.show = false;
+  relinkForm.path = '';
 }
 
 // Drag-drop handlers
 function onDragStart(e: DragEvent) {
-  dragStart(e, props.item)
+  dragStart(e, props.item);
 }
 
 function onDragOver(e: DragEvent) {
-  dragOver(e, props.item)
+  dragOver(e, props.item);
 }
 
 function onDragEnter(e: DragEvent) {
-  dragEnter(e, props.item)
+  dragEnter(e, props.item);
 }
 
 function onDragLeave(e: DragEvent) {
-  dragLeave(e)
+  dragLeave(e);
 }
 
 function onDrop(e: DragEvent) {
-  drop(e, props.item)
+  drop(e, props.item);
 }
 
 function onDragEnd() {
-  dragEnd()
+  dragEnd();
 }
 </script>

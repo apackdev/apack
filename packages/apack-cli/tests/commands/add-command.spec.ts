@@ -28,8 +28,7 @@ it("declares the SDK's commands source, and writes the document", async () => {
   const manifest = manifestOf(root);
   expect(manifest.content.sources.commands).toBe('src/content/commands');
   expect(ManifestSchema.safeParse(manifest).success).toBe(true);
-  expect(read(root, 'src/content/commands/commands.md')).toBe(
-    '---\nname: Commands\n---\n<!-- section:field -->\n**standup**: Topic\n');
+  expect(read(root, 'src/content/commands/commands.md')).toBe('---\nname: Commands\n---\n<!-- section:field -->\n**standup**: Topic\n');
 });
 
 // The source is the declaration, so a second command joins the entry that already compiles command
@@ -52,7 +51,8 @@ it('appends a command to a document that is already there', async () => {
   await addCommand(['retro', '--placeholder', 'Sprint'], root);
 
   expect(read(root, 'src/content/commands/commands.md')).toBe(
-    '---\nname: Commands\n---\n<!-- section:field -->\n**standup**: Topic\n**retro**: Sprint\n');
+    '---\nname: Commands\n---\n<!-- section:field -->\n**standup**: Topic\n**retro**: Sprint\n',
+  );
 });
 
 // The field section's span ends where the next marker starts, so the line lands inside it
@@ -65,7 +65,8 @@ it('appends inside the field section of a document that has others', async () =>
   await addCommand(['retro'], root);
 
   expect(read(root, 'src/content/commands/commands.md')).toBe(
-    '---\nname: Commands\n---\n<!-- section:field -->\n**standup**: Topic\n**retro**: Arguments\n<!-- section:text -->\nNotes.\n');
+    '---\nname: Commands\n---\n<!-- section:field -->\n**standup**: Topic\n**retro**: Arguments\n<!-- section:text -->\nNotes.\n',
+  );
 });
 
 it('refuses a command the document already defines', async () => {
@@ -128,7 +129,8 @@ it('writes the body it is given, in the section it is given', async () => {
   await addDocument(['runbook', '--content', 'Restart the API, then reload the pack.', '--section', 'code'], root);
 
   expect(read(root, 'src/content/documents/runbook.md')).toBe(
-    '---\nname: Runbook\ntags: [default]\n---\n<!-- section:code -->\nRestart the API, then reload the pack.\n');
+    '---\nname: Runbook\ntags: [default]\n---\n<!-- section:code -->\nRestart the API, then reload the pack.\n',
+  );
 });
 
 // Without content it explains the convention instead, which is what a person opening the file needs

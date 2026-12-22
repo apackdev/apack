@@ -6,10 +6,10 @@
 // instead of answering with it and that case fails.
 //
 // The host's terminal service is mocked, so no process is spawned and nothing here is about pty.
-import { describe, expect, it } from 'vitest'
-import { startApp } from '@apackdev/testing/harness'
-import { recordingBroker } from './_support/recording-broker.ts'
-import { TERMINAL_COLORS } from '#features/code/be/terminal-colors.ts'
+import { describe, expect, it } from 'vitest';
+import { startApp } from '@apackdev/testing/harness';
+import { recordingBroker } from './_support/recording-broker.ts';
+import { TERMINAL_COLORS } from '#features/code/be/terminal-colors.ts';
 
 /**
  * **The host's terminal service is what gets mocked, and that is the only thing that works here.**
@@ -20,45 +20,48 @@ import { TERMINAL_COLORS } from '#features/code/be/terminal-colors.ts'
  * `mockService` overlays the host service the pack reaches through `services`, which is a seam a test can
  * actually take.
  */
-let broker: ReturnType<typeof recordingBroker>
+let broker: ReturnType<typeof recordingBroker>;
 
 function mockTerminalSessions() {
-  broker = recordingBroker()
+  broker = recordingBroker();
 }
 
 /** The connection the ask arrived on, which is what makes it a window's */
-const WINDOW = 'c-main'
+const WINDOW = 'c-main';
 
-const sentToCode = (app: Awaited<ReturnType<typeof startApp>>) =>
-  app.emitted('code').map((event) => event.type)
+const sentToCode = (app: Awaited<ReturnType<typeof startApp>>) => app.emitted('code').map((event) => event.type);
 
 describe('creating a terminal', () => {
   it('answers the window that asked, and tells every window separately', async () => {
-    mockTerminalSessions()
-    const app = await startApp({ systems: ['code'] })
-    await app.connect()
+    mockTerminalSessions();
+    const app = await startApp({ systems: ['code'] });
+    await app.connect();
 
-    const opened = await app.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'one' }, { client: WINDOW })
-    await app.settle()
+    const opened = await app.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'one' }, { client: WINDOW });
+    await app.settle();
 
-    const types = sentToCode(app)
+    const types = sentToCode(app);
     // The mock is live, which the inert `vi.mock` it replaced never was: a real session would have spawned
-    expect(broker.opened.map(({ options }) => options), 'the pack asked the host for a session')
-      .toEqual([expect.objectContaining({ cols: 80, rows: 24, shell: expect.any(String), cwd: expect.any(String), colors: TERMINAL_COLORS })])
-    expect(types, "the news, on which every window asks for its list again").toContain('terminal.CREATED')
-    expect(opened, 'and the answer, which opens it for the asker alone').toMatchObject({ ok: true, value: { id: expect.any(String) } })
-  })
+    expect(
+      broker.opened.map(({ options }) => options),
+      'the pack asked the host for a session',
+    ).toEqual([
+      expect.objectContaining({ cols: 80, rows: 24, shell: expect.any(String), cwd: expect.any(String), colors: TERMINAL_COLORS }),
+    ]);
+    expect(types, 'the news, on which every window asks for its list again').toContain('terminal.CREATED');
+    expect(opened, 'and the answer, which opens it for the asker alone').toMatchObject({ ok: true, value: { id: expect.any(String) } });
+  });
 
   // The case that tells an answer from a broadcast: with nobody asking there is news and no answer
   it('still tells every window when nobody asked, and opens it for no one', async () => {
-    mockTerminalSessions()
-    const app = await startApp({ systems: ['code'] })
-    await app.connect()
+    mockTerminalSessions();
+    const app = await startApp({ systems: ['code'] });
+    await app.connect();
 
-    await app.send('code', { type: 'terminal.CREATE_TERMINAL', title: 'two' })
-    await app.nextEmit('code', 'terminal.CREATED')
-    await app.settle()
+    await app.send('code', { type: 'terminal.CREATE_TERMINAL', title: 'two' });
+    await app.nextEmit('code', 'terminal.CREATED');
+    await app.settle();
 
-    expect(sentToCode(app), 'nobody to answer').toEqual(['terminal.CREATED'])
-  })
-})
+    expect(sentToCode(app), 'nobody to answer').toEqual(['terminal.CREATED']);
+  });
+});

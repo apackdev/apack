@@ -5,16 +5,22 @@ import { API_CONFIG, API_EVENTS } from '../src/modules/api-server/config.ts';
 import { IDLE_MS } from '@apackdev/sdk/progress';
 
 vi.mock('../src/modules/api-server/logger.ts', () => ({
-  logInfo: vi.fn(), logError: vi.fn(), logWarn: vi.fn(), getLogger: vi.fn(), logStartupBanner: vi.fn(),
+  logInfo: vi.fn(),
+  logError: vi.fn(),
+  logWarn: vi.fn(),
+  getLogger: vi.fn(),
+  logStartupBanner: vi.fn(),
 }));
 vi.mock('../src/modules/api-server/process-manager.ts', async (original) => ({
-  ...await original<object>(), broadcastEvent: vi.fn(),
+  ...(await original<object>()),
+  broadcastEvent: vi.fn(),
 }));
 vi.mock('../src/modules/api-server/config.ts', async (original) => ({
-  ...await original<object>(), getApiPaths: () => ({ apiPath: '/api/server.js' }),
+  ...(await original<object>()),
+  getApiPaths: () => ({ apiPath: '/api/server.js' }),
 }));
 
-const REFUSAL = 'The database at /data/ears-db is in format 9, newer than this elmdb\'s 1; update elmdb to open it';
+const REFUSAL = "The database at /data/ears-db is in format 9, newer than this elmdb's 1; update elmdb to open it";
 
 /** An API server whose launches run nothing: each one is told how it ended, as the process's handlers would */
 function server() {
@@ -36,13 +42,19 @@ beforeEach(() => {
   vi.spyOn(ProcessManager.prototype, 'isRunning').mockReturnValue(false);
   vi.spyOn(ProcessManager.prototype, 'getLastStderr').mockReturnValue('');
 });
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 it("rejects the window's wait with the API's own error once its restarts run out, not after its idle window", async () => {
   vi.spyOn(ProcessManager.prototype, 'getFatalErrors').mockReturnValue([{ message: REFUSAL }]);
   const api = server();
   const ready = api.waitForReady();
-  const outcome = ready.then(() => 'ready', (error: Error) => error.message);
+  const outcome = ready.then(
+    () => 'ready',
+    (error: Error) => error.message,
+  );
   await api.startApiServer();
   for (let launch = 0; launch <= API_CONFIG.MAX_RESTART_ATTEMPTS; launch++) {
     api.handleProcessExit(1, null);
@@ -57,14 +69,16 @@ it("resolves the window's wait when a launch after a crash becomes ready", async
   vi.spyOn(ProcessManager.prototype, 'getFatalErrors').mockReturnValue([{ message: 'crashed once' }]);
   const api = server();
   const ready = api.waitForReady();
-  const outcome = ready.then(() => 'ready', (error: Error) => error.message);
+  const outcome = ready.then(
+    () => 'ready',
+    (error: Error) => error.message,
+  );
   await api.startApiServer();
   api.handleProcessExit(1, null);
   await vi.advanceTimersByTimeAsync(API_CONFIG.RESTART_DELAY);
   api.handleServerReady();
   expect(await outcome).toBe('ready');
 });
-
 
 /**
  * An API server whose launches are counted as launches: each schedules the forgiveness a real one does, and the
@@ -77,8 +91,14 @@ function supervised() {
     /** The crashes counted against the restarts: read as the class holds it, since its status also reads the log */
     restartAttempts: number;
   };
-  api.launchApiServer = vi.fn(async () => { running.mockReturnValue(true); api.scheduleRestartResetTimeout(); });
-  const crash = () => { running.mockReturnValue(false); api.handleProcessExit(1, null); };
+  api.launchApiServer = vi.fn(async () => {
+    running.mockReturnValue(true);
+    api.scheduleRestartResetTimeout();
+  });
+  const crash = () => {
+    running.mockReturnValue(false);
+    api.handleProcessExit(1, null);
+  };
   return { api, crash };
 }
 
@@ -109,7 +129,10 @@ it('does not forgive a crash because the launch after it is running when the cra
 it('runs out of restarts for an API that dies soon after each launch', async () => {
   vi.spyOn(ProcessManager.prototype, 'getFatalErrors').mockReturnValue([{ message: REFUSAL }]);
   const { api, crash } = supervised();
-  const outcome = api.waitForReady().then(() => 'ready', (error: Error) => error.message);
+  const outcome = api.waitForReady().then(
+    () => 'ready',
+    (error: Error) => error.message,
+  );
   await api.startApiServer();
   const lived = API_CONFIG.SUCCESS_CHECK_DELAY - API_CONFIG.RESTART_DELAY - 500;
   for (let launch = 0; launch <= API_CONFIG.MAX_RESTART_ATTEMPTS; launch++) {
@@ -141,8 +164,15 @@ it('serializes concurrent startApiServer() calls across async orphan cleanup', a
   const running = vi.spyOn(ProcessManager.prototype, 'isRunning').mockReturnValue(false);
   const api = server();
   let finishCleanup!: () => void;
-  api.cleanupOrphanedApiChildren = vi.fn(() => new Promise<void>((resolve) => { finishCleanup = resolve; }));
-  api.launchApiServer = vi.fn(async () => { running.mockReturnValue(true); });
+  api.cleanupOrphanedApiChildren = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        finishCleanup = resolve;
+      }),
+  );
+  api.launchApiServer = vi.fn(async () => {
+    running.mockReturnValue(true);
+  });
 
   const first = api.startApiServer();
   const second = api.startApiServer();

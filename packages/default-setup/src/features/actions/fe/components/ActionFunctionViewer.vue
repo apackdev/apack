@@ -1,10 +1,5 @@
 <template>
-  <SimpleMonacoEditor
-    :model-value="code"
-    language="javascript"
-    :read-only="true"
-    class="h-full"
-  />
+  <SimpleMonacoEditor :model-value="code" language="javascript" :read-only="true" class="h-full" />
 </template>
 
 <script setup lang="ts">

@@ -31,12 +31,19 @@ export async function action(
 
   services.settings.set({ kind: 'feature', featureRef: 'default-setup/code' }, ['defaultBaseDirectory'], selectedDir);
   persistCodexState(services, threadId, { pendingDirectorySelect: undefined });
-  services.chat.updateMessageState(pendingDirectorySelect.pickerMessageId as EntityId, { responseTimestamp: Date.now(), blockResponse: response });
+  services.chat.updateMessageState(pendingDirectorySelect.pickerMessageId as EntityId, {
+    responseTimestamp: Date.now(),
+    blockResponse: response,
+  });
 
   await services.action.executeIfFound('Codex Chat', {
-    threadId, text: pendingDirectorySelect.text, mode: pendingDirectorySelect.mode || 'codex',
+    threadId,
+    text: pendingDirectorySelect.text,
+    mode: pendingDirectorySelect.mode || 'codex',
     phase: pendingDirectorySelect.phase,
-    model: pendingDirectorySelect.model, messageId: pendingDirectorySelect.messageId, references: pendingDirectorySelect.references,
+    model: pendingDirectorySelect.model,
+    messageId: pendingDirectorySelect.messageId,
+    references: pendingDirectorySelect.references,
     cwdOverride: selectedDir,
   });
 

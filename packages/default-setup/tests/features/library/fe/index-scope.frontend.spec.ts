@@ -8,11 +8,24 @@ afterEach(unmountAll);
 it('a suggested document is found, taken and put away from the search input', async () => {
   const update = vi.fn();
   await mount(ScopeSection, {
-    modelValue: { name: '', description: '', excludeAllSubfolders: false, excludedFolderIds: [], excludedDocumentIds: [], enableSectionIndexing: false, segmentRules: [], constructTemplate: '' },
+    modelValue: {
+      name: '',
+      description: '',
+      excludeAllSubfolders: false,
+      excludedFolderIds: [],
+      excludedDocumentIds: [],
+      enableSectionIndexing: false,
+      segmentRules: [],
+      constructTemplate: '',
+    },
     'onUpdate:modelValue': update,
   });
   const search = input('Search documents to exclude');
-  const type = async (text: string) => { search.value = text; search.dispatchEvent(new Event('input')); await nextTick(); };
+  const type = async (text: string) => {
+    search.value = text;
+    search.dispatchEvent(new Event('input'));
+    await nextTick();
+  };
   search.focus();
 
   await type('doc-100');

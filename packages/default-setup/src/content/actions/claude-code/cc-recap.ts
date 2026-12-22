@@ -23,10 +23,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: CommandParams,
-  services: Services,
-) {
+export async function action(params: CommandParams, services: Services) {
   const { threadId } = params;
 
   if (!threadId) {
@@ -58,10 +55,7 @@ function serializeMessages(messages: NonNullable<AgentThreadData['messages']>): 
   for (const msg of messages) {
     if (msg.compacted || msg.status === 'cancelled') continue;
 
-    const role = msg.sender === 'user' ? 'User'
-      : msg.sender === 'assistant' ? 'Assistant'
-      : msg.sender === 'marker' ? 'Marker'
-      : 'System';
+    const role = msg.sender === 'user' ? 'User' : msg.sender === 'assistant' ? 'Assistant' : msg.sender === 'marker' ? 'Marker' : 'System';
 
     // Command messages
     if (msg.isCommand && msg.command) {
@@ -73,11 +67,9 @@ function serializeMessages(messages: NonNullable<AgentThreadData['messages']>): 
     // Tool activity blocks
     if (msg.blocks?.length) {
       for (const block of msg.blocks) {
-        const { entries } = (block.type === 'tool-activity' ? block.props ?? {} : {}) as Partial<ToolActivityBlockProps>;
+        const { entries } = (block.type === 'tool-activity' ? (block.props ?? {}) : {}) as Partial<ToolActivityBlockProps>;
         if (entries?.length) {
-          const tools = entries
-            .map(e => `  - ${e.tool}: ${e.summary} (${e.status})`)
-            .join('\n');
+          const tools = entries.map((e) => `  - ${e.tool}: ${e.summary} (${e.status})`).join('\n');
           lines.push(`[Tools]\n${tools}`);
         }
       }
@@ -87,10 +79,7 @@ function serializeMessages(messages: NonNullable<AgentThreadData['messages']>): 
   return lines.join('\n\n');
 }
 
-async function generateRecap(
-  services: Services,
-  threadId: EntityId,
-): Promise<string> {
+async function generateRecap(services: Services, threadId: EntityId): Promise<string> {
   const threadData = services.repository.chatQueries.threadData(threadId);
   const messages = threadData?.messages ?? [];
 
@@ -115,7 +104,9 @@ async function generateRecap(
   });
 
   // Drain events
-  for await (const _ev of handle.events) { /* no-op */ }
+  for await (const _ev of handle.events) {
+    /* no-op */
+  }
 
   const result = await handle.result;
   return result.text || '(empty recap)';

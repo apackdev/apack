@@ -24,7 +24,7 @@
         <input
           :id="inputId"
           :value="topic"
-          @input="e => updateField('topic', (e.target as HTMLInputElement).value)"
+          @input="(e) => updateField('topic', (e.target as HTMLInputElement).value)"
           type="text"
           placeholder="Enter thread topic"
           data-onboarding-id="thread-topic-input"
@@ -34,19 +34,15 @@
           aria-label="Status"
           :disabled="!isViewMode"
           :value="statusValue"
-          @input="e => updateField('status', (e.target as HTMLSelectElement).value ?? '')"
+          @input="(e) => updateField('status', (e.target as HTMLSelectElement).value ?? '')"
           :class="[
             'px-3 py-2 text-sm font-medium transition-colors border rounded-md shrink-0 bg-neutral-800 border-neutral-700',
             isViewMode
               ? 'text-neutral-100 hover:border-neutral-600 focus:outline-none focus:border-blue-500'
-              : 'text-neutral-300 opacity-50 cursor-not-allowed'
+              : 'text-neutral-300 opacity-50 cursor-not-allowed',
           ]"
         >
-          <option
-            v-for="statusOption in (catalog?.data.settings?.statuses || [])"
-            :key="statusOption.label"
-            :value="statusOption.label"
-          >
+          <option v-for="statusOption in catalog?.data.settings?.statuses || []" :key="statusOption.label" :value="statusOption.label">
             {{ statusOption.label }}
           </option>
           <option v-if="!catalog?.data.settings?.statuses?.length" value="Backlog">Backlog</option>
@@ -69,7 +65,7 @@
                 :model-value="instructions"
                 :entity-id="viewData?.view.id || mediaEntityId"
                 placeholder="Enter instructions for the agent"
-                @update:model-value="v => updateField('instructions', v)"
+                @update:model-value="(v) => updateField('instructions', v)"
               />
             </div>
           </div>
@@ -90,9 +86,7 @@
                     >
                       {{ tag }}
                     </span>
-                    <span v-if="tags.length > 5" class="px-2 py-0.5 text-xs text-neutral-400">
-                      +{{ tags.length - 5 }} more
-                    </span>
+                    <span v-if="tags.length > 5" class="px-2 py-0.5 text-xs text-neutral-400"> +{{ tags.length - 5 }} more </span>
                   </div>
                 </div>
               </div>
@@ -110,24 +104,18 @@
         <!-- Messages Section (view only) -->
         <div v-if="isViewMode" ref="messagesSection" class="border-t border-neutral-800">
           <CollapsibleSection :default-open="false" button-class="py-3" @toggle="onMessagesToggle">
-            <template #label>
-              Messages ({{ messages.length }})
-            </template>
+            <template #label> Messages ({{ messages.length }}) </template>
             <div v-if="messages.length > 0">
               <MessageList :is-messages-open="true" :messages="messages" />
             </div>
-            <div v-else class="text-sm text-neutral-500 italic">
-              No messages yet
-            </div>
+            <div v-else class="text-sm text-neutral-500 italic"> No messages yet </div>
           </CollapsibleSection>
         </div>
 
         <!-- Linked Threads Section -->
         <div ref="linkedThreadsSection" class="border-t border-neutral-800">
           <CollapsibleSection :default-open="false" button-class="py-3" @toggle="onLinkedThreadsToggle">
-            <template #label>
-              Linked Threads ({{ linkedThreads.length }})
-            </template>
+            <template #label> Linked Threads ({{ linkedThreads.length }}) </template>
             <template #header-actions>
               <button
                 data-onboarding-id="thread-linked-section"
@@ -173,7 +161,10 @@
               <span>ID <span class="font-mono text-neutral-400">{{ viewData.view.id }}</span></span>
               <span>Short Code <span class="text-neutral-400">{{ viewData.view.shortCode || '—' }}</span></span>
               <span>Created <span class="text-neutral-400">{{ formatDate(viewData.view.timestamp) }}</span></span>
-              <span>Last Activity <span class="text-neutral-400">{{ formatDate(viewData.view.lastMessageTimestamp || viewData.view.timestamp) }}</span></span>
+              <span
+                >Last Activity
+                <span class="text-neutral-400">{{ formatDate(viewData.view.lastMessageTimestamp || viewData.view.timestamp) }}</span></span
+              >
             </div>
           </CollapsibleSection>
         </div>
@@ -183,20 +174,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick } from 'vue'
-import { within } from '@apackdev/state'
-import { Plus, MessageSquare, Link } from 'lucide-vue-next'
-import Button from '@apackdev/ui/design/button'
-import { threadsFromStore } from '#features/threads/fe/state.ts'
-import { useState } from '#generated/state-fe.ts'
-import type { ThreadEditFields } from '#generated/types.ts'
-import type { Ref } from 'vue'
-import NameSaveHeader from '@apackdev/ui/design/NameSaveHeader'
-import MessageList from './components/message-list.vue'
-import TagInput from '@apackdev/ui/design/tag-input'
-import ThreadLinkInput from '#features/threads/fe/canvas/components/link-thread-input.vue'
-import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection'
-import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor'
+import { ref, computed, nextTick } from 'vue';
+import { within } from '@apackdev/state';
+import { Plus, MessageSquare, Link } from 'lucide-vue-next';
+import Button from '@apackdev/ui/design/button';
+import { threadsFromStore } from '#features/threads/fe/state.ts';
+import { useState } from '#generated/state-fe.ts';
+import type { ThreadEditFields } from '#generated/types.ts';
+import type { Ref } from 'vue';
+import NameSaveHeader from '@apackdev/ui/design/NameSaveHeader';
+import MessageList from './components/message-list.vue';
+import TagInput from '@apackdev/ui/design/tag-input';
+import ThreadLinkInput from '#features/threads/fe/canvas/components/link-thread-input.vue';
+import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
+import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 
 const mediaEntityId = crypto.randomUUID();
 
@@ -216,15 +207,13 @@ const tags = computed(() => contextSlice.value?.tags || []);
 const linkedThreads = computed(() => contextSlice.value?.linkedThreads || []);
 
 // Shared selectors
-const threadsList = computed(() => catalog.value ? threadsFromStore(catalog.value.data.threadMap, catalog.value.data.threadIds) : []);
+const threadsList = computed(() => (catalog.value ? threadsFromStore(catalog.value.data.threadMap, catalog.value.data.threadIds) : []));
 
 // View-only selectors
 const messages = computed(() => viewData.value?.view.messages || []);
 const status = computed(() => viewData.value?.view.status || 'Backlog');
 
-const statusValue = computed(() =>
-  isViewMode.value ? status.value : (catalog.value?.data.settings?.statuses?.[0]?.label || 'Backlog')
-);
+const statusValue = computed(() => (isViewMode.value ? status.value : catalog.value?.data.settings?.statuses?.[0]?.label || 'Backlog'));
 
 const isValid = computed(() => topic.value.trim() !== '');
 
@@ -263,11 +252,11 @@ const formatDate = (ts?: number) => {
 };
 
 const getTagStyles = (tagName: string) => {
-  const color = catalog.value?.data.availableTags?.find(t => t.name === tagName)?.color || '#A855F7';
+  const color = catalog.value?.data.availableTags?.find((t) => t.name === tagName)?.color || '#A855F7';
   return {
     backgroundColor: `${color}1A`,
     color,
-    border: `1px solid ${color}33`
+    border: `1px solid ${color}33`,
   };
 };
 </script>

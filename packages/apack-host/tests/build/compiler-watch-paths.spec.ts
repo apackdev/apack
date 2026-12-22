@@ -13,14 +13,16 @@ it('canonicalizes an extended drive root without producing a volume handle or a 
 });
 
 it('resolves extended Windows drive roots through their equivalent DOS spelling', () => {
-  const native = vi.spyOn(fs.realpathSync, 'native').mockImplementation(file => {
+  const native = vi.spyOn(fs.realpathSync, 'native').mockImplementation((file) => {
     if (file === 'C:\\') return 'C:\\';
     throw Object.assign(new Error('root realpath failed'), { code: 'EISDIR' });
   });
   try {
     expect(physicalWatchPath('\\\\?\\C:\\')).toBe('C:\\');
     expect(native).toHaveBeenCalledWith('C:\\');
-  } finally { native.mockRestore(); }
+  } finally {
+    native.mockRestore();
+  }
 });
 
 it('preserves non-root realpath errors instead of treating them as missing inputs', () => {
@@ -30,10 +32,14 @@ it('preserves non-root realpath errors instead of treating them as missing input
   try {
     const file = path.join(process.cwd(), 'value');
     expect(() => physicalWatchPath(file)).toThrow(`Cannot resolve compiler input path ${JSON.stringify(file)}`);
-    try { physicalWatchPath(file); }
-    catch (error) { expect((error as Error).cause).toMatchObject({ message: 'non-root failure', code: 'EISDIR' }); }
+    try {
+      physicalWatchPath(file);
+    } catch (error) {
+      expect((error as Error).cause).toMatchObject({ message: 'non-root failure', code: 'EISDIR' });
+    }
+  } finally {
+    native.mockRestore();
   }
-  finally { native.mockRestore(); }
 });
 
 it('resolves a dangling relative link inside a linked directory from its physical directory', () => {
@@ -46,7 +52,9 @@ it('resolves a dangling relative link inside a linked directory from its physica
     fs.symlinkSync('../b', path.join(store, 'x', 'a'));
     // The kernel resolves `../b` from store/x, so a later store/b is what the compiler would see
     expect(physicalWatchPath(path.join(root, 'pack', 'deps', 'a'))).toBe(path.join(store, 'b'));
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 it('answers from a directory listing exactly what resolving each path answers', () => {
@@ -59,13 +67,28 @@ it('answers from a directory listing exactly what resolving each path answers', 
     fs.symlinkSync(path.join(root, 'real/one.ts'), path.join(root, 'real/link.ts'));
     fs.symlinkSync(path.join(root, 'nowhere'), path.join(root, 'real/dangling.ts'));
     const folds = fs.existsSync(path.join(root, 'REAL/ONE.TS'));
-    const files = ['real/one.ts', 'real/two.ts', 'real/Three.ts', 'real/link.ts', 'real/dangling.ts', 'real/missing.ts', 'real/nested',
-      'real/nested/deep.ts', 'real/nested/absent/below.ts', 'alias/one.ts', 'alias/two.ts', 'alias/nested/deep.ts', 'alias/link.ts',
-      ...(folds ? ['real/ONE.ts', 'real/three.ts', 'REAL/two.ts', 'ALIAS/Nested/Deep.ts'] : [])].map(file => path.join(root, file));
-    const cache = new Map<string, string>(), listings: PhysicalListings = new Map();
+    const files = [
+      'real/one.ts',
+      'real/two.ts',
+      'real/Three.ts',
+      'real/link.ts',
+      'real/dangling.ts',
+      'real/missing.ts',
+      'real/nested',
+      'real/nested/deep.ts',
+      'real/nested/absent/below.ts',
+      'alias/one.ts',
+      'alias/two.ts',
+      'alias/nested/deep.ts',
+      'alias/link.ts',
+      ...(folds ? ['real/ONE.ts', 'real/three.ts', 'REAL/two.ts', 'ALIAS/Nested/Deep.ts'] : []),
+    ].map((file) => path.join(root, file));
+    const cache = new Map<string, string>(),
+      listings: PhysicalListings = new Map();
     const lists = vi.spyOn(fs, 'readdirSync');
     // Twice over, so every directory has been asked of often enough to be listed
-    for (const file of [...files, ...files]) expect([file, physicalWatchPathListed(file, new Map(), listings)]).toEqual([file, physicalWatchPath(file)]);
+    for (const file of [...files, ...files])
+      expect([file, physicalWatchPathListed(file, new Map(), listings)]).toEqual([file, physicalWatchPath(file)]);
     for (const file of files) expect([file, physicalWatchPathListed(file, cache, listings)]).toEqual([file, physicalWatchPath(file)]);
     expect(lists.mock.calls.length).toBeGreaterThan(0);
     lists.mockRestore();
@@ -79,7 +102,9 @@ it('answers from a directory listing exactly what resolving each path answers', 
     const fresh: PhysicalListings = new Map();
     physicalWatchPathListed(path.join(root, 'real/one.ts'), new Map(), fresh);
     expect(physicalWatchPathListed(path.join(root, 'real/later-link.ts'), new Map(), fresh)).toBe(path.join(real, 'two.ts'));
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 it('lists no directory for the only path asked of it', () => {
@@ -89,5 +114,7 @@ it('lists no directory for the only path asked of it', () => {
     const list = vi.fn((directory: string) => fs.readdirSync(directory, { withFileTypes: true }));
     expect(physicalWatchPathListed(path.join(root, 'only.ts'), new Map(), new Map(), list)).toBe(path.join(root, 'only.ts'));
     expect(list).not.toHaveBeenCalled();
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

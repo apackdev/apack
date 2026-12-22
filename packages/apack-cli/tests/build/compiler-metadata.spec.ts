@@ -6,7 +6,9 @@ import { afterEach, expect, it } from 'vitest';
 import { captureCompilerMetadata } from '@apackdev/host/build/compiler-inputs';
 
 const roots: string[] = [];
-afterEach(() => { for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+});
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-metadata-'));
   roots.push(root);
@@ -72,8 +74,10 @@ it('retains native cloning, inspection and error brands', () => {
   expect(structuredClone(query.value())).toEqual(structuredClone(native));
   expect(inspect(query.value())).toBe(inspect(native));
   const absent = captureCompilerMetadata('stat', path.join(root, 'absent'), []);
-  try { absent.value(); throw new Error('Missing stat succeeded'); }
-  catch (error) {
+  try {
+    absent.value();
+    throw new Error('Missing stat succeeded');
+  } catch (error) {
     expect(error).toMatchObject({ code: 'ENOENT' });
     expect(types.isNativeError(error)).toBe(true);
     expect(structuredClone(error)).toBeInstanceOf(Error);

@@ -15,8 +15,12 @@ import { ACCEPTED_ADVISORIES, judgeAdvisories, NoAuditAnswer, readAdvisories } f
 
 /** `npm audit` exits 1 when it finds anything, so its exit code says nothing its report doesn't */
 const report = await new Promise<string>((resolve) => {
-  execFile('npm', ['audit', '--package-lock-only', '--json'],
-    { cwd: REPO_ROOT, maxBuffer: 64 * 1024 * 1024, shell: process.platform === 'win32' }, (_error, stdout) => resolve(stdout));
+  execFile(
+    'npm',
+    ['audit', '--package-lock-only', '--json'],
+    { cwd: REPO_ROOT, maxBuffer: 64 * 1024 * 1024, shell: process.platform === 'win32' },
+    (_error, stdout) => resolve(stdout),
+  );
 });
 
 try {
@@ -25,14 +29,19 @@ try {
     process.stderr.write(`${name} ${range} — ${severity}: ${title}\n  https://github.com/advisories/${id}\n  ${copies.join('\n  ')}\n`);
   }
   for (const { id, package: name } of stale) {
-    process.stderr.write(`${id} (${name}) is accepted and no longer found: delete its entry (ACCEPTED_ADVISORIES, scripts/lib/advisories.ts)\n`);
+    process.stderr.write(
+      `${id} (${name}) is accepted and no longer found: delete its entry (ACCEPTED_ADVISORIES, scripts/lib/advisories.ts)\n`,
+    );
   }
   if (open.length) {
-    process.stderr.write(`\n${open.length} known ${open.length === 1 ? 'advisory' : 'advisories'}. Take a fixed version: in the manifest that names the package,`
-      + " or in the root's `overrides` where another package pins it.\n");
+    process.stderr.write(
+      `\n${open.length} known ${open.length === 1 ? 'advisory' : 'advisories'}. Take a fixed version: in the manifest that names the package,`
+        + " or in the root's `overrides` where another package pins it.\n",
+    );
   }
   if (open.length || stale.length) process.exitCode = 1;
-  else process.stdout.write(`No known advisories${ACCEPTED_ADVISORIES.length ? ` beyond the ${ACCEPTED_ADVISORIES.length} accepted` : ''}\n`);
+  else
+    process.stdout.write(`No known advisories${ACCEPTED_ADVISORIES.length ? ` beyond the ${ACCEPTED_ADVISORIES.length} accepted` : ''}\n`);
 } catch (error) {
   if (!(error instanceof NoAuditAnswer)) throw error;
   process.stderr.write(`Not checked: ${error.message}\n`);

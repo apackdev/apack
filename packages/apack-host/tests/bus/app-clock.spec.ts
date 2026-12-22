@@ -25,17 +25,26 @@ beforeEach(() => {
   });
   registry.registerPack({ id: 'wait-pack', features: { feature: { system: { machine: waiting, receives: ['NEVER'] } } } });
   bus = createAppBus(registry, {
-    clock: { now: () => 0, after: (ms, run) => { waits.push({ ms, run }); return () => {}; } },
+    clock: {
+      now: () => 0,
+      after: (ms, run) => {
+        waits.push({ ms, run });
+        return () => {};
+      },
+    },
   }).start();
 });
-afterEach(() => { bus.stop(); registry.unregisterPack('wait-pack'); });
+afterEach(() => {
+  bus.stop();
+  registry.unregisterPack('wait-pack');
+});
 
 it("waits on the app's clock and no other", async () => {
-  expect(waits.map(wait => wait.ms)).toEqual([30_000]);
+  expect(waits.map((wait) => wait.ms)).toEqual([30_000]);
   expect(woke).toBe(0);
 
   waits[0].run();
   await Promise.resolve();
-  await new Promise(resolve => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   expect(woke).toBe(1);
 });

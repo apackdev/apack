@@ -34,5 +34,7 @@ it('keeps runner cache writes outside recorded source and missing-dependency inp
     const dependencyProbe = observations.entries.filter(([query]) => query === '["namespace","node_modules"]');
     expect(dependencyProbe).toHaveLength(1);
     expect(() => assertNativeCompilerObservations({ root, entries: dependencyProbe })).toThrow(/namespace.*node_modules/);
-  } finally { view.dispose(); }
+  } finally {
+    view.dispose();
+  }
 });

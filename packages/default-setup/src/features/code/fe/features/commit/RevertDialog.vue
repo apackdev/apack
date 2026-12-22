@@ -16,9 +16,7 @@
               <template v-else-if="fileCount != null && !file">
                 Are you sure you want to discard unstaged changes to <strong>{{ fileCount }} files</strong>?
               </template>
-              <template v-else>
-                Are you sure you want to discard unstaged changes to:
-              </template>
+              <template v-else> Are you sure you want to discard unstaged changes to: </template>
             </p>
             <div v-if="file" class="px-3 py-2 mb-4 overflow-hidden rounded bg-neutral-800">
               <code class="block text-sm truncate text-neutral-100" dir="rtl">
@@ -68,38 +66,38 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { AlertCircle } from 'lucide-vue-next'
-import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
-import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts'
+import { computed } from 'vue';
+import { AlertCircle } from 'lucide-vue-next';
+import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui';
+import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts';
 
 const props = defineProps<{
-  show: boolean
-  file: GitStatusFile | null
-  fileCount?: number
-  customTitle?: string
-  customMessage?: string
+  show: boolean;
+  file: GitStatusFile | null;
+  fileCount?: number;
+  customTitle?: string;
+  customMessage?: string;
   /** Whether what this removes is kept and can be brought back, which a discard of files is */
-  undoable?: boolean
+  undoable?: boolean;
   /** The paths it would remove that are too large to keep a copy of */
-  notKept?: string[]
+  notKept?: string[];
   /** How what this does can be taken back, said instead of a warning that it cannot be */
-  reversible?: string
-}>()
+  reversible?: string;
+}>();
 
 /** Whether nothing of what this removes can be kept, so there is nothing for Undo to bring back */
-const noneKept = computed(() => (props.notKept?.length ?? 0) > 0 && props.notKept!.length >= (props.file ? 1 : props.fileCount ?? 0))
+const noneKept = computed(() => (props.notKept?.length ?? 0) > 0 && props.notKept!.length >= (props.file ? 1 : (props.fileCount ?? 0)));
 
 const emit = defineEmits<{
-  confirm: []
-  cancel: []
-}>()
+  confirm: [];
+  cancel: [];
+}>();
 
 const onConfirm = () => {
-  emit('confirm')
-}
+  emit('confirm');
+};
 
 const onCancel = () => {
-  emit('cancel')
-}
+  emit('cancel');
+};
 </script>

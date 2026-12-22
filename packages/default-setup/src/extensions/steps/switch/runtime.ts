@@ -99,9 +99,7 @@ function evaluatePredicate(predicate: Predicate | undefined, context: ExecutionC
 
   const { key, operator, value } = predicate;
   const actualValue = resolveValue(key, context);
-  const expectedValue = (typeof value === 'string' && value.startsWith('$.'))
-    ? extractValueByPath(context, value)
-    : value;
+  const expectedValue = typeof value === 'string' && value.startsWith('$.') ? extractValueByPath(context, value) : value;
 
   brainLogger.debug(`Evaluating predicate:`, {
     key,
@@ -118,9 +116,7 @@ function evaluateCodePredicate(condition: Condition, context: ExecutionContext):
   if (!condition.code) return false;
 
   try {
-    const predObj = condition.predicate && typeof condition.predicate !== 'function'
-      ? condition.predicate
-      : null;
+    const predObj = condition.predicate && typeof condition.predicate !== 'function' ? condition.predicate : null;
 
     let params: Record<string, unknown>;
     if (predObj?.key) {
@@ -152,9 +148,7 @@ function evaluateCodePredicate(condition: Condition, context: ExecutionContext):
 function evaluateConditions(conditions: Condition[], context: ExecutionContext): number {
   for (let i = 0; i < conditions.length; i++) {
     const condition = conditions[i];
-    const matches = condition.mode === 'code'
-      ? evaluateCodePredicate(condition, context)
-      : evaluatePredicate(condition.predicate, context);
+    const matches = condition.mode === 'code' ? evaluateCodePredicate(condition, context) : evaluatePredicate(condition.predicate, context);
 
     brainLogger.debug(`Condition ${i} (${condition.label || 'unlabeled'}): ${matches ? 'MATCHED' : 'no match'}`);
 
@@ -175,11 +169,13 @@ export async function handler(input: StepInput, node: unknown, ctx: ExecutionCon
 
     brainLogger.debug(`Executing switch node: ${n.label}`, {
       conditionsCount: conditions.length,
-      conditions: Array.isArray(conditions) ? conditions.map((c, i) => ({
-        index: i,
-        label: c.label,
-        hasPredicate: !!c.predicate,
-      })) : [],
+      conditions: Array.isArray(conditions)
+        ? conditions.map((c, i) => ({
+            index: i,
+            label: c.label,
+            hasPredicate: !!c.predicate,
+          }))
+        : [],
     });
 
     if (conditions.length === 0) {

@@ -46,17 +46,22 @@ const apply = (dir: string, options: Parameters<typeof applyContent>[2] = {}) =>
   applied = run.record;
   return run.counts;
 };
-const reset = () => { resetDatabase(); applied = undefined; };
+const reset = () => {
+  resetDatabase();
+  applied = undefined;
+};
 
 /**
  * The record's lifetime is the database's, so it is cleared where the harness empties the database. Without
  * this a case that did not reset first would read a record describing entities the last test left behind,
  * and every item would resolve as one the user had deleted.
  */
-beforeEach(() => { applied = undefined; });
+beforeEach(() => {
+  applied = undefined;
+});
 
-const edited = (key: string) => key.startsWith('a note') ? 'Note:Welcome' : 'Document:Getting Started';
-const untouched = (key: string) => key.startsWith('a note') ? 'Document:Getting Started' : 'Note:Welcome';
+const edited = (key: string) => (key.startsWith('a note') ? 'Note:Welcome' : 'Document:Getting Started');
+const untouched = (key: string) => (key.startsWith('a note') ? 'Document:Getting Started' : 'Note:Welcome');
 
 describe('re-applying edited rows', () => {
   it('updates changed rows nobody edited', () => {
@@ -87,7 +92,11 @@ describe('re-applying edited rows', () => {
     // The Welcome record sets favorite, not hideCompletedChildren or completed, so the apply doesn't own those
     repository.noteCommands.update(note('Welcome').id, { hideCompletedChildren: true, completed: true });
     apply(v2, { mode: 'replace-on-collision' });
-    expect(snapshot().rows['Note:Welcome']).toMatchObject({ hideCompletedChildren: true, completed: true, content: expect.stringContaining('Hello again') });
+    expect(snapshot().rows['Note:Welcome']).toMatchObject({
+      hideCompletedChildren: true,
+      completed: true,
+      content: expect.stringContaining('Hello again'),
+    });
   });
 
   it('applies every field a changed record sets, including false flags and the type', () => {
@@ -106,7 +115,9 @@ describe('re-applying edited rows', () => {
     apply(v1);
     // The Task Two record never sets favorite: the user's favorite isn't the apply's to reset
     repository.noteCommands.update(note('Task Two').id, { favorite: true });
-    const v3 = withNote(withNote(withNote(v1, 'Welcome', { icon: undefined }), 'task one', { completed: undefined }), 'Task Two', { content: 'Still open.' });
+    const v3 = withNote(withNote(withNote(v1, 'Welcome', { icon: undefined }), 'task one', { completed: undefined }), 'Task Two', {
+      content: 'Still open.',
+    });
     expect(apply(v3, { mode: 'replace-on-collision' }).notes).toMatchObject({ updated: 3 });
     const rows = snapshot().rows;
     expect(rows['Note:Welcome'].icon ?? null).toBeNull();
@@ -114,7 +125,9 @@ describe('re-applying edited rows', () => {
     expect(rows['Note:Projects/Task Two']).toMatchObject({ favorite: true, content: 'Still open.' });
     // The reset fields aren't written any more: the user's value for them survives the next change
     repository.noteCommands.update(note('task one').id, { completed: true });
-    expect(apply(withNote(v3, 'task one', { content: 'Done, really.' }), { mode: 'replace-on-collision' }).notes).toMatchObject({ updated: 1 });
+    expect(apply(withNote(v3, 'task one', { content: 'Done, really.' }), { mode: 'replace-on-collision' }).notes).toMatchObject({
+      updated: 1,
+    });
     expect(snapshot().rows['Note:Projects/task one']).toMatchObject({ completed: true, content: 'Done, really.' });
   });
 
@@ -126,7 +139,9 @@ describe('re-applying edited rows', () => {
     const asDocument = withNote(v1, 'Task Two', { noteType: 'document' });
     apply(asDocument, { mode: 'replace-on-collision' });
     expect(projects()).toContain(`(document://${taskTwo})`);
-    expect(apply(withNote(asDocument, 'Task Two', { noteType: 'task' }), { mode: 'replace-on-collision' }).notes).toMatchObject({ updated: 1 });
+    expect(apply(withNote(asDocument, 'Task Two', { noteType: 'task' }), { mode: 'replace-on-collision' }).notes).toMatchObject({
+      updated: 1,
+    });
     expect(note('Task Two')).toMatchObject({ noteType: 'task' });
     expect(projects()).not.toContain(`document://${taskTwo}`);
   });
@@ -167,9 +182,19 @@ describe('re-applying edited rows', () => {
     expect(after.rows['Note:My welcome']).toEqual(before.rows['Note:My welcome']);
     expect(after.rows['Document:My guide']).toEqual(before.rows['Document:My guide']);
     // The renamed parent's children are still found under it, and v2's new child is created there
-    expect(Object.keys(after.rows).filter((alias) => alias.startsWith('Note:')).sort()).toEqual([
-      'Note:My projects', 'Note:My projects/2024', 'Note:My projects/Archive', 'Note:My projects/Archive/Old Task',
-      'Note:My projects/Task Three', 'Note:My projects/Task Two', 'Note:My projects/task one', 'Note:My welcome',
+    expect(
+      Object.keys(after.rows)
+        .filter((alias) => alias.startsWith('Note:'))
+        .sort(),
+    ).toEqual([
+      'Note:My projects',
+      'Note:My projects/2024',
+      'Note:My projects/Archive',
+      'Note:My projects/Archive/Old Task',
+      'Note:My projects/Task Three',
+      'Note:My projects/Task Two',
+      'Note:My projects/task one',
+      'Note:My welcome',
     ]);
   });
 
@@ -195,10 +220,20 @@ describe('re-applying edited rows', () => {
      */
     importContent(v2, { mode: 'replace-on-collision' });
 
-    expect(query('Document').where('name', '2024').pickAll().map((row) => row.id), 'the deleted document, created again')
-      .not.toEqual([renamed]);
-    expect(query('Document').where('name', 'Getting Started').pickAll().map((row) => row.id), 'the renamed one, back to its own name')
-      .toEqual([renamed]);
+    expect(
+      query('Document')
+        .where('name', '2024')
+        .pickAll()
+        .map((row) => row.id),
+      'the deleted document, created again',
+    ).not.toEqual([renamed]);
+    expect(
+      query('Document')
+        .where('name', 'Getting Started')
+        .pickAll()
+        .map((row) => row.id),
+      'the renamed one, back to its own name',
+    ).toEqual([renamed]);
   });
 });
 
@@ -211,9 +246,16 @@ function withNote(dir: string, title: string, fields: Record<string, unknown>): 
   fs.cpSync(dir, copy, { recursive: true });
   const file = path.join(copy, 'notes.content.json');
   const data = JSON.parse(fs.readFileSync(file, 'utf-8')) as { records: NoteRecord[] };
-  const change = (records: NoteRecord[]): NoteRecord[] => records.map((record) => record.title === title
-    ? { ...record, ...fields, contentHash: `${record.contentHash}+${JSON.stringify(fields, (_key, value) => value === undefined ? null : value)}` }
-    : { ...record, ...(record.children && { children: change(record.children) }) });
+  const change = (records: NoteRecord[]): NoteRecord[] =>
+    records.map((record) =>
+      record.title === title
+        ? {
+            ...record,
+            ...fields,
+            contentHash: `${record.contentHash}+${JSON.stringify(fields, (_key, value) => (value === undefined ? null : value))}`,
+          }
+        : { ...record, ...(record.children && { children: change(record.children) }) },
+    );
   data.records = change(data.records);
   fs.writeFileSync(file, JSON.stringify(data));
   return copy;

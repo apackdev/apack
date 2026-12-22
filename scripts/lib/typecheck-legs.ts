@@ -112,30 +112,44 @@ export const TYPECHECK_LEGS: readonly Leg[] = [
  * inside one run. Nothing resets it, because nothing rewrites `package.json` mid-run — and a reset hatch is
  * a thing to forget (root `CLAUDE.md`, on caches).
  */
-export interface ScriptScope { readonly dirs: readonly string[]; readonly unresolved: readonly string[] }
+export interface ScriptScope {
+  readonly dirs: readonly string[];
+  readonly unresolved: readonly string[];
+}
 let scriptScopes: Map<string, ScriptScope> | undefined;
 export function namedByScript(leg: string): ScriptScope {
   if (scriptScopes === undefined) {
     const all = rootScripts();
-    const nameToDir = new Map(PACKAGE_DIRS.map((dir) => [
-      (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf-8')) as { name: string }).name,
-      dir,
-    ]));
-    scriptScopes = new Map(Object.entries(all).map(([name, command]) => {
-      const mentions = [
-        ...[...command.matchAll(/--workspace[= ]([^\s]+)|(?:^|\s)-w[= ]([^\s]+)/g)]
-          .map((hit) => ({ as: 'workspace' as const, named: hit[1] ?? hit[2]! })),
-        // `tsc -p packages/x` and `cd packages/x` name a directory where no `-w` does
-        ...[...command.matchAll(/(?:tsc -p|cd) packages\/([^\s/]+)/g)]
-          .map((hit) => ({ as: 'directory' as const, named: hit[1]! })),
-      ];
-      const resolve = ({ as, named }: { as: 'workspace' | 'directory'; named: string }): string | undefined =>
-        (as === 'workspace' ? nameToDir.get(named) : (PACKAGE_DIRS.includes(named) ? named : undefined));
-      return [name, {
-        dirs: [...new Set(mentions.map(resolve).filter((dir): dir is string => dir !== undefined))].sort(),
-        unresolved: mentions.filter((m) => resolve(m) === undefined).map((m) => m.named).sort(),
-      }] as const;
-    }));
+    const nameToDir = new Map(
+      PACKAGE_DIRS.map((dir) => [
+        (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf-8')) as { name: string }).name,
+        dir,
+      ]),
+    );
+    scriptScopes = new Map(
+      Object.entries(all).map(([name, command]) => {
+        const mentions = [
+          ...[...command.matchAll(/--workspace[= ]([^\s]+)|(?:^|\s)-w[= ]([^\s]+)/g)].map((hit) => ({
+            as: 'workspace' as const,
+            named: hit[1] ?? hit[2]!,
+          })),
+          // `tsc -p packages/x` and `cd packages/x` name a directory where no `-w` does
+          ...[...command.matchAll(/(?:tsc -p|cd) packages\/([^\s/]+)/g)].map((hit) => ({ as: 'directory' as const, named: hit[1]! })),
+        ];
+        const resolve = ({ as, named }: { as: 'workspace' | 'directory'; named: string }): string | undefined =>
+          as === 'workspace' ? nameToDir.get(named) : PACKAGE_DIRS.includes(named) ? named : undefined;
+        return [
+          name,
+          {
+            dirs: [...new Set(mentions.map(resolve).filter((dir): dir is string => dir !== undefined))].sort(),
+            unresolved: mentions
+              .filter((m) => resolve(m) === undefined)
+              .map((m) => m.named)
+              .sort(),
+          },
+        ] as const;
+      }),
+    );
   }
   return scriptScopes.get(leg) ?? { dirs: [], unresolved: [] };
 }
@@ -160,7 +174,9 @@ export function scopeOf(leg: Leg): readonly string[] | 'repo' {
   // Refused, not answered with what was understood: a scope short one workspace is a step that stops
   // re-running when that workspace changes, and the narrowing leaves no trace
   if (unresolved.length > 0) {
-    throw new Error(`${leg.name}: its script names ${unresolved.join(', ')}, which this cannot resolve to a workspace — declare a scope on the leg rather than deriving a shorter one`);
+    throw new Error(
+      `${leg.name}: its script names ${unresolved.join(', ')}, which this cannot resolve to a workspace — declare a scope on the leg rather than deriving a shorter one`,
+    );
   }
   if (dirs.length === 0) {
     throw new Error(`${leg.name}: its script names no workspace, so declare a scope on the leg (or 'repo' if it walks the tree)`);

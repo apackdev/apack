@@ -86,7 +86,12 @@ export const _SERIALISATION_INPUTS = {
   date: () => ({ at: new Date('2026-01-02T03:04:05.000Z') }),
   unreadable: () => {
     const row: Record<string, unknown> = { id: 'x' };
-    Object.defineProperty(row, 'boom', { enumerable: true, get() { throw new Error('bang'); } });
+    Object.defineProperty(row, 'boom', {
+      enumerable: true,
+      get() {
+        throw new Error('bang');
+      },
+    });
     return row;
   },
   fn: () => ({ f: () => {} }),

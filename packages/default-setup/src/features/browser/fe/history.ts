@@ -71,9 +71,9 @@ export function recordVisitInHistory(
   now: number,
 ): HistoryEntry[] | null {
   if (!url || url === 'about:blank' || url.startsWith('data:')) return null;
-  const entries = (current ?? loadHistory()).map(e => ({ ...e }));
+  const entries = (current ?? loadHistory()).map((e) => ({ ...e }));
   const urlKey = computeUrlKey(url);
-  const existing = entries.find(e => e.urlKey === urlKey);
+  const existing = entries.find((e) => e.urlKey === urlKey);
 
   if (existing) {
     existing.visitCount++;
@@ -109,7 +109,7 @@ export function updateHistoryMetaInEntries(
   if (!url || url === 'about:blank' || url.startsWith('data:')) return null;
   const base = current ?? loadHistory();
   const urlKey = computeUrlKey(url);
-  const idx = base.findIndex(e => e.urlKey === urlKey);
+  const idx = base.findIndex((e) => e.urlKey === urlKey);
   if (idx === -1) return null;
 
   const existing = base[idx]!;
@@ -123,12 +123,7 @@ export function updateHistoryMetaInEntries(
 }
 
 /** Ranks autocomplete suggestions from the given history list using `now` for frecency decay. */
-export function autocompleteHistory(
-  entries: readonly HistoryEntry[],
-  query: string,
-  now: number,
-  limit = 8,
-): AutocompleteSuggestion[] {
+export function autocompleteHistory(entries: readonly HistoryEntry[], query: string, now: number, limit = 8): AutocompleteSuggestion[] {
   if (!query || query.length < 1) return [];
 
   const q = query.toLowerCase();

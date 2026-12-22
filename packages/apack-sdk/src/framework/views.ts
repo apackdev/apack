@@ -46,11 +46,7 @@ export type ViewResult<Read> = Read extends (...args: never[]) => infer Result ?
  * become `args: {}`, matching `Net`'s `args: object` requirement while letting `follows` omit `args`.
  */
 export type NetView<Read> = {
-  args: [ViewArgs<Read>] extends [undefined]
-    ? {}
-    : ViewArgs<Read> extends object
-      ? ViewArgs<Read>
-      : {};
+  args: [ViewArgs<Read>] extends [undefined] ? {} : ViewArgs<Read> extends object ? ViewArgs<Read> : {};
   result: ViewResult<Read>;
 };
 
@@ -79,7 +75,11 @@ export type ViewUpdate<Result = unknown> =
   | { ok: false; error: string; commit: number; diagnostics?: ViewDiagnostics };
 
 /** A delivery ordinal belongs to one subscription generation, not to a database commit. */
-export interface ViewDiagnostics { subscription: string; carrier: PerformanceCarrier; delivery: number }
+export interface ViewDiagnostics {
+  subscription: string;
+  carrier: PerformanceCarrier;
+  delivery: number;
+}
 
 /**
  * The key two requests share when they ask for the same thing: the ref, the view and the arguments with every
@@ -92,5 +92,9 @@ export function viewKey(request: ViewRequest): string {
 function sortedKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortedKeys);
   if (value === null || typeof value !== 'object') return value;
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, sortedKeys((value as Record<string, unknown>)[key])]));
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort()
+      .map((key) => [key, sortedKeys((value as Record<string, unknown>)[key])]),
+  );
 }

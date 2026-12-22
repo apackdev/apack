@@ -19,10 +19,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: CommandParams,
-  services: Services,
-) {
+export async function action(params: CommandParams, services: Services) {
   const { threadId } = params;
 
   let result: CommandReply;
@@ -40,16 +37,13 @@ export async function action(
   return { success: true, command: 'cc-fork', text: result.text };
 }
 
-async function handleFork(
-  services: Services,
-  threadId?: EntityId,
-): Promise<CommandReply> {
+async function handleFork(services: Services, threadId?: EntityId): Promise<CommandReply> {
   if (!threadId) return { text: 'No active thread.' };
 
   const threadData = services.repository.chatQueries.threadData(threadId);
   const messages = threadData?.messages ?? [];
-  const lastAssistant = messages.findLast(m =>
-    m.sender === 'assistant' && m.forkable !== false && typeof m.context?.cliUuid === 'string'
+  const lastAssistant = messages.findLast(
+    (m) => m.sender === 'assistant' && m.forkable !== false && typeof m.context?.cliUuid === 'string',
   );
   if (!lastAssistant?.id) return { text: 'No Claude Code assistant message with a session checkpoint to fork from.' };
 

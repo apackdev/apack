@@ -26,10 +26,7 @@ const UNREACHABLE = 'Unable to connect';
  * at runtime.
  */
 function satisfiesHostShell<_Contract extends [true, true]>(): void {}
-satisfiesHostShell<[
-  [HostShellEvent] extends [ShellEvent] ? true : false,
-  ShellContext extends HostShellState ? true : false,
-]>();
+satisfiesHostShell<[[HostShellEvent] extends [ShellEvent] ? true : false, ShellContext extends HostShellState ? true : false]>();
 
 type Connected = Extract<ShellEvent, { type: 'CLIENT_CONNECTED' }>;
 

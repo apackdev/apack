@@ -16,11 +16,28 @@ describe('generated trigger track builders', () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'track-helpers-'));
     const stepDir = path.join(tmp, 'src', 'extensions', 'steps', 'tick');
     fs.mkdirSync(stepDir, { recursive: true });
-    fs.writeFileSync(path.join(stepDir, 'build.ts'), "export function compile() { return {}; } export function decompile() { return {}; }\n");
+    fs.writeFileSync(
+      path.join(stepDir, 'build.ts'),
+      'export function compile() { return {}; } export function decompile() { return {}; }\n',
+    );
     fs.writeFileSync(path.join(stepDir, 'unrelated.ts'), "export const other = { trackField: 'whenever' };\n");
     const manifest: PackManifest = {
-      id: 'ticks', name: 'Ticks', version: '1.0.0',
-      extensions: { steps: { tick: { node: { label: 'Tick' }, kind: 'trigger', trigger: { trackField: 'every', compile: 'src/extensions/steps/tick/build.ts#compile', decompile: 'src/extensions/steps/tick/build.ts#decompile' } } } },
+      id: 'ticks',
+      name: 'Ticks',
+      version: '1.0.0',
+      extensions: {
+        steps: {
+          tick: {
+            node: { label: 'Tick' },
+            kind: 'trigger',
+            trigger: {
+              trackField: 'every',
+              compile: 'src/extensions/steps/tick/build.ts#compile',
+              decompile: 'src/extensions/steps/tick/build.ts#decompile',
+            },
+          },
+        },
+      },
     };
 
     const files = await generatePackFiles(manifest, { packRoot: tmp });

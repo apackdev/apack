@@ -183,13 +183,13 @@ function generateGroupId(now: number): string {
 }
 
 function deleteEmptyGroups(tabs: readonly Read<BrowserTab>[], groups: readonly Read<TabGroup>[]): TabGroup[] {
-  const usedGroupIds = new Set(tabs.filter(t => t.groupId).map(t => t.groupId!));
-  return groups.filter(g => usedGroupIds.has(g.id)).map(g => ({ ...g }));
+  const usedGroupIds = new Set(tabs.filter((t) => t.groupId).map((t) => t.groupId!));
+  return groups.filter((g) => usedGroupIds.has(g.id)).map((g) => ({ ...g }));
 }
 
 function sendSyncTabs(tabs: readonly Read<BrowserTab>[], tell: BrowserTell): void {
   const persistable = tabs
-    .filter(t => t.url && t.url !== 'about:blank' && !t.url.startsWith('data:'))
+    .filter((t) => t.url && t.url !== 'about:blank' && !t.url.startsWith('data:'))
     .map((t, i) => ({
       id: ensurePersistedTabId(t),
       url: t.url,
@@ -243,7 +243,7 @@ const browserState = state<BrowserShape, BrowserEvents>()({
       : [];
 
     return () => {
-      unsubs.forEach(unsub => unsub());
+      unsubs.forEach((unsub) => unsub());
     };
   },
   arms: ({ single }) => ({
@@ -329,18 +329,20 @@ const browserState = state<BrowserShape, BrowserEvents>()({
     restoreTabs: single({
       whenPending: 'restart',
       work: async (tabs, { signal }) => {
-        const created = await Promise.all(tabs.map(saved =>
-          window.electronAPI?.browser.createTab(saved.url, {
-            lazy: true,
-            title: saved.title,
-            favicon: saved.favicon,
-            activate: false,
-            persistedId: saved.id,
-          }),
-        ));
+        const created = await Promise.all(
+          tabs.map((saved) =>
+            window.electronAPI?.browser.createTab(saved.url, {
+              lazy: true,
+              title: saved.title,
+              favicon: saved.favicon,
+              activate: false,
+              persistedId: saved.id,
+            }),
+          ),
+        );
         if (signal.aborted) return { createdCount: 0, requestedCount: tabs.length };
-        const createdCount = created.filter(tab => tab != null).length;
-        const firstRestored = created.find(tab => tab != null);
+        const createdCount = created.filter((tab) => tab != null).length;
+        const firstRestored = created.find((tab) => tab != null);
         if (firstRestored) {
           window.electronAPI?.browser.selectTab(firstRestored.id);
         }
@@ -393,24 +395,20 @@ const browserState = state<BrowserShape, BrowserEvents>()({
       }
     },
     'TAB.TOGGLE_MUTE': (event, { data }) => {
-      const tab = data.tabs.find(t => t.id === event.tabId);
+      const tab = data.tabs.find((t) => t.id === event.tabId);
       if (tab) {
         window.electronAPI?.browser.setTabMuted(event.tabId, !tab.isMuted);
       }
     },
     // Tab group actions
     'TAB.ADD_TO_GROUP': (event, { data, arm }) => {
-      const tabs = data.tabs.map(t =>
-        t.id === event.tabId ? { ...t, groupId: event.groupId } : { ...t },
-      );
+      const tabs = data.tabs.map((t) => (t.id === event.tabId ? { ...t, groupId: event.groupId } : { ...t }));
       persistGroupsOnly(data.tabGroups);
       arm('tabSync');
       return { data: { tabs } };
     },
     'TAB.REMOVE_FROM_GROUP': (event, { data, arm }) => {
-      const tabs = data.tabs.map(t =>
-        t.id === event.tabId ? { ...t, groupId: undefined } : { ...t },
-      );
+      const tabs = data.tabs.map((t) => (t.id === event.tabId ? { ...t, groupId: undefined } : { ...t }));
       const tabGroups = deleteEmptyGroups(tabs, data.tabGroups);
       persistGroupsOnly(tabGroups);
       arm('tabSync');
@@ -427,23 +425,19 @@ const browserState = state<BrowserShape, BrowserEvents>()({
       };
       const tabGroups = [...data.tabGroups, newGroup];
       const tabs = event.tabIds
-        ? data.tabs.map(t => (event.tabIds!.includes(t.id) ? { ...t, groupId: newGroup.id } : { ...t }))
+        ? data.tabs.map((t) => (event.tabIds!.includes(t.id) ? { ...t, groupId: newGroup.id } : { ...t }))
         : data.tabs;
       persistGroupsOnly(tabGroups);
       arm('tabSync');
       return { data: { tabGroups, tabs } };
     },
     'GROUP.RENAME': (event, { data }) => {
-      const tabGroups = data.tabGroups.map(g =>
-        g.id === event.groupId ? { ...g, name: event.name } : { ...g },
-      );
+      const tabGroups = data.tabGroups.map((g) => (g.id === event.groupId ? { ...g, name: event.name } : { ...g }));
       persistGroupsOnly(tabGroups);
       return { data: { tabGroups } };
     },
     'GROUP.CHANGE_COLOR': (event, { data }) => {
-      const tabGroups = data.tabGroups.map(g =>
-        g.id === event.groupId ? { ...g, color: event.color } : { ...g },
-      );
+      const tabGroups = data.tabGroups.map((g) => (g.id === event.groupId ? { ...g, color: event.color } : { ...g }));
       persistGroupsOnly(tabGroups);
       return { data: { tabGroups } };
     },
@@ -455,26 +449,22 @@ const browserState = state<BrowserShape, BrowserEvents>()({
           }
         }
       }
-      const tabGroups = data.tabGroups.filter(g => g.id !== event.groupId);
+      const tabGroups = data.tabGroups.filter((g) => g.id !== event.groupId);
       const tabs = event.closeTabs
         ? data.tabs // tabs will be removed via IPC.TAB_REMOVED
-        : data.tabs.map(t => (t.groupId === event.groupId ? { ...t, groupId: undefined } : { ...t }));
+        : data.tabs.map((t) => (t.groupId === event.groupId ? { ...t, groupId: undefined } : { ...t }));
       persistGroupsOnly(tabGroups);
       arm('tabSync');
       return { data: { tabGroups, tabs } };
     },
     'GROUP.TOGGLE_COLLAPSE': (event, { data }) => {
-      const tabGroups = data.tabGroups.map(g =>
-        g.id === event.groupId ? { ...g, isCollapsed: !g.isCollapsed } : { ...g },
-      );
+      const tabGroups = data.tabGroups.map((g) => (g.id === event.groupId ? { ...g, isCollapsed: !g.isCollapsed } : { ...g }));
       persistGroupsOnly(tabGroups);
       return { data: { tabGroups } };
     },
     'NAV.GO': (event, { data, disarm }) => {
       // If a suggestion is selected, use its URL
-      const url = data.selectedSuggestionIndex >= 0
-        ? data.suggestions[data.selectedSuggestionIndex]?.url ?? event.url
-        : event.url;
+      const url = data.selectedSuggestionIndex >= 0 ? (data.suggestions[data.selectedSuggestionIndex]?.url ?? event.url) : event.url;
       navigateTo(data.activeTabId, url);
       disarm('autocomplete');
       return {
@@ -586,20 +576,20 @@ const browserState = state<BrowserShape, BrowserEvents>()({
     },
     // Bookmark events
     'BOOKMARK.TOGGLE': (_event, { data, arm }) => {
-      const tab = data.tabs.find(t => t.id === data.activeTabId);
+      const tab = data.tabs.find((t) => t.id === data.activeTabId);
       if (!tab?.url || tab.url === 'about:blank' || tab.url.startsWith('data:')) {
         arm('bookmarkSync');
         return;
       }
-      const exists = data.bookmarks.some(b => b.url === tab.url);
+      const exists = data.bookmarks.some((b) => b.url === tab.url);
       const bookmarks = exists
-        ? data.bookmarks.filter(b => b.url !== tab.url)
+        ? data.bookmarks.filter((b) => b.url !== tab.url)
         : [...data.bookmarks, { url: tab.url, title: tab.title, favicon: tab.favicon, displayOrder: data.bookmarks.length }];
       arm('bookmarkSync');
       return { data: { bookmarks } };
     },
     'BOOKMARK.REMOVE': (event, { data, arm }) => {
-      const bookmarks = data.bookmarks.filter(b => b.url !== event.url);
+      const bookmarks = data.bookmarks.filter((b) => b.url !== event.url);
       arm('bookmarkSync');
       return { data: { bookmarks } };
     },
@@ -615,7 +605,7 @@ const browserState = state<BrowserShape, BrowserEvents>()({
     },
     // IPC events
     'IPC.TAB_CREATED': (event, { data, arm }) => {
-      const exists = data.tabs.some(t => t.id === event.tab.id);
+      const exists = data.tabs.some((t) => t.id === event.tab.id);
       let tabs: readonly Read<BrowserTab>[] = data.tabs;
       let pendingGroupAssignments = data.pendingGroupAssignments as Record<string, string[]>;
       let pendingChanged = false;
@@ -650,7 +640,7 @@ const browserState = state<BrowserShape, BrowserEvents>()({
       };
     },
     'IPC.TAB_REMOVED': (event, { data, tell, disarm }) => {
-      const tabs = data.tabs.filter(t => t.id !== event.tabId);
+      const tabs = data.tabs.filter((t) => t.id !== event.tabId);
       const tabGroups = deleteEmptyGroups(tabs, data.tabGroups);
       persistGroupsOnly(tabGroups);
       disarm('tabSync');
@@ -659,12 +649,8 @@ const browserState = state<BrowserShape, BrowserEvents>()({
         data: {
           tabs,
           tabGroups,
-          activeTabId: data.activeTabId === event.tabId
-            ? (tabs.at(-1)?.id ?? null)
-            : data.activeTabId,
-          ...(data.activeTabId === event.tabId
-            ? { addressBarValue: tabs.at(-1)?.url ?? '' }
-            : {}),
+          activeTabId: data.activeTabId === event.tabId ? (tabs.at(-1)?.id ?? null) : data.activeTabId,
+          ...(data.activeTabId === event.tabId ? { addressBarValue: tabs.at(-1)?.url ?? '' } : {}),
         },
       };
     },
@@ -674,13 +660,9 @@ const browserState = state<BrowserShape, BrowserEvents>()({
         ...restChanges,
         ...(isBrowserTabPersistedId(persistedId) ? { persistedId } : {}),
       };
-      const tabs = data.tabs.map(t =>
-        t.id === event.tabId ? { ...t, ...changes } : { ...t },
-      );
-      const syncUrl = !data.isAddressBarFocused
-        && event.tabId === data.activeTabId
-        && event.changes.url !== undefined;
-      const updatedTab = tabs.find(t => t.id === event.tabId);
+      const tabs = data.tabs.map((t) => (t.id === event.tabId ? { ...t, ...changes } : { ...t }));
+      const syncUrl = !data.isAddressBarFocused && event.tabId === data.activeTabId && event.changes.url !== undefined;
+      const updatedTab = tabs.find((t) => t.id === event.tabId);
 
       let nextHistory: HistoryEntry[] | null = null;
       if (event.changes.url && event.changes.url !== 'about:blank' && !event.changes.url.startsWith('data:')) {
@@ -715,7 +697,7 @@ const browserState = state<BrowserShape, BrowserEvents>()({
       };
     },
     'IPC.ACTIVE_TAB_CHANGED': (event, { data }) => {
-      const tab = data.tabs.find(t => t.id === event.tabId);
+      const tab = data.tabs.find((t) => t.id === event.tabId);
       return {
         data: {
           activeTabId: event.tabId,

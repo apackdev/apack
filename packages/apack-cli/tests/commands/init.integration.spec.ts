@@ -11,7 +11,12 @@ let previousEnvironment: { channel?: string; userDataDir?: string; hostRoot?: st
 
 beforeEach(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-init-test-'));
-  previousEnvironment = { channel: process.env.APACK_CLI_CHANNEL, userDataDir: process.env.APACK_USER_DATA_DIR, hostRoot: process.env.APACK_HOST_ROOT, hostExecutable: process.env.APACK_HOST_EXECUTABLE };
+  previousEnvironment = {
+    channel: process.env.APACK_CLI_CHANNEL,
+    userDataDir: process.env.APACK_USER_DATA_DIR,
+    hostRoot: process.env.APACK_HOST_ROOT,
+    hostExecutable: process.env.APACK_HOST_EXECUTABLE,
+  };
   process.env.APACK_CLI_CHANNEL = 'test';
   process.env.APACK_USER_DATA_DIR = path.join(tmpDir, 'app-data');
   process.env.APACK_HOST_ROOT = path.join(tmpDir, 'host');
@@ -20,7 +25,12 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const [key, value] of [['APACK_CLI_CHANNEL', previousEnvironment.channel], ['APACK_USER_DATA_DIR', previousEnvironment.userDataDir], ['APACK_HOST_ROOT', previousEnvironment.hostRoot], ['APACK_HOST_EXECUTABLE', previousEnvironment.hostExecutable]] as const) {
+  for (const [key, value] of [
+    ['APACK_CLI_CHANNEL', previousEnvironment.channel],
+    ['APACK_USER_DATA_DIR', previousEnvironment.userDataDir],
+    ['APACK_HOST_ROOT', previousEnvironment.hostRoot],
+    ['APACK_HOST_EXECUTABLE', previousEnvironment.hostExecutable],
+  ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }

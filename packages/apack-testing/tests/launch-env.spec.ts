@@ -23,8 +23,9 @@ describe('appLaunchEnv', () => {
   });
 
   it("doesn't pass the runner's @apackdev/source condition to the app", () => {
-    expect(appLaunchEnv({ NODE_OPTIONS: '--max-old-space-size=4096 --conditions=@apackdev/source' }, '/tmp/data').NODE_OPTIONS)
-      .toBe('--max-old-space-size=4096');
+    expect(appLaunchEnv({ NODE_OPTIONS: '--max-old-space-size=4096 --conditions=@apackdev/source' }, '/tmp/data').NODE_OPTIONS).toBe(
+      '--max-old-space-size=4096',
+    );
     expect(appLaunchEnv({ NODE_OPTIONS: '--conditions=@apackdev/source' }, '/tmp/data')).not.toHaveProperty('NODE_OPTIONS');
   });
 });

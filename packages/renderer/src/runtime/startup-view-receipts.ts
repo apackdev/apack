@@ -13,14 +13,21 @@ export function createStartupViewReceipts() {
   const views = new Map<string, StartupViewReceipt>();
   return {
     record({ request, update }: PerformanceViewDelivery): boolean {
-      const chatId = request.view === 'chat' && typeof request.args === 'object' && request.args !== null
-        ? (request.args as { threadId?: unknown }).threadId : undefined;
+      const chatId =
+        request.view === 'chat' && typeof request.args === 'object' && request.args !== null
+          ? (request.args as { threadId?: unknown }).threadId
+          : undefined;
       if (request.args !== undefined && !(typeof chatId === 'string' && chatId.length <= 128)) return true;
       const { ref, view } = request;
       const key = `${ref}\0${view}`;
-      if (ref.length > 128 || view.length > 128 || !views.has(key) && views.size >= 32) return false;
-      views.set(key, { ...(typeof chatId === 'string' && { entityId: chatId }), ok: update.ok, commit: update.commit,
-        subscription: update.diagnostics?.subscription, delivery: update.diagnostics?.delivery });
+      if (ref.length > 128 || view.length > 128 || (!views.has(key) && views.size >= 32)) return false;
+      views.set(key, {
+        ...(typeof chatId === 'string' && { entityId: chatId }),
+        ok: update.ok,
+        commit: update.commit,
+        subscription: update.diagnostics?.subscription,
+        delivery: update.diagnostics?.delivery,
+      });
       return true;
     },
     last(ref: string, view: string): StartupViewReceipt | undefined {

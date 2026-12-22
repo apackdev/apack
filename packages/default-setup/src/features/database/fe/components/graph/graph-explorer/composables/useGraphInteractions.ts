@@ -14,50 +14,48 @@ export function useGraphInteractions(
   graphInstance: ShallowRef<Graph | null>,
   selectedNode: Ref<SelectedNode | null>,
   zoomLevel: Ref<number>,
-  isDragging: Ref<boolean>
+  isDragging: Ref<boolean>,
 ) {
   function handleNodeClick(event: IElementEvent) {
     if (!graphInstance.value) return;
-    
+
     const { target } = event;
     const nodeId = target.id;
     const nodeData = graphInstance.value.getNodeData(nodeId);
-    
+
     if (nodeData) {
       // Count connections
       const edges = graphInstance.value.getEdgeData();
-      const connections = edges.filter((edge: EdgeData) => 
-        edge.source === nodeId || edge.target === nodeId
-      ).length;
-      
+      const connections = edges.filter((edge: EdgeData) => edge.source === nodeId || edge.target === nodeId).length;
+
       selectedNode.value = {
         id: nodeId,
         type: nodeData.data?.type as string | undefined,
         label: nodeData.data?.label as string | undefined,
         connections,
-        ...nodeData.data
+        ...nodeData.data,
       };
     }
   }
-  
+
   function handleCanvasClick() {
     selectedNode.value = null;
   }
-  
+
   function handleZoomChange(zoom: number) {
     zoomLevel.value = zoom;
   }
-  
+
   function handleDragStart() {
     isDragging.value = true;
     document.body.style.cursor = 'grabbing';
   }
-  
+
   function handleDragEnd() {
     isDragging.value = false;
     document.body.style.cursor = '';
   }
-  
+
   return {
     handleNodeClick,
     handleCanvasClick,
@@ -65,4 +63,4 @@ export function useGraphInteractions(
     handleDragStart,
     handleDragEnd,
   };
-} 
+}

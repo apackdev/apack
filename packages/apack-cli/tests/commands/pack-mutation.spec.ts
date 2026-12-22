@@ -22,10 +22,18 @@ it('serializes pack changes with database writes and refuses a running app', asy
       await expect(withPackMutation(context, 'install', run)).rejects.toThrow('Quit the app');
       expect(run).not.toHaveBeenCalled();
       expect(findDatabaseWriter(root)).toBeNull();
-    } finally { stop(); }
-    await expect(withPackMutation(context, 'upgrade', async () => { throw new Error('failed'); })).rejects.toThrow('failed');
+    } finally {
+      stop();
+    }
+    await expect(
+      withPackMutation(context, 'upgrade', async () => {
+        throw new Error('failed');
+      }),
+    ).rejects.toThrow('failed');
     expect(findDatabaseWriter(root)).toBeNull();
     await withPackMutation(context, 'uninstall', run);
     expect(run).toHaveBeenCalledOnce();
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

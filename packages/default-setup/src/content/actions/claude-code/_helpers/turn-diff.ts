@@ -37,7 +37,7 @@ export async function createTurnDiff(services: Services, finished: FinishedTurn)
     }).artifactId;
   } catch (error) {
     // The thread was deleted meanwhile
-    services.logger.warn('the turn\'s diff could not be kept', { message: (error as Error)?.message });
+    services.logger.warn("the turn's diff could not be kept", { message: (error as Error)?.message });
     return undefined;
   }
 }
@@ -51,7 +51,7 @@ async function readTurnText(services: Services, { turn, mutatedPaths, cwd }: Fin
 
   const { checkpoint, directory, ended, changes } = turn;
   if (!ended) return NO_TEXT;
-  const paths = changes.map(change => change.path).filter(path => !ended.notKept.includes(path));
+  const paths = changes.map((change) => change.path).filter((path) => !ended.notKept.includes(path));
   const parsed = parseUnifiedDiff(await services.cli.git.diffBetween(checkpoint, ended.checkpoint, { cwd: directory, paths }));
   return parsed.files.length > 0 ? parsed : NO_TEXT;
 }
@@ -59,7 +59,7 @@ async function readTurnText(services: Services, { turn, mutatedPaths, cwd }: Fin
 /** `[Diff][2] a.ts, b.ts`, with as many of the names as fit in 80 characters */
 function titleOf(files: { path: string }[]): string {
   const prefix = `[Diff][${files.length}] `;
-  const names = files.map(file => file.path.split('/').pop() ?? file.path);
+  const names = files.map((file) => file.path.split('/').pop() ?? file.path);
   let named = names[0] ?? '';
   for (const name of names.slice(1)) {
     // Room for the mark that says there are more

@@ -8,8 +8,7 @@
       </button>
     </div>
     <p v-if="description" class="mb-6 text-sm text-neutral-400">{{ description }}</p>
-    <ContributionBoundary v-if="form && formOwner" :pack-id="formOwner" :owner="formRef" area="settings form"
-      :current="isCurrentForm">
+    <ContributionBoundary v-if="form && formOwner" :pack-id="formOwner" :owner="formRef" area="settings form" :current="isCurrentForm">
       <component :is="form" :settings="value" @update-setting="update" />
     </ContributionBoundary>
     <div v-else class="text-sm text-neutral-400">
@@ -21,9 +20,14 @@
       <p v-else-if="saveStatus === 'saved'" class="text-green-600">Settings saved</p>
       <p v-else-if="saveStatus === 'refused'" class="text-red-400">{{ problems.join('; ') }}</p>
     </div>
-    <ConfirmationDialog v-model="confirmReset" title="Reset settings"
+    <ConfirmationDialog
+      v-model="confirmReset"
+      title="Reset settings"
       :description="`Forget your changes to ${title}? Its defaults will apply again.`"
-      confirm-text="Reset" variant="danger" @confirm="reset" />
+      confirm-text="Reset"
+      variant="danger"
+      @confirm="reset"
+    />
   </div>
 </template>
 
@@ -39,20 +43,37 @@ import ConfirmationDialog from '@apackdev/ui/design/ConfirmationDialog';
 import { useSettingsSaveStatus } from '@/views/settings/save';
 
 const props = defineProps<{
-  target: SettingsTarget; title: string; description?: string;
-  form?: Component; value: unknown;
+  target: SettingsTarget;
+  title: string;
+  description?: string;
+  form?: Component;
+  value: unknown;
 }>();
-const formOwner = computed(() => props.target.kind === 'pack' ? props.target.packId
-  : props.target.kind === 'feature' ? splitRef(props.target.featureRef)?.packId : undefined);
-const formRef = computed(() => props.target.kind === 'feature' ? props.target.featureRef
-  : props.target.kind === 'pack' ? `${props.target.packId}/${props.target.groupId}` : 'host/app');
+const formOwner = computed(() =>
+  props.target.kind === 'pack'
+    ? props.target.packId
+    : props.target.kind === 'feature'
+      ? splitRef(props.target.featureRef)?.packId
+      : undefined,
+);
+const formRef = computed(() =>
+  props.target.kind === 'feature'
+    ? props.target.featureRef
+    : props.target.kind === 'pack'
+      ? `${props.target.packId}/${props.target.groupId}`
+      : 'host/app',
+);
 const isCurrentForm = () => fePacks.settingsForm(props.target) === props.form;
 const { send } = useHostState('settings');
 const confirmReset = ref(false);
 const { saveStatus, problems, updateSettings, resetSettings } = useSettingsSaveStatus();
-const update = (event: SettingUpdate) => updateSettings({
-  target: props.target, path: event.path, value: event.value, condition: event.condition,
-});
+const update = (event: SettingUpdate) =>
+  updateSettings({
+    target: props.target,
+    path: event.path,
+    value: event.value,
+    condition: event.condition,
+  });
 const reset = () => resetSettings(props.target);
 function openJson() {
   send({ type: 'TAB.SELECT', tab: 'general' });

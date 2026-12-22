@@ -5,7 +5,15 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { buildPackConfigFromManifest, compilePack } from '@apackdev/pack-build';
 import { createDocumentsApplier } from '@apackdev/sdk/content';
-import { applyRecord, importCompiledContent, type ApplyRecord, type AppliedItem, type ImportMode, type ApplyResult, type ContentSelection } from '@apackdev/sdk/utils';
+import {
+  applyRecord,
+  importCompiledContent,
+  type ApplyRecord,
+  type AppliedItem,
+  type ImportMode,
+  type ApplyResult,
+  type ContentSelection,
+} from '@apackdev/sdk/utils';
 import { type EARS } from '@apackdev/sdk';
 import { findRelations, untypedQuery as query } from '@apackdev/sdk/ears';
 import { entityIds } from '@apackdev/sdk/testing';
@@ -47,9 +55,10 @@ const documentsApplier = createDocumentsApplier();
 function importParityContent(options: Parameters<typeof importCompiledContent>[0]): Record<string, ApplyResult> {
   const result = importCompiledContent(options);
   const include = options.include?.documents;
-  result.documents = include instanceof Set && include.size === 0
-    ? { created: 0, updated: 0, skipped: 0 }
-    : documentsApplier.apply({ compiledDir: options.compiledDir, include, mode: options.mode, applied: options.applied, log: () => {} });
+  result.documents =
+    include instanceof Set && include.size === 0
+      ? { created: 0, updated: 0, skipped: 0 }
+      : documentsApplier.apply({ compiledDir: options.compiledDir, include, mode: options.mode, applied: options.applied, log: () => {} });
   return result;
 }
 const SNAPSHOT_TYPES = ['Action', 'Prompt', 'Document', 'Collection', 'Note'];
@@ -80,7 +89,13 @@ export async function compileContent(sources: SourceSet): Promise<string> {
     // A key the pack doesn't declare is one of the SDK's, which takes a path alone
     entries[key] = withPath(entry ?? path.relative(PACK_DIR, fixtureDir), path.relative(PACK_DIR, fixtureDir));
   }
-  const pack = { ...manifest, steps: undefined, artifacts: undefined, blocks: undefined, content: { ...manifest.content, artifacts: undefined, sources: entries } };
+  const pack = {
+    ...manifest,
+    steps: undefined,
+    artifacts: undefined,
+    blocks: undefined,
+    content: { ...manifest.content, artifacts: undefined, sources: entries },
+  };
   const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'content-parity-'));
   const packConfig = await buildPackConfigFromManifest(pack, PACK_DIR);
   await compilePack({ packDir: PACK_DIR, outputDir, packConfig });
@@ -97,7 +112,10 @@ export function resetDatabase(): void {
  * its policy, and it detects no edit and removes nothing, so it is what the parity goldens are recorded
  * through — a scenario that content one fixture version over another is about the modes, not about a merge.
  */
-export function apply(compiledDir: string, options: { mode?: ImportMode; include?: Record<string, ContentSelection> } = {}): Record<string, ApplyResult> {
+export function apply(
+  compiledDir: string,
+  options: { mode?: ImportMode; include?: Record<string, ContentSelection> } = {},
+): Record<string, ApplyResult> {
   const result = importParityContent({ compiledDir, mode: options.mode, include: options.include });
   return Object.fromEntries(PARITY_KEYS.map((key) => [key, result[key]]));
 }
@@ -131,8 +149,11 @@ const DROPPED_FIELDS = new Set(['id', 'createdAt', 'updatedAt', 'contentKey']);
 export function snapshot(): Snapshot {
   const ids = entityIds() as string[];
   const rows = new Map<string, Record<string, unknown>>();
-  const relations: Array<{ source: string; kind: string; target: string }> = findRelations()
-    .map(({ source, kind, target }) => ({ source, kind, target }));
+  const relations: Array<{ source: string; kind: string; target: string }> = findRelations().map(({ source, kind, target }) => ({
+    source,
+    kind,
+    target,
+  }));
   for (const id of ids) {
     if (!SNAPSHOT_TYPES.includes(typeOf(id))) continue;
     const row = (query.withTrashed.ids(id as EARS.EntityId).pickAll() as Array<Record<string, unknown>>)[0];
@@ -141,9 +162,9 @@ export function snapshot(): Snapshot {
 
   // Stable aliases: type plus identity (a note's is its parent chain)
   // Nesting relations only: a note's REFERENCES link to another note doesn't make it that note's parent
-  const parentOf = new Map(relations
-    .filter((r) => r.kind !== 'references' && rows.has(r.target) && rows.has(r.source))
-    .map((r) => [r.target, r.source]));
+  const parentOf = new Map(
+    relations.filter((r) => r.kind !== 'references' && rows.has(r.target) && rows.has(r.source)).map((r) => [r.target, r.source]),
+  );
   const identity = (id: string): string => {
     const row = rows.get(id)!;
     const own = String(row.name ?? row.title ?? row.label);

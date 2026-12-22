@@ -6,7 +6,13 @@
  * `approval-requests.ts`), and how the turn ends is here, once, whichever of them ends it.
  */
 
-import type { CodexApprovalRequest, CodexItem, CodexNotification, CodexTokenUsage, ConsumerHandlers } from '#features/code/be/services/codex/types.ts';
+import type {
+  CodexApprovalRequest,
+  CodexItem,
+  CodexNotification,
+  CodexTokenUsage,
+  ConsumerHandlers,
+} from '#features/code/be/services/codex/types.ts';
 import type { MessageWriters, TurnContext } from './turn-types.ts';
 import { changesOfTurn } from '../../_helpers/turn-changes.ts';
 import { createTurnMessage } from './turn-message.ts';
@@ -166,7 +172,11 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
     // Compaction: create marker with summary text (hides all prior messages)
     if (ctx.isCompaction && said && !hadErrors() && !stopped()) services.chat.createMarkerMessage({ threadId, text: said });
 
-    try { services.codex.unregisterConsumer(codexThreadId); } catch { /* ok */ }
+    try {
+      services.codex.unregisterConsumer(codexThreadId);
+    } catch {
+      /* ok */
+    }
 
     if (plan === undefined) {
       void complete();
@@ -187,15 +197,24 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
     const outcome = { hadErrors: hadErrors(), ...(stopped() && { stopped: true }) };
     void giveThreadBack(services, claim);
 
-    services.emitter.tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT',
-      eventType: 'cdx.stream.completed',
-      payload: {
-        threadId, text: ctx.text, usage, tokensBefore, ...outcome,
-        mutatedPaths: tools.mutatedPaths, toolCallCount: tools.callCount,
-        recentTools: tools.recentTools,
-        turn,
+    services.emitter.tell(
+      { role: 'brain' },
+      {
+        type: 'TRIGGER_BRAIN_EVENT',
+        eventType: 'cdx.stream.completed',
+        payload: {
+          threadId,
+          text: ctx.text,
+          usage,
+          tokensBefore,
+          ...outcome,
+          mutatedPaths: tools.mutatedPaths,
+          toolCallCount: tools.callCount,
+          recentTools: tools.recentTools,
+          turn,
+        },
       },
-    });
+    );
   }
 
   // **`onUnregistered` is the release, and it is why `finish` is idempotent.** `killTurn` interrupts the

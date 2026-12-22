@@ -4,11 +4,13 @@ import { muxTransport } from '@apackdev/host/transport/mux';
 import type { _ApiStatusEvent, _BackendPortTransport } from '@apackdev/sdk/fe';
 import { createWindowTransport } from '../../src/transport/index.ts';
 
-function createFakeBridge(initialStatus: {
-  running: boolean;
-  error?: { message: string; stack?: string };
-  restartAttempts: number;
-} = { running: false, restartAttempts: 0 }) {
+function createFakeBridge(
+  initialStatus: {
+    running: boolean;
+    error?: { message: string; stack?: string };
+    restartAttempts: number;
+  } = { running: false, restartAttempts: 0 },
+) {
   let connectCb: ((raw: _BackendPortTransport, info: { generation: number }) => void) | undefined;
   let statusCb: ((event: _ApiStatusEvent) => void) | undefined;
   const bridge = {
@@ -57,10 +59,15 @@ describe('createWindowTransport lifecycle, cancellation, and permanent failure',
       onEnd: (err) => subEnds.push(err),
     });
     const followErrors: Error[] = [];
-    transport.linkFollow('pack/f', 'v', {}, {
-      onUpdate: () => {},
-      onError: (err) => followErrors.push(err),
-    });
+    transport.linkFollow(
+      'pack/f',
+      'v',
+      {},
+      {
+        onUpdate: () => {},
+        onError: (err) => followErrors.push(err),
+      },
+    );
 
     emitStatus({ type: 'api:fatal', source: 'backend', message: 'db corrupt' });
 
@@ -93,10 +100,15 @@ describe('createWindowTransport lifecycle, cancellation, and permanent failure',
       onData: vi.fn(),
       onEnd: vi.fn(),
     });
-    const follow = transport.linkFollow('pack/f', 'v', {}, {
-      onUpdate: vi.fn(),
-      onError: vi.fn(),
-    });
+    const follow = transport.linkFollow(
+      'pack/f',
+      'v',
+      {},
+      {
+        onUpdate: vi.fn(),
+        onError: vi.fn(),
+      },
+    );
 
     // Unsubscribe / stop BEFORE the initial port arrives
     sub.unsubscribe();

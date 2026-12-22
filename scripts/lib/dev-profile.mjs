@@ -16,7 +16,7 @@ export function checkoutProfile(root) {
 export function withCheckoutProfile(root, args, env = process.env) {
   const delimiter = args.indexOf('--');
   const options = delimiter < 0 ? args : args.slice(0, delimiter);
-  if (env.APACK_USER_DATA_DIR || options.some(arg => /^--(?:profile|fresh|data-dir)(?:=|$)/.test(arg))) return args;
+  if (env.APACK_USER_DATA_DIR || options.some((arg) => /^--(?:profile|fresh|data-dir)(?:=|$)/.test(arg))) return args;
   const profile = ['--profile', checkoutProfile(root)];
   return delimiter < 0 ? [...args, ...profile] : [...options, ...profile, ...args.slice(delimiter)];
 }

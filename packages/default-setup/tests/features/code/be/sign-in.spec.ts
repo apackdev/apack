@@ -19,7 +19,11 @@ afterEach(async () => {
   await app?.stop();
   app = undefined;
   resetTestData();
-  for (const server of servers.splice(0)) await new Promise((closed) => { server.close(closed); server.closeAllConnections(); });
+  for (const server of servers.splice(0))
+    await new Promise((closed) => {
+      server.close(closed);
+      server.closeAllConnections();
+    });
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -32,7 +36,9 @@ async function codeOverARemoteWantingASignIn() {
     response.writeHead(401, { 'WWW-Authenticate': 'Basic realm="spec"' }).end();
   });
   servers.push(server);
-  await new Promise<void>((listening) => { server.listen(0, '127.0.0.1', listening); });
+  await new Promise<void>((listening) => {
+    server.listen(0, '127.0.0.1', listening);
+  });
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-sign-in-')));
   dirs.push(directory);
   await git(directory, 'init', '--quiet', '--initial-branch=main');
@@ -122,9 +128,17 @@ it('tells the window that pushed how far along the push is', async () => {
   await app.settle();
 
   const progress: unknown[] = [];
-  const call = app.ask('code', { type: 'commit.PUBLISH_BRANCH' }, { client: 'c-main', heard: update => { progress.push(update) } });
+  const call = app.ask(
+    'code',
+    { type: 'commit.PUBLISH_BRANCH' },
+    {
+      client: 'c-main',
+      heard: (update) => {
+        progress.push(update);
+      },
+    },
+  );
 
   await answered(call);
   expect(progress.at(-1)).toEqual({ during: 'push', stage: 'Writing objects', percent: 100 });
 });
-

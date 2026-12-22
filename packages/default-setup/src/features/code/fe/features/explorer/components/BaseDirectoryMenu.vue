@@ -1,13 +1,15 @@
 <template>
   <div class="py-1 px-1 mr-2">
     <div class="flex items-center text-xs min-w-0">
-      <DropdownMenuRoot
-        :open="menuOpen"
-        @update:open="menuOpen = $event"
-      >
+      <DropdownMenuRoot :open="menuOpen" @update:open="menuOpen = $event">
         <DropdownMenuTrigger as-child>
           <button
-            @click.capture="(e: MouseEvent) => { e.stopImmediatePropagation(); menuOpen = true }"
+            @click.capture="
+              (e: MouseEvent) => {
+                e.stopImmediatePropagation();
+                menuOpen = true;
+              }
+            "
             @contextmenu.prevent="menuOpen = true"
             class="flex items-center gap-1 mx-1 px-1 py-1 transition-all rounded hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 font-medium min-w-0"
             :title="baseDirectory"
@@ -38,10 +40,7 @@
                   <template v-for="({ project }, idx) in allProjects" :key="project.name">
                     <DropdownMenuSeparator v-if="Number(idx) > 0" class="h-px my-1 bg-neutral-700" />
                     <DropdownMenuLabel class="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-neutral-400">
-                      <div
-                        class="w-2 h-2 rounded-full flex-shrink-0"
-                        :style="{ backgroundColor: project.color }"
-                      />
+                      <div class="w-2 h-2 rounded-full flex-shrink-0" :style="{ backgroundColor: project.color }" />
                       {{ project.name }}
                     </DropdownMenuLabel>
                     <DropdownMenuItem
@@ -114,7 +113,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref } from 'vue';
 import {
   DropdownMenuRoot,
   DropdownMenuTrigger,
@@ -128,37 +127,37 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuItemIndicator,
   DropdownMenuSeparator,
-} from 'reka-ui'
-import { FolderOpen, Layers, ChevronDown, ChevronRight, Terminal, Copy, RefreshCw } from 'lucide-vue-next'
-import ProjectMenuItems from './ProjectMenuItems.vue'
-import { useProjectActions } from '../composables/useProjectActions.ts'
-import { useTrackedMenuOpen } from '@apackdev/sdk/fe'
+} from 'reka-ui';
+import { FolderOpen, Layers, ChevronDown, ChevronRight, Terminal, Copy, RefreshCw } from 'lucide-vue-next';
+import ProjectMenuItems from './ProjectMenuItems.vue';
+import { useProjectActions } from '../composables/useProjectActions.ts';
+import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
 
 const props = defineProps<{
-  baseDirectory: string
-}>()
+  baseDirectory: string;
+}>();
 
 defineEmits<{
-  'open-directory': []
-  'open-terminal': []
-  'open-project-directory': [path: string]
-  'refresh': []
-}>()
+  'open-directory': [];
+  'open-terminal': [];
+  'open-project-directory': [path: string];
+  'refresh': [];
+}>();
 
-const copyPath = () => navigator.clipboard.writeText(props.baseDirectory)
-const openInFinder = () => window.electronAPI?.shell.showItemInFolder(props.baseDirectory)
-const menuOpen = ref(false)
-useTrackedMenuOpen(menuOpen)
+const copyPath = () => navigator.clipboard.writeText(props.baseDirectory);
+const openInFinder = () => window.electronAPI?.shell.showItemInFolder(props.baseDirectory);
+const menuOpen = ref(false);
+useTrackedMenuOpen(menuOpen);
 
-const { allProjects } = useProjectActions()
+const { allProjects } = useProjectActions();
 
 const directoryName = computed(() => {
-  return props.baseDirectory.split('/').pop() || ''
-})
+  return props.baseDirectory.split('/').pop() || '';
+});
 
 const getShortenedPath = (path: string) => {
-  if (!path) return path
-  const parts = path.split('/').filter(Boolean)
-  return parts.slice(-2).join('/') || path
-}
+  if (!path) return path;
+  const parts = path.split('/').filter(Boolean);
+  return parts.slice(-2).join('/') || path;
+};
 </script>

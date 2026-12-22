@@ -15,9 +15,14 @@ startTestRuntime();
 testPacks.steps.set(listenerTrigger.type, listenerTrigger);
 testPacks.steps.set(actionStep.type, actionStep);
 const declaration = nativePackDeclarationFixture({ id: 'repository-fixture', steps: [listenerTrigger, actionStep] });
-for (const [type, step] of Object.entries(declaration.steps ?? {})) testPacks.stepDeclarations.set(type, {
-  type, packId: declaration.id, origin: 'native', enabled: true, declaration: step,
-});
+for (const [type, step] of Object.entries(declaration.steps ?? {}))
+  testPacks.stepDeclarations.set(type, {
+    type,
+    packId: declaration.id,
+    origin: 'native',
+    enabled: true,
+    declaration: step,
+  });
 const contentPath = (dir: string, name: string) => path.join(dir, `${name}.content.json`);
 
 let tmp: string | undefined;
@@ -39,18 +44,24 @@ describe('flow applier', () => {
     const file = contentPath(tmp, 'flows');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(path.join(tmp, 'content.json'), JSON.stringify({ version: 1, packId: 'demo', entries: [] }));
-    fs.writeFileSync(file, JSON.stringify({
-      [name]: {
-        contentHash: `${name}-${version}`,
-        tracks: [{ event: 'flow.entry', label: 'Flow Entry', exits: [[{ type: actionStep.type, action: 'Noop' }]] }],
-      },
-    }));
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        [name]: {
+          contentHash: `${name}-${version}`,
+          tracks: [{ event: 'flow.entry', label: 'Flow Entry', exits: [[{ type: actionStep.type, action: 'Noop' }]] }],
+        },
+      }),
+    );
     return tmp;
   }
 
   /** The Flow entities with this label, through the installed engine's finder as the writer reads them */
   const flows = (label: string) =>
-    (boundEars().query('Flow' as never).where('label', label).pickAll() as Array<{ id: string; label: string }>);
+    boundEars()
+      .query('Flow' as never)
+      .where('label', label)
+      .pickAll() as Array<{ id: string; label: string }>;
 
   /**
    * One apply, with the record `applyPacks` builds; with none it is an import.
@@ -60,7 +71,12 @@ describe('flow applier', () => {
    * is recorded — the write is the same either way, which the `theirs` case below is the other half of.
    */
   const apply = (dir: string, record?: ApplyRecord) =>
-    createFlowApplier({ onUserEdit: 'offer' }).apply({ compiledDir: dir, mode: 'replace-on-collision', ...(record && { applied: record }), log: () => {} });
+    createFlowApplier({ onUserEdit: 'offer' }).apply({
+      compiledDir: dir,
+      mode: 'replace-on-collision',
+      ...(record && { applied: record }),
+      log: () => {},
+    });
 
   /** The record the next apply reads, as `appliedContent.record` merges it (see `applier.spec.ts`'s `after`) */
   const after = (previous: ApplyRecord): ApplyRecord => {
@@ -115,15 +131,16 @@ describe('flow applier', () => {
     const flowId = flows('Demo Flow')[0].id as never;
     const nodeId = findRelations({ source: flowId, kind: 'contains' as never })[0].target;
 
-    const added = boundEars().create('Node' as never, { label: 'mine' }).id();
+    const added = boundEars()
+      .create('Node' as never, { label: 'mine' })
+      .id();
     untypedWrite(flowId).link('contains' as never, added as never);
     // Both, and that is right: a node arrives with the `contains` edge that holds it, so the wiring moved too
     expect(driftedGraphParts(item, flowId), 'a node the user added').toEqual(['edges', `node:${added}`]);
 
     untypedWrite(flowId).unlink('contains' as never, added as never);
     untypedWrite(flowId).unlink('contains' as never, nodeId as never);
-    expect(driftedGraphParts(item, flowId), 'a node the user removed, and the wiring that named it')
-      .toEqual(['edges', `node:${nodeId}`]);
+    expect(driftedGraphParts(item, flowId), 'a node the user removed, and the wiring that named it').toEqual(['edges', `node:${nodeId}`]);
   });
 
   /**
@@ -149,8 +166,7 @@ describe('flow applier', () => {
     apply(compiledFlows('Demo Flow', 'v2'), second);
 
     const [key] = [...first.written.keys()];
-    expect(second.written.get(key)!.parts, 'a part moved for a flow whose content did not')
-      .toEqual(first.written.get(key)!.parts);
+    expect(second.written.get(key)!.parts, 'a part moved for a flow whose content did not').toEqual(first.written.get(key)!.parts);
   });
 
   /**
@@ -229,16 +245,25 @@ describe('flow applier', () => {
 
     const broken = fs.mkdtempSync(path.join(os.tmpdir(), 'flow-applier-broken-'));
     fs.writeFileSync(path.join(broken, 'content.json'), JSON.stringify({ version: 1, packId: 'demo', entries: [] }));
-    fs.writeFileSync(contentPath(broken, 'flows'), JSON.stringify({
-      'Demo Flow': { contentHash: 'Demo Flow-v2', tracks: [{ event: 'flow.entry', label: 'Flow Entry', exits: [[{ type: 'no_such_step' }]] }] },
-    }));
+    fs.writeFileSync(
+      contentPath(broken, 'flows'),
+      JSON.stringify({
+        'Demo Flow': {
+          contentHash: 'Demo Flow-v2',
+          tracks: [{ event: 'flow.entry', label: 'Flow Entry', exits: [[{ type: 'no_such_step' }]] }],
+        },
+      }),
+    );
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const second = after(first);
     const counts = apply(broken, second);
 
     expect(counts.errors).toEqual([expect.stringMatching(/^Flow "Demo Flow" is invalid: /)]);
-    expect(flows('Demo Flow').map((flow) => flow.id), 'the flow the user had').toEqual([flowId]);
+    expect(
+      flows('Demo Flow').map((flow) => flow.id),
+      'the flow the user had',
+    ).toEqual([flowId]);
     expect([...second.removed], 'a flow the content still declares was removed').toEqual([]);
     fs.rmSync(broken, { recursive: true, force: true });
   });
@@ -295,7 +320,10 @@ describe('flow applier', () => {
     const kinds = [...new Set(compiled.relation.map((relation) => relation.kind))];
 
     expect(kinds.length, 'the compiler emitted no relations, so this checks nothing').toBeGreaterThan(0);
-    expect(kinds.filter((kind) => !GRAPH_REL_KINDS.includes(kind)), 'a kind the edges part would drop').toEqual([]);
+    expect(
+      kinds.filter((kind) => !GRAPH_REL_KINDS.includes(kind)),
+      'a kind the edges part would drop',
+    ).toEqual([]);
   });
 
   it('reports an invalid flow as an apply error instead of skipping it silently', () => {
@@ -303,9 +331,12 @@ describe('flow applier', () => {
     const file = contentPath(tmp, 'flows');
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(path.join(tmp, 'content.json'), JSON.stringify({ version: 1, packId: 'demo', entries: [] }));
-    fs.writeFileSync(file, JSON.stringify({
-      'Broken Flow': { tracks: [{ event: 'flow.entry', label: 'Flow Entry', exits: [[{ type: 'no_such_step' }]] }] },
-    }));
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        'Broken Flow': { tracks: [{ event: 'flow.entry', label: 'Flow Entry', exits: [[{ type: 'no_such_step' }]] }] },
+      }),
+    );
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const applier = createFlowApplier();
@@ -314,5 +345,4 @@ describe('flow applier', () => {
     expect(counts.errors).toEqual([expect.stringMatching(/^Flow "Broken Flow" is invalid: /)]);
     expect(counts.created).toBe(0);
   });
-
 });

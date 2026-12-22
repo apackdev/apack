@@ -23,10 +23,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, unknown>,
-  services: Services,
-) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { messageId, threadId, response } = params as {
     messageId: string;
     threadId: string;
@@ -70,9 +67,7 @@ export async function action(
   // branch (like AskUserQuestion) so the flow routes to CC: Deny Turn
   // instead of the tool-specific handler. Tools like ExitPlanMode need
   // toolName preserved so deny-tool can handle them specially.
-  const toolName = (denied && pending.toolName === 'AskUserQuestion')
-    ? undefined
-    : pending.toolName;
+  const toolName = denied && pending.toolName === 'AskUserQuestion' ? undefined : pending.toolName;
 
   const clearContext = flags.clearContext === true;
 

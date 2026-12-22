@@ -64,7 +64,8 @@ export class PortBroker<P extends BrokerMessagePort = MessagePortMain> {
 
   constructor(options: PortBrokerOptions<P> = {}) {
     this.createChannel = options.createChannel ?? (() => new MessageChannelMain() as unknown as BrokerMessageChannel<P>);
-    this.isAuthorized = options.isAuthorized ?? (defaultIsAuthorized as unknown as (sender: PortWebContents<P>, senderFrame: unknown) => boolean);
+    this.isAuthorized =
+      options.isAuthorized ?? (defaultIsAuthorized as unknown as (sender: PortWebContents<P>, senderFrame: unknown) => boolean);
   }
 
   /** Handles an `ipcMain.on('api:request-port')` event from a window preload. */
@@ -168,9 +169,17 @@ export class PortBroker<P extends BrokerMessagePort = MessagePortMain> {
     } catch (error) {
       logWarn('[MAIN] Failed to transfer MessageChannelMain pair between backend and window:', error);
       if (!backendReceived) {
-        try { port1.close(); } catch { /* already closed */ }
+        try {
+          port1.close();
+        } catch {
+          /* already closed */
+        }
       }
-      try { port2.close(); } catch { /* already closed */ }
+      try {
+        port2.close();
+      } catch {
+        /* already closed */
+      }
       if (sender.isDestroyed()) this.windows.delete(sender.id);
       return false;
     }

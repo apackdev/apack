@@ -9,8 +9,16 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { BUILD_UNITS, buildScriptFor, inputFiles, NOT_A_BUILD_INPUT, repoRelative, REPO_ROOT,
-  STAMP_READERS as HOST_STAMP_READERS, type BuildUnit } from '@apackdev/host/build/packages-built';
+import {
+  BUILD_UNITS,
+  buildScriptFor,
+  inputFiles,
+  NOT_A_BUILD_INPUT,
+  repoRelative,
+  REPO_ROOT,
+  STAMP_READERS as HOST_STAMP_READERS,
+  type BuildUnit,
+} from '@apackdev/host/build/packages-built';
 import { CHAIN_STEPS, INTEGRATION_SUITES, suiteInputs, type ChainStep } from '../../../scripts/lib/chain-steps.ts';
 import { UNIT_SUITES, type UnitSuite } from '../../../scripts/lib/unit-suites.ts';
 import { reachableText, rootScripts } from '../../../scripts/lib/npm-scripts.ts';
@@ -34,10 +42,14 @@ import { population } from '@apackdev/sdk/testing';
  */
 type ProjectEntry = string | { root?: string; test?: { name?: string; isolate?: boolean; include?: string[]; exclude?: string[] } };
 
-const resolvedConfig = async (rel: string): Promise<{ test?: {
-  projects?: ProjectEntry[];
-  maxWorkers?: unknown;
-} }> => (await import(path.join(REPO_ROOT, rel))).default;
+const resolvedConfig = async (
+  rel: string,
+): Promise<{
+  test?: {
+    projects?: ProjectEntry[];
+    maxWorkers?: unknown;
+  };
+}> => (await import(path.join(REPO_ROOT, rel))).default;
 
 const projectEntriesOf = async (rel: string): Promise<ProjectEntry[]> => {
   const projects = (await resolvedConfig(rel)).test?.projects ?? [];
@@ -55,7 +67,8 @@ const projectsOf = async (rel: string): Promise<string[]> => {
   return dirs;
 };
 
-const ROOT_SCRIPTS = (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf-8')) as { scripts: Record<string, string> }).scripts;
+const ROOT_SCRIPTS = (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf-8')) as { scripts: Record<string, string> })
+  .scripts;
 
 /**
  * What a step's runner comprises: the `scripts/` files its npm script names, and everything those reach
@@ -78,7 +91,9 @@ function runnerFiles(stepName: string): string[] {
 
 /** The same files as one string, for a question about what a runner *says* rather than what it calls */
 const runnerText = (stepName: string): string =>
-  runnerFiles(stepName).map((file) => fs.readFileSync(file, 'utf-8')).join('\n');
+  runnerFiles(stepName)
+    .map((file) => fs.readFileSync(file, 'utf-8'))
+    .join('\n');
 
 // `build:runtime`'s leg table is an enumeration of workspaces, which is the shape that goes stale silently: a
 // workspace that gains a `build` script simply would not be built by the chain, and nothing would say so.
@@ -149,8 +164,11 @@ describe('a pool step and its projects cache on the same inputs', () => {
 
   it.each(['host', 'pack'] as const)('%s reads everything its projects read', (kind) => {
     const declared = new Set(poolStep(kind).inputs);
-    const missing = projects(kind)
-      .flatMap((suite) => suiteInputs(suite, 'fast').filter((input) => !declared.has(input)).map((input) => `${suite.workspace} reads ${input}`));
+    const missing = projects(kind).flatMap((suite) =>
+      suiteInputs(suite, 'fast')
+        .filter((input) => !declared.has(input))
+        .map((input) => `${suite.workspace} reads ${input}`),
+    );
     expect([...new Set(missing)]).toEqual([]);
   });
 
@@ -159,8 +177,11 @@ describe('a pool step and its projects cache on the same inputs', () => {
     // keeps this question — does the step declare anything its projects cannot see — about the inputs alone
     const fingerprinted = new Set(projects(kind).flatMap((suite) => poolUnitFor(suite, kind, 'chain').inputs.map(repoRelative)));
     const unseen = poolStep(kind).inputs.filter((input) => !fingerprinted.has(input));
-    expect(unseen, 'the step would go stale for these and every project would still read fresh, so it would run '
-      + 'and test nothing: put them in suiteInputs, where both cache layers read them').toEqual([]);
+    expect(
+      unseen,
+      'the step would go stale for these and every project would still read fresh, so it would run '
+        + 'and test nothing: put them in suiteInputs, where both cache layers read them',
+    ).toEqual([]);
   });
 });
 
@@ -171,8 +192,7 @@ describe('a pool step and its projects cache on the same inputs', () => {
 // derived, and it moved from the script's `-w` flags to the pool's projects when the three runs became one.
 describe('the integration step runs every suite that has an expensive half', () => {
   it('names them all in the pooled config', async () => {
-    const named = (await projectsOf('vitest.integration.config.ts'))
-      .map((project) => /packages\/([\w-]+)\//.exec(project)?.[1] ?? project);
+    const named = (await projectsOf('vitest.integration.config.ts')).map((project) => /packages\/([\w-]+)\//.exec(project)?.[1] ?? project);
     expect(named.sort()).toEqual(INTEGRATION_SUITES.map((suite) => suite.dir).sort());
   });
 
@@ -188,15 +208,18 @@ describe('the integration step runs every suite that has an expensive half', () 
   it('is what the step runs, through its pool', () => {
     const [run, ...rest] = POOLS.integration.run(INTEGRATION_SUITES);
     expect(rest, 'the expensive halves are one pooled run, not one per suite').toEqual([]);
-    expect(run?.args ?? [], 'the pooled run must name the config whose projects were just checked')
-      .toEqual(expect.arrayContaining(['--config', 'vitest.integration.config.ts']));
-    expect((run?.args ?? []).filter((arg) => arg === '--project'), 'one --project per stale suite')
-      .toHaveLength(INTEGRATION_SUITES.length);
+    expect(run?.args ?? [], 'the pooled run must name the config whose projects were just checked').toEqual(
+      expect.arrayContaining(['--config', 'vitest.integration.config.ts']),
+    );
+    expect(
+      (run?.args ?? []).filter((arg) => arg === '--project'),
+      'one --project per stale suite',
+    ).toHaveLength(INTEGRATION_SUITES.length);
 
-    expect(ROOT_SCRIPTS['test:integration'], 'and the step has to be that pool rather than its own vitest')
-      .toContain('test-unit-pool.ts integration');
-    expect(runnerText('test:integration'), 'with the guard each package pretest used to provide')
-      .toContain('packages:ensure');
+    expect(ROOT_SCRIPTS['test:integration'], 'and the step has to be that pool rather than its own vitest').toContain(
+      'test-unit-pool.ts integration',
+    );
+    expect(runnerText('test:integration'), 'with the guard each package pretest used to provide').toContain('packages:ensure');
   });
 });
 
@@ -262,10 +285,12 @@ describe('the root pool lists exactly the host suites', () => {
       const dir = repoRelative(entry.root!).replace(/^packages\//, '');
       const suite = UNIT_SUITES.find((candidate) => candidate.dir === dir);
       expect(suite, `inline project root ${entry.root} maps to no host suite`).toBeDefined();
-      expect(entry.test?.name, `inline project under ${dir} must declare a workspace-prefixed name`)
-        .toMatch(new RegExp(`^${suite!.workspace.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:`));
-      const literalFiles = [...(entry.test?.include ?? []), ...(entry.test?.exclude ?? [])]
-        .filter((pattern) => !/[*?{}()[\]!]/.test(pattern));
+      expect(entry.test?.name, `inline project under ${dir} must declare a workspace-prefixed name`).toMatch(
+        new RegExp(`^${suite!.workspace.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:`),
+      );
+      const literalFiles = [...(entry.test?.include ?? []), ...(entry.test?.exclude ?? [])].filter(
+        (pattern) => !/[*?{}()[\]!]/.test(pattern),
+      );
       const missing = literalFiles.filter((file) => !fs.existsSync(path.join(entry.root!, file)));
       expect(missing, `${entry.test?.name} names spec files that no longer exist on disk`).toEqual([]);
     }
@@ -310,9 +335,11 @@ describe('every pool runs at the width core-budget.ts says it does', () => {
 
   it('gives every pool an entry, so none is admitted on a weight nobody chose', () => {
     for (const pool of Object.keys(POOLS) as Pool[]) {
-      expect(CHAIN_STEPS.map((step) => step.name), `${pool}'s step name`).toContain(STEP_OF[pool]);
-      expect(POOL_WIDTH[STEP_OF[pool]], `${pool} has no POOL_WIDTH entry, so the chain would weigh it at one core`)
-        .toBeDefined();
+      expect(
+        CHAIN_STEPS.map((step) => step.name),
+        `${pool}'s step name`,
+      ).toContain(STEP_OF[pool]);
+      expect(POOL_WIDTH[STEP_OF[pool]], `${pool} has no POOL_WIDTH entry, so the chain would weigh it at one core`).toBeDefined();
     }
   });
 
@@ -335,8 +362,10 @@ describe('every pool runs at the width core-budget.ts says it does', () => {
 
   it('carries no per-project copy, which would be read by nobody', async () => {
     for (const project of await projectsOf('vitest.integration.config.ts')) {
-      expect((await resolvedConfig(project)).test?.maxWorkers, `${project} declares maxWorkers, which is `
-        + 'process-wide and set at the root: this one is inert and reads as protection').toBeUndefined();
+      expect(
+        (await resolvedConfig(project)).test?.maxWorkers,
+        `${project} declares maxWorkers, which is ` + 'process-wide and set at the root: this one is inert and reads as protection',
+      ).toBeUndefined();
     }
   });
 });
@@ -368,11 +397,13 @@ describe('a step whose runner reads stamps declares forceArgs', () => {
    * Steps that read stamps and take no `forceArgs` on purpose. An entry that stops applying is reported.
    */
   const KEEPS_ITS_CACHE_UNDER_ALL: Record<string, string> = {
-    'packages:ensure': 'forcing it would turn the 18 nested ensurePackagesBuilt() calls a chain makes into 18 builds behind one lock; the packages keep their own content-addressed stamps, which package-freshness.spec.ts covers, and "regardless of its stamp" means the chain\'s stamps',
+    'packages:ensure':
+      'forcing it would turn the 18 nested ensurePackagesBuilt() calls a chain makes into 18 builds behind one lock; the packages keep their own content-addressed stamps, which package-freshness.spec.ts covers, and "regardless of its stamp" means the chain\'s stamps',
   };
 
-  const readsStamps = CHAIN_STEPS.filter((step) => runnerFiles(step.name)
-    .some((file) => importedCallsIn(file, { names: STAMP_READERS }).length > 0));
+  const readsStamps = CHAIN_STEPS.filter((step) =>
+    runnerFiles(step.name).some((file) => importedCallsIn(file, { names: STAMP_READERS }).length > 0),
+  );
 
   it('there are some, so this check is not vacuous', () => {
     expect(readsStamps.map((step) => step.name)).not.toEqual([]);
@@ -384,7 +415,10 @@ describe('a step whose runner reads stamps declares forceArgs', () => {
       expect(step.forceArgs, `${name} is listed as keeping its cache under --all, so it must declare none`).toBeUndefined();
       return;
     }
-    expect(step.forceArgs, `${name}'s runner consults its own stamps, so --all would run it and it would skip its work: give it forceArgs, or list it with why not`).toBeDefined();
+    expect(
+      step.forceArgs,
+      `${name}'s runner consults its own stamps, so --all would run it and it would skip its work: give it forceArgs, or list it with why not`,
+    ).toBeDefined();
   });
 
   it('lists no exception that has stopped reading stamps', () => {
@@ -404,7 +438,9 @@ describe('a step whose runner reads stamps declares forceArgs', () => {
   describe('what counts as reading a stamp', () => {
     const reader = [...STAMP_READERS][0]!;
     let dir = '';
-    beforeAll(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stamp-readers-')); });
+    beforeAll(() => {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stamp-readers-'));
+    });
     afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
     const wrote = (name: string, body: string): string => {
       const file = path.join(dir, name);
@@ -424,8 +460,10 @@ describe('a step whose runner reads stamps declares forceArgs', () => {
 
     it('does not count an import that never calls it, which is what an exception used to record', () => {
       const file = wrote('imports.ts', `import { ${reader} } from './x.ts';\nexport const held = ${reader};\n`);
-      expect(importedCallsIn(file, { names: STAMP_READERS }),
-        'an import is not a use, and three steps needed exceptions saying so').toEqual([]);
+      expect(
+        importedCallsIn(file, { names: STAMP_READERS }),
+        'an import is not a use, and three steps needed exceptions saying so',
+      ).toEqual([]);
     });
 
     it('does not count a bare mention, which is all the text check ever saw', () => {
@@ -475,23 +513,31 @@ describe('a step whose runner reads stamps declares forceArgs', () => {
  */
 describe('a recorded file has both halves', () => {
   const scriptsByManifest = (): { where: string; scripts: Record<string, string> }[] =>
-    [{ where: 'root', file: path.join(REPO_ROOT, 'package.json') },
-      ...PACKAGE_DIRS.map((dir) => ({ where: dir, file: path.join(REPO_ROOT, 'packages', dir, 'package.json') }))]
-      .map(({ where, file }) => ({ where, scripts: (JSON.parse(fs.readFileSync(file, 'utf-8')) as
-        { scripts?: Record<string, string> }).scripts ?? {} }));
+    [
+      { where: 'root', file: path.join(REPO_ROOT, 'package.json') },
+      ...PACKAGE_DIRS.map((dir) => ({ where: dir, file: path.join(REPO_ROOT, 'packages', dir, 'package.json') })),
+    ].map(({ where, file }) => ({
+      where,
+      scripts: (JSON.parse(fs.readFileSync(file, 'utf-8')) as { scripts?: Record<string, string> }).scripts ?? {},
+    }));
 
   it('gives every `:update` the `:check` that notices it has gone stale', () => {
     const manifests = population('the manifests to read', scriptsByManifest(), { atLeast: 10 });
-    const updates = manifests.flatMap(({ where, scripts }) => Object.keys(scripts)
-      .filter((name) => name.endsWith(':update'))
-      .map((name) => ({ where, noun: name.slice(0, -':update'.length), scripts })));
+    const updates = manifests.flatMap(({ where, scripts }) =>
+      Object.keys(scripts)
+        .filter((name) => name.endsWith(':update'))
+        .map((name) => ({ where, noun: name.slice(0, -':update'.length), scripts })),
+    );
     expect(updates.length, 'no `:update` script was found, so this would pass over nothing').toBeGreaterThan(3);
     const unchecked = updates
       .filter(({ noun, scripts }) => scripts[`${noun}:check`] === undefined)
       .map(({ where, noun }) => `${where}'s ${noun}:update`);
-    expect(unchecked, 'these rewrite a committed file and nothing named for that recorded file re-derives it. Add '
-      + 'the `:check` half — it may be a one-line wrapper for a spec that already compares it, as '
-      + 'content-parity:check is').toEqual([]);
+    expect(
+      unchecked,
+      'these rewrite a committed file and nothing named for that recorded file re-derives it. Add '
+        + 'the `:check` half — it may be a one-line wrapper for a spec that already compares it, as '
+        + 'content-parity:check is',
+    ).toEqual([]);
   });
 });
 
@@ -502,20 +548,24 @@ describe("the chain runs every recorded file's check", () => {
     // These are commands over a rule a spec already asserts, so the recorded file is checked and the script is
     // a way to ask by hand.
     'content-parity:check': 'a wrapper for `npm test -- tests/content`; those specs run in test:unit:pack',
-    'sdk-modules:check': 'a wrapper for `sdk-bridge-drift.spec.ts`, which compares the generated file against a fresh render; it runs in test:unit:host',
-    'flow-export:check': 'a wrapper for `npm test -- tests/extensions/steps/export-example.spec.ts`; that spec runs in test:unit:pack, where it compares the flow DSL example rather than recording it',
+    'sdk-modules:check':
+      'a wrapper for `sdk-bridge-drift.spec.ts`, which compares the generated file against a fresh render; it runs in test:unit:host',
+    'flow-export:check':
+      'a wrapper for `npm test -- tests/extensions/steps/export-example.spec.ts`; that spec runs in test:unit:pack, where it compares the flow DSL example rather than recording it',
   };
 
   /** Every `<name>:check` in the repo, as the label of the manifest declaring it and the script's name */
   const checkScripts = (): { where: string; name: string }[] => {
-    const manifests = [path.join(REPO_ROOT, 'package.json'),
-      ...PACKAGE_DIRS
-        .map((dir) => path.join(REPO_ROOT, 'packages', dir, 'package.json'))
-        .filter((file) => fs.existsSync(file))];
+    const manifests = [
+      path.join(REPO_ROOT, 'package.json'),
+      ...PACKAGE_DIRS.map((dir) => path.join(REPO_ROOT, 'packages', dir, 'package.json')).filter((file) => fs.existsSync(file)),
+    ];
     return manifests.flatMap((file) => {
       const pkg = JSON.parse(fs.readFileSync(file, 'utf-8')) as { name?: string; scripts?: Record<string, string> };
-      const where = file === path.join(REPO_ROOT, 'package.json') ? 'root' : pkg.name ?? file;
-      return Object.keys(pkg.scripts ?? {}).filter((name) => name.endsWith(':check')).map((name) => ({ where, name }));
+      const where = file === path.join(REPO_ROOT, 'package.json') ? 'root' : (pkg.name ?? file);
+      return Object.keys(pkg.scripts ?? {})
+        .filter((name) => name.endsWith(':check'))
+        .map((name) => ({ where, name }));
     });
   };
 
@@ -542,8 +592,11 @@ describe("the chain runs every recorded file's check", () => {
       .filter(({ where, name }) => !invoked.has(name) && !invoked.has(`${where}:${name}`))
       .filter(({ name }) => NOT_RUN_BY_THE_CHAIN[name] === undefined)
       .map(({ where, name }) => `${where}'s ${name}`);
-    expect(unrun, 'nothing in the chain runs these, so what they record can go stale with every gate green: '
-      + 'add them to a step that already reads what they read, or list them with why not').toEqual([]);
+    expect(
+      unrun,
+      'nothing in the chain runs these, so what they record can go stale with every gate green: '
+        + 'add them to a step that already reads what they read, or list them with why not',
+    ).toEqual([]);
   });
 
   it('lists no exception that has stopped applying', () => {
@@ -553,7 +606,8 @@ describe("the chain runs every recorded file's check", () => {
       const found = declared.filter((script) => script.name === name);
       if (found.length === 0) return [`${name}: no package declares it any more`];
       return found.every(({ where }) => invoked.has(name) || invoked.has(`${where}:${name}`))
-        ? [`${name}: the chain runs it now, so it needs no exception`] : [];
+        ? [`${name}: the chain runs it now, so it needs no exception`]
+        : [];
     });
     expect(stale).toEqual([]);
   });
@@ -562,8 +616,10 @@ describe("the chain runs every recorded file's check", () => {
   it('finds the checks to ask about', () => {
     const found = checkScripts();
     expect(found.length).toBeGreaterThan(5);
-    expect(found.map(({ name }) => name), 'schema:check is one of the two this check was written for')
-      .toContain('schema:check');
+    expect(
+      found.map(({ name }) => name),
+      'schema:check is one of the two this check was written for',
+    ).toContain('schema:check');
   });
 });
 
@@ -598,8 +654,7 @@ describe('a build unit declares the modules its build script imports', () => {
    * argument — it doubles the root, covers nothing, and this case then reports every module including its own
    * entry. Which is what it did.
    */
-  const unitCovers = (unit: BuildUnit): Set<string> =>
-    new Set(unit.inputs.flatMap((input) => inputFiles(input)));
+  const unitCovers = (unit: BuildUnit): Set<string> => new Set(unit.inputs.flatMap((input) => inputFiles(input)));
 
   it.each(Object.keys(BUILD_UNITS))('%s', (workspace) => {
     const covered = unitCovers(BUILD_UNITS[workspace]!);
@@ -610,9 +665,10 @@ describe('a build unit declares the modules its build script imports', () => {
       // of the two entries is even reachable from a build script, the other being the command over them.
       .filter((file) => NOT_A_BUILD_INPUT[file] === undefined)
       .filter((file) => !covered.has(file));
-    expect(missing,
-      `${workspace}'s build imports these and does not declare them, so editing one leaves its output stale while its stamp reads fresh`)
-      .toEqual([]);
+    expect(
+      missing,
+      `${workspace}'s build imports these and does not declare them, so editing one leaves its output stale while its stamp reads fresh`,
+    ).toEqual([]);
   });
 
   /**

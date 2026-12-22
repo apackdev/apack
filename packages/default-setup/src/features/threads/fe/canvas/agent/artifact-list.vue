@@ -10,12 +10,7 @@
         :compact="compact"
         @select="$emit('select-artifact', artifact.id)"
       />
-      <div
-        v-if="artifacts.length === 0"
-        class="py-8 text-sm text-center text-neutral-500"
-      >
-        No artifacts available
-      </div>
+      <div v-if="artifacts.length === 0" class="py-8 text-sm text-center text-neutral-500"> No artifacts available </div>
     </div>
   </div>
 </template>
@@ -37,8 +32,6 @@ defineEmits<{
 
 // Sort all artifacts by most recently created first.
 const sortedArtifacts = computed(() => {
-  return [...props.artifacts].sort((a, b) =>
-    (b.metadata?.createdAt ?? 0) - (a.metadata?.createdAt ?? 0)
-  );
+  return [...props.artifacts].sort((a, b) => (b.metadata?.createdAt ?? 0) - (a.metadata?.createdAt ?? 0));
 });
 </script>

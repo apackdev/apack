@@ -5,13 +5,23 @@ import ts from 'typescript';
 import { readPackCompilerConfiguration, type PackCompilerConfiguration } from './compiler-configuration.ts';
 import type { BuildInputObserver } from '@apackdev/host/build/pack-inputs';
 import { codeBlocks } from './pack-sources.ts';
-import { compilerSourcePath, createPackCompilerInputView, type PackCompilerInputView, type createCompilerFileView, type CompilerFileSystem } from '@apackdev/host/build/compiler-inputs';
+import {
+  compilerSourcePath,
+  createPackCompilerInputView,
+  type PackCompilerInputView,
+  type createCompilerFileView,
+  type CompilerFileSystem,
+} from '@apackdev/host/build/compiler-inputs';
 import { compilerGlobDirectories } from './compiler-source-globs.ts';
 
 import { readCompilerInstallationInputs } from './compiler-installation-inputs.ts';
 
 /** Resolve script/type inputs afresh, including Vue scripts, outside imports and undeclared npm packages. */
-export function readCompilerModuleInputs(root: string, observe?: BuildInputObserver, captured?: PackCompilerInputView): {
+export function readCompilerModuleInputs(
+  root: string,
+  observe?: BuildInputObserver,
+  captured?: PackCompilerInputView,
+): {
   hash: string;
   packageDirectories: string[];
   configuration: PackCompilerConfiguration | undefined;
@@ -46,12 +56,18 @@ export function readCompilerModuleInputs(root: string, observe?: BuildInputObser
   const fileSystem: CompilerFileSystem = { ...view.fileSystem, readDirectory: (...args) => view.readGlob(readDirectory, ...args) };
   const configuration = readPackCompilerConfiguration(root, { ...ts.sys, ...fileSystem });
   const declarationConfigPath = configuration ? undefined : ts.findConfigFile(root, fileSystem.fileExists);
-  const declarationConfiguration = configuration ?? (declarationConfigPath
-    ? readPackCompilerConfiguration(path.dirname(declarationConfigPath), { ...ts.sys, ...fileSystem }) : undefined);
+  const declarationConfiguration =
+    configuration
+    ?? (declarationConfigPath
+      ? readPackCompilerConfiguration(path.dirname(declarationConfigPath), { ...ts.sys, ...fileSystem })
+      : undefined);
   const options = {
-    target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext,
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
-    ...declarationConfiguration?.options, allowJs: true, noEmit: true,
+    ...declarationConfiguration?.options,
+    allowJs: true,
+    noEmit: true,
   };
   const scripts = new Map<string, string>();
   const rootNames: string[] = [];
@@ -91,7 +107,7 @@ export function readCompilerModuleInputs(root: string, observe?: BuildInputObser
   const hidden = (file: string) => excluded(file) && !traced.has(path.resolve(file));
   const host = ts.createCompilerHost(options);
   const { getSourceFile } = host;
-  host.readFile = file => {
+  host.readFile = (file) => {
     const script = scripts.get(path.resolve(file));
     if (script !== undefined) return script;
     if (hidden(file)) return undefined;
@@ -99,7 +115,7 @@ export function readCompilerModuleInputs(root: string, observe?: BuildInputObser
     if (text !== undefined) packageOf(file);
     return text;
   };
-  host.fileExists = file => {
+  host.fileExists = (file) => {
     if (scripts.has(path.resolve(file))) return true;
     if (hidden(file)) return false;
     return fileSystem.fileExists(file);
@@ -134,9 +150,26 @@ export function readCompilerModuleInputs(root: string, observe?: BuildInputObser
   const hash = createHash('sha256').update(JSON.stringify(rootFiles)).update(view.hash());
   const assertCurrent = view.assertCurrent;
   assertCurrent();
-  return { hash: hash.digest('hex'), configuration, declarationConfiguration, readBytes: view.readBytes, captureFile: view.captureFile,
-    captureLocation: view.captureLocation, readDirectoryData: view.readDirectoryData, readDataBytes: view.readDataBytes, readMetadata: view.readMetadata, openDirectoryData: view.openDirectoryData, dispose: view.dispose, resolutionDirectory: view.resolutionDirectory, ancestors: view.ancestors, fileSystem, snapshot: view.snapshot,
-    observations: view.observations, captureDataLocation: view.captureDataLocation, traceImports,
-    packageDirectories: [...packages].sort((a, b) => relative(a) < relative(b) ? -1 : relative(a) > relative(b) ? 1 : 0), assertCurrent };
-
+  return {
+    hash: hash.digest('hex'),
+    configuration,
+    declarationConfiguration,
+    readBytes: view.readBytes,
+    captureFile: view.captureFile,
+    captureLocation: view.captureLocation,
+    readDirectoryData: view.readDirectoryData,
+    readDataBytes: view.readDataBytes,
+    readMetadata: view.readMetadata,
+    openDirectoryData: view.openDirectoryData,
+    dispose: view.dispose,
+    resolutionDirectory: view.resolutionDirectory,
+    ancestors: view.ancestors,
+    fileSystem,
+    snapshot: view.snapshot,
+    observations: view.observations,
+    captureDataLocation: view.captureDataLocation,
+    traceImports,
+    packageDirectories: [...packages].sort((a, b) => (relative(a) < relative(b) ? -1 : relative(a) > relative(b) ? 1 : 0)),
+    assertCurrent,
+  };
 }

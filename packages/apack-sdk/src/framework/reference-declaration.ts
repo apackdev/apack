@@ -1,7 +1,10 @@
 import type { SurfaceDeclaration } from './surface-declaration.ts';
 
 /** SVG geometry available before a reference provider executes. */
-export type ReferenceSvgElement = readonly ['path', { readonly d: string }] | readonly ['rect', Readonly<Record<string, string>>] | readonly ['circle', Readonly<Record<string, string>>];
+export type ReferenceSvgElement =
+  | readonly ['path', { readonly d: string }]
+  | readonly ['rect', Readonly<Record<string, string>>]
+  | readonly ['circle', Readonly<Record<string, string>>];
 
 export interface ReferenceTypeDeclaration {
   category: string;
@@ -25,7 +28,8 @@ export interface ReferenceDeclarations {
 export function _referenceTargets(references: ReferenceDeclarations): [string, string][] {
   return [
     ...Object.entries(references.types).flatMap(([id, type]): [string, string][] =>
-      typeof type.icon === 'object' ? [[`types.${id}.icon`, type.icon.entry]] : []),
+      typeof type.icon === 'object' ? [[`types.${id}.icon`, type.icon.entry]] : [],
+    ),
     ...Object.entries(references.categories).flatMap(([id, category]): [string, string][] => [
       [`categories.${id}.useItems`, category.useItems],
       ...(typeof category.icon === 'object' ? [[`categories.${id}.icon`, category.icon.entry] as [string, string]] : []),

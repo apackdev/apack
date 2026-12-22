@@ -32,6 +32,10 @@ export function askAnswered<K extends string, A>(call: string, asked: K, answer:
  * The refusal of an ask, as the asked system's handler or the bus gives it, for a spec that drives the asking machine
  * directly: `actor.send(askFailed(call, 'RENAME_ITEM', { kind: 'name-taken', message: 'Taken', existing: id }))`.
  */
-export function askFailed<K extends string, F extends { kind: string; message: string }>(call: string, asked: K, failure: F): AskFailed<K, F> {
+export function askFailed<K extends string, F extends { kind: string; message: string }>(
+  call: string,
+  asked: K,
+  failure: F,
+): AskFailed<K, F> {
   return answerTo(call, { type: 'ASK_FAILED', asked, failure });
 }

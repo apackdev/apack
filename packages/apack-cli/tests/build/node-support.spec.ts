@@ -45,7 +45,8 @@ describe('which Node the pack compiler runs on', () => {
   it('tells npm the same floor it enforces', () => {
     const root = path.join(import.meta.dirname, '..', '..');
     const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as {
-      name: string; engines?: { node?: string };
+      name: string;
+      engines?: { node?: string };
     };
 
     expect(manifest.name, 'read the wrong manifest, so the comparison below means nothing').toBe('@apackdev/cli');

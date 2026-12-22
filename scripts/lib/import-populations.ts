@@ -92,7 +92,9 @@ export function packDirs(root = repoRoot): string[] {
 }
 
 const packHalves = (half: 'src' | 'tests', root = repoRoot): string[] =>
-  packDirs(root).map((pack) => `${pack}/${half}`).filter((dir) => fs.existsSync(path.join(root, dir)));
+  packDirs(root)
+    .map((pack) => `${pack}/${half}`)
+    .filter((dir) => fs.existsSync(path.join(root, dir)));
 
 export const PACK_SOURCE_DIRS = packHalves('src');
 
@@ -113,7 +115,8 @@ export const packCodeDirs = (): readonly string[] => PACK_CODE_DIRS;
  * pointing the rule at the rest found 87 unmigrated specifiers in `@app/main` and `@app/preload` — both of
  * which bundle (one `dist/index.js` each), so `./AppModule.js` named a file that never exists.
  */
-export const CHECKED_DIRS = fs.readdirSync(path.join(repoRoot, 'packages'), { withFileTypes: true })
+export const CHECKED_DIRS = fs
+  .readdirSync(path.join(repoRoot, 'packages'), { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(repoRoot, 'packages', entry.name, 'package.json')))
   .flatMap((entry) => ['src', 'tests', 'scripts'].map((part) => `packages/${entry.name}/${part}`))
   .filter((dir) => fs.existsSync(path.join(repoRoot, dir)))
@@ -126,7 +129,8 @@ export const CHECKED_DIRS = fs.readdirSync(path.join(repoRoot, 'packages'), { wi
 export const checkedDirs = (): readonly string[] => CHECKED_DIRS;
 
 export function packageSourceDirs(root = repoRoot): string[] {
-  return fs.readdirSync(path.join(root, 'packages'), { withFileTypes: true })
+  return fs
+    .readdirSync(path.join(root, 'packages'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(root, 'packages', entry.name, 'src')))
     .map((entry) => `packages/${entry.name}/src`);
 }
@@ -154,7 +158,9 @@ export function packRootOf(from: string, root: string): string {
   // `cross-feature-imports` and `own-modules` all reported nothing over the scaffold, each for a different
   // reason and none of them "it is clean".
   const inside = (pack: string) => from === pack || from.startsWith(pack + path.sep);
-  const known = packDirs(root).map((pack) => path.join(root, pack)).find(inside);
+  const known = packDirs(root)
+    .map((pack) => path.join(root, pack))
+    .find(inside);
   if (known !== undefined) return known;
   let dir = fs.statSync(from).isFile() ? path.dirname(from) : from;
   while (dir.startsWith(root) && dir !== root) {

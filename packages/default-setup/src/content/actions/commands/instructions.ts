@@ -17,10 +17,7 @@ function stripHtml(html: string): string {
   return html.replace(/<[^>]*>/g, '').trim();
 }
 
-export async function action(
-  params: { text?: string; threadId?: EntityId },
-  services: Services,
-) {
+export async function action(params: { text?: string; threadId?: EntityId }, services: Services) {
   const { text, threadId } = params;
 
   if (!text?.trim()) {

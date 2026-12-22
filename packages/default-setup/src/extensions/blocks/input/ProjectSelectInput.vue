@@ -18,9 +18,7 @@
     </div>
 
     <!-- Input Controls (when not disabled/not responded) -->
-    <div v-else-if="projects.length === 0" class="px-3 py-2 text-sm text-neutral-500 italic">
-      No projects configured
-    </div>
+    <div v-else-if="projects.length === 0" class="px-3 py-2 text-sm text-neutral-500 italic"> No projects configured </div>
     <div v-else class="space-y-1.5">
       <button
         v-for="project in projects"
@@ -35,10 +33,7 @@
             : 'bg-neutral-800/60 border-neutral-700 hover:bg-neutral-700/60 hover:border-neutral-500 cursor-pointer',
         ]"
       >
-        <div
-          class="w-2.5 h-2.5 rounded-full flex-shrink-0"
-          :style="{ backgroundColor: project.color || '#3B82F6' }"
-        />
+        <div class="w-2.5 h-2.5 rounded-full flex-shrink-0" :style="{ backgroundColor: project.color || '#3B82F6' }" />
         <div class="flex-1 min-w-0">
           <div class="text-sm font-medium text-neutral-200 truncate">{{ project.name }}</div>
           <div class="text-xs text-neutral-500 truncate">{{ project.directories?.[0] || '' }}</div>
@@ -50,47 +45,47 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Check, ChevronRight } from 'lucide-vue-next'
-import type { BlockResponse } from '#features/threads/be/types.ts'
+import { computed } from 'vue';
+import { Check, ChevronRight } from 'lucide-vue-next';
+import type { BlockResponse } from '#features/threads/be/types.ts';
 
 interface Project {
-  name: string
-  directories: string[]
-  color: string
+  name: string;
+  directories: string[];
+  color: string;
 }
 
 interface Props {
-  projects: Project[]
-  disabled?: boolean
-  response?: BlockResponse | null
-  displayText?: string
+  projects: Project[];
+  disabled?: boolean;
+  response?: BlockResponse | null;
+  displayText?: string;
 }
 
 interface Emits {
-  (e: 'submit', value: string): void
+  (e: 'submit', value: string): void;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
-})
+});
 
-const emit = defineEmits<Emits>()
+const emit = defineEmits<Emits>();
 
 const selectedDir = computed(() => {
-  const { response } = props
-  if (!response || typeof response === 'string') return response ?? ''
-  return 'path' in response && typeof response.path === 'string' ? response.path : ''
-})
+  const { response } = props;
+  if (!response || typeof response === 'string') return response ?? '';
+  return 'path' in response && typeof response.path === 'string' ? response.path : '';
+});
 
 const selectedProject = computed(() => {
-  if (!selectedDir.value) return null
-  return props.projects.find(p => p.directories?.[0] === selectedDir.value) ?? null
-})
+  if (!selectedDir.value) return null;
+  return props.projects.find((p) => p.directories?.[0] === selectedDir.value) ?? null;
+});
 
 const selectProject = (project: Project) => {
-  if (props.disabled) return
-  const dir = project.directories?.[0]
-  if (dir) emit('submit', dir)
-}
+  if (props.disabled) return;
+  const dir = project.directories?.[0];
+  if (dir) emit('submit', dir);
+};
 </script>

@@ -2,7 +2,16 @@
 // face for the SDK's frontend lookups (`bindFeHost({ packs })`). It holds the only writes to it.
 import type { DeclarationData, SurfaceDeclaration } from '@apackdev/sdk/framework';
 import type { ReferenceTypeConfig, ReferenceBindings, ReferenceBinding } from '@apackdev/sdk/fe/references';
-import type { Surface, PackFERegistration, TextEditorExtensions, TextEditorExtensionsBinding, SettingsPort, StepFrontendBinding, ArtifactFrontendBinding, BlockFrontendBinding } from '@apackdev/sdk/fe';
+import type {
+  Surface,
+  PackFERegistration,
+  TextEditorExtensions,
+  TextEditorExtensionsBinding,
+  SettingsPort,
+  StepFrontendBinding,
+  ArtifactFrontendBinding,
+  BlockFrontendBinding,
+} from '@apackdev/sdk/fe';
 import type { FePackRegistryView } from '@apackdev/sdk/runtime';
 import { createDesignationStore, createOwnedStepStore } from '../packs/extensions.ts';
 import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
@@ -10,7 +19,12 @@ import { createFrontendSettingsBinding } from './settings-binding.ts';
 import { checkFeatureIds } from '../packs/feature-ids.ts';
 import { settingsTargetPath, type SettingsTarget } from '@apackdev/sdk/types';
 import { createLogger } from '@apackdev/sdk/logger';
-import { captureFrontendAdmission, frontendIdentityProblem, type FrontendAdmission, type AcceptedFrontendAdmission } from './frontend-admission.ts';
+import {
+  captureFrontendAdmission,
+  frontendIdentityProblem,
+  type FrontendAdmission,
+  type AcceptedFrontendAdmission,
+} from './frontend-admission.ts';
 import { captureFrontendBindings } from './binding-snapshot.ts';
 import { frontendBindingProblem } from './declaration-binding.ts';
 
@@ -34,7 +48,12 @@ export interface FePackRegistry extends FePackRegistryView {
   /** Registers a pack's frontend, and returns its surfaces as registered: each at its feature's ref */
   registerPackFE(admission: FrontendAdmission, registration: PackFERegistration, settings?: FrontendSettingsBinding): Surface[];
   /** Prepare a fresh or replacement frontend without publishing it; disposal cancels only this candidate. */
-  preparePackFE(admission: FrontendAdmission, registration: PackFERegistration, settings?: FrontendSettingsBinding, replacing?: boolean): PreparedFrontend;
+  preparePackFE(
+    admission: FrontendAdmission,
+    registration: PackFERegistration,
+    settings?: FrontendSettingsBinding,
+    replacing?: boolean,
+  ): PreparedFrontend;
   /** Replace an existing owner; failure preserves its accepted resources. */
   replacePackFE(admission: FrontendAdmission, registration: PackFERegistration, settings?: FrontendSettingsBinding): Surface[];
   hasPackFE(packId: string): boolean;
@@ -45,7 +64,9 @@ export interface FePackRegistry extends FePackRegistryView {
   getRegisteredSurfaces(): Surface[];
   surfaceBindings(): ReadonlyMap<string, SurfaceFrontendBinding>;
   /** Identity of this accepted frontend instance; replacement changes it even when components are reused. */
-  frontendIdentity(packId: string): Readonly<Pick<AcceptedFrontendAdmission, 'declarationRevision' | 'registrationId' | 'buildRevision'>> | undefined;
+  frontendIdentity(
+    packId: string,
+  ): Readonly<Pick<AcceptedFrontendAdmission, 'declarationRevision' | 'registrationId' | 'buildRevision'>> | undefined;
   getAppExtension(slot: string): ReturnType<FePackRegistryView['appExtension']>;
   /** Lookup of an accepted form; installed declarations remain separate from executable availability. */
   settingsForm(target: SettingsTarget): SettingsForm | undefined;
@@ -63,8 +84,12 @@ type AddressedRegistration = PackFERegistration & {
 function addressed(registration: PackFERegistration): AddressedRegistration {
   const features = Object.entries(registration.features ?? {}).map(([id, feature]) => [id, { ...feature }] as const);
   const defaults = features.filter(([, feature]) => feature.default);
-  if (defaults.length > 1) throw new Error(`Pack "${registration.id}" declares default surfaces "${defaults[0]![0]}" and "${defaults[1]![0]}"; only one may be claimed`);
-  if (defaults[0] && !defaults[0][1].surface) throw new Error(`Pack "${registration.id}" declares a default for feature "${defaults[0][0]}" without a surface`);
+  if (defaults.length > 1)
+    throw new Error(
+      `Pack "${registration.id}" declares default surfaces "${defaults[0]![0]}" and "${defaults[1]![0]}"; only one may be claimed`,
+    );
+  if (defaults[0] && !defaults[0][1].surface)
+    throw new Error(`Pack "${registration.id}" declares a default for feature "${defaults[0][0]}" without a surface`);
   const roles = new Map<string, FeatureRef>();
   for (const [id, feature] of features) {
     if (!feature.designation) continue;
@@ -74,9 +99,16 @@ function addressed(registration: PackFERegistration): AddressedRegistration {
   return {
     ...registration,
     features: Object.fromEntries(features),
-    addressed: features.flatMap(([featureId, feature]) => feature.surface
-      ? [{ surface: Object.freeze({ ...feature.surface, id: resolveName(featureId, registration.id) }) as Surface, default: feature.default }]
-      : []),
+    addressed: features.flatMap(([featureId, feature]) =>
+      feature.surface
+        ? [
+            {
+              surface: Object.freeze({ ...feature.surface, id: resolveName(featureId, registration.id) }) as Surface,
+              default: feature.default,
+            },
+          ]
+        : [],
+    ),
     roles: Object.fromEntries(roles),
   };
 }
@@ -119,7 +151,10 @@ interface FrontendContributions {
 
 function captureReferenceType(type: ReferenceTypeConfig): ReferenceTypeConfig {
   const svgElements = structuredClone(type.svgElements);
-  for (const element of svgElements) { Object.freeze(element[1]); Object.freeze(element); }
+  for (const element of svgElements) {
+    Object.freeze(element[1]);
+    Object.freeze(element);
+  }
   return Object.freeze({ ...type, svgElements: Object.freeze(svgElements) });
 }
 
@@ -133,33 +168,72 @@ function capture(registration: PackFERegistration, identity: AcceptedFrontendAdm
   checkFeatureIds(reg.id, Object.keys(reg.features ?? {}));
   checkFeatureIds(reg.id, Object.keys(reg.settingsForms ?? {}));
   return {
-    id: reg.id, identity: Object.freeze(revisions), addressed: reg.addressed, roles: reg.roles, bindSettings: reg.bindSettings,
-    surfaceBindings: reg.addressed.map(({ surface }) => Object.freeze({ packId: reg.id, ...revisions,
-      ...(identity.entityDestinations && { opens: Object.freeze(Object.keys(identity.entityDestinations)
-        .filter(entity => identity.entityDestinations![entity] === surface.id.slice(reg.id.length + 1)).sort()) }),
-      declaration: identity.declarations.features![surface.id.slice(reg.id.length + 1)]!.surface!, binding: surface })),
+    id: reg.id,
+    identity: Object.freeze(revisions),
+    addressed: reg.addressed,
+    roles: reg.roles,
+    bindSettings: reg.bindSettings,
+    surfaceBindings: reg.addressed.map(({ surface }) =>
+      Object.freeze({
+        packId: reg.id,
+        ...revisions,
+        ...(identity.entityDestinations && {
+          opens: Object.freeze(
+            Object.keys(identity.entityDestinations)
+              .filter((entity) => identity.entityDestinations![entity] === surface.id.slice(reg.id.length + 1))
+              .sort(),
+          ),
+        }),
+        declaration: identity.declarations.features![surface.id.slice(reg.id.length + 1)]!.surface!,
+        binding: surface,
+      }),
+    ),
     forms: [
-      ...Object.entries(reg.features ?? {}).flatMap(([id, feature]) => feature.settingsForm
-        ? [[formKey({ kind: 'feature', featureRef: resolveName(id, reg.id) }), feature.settingsForm] as const] : []),
-      ...Object.entries(reg.settingsForms ?? {}).map(([id, component]) => [formKey({ kind: 'pack', packId: reg.id, groupId: id }), component] as const),
+      ...Object.entries(reg.features ?? {}).flatMap(([id, feature]) =>
+        feature.settingsForm ? [[formKey({ kind: 'feature', featureRef: resolveName(id, reg.id) }), feature.settingsForm] as const] : [],
+      ),
+      ...Object.entries(reg.settingsForms ?? {}).map(
+        ([id, component]) => [formKey({ kind: 'pack', packId: reg.id, groupId: id }), component] as const,
+      ),
     ],
     references: Object.entries(reg.features ?? {}).flatMap(([id, feature]) => {
       const references = feature.references;
       if (!references) return [];
       const owner = { featureRef: resolveName(id, reg.id), ...revisions };
-      return [{
-        types: Object.fromEntries(Object.entries(references.types).map(([name, type]) => [name,
-          Object.freeze({ ...owner, binding: captureReferenceType(type) })])),
-        categories: Object.fromEntries(Object.entries(references.categories).map(([name, category]) => [name,
-          Object.freeze({ ...owner, binding: Object.freeze({ ...category }) })])),
-      }];
+      return [
+        {
+          types: Object.fromEntries(
+            Object.entries(references.types).map(([name, type]) => [
+              name,
+              Object.freeze({ ...owner, binding: captureReferenceType(type) }),
+            ]),
+          ),
+          categories: Object.fromEntries(
+            Object.entries(references.categories).map(([name, category]) => [
+              name,
+              Object.freeze({ ...owner, binding: Object.freeze({ ...category }) }),
+            ]),
+          ),
+        },
+      ];
     }),
-    steps: (reg.steps ?? []).map(value => [value.type, Object.freeze({ packId: reg.id, ...revisions,
-      declaration: identity.declarations.extensions!.steps![value.type]!, binding: value })]),
-    artifacts: (reg.artifacts ?? []).map(value => [value.type, Object.freeze({ packId: reg.id, ...revisions,
-      declaration: identity.declarations.extensions!.artifacts![value.type]!, binding: value })]),
-    blocks: (reg.blocks ?? []).map(value => [value.type, Object.freeze({ packId: reg.id, ...revisions,
-      declaration: identity.declarations.extensions!.blocks![value.type]!, binding: value })]),
+    steps: (reg.steps ?? []).map((value) => [
+      value.type,
+      Object.freeze({ packId: reg.id, ...revisions, declaration: identity.declarations.extensions!.steps![value.type]!, binding: value }),
+    ]),
+    artifacts: (reg.artifacts ?? []).map((value) => [
+      value.type,
+      Object.freeze({
+        packId: reg.id,
+        ...revisions,
+        declaration: identity.declarations.extensions!.artifacts![value.type]!,
+        binding: value,
+      }),
+    ]),
+    blocks: (reg.blocks ?? []).map((value) => [
+      value.type,
+      Object.freeze({ packId: reg.id, ...revisions, declaration: identity.declarations.extensions!.blocks![value.type]!, binding: value }),
+    ]),
     textEditor: Object.entries(reg.textEditor ?? {}),
     appExtensions: Object.entries(reg.appExtensions ?? {}),
   };
@@ -199,7 +273,9 @@ function buildTables(packs: Iterable<FrontendContributions>) {
     surfaces.push(...pack.addressed.map(({ surface }) => surface));
     for (const binding of pack.surfaceBindings) surfaceBindings.set(binding.binding.id, binding);
     for (const [key, value] of pack.forms) forms.set(key, value);
-    for (const [key, value] of pack.steps) { steps.set(key, value, pack.id); }
+    for (const [key, value] of pack.steps) {
+      steps.set(key, value, pack.id);
+    }
     for (const [key, value] of pack.artifacts) artifacts.set(key, value);
     for (const [key, value] of pack.blocks) blocks.set(key, value);
     for (const [key, value] of pack.appExtensions) appExtensions.set(key, value);
@@ -213,7 +289,19 @@ function buildTables(packs: Iterable<FrontendContributions>) {
       textEditor.push(Object.freeze({ packId: pack.id, groupId: id, binding: contribution }));
     }
   }
-  return { surfaces, surfaceBindings, designations, steps, artifacts, blocks, appExtensions, forms, textEditor, referenceTypes, referenceCategories };
+  return {
+    surfaces,
+    surfaceBindings,
+    designations,
+    steps,
+    artifacts,
+    blocks,
+    appExtensions,
+    forms,
+    textEditor,
+    referenceTypes,
+    referenceCategories,
+  };
 }
 
 /** Published lookup data and executable resource lifetime have separate commit/retirement paths. */
@@ -228,20 +316,33 @@ export function createFePackRegistry(): FePackRegistry {
   function mutate<T>(operation: () => T): T {
     if (changing) throw new Error('A frontend registry change is already in progress');
     changing = true;
-    try { return operation(); } finally { changing = false; }
+    try {
+      return operation();
+    } finally {
+      changing = false;
+    }
   }
   function publishChange(packId: string) {
     for (const listener of listeners) {
-      try { listener(packId); }
-      catch (error) { logger.error('Frontend registry listener failed', error instanceof Error ? error : new Error(String(error))); }
+      try {
+        listener(packId);
+      } catch (error) {
+        logger.error('Frontend registry listener failed', error instanceof Error ? error : new Error(String(error)));
+      }
     }
   }
   function retire(binding: ReturnType<typeof createFrontendSettingsBinding> | undefined) {
     const errors = binding?.dispose() ?? [];
-    if (errors.length) logger.error('Frontend resource retirement failed', new AggregateError(errors, 'Frontend resource retirement failed'));
+    if (errors.length)
+      logger.error('Frontend resource retirement failed', new AggregateError(errors, 'Frontend resource retirement failed'));
   }
-  function prepareChange(id: string, next: Map<string, FrontendContributions>, projected: ReturnType<typeof buildTables>,
-    binding: ReturnType<typeof createFrontendSettingsBinding> | undefined, surfaces: Surface[]): PreparedFrontend {
+  function prepareChange(
+    id: string,
+    next: Map<string, FrontendContributions>,
+    projected: ReturnType<typeof buildTables>,
+    binding: ReturnType<typeof createFrontendSettingsBinding> | undefined,
+    surfaces: Surface[],
+  ): PreparedFrontend {
     const before = revision;
     let state: 'pending' | 'committed' | 'disposed' = 'pending';
     const discard = () => {
@@ -249,29 +350,38 @@ export function createFePackRegistry(): FePackRegistry {
       state = 'disposed';
       retire(binding);
     };
-    const dispose = () => { if (changing) discard(); else mutate(discard); };
+    const dispose = () => {
+      if (changing) discard();
+      else mutate(discard);
+    };
     return {
       surfaces,
       commit(beforePublish) {
-        try { return mutate(() => {
-          if (state !== 'pending') throw new Error('Only a pending frontend may commit');
-          if (revision !== before) throw new Error('The frontend registry changed while this candidate was prepared');
-          // Before beforePublish, which commits the stylesheet irreversibly: activation runs pack code that may
-          // throw, and must do so while the incumbent's styles are still in place. A refusal after it revokes the
-          // binding in this same turn, so nothing the candidate wrote while activating is sent.
-          binding?.activate();
-          beforePublish?.();
-          if (state !== 'pending') throw new Error('Frontend preparation was disposed before publication');
-          const previous = bindings.get(id);
-          accepted = next;
-          tables = projected;
-          if (binding) bindings.set(id, binding); else bindings.delete(id);
-          state = 'committed';
-          revision++;
-          retire(previous);
-          publishChange(id);
-          return surfaces;
-        }); } catch (error) { dispose(); throw error; }
+        try {
+          return mutate(() => {
+            if (state !== 'pending') throw new Error('Only a pending frontend may commit');
+            if (revision !== before) throw new Error('The frontend registry changed while this candidate was prepared');
+            // Before beforePublish, which commits the stylesheet irreversibly: activation runs pack code that may
+            // throw, and must do so while the incumbent's styles are still in place. A refusal after it revokes the
+            // binding in this same turn, so nothing the candidate wrote while activating is sent.
+            binding?.activate();
+            beforePublish?.();
+            if (state !== 'pending') throw new Error('Frontend preparation was disposed before publication');
+            const previous = bindings.get(id);
+            accepted = next;
+            tables = projected;
+            if (binding) bindings.set(id, binding);
+            else bindings.delete(id);
+            state = 'committed';
+            revision++;
+            retire(previous);
+            publishChange(id);
+            return surfaces;
+          });
+        } catch (error) {
+          dispose();
+          throw error;
+        }
       },
       dispose,
       [Symbol.dispose]: dispose,
@@ -285,29 +395,48 @@ export function createFePackRegistry(): FePackRegistry {
       return prepareChange(id, next, buildTables(next.values()), undefined, []);
     });
   }
-  function preparePackFE(authority: FrontendAdmission, registration: PackFERegistration, settings?: FrontendSettingsBinding, replacing = false): PreparedFrontend {
+  function preparePackFE(
+    authority: FrontendAdmission,
+    registration: PackFERegistration,
+    settings?: FrontendSettingsBinding,
+    replacing = false,
+  ): PreparedFrontend {
     using unwind = new DisposableStack();
     const binding = createFrontendSettingsBinding(settings);
-    unwind.defer(() => { if (changing) retire(binding); else mutate(() => retire(binding)); });
+    unwind.defer(() => {
+      if (changing) retire(binding);
+      else mutate(() => retire(binding));
+    });
     const prepared = mutate(() => {
       const admission = captureFrontendAdmission(authority);
       registration = captureFrontendBindings(registration, admission.declarations);
       const problem = frontendIdentityProblem(admission, registration) ?? frontendBindingProblem(admission.declarations, registration);
       if (problem) throw new Error(problem);
       const { id, ...definition } = registration;
-      if (accepted.has(id) !== replacing) throw new Error(replacing
-        ? `Pack "${id}" frontend is not registered` : `Pack "${id}" frontend is already registered`);
+      if (accepted.has(id) !== replacing)
+        throw new Error(replacing ? `Pack "${id}" frontend is not registered` : `Pack "${id}" frontend is already registered`);
       const candidate = capture({ ...definition, id }, admission);
       const next = new Map(accepted);
       next.set(id, candidate);
       const projected = buildTables(next.values());
       binding.bind(candidate.bindSettings);
-      return prepareChange(id, next, projected, binding, candidate.addressed.map(({ surface }) => surface));
+      return prepareChange(
+        id,
+        next,
+        projected,
+        binding,
+        candidate.addressed.map(({ surface }) => surface),
+      );
     });
     unwind.move();
     return prepared;
   }
-  const accept = (admission: FrontendAdmission, registration: PackFERegistration, settings: FrontendSettingsBinding | undefined, replacing: boolean) => {
+  const accept = (
+    admission: FrontendAdmission,
+    registration: PackFERegistration,
+    settings: FrontendSettingsBinding | undefined,
+    replacing: boolean,
+  ) => {
     using prepared = preparePackFE(admission, registration, settings, replacing);
     return prepared.commit();
   };
@@ -322,26 +451,33 @@ export function createFePackRegistry(): FePackRegistry {
   return {
     preparePackFE,
     prepareUnregisterPackFE,
-    hasPackFE: id => accepted.has(id),
+    hasPackFE: (id) => accepted.has(id),
     registerPackFE: (admission, registration, settings) => accept(admission, registration, settings, false),
     replacePackFE: (admission, registration, settings) => accept(admission, registration, settings, true),
     unregisterPackFE,
     getRegisteredSurfaces: () => [...tables.surfaces],
-    getAppExtension: key => tables.appExtensions.get(key),
-    settingsForm: target => tables.forms.get(formKey(target)),
-    onChanged(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
-    designation: key => tables.designations.get(key),
+    getAppExtension: (key) => tables.appExtensions.get(key),
+    settingsForm: (target) => tables.forms.get(formKey(target)),
+    onChanged(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    designation: (key) => tables.designations.get(key),
     stepBindings: () => new Map(tables.steps.entries()),
     artifactBindings: () => new Map(tables.artifacts.entries()),
-    artifact: key => tables.artifacts.get(key)?.binding, artifacts: () => [...tables.artifacts.values()].map(entry => entry.binding),
+    artifact: (key) => tables.artifacts.get(key)?.binding,
+    artifacts: () => [...tables.artifacts.values()].map((entry) => entry.binding),
     blockBindings: () => new Map(tables.blocks.entries()),
-    block: key => tables.blocks.get(key)?.binding, blocks: () => [...tables.blocks.values()].map(entry => entry.binding),
+    block: (key) => tables.blocks.get(key)?.binding,
+    blocks: () => [...tables.blocks.values()].map((entry) => entry.binding),
     surfaceBindings: () => new Map(tables.surfaceBindings),
-    frontendIdentity: packId => accepted.get(packId)?.identity,
+    frontendIdentity: (packId) => accepted.get(packId)?.identity,
     surfaces: () => [...tables.surfaces],
     textEditor: () => [...tables.textEditor],
     referenceTypes: () => new Map(tables.referenceTypes),
     referenceCategories: () => new Map(tables.referenceCategories),
-    appExtension: key => tables.appExtensions.get(key),
+    appExtension: (key) => tables.appExtensions.get(key),
   };
 }

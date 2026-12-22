@@ -27,7 +27,11 @@ async function checkoutPushingTo(url: string) {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'git-sign-in-')));
   dirs.push(home, directory);
   const environment: NodeJS.ProcessEnv = {
-    PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: home, GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0',
+    PATH: process.env.PATH,
+    HOME: home,
+    XDG_CONFIG_HOME: home,
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_TERMINAL_PROMPT: '0',
     ...(process.platform === 'win32' && { SystemRoot: process.env.SystemRoot, USERPROFILE: home }),
   };
   const git = (env: NodeJS.ProcessEnv, ...args: string[]) =>
@@ -38,8 +42,11 @@ async function checkoutPushingTo(url: string) {
   await git(environment, 'commit', '--quiet', '-m', 'first');
   await git(environment, 'remote', 'add', 'origin', url);
   /** Every git config file there is, as it reads now */
-  const configs = () => [path.join(directory, '.git', 'config'), path.join(home, '.gitconfig'), path.join(home, 'git', 'config')]
-    .map(file => [file, fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null]);
+  const configs = () =>
+    [path.join(directory, '.git', 'config'), path.join(home, '.gitconfig'), path.join(home, 'git', 'config')].map((file) => [
+      file,
+      fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null,
+    ]);
   return { directory, environment, git, configs };
 }
 
@@ -49,12 +56,17 @@ it("pushes with the app's token, given on the command, and is refused without it
   const { environment, git, configs } = await checkoutPushingTo(remote.url);
   const before = configs();
 
-  const refused = await git(withGitHubSignIn(environment, undefined, remote.web), 'push', '--quiet', 'origin', 'main').then(() => 'pushed', () => 'refused');
+  const refused = await git(withGitHubSignIn(environment, undefined, remote.web), 'push', '--quiet', 'origin', 'main').then(
+    () => 'pushed',
+    () => 'refused',
+  );
   expect(refused, 'no sign-in, no push').toBe('refused');
 
   await git(withGitHubSignIn(environment, APP_TOKEN, remote.web), 'push', '--quiet', 'origin', 'main');
   // A push is two requests, the refs and then the pack, and each signs in
-  expect(new Set(remote.signIns.map(signIn => JSON.stringify(signIn)))).toEqual(new Set([JSON.stringify({ username: 'x-access-token', password: APP_TOKEN })]));
+  expect(new Set(remote.signIns.map((signIn) => JSON.stringify(signIn)))).toEqual(
+    new Set([JSON.stringify({ username: 'x-access-token', password: APP_TOKEN })]),
+  );
   expect(configs(), 'no git config file changed').toEqual(before);
 });
 
@@ -67,8 +79,15 @@ it("keeps the user's own sign-in where their git answers for the host, and what 
   const theirs = { ...environment, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'push.default', GIT_CONFIG_VALUE_0: 'current' };
 
   const given = withGitHubSignIn(theirs, APP_TOKEN, remote.web);
-  expect(given).toMatchObject({ GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'push.default', GIT_CONFIG_VALUE_0: 'current', GIT_CONFIG_KEY_1: `credential.${remote.web}.helper` });
+  expect(given).toMatchObject({
+    GIT_CONFIG_COUNT: '2',
+    GIT_CONFIG_KEY_0: 'push.default',
+    GIT_CONFIG_VALUE_0: 'current',
+    GIT_CONFIG_KEY_1: `credential.${remote.web}.helper`,
+  });
   await git(given, 'push', '--quiet', 'origin', 'main');
 
-  expect(new Set(remote.signIns.map(signIn => JSON.stringify(signIn))), "the user's helper is asked first, and answers").toEqual(new Set([JSON.stringify({ username: 'me', password: USER_TOKEN })]));
+  expect(new Set(remote.signIns.map((signIn) => JSON.stringify(signIn))), "the user's helper is asked first, and answers").toEqual(
+    new Set([JSON.stringify({ username: 'me', password: USER_TOKEN })]),
+  );
 });

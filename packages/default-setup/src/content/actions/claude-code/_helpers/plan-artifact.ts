@@ -75,20 +75,14 @@ export function createPlanDraft(
  * (e.g. ExitPlanMode never fired, or the previous call already resolved
  * it).
  */
-export function resolvePlanDraft(
-  services: Services,
-  threadId: EntityId,
-  nextStatus: 'approved' | 'rejected',
-): void {
+export function resolvePlanDraft(services: Services, threadId: EntityId, nextStatus: 'approved' | 'rejected'): void {
   // Find the most recent plan artifact still in draft status.
   const artifacts = services.repository.chatQueries.threadArtifacts(threadId) as Array<{
     id: EntityId;
     type: string;
     content: unknown;
   }>;
-  const draft = artifacts.find(
-    a => a.type === 'plan' && (a.content as Partial<PlanArtifactContent>)?.status === 'draft',
-  );
+  const draft = artifacts.find((a) => a.type === 'plan' && (a.content as Partial<PlanArtifactContent>)?.status === 'draft');
   if (!draft) return;
 
   const prevContent = (draft.content as Partial<PlanArtifactContent>) ?? {};

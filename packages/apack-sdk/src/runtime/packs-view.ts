@@ -80,6 +80,6 @@ export function _boundPackExtensions(): PackExtensionsView {
   if (_isBackendHostBound()) return _boundBackendHost().packs;
   throw new Error(
     'No host is bound, so no registered packs to look up: the app binds one at boot with bindHost(runtime) from '
-    + '@apackdev/sdk/runtime (the renderer with bindFeHost(runtime)), and unit tests with startTestRuntime() from @apackdev/sdk/testing',
+      + '@apackdev/sdk/runtime (the renderer with bindFeHost(runtime)), and unit tests with startTestRuntime() from @apackdev/sdk/testing',
   );
 }

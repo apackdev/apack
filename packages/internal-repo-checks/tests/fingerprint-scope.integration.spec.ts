@@ -59,20 +59,31 @@ describe('a guard over the whole repo', () => {
   /** The suites holding one, by the suite directory `SUITE_READS` is keyed on. */
   // Memoised: both cases below ask for the same answer, and taking it parses every spec in the repo.
   let suites: string[] | undefined;
-  const repoWide = (): string[] => suites ??= [...new Set(repoFiles('packages')
-    .filter((file) => file.endsWith('.spec.ts') && file.includes('/tests/'))
-    .filter((file) => asksWhatTheRepoHolds(path.join(REPO_ROOT, file)))
-    .map((file) => file.split('/')[1]!))].sort();
+  const repoWide = (): string[] =>
+    (suites ??= [
+      ...new Set(
+        repoFiles('packages')
+          .filter((file) => file.endsWith('.spec.ts') && file.includes('/tests/'))
+          .filter((file) => asksWhatTheRepoHolds(path.join(REPO_ROOT, file)))
+          .map((file) => file.split('/')[1]!),
+      ),
+    ].sort());
 
   it('found some, so this is not looking at nothing', () => {
     expect(repoWide()).not.toEqual([]);
   });
 
   it('declares every suite that holds one, and no suite that does not', () => {
-    const declared = Object.entries(SUITE_READS).filter(([, reads]) => reads.repo).map(([dir]) => dir).sort();
-    expect(declared, 'a suite holding a repo-wide guard needs `repo: true` in SUITE_READS, or the pool skips '
-      + 'its project while the thing it checks moves; one with none should drop the flag, which is making '
-      + 'every change re-run it for nothing').toEqual(repoWide());
+    const declared = Object.entries(SUITE_READS)
+      .filter(([, reads]) => reads.repo)
+      .map(([dir]) => dir)
+      .sort();
+    expect(
+      declared,
+      'a suite holding a repo-wide guard needs `repo: true` in SUITE_READS, or the pool skips '
+        + 'its project while the thing it checks moves; one with none should drop the flag, which is making '
+        + 'every change re-run it for nothing',
+    ).toEqual(repoWide());
   });
 });
 
@@ -80,8 +91,7 @@ describe('prose costs nothing', () => {
   const guides = (): string[] => repoFiles().filter((file) => path.basename(file) === 'CLAUDE.md');
   /** Every tracked markdown file, which is what the rule is about since 2026-10-05 */
   const markdown = (): string[] => repoFiles().filter((file) => file.endsWith('.md'));
-  const underAContentTree = (file: string): boolean =>
-    file.split('/').some((segment) => READS_MARKDOWN.has(segment));
+  const underAContentTree = (file: string): boolean => file.split('/').some((segment) => READS_MARKDOWN.has(segment));
 
   /**
    * Every file in a step's fingerprint, which is what its cache key is taken over — the walk the hash is
@@ -91,9 +101,11 @@ describe('prose costs nothing', () => {
    */
   const fingerprinted = (step: ChainStep): Set<string> => {
     const out = [...(step.outputs ?? []), ...(step.excludes ?? [])];
-    return new Set(step.inputs
-      .flatMap((input) => filesUnder(input))
-      .filter((file) => !skipsFingerprint(file) && !out.some((excluded) => covers(excluded, file))));
+    return new Set(
+      step.inputs
+        .flatMap((input) => filesUnder(input))
+        .filter((file) => !skipsFingerprint(file) && !out.some((excluded) => covers(excluded, file))),
+    );
   };
 
   it('found the guides, so this is not looking at nothing', () => {
@@ -117,13 +129,16 @@ describe('prose costs nothing', () => {
     return where;
   };
 
-  it('keeps every CLAUDE.md out of every step\'s cache key', () => {
+  it("keeps every CLAUDE.md out of every step's cache key", () => {
     const costly = [...costing()]
       .filter(([guide]) => !GUIDES_A_CHECK_READS.has(guide))
       .map(([guide, steps]) => `${guide} -> ${steps.join(', ')}`);
-    expect(costly, 'editing one of these re-runs a step for a sentence of prose. If a check now asserts a '
-      + "guide's text it is a real input: add it to GUIDES_A_CHECK_READS in packages-built.ts, and to the "
-      + 'inputs of the step that runs that check').toEqual([]);
+    expect(
+      costly,
+      'editing one of these re-runs a step for a sentence of prose. If a check now asserts a '
+        + "guide's text it is a real input: add it to GUIDES_A_CHECK_READS in packages-built.ts, and to the "
+        + 'inputs of the step that runs that check',
+    ).toEqual([]);
   });
 
   /**
@@ -133,7 +148,7 @@ describe('prose costs nothing', () => {
    * example under `default-setup/src/features/` — cost 9 steps each for a typo. Measured 2026-10-05, before:
    * 176 tracked markdown files were in some step's key; after, 172, and the four are the difference.
    */
-  it('keeps prose that is not a guide out of every step\'s cache key', () => {
+  it("keeps prose that is not a guide out of every step's cache key", () => {
     const costly: string[] = [];
     for (const step of CHAIN_STEPS) {
       const inside = fingerprinted(step);
@@ -142,9 +157,11 @@ describe('prose costs nothing', () => {
         costly.push(`${file} -> ${step.name}`);
       }
     }
-    expect([...new Set(costly.map((row) => row.split(' -> ')[0]!))],
+    expect(
+      [...new Set(costly.map((row) => row.split(' -> ')[0]!))],
       'a step keys on these and nothing reads them. If something now does, put the directory in '
-      + 'READS_MARKDOWN; if a check asserts the text, GUIDES_A_CHECK_READS is the other half').toEqual([]);
+        + 'READS_MARKDOWN; if a check asserts the text, GUIDES_A_CHECK_READS is the other half',
+    ).toEqual([]);
   });
 
   /**
@@ -154,9 +171,12 @@ describe('prose costs nothing', () => {
    */
   it('has each exempted guide in a step, so the exemption protects something', () => {
     const lapsed = [...GUIDES_A_CHECK_READS].filter((guide) => !(costing().get(guide) ?? []).length);
-    expect(lapsed, 'these are exempted from the skip but in no step, so the check that reads them can run '
-      + 'cached over a stale doc. Add each to the inputs of the step that runs that check, or drop it from '
-      + 'GUIDES_A_CHECK_READS').toEqual([]);
+    expect(
+      lapsed,
+      'these are exempted from the skip but in no step, so the check that reads them can run '
+        + 'cached over a stale doc. Add each to the inputs of the step that runs that check, or drop it from '
+        + 'GUIDES_A_CHECK_READS',
+    ).toEqual([]);
   });
 
   /**
@@ -193,8 +213,7 @@ describe('prose costs nothing', () => {
       if (step === undefined) return [`${file}: no step named ${stepName}`];
       return fingerprinted(step).has(file) ? [] : [`${file} left ${stepName}'s key, so it can cache over a change to it`];
     });
-    expect(lost, 'something reads or ships these; a tree missing from READS_MARKDOWN is how they go quiet')
-      .toEqual([]);
+    expect(lost, 'something reads or ships these; a tree missing from READS_MARKDOWN is how they go quiet').toEqual([]);
   });
 
   it('covers every tree in the list, so no entry is checked over nothing', () => {
@@ -218,7 +237,9 @@ describe('prose costs nothing', () => {
     const content = 'packages/default-setup/src/content/CLAUDE.md';
     expect(guides(), content).toContain(content);
     const compile = CHAIN_STEPS.find((step) => step.name === 'build:default-setup')!;
-    expect([...fingerprinted(compile)].some((file) => file.startsWith('packages/default-setup/src/content/')),
-      'build:default-setup no longer reads the tree that guide sits in, so this case proves nothing').toBe(true);
+    expect(
+      [...fingerprinted(compile)].some((file) => file.startsWith('packages/default-setup/src/content/')),
+      'build:default-setup no longer reads the tree that guide sits in, so this case proves nothing',
+    ).toBe(true);
   });
 });

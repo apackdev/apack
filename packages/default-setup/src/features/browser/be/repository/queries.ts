@@ -1,4 +1,3 @@
-
 import { query } from '#generated/ears.ts';
 import { EARS } from '#generated/ears.ts';
 import type { BrowserTabEntity, SavedTab, BrowserBookmarkEntity, SavedBookmark } from '../types.ts';
@@ -32,9 +31,7 @@ function bookmarkToDTO(entity: BrowserBookmarkEntity): SavedBookmark {
 export const browserQueries = {
   allTabs: (): SavedTab[] => {
     const entities = query(EARS.Entity.BrowserTab).pickAll();
-    const rawTabs = entities
-      .sort((a, b) => a.displayOrder - b.displayOrder)
-      .map(tabToDTO);
+    const rawTabs = entities.sort((a, b) => a.displayOrder - b.displayOrder).map(tabToDTO);
     const normalized = normalizeSavedTabs(rawTabs);
 
     if (normalized.invalidCount > 0 || normalized.duplicateIdCount > 0) {
@@ -51,8 +48,6 @@ export const browserQueries = {
   },
   allBookmarks: (): SavedBookmark[] => {
     const entities = query(EARS.Entity.BrowserBookmark).pickAll();
-    return entities
-      .sort((a, b) => a.displayOrder - b.displayOrder)
-      .map(bookmarkToDTO);
+    return entities.sort((a, b) => a.displayOrder - b.displayOrder).map(bookmarkToDTO);
   },
 } as const;

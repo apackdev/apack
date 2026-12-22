@@ -10,11 +10,7 @@
     <!-- Branch conditions list -->
     <div :class="['switch-branches mt-2 pt-2 border-t', dividerClass]">
       <!-- Branch rows with aligned handles -->
-      <div
-        v-for="(branch, i) in branches"
-        :key="branch.id"
-        class="branch-row flex items-center gap-2.5 pr-1"
-      >
+      <div v-for="(branch, i) in branches" :key="branch.id" class="branch-row flex items-center gap-2.5 pr-1">
         <span
           v-if="branch.isElse"
           class="flex-shrink-0 w-5 h-5 flex items-center justify-center text-[10px] font-semibold rounded bg-orange-500/20 text-orange-300"
@@ -41,31 +37,31 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { NodeProps } from '@vue-flow/core'
-import type { SwitchNode, Condition } from '#extensions/steps/switch/types.ts'
-import BaseNode, { type HandleConfig } from '@apackdev/ui/components/BaseNode'
-import { NODE_DIMENSIONS } from '@apackdev/ui/components/node-dimensions'
+import { computed } from 'vue';
+import type { NodeProps } from '@vue-flow/core';
+import type { SwitchNode, Condition } from '#extensions/steps/switch/types.ts';
+import BaseNode, { type HandleConfig } from '@apackdev/ui/components/BaseNode';
+import { NODE_DIMENSIONS } from '@apackdev/ui/components/node-dimensions';
 
 interface Branch {
-  id: string
-  label?: string
-  expression?: string
-  isElse?: boolean
+  id: string;
+  label?: string;
+  expression?: string;
+  isElse?: boolean;
 }
 
 interface NodeData extends Partial<SwitchNode> {
-  label: string
-  branches?: Branch[]
-  conditions?: Condition[]
+  label: string;
+  branches?: Branch[];
+  conditions?: Condition[];
 }
 
-const props = defineProps<NodeProps<NodeData>>()
+const props = defineProps<NodeProps<NodeData>>();
 
 defineEmits<{
-  'create-connected': [nodeType: string, sourceHandle?: string]
-  'handle-select': [nodeId: string, handleId?: string]
-}>()
+  'create-connected': [nodeType: string, sourceHandle?: string];
+  'handle-select': [nodeId: string, handleId?: string];
+}>();
 
 // Format operator for display
 function formatOperator(op: string): string {
@@ -82,32 +78,32 @@ function formatOperator(op: string): string {
     matches: 'matches',
     is_empty: 'is empty',
     is_null: 'is null',
-  }
-  return operatorMap[op] || op
+  };
+  return operatorMap[op] || op;
 }
 
 // Format predicate as readable expression
 function formatPredicate(condition: Condition): string | undefined {
-  if (condition.mode === 'code') return 'code'
+  if (condition.mode === 'code') return 'code';
 
-  const { predicate } = condition
-  if (!predicate || typeof predicate === 'function') return undefined
+  const { predicate } = condition;
+  if (!predicate || typeof predicate === 'function') return undefined;
 
-  const { key, operator, value } = predicate
-  const opStr = formatOperator(operator)
+  const { key, operator, value } = predicate;
+  const opStr = formatOperator(operator);
 
   // Unary operators don't need value
   if (operator === 'is_empty' || operator === 'is_null') {
-    return `${key} ${opStr}`
+    return `${key} ${opStr}`;
   }
 
-  return `${key} ${opStr} ${value ?? ''}`
+  return `${key} ${opStr} ${value ?? ''}`;
 }
 
 // Normalize branches from either new format or conditions
 const branches = computed<Branch[]>(() => {
   if (props.data.branches) {
-    return props.data.branches
+    return props.data.branches;
   }
   if (props.data.conditions) {
     return props.data.conditions.map((c, i) => ({
@@ -115,26 +111,25 @@ const branches = computed<Branch[]>(() => {
       label: c.label,
       expression: formatPredicate(c),
       isElse: c.predicate === undefined,
-    }))
+    }));
   }
-  return []
-})
+  return [];
+});
 
-const { rowHeight: ROW_HEIGHT, headerOffset: HEADER_OFFSET } = NODE_DIMENSIONS.switch
+const { rowHeight: ROW_HEIGHT, headerOffset: HEADER_OFFSET } = NODE_DIMENSIONS.switch;
 
 // Compute source handles for each branch
 const branchHandles = computed<HandleConfig[]>(() => {
   return branches.value.map((branch, i) => ({
     id: `branch-${i}`,
     label: branch.label || `Branch ${i + 1}`,
-    offsetY: HEADER_OFFSET + (i * ROW_HEIGHT) + (ROW_HEIGHT / 2)
-  }))
-})
+    offsetY: HEADER_OFFSET + i * ROW_HEIGHT + ROW_HEIGHT / 2,
+  }));
+});
 
 function branchDisplayText(branch: Branch, index: number): string {
-  return branch.label || (branch.isElse ? 'Else' : branch.expression || `Branch ${index + 1}`)
+  return branch.label || (branch.isElse ? 'Else' : branch.expression || `Branch ${index + 1}`);
 }
-
 </script>
 
 <style scoped>

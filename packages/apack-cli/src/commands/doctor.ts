@@ -17,9 +17,12 @@ export function doctorChannel(args: string[]): AppChannel {
 }
 
 function socketReachable(socketPath: string): Promise<boolean> {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     const socket = connect(socketPath);
-    const finish = (ok: boolean) => { socket.destroy(); resolve(ok); };
+    const finish = (ok: boolean) => {
+      socket.destroy();
+      resolve(ok);
+    };
     socket.setTimeout(2_000, () => finish(false));
     socket.once('connect', () => finish(true));
     socket.once('error', () => finish(false));
@@ -27,19 +30,25 @@ function socketReachable(socketPath: string): Promise<boolean> {
 }
 
 /** Read-only diagnostics. Tests supply temporary installation and data paths. */
-export async function inspectApp(channel: AppChannel, options: {
-  applications?: string;
-  dataDir?: string;
-  probeSocket?: (socket: string) => Promise<boolean>;
-  json?: boolean;
-} = {}): Promise<void> {
+export async function inspectApp(
+  channel: AppChannel,
+  options: {
+    applications?: string;
+    dataDir?: string;
+    probeSocket?: (socket: string) => Promise<boolean>;
+    json?: boolean;
+  } = {},
+): Promise<void> {
   const product = PRODUCT_NAMES[channel];
   const bundle = path.join(options.applications ?? '/Applications', `${product}.app`);
   const context = resolveAppEnvironment({ env: channel, userDataDir: options.dataDir ?? appDataDirFor(channel) });
   const checks: { label: string; ok: boolean; message: string }[] = [];
   const check = async (label: string, run: () => string | Promise<string>) => {
-    try { checks.push({ label, ok: true, message: await run() }); }
-    catch (error) { checks.push({ label, ok: false, message: errorMessage(error) }); }
+    try {
+      checks.push({ label, ok: true, message: await run() });
+    } catch (error) {
+      checks.push({ label, ok: false, message: errorMessage(error) });
+    }
   };
 
   await check('Installation', () => {
@@ -57,7 +66,7 @@ export async function inspectApp(channel: AppChannel, options: {
     if (runtime.status === 'live') {
       const { pid, socket } = runtime.record;
       if (socket !== undefined) {
-        if (!await (options.probeSocket ?? socketReachable)(socket)) {
+        if (!(await (options.probeSocket ?? socketReachable)(socket))) {
           throw new Error(`API tool socket ${socket} is unreachable`);
         }
         return `API tool socket reachable at ${socket} (pid ${pid})`;
@@ -74,7 +83,7 @@ export async function inspectApp(channel: AppChannel, options: {
     }
     throw new Error(`${running.why}; no live API runtime record`);
   });
-  const failures = checks.filter(check => !check.ok).length;
+  const failures = checks.filter((check) => !check.ok).length;
   if (options.json) console.log(JSON.stringify({ channel, healthy: failures === 0, checks }));
   else {
     console.log(`${product} health check\n`);
@@ -85,12 +94,14 @@ export async function inspectApp(channel: AppChannel, options: {
 
 export async function doctor(args: string[]): Promise<void> {
   if (args.includes('--help') || args.includes('-h')) {
-    console.log('Usage: apack doctor [--channel production|beta|preview] [--json]\n\nInspect the installed production app, its data directory, and its API runtime if running. --channel beta selects beta. Nothing is launched or modified. Pack checks are apack pack doctor.');
+    console.log(
+      'Usage: apack doctor [--channel production|beta|preview] [--json]\n\nInspect the installed production app, its data directory, and its API runtime if running. --channel beta selects beta. Nothing is launched or modified. Pack checks are apack pack doctor.',
+    );
     return;
   }
-  const jsonFlags = args.filter(arg => arg === '--json');
+  const jsonFlags = args.filter((arg) => arg === '--json');
   if (jsonFlags.length > 1) throw new Error('Specify --json once.');
-  const channel = doctorChannel(args.filter(arg => arg !== '--json'));
+  const channel = doctorChannel(args.filter((arg) => arg !== '--json'));
   if (process.platform !== 'darwin') throw new Error('Installed app diagnostics currently support macOS only.');
   await inspectApp(channel, { json: jsonFlags.length === 1 });
 }

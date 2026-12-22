@@ -5,12 +5,10 @@ import { test, expect } from '@apackdev/testing';
 test('app launches without crashing', async ({ electronApp, appPage }) => {
   const window = await electronApp.browserWindow(appPage);
 
-  const state = await window.evaluate(
-    (win): { isDevToolsOpened: boolean; isCrashed: boolean } => ({
-      isDevToolsOpened: win.webContents.isDevToolsOpened(),
-      isCrashed: win.webContents.isCrashed(),
-    }),
-  );
+  const state = await window.evaluate((win): { isDevToolsOpened: boolean; isCrashed: boolean } => ({
+    isDevToolsOpened: win.webContents.isDevToolsOpened(),
+    isCrashed: win.webContents.isCrashed(),
+  }));
 
   expect(state.isCrashed).toBe(false);
   expect(state.isDevToolsOpened).toBe(false);

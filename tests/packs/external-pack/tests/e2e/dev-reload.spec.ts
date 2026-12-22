@@ -8,22 +8,30 @@ const PACK_ID = 'e2e-fixture';
 
 test('a reloaded pack is left running', async ({ app, appPage, connection }) => {
   await app.waitForSurface('memos');
-  const previous = await appPage.evaluate(packId => {
+  const previous = await appPage.evaluate((packId) => {
     const shell = (window as any).applicationState;
     const data = shell.read().data;
-    return { runtime: data.acceptedPackRuntimes[packId],
-      generation: data.surfaceGenerations[`${packId}/memos`] };
+    return { runtime: data.acceptedPackRuntimes[packId], generation: data.surfaceGenerations[`${packId}/memos`] };
   }, PACK_ID);
 
   await connection.reloadPack(PACK_ID);
 
   // The endpoint commits the backend; frontend acceptance and actor handoff follow asynchronously.
-  await expect.poll(() => appPage.evaluate(({ packId, previous }) => {
-    const current = (window as any).applicationState.read().data.acceptedPackRuntimes[packId];
-    return !!current && current !== previous;
-  }, { packId: PACK_ID, previous: previous.runtime })).toBe(true);
-  const generation = await appPage.evaluate(packId =>
-    (window as any).applicationState.read().data.surfaceGenerations[`${packId}/memos`], PACK_ID);
+  await expect
+    .poll(() =>
+      appPage.evaluate(
+        ({ packId, previous }) => {
+          const current = (window as any).applicationState.read().data.acceptedPackRuntimes[packId];
+          return !!current && current !== previous;
+        },
+        { packId: PACK_ID, previous: previous.runtime },
+      ),
+    )
+    .toBe(true);
+  const generation = await appPage.evaluate(
+    (packId) => (window as any).applicationState.read().data.surfaceGenerations[`${packId}/memos`],
+    PACK_ID,
+  );
   expect(generation).not.toBe(previous.generation);
 
   // Interacting with the accepted frontend also proves its cached canvas has rebound to the fresh actor.

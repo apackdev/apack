@@ -6,10 +6,10 @@ import { repository } from '#generated/repository.ts';
 import { packSettings } from '#generated/settings.ts';
 import { services } from '#generated/services.ts';
 
-const activeFlowIds = (app: TestApp) =>
-  Object.keys((app.system('brain').read().data as { flows?: Record<string, unknown> }).flows ?? {});
+const activeFlowIds = (app: TestApp) => Object.keys((app.system('brain').read().data as { flows?: Record<string, unknown> }).flows ?? {});
 
-const initialized = (app: TestApp) => app.flowSteps('Onboarding Flow').filter(step => step.label === 'setup onboarding' && step.status === 'completed');
+const initialized = (app: TestApp) =>
+  app.flowSteps('Onboarding Flow').filter((step) => step.label === 'setup onboarding' && step.status === 'completed');
 const thread = () => repository.threadQueries.idByRole('assistant_birth');
 const progress = () => {
   const id = thread();
@@ -26,7 +26,7 @@ async function start(withRoot = true) {
 async function initializedOnce(app: TestApp) {
   await expect.poll(() => initialized(app).length).toBe(1);
   expect(progress()).toMatchObject({ step: 'welcome', threadId: thread() });
-  expect(app.emitted('threads').some(event => event.type === 'SHOW_THREAD')).toBe(true);
+  expect(app.emitted('threads').some((event) => event.type === 'SHOW_THREAD')).toBe(true);
 }
 
 it('starts on readiness without keys, once across connections and preference reset', async () => {
@@ -40,7 +40,11 @@ it('starts on readiness without keys, once across connections and preference res
   const state = structuredClone(progress());
   await app.connect();
   await app.connect();
-  const reset = await app.send('host/settings', { type: 'RESET_ALL_SETTINGS' }, { settingsAccess: { kind: 'host', service: getTestSettings() }, sender: 'host/settings', client: 'c-window' });
+  const reset = await app.send(
+    'host/settings',
+    { type: 'RESET_ALL_SETTINGS' },
+    { settingsAccess: { kind: 'host', service: getTestSettings() }, sender: 'host/settings', client: 'c-window' },
+  );
   await app.nextEmit('host/settings', 'ASK_ANSWERED', { answering: reset });
   await app.settle();
   expect(initialized(app)).toHaveLength(1);
@@ -55,7 +59,7 @@ it('waits for a usable root when the client arrives first', async () => {
   await app.connect();
   expect(thread()).toBeUndefined();
   expect(takeSystemErrors()).toHaveLength(1);
-  const flow = repository.flowsQueries.list().flows.find(flow => flow.label === 'Root Flow');
+  const flow = repository.flowsQueries.list().flows.find((flow) => flow.label === 'Root Flow');
   expect(flow).toBeDefined();
   repository.flowsCommands.grantRootFlowRole(flow!.id!);
   await app.send('brain', { type: 'START_BRAIN' });

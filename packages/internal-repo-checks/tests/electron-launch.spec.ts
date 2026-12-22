@@ -33,10 +33,14 @@ function usesLauncher(file: string, text: string): boolean {
   let found = false;
   const visit = (node: ts.Node): void => {
     if (found) return;
-    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)
-      && node.moduleSpecifier.text === '@playwright/test' && node.importClause?.namedBindings
+    if (
+      ts.isImportDeclaration(node)
+      && ts.isStringLiteral(node.moduleSpecifier)
+      && node.moduleSpecifier.text === '@playwright/test'
+      && node.importClause?.namedBindings
       && ts.isNamedImports(node.importClause.namedBindings)
-      && node.importClause.namedBindings.elements.some((element) => (element.propertyName ?? element.name).text === '_electron')) {
+      && node.importClause.namedBindings.elements.some((element) => (element.propertyName ?? element.name).text === '_electron')
+    ) {
       found = true;
     } else if (ts.isPropertyAccessExpression(node) && node.name.text === '_electron') {
       found = true;
@@ -49,27 +53,50 @@ function usesLauncher(file: string, text: string): boolean {
 
 /** The files among `files` that reach the launcher */
 function launching(files: ReadonlyArray<{ readonly file: string; readonly text: string }>): string[] {
-  return files.filter(({ file, text }) => usesLauncher(file, text)).map(({ file }) => file).sort();
+  return files
+    .filter(({ file, text }) => usesLauncher(file, text))
+    .map(({ file }) => file)
+    .sort();
 }
 
 describe("Playwright's Electron launcher", () => {
   it('is reached by the fixture and nothing else', () => {
-    const files = repoFiles().filter((file) => CODE.test(file) && !file.startsWith('docs/archive/'))
+    const files = repoFiles()
+      .filter((file) => CODE.test(file) && !file.startsWith('docs/archive/'))
       .map((file) => ({ file, text: fs.readFileSync(path.join(REPO_ROOT, file), 'utf8') }));
     // Equal rather than a subset, so the fixture moving its launch elsewhere fails here instead of leaving the check
     // comparing against a file that no longer launches anything
-    expect(launching(files), 'a spec that needs an app of its own starts it with launchApp (@apackdev/testing), '
-      + `whose close is the fixture's; only ${Object.keys(LAUNCHERS).join(', ')} reach _electron`)
-      .toEqual(Object.keys(LAUNCHERS).sort());
+    expect(
+      launching(files),
+      'a spec that needs an app of its own starts it with launchApp (@apackdev/testing), '
+        + `whose close is the fixture's; only ${Object.keys(LAUNCHERS).join(', ')} reach _electron`,
+    ).toEqual(Object.keys(LAUNCHERS).sort());
   });
 
   it('reports a spec that launches by either road, and passes one that asks launchApp or only names the launcher', () => {
-    expect(launching([
-      { file: 'tests/e2e/imports.spec.ts', text: "import { _electron } from '@playwright/test';\nawait _electron.launch({ args: ['.'] });" },
-      { file: 'tests/e2e/renamed.spec.ts', text: "import { _electron as electron } from '@playwright/test';\nawait electron.launch({ args: ['.'] });" },
-      { file: 'tests/e2e/fixture.spec.ts', text: "test('x', async ({ playwright }) => { await playwright._electron.launch({ args: ['.'] }); });" },
-      { file: 'tests/e2e/helper.spec.ts', text: "import { launchApp } from '@apackdev/testing';\nconst app = await launchApp({ userDataDir });" },
-      { file: 'tests/e2e/prose.spec.ts', text: '// launched with `_electron.launch` once\nconst read = (_electron: boolean) => _electron;' },
-    ])).toEqual(['tests/e2e/fixture.spec.ts', 'tests/e2e/imports.spec.ts', 'tests/e2e/renamed.spec.ts']);
+    expect(
+      launching([
+        {
+          file: 'tests/e2e/imports.spec.ts',
+          text: "import { _electron } from '@playwright/test';\nawait _electron.launch({ args: ['.'] });",
+        },
+        {
+          file: 'tests/e2e/renamed.spec.ts',
+          text: "import { _electron as electron } from '@playwright/test';\nawait electron.launch({ args: ['.'] });",
+        },
+        {
+          file: 'tests/e2e/fixture.spec.ts',
+          text: "test('x', async ({ playwright }) => { await playwright._electron.launch({ args: ['.'] }); });",
+        },
+        {
+          file: 'tests/e2e/helper.spec.ts',
+          text: "import { launchApp } from '@apackdev/testing';\nconst app = await launchApp({ userDataDir });",
+        },
+        {
+          file: 'tests/e2e/prose.spec.ts',
+          text: '// launched with `_electron.launch` once\nconst read = (_electron: boolean) => _electron;',
+        },
+      ]),
+    ).toEqual(['tests/e2e/fixture.spec.ts', 'tests/e2e/imports.spec.ts', 'tests/e2e/renamed.spec.ts']);
   });
 });

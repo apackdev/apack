@@ -96,7 +96,8 @@ export function persistCodexState(services: Services, threadId: string, state: C
 }
 
 export function updateCodexState(
-  services: Services, threadId: EntityId,
+  services: Services,
+  threadId: EntityId,
   patch: Partial<CodexThreadState> | ((prev: CodexThreadState) => Partial<CodexThreadState>),
 ): boolean {
   const state = getCodexState(services, threadId as string);
@@ -161,7 +162,11 @@ export function requestTurnInterrupt(services: Services, threadId: string): bool
   if (!prior || !services.codex.hasTurn(threadId)) return false;
 
   if (prior.pendingApproval) {
-    try { services.codex.respondToApproval(prior.pendingApproval.requestId, 'cancel'); } catch { /* the app server is gone, and what it asked with it */ }
+    try {
+      services.codex.respondToApproval(prior.pendingApproval.requestId, 'cancel');
+    } catch {
+      /* the app server is gone, and what it asked with it */
+    }
     withdrawApproval(services, threadId);
   }
   // It has already ended, where this is refused
@@ -189,6 +194,10 @@ export function killTurn(services: Services, threadId: string): void {
 
   // Unregister consumer so stale notifications don't route
   if (codexThreadId) {
-    try { services.codex.unregisterConsumer(codexThreadId); } catch { /* ok */ }
+    try {
+      services.codex.unregisterConsumer(codexThreadId);
+    } catch {
+      /* ok */
+    }
   }
 }

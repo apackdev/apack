@@ -15,7 +15,16 @@ const RENDERER = ['packages/renderer/**/*.ts'];
 export default defineConfigWithVueTs(
   { name: 'apack/files', files: [...VUE, ...RENDERER, 'packages/*/src/**/*.ts'] },
   // oxlint has the plain JavaScript, which eslint would add to the files above by default
-  globalIgnores(['**/*.{js,mjs,cjs}', '**/dist/**', '**/coverage/**', '**/.apack/**', '**/__generated__/**', '**/publish/**', 'packages/apack-cli/templates/**', 'tests/**']),
+  globalIgnores([
+    '**/*.{js,mjs,cjs}',
+    '**/dist/**',
+    '**/coverage/**',
+    '**/.apack/**',
+    '**/__generated__/**',
+    '**/publish/**',
+    'packages/apack-cli/templates/**',
+    'tests/**',
+  ]),
 
   // The directives in the source are oxlint's too, for rules this leaves to it
   { name: 'apack/directives', linterOptions: { reportUnusedDisableDirectives: 'off' } },

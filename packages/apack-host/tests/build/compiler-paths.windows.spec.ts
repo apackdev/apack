@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 
-vi.mock('node:path', async original => {
+vi.mock('node:path', async (original) => {
   const path = await original<typeof import('node:path')>();
   return { ...path, default: path.win32 };
 });
@@ -14,7 +14,8 @@ it('keeps extended private copies inside their DOS-spelled owner boundary', () =
 });
 
 it.each(['C:\\capture\\tree\\repo\\package.json', '\\\\?\\C:\\capture\\tree\\repo\\package.json'])(
-  'projects Windows compiler copies to one source identity: %s', file => {
+  'projects Windows compiler copies to one source identity: %s',
+  (file) => {
     expect(compilerSourcePath(file, [{ captured: 'C:\\capture\\tree', source: 'D:\\' }])).toBe('D:\\repo\\package.json');
   },
 );

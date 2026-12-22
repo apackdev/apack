@@ -3,15 +3,6 @@
   "extends": "./tsconfig.node.json",
   "files": [],
   "compilerOptions": {
-    "lib": [
-      "ES2024",
-      "ESNext.Collection",
-      "ESNext.Iterator",
-      "ESNext.Promise",
-      "ESNext.Error",
-      "ESNext.Disposable",
-      "DOM",
-      "DOM.Iterable"
-    ]
+    "lib": ["ES2024", "ESNext.Collection", "ESNext.Iterator", "ESNext.Promise", "ESNext.Error", "ESNext.Disposable", "DOM", "DOM.Iterable"]
   }
 }

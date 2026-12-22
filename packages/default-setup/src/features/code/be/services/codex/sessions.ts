@@ -9,38 +9,38 @@
  * `role: "user"` and `content[].type === "input_text"`.
  */
 
-import * as fs from 'fs'
-import * as path from 'path'
-import * as os from 'os'
-import * as readline from 'readline'
+import * as fs from 'fs';
+import * as path from 'path';
+import * as os from 'os';
+import * as readline from 'readline';
 
 // ─── Directory discovery ────────────────────────────────────────────────────
 
 export function configDir(): string {
-  return process.env.CODEX_HOME || path.join(os.homedir(), '.codex')
+  return process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
 }
 
 function sessionsDir(): string {
-  return path.join(configDir(), 'sessions')
+  return path.join(configDir(), 'sessions');
 }
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
 export interface CodexSessionInfo {
-  id: string
-  file: string
-  cwd?: string
-  title?: string
-  modifiedAt: Date
-  size: number
-  provider: 'codex'
+  id: string;
+  file: string;
+  cwd?: string;
+  title?: string;
+  modifiedAt: Date;
+  size: number;
+  provider: 'codex';
 }
 
 /** A line of a session file; one that is not JSON reads as `__parse_error`, holding the line as `raw` */
 export interface CodexSessionEntry {
-  type?: string
-  payload?: { type?: string; role?: string; content?: unknown; [field: string]: unknown }
-  [field: string]: unknown
+  type?: string;
+  payload?: { type?: string; role?: string; content?: unknown; [field: string]: unknown };
+  [field: string]: unknown;
 }
 
 // ─── Internals ──────────────────────────────────────────────────────────────
@@ -50,92 +50,97 @@ export interface CodexSessionEntry {
  * and derive a title from the first real user message.
  */
 async function extractMeta(filePath: string): Promise<{ id?: string; cwd?: string; title?: string }> {
-  let id: string | undefined
-  let cwd: string | undefined
-  let title: string | undefined
+  let id: string | undefined;
+  let cwd: string | undefined;
+  let title: string | undefined;
 
   const rl = readline.createInterface({
     input: fs.createReadStream(filePath, { encoding: 'utf8' }),
     crlfDelay: Infinity,
-  })
+  });
 
-  let lineCount = 0
+  let lineCount = 0;
   for await (const line of rl) {
-    if (lineCount++ > 50) { rl.close(); break } // Don't scan the entire file
-    if (!line) continue
+    if (lineCount++ > 50) {
+      rl.close();
+      break;
+    } // Don't scan the entire file
+    if (!line) continue;
     try {
-      const obj = JSON.parse(line)
+      const obj = JSON.parse(line);
 
       // Extract session_meta (always first line)
       if (obj.type === 'session_meta' && obj.payload) {
-        id = obj.payload.id
-        cwd = obj.payload.cwd
+        id = obj.payload.id;
+        cwd = obj.payload.cwd;
       }
 
       // Derive title from first real user message
       if (!title && obj.type === 'response_item' && obj.payload?.role === 'user') {
-        const content = obj.payload.content
+        const content = obj.payload.content;
         if (Array.isArray(content)) {
           for (const item of content) {
             if (item.type === 'input_text' && item.text && !item.text.startsWith('<environment_context>')) {
-              title = item.text.slice(0, 60).replace(/\n/g, ' ')
-              break
+              title = item.text.slice(0, 60).replace(/\n/g, ' ');
+              break;
             }
           }
         }
       }
 
-      if (id && title) { rl.close(); break }
-    } catch { /* skip malformed lines */ }
+      if (id && title) {
+        rl.close();
+        break;
+      }
+    } catch {
+      /* skip malformed lines */
+    }
   }
 
-  return { id, cwd, title }
+  return { id, cwd, title };
 }
 
 /**
  * Recursively find all .jsonl files under a directory.
  */
 async function findJsonlFiles(dir: string): Promise<string[]> {
-  const results: string[] = []
-  let entries: fs.Dirent[]
+  const results: string[] = [];
+  let entries: fs.Dirent[];
   try {
-    entries = await fs.promises.readdir(dir, { withFileTypes: true })
+    entries = await fs.promises.readdir(dir, { withFileTypes: true });
   } catch {
-    return results
+    return results;
   }
 
   for (const entry of entries) {
-    const full = path.join(dir, entry.name)
+    const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      results.push(...await findJsonlFiles(full))
+      results.push(...(await findJsonlFiles(full)));
     } else if (entry.name.endsWith('.jsonl')) {
-      results.push(full)
+      results.push(full);
     }
   }
-  return results
+  return results;
 }
 
 // ─── API ────────────────────────────────────────────────────────────────────
 
 /** List all Codex sessions across all date directories. */
 export async function listAll(opts: { limit?: number } = {}): Promise<CodexSessionInfo[]> {
-  const root = sessionsDir()
-  const files = await findJsonlFiles(root)
-  if (!files.length) return []
+  const root = sessionsDir();
+  const files = await findJsonlFiles(root);
+  if (!files.length) return [];
 
-  const CONCURRENCY = 8
-  const infos: CodexSessionInfo[] = []
+  const CONCURRENCY = 8;
+  const infos: CodexSessionInfo[] = [];
 
   for (let i = 0; i < files.length; i += CONCURRENCY) {
-    const batch = files.slice(i, i + CONCURRENCY)
+    const batch = files.slice(i, i + CONCURRENCY);
     const results = await Promise.all(
       batch.map(async (file) => {
         try {
-          const [meta, stat] = await Promise.all([
-            extractMeta(file),
-            fs.promises.stat(file),
-          ])
-          if (!meta.id) return null
+          const [meta, stat] = await Promise.all([extractMeta(file), fs.promises.stat(file)]);
+          if (!meta.id) return null;
           return {
             id: meta.id,
             file,
@@ -144,43 +149,48 @@ export async function listAll(opts: { limit?: number } = {}): Promise<CodexSessi
             modifiedAt: stat.mtime,
             size: stat.size,
             provider: 'codex' as const,
-          }
+          };
         } catch {
-          return null
+          return null;
         }
       }),
-    )
-    for (const r of results) { if (r) infos.push(r) }
+    );
+    for (const r of results) {
+      if (r) infos.push(r);
+    }
   }
 
-  infos.sort((a, b) => b.modifiedAt.getTime() - a.modifiedAt.getTime())
-  return opts.limit ? infos.slice(0, opts.limit) : infos
+  infos.sort((a, b) => b.modifiedAt.getTime() - a.modifiedAt.getTime());
+  return opts.limit ? infos.slice(0, opts.limit) : infos;
 }
 
 /** Parse a Codex JSONL file into an array of entries. */
-export async function viewByFile(
-  filePath: string,
-  opts: { limit?: number; offset?: number } = {},
-): Promise<CodexSessionEntry[]> {
-  const entries: CodexSessionEntry[] = []
+export async function viewByFile(filePath: string, opts: { limit?: number; offset?: number } = {}): Promise<CodexSessionEntry[]> {
+  const entries: CodexSessionEntry[] = [];
   const rl = readline.createInterface({
     input: fs.createReadStream(filePath, { encoding: 'utf8' }),
     crlfDelay: Infinity,
-  })
-  let lineNum = 0
-  const offset = opts.offset ?? 0
-  const limit = opts.limit
+  });
+  let lineNum = 0;
+  const offset = opts.offset ?? 0;
+  const limit = opts.limit;
 
   for await (const line of rl) {
-    if (!line) continue
-    if (lineNum < offset) { lineNum++; continue }
-    if (limit && entries.length >= limit) { rl.close(); break }
-    try {
-      entries.push(JSON.parse(line))
-    } catch {
-      entries.push({ type: '__parse_error', raw: line })
+    if (!line) continue;
+    if (lineNum < offset) {
+      lineNum++;
+      continue;
     }
-    lineNum++
+    if (limit && entries.length >= limit) {
+      rl.close();
+      break;
+    }
+    try {
+      entries.push(JSON.parse(line));
+    } catch {
+      entries.push({ type: '__parse_error', raw: line });
+    }
+    lineNum++;
   }
-  return entries
+  return entries;
 }

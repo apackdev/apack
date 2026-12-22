@@ -10,44 +10,40 @@
       {{ submitLabel || 'Submit' }}
     </Button>
 
-    <Button
-      v-if="buttons.includes('cancel')"
-      @click="$emit('cancel')"
-      variant="secondary"
-    >
+    <Button v-if="buttons.includes('cancel')" @click="$emit('cancel')" variant="secondary">
       {{ cancelLabel || 'Cancel' }}
     </Button>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import Button from '@apackdev/ui/design/button'
+import { computed } from 'vue';
+import Button from '@apackdev/ui/design/button';
 
 interface Props {
-  buttons: ('submit' | 'cancel')[]
-  submitDisabled?: boolean
-  disabled?: boolean
-  submitVariant?: 'primary' | 'success' | 'danger'
-  submitLabel?: string
-  cancelLabel?: string
+  buttons: ('submit' | 'cancel')[];
+  submitDisabled?: boolean;
+  disabled?: boolean;
+  submitVariant?: 'primary' | 'success' | 'danger';
+  submitLabel?: string;
+  cancelLabel?: string;
 }
 
 interface Emits {
-  (e: 'submit'): void
-  (e: 'cancel'): void
+  (e: 'submit'): void;
+  (e: 'cancel'): void;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   submitDisabled: false,
   disabled: false,
-  submitVariant: 'primary'
-})
+  submitVariant: 'primary',
+});
 
-defineEmits<Emits>()
+defineEmits<Emits>();
 
 const buttonVariant = computed(() => {
-  if (props.submitVariant === 'success') return 'primary'
-  return props.submitVariant
-})
+  if (props.submitVariant === 'success') return 'primary';
+  return props.submitVariant;
+});
 </script>

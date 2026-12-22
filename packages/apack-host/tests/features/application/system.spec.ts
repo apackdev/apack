@@ -21,17 +21,18 @@ const withDefaults = (visibility: Record<string, boolean>, surfaceIds: string[] 
   getPackRuntime: () => null,
 });
 
-const commandNames = (event: unknown) => ((event as { commands: Array<{ name: string }> }).commands).map((command) => command.name);
+const commandNames = (event: unknown) => (event as { commands: Array<{ name: string }> }).commands.map((command) => command.name);
 
 /** The watcher compares on a microtask, so a write's effect is one turn away */
 const settle = () => Promise.resolve();
 
 /** A stored command: one field of one document of the commands type, which is all a command is */
-const storeCommand = (name: string, placeholder: string) => documentRepository.create({
-  name: `${name} list`,
-  content: [{ type: 'field', fields: [{ key: name, value: placeholder }] }],
-  documentType: COMMANDS_DOCUMENT_TYPE,
-});
+const storeCommand = (name: string, placeholder: string) =>
+  documentRepository.create({
+    name: `${name} list`,
+    content: [{ type: 'field', fields: [{ key: name, value: placeholder }] }],
+    documentType: COMMANDS_DOCUMENT_TYPE,
+  });
 
 type SentMessage = { to: string; event: { type: string; [key: string]: unknown } };
 
@@ -46,7 +47,9 @@ function runApplicationSystem(
   const guard = defectGuard();
   const sys = createStateSystem({ side: 'backend', onDefect: guard.onDefect });
   sys.attach({
-    tell: (to, event) => { sent.push({ to, event: event as SentMessage['event'] }); },
+    tell: (to, event) => {
+      sent.push({ to, event: event as SentMessage['event'] });
+    },
     ask: (_to, _name, _args, _progress, done) => {
       done({ ok: false, failure: { kind: 'unavailable', message: 'unused' } });
       return () => {};
@@ -56,9 +59,10 @@ function runApplicationSystem(
       return { stop: () => {} };
     },
   });
-  const reg = 'surfaceDefaults' in defaultsOrRegistry
-    ? defaultsOrRegistry as Pick<typeof registry, 'surfaceDefaults' | 'loadedPacks' | 'getPackRuntime'>
-    : withDefaults(defaultsOrRegistry as Record<string, boolean>, surfaceIds);
+  const reg =
+    'surfaceDefaults' in defaultsOrRegistry
+      ? (defaultsOrRegistry as Pick<typeof registry, 'surfaceDefaults' | 'loadedPacks' | 'getPackRuntime'>)
+      : withDefaults(defaultsOrRegistry as Record<string, boolean>, surfaceIds);
   const stateDef = createApplicationSystem(reg);
   expect(isState(stateDef)).toBe(true);
   const handle = sys.start('host/application', stateDef);
@@ -90,10 +94,12 @@ describe('the host application system', () => {
     app.send({ type: 'SET_SURFACE_VISIBILITY', surface: 'default-setup/notes', visible: false });
 
     expect(appState.get().surfaceVisibility).toEqual({ 'default-setup/notes': false });
-    expect(app.visibilitySent()).toEqual([{
-      to: 'host/application',
-      event: { type: 'SURFACE_VISIBILITY_UPDATED', surfaceVisibility: { 'default-setup/logs': false, 'default-setup/notes': false } },
-    }]);
+    expect(app.visibilitySent()).toEqual([
+      {
+        to: 'host/application',
+        event: { type: 'SURFACE_VISIBILITY_UPDATED', surfaceVisibility: { 'default-setup/logs': false, 'default-setup/notes': false } },
+      },
+    ]);
   });
 
   it('records the surface last open', () => {
@@ -121,10 +127,12 @@ describe('the host application system', () => {
 
     app.send({ type: 'SEND_STATE' });
 
-    expect(app.visibilitySent()).toEqual([{
-      to: 'host/application',
-      event: expect.objectContaining({ surfaceVisibility: { 'memo-pack/memos': false } }),
-    }]);
+    expect(app.visibilitySent()).toEqual([
+      {
+        to: 'host/application',
+        event: expect.objectContaining({ surfaceVisibility: { 'memo-pack/memos': false } }),
+      },
+    ]);
   });
 
   // The window's second app-level fact: an editor's command popup reads the shell, never a surface, so a window
@@ -135,10 +143,12 @@ describe('the host application system', () => {
 
     app.send({ type: 'SEND_STATE' });
 
-    expect(app.commandsSent()).toEqual([expect.objectContaining({
-      to: 'host/application',
-      event: { type: 'COMMANDS_UPDATED', commands: [{ name: 'standup', placeholder: 'Topic' }] },
-    })]);
+    expect(app.commandsSent()).toEqual([
+      expect.objectContaining({
+        to: 'host/application',
+        event: { type: 'COMMANDS_UPDATED', commands: [{ name: 'standup', placeholder: 'Topic' }] },
+      }),
+    ]);
   });
 
   // No pack tells the app this. The repository announces that documents were written and the system's own
@@ -151,7 +161,8 @@ describe('the host application system', () => {
 
     expect(app.commandsSent()).toHaveLength(1);
     expect(app.commandsSent()[0]!.event).toEqual({
-      type: 'COMMANDS_UPDATED', commands: [{ name: 'digest', placeholder: 'Week' }],
+      type: 'COMMANDS_UPDATED',
+      commands: [{ name: 'digest', placeholder: 'Week' }],
     });
 
     app.stop();
@@ -191,10 +202,12 @@ describe('the host application system', () => {
 
     expect(await app.ask('ENTITY_EXISTS', { id: doc.id })).toEqual({ ok: true, value: { exists: true } });
     expect(await app.ask('ENTITY_EXISTS', { id: 'Document-does-not-exist' })).toEqual({ ok: true, value: { exists: false } });
-    expect(await app.ask('ENTITY_EXISTS', { id: 'not-an-id-without-hyphen'.replace(/-/g, '') })).toEqual({ ok: true, value: { exists: false } });
+    expect(await app.ask('ENTITY_EXISTS', { id: 'not-an-id-without-hyphen'.replace(/-/g, '') })).toEqual({
+      ok: true,
+      value: { exists: false },
+    });
   });
 });
-
 
 it('publishes accepted runtime lifetimes through ordinary state requests without persisting them', () => {
   const app = runApplicationSystem(registry);
@@ -204,8 +217,9 @@ it('publishes accepted runtime lifetimes through ordinary state requests without
     registry.registerPack({ id }, origin);
     const before = structuredClone(appState.get());
     app.send({ type: 'SEND_STATE' });
-    expect(app.sent.find(message => message.event.type === 'PACK_RUNTIMES_UPDATED')?.event).toEqual({
-      type: 'PACK_RUNTIMES_UPDATED', runtimes: { [id]: registry.getPackRuntime(id)!.registrationId },
+    expect(app.sent.find((message) => message.event.type === 'PACK_RUNTIMES_UPDATED')?.event).toEqual({
+      type: 'PACK_RUNTIMES_UPDATED',
+      runtimes: { [id]: registry.getPackRuntime(id)!.registrationId },
     });
     const first = registry.getPackRuntime(id)!.registrationId;
     registry.replacePack({ id }, origin);
@@ -213,13 +227,17 @@ it('publishes accepted runtime lifetimes through ordinary state requests without
     app.send({ type: 'SEND_STATE' });
     const current = registry.getPackRuntime(id)!.registrationId;
     expect(current).not.toBe(first);
-    expect(app.sent.find(message => message.event.type === 'PACK_RUNTIMES_UPDATED')?.event).toEqual({
-      type: 'PACK_RUNTIMES_UPDATED', runtimes: { [id]: current },
+    expect(app.sent.find((message) => message.event.type === 'PACK_RUNTIMES_UPDATED')?.event).toEqual({
+      type: 'PACK_RUNTIMES_UPDATED',
+      runtimes: { [id]: current },
     });
     registry.unregisterPack(id);
     app.sent.length = 0;
     app.send({ type: 'SEND_STATE' });
-    expect(app.sent.find(message => message.event.type === 'PACK_RUNTIMES_UPDATED')?.event).toEqual({ type: 'PACK_RUNTIMES_UPDATED', runtimes: {} });
+    expect(app.sent.find((message) => message.event.type === 'PACK_RUNTIMES_UPDATED')?.event).toEqual({
+      type: 'PACK_RUNTIMES_UPDATED',
+      runtimes: {},
+    });
     expect(appState.get()).toEqual(before);
   } finally {
     if (registry.getPackRegistration(id)) registry.unregisterPack(id);

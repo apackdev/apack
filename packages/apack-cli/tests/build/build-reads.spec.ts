@@ -10,7 +10,7 @@ import { COMPILER_INPUTS_ENV } from '../../src/build/compiler-installation-input
 const roots: string[] = [];
 afterEach(() => {
   vi.unstubAllEnvs();
-  roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true }));
+  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
 });
 
 function tmp(): string {
@@ -20,11 +20,15 @@ function tmp(): string {
 }
 
 it('records captured compiler files by source origin without reading the original file', () => {
-  const pack = tmp(), captured = tmp();
+  const pack = tmp(),
+    captured = tmp();
   const input = path.join(captured, 'types.ts');
   fs.writeFileSync(input, 'export type Captured = string;');
   const inputsFile = path.join(captured, 'compiler-inputs.json');
-  fs.writeFileSync(inputsFile, JSON.stringify({ hash: '0'.repeat(64), packages: [], paths: [{ captured: fs.realpathSync(captured), source: fs.realpathSync(pack) }] }));
+  fs.writeFileSync(
+    inputsFile,
+    JSON.stringify({ hash: '0'.repeat(64), packages: [], paths: [{ captured: fs.realpathSync(captured), source: fs.realpathSync(pack) }] }),
+  );
   vi.stubEnv(COMPILER_INPUTS_ENV, inputsFile);
   const reads = buildReads(pack)!;
   reads.forPhase('types')({ bundler: 'rollup', version: '1', files: [input] });
@@ -34,16 +38,20 @@ it('records captured compiler files by source origin without reading the origina
 });
 
 describe('carry', () => {
-  it('keeps the previous build\'s reads for a phase this build reused, bundlers included', () => {
+  it("keeps the previous build's reads for a phase this build reused, bundlers included", () => {
     const pack = tmp();
     // The file has to be there: the writer realpaths every read, so one that has gone is dropped — and a
     // source that has gone moves the phase's hash anyway, so a carried read always names a file that exists
     fs.mkdirSync(path.join(pack, 'src'), { recursive: true });
     fs.writeFileSync(path.join(pack, 'src', 'a.ts'), 'export const a = 1');
     fs.mkdirSync(path.join(pack, '.apack'), { recursive: true });
-    fs.writeFileSync(path.join(pack, PACK_READS_FILE), JSON.stringify({
-      bundlers: { vite: '7.0.0' }, phases: { fe: ['src/a.ts'] },
-    }));
+    fs.writeFileSync(
+      path.join(pack, PACK_READS_FILE),
+      JSON.stringify({
+        bundlers: { vite: '7.0.0' },
+        phases: { fe: ['src/a.ts'] },
+      }),
+    );
 
     const reads = buildReads(pack)!;
     expect(reads.carry('fe')).toBe(true);
@@ -54,7 +62,7 @@ describe('carry', () => {
     expect(written.bundlers).toEqual({ vite: '7.0.0' });
   });
 
-  it('says there is nothing to carry, which is the caller\'s cue to run the phase', () => {
+  it("says there is nothing to carry, which is the caller's cue to run the phase", () => {
     expect(buildReads(tmp())!.carry('fe')).toBe(false);
   });
 });

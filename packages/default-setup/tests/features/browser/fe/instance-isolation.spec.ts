@@ -7,7 +7,12 @@ import browserState from '#features/browser/fe/state.ts';
 
 function startBrowserInstance(
   name: string,
-  onAsk?: (to: string, askName: string, args: unknown, done: (outcome: { ok: true; value: unknown } | { ok: false; failure: { kind: string; message: string } }) => void) => void,
+  onAsk?: (
+    to: string,
+    askName: string,
+    args: unknown,
+    done: (outcome: { ok: true; value: unknown } | { ok: false; failure: { kind: string; message: string } }) => void,
+  ) => void,
 ) {
   const tells: Array<{ to: string; event: { type: string; [key: string]: unknown } }> = [];
   const guard = defectGuard();
@@ -56,9 +61,15 @@ describe('browser surface multi-instance isolation', () => {
     const store = new Map<string, string>();
     (globalThis as { localStorage?: unknown }).localStorage = {
       getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => { store.set(k, v); },
-      removeItem: (k: string) => { store.delete(k); },
-      clear: () => { store.clear(); },
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+      clear: () => {
+        store.clear();
+      },
     };
   });
 
@@ -74,14 +85,32 @@ describe('browser surface multi-instance isolation', () => {
       // Instance A creates a tab (schedules a 2000ms tab sync timer)
       a.send({
         type: 'IPC.TAB_CREATED',
-        tab: { id: 1, url: 'https://alpha.example', title: 'Alpha', favicon: '', isLoading: false, canGoBack: false, canGoForward: false, isMuted: false },
+        tab: {
+          id: 1,
+          url: 'https://alpha.example',
+          title: 'Alpha',
+          favicon: '',
+          isLoading: false,
+          canGoBack: false,
+          canGoForward: false,
+          isMuted: false,
+        },
       });
       a.send({ type: 'IPC.ACTIVE_TAB_CHANGED', tabId: 1 });
       // Instance B creates a tab 500ms later (must NOT cancel Instance A's sync timer!)
       await vi.advanceTimersByTimeAsync(500);
       b.send({
         type: 'IPC.TAB_CREATED',
-        tab: { id: 2, url: 'https://beta.example', title: 'Beta', favicon: '', isLoading: false, canGoBack: false, canGoForward: false, isMuted: false },
+        tab: {
+          id: 2,
+          url: 'https://beta.example',
+          title: 'Beta',
+          favicon: '',
+          isLoading: false,
+          canGoBack: false,
+          canGoForward: false,
+          isMuted: false,
+        },
       });
       b.send({ type: 'IPC.ACTIVE_TAB_CHANGED', tabId: 2 });
 
@@ -99,7 +128,16 @@ describe('browser surface multi-instance isolation', () => {
         a.send({ type: 'IPC.TAB_UPDATED', tabId: 1, changes: { url: 'https://alpha.example/docs', title: 'Alpha Docs' } });
         c.send({
           type: 'IPC.TAB_CREATED',
-          tab: { id: 3, url: 'https://gamma.example', title: 'Gamma', favicon: '', isLoading: false, canGoBack: false, canGoForward: false, isMuted: false },
+          tab: {
+            id: 3,
+            url: 'https://gamma.example',
+            title: 'Gamma',
+            favicon: '',
+            isLoading: false,
+            canGoBack: false,
+            canGoForward: false,
+            isMuted: false,
+          },
         });
         c.send({ type: 'IPC.ACTIVE_TAB_CHANGED', tabId: 3 });
 

@@ -28,4 +28,3 @@ export function resolvePlaywrightCli(packDir: string): string {
   const cli = path.join(path.dirname(playwrightPkg), JSON.parse(fs.readFileSync(playwrightPkg, 'utf-8')).bin.playwright);
   return fs.realpathSync(cli);
 }
-

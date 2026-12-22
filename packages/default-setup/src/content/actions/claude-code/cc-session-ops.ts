@@ -27,22 +27,14 @@ export const meta: ActionMeta = {
   },
 };
 
-type Handler = (
-  args: string[],
-  services: Services,
-  threadId?: EntityId,
-  cwdOverride?: string,
-) => Promise<CommandReply>;
+type Handler = (args: string[], services: Services, threadId?: EntityId, cwdOverride?: string) => Promise<CommandReply>;
 
 const handlers: Record<string, Handler> = {
   resume: handleResume,
   import: handleImport,
 };
 
-export async function action(
-  params: CommandParams,
-  services: Services,
-) {
+export async function action(params: CommandParams, services: Services) {
   const { command, text, threadId, cwdOverride } = params;
   const name = command.replace(/^cc-/, '');
   const args = commandArgs(text);
@@ -82,15 +74,13 @@ function importSessionMessages(services: Services, threadId: EntityId, transcrip
 
 // ── Handlers ────────────────────────────────────────────────────────
 
-async function handleResume(
-  args: string[],
-  services: Services,
-  threadId?: EntityId,
-  cwdOverride?: string,
-): Promise<CommandReply> {
+async function handleResume(args: string[], services: Services, threadId?: EntityId, cwdOverride?: string): Promise<CommandReply> {
   // Join args back and strip outer quotes to support titles with spaces
   // e.g. `/cc-resume "Branched conversation (Branch 14)"`
-  const identifier = args.join(' ').replace(/^["']|["']$/g, '').trim();
+  const identifier = args
+    .join(' ')
+    .replace(/^["']|["']$/g, '')
+    .trim();
 
   // Resolve the thread's effective cwd so listSessions scopes to the right
   // project directory (e.g. when the thread was created via "+ new thread"
@@ -104,7 +94,7 @@ async function handleResume(
     const sessions = await services.cli.claudeCode.listSessions(cwdOpts);
     if (!sessions.length) return { text: 'No sessions found.' };
 
-    const items = sessions.map(s => ({
+    const items = sessions.map((s) => ({
       id: s.id,
       title: s.title || '(untitled)',
       modifiedAt: s.modifiedAt.toISOString(),
@@ -120,8 +110,7 @@ async function handleResume(
 
   // Validate session exists — match by UUID first, then by title
   const sessions = await services.cli.claudeCode.listSessions(cwdOpts);
-  const session = sessions.find(s => s.id === identifier)
-    || sessions.find(s => s.title?.toLowerCase() === identifier.toLowerCase());
+  const session = sessions.find((s) => s.id === identifier) || sessions.find((s) => s.title?.toLowerCase() === identifier.toLowerCase());
   if (!session) return { text: `Session not found: ${identifier}` };
 
   if (!threadId) return { text: 'No active thread.' };
@@ -134,7 +123,7 @@ async function handleResume(
   // Determine target thread — only spawn a new one if the current thread
   // has real conversation (not just command/system messages).
   const existingMessages = services.repository.threadQueries.messages(threadId);
-  const hasRealMessages = existingMessages.some(m => m.sender === 'user' && !m.isCommand);
+  const hasRealMessages = existingMessages.some((m) => m.sender === 'user' && !m.isCommand);
   let targetThreadId = threadId;
 
   if (hasRealMessages) {
@@ -193,11 +182,7 @@ function dirPrefix(cwd?: string): string {
   return last ? `[${last}] ` : '';
 }
 
-async function handleImport(
-  args: string[],
-  services: Services,
-  threadId?: EntityId,
-): Promise<CommandReply> {
+async function handleImport(args: string[], services: Services, threadId?: EntityId): Promise<CommandReply> {
   const allDirs = args.includes('all');
   const noLimit = args.includes('no-limit');
   const limit = noLimit ? undefined : DEFAULT_IMPORT_LIMIT;
@@ -216,7 +201,7 @@ async function handleImport(
     if (sid) existingSessionIds.add(sid);
   }
 
-  const toImport = sessions.filter(s => !existingSessionIds.has(s.id));
+  const toImport = sessions.filter((s) => !existingSessionIds.has(s.id));
   const alreadyImported = sessions.length - toImport.length;
 
   if (!toImport.length) {

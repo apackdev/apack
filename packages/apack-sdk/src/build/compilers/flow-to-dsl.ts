@@ -51,7 +51,8 @@ function getFlowNodes(engine: Ears, steps: StepLookup, flowId: FlowEntity['id'])
 function getFlowEdges(engine: Ears, nodes: FlowNode[]): RelationEdge[] {
   const { query } = typedEars(engine);
   const nodeIds = new Set<string>(nodes.map((node) => node.id));
-  return nodes.flatMap((node) => query.ids(node.id).outEdges(EARS.RelKind.TRANSITIONS_TO, EARS.Entity.Node))
+  return nodes
+    .flatMap((node) => query.ids(node.id).outEdges(EARS.RelKind.TRANSITIONS_TO, EARS.Entity.Node))
     .filter((edge) => nodeIds.has(edge.target));
 }
 
@@ -65,11 +66,7 @@ function sourceHandleOf({ info }: RelationEdge): string | undefined {
  * Inline Branch Detection
  *─────────────────────────────────────────────────────────────────*/
 
-function isExclusiveChain(
-  startNodeId: string,
-  sourceNodeId: string,
-  graphCtx: DecompileGraphCtx,
-): { exclusive: boolean; chain: string[] } {
+function isExclusiveChain(startNodeId: string, sourceNodeId: string, graphCtx: DecompileGraphCtx): { exclusive: boolean; chain: string[] } {
   const { incomingEdges, outgoingEdges, triggerNodeIds } = graphCtx;
 
   const chain: string[] = [];
@@ -100,11 +97,8 @@ function isExclusiveChain(
   return { exclusive: chain.length > 0, chain };
 }
 
-function decompileChain(
-  chain: string[],
-  graphCtx: DecompileGraphCtx,
-): DSLStepNode[] {
-  return chain.map(nodeId => {
+function decompileChain(chain: string[], graphCtx: DecompileGraphCtx): DSLStepNode[] {
+  return chain.map((nodeId) => {
     graphCtx.inlinedNodeIds.add(nodeId);
     const node = graphCtx.nodes.find((n) => n.id === nodeId)!;
     return decompileStepNode(node, graphCtx);
@@ -115,11 +109,7 @@ function decompileChain(
  * Step Node Decompilation
  *─────────────────────────────────────────────────────────────────*/
 
-function resolveBranch(
-  sourceNodeId: string,
-  sourceHandle: string,
-  graphCtx: DecompileGraphCtx,
-): DSLStepNode[] | null {
+function resolveBranch(sourceNodeId: string, sourceHandle: string, graphCtx: DecompileGraphCtx): DSLStepNode[] | null {
   const sourceEdges = graphCtx.edges.filter((e) => e.source === sourceNodeId);
 
   let branchEdge = sourceEdges.find((e) => sourceHandleOf(e) === sourceHandle);
@@ -143,10 +133,7 @@ function resolveBranch(
   return null;
 }
 
-function decompileStepNode(
-  node: FlowNode,
-  graphCtx: DecompileGraphCtx,
-): DSLStepNode {
+function decompileStepNode(node: FlowNode, graphCtx: DecompileGraphCtx): DSLStepNode {
   const build = graphCtx.steps.getBuild(node.nodeType);
   if (build?.decompile) {
     return build.decompile(node, {
@@ -232,9 +219,7 @@ function buildTracksFromGraph(
         nodeId: step.id,
         dsl: decompileStepNode(step, graphCtx),
       }));
-      const dslSteps = pairs
-        .filter(p => !graphCtx.inlinedNodeIds.has(p.nodeId))
-        .map(p => p.dsl);
+      const dslSteps = pairs.filter((p) => !graphCtx.inlinedNodeIds.has(p.nodeId)).map((p) => p.dsl);
       exits.push(dslSteps);
     }
 
@@ -335,7 +320,10 @@ export function exportFlowsToDSL(
     // A flow with no trigger has no track to hang its steps from, and the DSL has no way to say "a flow that
     // does nothing yet" — so it cannot be exported. It is named rather than dropped: a flow the user built and
     // has not triggered yet would otherwise be missing from the file with nothing said.
-    if (tracks.length === 0) { skipped.push(name); continue; }
+    if (tracks.length === 0) {
+      skipped.push(name);
+      continue;
+    }
 
     if (flow.id === rootFlowId) {
       dsl[name] = { root: true, tracks };

@@ -1,5 +1,5 @@
-import {initApp} from './main/dist/index.js';
-import {fileURLToPath} from 'node:url';
+import { initApp } from './main/dist/index.js';
+import { fileURLToPath } from 'node:url';
 
 // Handle errors appropriately based on environment
 if (process.env.NODE_ENV === 'development' || process.env.PLAYWRIGHT_TEST === 'true' || !!process.env.CI) {
@@ -31,16 +31,15 @@ if (process.env.NODE_ENV === 'development' || process.env.PLAYWRIGHT_TEST === 't
  * the main module remains simplistic and efficient
  * as it receives initialization instructions rather than direct module imports.
  */
-initApp(
-  {
-    renderer: (process.env.MODE === 'development' && !!process.env.VITE_DEV_SERVER_URL) ?
-      new URL(process.env.VITE_DEV_SERVER_URL)
+initApp({
+  renderer:
+    process.env.MODE === 'development' && !!process.env.VITE_DEV_SERVER_URL
+      ? new URL(process.env.VITE_DEV_SERVER_URL)
       : {
-        path: fileURLToPath(new URL('./renderer/dist/index.html', import.meta.url)),
-      },
+          path: fileURLToPath(new URL('./renderer/dist/index.html', import.meta.url)),
+        },
 
-    preload: {
-      path: fileURLToPath(new URL('./preload/dist/exposed.mjs', import.meta.url)),
-    },
+  preload: {
+    path: fileURLToPath(new URL('./preload/dist/exposed.mjs', import.meta.url)),
   },
-);
+});

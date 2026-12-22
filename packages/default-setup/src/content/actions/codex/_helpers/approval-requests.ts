@@ -73,23 +73,29 @@ export function askAboutPlan({ services, threadId }: TurnContext, plan: string):
       { type: 'markdown', props: { content: plan, label: 'Plan' } },
       { type: 'prompt', props: { content: 'Approve this plan, or suggest changes.' } },
       { type: 'text', props: { placeholder: 'Suggest changes to the plan...', multiline: true } },
-      { type: 'approval', props: {
-        options: [
-          { label: 'Approve', variant: 'primary', flags: { decision: 'accept' } },
-          { label: 'Deny', variant: 'neutral', flags: { decision: 'decline' } },
-        ],
-      } },
+      {
+        type: 'approval',
+        props: {
+          options: [
+            { label: 'Approve', variant: 'primary', flags: { decision: 'accept' } },
+            { label: 'Deny', variant: 'neutral', flags: { decision: 'decline' } },
+          ],
+        },
+      },
     ],
     forkable: false,
     autoHide: true,
     asUser: true,
   });
-  waitForApproval({ services, threadId }, {
-    requestId: -1, // sentinel: plan approval, not a server-side request
-    method: 'plan/approval',
-    approvalMessageId: messageId as string,
-    summary: 'Plan approval',
-  });
+  waitForApproval(
+    { services, threadId },
+    {
+      requestId: -1, // sentinel: plan approval, not a server-side request
+      method: 'plan/approval',
+      approvalMessageId: messageId as string,
+      summary: 'Plan approval',
+    },
+  );
 }
 
 /** Keeps what is being asked on the thread, and tells the flow the turn waits */
@@ -98,10 +104,14 @@ function waitForApproval(
   pendingApproval: NonNullable<CodexThreadState['pendingApproval']>,
 ): void {
   persistCodexState(services, threadId as string, { pendingApproval });
-  services.emitter.tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT',
-    eventType: 'cdx.stream.paused',
-    payload: { threadId, method: pendingApproval.method, requestId: pendingApproval.requestId },
-  });
+  services.emitter.tell(
+    { role: 'brain' },
+    {
+      type: 'TRIGGER_BRAIN_EVENT',
+      eventType: 'cdx.stream.paused',
+      payload: { threadId, method: pendingApproval.method, requestId: pendingApproval.requestId },
+    },
+  );
 }
 
 /** What a request is for, as the user is asked it and in short */
@@ -112,7 +122,7 @@ function describeRequest({ method, params }: CodexApprovalRequest, files: string
     if (params.command) return { text: `Codex wants to run: \`${params.command}\``, summary: params.command };
     return { text: 'Codex wants to run a command', summary: 'Command' };
   }
-  const named = files.length > 0 ? `: ${files.map(file => `\`${file}\``).join(', ')}` : ' files';
+  const named = files.length > 0 ? `: ${files.map((file) => `\`${file}\``).join(', ')}` : ' files';
   const root = params.grantRoot ? `, and anything else under \`${params.grantRoot}\`` : '';
   return { text: `Codex wants to modify${named}${root}`, summary: files.join(', ') || 'File changes' };
 }

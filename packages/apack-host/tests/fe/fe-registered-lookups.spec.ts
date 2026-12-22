@@ -15,14 +15,31 @@ import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
 
 // How this spec registers and reads: a frontend registry it creates, bound for the SDK's lookups
 const registry = createNativeFrontendTestRegistry();
-bindFeHost({ catalog: {} as never, stateSystem: {} as never, secrets: {} as never, settings: {} as never, client: {} as never, packs: registry });
-const register = (packId: string, registration: Omit<PackFERegistration, 'id'>) => registry.registerFixture({ id: packId, ...registration });
+bindFeHost({
+  catalog: {} as never,
+  stateSystem: {} as never,
+  secrets: {} as never,
+  settings: {} as never,
+  client: {} as never,
+  packs: registry,
+});
+const register = (packId: string, registration: Omit<PackFERegistration, 'id'>) =>
+  registry.registerFixture({ id: packId, ...registration });
 const unregister = (packId: string) => registry.unregisterPackFE(packId);
 const surfaces = () => registry.getRegisteredSurfaces();
 const defaultSurface = () => {
-  const catalog = { status: () => 'ready' as const, subscribe: () => () => {}, surfaces: () => [...registry.surfaceBindings()].map(([featureRef, accepted]) => ({
-    featureRef: featureRef as FeatureRef, packId: accepted.packId, origin: 'native' as const, enabled: true, declaration: accepted.declaration,
-  })) };
+  const catalog = {
+    status: () => 'ready' as const,
+    subscribe: () => () => {},
+    surfaces: () =>
+      [...registry.surfaceBindings()].map(([featureRef, accepted]) => ({
+        featureRef: featureRef as FeatureRef,
+        packId: accepted.packId,
+        origin: 'native' as const,
+        enabled: true,
+        declaration: accepted.declaration,
+      })),
+  };
   const owner = selectDefaultSurfaceDeclaration(catalog);
   return owner && getEligibleSurface(catalog, registry.surfaceBindings(), owner.featureRef);
 };
@@ -46,8 +63,18 @@ function remove(packId: string): Surface[] {
 const surface = (label: string) => ({ label, state: state()({}) }) satisfies SurfaceDefinition;
 // A frontend registration carries `node` beside `fe`: the label and the field defaults are what both
 // halves read, so codegen emits that facet into this registration and the backend's alike
-const NoteNode = {}; const NoteForm = {}; const CardView = {}; const Choice = {};
-const noteStepFE = { type: 'note', node: { label: 'Note' }, fe: { nodeConfig: { icon: {}, category: 'data', connectionRules: { inputs: 1, outputs: 1 } }, components: { node: NoteNode, form: NoteForm } } } satisfies StepDefinition;
+const NoteNode = {};
+const NoteForm = {};
+const CardView = {};
+const Choice = {};
+const noteStepFE = {
+  type: 'note',
+  node: { label: 'Note' },
+  fe: {
+    nodeConfig: { icon: {}, category: 'data', connectionRules: { inputs: 1, outputs: 1 } },
+    components: { node: NoteNode, form: NoteForm },
+  },
+} satisfies StepDefinition;
 const cardView = { type: 'card-view', fe: { icon: {}, component: CardView } };
 const choice = { type: 'choice', fe: { component: Choice } };
 const mentions: TextEditorExtensions = { extensions: {} };
@@ -84,7 +111,7 @@ describe("a pack's frontend", () => {
     expect(surfaces()).toEqual([]);
     expect(hasDesignation('notebook')).toBe(false);
     expect(getStepFrontendBindings().get('note')?.binding).toBeUndefined();
-    expect([...getStepFrontendBindings().values()].map(entry => entry.binding)).toEqual([]);
+    expect([...getStepFrontendBindings().values()].map((entry) => entry.binding)).toEqual([]);
     expect(artifactRegistry.has('card-view')).toBe(false);
     expect(artifactRegistry.all()).toEqual([]);
     expect(blockRegistry.has('choice')).toBe(false);
@@ -95,8 +122,9 @@ describe("a pack's frontend", () => {
   it('refuses another pack supplying a facet of the same step wire', () => {
     const original: StepDefinition = { type: 'note', kind: 'step', node: { label: 'Original' } };
     add('first-pack', { steps: [original] });
-    expect(() => add('notebook-pack', { steps: [noteStepFE], appExtensions: { welcome: Welcome } }))
-      .toThrow(/Step "note".*first-pack.*notebook-pack/);
+    expect(() => add('notebook-pack', { steps: [noteStepFE], appExtensions: { welcome: Welcome } })).toThrow(
+      /Step "note".*first-pack.*notebook-pack/,
+    );
     expect(getStepFrontendBindings().get('note')?.binding?.node?.label).toBe('Original');
     expect(getStepFrontendBindings().get('note')?.binding.fe).toBeUndefined();
     expect(appExtension('welcome')).toBeUndefined();
@@ -120,7 +148,7 @@ describe("a pack's frontend", () => {
 
   // Two packs with a `notes` feature each get a surface, because a surface is addressed by its pack. Only
   // the default follows declaration order, independently of registration order.
-  it("gives each pack its own surface, and selects its default by declaration identity", () => {
+  it('gives each pack its own surface, and selects its default by declaration identity', () => {
     add('first-pack', { features: { notes: { surface: surface('First notes'), default: true } } });
     add('second-pack', { features: { notes: { surface: surface('Second notes') }, cards: { surface: surface('Cards'), default: true } } });
     expect(surfaces().map((p) => p.id)).toEqual(['first-pack/notes', 'second-pack/notes', 'second-pack/cards']);
@@ -145,11 +173,17 @@ describe("a pack's frontend", () => {
 
   it('refuses duplicate defaults atomically and refuses a default without a surface', () => {
     add('owner', { features: { main: { surface: surface('Accepted'), default: true } } });
-    expect(() => registry.replaceFixture({ id: 'owner', features: {
-      first: { surface: surface('First'), default: true }, second: { surface: surface('Second'), default: true },
-    } })).toThrow('only one may be claimed');
+    expect(() =>
+      registry.replaceFixture({
+        id: 'owner',
+        features: {
+          first: { surface: surface('First'), default: true },
+          second: { surface: surface('Second'), default: true },
+        },
+      }),
+    ).toThrow('only one may be claimed');
     expect(defaultSurface()?.id).toBe('owner/main');
-    expect(surfaces().map(surface => surface.id)).toEqual(['owner/main']);
+    expect(surfaces().map((surface) => surface.id)).toEqual(['owner/main']);
     expect(() => register('invalid', { features: { absent: { default: true } } })).toThrow('without a surface');
     expect(registry.hasPackFE('invalid')).toBe(false);
   });
@@ -164,7 +198,10 @@ describe('text editor extension groups', () => {
     add('first-pack', { textEditor: { mentions } });
     add('second-pack', { textEditor: { slashes } });
 
-    expect(textEditorExtensionsRegistry.getAll()).toEqual([{ packId: 'first-pack', groupId: 'mentions', binding: mentions }, { packId: 'second-pack', groupId: 'slashes', binding: slashes }]);
+    expect(textEditorExtensionsRegistry.getAll()).toEqual([
+      { packId: 'first-pack', groupId: 'mentions', binding: mentions },
+      { packId: 'second-pack', groupId: 'slashes', binding: slashes },
+    ]);
   });
 
   it('exposes immutable ownership and observes only committed changes until unsubscribed', () => {
@@ -172,7 +209,9 @@ describe('text editor extension groups', () => {
     const incumbent = textEditorExtensionsRegistry.getAll()[0];
     expect(Object.isFrozen(incumbent)).toBe(true);
     let changes = 0;
-    const stop = textEditorExtensionsRegistry.onChanged(() => { changes++; });
+    const stop = textEditorExtensionsRegistry.onChanged(() => {
+      changes++;
+    });
     try {
       const candidate = registry.prepareFixture({ id: 'first-pack', textEditor: { mentions } }, undefined, true);
       expect(changes).toBe(0);
@@ -189,7 +228,9 @@ describe('text editor extension groups', () => {
       stop();
       remove('unrelated-pack');
       expect(changes).toBe(2);
-    } finally { stop(); }
+    } finally {
+      stop();
+    }
   });
 
   it('loses every one of a pack when it unregisters, not just the first', () => {

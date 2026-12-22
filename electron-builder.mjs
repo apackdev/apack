@@ -1,11 +1,11 @@
-import pkg from './package.json' with {type: 'json'};
+import pkg from './package.json' with { type: 'json' };
 import path from 'node:path';
-import {execFileSync} from 'node:child_process';
-import {Arch} from 'electron-builder';
-import {createRequire} from 'node:module';
-import {APP_WORKSPACES, bundledPackagesFile, readBuildManifest, verifyBuildOutputs, verifyPackagedBuild} from './build/build-metadata.ts';
-import {electronNoticesPointer, electronSbomComponent, ffmpegSource, shipElectronNotices} from './scripts/lib/electron-notices.ts';
-import {brokerNoticesFile, brokerSbomComponent, sbomIdentity, writeAppNotices} from './scripts/lib/third-party-notices.ts';
+import { execFileSync } from 'node:child_process';
+import { Arch } from 'electron-builder';
+import { createRequire } from 'node:module';
+import { APP_WORKSPACES, bundledPackagesFile, readBuildManifest, verifyBuildOutputs, verifyPackagedBuild } from './build/build-metadata.ts';
+import { electronNoticesPointer, electronSbomComponent, ffmpegSource, shipElectronNotices } from './scripts/lib/electron-notices.ts';
+import { brokerNoticesFile, brokerSbomComponent, sbomIdentity, writeAppNotices } from './scripts/lib/third-party-notices.ts';
 
 /**
  * Electron Builder Configuration
@@ -21,7 +21,7 @@ verifyBuildOutputs(buildRoot);
 const metadata = readBuildManifest(buildRoot);
 const isBeta = metadata.channel === 'beta';
 const isPreview = metadata.channel === 'preview';
-const {appId, productName, urlScheme} = metadata;
+const { appId, productName, urlScheme } = metadata;
 /**
  * The newest glibc any binary the Linux app ships needs: 2.28, which the terminal broker apack-terminal publishes and
  * elmdb's binding are each built against (manylinux_2_28), and which Electron's own Linux build needs. It is the deb's
@@ -31,7 +31,7 @@ const LINUX_GLIBC_FLOOR = '2.28';
 
 /** electron-builder's own deb dependencies, which a set `depends` replaces: read from its FpmTarget, as it reads them */
 function debDefaultDepends() {
-  const {default: FpmTarget} = createRequire(import.meta.url)('app-builder-lib/out/targets/FpmTarget.js');
+  const { default: FpmTarget } = createRequire(import.meta.url)('app-builder-lib/out/targets/FpmTarget.js');
   return FpmTarget.prototype.getDefaultDepends('deb');
 }
 
@@ -40,10 +40,11 @@ function debDefaultDepends() {
 export const releasePrefix = productName.replace(/ /g, '-');
 
 // Only include speech helpers for the target platform; Linux has none
-const speechResources = {
-  win32: [{ from: 'native/speech/windows/SpeechHelper.ps1', to: 'native/speech/SpeechHelper.ps1', filter: ['**/*'] }],
-  darwin: [{ from: 'native/speech/macos/SpeechHelper', to: 'native/speech/SpeechHelper', filter: ['**/*'] }],
-}[process.platform] ?? [];
+const speechResources =
+  {
+    win32: [{ from: 'native/speech/windows/SpeechHelper.ps1', to: 'native/speech/SpeechHelper.ps1', filter: ['**/*'] }],
+    darwin: [{ from: 'native/speech/macos/SpeechHelper', to: 'native/speech/SpeechHelper', filter: ['**/*'] }],
+  }[process.platform] ?? [];
 
 /**
  * **A Linux install is named for its channel**, as a Mac's `.app` and Windows' install directory are by `productName`:
@@ -60,13 +61,14 @@ export default /** @type import('electron-builder').Configuration */
   // Basic configuration
   appId,
   productName,
-  extraMetadata: {version: metadata.version, desktopName: `${linuxExecutable}.desktop`},
+  extraMetadata: { version: metadata.version, desktopName: `${linuxExecutable}.desktop` },
   afterPack: async (context) => {
-    const appDir = context.electronPlatformName === 'darwin'
-      ? path.join(context.appOutDir, `${productName}.app`, 'Contents/Resources/app')
-      : path.join(context.appOutDir, 'resources/app');
+    const appDir =
+      context.electronPlatformName === 'darwin'
+        ? path.join(context.appOutDir, `${productName}.app`, 'Contents/Resources/app')
+        : path.join(context.appOutDir, 'resources/app');
     verifyPackagedBuild(appDir, buildRoot);
-    execFileSync(process.execPath, ['build/prod/verify-node-modules.mjs', appDir], {stdio: 'inherit'});
+    execFileSync(process.execPath, ['build/prod/verify-node-modules.mjs', appDir], { stdio: 'inherit' });
     // Electron's own notices, which electron-builder deletes on macOS, and there the licenses of the frameworks they
     // don't name (scripts/lib/electron-notices.ts)
     shipElectronNotices({
@@ -86,21 +88,24 @@ export default /** @type import('electron-builder').Configuration */
     const broker = brokerNoticesFile(appDir, brokerPlatform);
     const electronVersion = context.packager.info.framework.version;
     const elmdb = path.join(appDir, 'node_modules', 'elmdb');
-    const os = {darwin: 'mac', win32: 'win', linux: 'linux'}[context.electronPlatformName];
+    const os = { darwin: 'mac', win32: 'win', linux: 'linux' }[context.electronPlatformName];
     const problems = writeAppNotices({
       appDir,
       buildRoot,
-      bundleRecords: APP_WORKSPACES.map(workspace => bundledPackagesFile(buildRoot, workspace)),
+      bundleRecords: APP_WORKSPACES.map((workspace) => bundledPackagesFile(buildRoot, workspace)),
       // The built-in pack, whose dist the app ships from the repository
       packDirs: [path.join(projectDir, 'packages', 'default-setup')],
       licensesDir: path.join(projectDir, 'build', 'licenses'),
       channel: metadata.channel,
       platform: context.electronPlatformName,
       native: [
-        {pointer: electronNoticesPointer(context.electronPlatformName)},
+        { pointer: electronNoticesPointer(context.electronPlatformName) },
         // Where FFmpeg's source is, which its LGPL asks for, read for one Electron and a problem for another
         ffmpegSource(electronVersion),
-        {pointer: "elmdb's native binding's: THIRD-PARTY-NOTICES and COPYRIGHT-rust-library.html in node_modules/elmdb", files: ['THIRD-PARTY-NOTICES', 'COPYRIGHT-rust-library.html'].map(name => path.join(elmdb, name))},
+        {
+          pointer: "elmdb's native binding's: THIRD-PARTY-NOTICES and COPYRIGHT-rust-library.html in node_modules/elmdb",
+          files: ['THIRD-PARTY-NOTICES', 'COPYRIGHT-rust-library.html'].map((name) => path.join(elmdb, name)),
+        },
         {
           pointer: `the terminal broker's: THIRD-PARTY-NOTICES and COPYRIGHT-rust-library.html beside it, in node_modules/@apackdev/terminal-${brokerPlatform}`,
           files: broker ? [broker, path.join(path.dirname(broker), 'COPYRIGHT-rust-library.html')] : null,
@@ -111,7 +116,7 @@ export default /** @type import('electron-builder').Configuration */
       // and the Linux ones don't: the AppImage names x64 x86_64 and the deb amd64 (builder-util's getArtifactArchName)
       sbom: {
         file: path.join(context.outDir, `${releasePrefix}-${metadata.version}-${os}-${Arch[context.arch]}.cdx.json`),
-        app: {name: productName, version: metadata.version},
+        app: { name: productName, version: metadata.version },
         // The packages our other repositories' releases publish, which no registry publishes, by the repository and
         // directory each is packed from (scripts/lib/external-packages.mjs)
         identity: sbomIdentity(projectDir),
@@ -126,11 +131,11 @@ export default /** @type import('electron-builder').Configuration */
     buildResources: 'build/resources',
   },
   icon: 'build/resources/icon',
-  
+
   // Build options
   artifactName: `${releasePrefix}-\${version}-\${os}-\${arch}.\${ext}`,
   generateUpdatesFilesForAllChannels: false,
-  
+
   // Platform targets
   mac: {
     category: 'public.app-category.developer-tools',
@@ -143,54 +148,56 @@ export default /** @type import('electron-builder').Configuration */
       NSSpeechRecognitionUsageDescription: 'apack uses speech recognition to convert voice to text.',
       NSDesktopFolderUsageDescription: 'apack may need access to your Desktop when selecting files.',
       NSNetworkVolumesUsageDescription: 'apack may need to access network volumes to locate development tools.',
-      CFBundleURLTypes: [{
-        CFBundleURLName: `${productName} Protocol`,
-        CFBundleURLSchemes: [urlScheme],
-      }],
+      CFBundleURLTypes: [
+        {
+          CFBundleURLName: `${productName} Protocol`,
+          CFBundleURLSchemes: [urlScheme],
+        },
+      ],
     },
     notarize: !isPreview && !!process.env.APPLE_TEAM_ID,
-    ...(isPreview && {identity: null}),
+    ...(isPreview && { identity: null }),
     target: [
       {
         target: 'dmg',
-        arch: ['arm64'] // Only build for Apple Silicon
+        arch: ['arm64'], // Only build for Apple Silicon
       },
       {
         target: 'zip',
-        arch: ['arm64'] // Only build for Apple Silicon
-      }
-    ]
+        arch: ['arm64'], // Only build for Apple Silicon
+      },
+    ],
   },
-  
+
   dmg: {
     contents: [
       {
         x: 130,
-        y: 220
+        y: 220,
       },
       {
         x: 410,
         y: 220,
         type: 'link',
-        path: '/Applications'
-      }
-    ]
+        path: '/Applications',
+      },
+    ],
   },
-  
+
   win: {
-    ...(isPreview && {signAndEditExecutable: false}),
+    ...(isPreview && { signAndEditExecutable: false }),
     target: [
       {
         target: 'nsis',
-        arch: ['x64']
-      }
-    ]
+        arch: ['x64'],
+      },
+    ],
   },
-  
+
   // The deb states its glibc floor to apt, on top of electron-builder's own dependencies, which a set `depends` would
   // otherwise replace (FpmTarget's defaults, kept): build-linux.yml reads the floor back from the built deb and holds
   // every binary in the app to it (build/prod/glibc-floor.sh)
-  deb: {packageName: urlScheme, depends: [...debDefaultDepends(), `libc6 (>= ${LINUX_GLIBC_FLOOR})`]},
+  deb: { packageName: urlScheme, depends: [...debDefaultDepends(), `libc6 (>= ${LINUX_GLIBC_FLOOR})`] },
 
   linux: {
     executableName: linuxExecutable,
@@ -200,20 +207,20 @@ export default /** @type import('electron-builder').Configuration */
     target: [
       {
         target: 'AppImage',
-        arch: ['x64']
+        arch: ['x64'],
       },
       {
         target: 'deb',
-        arch: ['x64']
-      }
+        arch: ['x64'],
+      },
     ],
-    category: 'Development'
+    category: 'Development',
   },
-  
+
   // Native modules configuration
   npmRebuild: false, // Nothing to rebuild: elmdb is N-API, and the terminal's native half is the broker, a binary of its own
   nodeGypRebuild: false, // Use npmRebuild instead
-  
+
   // Files configuration
   files: [
     'LICENSE*',
@@ -248,7 +255,7 @@ export default /** @type import('electron-builder').Configuration */
     '!packages/renderer/public/**',
     // Include compiled output
     'packages/*/dist/**',
-    ...APP_WORKSPACES.map(name => `!packages/${name}/dist/**`),
+    ...APP_WORKSPACES.map((name) => `!packages/${name}/dist/**`),
     // ...but not the tree each publishable package stages for npm (stagePublishTree): a second copy of the same
     // dist, which the app never loads — it resolves @apackdev/sdk through node_modules to packages/apack-sdk/dist.
     // electron-builder reads no .gitignore, so ignoring it there was not enough: 'packages/**/*' above took it.
@@ -270,8 +277,10 @@ export default /** @type import('electron-builder').Configuration */
     '!**/node_modules/**/docs/**',
     '!**/node_modules/**/CHANGELOG*',
     '!**/node_modules/**/.eslintrc*',
-    ...APP_WORKSPACES.map(name => ({
-      from: path.join(buildRoot, 'packages', name, 'dist'), to: `packages/${name}/dist`, filter: ['**/*'],
+    ...APP_WORKSPACES.map((name) => ({
+      from: path.join(buildRoot, 'packages', name, 'dist'),
+      to: `packages/${name}/dist`,
+      filter: ['**/*'],
     })),
   ],
 
@@ -279,23 +288,24 @@ export default /** @type import('electron-builder').Configuration */
   // which cannot access files inside an ASAR archive. The entire API package (dist + node_modules)
   // must live on the real filesystem.
   asar: false,
-  
+
   // Extra resources
   extraResources: [
-    {from: path.join(buildRoot, 'build-manifest.json'), to: 'app/build-manifest.json'},
+    { from: path.join(buildRoot, 'build-manifest.json'), to: 'app/build-manifest.json' },
     ...speechResources,
     // `apack` launcher for "Install 'apack' command in PATH"; runs packages/apack-cli/dist/package
-    ...(process.platform === 'darwin'
-      ? [{ from: 'packages/apack-cli/bin/app-launcher.sh', to: 'cli/apack' }]
-      : []),
+    ...(process.platform === 'darwin' ? [{ from: 'packages/apack-cli/bin/app-launcher.sh', to: 'cli/apack' }] : []),
   ],
-  
+
   // Publishing: enable with PUBLISH_TO_GITHUB=true
-  publish: !isPreview && process.env.PUBLISH_TO_GITHUB === 'true' ? {
-    provider: 'github',
-    owner: 'spankyed',
-    repo: 'apack',
-    releaseType: isBeta ? 'prerelease' : 'draft',
-    ...(isBeta && { channel: 'beta' }),
-  } : null
+  publish:
+    !isPreview && process.env.PUBLISH_TO_GITHUB === 'true'
+      ? {
+          provider: 'github',
+          owner: 'spankyed',
+          repo: 'apack',
+          releaseType: isBeta ? 'prerelease' : 'draft',
+          ...(isBeta && { channel: 'beta' }),
+        }
+      : null,
 });

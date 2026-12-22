@@ -10,7 +10,9 @@ import threads from '#features/threads/fe/state.ts';
 import flows from '#features/flows/fe/state.ts';
 import { librarySystem as library } from '#features/library/fe/state.ts';
 
-vi.hoisted(() => { (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {}; });
+vi.hoisted(() => {
+  (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
+});
 const tell = vi.hoisted(() => vi.fn());
 
 interface DestinationActor {
@@ -24,19 +26,25 @@ function startStateSurface(ref: string, def: AnyState): DestinationActor {
   const guard = defectGuard();
   const sys = system({ side: 'window', onDefect: guard.onDefect });
   sys.attach({
-    tell: (to, event) => { tell(to, event); },
+    tell: (to, event) => {
+      tell(to, event);
+    },
     ask: () => () => {},
     follow: (_feature, view, _args, updated) => {
       const sub = { view, updated, stopped: false };
       follows.push(sub);
-      return { stop: () => { sub.stopped = true; } };
+      return {
+        stop: () => {
+          sub.stopped = true;
+        },
+      };
     },
   });
   const handle = sys.start(ref, def as State<any, any, any, never>);
   return {
     send: (event) => sys.send(handle, event as never),
     pushView: (view, value) => {
-      const sub = [...follows].reverse().find(f => f.view === view && !f.stopped);
+      const sub = [...follows].reverse().find((f) => f.view === view && !f.stopped);
       if (!sub) throw new Error(`No active follow for view "${view}"`);
       sub.updated({ ok: true, value });
     },
@@ -69,13 +77,24 @@ it.each(destinations)('%s ignores an entity it does not declare as a destination
     expect(actor.getSnapshot().value).toEqual(before.value);
     expect(actor.getSnapshot().context).toEqual(before.context);
     expect(tell).not.toHaveBeenCalled();
-  } finally { actor.stop(); }
+  } finally {
+    actor.stop();
+  }
 });
 
 const note = (id: string, parentId: string | null = null): NoteSummary => ({
-  id, parentId, title: id, icon: null, noteType: 'document', completed: false,
-  hideCompletedChildren: false, displayOrder: 0, savedDisplayOrder: null, childCount: 0,
-  createdAt: 1, favorite: false,
+  id,
+  parentId,
+  title: id,
+  icon: null,
+  noteType: 'document',
+  completed: false,
+  hideCompletedChildren: false,
+  displayOrder: 0,
+  savedDisplayOrder: null,
+  childCount: 0,
+  createdAt: 1,
+  favorite: false,
 });
 
 it('opens a nested note by canonical identity from welcome and another editor', () => {
@@ -89,7 +108,9 @@ it('opens a nested note by canonical identity from welcome and another editor', 
     expect(tell).toHaveBeenLastCalledWith('default-setup/notes', { type: 'VIEW_NOTE', id: 'Note-child' });
     actor.send({ type: 'OPEN_ENTITY', id: 'Note-parent' });
     expect((actor.getSnapshot().context as { currentNote?: { id: string } }).currentNote?.id).toBe('Note-parent');
-  } finally { actor.stop(); }
+  } finally {
+    actor.stop();
+  }
 });
 
 it('opens a note selected in the tree and one reached through a link', () => {
@@ -102,7 +123,9 @@ it('opens a note selected in the tree and one reached through a link', () => {
     expect(tell).toHaveBeenLastCalledWith('default-setup/notes', { type: 'VIEW_NOTE', id: 'Note-child' });
     actor.send({ type: 'NOTE.LINK_CLICKED', noteId: 'Note-parent' } as never);
     expect((actor.getSnapshot().context as { currentNote?: { id: string } }).currentNote?.id).toBe('Note-parent');
-  } finally { actor.stop(); }
+  } finally {
+    actor.stop();
+  }
 });
 
 it('opens an unlisted thread and fills only the current target without replaying navigation', () => {
@@ -117,7 +140,9 @@ it('opens an unlisted thread and fills only the current target without replaying
   const guard = defectGuard();
   const sys = system({ side: 'window', views, onDefect: guard.onDefect });
   sys.attach({
-    tell: (to, event) => { tell(to, event); },
+    tell: (to, event) => {
+      tell(to, event);
+    },
     ask: () => () => {},
     follow: () => ({ stop: () => {} }),
   });

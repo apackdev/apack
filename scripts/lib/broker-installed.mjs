@@ -23,7 +23,9 @@ export function missingBroker(root) {
   const manifest = JSON.parse(readFileSync(require.resolve('@apackdev/terminal/package.json'), 'utf8'));
   if (!(terminal.PACKAGE_NAME in (manifest.optionalDependencies ?? {}))) return undefined;
   if (terminal.brokerBinary() !== undefined) return undefined;
-  return `${terminal.PACKAGE_NAME}, which holds the terminal broker for this platform, is not installed whole`
+  return (
+    `${terminal.PACKAGE_NAME}, which holds the terminal broker for this platform, is not installed whole`
     + `${terminal.brokerBinaryPath() ? ` (looked for ${terminal.brokerBinaryPath()} and the files beside it)` : ''}: npm skips an`
-    + ' optional dependency it fails to fetch without failing. Run `npm ci` again.';
+    + ' optional dependency it fails to fetch without failing. Run `npm ci` again.'
+  );
 }

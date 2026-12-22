@@ -105,8 +105,7 @@ const typeScriptFor = (depFile: string): string => {
   const found = versions.get(key);
   if (found !== undefined) return found;
   const candidates = owner === undefined ? [] : [path.join(REPO_ROOT, 'packages', owner, 'node_modules', 'typescript', 'package.json')];
-  const manifest = [...candidates, path.join(REPO_ROOT, 'node_modules', 'typescript', 'package.json')]
-    .find((file) => fs.existsSync(file))!;
+  const manifest = [...candidates, path.join(REPO_ROOT, 'node_modules', 'typescript', 'package.json')].find((file) => fs.existsSync(file))!;
   const version = (JSON.parse(fs.readFileSync(manifest, 'utf-8')) as { version: string }).version;
   versions.set(key, version);
   return version;
@@ -160,7 +159,10 @@ export function sourceOf(depFile: string): DepFileSource | undefined {
         // A config writing anywhere else — the renderer's three go to its own `node_modules/.tmp` — has no
         // dep file here to speak for
         if (named === undefined || !named.includes('.cache/tsbuildinfo')) continue;
-        declared.set(path.basename(named).replace('.tsbuildinfo', ''), { config: path.join(at, file), ...(workspace === undefined ? {} : { workspace }) });
+        declared.set(path.basename(named).replace('.tsbuildinfo', ''), {
+          config: path.join(at, file),
+          ...(workspace === undefined ? {} : { workspace }),
+        });
       }
     }
   }
@@ -186,7 +188,8 @@ export function sourceOf(depFile: string): DepFileSource | undefined {
  */
 export function pruneOrphanDepFiles(cacheDir: string, isDeclared: (depFile: string) => boolean): string[] {
   if (!fs.existsSync(cacheDir)) return [];
-  const orphans = fs.readdirSync(cacheDir)
+  const orphans = fs
+    .readdirSync(cacheDir)
     .filter((file) => file.endsWith('.tsbuildinfo'))
     .map((file) => file.replace('.tsbuildinfo', ''))
     .filter((name) => !isDeclared(name))
@@ -199,9 +202,14 @@ export function pruneOrphanDepFiles(cacheDir: string, isDeclared: (depFile: stri
 export const pruneDepFiles = (): string[] => pruneOrphanDepFiles(DEP_FILE_DIR, (name) => sourceOf(name) !== undefined);
 
 /** Every dep file present, by the name its leg writes under */
-export const depFileNames = (): string[] => (fs.existsSync(DEP_FILE_DIR)
-  ? fs.readdirSync(DEP_FILE_DIR).filter((file) => file.endsWith('.tsbuildinfo')).map((file) => file.replace('.tsbuildinfo', '')).sort()
-  : []);
+export const depFileNames = (): string[] =>
+  fs.existsSync(DEP_FILE_DIR)
+    ? fs
+        .readdirSync(DEP_FILE_DIR)
+        .filter((file) => file.endsWith('.tsbuildinfo'))
+        .map((file) => file.replace('.tsbuildinfo', ''))
+        .sort()
+    : [];
 
 /**
  * The repo files a leg read, or `undefined` when there is no evidence.
@@ -254,7 +262,9 @@ export function untrustworthy(name: string, expect: { version: string; options?:
     return `written by TypeScript ${String(info.version)}, and ${expect.version} is installed: every recorded read set is from another compiler`;
   }
   if (expect.options !== undefined) {
-    const moved = Object.keys(expect.options).filter((key) => JSON.stringify(info.options?.[key]) !== JSON.stringify(expect.options?.[key]));
+    const moved = Object.keys(expect.options).filter(
+      (key) => JSON.stringify(info.options?.[key]) !== JSON.stringify(expect.options?.[key]),
+    );
     if (moved.length > 0) return `recorded under different options (${moved.join(', ')}), so it answers a different question`;
   }
   return null;

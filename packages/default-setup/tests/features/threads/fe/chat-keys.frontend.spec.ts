@@ -36,8 +36,16 @@ const threads = ['One', 'Two', 'Three'].map((topic) => ({ id: `Thread-${topic}`,
 async function recentThreads() {
   const opened: string[] = [];
   const detailed: string[] = [];
-  await mount(RecentThreads, { recentThreads: threads, currentThread: { id: 'Thread-Two', topic: 'Two' },
-    onOpenThreadChat: (id: string) => opened.push(id), onViewThread: (id: string) => detailed.push(id) }, (app) => provide(app, sys));
+  await mount(
+    RecentThreads,
+    {
+      recentThreads: threads,
+      currentThread: { id: 'Thread-Two', topic: 'Two' },
+      onOpenThreadChat: (id: string) => opened.push(id),
+      onViewThread: (id: string) => detailed.push(id),
+    },
+    (app) => provide(app, sys),
+  );
   const toggle = button('Recent\u00a0Threads');
   toggle.focus();
   await press('Enter');
@@ -99,9 +107,18 @@ it('puts a quick prompt in the chat when it is picked from the keyboard', async 
   const text = document.body.appendChild(document.createElement('textarea'));
   const pasted: string[] = [];
   // What a field that takes a paste itself answers with, as the app's own do
-  text.addEventListener('apack:paste', (event) => { event.preventDefault(); pasted.push((event as CustomEvent<{ text: string }>).detail.text); });
-  const props = reactive({ open: false, prompts: [{ id: 'p', text: 'Review this' }], chatText: () => text,
-    'onUpdate:open': (open: boolean) => { props.open = open; } });
+  text.addEventListener('apack:paste', (event) => {
+    event.preventDefault();
+    pasted.push((event as CustomEvent<{ text: string }>).detail.text);
+  });
+  const props = reactive({
+    open: false,
+    prompts: [{ id: 'p', text: 'Review this' }],
+    chatText: () => text,
+    'onUpdate:open': (open: boolean) => {
+      props.open = open;
+    },
+  });
   await mount(QuickPromptsPopup, props);
   button('Quick message').focus();
   await press('Enter');
@@ -116,7 +133,11 @@ it('shows a file in its folder by its name, and removes one without showing it',
   const shown: string[] = [];
   const removed = vi.fn();
   vi.stubGlobal('electronAPI', { shell: { showItemInFolder: (path: string) => shown.push(path) } });
-  await mount(FileBlock, { file: { name: 'notes.md', path: '/work/notes.md', typeLabel: 'Markdown', isImage: false }, removable: true, onRemove: removed });
+  await mount(FileBlock, {
+    file: { name: 'notes.md', path: '/work/notes.md', typeLabel: 'Markdown', isImage: false },
+    removable: true,
+    onRemove: removed,
+  });
 
   button('notes.md').focus();
   await press('Enter');

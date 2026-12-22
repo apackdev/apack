@@ -67,7 +67,16 @@ function runtimeClosure(entry: string): Set<string> {
 }
 
 /** The services the app implements, each in `src/services/<kebab-case key>.ts`; the type checks the list is complete */
-const HOST_SERVICE_KEYS = ['appData', 'onboarding', 'runHistory', 'inference', 'secrets', 'filesystem', 'terminal', 'settings'] as const satisfies readonly (keyof HostRuntime['services'])[];
+const HOST_SERVICE_KEYS = [
+  'appData',
+  'onboarding',
+  'runHistory',
+  'inference',
+  'secrets',
+  'filesystem',
+  'terminal',
+  'settings',
+] as const satisfies readonly (keyof HostRuntime['services'])[];
 type MissingServiceKey = Exclude<keyof HostRuntime['services'], (typeof HOST_SERVICE_KEYS)[number]>;
 const serviceKeysComplete: [MissingServiceKey] extends [never] ? true : MissingServiceKey = true;
 const kebab = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
@@ -81,8 +90,11 @@ function browserGlobals(file: string): string[] {
   const found: string[] = [];
   const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
   function visit(node: ts.Node): void {
-    if ((ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node))
-      && ts.isIdentifier(node.expression) && ['window', 'document', 'localStorage'].includes(node.expression.text)) {
+    if (
+      (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node))
+      && ts.isIdentifier(node.expression)
+      && ['window', 'document', 'localStorage'].includes(node.expression.text)
+    ) {
       found.push(node.getText(source));
     }
     ts.forEachChild(node, visit);
@@ -107,19 +119,27 @@ describe('host package boundaries', () => {
   it('imports no transport: fastify, @trpc/*, ws or virtual:* modules', () => {
     const transport = /^(fastify(\/|$)|@fastify\/|@trpc\/|ws$|ws\/|virtual:)/;
     const offending = sourceFiles(SRC).flatMap((file) =>
-      importsOf(file).filter(({ specifier }) => transport.test(specifier)).map(({ specifier }) => `${rel(file)}: ${specifier}`));
+      importsOf(file)
+        .filter(({ specifier }) => transport.test(specifier))
+        .map(({ specifier }) => `${rel(file)}: ${specifier}`),
+    );
     expect(offending, 'Transport belongs in packages/server; host is also run by the CLI and the pack test harness').toEqual([]);
   });
 
   it('imports itself by relative path, never as @apackdev/host/*', () => {
     const offending = sourceFiles(SRC).flatMap((file) =>
-      importsOf(file).filter(({ specifier }) => /^@apackdev\/host(\/|$)/.test(specifier)).map(({ specifier }) => `${rel(file)}: ${specifier}`));
+      importsOf(file)
+        .filter(({ specifier }) => /^@apackdev\/host(\/|$)/.test(specifier))
+        .map(({ specifier }) => `${rel(file)}: ${specifier}`),
+    );
     expect(offending).toEqual([]);
   });
 
   it('keeps the @apackdev/host/packs barrel clear of the pack runtime', () => {
     const reached = [...runtimeClosure(path.join(SRC, 'packs', 'index.ts'))].filter(inRuntime).map(rel);
-    expect(reached, 'The CLI imports @apackdev/host/packs: importing packs/runtime from it bundles the loader into @apackdev/cli').toEqual([]);
+    expect(reached, 'The CLI imports @apackdev/host/packs: importing packs/runtime from it bundles the loader into @apackdev/cli').toEqual(
+      [],
+    );
   });
 
   it('keeps the bus clear of the pack runtime', () => {
@@ -134,20 +154,28 @@ describe('host package boundaries', () => {
   // The app is the pack `host`, so its own features are laid out as a pack's. Before that, one feature's system
   // lived in `bus/` and the other's in `packs/runtime/`, with both frontends in `fe/`, which is how `bus/` came to
   // export a feature's system and `packs/` to run both other packs and one of the host's own.
-  it("keeps feature implementations in be/ and fe/, with shared contracts beside them", () => {
+  it('keeps feature implementations in be/ and fe/, with shared contracts beside them', () => {
     const features = fs.readdirSync(path.join(SRC, 'features'), { withFileTypes: true }).filter((e) => e.isDirectory());
-    const halves = features.flatMap((f) => fs.readdirSync(path.join(SRC, 'features', f.name), { withFileTypes: true })
-      .filter(entry => entry.isDirectory()).map((half) => `${f.name}/${half.name}`));
+    const halves = features.flatMap((f) =>
+      fs
+        .readdirSync(path.join(SRC, 'features', f.name), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((half) => `${f.name}/${half.name}`),
+    );
 
     expect(features.map((f) => f.name).sort()).toEqual(['application', 'help', 'packs', 'settings']);
-    expect(halves.filter((h) => !/\/(be|fe)$/.test(h)), "a feature holds be/ and fe/, as a pack's does").toEqual([]);
+    expect(
+      halves.filter((h) => !/\/(be|fe)$/.test(h)),
+      "a feature holds be/ and fe/, as a pack's does",
+    ).toEqual([]);
   });
 
   // `core/shared/debug/` held the log output three such words deep before it was taken out: a folder named for a
   // layer rather than for what is in it takes whatever nobody placed, so the name is refused at any depth
   it('names no folder for a layer', () => {
     const LAYER_NAMES = ['core', 'shared', 'lib', 'libs', 'utils', 'util', 'common', 'helpers', 'misc'];
-    const named = fs.readdirSync(SRC, { recursive: true, withFileTypes: true })
+    const named = fs
+      .readdirSync(SRC, { recursive: true, withFileTypes: true })
       .filter((e) => e.isDirectory() && LAYER_NAMES.includes(e.name))
       .map((e) => path.relative(SRC, path.join(e.parentPath, e.name)));
 
@@ -155,13 +183,19 @@ describe('host package boundaries', () => {
   });
 
   it("keeps the frontend runtime free of Vue, tRPC, the renderer's modules and the browser's globals", () => {
-    const frontendDirs = [path.join(SRC, 'fe'), ...fs.readdirSync(path.join(SRC, 'features'), { withFileTypes: true })
-      .filter((e) => e.isDirectory())
-      .map((e) => path.join(SRC, 'features', e.name, 'fe'))
-      .filter((dir) => fs.existsSync(dir))];
+    const frontendDirs = [
+      path.join(SRC, 'fe'),
+      ...fs
+        .readdirSync(path.join(SRC, 'features'), { withFileTypes: true })
+        .filter((e) => e.isDirectory())
+        .map((e) => path.join(SRC, 'features', e.name, 'fe'))
+        .filter((dir) => fs.existsSync(dir)),
+    ];
 
     const found = frontendDirs.flatMap(sourceFiles).flatMap((file) => {
-      const imports = importsOf(file).map((i) => i.specifier).filter((s) => s === 'vue' || s.startsWith('@/') || s.startsWith('@trpc/'));
+      const imports = importsOf(file)
+        .map((i) => i.specifier)
+        .filter((s) => s === 'vue' || s.startsWith('@/') || s.startsWith('@trpc/'));
       const globals = browserGlobals(file);
       return [...imports, ...globals].map((what) => `${path.relative(HOST_ROOT, file)}: ${what}`);
     });
@@ -169,17 +203,22 @@ describe('host package boundaries', () => {
   });
 
   it('keeps shared feature contracts and the frontend runtime free of Node-only modules', () => {
-    const featureContracts = fs.readdirSync(path.join(SRC, 'features'), { withFileTypes: true })
-      .filter(entry => entry.isDirectory())
-      .flatMap(feature => fs.readdirSync(path.join(SRC, 'features', feature.name), { withFileTypes: true })
-        .filter(entry => entry.isFile() && entry.name.endsWith('.ts'))
-        .map(entry => path.join(SRC, 'features', feature.name, entry.name)));
-    const reached = new Set([path.join(SRC, 'fe', 'index.ts'), ...featureContracts].flatMap(file => [...runtimeClosure(file)]));
+    const featureContracts = fs
+      .readdirSync(path.join(SRC, 'features'), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .flatMap((feature) =>
+        fs
+          .readdirSync(path.join(SRC, 'features', feature.name), { withFileTypes: true })
+          .filter((entry) => entry.isFile() && entry.name.endsWith('.ts'))
+          .map((entry) => path.join(SRC, 'features', feature.name, entry.name)),
+      );
+    const reached = new Set([path.join(SRC, 'fe', 'index.ts'), ...featureContracts].flatMap((file) => [...runtimeClosure(file)]));
     const forbidden = /^(node:|fs(?:\/|$)|crypto$|lmdb(?:\/|$)|@elmdb\/ears(?:\/|$)|@trpc\/)/;
-    const imports = [...reached].flatMap(file => [
-      ...importsOf(file).filter(imported => !imported.typeOnly && forbidden.test(imported.specifier))
-        .map(imported => `${rel(file)}: ${imported.specifier}`),
-      ...browserGlobals(file).map(global => `${rel(file)}: ${global}`),
+    const imports = [...reached].flatMap((file) => [
+      ...importsOf(file)
+        .filter((imported) => !imported.typeOnly && forbidden.test(imported.specifier))
+        .map((imported) => `${rel(file)}: ${imported.specifier}`),
+      ...browserGlobals(file).map((global) => `${rel(file)}: ${global}`),
     ]);
     expect(imports).toEqual([]);
   });
@@ -187,7 +226,8 @@ describe('host package boundaries', () => {
   it("holds only the app-implemented services in src/services, one file each, and the runtime's index", () => {
     expect(serviceKeysComplete).toBe(true);
     const files = fs.readdirSync(path.join(SRC, 'services')).sort();
-    expect(files, 'src/services holds HostRuntime["services"]: put other host code in a module named by its concern')
-      .toEqual([...HOST_SERVICE_KEYS.map((key) => `${kebab(key)}.ts`), 'index.ts'].sort());
+    expect(files, 'src/services holds HostRuntime["services"]: put other host code in a module named by its concern').toEqual(
+      [...HOST_SERVICE_KEYS.map((key) => `${kebab(key)}.ts`), 'index.ts'].sort(),
+    );
   });
 });

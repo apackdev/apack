@@ -7,8 +7,12 @@ import { isVanishedSubdirectory } from '../../src/build/input-subscriptions.ts';
 let directory: string;
 const failure = (code: string, scanned?: string) => Object.assign(new Error(code), { code, path: scanned });
 
-beforeEach(() => { directory = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-watch-vanished-')); });
-afterEach(() => { fs.rmSync(directory, { recursive: true, force: true }); });
+beforeEach(() => {
+  directory = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-watch-vanished-'));
+});
+afterEach(() => {
+  fs.rmSync(directory, { recursive: true, force: true });
+});
 
 it('lets a directory below the watched one go away', () => {
   expect(isVanishedSubdirectory(failure('ENOENT', path.join(directory, '.apack/build/runtime')), directory)).toBe(true);

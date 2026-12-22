@@ -14,15 +14,16 @@ afterEach(() => {
   for (const h of running.splice(0)) h.stop();
 });
 
-const checkoutUnderWay = (h: CommitHarness) =>
-  Boolean(h.remotes().pending.checkout || h.remotes().pending.createBranch);
+const checkoutUnderWay = (h: CommitHarness) => Boolean(h.remotes().pending.checkout || h.remotes().pending.createBranch);
 
 it('shows the branch a checkout found nowhere, and makes it only when asked to', async () => {
   const h = open();
   h.sendRemotes({ type: 'UPDATE_BRANCH_INPUT', input: 'topic' });
   h.sendRemotes({ type: 'CHECKOUT_BRANCH' });
 
-  await h.latestAsk('commit.CHECKOUT_BRANCH').refuse('There is no branch named topic, here or on a remote.', { kind: 'git', code: 'unknown-ref', missingBranch: 'topic' });
+  await h
+    .latestAsk('commit.CHECKOUT_BRANCH')
+    .refuse('There is no branch named topic, here or on a remote.', { kind: 'git', code: 'unknown-ref', missingBranch: 'topic' });
   expect(checkoutUnderWay(h)).toBe(false);
   expect(h.open().data).toMatchObject({ gitFailure: { missingBranch: 'topic' } });
   expect(h.asksOf('commit.CREATE_BRANCH'), 'nothing made by itself').toEqual([]);

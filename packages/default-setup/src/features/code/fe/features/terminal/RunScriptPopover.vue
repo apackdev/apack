@@ -1,11 +1,7 @@
 <template>
   <PopoverRoot v-model:open="open">
     <PopoverTrigger as-child>
-      <button
-        type="button"
-        class="p-1 hover:bg-neutral-700 rounded transition-colors"
-        title="Run Script"
-      >
+      <button type="button" class="p-1 hover:bg-neutral-700 rounded transition-colors" title="Run Script">
         <Play class="w-3.5 h-3.5 text-neutral-400" />
       </button>
     </PopoverTrigger>
@@ -37,11 +33,7 @@
         <div class="max-h-60 overflow-y-auto select-none">
           <!-- View mode -->
           <template v-if="!editing">
-            <div
-              v-for="script in localScripts"
-              :key="script.id"
-              class="group flex items-center hover:bg-neutral-800"
-            >
+            <div v-for="script in localScripts" :key="script.id" class="group flex items-center hover:bg-neutral-800">
               <button
                 type="button"
                 class="flex-1 min-w-0 text-left px-3 py-2 text-sm truncate flex items-center gap-2"
@@ -69,9 +61,7 @@
                 <Copy v-else :size="14" />
               </button>
             </div>
-            <div v-if="localScripts.length === 0" class="px-3 py-4 text-sm text-neutral-600 text-center">
-              No scripts saved
-            </div>
+            <div v-if="localScripts.length === 0" class="px-3 py-4 text-sm text-neutral-600 text-center"> No scripts saved </div>
           </template>
 
           <!-- Edit mode -->
@@ -113,7 +103,8 @@
                       :aria-label="`Edit ${script.label}`"
                       class="text-left text-sm text-neutral-300 truncate cursor-text hover:text-white"
                       @click="startEdit(script, 'label')"
-                    >{{ script.label }}</button>
+                      >{{ script.label }}</button
+                    >
 
                     <input
                       v-if="editingId === script.id"
@@ -132,7 +123,8 @@
                       :aria-label="`Edit ${script.command}`"
                       class="text-left text-xs text-neutral-500 truncate cursor-text font-mono"
                       @click="startEdit(script, 'command')"
-                    >{{ script.command }}</button>
+                      >{{ script.command }}</button
+                    >
                   </div>
                   <button
                     type="button"
@@ -185,155 +177,161 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, useTemplateRef, watch } from 'vue'
-import { Play, Pencil, X, Plus, Copy, Check, SquarePlus } from 'lucide-vue-next'
-import { PopoverRoot, PopoverTrigger, PopoverPortal, PopoverContent } from 'reka-ui'
-import { ArrangeableList, type MovingItem } from 'vue-arrange'
-import { moved } from '@apackdev/ui/composables/useMoveKeys'
-import ReorderHandle from '@apackdev/ui/design/ReorderHandle'
-import type { TerminalScript } from '#generated/types.ts'
+import { ref, computed, nextTick, useTemplateRef, watch } from 'vue';
+import { Play, Pencil, X, Plus, Copy, Check, SquarePlus } from 'lucide-vue-next';
+import { PopoverRoot, PopoverTrigger, PopoverPortal, PopoverContent } from 'reka-ui';
+import { ArrangeableList, type MovingItem } from 'vue-arrange';
+import { moved } from '@apackdev/ui/composables/useMoveKeys';
+import ReorderHandle from '@apackdev/ui/design/ReorderHandle';
+import type { TerminalScript } from '#generated/types.ts';
 
 const props = defineProps<{
-  scripts: TerminalScript[]
-}>()
+  scripts: TerminalScript[];
+}>();
 
 const emit = defineEmits<{
-  (e: 'run', script: TerminalScript): void
-  (e: 'run-new', script: TerminalScript): void
-  (e: 'update', scripts: TerminalScript[]): void
-}>()
+  (e: 'run', script: TerminalScript): void;
+  (e: 'run-new', script: TerminalScript): void;
+  (e: 'update', scripts: TerminalScript[]): void;
+}>();
 
-const open = ref(false)
-const editing = ref(false)
-const localScripts = ref<TerminalScript[]>([...props.scripts])
+const open = ref(false);
+const editing = ref(false);
+const localScripts = ref<TerminalScript[]>([...props.scripts]);
 
 // Edit existing script
-const editingId = ref<string | null>(null)
-const editLabel = ref('')
-const editCommand = ref('')
-const editLabelInput = useTemplateRef<HTMLInputElement>('editLabelInput')
-const editCommandInput = useTemplateRef<HTMLInputElement>('editCommandInput')
+const editingId = ref<string | null>(null);
+const editLabel = ref('');
+const editCommand = ref('');
+const editLabelInput = useTemplateRef<HTMLInputElement>('editLabelInput');
+const editCommandInput = useTemplateRef<HTMLInputElement>('editCommandInput');
 
 // Escape gives the focus back to the button that opened it; however else it closes, the focus stays where it was put
-let closedByEscape = false
+let closedByEscape = false;
 function noteEscape() {
-  closedByEscape = true
+  closedByEscape = true;
 }
 function leaveFocus(event: Event) {
-  if (!closedByEscape) event.preventDefault()
-  closedByEscape = false
+  if (!closedByEscape) event.preventDefault();
+  closedByEscape = false;
 }
 
 // Add new script
-const newLabel = ref('')
-const newCommand = ref('')
-const canAdd = computed(() => newLabel.value.trim() && newCommand.value.trim())
+const newLabel = ref('');
+const newCommand = ref('');
+const canAdd = computed(() => newLabel.value.trim() && newCommand.value.trim());
 
 // Reorder
-const reorderGroup = Symbol('terminal-scripts')
+const reorderGroup = Symbol('terminal-scripts');
 const arrangeableOptions = {
   handle: true,
   liftDelay: 100,
   hoverClass: 'shadow-lg shadow-black/40 scale-[1.02] cursor-grabbing',
   pickedItemClass: 'opacity-30',
-}
-let droppingItem = false
+};
+let droppingItem = false;
 
 // Copy feedback
-const copiedId = ref<string | null>(null)
+const copiedId = ref<string | null>(null);
 
 function copyCommand(script: TerminalScript) {
-  navigator.clipboard.writeText(script.command)
-  copiedId.value = script.id
-  setTimeout(() => { copiedId.value = null }, 1500)
+  navigator.clipboard.writeText(script.command);
+  copiedId.value = script.id;
+  setTimeout(() => {
+    copiedId.value = null;
+  }, 1500);
 }
 
 // Sync from props
-watch(() => props.scripts, (val) => {
-  if (droppingItem) {
-    droppingItem = false
-    return
-  }
-  localScripts.value = [...val]
-}, { deep: true })
+watch(
+  () => props.scripts,
+  (val) => {
+    if (droppingItem) {
+      droppingItem = false;
+      return;
+    }
+    localScripts.value = [...val];
+  },
+  { deep: true },
+);
 
 // Reset when popover closes
 watch(open, (isOpen) => {
   if (!isOpen) {
-    editing.value = false
-    editingId.value = null
-    newLabel.value = ''
-    newCommand.value = ''
+    editing.value = false;
+    editingId.value = null;
+    newLabel.value = '';
+    newCommand.value = '';
   }
-})
+});
 
 function runScript(script: TerminalScript) {
-  emit('run', script)
-  open.value = false
+  emit('run', script);
+  open.value = false;
 }
 
 function runScriptInNew(script: TerminalScript) {
-  emit('run-new', script)
-  open.value = false
+  emit('run-new', script);
+  open.value = false;
 }
 
 async function startEdit(script: TerminalScript, field: 'label' | 'command') {
-  editingId.value = script.id
-  editLabel.value = script.label
-  editCommand.value = script.command
-  await nextTick()
-  ;(field === 'label' ? editLabelInput : editCommandInput).value?.focus()
+  editingId.value = script.id;
+  editLabel.value = script.label;
+  editCommand.value = script.command;
+  await nextTick();
+  (field === 'label' ? editLabelInput : editCommandInput).value?.focus();
 }
 
 function finishEdit(id: string) {
-  const label = editLabel.value.trim()
-  const command = editCommand.value.trim()
+  const label = editLabel.value.trim();
+  const command = editCommand.value.trim();
   if (label && command) {
-    const script = localScripts.value.find(s => s.id === id)
+    const script = localScripts.value.find((s) => s.id === id);
     if (script && (script.label !== label || script.command !== command)) {
-      script.label = label
-      script.command = command
-      emit('update', [...localScripts.value])
+      script.label = label;
+      script.command = command;
+      emit('update', [...localScripts.value]);
     }
   }
-  editingId.value = null
+  editingId.value = null;
 }
 
 function cancelEdit() {
-  editingId.value = null
+  editingId.value = null;
 }
 
 function deleteScript(id: string) {
-  const updated = localScripts.value.filter(s => s.id !== id)
-  localScripts.value = updated
-  emit('update', updated)
+  const updated = localScripts.value.filter((s) => s.id !== id);
+  localScripts.value = updated;
+  emit('update', updated);
 }
 
 function reorderScript(moving: MovingItem<TerminalScript>) {
-  if (moving.destination?.listItems) placeScripts(moving.destination.listItems)
+  if (moving.destination?.listItems) placeScripts(moving.destination.listItems);
 }
 
 function placeScripts(reordered: readonly TerminalScript[]) {
-  droppingItem = true
-  const updated = [...reordered]
-  localScripts.value = updated
-  emit('update', updated)
+  droppingItem = true;
+  const updated = [...reordered];
+  localScripts.value = updated;
+  emit('update', updated);
 }
 
 function addScript() {
-  const label = newLabel.value.trim()
-  const command = newCommand.value.trim()
-  if (!label || !command) return
+  const label = newLabel.value.trim();
+  const command = newCommand.value.trim();
+  if (!label || !command) return;
   const newScript: TerminalScript = {
     id: `ts_${Date.now()}`,
     label,
-    command
-  }
-  const updated = [...localScripts.value, newScript]
-  localScripts.value = updated
-  newLabel.value = ''
-  newCommand.value = ''
-  emit('update', updated)
+    command,
+  };
+  const updated = [...localScripts.value, newScript];
+  localScripts.value = updated;
+  newLabel.value = '';
+  newCommand.value = '';
+  emit('update', updated);
 }
 </script>
 

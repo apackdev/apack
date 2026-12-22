@@ -39,7 +39,7 @@ async function testingModule(from: string): Promise<TestingModule> {
   } catch {
     throw new Error('@apackdev/testing is not installed here. Run: npm i -D @apackdev/testing @playwright/test');
   }
-  const loaded = await import(pathToFileURL(entry).href) as Partial<TestingModule>;
+  const loaded = (await import(pathToFileURL(entry).href)) as Partial<TestingModule>;
   if (typeof loaded.attachedSession !== 'function') {
     throw new Error(
       `The @apackdev/testing at ${entry} has no \`attachedSession\`, so it is older than this CLI. Update it: npm i -D @apackdev/testing@latest`,
@@ -72,7 +72,9 @@ export function attachableApp(dataDir: string, expectedRoot?: string): Attachabl
 export function verifySessionHost(session: DevSession, expectedRoot?: string): void {
   const actualRoot = fs.realpathSync(session.host.root);
   if (expectedRoot && actualRoot !== fs.realpathSync(expectedRoot)) {
-    throw new Error(`The profile is held by another checkout (${session.host.root}); requested ${expectedRoot}. Stop it or choose another profile.`);
+    throw new Error(
+      `The profile is held by another checkout (${session.host.root}); requested ${expectedRoot}. Stop it or choose another profile.`,
+    );
   }
 }
 
@@ -90,7 +92,10 @@ export function verifySessionHost(session: DevSession, expectedRoot?: string): v
  * "no session appeared" with no cause, and the timeout message names this path.
  */
 export async function spawnDevApp(
-  from: string, dataDir: string, profileArgs: readonly string[], scope: 'app' | 'pack' = 'app',
+  from: string,
+  dataDir: string,
+  profileArgs: readonly string[],
+  scope: 'app' | 'pack' = 'app',
 ): Promise<AttachableApp> {
   const checkout = scope === 'app' ? sourceTarget(from, 'source checkout').root : undefined;
   const command = checkout
@@ -113,7 +118,9 @@ export async function spawnDevApp(
   }
   child.unref();
   let exited = false;
-  child.once('exit', () => { exited = true; });
+  child.once('exit', () => {
+    exited = true;
+  });
   try {
     // For as long as the launcher works: a cold start builds the pack before the app publishes anything. One with
     // no pid cannot be read, so its wait is bounded by silence alone, as every unreadable party's is
@@ -161,9 +168,17 @@ const HELD = new Error('another spawn holds this data dir');
  * The loser answers `attached`, because it is: it did not start what it is talking to.
  */
 export async function spawnOrAttach(
-  from: string, dataDir: string, profileArgs: readonly string[],
+  from: string,
+  dataDir: string,
+  profileArgs: readonly string[],
   // Seams, because which of the two branches a loser took is the claim and nothing else observes it
-  { spawn, waitFor = waitForWinner, scope = 'app', expectedRoot, reuse = true }: {
+  {
+    spawn,
+    waitFor = waitForWinner,
+    scope = 'app',
+    expectedRoot,
+    reuse = true,
+  }: {
     spawn?: (from: string, dataDir: string, profileArgs: readonly string[]) => Promise<AttachableApp>;
     waitFor?: (dataDir: string) => Promise<DevSession>;
     scope?: 'app' | 'pack';
@@ -189,7 +204,8 @@ export async function spawnOrAttach(
     if (!reuse) throw new Error('--rm and --with-secrets require a new session; this app is already running. Attach without those flags.');
     return { app: live, state: 'attached' };
   }
-  if (dataDirInUse(dataDir)) throw new Error('An app occupies this profile without a verifiable development session. Close it before spawning.');
+  if (dataDirInUse(dataDir))
+    throw new Error('An app occupies this profile without a verifiable development session. Close it before spawning.');
   const app = spawn ? await spawn(from, dataDir, profileArgs) : await spawnDevApp(from, dataDir, profileArgs, scope);
   verifySessionHost(app.session, expectedRoot);
   return { app, state: 'spawned' };

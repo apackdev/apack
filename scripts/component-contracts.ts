@@ -38,37 +38,43 @@ export interface ContractOptions {
 export function componentContracts(options: ContractOptions): Map<string, string> {
   const { packageName, projectDir, typesDir, tsconfigPath, components } = options;
   const contractFile = path.join(typesDir, '__component-contracts.ts');
-  fs.writeFileSync(contractFile, [
-    "import type { ComponentProps, ComponentEmit, ComponentSlots, ComponentExposed } from 'vue-component-type-helpers';",
-    ...components.flatMap(({ declaration }, i) => {
-      const specifier = `./${path.relative(typesDir, declaration).replace(/\.d\.ts$/, '.js')}`;
-      return [
-        `import C${i} from '${specifier}';`,
-        `export const component${i} = C${i};`,
-        `export type FunctionalProps${i} = ComponentProps<typeof C${i}>;`,
-        `export type FunctionalEmit${i} = ComponentEmit<typeof C${i}>;`,
-        `export type FunctionalSlots${i} = ComponentSlots<typeof C${i}>;`,
-        `export type FunctionalExposed${i} = ComponentExposed<typeof C${i}>;`,
-      ];
-    }),
-  ].join('\n'));
+  fs.writeFileSync(
+    contractFile,
+    [
+      "import type { ComponentProps, ComponentEmit, ComponentSlots, ComponentExposed } from 'vue-component-type-helpers';",
+      ...components.flatMap(({ declaration }, i) => {
+        const specifier = `./${path.relative(typesDir, declaration).replace(/\.d\.ts$/, '.js')}`;
+        return [
+          `import C${i} from '${specifier}';`,
+          `export const component${i} = C${i};`,
+          `export type FunctionalProps${i} = ComponentProps<typeof C${i}>;`,
+          `export type FunctionalEmit${i} = ComponentEmit<typeof C${i}>;`,
+          `export type FunctionalSlots${i} = ComponentSlots<typeof C${i}>;`,
+          `export type FunctionalExposed${i} = ComponentExposed<typeof C${i}>;`,
+        ];
+      }),
+    ].join('\n'),
+  );
   const { config } = ts.readConfigFile(tsconfigPath, ts.sys.readFile);
   const { options: compilerOptions } = ts.parseJsonConfigFileContent(config, ts.sys, projectDir);
   const program = ts.createProgram([contractFile], { ...compilerOptions, noEmit: true });
   const diagnostics = ts.getPreEmitDiagnostics(program);
   if (diagnostics.length > 0) {
-    throw new Error(ts.formatDiagnostics(diagnostics, { getCanonicalFileName: (f) => f, getCurrentDirectory: () => projectDir, getNewLine: () => '\n' }));
+    throw new Error(
+      ts.formatDiagnostics(diagnostics, { getCanonicalFileName: (f) => f, getCurrentDirectory: () => projectDir, getNewLine: () => '\n' }),
+    );
   }
   const checker = program.getTypeChecker();
   const source = program.getSourceFile(contractFile)!;
   const flags = ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.WriteArrowStyleSignature;
-  const relativize = (text: string) => text.replaceAll(/import\("([^"]+)"\)/g, (_, file: string) => {
-    const nodeModules = file.lastIndexOf('/node_modules/');
-    return `import("${nodeModules >= 0 ? file.slice(nodeModules + '/node_modules/'.length) : path.relative(typesDir, file)}")`;
-  });
+  const relativize = (text: string) =>
+    text.replaceAll(/import\("([^"]+)"\)/g, (_, file: string) => {
+      const nodeModules = file.lastIndexOf('/node_modules/');
+      return `import("${nodeModules >= 0 ? file.slice(nodeModules + '/node_modules/'.length) : path.relative(typesDir, file)}")`;
+    });
   const scope = (name: string, meaning: ts.SymbolFlags) => checker.getSymbolsInScope(source, meaning).find((s) => s.name === name)!;
-  const fromVue = (symbol: ts.Symbol) => (symbol.declarations ?? []).length > 0
-    && symbol.declarations!.every((d) => /\/node_modules\/@vue\//.test(d.getSourceFile().fileName));
+  const fromVue = (symbol: ts.Symbol) =>
+    (symbol.declarations ?? []).length > 0 && symbol.declarations!.every((d) => /\/node_modules\/@vue\//.test(d.getSourceFile().fileName));
   /**
    * The members of a union as its source wrote them. A union written over an alias (`RunNode | undefined`, an
    * optional prop's) is flattened into the alias's own members, which print as paths into the build; TypeScript
@@ -83,9 +89,13 @@ export function componentContracts(options: ContractOptions): Map<string, string
   const typeText = (type: ts.Type, location: ts.Node): string => {
     if (!type.isUnion() || type.aliasSymbol) return relativize(checker.typeToString(type, location, flags));
     let members = [...new Set(writtenMembers(type).map((member) => typeText(member, location)))];
-    if (members.includes('true') && members.includes('false')) members = [...members.filter((m) => m !== 'true' && m !== 'false'), 'boolean'];
+    if (members.includes('true') && members.includes('false'))
+      members = [...members.filter((m) => m !== 'true' && m !== 'false'), 'boolean'];
     // Function and conditional types need parentheses inside a union
-    return members.map((m) => (/=>|\bextends\b/.test(m) ? `(${m})` : m)).sort().join(' | ');
+    return members
+      .map((m) => (/=>|\bextends\b/.test(m) ? `(${m})` : m))
+      .sort()
+      .join(' | ');
   };
   const member = (symbol: ts.Symbol, location: ts.Node) => {
     const optional = symbol.flags & ts.SymbolFlags.Optional ? '?' : '';
@@ -115,7 +125,9 @@ export function componentContracts(options: ContractOptions): Map<string, string
     // emits, and the contract below would report a component with no props — a wrong answer that
     // reads like a real one. Fail instead.
     if (constructs.length > 0 && (!propsType || !emitType)) {
-      throw new Error(`${packageName}${key.slice(1)}: its declaration has no ${!propsType ? '$props' : '$emit'} to read the contract from. vue-tsc's emitted shape has changed; scripts/component-contracts.ts needs updating.`);
+      throw new Error(
+        `${packageName}${key.slice(1)}: its declaration has no ${!propsType ? '$props' : '$emit'} to read the contract from. vue-tsc's emitted shape has changed; scripts/component-contracts.ts needs updating.`,
+      );
     }
     const slotsType = constructs.length > 0 ? instanceMember(component, '$slots', location) : alias('FunctionalSlots');
     const exposedType = constructs.length > 0 ? checker.getReturnTypeOfSignature(constructs[0]) : alias('FunctionalExposed');
@@ -124,24 +136,39 @@ export function componentContracts(options: ContractOptions): Map<string, string
     const propNames = new Set(props.map((p) => p.name));
     const emits = emitType ? checker.getSignaturesOfType(emitType, ts.SignatureKind.Call) : [];
     const slots = slotsType ? checker.getPropertiesOfType(slotsType).filter((p) => !fromVue(p)) : [];
-    const exposed = checker.getPropertiesOfType(exposedType)
+    const exposed = checker
+      .getPropertiesOfType(exposedType)
       .filter((p) => !p.name.startsWith('$') && !propNames.has(p.name) && !fromVue(p));
     const block = (title: string, lines: string[]) => [`${title} {`, ...lines.sort(), '}'];
-    contracts.set(key, [
-      `## Component contract for "${packageName}${key.slice(1)}"`,
-      '',
-      '> Generated by scripts/api-reports.ts; api:check fails when it is out of date.',
-      '',
-      '```ts',
-      ...block('props', props.map((p) => member(p, location))),
-      ...block('emits', emits.map((sig) => `  ${relativize(checker.signatureToString(sig, location, flags))};`)),
-      ...block('slots', slots.map((p) => member(p, location))),
-      ...block('exposed', exposed.map((p) => member(p, location))),
-      '```',
-      '',
-    ].join('\n'));
+    contracts.set(
+      key,
+      [
+        `## Component contract for "${packageName}${key.slice(1)}"`,
+        '',
+        '> Generated by scripts/api-reports.ts; api:check fails when it is out of date.',
+        '',
+        '```ts',
+        ...block(
+          'props',
+          props.map((p) => member(p, location)),
+        ),
+        ...block(
+          'emits',
+          emits.map((sig) => `  ${relativize(checker.signatureToString(sig, location, flags))};`),
+        ),
+        ...block(
+          'slots',
+          slots.map((p) => member(p, location)),
+        ),
+        ...block(
+          'exposed',
+          exposed.map((p) => member(p, location)),
+        ),
+        '```',
+        '',
+      ].join('\n'),
+    );
   });
   fs.rmSync(contractFile);
   return contracts;
 }
-

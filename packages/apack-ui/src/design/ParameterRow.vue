@@ -9,10 +9,7 @@
         class="p-1 transition-colors rounded hover:bg-neutral-700"
         :title="expanded ? 'Collapse' : 'Expand options'"
       >
-        <ChevronDown
-          class="w-4 h-4 transition-transform duration-200 text-neutral-400"
-          :class="{ '-rotate-90': !expanded }"
-        />
+        <ChevronDown class="w-4 h-4 transition-transform duration-200 text-neutral-400" :class="{ '-rotate-90': !expanded }" />
       </button>
       <input
         :value="paramKey"
@@ -50,10 +47,7 @@
     </div>
 
     <!-- Expanded Section (Description only) -->
-    <div
-      v-if="expanded"
-      class="px-4 pb-3 pt-1 border-t border-neutral-700/50 bg-neutral-900/30"
-    >
+    <div v-if="expanded" class="px-4 pb-3 pt-1 border-t border-neutral-700/50 bg-neutral-900/30">
       <label :for="descriptionId" class="block mb-1 text-xs font-medium text-neutral-500">Description</label>
       <input
         :id="descriptionId"

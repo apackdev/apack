@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col h-full bg-neutral-900">
-        <!-- Simplified Header -->
+    <!-- Simplified Header -->
     <div class="border-b border-neutral-800">
       <!-- Search and Filters Row -->
       <div class="p-2">
@@ -45,15 +45,17 @@
                 :aria-pressed="logsMachine.data.filter.level === 'all'"
                 @click="setFilterLevelDirect('all')"
                 class="px-3 py-1 text-sm font-medium transition-colors rounded"
-                :class="logsMachine.data.filter.level === 'all'
-                  ? 'bg-neutral-800 text-neutral-100'
-                  : 'text-neutral-400 hover:text-neutral-200'"
+                :class="
+                  logsMachine.data.filter.level === 'all' ? 'bg-neutral-800 text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'
+                "
               >
                 All
                 <span class="ml-1 text-sm opacity-60">
-                  {{ (logsMachine.data.filter.level !== 'all' || logsMachine.data.filter.search) && filteredLogs.length !== logsMachine.data.logs.length
-                    ? `${filteredLogs.length}/${logsMachine.data.logs.length}`
-                    : logsMachine.data.logs.length
+                  {{
+                    (logsMachine.data.filter.level !== 'all' || logsMachine.data.filter.search)
+                    && filteredLogs.length !== logsMachine.data.logs.length
+                      ? `${filteredLogs.length}/${logsMachine.data.logs.length}`
+                      : logsMachine.data.logs.length
                   }}
                 </span>
               </button>
@@ -64,9 +66,9 @@
                 :aria-pressed="logsMachine.data.filter.level === 'debug'"
                 @click="setFilterLevelDirect('debug')"
                 class="flex items-center gap-1 px-3 py-1 text-sm font-medium transition-colors rounded"
-                :class="logsMachine.data.filter.level === 'debug'
-                  ? 'bg-neutral-700 text-neutral-100'
-                  : 'text-neutral-500 hover:text-neutral-300'"
+                :class="
+                  logsMachine.data.filter.level === 'debug' ? 'bg-neutral-700 text-neutral-100' : 'text-neutral-500 hover:text-neutral-300'
+                "
               >
                 <Bug :size="14" />
                 <span class="sr-only">Debug</span>
@@ -79,9 +81,7 @@
                 :aria-pressed="logsMachine.data.filter.level === 'info'"
                 @click="setFilterLevelDirect('info')"
                 class="flex items-center gap-1 px-3 py-1 text-sm font-medium transition-colors rounded"
-                :class="logsMachine.data.filter.level === 'info'
-                  ? 'bg-blue-500/20 text-blue-400'
-                  : 'text-blue-400/60 hover:text-blue-400'"
+                :class="logsMachine.data.filter.level === 'info' ? 'bg-blue-500/20 text-blue-400' : 'text-blue-400/60 hover:text-blue-400'"
               >
                 <Info :size="14" />
                 <span class="sr-only">Info</span>
@@ -94,9 +94,9 @@
                 :aria-pressed="logsMachine.data.filter.level === 'warn'"
                 @click="setFilterLevelDirect('warn')"
                 class="flex items-center gap-1 px-3 py-1 text-sm font-medium transition-colors rounded"
-                :class="logsMachine.data.filter.level === 'warn'
-                  ? 'bg-yellow-500/20 text-yellow-400'
-                  : 'text-yellow-400/60 hover:text-yellow-400'"
+                :class="
+                  logsMachine.data.filter.level === 'warn' ? 'bg-yellow-500/20 text-yellow-400' : 'text-yellow-400/60 hover:text-yellow-400'
+                "
               >
                 <AlertTriangle :size="14" />
                 <span class="sr-only">Warnings</span>
@@ -109,9 +109,7 @@
                 :aria-pressed="logsMachine.data.filter.level === 'error'"
                 @click="setFilterLevelDirect('error')"
                 class="flex items-center gap-1 px-3 py-1 text-sm font-medium transition-colors rounded"
-                :class="logsMachine.data.filter.level === 'error'
-                  ? 'bg-red-500/20 text-red-400'
-                  : 'text-red-400/60 hover:text-red-400'"
+                :class="logsMachine.data.filter.level === 'error' ? 'bg-red-500/20 text-red-400' : 'text-red-400/60 hover:text-red-400'"
               >
                 <AlertCircle :size="14" />
                 <span class="sr-only">Errors</span>
@@ -125,9 +123,9 @@
               :aria-pressed="logsMachine.data.settings.showAppEvents"
               @click="toggleShowAppEvents"
               class="flex items-center gap-1.5 px-3 py-1 text-sm font-medium rounded transition-colors"
-              :class="logsMachine.data.settings.showAppEvents
-                ? 'bg-neutral-800 text-neutral-100'
-                : 'text-neutral-500 hover:text-neutral-300'"
+              :class="
+                logsMachine.data.settings.showAppEvents ? 'bg-neutral-800 text-neutral-100' : 'text-neutral-500 hover:text-neutral-300'
+              "
               :title="logsMachine.data.settings.showAppEvents ? 'Hide app-events logs' : 'Show app-events logs'"
             >
               <Radio :size="14" />
@@ -143,7 +141,10 @@
             >
               <AlertTriangle :size="14" class="text-amber-500" />
               <span class="text-sm text-amber-400">
-                {{ logsMachine.data.settings.excludedSources.length }} source{{ logsMachine.data.settings.excludedSources.length !== 1 ? 's' : '' }} excluded
+                {{ logsMachine.data.settings.excludedSources.length }} source{{
+                  logsMachine.data.settings.excludedSources.length !== 1 ? 's' : ''
+                }}
+                excluded
               </span>
             </button>
           </div>
@@ -174,18 +175,13 @@
       </div>
     </div>
 
-
     <!-- Logs Content -->
     <div class="flex-1 overflow-y-auto">
       <!-- Empty State -->
       <div v-if="filteredLogs.length === 0" class="flex items-center justify-center h-full min-h-[400px]">
         <div class="text-center">
           <div class="inline-flex items-center justify-center w-16 h-16 mb-4 rounded-full bg-neutral-800">
-            <component
-              :is="logsMachine.data.logs.length === 0 ? Terminal : Search"
-              :size="24"
-              class="text-neutral-500"
-            />
+            <component :is="logsMachine.data.logs.length === 0 ? Terminal : Search" :size="24" class="text-neutral-500" />
           </div>
 
           <h3 class="mb-2 text-lg font-medium text-neutral-300">
@@ -193,15 +189,17 @@
           </h3>
 
           <p class="max-w-sm text-sm text-neutral-500">
-            {{ logsMachine.data.logs.length === 0
-              ? 'Logs from your backend will appear here.'
-              : 'Try adjusting your search or filters.'
-            }}
+            {{ logsMachine.data.logs.length === 0 ? 'Logs from your backend will appear here.' : 'Try adjusting your search or filters.' }}
           </p>
 
           <div v-if="logsMachine.data.logs.length > 0" class="mt-4">
             <button
-              @click="() => { setFilterLevelDirect('all'); clearSearch(); }"
+              @click="
+                () => {
+                  setFilterLevelDirect('all');
+                  clearSearch();
+                }
+              "
               class="px-4 py-2 text-sm font-medium transition-colors rounded-lg text-neutral-300 bg-neutral-800 hover:bg-neutral-700"
             >
               Show all logs
@@ -213,11 +211,7 @@
       <!-- Logs List -->
       <div v-else>
         <TransitionGroup name="log-fade">
-          <div
-            v-for="log in displayedLogs"
-            :key="log.id"
-            class="border-b border-neutral-800/30 group hover:bg-neutral-800/30"
-          >
+          <div v-for="log in displayedLogs" :key="log.id" class="border-b border-neutral-800/30 group hover:bg-neutral-800/30">
             <!-- A click anywhere on the row shows the log's details, as the arrow at its end does -->
             <div
               role="presentation"
@@ -226,15 +220,19 @@
               @click="cycleExpansion(log)"
             >
               <!-- Level Icon -->
-              <div role="img" :aria-label="log.level" :class="[
-                'flex-shrink-0',
-                {
-                  'text-neutral-500': log.level === 'debug',
-                  'text-blue-400': log.level === 'info',
-                  'text-yellow-400': log.level === 'warn',
-                  'text-red-400': log.level === 'error'
-                }
-              ]">
+              <div
+                role="img"
+                :aria-label="log.level"
+                :class="[
+                  'flex-shrink-0',
+                  {
+                    'text-neutral-500': log.level === 'debug',
+                    'text-blue-400': log.level === 'info',
+                    'text-yellow-400': log.level === 'warn',
+                    'text-red-400': log.level === 'error',
+                  },
+                ]"
+              >
                 <component :is="getLevelIcon(log.level)" :size="14" />
               </div>
 
@@ -276,11 +274,7 @@
                   :aria-expanded="isExpanded(log.id)"
                   @click.stop="cycleExpansion(log)"
                 >
-                  <ChevronRight
-                    :size="12"
-                    class="transition-transform text-neutral-400"
-                    :class="isExpanded(log.id) ? 'rotate-90' : ''"
-                  />
+                  <ChevronRight :size="12" class="transition-transform text-neutral-400" :class="isExpanded(log.id) ? 'rotate-90' : ''" />
                 </button>
                 <div v-else class="w-4"></div>
               </div>
@@ -297,7 +291,10 @@
                   </div>
 
                   <!-- Stack Trace -->
-                  <div v-if="expandedContent.get(log.id) === 'stack' && log.stack" class="p-3 border rounded-lg bg-red-500/5 border-red-500/20">
+                  <div
+                    v-if="expandedContent.get(log.id) === 'stack' && log.stack"
+                    class="p-3 border rounded-lg bg-red-500/5 border-red-500/20"
+                  >
                     <div class="flex items-center gap-1.5 mb-2">
                       <FileWarning :size="12" class="text-red-400" />
                       <span class="text-sm font-medium text-red-400">Stack Trace</span>
@@ -313,9 +310,11 @@
                       :aria-pressed="expandedContent.get(log.id) === 'meta'"
                       @click.stop="toggleContent(log.id, 'meta')"
                       class="px-2 py-1 text-sm transition-colors rounded"
-                      :class="expandedContent.get(log.id) === 'meta'
-                        ? 'bg-neutral-700 text-neutral-200'
-                        : 'text-neutral-400 hover:text-neutral-200'"
+                      :class="
+                        expandedContent.get(log.id) === 'meta'
+                          ? 'bg-neutral-700 text-neutral-200'
+                          : 'text-neutral-400 hover:text-neutral-200'
+                      "
                     >
                       View metadata
                     </button>
@@ -325,9 +324,9 @@
                       :aria-pressed="expandedContent.get(log.id) === 'stack'"
                       @click.stop="toggleContent(log.id, 'stack')"
                       class="px-2 py-1 text-sm transition-colors rounded"
-                      :class="expandedContent.get(log.id) === 'stack'
-                        ? 'bg-red-500/20 text-red-400'
-                        : 'text-neutral-400 hover:text-red-400'"
+                      :class="
+                        expandedContent.get(log.id) === 'stack' ? 'bg-red-500/20 text-red-400' : 'text-neutral-400 hover:text-red-400'
+                      "
                     >
                       View stack trace
                     </button>
@@ -345,12 +344,7 @@
 
     <!-- Context Menu -->
     <Teleport to="body">
-      <div
-        v-if="contextMenu.visible"
-        role="presentation"
-        @click="closeContextMenu"
-        class="fixed inset-0 z-50"
-      >
+      <div v-if="contextMenu.visible" role="presentation" @click="closeContextMenu" class="fixed inset-0 z-50">
         <div
           ref="sourceMenu"
           role="menu"
@@ -373,9 +367,7 @@
           <div v-if="!logsMachine.data.settings.excludedSources.includes(contextMenu.source)" class="px-3 py-1 text-xs text-neutral-500">
             Hide all logs from this source
           </div>
-          <div v-else class="px-3 py-1 text-xs text-amber-500">
-            Already excluded
-          </div>
+          <div v-else class="px-3 py-1 text-xs text-amber-500"> Already excluded </div>
         </div>
       </div>
     </Teleport>
@@ -384,20 +376,33 @@
 
 <script setup lang="ts">
 import { computed, ref, reactive, watch, onMounted, onUnmounted } from 'vue';
-import { Search, ChevronRight, AlertCircle, Info, AlertTriangle, Bug, FileWarning, Terminal, X, Trash, Radio, Copy, Check } from 'lucide-vue-next';
+import {
+  Search,
+  ChevronRight,
+  AlertCircle,
+  Info,
+  AlertTriangle,
+  Bug,
+  FileWarning,
+  Terminal,
+  X,
+  Trash,
+  Radio,
+  Copy,
+  Check,
+} from 'lucide-vue-next';
 import type { LogEntry } from './state.ts';
 import DataRenderer from '@apackdev/ui/components/DataRenderer';
 import { usePopupKeys } from '@apackdev/ui/composables/usePopupKeys';
-import { untypedOpenSurface } from '@apackdev/sdk/fe'
-import { resolveName } from '@apackdev/sdk/ids'
-import { useState } from '#generated/state-fe.ts'
+import { untypedOpenSurface } from '@apackdev/sdk/fe';
+import { resolveName } from '@apackdev/sdk/ids';
+import { useState } from '#generated/state-fe.ts';
 
-const HOST_SETTINGS = resolveName('settings', 'host')
-import { useSettings } from '#generated/settings-fe.ts'
-const preferences = useSettings('logs')
-import { ref as featureRef } from '#generated/ref.ts'
+const HOST_SETTINGS = resolveName('settings', 'host');
+import { useSettings } from '#generated/settings-fe.ts';
+const preferences = useSettings('logs');
+import { ref as featureRef } from '#generated/ref.ts';
 import { parseSearchTerm, searchLog, highlightSearchTerm } from './search.ts';
-
 
 onMounted(() => {
   observer = new IntersectionObserver((entries) => {
@@ -406,9 +411,13 @@ onMounted(() => {
     }
   });
 
-  watch(sentinel, (el) => {
-    if (el) observer?.observe(el);
-  }, { immediate: true });
+  watch(
+    sentinel,
+    (el) => {
+      if (el) observer?.observe(el);
+    },
+    { immediate: true },
+  );
 });
 
 onUnmounted(() => {
@@ -428,12 +437,12 @@ const contextMenu = reactive({
   visible: false,
   x: 0,
   y: 0,
-  source: ''
+  source: '',
 });
 const sourceMenu = ref<HTMLElement | null>(null);
 usePopupKeys({ isOpen: () => contextMenu.visible, close: () => closeContextMenu(), menu: () => sourceMenu.value });
 
-const { state: logsMachine, send } = useState('logs')
+const { state: logsMachine, send } = useState('logs');
 
 const filteredLogs = computed(() => {
   let filtered = logsMachine.value.data.logs;
@@ -458,9 +467,12 @@ const displayedLogs = computed(() => filteredLogs.value.slice(0, displayLimit.va
 const hasMore = computed(() => displayLimit.value < filteredLogs.value.length);
 
 // Another filter is another list, read from its top. A line logged is more of the same one, and leaves it where it is
-watch(() => [logsMachine.value.data.filter.level, logsMachine.value.data.filter.search], () => {
-  displayLimit.value = BATCH_SIZE;
-});
+watch(
+  () => [logsMachine.value.data.filter.level, logsMachine.value.data.filter.search],
+  () => {
+    displayLimit.value = BATCH_SIZE;
+  },
+);
 
 const sentinel = ref<HTMLElement>();
 let observer: IntersectionObserver | null = null;
@@ -469,7 +481,6 @@ const errorCount = computed(() => logsMachine.value.data.logs.filter((log: LogEn
 const warnCount = computed(() => logsMachine.value.data.logs.filter((log: LogEntry) => log.level === 'warn').length);
 const infoCount = computed(() => logsMachine.value.data.logs.filter((log: LogEntry) => log.level === 'info').length);
 const debugCount = computed(() => logsMachine.value.data.logs.filter((log: LogEntry) => log.level === 'debug').length);
-
 
 const setFilterLevelDirect = (level: 'all' | 'debug' | 'info' | 'warn' | 'error') => {
   send({ type: 'SET_FILTER_LEVEL', level });
@@ -512,13 +523,15 @@ const copyLogs = async () => {
 
   if (copiedTimeout) clearTimeout(copiedTimeout);
   copied.value = true;
-  copiedTimeout = setTimeout(() => { copied.value = false; }, 2000);
+  copiedTimeout = setTimeout(() => {
+    copied.value = false;
+  }, 2000);
 };
 
 const goToExcludedSourcesSettings = () => {
   untypedOpenSurface(HOST_SETTINGS, [
     { type: 'TAB.SELECT', tab: 'features' },
-    { type: 'FEATURE.SELECT', featureId: featureRef('logs') }
+    { type: 'FEATURE.SELECT', featureId: featureRef('logs') },
   ]);
 };
 
@@ -536,7 +549,7 @@ const formatTime = (timestamp: number) => {
     return date.toLocaleTimeString(undefined, {
       hour: '2-digit',
       minute: '2-digit',
-      second: '2-digit'
+      second: '2-digit',
     });
   }
 
@@ -544,10 +557,13 @@ const formatTime = (timestamp: number) => {
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
   if (date.toDateString() === yesterday.toDateString()) {
-    return 'Yesterday ' + date.toLocaleTimeString(undefined, {
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+    return (
+      'Yesterday '
+      + date.toLocaleTimeString(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    );
   }
 
   // Otherwise show date
@@ -555,7 +571,7 @@ const formatTime = (timestamp: number) => {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
   });
 };
 
@@ -596,8 +612,8 @@ const formatStackTrace = (stack: string) => {
   // Clean up and format stack traces for better readability
   return stack
     .split('\n')
-    .map(line => line.trim())
-    .filter(line => line)
+    .map((line) => line.trim())
+    .filter((line) => line)
     .join('\n');
 };
 
@@ -606,7 +622,7 @@ const getLevelIcon = (level: string) => {
     debug: Bug,
     info: Info,
     warn: AlertTriangle,
-    error: AlertCircle
+    error: AlertCircle,
   };
   return icons[level as keyof typeof icons] || Info;
 };

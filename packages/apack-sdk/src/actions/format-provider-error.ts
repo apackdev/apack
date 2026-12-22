@@ -8,25 +8,18 @@ export interface ProviderErrorResult {
   alternative?: string;
 }
 
-export function formatProviderError(
-  error: unknown,
-  currentProvider: string,
-  alternatives?: Record<string, string>,
-): ProviderErrorResult {
+export function formatProviderError(error: unknown, currentProvider: string, alternatives?: Record<string, string>): ProviderErrorResult {
   const { stderr, message: errorMessage } = (error ?? {}) as { stderr?: unknown; message?: unknown };
-  const raw: string = typeof stderr === 'string' && stderr.trim()
-    ? stderr
-    : String(errorMessage || 'Unknown error');
+  const raw: string = typeof stderr === 'string' && stderr.trim() ? stderr : String(errorMessage || 'Unknown error');
 
   const clean = raw.replace(ANSI_ESCAPE_PATTERN, '').trim();
 
   const usageLine = clean
     .split(/\r?\n/)
-    .map(line => line.trim())
-    .find(line =>
-      (/out of (?:extra )?usage/i.test(line) && /resets?/i.test(line)) ||
-      /rate.?limit/i.test(line) ||
-      /quota.*exceeded/i.test(line)
+    .map((line) => line.trim())
+    .find(
+      (line) =>
+        (/out of (?:extra )?usage/i.test(line) && /resets?/i.test(line)) || /rate.?limit/i.test(line) || /quota.*exceeded/i.test(line),
     );
 
   let message: string;

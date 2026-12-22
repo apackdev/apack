@@ -24,7 +24,11 @@ const dirs: string[] = [];
 // Another installed pack applying flows: its own appliers read the content it compiled
 registerPack({
   id: 'other-pack',
-  appliers: [createFormatApplier({ key: 'actions', entities: ['Action'], identity: ['label'] }), createFormatApplier({ key: 'prompts', entities: ['Prompt'], identity: ['label'] }), createFlowApplier()],
+  appliers: [
+    createFormatApplier({ key: 'actions', entities: ['Action'], identity: ['label'] }),
+    createFormatApplier({ key: 'prompts', entities: ['Prompt'], identity: ['label'] }),
+    createFlowApplier(),
+  ],
 });
 afterAll(() => {
   unregisterPack('other-pack');
@@ -35,7 +39,11 @@ afterAll(() => {
  * default-setup's compiled actions, prompts and flows; `changed` flows get a new contentHash (per `version`), as a changed source would.
  * `only` keeps just those flows, and `packId` names another pack that compiled them.
  */
-function compiled(changed: string[] = [], version = 'changed', { only, packId = 'default-setup' }: { only?: string[]; packId?: string } = {}): string {
+function compiled(
+  changed: string[] = [],
+  version = 'changed',
+  { only, packId = 'default-setup' }: { only?: string[]; packId?: string } = {},
+): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flow-content-'));
   dirs.push(dir);
   fs.writeFileSync(path.join(dir, CONTENT_INDEX_FILE), JSON.stringify({ version: 1, packId, entries: [] }));
@@ -83,7 +91,7 @@ describe('re-applying edited flows', () => {
     expect(flow('Codex')[0].contentHash).not.toMatch(/^changed-again-/);
   });
 
-  it("leaves a flow alone when one of its nodes was edited, and still replaces the others", () => {
+  it('leaves a flow alone when one of its nodes was edited, and still replaces the others', () => {
     const node = nodesOf('Codex')[0];
     repository.flowsCommands.updateNode(node.id, { description: 'My note' });
     const counts = contentFlows(compiled(['Codex', 'Claude Code']));
@@ -93,9 +101,13 @@ describe('re-applying edited flows', () => {
   });
 
   it("runs the flows a replaced flow's subflows name, when this content doesn't replace those flows", () => {
-    expect(contentFlows(compiled(['Root Flow']))).toMatchObject({ updated: 1 })
-    const subflowRefs = nodesOf('Root Flow').filter((node) => node.nodeType === 'subflow').map((node) => (node as { flowRef?: string }).flowRef)
-    expect(subflowRefs.sort()).toEqual(['Claude Code', 'Codex', 'Command Listener', 'Onboarding Flow'].map((label) => flow(label)[0].id).sort())
+    expect(contentFlows(compiled(['Root Flow']))).toMatchObject({ updated: 1 });
+    const subflowRefs = nodesOf('Root Flow')
+      .filter((node) => node.nodeType === 'subflow')
+      .map((node) => (node as { flowRef?: string }).flowRef);
+    expect(subflowRefs.sort()).toEqual(
+      ['Claude Code', 'Codex', 'Command Listener', 'Onboarding Flow'].map((label) => flow(label)[0].id).sort(),
+    );
   });
 
   it('leaves a flow alone when a node was removed from it', () => {
@@ -103,7 +115,7 @@ describe('re-applying edited flows', () => {
     expect(contentFlows(compiled(['Codex']))).toMatchObject({ updated: 0 });
   });
 
-  it("finds a renamed flow instead of applying a copy, and leaves it as renamed", () => {
+  it('finds a renamed flow instead of applying a copy, and leaves it as renamed', () => {
     repository.flowsCommands.updateFlowLabel(flow('Codex')[0].id, 'My Codex');
     const counts = contentFlows(compiled(['Codex']));
     expect(counts.created).toBe(0);
@@ -137,7 +149,9 @@ describe('re-applying edited flows', () => {
     const codex = flow('Codex')[0].id;
     repository.flowsCommands.updateFlowLabel(codex, 'My Codex');
     expect(contentFlows(compiled(['Root Flow']))).toMatchObject({ updated: 1, created: 0 });
-    const refs = nodesOf('Root Flow').filter((node) => node.nodeType === 'subflow').map((node) => (node as { flowRef?: string }).flowRef);
+    const refs = nodesOf('Root Flow')
+      .filter((node) => node.nodeType === 'subflow')
+      .map((node) => (node as { flowRef?: string }).flowRef);
     expect(refs).toContain(codex);
     expect(refs).not.toContain('Codex');
   });
@@ -146,7 +160,9 @@ describe('re-applying edited flows', () => {
     const codex = flow('Codex')[0].id;
     const mine = repository.flowsCommands.createFlow({ label: 'Codex' }).id;
     expect(contentFlows(compiled(['Root Flow']))).toMatchObject({ updated: 1 });
-    const refs = nodesOf('Root Flow').filter((node) => node.nodeType === 'subflow').map((node) => (node as { flowRef?: string }).flowRef);
+    const refs = nodesOf('Root Flow')
+      .filter((node) => node.nodeType === 'subflow')
+      .map((node) => (node as { flowRef?: string }).flowRef);
     expect(refs).toContain(codex);
     expect(refs).not.toContain(mine);
   });
@@ -157,7 +173,9 @@ describe('re-applying edited flows', () => {
     const counts = contentFlows(compiled(['Root Flow', 'Codex']));
     expect(counts).toMatchObject({ updated: 1, created: 0 });
     expect(counts.errors).toBeUndefined();
-    const refs = nodesOf('Root Flow').filter((node) => node.nodeType === 'subflow').map((node) => (node as { flowRef?: string }).flowRef);
+    const refs = nodesOf('Root Flow')
+      .filter((node) => node.nodeType === 'subflow')
+      .map((node) => (node as { flowRef?: string }).flowRef);
     expect(refs).toContain(mine);
     expect(refs).not.toContain('Codex');
   });

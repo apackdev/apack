@@ -34,10 +34,14 @@ function startInstrumentedLibrary() {
         txDepth -= 1;
       }
     },
-    onDefect: (message) => { defects.push(message); },
+    onDefect: (message) => {
+      defects.push(message);
+    },
   });
   sys.attach({
-    tell: (to, event) => { broadcasts.push({ to, event: event as Record<string, unknown> }); },
+    tell: (to, event) => {
+      broadcasts.push({ to, event: event as Record<string, unknown> });
+    },
     ask: (_to, _name, _args, _progress, done) => {
       done({ ok: false, failure: { kind: 'unavailable', message: 'unused' } });
       return () => {};
@@ -62,8 +66,16 @@ function startInstrumentedLibrary() {
       >,
     askCancellable: <K extends string>(name: K, args: Record<string, unknown>) => {
       let resolve!: (outcome: unknown) => void;
-      const promise = new Promise<unknown>((r) => { resolve = r; });
-      const cancel = sys.port.ask('default-setup/library', name, args, () => {}, (outcome) => resolve(outcome));
+      const promise = new Promise<unknown>((r) => {
+        resolve = r;
+      });
+      const cancel = sys.port.ask(
+        'default-setup/library',
+        name,
+        args,
+        () => {},
+        (outcome) => resolve(outcome),
+      );
       return { promise, cancel };
     },
     stop: () => sys.stop(),

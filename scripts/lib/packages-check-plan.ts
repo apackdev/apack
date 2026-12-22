@@ -36,8 +36,8 @@ export interface PublishedTree {
  * shipping them cannot be left out in silence.
  */
 export function declaresTypes(manifest: Record<string, unknown>): boolean {
-  const anywhere = (value: unknown): boolean => value !== null && typeof value === 'object'
-    && Object.entries(value).some(([key, nested]) => key === 'types' || anywhere(nested));
+  const anywhere = (value: unknown): boolean =>
+    value !== null && typeof value === 'object' && Object.entries(value).some(([key, nested]) => key === 'types' || anywhere(nested));
   return typeof manifest.types === 'string' || anywhere(manifest.exports ?? null);
 }
 

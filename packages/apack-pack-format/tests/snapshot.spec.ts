@@ -7,7 +7,9 @@ const snapshot = (): PackSnapshot => ({
   declarationRevision: _declarationRevision({ id: 'fixture-pack', name: 'Fixture', version: '1.0.0' }),
   format: PACK_SNAPSHOT_FORMAT,
   manifest: { id: 'fixture-pack', name: 'Fixture', version: '1.0.0' },
-  types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {},
+  types: { entities: {}, relKinds: {}, roles: {} },
+  entityDestinations: {},
+  facades: {},
 });
 
 describe('snapshot data reader', () => {
@@ -20,7 +22,9 @@ describe('snapshot data reader', () => {
     expect(parseSnapshot(data).status).toBe('valid');
     expect(parseSnapshot({ ...data, eventContracts: { foreign: data.eventContracts.jobs } }).status).toBe('invalid');
     expect(parseSnapshot({ ...data, eventContracts: { jobs: { surface: { receives: [] } } } }).status).toBe('invalid');
-    expect(parseSnapshot({ ...data, eventContracts: { jobs: { system: { incoming: ['START', 'START'], outgoing: [] } } } }).status).toBe('invalid');
+    expect(parseSnapshot({ ...data, eventContracts: { jobs: { system: { incoming: ['START', 'START'], outgoing: [] } } } }).status).toBe(
+      'invalid',
+    );
   });
   it('requires complete, exclusively declared Monaco definitions without requiring globals', () => {
     const data = snapshot();
@@ -33,7 +37,9 @@ describe('snapshot data reader', () => {
     data.dslDefinitions.foreign = 'export {}';
     expect(parseSnapshot(data).diagnostics[0].message).toContain('undeclared DSL "foreign"');
     expect(parseSnapshot({ ...snapshot(), dslDefinitions: {} }).diagnostics[0].message).toContain('no declared Monaco targets');
-    expect(parseSnapshot({ ...data, dslDefinitions: Object.create({ rows: 'inherited' }) }).diagnostics[0].message).toContain('Missing compiled');
+    expect(parseSnapshot({ ...data, dslDefinitions: Object.create({ rows: 'inherited' }) }).diagnostics[0].message).toContain(
+      'Missing compiled',
+    );
   });
 
   it('requires materialized help only for a declared contribution', () => {
@@ -63,13 +69,14 @@ describe('snapshot data reader', () => {
     expect(parseSnapshot(data).status).toBe('valid');
   });
 
-  it.each([undefined, 'old', 'a'.repeat(63)])('requires a complete declaration identity: %j', declarationRevision => {
+  it.each([undefined, 'old', 'a'.repeat(63)])('requires a complete declaration identity: %j', (declarationRevision) => {
     expect(parseSnapshot({ ...snapshot(), declarationRevision }).status).toBe('invalid');
   });
 
   it('reads all supported fields without changing the snapshot', () => {
     const data: PackSnapshot = {
-      ...snapshot(), sdkVersion: '0.4.0',
+      ...snapshot(),
+      sdkVersion: '0.4.0',
       provenance: { entities: { Memo: 'ancestor' }, surfaces: { 'fixture-pack/notes': 'fixture-pack' } },
       flowHelpers: { exports: ['memo'], module: 'export const memo = 1;', types: 'export declare const memo: number;' },
     };
@@ -78,7 +85,7 @@ describe('snapshot data reader', () => {
     expect(data).toEqual(before);
   });
 
-  it.each([null, undefined, [], 'snapshot', 7])('refuses non-object snapshots: %j', data => {
+  it.each([null, undefined, [], 'snapshot', 7])('refuses non-object snapshots: %j', (data) => {
     expect(parseSnapshot(data).status).toBe('invalid');
     expect(_snapshotFormatMismatch(data)?.problem).toContain('format (none)');
   });
@@ -108,19 +115,23 @@ describe('snapshot data reader', () => {
     expect(parseSnapshot(data).status).toBe('valid');
     // An own __proto__ key is read as the name it is, and refused as one: an entity name is PascalCase
     data.manifest.data.entities = JSON.parse('{"__proto__":{}}');
-    expect(parseSnapshot(data).diagnostics.some(issue => issue.message.includes('PascalCase entity wire name'))).toBe(true);
+    expect(parseSnapshot(data).diagnostics.some((issue) => issue.message.includes('PascalCase entity wire name'))).toBe(true);
     data.manifest.data.entities = { Memo: { shape: 'src/types.ts#' } };
-    expect(parseSnapshot(data).diagnostics.some(issue => issue.message.includes('path#exportName'))).toBe(true);
+    expect(parseSnapshot(data).diagnostics.some((issue) => issue.message.includes('path#exportName'))).toBe(true);
     data.manifest.data.entities = { Flow: {} };
-    expect(parseSnapshot(data).diagnostics.some(issue => issue.message.includes('defined by the SDK'))).toBe(true);
+    expect(parseSnapshot(data).diagnostics.some((issue) => issue.message.includes('defined by the SDK'))).toBe(true);
     delete data.manifest.data;
     data.manifest.data = { relations: { contains: {} } };
-    expect(parseSnapshot(data).diagnostics.some(issue => issue.path.join('.') === 'manifest.data.relations')).toBe(true);
+    expect(parseSnapshot(data).diagnostics.some((issue) => issue.path.join('.') === 'manifest.data.relations')).toBe(true);
   });
 
   it.each([
     ['manifest', { id: 'fixture-pack', version: '1.0.0' }, ['manifest', 'name']],
-    ['manifest', { id: 'fixture-pack', name: 'Fixture', version: '1.0.0', features: { notes: { surface: {} } } }, ['manifest', 'features', 'notes', 'surface', 'label']],
+    [
+      'manifest',
+      { id: 'fixture-pack', name: 'Fixture', version: '1.0.0', features: { notes: { surface: {} } } },
+      ['manifest', 'features', 'notes', 'surface', 'label'],
+    ],
     ['types', {}, ['types', 'entities']],
     ['types', { entities: { Memo: 1 }, relKinds: {}, roles: {} }, ['types', 'entities', 'Memo']],
     ['facades', { 'pack-types': false }, ['facades', 'pack-types']],
@@ -131,17 +142,18 @@ describe('snapshot data reader', () => {
     const result = parseSnapshot({ ...snapshot(), [field]: value });
     expect(result.status).toBe('invalid');
     expect(result.snapshot).toBeUndefined();
-    expect(result.diagnostics.some(issue => JSON.stringify(issue.path) === JSON.stringify(path))).toBe(true);
+    expect(result.diagnostics.some((issue) => JSON.stringify(issue.path) === JSON.stringify(path))).toBe(true);
   });
 
-
-  it.each(['../outside', '../../outside', 'nested/name', 'nested\\name', '/absolute', 'pack-types.d.ts', '', '..'])
-  ('refuses a facade name that cannot be a cache filename: %j', name => {
-    const result = parseSnapshot({ ...snapshot(), facades: { [name]: 'export {};' } });
-    expect(result.status).toBe('invalid');
-    expect(result.snapshot).toBeUndefined();
-    expect(result.diagnostics.some(issue => issue.path.join('.') === ['facades', name].join('.'))).toBe(true);
-  });
+  it.each(['../outside', '../../outside', 'nested/name', 'nested\\name', '/absolute', 'pack-types.d.ts', '', '..'])(
+    'refuses a facade name that cannot be a cache filename: %j',
+    (name) => {
+      const result = parseSnapshot({ ...snapshot(), facades: { [name]: 'export {};' } });
+      expect(result.status).toBe('invalid');
+      expect(result.snapshot).toBeUndefined();
+      expect(result.diagnostics.some((issue) => issue.path.join('.') === ['facades', name].join('.'))).toBe(true);
+    },
+  );
 
   it('refuses unknown fields instead of silently stripping contributions', () => {
     const result = parseSnapshot({ ...snapshot(), futureContribution: {} });
@@ -150,9 +162,8 @@ describe('snapshot data reader', () => {
   });
 });
 
-
 describe('dependency type-data reader', () => {
-  it.each([undefined, 0, PACK_SNAPSHOT_FORMAT, PACK_SNAPSHOT_FORMAT + 1])('retains an honest recorded stamp: %s', format => {
+  it.each([undefined, 0, PACK_SNAPSHOT_FORMAT, PACK_SNAPSHOT_FORMAT + 1])('retains an honest recorded stamp: %s', (format) => {
     const data: PackDependencySnapshot = snapshot();
     if (format === undefined) delete data.format;
     else data.format = format;
@@ -168,16 +179,19 @@ describe('dependency type-data reader', () => {
 
   it('uses the same current grammar, names, declaration revision and help checks', () => {
     const { format: _format, ...data } = snapshot();
-    for (const fields of [{ facades: { '../escape': 'export {};' } }, { declarationRevision: '0'.repeat(64) },
-      { types: { entities: {}, relKinds: { bad: false }, roles: {} } }, { extra: true },
-      { manifest: { ...data.manifest, extensions: { help: { path: 'help' } } } }]) {
+    for (const fields of [
+      { facades: { '../escape': 'export {};' } },
+      { declarationRevision: '0'.repeat(64) },
+      { types: { entities: {}, relKinds: { bad: false }, roles: {} } },
+      { extra: true },
+      { manifest: { ...data.manifest, extensions: { help: { path: 'help' } } } },
+    ]) {
       const result = parseDependencySnapshot({ ...data, ...fields });
       expect(result.status).toBe('invalid');
       expect(result.snapshot).toBeUndefined();
     }
   });
 });
-
 
 describe('compiled entity destinations', () => {
   it('requires the data map in both complete and dependency snapshots', () => {

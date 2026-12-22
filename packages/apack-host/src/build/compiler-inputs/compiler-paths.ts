@@ -14,10 +14,14 @@ export function resolveCompilerPath(file: string): string {
 export function relativeCompilerPath(from: string, to: string): string {
   // POSIX has one root and no namespaced spellings, so `path.relative` is already the answer.
   if (path.sep === '/') return path.relative(from, to);
-  const source = path.toNamespacedPath(from), target = path.toNamespacedPath(to);
+  const source = path.toNamespacedPath(from),
+    target = path.toNamespacedPath(to);
   const root = (file: string) => {
-    const ordinary = file.toUpperCase().startsWith('\\\\?\\UNC\\') ? '\\\\' + file.slice(8)
-      : file.startsWith('\\\\?\\') ? file.slice(4) : file;
+    const ordinary = file.toUpperCase().startsWith('\\\\?\\UNC\\')
+      ? '\\\\' + file.slice(8)
+      : file.startsWith('\\\\?\\')
+        ? file.slice(4)
+        : file;
     return path.parse(ordinary).root.toLowerCase();
   };
   // Node treats extended drive/share names as components of the same device. Across
@@ -33,7 +37,7 @@ export function relativeCompilerPath(from: string, to: string): string {
 
 export function parseCompilerPaths(mappings: unknown): readonly CompilerPathMapping[] {
   const absolute = (value: unknown): value is string => typeof value === 'string' && path.isAbsolute(value) && !value.includes('\0');
-  if (!Array.isArray(mappings) || mappings.some(mapping => !mapping || !absolute(mapping.captured) || !absolute(mapping.source))) {
+  if (!Array.isArray(mappings) || mappings.some((mapping) => !mapping || !absolute(mapping.captured) || !absolute(mapping.source))) {
     throw new Error('Invalid captured compiler path mappings');
   }
   return mappings;

@@ -14,8 +14,7 @@ import { isTruncated, truncateResult } from '../../src/steps/index.ts';
 
 describe('a value JSON has no form for', () => {
   it('keeps the row and writes a BigInt as its digits', () => {
-    expect(truncateResult({ id: 'Note-1', count: 9007199254740993n }))
-      .toEqual({ id: 'Note-1', count: '9007199254740993' });
+    expect(truncateResult({ id: 'Note-1', count: 9007199254740993n })).toEqual({ id: 'Note-1', count: '9007199254740993' });
   });
 
   it('writes a BigInt at the top level too', () => {
@@ -28,8 +27,7 @@ describe('a value JSON has no form for', () => {
    * other four passes all keep a Date, so this asks too.
    */
   it('keeps a Date as the string it describes itself as', () => {
-    expect(truncateResult({ at: new Date('2026-01-02T03:04:05Z') }))
-      .toEqual({ at: '2026-01-02T03:04:05.000Z' });
+    expect(truncateResult({ at: new Date('2026-01-02T03:04:05Z') })).toEqual({ at: '2026-01-02T03:04:05.000Z' });
   });
 });
 
@@ -43,7 +41,12 @@ describe('a field that cannot be read', () => {
    */
   it('marks the field and keeps the rest of the row', () => {
     const row: Record<string, unknown> = { id: 'Note-1', title: 'Beta' };
-    Object.defineProperty(row, 'boom', { enumerable: true, get() { throw new Error('bang'); } });
+    Object.defineProperty(row, 'boom', {
+      enumerable: true,
+      get() {
+        throw new Error('bang');
+      },
+    });
 
     expect(truncateResult(row)).toEqual({ id: 'Note-1', title: 'Beta', boom: '[Unreadable]' });
   });
@@ -57,7 +60,12 @@ describe('a field that cannot be read', () => {
   it('still cuts the keys of a large row it cannot measure whole', () => {
     const wide: Record<string, unknown> = {};
     for (let index = 0; index < 60; index++) wide[`key${index}`] = 'x'.repeat(2000);
-    Object.defineProperty(wide, 'boom', { enumerable: true, get() { throw new Error('bang'); } });
+    Object.defineProperty(wide, 'boom', {
+      enumerable: true,
+      get() {
+        throw new Error('bang');
+      },
+    });
     const cut = truncateResult(wide) as { value: Record<string, unknown>; _originalKeys: number; _type: string };
 
     expect(cut._type, 'truncated, not passed through whole').toBe('object');
@@ -66,7 +74,11 @@ describe('a field that cannot be read', () => {
   });
 
   it('marks a value whose own toJSON throws, rather than failing the row around it', () => {
-    const hostile = { toJSON() { throw new Error('bang'); } };
+    const hostile = {
+      toJSON() {
+        throw new Error('bang');
+      },
+    };
 
     expect(truncateResult({ id: 'Note-1', at: hostile })).toEqual({ id: 'Note-1', at: '[Unreadable]' });
   });
@@ -103,8 +115,7 @@ describe('a value that reaches itself', () => {
   it('keeps a value that merely appears twice', () => {
     const shared = { id: 'n1' };
 
-    expect(truncateResult({ left: shared, right: shared }))
-      .toEqual({ left: { id: 'n1' }, right: { id: 'n1' } });
+    expect(truncateResult({ left: shared, right: shared })).toEqual({ left: { id: 'n1' }, right: { id: 'n1' } });
   });
 });
 
@@ -121,8 +132,11 @@ describe('the bounds it exists to enforce', () => {
   });
 
   it('keeps the first hundred of a longer array and says how many there were', () => {
-    const cut = truncateResult(Array.from({ length: 250 }, (_, index) => index)) as
-      { value: unknown[]; _originalLength: number; _type: string };
+    const cut = truncateResult(Array.from({ length: 250 }, (_, index) => index)) as {
+      value: unknown[];
+      _originalLength: number;
+      _type: string;
+    };
 
     expect(cut._type).toBe('array');
     expect(cut._originalLength).toBe(250);
@@ -151,8 +165,7 @@ describe('the bounds it exists to enforce', () => {
   });
 
   it('passes a value inside every bound through untouched', () => {
-    expect(truncateResult({ id: 'Note-1', tags: ['a', 'b'], count: 3 }))
-      .toEqual({ id: 'Note-1', tags: ['a', 'b'], count: 3 });
+    expect(truncateResult({ id: 'Note-1', tags: ['a', 'b'], count: 3 })).toEqual({ id: 'Note-1', tags: ['a', 'b'], count: 3 });
     expect(truncateResult(null)).toBeNull();
     expect(truncateResult(undefined)).toBeUndefined();
   });

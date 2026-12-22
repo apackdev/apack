@@ -39,72 +39,89 @@ export async function terminalReplayScenario({ app, appPage, electronApp }: Para
     await app.navigate('default-setup/code');
 
     // One terminal carrying a large history, built before anything is measured
-    await appPage.evaluate(async fill => {
+    await appPage.evaluate(async (fill) => {
       const win = window as unknown as PerformanceWindow;
       const code = () => win.applicationState.readSurface('default-setup/code')!.data;
       win.applicationState.send({ type: 'SEND_TO_SURFACE', surface: 'default-setup/code', events: [{ type: 'terminal.CREATE' }] });
       let id: string | null = null;
       for (let i = 0; i < 200 && !id; i++) {
         id = code().panelTerminalId ?? null;
-        if (!id) await new Promise(r => setTimeout(r, 25));
+        if (!id) await new Promise((r) => setTimeout(r, 25));
       }
       if (!id) throw new Error('No terminal to fill');
-      win.applicationState.send({ type: 'SEND_TO_SURFACE', surface: 'default-setup/code',
-        events: [{ type: 'terminal.INPUT', terminalId: id, data: fill }] });
+      win.applicationState.send({
+        type: 'SEND_TO_SURFACE',
+        surface: 'default-setup/code',
+        events: [{ type: 'terminal.INPUT', terminalId: id, data: fill }],
+      });
       // The fill is not measured; give it room to finish before the first action
-      await new Promise(r => setTimeout(r, 6000));
+      await new Promise((r) => setTimeout(r, 6000));
     }, FILL);
 
     for (const entry of schedule) {
       const { mode } = entry;
       await run.begin(entry);
-      const result = await appPage.evaluate(async ({ mode, fixtureId, historyBytes }) => {
-        const win = window as unknown as PerformanceWindow;
-        const recording = win.__performance;
-        const shown = () => !!document.querySelector('[data-active-surface="default-setup/code"]');
-        await recording.start(mode);
+      const result = await appPage.evaluate(
+        async ({ mode, fixtureId, historyBytes }) => {
+          const win = window as unknown as PerformanceWindow;
+          const recording = win.__performance;
+          const shown = () => !!document.querySelector('[data-active-surface="default-setup/code"]');
+          await recording.start(mode);
 
-        // Away first, outside the measured interval: the action is coming back
-        win.applicationState.send({ type: 'SELECT_SURFACE', surface: 'default-setup/notes' });
-        for (let i = 0; i < 200 && shown(); i++) await new Promise(r => setTimeout(r, 25));
+          // Away first, outside the measured interval: the action is coming back
+          win.applicationState.send({ type: 'SELECT_SURFACE', surface: 'default-setup/notes' });
+          for (let i = 0; i < 200 && shown(); i++) await new Promise((r) => setTimeout(r, 25));
 
-        const started = performance.now();
-        const action = recording.begin('app.terminal.open', { 'app.scenario': 'terminal-replay', 'app.fixture': fixtureId })!;
-        let completed = false;
-        let durationMs: number | undefined;
-        let failure: string | undefined;
-        const work: Record<string, number> = { historyBytes };
-        try {
-          await win.__waitForPerformanceView({
-            awaitsDelivery: false,
-            accept: () => false,
-            check: () => {
-              if (!shown()) return false;
-              const terminal = document.querySelector('[data-apack-terminal]');
-              if (!terminal || terminal.getClientRects().length === 0) return false;
-              work.renderCanvases = terminal.querySelectorAll('canvas').length;
-              if (work.renderCanvases === 0) return false;
-              const ready = action.within(() => recording.begin('app.view.ready', {
-                'app.generation': 'feed', 'app.delivery': 0, 'app.commit': 0, 'app.result_count': historyBytes,
-              }));
-              ready?.end();
-              durationMs = performance.now() - started;
-              completed = true;
-              return true;
-            },
-            dispatch: () => { action.within(() => {
-              win.applicationState.send({ type: 'SELECT_SURFACE', surface: 'default-setup/code' }); }); },
-            errors: [],
-          });
-        } catch { failure = 'missing-view-ready'; }
-        finally { action.end(completed ? 'ok' : 'error'); }
-        const reports = await recording.stop();
-        return { completed, durationMs, reports, failure, work };
-      }, { mode, fixtureId: fixture.identity.generator, historyBytes: HISTORY_BYTES });
+          const started = performance.now();
+          const action = recording.begin('app.terminal.open', { 'app.scenario': 'terminal-replay', 'app.fixture': fixtureId })!;
+          let completed = false;
+          let durationMs: number | undefined;
+          let failure: string | undefined;
+          const work: Record<string, number> = { historyBytes };
+          try {
+            await win.__waitForPerformanceView({
+              awaitsDelivery: false,
+              accept: () => false,
+              check: () => {
+                if (!shown()) return false;
+                const terminal = document.querySelector('[data-apack-terminal]');
+                if (!terminal || terminal.getClientRects().length === 0) return false;
+                work.renderCanvases = terminal.querySelectorAll('canvas').length;
+                if (work.renderCanvases === 0) return false;
+                const ready = action.within(() =>
+                  recording.begin('app.view.ready', {
+                    'app.generation': 'feed',
+                    'app.delivery': 0,
+                    'app.commit': 0,
+                    'app.result_count': historyBytes,
+                  }),
+                );
+                ready?.end();
+                durationMs = performance.now() - started;
+                completed = true;
+                return true;
+              },
+              dispatch: () => {
+                action.within(() => {
+                  win.applicationState.send({ type: 'SELECT_SURFACE', surface: 'default-setup/code' });
+                });
+              },
+              errors: [],
+            });
+          } catch {
+            failure = 'missing-view-ready';
+          } finally {
+            action.end(completed ? 'ok' : 'error');
+          }
+          const reports = await recording.stop();
+          return { completed, durationMs, reports, failure, work };
+        },
+        { mode, fixtureId: fixture.identity.generator, historyBytes: HISTORY_BYTES },
+      );
 
       const sends = (result.reports.backend?.observations ?? [])
-        .map(encoded => JSON.parse(encoded) as { name: string; attributes: Record<string, unknown> })
-        .filter(span => span.name === 'app.surface.send');
+        .map((encoded) => JSON.parse(encoded) as { name: string; attributes: Record<string, unknown> })
+        .filter((span) => span.name === 'app.surface.send');
       const work = {
         ...result.work,
         // Zero means the window replayed from a copy it was already holding
@@ -113,5 +130,7 @@ export async function terminalReplayScenario({ app, appPage, electronApp }: Para
       };
       await run.append(entry, result, { work });
     }
-  } finally { run.close(); }
+  } finally {
+    run.close();
+  }
 }

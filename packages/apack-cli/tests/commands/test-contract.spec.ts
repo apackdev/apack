@@ -26,7 +26,10 @@ function pack(files: Record<string, string> = {}, { vitest = true } = {}): strin
   if (vitest) {
     const installed = path.join(dir, 'node_modules', 'vitest');
     fs.mkdirSync(path.join(installed, 'dist'), { recursive: true });
-    fs.writeFileSync(path.join(installed, 'package.json'), JSON.stringify({ name: 'vitest', version: '3.2.4', bin: { vitest: './dist/cli.js' } }));
+    fs.writeFileSync(
+      path.join(installed, 'package.json'),
+      JSON.stringify({ name: 'vitest', version: '3.2.4', bin: { vitest: './dist/cli.js' } }),
+    );
     fs.writeFileSync(path.join(installed, 'dist', 'cli.js'), '');
   }
   for (const [name, contents] of Object.entries(files)) {
@@ -35,12 +38,17 @@ function pack(files: Record<string, string> = {}, { vitest = true } = {}): strin
   }
   return dir;
 }
-afterAll(() => { for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true }); });
+afterAll(() => {
+  for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
+});
 
 /** Records what would have been spawned instead of spawning it */
 function recorder(status: number | null = 0) {
   const calls: Array<{ command: string; args: readonly string[]; cwd: string }> = [];
-  return { calls, run: (command: string, args: readonly string[], options: { cwd: string }) => (calls.push({ command, args, cwd: options.cwd }), status) };
+  return {
+    calls,
+    run: (command: string, args: readonly string[], options: { cwd: string }) => (calls.push({ command, args, cwd: options.cwd }), status),
+  };
 }
 
 describe('apack pack test --contract', () => {
@@ -88,7 +96,9 @@ describe('apack pack test --contract', () => {
         await expect(runTest(['--contract', flag], spawned.run)).rejects.toThrow(/disposable state/);
       }
       expect(spawned.calls).toEqual([]);
-    } finally { process.chdir(cwd); }
+    } finally {
+      process.chdir(cwd);
+    }
   });
 
   it('does nothing, and does not fail, in a pack with no vitest config', async () => {
@@ -138,10 +148,14 @@ describe('a pack whose tests name no file', () => {
       'tests/memos.spec.ts': "import { findAll } from '#generated/ears';\n",
     });
     fs.writeFileSync(path.join(dir, 'apack.json'), JSON.stringify({ id: 'a-pack', hostVersion: '*' }));
-  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'a-pack', imports: { '#generated/*': './src/__generated__/*' } }));
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'a-pack', imports: { '#generated/*': './src/__generated__/*' } }),
+    );
     const spawned = recorder();
-    await expect(contractTest(dir, [], spawned.run)).rejects
-      .toThrow(/tests\/memos\.spec\.ts:1: '#generated\/ears' names no file — write '#generated\/ears\.ts'/);
+    await expect(contractTest(dir, [], spawned.run)).rejects.toThrow(
+      /tests\/memos\.spec\.ts:1: '#generated\/ears' names no file — write '#generated\/ears\.ts'/,
+    );
     expect(spawned.calls, 'nothing runs until the specifiers name files').toEqual([]);
   });
 
@@ -152,7 +166,10 @@ describe('a pack whose tests name no file', () => {
       'tests/memos.spec.ts': "import { findAll } from '#generated/ears.ts';\n",
     });
     fs.writeFileSync(path.join(dir, 'apack.json'), JSON.stringify({ id: 'a-pack', hostVersion: '*' }));
-  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'a-pack', imports: { '#generated/*': './src/__generated__/*' } }));
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'a-pack', imports: { '#generated/*': './src/__generated__/*' } }),
+    );
     const spawned = recorder();
     await contractTest(dir, [], spawned.run);
     expect(spawned.calls).toHaveLength(1);

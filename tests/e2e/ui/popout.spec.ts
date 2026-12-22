@@ -9,7 +9,9 @@ test('pops a built-in surface out into its own window, which renders it', async 
 
   const errors: string[] = [];
   popout.on('pageerror', (error) => errors.push(error.message));
-  popout.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  popout.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
 
   expect(new URL(popout.url()).searchParams.get('surfaceId')).toBe('default-setup/notes');
   await popout.waitForLoadState('domcontentloaded');

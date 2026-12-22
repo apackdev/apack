@@ -83,9 +83,9 @@ export const ContextPaths = {
 export type SourceResolver = JsonPath | ((ctx: ExecutionContext) => unknown);
 
 export interface FieldMapping {
-  target: string;           // Target field in template
-  source: SourceResolver;   // JsonPath or resolver function
-  default?: unknown;        // Fallback if source is undefined
+  target: string; // Target field in template
+  source: SourceResolver; // JsonPath or resolver function
+  default?: unknown; // Fallback if source is undefined
 }
 
 // Brain-private types
@@ -106,7 +106,7 @@ export type IncomingBrainEvents =
   | { type: 'PAUSE_BRAIN' }
   | { type: 'RESUME_BRAIN' }
   | { type: 'HANDLE_BRAIN_EVENT'; eventType: string; payload?: unknown; targetFlowId?: string }
-  | { type: 'TRIGGER_BRAIN_EVENT'; eventType: string; payload?: unknown; targetFlowId?: string }
+  | { type: 'TRIGGER_BRAIN_EVENT'; eventType: string; payload?: unknown; targetFlowId?: string };
 
 /** A trigger node as its flow registers it: what every trigger has, and the fields its own type is read with */
 export type FlowTriggerNode = {
@@ -197,7 +197,7 @@ export type OutgoingBrainEvents =
    */
   | { type: 'BRAIN_STATE'; rootFlowId?: EARS.EntityId; startError?: string; paused: boolean; inspectEnabled: boolean }
   | { type: 'BRAIN_PAUSED' }
-  | { type: 'BRAIN_RESUMED' }
+  | { type: 'BRAIN_RESUMED' };
 
 export interface BrainContext {
   eventQueue: Array<{ eventType: string; payload?: unknown; targetFlowId?: string }>;

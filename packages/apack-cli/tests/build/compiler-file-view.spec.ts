@@ -90,7 +90,7 @@ it('admits an explicitly captured generated file through its canonical path too'
   const { root, file } = fixture();
   const alias = path.join(root, 'generated-alias.ts');
   fs.symlinkSync(file, alias);
-  const view = createCompilerFileView(root, { excluded: file => file.endsWith('.ts') });
+  const view = createCompilerFileView(root, { excluded: (file) => file.endsWith('.ts') });
   const bytes = fs.readFileSync(file);
   expect(view.readBytes(file)).toBeUndefined();
   view.captureFile(alias, bytes);
@@ -108,7 +108,10 @@ it('identifies a captured root by its source while reading and validating the ca
   fs.copyFileSync(file, copied);
   const source = createCompilerFileView(root);
   const snapshot = createCompilerFileView(captured, { paths: [{ captured, source: root }] });
-  for (const [view, directory] of [[source, root], [snapshot, captured]] as const) {
+  for (const [view, directory] of [
+    [source, root],
+    [snapshot, captured],
+  ] as const) {
     expect(view.fileSystem.readFile(path.join(directory, 'source.ts'))).toContain('value = 1');
     view.readGlob(ts.sys.readDirectory, directory, ['.ts']);
   }
@@ -120,14 +123,16 @@ it('identifies a captured root by its source while reading and validating the ca
   expect(() => snapshot.assertCurrent()).toThrow('changed during discovery');
 });
 
-it.each(['file', 'parent'] as const)('pins %s link reads and refuses a new physical target', kind => {
+it.each(['file', 'parent'] as const)('pins %s link reads and refuses a new physical target', (kind) => {
   const { root, file, view } = fixture();
-  const first = path.join(root, 'first'), second = path.join(root, 'second');
-  fs.mkdirSync(first); fs.mkdirSync(second);
+  const first = path.join(root, 'first'),
+    second = path.join(root, 'second');
+  fs.mkdirSync(first);
+  fs.mkdirSync(second);
   fs.writeFileSync(path.join(first, 'source.ts'), 'export const value = "first";');
   fs.writeFileSync(path.join(second, 'source.ts'), 'export const value = "second";');
   const link = path.join(root, 'linked');
-  const target = (directory: string) => kind === 'file' ? path.join(directory, 'source.ts') : directory;
+  const target = (directory: string) => (kind === 'file' ? path.join(directory, 'source.ts') : directory);
   fs.symlinkSync(target(first), link, kind === 'file' ? 'file' : 'dir');
   const input = kind === 'file' ? link : path.join(link, path.basename(file));
   expect(view.fileSystem.readFile(input)).toContain('"first"');
@@ -139,24 +144,31 @@ it.each(['file', 'parent'] as const)('pins %s link reads and refuses a new physi
   expect(() => view.assertCurrent()).toThrow('changed during discovery');
 });
 
-it.each(['utf8', 'utf8-bom', 'utf16le', 'utf16be'] as const)('matches TypeScript decoding and preserves byte identity for %s', encoding => {
-  const { root, file } = fixture();
-  const text = 'export const café = "λ";';
-  const utf8 = Buffer.from(text);
-  const encoded = encoding === 'utf8' ? utf8 : encoding === 'utf8-bom' ? Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), utf8])
-    : Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]);
-  if (encoding === 'utf16be') encoded.swap16();
-  fs.writeFileSync(file, encoded);
-  const view = createCompilerFileView(root);
-  expect(view.fileSystem.readFile(file)).toBe(ts.sys.readFile(file));
-  expect(view.fileSystem.readFile(file)).toBe(text);
-  const hash = view.hash();
-  fs.writeFileSync(file, encoding === 'utf8' ? Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), utf8]) : utf8);
-  expect(() => view.assertCurrent()).toThrow('changed during discovery');
-  const next = createCompilerFileView(root);
-  expect(next.fileSystem.readFile(file)).toBe(text);
-  expect(next.hash()).not.toBe(hash);
-});
+it.each(['utf8', 'utf8-bom', 'utf16le', 'utf16be'] as const)(
+  'matches TypeScript decoding and preserves byte identity for %s',
+  (encoding) => {
+    const { root, file } = fixture();
+    const text = 'export const café = "λ";';
+    const utf8 = Buffer.from(text);
+    const encoded =
+      encoding === 'utf8'
+        ? utf8
+        : encoding === 'utf8-bom'
+          ? Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), utf8])
+          : Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')]);
+    if (encoding === 'utf16be') encoded.swap16();
+    fs.writeFileSync(file, encoded);
+    const view = createCompilerFileView(root);
+    expect(view.fileSystem.readFile(file)).toBe(ts.sys.readFile(file));
+    expect(view.fileSystem.readFile(file)).toBe(text);
+    const hash = view.hash();
+    fs.writeFileSync(file, encoding === 'utf8' ? Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), utf8]) : utf8);
+    expect(() => view.assertCurrent()).toThrow('changed during discovery');
+    const next = createCompilerFileView(root);
+    expect(next.fileSystem.readFile(file)).toBe(text);
+    expect(next.hash()).not.toBe(hash);
+  },
+);
 
 it('makes disposal terminal for captured inputs and query identities', () => {
   const { file, view } = fixture();

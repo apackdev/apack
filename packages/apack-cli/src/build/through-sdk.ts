@@ -10,10 +10,17 @@ import { THROUGH_SDK } from '@apackdev/host/build/shared-deps';
 function specifierLiterals(file: ts.SourceFile): ts.StringLiteral[] {
   const found: ts.StringLiteral[] = [];
   const visit = (node: ts.Node): void => {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+      && node.moduleSpecifier
+      && ts.isStringLiteral(node.moduleSpecifier)
+    ) {
       found.push(node.moduleSpecifier);
-    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)
-      && ts.isStringLiteral(node.moduleReference.expression)) {
+    } else if (
+      ts.isImportEqualsDeclaration(node)
+      && ts.isExternalModuleReference(node.moduleReference)
+      && ts.isStringLiteral(node.moduleReference.expression)
+    ) {
       found.push(node.moduleReference.expression);
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
       found.push(node.argument.literal);
@@ -33,16 +40,29 @@ export function reExportProblem(packDir: string, pkg: string, entry: string): st
   const options: ts.CompilerOptions = { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler };
   const resolved = ts.resolveModuleName(entry, path.join(packDir, 'package.json'), options, ts.sys).resolvedModule;
   if (!resolved) return `${entry} doesn't resolve from ${packDir}`;
-  const declarations = ts.createSourceFile(resolved.resolvedFileName, fs.readFileSync(resolved.resolvedFileName, 'utf8'), ts.ScriptTarget.Latest, true);
-  const whole = declarations.statements.some((statement) => ts.isExportDeclaration(statement) && !statement.exportClause
-    && statement.moduleSpecifier !== undefined && ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === pkg);
+  const declarations = ts.createSourceFile(
+    resolved.resolvedFileName,
+    fs.readFileSync(resolved.resolvedFileName, 'utf8'),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const whole = declarations.statements.some(
+    (statement) =>
+      ts.isExportDeclaration(statement)
+      && !statement.exportClause
+      && statement.moduleSpecifier !== undefined
+      && ts.isStringLiteral(statement.moduleSpecifier)
+      && statement.moduleSpecifier.text === pkg,
+  );
   return whole ? null : `${entry} (${resolved.resolvedFileName}) doesn't say export * from '${pkg}'`;
 }
 
 /** The refusal when `entry` can't stand for `pkg` in what `fileName` writes */
 function refusal(fileName: string, pkg: string, problem: string): string {
-  return `${fileName} names ${pkg}, which a pack's facade writes as ${THROUGH_SDK[pkg]}, but ${problem}: `
-    + 'install an @apackdev/sdk whose entry re-exports it whole';
+  return (
+    `${fileName} names ${pkg}, which a pack's facade writes as ${THROUGH_SDK[pkg]}, but ${problem}: `
+    + 'install an @apackdev/sdk whose entry re-exports it whole'
+  );
 }
 
 /**
@@ -64,8 +84,12 @@ export function writeThroughSdk(code: string, packDir: string, fileName = 'bundl
     if (problem !== null) throw new Error(refusal(fileName, pkg, problem));
   }
   // Right to left, so an earlier edit's offsets still refer to the text they were taken from
-  return edits.reverse().reduce((text, literal) =>
-    `${text.slice(0, literal.getStart(file) + 1)}${THROUGH_SDK[literal.text]}${text.slice(literal.end - 1)}`, code);
+  return edits
+    .reverse()
+    .reduce(
+      (text, literal) => `${text.slice(0, literal.getStart(file) + 1)}${THROUGH_SDK[literal.text]}${text.slice(literal.end - 1)}`,
+      code,
+    );
 }
 
 /** The name rollup-plugin-dts gives the namespace import it makes of an inline `import("<specifier>")` type */
@@ -87,8 +111,14 @@ function entryNamespaces(code: string, fileName: string): string {
     for (const statement of file.statements) {
       const clause = ts.isImportDeclaration(statement) ? statement.importClause : undefined;
       const bindings = clause?.namedBindings;
-      if (ts.isImportDeclaration(statement) && bindings && ts.isNamespaceImport(bindings) && ts.isStringLiteral(statement.moduleSpecifier)
-        && statement.moduleSpecifier.text === entry && bindings.name.text.replace(/\$\d+$/, '') === namespaceName(pkg)) {
+      if (
+        ts.isImportDeclaration(statement)
+        && bindings
+        && ts.isNamespaceImport(bindings)
+        && ts.isStringLiteral(statement.moduleSpecifier)
+        && statement.moduleSpecifier.text === entry
+        && bindings.name.text.replace(/\$\d+$/, '') === namespaceName(pkg)
+      ) {
         renamed.set(bindings.name.text, `${namespaceName(entry)}${bindings.name.text.slice(namespaceName(pkg).length)}`);
       }
       collectNames(statement, declared);
@@ -132,7 +162,11 @@ function sortedImports(code: string, fileName: string): string {
   if (leading.length < 2) return code;
   const key = (statement: ts.ImportDeclaration) => {
     const bindings = statement.importClause?.namedBindings;
-    return [(statement.moduleSpecifier as ts.StringLiteral).text, bindings && ts.isNamespaceImport(bindings) ? 0 : 1, statement.getText(file)] as const;
+    return [
+      (statement.moduleSpecifier as ts.StringLiteral).text,
+      bindings && ts.isNamespaceImport(bindings) ? 0 : 1,
+      statement.getText(file),
+    ] as const;
   };
   const sorted = [...leading].sort((a, b) => {
     const [ka, kb] = [key(a), key(b)];

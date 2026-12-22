@@ -11,9 +11,11 @@ export interface ReferenceCategoryMetadata {
 }
 
 function ownerOf(name: string, group: 'types' | 'categories'): ReferenceCatalogEntry | undefined {
-  const owners = boundFeHost().catalog.references().filter(entry => Object.hasOwn(entry.declaration[group], name));
+  const owners = boundFeHost()
+    .catalog.references()
+    .filter((entry) => Object.hasOwn(entry.declaration[group], name));
   // Authoring sources describe possible builds, not additional runtime claims.
-  const runtimeOwners = owners.filter(entry => entry.origin !== 'source');
+  const runtimeOwners = owners.filter((entry) => entry.origin !== 'source');
   const candidates = runtimeOwners.length ? runtimeOwners : owners;
   return candidates.length === 1 ? candidates[0] : undefined;
 }
@@ -26,11 +28,16 @@ export function getReferenceTypeDeclaration(name: string): DeclarationData<Refer
 /** Category labels remain discoverable when unavailable; runtime claims supersede source previews. */
 export function getReferenceCategoryDeclarations(): readonly ReferenceCategoryMetadata[] {
   const entries = boundFeHost().catalog.references();
-  const runtimeNames = new Set(entries.filter(entry => entry.origin !== 'source')
-    .flatMap(entry => Object.keys(entry.declaration.categories)));
-  return Object.freeze(entries.flatMap(entry => Object.entries(entry.declaration.categories)
-    .filter(([id]) => entry.origin !== 'source' || !runtimeNames.has(id))
-    .map(([id, declaration]) => Object.freeze({ id, featureRef: entry.featureRef, declaration }))));
+  const runtimeNames = new Set(
+    entries.filter((entry) => entry.origin !== 'source').flatMap((entry) => Object.keys(entry.declaration.categories)),
+  );
+  return Object.freeze(
+    entries.flatMap((entry) =>
+      Object.entries(entry.declaration.categories)
+        .filter(([id]) => entry.origin !== 'source' || !runtimeNames.has(id))
+        .map(([id, declaration]) => Object.freeze({ id, featureRef: entry.featureRef, declaration })),
+    ),
+  );
 }
 
 function matches<T>(owner: ReferenceCatalogEntry, accepted: ReferenceBinding<T>): boolean {
@@ -38,11 +45,21 @@ function matches<T>(owner: ReferenceCatalogEntry, accepted: ReferenceBinding<T>)
   if (owner.origin === 'native') {
     return accepted.declarationRevision === undefined && accepted.buildRevision === undefined && accepted.registrationId === undefined;
   }
-  return owner.origin === 'installed' && !!owner.declarationRevision && !!owner.buildRevision && !!accepted.registrationId
-    && owner.declarationRevision === accepted.declarationRevision && owner.buildRevision === accepted.buildRevision;
+  return (
+    owner.origin === 'installed'
+    && !!owner.declarationRevision
+    && !!owner.buildRevision
+    && !!accepted.registrationId
+    && owner.declarationRevision === accepted.declarationRevision
+    && owner.buildRevision === accepted.buildRevision
+  );
 }
 
-function eligible<T>(name: string, group: 'types' | 'categories', bindings: () => ReadonlyMap<string, ReferenceBinding<T>>): ReferenceBinding<T> | undefined {
+function eligible<T>(
+  name: string,
+  group: 'types' | 'categories',
+  bindings: () => ReadonlyMap<string, ReferenceBinding<T>>,
+): ReferenceBinding<T> | undefined {
   if (boundFeHost().catalog.status() !== 'ready') return undefined;
   const owner = ownerOf(name, group);
   if (!owner) return undefined;

@@ -10,7 +10,9 @@ describe('typed sends to systems', () => {
   it("reaches default-setup's library system", async () => {
     const app = await startApp({ systems: ['default-setup/library'] });
     await app.connect();
-    const root = app.watchView<{ onDisk: false; contents: { items: Array<{ name: string }> } }>('default-setup/library', 'folder', { folderId: null });
+    const root = app.watchView<{ onDisk: false; contents: { items: Array<{ name: string }> } }>('default-setup/library', 'folder', {
+      folderId: null,
+    });
     await root.next();
 
     tell('default-setup/library', { type: 'CREATE_COLLECTION', name: 'Typed' });
@@ -47,8 +49,10 @@ describe('typed sends to systems', () => {
 
     tell('memos', { type: 'ANNOUNCE_MEMO', text: 'hello' });
 
-    expect(await app.nextEmit('default-setup/logs', 'LOG_ADDED'))
-      .toMatchObject({ type: 'LOG_ADDED', log: { message: 'hello', source: 'memos' } });
+    expect(await app.nextEmit('default-setup/logs', 'LOG_ADDED')).toMatchObject({
+      type: 'LOG_ADDED',
+      log: { message: 'hello', source: 'memos' },
+    });
   });
 
   // A dependency's surface publishes only the `public` half of its contract. Its `pack` half is what default-setup's

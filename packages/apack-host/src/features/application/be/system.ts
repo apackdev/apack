@@ -18,9 +18,7 @@ export function surfaceVisibility(registry: Pick<PackRegistry, 'surfaceDefaults'
   return { ...registry.surfaceDefaults(), ...appState.get().surfaceVisibility };
 }
 
-type ApplicationEvent =
-  | IncomingOnlyEventsOf<Contract>
-  | Extract<HostLifecycleEvents, { type: 'SEND_STATE' }>;
+type ApplicationEvent = IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'SEND_STATE' }>;
 
 /**
  * The host `application` system over the packs in `registry`. It records the user's choices, sends the
@@ -28,11 +26,7 @@ type ApplicationEvent =
  * documents for changes, and answers entity existence queries.
  */
 export function createApplicationSystem(registry: Pick<PackRegistry, 'surfaceDefaults' | 'loadedPacks' | 'getPackRuntime'>) {
-  return hostState<
-    {},
-    ApplicationEvent,
-    NormalizeAsks<ContractAsks<Contract>>
-  >()({
+  return hostState<{}, ApplicationEvent, NormalizeAsks<ContractAsks<Contract>>>()({
     /**
      * Follows the stored commands, and sends them on when they actually differ.
      *
@@ -93,18 +87,25 @@ export function createApplicationSystem(registry: Pick<PackRegistry, 'surfaceDef
       // A pack coming or going brings or takes its features' defaults, and the documents it applied with them
       SEND_STATE: (_event, { broadcast }) => {
         broadcast('application', { type: 'SURFACE_VISIBILITY_UPDATED', surfaceVisibility: surfaceVisibility(registry) });
-        const runtimes = Object.fromEntries(registry.loadedPacks().map(({ id }) => {
-          const runtime = registry.getPackRuntime(id);
-          if (!runtime) throw new Error(`Pack "${id}" has no accepted runtime identity`);
-          return [id, runtime.registrationId];
-        }));
+        const runtimes = Object.fromEntries(
+          registry.loadedPacks().map(({ id }) => {
+            const runtime = registry.getPackRuntime(id);
+            if (!runtime) throw new Error(`Pack "${id}" has no accepted runtime identity`);
+            return [id, runtime.registrationId];
+          }),
+        );
         broadcast('application', { type: 'PACK_RUNTIMES_UPDATED', runtimes });
         broadcast('application', { type: 'COMMANDS_UPDATED', commands: commandsFromDocuments() });
       },
     },
     answers: {
       ENTITY_EXISTS: ({ id }) => ({
-        exists: typeof id === 'string' && id.includes('-') && boundEars().query.ids(id as EARS.EntityId).exists(),
+        exists:
+          typeof id === 'string'
+          && id.includes('-')
+          && boundEars()
+            .query.ids(id as EARS.EntityId)
+            .exists(),
       }),
     },
   });

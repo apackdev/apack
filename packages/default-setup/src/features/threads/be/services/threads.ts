@@ -15,13 +15,12 @@ import { repository } from '#generated/repository.ts';
  * `updateChatState()` in thread-context.ts handles the thread context side,
  * then delegates here for the thread write.
  */
-export function updateChatState(
-  threadId: EARS.EntityId,
-  chatState: string,
-): void {
+export function updateChatState(threadId: EARS.EntityId, chatState: string): void {
   try {
     transact(() => repository.threadCommands.update(threadId, { chatState }));
-  } catch { /* thread may have been deleted */ }
+  } catch {
+    /* thread may have been deleted */
+  }
 }
 
 /** `services.threads`: thread-level state writes */

@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { appVersion } from '../src/app-version.ts';
 
 let tmp: string;
-beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'app-version-')); });
+beforeEach(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'app-version-'));
+});
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 function writeVersion(file: string, version: string) {

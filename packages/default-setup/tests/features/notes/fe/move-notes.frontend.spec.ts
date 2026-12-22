@@ -16,25 +16,52 @@ beforeEach(() => {
   vi.stubGlobal('CSS', { escape: (text: string) => text });
   startFeTestRuntime();
 });
-afterEach(() => { unmountAll(); stopFeTestRuntime(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  unmountAll();
+  stopFeTestRuntime();
+  vi.unstubAllGlobals();
+});
 
 const LIST = 'Note-list';
-const task = (title: string, displayOrder: number, over: Partial<NoteSummary> = {}): NoteSummary => ({
-  id: `Note-${title}`, title, icon: null, noteType: 'task', parentId: LIST, displayOrder, completed: false, favorite: false, hideCompletedChildren: false, ...over,
-}) as NoteSummary;
+const task = (title: string, displayOrder: number, over: Partial<NoteSummary> = {}): NoteSummary =>
+  ({
+    id: `Note-${title}`,
+    title,
+    icon: null,
+    noteType: 'task',
+    parentId: LIST,
+    displayOrder,
+    completed: false,
+    favorite: false,
+    hideCompletedChildren: false,
+    ...over,
+  }) as NoteSummary;
 
 /** A task list that reorders its tasks as the backend does, once it has answered */
 async function taskList(...tasks: NoteSummary[]) {
   const list = task('list', 0, { noteType: 'tasklist', parentId: null });
   const props = reactive({
-    tasks, allNotes: [list, ...tasks], selectedTaskId: null, expandedNodeIds: [] as string[],
-    currentNoteId: LIST, currentNoteTitle: 'List', currentNoteIcon: null, showCompleted: true,
-    onToggleExpand: (id: string) => { props.expandedNodeIds = [...props.expandedNodeIds, id]; },
+    tasks,
+    allNotes: [list, ...tasks],
+    selectedTaskId: null,
+    expandedNodeIds: [] as string[],
+    currentNoteId: LIST,
+    currentNoteTitle: 'List',
+    currentNoteIcon: null,
+    showCompleted: true,
+    onToggleExpand: (id: string) => {
+      props.expandedNodeIds = [...props.expandedNodeIds, id];
+    },
     onReorderTask: async (id: string, parentId: string | null, index: number) => {
       await nextTick();
-      const beside = props.allNotes.filter((note) => note.parentId === parentId && note.id !== id).sort((a, b) => a.displayOrder - b.displayOrder).map((note) => note.id);
+      const beside = props.allNotes
+        .filter((note) => note.parentId === parentId && note.id !== id)
+        .sort((a, b) => a.displayOrder - b.displayOrder)
+        .map((note) => note.id);
       beside.splice(index, 0, id);
-      props.allNotes = props.allNotes.map((note) => (beside.includes(note.id) ? { ...note, parentId, displayOrder: beside.indexOf(note.id) } : note) as NoteSummary);
+      props.allNotes = props.allNotes.map(
+        (note) => (beside.includes(note.id) ? { ...note, parentId, displayOrder: beside.indexOf(note.id) } : note) as NoteSummary,
+      );
       props.tasks = props.allNotes.filter((note) => note.parentId === LIST);
     },
   });
@@ -104,7 +131,10 @@ it('moves and selects notes in the tree of all of them', async () => {
   const sys = system({ side: 'window' });
   sys.attach({
     tell: () => {},
-    ask: (_to, name, args) => { asked.push([name, args]); return () => {}; },
+    ask: (_to, name, args) => {
+      asked.push([name, args]);
+      return () => {};
+    },
     follow: (_feature, view, _args, updated) => {
       if (view === 'tree') pushTree = (notes) => updated({ ok: true, value: notes });
       return { stop: () => {} };

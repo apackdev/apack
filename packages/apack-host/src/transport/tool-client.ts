@@ -4,17 +4,8 @@
  */
 import type * as net from 'node:net';
 import { accept, dial, join, stream, type Port, type StreamOptions } from '@apackdev/link';
-import {
-  muxTransport,
-  type ControlClient,
-  type MuxedTransport,
-  type MuxTransportOptions,
-  type RawTransport,
-} from './mux.ts';
-import {
-  createHostControlClient,
-  type HostControlContract,
-} from './control-contract.ts';
+import { muxTransport, type ControlClient, type MuxedTransport, type MuxTransportOptions, type RawTransport } from './mux.ts';
+import { createHostControlClient, type HostControlContract } from './control-contract.ts';
 import {
   connectToolSocket,
   inspectApiRuntimeFile,
@@ -41,11 +32,7 @@ export function inspectApiRuntime(appDir: string): ApiRuntimeReadResult {
  * Adapts an authenticated `net.Socket` (plus any pipelined bytes buffered during the handshake) into
  * a `@apackdev/link` length-prefixed `RawTransport`.
  */
-export function toolSocketTransport(
-  socket: net.Socket,
-  initialBytes: Buffer = Buffer.alloc(0),
-  options?: StreamOptions,
-): RawTransport {
+export function toolSocketTransport(socket: net.Socket, initialBytes: Buffer = Buffer.alloc(0), options?: StreamOptions): RawTransport {
   const handoff = takeToolSocketHandoff(socket);
   const canReadSocket = !socket.destroyed && !socket.readableAborted && socket.errored == null;
   if (initialBytes.length > 0 && canReadSocket) {
@@ -101,14 +88,10 @@ export async function connectToolClient(options: ConnectToolClientOptions): Prom
   if (options.appDir !== undefined) {
     const inspected = inspectApiRuntimeFile(options.appDir);
     if (inspected.status !== 'live') {
-      throw new Error(
-        `No live API runtime in ${runtimeFilePath(options.appDir)} (${inspected.status})`,
-      );
+      throw new Error(`No live API runtime in ${runtimeFilePath(options.appDir)} (${inspected.status})`);
     }
     if (!inspected.record.socket || !inspected.record.token) {
-      throw new Error(
-        `Running API (pid ${inspected.record.pid}) in ${runtimeFilePath(options.appDir)} exposes no local tool socket`,
-      );
+      throw new Error(`Running API (pid ${inspected.record.pid}) in ${runtimeFilePath(options.appDir)} exposes no local tool socket`);
     }
     record = inspected.record;
     address = inspected.record.socket;
@@ -257,10 +240,11 @@ export function serveToolLinkAsks(
           .then(() => onAsk(to, name, args))
           .then(
             (value) => ended({ ok: true, value }),
-            (error) => ended({
-              ok: false,
-              failure: { kind: 'failed', message: error instanceof Error ? error.message : String(error) },
-            }),
+            (error) =>
+              ended({
+                ok: false,
+                failure: { kind: 'failed', message: error instanceof Error ? error.message : String(error) },
+              }),
           );
         return () => {};
       },

@@ -18,7 +18,9 @@ afterEach(async () => {
 });
 const asWindow = { client: 'c-main' };
 const git = async (cwd: string, ...args: string[]) =>
-  String((await execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd })).stdout).trim();
+  String(
+    (await execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd })).stdout,
+  ).trim();
 const gitVersion = async () => (/(\d+)\.(\d+)/.exec(await git(os.tmpdir(), '--version')) ?? []).slice(1).map(Number);
 
 it('says before a pull that it would conflict, naming the files', async () => {
@@ -48,6 +50,8 @@ it('says before a pull that it would conflict, naming the files', async () => {
   const data = await answered(asked);
 
   // A git without merge-tree --write-tree (before 2.38) cannot say
-  expect((data as { pullPreview: unknown }).pullPreview).toEqual(major > 2 || (major === 2 && minor >= 38) ? { kind: 'conflicts', files: ['a.txt'] } : { kind: 'unknown' });
+  expect((data as { pullPreview: unknown }).pullPreview).toEqual(
+    major > 2 || (major === 2 && minor >= 38) ? { kind: 'conflicts', files: ['a.txt'] } : { kind: 'unknown' },
+  );
   expect(await git(directory, 'rev-parse', 'HEAD'), 'and nothing moved').toBe(head);
 });

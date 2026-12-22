@@ -22,10 +22,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: { cwd?: string; limit?: number; offset?: number },
-  services: Services,
-) {
+export async function action(params: { cwd?: string; limit?: number; offset?: number }, services: Services) {
   const { cwd, limit, offset } = params;
 
   try {

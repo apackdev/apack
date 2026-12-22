@@ -78,8 +78,11 @@ function moduleState(file: string, source: string): string[] {
       }
       const init = decl.initializer;
       if (!init) continue;
-      if (ts.isNewExpression(init) && ts.isIdentifier(init.expression)
-        && (COLLECTIONS.has(init.expression.text) || classes.has(init.expression.text))) {
+      if (
+        ts.isNewExpression(init)
+        && ts.isIdentifier(init.expression)
+        && (COLLECTIONS.has(init.expression.text) || classes.has(init.expression.text))
+      ) {
         found.push(`${where} (new ${init.expression.text})`);
       } else if (isMutableArray(init)) {
         found.push(`${where} (array)`);
@@ -125,7 +128,12 @@ describe('registry modules', () => {
       'function ok4() { let inner = 0; const m = new Map(); return inner + m.size; }',
     ].join('\n');
     expect(moduleState('probe.ts', text).map((entry) => entry.replace(/^probe\.ts:\d+ /, ''))).toEqual([
-      'a (let/var)', 'b (let/var)', 'c (new Map)', 'd (new Set)', 'e (array)', 'f (new Store)',
+      'a (let/var)',
+      'b (let/var)',
+      'c (new Map)',
+      'd (new Set)',
+      'e (array)',
+      'f (new Store)',
     ]);
   });
 });

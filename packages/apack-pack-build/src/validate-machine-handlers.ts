@@ -8,13 +8,13 @@ const DIALOG_GLOBALS: ReadonlySet<string> = new Set(['confirm', 'alert', 'prompt
 const WINDOW_GLOBALS: ReadonlySet<string> = new Set(['window', 'globalThis', 'self']);
 const EVENTS_SPECIFIER = /^(?:#generated\/events(?:\.[cm]?[jt]s)?|.*\/events(?:\.[cm]?[jt]s)?)$/;
 const EVENTS_FILE_PATH = /(?:^|[\\/])(?:__generated__[\\/])?events(?:\.d)?(?:\.[cm]?[jt]s)?$/;
-const EARS_SPECIFIER = /^(?:@apackdev\/sdk\/ears|@elmdb\/ears(?:\.[cm]?[jt]s)?|#generated\/ears(?:\.[cm]?[jt]s)?|.*\/ears(?:\.[cm]?[jt]s)?)$/;
-const EARS_FILE_PATH = /(?:(?:@elmdb|elmdb[\\/]packages)[\\/]ears[\\/]|(?:@apackdev[\\/]sdk|apack-sdk)[\\/](?:src|dist)[\\/]ears[\\/]|(?:^|[\\/])(?:__generated__[\\/])?ears(?:\.d)?(?:\.[cm]?[jt]s)?$)/;
+const EARS_SPECIFIER =
+  /^(?:@apackdev\/sdk\/ears|@elmdb\/ears(?:\.[cm]?[jt]s)?|#generated\/ears(?:\.[cm]?[jt]s)?|.*\/ears(?:\.[cm]?[jt]s)?)$/;
+const EARS_FILE_PATH =
+  /(?:(?:@elmdb|elmdb[\\/]packages)[\\/]ears[\\/]|(?:@apackdev[\\/]sdk|apack-sdk)[\\/](?:src|dist)[\\/]ears[\\/]|(?:^|[\\/])(?:__generated__[\\/])?ears(?:\.d)?(?:\.[cm]?[jt]s)?$)/;
 const EARS_RECEIVER_TYPES: ReadonlySet<string> = new Set(['Ears', 'EarsEngine', 'TypedEars']);
 /** Synchronous step-callback keys on `@apackdev/state` builder options (`calls`/`follows`/`loads`/`arms`/`starts`); explicitly excludes async `work`. */
-const BUILDER_STEP_CALLBACK_KEYS: ReadonlySet<string> = new Set([
-  'args', 'done', 'progress', 'updated', 'failed', 'expired', 'given',
-]);
+const BUILDER_STEP_CALLBACK_KEYS: ReadonlySet<string> = new Set(['args', 'done', 'progress', 'updated', 'failed', 'expired', 'given']);
 
 function toPosix(filePath: string): string {
   return filePath.split(path.sep).join('/');
@@ -36,11 +36,7 @@ function createCanonicalizer(): (filePath: string) => string {
   };
 }
 
-function isInsideLocalPack(
-  filePath: string,
-  realPackRoot: string,
-  canonicalOf: (filePath: string) => string,
-): boolean {
+function isInsideLocalPack(filePath: string, realPackRoot: string, canonicalOf: (filePath: string) => string): boolean {
   const canonical = canonicalOf(filePath);
   const prefix = realPackRoot + path.sep;
   if (!canonical.startsWith(prefix)) return false;
@@ -93,11 +89,7 @@ function isDateGlobal(expr: ts.Expression): boolean {
   if (ts.isPropertyAccessExpression(inner) && inner.name.text === 'Date') {
     return isWindowGlobalChain(inner.expression);
   }
-  if (
-    ts.isElementAccessExpression(inner)
-    && ts.isStringLiteralLike(inner.argumentExpression)
-    && inner.argumentExpression.text === 'Date'
-  ) {
+  if (ts.isElementAccessExpression(inner) && ts.isStringLiteralLike(inner.argumentExpression) && inner.argumentExpression.text === 'Date') {
     return isWindowGlobalChain(inner.expression);
   }
   return false;
@@ -140,12 +132,7 @@ function resolveAliasedSymbol(symbol: ts.Symbol | undefined, checker: ts.TypeChe
 }
 
 function symbolAtExpr(expr: ts.Expression, checker: ts.TypeChecker): ts.Symbol | undefined {
-  if (
-    ts.isIdentifier(expr)
-    && expr.parent
-    && ts.isShorthandPropertyAssignment(expr.parent)
-    && expr.parent.name === expr
-  ) {
+  if (ts.isIdentifier(expr) && expr.parent && ts.isShorthandPropertyAssignment(expr.parent) && expr.parent.name === expr) {
     return checker.getShorthandAssignmentValueSymbol(expr.parent);
   }
   return checker.getSymbolAtLocation(expr);
@@ -163,11 +150,7 @@ function resolveToLocalDeclarations(
   if (seen.has(inner)) return [];
   seen.add(inner);
 
-  if (
-    ts.isObjectLiteralExpression(inner)
-    || ts.isArrowFunction(inner)
-    || ts.isFunctionExpression(inner)
-  ) {
+  if (ts.isObjectLiteralExpression(inner) || ts.isArrowFunction(inner) || ts.isFunctionExpression(inner)) {
     return [inner];
   }
 
@@ -231,8 +214,7 @@ function collectMachineHandlers(
   recordRoot: (node: ts.Node) => void,
   visitedConfigs = new Set<ts.Node>(),
 ): void {
-  const resolveLocal = (expr: ts.Expression): ts.Node[] =>
-    resolveToLocalDeclarations(expr, checker, realPackRoot, canonicalOf);
+  const resolveLocal = (expr: ts.Expression): ts.Node[] => resolveToLocalDeclarations(expr, checker, realPackRoot, canonicalOf);
 
   const seenTables = new Set<ts.Node>();
 
@@ -425,9 +407,7 @@ function collectMachineHandlers(
           const name = propertyNameText(prop.name);
           if (name === 'setup' || name === 'run' || name === 'failed' || name === 'initial') {
             recordRoot(prop);
-          } else if (
-            name === 'calls' || name === 'follows' || name === 'loads' || name === 'arms' || name === 'starts'
-          ) {
+          } else if (name === 'calls' || name === 'follows' || name === 'loads' || name === 'arms' || name === 'starts') {
             collectFunctionReturnedBuilderTable(prop);
           }
           continue;
@@ -522,10 +502,7 @@ function isEventsNamespaceExpr(expr: ts.Expression, checker: ts.TypeChecker): bo
 }
 
 /** True when a callee expression invokes module-level `tell` / `broadcast` imported from an `events` facade. */
-function importedAmbientEventSend(
-  callee: ts.Expression,
-  checker: ts.TypeChecker,
-): 'tell' | 'broadcast' | undefined {
+function importedAmbientEventSend(callee: ts.Expression, checker: ts.TypeChecker): 'tell' | 'broadcast' | undefined {
   const inner = unwrapExpr(callee);
 
   if (ts.isIdentifier(inner)) {
@@ -541,7 +518,7 @@ function importedAmbientEventSend(
       const targetName = aliased.name;
       if (
         (targetName === 'tell' || targetName === 'broadcast')
-        && aliased.declarations?.some(d => EVENTS_FILE_PATH.test(d.getSourceFile().fileName))
+        && aliased.declarations?.some((d) => EVENTS_FILE_PATH.test(d.getSourceFile().fileName))
       ) {
         return targetName;
       }
@@ -552,7 +529,7 @@ function importedAmbientEventSend(
   if (ts.isPropertyAccessExpression(inner) && (inner.name.text === 'tell' || inner.name.text === 'broadcast')) {
     if (isEventsNamespaceExpr(inner.expression, checker)) return inner.name.text;
     const sym = resolveAliasedSymbol(checker.getSymbolAtLocation(inner.name), checker);
-    if (sym?.declarations?.some(d => EVENTS_FILE_PATH.test(d.getSourceFile().fileName))) {
+    if (sym?.declarations?.some((d) => EVENTS_FILE_PATH.test(d.getSourceFile().fileName))) {
       return inner.name.text;
     }
     return undefined;
@@ -569,7 +546,7 @@ function importedAmbientEventSend(
     for (const part of constituents) {
       if (part.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null | ts.TypeFlags.Void)) continue;
       const propSym = resolveAliasedSymbol(part.getProperty(inner.argumentExpression.text), checker);
-      if (propSym?.declarations?.some(d => EVENTS_FILE_PATH.test(d.getSourceFile().fileName))) {
+      if (propSym?.declarations?.some((d) => EVENTS_FILE_PATH.test(d.getSourceFile().fileName))) {
         return inner.argumentExpression.text;
       }
     }
@@ -614,9 +591,9 @@ function isEarsReceiver(expr: ts.Expression, checker: ts.TypeChecker): boolean {
     if (part.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null | ts.TypeFlags.Void)) continue;
     const typeSym = part.getSymbol();
     if (typeSym && EARS_RECEIVER_TYPES.has(typeSym.name)) return true;
-    if (typeSym?.declarations?.some(d => EARS_FILE_PATH.test(d.getSourceFile().fileName))) return true;
+    if (typeSym?.declarations?.some((d) => EARS_FILE_PATH.test(d.getSourceFile().fileName))) return true;
     const propSym = resolveAliasedSymbol(part.getProperty('transact'), checker);
-    if (propSym?.declarations?.some(d => EARS_FILE_PATH.test(d.getSourceFile().fileName))) return true;
+    if (propSym?.declarations?.some((d) => EARS_FILE_PATH.test(d.getSourceFile().fileName))) return true;
   }
   return false;
 }
@@ -639,15 +616,12 @@ function isEarsTransactCall(callee: ts.Expression, checker: ts.TypeChecker): boo
     }
     const aliased = resolveAliasedSymbol(sym, checker);
     if (aliased && aliased !== sym) {
-      if (
-        aliased.name === 'transact'
-        && aliased.declarations?.some(d => EARS_FILE_PATH.test(d.getSourceFile().fileName))
-      ) {
+      if (aliased.name === 'transact' && aliased.declarations?.some((d) => EARS_FILE_PATH.test(d.getSourceFile().fileName))) {
         return true;
       }
     }
     // Declared directly inside an EARS module itself.
-    if (sym.name === 'transact' && decls.some(d => EARS_FILE_PATH.test(d.getSourceFile().fileName))) {
+    if (sym.name === 'transact' && decls.some((d) => EARS_FILE_PATH.test(d.getSourceFile().fileName))) {
       return true;
     }
     return false;
@@ -656,7 +630,7 @@ function isEarsTransactCall(callee: ts.Expression, checker: ts.TypeChecker): boo
   if (ts.isPropertyAccessExpression(inner) && inner.name.text === 'transact') {
     if (isEarsReceiver(inner.expression, checker)) return true;
     const sym = resolveAliasedSymbol(checker.getSymbolAtLocation(inner.name), checker);
-    if (sym?.declarations?.some(d => EARS_FILE_PATH.test(d.getSourceFile().fileName))) return true;
+    if (sym?.declarations?.some((d) => EARS_FILE_PATH.test(d.getSourceFile().fileName))) return true;
     return false;
   }
 
@@ -699,10 +673,7 @@ function scanHandlerNode(
       (ts.isPropertyAssignment(node) || ts.isMethodDeclaration(node) || ts.isShorthandPropertyAssignment(node))
       && propertyNameText(node.name) === 'UPDATE_STATE'
     ) {
-      report(
-        node,
-        'Do not handle UPDATE_STATE partial-context backdoor in a state machine: model explicit domain events instead.',
-      );
+      report(node, 'Do not handle UPDATE_STATE partial-context backdoor in a state machine: model explicit domain events instead.');
     }
 
     // 2. Call expressions: EARS transact(), ambient tell/broadcast, Date.now()/Date(...), blocking browser dialogs
@@ -744,17 +715,14 @@ function scanHandlerNode(
           "Do not read wall-clock time (Date['now']()) inside a state machine handler: read scope.now so steps remain deterministic.",
         );
       } else if (isDateGlobal(callee)) {
-        report(
-          node,
-          'Do not read wall-clock time (Date()) inside a state machine handler: read scope.now so steps remain deterministic.',
-        );
+        report(node, 'Do not read wall-clock time (Date()) inside a state machine handler: read scope.now so steps remain deterministic.');
       }
 
       // 2d. Blocking browser dialogs: confirm/alert/prompt (flag global DOM calls, ignore local shadowed bindings)
       if (ts.isIdentifier(callee) && DIALOG_GLOBALS.has(callee.text)) {
         const sym = checker.getSymbolAtLocation(callee);
         const isLocalBinding = Boolean(
-          sym?.declarations?.some(d => isInsideLocalPack(d.getSourceFile().fileName, realPackRoot, canonicalOf)),
+          sym?.declarations?.some((d) => isInsideLocalPack(d.getSourceFile().fileName, realPackRoot, canonicalOf)),
         );
         if (!isLocalBinding) {
           report(
@@ -762,11 +730,7 @@ function scanHandlerNode(
             `Do not call blocking browser dialog ${callee.text}() inside a state machine handler: model confirmation state explicitly.`,
           );
         }
-      } else if (
-        ts.isPropertyAccessExpression(callee)
-        && DIALOG_GLOBALS.has(callee.name.text)
-        && isWindowGlobalChain(callee.expression)
-      ) {
+      } else if (ts.isPropertyAccessExpression(callee) && DIALOG_GLOBALS.has(callee.name.text) && isWindowGlobalChain(callee.expression)) {
         report(
           node,
           `Do not call blocking browser dialog ${callee.getText(sf)}() inside a state machine handler: model confirmation state explicitly.`,
@@ -880,12 +844,11 @@ export function checkMachineHandlerDiscipline(input: MachineHandlerCheckInput): 
   // 1. Check resolved StateGraph.events for UPDATE_STATE (catches spread/generated event unions too).
   for (const [file, graphs] of byFile) {
     for (const graph of graphs) {
-      if ((graph.events ?? []).some(ev => ev.name === 'UPDATE_STATE')) {
+      if ((graph.events ?? []).some((ev) => ev.name === 'UPDATE_STATE')) {
         const locFile = graph.location?.file ?? file;
         const locLine = graph.location?.line ?? 1;
         const locCol = graph.location?.column ?? 1;
-        const manifestPath = manifestPathByGraph.get(graph)
-          ?? pathForFinding({ file: locFile, line: locLine, column: locCol });
+        const manifestPath = manifestPathByGraph.get(graph) ?? pathForFinding({ file: locFile, line: locLine, column: locCol });
         pushDiagnostic(
           locFile,
           locLine,

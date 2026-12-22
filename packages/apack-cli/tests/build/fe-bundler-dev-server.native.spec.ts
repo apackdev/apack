@@ -13,7 +13,9 @@ import { DEV_SERVER_HOST } from '@apackdev/host/packs/dev-server';
 
 it.runIf(process.platform === 'win32')('publishes staged output while retained dev servers watch authored files', async () => {
   // Realpath'd: on macOS the temp dir is reached through a symlink, outside `server.fs.allow` otherwise
-  const packDir = fs.realpathSync(packFixture({ manifest: { id: 'dev-pack', name: 'Dev' }, nodeModules: path.join(REPO_ROOT, 'node_modules') }));
+  const packDir = fs.realpathSync(
+    packFixture({ manifest: { id: 'dev-pack', name: 'Dev' }, nodeModules: path.join(REPO_ROOT, 'node_modules') }),
+  );
   const entry = path.join(packDir, 'entry.ts');
   fs.writeFileSync(entry, "export { useShell } from '@apackdev/sdk/fe';\n");
   const vite = await import('vite');
@@ -35,8 +37,13 @@ it.runIf(process.platform === 'win32')('publishes staged output while retained d
   try {
     for (let i = 0; i < 2; i++) {
       const child = fork(new URL('../_support/vite-dev-server.mjs', import.meta.url), [packDir, entry], {
-        cwd: packDir, stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
-        execArgv: ['--conditions=@apackdev/source', '--import', pathToFileURL(path.join(REPO_ROOT, 'node_modules/tsx/dist/loader.mjs')).href],
+        cwd: packDir,
+        stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+        execArgv: [
+          '--conditions=@apackdev/source',
+          '--import',
+          pathToFileURL(path.join(REPO_ROOT, 'node_modules/tsx/dist/loader.mjs')).href,
+        ],
       });
       children.push(child);
       const [message] = await once(child, 'message', { signal: _workingSignal() });
@@ -63,8 +70,13 @@ it.runIf(process.platform === 'win32')('publishes staged output while retained d
       if (child.exitCode !== null || child.signalCode !== null) continue;
       const exited = once(child, 'exit');
       const terminate = setTimeout(() => child.kill(), 2_000);
-      if (child.connected) child.send('close', () => {}); else child.kill();
-      try { await exited; } finally { clearTimeout(terminate); }
+      if (child.connected) child.send('close', () => {});
+      else child.kill();
+      try {
+        await exited;
+      } finally {
+        clearTimeout(terminate);
+      }
     }
   }
 });

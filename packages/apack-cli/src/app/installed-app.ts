@@ -31,19 +31,19 @@ export function pickAppRelease(releases: Release[], channel: PublishedAppChannel
   const zipPattern = new RegExp(`^${prefix}-(.+)-mac-arm64\\.zip$`);
 
   const candidates = releases
-    .filter(r => (!version || r.tag_name.replace(/^v/, '') === version) && !r.draft && Boolean(r.prerelease) === (channel === 'beta'))
-    .map(r => ({ release: r, version: semver.valid(r.tag_name.replace(/^v/, '')) }))
+    .filter((r) => (!version || r.tag_name.replace(/^v/, '') === version) && !r.draft && Boolean(r.prerelease) === (channel === 'beta'))
+    .map((r) => ({ release: r, version: semver.valid(r.tag_name.replace(/^v/, '')) }))
     .filter((c): c is { release: Release; version: string } => c.version !== null)
-    .filter(c => channel === 'beta' || semver.prerelease(c.version) === null)
+    .filter((c) => channel === 'beta' || semver.prerelease(c.version) === null)
     .sort((a, b) => semver.rcompare(a.version, b.version));
 
   for (const { release } of candidates) {
     // Parsing the captured version keeps production's prefix from matching the Beta product name.
-    const zip = release.assets.find(asset => {
+    const zip = release.assets.find((asset) => {
       const assetVersion = semver.valid(asset.name.match(zipPattern)?.[1] ?? '');
       return assetVersion !== null && (channel === 'beta' || assetVersion === release.tag_name.replace(/^v/, ''));
     });
-    const checksum = zip && release.assets.find(asset => asset.name === `${zip.name}.sha256`);
+    const checksum = zip && release.assets.find((asset) => asset.name === `${zip.name}.sha256`);
     // A beta promoted from a production build carries that build's version, rather than its beta tag.
     if (zip && checksum) return { version: semver.valid(zip.name.match(zipPattern)![1])!, zip, checksum };
   }
@@ -55,7 +55,10 @@ export function installedVersion(appPath: string): string | null {
   const plist = path.join(appPath, 'Contents', 'Info.plist');
   if (!fs.existsSync(plist)) return null;
   try {
-    const raw = execFileSync('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', plist], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const raw = execFileSync('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', plist], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     return semver.valid(raw.trim());
   } catch {
     return null;
@@ -63,8 +66,11 @@ export function installedVersion(appPath: string): string | null {
 }
 
 /** Quit this bundle gracefully, including instances using nondefault profiles. Never kill it. */
-export async function quitApp(product: string, log: (message: string) => void,
-  appPath = path.join('/Applications', `${product}.app`)): Promise<void> {
+export async function quitApp(
+  product: string,
+  log: (message: string) => void,
+  appPath = path.join('/Applications', `${product}.app`),
+): Promise<void> {
   /** One of the bundle's processes, or nothing once none is left */
   const running = async (): Promise<number | undefined> => {
     const { stdout } = await execFileAsync('ps', ['-axo', 'pid=,command='], { timeout: 5_000 });
@@ -84,11 +90,16 @@ export async function quitApp(product: string, log: (message: string) => void,
   }
   // For as long as the app is working to quit: one shutting down on a busy machine is slow, and only a stall is stuck
   let stalled = false;
-  const watch = watchWork({ work: fromNow(processWork(first)), onRefused: () => { stalled = true; } });
+  const watch = watchWork({
+    work: fromNow(processWork(first)),
+    onRefused: () => {
+      stalled = true;
+    },
+  });
   try {
     while (!stalled) {
-      if (await running() === undefined) return;
-      await new Promise(resolve => setTimeout(resolve, 250));
+      if ((await running()) === undefined) return;
+      await new Promise((resolve) => setTimeout(resolve, 250));
     }
   } finally {
     watch.stop();
@@ -118,7 +129,8 @@ export interface AppCommandDependencies {
 function bundleExists(appPath: string): boolean {
   try {
     const stat = fs.lstatSync(appPath);
-    if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error(`${appPath} is not an app directory. Move it aside before continuing.`);
+    if (!stat.isDirectory() || stat.isSymbolicLink())
+      throw new Error(`${appPath} is not an app directory. Move it aside before continuing.`);
     return true;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
@@ -144,19 +156,25 @@ export function validateAppBundle(incoming: string, channel: AppChannel, expecte
 /** Download and validate first; preserve the existing bundle until a staged replacement is ready. */
 export async function manageInstalledApp(options: AppCommandOptions, deps: AppCommandDependencies = {}): Promise<void> {
   if (process.platform !== 'darwin' || process.arch !== 'arm64') {
-    throw new Error(`apack install and upgrade manage the macOS app on Apple Silicon only (current platform: ${process.platform}/${process.arch}); the Windows and Linux builds are on the release page, https://github.com/spankyed/apack/releases.`);
+    throw new Error(
+      `apack install and upgrade manage the macOS app on Apple Silicon only (current platform: ${process.platform}/${process.arch}); the Windows and Linux builds are on the release page, https://github.com/spankyed/apack/releases.`,
+    );
   }
   const { action, channel } = options;
   const product = PRODUCT_NAMES[channel];
   const applications = deps.applicationsDir ?? '/Applications';
   const appPath = path.join(applications, `${product}.app`);
   const log = deps.log ?? console.log;
-  const run = deps.run ?? (async (command, args) => { await execFileAsync(command, args); });
+  const run =
+    deps.run
+    ?? (async (command, args) => {
+      await execFileAsync(command, args);
+    });
   const quit = deps.quit ?? quitApp;
   using _lock = holdExclusiveLock({
     file: path.join(applications, `.${product}.manage.lock`),
     what: `apack ${action}`,
-    refuse: holder => new Error(`Another app operation is running: ${holder}. Try again once it finishes.`),
+    refuse: (holder) => new Error(`Another app operation is running: ${holder}. Try again once it finishes.`),
   });
   const exists = bundleExists(appPath);
   if (action === 'install' && exists && !options.replace) {
@@ -164,7 +182,10 @@ export async function manageInstalledApp(options: AppCommandOptions, deps: AppCo
   }
   if (action === 'upgrade' && !exists) throw new Error(`${product} is not installed. Run apack install first.`);
   if (action === 'uninstall') {
-    if (!exists) { log(`${product} is not installed.`); return; }
+    if (!exists) {
+      log(`${product} is not installed.`);
+      return;
+    }
     await quit(product, log, appPath);
     fs.rmSync(appPath, { recursive: true, maxRetries: 5 });
     log(`Uninstalled ${product}. Your data and settings were kept.`);
@@ -175,7 +196,8 @@ export async function manageInstalledApp(options: AppCommandOptions, deps: AppCo
   if (action === 'upgrade' && !have) throw new Error(`Cannot read the installed app's version. Use apack install --replace to repair it.`);
   log(`Looking for ${options.version ?? 'the latest'} ${product} release...`);
   const release = pickAppRelease(await (deps.listReleases ?? listAppReleases)(), channel, options.version);
-  if (!release) throw new Error(`Could not find a complete ${product} ${options.version ?? 'latest'} release with its mac-arm64 zip and sha256.`);
+  if (!release)
+    throw new Error(`Could not find a complete ${product} ${options.version ?? 'latest'} release with its mac-arm64 zip and sha256.`);
   if (action === 'upgrade' && have && !options.force && semver.gte(have, release.version)) {
     log(`${product} ${have} is already installed; selected release is ${release.version}. Use --force to reinstall or downgrade.`);
     return;
@@ -204,4 +226,3 @@ export async function manageInstalledApp(options: AppCommandOptions, deps: AppCo
   log(`${product} ${release.version} installed at ${appPath}.`);
   if (options.relaunch) await run('open', [appPath]);
 }
-

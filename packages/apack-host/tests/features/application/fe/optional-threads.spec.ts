@@ -22,7 +22,9 @@ it.each([
     expect(app.read()!.data.activeSurfaceId).toBe(selected);
     expect(app.read()!.data.awaitingSurface).toEqual([]);
     expect(shell.notify.error).not.toHaveBeenCalled();
-  } finally { app.stop(); }
+  } finally {
+    app.stop();
+  }
 });
 
 it('resolves the role when Welcome closes, after its provider was removed', () => {
@@ -36,15 +38,14 @@ it('resolves the role when Welcome closes, after its provider was removed', () =
     app.send({ type: 'CLOSE_DEV_LETTER' });
     expect(within(app.read()!, 'onboarding.wizard')).toBe(true);
     expect(app.read()!.data.activeSurfaceId).toBe('other/notes');
-  } finally { app.stop(); }
+  } finally {
+    app.stop();
+  }
 });
-
 
 it('resolves each window independently without a process-global designation', () => {
   const windows = ['one/inbox', 'two/inbox'].map((id) => {
-    const shell = fakeShell({ surfaces: [surface('host/settings'), surface(id)],
-      designations: { threads: resolveName(id) },
-    });
+    const shell = fakeShell({ surfaces: [surface('host/settings'), surface(id)], designations: { threads: resolveName(id) } });
     const app = createShell(shell.options, {}).start();
     return { id, shell, app };
   });
@@ -58,5 +59,7 @@ it('resolves each window independently without a process-global designation', ()
       expect(app.read()!.data.activeSurfaceId).toBe(id);
       expect(within(app.read()!, 'onboarding.wizard')).toBe(true);
     }
-  } finally { windows.forEach(({ app }) => app.stop()); }
+  } finally {
+    windows.forEach(({ app }) => app.stop());
+  }
 });

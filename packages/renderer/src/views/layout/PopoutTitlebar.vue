@@ -11,59 +11,52 @@
 
     <!-- A right click on the strip opens the menu its trigger does -->
     <div v-if="breadcrumbs?.length" class="contents" role="presentation" @contextmenu.prevent="menuItems.length > 0 && (menuOpen = true)">
-    <nav
-      aria-label="Breadcrumb"
-      class="no-drag flex min-w-0 items-center gap-1 py-2 text-sm text-neutral-500 whitespace-nowrap"
-    >
-      <DropdownMenuRoot v-model:open="menuOpen">
-        <DropdownMenuTrigger v-if="menuItems.length > 0" as-child>
+      <nav aria-label="Breadcrumb" class="no-drag flex min-w-0 items-center gap-1 py-2 text-sm text-neutral-500 whitespace-nowrap">
+        <DropdownMenuRoot v-model:open="menuOpen">
+          <DropdownMenuTrigger v-if="menuItems.length > 0" as-child>
+            <button
+              type="button"
+              class="mr-1 rounded p-0.5 text-neutral-500 transition-colors hover:bg-neutral-800 hover:text-neutral-300"
+              title="Surface menu"
+            >
+              <EllipsisVertical :size="14" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuPortal>
+            <DropdownMenuContent
+              class="z-50 min-w-[180px] rounded-md border border-neutral-700 bg-neutral-800 p-1 shadow-lg"
+              :side="'bottom'"
+              :side-offset="8"
+              :align="'start'"
+            >
+              <SurfaceMenuItems
+                :items="menuItems"
+                :ItemComponent="DropdownMenuItem"
+                :SeparatorComponent="DropdownMenuSeparator"
+                @action="(ev) => $emit('menu-action', ev)"
+              />
+            </DropdownMenuContent>
+          </DropdownMenuPortal>
+        </DropdownMenuRoot>
+
+        <div v-for="(crumb, idx) in breadcrumbs" :key="idx" class="flex min-w-0 items-center">
           <button
             type="button"
-            class="mr-1 rounded p-0.5 text-neutral-500 transition-colors hover:bg-neutral-800 hover:text-neutral-300"
-            title="Surface menu"
+            class="cursor-pointer text-xs font-semibold uppercase transition-colors hover:text-white"
+            @click="$emit('crumb-click', crumb.target || '', crumb.info)"
           >
-            <EllipsisVertical :size="14" />
+            {{ crumb.label }}
           </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuPortal>
-          <DropdownMenuContent
-            class="z-50 min-w-[180px] rounded-md border border-neutral-700 bg-neutral-800 p-1 shadow-lg"
-            :side="'bottom'"
-            :side-offset="8"
-            :align="'start'"
-          >
-            <SurfaceMenuItems
-              :items="menuItems"
-              :ItemComponent="DropdownMenuItem"
-              :SeparatorComponent="DropdownMenuSeparator"
-              @action="(ev) => $emit('menu-action', ev)"
-            />
-          </DropdownMenuContent>
-        </DropdownMenuPortal>
-      </DropdownMenuRoot>
-
-      <div v-for="(crumb, idx) in breadcrumbs" :key="idx" class="flex min-w-0 items-center">
-        <button
-          type="button"
-          class="cursor-pointer text-xs font-semibold uppercase transition-colors hover:text-white"
-          @click="$emit('crumb-click', crumb.target || '', crumb.info)"
-        >
-          {{ crumb.label }}
-        </button>
-        <ChevronRight
-          v-if="idx < breadcrumbs.length - 1"
-          :size="12"
-          class="mx-1 flex-shrink-0 text-neutral-600"
-        />
-      </div>
-    </nav>
+          <ChevronRight v-if="idx < breadcrumbs.length - 1" :size="12" class="mx-1 flex-shrink-0 text-neutral-600" />
+        </div>
+      </nav>
     </div>
   </header>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { ChevronRight, EllipsisVertical } from 'lucide-vue-next'
+import { computed, ref } from 'vue';
+import { ChevronRight, EllipsisVertical } from 'lucide-vue-next';
 import {
   DropdownMenuRoot,
   DropdownMenuTrigger,
@@ -71,31 +64,34 @@ import {
   DropdownMenuItem,
   DropdownMenuPortal,
   DropdownMenuSeparator,
-} from 'reka-ui'
-import WindowControls from '@/views/layout/WindowControls.vue'
-import SurfaceMenuItems from '@/views/layout/SurfaceMenuItems.vue'
-import { useTrackedMenuOpen } from '@apackdev/sdk/fe'
-import type { ContextMenuItem } from '@apackdev/sdk/fe'
-import type { BreadcrumbItem } from '@apackdev/host/fe'
+} from 'reka-ui';
+import WindowControls from '@/views/layout/WindowControls.vue';
+import SurfaceMenuItems from '@/views/layout/SurfaceMenuItems.vue';
+import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
+import type { ContextMenuItem } from '@apackdev/sdk/fe';
+import type { BreadcrumbItem } from '@apackdev/host/fe';
 
-withDefaults(defineProps<{
-  breadcrumbs?: readonly BreadcrumbItem[]
-  menuItems?: ContextMenuItem[]
-  headerClass?: string
-}>(), {
-  breadcrumbs: () => [],
-  menuItems: () => [],
-})
+withDefaults(
+  defineProps<{
+    breadcrumbs?: readonly BreadcrumbItem[];
+    menuItems?: ContextMenuItem[];
+    headerClass?: string;
+  }>(),
+  {
+    breadcrumbs: () => [],
+    menuItems: () => [],
+  },
+);
 
 defineEmits<{
-  (e: 'crumb-click', target: string, info?: unknown): void
-  (e: 'menu-action', event: ContextMenuItem['event']): void
-}>()
+  (e: 'crumb-click', target: string, info?: unknown): void;
+  (e: 'menu-action', event: ContextMenuItem['event']): void;
+}>();
 
-const menuOpen = ref(false)
-useTrackedMenuOpen(menuOpen)
+const menuOpen = ref(false);
+useTrackedMenuOpen(menuOpen);
 
-const isMac = computed(() => navigator.platform.toLowerCase().includes('mac'))
+const isMac = computed(() => navigator.platform.toLowerCase().includes('mac'));
 </script>
 
 <style scoped>

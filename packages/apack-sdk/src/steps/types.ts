@@ -101,7 +101,6 @@ export type RunNodeKind = RunNode['kind'];
 // Kept here for packs whose built types import it from @apackdev/sdk/steps
 export type { SdkEntityShapes } from '../types/sdk-entities.ts';
 
-
 export interface ExecutionEvent {
   type: string;
   data: Record<string, unknown>;

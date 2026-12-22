@@ -62,52 +62,49 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { GitBranch, ArrowRight, ChevronsUpDown, ChevronsDownUp } from 'lucide-vue-next'
-import {
-  ContextMenuRoot, ContextMenuTrigger, ContextMenuContent,
-  ContextMenuItem, ContextMenuPortal
-} from 'reka-ui'
-import EmptyState from '#features/code/fe/features/EmptyState.vue'
-import FileTreeSkeleton from '#features/code/fe/features/pull-request/FileTreeSkeleton.vue'
-import FileTree from '#features/code/fe/features/pull-request/FileTree.vue'
-import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts'
-import type { TreeNode } from './types.ts'
+import { ref } from 'vue';
+import { GitBranch, ArrowRight, ChevronsUpDown, ChevronsDownUp } from 'lucide-vue-next';
+import { ContextMenuRoot, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuPortal } from 'reka-ui';
+import EmptyState from '#features/code/fe/features/EmptyState.vue';
+import FileTreeSkeleton from '#features/code/fe/features/pull-request/FileTreeSkeleton.vue';
+import FileTree from '#features/code/fe/features/pull-request/FileTree.vue';
+import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts';
+import type { TreeNode } from './types.ts';
 
 defineProps<{
-  files: GitStatusFile[]
-  baseBranch: string
-  currentBranch?: string
-  isLoading: boolean
-  baseDirectory?: string
-}>()
+  files: GitStatusFile[];
+  baseBranch: string;
+  currentBranch?: string;
+  isLoading: boolean;
+  baseDirectory?: string;
+}>();
 
 defineEmits<{
-  'select-file': [file: TreeNode]
-  'open-file': [file: TreeNode]
-}>()
+  'select-file': [file: TreeNode];
+  'open-file': [file: TreeNode];
+}>();
 
-const allCollapsed = ref(false)
-const allExpanded = ref(false)
-const isExpanded = ref(true)
+const allCollapsed = ref(false);
+const allExpanded = ref(false);
+const isExpanded = ref(true);
 
 const expandAll = () => {
-  allExpanded.value = true
-  setTimeout(() => allExpanded.value = false, 100)
-  isExpanded.value = true
-}
+  allExpanded.value = true;
+  setTimeout(() => (allExpanded.value = false), 100);
+  isExpanded.value = true;
+};
 
 const collapseAll = () => {
-  allCollapsed.value = true
-  setTimeout(() => allCollapsed.value = false, 100)
-  isExpanded.value = false
-}
+  allCollapsed.value = true;
+  setTimeout(() => (allCollapsed.value = false), 100);
+  isExpanded.value = false;
+};
 
 const toggleFolders = () => {
   if (isExpanded.value) {
-    collapseAll()
+    collapseAll();
   } else {
-    expandAll()
+    expandAll();
   }
-}
+};
 </script>

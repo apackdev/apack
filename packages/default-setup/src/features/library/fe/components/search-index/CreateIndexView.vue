@@ -7,19 +7,8 @@
         <p class="text-sm text-neutral-500">Configure text embedding and vector search for documents</p>
       </div>
       <div class="flex items-center gap-2">
-        <Button
-          @click="handleCancel"
-          variant="transparent"
-        >
-          Cancel
-        </Button>
-        <Button
-          @click="handleSave"
-          :disabled="!isValid"
-          variant="primary"
-        >
-          {{ editMode ? 'Update' : 'Create' }} Index
-        </Button>
+        <Button @click="handleCancel" variant="transparent"> Cancel </Button>
+        <Button @click="handleSave" :disabled="!isValid" variant="primary"> {{ editMode ? 'Update' : 'Create' }} Index </Button>
       </div>
     </div>
 
@@ -33,9 +22,7 @@
           @click="activeTab = tab.id"
           class="px-6 py-2 text-sm font-medium rounded-md transition-colors"
           :class="[
-            activeTab === tab.id
-              ? 'bg-neutral-800 text-neutral-100'
-              : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/50'
+            activeTab === tab.id ? 'bg-neutral-800 text-neutral-100' : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/50',
           ]"
         >
           {{ tab.label }}
@@ -49,26 +36,17 @@
         <form @submit.prevent="handleSave">
           <!-- Details Tab -->
           <div v-if="activeTab === 'details'">
-            <DetailsSection 
-              :modelValue="formData" 
-              @update:modelValue="Object.assign(formData, $event)"
-            />
+            <DetailsSection :modelValue="formData" @update:modelValue="Object.assign(formData, $event)" />
           </div>
 
           <!-- Scope Tab -->
           <div v-if="activeTab === 'scope'">
-            <ScopeSection 
-              :modelValue="formData"
-              @update:modelValue="Object.assign(formData, $event)"
-            />
+            <ScopeSection :modelValue="formData" @update:modelValue="Object.assign(formData, $event)" />
           </div>
 
           <!-- Sections Tab -->
           <div v-if="activeTab === 'sections'">
-            <SectionsConfig 
-              :modelValue="formData"
-              @update:modelValue="Object.assign(formData, $event)"
-            />
+            <SectionsConfig :modelValue="formData" @update:modelValue="Object.assign(formData, $event)" />
           </div>
         </form>
       </div>
@@ -77,72 +55,72 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive, onMounted } from 'vue'
-import Button from '@apackdev/ui/design/button'
-import DetailsSection from './DetailsSection.vue'
-import ScopeSection from './ScopeSection.vue'
-import SectionsConfig from './SectionsConfig.vue'
-import type { SearchIndexFormData } from '../../types/search-index.ts'
-import type { SearchIndex } from '#generated/types.ts'
+import { ref, computed, reactive, onMounted } from 'vue';
+import Button from '@apackdev/ui/design/button';
+import DetailsSection from './DetailsSection.vue';
+import ScopeSection from './ScopeSection.vue';
+import SectionsConfig from './SectionsConfig.vue';
+import type { SearchIndexFormData } from '../../types/search-index.ts';
+import type { SearchIndex } from '#generated/types.ts';
 
 const props = defineProps<{
-  editMode?: boolean
-  initialData?: SearchIndex
-}>()
+  editMode?: boolean;
+  initialData?: SearchIndex;
+}>();
 
 const emit = defineEmits<{
-  SAVE_SEARCH_INDEX: [config: SearchIndexFormData]
-  UPDATE_SEARCH_INDEX: [payload: { indexId: string; config: SearchIndexFormData }]
-  CANCEL_CREATE_INDEX: []
-  CANCEL_EDIT_INDEX: []
-}>()
+  SAVE_SEARCH_INDEX: [config: SearchIndexFormData];
+  UPDATE_SEARCH_INDEX: [payload: { indexId: string; config: SearchIndexFormData }];
+  CANCEL_CREATE_INDEX: [];
+  CANCEL_EDIT_INDEX: [];
+}>();
 
 const tabs = [
   { id: 'details', label: 'Details' },
   { id: 'scope', label: 'Scope' },
-  { id: 'sections', label: 'Sections' }
-] as const
+  { id: 'sections', label: 'Sections' },
+] as const;
 
-const activeTab = ref<'details' | 'scope' | 'sections'>('details')
+const activeTab = ref<'details' | 'scope' | 'sections'>('details');
 
 const formData = reactive<SearchIndexFormData>({
   // Details
   name: '',
   description: '',
-  
+
   // Scope
   excludeAllSubfolders: false,
   excludedFolderIds: [],
   excludedDocumentIds: [],
-  
+
   // Sections
   enableSectionIndexing: false,
   segmentRules: [],
-  constructTemplate: '{{segment 1}}'
-})
+  constructTemplate: '{{segment 1}}',
+});
 
 const isValid = computed(() => {
-  return formData.name.trim().length > 0
-})
+  return formData.name.trim().length > 0;
+});
 
 function handleSave() {
   if (isValid.value) {
     if (props.editMode && props.initialData) {
-      emit('UPDATE_SEARCH_INDEX', { 
-        indexId: props.initialData.id, 
-        config: formData 
-      })
+      emit('UPDATE_SEARCH_INDEX', {
+        indexId: props.initialData.id,
+        config: formData,
+      });
     } else {
-      emit('SAVE_SEARCH_INDEX', formData)
+      emit('SAVE_SEARCH_INDEX', formData);
     }
   }
 }
 
 function handleCancel() {
   if (props.editMode) {
-    emit('CANCEL_EDIT_INDEX')
+    emit('CANCEL_EDIT_INDEX');
   } else {
-    emit('CANCEL_CREATE_INDEX')
+    emit('CANCEL_CREATE_INDEX');
   }
 }
 
@@ -158,7 +136,7 @@ onMounted(() => {
       enableSectionIndexing: props.initialData.enableSectionIndexing,
       segmentRules: props.initialData.segmentRules,
       constructTemplate: props.initialData.constructTemplate,
-    })
+    });
   }
-})
+});
 </script>

@@ -27,7 +27,9 @@
         </p>
         <div class="flex items-center gap-3">
           <code class="px-3 py-1 text-lg tracking-widest text-neutral-100 bg-neutral-800 rounded select-all">{{ code.userCode }}</code>
-          <button class="text-xs text-blue-400 hover:text-blue-300" @click="copyCode(code.userCode)">{{ copied ? 'Copied' : 'Copy' }}</button>
+          <button class="text-xs text-blue-400 hover:text-blue-300" @click="copyCode(code.userCode)">{{
+            copied ? 'Copied' : 'Copy'
+          }}</button>
         </div>
         <p class="text-xs text-neutral-600">Waiting for GitHub to say you approved it.</p>
       </template>
@@ -39,7 +41,9 @@
       <div class="flex-1">
         <p class="text-sm font-medium text-neutral-200">GitHub</p>
         <p class="text-xs text-neutral-600">
-          {{ account === undefined ? 'Reading the sign-in…' : 'Sign in to open and review pull requests, and to push to GitHub over HTTPS.' }}
+          {{
+            account === undefined ? 'Reading the sign-in…' : 'Sign in to open and review pull requests, and to push to GitHub over HTTPS.'
+          }}
         </p>
         <p v-if="github?.data.failure" class="mt-1 text-xs text-red-400">{{ github.data.failure.message }}</p>
       </div>
@@ -55,23 +59,30 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { useState } from '#generated/state-fe.ts'
+import { computed, onMounted, ref, watch } from 'vue';
+import { useState } from '#generated/state-fe.ts';
 
-const { child } = useState('code')
-const { state: github, send } = useState(() => child('github'))
+const { child } = useState('code');
+const { state: github, send } = useState(() => child('github'));
 
-const account = computed(() => github.value?.data.account)
-const code = computed(() => github.value?.data.code ?? null)
+const account = computed(() => github.value?.data.account);
+const code = computed(() => github.value?.data.code ?? null);
 
 /** Whether the code shown now was copied: a new code is not, until it is */
-const copied = ref(false)
-watch(() => code.value?.userCode, () => { copied.value = false })
+const copied = ref(false);
+watch(
+  () => code.value?.userCode,
+  () => {
+    copied.value = false;
+  },
+);
 const copyCode = async (userCode: string) => {
-  copied.value = await window.electronAPI?.clipboard.writeText(userCode) ?? false
-}
+  copied.value = (await window.electronAPI?.clipboard.writeText(userCode)) ?? false;
+};
 // The system browser, where the user is signed in to GitHub, rather than a tab in the app
-const openInBrowser = (url: string) => { void window.electronAPI?.shell.openExternal(url) }
+const openInBrowser = (url: string) => {
+  void window.electronAPI?.shell.openExternal(url);
+};
 
-onMounted(() => send({ type: 'github.GET_ACCOUNT' }))
+onMounted(() => send({ type: 'github.GET_ACCOUNT' }));
 </script>

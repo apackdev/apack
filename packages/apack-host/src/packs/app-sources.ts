@@ -28,7 +28,7 @@ export function readAppPackSources(root: string): AppPackSources {
     } catch (error) {
       problems.push({ id, dir, message: errorMessage(error) });
     }
-    claims.set(id, [...claims.get(id) ?? [], dir]);
+    claims.set(id, [...(claims.get(id) ?? []), dir]);
   }
   const ambiguous = new Set<string>();
   for (const [id, dirs] of claims) {
@@ -36,5 +36,5 @@ export function readAppPackSources(root: string): AppPackSources {
     ambiguous.add(id);
     for (const dir of dirs) problems.push({ id, dir, message: `Duplicate app-shipped pack "${id}" in ${dirs.join(' and ')}` });
   }
-  return { sources: sources.filter(source => !ambiguous.has(source.id)), problems };
+  return { sources: sources.filter((source) => !ambiguous.has(source.id)), problems };
 }

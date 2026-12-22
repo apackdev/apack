@@ -133,11 +133,27 @@ export interface PromptEntity extends BaseEntity {
   updatedAt: number;
 }
 
-export interface FieldContent { type: 'field'; fields: Array<{ key: string; value: string }> }
-export interface ListContent { type: 'list'; items: string[] }
-export interface MarkdownContent { type: 'markdown'; text: string }
-export interface TextContent { type: 'text'; text: string }
-export interface CodeContent { type: 'code'; text: string; language: string }
+export interface FieldContent {
+  type: 'field';
+  fields: Array<{ key: string; value: string }>;
+}
+export interface ListContent {
+  type: 'list';
+  items: string[];
+}
+export interface MarkdownContent {
+  type: 'markdown';
+  text: string;
+}
+export interface TextContent {
+  type: 'text';
+  text: string;
+}
+export interface CodeContent {
+  type: 'code';
+  text: string;
+  language: string;
+}
 
 /** A section of a document's content, as a markdown source's `<!-- section:<type> -->` markers split it */
 export type ContentSection = FieldContent | ListContent | MarkdownContent | TextContent | CodeContent;
@@ -204,8 +220,12 @@ export type SdkEntityShapes = {
 
 /** The keys of SdkEntityShapes, at runtime */
 export const SDK_SHAPED_ENTITIES = [
-  SDK_ENTITIES.Flow, SDK_ENTITIES.Node, SDK_ENTITIES.Action, SDK_ENTITIES.Prompt,
-  SDK_ENTITIES.Document, SDK_ENTITIES.Collection,
+  SDK_ENTITIES.Flow,
+  SDK_ENTITIES.Node,
+  SDK_ENTITIES.Action,
+  SDK_ENTITIES.Prompt,
+  SDK_ENTITIES.Document,
+  SDK_ENTITIES.Collection,
 ] as const;
 
 // Fails to compile when SDK_SHAPED_ENTITIES and SdkEntityShapes list different entities
@@ -229,7 +249,12 @@ export const SDK_ROW_RULES = {
   Prompt: { required: ['label', 'inputs', 'templateFn'], shortCode: SDK_SHORT_CODES.Prompt, indexes: ['label'] },
   // Its text index reads its name and tags: a section's text is under keys beside its type's tag, which a field's
   // strings read whole would match
-  Document: { required: ['name', 'content'], shortCode: SDK_SHORT_CODES.Document, indexes: ['name'], search: { fields: { name: 3, tags: 1 } } },
+  Document: {
+    required: ['name', 'content'],
+    shortCode: SDK_SHORT_CODES.Document,
+    indexes: ['name'],
+    search: { fields: { name: 3, tags: 1 } },
+  },
   Collection: { required: ['name'], indexes: ['name'] },
 } as const satisfies {
   [E in keyof SdkEntityShapes]: RowRules & {
@@ -237,7 +262,7 @@ export const SDK_ROW_RULES = {
     shortCode?: ShortCodePrefix<SdkEntityShapes[E]>;
     indexes?: readonly (keyof SdkEntityShapes[E] & string)[];
     search?: { fields: Partial<Record<keyof SdkEntityShapes[E] & string, number>>; stem?: string };
-  }
+  };
 };
 
 /**
@@ -253,14 +278,17 @@ export function _withSdkIndexes(rules: RowRules | undefined): RowRules {
 }
 
 type UnlistedRequired = {
-  [E in keyof SdkEntityShapes]: Exclude<RequiredField<SdkEntityShapes, E>, (typeof SDK_ROW_RULES)[E]['required'][number]>
+  [E in keyof SdkEntityShapes]: Exclude<RequiredField<SdkEntityShapes, E>, (typeof SDK_ROW_RULES)[E]['required'][number]>;
 }[keyof SdkEntityShapes];
 const requiredFieldsListed: [UnlistedRequired] extends [never] ? true : UnlistedRequired = true;
 void requiredFieldsListed;
 
 type UnnumberedShortCode = {
-  [E in keyof SdkEntityShapes]: [ShortCodePrefix<SdkEntityShapes[E]>] extends [never] ? never
-    : (typeof SDK_ROW_RULES)[E] extends { shortCode: string } ? never : E
+  [E in keyof SdkEntityShapes]: [ShortCodePrefix<SdkEntityShapes[E]>] extends [never]
+    ? never
+    : (typeof SDK_ROW_RULES)[E] extends { shortCode: string }
+      ? never
+      : E;
 }[keyof SdkEntityShapes];
 const shortCodesNumbered: [UnnumberedShortCode] extends [never] ? true : UnnumberedShortCode = true;
 void shortCodesNumbered;

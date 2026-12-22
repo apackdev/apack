@@ -38,12 +38,15 @@ export function createSpeechRecognition(): AppModule {
     if (helper?.isRunning()) return helper;
     if (spawnPromise) return spawnPromise;
     const h = new SpeechHelperProcess(emit);
-    spawnPromise = h.spawn().then(() => {
-      helper = h;
-      return h;
-    }).finally(() => {
-      spawnPromise = null;
-    });
+    spawnPromise = h
+      .spawn()
+      .then(() => {
+        helper = h;
+        return h;
+      })
+      .finally(() => {
+        spawnPromise = null;
+      });
     return spawnPromise;
   }
 

@@ -20,7 +20,13 @@ afterEach(async () => {
 });
 
 const git = async (cwd: string, ...args: string[]) =>
-  (await execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'protocol.file.allow=always', ...args], { cwd })).stdout.trim();
+  (
+    await execFileWhileWorking(
+      'git',
+      ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'protocol.file.allow=always', ...args],
+      { cwd },
+    )
+  ).stdout.trim();
 
 /**
  * A repository recording a submodule at the second of its two commits, with the submodule's checkout moved back to the

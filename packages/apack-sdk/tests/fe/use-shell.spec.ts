@@ -27,7 +27,9 @@ beforeEach(() => {
     read: ({ ref }: { ref: string }) => (ref === 'host/application' ? snapshot : undefined),
     subscribe: (observer: (changed: readonly string[]) => void) => {
       observers.push(observer);
-      return () => { observers = observers.filter((o) => o !== observer); };
+      return () => {
+        observers = observers.filter((o) => o !== observer);
+      };
     },
     send: () => {},
   };

@@ -7,9 +7,7 @@ export const ctx = {
     ['sendEmail', 'Action-send-123'],
     ['myAction', 'Action-my-001'],
   ]),
-  prompts: new Map([
-    ['classify', 'Prompt-cls-456'],
-  ]),
+  prompts: new Map([['classify', 'Prompt-cls-456']]),
 };
 
 /* ── Step fixtures ─────────────────────────────────────────────── */
@@ -112,21 +110,27 @@ export const flows = {
   } as FlowDSL,
 
   simple: {
-    'Simple': [{
-      event: 'start',
-      exits: [[{ type: 'action', action: 'doSomething' }]],
-    }],
+    'Simple': [
+      {
+        event: 'start',
+        exits: [[{ type: 'action', action: 'doSomething' }]],
+      },
+    ],
   } as FlowDSL,
 
   multiStep: {
-    'Multi': [{
-      event: 'start',
-      exits: [[
-        { type: 'action', action: 'first' },
-        { type: 'action', action: 'second' },
-        { type: 'action', action: 'third' },
-      ]],
-    }],
+    'Multi': [
+      {
+        event: 'start',
+        exits: [
+          [
+            { type: 'action', action: 'first' },
+            { type: 'action', action: 'second' },
+            { type: 'action', action: 'third' },
+          ],
+        ],
+      },
+    ],
   } as FlowDSL,
 
   labeled: {
@@ -163,29 +167,38 @@ export const flows = {
   } as FlowDSL,
 
   parallelExits: {
-    'F': [{
-      event: 'go',
-      exits: [
-        [{ type: 'action', action: 'pathA' }],
-        [{ type: 'action', action: 'pathB' }, { type: 'action', action: 'pathC' }],
-      ],
-    }],
+    'F': [
+      {
+        event: 'go',
+        exits: [
+          [{ type: 'action', action: 'pathA' }],
+          [
+            { type: 'action', action: 'pathB' },
+            { type: 'action', action: 'pathC' },
+          ],
+        ],
+      },
+    ],
   } as FlowDSL,
 
   trackWithDescription: {
-    'F': [{
-      event: 'signup',
-      description: 'Handles user signup',
-      exits: [[{ type: 'action', action: 'welcome' }]],
-    }],
+    'F': [
+      {
+        event: 'signup',
+        description: 'Handles user signup',
+        exits: [[{ type: 'action', action: 'welcome' }]],
+      },
+    ],
   } as FlowDSL,
 
   scheduleFlow: {
-    'Scheduled': [{
-      schedule: '0 9 * * 1-5',
-      label: 'Weekday Morning',
-      exits: [[{ type: 'action', action: 'report' }]],
-    }],
+    'Scheduled': [
+      {
+        schedule: '0 9 * * 1-5',
+        label: 'Weekday Morning',
+        exits: [[{ type: 'action', action: 'report' }]],
+      },
+    ],
   } as FlowDSL,
 
   mixedFlow: {

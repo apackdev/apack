@@ -32,21 +32,27 @@ const PACKAGES_DIR = path.resolve(__dirname, '..', '..', '..');
 const storedSettings = () => _settingsAdmin().getOverrides();
 
 /** The flows' ids and labels, sorted */
-const flows = () => (untypedQuery('Flow').pickAll() as Array<{ id: EARS.EntityId; label?: string }>)
-  .map(({ id, label }) => ({ id, label }))
-  .sort((a, b) => a.id.localeCompare(b.id));
+const flows = () =>
+  (untypedQuery('Flow').pickAll() as Array<{ id: EARS.EntityId; label?: string }>)
+    .map(({ id, label }) => ({ id, label }))
+    .sort((a, b) => a.id.localeCompare(b.id));
 
 let fresh: { settings: unknown; flows: ReturnType<typeof flows> };
 
 beforeAll(async () => {
-  const { hostRegistration, createApplicationSystem, APPLICATION_SYSTEM_EVENTS, createSettingsSystem, settingsEvents } = await import('@apackdev/host/features');
-  packs.registerPack(hostRegistration({
-    application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
-    settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
-  }));
+  const { hostRegistration, createApplicationSystem, APPLICATION_SYSTEM_EVENTS, createSettingsSystem, settingsEvents } =
+    await import('@apackdev/host/features');
+  packs.registerPack(
+    hostRegistration({
+      application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
+      settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
+    }),
+  );
   // The API's boot, for the built-in packs
   // The app installs the packs it ships, then loads every installed pack
-  await installShippedPacks(PACKAGES_DIR, resolveAppEnvironment().packsDir, { installedPacksFile: resolveAppEnvironment().installedPacksFile });
+  await installShippedPacks(PACKAGES_DIR, resolveAppEnvironment().packsDir, {
+    installedPacksFile: resolveAppEnvironment().installedPacksFile,
+  });
   loadAppPacks(packs);
   startPacks(packs);
   fresh = { settings: storedSettings(), flows: flows() };
@@ -136,7 +142,7 @@ it('restores unfinished onboarding and resumes it only after an explicit restart
     expect(threadId()).toBe(id);
     expect(context()).toEqual(progress);
     rootEvents.emitPackClientConnected('default-setup');
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(opened).toHaveLength(2);
   } finally {
     bus.stop();

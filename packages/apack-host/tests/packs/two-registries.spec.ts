@@ -25,8 +25,12 @@ const pack = (id: string, role: string, step: string, service: string, featureId
 });
 
 describe('two registries in one process', () => {
-  const bound = createNativePackTestRegistry({ settingsForPack: () => ({ get: <T>() => ({} as T), set() {}, reset() {}, onChange: () => () => {} }) });
-  const other = createNativePackTestRegistry({ settingsForPack: () => ({ get: <T>() => ({} as T), set() {}, reset() {}, onChange: () => () => {} }) });
+  const bound = createNativePackTestRegistry({
+    settingsForPack: () => ({ get: <T>() => ({}) as T, set() {}, reset() {}, onChange: () => () => {} }),
+  });
+  const other = createNativePackTestRegistry({
+    settingsForPack: () => ({ get: <T>() => ({}) as T, set() {}, reset() {}, onChange: () => () => {} }),
+  });
   startTestRuntime({ packs: bound });
   const generated = _createPackServices();
   bound.registerPack({ ...pack('memo-pack', 'memos', 'memo_step', 'memoService', 'memos'), bindServices: generated.bindServices });
@@ -44,8 +48,12 @@ describe('two registries in one process', () => {
     expect(Object.keys(bound.getRegisteredServices())).toEqual(['memoService']);
     expect(Object.keys(other.getRegisteredServices())).toEqual(['cardService']);
 
-    expect(bound.settingsCatalog().features).toEqual({ 'memo-pack/memos': { defaults: { from: 'memo-pack' }, schema: { type: 'object' } } });
-    expect(other.settingsCatalog().features).toEqual({ 'card-pack/cards': { defaults: { from: 'card-pack' }, schema: { type: 'object' } } });
+    expect(bound.settingsCatalog().features).toEqual({
+      'memo-pack/memos': { defaults: { from: 'memo-pack' }, schema: { type: 'object' } },
+    });
+    expect(other.settingsCatalog().features).toEqual({
+      'card-pack/cards': { defaults: { from: 'card-pack' }, schema: { type: 'object' } },
+    });
   });
 
   it('let the SDK read only the bound one', () => {
@@ -58,7 +66,7 @@ describe('two registries in one process', () => {
     expect(getSettingsCatalog().features).toEqual(bound.settingsCatalog().features);
   });
 
-  it("hold their own loaded packs, not one list between them", () => {
+  it('hold their own loaded packs, not one list between them', () => {
     const origin = { declarationRevision: 'fixture-revision', id: 'memo-pack', name: 'Memo', version: '1.0.0', dir: '/packs/memo-pack' };
     bound.registerPack({ id: 'origin-pack' }, { ...origin, id: 'origin-pack' });
 

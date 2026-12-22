@@ -111,13 +111,27 @@ async function runFixtures(name: string, include: readonly string[], env: NodeJS
   fs.mkdirSync(path.join(root, 'node_modules'), { recursive: true });
   fs.symlinkSync(path.join(REPO_ROOT, 'node_modules', 'vitest'), path.join(root, 'node_modules', 'vitest'), 'dir');
   for (const file of include) fs.writeFileSync(path.join(root, file), FIXTURES[file]!);
-  fs.writeFileSync(path.join(root, 'vitest.config.ts'), `export default { cacheDir: ${JSON.stringify(path.join(root, '.cache'))}, test: {
+  fs.writeFileSync(
+    path.join(root, 'vitest.config.ts'),
+    `export default { cacheDir: ${JSON.stringify(path.join(root, '.cache'))}, test: {
     include: ${JSON.stringify(include)}, testTimeout: 0, hookTimeout: 0, provide: { 'apack.idleMs': ${IDLE_MS} },
-    setupFiles: [${JSON.stringify(GUARD)}] } };`);
+    setupFiles: [${JSON.stringify(GUARD)}] } };`,
+  );
   const out = path.join(root, 'report.json');
-  const result = await boundedSpawn(process.execPath, [path.join(REPO_ROOT, 'node_modules/vitest/vitest.mjs'), 'run',
-    '--config', path.join(root, 'vitest.config.ts'), '--reporter=json', `--outputFile=${out}`, `--maxWorkers=${include.length}`],
-  SIZE_MS.large, { cwd: root, env: { ...process.env, ...env }, signal: lifetime.signal });
+  const result = await boundedSpawn(
+    process.execPath,
+    [
+      path.join(REPO_ROOT, 'node_modules/vitest/vitest.mjs'),
+      'run',
+      '--config',
+      path.join(root, 'vitest.config.ts'),
+      '--reporter=json',
+      `--outputFile=${out}`,
+      `--maxWorkers=${include.length}`,
+    ],
+    SIZE_MS.large,
+    { cwd: root, env: { ...process.env, ...env }, signal: lifetime.signal },
+  );
   expect(fs.existsSync(out), `vitest wrote no report:\n${result.output}`).toBe(true);
   return JSON.parse(fs.readFileSync(out, 'utf-8')) as Report;
 }
@@ -128,12 +142,24 @@ const outcome = (report: Report, file: string, test: string) =>
 describe('with the CPU ceiling on', () => {
   let report: Report;
   beforeAll(async () => {
-    report = await runFixtures('ceiling', ['awaits.spec.ts', 'faked.spec.ts', 'hook.spec.ts', 'child.spec.ts', 'unmet.spec.ts', 'slow.spec.ts', 'spin.spec.ts', 'concurrent.spec.ts', 'blocks.spec.ts']);
+    report = await runFixtures('ceiling', [
+      'awaits.spec.ts',
+      'faked.spec.ts',
+      'hook.spec.ts',
+      'child.spec.ts',
+      'unmet.spec.ts',
+      'slow.spec.ts',
+      'spin.spec.ts',
+      'concurrent.spec.ts',
+      'blocks.spec.ts',
+    ]);
   });
 
   it('fails a test that awaits forever, as itself, and runs the next one', () => {
     expect(outcome(report, 'awaits.spec.ts', 'awaits forever')).toMatchObject({ status: 'failed' });
-    expect(outcome(report, 'awaits.spec.ts', 'awaits forever')!.failureMessages.join('\n')).toContain(`"awaits forever" stalled: its worker's process tree used no CPU for ${IDLE_MS / 1000}s`);
+    expect(outcome(report, 'awaits.spec.ts', 'awaits forever')!.failureMessages.join('\n')).toContain(
+      `"awaits forever" stalled: its worker's process tree used no CPU for ${IDLE_MS / 1000}s`,
+    );
     expect(outcome(report, 'awaits.spec.ts', 'runs after the stalled one')).toMatchObject({ status: 'passed' });
   });
 
@@ -184,12 +210,14 @@ describe('with the CPU ceiling on', () => {
   });
 
   it('fails a test that spins, at its CPU budget, saying what it spent', () => {
-    expect(outcome(report, 'spin.spec.ts', 'spins')!.failureMessages.join('\n')).toMatch(/"spins" spent its 2s CPU budget: [\d.]+s of CPU in [\d.]+s of wall time/);
+    expect(outcome(report, 'spin.spec.ts', 'spins')!.failureMessages.join('\n')).toMatch(
+      /"spins" spent its 2s CPU budget: [\d.]+s of CPU in [\d.]+s of wall time/,
+    );
   });
 });
 
 describe('under APACK_STALL_PROFILE=1', () => {
-  it('says where a stalled test\'s worker spent its CPU before it stopped', async () => {
+  it("says where a stalled test's worker spent its CPU before it stopped", async () => {
     const report = await runFixtures('profiled', ['churns.spec.ts'], { APACK_STALL_PROFILE: '1' });
     const said = outcome(report, 'churns.spec.ts', 'works and then waits')!.failureMessages.join('\n');
     expect(said).toContain('stalled');
@@ -213,7 +241,9 @@ describe.skipIf(process.platform === 'win32')('a file that ends with a process s
     const report = await runFixtures('detached', ['detaches.spec.ts', 'ends.spec.ts']);
 
     expect(outcome(report, 'detaches.spec.ts', 'detaches a process and ends'), 'its tests passed').toMatchObject({ status: 'passed' });
-    expect(file(report, 'detaches.spec.ts').message).toMatch(/detaches\.spec\.ts left a process running:\n {2}pid \d+: sleep 20 .*started by this file, detached from it/);
+    expect(file(report, 'detaches.spec.ts').message).toMatch(
+      /detaches\.spec\.ts left a process running:\n {2}pid \d+: sleep 20 .*started by this file, detached from it/,
+    );
     expect(file(report, 'ends.spec.ts')).toMatchObject({ status: 'passed', message: '' });
   });
 

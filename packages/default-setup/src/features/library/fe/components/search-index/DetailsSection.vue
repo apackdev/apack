@@ -17,9 +17,7 @@
 
     <!-- About Index -->
     <div>
-      <label :for="`${formId}-description`" class="block text-xs font-medium text-neutral-400 mb-1.5">
-        DESCRIPTION
-      </label>
+      <label :for="`${formId}-description`" class="block text-xs font-medium text-neutral-400 mb-1.5"> DESCRIPTION </label>
       <textarea
         :id="`${formId}-description`"
         v-model="localData.description"
@@ -33,25 +31,29 @@
 </template>
 
 <script setup lang="ts">
-import { ref, useId, watch } from 'vue'
-import type { SearchIndexFormData } from '../../types/search-index.ts'
+import { ref, useId, watch } from 'vue';
+import type { SearchIndexFormData } from '../../types/search-index.ts';
 
 const props = defineProps<{
-  modelValue: SearchIndexFormData
-}>()
+  modelValue: SearchIndexFormData;
+}>();
 
 const emit = defineEmits<{
-  'update:modelValue': [value: SearchIndexFormData]
-}>()
+  'update:modelValue': [value: SearchIndexFormData];
+}>();
 
-const formId = useId()
-const localData = ref<SearchIndexFormData>({ ...props.modelValue })
+const formId = useId();
+const localData = ref<SearchIndexFormData>({ ...props.modelValue });
 
-watch(() => props.modelValue, (newValue) => {
-  localData.value = { ...newValue }
-}, { deep: true })
+watch(
+  () => props.modelValue,
+  (newValue) => {
+    localData.value = { ...newValue };
+  },
+  { deep: true },
+);
 
 function updateValue() {
-  emit('update:modelValue', { ...localData.value })
+  emit('update:modelValue', { ...localData.value });
 }
 </script>

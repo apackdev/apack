@@ -8,7 +8,9 @@ export function createViewSubscriptionDiagnostics(input: unknown) {
   const subscription = newCall();
   let delivery = 0;
   return {
-    within<T>(subscribe: () => T): T { return execution ? execution.withCarrier(input, subscribe) : subscribe(); },
+    within<T>(subscribe: () => T): T {
+      return execution ? execution.withCarrier(input, subscribe) : subscribe();
+    },
     update(update: ViewUpdate): ViewUpdate {
       const carrier = execution?.capture();
       return carrier?.traceparent ? { ...update, diagnostics: { subscription, carrier, delivery: ++delivery } } : update;

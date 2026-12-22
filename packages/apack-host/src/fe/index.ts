@@ -40,12 +40,33 @@ export type { ShellNotify, ShellOptions, ShellParams, ShellStorage } from '../fe
 
 // The Packs surface, the pack-frontend loader the shell is given, and the install a deep link asks for
 // (`features/packs/fe/`)
-export { default as packsMachine, packsChrome, type PacksContext, type PacksState, type InstalledPackSummary, type AppPackSourceSummary } from '../features/packs/fe/machine.ts';
-export { createPackFrontends, loadPackFEEntry, type DevPackFrontends, type PackFrontendIO, type PackFrontendStyles, type PackFrontendStyle } from '../features/packs/fe/frontends.ts';
+export {
+  default as packsMachine,
+  packsChrome,
+  type PacksContext,
+  type PacksState,
+  type InstalledPackSummary,
+  type AppPackSourceSummary,
+} from '../features/packs/fe/machine.ts';
+export {
+  createPackFrontends,
+  loadPackFEEntry,
+  type DevPackFrontends,
+  type PackFrontendIO,
+  type PackFrontendStyles,
+  type PackFrontendStyle,
+} from '../features/packs/fe/frontends.ts';
 export { installFromProtocol, readInstallLink, type InstallLink, type PackInstallRequest } from '../features/packs/fe/install-url.ts';
 
 // The Settings view's machine, as the renderer pairs it with the view's components (`features/settings/fe/`)
-export { createSettingsMachine, settingsChrome, type SettingsContext, type SettingsEvents, type SettingsIO, type SettingsState } from '../features/settings/fe/machine.ts';
+export {
+  createSettingsMachine,
+  settingsChrome,
+  type SettingsContext,
+  type SettingsEvents,
+  type SettingsIO,
+  type SettingsState,
+} from '../features/settings/fe/machine.ts';
 
 export type HostSurfaces = {
   application: ShellState;
@@ -53,9 +74,7 @@ export type HostSurfaces = {
   settings: ReturnType<typeof createSettingsMachineRef>;
 };
 
-const hostBinding = /*#__PURE__*/ vueBinding<HostSurfaces>(
-  (name) => resolveName(name, HOST_PACK_ID),
-);
+const hostBinding = /*#__PURE__*/ vueBinding<HostSurfaces>((name) => resolveName(name, HOST_PACK_ID));
 
 export const provideHostState = hostBinding.provide;
 

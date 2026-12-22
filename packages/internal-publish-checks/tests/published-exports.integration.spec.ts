@@ -24,47 +24,73 @@ function exportsOf(name: string): Array<{ key: string; code: boolean }> {
 
 /** Export subpaths a consumer imports as code: not metadata, and not a source-only host hook. */
 function codeExports(name: string): string[] {
-  return exportsOf(name).filter((entry) => entry.code).map(({ key }) => `@apackdev/${name}${key.slice(1)}`);
+  return exportsOf(name)
+    .filter((entry) => entry.code)
+    .map(({ key }) => `@apackdev/${name}${key.slice(1)}`);
 }
 
 function nonCodeExports(name: string): string[] {
-  return exportsOf(name).filter((entry) => !entry.code).map(({ key }) => key);
+  return exportsOf(name)
+    .filter((entry) => !entry.code)
+    .map(({ key }) => key);
 }
-
 
 const execFileAsync = execFileWhileWorking;
 
 describe.skipIf(!PACKAGES_BUILT)('published package exports', () => {
-  it.each(CONSUMER_MATRIX)('all resolve to declarations under TypeScript $tsc, moduleResolution $moduleResolution', async ({ tsc, moduleResolution }) => {
-    const specifiers = [...codeExports('sdk'), ...codeExports('ui')];
-    // Every export is code but package.json. A new export without declarations lands in this list and fails here.
-    expect(nonCodeExports('sdk')).toEqual(['./package.json']);
-    expect(nonCodeExports('ui')).toEqual(['./package.json']);
-    expect(specifiers).toEqual(expect.arrayContaining(['@apackdev/sdk/repositories', '@apackdev/sdk/events', '@apackdev/sdk/templates', '@apackdev/ui/components/tiptap/TiptapEditor']));
-    // Packs send with @apackdev/sdk/events; the host's transport and API client aren't an entry
-    fs.writeFileSync(path.join(consumer!, 'package.json'), JSON.stringify({ name: 'consumer', type: 'module' }));
-    fs.writeFileSync(path.join(consumer!, 'tsconfig.json'), JSON.stringify({
-      compilerOptions: {
-        target: 'ES2022', module: moduleResolution === 'node16' ? 'node16' : 'esnext', moduleResolution,
-        strict: true, skipLibCheck: true, noEmit: true, types: [], lib: ['ES2022', 'DOM'],
-        // An unresolved import would be an error; an import that resolved to JS without types would be `any`
-        noImplicitAny: true,
-      },
-      include: ['exports.ts'],
-    }));
-    fs.writeFileSync(path.join(consumer!, 'exports.ts'), specifiers
-      .map((specifier, i) => `export * as m${i} from '${specifier}';`)
-      .join('\n'));
+  it.each(CONSUMER_MATRIX)(
+    'all resolve to declarations under TypeScript $tsc, moduleResolution $moduleResolution',
+    async ({ tsc, moduleResolution }) => {
+      const specifiers = [...codeExports('sdk'), ...codeExports('ui')];
+      // Every export is code but package.json. A new export without declarations lands in this list and fails here.
+      expect(nonCodeExports('sdk')).toEqual(['./package.json']);
+      expect(nonCodeExports('ui')).toEqual(['./package.json']);
+      expect(specifiers).toEqual(
+        expect.arrayContaining([
+          '@apackdev/sdk/repositories',
+          '@apackdev/sdk/events',
+          '@apackdev/sdk/templates',
+          '@apackdev/ui/components/tiptap/TiptapEditor',
+        ]),
+      );
+      // Packs send with @apackdev/sdk/events; the host's transport and API client aren't an entry
+      fs.writeFileSync(path.join(consumer!, 'package.json'), JSON.stringify({ name: 'consumer', type: 'module' }));
+      fs.writeFileSync(
+        path.join(consumer!, 'tsconfig.json'),
+        JSON.stringify({
+          compilerOptions: {
+            target: 'ES2022',
+            module: moduleResolution === 'node16' ? 'node16' : 'esnext',
+            moduleResolution,
+            strict: true,
+            skipLibCheck: true,
+            noEmit: true,
+            types: [],
+            lib: ['ES2022', 'DOM'],
+            // An unresolved import would be an error; an import that resolved to JS without types would be `any`
+            noImplicitAny: true,
+          },
+          include: ['exports.ts'],
+        }),
+      );
+      fs.writeFileSync(
+        path.join(consumer!, 'exports.ts'),
+        specifiers.map((specifier, i) => `export * as m${i} from '${specifier}';`).join('\n'),
+      );
 
-    let output = '';
-    try {
-      await execFileAsync(process.execPath, [TSC_VERSIONS[tsc], '-p', consumer!],
-        { encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
-    } catch (err: any) {
-      // A compiler that exited with errors reports them; a timeout, a signal or a failed spawn has no exit code
-      if (typeof err.code !== 'number') throw err;
-      output = `${err.stdout ?? ''}${err.stderr ?? ''}`;
-    }
-    expect(output).toBe('');
-  });
+      let output = '';
+      try {
+        await execFileAsync(process.execPath, [TSC_VERSIONS[tsc], '-p', consumer!], {
+          encoding: 'utf8',
+          timeout: 60_000,
+          maxBuffer: 64 * 1024 * 1024,
+        });
+      } catch (err: any) {
+        // A compiler that exited with errors reports them; a timeout, a signal or a failed spawn has no exit code
+        if (typeof err.code !== 'number') throw err;
+        output = `${err.stdout ?? ''}${err.stderr ?? ''}`;
+      }
+      expect(output).toBe('');
+    },
+  );
 });

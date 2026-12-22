@@ -9,11 +9,7 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { EntityId, Services } from '#generated/services.ts';
 import type { CommandParams, CommandReply } from '../_helpers/slash-command.ts';
-import {
-  getClaudeState,
-  persistClaudeState,
-  endGoal,
-} from './_helpers/thread-context.ts';
+import { getClaudeState, persistClaudeState, endGoal } from './_helpers/thread-context.ts';
 import { replayQueuedMessage } from './_helpers/queued-message.ts';
 import { messageOf } from '../_helpers/error-message.ts';
 
@@ -32,10 +28,7 @@ export const meta: ActionMeta = {
 const CLEAR_KEYWORDS = new Set(['clear', 'stop', 'off', 'reset', 'none', 'cancel']);
 const MAX_CONDITION_LENGTH = 4000;
 
-export async function action(
-  params: CommandParams,
-  services: Services,
-) {
+export async function action(params: CommandParams, services: Services) {
   const { text, threadId } = params;
   const args = text?.trim() ?? '';
 
@@ -62,10 +55,7 @@ export async function action(
 
 // ── Status ──────────────────────────────────────────────────────
 
-function handleStatus(
-  services: Services,
-  threadId?: EntityId,
-): CommandReply {
+function handleStatus(services: Services, threadId?: EntityId): CommandReply {
   if (!threadId) return { text: 'No active thread.' };
 
   const ccState = getClaudeState(services, threadId);
@@ -84,10 +74,7 @@ function handleStatus(
 
 // ── Clear ───────────────────────────────────────────────────────
 
-function handleClear(
-  services: Services,
-  threadId?: EntityId,
-): CommandReply {
+function handleClear(services: Services, threadId?: EntityId): CommandReply {
   if (!threadId) return { text: 'No active thread.' };
 
   const ccState = getClaudeState(services, threadId);
@@ -100,11 +87,7 @@ function handleClear(
 
 // ── Set ─────────────────────────────────────────────────────────
 
-async function handleSet(
-  condition: string,
-  services: Services,
-  threadId?: EntityId,
-): Promise<CommandReply> {
+async function handleSet(condition: string, services: Services, threadId?: EntityId): Promise<CommandReply> {
   if (!threadId) return { text: 'No active thread — run a Claude Code turn first.' };
 
   const ccState = getClaudeState(services, threadId);

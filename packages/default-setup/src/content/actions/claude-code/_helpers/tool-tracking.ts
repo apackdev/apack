@@ -22,7 +22,9 @@ export function createToolTracking(services: Services, threadId: EntityId, messa
 
   return {
     /** The files the turn's tools were told to change, across all its messages */
-    get mutatedPaths() { return [...mutatedPaths]; },
+    get mutatedPaths() {
+      return [...mutatedPaths];
+    },
 
     /** A `tool_use` block: the model called a tool */
     started(block: ToolUse) {
@@ -92,7 +94,7 @@ function toolResultText(content: unknown): string {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
   return content
-    .map(b => (b && typeof b === 'object' && 'text' in b ? String((b as { text?: unknown }).text ?? '') : ''))
+    .map((b) => (b && typeof b === 'object' && 'text' in b ? String((b as { text?: unknown }).text ?? '') : ''))
     .filter(Boolean)
     .join('\n');
 }

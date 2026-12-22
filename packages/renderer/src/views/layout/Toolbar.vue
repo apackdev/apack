@@ -1,6 +1,12 @@
 <template>
   <!-- A right click offers which surfaces are shown, as the settings' Surfaces tab does -->
-  <div role="presentation" class="toolbar flex flex-col flex-shrink-0 h-full text-white border-r border-neutral-800" data-onboarding-id="toolbar" :style="toolbarZoomStyle" @contextmenu.prevent="onContextMenu">
+  <div
+    role="presentation"
+    class="toolbar flex flex-col flex-shrink-0 h-full text-white border-r border-neutral-800"
+    data-onboarding-id="toolbar"
+    :style="toolbarZoomStyle"
+    @contextmenu.prevent="onContextMenu"
+  >
     <!-- Window controls area (macOS traffic lights / Windows buttons) -->
     <div class="window-controls-area flex-shrink-0 flex items-center justify-center border-b border-neutral-800" :style="controlsAreaStyle">
       <WindowControls v-if="!isMac" />
@@ -17,10 +23,9 @@
             :aria-current="activeSurface.id === item.id ? 'page' : undefined"
             :data-onboarding-id="`surface-${item.id}`"
             :class="[
-              'p-2 rounded-lg transition-all duration-200 ease-in-out', item.loaded ? '' : 'opacity-50',
-              activeSurface.id === item.id
-                ? 'bg-primary-600 text-white'
-                : 'text-neutral-400 hover:text-white hover:bg-primary-700'
+              'p-2 rounded-lg transition-all duration-200 ease-in-out',
+              item.loaded ? '' : 'opacity-50',
+              activeSurface.id === item.id ? 'bg-primary-600 text-white' : 'text-neutral-400 hover:text-white hover:bg-primary-700',
             ]"
             @click="onSurfaceClick($event, item)"
             @contextmenu.stop.prevent="onSurfaceContextMenu($event, item)"
@@ -40,10 +45,9 @@
           :aria-current="activeSurface.id === item.id ? 'page' : undefined"
           :data-onboarding-id="`surface-${item.id}`"
           :class="[
-            'p-2 rounded-lg transition-all duration-200 ease-in-out', item.loaded ? '' : 'opacity-50',
-            activeSurface.id === item.id
-              ? 'bg-primary-600 text-white'
-              : 'text-neutral-400 hover:text-white hover:bg-primary-700'
+            'p-2 rounded-lg transition-all duration-200 ease-in-out',
+            item.loaded ? '' : 'opacity-50',
+            activeSurface.id === item.id ? 'bg-primary-600 text-white' : 'text-neutral-400 hover:text-white hover:bg-primary-700',
           ]"
           @click="onSurfaceClick($event, item)"
           @contextmenu.stop.prevent="onSurfaceContextMenu($event, item)"
@@ -56,12 +60,20 @@
 
     <!-- DEV badge at very bottom -->
     <div v-if="isDev" class="flex items-center justify-center pt-1 pb-3 mb-3">
-      <span class="px-1.5 py-0.5 text-[9px] font-bold leading-none tracking-wider text-amber-400 bg-amber-400/10 border border-amber-400/30 rounded">
+      <span
+        class="px-1.5 py-0.5 text-[9px] font-bold leading-none tracking-wider text-amber-400 bg-amber-400/10 border border-amber-400/30 rounded"
+      >
         DEV
       </span>
     </div>
 
-    <ContextMenuPopup :show="showMenu" :pos="menuPos" :items="visibilityMenuItems" :separator-after="separatorIndex" @close="showMenu = false" />
+    <ContextMenuPopup
+      :show="showMenu"
+      :pos="menuPos"
+      :items="visibilityMenuItems"
+      :separator-after="separatorIndex"
+      @close="showMenu = false"
+    />
     <ToolbarSurfaceContextMenu ref="surfaceContextMenu" />
   </div>
 </template>
@@ -91,7 +103,7 @@ const pinnedItems = computed(() => props.surfaces.filter((item) => item.visible 
 const { showMenu, menuPos, open } = useContextMenu();
 const surfaceContextMenu = ref<InstanceType<typeof ToolbarSurfaceContextMenu> | null>(null);
 
-const isVisible = (id: string) => props.surfaces.find(surface => surface.id === id)?.visible ?? false;
+const isVisible = (id: string) => props.surfaces.find((surface) => surface.id === id)?.visible ?? false;
 
 const toggleSurfaceVisibility = (id: string) => {
   if (id === HOST.settings) return;
@@ -102,11 +114,7 @@ const visibilityMenuItems = computed<MenuItem[]>(() =>
   props.surfaces.map((surface) => {
     const locked = surface.id === HOST.settings;
     const visible = isVisible(surface.id);
-    const textClass = locked
-      ? 'text-neutral-600 cursor-not-allowed'
-      : visible
-        ? 'text-neutral-200'
-        : 'text-neutral-500';
+    const textClass = locked ? 'text-neutral-600 cursor-not-allowed' : visible ? 'text-neutral-200' : 'text-neutral-500';
     return {
       label: surface.label,
       icon: surface.icon ?? Puzzle,
@@ -119,7 +127,7 @@ const visibilityMenuItems = computed<MenuItem[]>(() =>
 );
 
 const separatorIndex = computed(() => {
-  const firstPinned = props.surfaces.findIndex(surface => surface.isPinned);
+  const firstPinned = props.surfaces.findIndex((surface) => surface.isPinned);
   return firstPinned > 0 ? firstPinned - 1 : -1;
 });
 
@@ -154,9 +162,7 @@ const updateZoomFactor = () => {
   zoomFactor.value = window.electronAPI?.zoom?.getZoomFactor() ?? 1;
   window.electronAPI?.zoom?.notifyZoomChanged?.(zoomFactor.value);
 };
-const toolbarZoomStyle = computed(() =>
-  zoomFactor.value === 1 ? {} : { zoom: 1 / zoomFactor.value },
-);
+const toolbarZoomStyle = computed(() => (zoomFactor.value === 1 ? {} : { zoom: 1 / zoomFactor.value }));
 const controlsAreaStyle = computed(() => ({
   height: `${42 * zoomFactor.value}px`,
 }));
@@ -187,11 +193,11 @@ button {
 }
 
 .scrollbar-hide {
-  -ms-overflow-style: none;  /* IE and Edge */
-  scrollbar-width: none;  /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+  scrollbar-width: none; /* Firefox */
 }
 
 .scrollbar-hide::-webkit-scrollbar {
-  display: none;  /* Chrome, Safari and Opera */
+  display: none; /* Chrome, Safari and Opera */
 }
 </style>

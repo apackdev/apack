@@ -1,10 +1,10 @@
-import {AppModule} from '../AppModule.ts';
+import { AppModule } from '../AppModule.ts';
 import * as Electron from 'electron';
-import {publishRunningApp} from '@apackdev/host/database';
-import {getAppEnvironment} from '../app-environment.ts';
+import { publishRunningApp } from '@apackdev/host/database';
+import { getAppEnvironment } from '../app-environment.ts';
 
 class SingleInstanceApp implements AppModule {
-  enable({app}: {app: Electron.App}): void {
+  enable({ app }: { app: Electron.App }): void {
     // **The lock is scoped by the data dir, not by the app name.** Chromium's ProcessSingleton puts it
     // there — a `SingletonLock` symlink naming `<hostname>-<pid>`, beside `SingletonCookie` and
     // `SingletonSocket` — so what decides it is `app.setPath('userData')` and nothing else.
@@ -25,7 +25,6 @@ class SingleInstanceApp implements AppModule {
     app.once('will-quit', stopPublishing);
   }
 }
-
 
 export function disallowMultipleAppInstance(...args: ConstructorParameters<typeof SingleInstanceApp>) {
   return new SingleInstanceApp(...args);

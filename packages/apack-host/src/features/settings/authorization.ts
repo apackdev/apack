@@ -10,8 +10,15 @@ export function assertSettingsTarget(target: unknown): asserts target is Setting
   const keys = Object.keys(target);
   if (target.kind === 'app' && keys.length === 1) return;
   if (target.kind === 'feature' && keys.length === 2 && typeof target.featureRef === 'string' && splitRef(target.featureRef)) return;
-  if (target.kind === 'pack' && keys.length === 3 && typeof target.packId === 'string' && PACK_ID_PATTERN.test(target.packId)
-    && typeof target.groupId === 'string' && FEATURE_ID_PATTERN.test(target.groupId)) return;
+  if (
+    target.kind === 'pack'
+    && keys.length === 3
+    && typeof target.packId === 'string'
+    && PACK_ID_PATTERN.test(target.packId)
+    && typeof target.groupId === 'string'
+    && FEATURE_ID_PATTERN.test(target.groupId)
+  )
+    return;
   throw new SettingsRefusedError(['A settings target must identify app, pack/group or feature ownership']);
 }
 
@@ -19,7 +26,8 @@ export function assertSettingsTarget(target: unknown): asserts target is Setting
 export function settingsDefinition(definitions: SettingsCatalog, target: SettingsTarget): SettingsDefinition | undefined {
   assertSettingsTarget(target);
   if (target.kind === 'app') return definitions.app;
-  if (target.kind === 'feature') return hasOwn(definitions.features, target.featureRef) ? definitions.features[target.featureRef] : undefined;
+  if (target.kind === 'feature')
+    return hasOwn(definitions.features, target.featureRef) ? definitions.features[target.featureRef] : undefined;
   const groups = hasOwn(definitions.packs, target.packId) ? definitions.packs[target.packId] : undefined;
   return groups && hasOwn(groups, target.groupId) ? groups[target.groupId] : undefined;
 }
@@ -39,4 +47,3 @@ export function authorizeSettings(definitions: SettingsCatalog, target: Settings
     throw new SettingsRefusedError([`Only pack "${owner}" may change these settings`]);
   }
 }
-

@@ -12,19 +12,34 @@ import { PACK_LAYOUT } from '../../src/packs/layout.ts';
 import { sealPack } from './runtime/build-fixture.ts';
 
 let packsDir: string;
-beforeEach(() => { packsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-settings-discovery-')); });
+beforeEach(() => {
+  packsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-settings-discovery-'));
+});
 afterEach(() => fs.rmSync(packsDir, { recursive: true, force: true }));
-const definition = { defaults: { name: '' }, schema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: false } };
+const definition = {
+  defaults: { name: '' },
+  schema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: false },
+};
 
 function install(id: string, name = ''): string {
   const dir = path.join(packsDir, id);
   fs.mkdirSync(path.join(dir, 'types'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'runtime'), { recursive: true });
-  const manifest: PackManifest = { id, name: id, version: '1.0.0',
+  const manifest: PackManifest = {
+    id,
+    name: id,
+    version: '1.0.0',
     extensions: { settings: { assistant: { ...definition, defaults: { name } } } },
     features: { memos: { description: 'Feature declaration fixture.', settings: definition } },
   };
-  const snapshot = { format: PACK_SNAPSHOT_FORMAT, declarationRevision: _declarationRevision(manifest), manifest, types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} };
+  const snapshot = {
+    format: PACK_SNAPSHOT_FORMAT,
+    declarationRevision: _declarationRevision(manifest),
+    manifest,
+    types: { entities: {}, relKinds: {}, roles: {} },
+    entityDestinations: {},
+    facades: {},
+  };
   fs.writeFileSync(path.join(dir, PACK_LAYOUT.manifest), JSON.stringify(manifest));
   fs.writeFileSync(path.join(dir, PACK_LAYOUT.snapshot), JSON.stringify(snapshot));
   fs.writeFileSync(path.join(dir, PACK_LAYOUT.runtimeEntry), 'throw new Error("must not activate during discovery");');
@@ -76,12 +91,13 @@ it('refuses invalid native declarations atomically and retains other contributio
   const registry = createNativePackTestRegistry();
   registry.registerPack({ id: 'accepted', features: { memos: { settings: definition } } });
   const previous = registry.settingsCatalog();
-  expect(() => registry.registerPack({ id: 'bad-pack', features: { memos: { settings: { ...definition, defaults: { name: 1 } } } } })).toThrow('features.memos.settings.defaults.name: must be string');
+  expect(() =>
+    registry.registerPack({ id: 'bad-pack', features: { memos: { settings: { ...definition, defaults: { name: 1 } } } } }),
+  ).toThrow('features.memos.settings.defaults.name: must be string');
   expect(registry.settingsCatalog()).toBe(previous);
   expect(registry.getPackRegistration('accepted')).not.toBeNull();
   expect(registry.getPackRegistration('bad-pack')).toBeNull();
 });
-
 
 it('refuses incompatible declarations before publication and retains every accepted projection', () => {
   install('memo-pack');
@@ -89,28 +105,48 @@ it('refuses incompatible declarations before publication and retains every accep
   registry.refreshCatalog(packsDir, new Set());
   const previous = registry.catalog.getSnapshot();
   const settings = registry.settingsCatalog();
-  registry.catalog.setSettingsAdmission(candidate => compileSettingsCatalog(candidate).validate({ packs: { 'memo-pack': { assistant: { name: 'My choice' } } } }));
-  const manifest: PackManifest = { id: 'memo-pack', name: 'Memo', version: '2.0.0', extensions: { settings: {
-    assistant: { defaults: { name: 'Only' }, schema: { type: 'object', properties: { name: { enum: ['Only'] } }, required: ['name'] } },
-  } } };
+  registry.catalog.setSettingsAdmission((candidate) =>
+    compileSettingsCatalog(candidate).validate({ packs: { 'memo-pack': { assistant: { name: 'My choice' } } } }),
+  );
+  const manifest: PackManifest = {
+    id: 'memo-pack',
+    name: 'Memo',
+    version: '2.0.0',
+    extensions: {
+      settings: {
+        assistant: { defaults: { name: 'Only' }, schema: { type: 'object', properties: { name: { enum: ['Only'] } }, required: ['name'] } },
+      },
+    },
+  };
   expect(() => registry.catalog.assertPackSettings(manifest)).toThrow('memo-pack/assistant');
   const sourceRegistry = createNativePackTestRegistry();
   const accepted = { ...manifest, extensions: { settings: { assistant: definition } } };
   sourceRegistry.catalog.setSources([{ manifest: accepted, dir: '/source', declarationRevision: _declarationRevision(accepted) }]);
   const sourceBefore = sourceRegistry.catalog.getSnapshot();
-  sourceRegistry.catalog.setSettingsAdmission(candidate => compileSettingsCatalog(candidate).validate({ packs: { 'memo-pack': { assistant: { name: 'My choice' } } } }));
-  expect(() => sourceRegistry.catalog.setSources([{ manifest, dir: '/source', declarationRevision: _declarationRevision(manifest) }])).toThrow('memo-pack/assistant');
+  sourceRegistry.catalog.setSettingsAdmission((candidate) =>
+    compileSettingsCatalog(candidate).validate({ packs: { 'memo-pack': { assistant: { name: 'My choice' } } } }),
+  );
+  expect(() =>
+    sourceRegistry.catalog.setSources([{ manifest, dir: '/source', declarationRevision: _declarationRevision(manifest) }]),
+  ).toThrow('memo-pack/assistant');
   expect(sourceRegistry.catalog.getSnapshot()).toBe(sourceBefore);
   expect(registry.catalog.getSnapshot()).toBe(previous);
   expect(registry.settingsCatalog()).toBe(settings);
 });
 
 it('checks orphan overrides against new owners without importing executable pack code', () => {
-  const manifest: PackManifest = { id: 'new-pack', name: 'New', version: '1.0.0', features: {
-    memos: { description: 'Memos', settings: definition },
-  } };
+  const manifest: PackManifest = {
+    id: 'new-pack',
+    name: 'New',
+    version: '1.0.0',
+    features: {
+      memos: { description: 'Memos', settings: definition },
+    },
+  };
   expect(() => assertPackSettings(manifest, { features: { 'new-pack/memos': { name: 42 } } })).toThrow('new-pack/memos');
-  expect(() => assertPackSettings(manifest, { features: { 'new-pack/memos': { name: 'Valid' }, 'absent/memos': { untouched: 42 } } })).not.toThrow();
+  expect(() =>
+    assertPackSettings(manifest, { features: { 'new-pack/memos': { name: 'Valid' }, 'absent/memos': { untouched: 42 } } }),
+  ).not.toThrow();
 });
 
 it('refuses installation before moving incumbent files or updating their record', async () => {
@@ -121,10 +157,13 @@ it('refuses installation before moving incumbent files or updating their record'
   fs.writeFileSync(marker, 'retain');
   const recordFile = path.join(packsDir, 'installed.json');
   fs.writeFileSync(recordFile, '[]');
-  await expect(installPackFromLocal(source, packsDir, {
-    installedPacksFile: recordFile, packFormat: PACK_SNAPSHOT_FORMAT,
-    settingsOverrides: () => ({ features: { 'memo-pack/memos': { name: 42 } } }),
-  })).rejects.toThrow('Pack "memo-pack" settings were refused');
+  await expect(
+    installPackFromLocal(source, packsDir, {
+      installedPacksFile: recordFile,
+      packFormat: PACK_SNAPSHOT_FORMAT,
+      settingsOverrides: () => ({ features: { 'memo-pack/memos': { name: 42 } } }),
+    }),
+  ).rejects.toThrow('Pack "memo-pack" settings were refused');
   expect(fs.readFileSync(marker, 'utf8')).toBe('retain');
   expect(fs.readFileSync(recordFile, 'utf8')).toBe('[]');
 });

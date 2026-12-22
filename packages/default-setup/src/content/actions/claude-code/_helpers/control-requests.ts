@@ -72,10 +72,10 @@ export function createControlRequests(ctx: TurnContext, handle: Pick<QueryHandle
       if (toolName === 'ExitPlanMode') phase = 'edit';
       message.goOnAfterUser(phase);
       // Emit to flow → CC: Stream Paused action updates artifact status.
-      services.emitter.tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT',
-        eventType: 'cc.stream.paused',
-        payload: { threadId, toolName },
-      });
+      services.emitter.tell(
+        { role: 'brain' },
+        { type: 'TRIGGER_BRAIN_EVENT', eventType: 'cc.stream.paused', payload: { threadId, toolName } },
+      );
     },
 
     /** A `control_cancel_request` line: the CLI no longer waits for the answer */
@@ -113,7 +113,10 @@ async function askUser(ctx: TurnContext, request: ToolRequest): Promise<string |
     blocks: [
       { type: 'prompt', props: { content: `Allow \`${request.tool_name}\`?` } },
       { type: 'tool-input', props: { toolName: request.tool_name, input: request.input } },
-      { type: 'approval', props: { requireReason: false, allowReason: false, autoAcceptOption: FILE_MUTATION_TOOLS.has(request.tool_name) } },
+      {
+        type: 'approval',
+        props: { requireReason: false, allowReason: false, autoAcceptOption: FILE_MUTATION_TOOLS.has(request.tool_name) },
+      },
     ],
     forkable: false,
     autoHide: true,
@@ -130,7 +133,9 @@ async function askAboutPlan({ services, threadId, sessionCwd }: TurnContext, inp
     branch = await services.cli.git.readCurrentBranch({ cwd: sessionCwd });
     const pr = await services.cli.github.findPRForBranch(branch, { cwd: sessionCwd });
     if (pr?.number) prNumber = String(pr.number);
-  } catch { /* non-critical */ }
+  } catch {
+    /* non-critical */
+  }
   createPlanDraft(services, threadId, plan.plan, undefined, { branch, prNumber });
 
   return services.chat.sendBlockMessage({
@@ -139,13 +144,16 @@ async function askAboutPlan({ services, threadId, sessionCwd }: TurnContext, inp
     blocks: [
       { type: 'markdown', props: { content: buildPlanApprovalContext(plan), label: 'Plan' } },
       { type: 'prompt', props: { content: 'Approve this plan and start implementing?' } },
-      { type: 'approval', props: {
-        options: [
-          { label: 'Yes, clear context and auto-accept edits', variant: 'primary', flags: { clearContext: true, autoAccept: true } },
-          { label: 'Yes, auto-accept edits', variant: 'secondary', flags: { autoAccept: true } },
-          { label: 'Deny', variant: 'neutral', flags: { approved: false } },
-        ],
-      } },
+      {
+        type: 'approval',
+        props: {
+          options: [
+            { label: 'Yes, clear context and auto-accept edits', variant: 'primary', flags: { clearContext: true, autoAccept: true } },
+            { label: 'Yes, auto-accept edits', variant: 'secondary', flags: { autoAccept: true } },
+            { label: 'Deny', variant: 'neutral', flags: { approved: false } },
+          ],
+        },
+      },
     ],
     forkable: false,
     autoHide: true,
@@ -162,10 +170,10 @@ function askQuestions({ services, threadId }: TurnContext, input: Record<string,
     threadId,
     text: title,
     prompt: title,
-    questions: questions.map(q => ({
+    questions: questions.map((q) => ({
       question: q.question,
       header: q.header,
-      options: q.options.map(o => ({ id: o.label, label: o.label, description: o.description || undefined })),
+      options: q.options.map((o) => ({ id: o.label, label: o.label, description: o.description || undefined })),
       multiSelect: q.multiSelect,
       allowCustom: true,
     })),

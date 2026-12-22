@@ -6,7 +6,9 @@ import { fakeSettings } from '@apackdev/sdk/testing';
 
 const target = { kind: 'feature', featureRef: 'owner/code' } as const;
 const registration = (bindSettings: PackFERegistration['bindSettings']): PackFERegistration => ({
-  id: 'owner', features: { code: { designation: 'editor' } }, bindSettings,
+  id: 'owner',
+  features: { code: { designation: 'editor' } },
+  bindSettings,
 });
 
 it('binds the supplied port at registration and revokes retained handles and transport on unload', async () => {
@@ -52,8 +54,14 @@ it('does not bind a refused contribution and releases its provisional transport'
 it('rolls back all contributions and disposes transport when binding refuses acceptance', () => {
   const packs = createNativeFrontendTestRegistry();
   const dispose = vi.fn();
-  expect(() => packs.registerFixture(registration(() => { throw new Error('stale runtime'); }),
-    { port: {} as SettingsPort, dispose })).toThrow('stale runtime');
+  expect(() =>
+    packs.registerFixture(
+      registration(() => {
+        throw new Error('stale runtime');
+      }),
+      { port: {} as SettingsPort, dispose },
+    ),
+  ).toThrow('stale runtime');
   expect(packs.designation('editor')).toBeUndefined();
   expect(dispose).toHaveBeenCalledOnce();
 });
@@ -61,7 +69,10 @@ it('rolls back all contributions and disposes transport when binding refuses acc
 it('releases a refused duplicate without revoking the existing frontend', () => {
   const packs = createNativeFrontendTestRegistry();
   const existingRevoke = vi.fn();
-  packs.registerFixture(registration(() => ({ activate() {}, dispose: existingRevoke })), { port: {} as SettingsPort, dispose: vi.fn() });
+  packs.registerFixture(
+    registration(() => ({ activate() {}, dispose: existingRevoke })),
+    { port: {} as SettingsPort, dispose: vi.fn() },
+  );
   const dispose = vi.fn();
   expect(() => packs.registerFixture(registration(vi.fn()), { port: {} as SettingsPort, dispose })).toThrow('already registered');
   expect(dispose).toHaveBeenCalledOnce();
@@ -95,8 +106,16 @@ it('restores the cached module accessor when a prepared host commit refuses publ
   const reg = registration(generated.bindSettings);
   const dispose = vi.fn();
   packs.registerFixture(reg, { port: fakeSettings({ features: { 'owner/code': { limit: 1 } } }), dispose });
-  const candidate = packs.prepareFixture(reg, { port: fakeSettings({ features: { 'owner/code': { limit: 10 } } }), dispose: vi.fn() }, true);
-  expect(() => candidate.commit(() => { throw new Error('publication refused'); })).toThrow('publication refused');
+  const candidate = packs.prepareFixture(
+    reg,
+    { port: fakeSettings({ features: { 'owner/code': { limit: 10 } } }), dispose: vi.fn() },
+    true,
+  );
+  expect(() =>
+    candidate.commit(() => {
+      throw new Error('publication refused');
+    }),
+  ).toThrow('publication refused');
   const scope = effectScope();
   const handle = scope.run(() => generated.useSettings<{ limit: number }>(target))!;
   expect(handle.value.value).toEqual({ limit: 1 });

@@ -13,7 +13,7 @@ import { _useFileVault } from '../../src/secrets/index.ts';
  */
 describe('choosing the key vault', () => {
   it('keeps the credential store for an app nobody asked to isolate', () => {
-    for (const env of APP_ENVS.filter(e => e !== 'test')) {
+    for (const env of APP_ENVS.filter((e) => e !== 'test')) {
       expect(_useFileVault(env, undefined), `${env} with no request`).toBe(false);
     }
   });
@@ -40,7 +40,7 @@ describe('choosing the key vault', () => {
     expect(_useFileVault('test', 'file')).toBe(true);
   });
 
-  it('takes only the exact value, so a stray variable does not move anyone\'s keys', () => {
+  it("takes only the exact value, so a stray variable does not move anyone's keys", () => {
     for (const requested of ['File', 'file ', 'true', 'os']) {
       expect(_useFileVault('development', requested), requested).toBe(false);
     }

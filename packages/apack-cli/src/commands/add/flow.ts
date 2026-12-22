@@ -4,7 +4,6 @@ import { renderTemplate } from '../../templates.ts';
 import { contentSourceDir, readManifest } from './manifest';
 import { validateName, toLabel, writeIfNotExists, logCreated, hasFlag } from './write';
 
-
 const HELP = `
 Usage: apack pack add flow <name>
 
@@ -25,9 +24,9 @@ export async function addFlow(args: string[], root: string) {
   const helpers = path.join(root, 'src', '__generated__', 'flow-helpers.ts');
   if (!fs.existsSync(helpers) || !/\bkeepAlive\b/.test(fs.readFileSync(helpers, 'utf-8'))) {
     console.error(
-      'Flows are built from step types that dependencies provide, and this pack has none yet.\n' +
-      'Add one to apack.json, e.g. "dependencies": { "default-setup": "*" }, run "apack pack generate-entries",\n' +
-      'then run "apack pack add flow" again.',
+      'Flows are built from step types that dependencies provide, and this pack has none yet.\n'
+        + 'Add one to apack.json, e.g. "dependencies": { "default-setup": "*" }, run "apack pack generate-entries",\n'
+        + 'then run "apack pack add flow" again.',
     );
     process.exit(1);
   }

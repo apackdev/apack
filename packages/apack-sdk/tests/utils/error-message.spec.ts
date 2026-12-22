@@ -14,7 +14,9 @@ describe('errorMessage', () => {
     let caught: unknown;
     try {
       using stack = new DisposableStack();
-      stack.defer(() => { throw new Error('rmSync EPERM'); });
+      stack.defer(() => {
+        throw new Error('rmSync EPERM');
+      });
       throw new Error('manifest invalid');
     } catch (err) {
       caught = err;
@@ -27,8 +29,12 @@ describe('errorMessage', () => {
     let fromStack: unknown;
     try {
       using stack = new DisposableStack();
-      stack.defer(() => { throw new Error('second cleanup'); });
-      stack.defer(() => { throw new Error('first cleanup'); });
+      stack.defer(() => {
+        throw new Error('second cleanup');
+      });
+      stack.defer(() => {
+        throw new Error('first cleanup');
+      });
       throw new Error('primary failure');
     } catch (err) {
       fromStack = err;
@@ -38,8 +44,16 @@ describe('errorMessage', () => {
 
     let fromBindings: unknown;
     try {
-      using _outer = { [Symbol.dispose]() { throw new Error('outer cleanup'); } };
-      using _inner = { [Symbol.dispose]() { throw new Error('inner cleanup'); } };
+      using _outer = {
+        [Symbol.dispose]() {
+          throw new Error('outer cleanup');
+        },
+      };
+      using _inner = {
+        [Symbol.dispose]() {
+          throw new Error('inner cleanup');
+        },
+      };
       throw new Error('body failure');
     } catch (err) {
       fromBindings = err;

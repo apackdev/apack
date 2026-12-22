@@ -42,7 +42,8 @@ describe('facade gate', () => {
         '  ref: (ref: Ref<string>): Ref<string> => ref,',
         '};',
       ].join('\n'),
-      'src/__generated__/pack-types.ts': "import type { searchService } from '../search.ts';\nexport type Services = { search: typeof searchService };\n",
+      'src/__generated__/pack-types.ts':
+        "import type { searchService } from '../search.ts';\nexport type Services = { search: typeof searchService };\n",
     });
     expect(problems).toEqual([]);
   });
@@ -56,17 +57,23 @@ describe('facade gate', () => {
     });
     expect(bundle).toMatch(/declare const \w+: typeof Ref;/);
     expect(problems).toEqual([
-      expect.stringMatching(/^dist\/types\/pack-types\.d\.ts:\d+:\d+ error TS2693: 'Ref' only refers to a type, but is being used as a value here\. \(in types_Ref; reached from: Services\)$/),
+      expect.stringMatching(
+        /^dist\/types\/pack-types\.d\.ts:\d+:\d+ error TS2693: 'Ref' only refers to a type, but is being used as a value here\. \(in types_Ref; reached from: Services\)$/,
+      ),
     ]);
   });
 
   it('fails a facade that imports a package outside the allowlist', async () => {
     const { problems } = await gate('undeclared-package', {
-      'src/browser.ts': "import type { Browser } from 'playwright';\nexport const browserService = { current: (): Browser | null => null };\n",
-      'src/__generated__/pack-types.ts': "import type { browserService } from '../browser.ts';\nexport type Services = { browser: typeof browserService };\n",
+      'src/browser.ts':
+        "import type { Browser } from 'playwright';\nexport const browserService = { current: (): Browser | null => null };\n",
+      'src/__generated__/pack-types.ts':
+        "import type { browserService } from '../browser.ts';\nexport type Services = { browser: typeof browserService };\n",
     });
     expect(problems).toEqual([
-      expect.stringMatching(/^dist\/types\/pack-types\.d\.ts:1:1 imports "playwright", which dependents don't have: facades may import only @apackdev\/\* packages, @apackdev\/sdk's peer dependencies \([^)]*\bvue\b[^)]*\) and Node built-ins \(reached from: Services\)$/),
+      expect.stringMatching(
+        /^dist\/types\/pack-types\.d\.ts:1:1 imports "playwright", which dependents don't have: facades may import only @apackdev\/\* packages, @apackdev\/sdk's peer dependencies \([^)]*\bvue\b[^)]*\) and Node built-ins \(reached from: Services\)$/,
+      ),
     ]);
   });
 
@@ -74,11 +81,15 @@ describe('facade gate', () => {
   // it. The bundler writes the root as `@apackdev/sdk/ears`; a subpath with no SDK entry stays, and is refused here
   it('fails a facade that imports a package the SDK brings rather than the SDK', async () => {
     const { problems } = await gate('ears-subpath', {
-      'src/data.ts': "import type { openDatabase } from '@elmdb/ears/database';\nexport const dataService = { open: (): typeof openDatabase | null => null };\n",
-      'src/__generated__/pack-types.ts': "import type { dataService } from '../data.ts';\nexport type Services = { data: typeof dataService };\n",
+      'src/data.ts':
+        "import type { openDatabase } from '@elmdb/ears/database';\nexport const dataService = { open: (): typeof openDatabase | null => null };\n",
+      'src/__generated__/pack-types.ts':
+        "import type { dataService } from '../data.ts';\nexport type Services = { data: typeof dataService };\n",
     });
     expect(problems).toEqual([
-      expect.stringMatching(/^dist\/types\/pack-types\.d\.ts:1:1 imports "@elmdb\/ears\/database", which dependents don't have: facades may import only @apackdev\/\* packages, @apackdev\/sdk's peer dependencies \([^)]*\) and Node built-ins \(reached from: Services\)$/),
+      expect.stringMatching(
+        /^dist\/types\/pack-types\.d\.ts:1:1 imports "@elmdb\/ears\/database", which dependents don't have: facades may import only @apackdev\/\* packages, @apackdev\/sdk's peer dependencies \([^)]*\) and Node built-ins \(reached from: Services\)$/,
+      ),
     ]);
   });
 
@@ -91,12 +102,15 @@ describe('facade gate', () => {
         "import type { InstalledPackSummary } from '@apackdev/host/packs';",
         'export const internalsService = { unbind: (): typeof unbindHost | null => null, pack: (): InstalledPackSummary | null => null };',
       ].join('\n'),
-      'src/__generated__/pack-types.ts': "import type { internalsService } from '../internals.ts';\nexport type Services = { internals: typeof internalsService };\n",
+      'src/__generated__/pack-types.ts':
+        "import type { internalsService } from '../internals.ts';\nexport type Services = { internals: typeof internalsService };\n",
     });
     expect(problems).toEqual([
       // A facade's imports are in specifier order (`forDependents`)
       expect.stringMatching(/imports "@apackdev\/host\/packs", a private package dependents can't install \(reached from: Services\)$/),
-      expect.stringMatching(/imports "@apackdev\/sdk\/runtime\/internals", which @apackdev\/sdk doesn't export to installed dependents: in a checkout it resolves only under the @apackdev\/source condition, and the published manifest drops the entry \(reached from: Services\)$/),
+      expect.stringMatching(
+        /imports "@apackdev\/sdk\/runtime\/internals", which @apackdev\/sdk doesn't export to installed dependents: in a checkout it resolves only under the @apackdev\/source condition, and the published manifest drops the entry \(reached from: Services\)$/,
+      ),
       expect.stringContaining("error TS2307: Cannot find module '@apackdev/sdk/runtime/internals'"),
     ]);
   });
@@ -104,7 +118,8 @@ describe('facade gate', () => {
   it('fails a facade whose import does not resolve', async () => {
     const { problems } = await gate('unresolved', {
       'src/thing.ts': "import type { Thing } from 'not-an-installed-package';\nexport const thingService = { get: (): Thing => null! };\n",
-      'src/__generated__/pack-types.ts': "import type { thingService } from '../thing.ts';\nexport type Services = { thing: typeof thingService };\n",
+      'src/__generated__/pack-types.ts':
+        "import type { thingService } from '../thing.ts';\nexport type Services = { thing: typeof thingService };\n",
     });
     expect(problems).toEqual([
       expect.stringContaining('imports "not-an-installed-package", which dependents don\'t have'),

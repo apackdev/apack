@@ -1,8 +1,6 @@
 <template>
   <div>
-    <label :for="inputId" class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500">
-      Entity Type
-    </label>
+    <label :for="inputId" class="block mb-3 text-xs font-semibold tracking-wider uppercase text-neutral-500"> Entity Type </label>
     <input
       :id="inputId"
       :value="modelValue || ''"
@@ -18,12 +16,12 @@
 </template>
 
 <script setup lang="ts">
-import { useId } from 'vue'
-import { EARS } from '#generated/ears.ts'
+import { useId } from 'vue';
+import { EARS } from '#generated/ears.ts';
 
-defineProps<{ modelValue?: string }>()
-defineEmits<{ 'update:modelValue': [entityType: string | undefined] }>()
+defineProps<{ modelValue?: string }>();
+defineEmits<{ 'update:modelValue': [entityType: string | undefined] }>();
 
-const inputId = useId()
-const entityTypes = Object.values(EARS.Entity)
+const inputId = useId();
+const entityTypes = Object.values(EARS.Entity);
 </script>

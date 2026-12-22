@@ -17,8 +17,16 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {
-  type IncrementalUnit, type ProfileOutput, type SystemTmpEntry, classifySystemTmpName, limitsFor,
-  planIdleProfileClearing, planIncrementalEviction, planSystemTmpRemoval, planTmpRemoval, psHasCargoMutants,
+  type IncrementalUnit,
+  type ProfileOutput,
+  type SystemTmpEntry,
+  classifySystemTmpName,
+  limitsFor,
+  planIdleProfileClearing,
+  planIncrementalEviction,
+  planSystemTmpRemoval,
+  planTmpRemoval,
+  psHasCargoMutants,
 } from './lib/janitor-policy.ts';
 import { REPOSITORIES } from './lib/external-packages.mjs';
 import { primaryWorktree } from './lib/worktrees.mjs';
@@ -36,7 +44,10 @@ const dry = process.argv.includes('--dry');
 const GB = 1024 ** 3;
 const gb = (bytes: number) => `${(bytes / GB).toFixed(1)} GB`;
 const lines: string[] = [];
-const say = (line: string) => { lines.push(line); process.stdout.write(`${line}\n`); };
+const say = (line: string) => {
+  lines.push(line);
+  process.stdout.write(`${line}\n`);
+};
 
 function freeBytes(): number {
   const stats = fs.statfsSync(os.homedir());
@@ -48,9 +59,13 @@ const run = (command: string, args: string[], cwd?: string) => spawnSync(command
 /** A checkout and every worktree of it, each of which builds into a target directory of its own */
 function worktreesOf(main: string): string[] {
   const listed = run('git', ['-C', main, 'worktree', 'list', '--porcelain']);
-  const worktrees = listed.status === 0
-    ? listed.stdout.split('\n').filter((line) => line.startsWith('worktree ')).map((line) => line.slice('worktree '.length))
-    : [main];
+  const worktrees =
+    listed.status === 0
+      ? listed.stdout
+          .split('\n')
+          .filter((line) => line.startsWith('worktree '))
+          .map((line) => line.slice('worktree '.length))
+      : [main];
   return [...new Set(worktrees)].filter((dir) => fs.existsSync(dir));
 }
 
@@ -97,7 +112,10 @@ function underLocks(locks: string[], command: string[]): { outcome: 'done' | 'he
   const result = run(args[0]!, args.slice(1));
   const output = `${result.stdout}${result.stderr}`.trim();
   if (result.status === LOCK_HELD) return { outcome: 'held', output };
-  if (result.status !== 0) { say(`  failed: ${command.join(' ')}: ${output}`); return { outcome: 'failed', output }; }
+  if (result.status !== 0) {
+    say(`  failed: ${command.join(' ')}: ${output}`);
+    return { outcome: 'failed', output };
+  }
   return { outcome: 'done', output };
 }
 
@@ -106,31 +124,56 @@ function sweepRust(checkouts: string[], budget: number, sweepDays: number): void
   const units = targets.flatMap((target) => profileDirs(target).flatMap(incrementalUnits));
   const held = units.reduce((sum, unit) => sum + unit.bytes, 0);
   const evict = planIncrementalEviction(units, budget, Date.now());
-  say(`rust incremental: ${units.length} units, ${gb(held)} across ${targets.length} targets; budget ${gb(budget)}; evicting ${evict.length}`);
+  say(
+    `rust incremental: ${units.length} units, ${gb(held)} across ${targets.length} targets; budget ${gb(budget)}; evicting ${evict.length}`,
+  );
   for (const profileDir of new Set(evict.map((unit) => unit.profileDir))) {
     const mine = evict.filter((unit) => unit.profileDir === profileDir);
     const bytes = mine.reduce((sum, unit) => sum + unit.bytes, 0);
-    if (dry) { say(`  would evict ${mine.length} units (${gb(bytes)}) from ${profileDir}`); continue; }
+    if (dry) {
+      say(`  would evict ${mine.length} units (${gb(bytes)}) from ${profileDir}`);
+      continue;
+    }
     const { outcome } = underLocks([path.join(profileDir, '.cargo-lock')], ['rm', '-rf', ...mine.map((unit) => unit.path)]);
-    say(outcome === 'held' ? `  skipped ${profileDir}: cargo is building there` : `  evicted ${mine.length} units (${gb(bytes)}) from ${profileDir}`);
+    say(
+      outcome === 'held'
+        ? `  skipped ${profileDir}: cargo is building there`
+        : `  evicted ${mine.length} units (${gb(bytes)}) from ${profileDir}`,
+    );
   }
   for (const target of targets) {
     const checkout = path.dirname(target);
     const locks = profileDirs(target).map((dir) => path.join(dir, '.cargo-lock'));
     const { outcome, output } = underLocks(locks, ['cargo', 'sweep', ...(dry ? ['--dry-run'] : []), '--time', String(sweepDays), checkout]);
     if (outcome === 'held') say(`  skipped sweeping ${target}: cargo is building there`);
-    else if (outcome === 'done') say(`  sweep ${sweepDays}d: ${output.split('\n').at(-1)?.replace(/^\[INFO\] /, '')}`);
+    else if (outcome === 'done')
+      say(
+        `  sweep ${sweepDays}d: ${output
+          .split('\n')
+          .at(-1)
+          ?.replace(/^\[INFO\] /, '')}`,
+      );
   }
 }
 
 /** Newest mtime of `dir` and its direct children (without following symlinks) */
 function newestChildMs(dir: string): number {
   let newest = 0;
-  try { newest = fs.lstatSync(dir).mtimeMs; } catch { return 0; }
+  try {
+    newest = fs.lstatSync(dir).mtimeMs;
+  } catch {
+    return 0;
+  }
   let names: string[];
-  try { names = fs.readdirSync(dir); } catch { return newest; }
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return newest;
+  }
   for (const name of names) {
-    try { newest = Math.max(newest, fs.lstatSync(path.join(dir, name)).mtimeMs); } catch {}
+    try {
+      newest = Math.max(newest, fs.lstatSync(path.join(dir, name)).mtimeMs);
+    } catch {}
   }
   return newest;
 }
@@ -139,7 +182,11 @@ function newestChildMs(dir: string): number {
 function profileBuiltMs(profileDir: string): number {
   const added = [
     ...['deps', 'build'].flatMap((name) => {
-      try { return [fs.lstatSync(path.join(profileDir, name)).mtimeMs]; } catch { return []; }
+      try {
+        return [fs.lstatSync(path.join(profileDir, name)).mtimeMs];
+      } catch {
+        return [];
+      }
     }),
     ...['.fingerprint', 'incremental'].map((name) => newestChildMs(path.join(profileDir, name))).filter((ms) => ms > 0),
   ];
@@ -163,66 +210,113 @@ function clearIdleProfiles(checkouts: string[], idleMs: number | undefined): voi
   const profiles = targets.flatMap(profileDirs).map(profileOutput);
   const idle = planIdleProfileClearing(profiles, idleMs, Date.now());
   const total = profiles.reduce((sum, profile) => sum + profile.bytes, 0);
-  say(`rust build output: ${profiles.length} profiles, ${gb(total)} across ${targets.length} targets; clearing the ${idle.length} not compiled into for ${Math.round(idleMs / 3_600_000)}h`);
+  say(
+    `rust build output: ${profiles.length} profiles, ${gb(total)} across ${targets.length} targets; clearing the ${idle.length} not compiled into for ${Math.round(idleMs / 3_600_000)}h`,
+  );
   for (const profile of idle) {
-    if (dry) { say(`  would clear ${gb(profile.bytes)} from ${profile.profileDir}`); continue; }
-    const { outcome } = underLocks([path.join(profile.profileDir, '.cargo-lock')],
-      ['find', profile.profileDir, '-mindepth', '1', '-maxdepth', '1', '!', '-name', '.cargo-lock', '-exec', 'rm', '-rf', '{}', '+']);
-    say(outcome === 'held' ? `  skipped ${profile.profileDir}: cargo is building there`
-      : outcome === 'done' ? `  cleared ${gb(profile.bytes)} from ${profile.profileDir}` : `  could not clear ${profile.profileDir}`);
+    if (dry) {
+      say(`  would clear ${gb(profile.bytes)} from ${profile.profileDir}`);
+      continue;
+    }
+    const { outcome } = underLocks(
+      [path.join(profile.profileDir, '.cargo-lock')],
+      ['find', profile.profileDir, '-mindepth', '1', '-maxdepth', '1', '!', '-name', '.cargo-lock', '-exec', 'rm', '-rf', '{}', '+'],
+    );
+    say(
+      outcome === 'held'
+        ? `  skipped ${profile.profileDir}: cargo is building there`
+        : outcome === 'done'
+          ? `  cleared ${gb(profile.bytes)} from ${profile.profileDir}`
+          : `  could not clear ${profile.profileDir}`,
+    );
   }
 }
 
 function pidIsLive(pid: number): boolean {
-  try { process.kill(pid, 0); return true; }
-  catch (error) { return (error as NodeJS.ErrnoException).code === 'EPERM'; }
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
 }
 
 function authoringOwnerLive(dir: string): boolean {
   let pid = Number.NaN;
-  try { pid = Number(fs.readFileSync(path.join(dir, 'owner'), 'utf8').trim()); } catch { return false; }
+  try {
+    pid = Number(fs.readFileSync(path.join(dir, 'owner'), 'utf8').trim());
+  } catch {
+    return false;
+  }
   return Number.isSafeInteger(pid) && pid > 0 && pidIsLive(pid);
 }
 
 function authoringCheckoutExists(dir: string): boolean | undefined {
   let checkout: string;
-  try { checkout = fs.readFileSync(path.join(dir, 'checkout'), 'utf8').trim(); } catch { return undefined; }
+  try {
+    checkout = fs.readFileSync(path.join(dir, 'checkout'), 'utf8').trim();
+  } catch {
+    return undefined;
+  }
   return checkout.length > 0 ? fs.existsSync(checkout) : undefined;
 }
 
 /** Makes every directory under `dir` owner-writable so read-only compiler stores inside a work dir can be removed */
 function makeWritable(dir: string): void {
   let stat: fs.Stats;
-  try { stat = fs.lstatSync(dir); } catch { return; }
+  try {
+    stat = fs.lstatSync(dir);
+  } catch {
+    return;
+  }
   if (stat.isSymbolicLink() || !stat.isDirectory()) return;
-  try { fs.chmodSync(dir, 0o700); } catch { return; }
+  try {
+    fs.chmodSync(dir, 0o700);
+  } catch {
+    return;
+  }
   for (const entry of fs.readdirSync(dir)) makeWritable(path.join(dir, entry));
 }
 
 function systemTmpEntries(tmpRoot: string): SystemTmpEntry[] {
   let names: string[];
-  try { names = fs.readdirSync(tmpRoot); } catch { return []; }
+  try {
+    names = fs.readdirSync(tmpRoot);
+  } catch {
+    return [];
+  }
   const entries: SystemTmpEntry[] = [];
   for (const name of names) {
     const kind = classifySystemTmpName(name);
     if (!kind) continue;
     const at = path.join(tmpRoot, name);
     let stat: fs.Stats;
-    try { stat = fs.lstatSync(at); } catch { continue; }
+    try {
+      stat = fs.lstatSync(at);
+    } catch {
+      continue;
+    }
     if (!stat.isDirectory() || stat.isSymbolicLink()) continue;
     let activityMs = stat.mtimeMs;
     if (kind === 'cargo-mutants') {
       const target = path.join(at, 'target');
       if (fs.existsSync(target)) {
         for (const profile of profileDirs(target)) {
-          try { activityMs = Math.max(activityMs, profileBuiltMs(profile)); } catch {}
+          try {
+            activityMs = Math.max(activityMs, profileBuiltMs(profile));
+          } catch {}
         }
       }
       entries.push({ name, path: at, kind, activityMs });
     } else if (kind === 'apack-authoring') {
-      try { activityMs = Math.max(activityMs, fs.statSync(path.join(at, 'owner')).mtimeMs); } catch {}
+      try {
+        activityMs = Math.max(activityMs, fs.statSync(path.join(at, 'owner')).mtimeMs);
+      } catch {}
       entries.push({
-        name, path: at, kind, activityMs,
+        name,
+        path: at,
+        kind,
+        activityMs,
         ownerLive: authoringOwnerLive(at),
         checkoutExists: authoringCheckoutExists(at),
       });
@@ -246,7 +340,11 @@ function systemTmpRoots(): string[] {
   const seen = new Set<string>();
   for (const candidate of [os.tmpdir(), '/tmp']) {
     let real: string;
-    try { real = fs.realpathSync(candidate); } catch { continue; }
+    try {
+      real = fs.realpathSync(candidate);
+    } catch {
+      continue;
+    }
     if (seen.has(real)) continue;
     seen.add(real);
     roots.push(real);
@@ -262,14 +360,22 @@ function sweepSystemTmp(idleMs: number | undefined): void {
     if (stale.length === 0) continue;
     say(`system tmp: ${dry ? 'would remove' : 'removing'} ${stale.length} of ${entries.length} owned directories in ${tmpRoot}`);
     for (const entry of stale) {
-      if (dry) { say(`  would remove ${entry.path}`); continue; }
+      if (dry) {
+        say(`  would remove ${entry.path}`);
+        continue;
+      }
       if (entry.kind === 'cargo-mutants') {
         const target = path.join(entry.path, 'target');
         const locks = fs.existsSync(target) ? profileDirs(target).map((dir) => path.join(dir, '.cargo-lock')) : [];
         if (locks.length > 0) {
           const { outcome } = underLocks(locks, ['rm', '-rf', entry.path]);
-          say(outcome === 'held' ? `  skipped ${entry.path}: cargo is building there`
-            : outcome === 'done' ? `  removed ${entry.path}` : `  could not remove ${entry.path}`);
+          say(
+            outcome === 'held'
+              ? `  skipped ${entry.path}: cargo is building there`
+              : outcome === 'done'
+                ? `  removed ${entry.path}`
+                : `  could not remove ${entry.path}`,
+          );
           continue;
         }
       }
@@ -303,7 +409,11 @@ function sweepTestTmp(checkouts: string[]): void {
     if (dry) continue;
     for (const entry of stale) {
       const at = path.join(tmp, entry.name);
-      try { fs.rmSync(at, { recursive: true, force: true }); } catch (error) { say(`  could not remove ${at}: ${(error as Error).message}`); }
+      try {
+        fs.rmSync(at, { recursive: true, force: true });
+      } catch (error) {
+        say(`  could not remove ${at}: ${(error as Error).message}`);
+      }
     }
   }
 }
@@ -316,7 +426,14 @@ function writeLog(): void {
 
 function install(): void {
   // launchd starts it with almost no PATH: node's own directory, cargo's and the system's
-  const pathEnv = [path.dirname(process.execPath), path.join(os.homedir(), '.cargo', 'bin'), '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin', '/bin'].join(':');
+  const pathEnv = [
+    path.dirname(process.execPath),
+    path.join(os.homedir(), '.cargo', 'bin'),
+    '/usr/local/bin',
+    '/opt/homebrew/bin',
+    '/usr/bin',
+    '/bin',
+  ].join(':');
   const plist = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -341,7 +458,10 @@ function install(): void {
   fs.mkdirSync(path.dirname(PLIST), { recursive: true });
   fs.writeFileSync(PLIST, plist);
   const loaded = run('launchctl', ['bootstrap', `gui/${process.getuid!()}`, PLIST]);
-  if (loaded.status !== 0) { process.stderr.write(`launchctl bootstrap failed: ${loaded.stderr}`); process.exit(1); }
+  if (loaded.status !== 0) {
+    process.stderr.write(`launchctl bootstrap failed: ${loaded.stderr}`);
+    process.exit(1);
+  }
   process.stdout.write(`Installed ${PLIST}: hourly, logging to ${LOG}\n`);
 }
 
@@ -352,8 +472,10 @@ function uninstall(): void {
 }
 
 if (process.argv.includes('--install')) install();
-else if (process.argv.includes('--uninstall')) { uninstall(); process.stdout.write(`Removed ${LABEL}\n`); }
-else {
+else if (process.argv.includes('--uninstall')) {
+  uninstall();
+  process.stdout.write(`Removed ${LABEL}\n`);
+} else {
   const before = freeBytes();
   const limits = limitsFor(before);
   say(`--- ${new Date().toISOString()}${dry ? ' (dry)' : ''}: ${gb(before)} free`);

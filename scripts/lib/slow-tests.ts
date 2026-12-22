@@ -20,4 +20,3 @@ export function slowestTests(output: string, limit = 5): { name: string; ms: num
   }
   return found.sort((a, b) => b.ms - a.ms).slice(0, limit);
 }
-

@@ -18,10 +18,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: { prompt?: string; client?: string },
-  services: Services,
-) {
+export async function action(params: { prompt?: string; client?: string }, services: Services) {
   const { prompt: userPrompt, client } = params;
   // The window that asked: a flow run has no return address, so the ask carried its connection. With none, no
   // window asked, and there is nobody to tell what this would make
@@ -50,12 +47,16 @@ export async function action(
       return { success: false, error: 'Prompt not found' };
     }
 
-    const result = await services.cli.claudeCode.exec(
-      ['-p', userPrompt.trim(), '--system-prompt', systemPrompt],
-      { timeoutMs: 60_000, cwd: '/tmp' },
-    );
+    const result = await services.cli.claudeCode.exec(['-p', userPrompt.trim(), '--system-prompt', systemPrompt], {
+      timeoutMs: 60_000,
+      cwd: '/tmp',
+    });
 
-    const query = result.stdout.trim().replace(/^```(?:typescript|ts|javascript|js)?\n?/, '').replace(/\n?```$/, '').trim();
+    const query = result.stdout
+      .trim()
+      .replace(/^```(?:typescript|ts|javascript|js)?\n?/, '')
+      .replace(/\n?```$/, '')
+      .trim();
 
     if (!query) {
       services.emitter.sendToWindow(client, 'default-setup/database', {

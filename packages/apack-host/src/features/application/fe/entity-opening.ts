@@ -44,16 +44,15 @@ function bindingIdentityOf(binding: SurfaceFrontendBinding | undefined): Surface
   };
 }
 
-function matchesBindingIdentity(
-  current: SurfaceFrontendBinding | undefined,
-  captured: SurfaceBindingIdentity,
-): boolean {
-  return current !== undefined
+function matchesBindingIdentity(current: SurfaceFrontendBinding | undefined, captured: SurfaceBindingIdentity): boolean {
+  return (
+    current !== undefined
     && bindingTokens.get(current) === captured.token
     && current.packId === captured.packId
     && current.declarationRevision === captured.declarationRevision
     && current.registrationId === captured.registrationId
-    && current.buildRevision === captured.buildRevision;
+    && current.buildRevision === captured.buildRevision
+  );
 }
 
 export interface EntityOpenRequest {
@@ -104,10 +103,14 @@ export interface EntityOpeningOptions {
 
 function destinationDetail(selection: EntityDestinationSelection): string {
   switch (selection.status) {
-    case 'disabled': return `The destination is disabled: ${selection.destinations.map((entry) => entry.featureRef).join(', ')}.`;
-    case 'ambiguous': return `Multiple destinations claim this entity: ${selection.destinations.map((entry) => entry.featureRef).join(', ')}.`;
-    case 'unclaimed': return 'No enabled feature declares that it opens this entity type.';
-    default: return 'Entity destinations are unavailable.';
+    case 'disabled':
+      return `The destination is disabled: ${selection.destinations.map((entry) => entry.featureRef).join(', ')}.`;
+    case 'ambiguous':
+      return `Multiple destinations claim this entity: ${selection.destinations.map((entry) => entry.featureRef).join(', ')}.`;
+    case 'unclaimed':
+      return 'No enabled feature declares that it opens this entity type.';
+    default:
+      return 'Entity destinations are unavailable.';
   }
 }
 
@@ -117,8 +120,12 @@ export function destinationProblem(
 ): string | undefined {
   const selection = selectEntityDestination(options.catalog, entityTypeOf(request.id));
   if (selection.status !== 'declared') return destinationDetail(selection);
-  if (request.target && (!isEqual(selection.destination, request.target.declaration)
-    || (request.target.binding && !matchesBindingIdentity(options.bindings().get(selection.destination.featureRef), request.target.binding)))) {
+  if (
+    request.target
+    && (!isEqual(selection.destination, request.target.declaration)
+      || (request.target.binding
+        && !matchesBindingIdentity(options.bindings().get(selection.destination.featureRef), request.target.binding)))
+  ) {
     return 'The destination changed while this entity was opening. Open it again.';
   }
 }
@@ -126,11 +133,7 @@ export function destinationProblem(
 /** One owner from intent to delivery; the shell readiness queue carries only its token. */
 export function createEntityOpeningState(options: EntityOpeningOptions) {
   const { client, catalog, bindings } = options;
-  const refuse = (
-    report: (event: EntityOpeningReport) => void,
-    request: EntityOpenRequest | null,
-    detail: string,
-  ) => {
+  const refuse = (report: (event: EntityOpeningReport) => void, request: EntityOpenRequest | null, detail: string) => {
     if (request) report({ type: 'NOTIFY_ERROR', title: `Couldn't open ${request.id}`, detail });
   };
 
@@ -293,7 +296,8 @@ export function createEntityOpeningState(options: EntityOpeningOptions) {
             const request = data.request;
             if (!request || request.token !== event.token) return;
             const surface = request.target!.declaration.featureRef;
-            const problem = destinationProblem(options, request)
+            const problem =
+              destinationProblem(options, request)
               ?? (!getEligibleSurface(catalog, bindings(), surface) ? `The surface "${surface}" is no longer ready.` : undefined)
               ?? (!options.hasSurface(surface) ? `The destination actor "${surface}" is no longer available.` : undefined);
             if (problem) refuse(report, request, problem);

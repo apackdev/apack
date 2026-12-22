@@ -71,10 +71,7 @@ export function parseUnifiedDiff(blob: string): ParsedDiff {
   return { files, summary };
 }
 
-function detectChangeType(
-  patch: string,
-  header: { pathA: string; pathB: string },
-): ChangeType {
+function detectChangeType(patch: string, header: { pathA: string; pathB: string }): ChangeType {
   if (patch.includes('new file mode')) return 'added';
   if (patch.includes('deleted file mode')) return 'deleted';
   if (patch.includes('rename from') || header.pathA !== header.pathB) return 'renamed';

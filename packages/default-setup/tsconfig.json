@@ -30,7 +30,5 @@
   },
   // .vue files are checked by vue-tsc (npm run typecheck). src/defs/ (the Monaco DSL surfaces) is
   // checked here too; apack pack build bundles their declarations for the Monaco editors.
-  "include": [
-    "src/**/*.ts", "src/**/*.vue", "tests/**/*.ts"
-  ]
+  "include": ["src/**/*.ts", "src/**/*.vue", "tests/**/*.ts"]
 }

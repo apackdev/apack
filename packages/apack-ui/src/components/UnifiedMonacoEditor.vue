@@ -1,7 +1,7 @@
 <script lang="ts">
 // The filter lives in its own module so the app can install it before its own error listener, which it
 // must: see monaco-error-filters.ts. Calling it here too covers a host that never did.
-import { installMonacoErrorFilters } from './monaco-error-filters.ts'
+import { installMonacoErrorFilters } from './monaco-error-filters.ts';
 </script>
 
 <template>
@@ -24,7 +24,7 @@ import { installMonacoErrorFilters } from './monaco-error-filters.ts'
       @mount="handleDiffMount"
       class="h-full"
     />
-    
+
     <!-- Standard Editor Mode -->
     <VueMonacoEditor
       v-else
@@ -40,13 +40,13 @@ import { installMonacoErrorFilters } from './monaco-error-filters.ts'
 </template>
 
 <script setup lang="ts">
-import { useDslDeclarations } from '@apackdev/sdk/fe'
-import { computed, ref, watch, shallowRef, onBeforeUnmount, onUnmounted } from 'vue'
-import { VueMonacoEditor, VueMonacoDiffEditor } from '@guolao/vue-monaco-editor'
-import type { editor, IDisposable } from 'monaco-editor'
-import { createCodeTabExit } from './internal/code-tab-exit.ts'
-import { windowMonaco } from './internal/window-monaco.ts'
-import { TAB_EXIT_HINT } from './tiptap/composables/internal/tab-exit.ts'
+import { useDslDeclarations } from '@apackdev/sdk/fe';
+import { computed, ref, watch, shallowRef, onBeforeUnmount, onUnmounted } from 'vue';
+import { VueMonacoEditor, VueMonacoDiffEditor } from '@guolao/vue-monaco-editor';
+import type { editor, IDisposable } from 'monaco-editor';
+import { createCodeTabExit } from './internal/code-tab-exit.ts';
+import { windowMonaco } from './internal/window-monaco.ts';
+import { TAB_EXIT_HINT } from './tiptap/composables/internal/tab-exit.ts';
 import {
   editorPresets,
   getLanguageFromPath,
@@ -58,47 +58,47 @@ import {
   updateDslParamsType,
   clearDslParamsType,
   type InitializeMonacoOptions,
-  type EditorAction
-} from './monaco-config.ts'
+  type EditorAction,
+} from './monaco-config.ts';
 
 // Props interface
 export interface UnifiedMonacoEditorProps {
   // Core props
-  modelValue: string
-  language?: string
-  theme?: string
-  
+  modelValue: string;
+  language?: string;
+  theme?: string;
+
   // Mode control
-  mode?: 'simple' | 'multi-file' | 'diff'
-  
+  mode?: 'simple' | 'multi-file' | 'diff';
+
   // File-specific props
-  filePath?: string
-  
+  filePath?: string;
+
   // DSL control
-  dslType?: 'database' | 'action' | 'prompt'
-  functionBody?: boolean
-  
+  dslType?: 'database' | 'action' | 'prompt';
+  functionBody?: boolean;
+
   // Editor options
-  preset?: 'default' | 'readonly' | 'minimal' | 'dsl' | 'codeEditor' | 'auto'
-  readOnly?: boolean
-  placeholder?: string
-  options?: editor.IStandaloneEditorConstructionOptions
-  
+  preset?: 'default' | 'readonly' | 'minimal' | 'dsl' | 'codeEditor' | 'auto';
+  readOnly?: boolean;
+  placeholder?: string;
+  options?: editor.IStandaloneEditorConstructionOptions;
+
   // Diff mode props
-  diffOriginal?: string
-  diffModified?: string
+  diffOriginal?: string;
+  diffModified?: string;
   /** For the diff and for both editors it is drawn in */
-  diffOptions?: editor.IDiffEditorOptions
-  
+  diffOptions?: editor.IDiffEditorOptions;
+
   // Dynamic DSL params for autocomplete
-  dslParams?: Record<string, { type: string }>
+  dslParams?: Record<string, { type: string }>;
 
   // Features
-  actions?: EditorAction[]
-  executeKeybinding?: { key: string; modifiers: string[] }
-  
+  actions?: EditorAction[];
+  executeKeybinding?: { key: string; modifiers: string[] };
+
   // Multi-file mode
-  preserveViewState?: boolean
+  preserveViewState?: boolean;
 }
 
 const props = withDefaults(defineProps<UnifiedMonacoEditorProps>(), {
@@ -107,311 +107,344 @@ const props = withDefaults(defineProps<UnifiedMonacoEditorProps>(), {
   preset: 'auto',
   readOnly: false,
   functionBody: false,
-  preserveViewState: true
-})
+  preserveViewState: true,
+});
 
 const emit = defineEmits<{
-  'update:modelValue': [value: string]
-  'change': [value: string]
-  'execute': []
-  'mount': [editor: editor.IStandaloneCodeEditor]
-  'cursorChange': [position: { line: number; col: number }]
-  'fileReady': []
-}>()
+  'update:modelValue': [value: string];
+  'change': [value: string];
+  'execute': [];
+  'mount': [editor: editor.IStandaloneCodeEditor];
+  'cursorChange': [position: { line: number; col: number }];
+  'fileReady': [];
+}>();
 
-installMonacoErrorFilters()
+installMonacoErrorFilters();
 
-const tabExit = createCodeTabExit()
+const tabExit = createCodeTabExit();
 
 // State
-const editorInstance = shallowRef<editor.IStandaloneCodeEditor>()
-const diffEditorInstance = shallowRef<editor.IStandaloneDiffEditor>()
-const currentValue = ref(props.modelValue)
-const models = new Map<string, editor.ITextModel>()
-const viewStates = new Map<string, editor.ICodeEditorViewState | null>()
-let pendingScrollLine: number | null = null
-let diffUpdateDisposable: { dispose: () => void } | null = null
+const editorInstance = shallowRef<editor.IStandaloneCodeEditor>();
+const diffEditorInstance = shallowRef<editor.IStandaloneDiffEditor>();
+const currentValue = ref(props.modelValue);
+const models = new Map<string, editor.ITextModel>();
+const viewStates = new Map<string, editor.ICodeEditorViewState | null>();
+let pendingScrollLine: number | null = null;
+let diffUpdateDisposable: { dispose: () => void } | null = null;
 // Per-editor-instance disposables. Captures every IDisposable returned by
 // monaco listener-attach calls (cursor/content/action/etc). Cleared on mode
 // change (which destroys the underlying editor) and on component unmount.
 // Without this, listeners pile up on Monaco's global emitters and trip the
 // internal listener-leak tracker after ~250 accumulated subscribers.
-let editorDisposables: IDisposable[] = []
+let editorDisposables: IDisposable[] = [];
 
 const disposeEditorDisposables = () => {
   for (const d of editorDisposables) {
-    try { d.dispose() } catch { /* ignore */ }
+    try {
+      d.dispose();
+    } catch {
+      /* ignore */
+    }
   }
-  editorDisposables = []
-}
+  editorDisposables = [];
+};
 
-let releaseDslLibraries = () => {}
-const dslDeclarations = useDslDeclarations()
+let releaseDslLibraries = () => {};
+const dslDeclarations = useDslDeclarations();
 const configureFile = (filePath = props.filePath || '') => {
-  releaseDslLibraries(); releaseDslLibraries = () => {}
-  const monaco = windowMonaco()
-  if (!monaco || !editorInstance.value) return
-  const dslType = props.dslType ?? getDslTypeFromPath(filePath) ?? undefined
-  const isDsl = props.functionBody || dslType !== undefined
-  releaseDslLibraries = setupMonacoForFile(monaco, { filePath, dslType,
-    language: props.language || (props.dslType ? 'typescript' : getLanguageFromPath(filePath)), isDsl,
-    enableTypeChecking: isDsl, enableSuggestions: isDsl })
-}
+  releaseDslLibraries();
+  releaseDslLibraries = () => {};
+  const monaco = windowMonaco();
+  if (!monaco || !editorInstance.value) return;
+  const dslType = props.dslType ?? getDslTypeFromPath(filePath) ?? undefined;
+  const isDsl = props.functionBody || dslType !== undefined;
+  releaseDslLibraries = setupMonacoForFile(monaco, {
+    filePath,
+    dslType,
+    language: props.language || (props.dslType ? 'typescript' : getLanguageFromPath(filePath)),
+    isDsl,
+    enableTypeChecking: isDsl,
+    enableSuggestions: isDsl,
+  });
+};
 
 // Computed properties
 const resolvedLanguage = computed(() => {
-  if (props.language) return props.language
-  if (props.dslType) return 'typescript'
-  if (props.filePath) { void dslDeclarations.value; return getLanguageFromPath(props.filePath) }
-  return 'typescript'
-})
+  if (props.language) return props.language;
+  if (props.dslType) return 'typescript';
+  if (props.filePath) {
+    void dslDeclarations.value;
+    return getLanguageFromPath(props.filePath);
+  }
+  return 'typescript';
+});
 
 const resolvedDslType = computed(() => {
-  if (props.dslType) return props.dslType
-  if (props.filePath) { void dslDeclarations.value; return getDslTypeFromPath(props.filePath) }
-  return null
-})
+  if (props.dslType) return props.dslType;
+  if (props.filePath) {
+    void dslDeclarations.value;
+    return getDslTypeFromPath(props.filePath);
+  }
+  return null;
+});
 
 const isDslMode = computed(() => {
-  return props.functionBody || resolvedDslType.value !== null
-})
+  return props.functionBody || resolvedDslType.value !== null;
+});
 
 const resolvedPreset = computed(() => {
   if (props.preset === 'auto') {
-    if (props.readOnly) return 'readonly'
-    if (isDslMode.value) return 'dsl'
-    if (props.filePath) return getEditorPresetForFile(props.filePath, props.readOnly)
-    return 'default'
+    if (props.readOnly) return 'readonly';
+    if (isDslMode.value) return 'dsl';
+    if (props.filePath) return getEditorPresetForFile(props.filePath, props.readOnly);
+    return 'default';
   }
-  return props.preset
-})
+  return props.preset;
+});
 
 const resolvedOptions = computed<editor.IStandaloneEditorConstructionOptions>(() => {
-  const presetOptions = editorPresets[resolvedPreset.value]
-  
+  const presetOptions = editorPresets[resolvedPreset.value];
+
   return {
     // Tab passes through a read-only editor by itself
     ...(!props.readOnly && { ariaLabel: `Editor content. ${TAB_EXIT_HINT}` }),
     ...presetOptions,
     ...props.options,
     readOnly: props.readOnly,
-    theme: props.theme
-  }
-})
+    theme: props.theme,
+  };
+});
 
 // Methods for multi-file mode
 const switchToFile = (filePath: string, content: string) => {
-  if (!editorInstance.value || props.mode !== 'multi-file') return
-  
-  const monaco = windowMonaco()
-  if (!monaco) return
-  
-  configureFile(filePath)
+  if (!editorInstance.value || props.mode !== 'multi-file') return;
+
+  const monaco = windowMonaco();
+  if (!monaco) return;
+
+  configureFile(filePath);
 
   // Save current view state
-  const currentModel = editorInstance.value.getModel()
+  const currentModel = editorInstance.value.getModel();
   if (currentModel && !currentModel.isDisposed() && props.preserveViewState) {
-    const uri = currentModel.uri.toString()
-    viewStates.set(uri, editorInstance.value.saveViewState())
+    const uri = currentModel.uri.toString();
+    viewStates.set(uri, editorInstance.value.saveViewState());
   }
-  
+
   // Get or create model for the file
-  let model = models.get(filePath)
+  let model = models.get(filePath);
   // Model may have been disposed by the library on component unmount
   if (model && model.isDisposed()) {
-    models.delete(filePath)
-    model = undefined
+    models.delete(filePath);
+    model = undefined;
   }
   if (!model) {
-    const uri = monaco.Uri.file(filePath)
+    const uri = monaco.Uri.file(filePath);
     // Check Monaco's global registry first — a model with this URI may still exist
     // from a previous component instance that didn't fully clean up
-    const registered = monaco.editor.getModel(uri)
-    if (registered && registered.getValue() !== content) registered.setValue(content)
-    model = registered ?? monaco.editor.createModel(content, resolvedLanguage.value, uri)
-    models.set(filePath, model)
-    
+    const registered = monaco.editor.getModel(uri);
+    if (registered && registered.getValue() !== content) registered.setValue(content);
+    model = registered ?? monaco.editor.createModel(content, resolvedLanguage.value, uri);
+    models.set(filePath, model);
+
     // Listen for changes (track disposable so it's cleaned up with the editor)
-    editorDisposables.push(model.onDidChangeContent(() => {
-      const value = model!.getValue()
-      currentValue.value = value
-      emit('update:modelValue', value)
-      emit('change', value)
-    }))
+    editorDisposables.push(
+      model.onDidChangeContent(() => {
+        const value = model!.getValue();
+        currentValue.value = value;
+        emit('update:modelValue', value);
+        emit('change', value);
+      }),
+    );
   } else if (model.getValue() !== content) {
-    model.setValue(content)
+    model.setValue(content);
   }
-  
+
   // Switch to the model (skip if already active to avoid canceling pending operations)
   if (editorInstance.value.getModel() !== model) {
-    editorInstance.value.setModel(model)
+    editorInstance.value.setModel(model);
   }
-  
+
   // Restore view state (skip when transitioning from diff — pendingScrollLine takes priority)
   if (props.preserveViewState && model && pendingScrollLine === null) {
-    const uri = model.uri.toString()
-    const savedState = viewStates.get(uri)
+    const uri = model.uri.toString();
+    const savedState = viewStates.get(uri);
     if (savedState) {
       try {
-        editorInstance.value.restoreViewState(savedState)
+        editorInstance.value.restoreViewState(savedState);
       } catch {
-        viewStates.delete(uri)
+        viewStates.delete(uri);
       }
     }
   }
 
   // Apply scroll position carried over from diff editor
   if (pendingScrollLine !== null) {
-    editorInstance.value.revealLineInCenter(pendingScrollLine)
-    pendingScrollLine = null
+    editorInstance.value.revealLineInCenter(pendingScrollLine);
+    pendingScrollLine = null;
   }
 
-  currentValue.value = content
-  emit('fileReady')
-}
+  currentValue.value = content;
+  emit('fileReady');
+};
 
 // Event handlers
 const handleUpdate = (value: string | undefined) => {
-  const newValue = value || ''
-  currentValue.value = newValue
-  emit('update:modelValue', newValue)
-  emit('change', newValue)
-}
+  const newValue = value || '';
+  currentValue.value = newValue;
+  emit('update:modelValue', newValue);
+  emit('change', newValue);
+};
 
 const handleMount = (editor: editor.IStandaloneCodeEditor) => {
-  editorInstance.value = editor
-  const monaco = windowMonaco()
-  
-  if (!monaco) return
-  
+  editorInstance.value = editor;
+  const monaco = windowMonaco();
+
+  if (!monaco) return;
+
   // Initialize Monaco with appropriate settings
   const initOptions: InitializeMonacoOptions = {
     enableTypeChecking: isDslMode.value,
     enableSuggestions: isDslMode.value,
-    setupLanguages: true
-  }
-  initializeMonaco(initOptions)
-  
-  configureFile()
+    setupLanguages: true,
+  };
+  initializeMonaco(initOptions);
+
+  configureFile();
 
   // Add editor actions if requested
   if (props.actions && props.actions.length > 0) {
-    const actions = createEditorActions(monaco, props.actions, {
-      onExecute: () => emit('execute')
-    }, {
-      executeKeybinding: props.executeKeybinding
-    })
-    actions.forEach(action => editorDisposables.push(editor.addAction(action)))
+    const actions = createEditorActions(
+      monaco,
+      props.actions,
+      {
+        onExecute: () => emit('execute'),
+      },
+      {
+        executeKeybinding: props.executeKeybinding,
+      },
+    );
+    actions.forEach((action) => editorDisposables.push(editor.addAction(action)));
   }
 
   // Suppress VS Code-only "findInFiles" keybinding that crashes standalone Monaco.
   // Re-dispatch on window so the global hotkey system picks it up
   // (routes to the code surface's search panel via focusSearch).
-  const isMac = navigator.platform.toUpperCase().includes('MAC')
+  const isMac = navigator.platform.toUpperCase().includes('MAC');
   editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, () => {
-    window.dispatchEvent(new KeyboardEvent('keydown', {
-      key: 'F', code: 'KeyF', shiftKey: true,
-      ctrlKey: !isMac, metaKey: isMac, bubbles: true
-    }))
-  })
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'F',
+        code: 'KeyF',
+        shiftKey: true,
+        ctrlKey: !isMac,
+        metaKey: isMac,
+        bubbles: true,
+      }),
+    );
+  });
 
   // Set placeholder if provided
   if (props.placeholder && !props.modelValue) {
-    const model = editor.getModel()
+    const model = editor.getModel();
     if (model) {
-      model.setValue(props.placeholder)
+      model.setValue(props.placeholder);
     }
   }
 
   // Track cursor position changes
-  editorDisposables.push(editor.onDidChangeCursorPosition((e) => {
-    emit('cursorChange', {
-      line: e.position.lineNumber,
-      col: e.position.column,
-    })
-  }))
+  editorDisposables.push(
+    editor.onDidChangeCursorPosition((e) => {
+      emit('cursorChange', {
+        line: e.position.lineNumber,
+        col: e.position.column,
+      });
+    }),
+  );
 
   // Handle multi-file mode (must happen before updateDslParamsType so it doesn't overwrite params)
   if (props.mode === 'multi-file' && props.filePath && props.modelValue) {
-    switchToFile(props.filePath, props.modelValue)
+    switchToFile(props.filePath, props.modelValue);
   }
 
   // Apply dynamic params type if provided (after switchToFile so it isn't cleared)
   if (props.dslParams) {
-    const dslType = props.dslType || resolvedDslType.value
+    const dslType = props.dslType || resolvedDslType.value;
     if (dslType === 'action' || dslType === 'prompt') {
-      updateDslParamsType(monaco, dslType, props.dslParams)
+      updateDslParamsType(monaco, dslType, props.dslParams);
     }
   }
-  
+
   // Emit mount event
-  emit('mount', editor)
-}
+  emit('mount', editor);
+};
 
 const handleDiffMount = (diffEditor: editor.IStandaloneDiffEditor) => {
-  diffEditorInstance.value = diffEditor
-  const monaco = windowMonaco()
-  if (!monaco) return
+  diffEditorInstance.value = diffEditor;
+  const monaco = windowMonaco();
+  if (!monaco) return;
 
   // Initialize Monaco
   initializeMonaco({
     enableTypeChecking: false,
-    enableSuggestions: false
-  })
+    enableSuggestions: false,
+  });
 
   // Force diff-specific options on the diff editor and both sub-editors.
   // Monaco's createDiffEditor receives options via the library, but sub-editor
   // options (lineNumbers, glyphMargin, etc.) need explicit propagation.
   if (props.diffOptions) {
-    diffEditor.updateOptions(props.diffOptions)
-    const editorOpts = { ...props.diffOptions }
-    diffEditor.getOriginalEditor().updateOptions(editorOpts)
-    diffEditor.getModifiedEditor().updateOptions(editorOpts)
+    diffEditor.updateOptions(props.diffOptions);
+    const editorOpts = { ...props.diffOptions };
+    diffEditor.getOriginalEditor().updateOptions(editorOpts);
+    diffEditor.getModifiedEditor().updateOptions(editorOpts);
   }
 
-  const modifiedEditor = diffEditor.getModifiedEditor()
-  editorDisposables.push(modifiedEditor.onDidChangeModelContent(() => {
-    if (!props.readOnly) {
-      const value = modifiedEditor.getValue()
-      currentValue.value = value
-      emit('update:modelValue', value)
-      emit('change', value)
-    }
-  }))
+  const modifiedEditor = diffEditor.getModifiedEditor();
+  editorDisposables.push(
+    modifiedEditor.onDidChangeModelContent(() => {
+      if (!props.readOnly) {
+        const value = modifiedEditor.getValue();
+        currentValue.value = value;
+        emit('update:modelValue', value);
+        emit('change', value);
+      }
+    }),
+  );
 
   // Auto-scroll to first change when diff is computed
-  diffUpdateDisposable?.dispose()
+  diffUpdateDisposable?.dispose();
   diffUpdateDisposable = diffEditor.onDidUpdateDiff(() => {
     try {
-      const changes = diffEditor.getLineChanges()
+      const changes = diffEditor.getLineChanges();
       if (changes && changes.length > 0) {
-        const firstChange = changes[0]
-        const line = firstChange.modifiedStartLineNumber
-        const modifiedModel = modifiedEditor.getModel()
+        const firstChange = changes[0];
+        const line = firstChange.modifiedStartLineNumber;
+        const modifiedModel = modifiedEditor.getModel();
         if (modifiedModel && !modifiedModel.isDisposed() && line <= modifiedModel.getLineCount()) {
-          modifiedEditor.revealLineInCenter(line)
+          modifiedEditor.revealLineInCenter(line);
         }
       }
     } catch {
       // Diff result may reference stale line numbers if model changed mid-computation
     }
-    diffUpdateDisposable?.dispose()
-    diffUpdateDisposable = null
-  })
-}
+    diffUpdateDisposable?.dispose();
+    diffUpdateDisposable = null;
+  });
+};
 
 // Watch for file/content changes in multi-file mode
 watch(
   () => [props.filePath, props.modelValue],
   ([newPath, newContent]) => {
     if (props.mode === 'multi-file' && newPath && newContent !== undefined && editorInstance.value) {
-      currentValue.value = newContent as string
-      switchToFile(newPath as string, newContent as string)
+      currentValue.value = newContent as string;
+      switchToFile(newPath as string, newContent as string);
     } else if (props.mode === 'simple' && newContent !== currentValue.value) {
-      currentValue.value = newContent as string
+      currentValue.value = newContent as string;
     }
-  }
-)
+  },
+);
 
 // Watch for mode changes to clean up stale references.
 // The template renders VueMonacoDiffEditor in the v-if and VueMonacoEditor
@@ -419,48 +452,54 @@ watch(
 // the diff boundary. simple↔multi-file stays on the same VueMonacoEditor
 // instance — tearing down listeners there would silently break event emits
 // because handleMount wouldn't fire again.
-watch(() => props.mode, (newMode, oldMode) => {
-  const oldIsDiff = oldMode === 'diff'
-  const newIsDiff = newMode === 'diff'
-  const editorTornDown = oldIsDiff !== newIsDiff
+watch(
+  () => props.mode,
+  (newMode, oldMode) => {
+    const oldIsDiff = oldMode === 'diff';
+    const newIsDiff = newMode === 'diff';
+    const editorTornDown = oldIsDiff !== newIsDiff;
 
-  if (oldIsDiff) {
-    diffUpdateDisposable?.dispose()
-    diffUpdateDisposable = null
-    // Capture scroll position from diff's modified editor before destroying
-    if (diffEditorInstance.value) {
+    if (oldIsDiff) {
+      diffUpdateDisposable?.dispose();
+      diffUpdateDisposable = null;
+      // Capture scroll position from diff's modified editor before destroying
+      if (diffEditorInstance.value) {
+        try {
+          const modifiedEditor = diffEditorInstance.value.getModifiedEditor();
+          const visibleRanges = modifiedEditor.getVisibleRanges();
+          if (visibleRanges.length > 0) {
+            pendingScrollLine = visibleRanges[0].startLineNumber;
+          }
+        } catch {}
+      }
+      // Detach models before v-if unmounts the library component —
+      // prevents library's onUnmounted from disposing models before the editor
       try {
-        const modifiedEditor = diffEditorInstance.value.getModifiedEditor()
-        const visibleRanges = modifiedEditor.getVisibleRanges()
-        if (visibleRanges.length > 0) {
-          pendingScrollLine = visibleRanges[0].startLineNumber
-        }
+        diffEditorInstance.value?.setModel(null);
       } catch {}
+      diffEditorInstance.value = undefined;
     }
-    // Detach models before v-if unmounts the library component —
-    // prevents library's onUnmounted from disposing models before the editor
-    try { diffEditorInstance.value?.setModel(null) } catch {}
-    diffEditorInstance.value = undefined
-  }
 
-  // The standard editor only tears down when we switch INTO diff mode.
-  // multi-file → simple keeps the same VueMonacoEditor instance, so we
-  // must not drop the model cache there.
-  if (oldMode === 'multi-file' && newIsDiff) {
-    // VueMonacoEditor is being destroyed — library disposes our models
-    models.clear()
-    viewStates.clear()
-  }
+    // The standard editor only tears down when we switch INTO diff mode.
+    // multi-file → simple keeps the same VueMonacoEditor instance, so we
+    // must not drop the model cache there.
+    if (oldMode === 'multi-file' && newIsDiff) {
+      // VueMonacoEditor is being destroyed — library disposes our models
+      models.clear();
+      viewStates.clear();
+    }
 
-  if (editorTornDown) {
-    // Drop every listener we attached to the outgoing editor. The library
-    // disposes the editor itself, but Monaco's listener tracker can trip
-    // before that runs, so we dispose explicitly here.
-    disposeEditorDisposables()
-    releaseDslLibraries(); releaseDslLibraries = () => {}
-    editorInstance.value = undefined
-  }
-})
+    if (editorTornDown) {
+      // Drop every listener we attached to the outgoing editor. The library
+      // disposes the editor itself, but Monaco's listener tracker can trip
+      // before that runs, so we dispose explicitly here.
+      disposeEditorDisposables();
+      releaseDslLibraries();
+      releaseDslLibraries = () => {};
+      editorInstance.value = undefined;
+    }
+  },
+);
 
 // Watch for file path changes in diff mode to detach models before Vue re-keys.
 // The mode watcher above only handles diff↔non-diff transitions. When switching
@@ -468,71 +507,87 @@ watch(() => props.mode, (newMode, oldMode) => {
 // VueMonacoDiffEditor triggers an unmount/remount. Without detaching here, the
 // library's unmount disposes text models before the DiffEditorWidget resets,
 // causing "TextModel got disposed before DiffEditorWidget model got reset".
-watch(() => props.filePath, (newPath, oldPath) => {
-  if (props.mode === 'diff' && newPath !== oldPath && diffEditorInstance.value) {
-    // Capture scroll position before destroying (for "open file from diff" navigation)
-    try {
-      const modifiedEditor = diffEditorInstance.value.getModifiedEditor()
-      const visibleRanges = modifiedEditor.getVisibleRanges()
-      if (visibleRanges.length > 0) {
-        pendingScrollLine = visibleRanges[0].startLineNumber
-      }
-    } catch {}
+watch(
+  () => props.filePath,
+  (newPath, oldPath) => {
+    if (props.mode === 'diff' && newPath !== oldPath && diffEditorInstance.value) {
+      // Capture scroll position before destroying (for "open file from diff" navigation)
+      try {
+        const modifiedEditor = diffEditorInstance.value.getModifiedEditor();
+        const visibleRanges = modifiedEditor.getVisibleRanges();
+        if (visibleRanges.length > 0) {
+          pendingScrollLine = visibleRanges[0].startLineNumber;
+        }
+      } catch {}
 
-    diffUpdateDisposable?.dispose()
-    diffUpdateDisposable = null
-    try { diffEditorInstance.value.setModel(null) } catch {}
-    disposeEditorDisposables()
-    diffEditorInstance.value = undefined
-  }
-}, { flush: 'sync' })
+      diffUpdateDisposable?.dispose();
+      diffUpdateDisposable = null;
+      try {
+        diffEditorInstance.value.setModel(null);
+      } catch {}
+      disposeEditorDisposables();
+      diffEditorInstance.value = undefined;
+    }
+  },
+  { flush: 'sync' },
+);
 
-watch([resolvedDslType, resolvedLanguage], () => configureFile())
+watch([resolvedDslType, resolvedLanguage], () => configureFile());
 
 // Watch for dslParams changes
-watch(() => props.dslParams, (newParams) => {
-  const monaco = windowMonaco()
-  if (!monaco || !isDslMode.value) return
-  const dslType = props.dslType || (props.filePath ? getDslTypeFromPath(props.filePath) : null)
-  if (!dslType || dslType === 'database') return
-  if (newParams) {
-    updateDslParamsType(monaco, dslType as 'action' | 'prompt', newParams)
-  } else {
-    clearDslParamsType(monaco)
-  }
-}, { deep: true })
+watch(
+  () => props.dslParams,
+  (newParams) => {
+    const monaco = windowMonaco();
+    if (!monaco || !isDslMode.value) return;
+    const dslType = props.dslType || (props.filePath ? getDslTypeFromPath(props.filePath) : null);
+    if (!dslType || dslType === 'database') return;
+    if (newParams) {
+      updateDslParamsType(monaco, dslType as 'action' | 'prompt', newParams);
+    } else {
+      clearDslParamsType(monaco);
+    }
+  },
+  { deep: true },
+);
 
 // Cleanup
 onBeforeUnmount(() => {
-  releaseDslLibraries()
-  diffUpdateDisposable?.dispose()
-  diffUpdateDisposable = null
-  disposeEditorDisposables()
+  releaseDslLibraries();
+  diffUpdateDisposable?.dispose();
+  diffUpdateDisposable = null;
+  disposeEditorDisposables();
   // Detach models from editors so library cleanup doesn't clash with our disposal
-  try { editorInstance.value?.setModel(null) } catch {}
-  try { diffEditorInstance.value?.setModel(null) } catch {}
-})
+  try {
+    editorInstance.value?.setModel(null);
+  } catch {}
+  try {
+    diffEditorInstance.value?.setModel(null);
+  } catch {}
+});
 
 onUnmounted(() => {
   // Clear dynamic params type if in DSL mode
   if (isDslMode.value) {
-    const monaco = windowMonaco()
+    const monaco = windowMonaco();
     if (monaco) {
-      clearDslParamsType(monaco)
+      clearDslParamsType(monaco);
     }
   }
 
   // Library child components have already cleaned up by now
-  models.forEach(model => {
+  models.forEach((model) => {
     if (!model.isDisposed()) {
-      try { model.dispose() } catch {}
+      try {
+        model.dispose();
+      } catch {}
     }
-  })
-  models.clear()
-  viewStates.clear()
-  editorInstance.value = undefined
-  diffEditorInstance.value = undefined
-})
+  });
+  models.clear();
+  viewStates.clear();
+  editorInstance.value = undefined;
+  diffEditorInstance.value = undefined;
+});
 
 // Expose methods for external use
 defineExpose({
@@ -541,13 +596,13 @@ defineExpose({
   getValue: () => currentValue.value,
   setValue: (value: string) => {
     if (editorInstance.value) {
-      const model = editorInstance.value.getModel()
+      const model = editorInstance.value.getModel();
       if (model) {
-        model.setValue(value)
+        model.setValue(value);
       }
     }
-  }
-})
+  },
+});
 </script>
 
 <style scoped>
@@ -590,7 +645,7 @@ defineExpose({
    it describes (monaco-editor#5177), blocking clicks. pointer-events:none on
    the entire wrapper lets clicks pass through to the button underneath.
    :has() scopes this to tooltip hovers only — context menus etc. are unaffected. */
-.context-view:has(.monaco-hover[role="tooltip"]) {
+.context-view:has(.monaco-hover[role='tooltip']) {
   pointer-events: none !important;
 }
 </style>

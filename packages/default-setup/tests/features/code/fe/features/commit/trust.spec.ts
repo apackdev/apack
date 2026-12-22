@@ -9,13 +9,18 @@ afterEach(() => {
 });
 
 const sent = (h: CommitHarness) => h.made.map((ask) => ask.event);
-const trust = { repository: '/work/repo/.git', asks: [{ kind: 'hook' as const, name: 'pre-commit', file: '/work/repo/.git/hooks/pre-commit' }] };
+const trust = {
+  repository: '/work/repo/.git',
+  asks: [{ kind: 'hook' as const, name: 'pre-commit', file: '/work/repo/.git/hooks/pre-commit' }],
+};
 
 async function refused() {
   const h = startCommit();
   running.push(h);
   h.send({ type: 'commit.REFRESH_STATUS' });
-  await h.latestAsk('commit.GET_GIT_STATUS').refuse('This repository has settings or hooks that make git run programs.', { kind: 'git', code: 'untrusted', trust });
+  await h
+    .latestAsk('commit.GET_GIT_STATUS')
+    .refuse('This repository has settings or hooks that make git run programs.', { kind: 'git', code: 'untrusted', trust });
   return h;
 }
 

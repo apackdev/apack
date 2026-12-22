@@ -9,8 +9,18 @@
 // read the call off the send rather than out of a payload.
 import { describe, expect, it, vi } from 'vitest';
 import {
-  BRIDGE_FLAG, BRIDGE_FUNCTION, createSession, DATABASE_SYSTEM, DRIVE_REF, evalSource, MAX_SEEN_EVENTS,
-  REPLY_TIMEOUT_MS, type EngineResult, type SeenEvent, type SessionApi, type SessionPage,
+  BRIDGE_FLAG,
+  BRIDGE_FUNCTION,
+  createSession,
+  DATABASE_SYSTEM,
+  DRIVE_REF,
+  evalSource,
+  MAX_SEEN_EVENTS,
+  REPLY_TIMEOUT_MS,
+  type EngineResult,
+  type SeenEvent,
+  type SessionApi,
+  type SessionPage,
 } from '../../src/engine/session.ts';
 import type { BusMessage } from '../../src/engine/api-client.ts';
 import type { EngineSession, SettingsTarget } from '../../src/engine/session.ts';
@@ -42,9 +52,15 @@ function fakePage() {
       emit = callback;
     }),
     screenshot: vi.fn(async () => Buffer.from('')),
-    click: vi.fn(async (selector: string) => { acted.push(`click ${selector}`); }),
-    fill: vi.fn(async (selector: string, text: string) => { acted.push(`fill ${selector}=${text}`); }),
-    press: vi.fn(async (key: string, selector?: string) => { acted.push(`press ${key}${selector ? ` @${selector}` : ''}`); }),
+    click: vi.fn(async (selector: string) => {
+      acted.push(`click ${selector}`);
+    }),
+    fill: vi.fn(async (selector: string, text: string) => {
+      acted.push(`fill ${selector}=${text}`);
+    }),
+    press: vi.fn(async (key: string, selector?: string) => {
+      acted.push(`press ${key}${selector ? ` @${selector}` : ''}`);
+    }),
     ariaSnapshot: vi.fn(async () => '- button "Send"'),
     // Clamps to 900x600 as the real window does, so what the session answers with is visibly not its argument
     setViewport: vi.fn(async (width: number, height: number) => {
@@ -52,12 +68,19 @@ function fakePage() {
       return { width: Math.max(width, 900), height: Math.max(height, 600) };
     }),
     // A real reload drops the page's globals; the flag the bridge guards itself with goes with them
-    reload: vi.fn(async () => { reloaded = true; return undefined; }),
+    reload: vi.fn(async () => {
+      reloaded = true;
+      return undefined;
+    }),
     waitForState: vi.fn(async () => undefined),
     waitForSurface: vi.fn(async () => undefined),
   };
   return {
-    page, expressions, evaluateExpression, evaluateWith, acted,
+    page,
+    expressions,
+    evaluateExpression,
+    evaluateWith,
+    acted,
     reload: page.reload as ReturnType<typeof vi.fn>,
     didReload: () => reloaded,
     waitForState: page.waitForState as ReturnType<typeof vi.fn>,
@@ -80,10 +103,20 @@ function fakeApi() {
   let failure: string | null = null;
   const api: SessionApi = {
     send,
-    sendSettings: vi.fn(async message => send(message)),
-    onMessage: (listener) => { deliver = listener; return () => { deliver = undefined; }; },
-    onFinished: (listener) => { finishListeners.add(listener); return () => finishListeners.delete(listener); },
-    get failure() { return failure; },
+    sendSettings: vi.fn(async (message) => send(message)),
+    onMessage: (listener) => {
+      deliver = listener;
+      return () => {
+        deliver = undefined;
+      };
+    },
+    onFinished: (listener) => {
+      finishListeners.add(listener);
+      return () => finishListeners.delete(listener);
+    },
+    get failure() {
+      return failure;
+    },
   };
   return {
     api,
@@ -94,7 +127,9 @@ function fakeApi() {
       for (const listener of finishListeners) listener(reason);
     },
     /** Only the state, for the case about a round-trip armed after the channel had already gone */
-    fail: (reason: string) => { failure = reason; },
+    fail: (reason: string) => {
+      failure = reason;
+    },
     /**
      * What the app answered on the session's own connection.
      *
@@ -102,10 +137,8 @@ function fakeApi() {
      * case that wants its answer taken passes the call its ask was sent under, and one that wants an orphan
      * passes another or none. It is on the envelope, never in the event.
      */
-    answer: (
-      event: Record<string, unknown> & { type: string },
-      { answering, to = DRIVE_REF }: { answering?: string; to?: string } = {},
-    ) => deliver?.({ to, event, sender: DATABASE_SYSTEM, ...(answering === undefined ? {} : { answering }) }),
+    answer: (event: Record<string, unknown> & { type: string }, { answering, to = DRIVE_REF }: { answering?: string; to?: string } = {}) =>
+      deliver?.({ to, event, sender: DATABASE_SYSTEM, ...(answering === undefined ? {} : { answering }) }),
   };
 }
 
@@ -113,11 +146,7 @@ const sessionWith = (overrides: Partial<SessionPage> = {}) => {
   const fake = fakePage();
   const client = fakeApi();
   const errors = ['renderer blew up'];
-  const log = [
-    '[api] boot',
-    '[brain] started a flow',
-    '[api] a thing happened',
-  ].join('\n');
+  const log = ['[api] boot', '[brain] started a flow', '[api] a thing happened'].join('\n');
   const session = createSession({
     page: { ...fake.page, ...overrides },
     api: client.api,
@@ -133,7 +162,9 @@ const sessionWith = (overrides: Partial<SessionPage> = {}) => {
  * Reading straight off `calls.at(-1)?.[0]` throws an opaque `TypeError` when no send happened, which is the
  * likeliest thing to go wrong in a test about sends — so it is named here instead.
  */
-const lastSend = (calls: { mock: { calls: unknown[][] } }): { to: string; event: Record<string, unknown>; sender?: string; call?: string } => {
+const lastSend = (calls: {
+  mock: { calls: unknown[][] };
+}): { to: string; event: Record<string, unknown>; sender?: string; call?: string } => {
   const sent = calls.mock.calls.at(-1);
   if (sent === undefined) throw new Error('nothing was sent over the connection');
   return sent[0] as { to: string; event: Record<string, unknown>; sender?: string; call?: string };
@@ -150,8 +181,7 @@ const sentCall = (calls: { mock: { calls: unknown[][] } }): string => {
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 /** `drainEvents` answers with the batch and what it had to drop */
-const drained = (result: { ok: boolean; value?: unknown }) =>
-  (result as { value: { events: SeenEvent[]; dropped: number } }).value;
+const drained = (result: { ok: boolean; value?: unknown }) => (result as { value: { events: SeenEvent[]; dropped: number } }).value;
 
 describe('a verb always answers', () => {
   it('reports a value as ok', async () => {
@@ -165,7 +195,9 @@ describe('a verb always answers', () => {
    */
   it('reports a throw as ok false, naming the verb', async () => {
     const { session } = sessionWith({
-      evaluateExpression: async () => { throw new Error('page is gone'); },
+      evaluateExpression: async () => {
+        throw new Error('page is gone');
+      },
     });
     const result = await session.evaluate('return 1');
 
@@ -175,7 +207,9 @@ describe('a verb always answers', () => {
 
   it('reports a non-Error throw too, rather than losing it', async () => {
     const { session } = sessionWith({
-      evaluateExpression: async () => { throw 'just a string'; },
+      evaluateExpression: async () => {
+        throw 'just a string';
+      },
     });
     await expect(session.evaluate('return 1')).resolves.toEqual({ ok: false, error: 'eval: just a string' });
   });
@@ -192,7 +226,9 @@ describe('a result that cannot cross the boundary', () => {
   it('is described, with the keys and what to do instead', async () => {
     const { session } = sessionWith({
       evaluateExpression: async () => ({
-        cloneable: false, described: '[object Object]', keys: ['send', 'getSnapshot'],
+        cloneable: false,
+        described: '[object Object]',
+        keys: ['send', 'getSnapshot'],
       }),
     });
     const result = await session.evaluate('return window.applicationState');
@@ -239,8 +275,7 @@ describe('the in-page bridge', () => {
     emit({ type: 'ASK_ANSWERED', event: { asked: 'EXECUTE_QUERY', answer: { result: 1 } } });
     emit({ type: 'SOMETHING_ELSE', event: {} });
 
-    expect(drained(session.drainEvents()).events.map((e) => e.type))
-      .toEqual(['ASK_ANSWERED', 'SOMETHING_ELSE']);
+    expect(drained(session.drainEvents()).events.map((e) => e.type)).toEqual(['ASK_ANSWERED', 'SOMETHING_ELSE']);
     expect(drained(session.drainEvents()).events, 'read and cleared').toEqual([]);
   });
 
@@ -287,11 +322,21 @@ describe('the in-page bridge', () => {
       });
     };
 
-    for (const bridge of [refuse, () => { throw new Error('threw before answering'); }, undefined]) {
+    for (const bridge of [
+      refuse,
+      () => {
+        throw new Error('threw before answering');
+      },
+      undefined,
+    ]) {
       let observe: ((record: unknown) => void) | undefined;
       const win: Record<string, unknown> = {
         [BRIDGE_FUNCTION]: bridge,
-        applicationState: { onEvent: (observer: typeof observe) => { observe = observer; } },
+        applicationState: {
+          onEvent: (observer: typeof observe) => {
+            observe = observer;
+          },
+        },
       };
       new Function('window', `return ${installed}`)(win);
       const circular: Record<string, unknown> = { type: 'CIRCULAR' };
@@ -303,7 +348,10 @@ describe('the in-page bridge', () => {
     }
 
     expect(refusals, 'the page was refused, once for each event').toHaveLength(2);
-    expect(refusals.map((refusal) => refusal.handled), 'and handled every refusal').toEqual([true, true]);
+    expect(
+      refusals.map((refusal) => refusal.handled),
+      'and handled every refusal',
+    ).toEqual([true, true]);
   });
 
   it('hands the page every event, one that will not serialise as an empty one', async () => {
@@ -313,8 +361,14 @@ describe('the in-page bridge', () => {
     const delivered: unknown[] = [];
     let observe: ((record: unknown) => void) | undefined;
     const win = {
-      [BRIDGE_FUNCTION]: async (payload: unknown) => { delivered.push(payload); },
-      applicationState: { onEvent: (observer: typeof observe) => { observe = observer; } },
+      [BRIDGE_FUNCTION]: async (payload: unknown) => {
+        delivered.push(payload);
+      },
+      applicationState: {
+        onEvent: (observer: typeof observe) => {
+          observe = observer;
+        },
+      },
     };
     new Function('window', `return ${installed}`)(win);
     const circular: Record<string, unknown> = { type: 'CIRCULAR' };
@@ -338,7 +392,10 @@ describe('the in-page bridge', () => {
     await settle();
     // Through the bridge, so the call is on the delivered event where a window's door put it — `answerTo`
     // builds exactly that, which is why the session reads both places into one field
-    emit({ type: 'ASK_ANSWERED', event: answerTo(sentCall(send), { type: 'ASK_ANSWERED', asked: 'EXECUTE_QUERY', answer: { result: 'through a full buffer' } }) });
+    emit({
+      type: 'ASK_ANSWERED',
+      event: answerTo(sentCall(send), { type: 'ASK_ANSWERED', asked: 'EXECUTE_QUERY', answer: { result: 'through a full buffer' } }),
+    });
 
     await expect(pending).resolves.toEqual({ ok: true, value: 'through a full buffer' });
   });
@@ -376,7 +433,11 @@ describe('reload', () => {
   });
 
   it('answers rather than throwing when the page will not come back', async () => {
-    const { session } = sessionWith({ reload: async () => { throw new Error('window is gone'); } });
+    const { session } = sessionWith({
+      reload: async () => {
+        throw new Error('window is gone');
+      },
+    });
     await session.ready();
 
     expect(await session.reload()).toEqual({ ok: false, error: 'reload: window is gone' });
@@ -426,7 +487,11 @@ describe('reading and using the page', () => {
   });
 
   it('answers a verb that throws with the failure, rather than throwing', async () => {
-    const { session } = sessionWith({ click: async () => { throw new Error('no such element'); } });
+    const { session } = sessionWith({
+      click: async () => {
+        throw new Error('no such element');
+      },
+    });
 
     expect(await session.click('button.missing')).toEqual({ ok: false, error: 'click: no such element' });
   });
@@ -465,28 +530,43 @@ describe('settings', () => {
     const { session, send, answer, api } = sessionWith();
     await session.ready();
 
-    const { sent, result } = await write(session, send, answer, { kind: 'feature', featureRef: 'default-setup/code' }, { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: {} } });
+    const { sent, result } = await write(
+      session,
+      send,
+      answer,
+      { kind: 'feature', featureRef: 'default-setup/code' },
+      { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: {} } },
+    );
 
     expect(sent).toMatchObject({
       to: 'host/settings',
-      event: { type: 'UPDATE_SETTINGS', target: { kind: 'feature', featureRef: 'default-setup/code' }, path: ['personal', 'name'], value: 'Ada' },
+      event: {
+        type: 'UPDATE_SETTINGS',
+        target: { kind: 'feature', featureRef: 'default-setup/code' },
+        path: ['personal', 'name'],
+        value: 'Ada',
+      },
     });
     expect(api.sendSettings).toHaveBeenCalledOnce();
     expect(result).toEqual({ ok: true, value: undefined });
   });
 
-  it.each([
-    { kind: 'app' },
-    { kind: 'pack', packId: 'default-setup', groupId: 'assistant' },
-  ] as const)('writes settings relative to $kind ownership', async (target) => {
-    const { session, send, answer } = sessionWith();
-    await session.ready();
-    const { sent } = await write(session, send, answer, target, { type: 'ASK_ANSWERED', asked: 'UPDATE_SETTINGS', answer: { snapshot: {} } });
-    expect(sent).toMatchObject({
-      to: 'host/settings',
-      event: { type: 'UPDATE_SETTINGS', target, path: ['personal', 'name'], value: 'Ada' },
-    });
-  });
+  it.each([{ kind: 'app' }, { kind: 'pack', packId: 'default-setup', groupId: 'assistant' }] as const)(
+    'writes settings relative to $kind ownership',
+    async (target) => {
+      const { session, send, answer } = sessionWith();
+      await session.ready();
+      const { sent } = await write(session, send, answer, target, {
+        type: 'ASK_ANSWERED',
+        asked: 'UPDATE_SETTINGS',
+        answer: { snapshot: {} },
+      });
+      expect(sent).toMatchObject({
+        to: 'host/settings',
+        event: { type: 'UPDATE_SETTINGS', target, path: ['personal', 'name'], value: 'Ada' },
+      });
+    },
+  );
 
   /**
    * The defect this round trip exists for. It resolved on the send being accepted, so a write the store
@@ -498,11 +578,21 @@ describe('settings', () => {
     const { session, send, answer } = sessionWith();
     await session.ready();
 
-    const { result } = await write(session, send, answer, { kind: 'pack', packId: 'default-setup', groupId: 'missing' }, {
-      type: 'ASK_FAILED',
-      asked: 'UPDATE_SETTINGS',
-      failure: { kind: 'refused', message: 'This settings definition is unavailable', problems: ['This settings definition is unavailable'] },
-    });
+    const { result } = await write(
+      session,
+      send,
+      answer,
+      { kind: 'pack', packId: 'default-setup', groupId: 'missing' },
+      {
+        type: 'ASK_FAILED',
+        asked: 'UPDATE_SETTINGS',
+        failure: {
+          kind: 'refused',
+          message: 'This settings definition is unavailable',
+          problems: ['This settings definition is unavailable'],
+        },
+      },
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -514,11 +604,17 @@ describe('settings', () => {
     const { session, send, answer } = sessionWith();
     await session.ready();
 
-    const { result } = await write(session, send, answer, { kind: 'app' }, {
-      type: 'ASK_FAILED',
-      asked: 'UPDATE_SETTINGS',
-      failure: { kind: 'refused', message: 'first reason; second reason', problems: ['first reason', 'second reason'] },
-    });
+    const { result } = await write(
+      session,
+      send,
+      answer,
+      { kind: 'app' },
+      {
+        type: 'ASK_FAILED',
+        asked: 'UPDATE_SETTINGS',
+        failure: { kind: 'refused', message: 'first reason; second reason', problems: ['first reason', 'second reason'] },
+      },
+    );
 
     expect(result).toEqual({ ok: false, error: 'setSetting: first reason; second reason' });
   });
@@ -576,16 +672,17 @@ describe('the viewport', () => {
     // An emulated viewport is applied exactly, so the adapter answers with what it asked for
     expect(await asSessionPage(page, app).setViewport(1000, 700)).toEqual({ width: 1000, height: 700 });
     // A real window clamps, and only it can say what it took
-    expect(await asSessionPage(page, app, {
-      setContentSize: async (width, height) => {
-        acted.push(`window ${width}x${height}`);
-        return { width: Math.max(width, 900), height: Math.max(height, 600) };
-      },
-    }).setViewport(400, 300)).toEqual({ width: 900, height: 600 });
+    expect(
+      await asSessionPage(page, app, {
+        setContentSize: async (width, height) => {
+          acted.push(`window ${width}x${height}`);
+          return { width: Math.max(width, 900), height: Math.max(height, 600) };
+        },
+      }).setViewport(400, 300),
+    ).toEqual({ width: 900, height: 600 });
 
     expect(acted).toEqual(['emulated 1000x700', 'window 400x300']);
   });
-
 });
 
 describe('the app log', () => {
@@ -635,10 +732,8 @@ describe('a bus round-trip', () => {
     const sent = lastSend(send);
     expect(sent.to).toBe(DATABASE_SYSTEM);
     expect(sent.event).toMatchObject({ type: 'EXECUTE_QUERY', code: 'return 42' });
-    expect(sent.call, 'minted by the asker, not the answerer, and on the envelope rather than in the event')
-      .toEqual(expect.any(String));
-    expect(sent.event, 'nothing correlating in the event the system receives')
-      .toEqual({ type: 'EXECUTE_QUERY', code: 'return 42' });
+    expect(sent.call, 'minted by the asker, not the answerer, and on the envelope rather than in the event').toEqual(expect.any(String));
+    expect(sent.event, 'nothing correlating in the event the system receives').toEqual({ type: 'EXECUTE_QUERY', code: 'return 42' });
     // The field the system turns into a reply address: without it `reply` has nobody to answer
     expect(sent.sender, 'so the system can answer this session').toBe(DRIVE_REF);
 
@@ -652,7 +747,10 @@ describe('a bus round-trip', () => {
 
     const pending = session.query('return boom');
     await settle();
-    answer({ type: 'ASK_FAILED', asked: 'EXECUTE_QUERY', failure: { kind: 'failed', message: 'boom is not defined' } }, { answering: sentCall(send) });
+    answer(
+      { type: 'ASK_FAILED', asked: 'EXECUTE_QUERY', failure: { kind: 'failed', message: 'boom is not defined' } },
+      { answering: sentCall(send) },
+    );
 
     await expect(pending).resolves.toEqual({ ok: false, error: 'query: boom is not defined' });
   });
@@ -682,7 +780,10 @@ describe('a bus round-trip', () => {
 
     const pending = session.query('return 1');
     await settle();
-    emit({ type: 'ASK_ANSWERED', event: answerTo(sentCall(send), { type: 'ASK_ANSWERED', asked: 'EXECUTE_QUERY', answer: { result: 'through the bridge' } }) });
+    emit({
+      type: 'ASK_ANSWERED',
+      event: answerTo(sentCall(send), { type: 'ASK_ANSWERED', asked: 'EXECUTE_QUERY', answer: { result: 'through the bridge' } }),
+    });
 
     await expect(pending).resolves.toEqual({ ok: true, value: 'through the bridge' });
   });
@@ -742,7 +843,7 @@ describe('a bus round-trip', () => {
    * one waiting. With no id in the reply the next request took it and reported it as its own. Now the
    * orphan matches nobody.
    */
-  it('does not give an abandoned request\'s late reply to the next one', async () => {
+  it("does not give an abandoned request's late reply to the next one", async () => {
     vi.useFakeTimers();
     try {
       const { session, send, answer } = sessionWith();
@@ -789,8 +890,9 @@ describe('a bus round-trip', () => {
 
       expect(result.ok).toBe(false);
       expect(result, 'which ask went unanswered').toMatchObject({ error: expect.stringContaining(call) });
-      expect(result, 'and that a broadcast cannot be matched at all, whichever channel brings it')
-        .toMatchObject({ error: expect.stringContaining('answers no call at all') });
+      expect(result, 'and that a broadcast cannot be matched at all, whichever channel brings it').toMatchObject({
+        error: expect.stringContaining('answers no call at all'),
+      });
       expect(result, 'no pack providing it is still a cause').toMatchObject({
         error: expect.stringContaining(DATABASE_SYSTEM),
       });
@@ -881,7 +983,8 @@ describe('the drains', () => {
 
     expect(session.drainErrors()).toEqual({ ok: true, value: ['renderer blew up'] });
     expect(session.drainErrors(), 'cleared, so a long session does not re-report them').toEqual({
-      ok: true, value: [],
+      ok: true,
+      value: [],
     });
   });
 
@@ -893,7 +996,10 @@ describe('the drains', () => {
   it('hands over the dropped sends and empties them in the page', async () => {
     const asked: string[] = [];
     const { session } = sessionWith({
-      evaluateExpression: async (source: string) => { asked.push(source); return ['one drop']; },
+      evaluateExpression: async (source: string) => {
+        asked.push(source);
+        return ['one drop'];
+      },
     });
 
     await expect(session.drainDrops()).resolves.toEqual({ ok: true, value: ['one drop'] });
@@ -927,11 +1033,14 @@ describe('wait', () => {
 
   it('reports a wait that timed out rather than throwing', async () => {
     const { session } = sessionWith({
-      waitForState: async () => { throw new Error('Timeout 10000ms exceeded.'); },
+      waitForState: async () => {
+        throw new Error('Timeout 10000ms exceeded.');
+      },
     });
 
     await expect(session.wait({ state: 'never.happens' })).resolves.toEqual({
-      ok: false, error: 'wait: Timeout 10000ms exceeded.',
+      ok: false,
+      error: 'wait: Timeout 10000ms exceeded.',
     });
   });
 });

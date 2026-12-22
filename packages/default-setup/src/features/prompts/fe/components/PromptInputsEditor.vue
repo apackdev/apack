@@ -58,7 +58,7 @@ function updateInput<Field extends keyof TemplateInput>(key: string, field: Fiel
   const updatedInputs = { ...props.inputs };
   updatedInputs[key] = {
     ...updatedInputs[key],
-    [field]: value
+    [field]: value,
   };
   emit('update', updatedInputs);
 }
@@ -76,9 +76,9 @@ function addInput() {
     [newKey]: {
       name: newKey,
       type: 'any' as const,
-      required: false
-    }
+      required: false,
+    },
   };
   emit('update', updatedInputs);
 }
-</script> 
+</script>

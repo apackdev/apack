@@ -19,7 +19,9 @@ import { PackBuildLockHeld, holdPackBuildLock, packBuildLock, waitForPackBuild }
 import { buildStagingDir } from '../../src/build/build-publication.ts';
 
 let root: string;
-afterEach(() => { if (root) fs.rmSync(root, { recursive: true, force: true }); });
+afterEach(() => {
+  if (root) fs.rmSync(root, { recursive: true, force: true });
+});
 
 const pack = (): string => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'build-lock-')));
@@ -29,9 +31,15 @@ const pack = (): string => {
 /** A lock a *live* process holds, which is the only kind that keeps anyone out: a dead holder's is taken over */
 const heldByAnother = (file: string): void => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({
-    pid: process.ppid, machine: os.hostname(), what: 'apack pack build', since: new Date().toISOString(),
-  }));
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      pid: process.ppid,
+      machine: os.hostname(),
+      what: 'apack pack build',
+      since: new Date().toISOString(),
+    }),
+  );
 };
 
 /** A holder that does no work: what a wedged build looks like to a waiter */
@@ -71,12 +79,22 @@ describe('a second build', () => {
     // duration into every passing run, and `spec-waits` refuses one besides
     let clock = 0;
     let tries = 0;
-    await expect(holdPackBuildLock(root, {
-      packId: 'demo', what: 'apack pack build', idleMs: 5_000, readWork: idleHolder,
-      onWait: (holder) => { waitedFor = holder; },
-      now: () => clock,
-      pause: async (ms) => { tries += 1; clock += ms; },
-    })).rejects.toThrow(PackBuildLockHeld);
+    await expect(
+      holdPackBuildLock(root, {
+        packId: 'demo',
+        what: 'apack pack build',
+        idleMs: 5_000,
+        readWork: idleHolder,
+        onWait: (holder) => {
+          waitedFor = holder;
+        },
+        now: () => clock,
+        pause: async (ms) => {
+          tries += 1;
+          clock += ms;
+        },
+      }),
+    ).rejects.toThrow(PackBuildLockHeld);
     expect(tries, 'it refused at once instead of retrying while the holder ran').toBeGreaterThan(1);
     expect(waitedFor, 'a wait that prints nothing reads as a hang').toContain('apack pack build');
   });
@@ -85,17 +103,24 @@ describe('a second build', () => {
     const file = packBuildLock(pack());
     heldByAnother(file);
     const signal = new AbortController();
-    await expect(holdPackBuildLock(root, { packId: 'demo', what: 'waiting build', signal: signal.signal,
-      onWait: () => signal.abort(new Error('Build cancelled')),
-    })).rejects.toThrow('Build cancelled');
+    await expect(
+      holdPackBuildLock(root, {
+        packId: 'demo',
+        what: 'waiting build',
+        signal: signal.signal,
+        onWait: () => signal.abort(new Error('Build cancelled')),
+      }),
+    ).rejects.toThrow('Build cancelled');
     expect(JSON.parse(fs.readFileSync(file, 'utf8')).pid).toBe(process.ppid);
   });
 
   it('names the holder, the pack and the file it is waiting on', async () => {
     const file = packBuildLock(pack());
     heldByAnother(file);
-    const err = await holdPackBuildLock(root, { packId: 'demo-pack', what: 'apack pack build', wait: false })
-      .then(() => undefined, (e: unknown) => e);
+    const err = await holdPackBuildLock(root, { packId: 'demo-pack', what: 'apack pack build', wait: false }).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
     expect(err).toBeInstanceOf(PackBuildLockHeld);
     const { message } = err as PackBuildLockHeld;
     expect(message).toContain('demo-pack');
@@ -112,10 +137,15 @@ describe('a second build', () => {
     const held = await holdPackBuildLock(pack(), { packId: 'demo', what: 'apack pack build' });
     try {
       let tries = 0;
-      await expect(holdPackBuildLock(root, {
-        packId: 'demo', what: 'a second build',
-        pause: async () => { tries += 1; },
-      })).rejects.toThrow(PackBuildLockHeld);
+      await expect(
+        holdPackBuildLock(root, {
+          packId: 'demo',
+          what: 'a second build',
+          pause: async () => {
+            tries += 1;
+          },
+        }),
+      ).rejects.toThrow(PackBuildLockHeld);
       expect(tries, 'it waited on itself, which cannot succeed, instead of refusing').toBe(0);
       expect(fs.existsSync(packBuildLock(root)), "the refused take removed the holder's own lock").toBe(true);
     } finally {
@@ -133,11 +163,16 @@ describe("the holder's work is the bound", () => {
     let cpu = 0;
     let looks = 0;
     const lock = await holdPackBuildLock(root, {
-      packId: 'demo', what: 'apack pack build', idleMs: 5_000,
+      packId: 'demo',
+      what: 'apack pack build',
+      idleMs: 5_000,
       // Busy for far longer than the stall window, then done
       readWork: async () => new Map([[1, (cpu += 2_000)]]),
       now: () => clock,
-      pause: async (ms) => { clock += ms; if (++looks === 200) fs.rmSync(file); },
+      pause: async (ms) => {
+        clock += ms;
+        if (++looks === 200) fs.rmSync(file);
+      },
     });
     expect(clock, 'a working holder was given up on').toBeGreaterThan(5_000);
     lock.release();
@@ -163,9 +198,13 @@ describe('waiting for a build without taking the lock', () => {
     let clock = 0;
     let looks = 0;
     const waited = await waitForPackBuild(root, {
-      idleMs: 5_000, readWork: idleHolder,
+      idleMs: 5_000,
+      readWork: idleHolder,
       now: () => clock,
-      pause: async (ms) => { looks += 1; clock += ms; },
+      pause: async (ms) => {
+        looks += 1;
+        clock += ms;
+      },
     });
     expect(waited, 'it reports what it waited for, so a wait does not read as a hang').toContain('apack pack build');
     expect(looks, 'it gave up without looking again').toBeGreaterThan(1);
@@ -177,8 +216,15 @@ describe('waiting for a build without taking the lock', () => {
     const root = pack();
     heldByAnother(packBuildLock(root));
     let clock = 0;
-    await expect(waitForPackBuild(root, {
-      idleMs: 1_000, readWork: idleHolder, now: () => clock, pause: async (ms) => { clock += ms; },
-    })).resolves.toContain('apack pack build');
+    await expect(
+      waitForPackBuild(root, {
+        idleMs: 1_000,
+        readWork: idleHolder,
+        now: () => clock,
+        pause: async (ms) => {
+          clock += ms;
+        },
+      }),
+    ).resolves.toContain('apack pack build');
   });
 });

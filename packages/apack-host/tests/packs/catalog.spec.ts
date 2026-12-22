@@ -11,12 +11,29 @@ import { createContributionCatalog, readInstalledContributionCatalog } from '../
 import { PACK_LAYOUT, readPackBuild } from '../../src/packs/layout.ts';
 import { sealPack } from './runtime/build-fixture.ts';
 
-const app: SettingsDefinition = { schema: { type: 'object', properties: { compact: { type: 'boolean' } }, required: ['compact'], additionalProperties: false }, defaults: { compact: false } };
-const group: SettingsDefinition = { schema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: false }, defaults: { name: '' } };
+const app: SettingsDefinition = {
+  schema: { type: 'object', properties: { compact: { type: 'boolean' } }, required: ['compact'], additionalProperties: false },
+  defaults: { compact: false },
+};
+const group: SettingsDefinition = {
+  schema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: false },
+  defaults: { name: '' },
+};
 
 function source(id: string, enabled = true) {
   const manifest: PackManifest = { id, name: id, version: '1.0.0', extensions: { settings: { assistant: structuredClone(group) } } };
-  return { dir: `/packs/${id}`, enabled, snapshot: { format: PACK_SNAPSHOT_FORMAT, declarationRevision: _declarationRevision(manifest), manifest, types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} } };
+  return {
+    dir: `/packs/${id}`,
+    enabled,
+    snapshot: {
+      format: PACK_SNAPSHOT_FORMAT,
+      declarationRevision: _declarationRevision(manifest),
+      manifest,
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    },
+  };
 }
 
 describe('contribution catalog data', () => {
@@ -29,18 +46,31 @@ describe('contribution catalog data', () => {
     catalog.setSources([declaration]);
     expect(catalog.getSnapshot().native[0].consumes).toEqual(consumes);
     expect(catalog.getSnapshot().sourcePacks[0].manifest.consumes).toEqual(consumes);
-    expect(() => catalog.setSources([{ ...declaration, manifest: { ...manifest, consumes: { services: ['host/appData'] } } }]))
-      .toThrow('stale declaration identity');
+    expect(() => catalog.setSources([{ ...declaration, manifest: { ...manifest, consumes: { services: ['host/appData'] } } }])).toThrow(
+      'stale declaration identity',
+    );
     expect(catalog.getSnapshot().sourcePacks[0].manifest.consumes).toEqual(consumes);
   });
 
   it('discovers the native reference node without loading a UI implementation', () => {
     const catalog = createContributionCatalog(app);
     catalog.setNative([hostDeclaration]);
-    expect(catalog.frontend()).toMatchObject([{ packId: 'host', origin: 'native', enabled: true,
-      declaration: { textEditor: { references: { extensions: {
-        reference: '@apackdev/ui/components/tiptap/reference-node#ReferenceNode',
-      } } } } }]);
+    expect(catalog.frontend()).toMatchObject([
+      {
+        packId: 'host',
+        origin: 'native',
+        enabled: true,
+        declaration: {
+          textEditor: {
+            references: {
+              extensions: {
+                reference: '@apackdev/ui/components/tiptap/reference-node#ReferenceNode',
+              },
+            },
+          },
+        },
+      },
+    ]);
     expect(catalog.getSnapshot().packs).toEqual([]);
   });
 
@@ -48,23 +78,54 @@ describe('contribution catalog data', () => {
     const packsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-help-discovery-'));
     const dir = path.join(packsDir, 'help-pack');
     try {
-      const frontend = { textEditor: { suggestions: { extensions: { mention: 'src/unavailable.ts#Mention' },
-        popups: { mention: 'src/unavailable.vue' }, isSuggestionActive: 'src/unavailable.ts#isActive' } } };
-      const manifest: PackManifest = { id: 'help-pack', name: 'Help', version: '1.0.0', consumes: { services: ['host/onboarding'] },
-        features: { notes: { description: 'Feature declaration fixture.', surface: { label: 'Cold Notes', state: 'src/state.ts', canvas: 'src/canvas.vue' } } }, extensions: {
+      const frontend = {
+        textEditor: {
+          suggestions: {
+            extensions: { mention: 'src/unavailable.ts#Mention' },
+            popups: { mention: 'src/unavailable.vue' },
+            isSuggestionActive: 'src/unavailable.ts#isActive',
+          },
+        },
+      };
+      const manifest: PackManifest = {
+        id: 'help-pack',
+        name: 'Help',
+        version: '1.0.0',
+        consumes: { services: ['host/onboarding'] },
+        features: {
+          notes: {
+            description: 'Feature declaration fixture.',
+            surface: { label: 'Cold Notes', state: 'src/state.ts', canvas: 'src/canvas.vue' },
+          },
+        },
+        extensions: {
           dsl: { cold: { entry: 'src/unavailable.ts', targets: ['monaco'], prefix: 'cold:' } },
           artifacts: { cold: { icon: 'FileText', fe: 'src/unavailable.vue' } },
-          blocks: { cold: { kind: 'input', fe: 'src/unavailable.vue', be: 'src/unavailable.ts#backend' } }, help: { path: 'help' }, ...frontend } };
-      const snapshot = { declarationRevision: _declarationRevision(manifest), format: PACK_SNAPSHOT_FORMAT,
-        manifest, eventContracts: eventContractsFixture(manifest), types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: { Action: 'notes' }, facades: {},
+          blocks: { cold: { kind: 'input', fe: 'src/unavailable.vue', be: 'src/unavailable.ts#backend' } },
+          help: { path: 'help' },
+          ...frontend,
+        },
+      };
+      const snapshot = {
+        declarationRevision: _declarationRevision(manifest),
+        format: PACK_SNAPSHOT_FORMAT,
+        manifest,
+        eventContracts: eventContractsFixture(manifest),
+        types: { entities: {}, relKinds: {}, roles: {} },
+        entityDestinations: { Action: 'notes' },
+        facades: {},
         dslDefinitions: { cold: 'declare module "@app/defs/cold" { export interface Cold {} }' },
-        help: [{ id: 'start', title: 'Start', body: 'Available without activation', features: ['notes'] }] };
+        help: [{ id: 'start', title: 'Start', body: 'Available without activation', features: ['notes'] }],
+      };
       fs.mkdirSync(path.join(dir, 'runtime'), { recursive: true });
       fs.mkdirSync(path.join(dir, 'types'));
       fs.writeFileSync(path.join(dir, PACK_LAYOUT.manifest), JSON.stringify(manifest));
       fs.writeFileSync(path.join(dir, PACK_LAYOUT.snapshot), JSON.stringify(snapshot));
       const marker = path.join(packsDir, 'executed');
-      fs.writeFileSync(path.join(dir, PACK_LAYOUT.runtimeEntry), `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'executed'); throw new Error('Do not activate');`);
+      fs.writeFileSync(
+        path.join(dir, PACK_LAYOUT.runtimeEntry),
+        `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'executed'); throw new Error('Do not activate');`,
+      );
       fs.writeFileSync(path.join(dir, PACK_LAYOUT.feEntry), `throw new Error('Do not activate frontend');`);
       sealPack(dir);
       const catalog = readInstalledContributionCatalog(packsDir, new Set(['help-pack']));
@@ -79,19 +140,58 @@ describe('contribution catalog data', () => {
       expect(catalog.help().articles).toEqual([{ ...snapshot.help[0], packId: 'help-pack', packName: 'Help' }]);
       expect(catalog.get('help-pack')?.enabled).toBe(false);
       expect(catalog.get('help-pack')?.snapshot.entityDestinations).toEqual({ Action: 'notes' });
-      expect(catalog.frontend()).toMatchObject([{ packId: 'help-pack', origin: 'installed', enabled: false,
-        declarationRevision: snapshot.declarationRevision, buildRevision: accepted.revision, declaration: frontend }]);
-      expect(catalog.surfaces()).toMatchObject([{ featureRef: 'help-pack/notes', origin: 'installed', enabled: false, declaration: { label: 'Cold Notes', canvas: 'src/canvas.vue' } }]);
-      expect(catalog.dsl()).toMatchObject([{ type: 'cold', packId: 'help-pack', enabled: false, buildRevision: accepted.revision,
-        definitions: snapshot.dslDefinitions.cold, declaration: { prefix: 'cold:' } }]);
-      expect(catalog.artifacts()).toMatchObject([{ type: 'cold', packId: 'help-pack', enabled: false, buildRevision: accepted.revision,
-        declaration: { icon: 'FileText', fe: 'src/unavailable.vue' } }]);
-      expect(catalog.blocks()).toMatchObject([{ type: 'cold', packId: 'help-pack', enabled: false, buildRevision: accepted.revision,
-        declaration: { kind: 'input', fe: 'src/unavailable.vue', be: 'src/unavailable.ts#backend' } }]);
+      expect(catalog.frontend()).toMatchObject([
+        {
+          packId: 'help-pack',
+          origin: 'installed',
+          enabled: false,
+          declarationRevision: snapshot.declarationRevision,
+          buildRevision: accepted.revision,
+          declaration: frontend,
+        },
+      ]);
+      expect(catalog.surfaces()).toMatchObject([
+        {
+          featureRef: 'help-pack/notes',
+          origin: 'installed',
+          enabled: false,
+          declaration: { label: 'Cold Notes', canvas: 'src/canvas.vue' },
+        },
+      ]);
+      expect(catalog.dsl()).toMatchObject([
+        {
+          type: 'cold',
+          packId: 'help-pack',
+          enabled: false,
+          buildRevision: accepted.revision,
+          definitions: snapshot.dslDefinitions.cold,
+          declaration: { prefix: 'cold:' },
+        },
+      ]);
+      expect(catalog.artifacts()).toMatchObject([
+        {
+          type: 'cold',
+          packId: 'help-pack',
+          enabled: false,
+          buildRevision: accepted.revision,
+          declaration: { icon: 'FileText', fe: 'src/unavailable.vue' },
+        },
+      ]);
+      expect(catalog.blocks()).toMatchObject([
+        {
+          type: 'cold',
+          packId: 'help-pack',
+          enabled: false,
+          buildRevision: accepted.revision,
+          declaration: { kind: 'input', fe: 'src/unavailable.vue', be: 'src/unavailable.ts#backend' },
+        },
+      ]);
       expect(fs.existsSync(marker)).toBe(false);
       catalog.help().articles[0].body = 'Mutated reader';
       expect(catalog.help().articles[0].body).toBe('Available without activation');
-    } finally { fs.rmSync(packsDir, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(packsDir, { recursive: true, force: true });
+    }
   });
   it('keeps host settings available with no packs', () => {
     const catalog = createContributionCatalog(app);
@@ -113,9 +213,11 @@ describe('contribution catalog data', () => {
 
   it('discovers disabled feature definitions under their owner without activation', () => {
     const catalog = createContributionCatalog(app);
-    const inputs = ['first', 'second'].map(id => {
+    const inputs = ['first', 'second'].map((id) => {
       const input = source(id, false);
-      input.snapshot.manifest.features = { notes: { description: 'Feature declaration fixture.', settings: { ...structuredClone(group), defaults: { name: id } } } };
+      input.snapshot.manifest.features = {
+        notes: { description: 'Feature declaration fixture.', settings: { ...structuredClone(group), defaults: { name: id } } },
+      };
       input.snapshot.declarationRevision = _declarationRevision(input.snapshot.manifest);
       return input;
     });
@@ -157,7 +259,7 @@ describe('contribution catalog data', () => {
     const catalog = createContributionCatalog(app);
     const problems = [{ id: 'broken', dir: '/packs/broken', enabled: false, message: 'Invalid snapshot' }];
     const seen: string[][] = [];
-    catalog.onChanged(() => seen.push(catalog.getSnapshot().problems.map(problem => problem.message)));
+    catalog.onChanged(() => seen.push(catalog.getSnapshot().problems.map((problem) => problem.message)));
     catalog.replace([source('first')], problems);
     const previous = catalog.getSnapshot();
     problems[0].message = 'Changed input';
@@ -191,7 +293,13 @@ describe('contribution catalog data', () => {
 
   it('projects native declarations through the same immutable lookup contract', () => {
     const catalog = createContributionCatalog(app);
-    catalog.setNative([{ id: 'native', settings: { assistant: group }, features: { notes: { description: 'Feature declaration fixture.', settings: group } } }]);
+    catalog.setNative([
+      {
+        id: 'native',
+        settings: { assistant: group },
+        features: { notes: { description: 'Feature declaration fixture.', settings: group } },
+      },
+    ]);
     expect(catalog.packSettings('native').assistant).toEqual(group);
     expect(catalog.featureSettings(resolveName('native/notes'))).toEqual(group);
     expect(catalog.settings().dependencies.native).toEqual([]);
@@ -218,12 +326,16 @@ describe('contribution catalog data', () => {
     try {
       const catalog = createContributionCatalog(app);
       const later = vi.fn();
-      catalog.onChanged(() => { throw new Error('broken subscriber'); });
+      catalog.onChanged(() => {
+        throw new Error('broken subscriber');
+      });
       catalog.onChanged(later);
       expect(() => catalog.replace([source('first')])).not.toThrow();
       expect(catalog.get('first')).toBeDefined();
       expect(later).toHaveBeenCalledTimes(1);
-    } finally { log.mockRestore(); }
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('reads installed settings without loading a poisoned runtime or changing files', () => {
@@ -247,7 +359,9 @@ describe('contribution catalog data', () => {
       expect(catalog.featureSettings(resolveName('poisoned/notes'))?.defaults.name).toBe('');
       expect(fs.readFileSync(file, 'utf8')).toBe(before);
       expect(fs.readFileSync(runtime, 'utf8')).toContain('throw new Error');
-    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -293,18 +407,38 @@ it('checks source binding identity before acceptance and preserves declarations 
   expect(packs.settingsCatalog().packs.author.assistant.defaults).toEqual({ name: '' });
 });
 
-
 it('projects native, disabled installed and authoring surfaces without activating implementations', () => {
   const catalog = createContributionCatalog(app);
-  const native = { id: 'native', features: { view: { description: 'Feature declaration fixture.', surface: { label: 'Native view', state: 'native/state', canvas: 'native/canvas' } } } };
+  const native = {
+    id: 'native',
+    features: {
+      view: {
+        description: 'Feature declaration fixture.',
+        surface: { label: 'Native view', state: 'native/state', canvas: 'native/canvas' },
+      },
+    },
+  };
   catalog.setNative([native]);
   const installed = source('installed', false);
-  installed.snapshot.manifest.features = { view: { description: 'Feature declaration fixture.', surface: { label: 'Installed view', state: 'src/state.ts',
-    canvas: { routes: { list: 'src/list.vue', view: { entry: 'src/view.vue', load: 'lazy' } } } } } };
+  installed.snapshot.manifest.features = {
+    view: {
+      description: 'Feature declaration fixture.',
+      surface: {
+        label: 'Installed view',
+        state: 'src/state.ts',
+        canvas: { routes: { list: 'src/list.vue', view: { entry: 'src/view.vue', load: 'lazy' } } },
+      },
+    },
+  };
   installed.snapshot.declarationRevision = _declarationRevision(installed.snapshot.manifest);
   Object.assign(installed.snapshot, { eventContracts: eventContractsFixture(installed.snapshot.manifest) });
   catalog.replace([installed]);
-  const author = { id: 'author', name: 'Author', version: '1.0.0', features: { view: { description: 'Present an author view.', surface: { label: 'Author view', state: 'src/state.ts' } } } };
+  const author = {
+    id: 'author',
+    name: 'Author',
+    version: '1.0.0',
+    features: { view: { description: 'Present an author view.', surface: { label: 'Author view', state: 'src/state.ts' } } },
+  };
   catalog.setSources([{ dir: '/source/author', manifest: author, declarationRevision: _declarationRevision(author) }]);
   expect(catalog.surfaces()).toMatchObject([
     { featureRef: 'native/view', origin: 'native', enabled: true, declaration: { label: 'Native view' } },
@@ -318,7 +452,7 @@ it('projects native, disabled installed and authoring surfaces without activatin
   expect(Reflect.set(catalog.surfaces()[0].declaration, 'label', 'Changed reader')).toBe(false);
   expect(catalog.surfaces()[0].declaration.label).toBe('Native view');
   catalog.replace([]);
-  expect(catalog.surfaces().map(surface => surface.origin)).toEqual(['native', 'source']);
+  expect(catalog.surfaces().map((surface) => surface.origin)).toEqual(['native', 'source']);
 });
 
 it('keeps reference metadata immutable and independent of native, installed and source activation', () => {
@@ -346,16 +480,20 @@ it('keeps reference metadata immutable and independent of native, installed and 
   expect(catalog.references()[0].declaration.categories.memos.label).toBe('Memos');
   expect(Reflect.set(catalog.references()[1].declaration.categories.memos, 'label', 'Changed reader')).toBe(false);
   catalog.replace([]);
-  expect(catalog.references().map(entry => entry.origin)).toEqual(['native', 'source']);
+  expect(catalog.references().map((entry) => entry.origin)).toEqual(['native', 'source']);
 });
 
 it('projects native, disabled installed and unbuilt source steps without loading declared code', () => {
   const catalog = createContributionCatalog(app);
-  const step = { node: { label: 'Memo', defaults: JSON.parse('{"__proto__":{"retained":true},"tags":["draft"]}') },
-    build: { compile: 'unavailable.ts#compile', validate: 'unavailable.ts#validate', getLabel: 'unavailable.ts#getLabel' }, types: 'unavailable-types.ts',
-    fe: { nodeConfig: { icon: 'Box', category: 'data' as const, connectionRules: { inputs: 1, outputs: 1 } },
+  const step = {
+    node: { label: 'Memo', defaults: JSON.parse('{"__proto__":{"retained":true},"tags":["draft"]}') },
+    build: { compile: 'unavailable.ts#compile', validate: 'unavailable.ts#validate', getLabel: 'unavailable.ts#getLabel' },
+    types: 'unavailable-types.ts',
+    fe: {
+      nodeConfig: { icon: 'Box', category: 'data' as const, connectionRules: { inputs: 1, outputs: 1 } },
       components: { form: { entry: 'unavailable.vue', load: 'lazy' as const } },
-      layout: { hasInput: true, getHeight: 'unavailable.ts#getHeight' } },
+      layout: { hasInput: true, getHeight: 'unavailable.ts#getHeight' },
+    },
   };
   catalog.setNative([{ id: 'native', steps: { memo: step } }]);
   const installed = source('installed', false);
@@ -390,11 +528,18 @@ it('rejects non-JSON native declaration data before cloning, without executing a
   const catalog = createContributionCatalog(app);
   catalog.setNative([{ id: 'accepted' }]);
   const before = catalog.getSnapshot();
-  class NotJson { value = 1; }
+  class NotJson {
+    value = 1;
+  }
   const readSteps = vi.fn(() => ({ memo: { node: { label: 'Memo' } } }));
   const candidates = [
     { id: 'native', steps: { memo: { node: { label: 'Memo', defaults: { invalid: new NotJson() } } } } },
-    { id: 'native', get steps() { return readSteps(); } },
+    {
+      id: 'native',
+      get steps() {
+        return readSteps();
+      },
+    },
   ];
   for (const candidate of candidates) {
     expect(() => catalog.setNative([candidate])).toThrow('Invalid native declarations');
@@ -415,8 +560,20 @@ it('preserves entity names and declaration identity across native, source and in
   catalog.setNative([{ id: manifest.id, data: { entities } }]);
   expect(Object.keys(catalog.getSnapshot().native[0].data!.entities!)).toEqual(['Memo']);
   catalog.setNative([]);
-  catalog.replace([{ dir: '/installed/owned', enabled: false, snapshot: { format: PACK_SNAPSHOT_FORMAT,
-    declarationRevision: revision, manifest, types: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} } }]);
+  catalog.replace([
+    {
+      dir: '/installed/owned',
+      enabled: false,
+      snapshot: {
+        format: PACK_SNAPSHOT_FORMAT,
+        declarationRevision: revision,
+        manifest,
+        types: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {} },
+        entityDestinations: {},
+        facades: {},
+      },
+    },
+  ]);
   expect(Object.keys(catalog.get('owned')!.snapshot.manifest.data!.entities!)).toEqual(['Memo']);
 });
 

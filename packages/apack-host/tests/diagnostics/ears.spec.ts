@@ -15,11 +15,14 @@ it('parents nested database operations under their unit and preserves action anc
   write({ outcome: 'ok', sequence: 1, requestBytes: 10, responseBytes: 20 });
   unit({ outcome: 'committed-not-durable', sequence: 2, errorCode: 'NOT_DURABLE', requestBytes: 0, responseBytes: 0 });
   action.end();
-  const spans = recorder.snapshot().observations.map(value => JSON.parse(value));
-  const byName = (name: string) => spans.find(span => span.name === name);
+  const spans = recorder.snapshot().observations.map((value) => JSON.parse(value));
+  const byName = (name: string) => spans.find((span) => span.name === name);
   expect(byName('ears.unit').parentSpanId).toBe(byName('app.action').spanId);
   expect(byName('ears.write').parentSpanId).toBe(byName('ears.unit').spanId);
-  expect(byName('ears.unit')).toMatchObject({ status: 2, attributes: { 'ears.outcome': 'committed-not-durable', 'ears.sequence.after': 2 } });
+  expect(byName('ears.unit')).toMatchObject({
+    status: 2,
+    attributes: { 'ears.outcome': 'committed-not-durable', 'ears.sequence.after': 2 },
+  });
   expect(byName('ears.write').attributes).toMatchObject({ 'ears.request_bytes': 10, 'ears.response_bytes': 20 });
   const sibling = observer.start({ kind: 'read', ops: 1, watch: true, inUnit: false, sequence: 2 });
   sibling({ outcome: 'ok', sequence: 2, requestBytes: 5, responseBytes: 6 });

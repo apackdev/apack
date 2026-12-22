@@ -17,7 +17,12 @@ export function sourceFileOf(root: string, manifestPath: string, label = `Module
 }
 
 /** A `"path#exportName"` manifest value: the source path, the export and the file */
-export function exportTarget(context: GenerationContext, label: string, target: string, extensions: readonly string[] = SCRIPT_MODULE_EXTENSIONS): { source: string; exportName: string; file: string } {
+export function exportTarget(
+  context: GenerationContext,
+  label: string,
+  target: string,
+  extensions: readonly string[] = SCRIPT_MODULE_EXTENSIONS,
+): { source: string; exportName: string; file: string } {
   const { root } = context;
   const { source, exportName } = _parseModuleReference(target, label);
   const file = findSourceModule(root, source, extensions, label);
@@ -30,7 +35,12 @@ function exportedFromFiles(context: GenerationContext): string[] {
   const { moduleTargets, root } = context;
   const files = moduleTargets.flatMap(({ source, kind, label }) => {
     if (source.endsWith('.vue')) return [];
-    const file = findSourceModule(root, source, kind === 'type' || kind === 'types' ? TYPE_MODULE_EXTENSIONS : SCRIPT_MODULE_EXTENSIONS, label);
+    const file = findSourceModule(
+      root,
+      source,
+      kind === 'type' || kind === 'types' ? TYPE_MODULE_EXTENSIONS : SCRIPT_MODULE_EXTENSIONS,
+      label,
+    );
     return file ? [file] : [];
   });
   return [...new Set(files)];
@@ -38,7 +48,7 @@ function exportedFromFiles(context: GenerationContext): string[] {
 
 export function moduleReader(context: GenerationContext): ModuleExports {
   const { root, facadeSources } = context;
-  return context.moduleExports ??= createModuleExports(root, [...exportedFromFiles(context), ...facadeSources.keys()], facadeSources);
+  return (context.moduleExports ??= createModuleExports(root, [...exportedFromFiles(context), ...facadeSources.keys()], facadeSources));
 }
 
 export function exportOf(context: GenerationContext, file: string, name: string): ModuleExport | undefined {
@@ -71,20 +81,30 @@ export function contractTarget(context: GenerationContext, feature: PackFeature,
   const target = exportTarget(context, label, declared);
   const info = exportOf(context, target.file, target.exportName);
   if (!info) throw new Error(`${label}: ${target.source} doesn't export "${target.exportName}"`);
-  if (!info.type) throw new Error(`${label}: ${target.source} exports "${target.exportName}" only as a value, not a type. A ${kind}'s contract is a declared type codegen reads without running anything`);
+  if (!info.type)
+    throw new Error(
+      `${label}: ${target.source} exports "${target.exportName}" only as a value, not a type. A ${kind}'s contract is a declared type codegen reads without running anything`,
+    );
   return target;
 }
 
 /** The contract each of `features` declares for `kind`, by feature id; a feature that declares none is absent */
 export function contractsOf(context: GenerationContext, features: PackFeature[], kind: 'system' | 'surface'): Map<string, ContractTarget> {
-  return new Map(features.flatMap((feature) => {
-    const target = contractTarget(context, feature, kind);
-    return target ? [[feature.id, target] as const] : [];
-  }));
+  return new Map(
+    features.flatMap((feature) => {
+      const target = contractTarget(context, feature, kind);
+      return target ? [[feature.id, target] as const] : [];
+    }),
+  );
 }
 
 /** Read contract metadata without execution, attributing failures to its feature. */
-function contractTypes(context: GenerationContext, feature: PackFeature, kind: 'system' | 'surface', read: (file: string, name: string) => string[]): string[] {
+function contractTypes(
+  context: GenerationContext,
+  feature: PackFeature,
+  kind: 'system' | 'surface',
+  read: (file: string, name: string) => string[],
+): string[] {
   const contract = contractTarget(context, feature, kind);
   if (!contract) return [];
   try {
@@ -132,29 +152,47 @@ function receivedEventTypes(context: GenerationContext, feature: PackFeature): s
 
 export function eventContracts(context: GenerationContext): PackEventContracts {
   const { manifest } = context;
-  return context.eventContracts ??= Object.fromEntries(packFeatures(manifest)
-    .filter(feature => feature.system || feature.surface).map(feature => [feature.id, {
-      ...(feature.system && { system: (() => {
-        const asks = askKinds(context, feature);
-        return {
-          // An ask is an event the system receives, so its name is among what a sender may send it
-          incoming: [...new Set([...contractTypes(context, feature, 'system', (file, name) => moduleReader(context).incomingEventTypesOf(file, name)),
-            ...(feature.system.events?.incoming ?? []), ...Object.keys(asks)])].sort(),
-          outgoing: [...new Set(sentEventTypes(context, feature))].sort(),
-          ...(Object.keys(asks).length > 0 && { asks }),
-        };
-      })() }),
-      ...(feature.surface && { surface: { receives: receivedEventTypes(context, feature) } }),
-    }]));
+  return (context.eventContracts ??= Object.fromEntries(
+    packFeatures(manifest)
+      .filter((feature) => feature.system || feature.surface)
+      .map((feature) => [
+        feature.id,
+        {
+          ...(feature.system && {
+            system: (() => {
+              const asks = askKinds(context, feature);
+              return {
+                // An ask is an event the system receives, so its name is among what a sender may send it
+                incoming: [
+                  ...new Set([
+                    ...contractTypes(context, feature, 'system', (file, name) => moduleReader(context).incomingEventTypesOf(file, name)),
+                    ...(feature.system.events?.incoming ?? []),
+                    ...Object.keys(asks),
+                  ]),
+                ].sort(),
+                outgoing: [...new Set(sentEventTypes(context, feature))].sort(),
+                ...(Object.keys(asks).length > 0 && { asks }),
+              };
+            })(),
+          }),
+          ...(feature.surface && { surface: { receives: receivedEventTypes(context, feature) } }),
+        },
+      ]),
+  ));
 }
 
 export function entityDestinations(context: GenerationContext): Record<string, string> {
   const { manifest, depSnapshots } = context;
-  const known = new Set([...Object.values(SDK_ENTITIES), ...Object.keys(_packEntityTypes(manifest)),
-    ...[...depSnapshots.values()].flatMap(snapshot => Object.keys(snapshot.types.entities))]);
+  const known = new Set([
+    ...Object.values(SDK_ENTITIES),
+    ...Object.keys(_packEntityTypes(manifest)),
+    ...[...depSnapshots.values()].flatMap((snapshot) => Object.keys(snapshot.types.entities)),
+  ]);
   const claims = new Map<string, string>();
   for (const feature of packFeatures(manifest)) {
-    for (const entity of contractTypes(context, feature, 'surface', (file, name) => moduleReader(context).openedEntityTypesOf(file, name))) {
+    for (const entity of contractTypes(context, feature, 'surface', (file, name) =>
+      moduleReader(context).openedEntityTypesOf(file, name),
+    )) {
       if (!known.has(entity)) throw new Error(`Feature "${feature.id}": Contract.opens names unknown entity "${entity}"`);
       const owner = claims.get(entity);
       if (owner !== undefined) throw new Error(`Entity destination "${entity}" claimed by both features "${owner}" and "${feature.id}"`);
@@ -173,7 +211,11 @@ export function componentFile(context: GenerationContext, label: string, manifes
 }
 
 /** A `"path#exportName"` target that must export a runtime value */
-export function valueExport(context: GenerationContext, label: string, target: string): { source: string; exportName: string; value: NonNullable<ModuleExport['value']> } {
+export function valueExport(
+  context: GenerationContext,
+  label: string,
+  target: string,
+): { source: string; exportName: string; value: NonNullable<ModuleExport['value']> } {
   const { source, exportName, file } = exportTarget(context, label, target);
   const info = exportOf(context, file, exportName);
   if (!info) throw new Error(`${label}: ${source} doesn't export "${exportName}"`);
@@ -185,20 +227,31 @@ export function valueExport(context: GenerationContext, label: string, target: s
 export function serviceExport(context: GenerationContext, key: string, target: string): { source: string; exportName: string } {
   const label = `Service "${key}"`;
   const { source, exportName, value } = valueExport(context, label, target);
-  if (value === 'function') throw new Error(`${label}: "${exportName}" in ${source} is a function; export the service object itself (export const ${exportName} = { … })`);
-  if (value === 'class') throw new Error(`${label}: "${exportName}" in ${source} is a class; export an instance of it (export const <name> = new …)`);
+  if (value === 'function')
+    throw new Error(
+      `${label}: "${exportName}" in ${source} is a function; export the service object itself (export const ${exportName} = { … })`,
+    );
+  if (value === 'class')
+    throw new Error(`${label}: "${exportName}" in ${source} is a class; export an instance of it (export const <name> = new …)`);
   return { source, exportName };
 }
 
 /** `import type { name as alias }` from each dependency's facade, and the aliases */
-export function depTypeImports(context: GenerationContext, name: string, from: readonly string[] = context.depIds): { imports: string[]; aliases: string[] } {
+export function depTypeImports(
+  context: GenerationContext,
+  name: string,
+  from: readonly string[] = context.depIds,
+): { imports: string[]; aliases: string[] } {
   const { root } = context;
   for (const depId of from) {
     const file = resolve(root, _depTypesFile(depId));
     try {
       if (!moduleReader(context).hasTypeExport(file, name)) throw new Error(`does not export required type "${name}"`);
     } catch (error) {
-      throw new Error(`Dependency "${depId}" has an unusable ${PACK_TYPES_FACADE} facade: ${error instanceof Error ? error.message : String(error)}; rebuild that dependency with "apack pack build"`, { cause: error });
+      throw new Error(
+        `Dependency "${depId}" has an unusable ${PACK_TYPES_FACADE} facade: ${error instanceof Error ? error.message : String(error)}; rebuild that dependency with "apack pack build"`,
+        { cause: error },
+      );
     }
   }
   return {

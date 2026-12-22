@@ -39,4 +39,4 @@ defineProps<{
 defineEmits<{
   select: [];
 }>();
-</script> 
+</script>

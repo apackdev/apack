@@ -25,9 +25,10 @@ afterEach(async () => {
 });
 
 /** A read that runs until its signal stops it, rejecting then as the engine's does */
-const untilStopped = (signal: AbortSignal | undefined) => new Promise<never>((_, reject) => {
-  signal?.addEventListener('abort', () => reject(new GitError('stopped', 'aborted')), { once: true });
-});
+const untilStopped = (signal: AbortSignal | undefined) =>
+  new Promise<never>((_, reject) => {
+    signal?.addEventListener('abort', () => reject(new GitError('stopped', 'aborted')), { once: true });
+  });
 
 /** The code system over a repository, with each blame and history read it starts recorded by what it was asked */
 async function reading() {
@@ -48,7 +49,7 @@ async function reading() {
   await app.send('code', { type: 'SET_BASE_DIRECTORY', path: directory });
   await app.settle();
   reads.splice(0);
-  const stopped = () => reads.filter(read => read.signal?.aborted).map(read => read.what);
+  const stopped = () => reads.filter((read) => read.signal?.aborted).map((read) => read.what);
   return { app, reads, stopped };
 }
 
@@ -65,7 +66,7 @@ it("stops a blame when whoever asked for it stops waiting, leaving another windo
   await expect(first).rejects.toThrow('the panel asked for another');
   await app.settle();
 
-  expect(reads.map(read => read.what)).toEqual(['blame a.ts', 'blame b.ts', 'blame c.ts']);
+  expect(reads.map((read) => read.what)).toEqual(['blame a.ts', 'blame b.ts', 'blame c.ts']);
   await vi.waitFor(() => expect(stopped()).toEqual(['blame a.ts']));
 });
 

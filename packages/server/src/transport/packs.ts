@@ -13,7 +13,7 @@ export function getPackCatalogFrame(): PackCatalogFrame {
 
 export function getLoadedPacks(): LoadedPackEntry[] {
   const environment = resolveAppEnvironment();
-  return getLoadedPackEntries(appPacks).map(pack => {
+  return getLoadedPackEntries(appPacks).map((pack) => {
     const url = environment.env === 'development' ? devServerUrl(environment.userDataDir, pack.id, '') : null;
     return url ? { ...pack, feEntry: PACK_LAYOUT.feEntry, developmentBaseUrl: url } : pack;
   });

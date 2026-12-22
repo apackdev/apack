@@ -26,7 +26,7 @@ function* packages(nodeModules) {
   for (const entry of fs.readdirSync(nodeModules, { withFileTypes: true })) {
     if (entry.name.startsWith('.')) continue;
     const dirs = entry.name.startsWith('@')
-      ? fs.readdirSync(path.join(nodeModules, entry.name)).map(n => path.join(nodeModules, entry.name, n))
+      ? fs.readdirSync(path.join(nodeModules, entry.name)).map((n) => path.join(nodeModules, entry.name, n))
       : [path.join(nodeModules, entry.name)];
     for (const dir of dirs) {
       if (fs.existsSync(path.join(dir, 'package.json'))) yield dir;
@@ -59,28 +59,30 @@ function check(dir) {
     if (typesOnly(name)) continue;
     // Installed for this platform when the app was built, so the app needs it too
     const installed = fs.existsSync(path.join(workspaceDir, 'node_modules', name, 'package.json'));
-    if (installed && !resolvable(dir, name)) missing.push(`${path.relative(appDir, dir)} → ${name} (optional, installed for this platform)`);
+    if (installed && !resolvable(dir, name))
+      missing.push(`${path.relative(appDir, dir)} → ${name} (optional, installed for this platform)`);
   }
 }
 
 const packagesDir = path.join(appDir, 'packages');
-const workspacePackages = fs.existsSync(packagesDir) ? fs.readdirSync(packagesDir).map(p => path.join(packagesDir, p)) : [];
+const workspacePackages = fs.existsSync(packagesDir) ? fs.readdirSync(packagesDir).map((p) => path.join(packagesDir, p)) : [];
 const installed = [];
-for (const root of [path.join(appDir, 'node_modules'), ...workspacePackages.map(p => path.join(p, 'node_modules'))]) {
+for (const root of [path.join(appDir, 'node_modules'), ...workspacePackages.map((p) => path.join(p, 'node_modules'))]) {
   for (const dir of packages(root)) {
     check(dir);
     const { name } = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf-8'));
     installed.push({ name, copy: fs.realpathSync(dir), where: path.relative(appDir, dir) });
   }
 }
-for (const bundled of workspacePackages.map(p => path.join(p, 'dist', 'package'))) {
+for (const bundled of workspacePackages.map((p) => path.join(p, 'dist', 'package'))) {
   if (fs.existsSync(path.join(bundled, 'package.json'))) check(bundled);
 }
 
 const duplicated = extraCopies(installed);
 if (missing.length > 0) {
-  console.error(`Packaged app is missing ${missing.length} declared dependencies:\n${missing.map(m => `  ${m}`).join('\n')}`);
+  console.error(`Packaged app is missing ${missing.length} declared dependencies:\n${missing.map((m) => `  ${m}`).join('\n')}`);
 }
-if (duplicated.length > 0) console.error(`Packaged app holds more than one copy of a package it loads once:\n${duplicated.map(m => `  ${m}`).join('\n')}`);
+if (duplicated.length > 0)
+  console.error(`Packaged app holds more than one copy of a package it loads once:\n${duplicated.map((m) => `  ${m}`).join('\n')}`);
 if (missing.length > 0 || duplicated.length > 0) process.exit(1);
 console.log('Packaged node_modules: every declared dependency is present, and one copy of each package loaded once');

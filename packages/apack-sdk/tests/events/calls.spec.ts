@@ -10,8 +10,17 @@
 // `answersCall`/`settleCall` refuse what a hand-written comparison would accept.
 import { describe, expect, it } from 'vitest';
 import {
-  _CALL_KEY, _callOf, answersCall, newCall, recordCall, settleCall, untypedBroadcast,
-  untypedTell, _callOn, _replyTo, type Message,
+  _CALL_KEY,
+  _callOf,
+  answersCall,
+  newCall,
+  recordCall,
+  settleCall,
+  untypedBroadcast,
+  untypedTell,
+  _callOn,
+  _replyTo,
+  type Message,
 } from '../../src/events/index.ts';
 import { startTestRuntime, testRootEvents } from '../../src/testing/index.ts';
 
@@ -21,7 +30,11 @@ startTestRuntime({ packs: { surfaceIds: () => ['pack/surface'], systemIds: () =>
 function onBus(body: () => void): Message[] {
   const seen: Message[] = [];
   const stops = [testRootEvents.onSurfaceSend((m) => seen.push(m)), testRootEvents.onIncoming((m) => seen.push(m))];
-  try { body(); } finally { for (const stop of stops) stop(); }
+  try {
+    body();
+  } finally {
+    for (const stop of stops) stop();
+  }
   return seen;
 }
 
@@ -47,7 +60,9 @@ describe('a call is minted by the send', () => {
   it('uses the call it was given, and hands it back', () => {
     const call = newCall();
     let returned: string | undefined;
-    const seen = onBus(() => { returned = untypedTell('pack/system', { type: 'DO_IT' }, { call }); });
+    const seen = onBus(() => {
+      returned = untypedTell('pack/system', { type: 'DO_IT' }, { call });
+    });
 
     expect(seen[0]?.call, 'the envelope carries the one supplied').toBe(call);
     expect(returned, 'and the send answers with it, so a caller that minted none can still store it').toBe(call);
@@ -75,8 +90,7 @@ describe('an answer names the call it answers', () => {
     });
 
     expect(seen[0]?.answering, 'the request it answers').toBe('c-the-ask');
-    expect(seen[0]?.call, 'and its own, because an answer is a send and may itself be answered')
-      .toEqual(expect.any(String));
+    expect(seen[0]?.call, 'and its own, because an answer is a send and may itself be answered').toEqual(expect.any(String));
     expect(seen[0]?.call).not.toBe('c-the-ask');
   });
 

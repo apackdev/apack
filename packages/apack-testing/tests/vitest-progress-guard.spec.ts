@@ -9,5 +9,7 @@ it("gives a poll that names no timeout the guard's stall window rather than Vite
 
 it("gives a vi.waitFor that names no timeout the guard's stall window too", async () => {
   const started = Date.now();
-  await vi.waitFor(() => { if (Date.now() - started <= 1_500) throw new Error('not yet'); });
+  await vi.waitFor(() => {
+    if (Date.now() - started <= 1_500) throw new Error('not yet');
+  });
 });

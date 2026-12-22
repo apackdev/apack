@@ -11,7 +11,9 @@ import { relativeCompilerPath, withoutCompilerFileReads } from '@apackdev/host/b
 export function registerCompilerCommonJS(compilation: CompilationInputs, directory: string, tsconfig?: string): () => void {
   const require = createRequire(import.meta.url);
   const extensions = require.extensions;
-  const module = require('node:module') as { _resolveFilename(request: string, parent: NodeJS.Module | undefined, ...args: unknown[]): string };
+  const module = require('node:module') as {
+    _resolveFilename(request: string, parent: NodeJS.Module | undefined, ...args: unknown[]): string;
+  };
   const nativeResolve = module._resolveFilename;
   const aliases = tsconfig ? createPathsMatcher({ path: tsconfig, config: parseTsconfig(tsconfig) }) : null;
   const owns = (file: string | undefined) => {
@@ -24,7 +26,7 @@ export function registerCompilerCommonJS(compilation: CompilationInputs, directo
   using restore = new DisposableStack();
   let enabled = true;
   // Native lookup must retain owned filenames; source-path projection belongs to compiler code.
-  const resolve: typeof nativeResolve = function(this: typeof module, request, parent, ...args) {
+  const resolve: typeof nativeResolve = function (this: typeof module, request, parent, ...args) {
     const run = () => {
       const filename = parent?.filename;
       if (inputs && aliases && filename && owns(filename) && !filename.includes(`${path.sep}node_modules${path.sep}`)) {
@@ -32,8 +34,9 @@ export function registerCompilerCommonJS(compilation: CompilationInputs, directo
         const targets = isBuiltin(specifier) ? [] : aliases(specifier);
         if (targets.length) inputs.prepareNative(specifier, path.dirname(inputs.sourcePath(splitCompilerModulePath(filename)[0])));
         for (const target of targets) {
-          try { return nativeResolve.call(this, target + query, parent, ...args); }
-          catch (error) {
+          try {
+            return nativeResolve.call(this, target + query, parent, ...args);
+          } catch (error) {
             if (!['MODULE_NOT_FOUND', 'ERR_MODULE_NOT_FOUND'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
           }
         }
@@ -43,7 +46,9 @@ export function registerCompilerCommonJS(compilation: CompilationInputs, directo
     return enabled && (owns(request) || owns(parent?.filename)) ? withoutCompilerFileReads(run) : run();
   };
   module._resolveFilename = resolve;
-  restore.defer(() => { if (module._resolveFilename === resolve) module._resolveFilename = nativeResolve; });
+  restore.defer(() => {
+    if (module._resolveFilename === resolve) module._resolveFilename = nativeResolve;
+  });
   for (const extension of Object.keys(loaders)) {
     const previous = extensions[extension];
     const fallback = previous ?? extensions['.js']!;
@@ -51,15 +56,21 @@ export function registerCompilerCommonJS(compilation: CompilationInputs, directo
       const file = splitCompilerModulePath(filename)[0];
       const relative = relativeCompilerPath(directory, file);
       const compilation = inputs;
-      if (!compilation || !enabled || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return fallback(module, filename);
+      if (!compilation || !enabled || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative))
+        return fallback(module, filename);
       const source = compilation.sourcePath(file);
       const code = withoutCompilerFileReads(() => {
         const bytes = compilation.readFile(source);
         if (!bytes) throw new Error(`Missing captured compiler module: ${source}`);
         const configuration = compilation.configuration ?? compilation.declarationConfiguration;
-        const result = transformSync(bytes.toString('utf8'), { loader: loaders[path.extname(file)] ?? 'js', format: 'cjs', platform: 'node',
-          sourcefile: source, sourcemap: 'inline',
-          ...(configuration && { tsconfigRaw: esbuildTsconfig(configuration, compilation.readTree().path) }) });
+        const result = transformSync(bytes.toString('utf8'), {
+          loader: loaders[path.extname(file)] ?? 'js',
+          format: 'cjs',
+          platform: 'node',
+          sourcefile: source,
+          sourcemap: 'inline',
+          ...(configuration && { tsconfigRaw: esbuildTsconfig(configuration, compilation.readTree().path) }),
+        });
         return result.code;
       });
       // Keep the module's owned identity; this argument supplies source globals and script origins.
@@ -73,5 +84,9 @@ export function registerCompilerCommonJS(compilation: CompilationInputs, directo
     });
   }
   const owned = restore.move();
-  return () => { enabled = false; inputs = undefined; owned.dispose(); };
+  return () => {
+    enabled = false;
+    inputs = undefined;
+    owned.dispose();
+  };
 }

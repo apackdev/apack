@@ -26,17 +26,19 @@ export function serializeRendererError(error: unknown): { message: string; stack
 export function reportRendererError(source: string, error: unknown, meta?: unknown, fatal = true): void {
   if (isRecoverableMonacoError(error)) return;
   const serialized = serializeRendererError(error);
-  window.electronAPI?.rendererLog?.write({
-    level: 'error',
-    source,
-    message: serialized.message,
-    stack: serialized.stack,
-    meta: {
-      startupId: window.electronAPI?.startupId,
-      detail: meta ?? serialized.meta,
-    },
-    fatal,
-  }).catch(() => {});
+  window.electronAPI?.rendererLog
+    ?.write({
+      level: 'error',
+      source,
+      message: serialized.message,
+      stack: serialized.stack,
+      meta: {
+        startupId: window.electronAPI?.startupId,
+        detail: meta ?? serialized.meta,
+      },
+      fatal,
+    })
+    .catch(() => {});
 }
 
 /** Vue's handler also owns the error page, so recoverable vendor errors must stop before either effect. */

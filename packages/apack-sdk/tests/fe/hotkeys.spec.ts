@@ -31,7 +31,7 @@ describe('a hotkey written with cmd', () => {
     expect(matchesHotkey(pressed('w', { ctrlKey: true }), CMD_W, OFF_A_MAC)).toBe(true);
   });
 
-  it('matches neither the other platform\'s key nor a bare press', () => {
+  it("matches neither the other platform's key nor a bare press", () => {
     // Control on a Mac is a shell's key — reverse-search, delete-word — and must not reach an app hotkey
     expect(matchesHotkey(pressed('w', { ctrlKey: true }), CMD_W, ON_A_MAC)).toBe(false);
     // Meta off a Mac is the Windows or Super key, which nothing sends with a letter

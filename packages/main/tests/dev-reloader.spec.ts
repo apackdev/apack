@@ -41,7 +41,9 @@ describe('coalescing rebuild requests', () => {
   it('turns the several writes of one build into one reload', async () => {
     vi.useFakeTimers();
     const runs: number[] = [];
-    const runner = coalescing(async () => { runs.push(1); }, 50);
+    const runner = coalescing(async () => {
+      runs.push(1);
+    }, 50);
 
     runner.request();
     runner.request();
@@ -64,7 +66,9 @@ describe('coalescing rebuild requests', () => {
     let release: (() => void) | undefined;
     const runner = coalescing(async () => {
       started.push(++running);
-      await new Promise<void>((resolve) => { release = resolve; });
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
     }, 50);
 
     runner.request();
@@ -88,7 +92,9 @@ describe('coalescing rebuild requests', () => {
     let release: (() => void) | undefined;
     const runner = coalescing(async () => {
       started.push(started.length + 1);
-      await new Promise<void>((resolve) => { release = resolve; });
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
     }, 50);
 
     runner.request();

@@ -26,31 +26,31 @@
 </template>
 
 <script setup lang="ts">
-import Dialog from '@apackdev/ui/design/dialog'
+import Dialog from '@apackdev/ui/design/dialog';
 
 interface Props {
-  modelValue: boolean
-  title: string
-  description?: string
-  confirmText?: string
-  cancelText?: string
+  modelValue: boolean;
+  title: string;
+  description?: string;
+  confirmText?: string;
+  cancelText?: string;
 }
 
-defineProps<Props>()
+defineProps<Props>();
 
 const emit = defineEmits<{
-  'update:modelValue': [value: boolean]
-  'cancel': []
-  'confirm': []
-}>()
+  'update:modelValue': [value: boolean];
+  'cancel': [];
+  'confirm': [];
+}>();
 
 function handleConfirm() {
-  emit('confirm')
-  emit('update:modelValue', false)
+  emit('confirm');
+  emit('update:modelValue', false);
 }
 
 function handleCancel() {
-  emit('cancel')
-  emit('update:modelValue', false)
+  emit('cancel');
+  emit('update:modelValue', false);
 }
 </script>

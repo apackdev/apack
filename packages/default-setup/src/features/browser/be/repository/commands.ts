@@ -20,7 +20,7 @@ export const browserCommands = {
     }
 
     const existingIds = query(EARS.Entity.BrowserTab).ids() as BrowserTabId[];
-    const incomingIds = new Set(normalized.tabs.map(tab => tab.id));
+    const incomingIds = new Set(normalized.tabs.map((tab) => tab.id));
     for (const id of existingIds) {
       if (!incomingIds.has(id)) {
         write(id).destroy();

@@ -51,9 +51,11 @@ async function parkedTurn(codex: Codex, state: Record<string, unknown> = {}) {
 }
 
 /** What became of each request put to the user on the thread */
-const answers = (threadId: EntityId) => repository.chatQueries.threadData(threadId)!.messages!
-  .filter(message => message.blocks?.some(block => block.type === 'approval'))
-  .map(message => message.blockResponse);
+const answers = (threadId: EntityId) =>
+  repository.chatQueries
+    .threadData(threadId)!
+    .messages!.filter((message) => message.blocks?.some((block) => block.type === 'approval'))
+    .map((message) => message.blockResponse);
 
 describe('a turn the user stops', () => {
   it.each([
@@ -94,7 +96,7 @@ describe('a turn the user stops', () => {
     folder.write('b.txt', "the next turn's\n");
     codex.complete('turn-2');
     await seenTo(codex, 2);
-    expect(diffsOf(threadId).map(diff => linesOf(diff.content))).toEqual([
+    expect(diffsOf(threadId).map((diff) => linesOf(diff.content))).toEqual([
       { 'a.txt': ['-committed', "+the turn's"] },
       { 'b.txt': ['-committed', "+the next turn's"] },
     ]);

@@ -44,7 +44,9 @@ function runSettingsSystem() {
   const guard = defectGuard();
   const sys = createStateSystem({ side: 'backend', onDefect: guard.onDefect });
   sys.attach({
-    tell: (to, event) => { broadcasts.push({ to, event: event as SentBroadcast['event'] }); },
+    tell: (to, event) => {
+      broadcasts.push({ to, event: event as SentBroadcast['event'] });
+    },
     ask: (_to, _name, _args, _progress, done) => {
       done({ ok: false, failure: { kind: 'unavailable', message: 'unused' } });
       return () => {};
@@ -55,7 +57,9 @@ function runSettingsSystem() {
     },
   });
   sys.peer('role:brain', {
-    tell: (peer, event) => { peers.push({ peer, event: event as SentPeer['event'] }); },
+    tell: (peer, event) => {
+      peers.push({ peer, event: event as SentPeer['event'] });
+    },
   });
   sys.peer('feature', {
     tell: (_peer, raw) => {
@@ -108,9 +112,7 @@ describe('host settings system (@apackdev/state)', () => {
 
       run.broadcasts.length = 0;
       run.sys.send(run.handle, { type: 'SECRETS_CHANGED' });
-      expect(run.broadcasts.map((b) => [b.to, b.event.type])).toEqual([
-        [HOST.settings, 'SECRETS_UPDATED'],
-      ]);
+      expect(run.broadcasts.map((b) => [b.to, b.event.type])).toEqual([[HOST.settings, 'SECRETS_UPDATED']]);
 
       const read = await run.sys.ask(run.handle, 'GET_SETTINGS', {});
       expect(read).toEqual({
@@ -152,7 +154,9 @@ describe('host settings system (@apackdev/state)', () => {
     try {
       let release!: () => void;
       const replacing = admin.whileReplacingData(async () => {
-        await new Promise<void>((resolve) => { release = resolve; });
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
       });
 
       expect(run.sys.read(run.handle).at).toBe('replacingData');
@@ -205,7 +209,12 @@ describe('host settings system (@apackdev/state)', () => {
 
       // Authorized reset succeeds: restarts brain and broadcasts APP_RESET_COMPLETE
       let finishReset!: () => void;
-      resetMock = vi.fn(() => new Promise<void>((resolve) => { finishReset = resolve; }));
+      resetMock = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            finishReset = resolve;
+          }),
+      );
       const okReset = { type: 'RESET_APP' as const };
       bindSettingsRequest(okReset, () => ({ kind: 'host', service: admin }));
       run.broadcasts.length = 0;
@@ -237,21 +246,27 @@ describe('host settings system (@apackdev/state)', () => {
       run.broadcasts.length = 0;
       run.peers.length = 0;
       run.featureTells.length = 0;
-      resetMock = vi.fn(async () => { throw new AppDataBusyError('Another reset is running'); });
+      resetMock = vi.fn(async () => {
+        throw new AppDataBusyError('Another reset is running');
+      });
       const busyReset = { type: 'RESET_APP' as const };
       bindSettingsRequest(busyReset, () => ({ kind: 'host', service: admin }));
       run.sys.send(run.handle, busyReset);
       await vi.waitFor(() => expect(run.sys.read(run.handle).at).toBe('idle'));
       expect(run.peers).toEqual([]);
       expect(run.featureTells).toEqual([]);
-      expect(run.broadcasts).toEqual([{
-        to: HOST.settings,
-        event: { type: 'APP_RESET_FAILED', error: 'Another reset is running' },
-      }]);
+      expect(run.broadcasts).toEqual([
+        {
+          to: HOST.settings,
+          event: { type: 'APP_RESET_FAILED', error: 'Another reset is running' },
+        },
+      ]);
 
       // Partial failure: broadcasts SETTINGS_UPDATED + APP_RESET_FAILED and returns to idle
       run.broadcasts.length = 0;
-      resetMock = vi.fn(async () => { throw new Error('disk full'); });
+      resetMock = vi.fn(async () => {
+        throw new Error('disk full');
+      });
       const partialReset = { type: 'RESET_APP' as const };
       bindSettingsRequest(partialReset, () => ({ kind: 'host', service: admin }));
       run.sys.send(run.handle, partialReset);
@@ -267,48 +282,53 @@ describe('host settings system (@apackdev/state)', () => {
     }
   });
 
-  it.each([
-    { order: ['pack change'] },
-    { order: ['writes'] },
-    { order: ['pack change', 'writes'] },
-    { order: ['writes', 'pack change'] },
-  ])('reconciles pending changes once after a busy reset ($order)', async ({ order }) => {
-    const run = runSettingsSystem();
-    try {
-      resetMock = vi.fn(async () => { throw new AppDataBusyError('A pack is busy'); });
-      const reset = { type: 'RESET_APP' as const };
-      bindSettingsRequest(reset, () => ({ kind: 'host', service: admin }));
-      run.sys.send(run.handle, reset);
-      expect(run.sys.read(run.handle).at).toBe('resetting');
+  it.each([{ order: ['pack change'] }, { order: ['writes'] }, { order: ['pack change', 'writes'] }, { order: ['writes', 'pack change'] }])(
+    'reconciles pending changes once after a busy reset ($order)',
+    async ({ order }) => {
+      const run = runSettingsSystem();
+      try {
+        resetMock = vi.fn(async () => {
+          throw new AppDataBusyError('A pack is busy');
+        });
+        const reset = { type: 'RESET_APP' as const };
+        bindSettingsRequest(reset, () => ({ kind: 'host', service: admin }));
+        run.sys.send(run.handle, reset);
+        expect(run.sys.read(run.handle).at).toBe('resetting');
 
-      for (const change of order) {
-        if (change === 'pack change') {
-          run.sys.send(run.handle, { type: 'PACK_CHANGED', packId: 'demo' });
-        } else {
-          const target = { kind: 'feature', featureRef: 'demo/panel' } as const;
-          admin.set(target, ['count'], 2);
-          admin.set(target, ['count'], 3);
+        for (const change of order) {
+          if (change === 'pack change') {
+            run.sys.send(run.handle, { type: 'PACK_CHANGED', packId: 'demo' });
+          } else {
+            const target = { kind: 'feature', featureRef: 'demo/panel' } as const;
+            admin.set(target, ['count'], 2);
+            admin.set(target, ['count'], 3);
+          }
         }
-      }
-      expect(run.broadcasts).toEqual([]);
-      expect(run.featureTells).toEqual([]);
+        expect(run.broadcasts).toEqual([]);
+        expect(run.featureTells).toEqual([]);
 
-      await vi.waitFor(() => expect(run.sys.read(run.handle).at).toBe('idle'));
-      expect(run.broadcasts.map(b => b.event.type)).toEqual(['APP_RESET_FAILED', 'SETTINGS_UPDATED', 'APPLICATION_HOTKEYS']);
-      const panel = { to: 'demo/panel', event: { type: 'FEATURE_SETTINGS_UPDATED', settings: { count: 3 } } };
-      const changes = order.includes('writes') ? [panel] : [];
-      expect(run.featureTells).toMatchObject(changes);
-      expect(run.featureBroadcasts).toEqual(changes);
-    } finally {
-      run.stop();
-    }
-  });
+        await vi.waitFor(() => expect(run.sys.read(run.handle).at).toBe('idle'));
+        expect(run.broadcasts.map((b) => b.event.type)).toEqual(['APP_RESET_FAILED', 'SETTINGS_UPDATED', 'APPLICATION_HOTKEYS']);
+        const panel = { to: 'demo/panel', event: { type: 'FEATURE_SETTINGS_UPDATED', settings: { count: 3 } } };
+        const changes = order.includes('writes') ? [panel] : [];
+        expect(run.featureTells).toMatchObject(changes);
+        expect(run.featureBroadcasts).toEqual(changes);
+      } finally {
+        run.stop();
+      }
+    },
+  );
 
   it('reconciles PACK_CHANGED arriving during resetting when AppDataBusyError returns to idle', async () => {
     const run = runSettingsSystem();
     try {
       let rejectBusy!: (err: Error) => void;
-      resetMock = vi.fn(() => new Promise<void>((_resolve, reject) => { rejectBusy = reject; }));
+      resetMock = vi.fn(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectBusy = reject;
+          }),
+      );
 
       const busyReset = { type: 'RESET_APP' as const };
       bindSettingsRequest(busyReset, () => ({ kind: 'host', service: admin }));
@@ -320,7 +340,12 @@ describe('host settings system (@apackdev/state)', () => {
       registry.registerPack({
         id: 'late-pack',
         features: {
-          panel: { settings: { defaults: { mode: 'fast' }, schema: { type: 'object', properties: { mode: { type: 'string' } }, required: ['mode'] } } },
+          panel: {
+            settings: {
+              defaults: { mode: 'fast' },
+              schema: { type: 'object', properties: { mode: { type: 'string' } }, required: ['mode'] },
+            },
+          },
         },
       });
       run.sys.send(run.handle, { type: 'PACK_CHANGED', packId: 'late-pack' });

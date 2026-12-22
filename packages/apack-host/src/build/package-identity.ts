@@ -95,7 +95,8 @@ export function dependencyClosure(name: string, fromDir: string): ClosurePackage
     if (found.has(directory)) return;
     const manifest = readPackageManifest(directory);
     found.set(directory, { name: manifest.name, directory, manifest });
-    const optional = (dep: string) => Object.hasOwn(manifest.optionalDependencies ?? {}, dep)
+    const optional = (dep: string) =>
+      Object.hasOwn(manifest.optionalDependencies ?? {}, dep)
       || (manifest.peerDependenciesMeta?.[dep]?.optional === true && !Object.hasOwn(manifest.dependencies ?? {}, dep));
     for (const dep of new Set(Object.keys({ ...manifest.dependencies, ...manifest.optionalDependencies, ...manifest.peerDependencies }))) {
       if (optional(dep) && findInstalledPackage(directory, dep) === undefined) continue;
@@ -182,15 +183,37 @@ export function packageIdentity(directory: string): PackageIdentity {
 // `files`, then its ignore files, then what is always and never shipped. Its walker is reproduced below, rule for rule,
 // since the order the sets are applied in and how a directory is matched are what decide a file.
 const DEFAULT_RULES = [
-  '.npmignore', '.gitignore', '**/.git', '**/.svn', '**/.hg', '**/CVS', '**/.git/**', '**/.svn/**', '**/.hg/**',
-  '**/CVS/**', '/.lock-wscript', '/.wafpickle-*', '/build/config.gypi', 'npm-debug.log', '**/.npmrc', '.*.swp',
-  '.DS_Store', '**/.DS_Store/**', '._*', '**/._*/**', '*.orig', '/archived-packages/**',
+  '.npmignore',
+  '.gitignore',
+  '**/.git',
+  '**/.svn',
+  '**/.hg',
+  '**/CVS',
+  '**/.git/**',
+  '**/.svn/**',
+  '**/.hg/**',
+  '**/CVS/**',
+  '/.lock-wscript',
+  '/.wafpickle-*',
+  '/build/config.gypi',
+  'npm-debug.log',
+  '**/.npmrc',
+  '.*.swp',
+  '.DS_Store',
+  '**/.DS_Store/**',
+  '._*',
+  '**/._*/**',
+  '*.orig',
+  '/archived-packages/**',
 ];
 const ALWAYS_SHIPPED = ['!/package.json', '!/readme{,.*[^~$]}', '!/copying{,.*[^~$]}', '!/license{,.*[^~$]}', '!/licence{,.*[^~$]}'];
 const NEVER_SHIPPED = ['/.git', '/node_modules', '.npmrc', '/package-lock.json', '/yarn.lock', '/pnpm-lock.yaml', '/bun.lockb'];
 
-const compile = (rules: readonly string[]) => rules.map((rule) => rule.trim()).filter((rule) => rule !== '' && !rule.startsWith('#'))
-  .map((rule) => new Minimatch(rule, { matchBase: true, dot: true, flipNegate: true, nocase: true }));
+const compile = (rules: readonly string[]) =>
+  rules
+    .map((rule) => rule.trim())
+    .filter((rule) => rule !== '' && !rule.startsWith('#'))
+    .map((rule) => new Minimatch(rule, { matchBase: true, dot: true, flipNegate: true, nocase: true }));
 
 const DEFAULTS = compile(DEFAULT_RULES);
 
@@ -222,11 +245,17 @@ function filterEntry(walker: Walker, entry: string, partial = false, entryBasena
   for (const rule of walker.rules) {
     if (rule.negate === included) continue;
     const relativeRule = entryBasename !== undefined && rule.globParts.some((part) => part.length <= (part.at(-1) ? 1 : 2));
-    const match = rule.match(`/${entry}`) || rule.match(entry) || (partial && (
-      rule.match(`/${entry}/`) || rule.match(`${entry}/`)
-      || (rule.negate && (rule.match(`/${entry}`, true) || rule.match(entry, true)))
-      || (relativeRule && (rule.match(`/${entryBasename}/`) || rule.match(`${entryBasename}/`)
-        || (rule.negate && (rule.match(`/${entryBasename}`, true) || rule.match(entryBasename, true)))))));
+    const match =
+      rule.match(`/${entry}`)
+      || rule.match(entry)
+      || (partial
+        && (rule.match(`/${entry}/`)
+          || rule.match(`${entry}/`)
+          || (rule.negate && (rule.match(`/${entry}`, true) || rule.match(entry, true)))
+          || (relativeRule
+            && (rule.match(`/${entryBasename}/`)
+              || rule.match(`${entryBasename}/`)
+              || (rule.negate && (rule.match(`/${entryBasename}`, true) || rule.match(entryBasename, true)))))));
     if (match) included = rule.negate;
   }
   return included;
@@ -285,11 +314,18 @@ export function packedFiles(root: string): string[] {
       } else if (stat.isDirectory() && passDir) {
         const child = path.join(directory, entry);
         // npm passes a directory the required files directly inside it, and no deeper ones
-        const required = walker.required.flatMap((file) => path.posix.dirname(file) === entry ? [path.posix.basename(file)] : []);
-        walk({
-          parent: walker, basename: entry, exact: passFile || filterEntry(walker, `${entry}/`), required,
-          rules: [...DEFAULTS, ...readIgnoreFile(child), ...compile(['/.git', ...required.map((file) => `!${file}`)])],
-        }, child, relative ? `${relative}/${entry}` : entry);
+        const required = walker.required.flatMap((file) => (path.posix.dirname(file) === entry ? [path.posix.basename(file)] : []));
+        walk(
+          {
+            parent: walker,
+            basename: entry,
+            exact: passFile || filterEntry(walker, `${entry}/`),
+            required,
+            rules: [...DEFAULTS, ...readIgnoreFile(child), ...compile(['/.git', ...required.map((file) => `!${file}`)])],
+          },
+          child,
+          relative ? `${relative}/${entry}` : entry,
+        );
       }
     }
   };

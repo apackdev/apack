@@ -8,7 +8,7 @@ import { CHAIN_STEPS, dependsOn } from '../../../scripts/lib/chain-steps.ts';
 
 const helper = path.join(REPO_ROOT, 'tests/acceptance/packaged-authoring/support.sh');
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true })));
+afterEach(() => roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'authoring-output-'));
@@ -28,9 +28,13 @@ async function run(root: string, temporary: string, command: string, args: strin
 /** `newWorkDir` run in `root` expecting a refusal: its exit code and stderr, or code 0 when it succeeded */
 async function refusedNewWorkDir(root: string, temporary: string): Promise<{ code: unknown; stderr: string }> {
   try {
-    await execFileWhileWorking('bash', ['-c', 'source "$1"; newWorkDir', path.join(root, 'tests/acceptance/packaged-authoring/caller.sh'), helper], {
-      env: { ...process.env, TMPDIR: temporary },
-    });
+    await execFileWhileWorking(
+      'bash',
+      ['-c', 'source "$1"; newWorkDir', path.join(root, 'tests/acceptance/packaged-authoring/caller.sh'), helper],
+      {
+        env: { ...process.env, TMPDIR: temporary },
+      },
+    );
     return { code: 0, stderr: '' };
   } catch (error) {
     const { code, stderr } = error as { code: unknown; stderr: string };
@@ -38,7 +42,7 @@ async function refusedNewWorkDir(root: string, temporary: string): Promise<{ cod
   }
 }
 
-const author = CHAIN_STEPS.find(step => step.name === 'test:packaged-authoring:author')!;
+const author = CHAIN_STEPS.find((step) => step.name === 'test:packaged-authoring:author')!;
 
 describe('external authoring output ownership', () => {
   it('builds the selected host pack before authoring against its snapshot', () => {
@@ -46,7 +50,8 @@ describe('external authoring output ownership', () => {
   });
 
   it('keeps one work dir per canonical checkout, replacing it read-only directories and all', async () => {
-    const dir = fixture(), temporary = path.join(dir, 'private-tmp');
+    const dir = fixture(),
+      temporary = path.join(dir, 'private-tmp');
     fs.mkdirSync(temporary);
     const root = path.join(dir, 'checkout');
     const previous = await run(root, temporary, 'newWorkDir');
@@ -63,11 +68,15 @@ describe('external authoring output ownership', () => {
     const current = await run(alias, temporary, 'newWorkDir');
     expect(current, 'the same checkout by another path is the same dir').toBe(previous);
     expect(fs.existsSync(path.join(previous, 'home'))).toBe(false);
-    expect(fs.readdirSync(temporary).filter(name => name.startsWith('apack-authoring-')), 'and only one').toHaveLength(1);
+    expect(
+      fs.readdirSync(temporary).filter((name) => name.startsWith('apack-authoring-')),
+      'and only one',
+    ).toHaveLength(1);
   });
 
   it('sweeps the work dirs of checkouts that are gone, and nothing else', async () => {
-    const dir = fixture(), temporary = path.join(dir, 'private-tmp');
+    const dir = fixture(),
+      temporary = path.join(dir, 'private-tmp');
     fs.mkdirSync(temporary);
     const kept = await run(path.join(dir, 'kept'), temporary, 'newWorkDir');
     const gone = await run(path.join(dir, 'gone'), temporary, 'newWorkDir');
@@ -85,7 +94,8 @@ describe('external authoring output ownership', () => {
   });
 
   it('refuses to replace a work dir a live run of the checkout owns', async () => {
-    const dir = fixture(), temporary = path.join(dir, 'private-tmp');
+    const dir = fixture(),
+      temporary = path.join(dir, 'private-tmp');
     fs.mkdirSync(temporary);
     const root = path.join(dir, 'checkout');
     const work = await run(root, temporary, 'newWorkDir');
@@ -99,7 +109,8 @@ describe('external authoring output ownership', () => {
 
   // macOS's user immutable flag makes a file no chmod lets the removal undo; Linux's needs root to set
   it.skipIf(process.platform !== 'darwin')('refuses, naming the work dir, when it cannot replace it', async () => {
-    const dir = fixture(), temporary = path.join(dir, 'private-tmp');
+    const dir = fixture(),
+      temporary = path.join(dir, 'private-tmp');
     fs.mkdirSync(temporary);
     const root = path.join(dir, 'checkout');
     const previous = await run(root, temporary, 'newWorkDir');
@@ -116,7 +127,9 @@ describe('external authoring output ownership', () => {
   });
 
   it('uses the machine’s compiler store, not one under the work dir’s HOME, keeping one already set', async () => {
-    const dir = fixture(), home = path.join(dir, 'user-home'), work = path.join(dir, 'work');
+    const dir = fixture(),
+      home = path.join(dir, 'user-home'),
+      work = path.join(dir, 'work');
     fs.mkdirSync(home);
     fs.mkdirSync(work);
     const root = path.join(dir, 'checkout');
@@ -124,9 +137,18 @@ describe('external authoring output ownership', () => {
     fs.mkdirSync(path.dirname(caller), { recursive: true });
     // The helper resolves the store with the CLI's own env-paths, from the checkout's CLI package
     fs.symlinkSync(path.join(REPO_ROOT, 'packages'), path.join(root, 'packages'), 'dir');
-    const store = async (env: NodeJS.ProcessEnv) => (await execFileWhileWorking('bash', ['-c', 'source "$1"; useWorkDir "$2"; echo "$APACK_COMPILER_STORE|$HOME"', caller, helper, work], {
-      env: { ...process.env, HOME: home, XDG_CACHE_HOME: '', ...env },
-    })).stdout.trim().split('|');
+    const store = async (env: NodeJS.ProcessEnv) =>
+      (
+        await execFileWhileWorking(
+          'bash',
+          ['-c', 'source "$1"; useWorkDir "$2"; echo "$APACK_COMPILER_STORE|$HOME"', caller, helper, work],
+          {
+            env: { ...process.env, HOME: home, XDG_CACHE_HOME: '', ...env },
+          },
+        )
+      ).stdout
+        .trim()
+        .split('|');
     const [resolved, moved] = await store({ APACK_COMPILER_STORE: '' });
     expect(moved).toBe(path.join(work, 'home'));
     expect(resolved.startsWith(home + path.sep), resolved).toBe(true);
@@ -136,19 +158,22 @@ describe('external authoring output ownership', () => {
   });
 
   it('orders this checkout’s app consumer after its author producer', () => {
-    const app = CHAIN_STEPS.find(step => step.name === 'test:packaged-authoring:app')!;
+    const app = CHAIN_STEPS.find((step) => step.name === 'test:packaged-authoring:app')!;
     expect(dependsOn(app)).toContain(author.name);
   });
 
   it.each(['archive deletion', 'work deletion', 'readiness deletion', 'archive tampering', 'archive link replacement'] as const)(
-    'invalidates a successful stamp after %s while work.json remains', async change => {
-      const dir = fixture(), root = path.join(dir, 'checkout'), work = path.join(dir, 'external');
+    'invalidates a successful stamp after %s while work.json remains',
+    async (change) => {
+      const dir = fixture(),
+        root = path.join(dir, 'checkout'),
+        work = path.join(dir, 'external');
       fs.mkdirSync(work);
       const archive = path.join(work, 'fixture.tgz');
       fs.writeFileSync(archive, 'fixture');
       await run(root, dir, 'WORK="$2"; ARCHIVE="$3"; PACK="$2/pack"; writeAuthoringHandoff', [work, archive]);
       const handoff = path.join(root, '.apack/tests/authoring-handoff');
-      const unit = { inputs: [], outputs: author.outputs!.map(output => path.join(root, output)) };
+      const unit = { inputs: [], outputs: author.outputs!.map((output) => path.join(root, output)) };
       const stamp = path.join(dir, 'successful-stamp.json');
       await stampedRun('author output', unit, stamp, () => {});
       expect(unitStaleReason(unit, stamp)).toBeNull();

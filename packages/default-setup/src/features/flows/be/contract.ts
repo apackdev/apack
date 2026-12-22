@@ -4,6 +4,6 @@
 import type { FlowsAsks, OutgoingFlowsEvents } from './types.ts';
 
 export type Contract = {
-  outgoing: OutgoingFlowsEvents
-  asks: FlowsAsks
-}
+  outgoing: OutgoingFlowsEvents;
+  asks: FlowsAsks;
+};

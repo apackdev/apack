@@ -43,7 +43,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   fs.rmSync(tmp, { recursive: true, force: true });
   // Receive runner replies between synchronous generation/validation scenarios.
-  await new Promise<void>(resolve => setImmediate(resolve));
+  await new Promise<void>((resolve) => setImmediate(resolve));
 });
 
 const readManifest = () => JSON.parse(fs.readFileSync(path.join(pack, 'apack.json'), 'utf-8'));
@@ -74,16 +74,18 @@ async function runValidate(): Promise<{ exitCode: number | undefined; output: st
     process.chdir(origCwd);
     exit.mockRestore();
   }
-  return { exitCode, output: log.mock.calls.map(args => args.join(' ')).join('\n') };
+  return { exitCode, output: log.mock.calls.map((args) => args.join(' ')).join('\n') };
 }
 
 describe('apack pack add feature', () => {
-  it.each([{ options: [] }, { options: ['--description', ''] }, { options: ['--description', '--icon', 'Box'] }])
-    ('requires a purpose before writing feature files ($options)', async ({ options }) => {
+  it.each([{ options: [] }, { options: ['--description', ''] }, { options: ['--description', '--icon', 'Box'] }])(
+    'requires a purpose before writing feature files ($options)',
+    async ({ options }) => {
       await expect(addFeature(['memos', ...options], pack)).rejects.toThrow('--description <purpose>');
       expect(fs.existsSync(path.join(pack, 'src', 'features', 'memos'))).toBe(false);
       expect(JSON.parse(fs.readFileSync(path.join(pack, 'apack.json'), 'utf8')).features).toEqual({});
-    });
+    },
+  );
   // Pack code names features and the host addresses them, so what the scaffold writes never holds an address
   it('writes a feature whose code names it and never holds its address', async () => {
     await addFeature(['memos', '--description', 'Manage memos.'], pack);
@@ -92,7 +94,11 @@ describe('apack pack add feature', () => {
     expect(sources).not.toMatch(/busId|system-ids|demo-pack\./);
     expect(fs.readFileSync(path.join(feature, 'fe', 'state.ts'), 'utf-8')).toContain("export const id = 'memos';");
     expect(fs.existsSync(path.join(feature, 'fe', 'surface.ts'))).toBe(false);
-    expect(JSON.parse(fs.readFileSync(path.join(pack, 'apack.json'), 'utf8')).features.memos.surface).toMatchObject({ label: 'Memos', state: 'src/features/memos/fe/state.ts', canvas: 'src/features/memos/fe/canvas/list.vue' });
+    expect(JSON.parse(fs.readFileSync(path.join(pack, 'apack.json'), 'utf8')).features.memos.surface).toMatchObject({
+      label: 'Memos',
+      state: 'src/features/memos/fe/state.ts',
+      canvas: 'src/features/memos/fe/canvas/list.vue',
+    });
   });
 
   // A surface's contract declares its inbox with `SurfaceInbox`, so reading one takes the pack's @apackdev/sdk. Without
@@ -103,7 +109,10 @@ describe('apack pack add feature', () => {
     await addFeature(['memos', '--description', 'Manage memos.'], pack);
 
     expect(fs.existsSync(path.join(pack, 'src', 'features', 'memos', 'be', 'system.ts'))).toBe(true);
-    const output = vi.mocked(console.log).mock.calls.map((args) => args.join(' ')).join('\n');
+    const output = vi
+      .mocked(console.log)
+      .mock.calls.map((args) => args.join(' '))
+      .join('\n');
     expect(output).toMatch(/src\/__generated__\/ not regenerated: .*resolves to `any`.*Run: npm install/);
     expect(output).not.toContain('__generated__/ regenerated');
   });
@@ -150,22 +159,23 @@ describe('apack pack add feature', () => {
     { options: ['--system-only', '--label'] },
     { options: ['--system-only', '--icon'] },
   ])('refuses --label or --icon with --system-only ($options)', async ({ options }) => {
-    await expect(addFeature(['git', '--description', 'Git operations.', ...options], pack))
-      .rejects.toThrow('--label and --icon cannot be used with --system-only');
+    await expect(addFeature(['git', '--description', 'Git operations.', ...options], pack)).rejects.toThrow(
+      '--label and --icon cannot be used with --system-only',
+    );
     expect(fs.existsSync(path.join(pack, 'src', 'features', 'git'))).toBe(false);
     expect(readManifest().features).toEqual({});
   });
 
-  it.each([
-    { options: ['--designation', '--system-only'] },
-    { options: ['--designation', ''] },
-    { options: ['--designation'] },
-  ])('rejects a missing or flag-like --designation value ($options)', async ({ options }) => {
-    await expect(addFeature(['git', '--description', 'Git operations.', ...options], pack))
-      .rejects.toThrow('--designation <role> must not be blank');
-    expect(fs.existsSync(path.join(pack, 'src', 'features', 'git'))).toBe(false);
-    expect(readManifest().features).toEqual({});
-  });
+  it.each([{ options: ['--designation', '--system-only'] }, { options: ['--designation', ''] }, { options: ['--designation'] }])(
+    'rejects a missing or flag-like --designation value ($options)',
+    async ({ options }) => {
+      await expect(addFeature(['git', '--description', 'Git operations.', ...options], pack)).rejects.toThrow(
+        '--designation <role> must not be blank',
+      );
+      expect(fs.existsSync(path.join(pack, 'src', 'features', 'git'))).toBe(false);
+      expect(readManifest().features).toEqual({});
+    },
+  );
 });
 
 describe('apack pack validate', () => {
@@ -188,9 +198,15 @@ describe('apack pack validate', () => {
   it('reports malformed dependency data as incomplete validation', async () => {
     const dependency = path.join(tmp, 'malformed-pack');
     fs.mkdirSync(path.join(dependency, 'dist', 'types'), { recursive: true });
-    fs.writeFileSync(path.join(dependency, 'dist', PACK_LAYOUT.snapshot), JSON.stringify({
-      types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {}, manifest: { id: 'malformed-pack', version: '1.0.0' },
-    }));
+    fs.writeFileSync(
+      path.join(dependency, 'dist', PACK_LAYOUT.snapshot),
+      JSON.stringify({
+        types: { entities: {}, relKinds: {}, roles: {} },
+        entityDestinations: {},
+        facades: {},
+        manifest: { id: 'malformed-pack', version: '1.0.0' },
+      }),
+    );
     const manifest = readManifest();
     manifest.dependencies = { 'malformed-pack': `file:${dependency}` };
     fs.writeFileSync(path.join(pack, 'apack.json'), JSON.stringify(manifest, null, 2));
@@ -215,7 +231,10 @@ describe('apack pack validate', () => {
 
     it('reports a format entity no pack declares', async () => {
       editManifest((manifest) => {
-        manifest.content!.formats = { ...manifest.content!.formats, memos: { format: 'markdown-tree', entity: 'Memo', identity: ['title'] } };
+        manifest.content!.formats = {
+          ...manifest.content!.formats,
+          memos: { format: 'markdown-tree', entity: 'Memo', identity: ['title'] },
+        };
       });
 
       const { exitCode, output } = await runValidate();
@@ -228,7 +247,10 @@ describe('apack pack validate', () => {
       fs.mkdirSync(path.join(pack, 'src/content/memos'), { recursive: true });
       editManifest((manifest) => {
         manifest.dependencies = { 'default-setup': `file:${DEFAULT_SETUP}` };
-        manifest.content = { ...manifest.content, sources: { ...manifest.content?.sources, memos: { path: 'src/content/memos', format: 'default-setup:nope' } } };
+        manifest.content = {
+          ...manifest.content,
+          sources: { ...manifest.content?.sources, memos: { path: 'src/content/memos', format: 'default-setup:nope' } },
+        };
       });
 
       const { exitCode, output } = await runValidate();

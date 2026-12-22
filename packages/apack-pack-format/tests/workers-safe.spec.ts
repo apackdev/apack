@@ -19,18 +19,20 @@ describe('@apackdev/pack-format Workers safety', () => {
       mainFields: ['module', 'main'],
       conditions: ['@apackdev/source', 'worker', 'browser'],
       metafile: true,
-      plugins: [{
-        name: 'forbid-node-builtins',
-        setup(build) {
-          build.onResolve({ filter: /.*/ }, (args) => {
-            if (NODE_BUILTINS.has(args.path) || args.path.startsWith('node:')) {
-              nodeImports.push(`${args.importer} -> ${args.path}`);
-              return { path: args.path, external: true };
-            }
-            return undefined;
-          });
+      plugins: [
+        {
+          name: 'forbid-node-builtins',
+          setup(build) {
+            build.onResolve({ filter: /.*/ }, (args) => {
+              if (NODE_BUILTINS.has(args.path) || args.path.startsWith('node:')) {
+                nodeImports.push(`${args.importer} -> ${args.path}`);
+                return { path: args.path, external: true };
+              }
+              return undefined;
+            });
+          },
         },
-      }],
+      ],
     });
 
     const inputs = Object.keys(result.metafile!.inputs);
@@ -103,7 +105,9 @@ describe('@apackdev/pack-format Workers safety', () => {
     const manifest = { id: 'demo-pack', name: 'Demo 🚀', version: '1.2.3', features: { notes: { description: 'Notes' } } };
     const revision = _declarationRevision(manifest);
     expect(revision).toMatch(/^[a-f0-9]{64}$/);
-    expect(_declarationRevision({ version: '1.2.3', features: { notes: { description: 'Notes' } }, name: 'Demo 🚀', id: 'demo-pack' })).toBe(revision);
+    expect(
+      _declarationRevision({ version: '1.2.3', features: { notes: { description: 'Notes' } }, name: 'Demo 🚀', id: 'demo-pack' }),
+    ).toBe(revision);
   });
 
   it('checks host compatibility including prereleases counted as their release', () => {

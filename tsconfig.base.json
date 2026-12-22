@@ -4,14 +4,7 @@
   "files": [],
   "compilerOptions": {
     "target": "ES2024",
-    "lib": [
-      "ES2024",
-      "ESNext.Collection",
-      "ESNext.Iterator",
-      "ESNext.Promise",
-      "ESNext.Error",
-      "ESNext.Disposable"
-    ],
+    "lib": ["ES2024", "ESNext.Collection", "ESNext.Iterator", "ESNext.Promise", "ESNext.Error", "ESNext.Disposable"],
     "strict": true,
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true,

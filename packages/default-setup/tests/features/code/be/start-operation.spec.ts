@@ -125,6 +125,6 @@ it('shows the window the commits of every local branch, to pick from', async () 
   const call = app!.ask('code', { type: 'commit.LOG_LIST' }, asWindow);
   const { commits } = (await answered(call)) as { commits: { hash: string; subject: string }[] };
 
-  expect(commits.map(commit => commit.subject).sort()).toEqual(['base', 'main', 'side']);
-  expect(commits.map(commit => commit.hash)).toContain(side);
+  expect(commits.map((commit) => commit.subject).sort()).toEqual(['base', 'main', 'side']);
+  expect(commits.map((commit) => commit.hash)).toContain(side);
 });

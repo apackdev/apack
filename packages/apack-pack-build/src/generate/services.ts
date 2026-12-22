@@ -14,26 +14,31 @@ import type { GenerationContext } from './context.ts';
 /** Step node shapes come only from the explicitly declared type modules. */
 export function stepNodeTypes(context: GenerationContext): Array<{ name: string; importPath: string }> {
   const { stepDefinitions, root } = context;
-  const sources = [...new Set(stepDefinitions.flatMap(step => step.types === undefined ? [] : [step.types]))];
-  return sources.flatMap(source =>
-    [...readFileSync(join(root, source), 'utf-8').matchAll(/export\s+interface\s+(\w+)\s+extends\s+NodeBase\b/g)]
-      .map(m => ({ name: m[1], importPath: toImportPath(root, source) })));
+  const sources = [...new Set(stepDefinitions.flatMap((step) => (step.types === undefined ? [] : [step.types])))];
+  return sources.flatMap((source) =>
+    [...readFileSync(join(root, source), 'utf-8').matchAll(/export\s+interface\s+(\w+)\s+extends\s+NodeBase\b/g)].map((m) => ({
+      name: m[1],
+      importPath: toImportPath(root, source),
+    })),
+  );
 }
 
 export function generateTypes(context: GenerationContext): string {
   const { manifest, root } = context;
   // Type contributions are independent of systems; only explicitly declared modules enter the barrel.
-  const perFeature = packFeatures(manifest).flatMap(({ id, types }) => {
-    if (types === undefined) return [];
-    const source = resolveTypeModule(root, types, `Feature "${id}": types`);
-    return [`export type * from '${toImportPath(root, source)}';`];
-  }).join('\n\n');
+  const perFeature = packFeatures(manifest)
+    .flatMap(({ id, types }) => {
+      if (types === undefined) return [];
+      const source = resolveTypeModule(root, types, `Feature "${id}": types`);
+      return [`export type * from '${toImportPath(root, source)}';`];
+    })
+    .join('\n\n');
 
   const nodeTypes = stepNodeTypes(context);
   const nodeEntity = nodeTypes.length
-    ? `${nodeTypes.map(n => `import type { ${n.name} } from '${n.importPath}';`).join('\n')}\n\n` +
-      "/** Discriminated union (on `nodeType`) of this pack's step node entities. */\n" +
-      `export type NodeEntity = ${nodeTypes.map(n => n.name).join(' | ')};\n`
+    ? `${nodeTypes.map((n) => `import type { ${n.name} } from '${n.importPath}';`).join('\n')}\n\n`
+      + "/** Discriminated union (on `nodeType`) of this pack's step node entities. */\n"
+      + `export type NodeEntity = ${nodeTypes.map((n) => n.name).join(' | ')};\n`
     : '';
 
   // Only this pack's own types: SDK types are imported from the SDK
@@ -59,10 +64,12 @@ export function generateServices(context: GenerationContext): string {
   for (const { name, target } of provided) addService(name, target);
 
   const deps = depTypeImports(context, 'Services');
-  const hostKeys = selectedServices.filter(entry => entry.packId === 'host' && !['repository', 'emitter'].includes(entry.name))
-    .map(entry => JSON.stringify(entry.name)).join(' | ');
+  const hostKeys = selectedServices
+    .filter((entry) => entry.packId === 'host' && !['repository', 'emitter'].includes(entry.name))
+    .map((entry) => JSON.stringify(entry.name))
+    .join(' | ');
   const selectedDependencies = depIds.flatMap((id, index) => {
-    const keys = selectedServices.filter(entry => entry.packId === id).map(entry => JSON.stringify(entry.name));
+    const keys = selectedServices.filter((entry) => entry.packId === id).map((entry) => JSON.stringify(entry.name));
     return keys.length ? [`Pick<${deps.aliases[index]}, ${keys.join(' | ')}>`] : [];
   });
 
@@ -74,7 +81,7 @@ import type { TypedSendToSurface, TypedSendToWindow, TypedTell } from '@apackdev
 import type { Repositories } from './repository.ts';
 import type { QualifiedSurfaceEvents, QualifiedSystemEvents } from './events.ts';
 ${imports.join('\n')}
-${deps.imports.filter((_, index) => selectedServices.some(entry => entry.packId === depIds[index])).join('\n')}
+${deps.imports.filter((_, index) => selectedServices.some((entry) => entry.packId === depIds[index])).join('\n')}
 
 export const featureServices = {
 ${entries.join('\n')}
@@ -100,7 +107,7 @@ export type PackEmitter = Omit<HostServices['emitter'], 'broadcast' | 'sendToWin
  * The declared service selection: own services, the SDK baseline and explicitly consumed APIs.
  * The featureServices value itself stays feature-only.
  */
-export type Services = typeof featureServices & Pick<HostServices, ${hostKeys}> & { repository: Repositories; emitter: PackEmitter }${selectedDependencies.map(type => ` & ${type}`).join('')};
+export type Services = typeof featureServices & Pick<HostServices, ${hostKeys}> & { repository: Repositories; emitter: PackEmitter }${selectedDependencies.map((type) => ` & ${type}`).join('')};
 
 /** The host's services proxy, typed with this pack's feature services. */
 export let services = runtimeServices.services as unknown as Services;

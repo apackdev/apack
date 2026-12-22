@@ -4,9 +4,7 @@
     <div v-if="showBulkMode" class="space-y-3">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-3">
-          <label :for="bulkTextId" class="text-xs font-medium tracking-wider uppercase text-neutral-400">
-            Bulk Add
-          </label>
+          <label :for="bulkTextId" class="text-xs font-medium tracking-wider uppercase text-neutral-400"> Bulk Add </label>
           <span v-if="bulkText.trim()" class="text-xs text-neutral-500">
             {{ itemCount }} {{ itemCount === 1 ? 'item' : 'items' }} detected
           </span>
@@ -23,9 +21,7 @@
       <textarea
         :id="bulkTextId"
         v-model="bulkText"
-        :placeholder="splitByParagraphs 
-          ? 'Paste or type items separated by blank lines'
-          : 'Paste or type items, one per line'"
+        :placeholder="splitByParagraphs ? 'Paste or type items separated by blank lines' : 'Paste or type items, one per line'"
         class="w-full px-4 py-3 text-sm transition-colors border rounded-md resize-none bg-neutral-800 border-neutral-700 text-neutral-100 focus:outline-none focus:border-blue-500"
         :style="{ height: textareaHeight }"
       />
@@ -50,11 +46,7 @@
 
     <!-- List Edit Mode -->
     <div v-else class="space-y-3">
-      <div
-        v-for="(item, index) in items"
-        :key="index"
-        class="flex items-center gap-2"
-      >
+      <div v-for="(item, index) in items" :key="index" class="flex items-center gap-2">
         <input
           :value="item"
           @input="updateItem(index, ($event.target as HTMLInputElement).value)"
@@ -95,107 +87,107 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, nextTick, useId } from 'vue'
-import { X, Plus } from 'lucide-vue-next'
-import type { ListContent } from '#features/library/be/types.ts'
+import { computed, ref, nextTick, useId } from 'vue';
+import { X, Plus } from 'lucide-vue-next';
+import type { ListContent } from '#features/library/be/types.ts';
 
 const props = defineProps<{
-  content: ListContent
-}>()
+  content: ListContent;
+}>();
 
 const emit = defineEmits<{
-  update: [items: string[]]
-}>()
+  update: [items: string[]];
+}>();
 
-const items = computed(() => props.content.items)
-const bulkTextId = useId()
-const bulkText = ref('')
-const splitByParagraphs = ref(false)
+const items = computed(() => props.content.items);
+const bulkTextId = useId();
+const bulkText = ref('');
+const splitByParagraphs = ref(false);
 
 // Check if list is empty (no items or only empty strings)
-const isEmpty = computed(() => 
-  items.value.length === 0 || items.value.every(item => !item.trim())
-)
+const isEmpty = computed(() => items.value.length === 0 || items.value.every((item) => !item.trim()));
 
 // Show bulk mode only when explicitly opened
-const showBulkMode = ref(false)
+const showBulkMode = ref(false);
 
 // Count items from bulk text
 const itemCount = computed(() => {
-  if (!bulkText.value.trim()) return 0
-  
-  const separator = splitByParagraphs.value ? /\n\n+/ : /\n/
+  if (!bulkText.value.trim()) return 0;
+
+  const separator = splitByParagraphs.value ? /\n\n+/ : /\n/;
   return bulkText.value
     .split(separator)
-    .map(item => item.trim())
-    .filter(item => item.length > 0)
-    .length
-})
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0).length;
+});
 
 // Dynamic textarea height
 const textareaHeight = computed(() => {
-  const lines = bulkText.value.split('\n').length
-  const height = Math.min(Math.max(120, lines * 24), 400)
-  return `${height}px`
-})
+  const lines = bulkText.value.split('\n').length;
+  const height = Math.min(Math.max(120, lines * 24), 400);
+  return `${height}px`;
+});
 
 // Parse and add bulk items
 const addBulkItems = () => {
-  const separator = splitByParagraphs.value ? /\n\n+/ : /\n/
+  const separator = splitByParagraphs.value ? /\n\n+/ : /\n/;
   const newItems = bulkText.value
     .split(separator)
-    .map(item => item.trim())
-    .filter(item => item.length > 0)
-  
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+
   // Append to existing non-empty items or replace if empty
-  const existingItems = isEmpty.value ? [] : items.value.filter(item => item.trim())
-  emit('update', [...existingItems, ...newItems])
-  
+  const existingItems = isEmpty.value ? [] : items.value.filter((item) => item.trim());
+  emit('update', [...existingItems, ...newItems]);
+
   // Reset bulk mode
-  bulkText.value = ''
-  splitByParagraphs.value = false
-  showBulkMode.value = false
-}
+  bulkText.value = '';
+  splitByParagraphs.value = false;
+  showBulkMode.value = false;
+};
 
 // Mode management
 const openBulkMode = () => {
-  bulkText.value = ''
-  showBulkMode.value = true
-}
+  bulkText.value = '';
+  showBulkMode.value = true;
+};
 
 const closeBulkMode = () => {
-  bulkText.value = ''
-  splitByParagraphs.value = false
-  showBulkMode.value = false // Always close when cancel is clicked
-}
+  bulkText.value = '';
+  splitByParagraphs.value = false;
+  showBulkMode.value = false; // Always close when cancel is clicked
+};
 
 // Individual item management
 const updateItem = (index: number, value: string) => {
-  const newItems = [...items.value]
-  newItems[index] = value
-  emit('update', newItems)
-}
+  const newItems = [...items.value];
+  newItems[index] = value;
+  emit('update', newItems);
+};
 
 const addItem = () => {
-  emit('update', [...items.value, ''])
-}
+  emit('update', [...items.value, '']);
+};
 
 const removeItem = (index: number) => {
-  emit('update', items.value.filter((_, i) => i !== index))
-}
+  emit(
+    'update',
+    items.value.filter((_, i) => i !== index),
+  );
+};
 
 const handleEnter = async (index: number) => {
   if (items.value[index].trim()) {
-    const newItems = [...items.value]
-    newItems.splice(index + 1, 0, '')
-    emit('update', newItems)
-    
+    const newItems = [...items.value];
+    newItems.splice(index + 1, 0, '');
+    emit('update', newItems);
+
     // Focus new input after DOM update
-    await nextTick()
-    const inputs = document.querySelectorAll<HTMLInputElement>('.list-editor-input')
-    inputs[index + 1]?.focus()
+    await nextTick();
+    const inputs = document.querySelectorAll<HTMLInputElement>('.list-editor-input');
+    inputs[index + 1]?.focus();
   }
-}
+};
 
 // No longer automatically show bulk mode when list becomes empty
 // Users can click "Bulk Add" button when needed

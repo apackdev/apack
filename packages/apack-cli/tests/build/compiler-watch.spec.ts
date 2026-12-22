@@ -3,7 +3,15 @@ import path from 'node:path';
 import os from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { REPO_ROOT, buildUnitsIn } from '@apackdev/host/build/packages-built';
-import { packageInputWatchPaths, createCompilerWatchMatcher, createCompilerWatchTools, compilerWatchPaths, compilerWatchTargets, mergeCompilerWatchPaths, additionalCompilerObservations } from '../../src/build/compiler-watch.ts';
+import {
+  packageInputWatchPaths,
+  createCompilerWatchMatcher,
+  createCompilerWatchTools,
+  compilerWatchPaths,
+  compilerWatchTargets,
+  mergeCompilerWatchPaths,
+  additionalCompilerObservations,
+} from '../../src/build/compiler-watch.ts';
 import { assertNativeCompilerObservations, createCompilerFileView } from '@apackdev/host/build/compiler-inputs';
 import { packInputFiles } from '@apackdev/host/build/pack-inputs';
 import * as runtime from '../../src/build/compiler-runtime.ts';
@@ -13,7 +21,7 @@ const roots: string[] = [];
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true }));
+  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
 });
 const fixture = () => compilerWatchFixture(roots);
 
@@ -77,11 +85,14 @@ it('replays a pack root listing clean after the build writes its own outputs bes
   try {
     view.captureLocation(pack, 'entries');
     const observed = additionalCompilerObservations(view.observations(), new Map([[pack, 'entries']]), new Map());
-    fs.mkdirSync(path.join(pack, 'dist')); fs.mkdirSync(path.join(pack, '.apack'));
+    fs.mkdirSync(path.join(pack, 'dist'));
+    fs.mkdirSync(path.join(pack, '.apack'));
     expect(() => assertNativeCompilerObservations(observed)).not.toThrow();
     fs.writeFileSync(path.join(pack, 'added.ts'), 'export {};');
     expect(() => assertNativeCompilerObservations(observed)).toThrow();
-  } finally { view.dispose(); }
+  } finally {
+    view.dispose();
+  }
 });
 
 it('replays worker bytes and native metadata while leaving ordinary static bytes to their fingerprint', () => {
@@ -95,8 +106,14 @@ it('replays worker bytes and native metadata while leaving ordinary static bytes
     view.readDataBytes(worker);
     view.readDataBytes(shared);
     Reflect.get(view.readMetadata('stat', shared, []) as object, 'mtimeMs');
-    const observed = additionalCompilerObservations(view.observations(),
-      new Map([[worker, 'file'], [shared, 'file']]), new Map([[shared, 'file']]));
+    const observed = additionalCompilerObservations(
+      view.observations(),
+      new Map([
+        [worker, 'file'],
+        [shared, 'file'],
+      ]),
+      new Map([[shared, 'file']]),
+    );
     assertNativeCompilerObservations(observed);
     fs.writeFileSync(worker, 'SECOND');
     expect(() => assertNativeCompilerObservations(observed)).toThrow(/changed/);
@@ -108,7 +125,9 @@ it('replays worker bytes and native metadata while leaving ordinary static bytes
     expect(() => assertNativeCompilerObservations(observed)).not.toThrow();
     fs.writeFileSync(shared, 'CHANGED');
     expect(() => assertNativeCompilerObservations(observed)).toThrow(/changed/);
-  } finally { view.dispose(); }
+  } finally {
+    view.dispose();
+  }
 });
 
 it('collects inherited configuration and resolved outside files, excluding the authored tree', () => {
@@ -126,7 +145,8 @@ it('keeps authored files out of external subscriptions when the pack root is a l
   const { root, pack } = fixture();
   const alias = path.join(root, 'linked-pack');
   fs.symlinkSync(pack, alias, 'dir');
-  const direct = compilerWatchPaths(pack), linked = compilerWatchPaths(alias);
+  const direct = compilerWatchPaths(pack),
+    linked = compilerWatchPaths(alias);
   expect(linked.complete).toBe(true);
   expect(linked.signature).not.toBe(direct.signature);
   expect(linked.paths.has(path.join(pack, 'src/index.ts'))).toBe(false);
@@ -138,7 +158,7 @@ it('collects absent resolution candidates and observes their first existing pare
   const { root, pack, configure } = fixture();
   configure('future/contract.d.ts');
   const inputs = compilerWatchPaths(pack);
-  expect([...inputs.paths.keys()].some(file => file.startsWith(path.join(root, 'future')))).toBe(true);
+  expect([...inputs.paths.keys()].some((file) => file.startsWith(path.join(root, 'future')))).toBe(true);
   const targets = compilerWatchTargets(inputs.paths);
   expect(createCompilerWatchMatcher(targets.get(root)!.paths)(path.join(root, 'future'), 'rename')).toBe(true);
   fs.mkdirSync(path.join(root, 'future'));
@@ -159,7 +179,9 @@ it('retains partial configuration probes and changes its failure signature on an
 
 it('distinguishes file bytes, directory replacement and type-directory membership from unrelated events', () => {
   const inputs = new Map([
-    ['/shared/contract.d.ts', 'file'], ['/shared/types', 'entries'], ['/shared', 'directory'],
+    ['/shared/contract.d.ts', 'file'],
+    ['/shared/types', 'entries'],
+    ['/shared', 'directory'],
   ] as const);
   const matches = createCompilerWatchMatcher(inputs);
   expect(matches('/shared/contract.d.ts', 'change')).toBe(true);
@@ -182,8 +204,16 @@ it('watches the parent of an existing anchor and tolerates missing ancestors ben
 });
 
 it('keeps stronger subscriptions when a failed traversal only probes a previous input as a directory', () => {
-  const merged = mergeCompilerWatchPaths(new Map([['/shared/types', 'entries'], ['/shared/config.json', 'file']]),
-    new Map([['/shared/types', 'directory'], ['/shared/config.json', 'directory']]));
+  const merged = mergeCompilerWatchPaths(
+    new Map([
+      ['/shared/types', 'entries'],
+      ['/shared/config.json', 'file'],
+    ]),
+    new Map([
+      ['/shared/types', 'directory'],
+      ['/shared/config.json', 'directory'],
+    ]),
+  );
   expect(createCompilerWatchMatcher(merged)('/shared/types/new-package', 'rename')).toBe(true);
   expect(createCompilerWatchMatcher(merged)('/shared/config.json', 'change')).toBe(true);
 });
@@ -195,7 +225,7 @@ it('tracks physical targets behind dangling directory links so creation can reco
   configure('bridge/contract.d.ts');
   const inputs = compilerWatchPaths(pack);
   const physical = path.join(fs.realpathSync(root), 'future');
-  expect([...inputs.paths.keys()].some(file => file.startsWith(physical))).toBe(true);
+  expect([...inputs.paths.keys()].some((file) => file.startsWith(physical))).toBe(true);
   fs.mkdirSync(missing);
   fs.writeFileSync(path.join(missing, 'contract.d.ts'), 'export type Contract = string;');
   expect(compilerWatchPaths(pack).signature).not.toBe(inputs.signature);
@@ -207,14 +237,15 @@ it('shares package scopes on native recursive platforms and uses selected leaf d
   fs.mkdirSync(path.join(library, 'nested'), { recursive: true });
   fs.writeFileSync(path.join(library, 'package.json'), '{}');
   const inputs = new Map([
-    [path.join(library, 'package.json'), 'file'], [path.join(library, 'nested/types.d.ts'), 'file'],
+    [path.join(library, 'package.json'), 'file'],
+    [path.join(library, 'nested/types.d.ts'), 'file'],
     [path.join(pack, 'src/node_modules/missing/types.d.ts'), 'file'],
   ] as const);
   const native = compilerWatchTargets(inputs, pack, 'darwin');
-  expect([...native.values()].filter(target => target.recursive)).toHaveLength(1);
+  expect([...native.values()].filter((target) => target.recursive)).toHaveLength(1);
   expect(native.get(path.join(root, 'node_modules'))?.paths.has(path.join(library, 'nested/types.d.ts'))).toBe(true);
   const linux = compilerWatchTargets(inputs, pack, 'linux');
-  expect([...linux.values()].every(target => !target.recursive)).toBe(true);
+  expect([...linux.values()].every((target) => !target.recursive)).toBe(true);
   expect(linux.get(path.join(library, 'nested'))?.paths.has(path.join(library, 'nested/types.d.ts'))).toBe(true);
   expect(linux.has(path.join(pack, 'src'))).toBe(false);
 });
@@ -223,7 +254,10 @@ it.runIf(process.platform === 'win32')('stops extended-path watch guards at the 
   const { root } = fixture();
   const volume = path.parse(root).root;
   const file = path.toNamespacedPath(path.join(root, 'contract.d.ts'));
-  const inputs = new Map([[path.toNamespacedPath(volume), 'directory'], [file, 'file']] as const);
+  const inputs = new Map([
+    [path.toNamespacedPath(volume), 'directory'],
+    [file, 'file'],
+  ] as const);
   const targets = compilerWatchTargets(inputs);
   expect(targets.has(volume)).toBe(true);
   for (const directory of targets.keys()) expect(fs.statSync(directory).isDirectory()).toBe(true);
@@ -235,7 +269,10 @@ it('watches package runtime bytes, directory membership and missing transitive d
   const library = path.join(fs.realpathSync(root), 'node_modules/library');
   fs.mkdirSync(library, { recursive: true });
   fs.writeFileSync(path.join(pack, 'src/index.ts'), "import { value } from 'library'; export { value };");
-  fs.writeFileSync(path.join(library, 'package.json'), JSON.stringify({ name: 'library', types: 'index.d.ts', optionalDependencies: { helper: '*' } }));
+  fs.writeFileSync(
+    path.join(library, 'package.json'),
+    JSON.stringify({ name: 'library', types: 'index.d.ts', optionalDependencies: { helper: '*' } }),
+  );
   fs.writeFileSync(path.join(library, 'index.d.ts'), 'export declare const value: string;');
   const runtime = path.join(library, 'runtime.js');
   fs.writeFileSync(runtime, 'before');
@@ -306,7 +343,6 @@ it.runIf(process.platform === 'win32')('keeps authored watch subscriptions cover
   expect(compilerWatchTargets(observed, pack).size).toBe(0);
 });
 
-
 it('reprobes a missing nested input when its ancestor reports change instead of rename', () => {
   const { root, pack } = fixture();
   const missing = path.join(root, 'future', 'nested', 'value.txt');
@@ -323,7 +359,11 @@ it('reprobes a missing nested input when its ancestor reports change instead of 
 describe('what a package build reads', () => {
   function unit(root: string) {
     for (const [file, text] of Object.entries({
-      'src/nested/a.ts': '', 'src/guide/CLAUDE.md': '', 'src/out/built.js': '', 'src/.temp/scratch.js': '', 'package.json': '{}',
+      'src/nested/a.ts': '',
+      'src/guide/CLAUDE.md': '',
+      'src/out/built.js': '',
+      'src/.temp/scratch.js': '',
+      'package.json': '{}',
     })) {
       fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
       fs.writeFileSync(path.join(root, file), text);
@@ -336,20 +376,28 @@ describe('what a package build reads', () => {
     try {
       const paths = packageInputWatchPaths([unit(root)]);
       // Compared as forward-slash paths: `path.relative` answers in the platform's separator, which on Windows is `\`
-      expect(Object.fromEntries([...paths].map(([file, kind]) => [path.relative(root, file).split(path.sep).join('/'), kind]).sort())).toEqual({
-        'package.json': 'file', src: 'entries', 'src/nested': 'entries', 'src/nested/a.ts': 'file',
+      expect(
+        Object.fromEntries([...paths].map(([file, kind]) => [path.relative(root, file).split(path.sep).join('/'), kind]).sort()),
+      ).toEqual({
+        'package.json': 'file',
+        src: 'entries',
+        'src/nested': 'entries',
+        'src/nested/a.ts': 'file',
       });
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   // These two trees fired nothing when only the compiler's own inputs were watched
-  it.each(['apack-testing', 'apack-cli'])('makes an edit under %s fire in this checkout, and a write to its dist not', pkg => {
+  it.each(['apack-testing', 'apack-cli'])('makes an edit under %s fire in this checkout, and a write to its dist not', (pkg) => {
     const paths = packageInputWatchPaths(Object.values(buildUnitsIn(REPO_ROOT)));
     const fires = createCompilerWatchMatcher(paths);
     // A module and not any file: a Mac drops an ignored `.DS_Store` into a folder Finder has shown, which sorts
     // first and is rightly no input
-    const source = fs.readdirSync(path.join(REPO_ROOT, 'packages', pkg, 'src'), { withFileTypes: true })
-      .find(entry => entry.isFile() && entry.name.endsWith('.ts'))!;
+    const source = fs
+      .readdirSync(path.join(REPO_ROOT, 'packages', pkg, 'src'), { withFileTypes: true })
+      .find((entry) => entry.isFile() && entry.name.endsWith('.ts'))!;
     expect(fires(path.join(REPO_ROOT, 'packages', pkg, 'src', source.name), 'change')).toBe(true);
     expect(fires(path.join(REPO_ROOT, 'packages', pkg, 'dist/package/package.json'), 'change')).toBe(false);
   });

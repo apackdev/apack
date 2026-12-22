@@ -1,9 +1,9 @@
 // Reactive access to host, pack and feature preferences through the window settings runtime.
-import { getCurrentScope, onScopeDispose, readonly, ref, toRaw, type Ref } from 'vue'
-import { boundFeHost } from '../runtime/fe-host.ts'
-import type { AppSettings, SettingsTarget, SettingsWriteCondition, SettingsWriteResult } from '../types/index.ts'
-export type { SettingsTarget, SettingUpdate } from '../types/index.ts'
-import type { FeatureRef } from '../ids/index.ts'
+import { getCurrentScope, onScopeDispose, readonly, ref, toRaw, type Ref } from 'vue';
+import { boundFeHost } from '../runtime/fe-host.ts';
+import type { AppSettings, SettingsTarget, SettingsWriteCondition, SettingsWriteResult } from '../types/index.ts';
+export type { SettingsTarget, SettingUpdate } from '../types/index.ts';
+import type { FeatureRef } from '../ids/index.ts';
 
 /** Whether the last change reached the store, and why it didn't */
 export interface SettingsSaveStatus {
@@ -20,7 +20,6 @@ export interface SettingsPort {
   /** Sets a relative path within an explicit owner. */
   update(target: SettingsTarget, path: readonly string[], value: unknown, condition?: SettingsWriteCondition): Promise<SettingsWriteResult>;
   reset(target: SettingsTarget): Promise<SettingsWriteResult>;
-
 }
 
 const port = (): SettingsPort => boundFeHost().settings;
@@ -43,11 +42,20 @@ function settingsData(value: unknown, copies = new WeakMap<object, object>()): u
   return copy;
 }
 
-function updateSettings(writer: Pick<SettingsPort, 'update'>, target: SettingsTarget,
-  path: readonly string[], value: unknown, condition?: SettingsWriteCondition): Promise<SettingsWriteResult> {
+function updateSettings(
+  writer: Pick<SettingsPort, 'update'>,
+  target: SettingsTarget,
+  path: readonly string[],
+  value: unknown,
+  condition?: SettingsWriteCondition,
+): Promise<SettingsWriteResult> {
   try {
-    return writer.update(target, path, settingsData(value),
-      condition === undefined ? undefined : settingsData(condition) as SettingsWriteCondition);
+    return writer.update(
+      target,
+      path,
+      settingsData(value),
+      condition === undefined ? undefined : (settingsData(condition) as SettingsWriteCondition),
+    );
   } catch (error) {
     return Promise.resolve({ status: 'refused', problems: [String(error)] });
   }
@@ -55,9 +63,12 @@ function updateSettings(writer: Pick<SettingsPort, 'update'>, target: SettingsTa
 
 /** A ref that follows the settings until the calling scope is disposed; throws outside one, as `useShell` does */
 function following<T>(read: () => T, source: Pick<SettingsPort, 'subscribe'> = port()): Readonly<Ref<T>> {
-  if (!getCurrentScope()) throw new Error('useSettings…() runs in a component or an effect scope: it follows the settings until the scope is disposed');
+  if (!getCurrentScope())
+    throw new Error('useSettings…() runs in a component or an effect scope: it follows the settings until the scope is disposed');
   const value = ref(read()) as Ref<T>;
-  const stop = source.subscribe(() => { value.value = read(); });
+  const stop = source.subscribe(() => {
+    value.value = read();
+  });
   onScopeDispose(stop);
   return readonly(value) as Readonly<Ref<T>>;
 }
@@ -88,20 +99,25 @@ export function useSettingsSave(writer: Pick<SettingsPort, 'update' | 'reset'>):
   const save = ref<SettingsSaveStatus>({ status: 'idle', problems: [] });
   let latest = 0;
   let disposed = false;
-  onScopeDispose(() => { disposed = true; });
+  onScopeDispose(() => {
+    disposed = true;
+  });
   async function perform(write: () => Promise<SettingsWriteResult>): Promise<SettingsWriteResult> {
     const request = ++latest;
     save.value = { status: 'saving', problems: [] };
     let result: SettingsWriteResult;
-    try { result = await write(); }
-    catch (error) { result = { status: 'refused', problems: [String(error)] }; }
+    try {
+      result = await write();
+    } catch (error) {
+      result = { status: 'refused', problems: [String(error)] };
+    }
     if (!disposed && latest === request) save.value = { ...result, problems: result.status === 'refused' ? result.problems : [] };
     return result;
   }
   return {
     save: readonly(save),
     update: (target, path, value, condition) => perform(() => updateSettings(writer, target, path, value, condition)),
-    reset: target => perform(() => writer.reset(target)),
+    reset: (target) => perform(() => writer.reset(target)),
   };
 }
 
@@ -146,8 +162,11 @@ export function _createFeSettings() {
           binding.previous = undefined;
           const errors: unknown[] = [];
           for (const stop of binding.subscriptions) {
-            try { stop(); }
-            catch (error) { errors.push(error); }
+            try {
+              stop();
+            } catch (error) {
+              errors.push(error);
+            }
           }
           if (errors.length) throw new AggregateError(errors, 'Frontend settings subscriptions could not be disposed');
         },
@@ -157,19 +176,24 @@ export function _createFeSettings() {
       const binding = current;
       if (!binding) throw new Error('Frontend settings are unavailable before host acceptance or after unload');
       const active = (): boolean => binding.active;
-      const unavailable = (): Promise<SettingsWriteResult> => Promise.resolve({ status: 'refused', problems: ['This frontend settings binding was unloaded.'] });
+      const unavailable = (): Promise<SettingsWriteResult> =>
+        Promise.resolve({ status: 'refused', problems: ['This frontend settings binding was unloaded.'] });
       const source: Pick<SettingsPort, 'subscribe'> = {
         subscribe(listener) {
-          const stop = binding.port.subscribe(() => { if (active()) listener(); });
-          const unsubscribe = () => { if (binding.subscriptions.delete(unsubscribe)) stop(); };
+          const stop = binding.port.subscribe(() => {
+            if (active()) listener();
+          });
+          const unsubscribe = () => {
+            if (binding.subscriptions.delete(unsubscribe)) stop();
+          };
           binding.subscriptions.add(unsubscribe);
           return unsubscribe;
         },
       };
       return {
-        value: following(() => active() ? binding.port.get<T>(target) : undefined, source),
-        set: ({ path, value, condition }) => active() ? updateSettings(binding.port, target, path, value, condition) : unavailable(),
-        reset: () => active() ? binding.port.reset(target) : unavailable(),
+        value: following(() => (active() ? binding.port.get<T>(target) : undefined), source),
+        set: ({ path, value, condition }) => (active() ? updateSettings(binding.port, target, path, value, condition) : unavailable()),
+        reset: () => (active() ? binding.port.reset(target) : unavailable()),
       };
     },
   };

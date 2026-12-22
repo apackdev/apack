@@ -39,7 +39,8 @@ export function publishPackBuild(root: string, candidate: PackBuildCandidate): v
   const dist = path.join(root, 'dist');
   const output = `${path.relative(process.cwd(), dist)}/`;
   if (candidate.unchanged) {
-    if (readPackBuild(dist).revision !== candidate.revision) throw new Error('The build changed while its inputs were checked; build again');
+    if (readPackBuild(dist).revision !== candidate.revision)
+      throw new Error('The build changed while its inputs were checked; build again');
     console.log(`\nOutput: ${output} is up to date (use --force to build it again)`);
     return;
   }
@@ -56,8 +57,14 @@ export function readPackBuildCandidate(message: unknown): PackBuildCandidate | u
   if (value.type !== MESSAGE) return;
   const hash = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
   const inputs = value.inputs;
-  if (!hash(value.revision) || !inputs || typeof inputs !== 'object' || Array.isArray(inputs) || !Object.values(inputs).every(hash)
-    || (value.unchanged !== undefined && value.unchanged !== true)) {
+  if (
+    !hash(value.revision)
+    || !inputs
+    || typeof inputs !== 'object'
+    || Array.isArray(inputs)
+    || !Object.values(inputs).every(hash)
+    || (value.unchanged !== undefined && value.unchanged !== true)
+  ) {
     throw new Error('Build worker reported an invalid candidate');
   }
   return { inputs: inputs as Record<string, string>, revision: value.revision, ...(value.unchanged && { unchanged: true }) };
@@ -65,5 +72,7 @@ export function readPackBuildCandidate(message: unknown): PackBuildCandidate | u
 
 export async function reportPackBuildCandidate(candidate: PackBuildCandidate): Promise<void> {
   if (!process.send || !process.connected) throw new Error('Build candidate requires its parent IPC channel');
-  await new Promise<void>((resolve, reject) => process.send!({ type: MESSAGE, ...candidate }, (error: Error | null) => error ? reject(error) : resolve()));
+  await new Promise<void>((resolve, reject) =>
+    process.send!({ type: MESSAGE, ...candidate }, (error: Error | null) => (error ? reject(error) : resolve())),
+  );
 }

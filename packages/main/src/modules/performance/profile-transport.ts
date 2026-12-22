@@ -15,13 +15,17 @@ export function createRendererProfileTransport(port: {
   let admission: Promise<void> | undefined;
   let sequence = 0;
   const pending = new Map<number, { resolve(value: unknown): void; reject(error: Error): void }>();
-  function refuse() { for (const request of pending.values()) request.reject(Error('Renderer profile transport failed')); pending.clear(); }
+  function refuse() {
+    for (const request of pending.values()) request.reject(Error('Renderer profile transport failed'));
+    pending.clear();
+  }
   const remove = port.subscribe((method, parameters) => {
     if (closed || method !== 'Target.receivedMessageFromTarget') return;
     const event = parameters as { sessionId?: unknown; message?: unknown } | null;
     if (!event || event.sessionId !== session) return;
     try {
-      if (typeof event.message !== 'string' || Buffer.byteLength(event.message) > 16 * 1024 * 1024) throw Error('Invalid profile protocol reply');
+      if (typeof event.message !== 'string' || Buffer.byteLength(event.message) > 16 * 1024 * 1024)
+        throw Error('Invalid profile protocol reply');
       const response = JSON.parse(event.message) as { id?: unknown; result?: unknown; error?: unknown };
       if (!response || typeof response.id !== 'number') return;
       const request = pending.get(response.id);
@@ -29,16 +33,23 @@ export function createRendererProfileTransport(port: {
       pending.delete(response.id);
       if (response.error) request.reject(Error('Renderer profile protocol command failed'));
       else request.resolve(response.result ?? {});
-    } catch { refuse(); }
+    } catch {
+      refuse();
+    }
   });
   async function ready() {
     admission ??= (async () => {
-      const answer = await port.post('Target.getTargetInfo') as { targetInfo?: { targetId?: unknown } };
+      const answer = (await port.post('Target.getTargetInfo')) as { targetInfo?: { targetId?: unknown } };
       if (closed || typeof answer.targetInfo?.targetId !== 'string') throw Error('Renderer target is unavailable');
-      const attached = await port.post('Target.attachToTarget', { targetId: answer.targetInfo.targetId, flatten: false }) as { sessionId?: unknown };
+      const attached = (await port.post('Target.attachToTarget', { targetId: answer.targetInfo.targetId, flatten: false })) as {
+        sessionId?: unknown;
+      };
       if (typeof attached.sessionId !== 'string') throw Error('Missing renderer profile session');
       session = attached.sessionId;
-      if (closed) { await port.post('Target.detachFromTarget', { sessionId: session }); throw Error('Renderer profile transport closed'); }
+      if (closed) {
+        await port.post('Target.detachFromTarget', { sessionId: session });
+        throw Error('Renderer profile transport closed');
+      }
     })();
     await admission;
   }
@@ -49,13 +60,20 @@ export function createRendererProfileTransport(port: {
       const id = ++sequence;
       return new Promise((resolve, reject) => {
         pending.set(id, { resolve, reject });
-        void port.post('Target.sendMessageToTarget', { sessionId: session, message: JSON.stringify({ id, method, params: parameters ?? {} }) })
-          .catch(() => { const request = pending.get(id); pending.delete(id); request?.reject(Error('Renderer profile command could not be sent')); });
+        void port
+          .post('Target.sendMessageToTarget', { sessionId: session, message: JSON.stringify({ id, method, params: parameters ?? {} }) })
+          .catch(() => {
+            const request = pending.get(id);
+            pending.delete(id);
+            request?.reject(Error('Renderer profile command could not be sent'));
+          });
       });
     },
     async close() {
       if (closed) return;
-      closed = true; remove(); refuse();
+      closed = true;
+      remove();
+      refuse();
       if (session) await port.post('Target.detachFromTarget', { sessionId: session });
     },
   };

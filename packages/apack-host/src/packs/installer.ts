@@ -101,7 +101,12 @@ function ensurePacksDir(targetDir?: string): string {
 }
 
 /** What unpacks a zip: Windows has no unzip, and its own tar reads one. By full path, since another tar on PATH may not */
-export function zipCommand(zipPath: string, destDir: string, platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): [string, string[]] {
+export function zipCommand(
+  zipPath: string,
+  destDir: string,
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+): [string, string[]] {
   if (platform !== 'win32') return ['unzip', ['-o', zipPath, '-d', destDir]];
   return [path.win32.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', zipPath, '-C', destDir]];
 }
@@ -127,9 +132,7 @@ function readValidManifest(dir: string): PackManifest {
   }
 
   const parsed = parseManifest(raw);
-  const diagnostics = parsed.diagnostics.length > 0
-    ? parsed.diagnostics
-    : settingsDeclarationDiagnostics(raw as PackManifest);
+  const diagnostics = parsed.diagnostics.length > 0 ? parsed.diagnostics : settingsDeclarationDiagnostics(raw as PackManifest);
   if (diagnostics.length > 0) {
     throw new Error(`Invalid apack.json:\n${diagnostics.map(({ message }) => `  - ${message}`).join('\n')}`);
   }
@@ -146,7 +149,7 @@ function assertHostCompatible(manifest: PackManifest, hostVersion?: string): voi
 function findPackRoot(dir: string): string {
   if (fs.existsSync(path.join(dir, 'apack.json'))) return dir;
   const entries = fs.readdirSync(dir, { withFileTypes: true });
-  const dirs = entries.filter(e => e.isDirectory() && !e.isSymbolicLink());
+  const dirs = entries.filter((e) => e.isDirectory() && !e.isSymbolicLink());
   if (dirs.length === 1) {
     const child = path.join(dir, dirs[0].name);
     if (fs.existsSync(path.join(child, 'apack.json'))) return child;
@@ -155,10 +158,7 @@ function findPackRoot(dir: string): string {
 }
 
 /** Dependencies not installed in `packsDir`. */
-export function checkDependencies(
-  manifest: { dependencies?: Record<string, string> },
-  packsDir: string,
-): string[] {
+export function checkDependencies(manifest: { dependencies?: Record<string, string> }, packsDir: string): string[] {
   const deps = manifest.dependencies ?? {};
   if (Object.keys(deps).length === 0) return [];
   // Every pack is installed, the ones the app ships included, so the packs directory is the whole answer:
@@ -183,19 +183,24 @@ export interface ShippedInstallOptions extends InstallOptions {
   only?: string;
 }
 
-export async function installShippedPacks(shippedDir: string, packsDir: string, options: ShippedInstallOptions): Promise<ShippedPackInstall[]> {
+export async function installShippedPacks(
+  shippedDir: string,
+  packsDir: string,
+  options: ShippedInstallOptions,
+): Promise<ShippedPackInstall[]> {
   if (!fs.existsSync(shippedDir)) return [];
   const results: ShippedPackInstall[] = [];
   const catalog = readAppPackSources(shippedDir);
   for (const problem of catalog.problems) {
-    if (options.only === undefined || problem.id === options.only) results.push({ id: problem.id, outcome: 'failed', error: problem.message });
+    if (options.only === undefined || problem.id === options.only)
+      results.push({ id: problem.id, outcome: 'failed', error: problem.message });
   }
   for (const source of catalog.sources) {
     const { id, sourceRevision: revision } = source;
     try {
       if (options.only !== undefined && id !== options.only) continue;
       const records = readInstalledPacks(options.installedPacksFile, { strict: true });
-      const record = records.find(record => record.id === id);
+      const record = records.find((record) => record.id === id);
       const installedDir = path.join(packsDir, id);
       const wasInstalled = fs.existsSync(installedDir);
       if (record?.suppressAppInstall) {
@@ -232,7 +237,9 @@ export async function installShippedPacks(shippedDir: string, packsDir: string, 
 
 /** Deliberately restore the named shipped build, including a missing or user-owned installation. */
 export function restoreShippedPack(
-  id: string, source: string, packsDir: string,
+  id: string,
+  source: string,
+  packsDir: string,
   options: InstallOptions & { installedPacksFile: string; expectedSourceRevision?: string },
 ): Promise<InstallResult> {
   return installAppPackSource(id, source, packsDir, options, 'restore');
@@ -240,30 +247,41 @@ export function restoreShippedPack(
 
 /** Update selected app-owned bytes without enabling a disabled pack or adopting a user fork. */
 export async function updateShippedPack(
-  id: string, source: string, packsDir: string,
+  id: string,
+  source: string,
+  packsDir: string,
   options: InstallOptions & { installedPacksFile: string; expectedSourceRevision: string },
 ): Promise<InstallResult> {
-  const record = readInstalledPacks(options.installedPacksFile, { strict: true }).find(record => record.id === id);
+  const record = readInstalledPacks(options.installedPacksFile, { strict: true }).find((record) => record.id === id);
   if (record?.updatesWith !== 'app') throw new Error(`Pack "${id}" is user-managed; use Restore to resume app updates`);
   if (!fs.existsSync(path.join(packsDir, id))) throw new Error(`Pack "${id}" is not installed; use Restore`);
-  if (record.shippedRevision === options.expectedSourceRevision) throw new Error(`App source "${id}" is unchanged; use Restore to reinstall`);
+  if (record.shippedRevision === options.expectedSourceRevision)
+    throw new Error(`App source "${id}" is unchanged; use Restore to reinstall`);
   return installAppPackSource(id, source, packsDir, options, 'update');
 }
 
 function installAppPackSource(
-  id: string, source: string, packsDir: string,
-  options: InstallOptions & { installedPacksFile: string; expectedSourceRevision?: string }, operation: 'restore' | 'update',
+  id: string,
+  source: string,
+  packsDir: string,
+  options: InstallOptions & { installedPacksFile: string; expectedSourceRevision?: string },
+  operation: 'restore' | 'update',
 ): Promise<InstallResult> {
   return installPackFromLocal(source, packsDir, {
     ...options,
-    beforePlace: manifest => {
-      if (manifest.id !== id) throw new Error(`${operation === 'restore' ? 'Restore' : 'Update'} expected pack "${id}", received "${manifest.id}"`);
+    beforePlace: (manifest) => {
+      if (manifest.id !== id)
+        throw new Error(`${operation === 'restore' ? 'Restore' : 'Update'} expected pack "${id}", received "${manifest.id}"`);
       options.beforePlace?.(manifest);
     },
     recordRow: (previous, candidate) => {
-      if (options.expectedSourceRevision !== undefined
-        && shippedPackRevision(candidate.integrity.files) !== options.expectedSourceRevision) {
-        throw new Error(`App source "${id}" changed before ${operation === 'restore' ? 'restoration' : 'update'} acceptance; retry the complete build`);
+      if (
+        options.expectedSourceRevision !== undefined
+        && shippedPackRevision(candidate.integrity.files) !== options.expectedSourceRevision
+      ) {
+        throw new Error(
+          `App source "${id}" changed before ${operation === 'restore' ? 'restoration' : 'update'} acceptance; retry the complete build`,
+        );
       }
       if (operation === 'update' && previous.updatesWith !== 'app') throw new Error(`Pack "${id}" is no longer app-managed`);
       return appInstallationRecord(previous, candidate, operation === 'restore');
@@ -272,11 +290,21 @@ function installAppPackSource(
 }
 
 function appInstallationRecord(previous: PackRecord, candidate: Readonly<InstallResult>, enable: boolean): PackRecord {
-  const { installedFrom: _source, availableVersion: _version, availableTag: _tag,
-    updateCheckError: _check, suppressAppInstall: _suppression, ...record } = previous;
-  return { ...record, enabled: enable ? true : previous.enabled, updatesWith: 'app',
+  const {
+    installedFrom: _source,
+    availableVersion: _version,
+    availableTag: _tag,
+    updateCheckError: _check,
+    suppressAppInstall: _suppression,
+    ...record
+  } = previous;
+  return {
+    ...record,
+    enabled: enable ? true : previous.enabled,
+    updatesWith: 'app',
     shippedRevision: shippedPackRevision(candidate.integrity.files),
-    installedAt: previous.installedAt ?? new Date().toISOString() };
+    installedAt: previous.installedAt ?? new Date().toISOString(),
+  };
 }
 
 /**
@@ -284,21 +312,21 @@ function appInstallationRecord(previous: PackRecord, candidate: Readonly<Install
  * placement's journal holds the row as it was, and a refusal, or a crash before the placement is committed,
  * puts that row back (`placePack`, `removePack`).
  */
-function withInstallationRecord(
-  file: string, id: string, update: (record: PackRecord) => PackRecord, accept: () => undefined,
-): undefined {
+function withInstallationRecord(file: string, id: string, update: (record: PackRecord) => PackRecord, accept: () => undefined): undefined {
   const previous = readInstalledPacks(file, { strict: true });
-  const record = update(previous.find(record => record.id === id) ?? { id, enabled: true });
-  const next = previous.some(record => record.id === id)
-    ? previous.map(existing => existing.id === id ? record : existing) : [...previous, record];
+  const record = update(previous.find((record) => record.id === id) ?? { id, enabled: true });
+  const next = previous.some((record) => record.id === id)
+    ? previous.map((existing) => (existing.id === id ? record : existing))
+    : [...previous, record];
   if (!writeInstalledPacks(next, file)) throw new Error(`Cannot save installation decisions: ${file}`);
   return accept();
 }
 
 /** A sync failure before the journal is removed still belongs to placement's rollback path. */
 function runPlacement(place: () => void, onUnconfirmed: InstallOptions['onUnconfirmed']): void {
-  try { place(); }
-  catch (error) {
+  try {
+    place();
+  } catch (error) {
     if (!onUnconfirmed || !(error instanceof PlacementUnconfirmedError)) throw error;
     onUnconfirmed(error);
   }
@@ -331,14 +359,20 @@ async function installFromDirectory(dir: string, packsDir: string, options: Inst
   if (!isPackLayout(dir) && hasBuiltPackSections(dir)) {
     const stageRoot = tempCleanup.use(fs.mkdtempDisposableSync(path.join(os.tmpdir(), 'apack-stage-'))).path;
     layoutDir = path.join(stageRoot, manifestSource.id);
-    try { stagePack(dir, layoutDir, { packFormat: options.packFormat }); }
-    catch (error) { throw new Error(`Pack "${manifestSource.id}" can't be installed: ${reason(error)}`); }
+    try {
+      stagePack(dir, layoutDir, { packFormat: options.packFormat });
+    } catch (error) {
+      throw new Error(`Pack "${manifestSource.id}" can't be installed: ${reason(error)}`);
+    }
   }
   if (!isPackLayout(layoutDir)) {
-    throw new Error(`Pack ${manifestSource.id} is not built: ${dir} has no ${PACK_LAYOUT.integrity} and no dist/${PACK_LAYOUT.runtimeEntry} with dist/${PACK_LAYOUT.snapshot}. Run "apack pack build" first.`);
+    throw new Error(
+      `Pack ${manifestSource.id} is not built: ${dir} has no ${PACK_LAYOUT.integrity} and no dist/${PACK_LAYOUT.runtimeEntry} with dist/${PACK_LAYOUT.snapshot}. Run "apack pack build" first.`,
+    );
   }
   const integrity = verifyPack(layoutDir);
-  if (integrity.id !== manifestSource.id) throw new Error('Pack identity changed while preparing installation; retry with the complete pack');
+  if (integrity.id !== manifestSource.id)
+    throw new Error('Pack identity changed while preparing installation; retry with the complete pack');
   using incomingGuard = new DisposableStack();
   const incoming = preparePack(layoutDir, packsDir, integrity);
   incomingGuard.defer(() => fs.rmSync(incoming, { recursive: true, force: true }));
@@ -347,28 +381,43 @@ async function installFromDirectory(dir: string, packsDir: string, options: Inst
   // Refused here rather than at the app's next start, where the loader would skip it
   const buildProblem = packBuildProblem(incoming, options.packFormat);
   if (buildProblem) {
-    if (options.packFormat !== undefined || buildProblem.kind !== 'format') throw new Error(`Pack "${integrity.id}" can't be installed: ${buildProblem.message}`);
-    log.warn(`Pack "${integrity.id}" may not load: ${buildProblem.message}; which one apack reads isn't recorded in its data dir. The app checks the build before loading it and reports refusals in its Packs view`);
+    if (options.packFormat !== undefined || buildProblem.kind !== 'format')
+      throw new Error(`Pack "${integrity.id}" can't be installed: ${buildProblem.message}`);
+    log.warn(
+      `Pack "${integrity.id}" may not load: ${buildProblem.message}; which one apack reads isn't recorded in its data dir. The app checks the build before loading it and reports refusals in its Packs view`,
+    );
   }
 
   if (options.settingsOverrides) assertPackSettings(manifest, options.settingsOverrides());
   options.beforePlace?.(structuredClone(manifest));
   const destDir = path.join(packsDir, manifest.id);
   const result: InstallResult = {
-    id: manifest.id, name: manifest.name, version: manifest.version, dir: destDir,
-    missingDependencies: [], integrity,
+    id: manifest.id,
+    name: manifest.name,
+    version: manifest.version,
+    dir: destDir,
+    missingDependencies: [],
+    integrity,
   };
   const { installedPacksFile, recordRow = userInstallRow(undefined, 'preserve') } = options;
-  runPlacement(() => placePack(packsDir, manifest.id, incoming, {
-    recordFile: installedPacksFile,
-    accept: () => {
-      result.missingDependencies = checkDependencies(manifest, packsDir);
-      const accept = () => options.accept?.(structuredClone(result));
-      if (!installedPacksFile) return accept();
-      return withInstallationRecord(installedPacksFile, manifest.id,
-        previous => recordRow(previous, structuredClone(result)), accept);
-    },
-  }), options.onUnconfirmed);
+  runPlacement(
+    () =>
+      placePack(packsDir, manifest.id, incoming, {
+        recordFile: installedPacksFile,
+        accept: () => {
+          result.missingDependencies = checkDependencies(manifest, packsDir);
+          const accept = () => options.accept?.(structuredClone(result));
+          if (!installedPacksFile) return accept();
+          return withInstallationRecord(
+            installedPacksFile,
+            manifest.id,
+            (previous) => recordRow(previous, structuredClone(result)),
+            accept,
+          );
+        },
+      }),
+    options.onUnconfirmed,
+  );
   incomingGuard.move();
   log.info(`Installed "${manifest.name}" v${manifest.version} to ${destDir}`);
   return result;
@@ -380,7 +429,11 @@ function validateExpectedChecksum(options: InstallOptions): void {
   }
 }
 
-export async function installPackFromLocal(inputPath: string, targetPacksDir?: string, options: InstallOptions = {}): Promise<InstallResult> {
+export async function installPackFromLocal(
+  inputPath: string,
+  targetPacksDir?: string,
+  options: InstallOptions = {},
+): Promise<InstallResult> {
   validateExpectedChecksum(options);
   const expanded = inputPath.startsWith('~') ? inputPath.replace('~', os.homedir()) : inputPath;
   const resolved = path.resolve(expanded);
@@ -442,8 +495,8 @@ export async function installPackFromGitHub(slug: string, targetPacksDir?: strin
     ? `https://api.github.com/repos/${owner}/${repo}/releases/tags/${encodeURIComponent(tag)}`
     : `https://api.github.com/repos/${owner}/${repo}/releases/latest`;
 
-  const release = await (await githubFetch(apiUrl)).json() as { assets: GitHubReleaseAsset[] };
-  const tgzAsset = release.assets.find(a => a.name.endsWith('.tgz'));
+  const release = (await (await githubFetch(apiUrl)).json()) as { assets: GitHubReleaseAsset[] };
+  const tgzAsset = release.assets.find((a) => a.name.endsWith('.tgz'));
   if (!tgzAsset) {
     throw new Error(`No .tgz asset found in release${tag ? ` ${tag}` : ' (latest)'}`);
   }
@@ -451,9 +504,11 @@ export async function installPackFromGitHub(slug: string, targetPacksDir?: strin
   // Releases published by `apack pack release` carry <archive>.sha256; without one, nothing says what was downloaded is the release
   let sha256 = options.sha256;
   if (!sha256) {
-    const checksumAsset = release.assets.find(a => a.name === `${tgzAsset.name}.sha256`);
+    const checksumAsset = release.assets.find((a) => a.name === `${tgzAsset.name}.sha256`);
     if (!checksumAsset) {
-      throw new Error(`Release${tag ? ` ${tag}` : ' (latest)'} of ${owner}/${repo} has no ${tgzAsset.name}.sha256; publish one with "apack pack release", or install with a checksum you know`);
+      throw new Error(
+        `Release${tag ? ` ${tag}` : ' (latest)'} of ${owner}/${repo} has no ${tgzAsset.name}.sha256; publish one with "apack pack release", or install with a checksum you know`,
+      );
     }
     sha256 = (await (await fetchReleaseAsset(checksumAsset)).text()).trim().split(/\s+/)[0];
     if (!/^[0-9a-f]{64}$/i.test(sha256)) {
@@ -466,7 +521,9 @@ export async function installPackFromGitHub(slug: string, targetPacksDir?: strin
   const downloadPath = path.join(tmp.path, tgzAsset.name);
   fs.writeFileSync(downloadPath, Buffer.from(await (await fetchReleaseAsset(tgzAsset)).arrayBuffer()));
   return await installPackFromLocal(downloadPath, targetPacksDir, {
-    ...options, sha256, recordRow: options.recordRow ?? userInstallRow(slug, 'preserve'),
+    ...options,
+    sha256,
+    recordRow: options.recordRow ?? userInstallRow(slug, 'preserve'),
   });
 }
 
@@ -476,7 +533,12 @@ export function resolveInstallSourceKind(input: string, sourceKind?: string): 'l
   return input.startsWith('http://') || input.startsWith('https://') ? 'url' : 'github';
 }
 
-export async function installPack(packSlug: string, sourceKind?: string, targetPacksDir?: string, options: InstallOptions = {}): Promise<InstallResult> {
+export async function installPack(
+  packSlug: string,
+  sourceKind?: string,
+  targetPacksDir?: string,
+  options: InstallOptions = {},
+): Promise<InstallResult> {
   const route = resolveInstallSourceKind(packSlug, sourceKind);
   if (route === 'local') {
     return installPackFromLocal(packSlug, targetPacksDir, options);
@@ -488,7 +550,8 @@ export async function installPack(packSlug: string, sourceKind?: string, targetP
 }
 
 export async function uninstallPack(
-  packId: string, targetPacksDir: string | undefined,
+  packId: string,
+  targetPacksDir: string | undefined,
   { installedPacksFile, onUnconfirmed }: Pick<InstallOptions, 'onUnconfirmed'> & { installedPacksFile: string },
 ): Promise<void> {
   // The id becomes a path that is deleted recursively: `..` would be the data dir, and `''` every pack
@@ -501,13 +564,23 @@ export async function uninstallPack(
     throw new Error(`Pack "${packId}" is not installed`);
   }
 
-  runPlacement(() => removePack(packsDir, packId, {
-    recordFile: installedPacksFile,
-    accept: () => withInstallationRecord(installedPacksFile, packId, previous => ({
-      id: packId, enabled: previous.enabled, suppressAppInstall: true,
-    }), () => undefined),
-  }), onUnconfirmed);
+  runPlacement(
+    () =>
+      removePack(packsDir, packId, {
+        recordFile: installedPacksFile,
+        accept: () =>
+          withInstallationRecord(
+            installedPacksFile,
+            packId,
+            (previous) => ({
+              id: packId,
+              enabled: previous.enabled,
+              suppressAppInstall: true,
+            }),
+            () => undefined,
+          ),
+      }),
+    onUnconfirmed,
+  );
   log.info(`Uninstalled pack "${packId}"`);
 }
-
-

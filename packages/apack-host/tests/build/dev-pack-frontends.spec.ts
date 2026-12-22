@@ -10,8 +10,12 @@ import { REPO_ROOT } from '../../src/build/packages-built.ts';
 import { devPackFrontendsModule, discoverDevPackFrontends } from '../../src/build/discover.ts';
 
 let tmp: string;
-beforeEach(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dev-pack-frontends-')); });
-afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
+beforeEach(() => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dev-pack-frontends-'));
+});
+afterEach(() => {
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
 
 /** A pack dir, with a generated frontend entry when `withFe` */
 function writePack(parent: string, id: string, withFe: boolean, manifest: Record<string, unknown> = {}): string {
@@ -23,8 +27,12 @@ function writePack(parent: string, id: string, withFe: boolean, manifest: Record
 }
 
 const warnings: string[] = [];
-beforeEach(() => { warnings.length = 0; });
-const warn = (message: string) => { warnings.push(message); };
+beforeEach(() => {
+  warnings.length = 0;
+});
+const warn = (message: string) => {
+  warnings.push(message);
+};
 
 const idsOf = (packagesRoot: string, extra?: string, cwd = tmp) =>
   discoverDevPackFrontends(packagesRoot, extra, cwd, warn).map((pack) => pack.id);
@@ -64,10 +72,8 @@ describe('the packs a dev server serves from source', () => {
     writePack(path.join(tmp, 'fixtures'), 'outside-one', true);
     writePack(path.join(tmp, 'fixtures'), 'outside-two', true);
 
-    expect(idsOf(packages, 'fixtures/outside-one,fixtures/outside-two').sort())
-      .toEqual(['outside-one', 'outside-two', 'workspace-pack']);
-    expect(idsOf(packages, 'fixtures/outside-one:fixtures/outside-two').sort())
-      .toEqual(['outside-one', 'outside-two', 'workspace-pack']);
+    expect(idsOf(packages, 'fixtures/outside-one,fixtures/outside-two').sort()).toEqual(['outside-one', 'outside-two', 'workspace-pack']);
+    expect(idsOf(packages, 'fixtures/outside-one:fixtures/outside-two').sort()).toEqual(['outside-one', 'outside-two', 'workspace-pack']);
   });
 
   it('keeps one entry per pack id when a directory is named twice', () => {
@@ -88,8 +94,10 @@ describe('the packs a dev server serves from source', () => {
   it("finds this checkout's packs", () => {
     const found = discoverDevPackFrontends(path.join(REPO_ROOT, 'packages'), undefined, REPO_ROOT, warn);
 
-    expect(found.map((pack) => pack.id), 'discovery found nothing in this repo, which is not a tree with no packs')
-      .toContain('default-setup');
+    expect(
+      found.map((pack) => pack.id),
+      'discovery found nothing in this repo, which is not a tree with no packs',
+    ).toContain('default-setup');
   });
 
   it('reports no packs, quietly, when the root it scans does not exist', () => {
@@ -116,13 +124,15 @@ describe('the module the renderer imports them through', () => {
       { id: 'memo-pack', feEntry: '/elsewhere/memo-pack/src/__generated__/pack-entry-fe.ts' },
     ]);
 
-    expect(module).toBe([
-      'export default {',
-      '  "default-setup": () => import("/packages/default-setup/src/__generated__/pack-entry-fe.ts"),',
-      '  "memo-pack": () => import("/elsewhere/memo-pack/src/__generated__/pack-entry-fe.ts"),',
-      '};',
-      '',
-    ].join('\n'));
+    expect(module).toBe(
+      [
+        'export default {',
+        '  "default-setup": () => import("/packages/default-setup/src/__generated__/pack-entry-fe.ts"),',
+        '  "memo-pack": () => import("/elsewhere/memo-pack/src/__generated__/pack-entry-fe.ts"),',
+        '};',
+        '',
+      ].join('\n'),
+    );
   });
 
   // A production build serves no source, and the module still has to resolve: main.ts imports it either way

@@ -4,6 +4,6 @@
 import type { DatabaseAsks, OutgoingDatabaseEvents } from './types.ts';
 
 export type Contract = {
-  outgoing: OutgoingDatabaseEvents
-  asks: DatabaseAsks
-}
+  outgoing: OutgoingDatabaseEvents;
+  asks: DatabaseAsks;
+};

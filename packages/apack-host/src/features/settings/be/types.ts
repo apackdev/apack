@@ -1,4 +1,11 @@
-import type { ApplicationHotkeys, SettingsTarget, SettingsSnapshot, SettingsRecovery, SettingsRecoveryRequest, SettingsWriteCondition } from '@apackdev/sdk/types';
+import type {
+  ApplicationHotkeys,
+  SettingsTarget,
+  SettingsSnapshot,
+  SettingsRecovery,
+  SettingsRecoveryRequest,
+  SettingsWriteCondition,
+} from '@apackdev/sdk/types';
 import type { ApplyResult } from '@apackdev/sdk/utils';
 import type { PackContentPreview } from '@apackdev/sdk/content';
 import type { SecretMetadata, SecretsStatus } from '@apackdev/sdk/services';
@@ -34,8 +41,7 @@ export type SettingsChange = import('@apackdev/sdk/events').AskEventsOf<{ asks: 
 
 // The host's secrets store sends this over the bus (`secrets/index.ts`, `forwardSecretsChanges`), so it arrives
 // from outside the feature like any other incoming event, not from a child of this system
-export type IncomingSecretsEvents =
-  | { type: 'SECRETS_CHANGED' } // The host's stored keys or their protection changed (no values)
+export type IncomingSecretsEvents = { type: 'SECRETS_CHANGED' }; // The host's stored keys or their protection changed (no values)
 
 // What this system's own `fromCallback` children send it. Nothing else sends these.
 export type SettingsInternalEvents =
@@ -43,7 +49,7 @@ export type SettingsInternalEvents =
   // The stored data is being replaced wholesale (a backup import), and has been: what each feature was told is then
   // stale either way, since a failed import may have migrated some of the data already
   | { type: 'DATA_REPLACING' }
-  | { type: 'DATA_REPLACED' }
+  | { type: 'DATA_REPLACED' };
 
 export type OutgoingSettingsEvents =
   | { type: 'SETTINGS_RECOVERY'; recovery: SettingsRecovery }
@@ -62,7 +68,7 @@ export type OutgoingSettingsEvents =
   | { type: 'APP_RESET_COMPLETE' }
   | { type: 'APP_RESET_FAILED'; error: string }
   /** The stored API keys, without values, and how they're protected */
-  | { type: 'SECRETS_UPDATED'; secrets: SecretMetadata[]; status: SecretsStatus }
+  | { type: 'SECRETS_UPDATED'; secrets: SecretMetadata[]; status: SecretsStatus };
 
 export type SettingsContext = {
   applied: Record<string, unknown>;

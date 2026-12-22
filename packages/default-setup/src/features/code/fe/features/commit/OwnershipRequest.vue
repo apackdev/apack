@@ -20,8 +20,8 @@
 </template>
 
 <script setup lang="ts">
-import { ShieldAlert } from 'lucide-vue-next'
+import { ShieldAlert } from 'lucide-vue-next';
 
-defineProps<{ directory: string }>()
-const emit = defineEmits<{ trust: [] }>()
+defineProps<{ directory: string }>();
+const emit = defineEmits<{ trust: [] }>();
 </script>

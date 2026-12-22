@@ -37,8 +37,14 @@ async function main(): Promise<void> {
   fs.mkdirSync(stagedDir, { recursive: true });
 
   // Both compilers take their output directory from a config file, and both let a flag override it
-  run(path.join(path.dirname(require.resolve('tsdown/package.json')), 'dist', 'run.mjs'),
-    ['--config', 'tsdown.config.ts', '--log-level', 'warn', '--out-dir', stagedDir]);
+  run(path.join(path.dirname(require.resolve('tsdown/package.json')), 'dist', 'run.mjs'), [
+    '--config',
+    'tsdown.config.ts',
+    '--log-level',
+    'warn',
+    '--out-dir',
+    stagedDir,
+  ]);
 
   // Typechecks the SFCs and emits declarations for them and the .ts modules
   run(require.resolve('vue-tsc/bin/vue-tsc.js'), ['-p', 'tsconfig.package.json', '--outDir', stagedDir]);
@@ -64,8 +70,10 @@ async function main(): Promise<void> {
   replaceDir(stagedDir, outDir);
   // What npm publishes: the derived manifest and a copy of what `files` names, checked against itself
   const treeDir = stagePublishTree(pkgDir, pkg);
-  console.log(`Built ${pkg.name}@${pkg.version} into ${path.relative(process.cwd(), outDir)}`
-    + `, staged for publishing in ${path.relative(process.cwd(), treeDir)}`);
+  console.log(
+    `Built ${pkg.name}@${pkg.version} into ${path.relative(process.cwd(), outDir)}`
+      + `, staged for publishing in ${path.relative(process.cwd(), treeDir)}`,
+  );
 }
 
 // The build's own success stamp: written only if main() returns, and cleared before it touches dist

@@ -15,8 +15,16 @@ export function readSettingsOverrides(userDataDir: string): unknown {
   if (!fs.existsSync(paths.lmdb)) return {};
   const { database, engine } = openDatabaseStore({
     path: paths.lmdb,
-    schema: { getRegisteredEntityTypes: () => new Set(['Settings']), getRegisteredRelationKinds: () => new Set(), getRegisteredRoles: () => new Set() }, readOnly: true,
+    schema: {
+      getRegisteredEntityTypes: () => new Set(['Settings']),
+      getRegisteredRelationKinds: () => new Set(),
+      getRegisteredRoles: () => new Set(),
+    },
+    readOnly: true,
   });
-  try { return storedSettings(engine); }
-  finally { database.close(); }
+  try {
+    return storedSettings(engine);
+  } finally {
+    database.close();
+  }
 }

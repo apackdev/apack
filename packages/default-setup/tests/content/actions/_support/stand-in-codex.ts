@@ -9,7 +9,10 @@ import type { CodexApprovalRequest, CodexNotification, ConsumerHandlers } from '
 import { action as codexChat } from '../../../../src/content/actions/codex/chat.ts';
 
 /** What a notification or a request of the app server's carries, by its method */
-type ParamsOf<Message extends { method: string; params: unknown }, Method extends Message['method']> = Extract<Message, { method: Method }>['params'];
+type ParamsOf<Message extends { method: string; params: unknown }, Method extends Message['method']> = Extract<
+  Message,
+  { method: Method }
+>['params'];
 
 /** How the app server says a turn ended */
 export type TurnStatus = ParamsOf<CodexNotification, 'turn/completed'>['turn']['status'];
@@ -20,7 +23,10 @@ export type TurnStatus = ParamsOf<CodexNotification, 'turn/completed'>['turn']['
  * `holdTurn` to start a turn, until `launch()`; `compact` is what asking it to compact a thread does, and
  * `respondToApproval` what answering one of its requests does
  */
-export function standInCodex({ compact = async () => {}, respondToApproval }: {
+export function standInCodex({
+  compact = async () => {},
+  respondToApproval,
+}: {
   compact?: () => Promise<void>;
   respondToApproval?: (requestId: number, decision: string) => void;
 } = {}) {
@@ -35,21 +41,40 @@ export function standInCodex({ compact = async () => {}, respondToApproval }: {
   mockService<Services, 'codex'>('codex', {
     ...turns,
     status: 'ready',
-    registerConsumer: (_: string, handlers: Required<ConsumerHandlers>) => { consumer = handlers; },
-    unregisterConsumer: () => { const released = consumer; consumer = undefined; released?.onUnregistered(); },
-    startThread: async ({ cwd }: { cwd?: string }) => { await gate; return { threadId: 'codex-1', cwd, model: 'a-model' }; },
-    resumeThread: async () => { await gate; return { threadId: 'codex-1', model: 'a-model' }; },
+    registerConsumer: (_: string, handlers: Required<ConsumerHandlers>) => {
+      consumer = handlers;
+    },
+    unregisterConsumer: () => {
+      const released = consumer;
+      consumer = undefined;
+      released?.onUnregistered();
+    },
+    startThread: async ({ cwd }: { cwd?: string }) => {
+      await gate;
+      return { threadId: 'codex-1', cwd, model: 'a-model' };
+    },
+    resumeThread: async () => {
+      await gate;
+      return { threadId: 'codex-1', model: 'a-model' };
+    },
     startTurn: async ({ input }: { input: { text: string }[] }) => {
       const turnId = `turn-${started.push({ text: input[0]!.text })}`;
       await turnGate;
       return { turnId };
     },
     compactThread: compact,
-    respondToApproval: respondToApproval ?? ((requestId: number, decision: string) => { approvals.push({ requestId, decision }); }),
-    interruptTurn: async (_: string, turnId: string) => { interrupted.push(turnId); },
+    respondToApproval:
+      respondToApproval
+      ?? ((requestId: number, decision: string) => {
+        approvals.push({ requestId, decision });
+      }),
+    interruptTurn: async (_: string, turnId: string) => {
+      interrupted.push(turnId);
+    },
   } as never);
   mockService<Services, 'action'>('action', {
-    executeIfFound: async (label: string, params: Record<string, unknown>) => label === 'Codex Chat' ? codexChat(params, services) : undefined,
+    executeIfFound: async (label: string, params: Record<string, unknown>) =>
+      label === 'Codex Chat' ? codexChat(params, services) : undefined,
   } as never);
   mockService<Services, 'emitter'>('emitter', {
     broadcast: vi.fn(),
@@ -62,15 +87,31 @@ export function standInCodex({ compact = async () => {}, respondToApproval }: {
     interrupted,
     approvals,
     brainEvents,
-    completed: () => brainEvents.filter(event => event.eventType === 'cdx.stream.completed').map(event => event.payload),
-    hold() { gate = new Promise<void>((resolve) => { open = resolve; }); },
-    holdTurn() { turnGate = new Promise<void>((resolve) => { open = resolve; }); },
-    launch() { open(); gate = undefined; turnGate = undefined; },
+    completed: () => brainEvents.filter((event) => event.eventType === 'cdx.stream.completed').map((event) => event.payload),
+    hold() {
+      gate = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+    },
+    holdTurn() {
+      turnGate = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+    },
+    launch() {
+      open();
+      gate = undefined;
+      turnGate = undefined;
+    },
     say: <Method extends CodexNotification['method']>(method: Method, params: ParamsOf<CodexNotification, Method>) =>
       consumer!.onNotification({ method, params } as CodexNotification),
     ask: <Method extends CodexApprovalRequest['method']>(method: Method, id: number, params: ParamsOf<CodexApprovalRequest, Method>) =>
       consumer!.onApproval({ method, id, params } as CodexApprovalRequest),
-    crash: (error: string) => { const crashed = consumer; consumer = undefined; crashed!.onCrash(error); },
+    crash: (error: string) => {
+      const crashed = consumer;
+      consumer = undefined;
+      crashed!.onCrash(error);
+    },
     begin: (id: string) => consumer!.onNotification({ method: 'turn/started', params: { turn: { id } } }),
     complete: (id: string, status: TurnStatus = 'completed', error?: { message: string }) =>
       consumer!.onNotification({ method: 'turn/completed', params: { turn: { id, status, error } } }),
@@ -90,5 +131,4 @@ export function sendToCodex(threadId: EntityId, text: string, params: Record<str
   return codexChat({ threadId, text, messageId, ...params }, services);
 }
 
-export const codexState = (threadId: EntityId) =>
-  (repository.threadQueries.byId(threadId) as any)?.context?.codex as Record<string, any>;
+export const codexState = (threadId: EntityId) => (repository.threadQueries.byId(threadId) as any)?.context?.codex as Record<string, any>;

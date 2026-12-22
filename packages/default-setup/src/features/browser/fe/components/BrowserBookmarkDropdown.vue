@@ -3,10 +3,11 @@
   <div role="presentation" class="fixed inset-0 z-40" @click="emit('close')" />
 
   <!-- Dropdown -->
-  <div ref="list" class="absolute right-0 top-full mt-1 z-50 w-80 max-h-96 overflow-y-auto bg-neutral-800 border border-neutral-700 rounded-lg shadow-xl py-1">
-    <div v-if="bookmarks.length === 0" class="px-3 py-4 text-xs text-neutral-500 text-center">
-      No bookmarks yet
-    </div>
+  <div
+    ref="list"
+    class="absolute right-0 top-full mt-1 z-50 w-80 max-h-96 overflow-y-auto bg-neutral-800 border border-neutral-700 rounded-lg shadow-xl py-1"
+  >
+    <div v-if="bookmarks.length === 0" class="px-3 py-4 text-xs text-neutral-500 text-center"> No bookmarks yet </div>
     <!-- A click anywhere on the row opens the bookmark, as pressing its title does -->
     <div
       v-for="bookmark in bookmarks"

@@ -18,10 +18,13 @@ export function parseAppChannel(args: string[]): { channel: AppChannel; args: st
   let channel: AppChannel | undefined;
   for (let i = 0; i < args.length; i++) {
     const [name, inline] = args[i]!.split(/=(.*)/s, 2);
-    if (name !== '--channel') { rest.push(args[i]!); continue; }
+    if (name !== '--channel') {
+      rest.push(args[i]!);
+      continue;
+    }
     if (channel !== undefined) throw new Error('Specify --channel once.');
     const value = inline ?? args[++i];
-    const selected = allowed.find(channel => channel === value);
+    const selected = allowed.find((channel) => channel === value);
     if (!selected) throw new Error(`--channel needs one of: ${allowed.join(', ')}`);
     channel = selected;
   }
@@ -34,12 +37,15 @@ export function parseStorageProfile(args: string[]) {
   for (let i = 0; i < args.length; i++) {
     const [name, inline] = args[i]!.split(/=(.*)/s, 2);
     if (name === '--data') throw new Error('Use --profile <name> to select stored state.');
-    if (name !== '--profile') { rest.push(args[i]!); continue; }
+    if (name !== '--profile') {
+      rest.push(args[i]!);
+      continue;
+    }
     if (profile !== undefined) throw new Error('Specify --profile once.');
     profile = inline ?? args[++i];
     if (!profile || profile.startsWith('-')) throw new Error('--profile needs a name');
   }
-  return { env: APP_ENVS.find(env => env === profile) ?? defaultDataEnv(), profile, args: rest };
+  return { env: APP_ENVS.find((env) => env === profile) ?? defaultDataEnv(), profile, args: rest };
 }
 
 /** An explicit namespace uses its canonical storage; an unnamed target may honor a caller's data override. */
@@ -90,9 +96,7 @@ export function readManifest(root: string): PackManifest {
 export function readValidManifest(root: string): PackManifest {
   const manifest = readManifest(root);
   const parsed = parseManifest(manifest);
-  const diagnostics = parsed.diagnostics.length > 0
-    ? parsed.diagnostics
-    : settingsDeclarationDiagnostics(manifest);
+  const diagnostics = parsed.diagnostics.length > 0 ? parsed.diagnostics : settingsDeclarationDiagnostics(manifest);
   if (diagnostics.length > 0) {
     throw new Error(`apack.json is invalid:\n${diagnostics.map(({ message }) => `  - ${message}`).join('\n')}`);
   }

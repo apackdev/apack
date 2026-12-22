@@ -86,14 +86,18 @@ export function debugPortArgsFor(env: AppEnv): string[] {
  * stall by whoever is waiting.
  */
 export function waitForSession(
-  dataDir: string, { work, isAlive = () => true, idleMs }: { work: WorkReading; isAlive?: () => boolean; idleMs?: number },
+  dataDir: string,
+  { work, isAlive = () => true, idleMs }: { work: WorkReading; isAlive?: () => boolean; idleMs?: number },
 ): Promise<DevSession> {
-  return pollWhileWorking(() => {
-    const session = readSession(dataDir);
-    if (session !== undefined) return session;
-    if (!isAlive()) throw new Error(`The app exited before it published ${sessionFile(dataDir)}.`);
-    return undefined;
-  }, { work, idleMs, what: `No session appeared at ${sessionFile(dataDir)}` });
+  return pollWhileWorking(
+    () => {
+      const session = readSession(dataDir);
+      if (session !== undefined) return session;
+      if (!isAlive()) throw new Error(`The app exited before it published ${sessionFile(dataDir)}.`);
+      return undefined;
+    },
+    { work, idleMs, what: `No session appeared at ${sessionFile(dataDir)}` },
+  );
 }
 
 /**
@@ -121,26 +125,30 @@ const PORT_FILE_SLACK_MS = 2_000;
  * "not yet", exactly as an absent one is.
  */
 export function readDevToolsPort(
-  dataDir: string, { after, work, idleMs }: { after: number; work: WorkReading; idleMs?: number },
+  dataDir: string,
+  { after, work, idleMs }: { after: number; work: WorkReading; idleMs?: number },
 ): Promise<number> {
   const file = path.join(dataDir, 'DevToolsActivePort');
-  return pollWhileWorking(() => {
-    // Absent is the ordinary case for the first few polls, and a half-written first line reads as NaN —
-    // both are "not yet" rather than failures, so neither ends the wait
-    try {
-      if (fs.statSync(file).mtimeMs >= after - PORT_FILE_SLACK_MS) {
-        const port = Number(fs.readFileSync(file, 'utf-8').split('\n')[0]);
-        if (Number.isInteger(port) && port > 0) return port;
-      }
-    } catch {}
-    return undefined;
-  }, { work, idleMs, pollMs: 50, what: `No debug port appeared at ${file}` });
+  return pollWhileWorking(
+    () => {
+      // Absent is the ordinary case for the first few polls, and a half-written first line reads as NaN —
+      // both are "not yet" rather than failures, so neither ends the wait
+      try {
+        if (fs.statSync(file).mtimeMs >= after - PORT_FILE_SLACK_MS) {
+          const port = Number(fs.readFileSync(file, 'utf-8').split('\n')[0]);
+          if (Number.isInteger(port) && port > 0) return port;
+        }
+      } catch {}
+      return undefined;
+    },
+    { work, idleMs, pollMs: 50, what: `No debug port appeared at ${file}` },
+  );
 }
 
 /** What a launcher was told to record as its starter, or `dev` for one nobody told. */
 export function startedByFromEnv(env: NodeJS.ProcessEnv = process.env): SessionStarter {
   const given = env[STARTED_BY_ENV];
-  return SESSION_STARTERS.includes(given as SessionStarter) ? given as SessionStarter : 'dev';
+  return SESSION_STARTERS.includes(given as SessionStarter) ? (given as SessionStarter) : 'dev';
 }
 
 /**
@@ -209,12 +217,21 @@ export function readSession(dataDir: string): DevSession | undefined {
   }
   const session = parsed as Partial<DevSession> | null;
   if (session === null || typeof session !== 'object') return undefined;
-  if (typeof session.debugPort !== 'number' || !Number.isInteger(session.debugPort) || session.debugPort < 1 || session.debugPort > 65_535) return undefined;
-  if (typeof session.supervisorPid !== 'number' || !Number.isSafeInteger(session.supervisorPid) || session.supervisorPid < 1) return undefined;
+  if (typeof session.debugPort !== 'number' || !Number.isInteger(session.debugPort) || session.debugPort < 1 || session.debugPort > 65_535)
+    return undefined;
+  if (typeof session.supervisorPid !== 'number' || !Number.isSafeInteger(session.supervisorPid) || session.supervisorPid < 1)
+    return undefined;
   if (typeof session.dataDir !== 'string' || !SESSION_STARTERS.includes(session.startedBy as SessionStarter)) return undefined;
   if (recordIsStale(file, session.supervisorPid)) return undefined;
-  if (session.env !== 'development' || session.host?.kind !== 'source' || typeof session.host.root !== 'string' || !path.isAbsolute(session.host.root)) {
-    throw new Error(`The live session at ${file} has no verifiable development host identity. Close it and restart its development launcher.`);
+  if (
+    session.env !== 'development'
+    || session.host?.kind !== 'source'
+    || typeof session.host.root !== 'string'
+    || !path.isAbsolute(session.host.root)
+  ) {
+    throw new Error(
+      `The live session at ${file} has no verifiable development host identity. Close it and restart its development launcher.`,
+    );
   }
   if (path.resolve(session.dataDir) !== path.resolve(dataDir)) throw new Error(`Session storage identity mismatch at ${file}.`);
   return session as DevSession;

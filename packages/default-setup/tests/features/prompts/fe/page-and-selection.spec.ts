@@ -35,14 +35,16 @@ function start() {
     follow: (feature, view, args, updated) => {
       const sub: FollowSub = { feature, view, args, updated, stopped: false };
       follows.push(sub);
-      return { stop: () => { sub.stopped = true; } };
+      return {
+        stop: () => {
+          sub.stopped = true;
+        },
+      };
     },
   });
   const handle = sys.start('default-setup/prompts', promptsState);
   const pushById = (promptId: string, prompt: PromptEntity | null) => {
-    const sub = [...follows].reverse().find(
-      (f) => f.view === 'byId' && (f.args as { id?: string } | undefined)?.id === promptId,
-    );
+    const sub = [...follows].reverse().find((f) => f.view === 'byId' && (f.args as { id?: string } | undefined)?.id === promptId);
     if (!sub) throw new Error(`No prompts/byId follow registered for ${promptId}`);
     sub.updated({ ok: true, value: prompt });
   };
@@ -252,9 +254,10 @@ it('tracks import/export pending state and exposes declarative chrome for each v
 
     ctx.send({ type: 'PROMPT.SELECT', promptId: id('Prompt-p1') });
     ctx.pushById('Prompt-p1', aPrompt('Prompt-p1', 'My Prompt'));
-    const detailCrumb = typeof promptsChrome.states?.detail?.breadcrumb === 'function'
-      ? promptsChrome.states.detail.breadcrumb(ctx.read())
-      : promptsChrome.states?.detail?.breadcrumb;
+    const detailCrumb =
+      typeof promptsChrome.states?.detail?.breadcrumb === 'function'
+        ? promptsChrome.states.detail.breadcrumb(ctx.read())
+        : promptsChrome.states?.detail?.breadcrumb;
     expect(detailCrumb).toEqual({ label: 'My Prompt', target: 'detail' });
 
     ctx.send({ type: 'TRAIL_CLICK', target: 'list' });

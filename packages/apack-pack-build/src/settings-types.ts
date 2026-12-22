@@ -10,7 +10,8 @@ export async function generateSettingsTypes(
   _assertSettingsDefinitionStructure(definition);
   options?.validate?.(definition);
   return compile({ ...structuredClone(definition.schema), title: name }, name, {
-    bannerComment: '', unknownAny: true,
+    bannerComment: '',
+    unknownAny: true,
     $refOptions: { resolve: { http: false, file: false } },
   });
 }

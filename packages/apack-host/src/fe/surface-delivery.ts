@@ -22,20 +22,33 @@ export interface SurfaceEventTarget {
  * Hands a surface an event nobody asked for: a lifecycle event, a hotkey, a navigation, a pack coming or going.
  * The handler is handed no `reply`, which is what "nobody asked" is meant to look like.
  */
-export function notifySurfaceActor(actor: SurfaceEventTarget, ref: string, event: SurfaceEvent, call?: Pick<Message, 'call' | 'answering' | 'diagnostics'>): void {
+export function notifySurfaceActor(
+  actor: SurfaceEventTarget,
+  ref: string,
+  event: SurfaceEvent,
+  call?: Pick<Message, 'call' | 'answering' | 'diagnostics'>,
+): void {
   const delivered = call === undefined ? event : { ...event, ..._callOn(call) };
   const send = () => actor.send(delivered);
   _runDelivery({ receiver: ref, event: delivered, ...(call?.call === undefined ? {} : { call: call.call }) }, () =>
-    _withPerformanceDelivery(delivered, _performanceCarrier(call?.diagnostics), send));
+    _withPerformanceDelivery(delivered, _performanceCarrier(call?.diagnostics), send),
+  );
 }
 
 /**
  * Hands a surface an event someone is waiting on, naming the asker for as long as it is handled, so the
  * handler is handed a `reply` that reaches them.
  */
-export function sendToSurfaceActor(actor: SurfaceEventTarget, ref: string, event: SurfaceEvent, asker: _Asker, call?: Pick<Message, 'call' | 'answering' | 'diagnostics'>): void {
+export function sendToSurfaceActor(
+  actor: SurfaceEventTarget,
+  ref: string,
+  event: SurfaceEvent,
+  asker: _Asker,
+  call?: Pick<Message, 'call' | 'answering' | 'diagnostics'>,
+): void {
   const delivered = call === undefined ? event : { ...event, ..._callOn(call) };
   const send = () => actor.send(delivered);
   _runDelivery({ receiver: ref, asker, event: delivered, ...(call?.call === undefined ? {} : { call: call.call }) }, () =>
-    _withPerformanceDelivery(delivered, _performanceCarrier(call?.diagnostics), send));
+    _withPerformanceDelivery(delivered, _performanceCarrier(call?.diagnostics), send),
+  );
 }

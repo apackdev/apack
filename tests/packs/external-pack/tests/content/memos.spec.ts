@@ -13,7 +13,12 @@ describe('memo content', () => {
       memos: { created: 1, updated: 0, skipped: 0 },
       'quick-memos': { created: 1, updated: 0, skipped: 0 },
     });
-    expect(repository.memoQueries.all().map((memo) => memo.text).sort()).toEqual(['Written by a compiler module', 'Written from markdown\n']);
+    expect(
+      repository.memoQueries
+        .all()
+        .map((memo) => memo.text)
+        .sort(),
+    ).toEqual(['Written by a compiler module', 'Written from markdown\n']);
   });
 
   it('starts each test from an empty database and skips unchanged rows on a re-apply', async () => {
@@ -28,7 +33,7 @@ describe('memo content', () => {
 // which is the case worth pinning — the shorthand compiles under its own reserved key, so it neither
 // collides with the pack's own `commands` source nor merges into its document.
 describe('slash commands', () => {
-  it("writes its command document and has its command served", async () => {
+  it('writes its command document and has its command served', async () => {
     await importContent({ keys: ['commands'] });
 
     const document = untypedQuery('Document').where('name', 'Memo commands').pickAll()[0];
@@ -46,5 +51,4 @@ describe('slash commands', () => {
     expect(document.content).toEqual([{ type: 'field', fields: [{ key: 'memo-quick', value: 'What to note' }] }]);
     expect(getCommands()).toContainEqual({ name: 'memo-quick', placeholder: 'What to note' });
   });
-
 });

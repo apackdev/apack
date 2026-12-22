@@ -34,9 +34,7 @@ const entityType = (id: string) => id.split('-')[0];
 
 /** The ids an entity's relations in one direction reach, by relation kind */
 function relatedByKind(ears: Ears, entityId: EARS.EntityId, direction: Direction): Map<string, string[]> {
-  const relations = direction === 'outgoing'
-    ? ears.findRelations({ source: entityId })
-    : ears.findRelations({ target: entityId });
+  const relations = direction === 'outgoing' ? ears.findRelations({ source: entityId }) : ears.findRelations({ target: entityId });
   const byKind = new Map<string, string[]>();
   for (const relation of relations) {
     const other = direction === 'outgoing' ? relation.target : relation.source;
@@ -53,14 +51,23 @@ function relatedByKind(ears: Ears, entityId: EARS.EntityId, direction: Direction
  * The lines showing an entity and its relations in `options.directions`, followed `options.depth` levels (a
  * related entity at the last level is listed by id, and one already shown isn't shown again)
  */
-export function graphLines(ears: Ears, entityId: string, options: InspectOptions, depth = options.depth, indent = '', seen = new Set<string>()): string[] {
+export function graphLines(
+  ears: Ears,
+  entityId: string,
+  options: InspectOptions,
+  depth = options.depth,
+  indent = '',
+  seen = new Set<string>(),
+): string[] {
   if (seen.has(entityId)) return [`${indent}[${entityType(entityId)}] ${entityId} (shown above)`];
   seen.add(entityId);
   const attributes = ears.getRow(entityId as EARS.EntityId);
   if (!attributes) return [`${indent}Not found: ${entityId}`];
 
   const name = String(attributes.label ?? attributes.name ?? attributes.title ?? '');
-  const lines = [`${indent}[${entityType(entityId)}] ${entityId}${name ? ` "${name.length > 40 ? `${name.slice(0, 40)}...` : name}"` : ''}`];
+  const lines = [
+    `${indent}[${entityType(entityId)}] ${entityId}${name ? ` "${name.length > 40 ? `${name.slice(0, 40)}...` : name}"` : ''}`,
+  ];
   const roles = ears.getRoles(entityId as EARS.EntityId);
   if (roles.length > 0) lines.push(`${indent}  roles: ${roles.join(', ')}`);
 
@@ -71,9 +78,11 @@ export function graphLines(ears: Ears, entityId: string, options: InspectOptions
       lines.push(`${indent}  ${arrow} ${kind} (${related.length})`);
       const shown = related.slice(0, 10);
       for (const relatedId of shown) {
-        lines.push(...(depth > 1
-          ? graphLines(ears, relatedId, options, depth - 1, `${indent}    `, seen)
-          : [`${indent}      [${entityType(relatedId)}] ${relatedId}`]));
+        lines.push(
+          ...(depth > 1
+            ? graphLines(ears, relatedId, options, depth - 1, `${indent}    `, seen)
+            : [`${indent}      [${entityType(relatedId)}] ${relatedId}`]),
+        );
       }
       if (related.length > shown.length) lines.push(`${indent}      ... and ${related.length - shown.length} more`);
     }
@@ -95,7 +104,8 @@ export function relationStatsLines(ears: Ears, entityTypes: Iterable<string>, id
   });
   const header = ['Entity type', 'Entities', 'Relations', 'Per entity'];
   const widths = header.map((title, column) => Math.max(title.length, ...rows.map((row) => row[column].length)));
-  const line = (cells: string[]) => cells.map((cell, column) => (column === 0 ? cell.padEnd(widths[column]) : cell.padStart(widths[column]))).join('  ');
+  const line = (cells: string[]) =>
+    cells.map((cell, column) => (column === 0 ? cell.padEnd(widths[column]) : cell.padStart(widths[column]))).join('  ');
   return [line(header), ...rows.map(line)];
 }
 
@@ -121,8 +131,9 @@ export async function dbInspect(args: string[], io: DbIo): Promise<void> {
       io.out(`${ids.length} ${values.type} entities${ids.length > 5 ? ', the first 5:' : ''}`);
       for (const id of ids.slice(0, 5)) graphLines(db.ears, id, { depth, directions }).forEach((line) => io.out(line));
     } else {
-      relationStatsLines(db.ears, db.schema.getRegisteredEntityTypes(), (type) => db.admin.getEntitiesOfType(type as EARS.Entity))
-        .forEach((line) => io.out(line));
+      relationStatsLines(db.ears, db.schema.getRegisteredEntityTypes(), (type) => db.admin.getEntitiesOfType(type as EARS.Entity)).forEach(
+        (line) => io.out(line),
+      );
     }
   });
 }

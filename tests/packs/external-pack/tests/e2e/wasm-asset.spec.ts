@@ -25,7 +25,7 @@ test('a pack ships a WebAssembly module and the window instantiates it', async (
     const link = document.querySelector<HTMLLinkElement>('link[href^="pack://e2e-fixture/builds/"]');
     return link?.href.replace(/[^/]+$/, '') ?? null;
   });
-  expect(base, 'the fixture pack\'s stylesheet names its accepted build revision').toContain('pack://e2e-fixture/builds/');
+  expect(base, "the fixture pack's stylesheet names its accepted build revision").toContain('pack://e2e-fixture/builds/');
 
   const loaded = await page.evaluate(async (from: string) => {
     const response = await fetch(`${from}answer.wasm`);

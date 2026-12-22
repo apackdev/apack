@@ -30,8 +30,12 @@ const CHUNK = 4;
 const MAX_STORAGE_WRITES = 48;
 const MAX_CHARS_STORED = REPLY_CHARS * 3;
 
-beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); });
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('a 400-word streamed reply, in the configuration the app runs', () => {
   it('writes the store a bounded number of times, storing about the reply once more', () => {

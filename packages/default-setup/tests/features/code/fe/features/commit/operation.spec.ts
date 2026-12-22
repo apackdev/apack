@@ -16,7 +16,15 @@ async function panelTold(operation?: RepositoryOperation, fetchSuspended?: boole
   running.push(h);
   h.send({ type: 'commit.REFRESH_STATUS' });
   await h.latestAsk('commit.GET_GIT_STATUS').answer({
-    files: [], truncated: false, branch: 'main', hasUpstream: false, commitsAhead: 0, commitsBehind: 0, watching: true, operation, fetchSuspended,
+    files: [],
+    truncated: false,
+    branch: 'main',
+    hasUpstream: false,
+    commitsAhead: 0,
+    commitsBehind: 0,
+    watching: true,
+    operation,
+    fetchSuspended,
   });
   return h;
 }

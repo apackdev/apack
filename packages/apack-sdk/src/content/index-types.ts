@@ -1,6 +1,9 @@
 import type { PackContentPreviewItem } from '../framework/preview-types.ts';
 
-export interface ContentItemIdentity { key: string; item: string }
+export interface ContentItemIdentity {
+  key: string;
+  item: string;
+}
 
 /** A declared reference in compiled content; computed targets remain explicit rather than guessed. */
 export type ContentReference = { item: string; path: string } & (

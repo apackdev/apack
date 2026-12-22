@@ -36,12 +36,14 @@ export const navigationHandlers = ({ packs, catalog, storage, currentSurface }: 
   };
 
   /** The tab beside the open one, of those that show */
-  const beside = (data: ShellHandlerScope['data'], direction: 'up' | 'down') => neighbourOf(
-    surfaceNavigationItems(catalog, packs.surfaceBindings(), data.surfaceVisibility)
-      .filter((surface) => surface.visible && surface.loaded),
-    data.activeSurfaceId,
-    direction,
-  );
+  const beside = (data: ShellHandlerScope['data'], direction: 'up' | 'down') =>
+    neighbourOf(
+      surfaceNavigationItems(catalog, packs.surfaceBindings(), data.surfaceVisibility).filter(
+        (surface) => surface.visible && surface.loaded,
+      ),
+      data.activeSurfaceId,
+      direction,
+    );
 
   return {
     SELECT_SURFACE: (event, { data, tell, child }) => {

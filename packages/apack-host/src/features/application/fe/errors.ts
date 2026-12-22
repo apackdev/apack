@@ -15,17 +15,23 @@ export const errorHandlers = {
     // A diagnostic is for whoever is building the app or a pack, and it is already in the Logs surface.
     if (event.severity === 'diagnostic') return;
     if (event.severity === 'fatal') {
-      tell({ peer: 'shellNotify' }, {
-        type: 'ERROR_PAGE',
-        title: event.title ?? 'Something went wrong',
-        detail: { message: event.message, stack: event.stack },
-      });
+      tell(
+        { peer: 'shellNotify' },
+        {
+          type: 'ERROR_PAGE',
+          title: event.title ?? 'Something went wrong',
+          detail: { message: event.message, stack: event.stack },
+        },
+      );
       return;
     }
-    tell({ peer: 'shellNotify' }, {
-      type: 'ERROR',
-      title: event.title ?? 'Something went wrong',
-      detail: event.message,
-    });
+    tell(
+      { peer: 'shellNotify' },
+      {
+        type: 'ERROR',
+        title: event.title ?? 'Something went wrong',
+        detail: event.message,
+      },
+    );
   },
 } satisfies ShellHandlers;

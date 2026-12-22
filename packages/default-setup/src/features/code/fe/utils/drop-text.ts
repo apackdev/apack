@@ -15,21 +15,21 @@
 // drop on it is refused by `dropShellOf` returning `undefined` rather than guessed at.
 
 /** The quoting families a drop can be written for */
-export type DropShell = 'posix' | 'powershell'
+export type DropShell = 'posix' | 'powershell';
 
 /** The family of a shell's name, or `undefined` when no drop can be quoted for it */
 export function dropShellOf(shell: string | undefined): DropShell | undefined {
-  if (shell === undefined) return undefined
+  if (shell === undefined) return undefined;
   // The basename, whichever separator the path was written with: a Windows path arrives in a window that is
   // not running Windows as readily as the reverse
-  const name = (shell.trim().split(/[\\/]/).pop() ?? '').toLowerCase()
-  if (['sh', 'bash', 'bash.exe', 'zsh', 'fish'].includes(name)) return 'posix'
-  if (['powershell', 'powershell.exe', 'pwsh', 'pwsh.exe'].includes(name)) return 'powershell'
-  return undefined
+  const name = (shell.trim().split(/[\\/]/).pop() ?? '').toLowerCase();
+  if (['sh', 'bash', 'bash.exe', 'zsh', 'fish'].includes(name)) return 'posix';
+  if (['powershell', 'powershell.exe', 'pwsh', 'pwsh.exe'].includes(name)) return 'powershell';
+  return undefined;
 }
 
 /** The quote characters PowerShell reads as a single quote, its typographic ones included */
-const POWERSHELL_TYPOGRAPHIC_QUOTES = /[‘’‚‛]/
+const POWERSHELL_TYPOGRAPHIC_QUOTES = /[‘’‚‛]/;
 
 /**
  * The text that inserts `paths` into a `shell` as separate arguments, or `undefined` when a path cannot be
@@ -40,8 +40,8 @@ const POWERSHELL_TYPOGRAPHIC_QUOTES = /[‘’‚‛]/
  */
 export function dropText(paths: readonly string[], shell: DropShell): string | undefined {
   if (shell === 'powershell') {
-    if (paths.some((path) => POWERSHELL_TYPOGRAPHIC_QUOTES.test(path))) return undefined
-    return paths.map((path) => `'${path.replace(/'/g, "''")}'`).join(' ')
+    if (paths.some((path) => POWERSHELL_TYPOGRAPHIC_QUOTES.test(path))) return undefined;
+    return paths.map((path) => `'${path.replace(/'/g, "''")}'`).join(' ');
   }
-  return paths.map((path) => `'${path.replace(/'/g, `'\\''`)}'`).join(' ')
+  return paths.map((path) => `'${path.replace(/'/g, `'\\''`)}'`).join(' ');
 }

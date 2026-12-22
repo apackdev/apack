@@ -40,10 +40,10 @@ function isHandleOccupied(
   sourceNodeId: string,
   sourceHandle?: string,
 ): boolean {
-  const sourceNode = nodes.find(n => n.id === sourceNodeId);
+  const sourceNode = nodes.find((n) => n.id === sourceNodeId);
   if (isTriggerNode(sourceNode?.nodeType)) return false;
 
-  return edges.some(e => {
+  return edges.some((e) => {
     if (e.source !== sourceNodeId) return false;
     if (sourceHandle) return e.sourceHandle === sourceHandle;
     return !e.sourceHandle;
@@ -54,12 +54,12 @@ function isHandleOccupied(
 function nextHandleIndex(edges: readonly Read<EdgeEntity>[], sourceNodeId: string, prefix: string): number {
   const pattern = new RegExp(`^${prefix}-(\\d+)$`);
   const indices = edges
-    .filter(e => e.source === sourceNodeId && e.sourceHandle)
-    .map(e => {
+    .filter((e) => e.source === sourceNodeId && e.sourceHandle)
+    .map((e) => {
       const match = e.sourceHandle!.match(pattern);
       return match ? parseInt(match[1], 10) : -1;
     })
-    .filter(i => i >= 0);
+    .filter((i) => i >= 0);
   return indices.length > 0 ? Math.max(...indices) + 1 : 0;
 }
 
@@ -75,7 +75,7 @@ function reindexEdges(
 ): EdgeEntity[] {
   const pattern = new RegExp(`^${prefix}-(\\d+)$`);
   const threshold = direction === 1 ? pivotIndex : pivotIndex + 1;
-  return edges.map(edge => {
+  return edges.map((edge) => {
     if (edge.source !== nodeId || !edge.sourceHandle) return edge as EdgeEntity;
     const m = edge.sourceHandle.match(pattern);
     if (!m) return edge as EdgeEntity;
@@ -145,7 +145,15 @@ export type FlowsEvents = OpenEntity | UIEvent | TrailClickEvent;
 
 type FlowsData = Omit<
   FlowsContext,
-  'pendingFlow' | 'selectedNodeId' | 'editingNodeId' | 'selectedFlowId' | 'selectedHandle' | 'rootFlowId' | 'showEditLabelDialog' | 'showDeleteFlowDialog' | 'canvasError'
+  | 'pendingFlow'
+  | 'selectedNodeId'
+  | 'editingNodeId'
+  | 'selectedFlowId'
+  | 'selectedHandle'
+  | 'rootFlowId'
+  | 'showEditLabelDialog'
+  | 'showDeleteFlowDialog'
+  | 'canvasError'
 > & {
   pendingFlow: FlowsContext['pendingFlow'];
   /** True when `pendingFlow` was started from `list`, so a deleted target returns to `list` even if a preview flow is selected. */
@@ -272,16 +280,12 @@ function applyServerGraph(data: Read<FlowsData>, graphData: Read<FlowExtendedDat
       },
     };
   }
-  const kept = (node: EARS.EntityId | undefined) => (node && graphData.nodes.some(each => each.id === node) ? node : undefined);
+  const kept = (node: EARS.EntityId | undefined) => (node && graphData.nodes.some((each) => each.id === node) ? node : undefined);
   return {
     data: {
       selectedNodeId: kept(data.selectedNodeId),
       editingNodeId: kept(data.editingNodeId),
-      graph: layoutGraph(
-        { nodes: graphData.nodes as NodeEntity[], edges: graphData.edges as EdgeEntity[] },
-        data.graph.positions,
-        layout,
-      ),
+      graph: layoutGraph({ nodes: graphData.nodes as NodeEntity[], edges: graphData.edges as EdgeEntity[] }, data.graph.positions, layout),
       serverGraph: graphData as FlowExtendedData,
       heldServerGraph: false,
       graphWriteRefused: false,
@@ -338,13 +342,19 @@ function selectFlowData(
   const nav = (options.navHistory ?? data.navHistory) as NavHistory<string | null>;
   // The flow shown already: its graph is the view's current result, so the node is in it or it isn't
   if (data.selectedFlowId === flowId) {
-    const found = !options.nodeId || data.graph.nodes.some(node => node.id === options.nodeId);
+    const found = !options.nodeId || data.graph.nodes.some((node) => node.id === options.nodeId);
     return {
       pendingFlow: undefined,
       pendingFlowFromList: false,
-      ...(options.nodeId && found ? { selectedNodeId: options.nodeId as EARS.EntityId, editingNodeId: options.nodeId as EARS.EntityId, canvasError: undefined } : {}),
+      ...(options.nodeId && found
+        ? { selectedNodeId: options.nodeId as EARS.EntityId, editingNodeId: options.nodeId as EARS.EntityId, canvasError: undefined }
+        : {}),
       ...(!found ? { canvasError: `Node "${options.nodeId}" is no longer in flow "${flowId}".` } : {}),
-      ...(options.recordHistory ? { navHistory: pushNavHistory(nav, flowId) } : options.navHistory ? { navHistory: options.navHistory } : {}),
+      ...(options.recordHistory
+        ? { navHistory: pushNavHistory(nav, flowId) }
+        : options.navHistory
+          ? { navHistory: options.navHistory }
+          : {}),
     };
   }
   // `follows.pendingGraph` watches `pendingFlow`, and its first result opens the flow
@@ -366,22 +376,25 @@ export const flowsChrome: SurfaceChrome<Value<FlowsShape>> = {
       breadcrumb: ({ data }) => {
         if (!data.selectedFlowId) return { label: '', target: 'view' };
         const label = data.flowLabels[data.selectedFlowId];
-        const text = label !== undefined && data.rootFlowId === data.selectedFlowId
-          ? `${label || 'Flow'} (Root)`
-          : (label || data.selectedFlowId);
+        const text =
+          label !== undefined && data.rootFlowId === data.selectedFlowId ? `${label || 'Flow'} (Root)` : label || data.selectedFlowId;
         return { label: text, target: 'view' };
       },
       menu: ({ data }) => {
         const isRoot = data.selectedFlowId === data.rootFlowId;
         return [
           { label: 'Edit Label', icon: Edit, event: { type: 'FLOW.REQUEST_EDIT_LABEL' }, iconColor: 'text-primary-400' },
-          ...(!isRoot ? [{
-            separator: true as const,
-            label: 'Delete Flow',
-            icon: Trash2,
-            event: { type: 'FLOW.REQUEST_DELETE' as const },
-            iconColor: 'text-red-400',
-          }] : []),
+          ...(!isRoot
+            ? [
+                {
+                  separator: true as const,
+                  label: 'Delete Flow',
+                  icon: Trash2,
+                  event: { type: 'FLOW.REQUEST_DELETE' as const },
+                  iconColor: 'text-red-400',
+                },
+              ]
+            : []),
         ];
       },
     },
@@ -437,7 +450,7 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
           data: {
             flows: list.flows,
             rootFlowId: list.rootFlowId,
-            flowLabels: Object.fromEntries(list.flows.flatMap(f => (f.id ? [[f.id, f.label ?? '']] : []))),
+            flowLabels: Object.fromEntries(list.flows.flatMap((f) => (f.id ? [[f.id, f.label ?? '']] : []))),
           },
         };
       },
@@ -484,7 +497,7 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
           };
         }
         const nodeId = request.nodeId;
-        const found = nodeId && graphData.nodes.some(node => node.id === nodeId);
+        const found = nodeId && graphData.nodes.some((node) => node.id === nodeId);
         return {
           data: {
             pendingFlow: undefined,
@@ -515,9 +528,9 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
         if (!outcome.ok) return;
         // Node ids are unique to a flow, so a shared node means the same flow, however often its graph was rebuilt
         // since the layout was asked for; another flow's late layout shares none and is dropped
-        if (!input.nodes.some(node => data.graph.nodes.some(current => current.id === node.id))) return;
+        if (!input.nodes.some((node) => data.graph.nodes.some((current) => current.id === node.id))) return;
         const computed = Object.fromEntries(
-          data.graph.nodes.flatMap(node => (outcome.value[node.id] ? [[node.id, outcome.value[node.id]]] : [])),
+          data.graph.nodes.flatMap((node) => (outcome.value[node.id] ? [[node.id, outcome.value[node.id]]] : [])),
         );
         return {
           data: {
@@ -556,15 +569,15 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
 
         // The node from backend already has the permanent ID, just replace the temp node. A refresh may already
         // have brought the permanent node, and then the temp one is only dropped
-        const arrived = data.graph.nodes.some(n => n.id === permanentId);
+        const arrived = data.graph.nodes.some((n) => n.id === permanentId);
         const updatedNodes = arrived
-          ? data.graph.nodes.filter(n => n.id !== tempId)
-          : data.graph.nodes.map(n => (n.id === tempId ? node : n));
+          ? data.graph.nodes.filter((n) => n.id !== tempId)
+          : data.graph.nodes.map((n) => (n.id === tempId ? node : n));
 
         const newSelectedNodeId = data.selectedNodeId === tempId ? permanentId : data.selectedNodeId;
         const newEditingNodeId = data.editingNodeId === tempId ? permanentId : data.editingNodeId;
 
-        const updatedEdges = data.graph.edges.map(edge => ({
+        const updatedEdges = data.graph.edges.map((edge) => ({
           ...(edge as EdgeEntity),
           source: (edge.source === tempId ? permanentId : edge.source) as EARS.EntityId,
           target: (edge.target === tempId ? permanentId : edge.target) as EARS.EntityId,
@@ -582,10 +595,10 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
         const { [key]: _removed, ...restWrites } = data.pendingGraphWrites;
         let pendingGraphWrites: Record<string, true> = { ...restWrites };
         if (data.selectedFlowId) {
-          updatedEdges.forEach(edge => {
-            const prevEdge = data.graph.edges.find(e => e.id === edge.id);
-            const wasUpdated = (edge.source === permanentId && prevEdge?.source === tempId)
-              || (edge.target === permanentId && prevEdge?.target === tempId);
+          updatedEdges.forEach((edge) => {
+            const prevEdge = data.graph.edges.find((e) => e.id === edge.id);
+            const wasUpdated =
+              (edge.source === permanentId && prevEdge?.source === tempId) || (edge.target === permanentId && prevEdge?.target === tempId);
 
             if (wasUpdated && !edge.source.startsWith('temp-') && !edge.target.startsWith('temp-')) {
               const edgeWrite = freshKey();
@@ -620,7 +633,7 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
           && data.serverGraph !== undefined
           // Only overwrite the newly created node with `serverGraph` if `serverGraph` reflects it
           // (or the flow was deleted / another write was refused).
-          && (data.serverGraph === null || data.graphWriteRefused || data.serverGraph.nodes.some(n => n.id === permanentId))
+          && (data.serverGraph === null || data.graphWriteRefused || data.serverGraph.nodes.some((n) => n.id === permanentId))
         ) {
           const applied = applyServerGraph(nextData, data.serverGraph, { call, cancel });
           return {
@@ -652,7 +665,7 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
         if (!outcome.ok) return settleGraphWrite(data, key, outcome, { call, cancel });
         const { sourceId, targetId, relId, sourceHandle, targetHandle } = outcome.value;
 
-        const updatedEdges = data.graph.edges.map(edge => {
+        const updatedEdges = data.graph.edges.map((edge) => {
           const sourceMatches = edge.source === sourceId;
           const targetMatches = edge.target === targetId;
           const sourceHandleMatches = (sourceHandle || null) === (edge.sourceHandle || null);
@@ -680,7 +693,7 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
           && data.serverGraph !== undefined
           // Only overwrite the newly created edge with `serverGraph` if `serverGraph` reflects it
           // (or the flow was deleted / another write was refused).
-          && (data.serverGraph === null || data.graphWriteRefused || data.serverGraph.edges.some(e => e.id === relId))
+          && (data.serverGraph === null || data.graphWriteRefused || data.serverGraph.edges.some((e) => e.id === relId))
         ) {
           const applied = applyServerGraph(nextData, data.serverGraph, { call, cancel });
           return {
@@ -737,8 +750,8 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
       done: (outcome, { data }) => ({
         data: {
           dslImport: outcome.ok
-            // The names are the ones read from the file as it was sent
-            ? { status: 'success' as const, errors: [], importedFlowNames: [...data.dslImport.importedFlowNames] }
+            ? // The names are the ones read from the file as it was sent
+              { status: 'success' as const, errors: [], importedFlowNames: [...data.dslImport.importedFlowNames] }
             : { status: 'error' as const, errors: outcome.failure.message.split('\n'), importedFlowNames: [] },
         },
       }),
@@ -818,11 +831,25 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
       const target = nav.stack[nav.index - 1];
       if (target === null) {
         const result = goBack(nav)!;
-        return { at: 'list', data: { ...LEAVE_VIEW, pendingFlowFromList: false, navHistory: result.history, selectedFlowId: undefined, serverGraph: undefined, ...CLEAR_GRAPH_WRITES } };
+        return {
+          at: 'list',
+          data: {
+            ...LEAVE_VIEW,
+            pendingFlowFromList: false,
+            navHistory: result.history,
+            selectedFlowId: undefined,
+            serverGraph: undefined,
+            ...CLEAR_GRAPH_WRITES,
+          },
+        };
       }
       if (target in data.flowLabels) {
         const result = goBack(nav)!;
-        const updates = selectFlowData(data, target, { recordHistory: false, navHistory: result.history, fromList: snapshot.at === 'list' });
+        const updates = selectFlowData(data, target, {
+          recordHistory: false,
+          navHistory: result.history,
+          fromList: snapshot.at === 'list',
+        });
         return updates ? { at: 'view', data: updates } : { at: 'view', data: { navHistory: result.history } };
       }
     },
@@ -832,11 +859,25 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
       const target = nav.stack[nav.index + 1];
       if (target === null) {
         const result = goForward(nav)!;
-        return { at: 'list', data: { ...LEAVE_VIEW, pendingFlowFromList: false, navHistory: result.history, selectedFlowId: undefined, serverGraph: undefined, ...CLEAR_GRAPH_WRITES } };
+        return {
+          at: 'list',
+          data: {
+            ...LEAVE_VIEW,
+            pendingFlowFromList: false,
+            navHistory: result.history,
+            selectedFlowId: undefined,
+            serverGraph: undefined,
+            ...CLEAR_GRAPH_WRITES,
+          },
+        };
       }
       if (target in data.flowLabels) {
         const result = goForward(nav)!;
-        const updates = selectFlowData(data, target, { recordHistory: false, navHistory: result.history, fromList: snapshot.at === 'list' });
+        const updates = selectFlowData(data, target, {
+          recordHistory: false,
+          navHistory: result.history,
+          fromList: snapshot.at === 'list',
+        });
         return updates ? { at: 'view', data: updates } : { at: 'view', data: { navHistory: result.history } };
       }
     },
@@ -910,15 +951,13 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
           }
 
           // Don't create duplicate edge to an already-connected target
-          const alreadyConnected = data.graph.edges.some(
-            e => e.source === handle.nodeId && e.target === event.nodeId,
-          );
+          const alreadyConnected = data.graph.edges.some((e) => e.source === handle.nodeId && e.target === event.nodeId);
           if (alreadyConnected) {
             return { data: { selectedNodeId: event.nodeId as EARS.EntityId, selectedHandle: undefined } };
           }
 
           // Don't connect to trigger nodes (no inputs)
-          const clickedNode = data.graph.nodes.find(n => n.id === event.nodeId);
+          const clickedNode = data.graph.nodes.find((n) => n.id === event.nodeId);
           if (isTriggerNode(clickedNode?.nodeType)) {
             return { data: { selectedNodeId: event.nodeId as EARS.EntityId, selectedHandle: undefined } };
           }
@@ -982,9 +1021,7 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
           const updatedEdges = reindexEdges(data.graph.edges, event.nodeId, event.prefix, event.index, event.direction);
           let pendingGraphWrites = data.pendingGraphWrites as Record<string, true>;
           if (data.selectedFlowId) {
-            const nodeId = event.nodeId.startsWith('temp-')
-              ? data.tempIdMap[event.nodeId] || event.nodeId
-              : event.nodeId;
+            const nodeId = event.nodeId.startsWith('temp-') ? data.tempIdMap[event.nodeId] || event.nodeId : event.nodeId;
             if (!nodeId.startsWith('temp-')) {
               const write = freshKey();
               call('reindexHandles', write, {
@@ -1010,8 +1047,8 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
         },
         'NODE.DELETE': (event, { data, call }) => {
           const nodeId = event.nodeId;
-          const updatedNodes = data.graph.nodes.filter(n => n.id !== nodeId);
-          const updatedEdges = data.graph.edges.filter(edge => edge.source !== nodeId && edge.target !== nodeId);
+          const updatedNodes = data.graph.nodes.filter((n) => n.id !== nodeId);
+          const updatedEdges = data.graph.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId);
           let pendingGraphWrites = data.pendingGraphWrites as Record<string, true>;
           if (data.selectedFlowId) {
             const write = freshKey();
@@ -1033,9 +1070,9 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
         },
         'EDGE.CONNECT': (event, { data, call }) => {
           if (event.src === event.tgt) return;
-          const alreadyConnected = data.graph.edges.some(e => e.source === event.src && e.target === event.tgt);
+          const alreadyConnected = data.graph.edges.some((e) => e.source === event.src && e.target === event.tgt);
           if (alreadyConnected) return;
-          const targetNode = data.graph.nodes.find(n => n.id === event.tgt);
+          const targetNode = data.graph.nodes.find((n) => n.id === event.tgt);
           if (isTriggerNode(targetNode?.nodeType)) return;
           if (isHandleOccupied(data.graph.edges, data.graph.nodes, event.src, event.sourceHandle)) {
             return { data: { canvasError: HANDLE_OCCUPIED_ERROR } };
@@ -1086,14 +1123,14 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
               pendingGraphWrites,
               graph: {
                 nodes: data.graph.nodes as NodeEntity[],
-                edges: data.graph.edges.filter(edge => edge.id !== event.edgeId) as EdgeEntity[],
+                edges: data.graph.edges.filter((edge) => edge.id !== event.edgeId) as EdgeEntity[],
                 positions: data.graph.positions,
               },
             },
           };
         },
         'EDGE.RECONNECT': (event, { data, call }) => {
-          const edges = data.graph.edges.map(edge =>
+          const edges = data.graph.edges.map((edge) =>
             edge.id === event.edgeId
               ? {
                   ...(edge as EdgeEntity),
@@ -1148,16 +1185,20 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
           const allPos = Object.values(positions);
           const isListener = nodeConfig?.connectionRules.inputs === 0;
 
-          const maxBottom = allPos.length > 0
-            ? computeMaxBottom(data.graph.nodes as LayoutNodeData[], positions as Record<string, { x: number; y: number }>, data.graph.edges as EdgeEntity[])
-            : 0;
+          const maxBottom =
+            allPos.length > 0
+              ? computeMaxBottom(
+                  data.graph.nodes as LayoutNodeData[],
+                  positions as Record<string, { x: number; y: number }>,
+                  data.graph.edges as EdgeEntity[],
+                )
+              : 0;
 
-          const existingListenerX = data.graph.nodes.find(n => isTriggerNode(n.nodeType) && positions[n.id]);
+          const existingListenerX = data.graph.nodes.find((n) => isTriggerNode(n.nodeType) && positions[n.id]);
           const alignX = existingListenerX ? positions[existingListenerX.id].x : 0;
 
-          const belowAllPos = maxBottom > 0
-            ? { x: alignX, y: maxBottom + LAYOUT_CONFIG.chainGap }
-            : { x: nodeOffset.defaultX, y: nodeOffset.defaultY };
+          const belowAllPos =
+            maxBottom > 0 ? { x: alignX, y: maxBottom + LAYOUT_CONFIG.chainGap } : { x: nodeOffset.defaultX, y: nodeOffset.defaultY };
 
           let newPosition: { x: number; y: number };
           let autoEdge: EdgeEntity | null = null;
@@ -1171,14 +1212,14 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
             const selectedPos = positions[data.selectedNodeId];
             newPosition = { x: selectedPos.x + nodeOffset.xOffset, y: selectedPos.y + nodeOffset.yOffset };
 
-            const selectedNode = data.graph.nodes.find(n => n.id === data.selectedNodeId);
+            const selectedNode = data.graph.nodes.find((n) => n.id === data.selectedNodeId);
             const selectedConfig = selectedNode ? getNodeConfig(selectedNode.nodeType) : null;
             if (selectedConfig?.connectionRules.outputs !== 0) {
               let sourceHandle: string | undefined;
               if (selectedConfig?.connectionRules.inputs === 0) {
                 const existingExits = data.graph.edges
-                  .filter(e => e.source === data.selectedNodeId && e.sourceHandle)
-                  .map(e => {
+                  .filter((e) => e.source === data.selectedNodeId && e.sourceHandle)
+                  .map((e) => {
                     const match = e.sourceHandle!.match(/exit-(\d+)/);
                     return match ? parseInt(match[1], 10) : -1;
                   });
@@ -1208,7 +1249,13 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
             newPosition = belowAllPos;
           }
 
-          const tempNodeData = { id: tempId, nodeType: event.nodeType, label, flowId: data.selectedFlowId, configuration: {} } as unknown as NodeEntity;
+          const tempNodeData = {
+            id: tempId,
+            nodeType: event.nodeType,
+            label,
+            flowId: data.selectedFlowId,
+            configuration: {},
+          } as unknown as NodeEntity;
           applyNodeTypeDefaults(tempNodeData);
 
           if (autoEdge && data.selectedNodeId) {
@@ -1260,14 +1307,14 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
 
           let resolvedSourceHandle = event.sourceHandle;
           if (!resolvedSourceHandle) {
-            const sourceNode = data.graph.nodes.find(n => n.id === event.sourceNodeId);
+            const sourceNode = data.graph.nodes.find((n) => n.id === event.sourceNodeId);
             const handlePrefix = sourceNode?.nodeType ? getStepDeclaration(sourceNode.nodeType)?.declaration.fe?.handlePrefix : undefined;
             if (handlePrefix) {
               resolvedSourceHandle = `${handlePrefix}-${nextHandleIndex(data.graph.edges, event.sourceNodeId, handlePrefix)}`;
             } else if (isTriggerNode(sourceNode?.nodeType)) {
               const existingExits = data.graph.edges
-                .filter(e => e.source === event.sourceNodeId && e.sourceHandle)
-                .map(e => {
+                .filter((e) => e.source === event.sourceNodeId && e.sourceHandle)
+                .map((e) => {
                   const match = e.sourceHandle!.match(/exit-(\d+)/);
                   return match ? parseInt(match[1], 10) : -1;
                 });
@@ -1319,19 +1366,17 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
           };
         },
         'NODE.UPDATE': (event, { data, call }) => {
-          const updatedNodes = data.graph.nodes.map(node =>
+          const updatedNodes = data.graph.nodes.map((node) =>
             node.id === event.nodeId ? { ...(node as NodeEntity), ...event.updates } : (node as NodeEntity),
           ) as NodeEntity[];
 
           let pendingGraphWrites = data.pendingGraphWrites as Record<string, true>;
           if (data.selectedFlowId) {
-            const nodeId = event.nodeId.startsWith('temp-')
-              ? data.tempIdMap[event.nodeId] || event.nodeId
-              : event.nodeId;
+            const nodeId = event.nodeId.startsWith('temp-') ? data.tempIdMap[event.nodeId] || event.nodeId : event.nodeId;
             if (nodeId.startsWith('temp-')) {
               console.warn('Cannot update node with temporary ID:', nodeId);
             } else {
-              const node = updatedNodes.find(n => n.id === nodeId);
+              const node = updatedNodes.find((n) => n.id === nodeId);
               if (node) {
                 const write = freshKey();
                 call('updateNode', write, {
@@ -1356,9 +1401,7 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
           };
         },
         'NODE.UPDATE_POSITION': (event, { data }) => {
-          const permanentId = event.nodeId.startsWith('temp-')
-            ? data.tempIdMap[event.nodeId] || event.nodeId
-            : event.nodeId;
+          const permanentId = event.nodeId.startsWith('temp-') ? data.tempIdMap[event.nodeId] || event.nodeId : event.nodeId;
           return {
             data: {
               graph: {

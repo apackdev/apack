@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 describe('gitProvenance (integrity.json provenance)', () => {
-  it("records the origin without credentials an https remote carries", async () => {
+  it('records the origin without credentials an https remote carries', async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-source-'));
     const git = async (...args: string[]) => (await execFileWhileWorking('git', args, { cwd: tmp })).stdout.trim();
     await git('init', '--quiet');

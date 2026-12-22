@@ -13,12 +13,12 @@
 
 <script setup lang="ts">
 defineProps<{
-  size?: number
-}>()
+  size?: number;
+}>();
 </script>
 
 <script lang="ts">
 export default {
-  name: 'SoftStopIcon'
-}
-</script> 
+  name: 'SoftStopIcon',
+};
+</script>

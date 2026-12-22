@@ -42,14 +42,15 @@ function formatReviewThreads(threads: GhReviewThread[]): string {
 
   for (const thread of threads) {
     const status = thread.isResolved ? 'resolved' : 'active';
-    const location = thread.startLine && thread.line
-      ? `${thread.path}:${thread.startLine}-${thread.line}`
-      : thread.line
-        ? `${thread.path}:${thread.line}`
-        : thread.path;
+    const location =
+      thread.startLine && thread.line
+        ? `${thread.path}:${thread.startLine}-${thread.line}`
+        : thread.line
+          ? `${thread.path}:${thread.line}`
+          : thread.path;
     lines.push(`### ${location} (${status})`);
 
-    const diffHunk = thread.diffHunk || thread.comments?.find(c => c.diffHunk)?.diffHunk;
+    const diffHunk = thread.diffHunk || thread.comments?.find((c) => c.diffHunk)?.diffHunk;
     if (diffHunk) {
       lines.push('', '```diff', diffHunk, '```', '');
     }
@@ -61,7 +62,12 @@ function formatReviewThreads(threads: GhReviewThread[]): string {
         lines.push(c.body);
       } else {
         lines.push(`> **@${c.author.login}** — ${formatDate(c.createdAt)}`);
-        lines.push(c.body.split('\n').map(l => `> ${l}`).join('\n'));
+        lines.push(
+          c.body
+            .split('\n')
+            .map((l) => `> ${l}`)
+            .join('\n'),
+        );
       }
       lines.push('');
     }
@@ -98,10 +104,7 @@ function formatPRMarkdown(pr: GhPullRequest, comments: GhPRComment[], threads: G
   return lines.join('\n');
 }
 
-export async function action(
-  params: { text?: string; threadId?: EntityId },
-  services: Services,
-) {
+export async function action(params: { text?: string; threadId?: EntityId }, services: Services) {
   const { text, threadId } = params;
 
   try {

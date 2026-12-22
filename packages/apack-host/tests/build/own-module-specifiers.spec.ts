@@ -6,8 +6,12 @@ import { namedFileFor, ownModuleProblems } from '../../src/build/own-module-spec
 
 let packDir: string;
 
-beforeEach(() => { packDir = fs.mkdtempSync(path.join(os.tmpdir(), 'own-module-specifiers-')); });
-afterEach(() => { fs.rmSync(packDir, { recursive: true, force: true }); });
+beforeEach(() => {
+  packDir = fs.mkdtempSync(path.join(os.tmpdir(), 'own-module-specifiers-'));
+});
+afterEach(() => {
+  fs.rmSync(packDir, { recursive: true, force: true });
+});
 
 const write = (rel: string, contents = 'export const x = 1') => {
   const full = path.join(packDir, rel);
@@ -19,8 +23,7 @@ const pack = (imports: unknown = { '#generated/*': './src/__generated__/*' }) =>
   write('package.json', JSON.stringify({ name: 'p', type: 'module', imports }));
 
 /** One specifier, as a caller's reader would hand it over: from `src/f.ts`, line 1 */
-const problems = (specifier: string, file = 'src/f.ts', line = 1) =>
-  ownModuleProblems(packDir, [{ file, line, specifier }]);
+const problems = (specifier: string, file = 'src/f.ts', line = 1) => ownModuleProblems(packDir, [{ file, line, specifier }]);
 
 /**
  * A pack names its own modules two ways, and the rule is the same rule, so every case runs twice.
@@ -38,17 +41,13 @@ describe.each(FORMS)('ownModuleProblems, over $form', ({ named }) => {
   it('names the file an extensionless specifier should have named', () => {
     pack();
     write('src/__generated__/events.ts');
-    expect(problems(named('events'))).toEqual([
-      `src/f.ts:1: '${named('events')}' names no file — write '${named('events.ts')}'`,
-    ]);
+    expect(problems(named('events'))).toEqual([`src/f.ts:1: '${named('events')}' names no file — write '${named('events.ts')}'`]);
   });
 
   it('names the source behind an emitted extension, which a pack never produces', () => {
     pack();
     write('src/__generated__/events.ts');
-    expect(problems(named('events.js'))).toEqual([
-      `src/f.ts:1: '${named('events.js')}' names no file — write '${named('events.ts')}'`,
-    ]);
+    expect(problems(named('events.js'))).toEqual([`src/f.ts:1: '${named('events.js')}' names no file — write '${named('events.ts')}'`]);
   });
 
   it('says nothing about a specifier that names its file', () => {
@@ -72,9 +71,7 @@ describe.each(FORMS)('ownModuleProblems, over $form', ({ named }) => {
   it('names an SFC target', () => {
     pack();
     write('src/__generated__/view.vue', '<template><div /></template>');
-    expect(problems(named('view'))).toEqual([
-      `src/f.ts:1: '${named('view')}' names no file — write '${named('view.vue')}'`,
-    ]);
+    expect(problems(named('view'))).toEqual([`src/f.ts:1: '${named('view')}' names no file — write '${named('view.vue')}'`]);
   });
 
   // One list for the file and the index attempt: the two in the resolver this replaced had drifted, the
@@ -104,8 +101,9 @@ describe.each(FORMS)('ownModuleProblems, over $form', ({ named }) => {
     pack();
     write('src/features/a/be/contract.ts');
     write('src/features/a/be/types.ts');
-    expect(ownModuleProblems(packDir, [{ file: 'src/features/a/be/system.ts', line: 3, specifier: './contract' }]))
-      .toEqual(["src/features/a/be/system.ts:3: './contract' names no file — write './contract.ts'"]);
+    expect(ownModuleProblems(packDir, [{ file: 'src/features/a/be/system.ts', line: 3, specifier: './contract' }])).toEqual([
+      "src/features/a/be/system.ts:3: './contract' names no file — write './contract.ts'",
+    ]);
   });
 });
 
@@ -114,10 +112,12 @@ describe('ownModuleProblems', () => {
     pack();
     write('src/__generated__/ears.ts');
     write('src/features/a/fe/panel.vue', '<template><div /></template>');
-    expect(ownModuleProblems(packDir, [
-      { file: 'src/f.ts', line: 3, specifier: '#generated/ears' },
-      { file: 'src/features/a/fe/view.vue', line: 12, specifier: './panel' },
-    ])).toEqual([
+    expect(
+      ownModuleProblems(packDir, [
+        { file: 'src/f.ts', line: 3, specifier: '#generated/ears' },
+        { file: 'src/features/a/fe/view.vue', line: 12, specifier: './panel' },
+      ]),
+    ).toEqual([
       "src/f.ts:3: '#generated/ears' names no file — write '#generated/ears.ts'",
       "src/features/a/fe/view.vue:12: './panel' names no file — write './panel.vue'",
     ]);

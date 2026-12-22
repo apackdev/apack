@@ -2,17 +2,11 @@
   <div class="approval-buttons space-y-3">
     <!-- Response Display (when disabled/responded) -->
     <div v-if="disabled && response" class="space-y-2">
-      <div
-        class="flex items-center gap-2 px-3 py-2 rounded-lg border"
-        :class="approvalClasses"
-      >
+      <div class="flex items-center gap-2 px-3 py-2 rounded-lg border" :class="approvalClasses">
         <component :is="approvalIcon" class="w-5 h-5 flex-shrink-0" />
         <span class="text-sm font-medium">{{ approvalText }}</span>
       </div>
-      <div
-        v-if="reasonText"
-        class="px-3 py-2 bg-neutral-700/30 rounded-lg border border-neutral-600/50 text-sm text-neutral-300"
-      >
+      <div v-if="reasonText" class="px-3 py-2 bg-neutral-700/30 rounded-lg border border-neutral-600/50 text-sm text-neutral-300">
         <div class="text-xs text-neutral-400 mb-1">Reason:</div>
         {{ reasonText }}
       </div>
@@ -22,9 +16,7 @@
     <template v-else>
       <!-- Reason Input (opt-in) -->
       <div v-if="requireReason || allowReason" class="space-y-2">
-        <label :for="reasonId" class="text-xs text-neutral-400">
-          Reason {{ requireReason ? '(required)' : '(optional)' }}:
-        </label>
+        <label :for="reasonId" class="text-xs text-neutral-400"> Reason {{ requireReason ? '(required)' : '(optional)' }}: </label>
         <textarea
           :id="reasonId"
           v-model="reason"
@@ -35,7 +27,7 @@
             'w-full px-3 py-2 border rounded-lg text-sm placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-transparent resize-y',
             disabled
               ? 'bg-neutral-700/50 border-neutral-700 text-neutral-500 cursor-not-allowed'
-              : 'bg-neutral-700 border-neutral-600 text-neutral-200'
+              : 'bg-neutral-700 border-neutral-600 text-neutral-200',
           ]"
         ></textarea>
       </div>
@@ -49,9 +41,7 @@
           :disabled="isDisabled"
           :class="[
             'px-4 py-2 rounded-lg transition-colors text-sm font-medium flex items-center gap-2',
-            isDisabled
-              ? 'bg-neutral-700 text-neutral-500 cursor-not-allowed'
-              : variantClass(opt.variant),
+            isDisabled ? 'bg-neutral-700 text-neutral-500 cursor-not-allowed' : variantClass(opt.variant),
           ]"
         >
           {{ opt.label }}
@@ -76,9 +66,7 @@
             :disabled="isDisabled"
             :class="[
               'px-4 py-2 rounded-lg transition-colors text-sm font-medium flex items-center gap-2',
-              isDisabled
-                ? 'bg-neutral-700 text-neutral-500 cursor-not-allowed'
-                : 'bg-green-600 hover:bg-green-500 text-white'
+              isDisabled ? 'bg-neutral-700 text-neutral-500 cursor-not-allowed' : 'bg-green-600 hover:bg-green-500 text-white',
             ]"
           >
             <CheckCircle class="w-4 h-4" />
@@ -90,9 +78,7 @@
             :disabled="isDisabled"
             :class="[
               'px-4 py-2 rounded-lg transition-colors text-sm font-medium flex items-center gap-2',
-              isDisabled
-                ? 'bg-neutral-700 text-neutral-500 cursor-not-allowed'
-                : 'bg-neutral-600 hover:bg-neutral-500 text-neutral-200'
+              isDisabled ? 'bg-neutral-700 text-neutral-500 cursor-not-allowed' : 'bg-neutral-600 hover:bg-neutral-500 text-neutral-200',
             ]"
           >
             <XCircle class="w-4 h-4" />
@@ -105,38 +91,38 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, useId } from 'vue'
-import { CheckCircle, XCircle } from 'lucide-vue-next'
-import type { BlockResponse } from '#features/threads/be/types.ts'
+import { ref, computed, useId } from 'vue';
+import { CheckCircle, XCircle } from 'lucide-vue-next';
+import type { BlockResponse } from '#features/threads/be/types.ts';
 
-type ApprovalAnswer = Extract<BlockResponse, { approved: boolean }>
+type ApprovalAnswer = Extract<BlockResponse, { approved: boolean }>;
 
 /** What the pressed option adds to the answer. `approved` and `decision` say whether it allows what is asked */
-type ApprovalFlags = Partial<ApprovalAnswer>
+type ApprovalFlags = Partial<ApprovalAnswer>;
 
 interface ApprovalOption {
-  label: string
-  variant: 'primary' | 'secondary' | 'danger' | 'neutral'
-  flags?: ApprovalFlags
+  label: string;
+  variant: 'primary' | 'secondary' | 'danger' | 'neutral';
+  flags?: ApprovalFlags;
 }
 
 interface Props {
-  requireReason?: boolean
-  allowReason?: boolean
-  reasonPlaceholder?: string
-  reasonRows?: number
-  approveLabel?: string
-  denyLabel?: string
-  modelValue?: string
-  disabled?: boolean
-  response?: BlockResponse | null
-  autoAcceptOption?: boolean
-  options?: ApprovalOption[]
+  requireReason?: boolean;
+  allowReason?: boolean;
+  reasonPlaceholder?: string;
+  reasonRows?: number;
+  approveLabel?: string;
+  denyLabel?: string;
+  modelValue?: string;
+  disabled?: boolean;
+  response?: BlockResponse | null;
+  autoAcceptOption?: boolean;
+  options?: ApprovalOption[];
 }
 
 interface Emits {
-  (e: 'update:modelValue', value: string): void
-  (e: 'submit', response: ApprovalAnswer): void
+  (e: 'update:modelValue', value: string): void;
+  (e: 'submit', response: ApprovalAnswer): void;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -147,72 +133,75 @@ const props = withDefaults(defineProps<Props>(), {
   approveLabel: 'Approve',
   denyLabel: 'Deny',
   modelValue: '',
-  disabled: false
-})
+  disabled: false,
+});
 
-const emit = defineEmits<Emits>()
+const emit = defineEmits<Emits>();
 
-const reasonId = useId()
-const reason = ref(props.modelValue)
-const autoAcceptChecked = ref(false)
+const reasonId = useId();
+const reason = ref(props.modelValue);
+const autoAcceptChecked = ref(false);
 
 const answer = computed(() => {
-  const { response } = props
-  return response && typeof response === 'object' && 'approved' in response ? response : null
-})
+  const { response } = props;
+  return response && typeof response === 'object' && 'approved' in response ? response : null;
+});
 
 // Response display handling
 const approvalClasses = computed(() => {
-  return answer.value?.approved
-    ? 'bg-green-900/20 border-green-600/30 text-green-200'
-    : 'bg-red-900/20 border-red-600/30 text-red-200'
-})
+  return answer.value?.approved ? 'bg-green-900/20 border-green-600/30 text-green-200' : 'bg-red-900/20 border-red-600/30 text-red-200';
+});
 
 const approvalIcon = computed(() => {
-  return answer.value?.approved ? CheckCircle : XCircle
-})
+  return answer.value?.approved ? CheckCircle : XCircle;
+});
 
 const approvalText = computed(() => {
-  return answer.value?.approved ? 'Approved' : 'Denied'
-})
+  return answer.value?.approved ? 'Approved' : 'Denied';
+});
 
 const reasonText = computed(() => {
-  return answer.value?.reason || ''
-})
+  return answer.value?.reason || '';
+});
 
 const isDisabled = computed(() => {
-  return props.disabled || (props.requireReason && !reason.value.trim())
-})
+  return props.disabled || (props.requireReason && !reason.value.trim());
+});
 
 const variantClass = (variant: string) => {
   switch (variant) {
-    case 'primary': return 'bg-green-600 hover:bg-green-500 text-white'
-    case 'secondary': return 'bg-blue-600 hover:bg-blue-500 text-white'
-    case 'danger': return 'bg-red-600 hover:bg-red-500 text-white'
-    case 'neutral': return 'bg-neutral-600 hover:bg-neutral-500 text-neutral-200'
-    default: return 'bg-neutral-600 hover:bg-neutral-500 text-neutral-200'
+    case 'primary':
+      return 'bg-green-600 hover:bg-green-500 text-white';
+    case 'secondary':
+      return 'bg-blue-600 hover:bg-blue-500 text-white';
+    case 'danger':
+      return 'bg-red-600 hover:bg-red-500 text-white';
+    case 'neutral':
+      return 'bg-neutral-600 hover:bg-neutral-500 text-neutral-200';
+    default:
+      return 'bg-neutral-600 hover:bg-neutral-500 text-neutral-200';
   }
-}
+};
 
 const handleOption = (opt: ApprovalOption) => {
-  if (isDisabled.value) return
-  const trimmedReason = reason.value.trim()
-  const { approved, decision } = opt.flags ?? {}
-  const denies = approved === false || decision === 'decline' || decision === 'cancel'
-  emit('submit', { ...opt.flags, approved: !denies, reason: trimmedReason || undefined })
-}
+  if (isDisabled.value) return;
+  const trimmedReason = reason.value.trim();
+  const { approved, decision } = opt.flags ?? {};
+  const denies = approved === false || decision === 'decline' || decision === 'cancel';
+  emit('submit', { ...opt.flags, approved: !denies, reason: trimmedReason || undefined });
+};
 
 const handleApprove = () => {
-  if (isDisabled.value) return
-  const trimmedReason = reason.value.trim()
-  emit('update:modelValue', trimmedReason)
-  emit('submit', { approved: true, reason: trimmedReason || undefined, ...(autoAcceptChecked.value && { autoAccept: true }) })
-}
+  if (isDisabled.value) return;
+  const trimmedReason = reason.value.trim();
+  emit('update:modelValue', trimmedReason);
+  emit('submit', { approved: true, reason: trimmedReason || undefined, ...(autoAcceptChecked.value && { autoAccept: true }) });
+};
 
 const handleDeny = () => {
-  if (isDisabled.value) return
-  const trimmedReason = reason.value.trim()
-  emit('update:modelValue', trimmedReason)
-  emit('submit', { approved: false, reason: trimmedReason || undefined })
-}
+  if (isDisabled.value) return;
+  const trimmedReason = reason.value.trim();
+  emit('update:modelValue', trimmedReason);
+  emit('submit', { approved: false, reason: trimmedReason || undefined });
+};
 </script>

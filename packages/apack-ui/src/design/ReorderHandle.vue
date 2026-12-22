@@ -15,32 +15,35 @@
 </template>
 
 <script setup lang="ts">
-import { GripVertical } from 'lucide-vue-next'
-import { useMoveKeys } from '../composables/useMoveKeys.ts'
+import { GripVertical } from 'lucide-vue-next';
+import { useMoveKeys } from '../composables/useMoveKeys.ts';
 
-const props = withDefaults(defineProps<{
-  /** What the row is called, for a screen reader */
-  name: string
-  /** The row's place in its list, and how many the list has */
-  index: number
-  count: number
-  size?: number
-}>(), { size: 12 })
+const props = withDefaults(
+  defineProps<{
+    /** What the row is called, for a screen reader */
+    name: string;
+    /** The row's place in its list, and how many the list has */
+    index: number;
+    count: number;
+    size?: number;
+  }>(),
+  { size: 12 },
+);
 
 const emit = defineEmits<{
   /** The row was moved from the keyboard. A drag is the list's own event */
-  (e: 'move', from: number, to: number): void
-}>()
+  (e: 'move', from: number, to: number): void;
+}>();
 
 function step(by: number) {
-  const to = props.index + by
-  if (to < 0 || to >= props.count) return false
-  emit('move', props.index, to)
+  const to = props.index + by;
+  if (to < 0 || to >= props.count) return false;
+  emit('move', props.index, to);
 }
 
 const { onMoveKey, shortcuts } = useMoveKeys({
   moves: { ArrowUp: () => step(-1), ArrowDown: () => step(1) },
   placeOf: () => `${props.index + 1} of ${props.count}`,
   nameOf: () => props.name,
-})
+});
 </script>

@@ -72,8 +72,9 @@ export function parseExitPlanModeInput(input: unknown): ParsedPlanInput {
  */
 export function buildPlanApprovalContext(parsed: ParsedPlanInput): string {
   const trimmed = parsed.plan.trim();
-  const footer = parsed.allowedPrompts.length > 0
-    ? `\n\nRequested permissions:\n${parsed.allowedPrompts.map(p => `• ${p.tool}: ${p.prompt}`).join('\n')}`
-    : '';
+  const footer =
+    parsed.allowedPrompts.length > 0
+      ? `\n\nRequested permissions:\n${parsed.allowedPrompts.map((p) => `• ${p.tool}: ${p.prompt}`).join('\n')}`
+      : '';
   return (trimmed || '(no plan content provided)') + footer;
 }

@@ -7,7 +7,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 
 /** The versions Changesets assigns the published packages, from the repo's manifests and config. */
-const PUBLISHED = { 'apack-sdk': '@apackdev/sdk', 'apack-ui': '@apackdev/ui', 'apack-cli': '@apackdev/cli', 'apack-testing': '@apackdev/testing' };
+const PUBLISHED = {
+  'apack-sdk': '@apackdev/sdk',
+  'apack-ui': '@apackdev/ui',
+  'apack-cli': '@apackdev/cli',
+  'apack-testing': '@apackdev/testing',
+};
 
 let scratch: string | undefined;
 afterEach(() => {
@@ -20,8 +25,7 @@ async function releasePlan(changeset: string): Promise<Record<string, string>> {
   // The scratch repo mirrors this one's `workspaces` rather than restating it: changesets resolves the
   // workspaces from that field, so a fixture that hardcodes it stops being a fixture of this repo the day
   // the field moves — and the copy loop below would then be walking a directory the plan never reads.
-  const { workspaces } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf-8')) as
-    { workspaces: string[] };
+  const { workspaces } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf-8')) as { workspaces: string[] };
   fs.writeFileSync(path.join(scratch, 'package.json'), JSON.stringify({ name: 'root', private: true, workspaces }));
   fs.mkdirSync(path.join(scratch, '.changeset'));
   fs.copyFileSync(path.join(REPO_ROOT, '.changeset', 'config.json'), path.join(scratch, '.changeset', 'config.json'));
@@ -37,7 +41,9 @@ async function releasePlan(changeset: string): Promise<Record<string, string>> {
     }
   }
   const plan = await getReleasePlan(scratch);
-  return Object.fromEntries(plan.releases.filter((r) => r.name.startsWith('@apackdev/') && r.name !== '@apackdev/host').map((r) => [r.name, r.newVersion]));
+  return Object.fromEntries(
+    plan.releases.filter((r) => r.name.startsWith('@apackdev/') && r.name !== '@apackdev/host').map((r) => [r.name, r.newVersion]),
+  );
 }
 
 describe('release plan', () => {
@@ -50,7 +56,7 @@ describe('release plan', () => {
     for (const [dir, name] of Object.entries(PUBLISHED)) {
       const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf-8'));
       const [major, minor] = (pkg.version as string).split('.').map(Number);
-      for (const [peer, range] of Object.entries(pkg.peerDependencies ?? {} as Record<string, string>)) {
+      for (const [peer, range] of Object.entries(pkg.peerDependencies ?? ({} as Record<string, string>))) {
         if (!Object.values(PUBLISHED).includes(peer)) continue;
         const next = major > 0 ? `${major}.${minor + 1}.0` : `0.${minor + 1}.0`;
         expect(

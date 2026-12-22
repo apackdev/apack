@@ -1,7 +1,7 @@
-import { createRequire } from 'module'
-import path from 'node:path'
+import { createRequire } from 'module';
+import path from 'node:path';
 
-const require = createRequire(import.meta.url)
+const require = createRequire(import.meta.url);
 
 /**
  * How many times the Electron binary is asked for, and how long between asks.
@@ -24,8 +24,8 @@ const require = createRequire(import.meta.url)
  * version takes the full schedule to report. Jobs that never launch Electron should not pay it at all, which
  * is what `ELECTRON_SKIP_BINARY_DOWNLOAD` is for and is not wired up here.
  */
-const ASKS = 5
-const FIRST_WAIT_MS = 20_000
+const ASKS = 5;
+const FIRST_WAIT_MS = 20_000;
 
 /**
  * Electron fetches its binary the first time its path is resolved, not at install. Resolve it here, once, so
@@ -52,27 +52,35 @@ const FIRST_WAIT_MS = 20_000
  *
  * Only `1` and `true` skip, so a `0` from a workflow expression downloads rather than silently not.
  */
-const skip = ['1', 'true'].includes((process.env.ELECTRON_SKIP_BINARY_DOWNLOAD ?? '').toLowerCase())
+const skip = ['1', 'true'].includes((process.env.ELECTRON_SKIP_BINARY_DOWNLOAD ?? '').toLowerCase());
 
-let installed = !skip
-if (skip) console.log("[postinstall] ELECTRON_SKIP_BINARY_DOWNLOAD is set; leaving Electron's binary alone")
-else { try { require.resolve('electron') } catch { installed = false } }
+let installed = !skip;
+if (skip) console.log("[postinstall] ELECTRON_SKIP_BINARY_DOWNLOAD is set; leaving Electron's binary alone");
+else {
+  try {
+    require.resolve('electron');
+  } catch {
+    installed = false;
+  }
+}
 
 if (installed) {
   for (let ask = 1; ask <= ASKS; ask += 1) {
     try {
       // A module that throws is not cached, so a later require runs `getElectronPath` again and re-downloads
-      require('electron')
-      break
+      require('electron');
+      break;
     } catch (error) {
       if (ask === ASKS) {
-        console.error(`[postinstall] Electron's binary did not arrive in ${ASKS} asks; this is the last error`)
-        throw error
+        console.error(`[postinstall] Electron's binary did not arrive in ${ASKS} asks; this is the last error`);
+        throw error;
       }
-      const wait = FIRST_WAIT_MS * ask
-      console.warn(`[postinstall] Electron's binary did not arrive (ask ${ask} of ${ASKS}): ${error instanceof Error ? error.message : String(error)}`)
-      console.warn(`[postinstall] asking again in ${Math.round(wait / 1000)}s`)
-      await new Promise(settle => setTimeout(settle, wait))
+      const wait = FIRST_WAIT_MS * ask;
+      console.warn(
+        `[postinstall] Electron's binary did not arrive (ask ${ask} of ${ASKS}): ${error instanceof Error ? error.message : String(error)}`,
+      );
+      console.warn(`[postinstall] asking again in ${Math.round(wait / 1000)}s`);
+      await new Promise((settle) => setTimeout(settle, wait));
     }
   }
 }
@@ -81,6 +89,6 @@ if (installed) {
  * The terminal broker's platform package, which npm skips without failing when its download fails: refused here, so an
  * install without it fails rather than an app without a terminal (`lib/broker-installed.mjs`)
  */
-const { missingBroker } = await import('./lib/broker-installed.mjs')
-const broker = missingBroker(path.resolve(import.meta.dirname, '..'))
-if (broker !== undefined) throw new Error(`[postinstall] ${broker}`)
+const { missingBroker } = await import('./lib/broker-installed.mjs');
+const broker = missingBroker(path.resolve(import.meta.dirname, '..'));
+if (broker !== undefined) throw new Error(`[postinstall] ${broker}`);

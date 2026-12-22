@@ -17,62 +17,100 @@ const compilation = {
   hash: 'test-compiler',
   configuration: undefined,
   declarationConfiguration: undefined,
-  readTree() { throw new Error('No tree in hash-only fixture'); },
-  sourcePath(file: string) { return file; },
-  diagnostic(message: string) { return message; },
-  isInput() { return true; },
+  readTree() {
+    throw new Error('No tree in hash-only fixture');
+  },
+  sourcePath(file: string) {
+    return file;
+  },
+  diagnostic(message: string) {
+    return message;
+  },
+  isInput() {
+    return true;
+  },
   prepareNative() {},
-  requireParent() { throw new Error('No module loading in hash-only fixture'); },
-  nativeModule() { throw new Error('No native module loading in hash-only fixture'); },
+  requireParent() {
+    throw new Error('No module loading in hash-only fixture');
+  },
+  nativeModule() {
+    throw new Error('No native module loading in hash-only fixture');
+  },
   retainInputs() {},
-  async finish(): Promise<never> { throw new Error('No completion in hash-only fixture'); },
+  async finish(): Promise<never> {
+    throw new Error('No completion in hash-only fixture');
+  },
   prepareNativeSource() {},
-  readMetadata(): never { throw new Error('Unexpected metadata read'); },
-  openDirectory(): never { throw new Error('Unexpected directory open'); },
-  readDirectory(): never { throw new Error('Unexpected directory read'); },
-  readDataPath(): never { throw new Error('Unexpected data read'); },
+  readMetadata(): never {
+    throw new Error('Unexpected metadata read');
+  },
+  openDirectory(): never {
+    throw new Error('Unexpected directory open');
+  },
+  readDirectory(): never {
+    throw new Error('Unexpected directory read');
+  },
+  readDataPath(): never {
+    throw new Error('Unexpected data read');
+  },
   dispose() {},
   [Symbol.dispose]() {},
-  readFile() { return undefined; },
+  readFile() {
+    return undefined;
+  },
   captureGenerated() {},
   assertCurrent() {},
 };
 
-
 const roots: string[] = [];
-afterEach(() => { vi.restoreAllMocks(); roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true })); });
+afterEach(() => {
+  vi.restoreAllMocks();
+  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
+});
 function producer() {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-dependency-inputs-'));
   roots.push(directory);
   const manifest = { id: 'dep-pack', name: 'Dependency', version: '1.0.0' };
   fs.mkdirSync(path.join(directory, 'types'));
   fs.mkdirSync(path.join(directory, 'build'));
-  fs.writeFileSync(path.join(directory, PACK_LAYOUT.snapshot), JSON.stringify({ manifest,
-    declarationRevision: _declarationRevision(manifest), format: PACK_SNAPSHOT_FORMAT,
-    types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
+  fs.writeFileSync(
+    path.join(directory, PACK_LAYOUT.snapshot),
+    JSON.stringify({
+      manifest,
+      declarationRevision: _declarationRevision(manifest),
+      format: PACK_SNAPSHOT_FORMAT,
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
   fs.writeFileSync(path.join(directory, 'build/helper.js'), 'throw new Error("Do not activate for hashing");');
   sealPackBuild(directory, manifest);
   return { directory, manifest, capture: () => new Map([['dep-pack', readDependencyBuild(directory)]]) };
 }
 
 it('moves every cached phase for a same-version helper change with identical snapshots', () => {
-  const pack = producer(), dependency = producer();
+  const pack = producer(),
+    dependency = producer();
   const first = dependency.capture();
   fs.appendFileSync(path.join(dependency.directory, 'build/helper.js'), '\n// changed build code\n');
   sealPackBuild(dependency.directory, dependency.manifest);
   const second = dependency.capture();
   expect(second.get('dep-pack')!.snapshot).toEqual(first.get('dep-pack')!.snapshot);
   expect(dependencyInputsHash(second)).not.toBe(dependencyInputsHash(first));
-  for (const hash of [files => typesInputsHash(pack.directory, files, compilation),
-    files => dslInputsHash(pack.directory, '', files, compilation)] satisfies Array<(files: typeof first) => string>) {
+  for (const hash of [
+    (files) => typesInputsHash(pack.directory, files, compilation),
+    (files) => dslInputsHash(pack.directory, '', files, compilation),
+  ] satisfies Array<(files: typeof first) => string>) {
     expect(hash(second)).not.toBe(hash(first));
   }
   expect(() => assertDependencyInputsCurrent(first)).toThrow('changed during the build');
   expect(() => assertDependencyInputsCurrent(second)).not.toThrow();
 });
 
-it.each(['changed', 'missing', 'extra'])('refuses %s dependency bytes before publication', change => {
-  const dependency = producer(), captured = dependency.capture();
+it.each(['changed', 'missing', 'extra'])('refuses %s dependency bytes before publication', (change) => {
+  const dependency = producer(),
+    captured = dependency.capture();
   const file = path.join(dependency.directory, 'build/helper.js');
   if (change === 'changed') fs.appendFileSync(file, '\n// modified\n');
   else if (change === 'missing') fs.rmSync(file);
@@ -81,7 +119,8 @@ it.each(['changed', 'missing', 'extra'])('refuses %s dependency bytes before pub
 });
 
 it('retains a pinned build when another resolution is selected and ignores delivery paths', () => {
-  const dependency = producer(), consumer = producer();
+  const dependency = producer(),
+    consumer = producer();
   const origin = { kind: 'file', directory: dependency.directory, selection: 'fixture' } as const;
   const first = cacheDependency(consumer.directory, 'dep-pack', dependency.directory, '^1.0.0', origin);
   const captured = new Map([['dep-pack', readDependencyBuild(first.directory)]]);
@@ -93,7 +132,8 @@ it('retains a pinned build when another resolution is selected and ignores deliv
 });
 
 async function generatedConsumer() {
-  const pack = producer(), dependency = producer();
+  const pack = producer(),
+    dependency = producer();
   // Generation requires a real producer facade. Build it in a source tree outside the sealed layout.
   const source = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-input-facade-'));
   roots.push(source);
@@ -148,7 +188,8 @@ it('preserves generated files and their stamp if dependency bytes change during 
 it('refuses an incomplete resolution frame before writing generated files', async () => {
   const { pack } = await generatedConsumer();
   const stamp = fs.readFileSync(path.join(pack.directory, '.apack/generate-entries.json'));
-  await expect(generateEntries(['--force'], pack.directory, dependencyTypes(new Map()), compilation))
-    .rejects.toThrow('Resolved dependencies differ from apack.json');
+  await expect(generateEntries(['--force'], pack.directory, dependencyTypes(new Map()), compilation)).rejects.toThrow(
+    'Resolved dependencies differ from apack.json',
+  );
   expect(fs.readFileSync(path.join(pack.directory, '.apack/generate-entries.json'))).toEqual(stamp);
 });

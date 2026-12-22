@@ -51,7 +51,9 @@
     <!-- Add to Group (ungrouped / pinned tabs only) -->
     <template v-if="!groupId">
       <ContextMenuSub v-if="tabGroups.length > 0">
-        <ContextMenuSubTrigger class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none">
+        <ContextMenuSubTrigger
+          class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
+        >
           <FolderPlus class="w-4 h-4" />
           Add to Group
           <ChevronRight class="w-3 h-3 ml-auto" />
@@ -64,10 +66,7 @@
               @select="$emit('add-tab-to-group', tab.path, group.id)"
               class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
             >
-              <div
-                class="w-3 h-3 rounded-full"
-                :style="{ backgroundColor: `var(--color-${group.color})` }"
-              />
+              <div class="w-3 h-3 rounded-full" :style="{ backgroundColor: `var(--color-${group.color})` }" />
               <span>{{ group.name }}</span>
             </ContextMenuItem>
             <ContextMenuSeparator class="h-px bg-neutral-700" />
@@ -151,7 +150,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed } from 'vue';
 import {
   ContextMenuContent,
   ContextMenuItem,
@@ -160,7 +159,7 @@ import {
   ContextMenuSub,
   ContextMenuSubTrigger,
   ContextMenuSubContent,
-} from 'reka-ui'
+} from 'reka-ui';
 import {
   X,
   FolderMinus,
@@ -173,66 +172,66 @@ import {
   PanelBottom,
   PanelTop,
   History,
-  UserPen
-} from 'lucide-vue-next'
-import { within } from '@apackdev/state'
-import { useState } from '#generated/state-fe.ts'
-import type { OpenFile, TerminalTab, TabGroup as TabGroupType } from '#features/code/fe/state.ts'
-import type { ActionTab } from '#features/code/fe/features/actions/state.ts'
-import type { PromptTab } from '#features/code/fe/features/prompts/state.ts'
+  UserPen,
+} from 'lucide-vue-next';
+import { within } from '@apackdev/state';
+import { useState } from '#generated/state-fe.ts';
+import type { OpenFile, TerminalTab, TabGroup as TabGroupType } from '#features/code/fe/state.ts';
+import type { ActionTab } from '#features/code/fe/features/actions/state.ts';
+import type { PromptTab } from '#features/code/fe/features/prompts/state.ts';
 
-type TabType = OpenFile | TerminalTab | ActionTab | PromptTab
+type TabType = OpenFile | TerminalTab | ActionTab | PromptTab;
 
-const { state: code, send: sendCode, child } = useState('code')
-const { state: git, send, child: commitChild } = useState(() => child('commit'))
-const { send: sendHistory } = useState(() => commitChild('history'))
+const { state: code, send: sendCode, child } = useState('code');
+const { state: git, send, child: commitChild } = useState(() => child('commit'));
+const { send: sendHistory } = useState(() => commitChild('history'));
 
 /** The tab's path from the top of the folder, as git names it */
 const relativePath = () => {
-  const base = code.value.data.baseDirectory
-  return base && props.tab.path.startsWith(`${base}/`) ? props.tab.path.slice(base.length + 1) : props.tab.path
-}
+  const base = code.value.data.baseDirectory;
+  return base && props.tab.path.startsWith(`${base}/`) ? props.tab.path.slice(base.length + 1) : props.tab.path;
+};
 
 /** The file's history in the Source Control panel's log, from the top of the folder, and the panel shown */
 function showFileHistory() {
-  sendHistory({ type: 'SHOW_FILE_HISTORY', path: relativePath() })
-  sendCode({ type: 'SELECT_PANEL', panel: 'commit' })
+  sendHistory({ type: 'SHOW_FILE_HISTORY', path: relativePath() });
+  sendCode({ type: 'SELECT_PANEL', panel: 'commit' });
 }
 
-const blamed = computed(() => Boolean(git.value && within(git.value, 'open') && git.value.data.blame?.path === relativePath()))
+const blamed = computed(() => Boolean(git.value && within(git.value, 'open') && git.value.data.blame?.path === relativePath()));
 
 /** Shows who last changed each line of the file in the editor, or stops showing it */
 function toggleBlame() {
-  send(blamed.value ? { type: 'commit.CLEAR_BLAME' } : { type: 'commit.SHOW_BLAME', path: relativePath() })
+  send(blamed.value ? { type: 'commit.CLEAR_BLAME' } : { type: 'commit.SHOW_BLAME', path: relativePath() });
 }
 
 const props = defineProps<{
-  tab: TabType
-  tabGroups: readonly TabGroupType[]
-  groupId?: string
-}>()
+  tab: TabType;
+  tabGroups: readonly TabGroupType[];
+  groupId?: string;
+}>();
 
 defineEmits<{
-  'keep-open': [path: string]
-  'rename': [path: string]
-  'pin-tab': [path: string]
-  'unpin-tab': [path: string]
-  'remove-tab-from-group': [path: string]
-  'add-tab-to-group': [path: string, groupId: string]
-  'create-group': [tabPath: string]
-  'copy-path': [path: string]
-  'reveal-in-explorer': [path: string]
-  'kill-terminal': [path: string]
-  'move-to-panel': [path: string]
-}>()
+  'keep-open': [path: string];
+  'rename': [path: string];
+  'pin-tab': [path: string];
+  'unpin-tab': [path: string];
+  'remove-tab-from-group': [path: string];
+  'add-tab-to-group': [path: string, groupId: string];
+  'create-group': [tabPath: string];
+  'copy-path': [path: string];
+  'reveal-in-explorer': [path: string];
+  'kill-terminal': [path: string];
+  'move-to-panel': [path: string];
+}>();
 
-const isTerminalTab = computed(() => 'isTerminal' in props.tab && props.tab.isTerminal === true)
+const isTerminalTab = computed(() => 'isTerminal' in props.tab && props.tab.isTerminal === true);
 
 const showFileOperations = computed(() => {
-  if (isTerminalTab.value) return false
-  if ('isDiff' in props.tab && props.tab.isDiff) return false
-  if ('isAction' in props.tab && props.tab.isAction) return false
-  if ('isPrompt' in props.tab && props.tab.isPrompt) return false
-  return true
-})
+  if (isTerminalTab.value) return false;
+  if ('isDiff' in props.tab && props.tab.isDiff) return false;
+  if ('isAction' in props.tab && props.tab.isAction) return false;
+  if ('isPrompt' in props.tab && props.tab.isPrompt) return false;
+  return true;
+});
 </script>

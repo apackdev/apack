@@ -29,8 +29,10 @@ export function createTurnMessage(services: Services, threadId: EntityId, first:
   const update = (state: Partial<Pick<MessageEntity, 'text' | 'context' | 'forkable' | 'responseTimestamp'>>) =>
     services.chat.updateMessageState(current.messageId, state);
 
-  const finaliseThinking = () => { if (current.thinking.isStreaming) current.thinking.finalise(); };
-  const hasToolErrors = () => current.toolActivity.entries.some(e => e.status === 'error');
+  const finaliseThinking = () => {
+    if (current.thinking.isStreaming) current.thinking.finalise();
+  };
+  const hasToolErrors = () => current.toolActivity.entries.some((e) => e.status === 'error');
   const finaliseTools = () => current.toolActivity.finalise(hasToolErrors() ? 'error' : 'done');
 
   /** Finalises the current message, and goes on in a new "Thinking…" placeholder */
@@ -52,9 +54,15 @@ export function createTurnMessage(services: Services, threadId: EntityId, first:
   }
 
   return {
-    get writer() { return current.writer; },
-    get toolActivity() { return current.toolActivity; },
-    get thinking() { return current.thinking; },
+    get writer() {
+      return current.writer;
+    },
+    get toolActivity() {
+      return current.toolActivity;
+    },
+    get thinking() {
+      return current.thinking;
+    },
     finaliseThinking,
     finaliseTools,
     hasToolErrors,
@@ -83,7 +91,9 @@ export function createTurnMessage(services: Services, threadId: EntityId, first:
       finaliseThinking();
       current.toolActivity.finalise('done');
     },
-    goOnAfterUser(phase?: string) { next = { phase }; },
+    goOnAfterUser(phase?: string) {
+      next = { phase };
+    },
 
     /**
      * Starts the message after the user's answer, once the CLI starts one of its own: the tool results and text deltas
@@ -97,9 +107,13 @@ export function createTurnMessage(services: Services, threadId: EntityId, first:
       goOnInNewMessage(phase);
     },
 
-    markForkable() { update({ forkable: hasCliUuid }); },
+    markForkable() {
+      update({ forkable: hasCliUuid });
+    },
     /** Completes the message with the text it has */
-    complete() { update({ responseTimestamp: Date.now(), forkable: hasCliUuid }); },
+    complete() {
+      update({ responseTimestamp: Date.now(), forkable: hasCliUuid });
+    },
 
     /** Finalises whatever the turn is still holding, once */
     release() {
@@ -108,8 +122,12 @@ export function createTurnMessage(services: Services, threadId: EntityId, first:
       // One `try` each, because they are three independent releases: a throw in one must neither skip the others nor
       // replace whatever ended the turn
       for (const finalise of [finaliseThinking, finaliseTools, () => current.writer.finalize()]) {
-        try { finalise(); } catch (error) {
-          services.logger.warn('releasing one of the turn\'s writers failed', { error: error instanceof Error ? error.message : String(error) });
+        try {
+          finalise();
+        } catch (error) {
+          services.logger.warn("releasing one of the turn's writers failed", {
+            error: error instanceof Error ? error.message : String(error),
+          });
         }
       }
     },

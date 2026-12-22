@@ -5,8 +5,6 @@ import { validateName, toPascalCase, toCamelCase, toLabel, writeIfNotExists, log
 import { readManifest, addStep as addStepToManifest } from './manifest';
 import { renderTemplate } from '../../templates.ts';
 
-
-
 const HELP = `
 Usage: apack pack add step <type> [options]
 
@@ -17,10 +15,6 @@ Example:
   apack pack add step my-step
   apack pack add step my-trigger --trigger
 `.trim();
-
-
-
-
 
 // The flows editor renders a step's form with `node` and `resources` ({ actions, flows, models, prompts })
 // and listens for `update-node` (the changed fields) and `close`
@@ -45,15 +39,21 @@ export async function addStep(args: string[], root: string) {
   // what they take, too: `renderTemplate` refuses a variable the template has no placeholder for.
   const files: [string, string][] = isTrigger
     ? [
-      [path.join(stepDir, 'trigger.ts'), renderTemplate('pack/src/extensions/steps/step/trigger.ts', { TYPE: type, CAMEL: camel, LABEL: toLabel(type) })],
-      [path.join(stepDir, 'types.ts'), renderTemplate('pack/src/extensions/steps/step/types.ts', { PASCAL: pascal, TYPE: type })],
-      [path.join(stepDir, 'form.vue'), renderTemplate('pack/src/extensions/steps/step/form.vue', { PASCAL: pascal })],
-    ]
+        [
+          path.join(stepDir, 'trigger.ts'),
+          renderTemplate('pack/src/extensions/steps/step/trigger.ts', { TYPE: type, CAMEL: camel, LABEL: toLabel(type) }),
+        ],
+        [path.join(stepDir, 'types.ts'), renderTemplate('pack/src/extensions/steps/step/types.ts', { PASCAL: pascal, TYPE: type })],
+        [path.join(stepDir, 'form.vue'), renderTemplate('pack/src/extensions/steps/step/form.vue', { PASCAL: pascal })],
+      ]
     : [
-      [path.join(stepDir, 'build.ts'), renderTemplate('pack/src/extensions/steps/step/build.ts', { TYPE: type, PASCAL: pascal, LABEL: toLabel(type) })],
-      [path.join(stepDir, 'types.ts'), renderTemplate('pack/src/extensions/steps/step/types.ts', { PASCAL: pascal, TYPE: type })],
-      [path.join(stepDir, 'form.vue'), renderTemplate('pack/src/extensions/steps/step/form.vue', { PASCAL: pascal })],
-    ];
+        [
+          path.join(stepDir, 'build.ts'),
+          renderTemplate('pack/src/extensions/steps/step/build.ts', { TYPE: type, PASCAL: pascal, LABEL: toLabel(type) }),
+        ],
+        [path.join(stepDir, 'types.ts'), renderTemplate('pack/src/extensions/steps/step/types.ts', { PASCAL: pascal, TYPE: type })],
+        [path.join(stepDir, 'form.vue'), renderTemplate('pack/src/extensions/steps/step/form.vue', { PASCAL: pascal })],
+      ];
 
   const dir = `src/extensions/steps/${type}`;
   const manifest = readManifest(root);
@@ -65,10 +65,16 @@ export async function addStep(args: string[], root: string) {
       ...(isTrigger && { defaults: { source: 'change me' } }),
     },
     ...(isTrigger
-      ? { trigger: { trackField: camel, persistent: false, compile: `${dir}/trigger.ts#compile`,
-        decompile: `${dir}/trigger.ts#decompile`, validate: `${dir}/trigger.ts#validate` } }
-      : { build: { compile: `${dir}/build.ts#compile`, validate: `${dir}/build.ts#validate`,
-        getLabel: `${dir}/build.ts#getLabel` } }),
+      ? {
+          trigger: {
+            trackField: camel,
+            persistent: false,
+            compile: `${dir}/trigger.ts#compile`,
+            decompile: `${dir}/trigger.ts#decompile`,
+            validate: `${dir}/trigger.ts#validate`,
+          },
+        }
+      : { build: { compile: `${dir}/build.ts#compile`, validate: `${dir}/build.ts#validate`, getLabel: `${dir}/build.ts#getLabel` } }),
     types: `${dir}/types.ts`,
     fe: {
       colorKey: isTrigger ? 'blue' : 'indigo',

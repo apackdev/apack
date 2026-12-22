@@ -51,30 +51,33 @@ export type FlowsSettings = import('#generated/settings.ts').SettingsOf<'flows'>
  */
 export type FlowsAsks = {
   /** The models the editor offers */
-  GET_MODEL_CATALOG: { answer: ModelCatalog }
+  GET_MODEL_CATALOG: { answer: ModelCatalog };
   /** Answered with the flow made, which only the window that asked opens; its id is minted by the create */
-  CREATE_FLOW: { answer: { flowId: EARS.EntityId } }
-  DELETE_FLOW: { args: { flowId: string } }
-  UPDATE_FLOW_LABEL: { args: { flowId: string; label: string } }
+  CREATE_FLOW: { answer: { flowId: EARS.EntityId } };
+  DELETE_FLOW: { args: { flowId: string } };
+  UPDATE_FLOW_LABEL: { args: { flowId: string; label: string } };
   /** Answered with the node made, for the editor to put in place of the one it added under `tempId` */
-  CREATE_NODE: { args: { flowId: string; tempId: string; nodeData: FlowNodeInput }; answer: { tempId: string; nodeId: EARS.EntityId; node: NodeEntity } }
-  UPDATE_NODE: { args: { flowId: string; nodeId: string; nodeData: FlowNodeInput } }
-  DELETE_NODE: { args: { flowId: string; nodeId: string } }
+  CREATE_NODE: {
+    args: { flowId: string; tempId: string; nodeData: FlowNodeInput };
+    answer: { tempId: string; nodeId: EARS.EntityId; node: NodeEntity };
+  };
+  UPDATE_NODE: { args: { flowId: string; nodeId: string; nodeData: FlowNodeInput } };
+  DELETE_NODE: { args: { flowId: string; nodeId: string } };
   /** Answered with the relation made, for the editor to give the edge it drew */
   CREATE_EDGE: {
-    args: { flowId: string; sourceId: string; targetId: string; sourceHandle?: string; targetHandle?: string }
-    answer: { sourceId: EARS.EntityId; targetId: EARS.EntityId; relId: EARS.RelationId; sourceHandle?: string; targetHandle?: string }
-  }
-  DELETE_EDGE: { args: { flowId: string; edgeId: string } }
-  UPDATE_EDGE: { args: { flowId: string; edgeId: string; source: string; target: string; sourceHandle?: string; targetHandle?: string } }
-  REINDEX_HANDLES: { args: { flowId: string; nodeId: string; prefix: string; index: number; direction: 1 | -1 } }
+    args: { flowId: string; sourceId: string; targetId: string; sourceHandle?: string; targetHandle?: string };
+    answer: { sourceId: EARS.EntityId; targetId: EARS.EntityId; relId: EARS.RelationId; sourceHandle?: string; targetHandle?: string };
+  };
+  DELETE_EDGE: { args: { flowId: string; edgeId: string } };
+  UPDATE_EDGE: { args: { flowId: string; edgeId: string; source: string; target: string; sourceHandle?: string; targetHandle?: string } };
+  REINDEX_HANDLES: { args: { flowId: string; nodeId: string; prefix: string; index: number; direction: 1 | -1 } };
   /** Makes a flow the root flow the brain runs (its root role), or, with null, leaves no flow the root */
-  SET_ROOT_FLOW: { args: { flowId: string | null } }
+  SET_ROOT_FLOW: { args: { flowId: string | null } };
   /** Answered with the flows it made; refused, with every reference it could not resolve, when one does not */
-  IMPORT_DSL: { args: { dsl: unknown }; answer: { flowIds: EARS.EntityId[] }; refuses: { invalid: {} } }
+  IMPORT_DSL: { args: { dsl: unknown }; answer: { flowIds: EARS.EntityId[] }; refuses: { invalid: {} } };
   /** Every flow, or the one named, written to a file in `directory` */
-  EXPORT_DSL: { args: { directory: string; flowId?: string }; answer: { filePath: string; flowCount: number; skipped: string[] } }
-}
+  EXPORT_DSL: { args: { directory: string; flowId?: string }; answer: { filePath: string; flowCount: number; skipped: string[] } };
+};
 
 /** The flows system sends no window anything of its own: the flows are its views, and each ask is answered */
-export type OutgoingFlowsEvents = never
+export type OutgoingFlowsEvents = never;

@@ -32,13 +32,18 @@ describe('dependencyClosure', () => {
     });
     const closure = dependencyClosure('a', root);
     expect(closure.map((p) => [p.name, path.relative(root, p.directory)])).toEqual([
-      ['a', 'node_modules/a'], ['b', 'node_modules/a/node_modules/b'], ['c', 'node_modules/c'],
+      ['a', 'node_modules/a'],
+      ['b', 'node_modules/a/node_modules/b'],
+      ['c', 'node_modules/c'],
     ]);
     expect(closure[1]!.manifest.version).toBe('2.0.0');
   });
 
   it('finds a package named like a built-in module, which a lookup for the bare name would take for the built-in', () => {
-    const root = tmp({ 'node_modules/a/package.json': pkg('a', { dependencies: { punycode: '*' } }), 'node_modules/punycode/package.json': pkg('punycode') });
+    const root = tmp({
+      'node_modules/a/package.json': pkg('a', { dependencies: { punycode: '*' } }),
+      'node_modules/punycode/package.json': pkg('punycode'),
+    });
     expect(dependencyClosure('a', root).map((p) => p.name)).toEqual(['a', 'punycode']);
   });
 
@@ -61,7 +66,11 @@ describe('dependencyClosure', () => {
       'node_modules/peer/package.json': pkg('peer'),
       'node_modules/optional-peer-present/package.json': pkg('optional-peer-present'),
     });
-    expect(dependencyClosure('a', root).map((p) => p.name).sort()).toEqual(['a', 'native-present', 'optional-peer-present', 'peer']);
+    expect(
+      dependencyClosure('a', root)
+        .map((p) => p.name)
+        .sort(),
+    ).toEqual(['a', 'native-present', 'optional-peer-present', 'peer']);
   });
 
   it('refuses a dependency that does not resolve, naming who declared it', () => {
@@ -84,7 +93,10 @@ describe('dependencyClosure', () => {
       dependencyClosure('a', root);
       expect.unreachable();
     } catch (err) {
-      expect((err as UnresolvedDependencyError).unresolved).toEqual([expect.stringMatching(/^b, declared by a/), expect.stringMatching(/^c, declared by a/)]);
+      expect((err as UnresolvedDependencyError).unresolved).toEqual([
+        expect.stringMatching(/^b, declared by a/),
+        expect.stringMatching(/^c, declared by a/),
+      ]);
     }
     expect(() => dependencyClosure('nothing', root)).toThrow(`nothing, declared by ${root}`);
   });
@@ -136,7 +148,7 @@ describe('packageIdentity', () => {
     expect(packageIdentity(dir).hash).toBe('sha512-locked');
   });
 
-  it('keys a nested install and a workspace\'s install by their path from the governing lockfile', () => {
+  it("keys a nested install and a workspace's install by their path from the governing lockfile", () => {
     expect(packageIdentity(installed('node_modules/a/node_modules/lib', registry).dir).hash).toBe('sha512-locked');
     expect(packageIdentity(installed('packages/x/node_modules/lib', registry).dir).hash).toBe('sha512-locked');
   });
@@ -149,7 +161,8 @@ describe('packageIdentity', () => {
       { resolved: '../lib', link: true },
       { ...registry, version: '0.9.0' },
       { ...registry, integrity: undefined },
-    ]) expect(packageIdentity(installed('node_modules/lib', entry).dir).hash, JSON.stringify(entry)).toBe(files);
+    ])
+      expect(packageIdentity(installed('node_modules/lib', entry).dir).hash, JSON.stringify(entry)).toBe(files);
   });
 
   it('reads a linked package by its files, as the checkout it points at', () => {
@@ -162,7 +175,10 @@ describe('packageIdentity', () => {
   it('reads the lockfile again when it changes', () => {
     const { root, dir } = installed('node_modules/lib', registry);
     expect(packageIdentity(dir).hash).toBe('sha512-locked');
-    fs.writeFileSync(path.join(root, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/lib': { ...registry, integrity: 'sha512-relocked-and-longer' } } }));
+    fs.writeFileSync(
+      path.join(root, 'package-lock.json'),
+      JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/lib': { ...registry, integrity: 'sha512-relocked-and-longer' } } }),
+    );
     expect(packageIdentity(dir).hash).toBe('sha512-relocked-and-longer');
   });
 
@@ -185,19 +201,42 @@ describe('packageIdentity', () => {
   });
 
   it('ships everything npm does not ignore when there is no `files`, reading .npmignore over .gitignore', () => {
-    const dir = tmp({ 'package.json': pkg('plain'), 'index.js': '', 'lib/a.js': '', 'test/a.js': '', '.npmignore': 'test\n', '.gitignore': 'lib\n', 'x.orig': '' });
+    const dir = tmp({
+      'package.json': pkg('plain'),
+      'index.js': '',
+      'lib/a.js': '',
+      'test/a.js': '',
+      '.npmignore': 'test\n',
+      '.gitignore': 'lib\n',
+      'x.orig': '',
+    });
     expect(packedFiles(dir)).toEqual(['index.js', 'lib/a.js', 'package.json']);
   });
 
   it('lists what `npm pack` lists', async () => {
     const dir = tmp({
       ...checkout,
-      'package.json': pkg('lib', { files: ['dist', 'types/*.d.ts', '!dist/**/*.test.js', 'docs/'], main: './main.js', bin: './bin/cli.js' }),
-      'docs/guide.md': 'guide', 'docs/.npmignore': 'draft.md\n', 'docs/draft.md': 'draft', 'CHANGELOG.md': 'changes', 'licence.txt': 'licence',
+      'package.json': pkg('lib', {
+        files: ['dist', 'types/*.d.ts', '!dist/**/*.test.js', 'docs/'],
+        main: './main.js',
+        bin: './bin/cli.js',
+      }),
+      'docs/guide.md': 'guide',
+      'docs/.npmignore': 'draft.md\n',
+      'docs/draft.md': 'draft',
+      'CHANGELOG.md': 'changes',
+      'licence.txt': 'licence',
     });
     // npm is a `.cmd` on Windows, which only a shell runs
     const windows = process.platform === 'win32';
-    const npm = JSON.parse((await execFileWhileWorking(windows ? 'npm.cmd' : 'npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], { cwd: dir, shell: windows })).stdout);
+    const npm = JSON.parse(
+      (
+        await execFileWhileWorking(windows ? 'npm.cmd' : 'npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
+          cwd: dir,
+          shell: windows,
+        })
+      ).stdout,
+    );
     expect(packedFiles(dir)).toEqual(npm[0].files.map((file: { path: string }) => file.path).sort());
   });
 });

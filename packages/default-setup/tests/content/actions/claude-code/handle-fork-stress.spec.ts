@@ -51,7 +51,10 @@ function createServices(opts: {
   for (const [threadKey, list] of opts.messages) {
     for (const message of list) {
       const added = repository.chatCommands.addMessage({
-        threadId: threadIds.get(threadKey)!, sender: message.sender, text: message.text ?? '', ...(message.context && { context: message.context }),
+        threadId: threadIds.get(threadKey)!,
+        sender: message.sender,
+        text: message.text ?? '',
+        ...(message.context && { context: message.context }),
       });
       messageIds.set(message.id, added.id);
     }
@@ -81,7 +84,7 @@ function getState(threadId: EntityId) {
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
 function makeMessages(...specs: Array<{ id: string; sender: 'user' | 'assistant'; cliUuid?: string }>): MockMessage[] {
-  return specs.map(s => ({
+  return specs.map((s) => ({
     id: s.id,
     sender: s.sender,
     text: `msg ${s.id}`,
@@ -100,28 +103,29 @@ describe('CC: Handle Fork — stress tests', () => {
       ['new', { id: 'new', context: {}, tags: [] }],
     ]);
     const messages = new Map([
-      ['source', makeMessages(
-        { id: 'M1', sender: 'user' },
-        { id: 'M2', sender: 'assistant', cliUuid: 'U1' },
-        { id: 'M3', sender: 'user' },
-        { id: 'M4', sender: 'assistant', cliUuid: 'U2' },
-        { id: 'M5', sender: 'user' },
-      )],
+      [
+        'source',
+        makeMessages(
+          { id: 'M1', sender: 'user' },
+          { id: 'M2', sender: 'assistant', cliUuid: 'U1' },
+          { id: 'M3', sender: 'user' },
+          { id: 'M4', sender: 'assistant', cliUuid: 'U2' },
+          { id: 'M5', sender: 'user' },
+        ),
+      ],
     ]);
 
     // viewSession confirms U2 exists in session S1
     const { t, m } = createServices({
-      threads, messages,
+      threads,
+      messages,
       viewSessionResult: [
         { type: 'assistant', uuid: 'U1' },
         { type: 'assistant', uuid: 'U2' },
       ],
     });
 
-    const result = await handleFork(
-      { sourceThreadId: t('source'), newThreadId: t('new'), sourceMessageId: m('M5') },
-      services,
-    );
+    const result = await handleFork({ sourceThreadId: t('source'), newThreadId: t('new'), sourceMessageId: m('M5') }, services);
 
     expect(result).toMatchObject({ success: true, copied: true, sessionId: 'S1', cliUuid: 'U2' });
 
@@ -141,22 +145,26 @@ describe('CC: Handle Fork — stress tests', () => {
       ['new', { id: 'new', context: {}, tags: [] }],
     ]);
     const messages = new Map([
-      ['source', makeMessages(
-        { id: 'M1', sender: 'user' },
-        { id: 'M2', sender: 'assistant', cliUuid: 'U1' },
-        { id: 'M3', sender: 'assistant', cliUuid: 'U2' },
-      )],
+      [
+        'source',
+        makeMessages(
+          { id: 'M1', sender: 'user' },
+          { id: 'M2', sender: 'assistant', cliUuid: 'U1' },
+          { id: 'M3', sender: 'assistant', cliUuid: 'U2' },
+        ),
+      ],
     ]);
 
     const { t, m } = createServices({
-      threads, messages,
-      viewSessionResult: [{ type: 'assistant', uuid: 'U1' }, { type: 'assistant', uuid: 'U2' }],
+      threads,
+      messages,
+      viewSessionResult: [
+        { type: 'assistant', uuid: 'U1' },
+        { type: 'assistant', uuid: 'U2' },
+      ],
     });
 
-    const result = await handleFork(
-      { sourceThreadId: t('source'), newThreadId: t('new'), sourceMessageId: m('M2') },
-      services,
-    );
+    const result = await handleFork({ sourceThreadId: t('source'), newThreadId: t('new'), sourceMessageId: m('M2') }, services);
 
     expect(result).toMatchObject({ cliUuid: 'U1' });
   });
@@ -168,19 +176,11 @@ describe('CC: Handle Fork — stress tests', () => {
       ['source', { id: 'source', context: { claudeCode: { sessionId: 'S1' } }, tags: [] }],
       ['new', { id: 'new', context: {}, tags: [] }],
     ]);
-    const messages = new Map([
-      ['source', makeMessages(
-        { id: 'M1', sender: 'user' },
-        { id: 'M2', sender: 'user' },
-      )],
-    ]);
+    const messages = new Map([['source', makeMessages({ id: 'M1', sender: 'user' }, { id: 'M2', sender: 'user' })]]);
 
     const { t, m } = createServices({ threads, messages });
 
-    const result = await handleFork(
-      { sourceThreadId: t('source'), newThreadId: t('new'), sourceMessageId: m('M1') },
-      services,
-    );
+    const result = await handleFork({ sourceThreadId: t('source'), newThreadId: t('new'), sourceMessageId: m('M1') }, services);
 
     expect(result).toMatchObject({ success: true, copied: true, cliUuid: undefined });
 
@@ -197,23 +197,30 @@ describe('CC: Handle Fork — stress tests', () => {
     // Forking B at a pre-fork message (M2') should use the cliUuid from M2'.
     // viewSession(S2) should confirm the UUID exists (S2 inherits S1 history).
     const threads = new Map<string, MockThread>([
-      ['threadB', { id: 'threadB', context: { claudeCode: { sessionId: 'S2', cwd: '/p', previousSessionIds: ['S1'] } }, tags: ['claude-code'] }],
+      [
+        'threadB',
+        { id: 'threadB', context: { claudeCode: { sessionId: 'S2', cwd: '/p', previousSessionIds: ['S1'] } }, tags: ['claude-code'] },
+      ],
       ['threadC', { id: 'threadC', context: {}, tags: [] }],
     ]);
     const messages = new Map([
-      ['threadB', makeMessages(
-        { id: 'M1p', sender: 'user' },                         // copied from A
-        { id: 'M2p', sender: 'assistant', cliUuid: 'U1' },     // copied from A, cliUuid from session S1
-        { id: 'M3p', sender: 'user' },                         // copied from A
-        { id: 'M4p', sender: 'assistant', cliUuid: 'U2' },     // copied from A (fork point of A→B)
-        { id: 'M5', sender: 'user' },                           // new in B
-        { id: 'M6', sender: 'assistant', cliUuid: 'U4' },       // new in B, cliUuid from S2
-      )],
+      [
+        'threadB',
+        makeMessages(
+          { id: 'M1p', sender: 'user' }, // copied from A
+          { id: 'M2p', sender: 'assistant', cliUuid: 'U1' }, // copied from A, cliUuid from session S1
+          { id: 'M3p', sender: 'user' }, // copied from A
+          { id: 'M4p', sender: 'assistant', cliUuid: 'U2' }, // copied from A (fork point of A→B)
+          { id: 'M5', sender: 'user' }, // new in B
+          { id: 'M6', sender: 'assistant', cliUuid: 'U4' }, // new in B, cliUuid from S2
+        ),
+      ],
     ]);
 
     // S2 was forked from S1 at U2, so S2 contains U1 and U2
     const { t, m } = createServices({
-      threads, messages,
+      threads,
+      messages,
       viewSessionResult: [
         { type: 'assistant', uuid: 'U1' },
         { type: 'assistant', uuid: 'U2' },
@@ -221,10 +228,7 @@ describe('CC: Handle Fork — stress tests', () => {
       ],
     });
 
-    const result = await handleFork(
-      { sourceThreadId: t('threadB'), newThreadId: t('threadC'), sourceMessageId: m('M2p') },
-      services,
-    );
+    const result = await handleFork({ sourceThreadId: t('threadB'), newThreadId: t('threadC'), sourceMessageId: m('M2p') }, services);
 
     expect(result).toMatchObject({ success: true, copied: true, sessionId: 'S2', cliUuid: 'U1' });
 
@@ -242,29 +246,33 @@ describe('CC: Handle Fork — stress tests', () => {
     // Pre-fork messages still carry cliUuids from S1/S2 era.
     // viewSession(S3) does NOT contain those old UUIDs.
     const threads = new Map<string, MockThread>([
-      ['threadB', { id: 'threadB', context: { claudeCode: { sessionId: 'S3', cwd: '/p', previousSessionIds: ['S1', 'S2'] } }, tags: ['claude-code'] }],
+      [
+        'threadB',
+        { id: 'threadB', context: { claudeCode: { sessionId: 'S3', cwd: '/p', previousSessionIds: ['S1', 'S2'] } }, tags: ['claude-code'] },
+      ],
       ['threadC', { id: 'threadC', context: {}, tags: [] }],
     ]);
     const messages = new Map([
-      ['threadB', makeMessages(
-        { id: 'M1p', sender: 'user' },
-        { id: 'M2p', sender: 'assistant', cliUuid: 'U1' },     // stale UUID from S1
-        { id: 'M3p', sender: 'user' },
-        { id: 'M4p', sender: 'assistant', cliUuid: 'U2' },     // stale UUID from S1
-        { id: 'M5', sender: 'assistant', cliUuid: 'U5' },       // from S3
-      )],
+      [
+        'threadB',
+        makeMessages(
+          { id: 'M1p', sender: 'user' },
+          { id: 'M2p', sender: 'assistant', cliUuid: 'U1' }, // stale UUID from S1
+          { id: 'M3p', sender: 'user' },
+          { id: 'M4p', sender: 'assistant', cliUuid: 'U2' }, // stale UUID from S1
+          { id: 'M5', sender: 'assistant', cliUuid: 'U5' }, // from S3
+        ),
+      ],
     ]);
 
     // S3 (compacted) only contains U5, not U1 or U2
     const { t, m } = createServices({
-      threads, messages,
+      threads,
+      messages,
       viewSessionResult: [{ type: 'assistant', uuid: 'U5' }],
     });
 
-    const result = await handleFork(
-      { sourceThreadId: t('threadB'), newThreadId: t('threadC'), sourceMessageId: m('M2p') },
-      services,
-    );
+    const result = await handleFork({ sourceThreadId: t('threadB'), newThreadId: t('threadC'), sourceMessageId: m('M2p') }, services);
 
     // cliUuid should be cleared — fork from session end
     expect(result).toMatchObject({ success: true, copied: true, cliUuid: undefined });
@@ -282,22 +290,15 @@ describe('CC: Handle Fork — stress tests', () => {
       ['source', { id: 'source', context: { claudeCode: { sessionId: 'S1', cwd: '/p' } }, tags: [] }],
       ['new', { id: 'new', context: {}, tags: [] }],
     ]);
-    const messages = new Map([
-      ['source', makeMessages(
-        { id: 'M1', sender: 'user' },
-        { id: 'M2', sender: 'assistant', cliUuid: 'U1' },
-      )],
-    ]);
+    const messages = new Map([['source', makeMessages({ id: 'M1', sender: 'user' }, { id: 'M2', sender: 'assistant', cliUuid: 'U1' })]]);
 
     const { t, m, warn } = createServices({
-      threads, messages,
+      threads,
+      messages,
       viewSessionResult: new Error('JSONL not found'),
     });
 
-    const result = await handleFork(
-      { sourceThreadId: t('source'), newThreadId: t('new'), sourceMessageId: m('M2') },
-      services,
-    );
+    const result = await handleFork({ sourceThreadId: t('source'), newThreadId: t('new'), sourceMessageId: m('M2') }, services);
 
     expect(result).toMatchObject({ success: true, copied: true, cliUuid: undefined });
     expect(warn).toHaveBeenCalledWith(
@@ -312,31 +313,39 @@ describe('CC: Handle Fork — stress tests', () => {
     // Thread D was forked from C, which was forked from B, which was forked from A.
     // D has sessionId S4. Messages include copies from the A era with cliUuid U1.
     const threads = new Map<string, MockThread>([
-      ['threadD', { id: 'threadD', context: { claudeCode: { sessionId: 'S4', cwd: '/deep', previousSessionIds: ['S1', 'S2', 'S3'] } }, tags: ['claude-code'] }],
+      [
+        'threadD',
+        {
+          id: 'threadD',
+          context: { claudeCode: { sessionId: 'S4', cwd: '/deep', previousSessionIds: ['S1', 'S2', 'S3'] } },
+          tags: ['claude-code'],
+        },
+      ],
       ['threadE', { id: 'threadE', context: {}, tags: [] }],
     ]);
     const messages = new Map([
-      ['threadD', makeMessages(
-        { id: 'M1ppp', sender: 'user' },
-        { id: 'M2ppp', sender: 'assistant', cliUuid: 'U1' },   // from A's session S1
-        { id: 'M3', sender: 'user' },
-        { id: 'M4', sender: 'assistant', cliUuid: 'U8' },       // from D's session S4
-      )],
+      [
+        'threadD',
+        makeMessages(
+          { id: 'M1ppp', sender: 'user' },
+          { id: 'M2ppp', sender: 'assistant', cliUuid: 'U1' }, // from A's session S1
+          { id: 'M3', sender: 'user' },
+          { id: 'M4', sender: 'assistant', cliUuid: 'U8' }, // from D's session S4
+        ),
+      ],
     ]);
 
     // S4 (fork chain) still contains U1 from the original session
     const { t, m } = createServices({
-      threads, messages,
+      threads,
+      messages,
       viewSessionResult: [
         { type: 'assistant', uuid: 'U1' },
         { type: 'assistant', uuid: 'U8' },
       ],
     });
 
-    const result = await handleFork(
-      { sourceThreadId: t('threadD'), newThreadId: t('threadE'), sourceMessageId: m('M2ppp') },
-      services,
-    );
+    const result = await handleFork({ sourceThreadId: t('threadD'), newThreadId: t('threadE'), sourceMessageId: m('M2ppp') }, services);
 
     expect(result).toMatchObject({ success: true, copied: true, sessionId: 'S4', cliUuid: 'U1' });
 
@@ -360,10 +369,7 @@ describe('CC: Handle Fork — stress tests', () => {
       messages: new Map(),
     });
 
-    const result = await handleFork(
-      { sourceThreadId: t('source'), newThreadId: t('new'), sourceMessageId: m('M1') },
-      services,
-    );
+    const result = await handleFork({ sourceThreadId: t('source'), newThreadId: t('new'), sourceMessageId: m('M1') }, services);
 
     expect(result).toMatchObject({ success: true, copied: false });
   });
@@ -381,10 +387,7 @@ describe('CC: Handle Fork — stress tests', () => {
       messages: new Map(),
     });
 
-    const result = await handleFork(
-      { sourceThreadId: t('source'), newThreadId: t('new') },
-      services,
-    );
+    const result = await handleFork({ sourceThreadId: t('source'), newThreadId: t('new') }, services);
 
     expect(result).toMatchObject({ success: true, copied: true, cliUuid: undefined });
 
@@ -392,5 +395,4 @@ describe('CC: Handle Fork — stress tests', () => {
     // A field holding undefined is absent once stored
     expect(state?.forkFrom).toEqual({ sessionId: 'S1' });
   });
-
 });

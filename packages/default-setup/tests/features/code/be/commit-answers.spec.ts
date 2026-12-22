@@ -111,7 +111,8 @@ it('answers a commit refused in an untrusted repository with what it would run, 
   const committed = app.ask('code', { type: 'commit.COMMIT', message: 'second' }, asWindow);
 
   expect(await refused(committed)).toMatchObject({
-    code: 'untrusted', trust: { repository: path.join(directory, '.git') },
+    code: 'untrusted',
+    trust: { repository: path.join(directory, '.git') },
   });
 });
 
@@ -163,5 +164,5 @@ it('closes the repository a new folder replaces', async () => {
   await app.send('code', { type: 'SET_BASE_DIRECTORY', path: second });
   await app.settle();
 
-  expect(closed.mock.contexts.map(repository => (repository as AppGitRepository).getWorkingDir())).toEqual([first]);
+  expect(closed.mock.contexts.map((repository) => (repository as AppGitRepository).getWorkingDir())).toEqual([first]);
 });

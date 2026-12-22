@@ -47,11 +47,25 @@ describe('the bound app', () => {
   });
 
   it("reads the registered packs' services and systems", () => {
-    packs.catalog.setNative([...packs.catalog.getSnapshot().native, { id: 'bound-pack', eventContracts: { memos: { system: { incoming: ['PING'], outgoing: [] } } }, services: { memoService: 'fixtures/services.ts#memoService' }, features: { memos: { description: 'Feature declaration fixture.',} } }]);
+    packs.catalog.setNative([
+      ...packs.catalog.getSnapshot().native,
+      {
+        id: 'bound-pack',
+        eventContracts: { memos: { system: { incoming: ['PING'], outgoing: [] } } },
+        services: { memoService: 'fixtures/services.ts#memoService' },
+        features: { memos: { description: 'Feature declaration fixture.' } },
+      },
+    ]);
     const memoService = { ping: () => 'pong' };
-    registerPack({ id: 'bound-pack', features: { memos: { system: { machine: {} as never, receives: ['PING'] } } }, services: { memoService } });
+    registerPack({
+      id: 'bound-pack',
+      features: { memos: { system: { machine: {} as never, receives: ['PING'] } } },
+      services: { memoService },
+    });
     const incoming: unknown[] = [];
-    const stop = rootEvents.onIncoming((event) => { incoming.push(event); });
+    const stop = rootEvents.onIncoming((event) => {
+      incoming.push(event);
+    });
     try {
       expect(boundHost().packs.getRegisteredServices().memoService).toBe(memoService);
       createActionEmitter().tell('bound-pack/memos', { type: 'PING' });
@@ -60,6 +74,9 @@ describe('the bound app', () => {
       stop();
       unregisterPack('bound-pack');
     }
-    expect(incoming).toEqual([{ to: 'bound-pack/memos', call: expect.any(String), event: { type: 'PING' } }, { to: 'bound-pack/memos', call: expect.any(String), event: { type: 'PING' } }]);
+    expect(incoming).toEqual([
+      { to: 'bound-pack/memos', call: expect.any(String), event: { type: 'PING' } },
+      { to: 'bound-pack/memos', call: expect.any(String), event: { type: 'PING' } },
+    ]);
   });
 });

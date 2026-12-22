@@ -1,11 +1,7 @@
 import { query, write } from '#generated/ears.ts';
 import { EARS } from '#generated/ears.ts';
 import { flowRepository, type FlowNodeInput } from '@apackdev/sdk/repositories';
-import type {
-  NodeEntity,
-  FlowExtendedData,
-  FlowsList
-} from '../types.ts';
+import type { NodeEntity, FlowExtendedData, FlowsList } from '../types.ts';
 import type { FlowEntity } from '@apackdev/sdk';
 
 /**
@@ -24,7 +20,7 @@ const FLOW_ENTRY_NODE = {
 } as const;
 
 const FLOW_QUERY_FIELDS = {
-  LIST: ["id", "label", "flowType", "createdAt"] as const,
+  LIST: ['id', 'label', 'flowType', 'createdAt'] as const,
 } as const;
 
 // Queries
@@ -38,20 +34,12 @@ export const flowsQueries = {
 
   flowNodes: (flowId: EARS.EntityId): NodeEntity[] => flowRepository.flowNodes(flowId) as NodeEntity[],
 
-  extendedData: (
-    flowId: EARS.EntityId,
-    include?: keyof FlowExtendedData | (keyof FlowExtendedData)[]
-  ): FlowExtendedData => {
-    const want = (k: keyof FlowExtendedData) =>
-      !include
-        ? true
-        : Array.isArray(include)
-          ? include.includes(k)
-          : include === k;
+  extendedData: (flowId: EARS.EntityId, include?: keyof FlowExtendedData | (keyof FlowExtendedData)[]): FlowExtendedData => {
+    const want = (k: keyof FlowExtendedData) => (!include ? true : Array.isArray(include) ? include.includes(k) : include === k);
 
     return {
-      nodes: want("nodes") ? flowsQueries.flowNodes(flowId) : [],
-      edges: want("edges") ? flowsQueries.flowEdges(flowId) : [],
+      nodes: want('nodes') ? flowsQueries.flowNodes(flowId) : [],
+      edges: want('edges') ? flowsQueries.flowEdges(flowId) : [],
     };
   },
 
@@ -63,7 +51,7 @@ export const flowsQueries = {
 
   /** A flow's nodes and edges, or `null` for a flow that doesn't exist */
   graph: (flowId: EARS.EntityId): FlowExtendedData | null =>
-    (query.ids(flowId).ofType(EARS.Entity.Flow).exists() ? flowsQueries.extendedData(flowId) : null),
+    query.ids(flowId).ofType(EARS.Entity.Flow).exists() ? flowsQueries.extendedData(flowId) : null,
 } as const;
 
 // Commands
@@ -95,6 +83,5 @@ export const flowsCommands = {
   },
 
   // The SDK's row, typed as this pack's step nodes
-  createNode: (flowId: EARS.EntityId, nodeData: FlowNodeInput): NodeEntity =>
-    flowRepository.createNode(flowId, nodeData) as NodeEntity,
+  createNode: (flowId: EARS.EntityId, nodeData: FlowNodeInput): NodeEntity => flowRepository.createNode(flowId, nodeData) as NodeEntity,
 } as const;

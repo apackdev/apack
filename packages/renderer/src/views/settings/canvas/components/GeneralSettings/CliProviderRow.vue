@@ -1,34 +1,25 @@
 <template>
-  <div
-    class="p-3 rounded-lg border border-neutral-800/80 bg-neutral-900/30 hover:border-neutral-700/80 transition-colors max-w-[480px]"
-  >
+  <div class="p-3 rounded-lg border border-neutral-800/80 bg-neutral-900/30 hover:border-neutral-700/80 transition-colors max-w-[480px]">
     <!-- Header: label + status -->
     <div class="flex items-center justify-between mb-2">
       <div class="flex items-center gap-2">
         <span class="text-sm font-medium text-gray-200">{{ label }}</span>
-        <CheckCircle
-          v-if="status === 'success'"
-          class="w-3.5 h-3.5 text-green-400"
-        />
-        <XCircle
-          v-else-if="status === 'error'"
-          class="w-3.5 h-3.5 text-red-400"
-        />
+        <CheckCircle v-if="status === 'success'" class="w-3.5 h-3.5 text-green-400" />
+        <XCircle v-else-if="status === 'error'" class="w-3.5 h-3.5 text-red-400" />
       </div>
       <button
         @click="emit('test')"
         :disabled="status === 'testing'"
         class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors"
-        :class="status === 'testing'
-          ? 'bg-neutral-800 text-neutral-500 cursor-not-allowed'
-          : 'bg-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-700 border border-neutral-700/50'"
+        :class="
+          status === 'testing'
+            ? 'bg-neutral-800 text-neutral-500 cursor-not-allowed'
+            : 'bg-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-700 border border-neutral-700/50'
+        "
         title="Test if CLI is available"
         :aria-label="status === 'testing' ? `Testing ${label}` : `Test ${label}`"
       >
-        <Loader2
-          v-if="status === 'testing'"
-          class="w-3.5 h-3.5 animate-spin"
-        />
+        <Loader2 v-if="status === 'testing'" class="w-3.5 h-3.5 animate-spin" />
         <span v-else>Test</span>
       </button>
     </div>
@@ -50,33 +41,30 @@
     </div>
 
     <!-- Error message -->
-    <div
-      v-if="status === 'error' && testResult?.error"
-      class="mt-2 text-xs text-red-400/70"
-    >
+    <div v-if="status === 'error' && testResult?.error" class="mt-2 text-xs text-red-400/70">
       {{ testResult.error }}
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { CheckCircle, XCircle, Loader2 } from 'lucide-vue-next'
-import CliCommand from './CliCommand.vue'
+import { computed } from 'vue';
+import { CheckCircle, XCircle, Loader2 } from 'lucide-vue-next';
+import CliCommand from './CliCommand.vue';
 
 const props = defineProps<{
-  label: string
-  installHint: string
-  installCmd: string
-  placeholder: string
-  modelValue: string
-  testResult?: { status: string; resolvedPath?: string; error?: string }
-}>()
+  label: string;
+  installHint: string;
+  installCmd: string;
+  placeholder: string;
+  modelValue: string;
+  testResult?: { status: string; resolvedPath?: string; error?: string };
+}>();
 
-const status = computed(() => props.testResult?.status)
+const status = computed(() => props.testResult?.status);
 
 const emit = defineEmits<{
-  'update:modelValue': [value: string]
-  'test': []
-}>()
+  'update:modelValue': [value: string];
+  'test': [];
+}>();
 </script>

@@ -17,7 +17,7 @@ const OPTIONS = {
 export const RUNS_USAGE = [
   'Usage: apack db runs [--run <id>] [options]',
   '',
-  'Lists the flow runs in the run history, newest first: each session\'s root and every flow it ran. With --run,',
+  "Lists the flow runs in the run history, newest first: each session's root and every flow it ran. With --run,",
   'prints that run and everything under it as JSON.',
   '',
   'Options:',

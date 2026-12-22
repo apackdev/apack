@@ -65,8 +65,8 @@ it('drops the new-thread timer once it clears the flag', async () => {
     ctx.pushView('list', [{ id: 'Thread-t1', topic: 'New' }]);
     ctx.send({ type: 'SHOW_CREATE_FORM' });
     ctx.send({ type: 'CREATE_THREAD' });
-    ctx.asks.find(ask => ask.name === 'CREATE_THREAD')!.done({ ok: true, value: { id: 'Thread-t1' } });
-    await waitFor(ctx.sys, ctx.catalog, v => v.data.freshThreadIds.includes('Thread-t1'));
+    ctx.asks.find((ask) => ask.name === 'CREATE_THREAD')!.done({ ok: true, value: { id: 'Thread-t1' } });
+    await waitFor(ctx.sys, ctx.catalog, (v) => v.data.freshThreadIds.includes('Thread-t1'));
 
     expect(ctx.readCatalog().armed.newThreadFlag['Thread-t1']).toBe(true);
     expect(ctx.readCatalog().data.threadMap['Thread-t1']?.isNew).toBe(true);

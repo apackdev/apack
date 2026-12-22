@@ -40,9 +40,7 @@ const read = (file: string): string => fs.readFileSync(path.join(REPO_ROOT, file
  * A listed population is the failure this check is here to prevent — a seventh copy is a `cp` away, and a
  * hand-written list would not see it.
  */
-const playwrightConfigs = (): string[] => [
-  ...repoFiles('*playwright.config.ts'),
-].sort();
+const playwrightConfigs = (): string[] => [...repoFiles('*playwright.config.ts')].sort();
 
 const delegates = (file: string): boolean => HELPERS.some((helper) => callsHelper(read(file), helper));
 
@@ -57,33 +55,52 @@ describe('a Playwright config calls its helper', () => {
       .filter((config) => !delegates(config))
       .filter((config) => !(config in ASSEMBLES_ITS_OWN));
 
-    expect(copies, 'these restate what @apackdev/testing/playwright holds, so a change there will not reach '
-      + 'them. Call the helper for their kind of run instead: what a config needs on top is an argument')
-      .toEqual([]);
+    expect(
+      copies,
+      'these restate what @apackdev/testing/playwright holds, so a change there will not reach '
+        + 'them. Call the helper for their kind of run instead: what a config needs on top is an argument',
+    ).toEqual([]);
   });
 
   it('leaves none of them restating a setting its helper owns', () => {
     const restated = playwrightConfigs()
       .filter((config) => !(config in ASSEMBLES_ITS_OWN))
-      .flatMap((config) => OWNED_KEYS
-        .filter((key) => declaresKeyOutsideHelpers(read(config), key, HELPERS))
-        .map((key) => `${config} declares ${key}`));
+      .flatMap((config) =>
+        OWNED_KEYS.filter((key) => declaresKeyOutsideHelpers(read(config), key, HELPERS)).map((key) => `${config} declares ${key}`),
+      );
 
-    expect(restated, 'pass what this config needs to its helper as an argument, or record it in '
-      + 'ASSEMBLES_ITS_OWN with what no helper can express').toEqual([]);
+    expect(
+      restated,
+      'pass what this config needs to its helper as an argument, or record it in ' + 'ASSEMBLES_ITS_OWN with what no helper can express',
+    ).toEqual([]);
   });
 
   it('accepts helper arguments while refusing outer and spread overrides', () => {
-    expect(declaresKeyOutsideHelpers("export default definePerformanceConfig({ testMatch: 'search.spec.ts' })", 'testMatch', HELPERS)).toBe(false);
-    expect(declaresKeyOutsideHelpers("export default defineConfig({ ...definePerformanceConfig(), testMatch: 'search.spec.ts' })", 'testMatch', HELPERS)).toBe(true);
-    expect(declaresKeyOutsideHelpers('const workers = 2; export default { ...definePerformanceConfig(), workers }', 'workers', HELPERS)).toBe(true);
+    expect(declaresKeyOutsideHelpers("export default definePerformanceConfig({ testMatch: 'search.spec.ts' })", 'testMatch', HELPERS)).toBe(
+      false,
+    );
+    expect(
+      declaresKeyOutsideHelpers(
+        "export default defineConfig({ ...definePerformanceConfig(), testMatch: 'search.spec.ts' })",
+        'testMatch',
+        HELPERS,
+      ),
+    ).toBe(true);
+    expect(
+      declaresKeyOutsideHelpers('const workers = 2; export default { ...definePerformanceConfig(), workers }', 'workers', HELPERS),
+    ).toBe(true);
     expect(declaresKeyOutsideHelpers("export default { ...definePerformanceConfig(), ['timeout']: 1 }", 'timeout', HELPERS)).toBe(true);
-    expect(declaresKeyOutsideHelpers("// testMatch: 'ignored'\nconst prose = 'testMatch:'; export default definePerformanceConfig()", 'testMatch', HELPERS)).toBe(false);
+    expect(
+      declaresKeyOutsideHelpers(
+        "// testMatch: 'ignored'\nconst prose = 'testMatch:'; export default definePerformanceConfig()",
+        'testMatch',
+        HELPERS,
+      ),
+    ).toBe(false);
   });
 
   it('lists no exception that has stopped applying', () => {
-    const stale = Object.keys(ASSEMBLES_ITS_OWN)
-      .filter((config) => !fs.existsSync(path.join(REPO_ROOT, config)) || delegates(config));
+    const stale = Object.keys(ASSEMBLES_ITS_OWN).filter((config) => !fs.existsSync(path.join(REPO_ROOT, config)) || delegates(config));
 
     expect(stale, 'these are gone or now delegate; drop them from ASSEMBLES_ITS_OWN').toEqual([]);
   });

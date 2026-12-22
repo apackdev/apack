@@ -17,8 +17,7 @@ function diagnosticsFor(source: string): string[] {
   const fileExists = host.fileExists;
   host.fileExists = (name) => path.resolve(name) === file || fileExists(name);
   const program = ts.createProgram([file], { ...options, noEmit: true }, host);
-  return ts.getPreEmitDiagnostics(program, program.getSourceFile(file))
-    .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+  return ts.getPreEmitDiagnostics(program, program.getSourceFile(file)).map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
 }
 
 describe('tell diagnostics', () => {
@@ -32,6 +31,8 @@ describe('tell diagnostics', () => {
   });
 
   it('accepts a complete send', () => {
-    expect(diagnosticsFor(`import { tell } from '#generated/events.ts';\ntell('notes', { type: 'DELETE_NOTE', id: 'Note-1' });\n`)).toEqual([]);
+    expect(diagnosticsFor(`import { tell } from '#generated/events.ts';\ntell('notes', { type: 'DELETE_NOTE', id: 'Note-1' });\n`)).toEqual(
+      [],
+    );
   });
 });

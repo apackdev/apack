@@ -7,18 +7,42 @@ import FileSystemBrowser from '#features/library/fe/components/FileSystemBrowser
 import { announced, button, focused, mount, press, pressMenuKey, unmountAll } from '../../../_support/page.ts';
 
 const document_ = (name: string) => ({
-  id: `Document-${name}`, type: 'document', name, content: '', updatedAt: '2026-01-01', size: '1 KB', kind: 'Document',
+  id: `Document-${name}`,
+  type: 'document',
+  name,
+  content: '',
+  updatedAt: '2026-01-01',
+  size: '1 KB',
+  kind: 'Document',
 });
 const folder = (name: string) => ({
-  id: `Collection-${name}`, type: 'folder', name, childCount: 1, isSymlink: false, updatedAt: '2026-01-01', size: '1 item', kind: 'Folder',
+  id: `Collection-${name}`,
+  type: 'folder',
+  name,
+  childCount: 1,
+  isSymlink: false,
+  updatedAt: '2026-01-01',
+  size: '1 item',
+  kind: 'Folder',
 });
 const create = vi.fn();
 const move = vi.fn();
 const open = vi.fn();
 const props = reactive({
-  items: [] as (ReturnType<typeof document_> | ReturnType<typeof folder>)[], currentPath: [], selectedItems: [] as string[], sortBy: 'name', sortDirection: 'asc',
-  currentFolderId: null, breadcrumbs: [], expandedFolderIds: [] as string[], expandedFolderChildren: {} as Record<string, ReturnType<typeof document_>[]>, loadingFolderIds: [], isInSymlinkContext: false,
-  onSELECT_ITEMS: ({ itemIds }: { itemIds: string[] }) => { props.selectedItems = itemIds; },
+  items: [] as (ReturnType<typeof document_> | ReturnType<typeof folder>)[],
+  currentPath: [],
+  selectedItems: [] as string[],
+  sortBy: 'name',
+  sortDirection: 'asc',
+  currentFolderId: null,
+  breadcrumbs: [],
+  expandedFolderIds: [] as string[],
+  expandedFolderChildren: {} as Record<string, ReturnType<typeof document_>[]>,
+  loadingFolderIds: [],
+  isInSymlinkContext: false,
+  onSELECT_ITEMS: ({ itemIds }: { itemIds: string[] }) => {
+    props.selectedItems = itemIds;
+  },
   onCREATE_DOCUMENT: create,
   onDOUBLE_CLICK_ITEM: open,
   onMOVE_ITEMS: move,
@@ -95,7 +119,11 @@ it('selects several with Shift and an arrow, and one more or less with Cmd and E
   await press('Enter');
   await press('ArrowDown', { shiftKey: true });
   await press('ArrowDown', { shiftKey: true });
-  expect([props.selectedItems, focused(), announced()]).toEqual([['Document-Alpha', 'Document-Beta', 'Document-Gamma'], 'Gamma', '3 selected']);
+  expect([props.selectedItems, focused(), announced()]).toEqual([
+    ['Document-Alpha', 'Document-Beta', 'Document-Gamma'],
+    'Gamma',
+    '3 selected',
+  ]);
   await press('ArrowUp', { shiftKey: true });
   expect(props.selectedItems).toEqual(['Document-Alpha', 'Document-Beta']);
 

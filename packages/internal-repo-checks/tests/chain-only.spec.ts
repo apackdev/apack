@@ -31,11 +31,20 @@ describe('--only', () => {
       { workspace: '@apackdev/ui', reason: 'not built (no packages/apack-ui/dist)' },
       { workspace: '@apackdev/sdk', reason: 'its inputs changed since the last successful run' },
     ]);
-    expect(why).toBe('@apackdev/ui: not built (no packages/apack-ui/dist); @apackdev/sdk: its inputs changed since the last successful run; '
-      + 'name packages:ensure in --only too, or run npm run packages:ensure first');
-    expect(() => selectOnly([{ name: 'packages:ensure', dependsOn: [] }, { name: 'build', dependsOn: ['packages:ensure'] }], ['build'],
-      (producer) => producer === 'packages:ensure' ? why : null))
-      .toThrow(/build reads packages:ensure, which is not current here \(@apackdev\/ui: not built/);
+    expect(why).toBe(
+      '@apackdev/ui: not built (no packages/apack-ui/dist); @apackdev/sdk: its inputs changed since the last successful run; '
+        + 'name packages:ensure in --only too, or run npm run packages:ensure first',
+    );
+    expect(() =>
+      selectOnly(
+        [
+          { name: 'packages:ensure', dependsOn: [] },
+          { name: 'build', dependsOn: ['packages:ensure'] },
+        ],
+        ['build'],
+        (producer) => (producer === 'packages:ensure' ? why : null),
+      ),
+    ).toThrow(/build reads packages:ensure, which is not current here \(@apackdev\/ui: not built/);
   });
 
   it('runs the named steps alone, keeping only the edges between them', () => {
@@ -47,13 +56,17 @@ describe('--only', () => {
 
   it('asks about each producer left out, and nothing else', () => {
     const asked: string[] = [];
-    selectOnly(STEPS, ['test'], (producer) => { asked.push(producer); return null; });
+    selectOnly(STEPS, ['test'], (producer) => {
+      asked.push(producer);
+      return null;
+    });
     expect(asked.sort()).toEqual(['prepare', 'produce']);
   });
 
   it('refuses a producer whose outputs are not current here, naming who reads it and why', () => {
-    expect(() => selectOnly(STEPS, ['test'], (producer) => producer === 'prepare' ? 'no stamp' : null))
-      .toThrow(/--only refused[\s\S]*test reads prepare, which is not current here \(no stamp\)/);
+    expect(() => selectOnly(STEPS, ['test'], (producer) => (producer === 'prepare' ? 'no stamp' : null))).toThrow(
+      /--only refused[\s\S]*test reads prepare, which is not current here \(no stamp\)/,
+    );
   });
 
   it('refuses a name that is not a step rather than running nothing', () => {
@@ -97,7 +110,10 @@ describe('--job', () => {
     for (const job of STRICT_JOBS) {
       const own = new Set(byJob[job]);
       for (const step of steps.filter((candidate) => own.has(candidate.name))) {
-        expect(step.dependsOn.filter((need) => !producers.has(need) && !own.has(need)), `${job}: ${step.name}`).toEqual([]);
+        expect(
+          step.dependsOn.filter((need) => !producers.has(need) && !own.has(need)),
+          `${job}: ${step.name}`,
+        ).toEqual([]);
       }
     }
   });

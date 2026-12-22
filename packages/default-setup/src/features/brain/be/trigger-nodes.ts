@@ -16,8 +16,7 @@ export function triggerNodesOf(flowId: EARS.EntityId): { def: StepDefinition; no
   return stepRegistry.triggers().flatMap((def) => {
     const fields = ['id', 'nodeType', 'label', 'trackKey', ...(def.trigger?.queryFields ?? [])];
     // Untyped: each trigger names its own fields, which only some step node types have
-    const nodes = untypedQuery.ids(flowId)
-      .out(EARS.RelKind.CONTAINS, [EARS.Entity.Node]).pick(fields) as unknown as TriggerNodeRow[];
+    const nodes = untypedQuery.ids(flowId).out(EARS.RelKind.CONTAINS, [EARS.Entity.Node]).pick(fields) as unknown as TriggerNodeRow[];
     return nodes.filter((node) => node.nodeType === def.type).map((node) => ({ def, node }));
   });
 }

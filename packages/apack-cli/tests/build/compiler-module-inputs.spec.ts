@@ -8,7 +8,7 @@ import { COMPILER_INPUTS_ENV } from '../../src/build/compiler-installation-input
 const roots: string[] = [];
 afterEach(() => {
   vi.unstubAllEnvs();
-  roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true }));
+  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
 });
 
 function setCompilerPaths(pack: string, paths: Array<{ captured: string; source: string }>) {
@@ -27,10 +27,19 @@ function fixture() {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, text);
   };
-  write('pack/tsconfig.json', JSON.stringify({ compilerOptions: {
-    module: 'ESNext', moduleResolution: 'Bundler', noLib: true, types: [],
-    baseUrl: '..', paths: { contract: ['contract.d.ts'] },
-  } }));
+  write(
+    'pack/tsconfig.json',
+    JSON.stringify({
+      compilerOptions: {
+        module: 'ESNext',
+        moduleResolution: 'Bundler',
+        noLib: true,
+        types: [],
+        baseUrl: '..',
+        paths: { contract: ['contract.d.ts'] },
+      },
+    }),
+  );
   write('pack/src/index.ts', "export type { Value } from 'contract';");
   return { pack, write, hash: () => readCompilerModuleInputs(pack).hash };
 }
@@ -94,39 +103,53 @@ it('refuses a resolution link changing during a single discovery', () => {
   const link = path.join(fs.realpathSync.native(path.dirname(pack)), 'contract.d.ts');
   fs.symlinkSync('first.d.ts', link);
   let observations = 0;
-  expect(() => readCompilerModuleInputs(pack, file => {
-    if (path.resolve(file) !== link || ++observations !== 2) return;
-    fs.unlinkSync(link);
-    fs.symlinkSync('second.d.ts', link);
-  })).toThrow('Compiler resolution namespace changed during discovery');
+  expect(() =>
+    readCompilerModuleInputs(pack, (file) => {
+      if (path.resolve(file) !== link || ++observations !== 2) return;
+      fs.unlinkSync(link);
+      fs.symlinkSync('second.d.ts', link);
+    }),
+  ).toThrow('Compiler resolution namespace changed during discovery');
 });
 
 it('refuses a lookup parent retargeted during discovery', () => {
   const { pack, write } = fixture();
-  write('pack/tsconfig.json', JSON.stringify({ compilerOptions: {
-    noLib: true, types: [], baseUrl: '..', paths: { contract: ['shared/contract.d.ts'] },
-  } }));
+  write(
+    'pack/tsconfig.json',
+    JSON.stringify({
+      compilerOptions: {
+        noLib: true,
+        types: [],
+        baseUrl: '..',
+        paths: { contract: ['shared/contract.d.ts'] },
+      },
+    }),
+  );
   write('first/contract.d.ts', 'export type Value = string;');
   write('second/contract.d.ts', 'export type Value = string;');
   const link = path.join(fs.realpathSync.native(path.dirname(pack)), 'shared');
   fs.symlinkSync('first', link, 'dir');
   let observations = 0;
-  expect(() => readCompilerModuleInputs(pack, file => {
-    if (path.resolve(file) !== path.join(link, 'contract.d.ts') || ++observations !== 2) return;
-    fs.unlinkSync(link);
-    fs.symlinkSync('second', link, 'dir');
-  })).toThrow('Compiler resolution namespace changed during discovery');
+  expect(() =>
+    readCompilerModuleInputs(pack, (file) => {
+      if (path.resolve(file) !== path.join(link, 'contract.d.ts') || ++observations !== 2) return;
+      fs.unlinkSync(link);
+      fs.symlinkSync('second', link, 'dir');
+    }),
+  ).toThrow('Compiler resolution namespace changed during discovery');
 });
 
 it('refuses authored source membership changing after program roots are selected', () => {
   const { pack, write } = fixture();
   fs.unlinkSync(path.join(pack, 'tsconfig.json'));
   let changed = false;
-  expect(() => readCompilerModuleInputs(pack, file => {
-    if (changed || path.resolve(file) !== path.join(pack, 'src/index.ts')) return;
-    changed = true;
-    write('pack/src/added.ts', 'export const added = true;');
-  })).toThrow('Compiler source membership changed during discovery');
+  expect(() =>
+    readCompilerModuleInputs(pack, (file) => {
+      if (changed || path.resolve(file) !== path.join(pack, 'src/index.ts')) return;
+      changed = true;
+      write('pack/src/added.ts', 'export const added = true;');
+    }),
+  ).toThrow('Compiler source membership changed during discovery');
 });
 
 it('tracks undeclared package resolution and its package metadata without executing code', () => {
@@ -156,9 +179,16 @@ it('does not consume generated output even when authored code imports it', () =>
 
 it('includes explicit ambient type roots outside the pack', () => {
   const { write, hash } = fixture();
-  write('pack/tsconfig.json', JSON.stringify({ compilerOptions: {
-    noLib: true, typeRoots: ['../ambient'], types: ['environment'],
-  } }));
+  write(
+    'pack/tsconfig.json',
+    JSON.stringify({
+      compilerOptions: {
+        noLib: true,
+        typeRoots: ['../ambient'],
+        types: ['environment'],
+      },
+    }),
+  );
   write('ambient/environment/index.d.ts', 'declare const environment: string;');
   const before = hash();
   write('ambient/environment/index.d.ts', 'declare const environment: number;');
@@ -166,10 +196,12 @@ it('includes explicit ambient type roots outside the pack', () => {
 });
 
 it('is independent of checkout location and modification times', () => {
-  const a = fixture(), b = fixture();
+  const a = fixture(),
+    b = fixture();
   a.write('contract.d.ts', 'export type Value = string;');
   b.write('contract.d.ts', 'export type Value = string;');
-  const first = readCompilerModuleInputs(a.pack), second = readCompilerModuleInputs(b.pack);
+  const first = readCompilerModuleInputs(a.pack),
+    second = readCompilerModuleInputs(b.pack);
   expect(first.observations().entries).toEqual(second.observations().entries);
   expect(first.hash).toBe(second.hash);
   fs.utimesSync(path.join(a.pack, '../contract.d.ts'), new Date(1), new Date(1));
@@ -195,15 +227,20 @@ it('keeps discovered package ordering relative to the source root across a captu
   const { pack, write } = fixture();
   write('package.json', '{"name":"parent","type":"module"}');
   write('pack/package.json', '{"name":"pack","type":"module"}');
-  write('pack/tsconfig.json', JSON.stringify({ compilerOptions: { noLib: true, types: [], moduleResolution: 'Bundler', module: 'ESNext' } }));
+  write(
+    'pack/tsconfig.json',
+    JSON.stringify({ compilerOptions: { noLib: true, types: [], moduleResolution: 'Bundler', module: 'ESNext' } }),
+  );
   write('pack/src/index.ts', 'export type { Inside } from "inside"; export type { Outside } from "outside";');
   for (const [directory, name, type] of [
-    ['pack/node_modules/inside', 'inside', 'Inside'], ['node_modules/outside', 'outside', 'Outside'],
+    ['pack/node_modules/inside', 'inside', 'Inside'],
+    ['node_modules/outside', 'outside', 'Outside'],
   ]) {
     write(`${directory}/package.json`, JSON.stringify({ name, types: 'index.d.ts' }));
     write(`${directory}/index.d.ts`, `export interface ${type} { title: string }`);
   }
-  const context = fs.realpathSync.native(path.dirname(pack)), sourceRoot = path.join(context, 'a-pack');
+  const context = fs.realpathSync.native(path.dirname(pack)),
+    sourceRoot = path.join(context, 'a-pack');
   fs.renameSync(pack, sourceRoot);
   const source = readCompilerModuleInputs(sourceRoot);
   expect(source.packageDirectories).toEqual([path.join(context, 'node_modules/outside'), path.join(sourceRoot, 'node_modules/inside')]);
@@ -213,8 +250,9 @@ it('keeps discovered package ordering relative to the source root across a captu
   fs.cpSync(context, capturedContext, { recursive: true });
   setCompilerPaths(sourceRoot, [{ captured: capturedContext, source: context }]);
   const captured = readCompilerModuleInputs(path.join(capturedContext, 'a-pack'));
-  expect(captured.packageDirectories.map(directory => path.join(context, path.relative(capturedContext, directory))))
-    .toEqual(source.packageDirectories);
+  expect(captured.packageDirectories.map((directory) => path.join(context, path.relative(capturedContext, directory)))).toEqual(
+    source.packageDirectories,
+  );
   expect(captured.hash).toBe(source.hash);
 });
 
@@ -242,10 +280,12 @@ it('refuses different captured and live bytes claimed under one source identity'
   write('captured/contract.d.ts', 'export type Value = string;');
   write('original/contract.d.ts', 'export type Value = number;');
   write('pack/src/index.ts', 'import "../../captured/contract.d.ts"; import "../../original/contract.d.ts";');
-  setCompilerPaths(pack, [{
-    captured: fs.realpathSync.native(path.join(pack, '../captured')),
-    source: fs.realpathSync.native(path.join(pack, '../original')),
-  }]);
+  setCompilerPaths(pack, [
+    {
+      captured: fs.realpathSync.native(path.join(pack, '../captured')),
+      source: fs.realpathSync.native(path.join(pack, '../original')),
+    },
+  ]);
   expect(hash).toThrow('Conflicting compiler input observation');
 });
 
@@ -261,7 +301,7 @@ it('discovers scoped package owners through workspace links without loading thei
   expect(readCompilerModuleInputs(pack).packageDirectories).toContain(fs.realpathSync.native(library));
 });
 
-it.each(['', 'setup', 'lang="ts"', 'setup lang="tsx"'])('follows imports in Vue script %s without evaluating them', attributes => {
+it.each(['', 'setup', 'lang="ts"', 'setup lang="tsx"'])('follows imports in Vue script %s without evaluating them', (attributes) => {
   const { write, hash } = fixture();
   write('pack/src/index.ts', 'export {};');
   write('pack/src/canvas.vue', `<script ${attributes}>import { value } from 'contract'; throw new Error('never activate');</script>`);
@@ -284,8 +324,11 @@ it('follows external Vue script sources and both inline script blocks', () => {
   const external = hash();
   write('contract.d.ts', 'export declare const value: number;');
   expect(hash()).not.toBe(external);
-  write('pack/src/inline.vue', `<script lang="ts">import '../../first.ts';</script>
-<script setup lang="ts">import '../../second.ts';</script>`);
+  write(
+    'pack/src/inline.vue',
+    `<script lang="ts">import '../../first.ts';</script>
+<script setup lang="ts">import '../../second.ts';</script>`,
+  );
   write('first.ts', 'export const first = 1;');
   write('second.ts', 'export const second = 2;');
   const before = hash();
@@ -318,7 +361,8 @@ it('excludes generated imports reached through physical Vue script paths', () =>
 });
 
 it('keeps Vue input identity independent of checkout location', () => {
-  const a = fixture(), b = fixture();
+  const a = fixture(),
+    b = fixture();
   for (const { write } of [a, b]) {
     write('pack/src/index.ts', 'export {};');
     write('pack/src/canvas.vue', '<script setup lang="ts">import { value } from "../../contract.d.ts";</script>');

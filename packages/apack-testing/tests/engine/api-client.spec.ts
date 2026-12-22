@@ -21,11 +21,7 @@ import {
 import type { HostControlContract } from '@apackdev/host/transport/control-contract';
 import { ControlRpcError, createControlServer, muxTransport } from '@apackdev/host/transport/mux';
 import { toolSocketTransport } from '@apackdev/host/transport/tool-client';
-import {
-  startToolSocketServer,
-  writeApiRuntimeFile,
-  type ToolSocketServer,
-} from '@apackdev/host/transport/tool-socket';
+import { startToolSocketServer, writeApiRuntimeFile, type ToolSocketServer } from '@apackdev/host/transport/tool-socket';
 import { _whenSatisfied } from '@apackdev/sdk/testing/waiting';
 import { CLAIM_CONFLICT, connectApiClient, type ApiClient, type BusMessage } from '../../src/engine/api-client.ts';
 
@@ -119,13 +115,27 @@ async function serve(): Promise<{ socket: string; appDir: string }> {
       const mux = muxTransport(raw);
       const control = createControlServer<HostControlContract>(mux.control, {
         requests: {
-          'secrets.list': () => { throw new ControlRpcError('UNIMPLEMENTED', 'unused'); },
-          'secrets.add': () => { throw new ControlRpcError('UNIMPLEMENTED', 'unused'); },
-          'secrets.replaceValue': () => { throw new ControlRpcError('UNIMPLEMENTED', 'unused'); },
-          'secrets.select': () => { throw new ControlRpcError('UNIMPLEMENTED', 'unused'); },
-          'secrets.rename': () => { throw new ControlRpcError('UNIMPLEMENTED', 'unused'); },
-          'secrets.delete': () => { throw new ControlRpcError('UNIMPLEMENTED', 'unused'); },
-          'secrets.allowUnprotected': () => { throw new ControlRpcError('UNIMPLEMENTED', 'unused'); },
+          'secrets.list': () => {
+            throw new ControlRpcError('UNIMPLEMENTED', 'unused');
+          },
+          'secrets.add': () => {
+            throw new ControlRpcError('UNIMPLEMENTED', 'unused');
+          },
+          'secrets.replaceValue': () => {
+            throw new ControlRpcError('UNIMPLEMENTED', 'unused');
+          },
+          'secrets.select': () => {
+            throw new ControlRpcError('UNIMPLEMENTED', 'unused');
+          },
+          'secrets.rename': () => {
+            throw new ControlRpcError('UNIMPLEMENTED', 'unused');
+          },
+          'secrets.delete': () => {
+            throw new ControlRpcError('UNIMPLEMENTED', 'unused');
+          },
+          'secrets.allowUnprotected': () => {
+            throw new ControlRpcError('UNIMPLEMENTED', 'unused');
+          },
           'settings.openHost': () => {
             behaviour.settingsOpens = (behaviour.settingsOpens ?? 0) + 1;
             if (behaviour.settingsRefuses) {
@@ -152,7 +162,9 @@ async function serve(): Promise<{ socket: string; appDir: string }> {
           'packs.loaded': () => [LOADED as never],
           'packs.clientReady': () => undefined,
           'performance.start': () => undefined,
-          'performance.stop': () => { throw new ControlRpcError('UNIMPLEMENTED', 'unused'); },
+          'performance.stop': () => {
+            throw new ControlRpcError('UNIMPLEMENTED', 'unused');
+          },
           'dev.reload': ({ packId }) => {
             behaviour.reloaded?.push(packId);
             return { ok: true };
@@ -209,8 +221,7 @@ describe('the handshake & discovery', () => {
   it('refuses a connection with the wrong token', async () => {
     const { socket } = await serve();
 
-    await expect(connectApiClient({ socket, token: 'the-wrong-token' }))
-      .rejects.toThrow(/Couldn't reach the app's API/);
+    await expect(connectApiClient({ socket, token: 'the-wrong-token' })).rejects.toThrow(/Couldn't reach the app's API/);
   });
 });
 
@@ -221,8 +232,7 @@ describe('a refusal', () => {
     client = await connectApiClient({ socket, token: TOKEN });
 
     await expect(client.claim('host/drive')).rejects.toThrow(/already claimed by another connection/);
-    await expect(client.claim('host/drive'), 'and the machine-readable code, for a caller that branches')
-      .rejects.toThrow(/CONFLICT/);
+    await expect(client.claim('host/drive'), 'and the machine-readable code, for a caller that branches').rejects.toThrow(/CONFLICT/);
   });
 
   it('carries the code as a property, which is what a caller branches on', async () => {
@@ -257,7 +267,9 @@ describe('incoming messages & close propagation', () => {
     const seen: BusMessage[] = [];
     const live = await connectApiClient({ socket, token: TOKEN });
     client = live;
-    live.onMessage((message) => { seen.push(message); });
+    live.onMessage((message) => {
+      seen.push(message);
+    });
 
     await _whenSatisfied(
       (notify) => live.onMessage(notify),
@@ -316,11 +328,11 @@ describe('settings authority & pack control RPCs', () => {
     const { socket } = await serve();
     client = await connectApiClient({ socket, token: TOKEN });
 
-    await expect(client.sendSettings({ to: 'host/settings', event: { type: 'UPDATE_SETTINGS' } }))
-      .rejects.toThrow('settings access refused');
+    await expect(client.sendSettings({ to: 'host/settings', event: { type: 'UPDATE_SETTINGS' } })).rejects.toThrow(
+      'settings access refused',
+    );
     expect(behaviour.settingsMutated).toEqual([]);
-    await expect(client.sendSettings({ to: 'another/feature', event: { type: 'PING' } }))
-      .rejects.toThrow('only sends to host/settings');
+    await expect(client.sendSettings({ to: 'another/feature', event: { type: 'PING' } })).rejects.toThrow('only sends to host/settings');
     await client.send({ to: 'another/feature', event: { type: 'PING' } });
     expect(behaviour.sent).toHaveLength(1);
     expect(behaviour.settingsOpens).toBe(1);
@@ -339,11 +351,8 @@ describe('settings authority & pack control RPCs', () => {
 
     const [runtime] = loaded;
     await expect(client.openPackSettings(runtime)).resolves.toBe('access-for-fixture');
-    expect(behaviour.packSettingsOpened).toEqual([
-      { id: 'fixture', registrationId: 'r1', declarationRevision: 'd1', buildRevision: 'b1' },
-    ]);
-    await expect(client.openPackSettings({ ...runtime, registrationId: 'gone' }))
-      .rejects.toThrow('Settings access is unavailable');
+    expect(behaviour.packSettingsOpened).toEqual([{ id: 'fixture', registrationId: 'r1', declarationRevision: 'd1', buildRevision: 'b1' }]);
+    await expect(client.openPackSettings({ ...runtime, registrationId: 'gone' })).rejects.toThrow('Settings access is unavailable');
 
     // Settings mutations with a pack credential go over Control RPC settings.mutate
     await client.send({
@@ -365,9 +374,7 @@ describe('settings authority & pack control RPCs', () => {
       call: 'c2',
       settingsCredential: 'access-for-fixture',
     });
-    expect(behaviour.sent).toEqual([
-      { to: 'host/settings', event: { type: 'GET_SETTINGS' }, sender: 'host/e2eConnection', call: 'c2' },
-    ]);
+    expect(behaviour.sent).toEqual([{ to: 'host/settings', event: { type: 'GET_SETTINGS' }, sender: 'host/e2eConnection', call: 'c2' }]);
 
     await client.reloadPack('fixture');
     expect(behaviour.reloaded).toEqual(['fixture']);

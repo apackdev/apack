@@ -31,7 +31,7 @@ export async function changesOfTurn(services: Services, start: TurnStart | undef
   try {
     const changes = await services.cli.git.changedSince(start.checkpoint, { cwd });
     if (changes.length === 0) return { ...start, changes };
-    const ended = await services.cli.git.checkpoint({ cwd, paths: changes.map(change => change.path) }).catch((error: unknown) => {
+    const ended = await services.cli.git.checkpoint({ cwd, paths: changes.map((change) => change.path) }).catch((error: unknown) => {
       services.logger.warn('the files the turn changed could not be copied as it left them', { message: (error as Error)?.message });
       return undefined;
     });

@@ -81,7 +81,9 @@ export async function serveRelay(socket: string, command: readonly string[], env
     let said = '';
     const run = { began: Date.now(), answered: false, said: () => said };
     running.set(child, run);
-    child.stderr.on('data', (chunk: Buffer) => { if (said.length < STDERR_KEPT) said += chunk.toString('utf8'); });
+    child.stderr.on('data', (chunk: Buffer) => {
+      if (said.length < STDERR_KEPT) said += chunk.toString('utf8');
+    });
     child.stdout.once('data', () => {
       run.answered = true;
       // **Said when it was slow, because a slow answer is otherwise nobody's news.** The connection waits
@@ -91,7 +93,9 @@ export async function serveRelay(socket: string, command: readonly string[], env
       const waited = Date.now() - run.began;
       if (waited >= SLOW_ANSWER_MS) {
         const said = run.said().trim();
-        logger.warn(`a terminal target's command took ${(waited / 1000).toFixed(1)}s to write anything: ${program}${said ? `; it said: ${said}` : ''}`);
+        logger.warn(
+          `a terminal target's command took ${(waited / 1000).toFixed(1)}s to write anything: ${program}${said ? `; it said: ${said}` : ''}`,
+        );
       }
     });
     connection.pipe(child.stdin);
@@ -124,17 +128,18 @@ export async function serveRelay(socket: string, command: readonly string[], env
     });
   });
 
-  const listen = (): Promise<'listening' | 'in-use'> => new Promise((resolve, reject) => {
-    server.once('error', (error: NodeJS.ErrnoException) => {
-      if (error.code === 'EADDRINUSE') resolve('in-use');
-      else reject(error);
+  const listen = (): Promise<'listening' | 'in-use'> =>
+    new Promise((resolve, reject) => {
+      server.once('error', (error: NodeJS.ErrnoException) => {
+        if (error.code === 'EADDRINUSE') resolve('in-use');
+        else reject(error);
+      });
+      server.listen(socket, () => resolve('listening'));
     });
-    server.listen(socket, () => resolve('listening'));
-  });
 
-  if (await listen() === 'in-use') {
+  if ((await listen()) === 'in-use') {
     rmSync(socket, { force: true });
-    if (await listen() === 'in-use') throw new Error(`Could not listen on ${socket} for a terminal target`);
+    if ((await listen()) === 'in-use') throw new Error(`Could not listen on ${socket} for a terminal target`);
   }
   server.unref();
 
@@ -142,7 +147,7 @@ export async function serveRelay(socket: string, command: readonly string[], env
     socket,
     // A run still going that has answered nothing is the failure being asked about, before it has ended
     lastFailure: () => {
-      const unanswered = running.values().find(run => !run.answered);
+      const unanswered = running.values().find((run) => !run.answered);
       return unanswered ? silence(unanswered) : failure;
     },
     async close() {

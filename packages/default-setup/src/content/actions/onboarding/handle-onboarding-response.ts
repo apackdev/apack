@@ -13,10 +13,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: { messageId: EntityId; threadId: EntityId; response: unknown },
-  services: Services,
-) {
+export async function action(params: { messageId: EntityId; threadId: EntityId; response: unknown }, services: Services) {
   const { messageId, threadId, response } = params;
 
   const state = getOnboardingState(services, threadId);

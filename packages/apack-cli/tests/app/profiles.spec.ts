@@ -74,7 +74,10 @@ describe('ephemeral profiles', () => {
   it('are kept apart from named ones, so reclaiming by pid cannot eat a name', () => {
     const ephemeral = mintProfile(dirs, true);
     expect(path.dirname(ephemeral.dir)).toBe(path.join(root(), '.ephemeral'));
-    expect(listProfiles(dirs).filter(i => !i.ephemeral), 'it is not a named profile').toEqual([]);
+    expect(
+      listProfiles(dirs).filter((i) => !i.ephemeral),
+      'it is not a named profile',
+    ).toEqual([]);
   });
 
   it('count as leaked only once the run that made them has gone', () => {
@@ -85,7 +88,7 @@ describe('ephemeral profiles', () => {
     const dead = path.join(root(), '.ephemeral', '999999-gone');
     fs.mkdirSync(dead, { recursive: true });
     fs.writeFileSync(path.join(dead, '.apack-profile.json'), JSON.stringify({ kind: 'source', created: '', pid: 999999 }));
-    expect(listProfiles(dirs).find(i => i.name === '999999-gone')).toMatchObject({ leaked: true });
+    expect(listProfiles(dirs).find((i) => i.name === '999999-gone')).toMatchObject({ leaked: true });
   });
 });
 
@@ -189,8 +192,11 @@ describe('renaming a profile', () => {
 
 describe('the flags', () => {
   it('take the profile ones out and leave the rest for the app parser', () => {
-    expect(parseProfileFlags(['--profile', 'probe', '--app', '/repo']))
-      .toEqual({ mode: { kind: 'named', name: 'probe', rm: false }, withSecrets: false, rest: ['--app', '/repo'] });
+    expect(parseProfileFlags(['--profile', 'probe', '--app', '/repo'])).toEqual({
+      mode: { kind: 'named', name: 'probe', rm: false },
+      withSecrets: false,
+      rest: ['--app', '/repo'],
+    });
     expect(parseProfileFlags(['--profile=probe']).mode).toEqual({ kind: 'named', name: 'probe', rm: false });
     expect(parseProfileFlags(['--fresh']).mode).toEqual({ kind: 'fresh', rm: false });
     expect(parseProfileFlags([]).mode).toEqual({ kind: 'shared' });
@@ -229,8 +235,11 @@ describe('the flags', () => {
 
   // --with-secrets is orthogonal to which profile, so it rides alongside the mode rather than inside it
   it('carries --with-secrets beside the mode', () => {
-    expect(parseProfileFlags(['--fresh', '--rm', '--with-secrets']))
-      .toEqual({ mode: { kind: 'fresh', rm: true }, withSecrets: true, rest: [] });
+    expect(parseProfileFlags(['--fresh', '--rm', '--with-secrets'])).toEqual({
+      mode: { kind: 'fresh', rm: true },
+      withSecrets: true,
+      rest: [],
+    });
     expect(parseProfileFlags(['--profile', 'probe']).withSecrets).toBe(false);
   });
 
@@ -240,7 +249,7 @@ describe('the flags', () => {
     expect(() => parseProfileFlags(['--with-secrets'])).toThrow(/needs a profile/);
   });
 
-  it.each(['--fresh', '--rm', '--with-secrets'])('rejects an inline value for %s', flag => {
+  it.each(['--fresh', '--rm', '--with-secrets'])('rejects an inline value for %s', (flag) => {
     expect(() => parseProfileFlags(['--fresh', `${flag}=false`])).toThrow('does not take a value');
   });
 
@@ -269,7 +278,11 @@ describe('the flags', () => {
     expect(removed.ephemeral).toBe(true);
     expect(path.dirname(removed.dir)).toBe(path.join(root(), '.ephemeral'));
     // The kept one is reachable by the name it printed; the removed one is not named for coming back to
-    expect(listProfiles(dirs).filter((profile) => !profile.ephemeral).map((profile) => profile.name)).toEqual([kept.name]);
+    expect(
+      listProfiles(dirs)
+        .filter((profile) => !profile.ephemeral)
+        .map((profile) => profile.name),
+    ).toEqual([kept.name]);
   });
 });
 
@@ -433,7 +446,6 @@ it('a temporary profile is attachable by its printed name without transferring c
   expect(fs.existsSync(owned.dir)).toBe(true);
 });
 
-
 it('keeps fresh profile names distinct when a timestamp would consume the ID length budget', () => {
   const clock = vi.spyOn(Date, 'now').mockReturnValue(36 ** 10);
   try {
@@ -441,5 +453,7 @@ it('keeps fresh profile names distinct when a timestamp would consume the ID len
     const two = mintProfile(dirs, true);
     expect(one.dir).not.toBe(two.dir);
     expect(fs.existsSync(one.dir) && fs.existsSync(two.dir)).toBe(true);
-  } finally { clock.mockRestore(); }
+  } finally {
+    clock.mockRestore();
+  }
 });

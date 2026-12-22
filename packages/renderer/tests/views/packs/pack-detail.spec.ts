@@ -5,14 +5,40 @@ import PackDetail from '@/views/packs/PackDetail.vue';
 
 /** An installed external pack with nothing declared, and `overrides` */
 const pack = (overrides: Partial<InstalledPackSummary> = {}): InstalledPackSummary => ({
-  id: 'memo-pack', name: 'Memos', version: '1.0.0', updatesWith: 'user', enabled: true,
-  entities: {}, relKinds: {}, roles: {}, features: [], services: [], steps: [], artifacts: [], blocks: [], systems: [],
-  entityCount: 0, hasFrontend: false, permissions: [], lifecycleHooks: [], migrationCount: 0, contentOffers: [], contentKept: [], dependencyProblems: [],
+  id: 'memo-pack',
+  name: 'Memos',
+  version: '1.0.0',
+  updatesWith: 'user',
+  enabled: true,
+  entities: {},
+  relKinds: {},
+  roles: {},
+  features: [],
+  services: [],
+  steps: [],
+  artifacts: [],
+  blocks: [],
+  systems: [],
+  entityCount: 0,
+  hasFrontend: false,
+  permissions: [],
+  lifecycleHooks: [],
+  migrationCount: 0,
+  contentOffers: [],
+  contentKept: [],
+  dependencyProblems: [],
   ...overrides,
 });
 
 let app: App | undefined;
-function render(props: { pack: InstalledPackSummary; appSource?: AppPackSourceSummary; confirmingUninstall?: boolean; onRestore?: (revision: string) => void; onReplace?: (source: string) => void; onAppUpdate?: (revision: string) => void }): HTMLElement {
+function render(props: {
+  pack: InstalledPackSummary;
+  appSource?: AppPackSourceSummary;
+  confirmingUninstall?: boolean;
+  onRestore?: (revision: string) => void;
+  onReplace?: (source: string) => void;
+  onAppUpdate?: (revision: string) => void;
+}): HTMLElement {
   app?.unmount();
   const el = document.createElement('div');
   app = createApp(PackDetail, props);
@@ -25,16 +51,27 @@ afterEach(() => app?.unmount());
 // runs nothing: its status says so, with the loader's reason, rather than "Enabled"
 describe('an installed pack in the Packs view', () => {
   it('shows declared feature purpose without a runtime system or surface', () => {
-    const el = render({ pack: pack({ enabled: false, features: [{
-      id: 'memos', description: 'Write memos and schedule reminders.', hasSystem: false, services: [],
-    }] }) });
+    const el = render({
+      pack: pack({
+        enabled: false,
+        features: [
+          {
+            id: 'memos',
+            description: 'Write memos and schedule reminders.',
+            hasSystem: false,
+            services: [],
+          },
+        ],
+      }),
+    });
     expect(el.textContent).toContain('Write memos and schedule reminders.');
   });
   it("shows why it didn't load, in place of its status", () => {
     const el = render({ pack: pack({ loadProblem: 'its snapshot is format 2, written by a newer apack CLI; update apack to use it' }) });
 
-    expect(el.querySelector('[data-testid="pack-load-problem"]')?.textContent?.trim())
-      .toBe('Failed to load: its snapshot is format 2, written by a newer apack CLI; update apack to use it');
+    expect(el.querySelector('[data-testid="pack-load-problem"]')?.textContent?.trim()).toBe(
+      'Failed to load: its snapshot is format 2, written by a newer apack CLI; update apack to use it',
+    );
     expect(el.textContent).not.toContain('Enabled');
   });
 
@@ -70,7 +107,13 @@ describe('unavailable pack declarations', () => {
 describe('the decisions a pack’s content leaves the user', () => {
   const offers = {
     contentOffers: [
-      { key: 'memo-pack:actions/a', label: 'actions / Action "Echo"', kind: 'update' as const, parts: ['actionFn'], contentHash: 'echo-v2' },
+      {
+        key: 'memo-pack:actions/a',
+        label: 'actions / Action "Echo"',
+        kind: 'update' as const,
+        parts: ['actionFn'],
+        contentHash: 'echo-v2',
+      },
       { key: 'memo-pack:actions/b', label: 'actions / Action "Gone"', kind: 'removed' as const, parts: ['inputs'] },
     ],
   };
@@ -106,14 +149,13 @@ describe('the decisions a pack’s content leaves the user', () => {
   });
 });
 
-
 describe('app-default controls', () => {
   it('offers disable, remove and explicit replacement for app-managed installations', async () => {
     const replacements: string[] = [];
-    const el = render({ pack: pack({ updatesWith: 'app' }), onReplace: source => replacements.push(source) });
+    const el = render({ pack: pack({ updatesWith: 'app' }), onReplace: (source) => replacements.push(source) });
     expect(el.textContent).toContain('App-managed');
     expect(el.querySelector('button[title="Disable"]')).toBeTruthy();
-    expect([...el.querySelectorAll('button')].some(button => button.textContent?.trim() === 'Remove')).toBe(true);
+    expect([...el.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Remove')).toBe(true);
     const input = el.querySelector('[data-testid="pack-replacement"] input') as HTMLInputElement;
     input.value = '/fork';
     input.dispatchEvent(new Event('input'));
@@ -125,7 +167,7 @@ describe('app-default controls', () => {
   it('confirms restoration and sends the revision the user selected, even if the offer changes', async () => {
     const restores: string[] = [];
     const source = reactive({ id: 'memo-pack', name: 'App memos', version: '1.0.0', sourceRevision: 'a'.repeat(64) });
-    const el = render({ pack: pack(), appSource: source, onRestore: revision => restores.push(revision) });
+    const el = render({ pack: pack(), appSource: source, onRestore: (revision) => restores.push(revision) });
     (el.querySelector('[data-testid="pack-restore"]') as HTMLButtonElement).click();
     await nextTick();
     expect(restores).toEqual([]);
@@ -142,12 +184,13 @@ describe('app-default controls', () => {
   });
 });
 
-
 it('offers app updates separately from restoration and forwards the selected revision', () => {
   const updates: string[] = [];
   const source = { id: 'memo-pack', name: 'Memos', version: '1.0.0', sourceRevision: 'a'.repeat(64) };
-  const el = render({ pack: pack({ updatesWith: 'app', enabled: false, appUpdate: source }),
-    onAppUpdate: revision => updates.push(revision) });
+  const el = render({
+    pack: pack({ updatesWith: 'app', enabled: false, appUpdate: source }),
+    onAppUpdate: (revision) => updates.push(revision),
+  });
   expect(el.querySelector('[data-testid="pack-app-update"]')?.textContent).toContain('Update from app v1.0.0');
   (el.querySelector('[data-testid="pack-app-update"]') as HTMLButtonElement).click();
   expect(updates).toEqual([source.sourceRevision]);

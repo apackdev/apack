@@ -1,24 +1,24 @@
-import type { TiptapMode, TiptapVariant } from './extensions.ts'
+import type { TiptapMode, TiptapVariant } from './extensions.ts';
 
 export interface EditorConfig {
-  editable: boolean
-  fullExtensions: boolean       // Tables, TaskList, Details, SubDocLinks, Blockquote, ResizableImage
-  richFormatting: boolean       // Headings, strike, horizontalRule, trailingNode (false = disabled)
-  markdownHtml: boolean         // Markdown HTML support
-  markdownBreaks: boolean       // Single \n → <br> (for chat viewer where Claude uses single newlines)
-  listShiftEnter: boolean       // Shift+Enter → new bullet
-  editorInteractions: boolean   // click/paste/drop handlers for sub-doc links, images
-  viewerImageClick: boolean     // image lightbox click in viewer
-  subDocumentTracking: boolean  // onTransaction for sub-doc link add/remove
-  historyNavigation: boolean    // arrow key message history
-  enterSubmit: boolean          // Enter submits, Shift+Enter splits
-  blockMenu: boolean            // block menu + image bubble (also gated by showGutter prop)
-  textBubbleMenu: boolean
-  searchBar: boolean
-  commandSuggestion: boolean   // `/` opens the chat's slash commands (the app's, through the `commands` designation)
+  editable: boolean;
+  fullExtensions: boolean; // Tables, TaskList, Details, SubDocLinks, Blockquote, ResizableImage
+  richFormatting: boolean; // Headings, strike, horizontalRule, trailingNode (false = disabled)
+  markdownHtml: boolean; // Markdown HTML support
+  markdownBreaks: boolean; // Single \n → <br> (for chat viewer where Claude uses single newlines)
+  listShiftEnter: boolean; // Shift+Enter → new bullet
+  editorInteractions: boolean; // click/paste/drop handlers for sub-doc links, images
+  viewerImageClick: boolean; // image lightbox click in viewer
+  subDocumentTracking: boolean; // onTransaction for sub-doc link add/remove
+  historyNavigation: boolean; // arrow key message history
+  enterSubmit: boolean; // Enter submits, Shift+Enter splits
+  blockMenu: boolean; // block menu + image bubble (also gated by showGutter prop)
+  textBubbleMenu: boolean;
+  searchBar: boolean;
+  commandSuggestion: boolean; // `/` opens the chat's slash commands (the app's, through the `commands` designation)
 }
 
-type ConfigKey = `${TiptapMode}:${TiptapVariant}`
+type ConfigKey = `${TiptapMode}:${TiptapVariant}`;
 
 const CONFIGS: Partial<Record<ConfigKey, EditorConfig>> = {
   'editor:full': {
@@ -89,10 +89,10 @@ const CONFIGS: Partial<Record<ConfigKey, EditorConfig>> = {
     searchBar: false,
     commandSuggestion: false,
   },
-}
+};
 
 export function getEditorConfig(mode: TiptapMode, variant: TiptapVariant = 'full'): EditorConfig {
-  const cfg = CONFIGS[`${mode}:${variant}`]
-  if (!cfg) throw new Error(`Unsupported editor config: ${mode}:${variant}`)
-  return cfg
+  const cfg = CONFIGS[`${mode}:${variant}`];
+  if (!cfg) throw new Error(`Unsupported editor config: ${mode}:${variant}`);
+  return cfg;
 }

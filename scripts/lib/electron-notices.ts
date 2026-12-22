@@ -48,7 +48,11 @@ export const MAC_FRAMEWORKS: readonly { framework: string; license?: { from: str
  * DEPS pins `third_party/ffmpeg` at `ffmpeg`, which Electron patches (`patches/ffmpeg` at its tag), and pins the Mantle
  * and ReactiveObjC commits whose licenses are committed
  */
-export const READ_FOR_ELECTRON = { electron: '44.9.3', chromium: '152.0.7977.167', ffmpeg: '2b68d2babae73714846961fb0ee47e3b3d2e39a9' } as const;
+export const READ_FOR_ELECTRON = {
+  electron: '44.9.3',
+  chromium: '152.0.7977.167',
+  ffmpeg: '2b68d2babae73714846961fb0ee47e3b3d2e39a9',
+} as const;
 
 /**
  * Where the source of the FFmpeg Electron builds in is, as a pointer for the notices' header, and a problem when the
@@ -56,13 +60,15 @@ export const READ_FOR_ELECTRON = { electron: '44.9.3', chromium: '152.0.7977.167
  */
 export function ffmpegSource(packagedVersion: string): { pointer: string; problem?: string } {
   const { electron, chromium, ffmpeg } = READ_FOR_ELECTRON;
-  const pointer = "FFmpeg's, the media library Electron builds in (libffmpeg.dylib, ffmpeg.dll or libffmpeg.so), under "
+  const pointer =
+    "FFmpeg's, the media library Electron builds in (libffmpeg.dylib, ffmpeg.dll or libffmpeg.so), under "
     + `LGPL-2.1-or-later: its notice is in LICENSES.chromium.html, and its source is https://chromium.googlesource.com/chromium/third_party/ffmpeg at ${ffmpeg}, `
     + `the revision Chromium ${chromium} pins, with Electron's patches in https://github.com/electron/electron/tree/v${electron}/patches/ffmpeg`;
   if (packagedVersion === electron) return { pointer };
   return {
     pointer,
-    problem: `The app packages Electron ${packagedVersion}, and FFmpeg's source and the macOS frameworks' licenses were read for Electron ${electron}: `
+    problem:
+      `The app packages Electron ${packagedVersion}, and FFmpeg's source and the macOS frameworks' licenses were read for Electron ${electron}: `
       + `read Electron's DEPS at v${packagedVersion} for its chromium_version, mantle_version and reactiveobjc_version, that Chromium's DEPS for its ffmpeg_revision, `
       + 'and the LICENSE.md of Mantle and ReactiveObjC at those commits, then update READ_FOR_ELECTRON and the texts',
   };
@@ -78,18 +84,38 @@ export function electronSbomComponent(packagedVersion: string): SbomComponent {
   const { electron, chromium, ffmpeg } = READ_FOR_ELECTRON;
   const ffmpegRepository = 'https://chromium.googlesource.com/chromium/third_party/ffmpeg';
   return {
-    type: 'framework', name: 'electron', version: packagedVersion, purl: `pkg:github/electron/electron@v${packagedVersion}`, license: 'MIT',
-    components: packagedVersion !== electron ? [] : [
-      { type: 'framework', name: 'chromium', version: chromium, purl: `pkg:github/chromium/chromium@${chromium}`, license: 'BSD-3-Clause' },
-      // No registry names Chromium's FFmpeg, so its purl is a generic one saying which repository the revision is of
-      { type: 'library', name: 'ffmpeg', version: ffmpeg, purl: `pkg:generic/ffmpeg@${ffmpeg}?vcs_url=${encodeURIComponent(`git+${ffmpegRepository}@${ffmpeg}`)}`, license: 'LGPL-2.1-or-later' },
-    ],
+    type: 'framework',
+    name: 'electron',
+    version: packagedVersion,
+    purl: `pkg:github/electron/electron@v${packagedVersion}`,
+    license: 'MIT',
+    components:
+      packagedVersion !== electron
+        ? []
+        : [
+            {
+              type: 'framework',
+              name: 'chromium',
+              version: chromium,
+              purl: `pkg:github/chromium/chromium@${chromium}`,
+              license: 'BSD-3-Clause',
+            },
+            // No registry names Chromium's FFmpeg, so its purl is a generic one saying which repository the revision is of
+            {
+              type: 'library',
+              name: 'ffmpeg',
+              version: ffmpeg,
+              purl: `pkg:generic/ffmpeg@${ffmpeg}?vcs_url=${encodeURIComponent(`git+${ffmpegRepository}@${ffmpeg}`)}`,
+              license: 'LGPL-2.1-or-later',
+            },
+          ],
   };
 }
 
 /** Where the app's notices say Electron's are, on the platform it is built for */
 export function electronNoticesPointer(platform: string): string {
-  if (platform !== 'darwin') return "Electron's and Chromium's: LICENSE.electron.txt and LICENSES.chromium.html, beside the app's executable";
+  if (platform !== 'darwin')
+    return "Electron's and Chromium's: LICENSE.electron.txt and LICENSES.chromium.html, beside the app's executable";
   const frameworks = MAC_FRAMEWORKS.flatMap(({ license }) => (license ? [license.to] : []));
   return `Electron's and Chromium's: LICENSE.electron.txt and LICENSES.chromium.html in the app's Resources folder, with ${frameworks.join(' and ')} there for the frameworks Electron's updater is built with`;
 }
@@ -102,7 +128,9 @@ function macFrameworkLicenses(frameworksDir: string, licensesDir: string): { fro
   const carried = fs.existsSync(frameworksDir) ? fs.readdirSync(frameworksDir).filter((name) => name.endsWith('.framework')) : [];
   const unnamed = carried.filter((name) => !MAC_FRAMEWORKS.some(({ framework }) => framework === name));
   if (unnamed.length) {
-    throw new Error(`${frameworksDir} holds ${unnamed.join(', ')}, which nothing credits: find each one's license, and add it to MAC_FRAMEWORKS`);
+    throw new Error(
+      `${frameworksDir} holds ${unnamed.join(', ')}, which nothing credits: find each one's license, and add it to MAC_FRAMEWORKS`,
+    );
   }
   const gone = MAC_FRAMEWORKS.filter(({ framework }) => !carried.includes(framework)).map(({ framework }) => framework);
   if (gone.length) {
@@ -119,16 +147,22 @@ function macFrameworkLicenses(frameworksDir: string, licensesDir: string): { fro
 export function electronNoticeSources(electronDist: string, packagedVersion: string): { from: string; to: Notice['to'] }[] {
   const versionFile = path.join(electronDist, 'version');
   if (!fs.existsSync(versionFile)) {
-    throw new Error(`${electronDist} holds no installed Electron, so the app would ship without Electron's notices: reinstall electron without ELECTRON_SKIP_BINARY_DOWNLOAD`);
+    throw new Error(
+      `${electronDist} holds no installed Electron, so the app would ship without Electron's notices: reinstall electron without ELECTRON_SKIP_BINARY_DOWNLOAD`,
+    );
   }
   const recorded = fs.readFileSync(versionFile, 'utf8').trim();
   if (recorded !== packagedVersion) {
-    throw new Error(`${electronDist} is Electron ${recorded}, and the app packages Electron ${packagedVersion}: its notices would describe another Electron`);
+    throw new Error(
+      `${electronDist} is Electron ${recorded}, and the app packages Electron ${packagedVersion}: its notices would describe another Electron`,
+    );
   }
   return ELECTRON_NOTICES.map(({ from, to }) => {
     const source = path.join(electronDist, from);
     if (!fs.existsSync(source)) {
-      throw new Error(`${source} is missing, so the app would ship without Electron's notices: reinstall electron without ELECTRON_SKIP_BINARY_DOWNLOAD`);
+      throw new Error(
+        `${source} is missing, so the app would ship without Electron's notices: reinstall electron without ELECTRON_SKIP_BINARY_DOWNLOAD`,
+      );
     }
     return { from: source, to };
   });

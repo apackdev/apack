@@ -7,9 +7,12 @@ import { readBuildWatchInputs } from '../../src/build/build-watch-inputs.ts';
 
 const failures: Error[] = [];
 const cleanups: Array<() => void | Promise<void>> = [];
-afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); expect(failures.splice(0)).toEqual([]); });
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+  expect(failures.splice(0)).toEqual([]);
+});
 
-const fileEventsDelivered = () => new Promise(resolve => setTimeout(resolve, 2_000));
+const fileEventsDelivered = () => new Promise((resolve) => setTimeout(resolve, 2_000));
 // macOS replays a just-created fixture's creation as new events for an unbounded time, so a fixture can't show the
 // absence of a change there. Nothing else checks this on macOS except a timed run of `npm run dev`.
 const whereEventsAreLive = it.skipIf(process.platform === 'darwin');
@@ -19,10 +22,17 @@ function fixture() {
   const root = path.join(temporary, 'pack');
   fs.mkdirSync(root);
   let notify!: () => void;
-  const firstChange = new Promise<void>(resolve => { notify = resolve; });
+  const firstChange = new Promise<void>((resolve) => {
+    notify = resolve;
+  });
   const changed = vi.fn((_file: string) => notify());
-  const watcher = createFrontendWatcher(root, path.join(temporary, 'profile'), changed, error => { failures.push(error); });
-  cleanups.push(() => fs.rmSync(temporary, { recursive: true, force: true }), () => watcher.close());
+  const watcher = createFrontendWatcher(root, path.join(temporary, 'profile'), changed, (error) => {
+    failures.push(error);
+  });
+  cleanups.push(
+    () => fs.rmSync(temporary, { recursive: true, force: true }),
+    () => watcher.close(),
+  );
   const write = (file: string, text: string) => {
     const absolute = path.join(temporary, file);
     fs.mkdirSync(path.dirname(absolute), { recursive: true });
@@ -73,10 +83,23 @@ whereEventsAreLive('ignores what a package build writes, while a source file bes
   fs.mkdirSync(root);
   const read = write('package/dist/read.js');
   let notify!: () => void;
-  const firstChange = new Promise<void>(resolve => { notify = resolve; });
+  const firstChange = new Promise<void>((resolve) => {
+    notify = resolve;
+  });
   const changed = vi.fn((_file: string) => notify());
-  const watcher = createFrontendWatcher(root, undefined, changed, error => { failures.push(error); }, [path.join(temporary, 'package', 'dist')]);
-  cleanups.push(() => fs.rmSync(temporary, { recursive: true, force: true }), () => watcher.close());
+  const watcher = createFrontendWatcher(
+    root,
+    undefined,
+    changed,
+    (error) => {
+      failures.push(error);
+    },
+    [path.join(temporary, 'package', 'dist')],
+  );
+  cleanups.push(
+    () => fs.rmSync(temporary, { recursive: true, force: true }),
+    () => watcher.close(),
+  );
   await watcher.observe({ files: [read, path.join(temporary, 'package', 'read.js')], directories: [], successful: true });
   const before = watcher.snapshot();
   write('package/dist/chunk.js');
@@ -100,7 +123,7 @@ it('keeps repair subscriptions through partial reports and observes nested missi
   expect(before.current(), JSON.stringify(changed.mock.calls)).toBe(false);
 });
 
-it.each(['content', 'profile/content'])('observes compiler-reported empty directory %s gaining files', async relative => {
+it.each(['content', 'profile/content'])('observes compiler-reported empty directory %s gaining files', async (relative) => {
   const { temporary, watcher, changed, write } = fixture();
   const directory = path.join(temporary, relative);
   fs.mkdirSync(directory, { recursive: true });
@@ -119,7 +142,7 @@ it('accepts only the private worker message shape and absolute input paths', () 
   expect(readBuildWatchInputs({ ...message, directories: [42] })).toBeUndefined();
 });
 
-it.each(['outside', 'profile/content'])('observes new content beneath a nested directory link into %s', async target => {
+it.each(['outside', 'profile/content'])('observes new content beneath a nested directory link into %s', async (target) => {
   const { temporary, watcher, firstChange, write } = fixture();
   const directory = path.join(temporary, 'content');
   const destination = path.join(temporary, target);
@@ -172,7 +195,7 @@ it('observes a missing stylesheet repaired by creating a symlink', async () => {
   expect(before.current()).toBe(false);
 });
 
-it.each(['nested', 'reported'])('observes a %s directory link retargeted into authored source', async kind => {
+it.each(['nested', 'reported'])('observes a %s directory link retargeted into authored source', async (kind) => {
   const { temporary, watcher, firstChange, write } = fixture();
   const outside = path.dirname(write('outside/page.html', '<div />'));
   const authored = path.dirname(write('pack/templates/page.html', '<article />'));
@@ -219,8 +242,17 @@ it('ignores output/profile events beneath a broad parent and cannot reopen after
   await watcher.observe(inputs);
   await watcher.accept(inputs);
   let notified!: () => void;
-  const observed = new Promise<void>(resolve => { notified = resolve; });
-  const control = createFrontendWatcher(root, path.join(temporary, 'profile'), () => notified(), error => { failures.push(error); });
+  const observed = new Promise<void>((resolve) => {
+    notified = resolve;
+  });
+  const control = createFrontendWatcher(
+    root,
+    path.join(temporary, 'profile'),
+    () => notified(),
+    (error) => {
+      failures.push(error);
+    },
+  );
   cleanups.push(() => control.close());
   await control.observe(inputs);
   write('style.css', 'closed');

@@ -25,7 +25,11 @@ async function plantedKeys(overrides: NodeJS.ProcessEnv): Promise<string[]> {
   for (const [name, value] of Object.entries(env)) if (value === undefined) delete env[name];
   try {
     const { stdout } = await execFileWhileWorking('git', ['config', '--get-regexp', '^apack\\.'], { cwd: dir, env });
-    return stdout.trim().split('\n').map((line) => line.split(' ')[0]!).sort();
+    return stdout
+      .trim()
+      .split('\n')
+      .map((line) => line.split(' ')[0]!)
+      .sort();
   } catch (error) {
     // `git config --get-regexp` exits 1 for no match
     if ((error as { code?: number }).code === 1) return [];
@@ -39,6 +43,9 @@ it('reads no user or system config', async () => {
 
 // What the case above would also say if the plant were in the wrong places: the same git, given the levels back, reads all three
 it('reads all three once the levels are given back', async () => {
-  expect(await plantedKeys({ GIT_CONFIG_GLOBAL: undefined, GIT_CONFIG_NOSYSTEM: undefined }))
-    .toEqual(['apack.home', 'apack.system', 'apack.xdg']);
+  expect(await plantedKeys({ GIT_CONFIG_GLOBAL: undefined, GIT_CONFIG_NOSYSTEM: undefined })).toEqual([
+    'apack.home',
+    'apack.system',
+    'apack.xdg',
+  ]);
 });

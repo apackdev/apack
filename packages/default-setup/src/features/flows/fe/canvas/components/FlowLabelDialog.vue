@@ -16,46 +16,46 @@
         autofocus
       />
     </form>
-    
+
     <template #actions>
-      <Button variant="secondary" @click="$emit('cancel')">
-        Cancel
-      </Button>
-      <Button type="submit" form="label-form">
-        Save
-      </Button>
+      <Button variant="secondary" @click="$emit('cancel')"> Cancel </Button>
+      <Button type="submit" form="label-form"> Save </Button>
     </template>
   </Dialog>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import Dialog from '@apackdev/ui/design/dialog'
-import Button from '@apackdev/ui/design/button'
+import { ref, watch } from 'vue';
+import Dialog from '@apackdev/ui/design/dialog';
+import Button from '@apackdev/ui/design/button';
 
 interface Props {
-  modelValue: boolean
-  flowLabel?: string
+  modelValue: boolean;
+  flowLabel?: string;
 }
 
-const props = defineProps<Props>()
+const props = defineProps<Props>();
 
 const emit = defineEmits<{
-  'update:modelValue': [value: boolean]
-  'cancel': []
-  'save': [label: string]
-}>()
+  'update:modelValue': [value: boolean];
+  'cancel': [];
+  'save': [label: string];
+}>();
 
-const localLabel = ref('')
+const localLabel = ref('');
 
 // Update local label when prop changes
-watch(() => props.flowLabel, (newLabel) => {
-  localLabel.value = newLabel || ''
-}, { immediate: true })
+watch(
+  () => props.flowLabel,
+  (newLabel) => {
+    localLabel.value = newLabel || '';
+  },
+  { immediate: true },
+);
 
 function handleSubmit() {
   if (localLabel.value.trim()) {
-    emit('save', localLabel.value.trim())
+    emit('save', localLabel.value.trim());
   }
 }
-</script> 
+</script>

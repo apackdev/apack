@@ -12,9 +12,7 @@
       v-if="isDraggingOver"
       class="absolute inset-0 z-50 flex items-center justify-center bg-blue-500/10 border-2 border-dashed border-blue-500/50 pointer-events-none"
     >
-      <div class="px-6 py-3 text-sm font-medium rounded-lg bg-neutral-800/90 text-blue-400">
-        Drop to open file
-      </div>
+      <div class="px-6 py-3 text-sm font-medium rounded-lg bg-neutral-800/90 text-blue-400"> Drop to open file </div>
     </div>
 
     <!-- Quick Open Palette -->
@@ -63,25 +61,39 @@
     />
 
     <!-- Status Bar -->
-    <div v-if="code.data.openFiles.length > 0" class="flex items-center justify-between px-4 py-1 text-xs border-t bg-neutral-800/80 border-neutral-800">
+    <div
+      v-if="code.data.openFiles.length > 0"
+      class="flex items-center justify-between px-4 py-1 text-xs border-t bg-neutral-800/80 border-neutral-800"
+    >
       <div class="flex items-center gap-4">
         <span v-if="activeFile" class="flex items-center gap-2 text-neutral-400">
           <component :is="getStatusIcon(activeFile)" class="w-3 h-3" />
           {{ tabName(activeFile) }}
         </span>
-        <span v-if="activeFile && !isTerminal(activeFile) && activeFile.pendingSaveConflict && (!activeFile.isDiff || isActiveEditableDiff)" class="text-orange-400">
+        <span
+          v-if="activeFile && !isTerminal(activeFile) && activeFile.pendingSaveConflict && (!activeFile.isDiff || isActiveEditableDiff)"
+          class="text-orange-400"
+        >
           External changes detected
         </span>
-        <span v-else-if="activeFile && !isTerminal(activeFile) && activeFile.modified && (!activeFile.isDiff || isActiveEditableDiff)" class="text-blue-400">
+        <span
+          v-else-if="activeFile && !isTerminal(activeFile) && activeFile.modified && (!activeFile.isDiff || isActiveEditableDiff)"
+          class="text-blue-400"
+        >
           Modified
         </span>
-        <span v-if="refreshNotification" class="text-green-400 animate-pulse">
-          File refreshed
-        </span>
+        <span v-if="refreshNotification" class="text-green-400 animate-pulse"> File refreshed </span>
       </div>
       <div class="flex items-center gap-2">
         <button
-          v-if="activeFile && !isTerminal(activeFile) && activeFile.pendingSaveConflict && (!activeFile.isDiff || isActiveEditableDiff) && !isAction(activeFile) && !isPrompt(activeFile)"
+          v-if="
+            activeFile
+            && !isTerminal(activeFile)
+            && activeFile.pendingSaveConflict
+            && (!activeFile.isDiff || isActiveEditableDiff)
+            && !isAction(activeFile)
+            && !isPrompt(activeFile)
+          "
           @click="loadExternalChanges"
           class="px-2 py-0.5 bg-neutral-600 hover:bg-neutral-700 text-white rounded transition-colors"
         >
@@ -100,7 +112,11 @@
       :model-value="Boolean(code.data.pendingTerminalClose)"
       title="Close terminal"
       :description="code.data.pendingTerminalClose ? `Close terminal &quot;${code.data.pendingTerminalClose.name}&quot;?` : ''"
-      @update:model-value="(open: boolean) => { if (!open) cancelCloseTerminal() }"
+      @update:model-value="
+        (open: boolean) => {
+          if (!open) cancelCloseTerminal();
+        }
+      "
       @cancel="cancelCloseTerminal"
     >
       <template #actions>
@@ -124,7 +140,11 @@
       :model-value="Boolean(editedClose)"
       title="Save changes before closing?"
       :description="editedCloseDescription"
-      @update:model-value="(open: boolean) => { if (!open) cancelCloseEdited() }"
+      @update:model-value="
+        (open: boolean) => {
+          if (!open) cancelCloseEdited();
+        }
+      "
       @cancel="cancelCloseEdited"
     >
       <p v-if="editedClose?.failure" role="alert" class="text-sm text-red-400">{{ editedClose.failure }}</p>
@@ -159,207 +179,250 @@
 </template>
 
 <script setup lang="ts">
-import { within } from '@apackdev/state'
-import Dialog from '@apackdev/ui/design/dialog'
-import ToastNotification from '@apackdev/ui/design/ToastNotification'
+import { within } from '@apackdev/state';
+import Dialog from '@apackdev/ui/design/dialog';
+import ToastNotification from '@apackdev/ui/design/ToastNotification';
 
-import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag'
-import type { TabGroupColor } from '@apackdev/sdk/fe'
-import { type OpenFile, setEditorSelectionGetter, isEditableDiff, tabName } from '../state.ts'
-import { GitCompare, FileCode, Terminal } from 'lucide-vue-next'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchPostEffect } from 'vue'
-import FileEditor from '#features/code/fe/canvas/FileEditor.vue'
-import QuickOpenPalette from '#features/code/fe/canvas/QuickOpenPalette.vue'
-import { useState } from '#generated/state-fe.ts'
+import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag';
+import type { TabGroupColor } from '@apackdev/sdk/fe';
+import { type OpenFile, setEditorSelectionGetter, isEditableDiff, tabName } from '../state.ts';
+import { GitCompare, FileCode, Terminal } from 'lucide-vue-next';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchPostEffect } from 'vue';
+import FileEditor from '#features/code/fe/canvas/FileEditor.vue';
+import QuickOpenPalette from '#features/code/fe/canvas/QuickOpenPalette.vue';
+import { useState } from '#generated/state-fe.ts';
 
-const { state: code, send, child } = useState('code')
-const { send: sendExplorer } = useState(() => child('explorer'))
+const { state: code, send, child } = useState('code');
+const { send: sendExplorer } = useState(() => child('explorer'));
 
 // A terminal ask of this window's that was not done is told here, the one place drawn whenever the surface is: the
 // system answers it to this window alone. One that ended while the surface was not shown is told as it is shown.
 // Telling and saying so are one step, run once the toast is drawn: the machine drops exactly the failures told, so
 // none is told twice and one noted meanwhile is told by the next run
-const toast = ref<InstanceType<typeof ToastNotification>>()
-const { state: terminals, send: sendTerminal } = useState(() => child('terminal'))
+const toast = ref<InstanceType<typeof ToastNotification>>();
+const { state: terminals, send: sendTerminal } = useState(() => child('terminal'));
 watchPostEffect(() => {
-  const told = terminals.value?.data.failures ?? []
-  if (!toast.value || told.length === 0) return
-  for (const failure of told) toast.value.error('Terminal error', failure.message)
-  sendTerminal({ type: 'terminal.FAILURES_TOLD', told })
-})
+  const told = terminals.value?.data.failures ?? [];
+  if (!toast.value || told.length === 0) return;
+  for (const failure of told) toast.value.error('Terminal error', failure.message);
+  sendTerminal({ type: 'terminal.FAILURES_TOLD', told });
+});
 
-const { state: git, send: sendCommit } = useState(() => child('commit'))
-const isApplyingHunk = computed(() => Boolean(git.value && within(git.value, 'open') && git.value.pending.hunk))
+const { state: git, send: sendCommit } = useState(() => child('commit'));
+const isApplyingHunk = computed(() => Boolean(git.value && within(git.value, 'open') && git.value.pending.hunk));
 // The pieces staged from the diff on screen: the commit panel keeps them per diff tab
-const appliedHunks = computed(() => git.value?.data.appliedHunks[code.value.data.activeFilePath ?? ''] ?? [])
-const applyHunk = (path: string, staged: boolean, hunk: string) => sendCommit({ type: 'commit.APPLY_HUNK', path, staged, hunk })
-const resolveConflict = (path: string, strategy: 'ours' | 'theirs') => sendCommit({ type: 'commit.RESOLVE_CONFLICT', path, strategy })
+const appliedHunks = computed(() => git.value?.data.appliedHunks[code.value.data.activeFilePath ?? ''] ?? []);
+const applyHunk = (path: string, staged: boolean, hunk: string) => sendCommit({ type: 'commit.APPLY_HUNK', path, staged, hunk });
+const resolveConflict = (path: string, strategy: 'ours' | 'theirs') => sendCommit({ type: 'commit.RESOLVE_CONFLICT', path, strategy });
 
-const fileEditorRef = ref<InstanceType<typeof FileEditor>>()
+const fileEditorRef = ref<InstanceType<typeof FileEditor>>();
 
 // Reveal pending line in editor (called from @editor-file-ready, @editor-mount, and watch)
 const tryRevealLine = async () => {
-  const reveal = code.value.data.pendingRevealLine
-  if (!reveal) return
-  if (reveal.filePath !== code.value.data.activeFilePath) return
-  await nextTick()
+  const reveal = code.value.data.pendingRevealLine;
+  if (!reveal) return;
+  if (reveal.filePath !== code.value.data.activeFilePath) return;
+  await nextTick();
 
-  const ref = fileEditorRef.value
+  const ref = fileEditorRef.value;
   if (!ref) {
-    console.warn('[code] tryRevealLine: editor ref not available for', reveal.filePath)
-    return
+    console.warn('[code] tryRevealLine: editor ref not available for', reveal.filePath);
+    return;
   }
 
   // Monaco editor path
-  const monacoEditor = ref.getEditor()
+  const monacoEditor = ref.getEditor();
   if (monacoEditor) {
-    monacoEditor.layout()
-    monacoEditor.revealLineInCenter(reveal.line)
-    monacoEditor.setPosition({ lineNumber: reveal.line, column: reveal.column })
-    monacoEditor.focus()
-    send({ type: 'CLEAR_REVEAL_LINE' })
-    return
+    monacoEditor.layout();
+    monacoEditor.revealLineInCenter(reveal.line);
+    monacoEditor.setPosition({ lineNumber: reveal.line, column: reveal.column });
+    monacoEditor.focus();
+    send({ type: 'CLEAR_REVEAL_LINE' });
+    return;
   }
 
   // Tiptap (rich text / markdown) editor path
-  const tiptapEditor = ref.getTiptapEditor()
+  const tiptapEditor = ref.getTiptapEditor();
   if (tiptapEditor) {
-    const searchText = reveal.lineText?.trim()
+    const searchText = reveal.lineText?.trim();
     if (searchText) {
-      let targetPos: number | null = null
+      let targetPos: number | null = null;
       tiptapEditor.state.doc.descendants((node, pos) => {
-        if (targetPos !== null) return false
+        if (targetPos !== null) return false;
         if (node.isText && node.text?.includes(searchText)) {
-          targetPos = pos + (node.text.indexOf(searchText))
+          targetPos = pos + node.text.indexOf(searchText);
         }
-      })
+      });
       if (targetPos !== null) {
-        tiptapEditor.chain().setTextSelection(targetPos).focus().scrollIntoView().run()
+        tiptapEditor.chain().setTextSelection(targetPos).focus().scrollIntoView().run();
       }
     }
-    send({ type: 'CLEAR_REVEAL_LINE' })
-    return
+    send({ type: 'CLEAR_REVEAL_LINE' });
+    return;
   }
-}
+};
 
-watch(() => code.value.data.pendingRevealLine, () => {
-  tryRevealLine()
-})
+watch(
+  () => code.value.data.pendingRevealLine,
+  () => {
+    tryRevealLine();
+  },
+);
 
 // Computed
-const activeFile = computed(() =>
-  code.value.data.openFiles.find(f => f.path === code.value.data.activeFilePath)
-)
-const isActiveEditableDiff = computed(() =>
-  !!activeFile.value && isEditableDiff(activeFile.value as OpenFile)
-)
+const activeFile = computed(() => code.value.data.openFiles.find((f) => f.path === code.value.data.activeFilePath));
+const isActiveEditableDiff = computed(() => !!activeFile.value && isEditableDiff(activeFile.value as OpenFile));
 
 // A close that would drop text nobody saved, waiting to be told what to do with it
-const editedClose = computed(() => code.value.data.pendingEditedClose)
-const isSavingToClose = computed(() => (editedClose.value?.saving.length ?? 0) > 0)
+const editedClose = computed(() => code.value.data.pendingEditedClose);
+const isSavingToClose = computed(() => (editedClose.value?.saving.length ?? 0) > 0);
 const editedCloseDescription = computed(() => {
-  const edited = editedClose.value?.edited ?? []
-  const names = code.value.data.openFiles.filter(file => edited.includes(file.path)).map(tabName)
+  const edited = editedClose.value?.edited ?? [];
+  const names = code.value.data.openFiles.filter((file) => edited.includes(file.path)).map(tabName);
   return names.length === 1
     ? `"${names[0]}" has changes that are not saved. They are lost if you don't save them.`
-    : `${names.length} tabs have changes that are not saved: ${names.join(', ')}. They are lost if you don't save them.`
-})
-const cancelCloseEdited = () => send({ type: 'CANCEL_CLOSE_EDITED' })
+    : `${names.length} tabs have changes that are not saved: ${names.join(', ')}. They are lost if you don't save them.`;
+});
+const cancelCloseEdited = () => send({ type: 'CANCEL_CLOSE_EDITED' });
 
 // External file drop
 const binaryExtensions = new Set([
-  'mp3', 'wav', 'ogg', 'flac', 'aac', 'm4a',
-  'mp4', 'avi', 'mov', 'mkv', 'webm', 'wmv',
-  'zip', 'tar', 'gz', 'bz2', 'rar', '7z', 'dmg', 'iso',
-  'exe', 'dll', 'so', 'dylib', 'bin', 'o', 'a',
-  'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx',
-  'ttf', 'otf', 'woff', 'woff2', 'eot',
-  'sqlite', 'db', 'mdb',
-])
+  'mp3',
+  'wav',
+  'ogg',
+  'flac',
+  'aac',
+  'm4a',
+  'mp4',
+  'avi',
+  'mov',
+  'mkv',
+  'webm',
+  'wmv',
+  'zip',
+  'tar',
+  'gz',
+  'bz2',
+  'rar',
+  '7z',
+  'dmg',
+  'iso',
+  'exe',
+  'dll',
+  'so',
+  'dylib',
+  'bin',
+  'o',
+  'a',
+  'pdf',
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'ppt',
+  'pptx',
+  'ttf',
+  'otf',
+  'woff',
+  'woff2',
+  'eot',
+  'sqlite',
+  'db',
+  'mdb',
+]);
 
 const hasOpenableFile = (dataTransfer: DataTransfer): boolean => {
-  const items = dataTransfer.items
-  if (!items?.length) return false
+  const items = dataTransfer.items;
+  if (!items?.length) return false;
   for (const item of items) {
-    if (item.kind !== 'file') continue
-    const name = item.type ? item.getAsFile()?.name : undefined
+    if (item.kind !== 'file') continue;
+    const name = item.type ? item.getAsFile()?.name : undefined;
     // If we can't determine the name/extension, assume it's openable
-    if (!name) return true
-    const ext = name.split('.').pop()?.toLowerCase()
-    if (!ext || !binaryExtensions.has(ext)) return true
+    if (!name) return true;
+    const ext = name.split('.').pop()?.toLowerCase();
+    if (!ext || !binaryExtensions.has(ext)) return true;
   }
-  return false
-}
+  return false;
+};
 
-const { isDragging: isDraggingOver, onDragEnter: handleDragEnter, onDragLeave: handleDragLeave, onDrop: handleDrop } = useExternalFileDrag({
+const {
+  isDragging: isDraggingOver,
+  onDragEnter: handleDragEnter,
+  onDragLeave: handleDragLeave,
+  onDrop: handleDrop,
+} = useExternalFileDrag({
   accept: hasOpenableFile,
   onDrop: (e) => {
-    const files = e.dataTransfer?.files
-    if (!files?.length) return
+    const files = e.dataTransfer?.files;
+    if (!files?.length) return;
 
     // Collect valid file paths using Electron's webUtils API (File.path was removed in Electron 32)
-    const getPath = window.electronAPI?.fileUtils?.getPathForFile
-    if (!getPath) return
+    const getPath = window.electronAPI?.fileUtils?.getPathForFile;
+    if (!getPath) return;
 
-    const filePaths: string[] = []
+    const filePaths: string[] = [];
     for (const file of files) {
-      const filePath: string = getPath(file)
-      if (!filePath) continue
+      const filePath: string = getPath(file);
+      if (!filePath) continue;
 
-      const ext = filePath.split('.').pop()?.toLowerCase()
-      if (ext && binaryExtensions.has(ext)) continue
+      const ext = filePath.split('.').pop()?.toLowerCase();
+      if (ext && binaryExtensions.has(ext)) continue;
 
-      filePaths.push(filePath)
+      filePaths.push(filePath);
     }
 
-    if (filePaths.length === 0) return
+    if (filePaths.length === 0) return;
 
     // Prevent Monaco from also processing this drop
-    e.preventDefault()
-    e.stopPropagation()
+    e.preventDefault();
+    e.stopPropagation();
 
     for (const filePath of filePaths) {
-      sendExplorer({ type: 'explorer.OPEN_FILE', path: filePath })
+      sendExplorer({ type: 'explorer.OPEN_FILE', path: filePath });
     }
   },
-})
+});
 
 // Notification state
-const refreshNotification = ref(false)
-let refreshTimeout: number | undefined
+const refreshNotification = ref(false);
+let refreshTimeout: number | undefined;
 
 // Watch for external file refreshes
-watch(() => code.value.data.openFiles, (newFiles, oldFiles) => {
-  if (!oldFiles || !newFiles) return
+watch(
+  () => code.value.data.openFiles,
+  (newFiles, oldFiles) => {
+    if (!oldFiles || !newFiles) return;
 
-  // Check if any file was refreshed (externallyModified cleared)
-  for (const newFile of newFiles) {
-    const oldFile = oldFiles.find(f => f.path === newFile.path)
-    if (oldFile && oldFile.externallyModified && !newFile.externallyModified && !newFile.modified) {
-      // File was refreshed
-      showRefreshNotification()
-      break
+    // Check if any file was refreshed (externallyModified cleared)
+    for (const newFile of newFiles) {
+      const oldFile = oldFiles.find((f) => f.path === newFile.path);
+      if (oldFile && oldFile.externallyModified && !newFile.externallyModified && !newFile.modified) {
+        // File was refreshed
+        showRefreshNotification();
+        break;
+      }
     }
-  }
-}, { deep: true })
+  },
+  { deep: true },
+);
 
 const showRefreshNotification = () => {
-  refreshNotification.value = true
+  refreshNotification.value = true;
   if (refreshTimeout) {
-    clearTimeout(refreshTimeout)
+    clearTimeout(refreshTimeout);
   }
   refreshTimeout = window.setTimeout(() => {
-    refreshNotification.value = false
-  }, 3000)
-}
+    refreshNotification.value = false;
+  }, 3000);
+};
 
 // Event handlers
-const selectFile = (path: string) => send({ type: 'SELECT_TAB', path })
-const confirmCloseTerminal = () => send({ type: 'CONFIRM_CLOSE_TERMINAL' })
-const cancelCloseTerminal = () => send({ type: 'CANCEL_CLOSE_TERMINAL' })
+const selectFile = (path: string) => send({ type: 'SELECT_TAB', path });
+const confirmCloseTerminal = () => send({ type: 'CONFIRM_CLOSE_TERMINAL' });
+const cancelCloseTerminal = () => send({ type: 'CANCEL_CLOSE_TERMINAL' });
 
-const killTerminal = (path: string) => send({ type: 'KILL_TERMINAL', path })
-const moveToPanel = (path: string) => send({ type: 'MOVE_TERMINAL_TO_PANEL', path })
+const killTerminal = (path: string) => send({ type: 'KILL_TERMINAL', path });
+const moveToPanel = (path: string) => send({ type: 'MOVE_TERMINAL_TO_PANEL', path });
 
 /**
  * Starts a new shell under this terminal, as the panel's menu does.
@@ -372,131 +435,129 @@ const moveToPanel = (path: string) => send({ type: 'MOVE_TERMINAL_TO_PANEL', pat
  * transcript of what came before, and re-opens the shell the terminal already had.
  */
 const restartTerminal = (path: string) => {
-  const file = code.value.data.openFiles.find(f => f.path === path)
-  if (!file || !('isTerminal' in file)) return
-  sendTerminal({ type: 'terminal.RESTART', terminalId: file.terminalInfo.id })
-}
+  const file = code.value.data.openFiles.find((f) => f.path === path);
+  if (!file || !('isTerminal' in file)) return;
+  sendTerminal({ type: 'terminal.RESTART', terminalId: file.terminalInfo.id });
+};
 
-const closeFile = (path: string) => send({ type: 'CLOSE_TAB', path })
-const promotePreview = (path: string) => send({ type: 'PROMOTE_PREVIEW_TAB', path })
+const closeFile = (path: string) => send({ type: 'CLOSE_TAB', path });
+const promotePreview = (path: string) => send({ type: 'PROMOTE_PREVIEW_TAB', path });
 
-const handleContentChange = (path: string, content: string) =>
-  send({ type: 'UPDATE_TAB_CONTENT', path, content })
+const handleContentChange = (path: string, content: string) => send({ type: 'UPDATE_TAB_CONTENT', path, content });
 
-const handleReorder = (fromIndex: number, toIndex: number) =>
-  send({ type: 'REORDER_TABS', fromIndex, toIndex })
+const handleReorder = (fromIndex: number, toIndex: number) => send({ type: 'REORDER_TABS', fromIndex, toIndex });
 
-const saveFile = () => send({ type: 'SAVE_ACTIVE_FILE' })
+const saveFile = () => send({ type: 'SAVE_ACTIVE_FILE' });
 
 const loadExternalChanges = () => {
-  if (activeFile.value?.pendingSaveConflict) send({ type: 'LOAD_EXTERNAL_CHANGES' })
-}
+  if (activeFile.value?.pendingSaveConflict) send({ type: 'LOAD_EXTERNAL_CHANGES' });
+};
 
 // Helper functions
-type Tab = typeof code.value.data.openFiles[number]
-const isTerminal = (file: Tab) => 'isTerminal' in file
-const isAction = (file: Tab) => 'isAction' in file
-const isPrompt = (file: Tab) => 'isPrompt' in file
+type Tab = (typeof code.value.data.openFiles)[number];
+const isTerminal = (file: Tab) => 'isTerminal' in file;
+const isAction = (file: Tab) => 'isAction' in file;
+const isPrompt = (file: Tab) => 'isPrompt' in file;
 
 const getStatusIcon = (file: Tab) => {
-  if (isTerminal(file)) return Terminal
-  return file.isDiff ? GitCompare : FileCode
-}
+  if (isTerminal(file)) return Terminal;
+  return file.isDiff ? GitCompare : FileCode;
+};
 
 const revealInExplorer = (path: string) => {
-  send({ type: 'SELECT_PANEL', panel: 'explorer' })
-  sendExplorer({ type: 'explorer.REVEAL_IN_TREE', path })
-}
+  send({ type: 'SELECT_PANEL', panel: 'explorer' });
+  sendExplorer({ type: 'explorer.REVEAL_IN_TREE', path });
+};
 
 const pinTab = (path: string) => {
-  send({ type: 'PIN_TAB', path })
-}
+  send({ type: 'PIN_TAB', path });
+};
 
 const unpinTab = (path: string) => {
-  send({ type: 'UNPIN_TAB', path })
-}
+  send({ type: 'UNPIN_TAB', path });
+};
 
 const pinTabAt = (path: string, targetPath: string, side: 'left' | 'right') => {
-  send({ type: 'PIN_TAB_AT', path, targetPath, side })
-}
+  send({ type: 'PIN_TAB_AT', path, targetPath, side });
+};
 
 const unpinTabAt = (path: string, targetPath: string, side: 'left' | 'right') => {
-  send({ type: 'UNPIN_TAB_AT', path, targetPath, side })
-}
+  send({ type: 'UNPIN_TAB_AT', path, targetPath, side });
+};
 
 // Tab group handlers
 const createGroup = (name: string, tabPaths: string[]) => {
-  send({ type: 'CREATE_GROUP', name, tabPaths })
-}
+  send({ type: 'CREATE_GROUP', name, tabPaths });
+};
 
 const renameGroup = (groupId: string, name: string) => {
-  send({ type: 'RENAME_GROUP', groupId, name })
-}
+  send({ type: 'RENAME_GROUP', groupId, name });
+};
 
 const renameTerminal = (path: string, customTitle: string) => {
-  const terminalId = path.replace('terminal:', '')
-  sendTerminal({ type: 'terminal.RENAME', terminalId, customTitle })
-}
+  const terminalId = path.replace('terminal:', '');
+  sendTerminal({ type: 'terminal.RENAME', terminalId, customTitle });
+};
 
 const changeGroupColor = (groupId: string, color: TabGroupColor) => {
-  send({ type: 'CHANGE_GROUP_COLOR', groupId, color })
-}
+  send({ type: 'CHANGE_GROUP_COLOR', groupId, color });
+};
 
 const deleteGroup = (groupId: string) => {
-  send({ type: 'DELETE_GROUP', groupId, closeTabsInGroup: false })
-}
+  send({ type: 'DELETE_GROUP', groupId, closeTabsInGroup: false });
+};
 
 const toggleGroupCollapse = (groupId: string) => {
-  send({ type: 'TOGGLE_GROUP_COLLAPSE', groupId })
-}
+  send({ type: 'TOGGLE_GROUP_COLLAPSE', groupId });
+};
 
 const addTabToGroup = (path: string, groupId: string) => {
-  send({ type: 'ADD_TAB_TO_GROUP', path, groupId })
-}
+  send({ type: 'ADD_TAB_TO_GROUP', path, groupId });
+};
 
 const addTabToGroupAt = (path: string, groupId: string, targetPath: string, side: 'left' | 'right') => {
-  send({ type: 'ADD_TAB_TO_GROUP_AT', path, groupId, targetPath, side })
-}
+  send({ type: 'ADD_TAB_TO_GROUP_AT', path, groupId, targetPath, side });
+};
 
 const removeTabFromGroup = (path: string) => {
-  send({ type: 'REMOVE_TAB_FROM_GROUP', path })
-}
+  send({ type: 'REMOVE_TAB_FROM_GROUP', path });
+};
 
 const ungroupAll = (groupId: string) => {
-  send({ type: 'DELETE_GROUP', groupId, closeTabsInGroup: false })
-}
+  send({ type: 'DELETE_GROUP', groupId, closeTabsInGroup: false });
+};
 
 const closeAllInGroup = (groupId: string) => {
-  send({ type: 'DELETE_GROUP', groupId, closeTabsInGroup: true })
-}
+  send({ type: 'DELETE_GROUP', groupId, closeTabsInGroup: true });
+};
 
 const pinGroup = (groupId: string) => {
-  send({ type: 'PIN_GROUP', groupId })
-}
+  send({ type: 'PIN_GROUP', groupId });
+};
 
 const unpinGroup = (groupId: string) => {
-  send({ type: 'UNPIN_GROUP', groupId })
-}
+  send({ type: 'UNPIN_GROUP', groupId });
+};
 
 // Register editor selection getter so the state machine can read Monaco selection for search prefill
 onMounted(() => {
   setEditorSelectionGetter(() => {
-    const editor = fileEditorRef.value?.getEditor()
-    if (!editor) return ''
-    const selection = editor.getSelection()
-    const model = editor.getModel()
-    if (!selection || !model) return ''
-    return model.getValueInRange(selection)
-  })
-})
+    const editor = fileEditorRef.value?.getEditor();
+    if (!editor) return '';
+    const selection = editor.getSelection();
+    const model = editor.getModel();
+    if (!selection || !model) return '';
+    return model.getValueInRange(selection);
+  });
+});
 
 // Cleanup on unmount
 onUnmounted(() => {
-  setEditorSelectionGetter(null)
+  setEditorSelectionGetter(null);
   if (refreshTimeout) {
-    clearTimeout(refreshTimeout)
+    clearTimeout(refreshTimeout);
   }
-})
+});
 </script>
 
 <style>

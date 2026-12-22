@@ -151,10 +151,13 @@ export function createSettingsMachine(io: SettingsIO) {
       }),
       'CLI.TEST': (event, { data, tell }) => {
         // The code feature resolves CLIs: `resolve-cli` and the stored paths are its own
-        tell({ peer: 'role:code' }, {
-          type: 'TEST_CLI_PROVIDER',
-          provider: event.provider,
-        });
+        tell(
+          { peer: 'role:code' },
+          {
+            type: 'TEST_CLI_PROVIDER',
+            provider: event.provider,
+          },
+        );
         return {
           data: {
             cliTestResults: { ...data.cliTestResults, [event.provider]: { status: 'testing' as const } },
@@ -166,7 +169,7 @@ export function createSettingsMachine(io: SettingsIO) {
           cliTestResults: {
             ...data.cliTestResults,
             [event.provider]: {
-              status: event.success ? 'success' as const : 'error' as const,
+              status: event.success ? ('success' as const) : ('error' as const),
               resolvedPath: event.resolvedPath,
               error: event.error,
             },
@@ -196,9 +199,7 @@ export function createSettingsMachine(io: SettingsIO) {
         };
       },
       PACK_CONTENT_PREVIEW: (event, { data }) => {
-        const selection = Object.fromEntries(
-          Object.entries(event.preview.content).map(([key, items]) => [key, items.map(i => i.key)]),
-        );
+        const selection = Object.fromEntries(Object.entries(event.preview.content).map(([key, items]) => [key, items.map((i) => i.key)]));
         return {
           data: {
             packContentImport: {
@@ -241,7 +242,7 @@ export function createSettingsMachine(io: SettingsIO) {
         const preview = data.packContentImport.preview;
         if (!preview) return;
         const currentlySelected = data.packContentImport.selection[event.key] ?? [];
-        const allKeys = (preview.content[event.key] ?? []).map(i => i.key);
+        const allKeys = (preview.content[event.key] ?? []).map((i) => i.key);
         const nextSelection = currentlySelected.length === allKeys.length ? [] : allKeys;
         return {
           data: {
@@ -257,9 +258,7 @@ export function createSettingsMachine(io: SettingsIO) {
       },
       'PACK_CONTENT.TOGGLE_ITEM': (event, { data }) => {
         const current = data.packContentImport.selection[event.key] ?? [];
-        const next = current.includes(event.item)
-          ? current.filter(k => k !== event.item)
-          : [...current, event.item];
+        const next = current.includes(event.item) ? current.filter((k) => k !== event.item) : [...current, event.item];
         return {
           data: {
             packContentImport: {

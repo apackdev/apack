@@ -18,36 +18,40 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { Check } from 'lucide-vue-next'
+import { ref, watch } from 'vue';
+import { Check } from 'lucide-vue-next';
 
 interface Props {
-  show: boolean
-  message?: string
-  duration?: number
+  show: boolean;
+  message?: string;
+  duration?: number;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   message: 'Copied to clipboard',
-  duration: 2000
-})
+  duration: 2000,
+});
 
-const visible = ref(false)
-let timeoutId: ReturnType<typeof setTimeout> | null = null
+const visible = ref(false);
+let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
-watch(() => props.show, (newValue) => {
-  if (newValue) {
-    visible.value = true
-    
-    // Clear any existing timeout
-    if (timeoutId) {
-      clearTimeout(timeoutId)
+watch(
+  () => props.show,
+  (newValue) => {
+    if (newValue) {
+      visible.value = true;
+
+      // Clear any existing timeout
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
+
+      // Hide after duration
+      timeoutId = setTimeout(() => {
+        visible.value = false;
+      }, props.duration);
     }
-    
-    // Hide after duration
-    timeoutId = setTimeout(() => {
-      visible.value = false
-    }, props.duration)
-  }
-}, { immediate: true })
+  },
+  { immediate: true },
+);
 </script>

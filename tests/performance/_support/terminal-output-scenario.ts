@@ -60,70 +60,88 @@ export async function terminalOutputScenario({ app, appPage, electronApp }: Para
         for (let i = 0; i < 200; i++) {
           const now = code().panelTerminalId ?? null;
           if (now && now !== before) return now;
-          await new Promise(r => setTimeout(r, 25));
+          await new Promise((r) => setTimeout(r, 25));
         }
         return null;
       });
       if (!terminalId) throw new Error('No terminal to run the corpus in');
 
-      const result = await appPage.evaluate(async ({ mode, fixtureId, terminalId, command, corpusBytes }) => {
-        const win = window as unknown as PerformanceWindow;
-        const recording = win.__performance;
-        const alive = (id: string) => !!win.applicationState.system.snapshot()['default-setup/code/terminal']
-          ?.data?.terminals?.find(t => t.id === id);
-        await recording.start(mode);
+      const result = await appPage.evaluate(
+        async ({ mode, fixtureId, terminalId, command, corpusBytes }) => {
+          const win = window as unknown as PerformanceWindow;
+          const recording = win.__performance;
+          const alive = (id: string) =>
+            !!win.applicationState.system.snapshot()['default-setup/code/terminal']?.data?.terminals?.find((t) => t.id === id);
+          await recording.start(mode);
 
-        const started = performance.now();
-        const action = recording.begin('app.reply.stream', { 'app.scenario': 'terminal-output', 'app.fixture': fixtureId })!;
-        let completed = false;
-        let durationMs: number | undefined;
-        let failure: string | undefined;
-        const work: Record<string, number> = { corpusBytes };
-        // The view says on its element which frame it last painted, so each change of that is a paint
-        let painted = 0;
-        const drawing = document.querySelector(`[data-apack-terminal="${terminalId}"]`);
-        const paints = new MutationObserver(records => { painted += records.length; });
-        if (drawing) paints.observe(drawing, { attributes: true, attributeFilter: ['data-terminal-drawn'] });
-        try {
-          await win.__waitForPerformanceView({
-            awaitsDelivery: false,
-            accept: () => false,
-            subscribe: notify => win.applicationState.system.subscribe(changed => {
-              if (changed.includes('default-setup/code/terminal')) notify();
-            }),
-            check: () => {
-              // The shell exited, so every byte it wrote has been sent
-              if (alive(terminalId)) return false;
-              const ready = action.within(() => recording.begin('app.view.ready', {
-                'app.generation': 'feed', 'app.delivery': 0, 'app.commit': 0, 'app.result_count': corpusBytes,
-              }));
-              ready?.end();
-              durationMs = performance.now() - started;
-              completed = true;
-              return true;
-            },
-            dispatch: () => { action.within(() => {
-              win.applicationState.send({ type: 'SEND_TO_SURFACE', surface: 'default-setup/code',
-                events: [{ type: 'terminal.INPUT', terminalId, data: command }] }); }); },
-            errors: [],
+          const started = performance.now();
+          const action = recording.begin('app.reply.stream', { 'app.scenario': 'terminal-output', 'app.fixture': fixtureId })!;
+          let completed = false;
+          let durationMs: number | undefined;
+          let failure: string | undefined;
+          const work: Record<string, number> = { corpusBytes };
+          // The view says on its element which frame it last painted, so each change of that is a paint
+          let painted = 0;
+          const drawing = document.querySelector(`[data-apack-terminal="${terminalId}"]`);
+          const paints = new MutationObserver((records) => {
+            painted += records.length;
           });
-        } catch { failure = 'missing-view-ready'; }
-        finally {
-          painted += paints.takeRecords().length;
-          paints.disconnect();
-          work.framesPainted = painted;
-          action.end(completed ? 'ok' : 'error');
-        }
-        const reports = await recording.stop();
-        return { completed, durationMs, reports, failure, work };
-      }, { mode, fixtureId: fixture.identity.generator, terminalId, command: COMMAND, corpusBytes: CORPUS_BYTES });
+          if (drawing) paints.observe(drawing, { attributes: true, attributeFilter: ['data-terminal-drawn'] });
+          try {
+            await win.__waitForPerformanceView({
+              awaitsDelivery: false,
+              accept: () => false,
+              subscribe: (notify) =>
+                win.applicationState.system.subscribe((changed) => {
+                  if (changed.includes('default-setup/code/terminal')) notify();
+                }),
+              check: () => {
+                // The shell exited, so every byte it wrote has been sent
+                if (alive(terminalId)) return false;
+                const ready = action.within(() =>
+                  recording.begin('app.view.ready', {
+                    'app.generation': 'feed',
+                    'app.delivery': 0,
+                    'app.commit': 0,
+                    'app.result_count': corpusBytes,
+                  }),
+                );
+                ready?.end();
+                durationMs = performance.now() - started;
+                completed = true;
+                return true;
+              },
+              dispatch: () => {
+                action.within(() => {
+                  win.applicationState.send({
+                    type: 'SEND_TO_SURFACE',
+                    surface: 'default-setup/code',
+                    events: [{ type: 'terminal.INPUT', terminalId, data: command }],
+                  });
+                });
+              },
+              errors: [],
+            });
+          } catch {
+            failure = 'missing-view-ready';
+          } finally {
+            painted += paints.takeRecords().length;
+            paints.disconnect();
+            work.framesPainted = painted;
+            action.end(completed ? 'ok' : 'error');
+          }
+          const reports = await recording.stop();
+          return { completed, durationMs, reports, failure, work };
+        },
+        { mode, fixtureId: fixture.identity.generator, terminalId, command: COMMAND, corpusBytes: CORPUS_BYTES },
+      );
 
       // What crossed the app's event bus while the corpus was drawn, which is none of the corpus
       const sends = (result.reports.backend?.observations ?? [])
-        .map(encoded => JSON.parse(encoded) as { name: string; attributes: Record<string, unknown> })
-        .filter(span => span.name === 'app.surface.send');
+        .map((encoded) => JSON.parse(encoded) as { name: string; attributes: Record<string, unknown> })
+        .filter((span) => span.name === 'app.surface.send');
       const renderer = result.reports.renderer?.rendererStatistics?.metrics ?? [];
-      const metric = (name: string) => renderer.find(m => m.name === name);
+      const metric = (name: string) => renderer.find((m) => m.name === name);
       const task = metric('TaskDuration');
       const script = metric('ScriptDuration');
       const work = {
@@ -135,5 +153,7 @@ export async function terminalOutputScenario({ app, appPage, electronApp }: Para
       };
       await run.append(entry, result, { work });
     }
-  } finally { run.close(); }
+  } finally {
+    run.close();
+  }
 }

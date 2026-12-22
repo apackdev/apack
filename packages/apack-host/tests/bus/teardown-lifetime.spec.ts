@@ -14,7 +14,9 @@ it('finishes state work and subscription cleanup before retiring runtime authori
   startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
   const order: string[] = [];
   let retired = false;
-  const read = () => { if (retired) throw new Error('Runtime authority retired before actor cleanup'); };
+  const read = () => {
+    if (retired) throw new Error('Runtime authority retired before actor cleanup');
+  };
   const worker = state<{}, { type: 'STOP' }>()({
     run: ({ onExit }) => {
       onExit(() => {
@@ -24,7 +26,14 @@ it('finishes state work and subscription cleanup before retiring runtime authori
     },
     on: {
       STOP: () => {
-        bus!.send({ type: 'TEARDOWN_PACK', systemIds: ['worker/observer'], afterStop: () => { retired = true; order.push('retired'); } });
+        bus!.send({
+          type: 'TEARDOWN_PACK',
+          systemIds: ['worker/observer'],
+          afterStop: () => {
+            retired = true;
+            order.push('retired');
+          },
+        });
         read();
         order.push('current-action');
       },
@@ -48,19 +57,33 @@ it('drains messages queued before system shutdown before removing their declared
     },
     on: {
       STOP: () => {
-        bus!.send({ type: 'TEARDOWN_PACK', systemIds: ['worker/observer'], afterStop: () => {
-          registry.unregisterPack('worker');
-          order.push('retired');
-        } });
+        bus!.send({
+          type: 'TEARDOWN_PACK',
+          systemIds: ['worker/observer'],
+          afterStop: () => {
+            registry.unregisterPack('worker');
+            order.push('retired');
+          },
+        });
         bus!.send({ type: 'OUTGOING', message: { to: 'worker/observer', event: { type: 'FINAL_STATE' } } });
       },
     },
   });
-  registry.registerPack({ id: 'worker', features: { observer: {
-    system: { machine: worker, receives: ['STOP'] }, surface: { receives: ['FINAL_STATE'] },
-  } } });
-  bus = createBus({ registry, listen: () => () => {},
-    onOutgoing: () => { order.push('message'); },
+  registry.registerPack({
+    id: 'worker',
+    features: {
+      observer: {
+        system: { machine: worker, receives: ['STOP'] },
+        surface: { receives: ['FINAL_STATE'] },
+      },
+    },
+  });
+  bus = createBus({
+    registry,
+    listen: () => () => {},
+    onOutgoing: () => {
+      order.push('message');
+    },
   }).start();
   bus.send({ type: 'CLIENT_CONNECTED' });
   bus.send({ type: 'INCOMING', message: { to: 'worker/observer', event: { type: 'STOP' } } });

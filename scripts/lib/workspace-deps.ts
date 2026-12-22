@@ -36,26 +36,31 @@ export function workspaceDirsFrom(workspaces: readonly string[], root = REPO_ROO
   if (workspaces.length === 0) throw new Error('package.json declares no workspaces, so there is nothing to derive');
   const outside = workspaces.filter((glob) => glob !== 'packages/*');
   if (outside.length > 0) {
-    throw new Error(`workspace-deps only reads the glob \`packages/*\`, and package.json declares `
-      + `${outside.join(', ')}. Every consumer of PACKAGE_DIRS joins a bare name to packages/, so those `
-      + `workspaces would be dropped silently — give it repo-relative paths and migrate the consumers.`);
+    throw new Error(
+      `workspace-deps only reads the glob \`packages/*\`, and package.json declares `
+        + `${outside.join(', ')}. Every consumer of PACKAGE_DIRS joins a bare name to packages/, so those `
+        + `workspaces would be dropped silently — give it repo-relative paths and migrate the consumers.`,
+    );
   }
-  return fs.readdirSync(path.join(root, 'packages'), { withFileTypes: true })
+  return fs
+    .readdirSync(path.join(root, 'packages'), { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(root, 'packages', entry.name, 'package.json')))
     .map((entry) => entry.name)
     .sort();
 }
 
 export const PACKAGE_DIRS = workspaceDirsFrom(
-  (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf-8')) as { workspaces?: readonly string[] })
-    .workspaces ?? []);
+  (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf-8')) as { workspaces?: readonly string[] }).workspaces ?? [],
+);
 
 /** Every workspace package's npm name and where it lives, so a declared dependency can become a path */
 /** Package name → its directory under `packages/`, which is how a specifier is recognised as a workspace */
-export const DIR_BY_PACKAGE = new Map<string, string>(PACKAGE_DIRS.map((dir) => [
-  (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf-8')) as { name: string }).name,
-  dir,
-]));
+export const DIR_BY_PACKAGE = new Map<string, string>(
+  PACKAGE_DIRS.map((dir) => [
+    (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf-8')) as { name: string }).name,
+    dir,
+  ]),
+);
 
 /**
  * Workspace dependencies that are **not compile edges**: what a spawned process needs present, not what this
@@ -85,13 +90,20 @@ export const DIR_BY_PACKAGE = new Map<string, string>(PACKAGE_DIRS.map((dir) => 
  * files rather than by name.
  */
 export const RUNTIME_ONLY_DEPS = new Map<string, string>([
-  ['packages/main @app/server', 'main spawns it as a child process from a path it builds itself; the declaration '
-    + "is what puts the API's own dependencies in the packaged app"],
-  ['packages/main @app/preload', 'main hands the preload bundle to each window as a path; its tsconfig maps '
-    + 'the name for that path and nothing imports it'],
+  [
+    'packages/main @app/server',
+    'main spawns it as a child process from a path it builds itself; the declaration '
+      + "is what puts the API's own dependencies in the packaged app",
+  ],
+  [
+    'packages/main @app/preload',
+    'main hands the preload bundle to each window as a path; its tsconfig maps ' + 'the name for that path and nothing imports it',
+  ],
   ['packages/main @app/renderer', "main loads the renderer's built output by path, or a dev-server URL"],
-  ['packages/main @apackdev/cli', 'the packaged app ships the CLI, and the launcher runs it from '
-    + 'Resources/app/packages rather than from node_modules'],
+  [
+    'packages/main @apackdev/cli',
+    'the packaged app ships the CLI, and the launcher runs it from ' + 'Resources/app/packages rather than from node_modules',
+  ],
 ]);
 
 /**
@@ -112,7 +124,8 @@ export const RUNTIME_ONLY_DEPS = new Map<string, string>([
  */
 export function workspaceDeps(dir: string, root = REPO_ROOT, seen = new Set<string>([dir])): string[] {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'packages', dir, 'package.json'), 'utf-8')) as {
-    dependencies?: Record<string, string>; devDependencies?: Record<string, string>;
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
     peerDependencies?: Record<string, string>;
   };
   const found: string[] = [];

@@ -1,11 +1,5 @@
 <template>
-  <ContextMenuPopup
-    :show="showMenu"
-    :pos="menuPos"
-    :items="menuItems"
-    :label="selectedSurface?.label"
-    @close="showMenu = false"
-  />
+  <ContextMenuPopup :show="showMenu" :pos="menuPos" :items="menuItems" :label="selectedSurface?.label" @close="showMenu = false" />
 </template>
 
 <script setup lang="ts">
@@ -40,7 +34,17 @@ const menuItems = computed<MenuItem[]>(() => {
   }
 
   return [
-    ...(hasHelp(surface.id) ? [{ label: `${surface.label} Help`, icon: CircleHelp, class: 'text-neutral-200', iconClass: 'text-neutral-500', action: () => openFeatureHelp(surface.id) }] : []),
+    ...(hasHelp(surface.id)
+      ? [
+          {
+            label: `${surface.label} Help`,
+            icon: CircleHelp,
+            class: 'text-neutral-200',
+            iconClass: 'text-neutral-500',
+            action: () => openFeatureHelp(surface.id),
+          },
+        ]
+      : []),
     {
       label: 'Pop Out',
       icon: ExternalLink,
@@ -60,10 +64,11 @@ const menuItems = computed<MenuItem[]>(() => {
       icon: SettingsIcon,
       class: 'text-neutral-200',
       iconClass: 'text-neutral-500',
-      action: () => untypedOpenSurface(HOST.settings, [
-        { type: 'TAB.SELECT', tab: 'features' },
-        { type: 'FEATURE.SELECT', featureId: surface.id },
-      ]),
+      action: () =>
+        untypedOpenSurface(HOST.settings, [
+          { type: 'TAB.SELECT', tab: 'features' },
+          { type: 'FEATURE.SELECT', featureId: surface.id },
+        ]),
     },
   ];
 });

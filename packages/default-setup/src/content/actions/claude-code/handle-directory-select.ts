@@ -27,10 +27,7 @@ interface DirectorySelectParams {
   pendingDirectorySelect: NonNullable<ClaudeCodeThreadState['pendingDirectorySelect']>;
 }
 
-export async function action(
-  params: DirectorySelectParams,
-  services: Services,
-) {
+export async function action(params: DirectorySelectParams, services: Services) {
   const { threadId, response, pendingDirectorySelect } = params;
 
   const selectedDir = typeof response?.path === 'string' ? response.path : response?.path?.[0];

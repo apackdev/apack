@@ -40,7 +40,9 @@
                 </button>
               </td>
               <td class="px-3 py-1.5">
-                <span class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-md bg-neutral-800 border border-neutral-700 text-neutral-400">
+                <span
+                  class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-md bg-neutral-800 border border-neutral-700 text-neutral-400"
+                >
                   {{ item.relation }}
                 </span>
               </td>
@@ -55,7 +57,7 @@
                     aria-label="View chat"
                     title="View chat"
                   >
-                    <MessageCircleMore class="w-4 h-4"/>
+                    <MessageCircleMore class="w-4 h-4" />
                   </button>
                 </div>
               </td>
@@ -74,7 +76,11 @@
               </button>
             </td>
             <td class="px-3 py-1.5">
-              <select v-model="relation" aria-label="Relation" class="w-full px-2 py-0.5 text-xs font-medium rounded-md bg-neutral-800 border border-neutral-700 text-neutral-400 appearance-none">
+              <select
+                v-model="relation"
+                aria-label="Relation"
+                class="w-full px-2 py-0.5 text-xs font-medium rounded-md bg-neutral-800 border border-neutral-700 text-neutral-400 appearance-none"
+              >
                 <option value="parent_of">parent_of</option>
                 <option value="blocks">blocks</option>
                 <option value="blocked by">blocked by</option>
@@ -83,7 +89,9 @@
             </td>
             <td class="px-6 py-1.5" colspan="2">
               <ComboboxRoot v-model="query" :open="isOpen" @update:open="isOpen = $event" class="relative">
-                <ComboboxAnchor class="inline-flex items-center w-full gap-2 px-3 py-1 text-sm border rounded-md bg-neutral-800 border-neutral-700 text-neutral-200 focus-within:border-neutral-600">
+                <ComboboxAnchor
+                  class="inline-flex items-center w-full gap-2 px-3 py-1 text-sm border rounded-md bg-neutral-800 border-neutral-700 text-neutral-200 focus-within:border-neutral-600"
+                >
                   <ComboboxInput
                     aria-label="Search for threads"
                     placeholder="Search for threads..."
@@ -150,7 +158,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, nextTick } from 'vue'
+import { computed, ref, nextTick } from 'vue';
 import {
   ComboboxAnchor,
   ComboboxContent,
@@ -160,42 +168,42 @@ import {
   ComboboxPortal,
   ComboboxRoot,
   ComboboxViewport,
-} from 'reka-ui'
-import { X, MessageCircleMore } from 'lucide-vue-next'
-import type { ThreadLinkItem, ThreadLinkRelation, ThreadEntity, ThreadTagOption, ThreadsSettings } from '#generated/types.ts'
-import { useThreadDragDrop } from '#features/threads/fe/composables/useThreadDragDrop.ts'
-import BaseThreadRow from './base-thread-row.vue'
-import type { BaseThreadData } from './base-thread-row.vue'
+} from 'reka-ui';
+import { X, MessageCircleMore } from 'lucide-vue-next';
+import type { ThreadLinkItem, ThreadLinkRelation, ThreadEntity, ThreadTagOption, ThreadsSettings } from '#generated/types.ts';
+import { useThreadDragDrop } from '#features/threads/fe/composables/useThreadDragDrop.ts';
+import BaseThreadRow from './base-thread-row.vue';
+import type { BaseThreadData } from './base-thread-row.vue';
 
 const props = defineProps<{
-  lite?: boolean
-  modelValue: ThreadLinkItem[]
-  availableThreads: Array<Omit<ThreadLinkItem, 'relation'> & Pick<BaseThreadData, 'tags'>>
-  availableTags?: readonly ThreadTagOption[]
-  settings?: ThreadsSettings | null
+  lite?: boolean;
+  modelValue: ThreadLinkItem[];
+  availableThreads: Array<Omit<ThreadLinkItem, 'relation'> & Pick<BaseThreadData, 'tags'>>;
+  availableTags?: readonly ThreadTagOption[];
+  settings?: ThreadsSettings | null;
   /** Why the last save of these links was refused, shown under them */
-  refusal?: string | null
-}>()
+  refusal?: string | null;
+}>();
 const emit = defineEmits<{
-  (e: 'update:modelValue', value: ThreadLinkItem[]): void
-  (e: 'chat-click', id: string): void
-  (e: 'select', id: string): void
-  (e: 'status-change', id: string, status: ThreadEntity['status']): void
-  (e: 'set-parent', childIds: string[], parentId: string): void
-}>()
+  (e: 'update:modelValue', value: ThreadLinkItem[]): void;
+  (e: 'chat-click', id: string): void;
+  (e: 'select', id: string): void;
+  (e: 'status-change', id: string, status: ThreadEntity['status']): void;
+  (e: 'set-parent', childIds: string[], parentId: string): void;
+}>();
 
-const isInputVisible = ref(false)
-const isOpen = ref(false)
-const query = ref('')
-const relation = ref<ThreadLinkRelation>('parent_of')
-const inputSection = ref<HTMLTableRowElement | null>(null)
+const isInputVisible = ref(false);
+const isOpen = ref(false);
+const query = ref('');
+const relation = ref<ThreadLinkRelation>('parent_of');
+const inputSection = ref<HTMLTableRowElement | null>(null);
 
 // Drag-and-drop for reparenting between linked threads
-const noSelection = ref<string[]>([])
+const noSelection = ref<string[]>([]);
 const { handleDragStart, handleDragOver, handleDragLeave, handleDrop, handleDragEnd, getRowClass } = useThreadDragDrop({
   selectedItems: noSelection,
-  onReparent: (childIds, parentId) => emit('set-parent', childIds, parentId)
-})
+  onReparent: (childIds, parentId) => emit('set-parent', childIds, parentId),
+});
 
 const values = computed({
   get: () => {
@@ -203,68 +211,64 @@ const values = computed({
       'blocked by': 0,
       blocks: 1,
       parent_of: 2,
-      duplicates: 3
-    }
-    return [...props.modelValue].sort((a, b) => (relationOrder[a.relation] ?? 9) - (relationOrder[b.relation] ?? 9))
+      duplicates: 3,
+    };
+    return [...props.modelValue].sort((a, b) => (relationOrder[a.relation] ?? 9) - (relationOrder[b.relation] ?? 9));
   },
   set: (val) => emit('update:modelValue', val),
-})
+});
 
 const enrichedItem = (item: ThreadLinkItem): BaseThreadData => {
-  const fullThread = props.availableThreads.find(t => t.id === item.id)
+  const fullThread = props.availableThreads.find((t) => t.id === item.id);
   return {
     id: item.id,
     topic: item.topic,
     shortCode: item.shortCode,
     status: item.status,
     tags: fullThread?.tags ?? [],
-  }
-}
+  };
+};
 
 const filteredOptions = computed(() => {
-  return props.availableThreads
-    .filter((thread) => {
-      return (
-        thread.shortCode?.toLowerCase().includes(query.value.toLowerCase()) &&
-        !values.value.find((item) => item.id === thread.id)
-      )
-    })
-})
+  return props.availableThreads.filter((thread) => {
+    return thread.shortCode?.toLowerCase().includes(query.value.toLowerCase()) && !values.value.find((item) => item.id === thread.id);
+  });
+});
 
 function toggleInput() {
-  isInputVisible.value = !isInputVisible.value
-  query.value = ''
+  isInputVisible.value = !isInputVisible.value;
+  query.value = '';
   if (isInputVisible.value) {
     nextTick(() => {
-      inputSection.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    })
+      inputSection.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
   }
 }
 
 const displayThread = (id?: string) => {
-  if (!id) return ''
-  const t = props.availableThreads.find(th => th.id === id)
-  return t ? `${t.shortCode}   ${t.topic}` : id
-}
+  if (!id) return '';
+  const t = props.availableThreads.find((th) => th.id === id);
+  return t ? `${t.shortCode}   ${t.topic}` : id;
+};
 
 function linkThread() {
-  const thread = props.availableThreads.find((t) => t.id === query.value)
-  if (!thread) return
+  const thread = props.availableThreads.find((t) => t.id === query.value);
+  if (!thread) return;
   const newLink: ThreadLinkItem = {
     id: thread.id,
     shortCode: thread.shortCode,
     status: thread.status,
     timestamp: thread.timestamp,
     topic: thread.topic,
-    relation: relation.value
-  }
-  values.value = [...values.value, newLink]
-  toggleInput()
+    relation: relation.value,
+  };
+  values.value = [...values.value, newLink];
+  toggleInput();
 }
 
 function removeLink(id: string) {
-  values.value = values.value.filter((v) => v.id !== id)
+  values.value = values.value.filter((v) => v.id !== id);
 }
 
-defineExpose({ toggleInput })
+defineExpose({ toggleInput });
 </script>

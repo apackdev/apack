@@ -9,8 +9,12 @@ import { packSpecifiers, readSource, resetSourceCache, sourceFiles } from '../..
 
 let packDir: string;
 
-beforeEach(() => { packDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-sources-')); });
-afterEach(() => { fs.rmSync(packDir, { recursive: true, force: true }); });
+beforeEach(() => {
+  packDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-sources-'));
+});
+afterEach(() => {
+  fs.rmSync(packDir, { recursive: true, force: true });
+});
 
 const write = (rel: string, contents: string) => {
   const full = path.join(packDir, rel);
@@ -39,8 +43,10 @@ describe('packSpecifiers', () => {
   });
 
   it('reads every specifier in a file, with the line that wrote it', () => {
-    expect(found('src/f.ts', ["import { a } from '#generated/ears.ts';", '', "import { b } from 'vue';"].join('\n')))
-      .toEqual(['src/f.ts:1: #generated/ears.ts', 'src/f.ts:3: vue']);
+    expect(found('src/f.ts', ["import { a } from '#generated/ears.ts';", '', "import { b } from 'vue';"].join('\n'))).toEqual([
+      'src/f.ts:1: #generated/ears.ts',
+      'src/f.ts:3: vue',
+    ]);
   });
 
   /**
@@ -49,30 +55,42 @@ describe('packSpecifiers', () => {
    * after it looked like a string, the comment was never blanked, and the build failed naming a comment.
    */
   it('reads no comment, including after a regex literal holding a quote', () => {
-    expect(found('src/f.ts', [
-      "const q = /['\"]/;",
-      "// import { a } from '#generated/events.ts';",
-      "/* import { b } from './b.ts'; */",
-      'export const ok = 1;',
-    ].join('\n'))).toEqual([]);
+    expect(
+      found(
+        'src/f.ts',
+        [
+          'const q = /[\'"]/;',
+          "// import { a } from '#generated/events.ts';",
+          "/* import { b } from './b.ts'; */",
+          'export const ok = 1;',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
   });
 
   /** A template literal's contents are a string, whatever they look like — the CLI's own templates are this */
   it('reads no template literal, including a nested one', () => {
-    expect(found('src/f.ts', [
-      "const t = `import { a } from './a.ts';`;",
-      "const u = `outer ${`inner import { b } from './b.ts';`} end`;",
-    ].join('\n'))).toEqual([]);
+    expect(
+      found(
+        'src/f.ts',
+        ["const t = `import { a } from './a.ts';`;", "const u = `outer ${`inner import { b } from './b.ts';`} end`;"].join('\n'),
+      ),
+    ).toEqual([]);
   });
 
   it("reads an SFC's script blocks, at the line the block starts on", () => {
-    expect(found('src/features/a/fe/view.vue', [
-      '<template><div /></template>',
-      '',
-      '<script setup lang="ts">',
-      "import { openSurface } from '#generated/fe.ts';",
-      '</script>',
-    ].join('\n'))).toEqual(['src/features/a/fe/view.vue:4: #generated/fe.ts']);
+    expect(
+      found(
+        'src/features/a/fe/view.vue',
+        [
+          '<template><div /></template>',
+          '',
+          '<script setup lang="ts">',
+          "import { openSurface } from '#generated/fe.ts';",
+          '</script>',
+        ].join('\n'),
+      ),
+    ).toEqual(['src/features/a/fe/view.vue:4: #generated/fe.ts']);
   });
 
   it('reads the directories it is given, and nothing outside them', () => {
@@ -85,8 +103,16 @@ describe('packSpecifiers', () => {
 });
 
 describe('sourceFiles', () => {
-  it('walks a pack\'s source and leaves declarations, node_modules and what skip names', () => {
-    for (const file of ['src/a.ts', 'src/b.vue', 'src/c.d.ts', 'src/nested/d.mts', 'src/__generated__/e.ts', 'src/node_modules/f.ts', 'src/notes.md']) {
+  it("walks a pack's source and leaves declarations, node_modules and what skip names", () => {
+    for (const file of [
+      'src/a.ts',
+      'src/b.vue',
+      'src/c.d.ts',
+      'src/nested/d.mts',
+      'src/__generated__/e.ts',
+      'src/node_modules/f.ts',
+      'src/notes.md',
+    ]) {
       write(file, 'export const x = 1;');
     }
     const under = (dir: string, skip?: (name: string) => boolean) =>
@@ -119,17 +145,20 @@ describe('the positions a specifier carries', () => {
   });
 
   it("slice it out of both of an SFC's script blocks, through the block offset", () => {
-    write('view.vue', [
-      '<template><pre>from \'./decoy.ts\'</pre></template>',
-      '',
-      '<script lang="ts">',
-      "import { a } from './a.ts';",
-      '</script>',
-      '',
-      '<script setup lang="ts">',
-      "import { b } from './b.ts';",
-      '</script>',
-    ].join('\n'));
+    write(
+      'view.vue',
+      [
+        "<template><pre>from './decoy.ts'</pre></template>",
+        '',
+        '<script lang="ts">',
+        "import { a } from './a.ts';",
+        '</script>',
+        '',
+        '<script setup lang="ts">',
+        "import { b } from './b.ts';",
+        '</script>',
+      ].join('\n'),
+    );
     expect(slices('view.vue')).toEqual([
       { text: './a.ts', cut: './a.ts' },
       { text: './b.ts', cut: './b.ts' },

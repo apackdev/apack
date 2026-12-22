@@ -33,11 +33,12 @@ export interface JanitorLimits {
   idleProfileMs: number | undefined;
 }
 
-export const limitsFor = (freeBytes: number): JanitorLimits => freeBytes < CRITICAL_FREE_BYTES
-  ? { incrementalBudgetBytes: 2 * GB, sweepDays: 2, idleProfileMs: IN_USE_WINDOW_MS }
-  : freeBytes < LOW_FREE_BYTES
-    ? { incrementalBudgetBytes: 2 * GB, sweepDays: 2, idleProfileMs: 12 * HOUR }
-    : { incrementalBudgetBytes: 6 * GB, sweepDays: 7, idleProfileMs: undefined };
+export const limitsFor = (freeBytes: number): JanitorLimits =>
+  freeBytes < CRITICAL_FREE_BYTES
+    ? { incrementalBudgetBytes: 2 * GB, sweepDays: 2, idleProfileMs: IN_USE_WINDOW_MS }
+    : freeBytes < LOW_FREE_BYTES
+      ? { incrementalBudgetBytes: 2 * GB, sweepDays: 2, idleProfileMs: 12 * HOUR }
+      : { incrementalBudgetBytes: 6 * GB, sweepDays: 7, idleProfileMs: undefined };
 
 /**
  * A compilation unit's incremental directory, `target/<profile>/incremental/<crate>-<hash>`. rustc starts a new
@@ -104,7 +105,10 @@ export function planIdleProfileClearing(profiles: readonly ProfileOutput[], idle
  */
 export const TEST_TMP_AGE_MS = DAY;
 
-export interface TmpEntry { name: string; mtimeMs: number }
+export interface TmpEntry {
+  name: string;
+  mtimeMs: number;
+}
 
 /** The entries of an elmdb `tmp/` old enough to be leftovers; its committed `.gitignore` stays */
 export const planTmpRemoval = (entries: readonly TmpEntry[], now: number): TmpEntry[] =>

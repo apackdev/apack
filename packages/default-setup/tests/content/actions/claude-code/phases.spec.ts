@@ -23,6 +23,8 @@ it('writes a plan file in the plan phase without asking', async () => {
   const input = { file_path: '/home/someone/.claude/plans/a-plan.md', content: 'the plan' };
   claude.turns[0]!.say({ type: 'control_request', request_id: 'r1', request: { subtype: 'can_use_tool', tool_name: 'Write', input } });
 
-  await vi.waitFor(() => expect(claude.turns[0]!.responses).toEqual([{ requestId: 'r1', response: { behavior: 'allow', updatedInput: input } }]));
+  await vi.waitFor(() =>
+    expect(claude.turns[0]!.responses).toEqual([{ requestId: 'r1', response: { behavior: 'allow', updatedInput: input } }]),
+  );
   claude.turns[0]!.finish();
 });

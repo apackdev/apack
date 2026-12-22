@@ -18,10 +18,7 @@ export const meta: ActionMeta = {
   input: {},
 };
 
-export async function action(
-  _params: Record<string, never>,
-  services: Services,
-) {
+export async function action(_params: Record<string, never>, services: Services) {
   try {
     const status = await services.cli.claudeCode.authStatus();
     return {

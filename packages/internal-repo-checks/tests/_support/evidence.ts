@@ -53,32 +53,44 @@ export interface Evidence {
  * Called at module scope, as `packagesBuiltOrRefuse` is, so a refusal is a collection failure naming the one
  * cause rather than the same message once per case.
  */
-export function evidenceOrRefuse(
-  { what, from, found, atLeast = 1, holder = runningChain() }: {
-    /** What is missing and where it would be: `'stamp store at node_modules/.cache/apack-chain'` */
-    what: string;
-    /** The command that produces it, so the remedy is in the message rather than in someone's memory */
-    from: string;
-    /** How many records of it this checkout has */
-    found: number;
-    /** The fewest a full run of `from` leaves; fewer are a partial run's, and answered as none are */
-    atLeast?: number;
-    /**
-     * Who holds the chain lock, defaulting to whoever really does. Injected by the cases that drive both
-     * answers: taking the real lock in a spec would refuse the chain run that is running the spec, which is
-     * the trap `chain-lock.spec.ts` names.
-     */
-    holder?: string | null;
-  },
-): Evidence {
+export function evidenceOrRefuse({
+  what,
+  from,
+  found,
+  atLeast = 1,
+  holder = runningChain(),
+}: {
+  /** What is missing and where it would be: `'stamp store at node_modules/.cache/apack-chain'` */
+  what: string;
+  /** The command that produces it, so the remedy is in the message rather than in someone's memory */
+  from: string;
+  /** How many records of it this checkout has */
+  found: number;
+  /** The fewest a full run of `from` leaves; fewer are a partial run's, and answered as none are */
+  atLeast?: number;
+  /**
+   * Who holds the chain lock, defaulting to whoever really does. Injected by the cases that drive both
+   * answers: taking the real lock in a spec would refuse the chain run that is running the spec, which is
+   * the trap `chain-lock.spec.ts` names.
+   */
+  holder?: string | null;
+}): Evidence {
   if (found >= atLeast) return { present: true, orSkip: () => {} };
-  const missing = found === 0
-    ? `no ${what}: \`${from}\` produces it. An empty one is not a passing run.`
-    : `${what}: found ${found}, fewer than the ${atLeast} a full \`${from}\` leaves, so a partial run's, `
-      + `which would read every step it left out as a defect: \`${from}\` produces the rest.`;
+  const missing =
+    found === 0
+      ? `no ${what}: \`${from}\` produces it. An empty one is not a passing run.`
+      : `${what}: found ${found}, fewer than the ${atLeast} a full \`${from}\` leaves, so a partial run's, `
+        + `which would read every step it left out as a defect: \`${from}\` produces the rest.`;
   if (holder !== null) {
-    throw new Error(`${missing}\n\nRefused rather than skipped: ${holder} is running, so this run is the `
-      + 'gate and a skip in it would pass the chain over a check that looked at nothing.');
+    throw new Error(
+      `${missing}\n\nRefused rather than skipped: ${holder} is running, so this run is the `
+        + 'gate and a skip in it would pass the chain over a check that looked at nothing.',
+    );
   }
-  return { present: false, orSkip: (ctx) => { ctx.skip(missing); } };
+  return {
+    present: false,
+    orSkip: (ctx) => {
+      ctx.skip(missing);
+    },
+  };
 }

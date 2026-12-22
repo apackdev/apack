@@ -14,8 +14,14 @@ beforeEach(() => {
     send: (_handle: { ref: string }, event: unknown) => sent.push(event),
     subscribe: () => () => {},
   };
-  bindFeHost({ catalog: {} as never, stateSystem: stateSystem as never, secrets: {} as never,
-    settings: {} as never, client: { send() {}, watchView: () => () => {} }, packs: {} as never });
+  bindFeHost({
+    catalog: {} as never,
+    stateSystem: stateSystem as never,
+    secrets: {} as never,
+    settings: {} as never,
+    client: { send() {}, watchView: () => () => {} },
+    packs: {} as never,
+  });
 });
 
 afterEach(() => unbindFeHost());
@@ -40,7 +46,6 @@ describe('untypedOpenSurface', () => {
     expect(sent).toEqual([]);
   });
 });
-
 
 describe('openHelp', () => {
   it('opens Settings and delivers the requested Help target', () => {

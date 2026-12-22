@@ -11,11 +11,11 @@
 </template>
 
 <script setup lang="ts">
-import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor'
-import CopyButton from '@apackdev/ui/design/CopyButton'
+import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
+import CopyButton from '@apackdev/ui/design/CopyButton';
 
 defineProps<{
-  content: string
-  label?: string
-}>()
+  content: string;
+  label?: string;
+}>();
 </script>

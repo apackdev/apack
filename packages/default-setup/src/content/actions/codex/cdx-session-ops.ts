@@ -33,10 +33,7 @@ const handlers: Record<string, Handler> = {
   resume: handleResume,
 };
 
-export async function action(
-  params: CommandParams,
-  services: Services,
-) {
+export async function action(params: CommandParams, services: Services) {
   const { command, text, threadId, cwdOverride } = params;
   const name = command.replace(/^cdx-/, '');
   const args = commandArgs(text);
@@ -112,17 +109,19 @@ function sessionListResult(threads: CodexThread[], text: string): CommandReply {
 
 function findThread(threads: CodexThread[], identifier: string): CodexThread | undefined {
   const lower = identifier.toLowerCase();
-  return threads.find(t => t.id === identifier || t.sessionId === identifier)
-    || threads.find(t => t.name?.toLowerCase() === lower)
-    || threads.find(t => t.preview?.toLowerCase().startsWith(lower));
+  return (
+    threads.find((t) => t.id === identifier || t.sessionId === identifier)
+    || threads.find((t) => t.name?.toLowerCase() === lower)
+    || threads.find((t) => t.preview?.toLowerCase().startsWith(lower))
+  );
 }
 
 function hasRealUserMessages(services: Services, threadId: EntityId): boolean {
-  return services.repository.threadQueries.messages(threadId).some(m => m.sender === 'user' && !m.isCommand);
+  return services.repository.threadQueries.messages(threadId).some((m) => m.sender === 'user' && !m.isCommand);
 }
 
 function textFromUserContent(content: CodexTurnItem['content']): string {
-  return (content ?? []).flatMap(item => item.type === 'text' && item.text ? [item.text] : []).join('\n');
+  return (content ?? []).flatMap((item) => (item.type === 'text' && item.text ? [item.text] : [])).join('\n');
 }
 
 function importThreadMessages(services: Services, threadId: EntityId, thread: CodexThread | undefined): number {
@@ -155,12 +154,7 @@ function importThreadMessages(services: Services, threadId: EntityId, thread: Co
   return messages.length;
 }
 
-async function handleSessions(
-  args: string[],
-  services: Services,
-  threadId?: EntityId,
-  cwdOverride?: string,
-): Promise<CommandReply> {
+async function handleSessions(args: string[], services: Services, threadId?: EntityId, cwdOverride?: string): Promise<CommandReply> {
   const limit = Number.isFinite(Number(args[0])) ? Math.max(1, Math.min(100, Number(args[0]))) : 50;
   const cwd = effectiveCwd(services, threadId, cwdOverride);
   const threads = await listThreads(services, cwd, limit);
@@ -169,13 +163,11 @@ async function handleSessions(
   return sessionListResult(threads, `${threads.length} Codex sessions`);
 }
 
-async function handleResume(
-  args: string[],
-  services: Services,
-  threadId?: EntityId,
-  cwdOverride?: string,
-): Promise<CommandReply> {
-  const identifier = args.join(' ').replace(/^["']|["']$/g, '').trim();
+async function handleResume(args: string[], services: Services, threadId?: EntityId, cwdOverride?: string): Promise<CommandReply> {
+  const identifier = args
+    .join(' ')
+    .replace(/^["']|["']$/g, '')
+    .trim();
   const cwd = effectiveCwd(services, threadId, cwdOverride);
 
   if (!identifier) {

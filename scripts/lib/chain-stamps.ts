@@ -62,8 +62,8 @@ export function unitFor(step: ChainStep, budget?: number): BuildUnit {
     excludes: (step.excludes ?? []).map((excluded) => path.join(REPO_ROOT, excluded)),
     ...(step.excludeSuffixes === undefined ? {} : { excludeSuffixes: step.excludeSuffixes }),
     // What `npm run <name>` resolves to, so a step's script is in its key without `package.json` being one
-    command: commandText(step.name, rootScripts()) + (poolForStep(step.name) === undefined ? ''
-      : `\n${measureCommandFor(step.name, budget ?? box())}`),
+    command:
+      commandText(step.name, rootScripts())
+      + (poolForStep(step.name) === undefined ? '' : `\n${measureCommandFor(step.name, budget ?? box())}`),
   };
 }
-

@@ -30,10 +30,7 @@
         <!-- Input Parameters -->
         <div class="pt-2">
           <CollapsibleSection v-model="inputsExpanded" label="Input Parameters">
-            <PromptInputsEditor
-              :inputs="formData.inputs"
-              @update="$emit('update-inputs', $event)"
-            />
+            <PromptInputsEditor :inputs="formData.inputs" @update="$emit('update-inputs', $event)" />
           </CollapsibleSection>
         </div>
 
@@ -53,14 +50,15 @@
             </button>
           </div>
           <p class="mb-4 text-xs text-neutral-500">
-            Write a JavaScript function body that returns a template string. The function will receive a `params` object with your defined inputs.
+            Write a JavaScript function body that returns a template string. The function will receive a `params` object with your defined
+            inputs.
           </p>
-          <div class="overflow-hidden border rounded-md border-neutral-700" style="height: 300px;" data-onboarding-id="prompt-template-editor">
-            <PromptTemplateEditor
-              :value="formData.templateFn"
-              :input-params="formData.inputs"
-              @update="$emit('update-template', $event)"
-            />
+          <div
+            class="overflow-hidden border rounded-md border-neutral-700"
+            style="height: 300px"
+            data-onboarding-id="prompt-template-editor"
+          >
+            <PromptTemplateEditor :value="formData.templateFn" :input-params="formData.inputs" @update="$emit('update-template', $event)" />
           </div>
         </div>
 
@@ -68,10 +66,7 @@
         <div class="pt-6 border-t border-neutral-800">
           <CollapsibleSection v-model="outputExpanded" label="Output Schema (Optional)" :defaultOpen="!!formData.outputSchema">
             <div class="space-y-4">
-              <JsonSchemaEditor
-                :value="formData.outputSchema"
-                @update="$emit('update-output-schema', $event)"
-              />
+              <JsonSchemaEditor :value="formData.outputSchema" @update="$emit('update-output-schema', $event)" />
             </div>
           </CollapsibleSection>
         </div>
@@ -100,7 +95,6 @@
             </div>
           </CollapsibleSection>
         </div>
-
       </div>
     </div>
   </div>
@@ -115,7 +109,7 @@ import type { Category } from '#generated/types.ts';
 import PromptInputsEditor from './PromptInputsEditor.vue';
 import PromptTemplateEditor from './PromptTemplateEditor.vue';
 import JsonSchemaEditor from '@apackdev/ui/components/JsonSchemaEditor';
-import { openSurface } from '#generated/fe.ts'
+import { openSurface } from '#generated/fe.ts';
 import { useState } from '#generated/state-fe.ts';
 import type { PromptEntity } from '@apackdev/sdk';
 import type { TemplateInput } from '@apackdev/sdk';
@@ -175,8 +169,6 @@ function handleKeydown(event: KeyboardEvent) {
     handleSave();
   }
 }
-
-
 
 function formatDate(timestamp?: number) {
   if (!timestamp) return 'N/A';

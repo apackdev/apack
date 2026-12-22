@@ -4,8 +4,12 @@ import type { PackOrigin } from '../../../src/packs/registry.ts';
 import { createSettingsAccess } from '../../../src/features/settings/be/access.ts';
 
 const origin = (): PackOrigin => ({
-  id: 'owner-pack', declarationRevision: 'declarations', buildRevision: 'build',
-  name: 'Owner', version: '1.0.0', dir: '/packs/owner-pack',
+  id: 'owner-pack',
+  declarationRevision: 'declarations',
+  buildRevision: 'build',
+  name: 'Owner',
+  version: '1.0.0',
+  dir: '/packs/owner-pack',
 });
 const expected = { registrationId: 'runtime', id: 'owner-pack', declarationRevision: 'declarations', buildRevision: 'build' };
 
@@ -14,8 +18,18 @@ function setup() {
   const settings = { forPack: vi.fn(() => scoped) } as unknown as SettingsAdmin;
   let accepted: PackOrigin | null = origin();
   let registrationId = 'runtime';
-  const access = createSettingsAccess(settings, () => accepted ? { origin: accepted, registrationId } : null);
-  return { access, settings, scoped, replace: (value: PackOrigin | null) => { accepted = value; }, reload: () => { registrationId = 'replacement'; } };
+  const access = createSettingsAccess(settings, () => (accepted ? { origin: accepted, registrationId } : null));
+  return {
+    access,
+    settings,
+    scoped,
+    replace: (value: PackOrigin | null) => {
+      accepted = value;
+    },
+    reload: () => {
+      registrationId = 'replacement';
+    },
+  };
 }
 
 describe('settings transport authority', () => {
@@ -36,7 +50,7 @@ describe('settings transport authority', () => {
     { ...expected, buildRevision: 'stale' },
     { ...expected, registrationId: 'stale' },
     { ...expected, registrationId: '' },
-  ])('refuses a stale frontend without supplying a service', candidate => {
+  ])('refuses a stale frontend without supplying a service', (candidate) => {
     const { access, settings } = setup();
     expect(() => access.issuePack('window', candidate)).toThrow('Settings access is unavailable');
     expect(settings.forPack).not.toHaveBeenCalled();
@@ -83,7 +97,6 @@ describe('settings transport authority', () => {
     expect(() => access.resolve('window-one', credential)).toThrow('Settings access is unavailable');
   });
 });
-
 
 it('refuses a stale runtime list and existing grant when identical bytes reload using the same origin object', () => {
   const { access, reload } = setup();

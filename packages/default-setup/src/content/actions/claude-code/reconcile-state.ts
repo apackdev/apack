@@ -31,12 +31,12 @@ export async function action(_params: Record<string, unknown>, services: Service
     const cc = thread.context?.claudeCode as ClaudeCodeThreadState | undefined;
     const isPaused = thread.chatState === 'paused';
 
-    const needsContextRepair = cc && (
-      cc.autoAcceptEdits !== undefined ||
-      cc.queuedMessage !== undefined ||
-      cc.turnStage !== undefined ||
-      (!isPaused && cc.pendingControlRequest !== undefined)
-    );
+    const needsContextRepair =
+      cc
+      && (cc.autoAcceptEdits !== undefined
+        || cc.queuedMessage !== undefined
+        || cc.turnStage !== undefined
+        || (!isPaused && cc.pendingControlRequest !== undefined));
     const staleChatState = thread.chatState === 'working';
 
     if (!needsContextRepair && !staleChatState) continue;

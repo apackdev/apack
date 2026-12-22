@@ -22,14 +22,22 @@ import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
 const order = vi.hoisted((): string[] => []);
 const appMigrations = vi.hoisted(() => ({ succeed: true }));
 vi.mock('../../src/migrations/index.ts', () => ({
-  runAppMigrations: () => { order.push('migrations'); return appMigrations.succeed; },
-  runPackMigrations: ((packs) => { order.push(`pack migrations (${Array.from(packs, p => p.packId)})`); }) satisfies typeof import('../../src/migrations/index.ts').runPackMigrations,
+  runAppMigrations: () => {
+    order.push('migrations');
+    return appMigrations.succeed;
+  },
+  runPackMigrations: ((packs) => {
+    order.push(`pack migrations (${Array.from(packs, (p) => p.packId)})`);
+  }) satisfies typeof import('../../src/migrations/index.ts').runPackMigrations,
 }));
 vi.mock('../../src/packs/runtime/apply.ts', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../src/packs/runtime/apply.ts')>(),
+  ...(await importOriginal<typeof import('../../src/packs/runtime/apply.ts')>()),
   // Sorted: which packs are in the one call is this file's claim, where their order among themselves is
   // `packContentOrder`'s and is held by the registry's own spec
-  applyPacks: ((packs) => { order.push(`pack content (${Array.from(packs, p => p.manifest.id).sort()})`); return []; }) satisfies typeof import('../../src/packs/runtime/apply.ts').applyPacks,
+  applyPacks: ((packs) => {
+    order.push(`pack content (${Array.from(packs, (p) => p.manifest.id).sort()})`);
+    return [];
+  }) satisfies typeof import('../../src/packs/runtime/apply.ts').applyPacks,
 }));
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'host-runtime-'));
@@ -51,8 +59,12 @@ function blockedHistory() {
 }
 
 /** An external pack the app loaded: where it came from, as the loader records it */
-const externalOrigin = (id: string, name: string) => ({ declarationRevision: 'fixture-revision',
-  id, name, version: '1.0.0', dir: '/nowhere',
+const externalOrigin = (id: string, name: string) => ({
+  declarationRevision: 'fixture-revision',
+  id,
+  name,
+  version: '1.0.0',
+  dir: '/nowhere',
   manifest: { id, name, version: '1.0.0' },
 });
 
@@ -62,20 +74,51 @@ describe('createHostRuntime', () => {
     function running() {
       const engine = newEngine();
       const told: string[] = [];
-      const stopWatching = vi.spyOn(engine.admin, 'changedElsewhere').mockImplementation(() => { told.push('watches'); return true; });
+      const stopWatching = vi.spyOn(engine.admin, 'changedElsewhere').mockImplementation(() => {
+        told.push('watches');
+        return true;
+      });
       let found = () => {};
-      vi.spyOn(engine.admin, 'onFoundElsewhere').mockImplementation((listener) => { found = listener; return () => {}; });
-      const stopHearing = testRootEvents.onIncoming((message) => { told.push(`${message.to} ${message.event.type}`); });
+      vi.spyOn(engine.admin, 'onFoundElsewhere').mockImplementation((listener) => {
+        found = listener;
+        return () => {};
+      });
+      const stopHearing = testRootEvents.onIncoming((message) => {
+        told.push(`${message.to} ${message.event.type}`);
+      });
       const { runHistory } = blockedHistory();
       vi.spyOn(runHistory.engine.admin, 'onFoundElsewhere').mockImplementation(() => () => {});
-      vi.spyOn(runHistory.engine.admin, 'changedElsewhere').mockImplementation(() => { told.push('run history watches'); return true; });
-      const runtime = createHostRuntime({ runHistory, database: mockDatabase(), engine, transport: { rootEvents: testRootEvents },
-        appVersion: '1.2.3', packs: createNativePackTestRegistry() });
-      return { engine, runHistoryEngine: runHistory.engine, runtime, found: () => found(), told, stop: () => { stopHearing(); stopWatching.mockRestore(); } };
+      vi.spyOn(runHistory.engine.admin, 'changedElsewhere').mockImplementation(() => {
+        told.push('run history watches');
+        return true;
+      });
+      const runtime = createHostRuntime({
+        runHistory,
+        database: mockDatabase(),
+        engine,
+        transport: { rootEvents: testRootEvents },
+        appVersion: '1.2.3',
+        packs: createNativePackTestRegistry(),
+      });
+      return {
+        engine,
+        runHistoryEngine: runHistory.engine,
+        runtime,
+        found: () => found(),
+        told,
+        stop: () => {
+          stopHearing();
+          stopWatching.mockRestore();
+        },
+      };
     }
 
-    beforeEach(() => { vi.useFakeTimers(); });
-    afterEach(() => { vi.useRealTimers(); });
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
     const refreshed = ['watches', 'run history watches', 'host/bus DATA_CHANGED_ELSEWHERE'];
 
     it('reruns every watch and then tells the bus, once for a burst', () => {
@@ -102,7 +145,9 @@ describe('createHostRuntime', () => {
 
     it('tells the bus and does not throw when the refresh fails, as it does on a database closed meanwhile', () => {
       const { engine, found, told, stop } = running();
-      vi.mocked(engine.admin.changedElsewhere).mockImplementation(() => { throw new Error('The database is closed'); });
+      vi.mocked(engine.admin.changedElsewhere).mockImplementation(() => {
+        throw new Error('The database is closed');
+      });
       found();
       expect(() => vi.advanceTimersByTime(250), 'a throw in this timer would end the process').not.toThrow();
       expect(told).toEqual(['run history watches', 'host/bus DATA_CHANGED_ELSEWHERE']);
@@ -111,7 +156,9 @@ describe('createHostRuntime', () => {
 
     it('refreshes the rest when the run history fails to answer', () => {
       const { runHistoryEngine, found, told, stop } = running();
-      vi.mocked(runHistoryEngine.admin.changedElsewhere).mockImplementation(() => { throw new Error('The database is closed'); });
+      vi.mocked(runHistoryEngine.admin.changedElsewhere).mockImplementation(() => {
+        throw new Error('The database is closed');
+      });
       found();
       expect(() => vi.advanceTimersByTime(250), 'a throw in this timer would end the process').not.toThrow();
       expect(told).toEqual(['watches', 'host/bus DATA_CHANGED_ELSEWHERE']);
@@ -133,7 +180,9 @@ describe('createHostRuntime', () => {
 
     it('still refreshes when reading the settings fails', () => {
       const { engine, found, told, stop } = running();
-      const failing = vi.spyOn(engine.query, 'ids').mockImplementation(() => { throw new Error('the disk is full'); });
+      const failing = vi.spyOn(engine.query, 'ids').mockImplementation(() => {
+        throw new Error('the disk is full');
+      });
       found();
       expect(() => vi.advanceTimersByTime(250), 'a throw in this timer would end the process').not.toThrow();
       expect(told).toEqual(refreshed);
@@ -180,10 +229,20 @@ describe('createHostRuntime', () => {
 
     it('still runs when the database cannot hear of other processes', () => {
       const engine = newEngine();
-      vi.spyOn(engine.admin, 'onFoundElsewhere').mockImplementation(() => { throw new Error('no loopback here'); });
+      vi.spyOn(engine.admin, 'onFoundElsewhere').mockImplementation(() => {
+        throw new Error('no loopback here');
+      });
       const { runHistory } = blockedHistory();
-      expect(() => createHostRuntime({ runHistory, database: mockDatabase(), engine, transport: { rootEvents: testRootEvents },
-        appVersion: '1.2.3', packs: createNativePackTestRegistry() })).not.toThrow();
+      expect(() =>
+        createHostRuntime({
+          runHistory,
+          database: mockDatabase(),
+          engine,
+          transport: { rootEvents: testRootEvents },
+          appVersion: '1.2.3',
+          packs: createNativePackTestRegistry(),
+        }),
+      ).not.toThrow();
       vi.restoreAllMocks();
     });
   });
@@ -194,8 +253,14 @@ describe('createHostRuntime', () => {
     const engine = newEngine();
     // The app's database is emptied through the engine reading it, so the engine's watches hear of it
     const clear = vi.spyOn(engine.admin, 'clear').mockImplementation(() => {});
-    const runtime = createHostRuntime({ runHistory, database: store, engine, transport: { rootEvents: testRootEvents },
-      appVersion: '1.2.3', packs: createNativePackTestRegistry() });
+    const runtime = createHostRuntime({
+      runHistory,
+      database: store,
+      engine,
+      transport: { rootEvents: testRootEvents },
+      appVersion: '1.2.3',
+      packs: createNativePackTestRegistry(),
+    });
     // Each started while the first is under way, which it is until its promise settles
     const first = runtime.services.appData.reset();
     const second = runtime.services.appData.reset();
@@ -205,7 +270,10 @@ describe('createHostRuntime', () => {
       await expect(importing).rejects.toThrow('already being replaced');
       // Refused as busy, which is what tells a caller nothing was touched
       await expect(second).rejects.toBeInstanceOf(AppDataBusyError);
-    } finally { finish(); await first; }
+    } finally {
+      finish();
+      await first;
+    }
     expect(reset).toHaveBeenCalledOnce();
     expect(clear).toHaveBeenCalledOnce();
     order.length = 0;
@@ -217,13 +285,22 @@ describe('createHostRuntime', () => {
     const engine = newEngine();
     const clear = vi.spyOn(engine.admin, 'clear').mockImplementation(() => {});
     const packs = createNativePackTestRegistry();
-    const runtime = createHostRuntime({ runHistory, database: store, engine, transport: { rootEvents: testRootEvents },
-      appVersion: '1.2.3', packs });
+    const runtime = createHostRuntime({
+      runHistory,
+      database: store,
+      engine,
+      transport: { rootEvents: testRootEvents },
+      appVersion: '1.2.3',
+      packs,
+    });
     const resetting = runtime.services.appData.reset();
     try {
       using free = packs.claimPackOperation('any-pack');
       expect(free).toBeNull();
-    } finally { finish(); await resetting; }
+    } finally {
+      finish();
+      await resetting;
+    }
     {
       using claim = packs.claimPackOperation('any-pack');
       expect(claim).not.toBeNull();
@@ -238,10 +315,15 @@ describe('createHostRuntime', () => {
   it('keeps settings and onboarding on the owning engine when another engine is installed', () => {
     const firstEngine = newEngine();
     const secondEngine = newEngine();
-    const runtime = (engine: ReturnType<typeof newEngine>) => createHostRuntime({ runHistory: _openTestRunHistory(),
-      database: mockDatabase(), engine, transport: { rootEvents: testRootEvents },
-      appVersion: '1.2.3', packs: createNativePackTestRegistry(),
-    });
+    const runtime = (engine: ReturnType<typeof newEngine>) =>
+      createHostRuntime({
+        runHistory: _openTestRunHistory(),
+        database: mockDatabase(),
+        engine,
+        transport: { rootEvents: testRootEvents },
+        appVersion: '1.2.3',
+        packs: createNativePackTestRegistry(),
+      });
     const first = runtime(firstEngine);
     const second = runtime(secondEngine);
     const previous = _bindEars(secondEngine);
@@ -253,21 +335,39 @@ describe('createHostRuntime', () => {
       first.services.onboarding.complete();
       expect(first.services.onboarding.isComplete()).toBe(true);
       expect(second.services.onboarding.isComplete()).toBe(false);
-    } finally { _bindEars(previous); }
+    } finally {
+      _bindEars(previous);
+    }
   });
 
   it('holds the bus, version, engine, registered packs and host services', () => {
     // The services reach the store only when called
     const engine = newEngine();
     const packs = createNativePackTestRegistry();
-    const runtime = createHostRuntime({ runHistory: _openTestRunHistory(), database: mockDatabase(), engine, transport: { rootEvents: testRootEvents }, appVersion: '1.2.3', packs });
+    const runtime = createHostRuntime({
+      runHistory: _openTestRunHistory(),
+      database: mockDatabase(),
+      engine,
+      transport: { rootEvents: testRootEvents },
+      appVersion: '1.2.3',
+      packs,
+    });
     // What log redaction masks: the host's own check over the values its secrets store has handled
     expect(runtime.redaction).toBe(secretRedaction);
     expect(runtime.transport.rootEvents).toBe(testRootEvents);
     expect(runtime.appVersion).toBe('1.2.3');
     expect(runtime.ears).toBe(engine);
     expect(runtime.packs).toBe(packs);
-    expect(Object.keys(runtime.services).sort()).toEqual(['appData', 'filesystem', 'inference', 'onboarding', 'runHistory', 'secrets', 'settings', 'terminal']);
+    expect(Object.keys(runtime.services).sort()).toEqual([
+      'appData',
+      'filesystem',
+      'inference',
+      'onboarding',
+      'runHistory',
+      'secrets',
+      'settings',
+      'terminal',
+    ]);
     expect(runtime.services.inference).toBe(inference);
     expect(runtime.services.secrets).toBe(secrets);
     expect(runtime.services.filesystem).toBe(filesystem);
@@ -275,7 +375,11 @@ describe('createHostRuntime', () => {
     expect(Object.keys(runtime.services.appData).sort()).toEqual(['exportBackup', 'importBackup', 'readBackupSummary', 'reset']);
 
     const service = { ping: () => 'pong' };
-    packs.registerPack({ id: 'runtime-pack', features: { memos: { system: { machine: {} as never, receives: [] } } }, services: { memoService: service } });
+    packs.registerPack({
+      id: 'runtime-pack',
+      features: { memos: { system: { machine: {} as never, receives: [] } } },
+      services: { memoService: service },
+    });
     try {
       expect(runtime.packs.getRegisteredServices().memoService).toBe(service);
       expect(runtime.packs.systemIds()).toContain('runtime-pack/memos');
@@ -285,7 +389,12 @@ describe('createHostRuntime', () => {
   });
 
   it("offers counting both engines' calls only when asked, each engine counting its own", () => {
-    const base = { database: mockDatabase(), transport: { rootEvents: testRootEvents }, appVersion: '1.2.3', packs: createNativePackTestRegistry() };
+    const base = {
+      database: mockDatabase(),
+      transport: { rootEvents: testRootEvents },
+      appVersion: '1.2.3',
+      packs: createNativePackTestRegistry(),
+    };
     expect(createHostRuntime({ ...base, engine: newEngine(), runHistory: _openTestRunHistory() }).diagnostics).toBeUndefined();
 
     const engine = newEngine();
@@ -301,22 +410,43 @@ describe('createHostRuntime', () => {
     expect(calls.report()).toEqual(report);
   });
 
-  it("stops the packs, empties the stores and keys, then starts the packs as a boot does", async () => {
+  it('stops the packs, empties the stores and keys, then starts the packs as a boot does', async () => {
     // The engine reads the database, so emptying the database is what empties the engine
     const { database, engine } = _openTestDatabase({ entityTypes: [...entityTypes] });
     const clear = engine.admin.clear;
-    vi.spyOn(engine.admin, 'clear').mockImplementation(() => { order.push('store reset'); clear(); });
-    const id = engine.create('Memo', { id: 'Memo-1' as EARS.EntityId }).set('title', 'kept?').id();
+    vi.spyOn(engine.admin, 'clear').mockImplementation(() => {
+      order.push('store reset');
+      clear();
+    });
+    const id = engine
+      .create('Memo', { id: 'Memo-1' as EARS.EntityId })
+      .set('title', 'kept?')
+      .id();
     const packs = createNativePackTestRegistry();
-    const runtime = createHostRuntime({ runHistory: _openTestRunHistory(), database, engine, transport: { rootEvents: testRootEvents }, appVersion: '1.2.3', packs });
+    const runtime = createHostRuntime({
+      runHistory: _openTestRunHistory(),
+      database,
+      engine,
+      transport: { rootEvents: testRootEvents },
+      appVersion: '1.2.3',
+      packs,
+    });
     secretsStore.add('openai', 'Work', 'sk-proj-resetspec1234567890');
     // An external pack the app loaded, holding something open between its onInit and onShutdown
     const boot = { onInit: () => order.push(`onInit (${secretsStore.list().length} keys)`), onShutdown: () => order.push('onShutdown') };
     const origin = externalOrigin('reset-pack', 'Reset');
-    packs.registerPack({ id: 'reset-pack', lifecycle: boot }, { ...origin, manifest: { ...origin.manifest, lifecycle: { onInit: 'hooks.ts#onInit', onShutdown: 'hooks.ts#onShutdown' } } });
+    packs.registerPack(
+      { id: 'reset-pack', lifecycle: boot },
+      { ...origin, manifest: { ...origin.manifest, lifecycle: { onInit: 'hooks.ts#onInit', onShutdown: 'hooks.ts#onShutdown' } } },
+    );
     // A pack the app ships, with a content policy — written by the same call as the installed one
-    packs.registerPack({ id: 'written-pack' },
-      { declarationRevision: 'fixture-revision', id: 'written-pack', name: 'Written', version: '1.0.0', dir: '/packs/written-pack' } as never);
+    packs.registerPack({ id: 'written-pack' }, {
+      declarationRevision: 'fixture-revision',
+      id: 'written-pack',
+      name: 'Written',
+      version: '1.0.0',
+      dir: '/packs/written-pack',
+    } as never);
     packs.registerShutdownHook(boot.onShutdown, 'reset-pack');
     try {
       await runtime.services.appData.reset();
@@ -327,8 +457,12 @@ describe('createHostRuntime', () => {
     // One content call for every pack, after the migrations — where it was the shipped pack's boot apply and
     // then the installed packs', which is why only the second half retried or saw a dependency content
     expect(order).toEqual([
-      'onShutdown', 'store reset', 'onInit (0 keys)',
-      'migrations', 'pack migrations (reset-pack)', 'pack content (reset-pack,written-pack)',
+      'onShutdown',
+      'store reset',
+      'onInit (0 keys)',
+      'migrations',
+      'pack migrations (reset-pack)',
+      'pack content (reset-pack,written-pack)',
     ]);
     expect(engine.getRow(id)?.title).toBeUndefined();
   });

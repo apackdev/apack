@@ -33,25 +33,30 @@ export default defineConfig((options) => {
     external: ['typescript', 'esbuild'],
     // Bundled CommonJS dependencies require Node builtins (yaml requires 'process'); ESM output has no
     // require, so give it one, as the CLI bundle does
-    banner: ({ format }) => (format === 'esm'
-      ? { js: "import { createRequire as __apackCreateRequire } from 'node:module'; const require = __apackCreateRequire(import.meta.url);" }
-      : {}),
+    banner: ({ format }) =>
+      format === 'esm'
+        ? {
+            js: "import { createRequire as __apackCreateRequire } from 'node:module'; const require = __apackCreateRequire(import.meta.url);",
+          }
+        : {},
     esbuildOptions(esbuildOptions) {
       // Workspace @apackdev/* packages bundle from source (see their package.json exports).
       // Custom conditions replace esbuild's implicit 'module' condition, so keep it.
       esbuildOptions.conditions = ['@apackdev/source', 'module'];
     },
     esbuildPlugins: [
-    // What the bundle inlined, for the app's third-party notices (scripts/lib/third-party-notices.ts); the ESM and
-    // CJS runs each hand over their list, and the record merges them
-    // esbuild is found from tsup, which runs the esbuild it depends on rather than the one installed beside this package
-    esbuildBundledPackages(packages => recordBundledPackages('server', packages), { fromDir: installedPackage('tsup', import.meta.dirname).dir }),
-    {
-      name: 'externalize-vue',
-      setup(build) {
-        build.onResolve({ filter: /\.vue$/ }, () => ({ path: '__vue_stub__', external: true }));
+      // What the bundle inlined, for the app's third-party notices (scripts/lib/third-party-notices.ts); the ESM and
+      // CJS runs each hand over their list, and the record merges them
+      // esbuild is found from tsup, which runs the esbuild it depends on rather than the one installed beside this package
+      esbuildBundledPackages((packages) => recordBundledPackages('server', packages), {
+        fromDir: installedPackage('tsup', import.meta.dirname).dir,
+      }),
+      {
+        name: 'externalize-vue',
+        setup(build) {
+          build.onResolve({ filter: /\.vue$/ }, () => ({ path: '__vue_stub__', external: true }));
+        },
       },
-    },
     ],
   };
 });

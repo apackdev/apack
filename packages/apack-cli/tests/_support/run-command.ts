@@ -20,9 +20,20 @@ const CEILING_MS = 900_000;
  * is cancelled through `signal`, or cannot start. A single process needs none of this: `execFileWhileWorking`
  * (`@apackdev/sdk/progress`) is `promisify(execFile)` bounded the same way.
  */
-export async function runCommand(command: string, args: string[], cwd: string,
-  { signal, env, ceiling = CEILING_MS, readTree = readTreeCpuMs }: {
-    signal?: AbortSignal; env?: NodeJS.ProcessEnv; ceiling?: number; readTree?: typeof readTreeCpuMs;
+export async function runCommand(
+  command: string,
+  args: string[],
+  cwd: string,
+  {
+    signal,
+    env,
+    ceiling = CEILING_MS,
+    readTree = readTreeCpuMs,
+  }: {
+    signal?: AbortSignal;
+    env?: NodeJS.ProcessEnv;
+    ceiling?: number;
+    readTree?: typeof readTreeCpuMs;
   } = {},
 ): Promise<{ code: number; output: string; stdout: string }> {
   signal?.throwIfAborted();
@@ -30,7 +41,10 @@ export async function runCommand(command: string, args: string[], cwd: string,
   const label = [command, ...args].join(' ');
   const grouped = process.platform !== 'win32';
   const child = spawn(command, args, {
-    cwd, detached: grouped, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env, FORCE_COLOR: '0' },
+    cwd,
+    detached: grouped,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, ...env, FORCE_COLOR: '0' },
   });
   let output = '';
   let stdout = '';
@@ -41,8 +55,15 @@ export async function runCommand(command: string, args: string[], cwd: string,
   let abort: (() => void) | undefined;
   let forced: Promise<void> | undefined;
   let watch: Watch | undefined;
-  child.stdout.on('data', chunk => { output += chunk.toString(); stdout += chunk.toString(); watch?.output(); });
-  child.stderr.on('data', chunk => { output += chunk.toString(); watch?.output(); });
+  child.stdout.on('data', (chunk) => {
+    output += chunk.toString();
+    stdout += chunk.toString();
+    watch?.output();
+  });
+  child.stderr.on('data', (chunk) => {
+    output += chunk.toString();
+    watch?.output();
+  });
   try {
     const code = await new Promise<number>((resolve, reject) => {
       const stop = (reason: Error) => {
@@ -52,27 +73,39 @@ export async function runCommand(command: string, args: string[], cwd: string,
         // Public builds drain their compiler owners on SIGTERM; escalate only after that grace period.
         child.kill('SIGTERM');
         escalation = setTimeout(() => {
-          forced = grouped && child.pid ? stopCompilerProcessGroup(child.pid)
-            : Promise.resolve().then(() => { child.kill('SIGKILL'); });
+          forced =
+            grouped && child.pid
+              ? stopCompilerProcessGroup(child.pid)
+              : Promise.resolve().then(() => {
+                  child.kill('SIGKILL');
+                });
           void forced.catch(reject);
         }, 2_000);
-        shutdown = setTimeout(() => reject(new Error(`${label}: process did not close within the 20s cleanup limit`, { cause: reason })), 20_000);
+        shutdown = setTimeout(
+          () => reject(new Error(`${label}: process did not close within the 20s cleanup limit`, { cause: reason })),
+          20_000,
+        );
       };
       abort = () => stop(new Error(`${label}: cancelled`, { cause: signal?.reason }));
       // Bounded by its progress and the CPU its tree spends (`watchWork`); on the clock only where the tree cannot be
       // read — Windows has no process groups or `ps` — or the watchdog is off
       if (grouped && process.env.APACK_WATCHDOG !== 'off' && child.pid !== undefined) {
         watch = watchWork({
-          work: processWork(child.pid, readTree), fallbackMs: ceiling, watchesOutput: true,
+          work: processWork(child.pid, readTree),
+          fallbackMs: ceiling,
+          watchesOutput: true,
           ceilingMs: ceiling,
-          onRefused: (refusal) => stop(new Error(`${label}: ${refusal.kind === 'stalled' ? 'stalled, it ' : ''}${describeRefusal(refusal)}\n${output}`)),
+          onRefused: (refusal) =>
+            stop(new Error(`${label}: ${refusal.kind === 'stalled' ? 'stalled, it ' : ''}${describeRefusal(refusal)}\n${output}`)),
         });
       } else {
         budget = setTimeout(() => stop(new Error(`${label}: running past the ${ceiling}ms ceiling\n${output}`)), ceiling);
       }
       signal?.addEventListener('abort', abort, { once: true });
-      child.once('error', error => { failure ??= error; });
-      child.once('close', code => {
+      child.once('error', (error) => {
+        failure ??= error;
+      });
+      child.once('close', (code) => {
         clearTimeout(budget);
         watch?.stop();
         if (abort) signal?.removeEventListener('abort', abort);

@@ -39,7 +39,8 @@
               :class="codeCopied ? 'text-green-400' : 'text-blue-400 hover:text-blue-300'"
               title="Click to copy"
               @click="copyShortCode"
-            >{{ codeCopied ? 'Copied!' : (library.data.selectedDocument.shortCode ?? '') }}</button>
+              >{{ codeCopied ? 'Copied!' : (library.data.selectedDocument.shortCode ?? '') }}</button
+            >
           </div>
         </div>
 
@@ -135,15 +136,11 @@
           </div>
         </div>
 
-        <div class="pt-2 text-xs text-neutral-500">
-          Use bulk actions to manage multiple items at once
-        </div>
+        <div class="pt-2 text-xs text-neutral-500"> Use bulk actions to manage multiple items at once </div>
       </div>
 
       <!-- Nothing Selected -->
-      <div v-else class="text-sm text-neutral-500">
-        Select items to view details
-      </div>
+      <div v-else class="text-sm text-neutral-500"> Select items to view details </div>
     </div>
 
     <div class="pt-6 border-t border-neutral-800">
@@ -242,150 +239,148 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import type { FieldContent, ListContent, MarkdownContent, TextContent } from '#features/library/be/types.ts'
-import { pathOnDisk } from './utils/naming.ts'
-import { useState } from '#generated/state-fe.ts'
+import { computed, ref } from 'vue';
+import type { FieldContent, ListContent, MarkdownContent, TextContent } from '#features/library/be/types.ts';
+import { pathOnDisk } from './utils/naming.ts';
+import { useState } from '#generated/state-fe.ts';
 
-const { state: library } = useState('library')
+const { state: library } = useState('library');
 
-const index = computed(() => library.value.data.index)
+const index = computed(() => library.value.data.index);
 // [SEARCH_INDEX_FF] const searchIndices = useSelector(actor, (state) => state.context.searchIndices)
 
 const allVisibleItems = computed(() => {
-  const all = [...library.value.data.items]
+  const all = [...library.value.data.items];
   for (const children of Object.values(library.value.data.expandedFolderChildren)) {
-    all.push(...children)
+    all.push(...children);
   }
-  return all
-})
+  return all;
+});
 
 const selectedFolder = computed(() => {
-  if (library.value.data.selectedItems?.length !== 1) return null
-  const item = allVisibleItems.value.find(i => i.id === library.value.data.selectedItems[0])
-  return item?.type === 'folder' ? item : null
-})
+  if (library.value.data.selectedItems?.length !== 1) return null;
+  const item = allVisibleItems.value.find((i) => i.id === library.value.data.selectedItems[0]);
+  return item?.type === 'folder' ? item : null;
+});
 
 const selectedItemFullPath = computed(() => {
   const item = library.value.data.selectedDocument
-    ? allVisibleItems.value.find(i => i.id === library.value.data.selectedDocument!.id)
-    : selectedFolder.value
-  return (item && pathOnDisk(item)) ?? null
-})
-
+    ? allVisibleItems.value.find((i) => i.id === library.value.data.selectedDocument!.id)
+    : selectedFolder.value;
+  return (item && pathOnDisk(item)) ?? null;
+});
 
 const totalCollections = computed(() => {
   // Count folders in the current view (items array)
-  return library.value.data.items.filter(item => item.type === 'folder').length
-})
+  return library.value.data.items.filter((item) => item.type === 'folder').length;
+});
 
 const allTags = computed(() => {
-  const tags = new Set<string>()
-  index.value.documents.forEach(doc => {
-    doc.tags?.forEach(tag => tags.add(tag))
-  })
-  return Array.from(tags).sort()
-})
+  const tags = new Set<string>();
+  index.value.documents.forEach((doc) => {
+    doc.tags?.forEach((tag) => tags.add(tag));
+  });
+  return Array.from(tags).sort();
+});
 
 const tagCounts = computed(() => {
-  const counts: Record<string, number> = {}
-  index.value.documents.forEach(doc => {
-    doc.tags.forEach(tag => {
-      counts[tag] = (counts[tag] || 0) + 1
-    })
-  })
-  return counts
-})
+  const counts: Record<string, number> = {};
+  index.value.documents.forEach((doc) => {
+    doc.tags.forEach((tag) => {
+      counts[tag] = (counts[tag] || 0) + 1;
+    });
+  });
+  return counts;
+});
 
 const sortedTags = computed(() => {
   return [...allTags.value].sort((a, b) => {
-    const countDiff = tagCounts.value[b] - tagCounts.value[a]
-    return countDiff !== 0 ? countDiff : a.localeCompare(b)
-  })
-})
+    const countDiff = tagCounts.value[b] - tagCounts.value[a];
+    return countDiff !== 0 ? countDiff : a.localeCompare(b);
+  });
+});
 
 // Multi-selection computed properties
-const selectedItemsCount = computed(() => library.value.data.selectedItems?.length || 0)
+const selectedItemsCount = computed(() => library.value.data.selectedItems?.length || 0);
 
 const selectedDocumentsCount = computed(() => {
-  return allVisibleItems.value.filter(item =>
-    library.value.data.selectedItems.includes(item.id) && item.type === 'document'
-  ).length
-})
+  return allVisibleItems.value.filter((item) => library.value.data.selectedItems.includes(item.id) && item.type === 'document').length;
+});
 
 const selectedFoldersCount = computed(() => {
-  return allVisibleItems.value.filter(item =>
-    library.value.data.selectedItems.includes(item.id) && item.type === 'folder'
-  ).length
-})
+  return allVisibleItems.value.filter((item) => library.value.data.selectedItems.includes(item.id) && item.type === 'folder').length;
+});
 
 const selectedItemsTags = computed(() => {
-  const selected = allVisibleItems.value.filter(item => library.value.data.selectedItems.includes(item.id))
-  return [...new Set(selected.flatMap(item => item.type === 'document' ? item.tags : []))].sort()
-})
+  const selected = allVisibleItems.value.filter((item) => library.value.data.selectedItems.includes(item.id));
+  return [...new Set(selected.flatMap((item) => (item.type === 'document' ? item.tags : [])))].sort();
+});
 
 function getTagClass(count: number): string {
-  const counts = Object.values(tagCounts.value)
+  const counts = Object.values(tagCounts.value);
   if (counts.length === 0) {
-    return 'bg-neutral-800 text-neutral-400 border border-neutral-700'
+    return 'bg-neutral-800 text-neutral-400 border border-neutral-700';
   }
 
-  const maxCount = Math.max(...counts)
+  const maxCount = Math.max(...counts);
   if (maxCount === 0) {
-    return 'bg-neutral-800 text-neutral-400 border border-neutral-700'
+    return 'bg-neutral-800 text-neutral-400 border border-neutral-700';
   }
 
-  const percentage = (count / maxCount) * 100
+  const percentage = (count / maxCount) * 100;
 
   if (percentage >= 75) {
-    return 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
+    return 'bg-blue-500/20 text-blue-400 border border-blue-500/30';
   } else if (percentage >= 50) {
-    return 'bg-neutral-700 text-neutral-300 border border-neutral-600'
+    return 'bg-neutral-700 text-neutral-300 border border-neutral-600';
   } else {
-    return 'bg-neutral-800 text-neutral-400 border border-neutral-700'
+    return 'bg-neutral-800 text-neutral-400 border border-neutral-700';
   }
 }
 
-
-const codeCopied = ref(false)
+const codeCopied = ref(false);
 const copyShortCode = () => {
-  const code = library.value.data.selectedDocument?.shortCode
+  const code = library.value.data.selectedDocument?.shortCode;
   if (code) {
-    navigator.clipboard.writeText(code)
-    codeCopied.value = true
-    setTimeout(() => { codeCopied.value = false }, 1200)
+    navigator.clipboard.writeText(code);
+    codeCopied.value = true;
+    setTimeout(() => {
+      codeCopied.value = false;
+    }, 1200);
   }
-}
+};
 
 const truncateText = (text: string, maxLength: number): string =>
-  text?.length > maxLength ? `${text.substring(0, maxLength)}...` : text || ''
+  text?.length > maxLength ? `${text.substring(0, maxLength)}...` : text || '';
 
 const countValidFields = (fields: Array<{ key: string; value: string }>): number =>
-  fields.filter(f => f.key.trim() || f.value.trim()).length
+  fields.filter((f) => f.key.trim() || f.value.trim()).length;
 
-const countValidItems = (items: string[]): number =>
-  items.filter(item => item.trim()).length
+const countValidItems = (items: string[]): number => items.filter((item) => item.trim()).length;
 
 const getFieldPreview = (fields: Array<{ key: string; value: string }>): string => {
-  const validFields = fields.filter(f => f.key.trim())
-  if (!validFields.length) return 'No fields'
-  const preview = validFields.slice(0, 2).map(f => f.key).join(', ')
-  return validFields.length > 2 ? `${preview}, ...` : preview
-}
+  const validFields = fields.filter((f) => f.key.trim());
+  if (!validFields.length) return 'No fields';
+  const preview = validFields
+    .slice(0, 2)
+    .map((f) => f.key)
+    .join(', ');
+  return validFields.length > 2 ? `${preview}, ...` : preview;
+};
 
 function formatDate(dateString: string) {
-  const date = new Date(dateString)
-  const now = new Date()
-  const time = date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  const date = new Date(dateString);
+  const now = new Date();
+  const time = date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 
-  const isToday = date.toDateString() === now.toDateString()
-  if (isToday) return `Today, ${time}`
+  const isToday = date.toDateString() === now.toDateString();
+  if (isToday) return `Today, ${time}`;
 
-  const yesterday = new Date(now)
-  yesterday.setDate(yesterday.getDate() - 1)
-  if (date.toDateString() === yesterday.toDateString()) return `Yesterday, ${time}`
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return `Yesterday, ${time}`;
 
-  return `${date.toLocaleDateString()}, ${time}`
+  return `${date.toLocaleDateString()}, ${time}`;
 }
 
 // [SEARCH_INDEX_FF] Search index panel functions — commented out

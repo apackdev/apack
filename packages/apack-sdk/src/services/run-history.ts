@@ -36,7 +36,10 @@ export interface FlowRunNode extends RunNodeBase {
   input?: Record<string, unknown>;
   /** What the flow ended with */
   result?: unknown;
-  eventType?: never; triggerType?: never; cronExpression?: never; payload?: never;
+  eventType?: never;
+  triggerType?: never;
+  cronExpression?: never;
+  payload?: never;
 }
 
 /** An event a flow run heard, which a track ran under */
@@ -48,7 +51,9 @@ export interface EventRunNode extends RunNodeBase {
   cronExpression?: string;
   /** What the event carried, as recorded: bounded */
   payload?: unknown;
-  stepNodeType?: never; input?: never; result?: never;
+  stepNodeType?: never;
+  input?: never;
+  result?: never;
 }
 
 /** A step a track ran */
@@ -59,7 +64,10 @@ export interface StepRunNode extends RunNodeBase {
   input?: Record<string, unknown>;
   /** What the step returned, or `{ error }` when it failed */
   result?: unknown;
-  eventType?: never; triggerType?: never; cronExpression?: never; payload?: never;
+  eventType?: never;
+  triggerType?: never;
+  cronExpression?: never;
+  payload?: never;
 }
 
 /**
@@ -130,7 +138,7 @@ const logger = createLogger('run-history');
  * display, so a value JSON doesn't hold (`undefined`, a number that isn't finite) is left as JSON leaves it
  */
 function bounded<T extends RunNodePatch>(fields: T): T {
-  const json = (value: unknown) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)) as unknown);
+  const json = (value: unknown) => (value === undefined ? undefined : (JSON.parse(JSON.stringify(value)) as unknown));
   return json({
     ...fields,
     ...(fields.input !== undefined && { input: truncateResult(fields.input) as Record<string, unknown> }),
@@ -161,7 +169,10 @@ function idClock(now: () => number): () => RunNodeId {
   let sameTime = 0;
   return () => {
     const current = now();
-    if (current > lastTime) { lastTime = current; sameTime = 0; } else sameTime++;
+    if (current > lastTime) {
+      lastTime = current;
+      sameTime = 0;
+    } else sameTime++;
     return `RunNode-${lastTime.toString(36).padStart(9, '0')}${sameTime.toString(36).padStart(4, '0')}`;
   };
 }
@@ -192,7 +203,10 @@ export function _createRunHistory(runs: Ears): RunHistory {
   const stripped = (found: readonly Record<string, unknown>[]): RunNode[] =>
     found.map(({ entityType: _type, createdAt: _created, updatedAt: _updated, ...fields }) => fields as unknown as RunNode);
   const where = (field: string, value: unknown): RunNodeId[] =>
-    runs.query('RunNode').where(field, value as never).ids() as unknown as RunNodeId[];
+    runs
+      .query('RunNode')
+      .where(field, value as never)
+      .ids() as unknown as RunNodeId[];
 
   const history: RunHistory = {
     start(fields) {
@@ -240,15 +254,17 @@ export function _createRunHistory(runs: Ears): RunHistory {
       return grow(root);
     },
     findRuns: ({ flowId, limit, cursor } = {}) => {
-      const flows = flowId === undefined
-        ? where('kind', 'flow')
-        : runs.query('RunNode').where('flowId', flowId).where('kind', 'flow').ids() as unknown as RunNodeId[];
+      const flows =
+        flowId === undefined
+          ? where('kind', 'flow')
+          : (runs.query('RunNode').where('flowId', flowId).where('kind', 'flow').ids() as unknown as RunNodeId[]);
       return rows(paged(flows, { reverse: true, limit, cursor }));
     },
     stopActive() {
       const now = runs.now();
       runs.transact(() => {
-        for (const id of where('status', 'active')) runs.write(id as unknown as EARS.EntityId).setMany({ status: 'stopped', completedAt: now });
+        for (const id of where('status', 'active'))
+          runs.write(id as unknown as EARS.EntityId).setMany({ status: 'stopped', completedAt: now });
       });
     },
     prune({ before }) {

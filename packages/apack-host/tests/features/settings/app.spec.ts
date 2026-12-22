@@ -48,7 +48,7 @@ it('refuses writes retaining invalid app values, including an unchanged replacem
   untypedCreate('Settings', { id }).set('data', data);
   const settings = store();
   const heard: string[] = [];
-  settings.onChange(change => heard.push(change));
+  settings.onChange((change) => heard.push(change));
   expect(() => settings.set({ kind: 'app' }, ['personal', 'name'], 'Ada')).toThrow();
   expect(() => settings.replaceAll(settings.getAll())).toThrow();
   expect(settings.getOverrides()).toEqual(data);
@@ -59,26 +59,57 @@ it('refuses writes retaining invalid app values, including an unchanged replacem
 });
 
 it('keeps a pack group named app separate from host preferences', () => {
-  registry.registerPack({ id: 'app-claim', settings: { app: {
-    schema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] }, defaults: { name: 'pack value' },
-  } } });
+  registry.registerPack({
+    id: 'app-claim',
+    settings: {
+      app: {
+        schema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
+        defaults: { name: 'pack value' },
+      },
+    },
+  });
   try {
     expect(store().get({ kind: 'app' })).toEqual(appSettingsDefinition.defaults);
     expect(store().get({ kind: 'pack', packId: 'app-claim', groupId: 'app' })).toEqual({ name: 'pack value' });
-  } finally { registry.unregisterPack('app-claim'); }
+  } finally {
+    registry.unregisterPack('app-claim');
+  }
 });
 
 it('refuses newly missing required fields in feature arrays too', () => {
-  registry.registerPack({ id: 'array-settings', features: { entries: { settings: {
-    defaults: { items: [] }, schema: { type: 'object', properties: { items: { type: 'array', items: {
-      type: 'object', properties: { name: { type: 'string' } }, required: ['name'],
-    } } }, required: ['items'] },
-  } } } });
+  registry.registerPack({
+    id: 'array-settings',
+    features: {
+      entries: {
+        settings: {
+          defaults: { items: [] },
+          schema: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: { name: { type: 'string' } },
+                  required: ['name'],
+                },
+              },
+            },
+            required: ['items'],
+          },
+        },
+      },
+    },
+  });
   try {
     const settings = createSettingsStore({ ears: boundEars, catalog: () => registry.settingsCatalog() });
-    expect(() => settings.set({ kind: 'feature', featureRef: 'array-settings/entries' as import('@apackdev/sdk/ids').FeatureRef }, ['items'], [{}])).toThrow('name');
+    expect(() =>
+      settings.set({ kind: 'feature', featureRef: 'array-settings/entries' as import('@apackdev/sdk/ids').FeatureRef }, ['items'], [{}]),
+    ).toThrow('name');
     expect(settings.getOverrides()).toEqual({});
-  } finally { registry.unregisterPack('array-settings'); }
+  } finally {
+    registry.unregisterPack('array-settings');
+  }
 });
 
 it('refuses unknown root sections even when unchanged', () => {
@@ -91,22 +122,26 @@ it('refuses unknown root sections even when unchanged', () => {
   expect(settings.getOverrides()).toEqual({});
 });
 
-
 it('notifies a caller-bound handle when declared defaults change and stops on unsubscribe', async () => {
   const { createContributionCatalog } = await import('../../../src/packs/catalog.ts');
   const { createSettingsService } = await import('../../../src/services/settings.ts');
   const { _settingsHandle } = await import('@apackdev/sdk/services');
   const catalog = createContributionCatalog(appSettingsDefinition);
-  const declaration = (name: string) => ({ id: 'observed', settings: { assistant: {
-    schema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: false },
-    defaults: { name },
-  } } });
+  const declaration = (name: string) => ({
+    id: 'observed',
+    settings: {
+      assistant: {
+        schema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: false },
+        defaults: { name },
+      },
+    },
+  });
   catalog.setNative([declaration('Ada')]);
   const settings = createSettingsStore({ ears: boundEars, catalog: catalog.settings, onCatalogChanged: catalog.onChanged });
   const service = createSettingsService(settings).forPack('observed');
   const handle = _settingsHandle<{ name: string }>({ kind: 'pack', packId: 'observed', groupId: 'assistant' }, service);
   const heard: string[] = [];
-  const stop = handle.onChange(value => heard.push(value.name));
+  const stop = handle.onChange((value) => heard.push(value.name));
   catalog.setNative([declaration('Grace')]);
   handle.set({ path: ['name'], value: 'User choice' });
   catalog.setNative([declaration('Changed baseline')]);

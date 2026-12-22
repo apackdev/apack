@@ -12,7 +12,11 @@ describe("the database store's warn", () => {
     const warnings: string[] = [];
     const { database, engine } = openDatabaseStore({
       path: path.join(tempDir('unindexed-warning-'), 'db'),
-      schema: { getRegisteredEntityTypes: () => new Set(['Task']), getRegisteredRelationKinds: () => new Set(), getRegisteredRoles: () => new Set() },
+      schema: {
+        getRegisteredEntityTypes: () => new Set(['Task']),
+        getRegisteredRelationKinds: () => new Set(),
+        getRegisteredRoles: () => new Set(),
+      },
       warn: (message) => warnings.push(message),
     });
     try {
@@ -20,9 +24,11 @@ describe("the database store's warn", () => {
         for (let i = 0; i < 2_500; i++) engine.create('Task', { title: `Task ${i}` });
       });
       expect(engine.query('Task').where('title', 'Task 7').ids()).toHaveLength(1);
-      expect(warnings).toEqual([expect.stringMatching(
-        /^where\('title'\) filtered 2500 Task rows without an index \(.*unindexed-warning\.spec\.ts.*\)\. Declare a value index on Task\.title: "indexes": \["title"\] in its row rules, which a pack declares in the Task entry of its apack\.json$/,
-      )]);
+      expect(warnings).toEqual([
+        expect.stringMatching(
+          /^where\('title'\) filtered 2500 Task rows without an index \(.*unindexed-warning\.spec\.ts.*\)\. Declare a value index on Task\.title: "indexes": \["title"\] in its row rules, which a pack declares in the Task entry of its apack\.json$/,
+        ),
+      ]);
     } finally {
       database.close();
     }

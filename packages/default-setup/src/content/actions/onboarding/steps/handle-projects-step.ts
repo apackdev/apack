@@ -12,10 +12,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: { threadId: EntityId; response: unknown },
-  services: Services,
-) {
+export async function action(params: { threadId: EntityId; response: unknown }, services: Services) {
   const { threadId } = params;
   const response = params.response;
   const state = getOnboardingState(services, threadId);
@@ -25,10 +22,10 @@ export async function action(
 
   // ── Save selected directories ─────────────────────────────────────
   const selected: string[] = Array.isArray(response) ? response : typeof response === 'string' ? [response] : [];
-  const dirs = selected.filter(d => d && d !== 'skip' && d !== '');
+  const dirs = selected.filter((d) => d && d !== 'skip' && d !== '');
 
   if (dirs.length > 0) {
-    const projectEntries = dirs.map(dir => ({
+    const projectEntries = dirs.map((dir) => ({
       name: dir.split('/').filter(Boolean).pop() || 'Project',
       directories: [dir],
       color: '#3B82F6',

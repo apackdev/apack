@@ -86,7 +86,13 @@ export interface ScheduleResult {
  * with child processes alive. A throw is that step failing, so the same draining path applies to it as to
  * a step that returned false.
  */
-export async function schedule<S extends SchedulableStep>({ steps, budget, skip, run, admission }: ScheduleOptions<S>): Promise<ScheduleResult> {
+export async function schedule<S extends SchedulableStep>({
+  steps,
+  budget,
+  skip,
+  run,
+  admission,
+}: ScheduleOptions<S>): Promise<ScheduleResult> {
   const waiting = new Set(steps.map((step) => step.name));
   const done = new Set<string>();
   const running = new Map<string, Promise<string>>();
@@ -154,20 +160,23 @@ export async function schedule<S extends SchedulableStep>({ steps, budget, skip,
           spent -= step.cores ?? 1;
           admission?.leave(step);
         };
-        running.set(step.name, run(step).then(
-          (passed) => {
-            ended();
-            if (passed) done.add(step.name);
-            else failed ??= step.name;
-            return step.name;
-          },
-          (error: unknown) => {
-            ended();
-            threw.push({ step: step.name, error });
-            failed ??= step.name;
-            return step.name;
-          },
-        ));
+        running.set(
+          step.name,
+          run(step).then(
+            (passed) => {
+              ended();
+              if (passed) done.add(step.name);
+              else failed ??= step.name;
+              return step.name;
+            },
+            (error: unknown) => {
+              ended();
+              threw.push({ step: step.name, error });
+              failed ??= step.name;
+              return step.name;
+            },
+          ),
+        );
       }
     }
     // Nothing running and nothing dispatched means the rest depends on a step that failed, or on nothing

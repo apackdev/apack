@@ -2,10 +2,12 @@ import { test, expect } from '@apackdev/testing';
 
 // Every surface renders as part of itself (useSurface() in its components), its settings included, which the settings
 // surface renders for each surface in turn: a component that reaches for a surface it isn't rendered in fails here
-test('opens every surface, and every surface\'s settings, without a renderer error', async ({ app, appPage }) => {
+test("opens every surface, and every surface's settings, without a renderer error", async ({ app, appPage }) => {
   const errors: string[] = [];
   appPage.on('pageerror', (error) => errors.push(error.message));
-  appPage.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  appPage.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
 
   await app.waitForSurface('default-setup/threads');
   const { surfaceIds, activeSurfaceId: first } = await app.getContext();
@@ -33,7 +35,6 @@ test('opens every surface, and every surface\'s settings, without a renderer err
   expect(errors).toEqual([]);
 });
 
-
 test('an open feature form follows its settings being reset', async ({ app, appPage }) => {
   await app.waitForSurface('default-setup/code');
   await app.navigate('host/settings');
@@ -46,7 +47,7 @@ test('an open feature form follows its settings being reset', async ({ app, appP
   await expect(restoreTerminals).toBeChecked();
   await restoreTerminals.uncheck();
   await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
-  await appPage.getByTitle("Reset to defaults").click();
+  await appPage.getByTitle('Reset to defaults').click();
   await appPage.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(restoreTerminals).toBeChecked();
 });

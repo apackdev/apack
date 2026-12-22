@@ -6,16 +6,24 @@ import { CLI } from '../_support/pack-builds';
 import { runCommand } from '../_support/run-command.ts';
 
 const dirs: string[] = [];
-afterEach(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
 
 function fixture(extra: object = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-pack-doctor-'));
   dirs.push(dir);
   fs.mkdirSync(path.join(dir, 'src'));
-  fs.writeFileSync(path.join(dir, 'apack.json'), JSON.stringify({
-    id: 'doctor-fixture', name: 'Doctor fixture', version: '1.0.0',
-    lifecycle: { onInit: 'src/hooks#onInit' }, ...extra,
-  }));
+  fs.writeFileSync(
+    path.join(dir, 'apack.json'),
+    JSON.stringify({
+      id: 'doctor-fixture',
+      name: 'Doctor fixture',
+      version: '1.0.0',
+      lifecycle: { onInit: 'src/hooks#onInit' },
+      ...extra,
+    }),
+  );
   fs.writeFileSync(path.join(dir, 'src/hooks.ts'), 'throw new Error("Must not execute"); export function onInit() {}');
   return dir;
 }
@@ -70,7 +78,8 @@ describe('pack doctor static validation', () => {
   });
 
   it.each(['doctor', 'validate'])('pack %s diagnoses an export selector where a whole module is required', async (command) => {
-    const dir = fixture({ dependencies: { unavailable: 'file:./missing-dependency' },
+    const dir = fixture({
+      dependencies: { unavailable: 'file:./missing-dependency' },
       features: { memos: { description: 'Manage memos.', system: { entry: 'src/hooks#onInit' } } },
     });
     const result = await runCommand(process.execPath, [CLI, 'pack', command], dir);
@@ -83,8 +92,16 @@ describe('pack doctor static validation', () => {
   });
 
   it.each(['doctor', 'validate'])('pack %s reports missing declared files even with unresolved dependencies', async (command) => {
-    const dir = fixture({ dependencies: { unavailable: 'file:./missing-dependency' },
-      extensions: { steps: { example: { node: { label: 'Example' }, build: { compile: 'src/missing#compile', validate: 'src/missing#validate', getLabel: 'src/missing#getLabel' } } } },
+    const dir = fixture({
+      dependencies: { unavailable: 'file:./missing-dependency' },
+      extensions: {
+        steps: {
+          example: {
+            node: { label: 'Example' },
+            build: { compile: 'src/missing#compile', validate: 'src/missing#validate', getLabel: 'src/missing#getLabel' },
+          },
+        },
+      },
       migrations: { pack: { '1.0.0': { description: 'Initialize', up: 'src/missing#up' } } },
     });
     const result = await runCommand(process.execPath, [CLI, 'pack', command], dir);

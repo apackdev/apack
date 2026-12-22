@@ -25,7 +25,14 @@ const draw = (component: Parameters<typeof mount>[0], props = {}) => mount(compo
 beforeEach(() => {
   // What a browser has and jsdom does not. The ids here need no escaping
   vi.stubGlobal('CSS', { escape: (text: string) => text });
-  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   Element.prototype.scrollIntoView = () => {};
   startFeTestRuntime();
   settings = bindSettings(fakeSettings());
@@ -60,7 +67,9 @@ const thread = (topic: string, status = 'Backlog', timestamp = 0) => ({ id: `Thr
 
 it('moves a tab among the ones beside it and closes it, and the focus stays in the bar', async () => {
   sys.send(sys.child(threads, 'tabBar'), {
-    type: 'RESTORE_TABS', activeTabId: 'Thread-One', tabGroups: [],
+    type: 'RESTORE_TABS',
+    activeTabId: 'Thread-One',
+    tabGroups: [],
     tabs: ['One', 'Two', 'Three'].map((label) => ({ id: `Thread-${label}`, label, artifacts: [] })),
   });
   await draw(InlineTabBar, { visible: true });
@@ -85,13 +94,15 @@ it('selects several threads from their names, and puts them under another from i
   button('Three').focus();
   await pressMenuKey();
   await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
-  const adopt = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'Move 2 Selected Under This')!;
+  const adopt = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (item) => item.textContent?.trim() === 'Move 2 Selected Under This',
+  )!;
   adopt.focus();
   await press('Enter');
   expect(asked.at(-1)).toEqual(['SET_THREAD_PARENT', { childIds: ['Thread-One', 'Thread-Two'], parentId: 'Thread-Three' }]);
 });
 
-it("moves a card to the column beside its own, with the focus on it", async () => {
+it('moves a card to the column beside its own, with the focus on it', async () => {
   pushThreads([thread('One'), thread('Two')]);
   await draw(Kanban);
   button('One').focus();
@@ -105,8 +116,13 @@ it("moves a card to the column beside its own, with the focus on it", async () =
 });
 
 it('moves a quick prompt from its grip', async () => {
-  const props = reactive({ open: true, prompts: ['First', 'Second'].map((text) => ({ id: text, text })),
-    onUpdate: (prompts: { id: string; text: string }[]) => { props.prompts = prompts; } });
+  const props = reactive({
+    open: true,
+    prompts: ['First', 'Second'].map((text) => ({ id: text, text })),
+    onUpdate: (prompts: { id: string; text: string }[]) => {
+      props.prompts = prompts;
+    },
+  });
   await draw(QuickPromptsPopup, props);
   await vi.waitFor(() => button('Edit prompts'));
   button('Edit prompts').focus();

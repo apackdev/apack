@@ -38,8 +38,16 @@ const problems = (dir: string, key: PackRuleKey): string[] => packRuleProblems(d
 describe('internal-package-imports', () => {
   it.each([
     ['src/system.ts', "import { _getMediaPath } from '@apackdev/sdk/utils';\n", 'src/system.ts:1: _getMediaPath from @apackdev/sdk/utils'],
-    ['src/probe.ts', "const { _contentWriterRegistry } = await import('@apackdev/sdk/content');\n", 'src/probe.ts:1: _contentWriterRegistry from @apackdev/sdk/content'],
-    ['src/panel.vue', "<template><div /></template>\n<script setup lang=\"ts\">\nimport { _rootEvents as bus } from '@apackdev/sdk/runtime';\n</script>\n", 'src/panel.vue:3: _rootEvents from @apackdev/sdk/runtime'],
+    [
+      'src/probe.ts',
+      "const { _contentWriterRegistry } = await import('@apackdev/sdk/content');\n",
+      'src/probe.ts:1: _contentWriterRegistry from @apackdev/sdk/content',
+    ],
+    [
+      'src/panel.vue',
+      '<template><div /></template>\n<script setup lang="ts">\nimport { _rootEvents as bus } from \'@apackdev/sdk/runtime\';\n</script>\n',
+      'src/panel.vue:3: _rootEvents from @apackdev/sdk/runtime',
+    ],
   ])('refuses %s', (file, content, problem) => {
     expect(problems(pack({ [file]: content }), 'internal-package-imports')).toEqual([problem]);
   });
@@ -72,11 +80,9 @@ describe('internal-package-imports', () => {
 const FIRES: Record<PackRuleKey, { onFile?: [code: string, problem: string][]; elsewhere?: string }> = {
   'own-modules': {
     onFile: [
-      ["import { tell } from '#generated/events';\n",
-        "src/f.ts:1: '#generated/events' names no file — write '#generated/events.ts'"],
+      ["import { tell } from '#generated/events';\n", "src/f.ts:1: '#generated/events' names no file — write '#generated/events.ts'"],
       // The `.js` form is this rule's too, not a second rule's: one offence, one message, and this one names the fix
-      ["import { sibling } from './sibling.js';\n",
-        "src/f.ts:1: './sibling.js' names no file — write './sibling.ts'"],
+      ["import { sibling } from './sibling.js';\n", "src/f.ts:1: './sibling.js' names no file — write './sibling.ts'"],
     ],
   },
   'pack-own-aliases': {
@@ -86,8 +92,7 @@ const FIRES: Record<PackRuleKey, { onFile?: [code: string, problem: string][]; e
   'elmdb-imports': { onFile: [["import { Database } from 'elmdb';\n", 'src/f.ts:1: elmdb']] },
   'ears-imports': { onFile: [["import { defineEars } from '@elmdb/ears';\n", 'src/f.ts:1: @elmdb/ears']] },
   'untyped-sends': {
-    onFile: [["import { untypedTell } from '@apackdev/sdk/events';\n",
-      'src/f.ts:1: untypedTell from @apackdev/sdk/events']],
+    onFile: [["import { untypedTell } from '@apackdev/sdk/events';\n", 'src/f.ts:1: untypedTell from @apackdev/sdk/events']],
   },
   'raw-transport': {
     onFile: [
@@ -140,7 +145,7 @@ const FIRES: Record<PackRuleKey, { onFile?: [code: string, problem: string][]; e
       ["export const answer = { type: 'DONE', _call: mine };\n", 'src/f.ts:1: _call:'],
       ["export const answer = { type: 'DONE', '_call': mine };\n", 'src/f.ts:1: _call:'],
     ],
-    elsewhere: 'reserved-event-keys leaves a pack\'s own fields and the call verbs alone',
+    elsewhere: "reserved-event-keys leaves a pack's own fields and the call verbs alone",
   },
   'state-transact': {
     elsewhere: 'state-transact flags transact() in backend state modules and allows it in services and repositories',
@@ -157,9 +162,9 @@ const FIRES: Record<PackRuleKey, { onFile?: [code: string, problem: string][]; e
 };
 
 /** The `onFile` rows flattened for `it.each`, which wants one row per case rather than one per rule */
-const FIRES_ON_A_FILE: [PackRuleKey, string, string][] = Object.entries(FIRES)
-  .flatMap(([key, cases]) => (cases.onFile ?? []).map(([code, problem]): [PackRuleKey, string, string] =>
-    [key as PackRuleKey, code, problem]));
+const FIRES_ON_A_FILE: [PackRuleKey, string, string][] = Object.entries(FIRES).flatMap(([key, cases]) =>
+  (cases.onFile ?? []).map(([code, problem]): [PackRuleKey, string, string] => [key as PackRuleKey, code, problem]),
+);
 
 /**
  * One firing example per rule, so none of them can land without a case that proves it bites — the same
@@ -247,22 +252,22 @@ describe('every rule', () => {
    * job, and this is what refuses the hand-rolled alternative. `apack pack test` passes `['tests']` for the
    * same reason, so both entry points cover the same ground.
    */
-  it('reserved-event-keys fires in a pack\'s tests as well as its src', () => {
+  it("reserved-event-keys fires in a pack's tests as well as its src", () => {
     const dir = completePack({ 'tests/drives-a-machine.spec.ts': "actor.send({ type: 'DONE', _call: mine });\n" });
 
-    expect(packRuleProblems(dir, ['src', 'tests']).get('reserved-event-keys'))
-      .toEqual(['tests/drives-a-machine.spec.ts:1: _call:']);
+    expect(packRuleProblems(dir, ['src', 'tests']).get('reserved-event-keys')).toEqual(['tests/drives-a-machine.spec.ts:1: _call:']);
   });
 
   it('raw-transport allows unrelated backendPort accesses, other electronAPI members, and similarly named packages', () => {
     const dir = completePack({
-      'src/f.ts': [
-        "import { foo } from '@apackdev/linker';",
-        'export const a = config.backendPort;',
-        'export const b = { backendPort: 1 };',
-        'export const c = window.electronAPI.speech;',
-        'export const d = foo;',
-      ].join('\n') + '\n',
+      'src/f.ts':
+        [
+          "import { foo } from '@apackdev/linker';",
+          'export const a = config.backendPort;',
+          'export const b = { backendPort: 1 };',
+          'export const c = window.electronAPI.speech;',
+          'export const d = foo;',
+        ].join('\n') + '\n',
     });
     expect(problems(dir, 'raw-transport')).toEqual([]);
   });
@@ -277,30 +282,32 @@ describe('every rule', () => {
 
   it('state-transact flags transact() in backend state modules and allows it in services and repositories', () => {
     const dir = completePack({
-      'src/features/memos/be/system.ts': [
-        "import { state } from '#generated/state.ts';",
-        "import { savepoint, transact } from '@apackdev/sdk/ears';",
-        'export const run = () => { void state; savepoint(() => 0); return transact(() => 1); };',
-      ].join('\n') + '\n',
-      'src/features/memos/be/workers/custom-poller.ts': [
-        "import { state as standaloneState } from '@apackdev/state';",
-        "import { boundEars } from '@apackdev/sdk/ears';",
-        'export const commit = () => { void standaloneState; return boundEars().transact(() => 1); };',
-      ].join('\n') + '\n',
-      'src/features/memos/be/flow-system.ts': [
-        "import { hostState } from '../../../state.ts';",
-        "import { boundEars } from '@apackdev/sdk/ears';",
-        "export const sneak = () => { void hostState; return boundEars()['transact'](() => 1); };",
-      ].join('\n') + '\n',
-      'src/features/memos/be/services/writer.ts': [
-        "import type { Read } from '@apackdev/state';",
-        "import { transact } from '@apackdev/sdk/ears';",
-        'export const flush = (x: Read<string>) => transact(() => x);',
-      ].join('\n') + '\n',
-      'src/features/memos/be/repository/index.ts': [
-        "import { transact } from '@apackdev/sdk/ears';",
-        'export const save = () => transact(() => 1);',
-      ].join('\n') + '\n',
+      'src/features/memos/be/system.ts':
+        [
+          "import { state } from '#generated/state.ts';",
+          "import { savepoint, transact } from '@apackdev/sdk/ears';",
+          'export const run = () => { void state; savepoint(() => 0); return transact(() => 1); };',
+        ].join('\n') + '\n',
+      'src/features/memos/be/workers/custom-poller.ts':
+        [
+          "import { state as standaloneState } from '@apackdev/state';",
+          "import { boundEars } from '@apackdev/sdk/ears';",
+          'export const commit = () => { void standaloneState; return boundEars().transact(() => 1); };',
+        ].join('\n') + '\n',
+      'src/features/memos/be/flow-system.ts':
+        [
+          "import { hostState } from '../../../state.ts';",
+          "import { boundEars } from '@apackdev/sdk/ears';",
+          "export const sneak = () => { void hostState; return boundEars()['transact'](() => 1); };",
+        ].join('\n') + '\n',
+      'src/features/memos/be/services/writer.ts':
+        [
+          "import type { Read } from '@apackdev/state';",
+          "import { transact } from '@apackdev/sdk/ears';",
+          'export const flush = (x: Read<string>) => transact(() => x);',
+        ].join('\n') + '\n',
+      'src/features/memos/be/repository/index.ts':
+        ["import { transact } from '@apackdev/sdk/ears';", 'export const save = () => transact(() => 1);'].join('\n') + '\n',
     });
     expect(problems(dir, 'state-transact')).toEqual([
       "src/features/memos/be/flow-system.ts:3: boundEars()['transact'](...)",
@@ -312,16 +319,20 @@ describe('every rule', () => {
 
   it('state-module-sends flags module-level tell/broadcast in state machines and allows them in services', () => {
     const dir = completePack({
-      'src/features/memos/be/system.ts': [
-        "import { state } from '#generated/state.ts';",
-        "import { tell, broadcast as sendAll } from '#generated/events.ts';",
-        "import * as ev from './events.ts';",
-        "export { tell } from '#generated/events.ts';",
-        "export const dyn = async () => { void state; const { 'broadcast': b } = await import('#generated/events.ts'); const ns = await import('#generated/events.ts'); return [tell, sendAll, ev, b, ns]; };",
-      ].join('\n') + '\n',
-      'src/features/memos/fe/panes/drawer.ts': "import { state } from '#generated/state.ts';\nimport { type tell, broadcast } from './events.ts';\nexport const y = [state, broadcast];\n",
-      'src/features/memos/be/services/notifier.ts': "import type { Read } from '@apackdev/state';\nimport { tell, broadcast } from '#generated/events.ts';\nexport const ok = (x: Read<string>) => [x, tell, broadcast];\n",
-      'tests/memos.spec.ts': "import { state } from '#generated/state.ts';\nimport { tell } from '#generated/events.ts';\nexport const t = [state, tell];\n",
+      'src/features/memos/be/system.ts':
+        [
+          "import { state } from '#generated/state.ts';",
+          "import { tell, broadcast as sendAll } from '#generated/events.ts';",
+          "import * as ev from './events.ts';",
+          "export { tell } from '#generated/events.ts';",
+          "export const dyn = async () => { void state; const { 'broadcast': b } = await import('#generated/events.ts'); const ns = await import('#generated/events.ts'); return [tell, sendAll, ev, b, ns]; };",
+        ].join('\n') + '\n',
+      'src/features/memos/fe/panes/drawer.ts':
+        "import { state } from '#generated/state.ts';\nimport { type tell, broadcast } from './events.ts';\nexport const y = [state, broadcast];\n",
+      'src/features/memos/be/services/notifier.ts':
+        "import type { Read } from '@apackdev/state';\nimport { tell, broadcast } from '#generated/events.ts';\nexport const ok = (x: Read<string>) => [x, tell, broadcast];\n",
+      'tests/memos.spec.ts':
+        "import { state } from '#generated/state.ts';\nimport { tell } from '#generated/events.ts';\nexport const t = [state, tell];\n",
     });
     expect(problems(dir, 'state-module-sends')).toEqual([
       'src/features/memos/be/system.ts:2: tell, broadcast from #generated/events.ts',
@@ -335,16 +346,19 @@ describe('every rule', () => {
 
   it('state-wall-clock flags Date.now() and new Date() in state machines and allows new Date(now) and services', () => {
     const dir = completePack({
-      'src/features/memos/be/system.ts': [
-        "import { state } from '#generated/state.ts';",
-        'export const a = Date.now();',
-        'export const b = new Date();',
-        'export const c = new Date(a);',
-        "export const d = Date['now']();",
-        'export const e = Date(); void state;',
-      ].join('\n') + '\n',
-      'src/features/memos/fe/arbitrary/sub-machine.ts': "import { state } from '@apackdev/state';\nexport const d = globalThis.Date.now();\nexport const e = new globalThis.window.Date(); void state;\n",
-      'src/features/memos/be/services/clock.ts': "import type { State } from '@apackdev/state';\nexport const ok = Date.now();\nexport const ok2 = new Date(); export type T = State;\n",
+      'src/features/memos/be/system.ts':
+        [
+          "import { state } from '#generated/state.ts';",
+          'export const a = Date.now();',
+          'export const b = new Date();',
+          'export const c = new Date(a);',
+          "export const d = Date['now']();",
+          'export const e = Date(); void state;',
+        ].join('\n') + '\n',
+      'src/features/memos/fe/arbitrary/sub-machine.ts':
+        "import { state } from '@apackdev/state';\nexport const d = globalThis.Date.now();\nexport const e = new globalThis.window.Date(); void state;\n",
+      'src/features/memos/be/services/clock.ts':
+        "import type { State } from '@apackdev/state';\nexport const ok = Date.now();\nexport const ok2 = new Date(); export type T = State;\n",
     });
     expect(problems(dir, 'state-wall-clock')).toEqual([
       'src/features/memos/be/system.ts:2: Date.now()',
@@ -359,13 +373,14 @@ describe('every rule', () => {
   it('state-update-backdoor flags UPDATE_STATE and blocking browser dialogs in state machines and contracts', () => {
     const dir = completePack({
       'src/features/memos/fe/shared-events.ts': "export type Ev = { type: 'UPDATE_STATE'; patch: object };\n",
-      'src/features/memos/fe/custom-machine.ts': [
-        "import { state } from '#generated/state.ts';",
-        "export const on = { UPDATE_STATE: () => { void state; } };",
-        "export const ask = () => confirm('ok?') && window.alert('hi');",
-        "export const chained = () => globalThis.window?.confirm('ok?') && window['prompt']('name?');",
-      ].join('\n') + '\n',
-      'src/features/memos/fe/panel.vue': "<script setup lang=\"ts\">\nconst ok = confirm('allowed in vue');\n</script>\n",
+      'src/features/memos/fe/custom-machine.ts':
+        [
+          "import { state } from '#generated/state.ts';",
+          'export const on = { UPDATE_STATE: () => { void state; } };',
+          "export const ask = () => confirm('ok?') && window.alert('hi');",
+          "export const chained = () => globalThis.window?.confirm('ok?') && window['prompt']('name?');",
+        ].join('\n') + '\n',
+      'src/features/memos/fe/panel.vue': '<script setup lang="ts">\nconst ok = confirm(\'allowed in vue\');\n</script>\n',
     });
     expect(problems(dir, 'state-update-backdoor')).toEqual([
       'src/features/memos/fe/custom-machine.ts:2: UPDATE_STATE:',
@@ -379,47 +394,43 @@ describe('every rule', () => {
 
   it('detects state machines semantically at arbitrary paths without path-regex special cases', () => {
     const dir = completePack({
-      'src/features/memos/fe/deep/any-name.ts': [
-        "import { state } from '#generated/state.ts';",
-        "import { tell } from '#generated/events.ts';",
-        'const t = Date.now();',
-        'void state; void tell; void t;',
-      ].join('\n') + '\n',
-      'src/features/memos/be/background/watcher.ts': [
-        "import { state } from '@apackdev/state';",
-        "import { transact } from '#generated/ears.ts';",
-        'void state; transact(() => {});',
-      ].join('\n') + '\n',
-      'src/features/memos/be/children/pure-helper.ts': [
-        "import type { Read } from '@apackdev/state';",
-        "import { tell } from '#generated/events.ts';",
-        'export const ok = (x: Read<number>) => [x, tell, Date.now()];',
-      ].join('\n') + '\n',
-      'src/features/memos/be/custom-fornet.ts': [
-        "import { forNet } from '@apackdev/state';",
-        'export const t = [forNet, Date.now()];',
-      ].join('\n') + '\n',
-      'src/features/memos/be/namespace-builder.ts': [
-        "import * as St from '@apackdev/state';",
-        'const { state } = St;',
-        'export const t = [state, Date.now()];',
-      ].join('\n') + '\n',
-      'src/features/memos/be/namespace-non-builder.ts': [
-        "import * as s from '@apackdev/state';",
-        '// comment mentioning s.state should not trigger; neither should this.state',
-        'export const ok = (props: { state: number }) => [s.within, props.state, Date.now()];',
-      ].join('\n') + '\n',
-      'src/features/memos/be/host-ns-builder.ts': [
-        "import * as hostMod from '../../../state.ts';",
-        'export const t = [hostMod.hostState, Date.now()];',
-      ].join('\n') + '\n',
-      'src/features/memos/be/host-dynamic-builder.ts': [
-        "export const load = async () => { const { hostState } = await import('../../../state.ts'); return [hostState, Date.now()]; };",
-      ].join('\n') + '\n',
+      'src/features/memos/fe/deep/any-name.ts':
+        [
+          "import { state } from '#generated/state.ts';",
+          "import { tell } from '#generated/events.ts';",
+          'const t = Date.now();',
+          'void state; void tell; void t;',
+        ].join('\n') + '\n',
+      'src/features/memos/be/background/watcher.ts':
+        [
+          "import { state } from '@apackdev/state';",
+          "import { transact } from '#generated/ears.ts';",
+          'void state; transact(() => {});',
+        ].join('\n') + '\n',
+      'src/features/memos/be/children/pure-helper.ts':
+        [
+          "import type { Read } from '@apackdev/state';",
+          "import { tell } from '#generated/events.ts';",
+          'export const ok = (x: Read<number>) => [x, tell, Date.now()];',
+        ].join('\n') + '\n',
+      'src/features/memos/be/custom-fornet.ts':
+        ["import { forNet } from '@apackdev/state';", 'export const t = [forNet, Date.now()];'].join('\n') + '\n',
+      'src/features/memos/be/namespace-builder.ts':
+        ["import * as St from '@apackdev/state';", 'const { state } = St;', 'export const t = [state, Date.now()];'].join('\n') + '\n',
+      'src/features/memos/be/namespace-non-builder.ts':
+        [
+          "import * as s from '@apackdev/state';",
+          '// comment mentioning s.state should not trigger; neither should this.state',
+          'export const ok = (props: { state: number }) => [s.within, props.state, Date.now()];',
+        ].join('\n') + '\n',
+      'src/features/memos/be/host-ns-builder.ts':
+        ["import * as hostMod from '../../../state.ts';", 'export const t = [hostMod.hostState, Date.now()];'].join('\n') + '\n',
+      'src/features/memos/be/host-dynamic-builder.ts':
+        [
+          "export const load = async () => { const { hostState } = await import('../../../state.ts'); return [hostState, Date.now()]; };",
+        ].join('\n') + '\n',
     });
-    expect(problems(dir, 'state-module-sends')).toEqual([
-      'src/features/memos/fe/deep/any-name.ts:2: tell from #generated/events.ts',
-    ]);
+    expect(problems(dir, 'state-module-sends')).toEqual(['src/features/memos/fe/deep/any-name.ts:2: tell from #generated/events.ts']);
     expect(problems(dir, 'state-wall-clock')).toEqual([
       'src/features/memos/be/custom-fornet.ts:2: Date.now()',
       'src/features/memos/be/host-dynamic-builder.ts:1: Date.now()',
@@ -454,7 +465,11 @@ describe('every rule', () => {
 
   it("cross-feature-imports flags another feature's frontend and allows a feature its own", () => {
     const dir = completePack({
-      'package.json': JSON.stringify({ name: 'p', type: 'module', imports: { '#generated/*': './src/__generated__/*', '#features/*': './src/features/*' } }),
+      'package.json': JSON.stringify({
+        name: 'p',
+        type: 'module',
+        imports: { '#generated/*': './src/__generated__/*', '#features/*': './src/features/*' },
+      }),
       'src/features/code/fe/panel.ts': "import { id } from '#features/actions/fe/state.ts';\nimport { own } from './state.ts';\n",
       'src/features/code/fe/state.ts': 'export const own = 1;\n',
     });
@@ -489,9 +504,10 @@ describe('every rule', () => {
     fs.writeFileSync(manifest, JSON.stringify({ name: 'p', type: 'module', exports: {} }));
     fs.utimesSync(manifest, frozen, frozen);
 
-    expect(problems(dir, 'cross-feature-imports'),
-      'the manifest publishes nothing now, so viewer.ts has no licence — a cache keyed on mtime alone would still say it does')
-      .toEqual(['src/extensions/viewer.ts:1: ../features/memos/fe/state.ts']);
+    expect(
+      problems(dir, 'cross-feature-imports'),
+      'the manifest publishes nothing now, so viewer.ts has no licence — a cache keyed on mtime alone would still say it does',
+    ).toEqual(['src/extensions/viewer.ts:1: ../features/memos/fe/state.ts']);
   });
 
   /**
@@ -501,7 +517,8 @@ describe('every rule', () => {
   it('contract-leaves flags a contract leaf that reaches its own machine', () => {
     const dir = completePack({
       'src/features/memos/fe/contract.ts': "import type { Ctx } from './state.ts';\nexport type Contract = { state: Ctx };\n",
-      'src/features/memos/fe/state.ts': "import { sendToSurface } from '#generated/events.ts';\nexport type Ctx = { sent: typeof sendToSurface };\n",
+      'src/features/memos/fe/state.ts':
+        "import { sendToSurface } from '#generated/events.ts';\nexport type Ctx = { sent: typeof sendToSurface };\n",
     });
     expect(problems(dir, 'contract-leaves')).toEqual(['src/features/memos/fe/contract.ts:1: ./state.ts']);
   });
@@ -543,12 +560,16 @@ describe('every rule', () => {
       'src/features/memos/fe/contract.ts': "import { tell } from '#generated/events';\nexport type Contract = { state: {} };\n",
     });
     const reported = [...packRuleProblems(dir)].filter(([, found]) => found.some((line) => line.includes('#generated/events')));
-    expect(reported.map(([key]) => key), 'one import, told to a pack author under more than one rule').toEqual(['contract-leaves']);
+    expect(
+      reported.map(([key]) => key),
+      'one import, told to a pack author under more than one rule',
+    ).toEqual(['contract-leaves']);
   });
 
   it('reports a contract leaf reaching another feature under one rule, not two', () => {
     const dir = completePack({
-      'src/features/memos/fe/contract.ts': "import type { T } from '../../calendar/fe/state.ts';\nexport type Contract = { state: { t: T } };\n",
+      'src/features/memos/fe/contract.ts':
+        "import type { T } from '../../calendar/fe/state.ts';\nexport type Contract = { state: { t: T } };\n",
       'src/features/memos/fe/surface.ts': 'export type P = { id: string };\n',
       'src/features/calendar/fe/state.ts': 'export type T = { id: string };\n',
     });
@@ -571,16 +592,17 @@ describe('every rule', () => {
       'src/features/calendar/fe/state.ts': 'export type T = { id: string };\n',
     });
     expect(problems(dir, 'contract-leaves')).toEqual(['src/features/memos/fe/contract.ts:1: ../../calendar/fe/state.ts']);
-    expect(problems(dir, 'untyped-sends'), 'the second offence on that line went with the first')
-      .toEqual(['src/features/memos/fe/contract.ts:1: untypedTell from @apackdev/sdk/events']);
+    expect(problems(dir, 'untyped-sends'), 'the second offence on that line went with the first').toEqual([
+      'src/features/memos/fe/contract.ts:1: untypedTell from @apackdev/sdk/events',
+    ]);
   });
 
   it('names a case that exists for each rule covered elsewhere', () => {
     const own = fs.readFileSync(fileURLToPath(import.meta.url), 'utf-8');
     // Either quote style: a title holding an apostrophe is written with double quotes, and a pointer check that
     // only matched single ones would report a case that is right there
-    const declared = (title: string) => [`it('`, `it("`, `describe('`, `describe("`]
-      .some((open) => own.includes(`${open}${title}${open.at(-1)}`));
+    const declared = (title: string) =>
+      [`it('`, `it("`, `describe('`, `describe("`].some((open) => own.includes(`${open}${title}${open.at(-1)}`));
     const gone = Object.entries(FIRES)
       .flatMap(([key, cases]) => (cases.elsewhere === undefined ? [] : [[key, cases.elsewhere] as const]))
       .filter(([, title]) => !declared(title))
@@ -596,7 +618,11 @@ describe('every rule', () => {
  */
 describe('manifest checks.allow', () => {
   const withChecks = (checks: object) => {
-    const dir = pack({ 'apack.json': JSON.stringify({ id: 'example', name: 'Example', version: '1.0.0' }), 'package.json': JSON.stringify({ name: 'p', type: 'module' }), 'src/extensions/steps/x.ts': "console.log('x');\n" });
+    const dir = pack({
+      'apack.json': JSON.stringify({ id: 'example', name: 'Example', version: '1.0.0' }),
+      'package.json': JSON.stringify({ name: 'p', type: 'module' }),
+      'src/extensions/steps/x.ts': "console.log('x');\n",
+    });
     const file = path.join(dir, 'apack.json');
     fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), checks }));
     return dir;
@@ -610,7 +636,7 @@ describe('manifest checks.allow', () => {
     expect(problems(withChecks({ allow: [] }), 'backend-console')).toEqual(['src/extensions/steps/x.ts:1: console.log']);
   });
 
-  it.each(['host-imports', 'no-console'])('refuses a non-switchable or unknown rule: %s', key => {
+  it.each(['host-imports', 'no-console'])('refuses a non-switchable or unknown rule: %s', (key) => {
     expect(() => packRuleProblems(withChecks({ allow: [key] }))).toThrow('checks.allow.0');
     expect(() => packRuleProblems(withChecks({ allow: [key] }))).toThrow(key);
     expect(() => packRuleProblems(withChecks({ allow: [key] }))).toThrow('backend-console');
@@ -641,8 +667,7 @@ describe('refusePackRuleViolations', () => {
     expect(message).toContain('src/extensions/steps/x.ts:1: @apackdev/host/ears');
     expect(message).toContain('src/extensions/steps/x.ts:2: console.log');
     expect(message).toContain('{ "checks": { "allow": ["backend-console"] } }');
-    expect(message, 'a rule that is not switchable must not offer a way to allow it')
-      .not.toContain('["host-imports"]');
+    expect(message, 'a rule that is not switchable must not offer a way to allow it').not.toContain('["host-imports"]');
   });
 
   it('returns for a pack with nothing to report', () => {
@@ -712,8 +737,9 @@ describe('when several rules are right about one site', () => {
    * separately — each rule's own early return — and nothing said the site changes hands.
    */
   it('hands that site to the transport rule inside generated code, which exempts nothing', () => {
-    expect(offenderIn('src/__generated__/x.ts', "import { untypedTell } from '@apackdev/sdk/rpc/client';\n"))
-      .toEqual(['raw-transport: src/__generated__/x.ts:1: @apackdev/sdk/rpc/client']);
+    expect(offenderIn('src/__generated__/x.ts', "import { untypedTell } from '@apackdev/sdk/rpc/client';\n")).toEqual([
+      'raw-transport: src/__generated__/x.ts:1: @apackdev/sdk/rpc/client',
+    ]);
   });
 
   it('gives an @internal name from the store to the rule about the store', () => {
@@ -737,9 +763,11 @@ describe('when several rules are right about one site', () => {
    * repo's own `check:specifiers` and every fixture pack pass either way, so nothing else would notice a revert.
    */
   it('gives an extensionless cross-feature import to the rule about the crossing, the fix that subsumes the other', () => {
-    expect(offenderIn('src/extensions/viewer.ts', "import { t } from '#features/calendar/fe/state';\n",
-      { 'src/features/calendar/fe/state.ts': 'export const t = 1;\n' }))
-      .toEqual(['cross-feature-imports: src/extensions/viewer.ts:1: #features/calendar/fe/state']);
+    expect(
+      offenderIn('src/extensions/viewer.ts', "import { t } from '#features/calendar/fe/state';\n", {
+        'src/features/calendar/fe/state.ts': 'export const t = 1;\n',
+      }),
+    ).toEqual(['cross-feature-imports: src/extensions/viewer.ts:1: #features/calendar/fe/state']);
   });
 
   /**
@@ -750,12 +778,15 @@ describe('when several rules are right about one site', () => {
    */
   it('rewrites the places a whole-pack finding names, and nothing else', () => {
     const where = (file: string) => `packages/demo/${file}`;
-    expect(formatPackWide({ what: '@apackdev/sdk -> ../apack-sdk/src/index.ts' }, where))
-      .toBe('@apackdev/sdk -> ../apack-sdk/src/index.ts');
-    expect(formatPackWide({ what: '@apackdev/source', at: { file: 'vitest.config.ts', line: 1 } }, where))
-      .toBe('packages/demo/vitest.config.ts:1: @apackdev/source');
-    expect(formatPackWide({ what: './state.ts', at: { file: 'src/a/fe/contract.ts', line: 2 }, from: 'src/a/be/contract.ts' }, where))
-      .toBe('packages/demo/src/a/fe/contract.ts:2: ./state.ts (reached from packages/demo/src/a/be/contract.ts)');
+    expect(formatPackWide({ what: '@apackdev/sdk -> ../apack-sdk/src/index.ts' }, where)).toBe(
+      '@apackdev/sdk -> ../apack-sdk/src/index.ts',
+    );
+    expect(formatPackWide({ what: '@apackdev/source', at: { file: 'vitest.config.ts', line: 1 } }, where)).toBe(
+      'packages/demo/vitest.config.ts:1: @apackdev/source',
+    );
+    expect(formatPackWide({ what: './state.ts', at: { file: 'src/a/fe/contract.ts', line: 2 }, from: 'src/a/be/contract.ts' }, where)).toBe(
+      'packages/demo/src/a/fe/contract.ts:2: ./state.ts (reached from packages/demo/src/a/be/contract.ts)',
+    );
     // The default writes them as the rule did, which is what `apack pack validate` prints
     expect(formatPackWide({ what: 'x', at: { file: 'src/a.ts', line: 3 } })).toBe('src/a.ts:3: x');
   });
@@ -790,12 +821,22 @@ describe('when several rules are right about one site', () => {
 
     // A row whose marker is missing or misspelled would otherwise read as "not switchable" and agree with the
     // table for every rule that is not, which is the half of this a set comparison alone cannot see
-    expect(documented.filter((row) => row.switchable === undefined).map((row) => row.key),
-      'these rows of the cli.md table say nothing in the Switchable? column').toEqual([]);
-    expect(documented.filter((row) => row.switchable === 'yes').map((row) => row.key).sort(),
+    expect(
+      documented.filter((row) => row.switchable === undefined).map((row) => row.key),
+      'these rows of the cli.md table say nothing in the Switchable? column',
+    ).toEqual([]);
+    expect(
+      documented
+        .filter((row) => row.switchable === 'yes')
+        .map((row) => row.key)
+        .sort(),
       'cli.md marks a different set of rules switchable than PACK_RULES declares, so a pack author is told they '
-      + 'may allow a rule apack.json will refuse, or not told about one they may')
-      .toEqual(PACK_RULES.filter((rule) => rule.switchable).map((rule) => rule.key).sort());
+        + 'may allow a rule apack.json will refuse, or not told about one they may',
+    ).toEqual(
+      PACK_RULES.filter((rule) => rule.switchable)
+        .map((rule) => rule.key)
+        .sort(),
+    );
   });
 
   /**
@@ -804,14 +845,23 @@ describe('when several rules are right about one site', () => {
    */
   it('declares that precedence in one place', () => {
     expect(PACK_RULES.map((rule) => rule.key)).toEqual([
-      'source-resolution', 'contract-leaves',
-      'host-imports', 'elmdb-imports', 'ears-imports',
+      'source-resolution',
+      'contract-leaves',
+      'host-imports',
+      'elmdb-imports',
+      'ears-imports',
       // cross-feature-imports is out of its cause group on purpose: its fix subsumes own-modules'
-      'cross-feature-imports', 'own-modules', 'pack-own-aliases',
+      'cross-feature-imports',
+      'own-modules',
+      'pack-own-aliases',
       'internal-package-imports',
       // component-sends sits beside untyped-sends: both answer "which send, from where"
       // window-storage sits beside backend-console: both say which API to reach for instead of a global
-      'untyped-sends', 'component-sends', 'raw-transport', 'backend-console', 'window-storage',
+      'untyped-sends',
+      'component-sends',
+      'raw-transport',
+      'backend-console',
+      'window-storage',
       'repository-casts',
       // ask-answers and reserved-event-keys contest nothing: no other rule reads an object's properties
       'ask-answers',
@@ -830,8 +880,19 @@ describe('when several rules are right about one site', () => {
  * key the reader never looks for — so this pastes it rather than matching its text.
  */
 it('allowLineWorks: pasting the line the error prints switches the rule off', () => {
-  const dir = pack({ 'apack.json': JSON.stringify({ id: 'example', name: 'Example', version: '1.0.0' }), 'package.json': JSON.stringify({ name: 'p', type: 'module' }), 'src/extensions/steps/x.ts': "console.log('x');\n" });
-  const printed = (() => { try { refusePackRuleViolations(dir); return ''; } catch (err) { return (err as Error).message; } })();
+  const dir = pack({
+    'apack.json': JSON.stringify({ id: 'example', name: 'Example', version: '1.0.0' }),
+    'package.json': JSON.stringify({ name: 'p', type: 'module' }),
+    'src/extensions/steps/x.ts': "console.log('x');\n",
+  });
+  const printed = (() => {
+    try {
+      refusePackRuleViolations(dir);
+      return '';
+    } catch (err) {
+      return (err as Error).message;
+    }
+  })();
   const advice = printed.split('\n').find((line) => line.includes('apack.json'));
   expect(advice).toBeDefined();
   const json = advice!.slice(advice!.indexOf('{'), advice!.lastIndexOf('}') + 1);
@@ -849,24 +910,25 @@ it('allowLineWorks: pasting the line the error prints switches the rule off', ()
  * pack's `tsc` picks.
  */
 describe('source-resolution', () => {
-  const withSdk = (tsconfig: Record<string, unknown>) => pack({
-    'package.json': JSON.stringify({ name: 'p', type: 'module' }),
-    'tsconfig.json': JSON.stringify({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', ...tsconfig } }),
-    'node_modules/@apackdev/sdk/package.json': JSON.stringify({
-      name: '@apackdev/sdk',
-      exports: { '.': { '@apackdev/source': './src/index.ts', types: './dist/index.d.ts', default: './dist/index.js' } },
-    }),
-    'node_modules/@apackdev/sdk/src/index.ts': 'export const version = 1;\n',
-    'node_modules/@apackdev/sdk/dist/index.d.ts': 'export declare const version: number;\n',
-    'node_modules/@apackdev/sdk/dist/index.js': 'export const version = 1;\n',
-    'src/system.ts': "import { version } from '@apackdev/sdk';\nexport const v = version;\n",
-  });
+  const withSdk = (tsconfig: Record<string, unknown>) =>
+    pack({
+      'package.json': JSON.stringify({ name: 'p', type: 'module' }),
+      'tsconfig.json': JSON.stringify({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', ...tsconfig } }),
+      'node_modules/@apackdev/sdk/package.json': JSON.stringify({
+        name: '@apackdev/sdk',
+        exports: { '.': { '@apackdev/source': './src/index.ts', types: './dist/index.d.ts', default: './dist/index.js' } },
+      }),
+      'node_modules/@apackdev/sdk/src/index.ts': 'export const version = 1;\n',
+      'node_modules/@apackdev/sdk/dist/index.d.ts': 'export declare const version: number;\n',
+      'node_modules/@apackdev/sdk/dist/index.js': 'export const version = 1;\n',
+      'src/system.ts': "import { version } from '@apackdev/sdk';\nexport const v = version;\n",
+    });
 
   it('passes a pack that resolves the published dist', () => {
     expect(problems(withSdk({}), 'source-resolution')).toEqual([]);
   });
 
-  it('refuses one whose tsconfig resolves a checkout\'s source, naming the file', () => {
+  it("refuses one whose tsconfig resolves a checkout's source, naming the file", () => {
     const found = problems(withSdk({ customConditions: ['@apackdev/source'] }), 'source-resolution');
     expect(found).toHaveLength(1);
     expect(found[0]).toContain('@apackdev/sdk -> node_modules/@apackdev/sdk/src/index.ts');
@@ -876,10 +938,13 @@ describe('source-resolution', () => {
   it('refuses it through an extends chain too', () => {
     const dir = withSdk({});
     fs.writeFileSync(path.join(dir, 'tsconfig.base.json'), JSON.stringify({ compilerOptions: { customConditions: ['@apackdev/source'] } }));
-    fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({
-      extends: './tsconfig.base.json',
-      compilerOptions: { module: 'esnext', moduleResolution: 'bundler' },
-    }));
+    fs.writeFileSync(
+      path.join(dir, 'tsconfig.json'),
+      JSON.stringify({
+        extends: './tsconfig.base.json',
+        compilerOptions: { module: 'esnext', moduleResolution: 'bundler' },
+      }),
+    );
     expect(problems(dir, 'source-resolution')).toHaveLength(1);
   });
 
@@ -917,28 +982,30 @@ describe('source-resolution', () => {
    */
   it("reports a pack's vitest config naming the condition", () => {
     const dir = withSdk({});
-    fs.writeFileSync(path.join(dir, 'vitest.config.ts'),
-      "export default { resolve: { conditions: ['@apackdev/source'] } };\n");
+    fs.writeFileSync(path.join(dir, 'vitest.config.ts'), "export default { resolve: { conditions: ['@apackdev/source'] } };\n");
     expect(problems(dir, 'source-resolution')).toEqual(['vitest.config.ts:1: @apackdev/source']);
   });
 
   /** A pattern over the pack root, so a JS config is not a hole an external pack can fall into */
   it('reports a JS config too, not only a .ts one', () => {
     const dir = withSdk({});
-    fs.writeFileSync(path.join(dir, 'vitest.config.js'),
-      "export default { resolve: { conditions: ['@apackdev/source'] } };\n");
+    fs.writeFileSync(path.join(dir, 'vitest.config.js'), "export default { resolve: { conditions: ['@apackdev/source'] } };\n");
     expect(problems(dir, 'source-resolution')).toEqual(['vitest.config.js:1: @apackdev/source']);
   });
 
   /** A string literal from the tree, not a text search, so a pack may still write about the condition */
   it('says nothing about a config that only mentions it in a comment', () => {
     const dir = withSdk({});
-    fs.writeFileSync(path.join(dir, 'vitest.config.ts'),
-      '// A pack declares no @apackdev/source condition: it resolves the published dist\nexport default {};\n');
+    fs.writeFileSync(
+      path.join(dir, 'vitest.config.ts'),
+      '// A pack declares no @apackdev/source condition: it resolves the published dist\nexport default {};\n',
+    );
     expect(problems(dir, 'source-resolution')).toEqual([]);
   });
 
   it('says nothing about a package the pack does not have', () => {
-    expect(problems(pack({ 'package.json': '{"name":"p"}', 'tsconfig.json': '{}', 'src/x.ts': 'export const x = 1;\n' }), 'source-resolution')).toEqual([]);
+    expect(
+      problems(pack({ 'package.json': '{"name":"p"}', 'tsconfig.json': '{}', 'src/x.ts': 'export const x = 1;\n' }), 'source-resolution'),
+    ).toEqual([]);
   });
 });

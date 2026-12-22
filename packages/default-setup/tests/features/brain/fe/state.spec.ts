@@ -52,7 +52,9 @@ function startBrainSurface() {
     send: (event: EventsOf<typeof brainState>) => sys.send(handle, event),
     pulseArmed: () => sys.read(handle).armed.pulse,
     answerTree: async (flowRunNodeId: `${string}-${string}`, state: BrainStateEvent = RUNNING) => {
-      made.filter((ask) => ask.name === 'REQUEST_SURFACE_DATA').at(-1)!
+      made
+        .filter((ask) => ask.name === 'REQUEST_SURFACE_DATA')
+        .at(-1)!
         .done({ ok: true, value: { data: { flowRunNodeId, runNodeTree: [], possibleEvents: [], flowHierarchy: [] }, state } });
       await waitFor(sys, handle, (v) => v.at === 'ready.shown');
     },
@@ -102,7 +104,12 @@ it("takes the brain's state from an answer without asking again", async () => {
     ctx.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
     await ctx.answerTree('RunNode-root', { type: 'BRAIN_STATE', rootFlowId: 'Flow-root' as never, paused: true, inspectEnabled: true });
     expect(ctx.asks(), 'the one ask, answered').toHaveLength(1);
-    expect(ctx.read().data).toMatchObject({ brainIsDead: false, runningRootFlowId: 'Flow-root', brainIsPaused: true, inspectEnabled: true });
+    expect(ctx.read().data).toMatchObject({
+      brainIsDead: false,
+      runningRootFlowId: 'Flow-root',
+      brainIsPaused: true,
+      inspectEnabled: true,
+    });
 
     ctx.send({ type: 'BRAIN_STATE', startError: 'No root flow', paused: false, inspectEnabled: false });
     expect(ctx.read().data).toMatchObject({ brainIsDead: true, startError: 'No root flow', runningRootFlowId: undefined });
@@ -122,21 +129,23 @@ it('keeps opening a flow run through a pulse', async () => {
     ctx.send({ type: 'EVENT_PULSE', eventType: 'user.message' });
     expect(ctx.asks(), 'no tree asked for meanwhile').toHaveLength(1);
 
-    ctx.made.find((ask) => ask.name === 'OPEN_RUN_NODE')!.done({
-      ok: true,
-      value: {
-        runNodeId: 'Run-sub',
-        data: {
-          flowRunNodeId: 'Run-sub',
-          runNodeTree: [],
-          possibleEvents: [],
-          flowHierarchy: [
-            { flowRunNodeId: 'Run-root', label: 'Root' },
-            { flowRunNodeId: 'Run-sub', label: 'Subflow' },
-          ],
+    ctx.made
+      .find((ask) => ask.name === 'OPEN_RUN_NODE')!
+      .done({
+        ok: true,
+        value: {
+          runNodeId: 'Run-sub',
+          data: {
+            flowRunNodeId: 'Run-sub',
+            runNodeTree: [],
+            possibleEvents: [],
+            flowHierarchy: [
+              { flowRunNodeId: 'Run-root', label: 'Root' },
+              { flowRunNodeId: 'Run-sub', label: 'Subflow' },
+            ],
+          },
         },
-      },
-    });
+      });
     await waitFor(ctx.sys, ctx.handle, (v) => v.at === 'ready.shown');
     expect(ctx.read().data.flowRunNodeId).toBe('Run-sub');
     expect(ctx.read().data.pulsingEventType, 'the pulse still shows').toBe('user.message');
@@ -160,7 +169,10 @@ it('passes an inspect toggle on, and takes what it became, before its first tree
   try {
     ctx.send({ type: 'SURFACE_STARTED', ownsAppLayout: false });
     ctx.send({ type: 'TOGGLE_INSPECT' });
-    expect(ctx.tells.map((t) => t.event.type), 'passed on while loading').toContain('TOGGLE_INSPECT');
+    expect(
+      ctx.tells.map((t) => t.event.type),
+      'passed on while loading',
+    ).toContain('TOGGLE_INSPECT');
 
     ctx.send({ type: 'INSPECT_TOGGLED', enabled: true });
     expect(ctx.read().data.inspectEnabled).toBe(true);
@@ -183,28 +195,31 @@ it('populates the run tree immediately when recovering from brainIsDead', async 
 
     // Surface activates (or reads again) while brainIsDead is still true, and server answers with a live brain
     ctx.send({ type: 'SURFACE_ACTIVATED' });
-    ctx.made.filter((ask) => ask.name === 'REQUEST_SURFACE_DATA').at(-1)!.done({
-      ok: true,
-      value: {
-        data: {
-          flowRunNodeId: 'RunNode-recovered',
-          runNodeTree: [
-            {
-              id: 'RunNode-recovered',
-              kind: 'flow',
-              label: 'Root',
-              status: 'active',
-              startedAt: 1,
-              rootId: 'RunNode-recovered',
-              children: [],
-            },
-          ],
-          possibleEvents: [],
-          flowHierarchy: [{ flowRunNodeId: 'RunNode-recovered', label: 'Root' }],
+    ctx.made
+      .filter((ask) => ask.name === 'REQUEST_SURFACE_DATA')
+      .at(-1)!
+      .done({
+        ok: true,
+        value: {
+          data: {
+            flowRunNodeId: 'RunNode-recovered',
+            runNodeTree: [
+              {
+                id: 'RunNode-recovered',
+                kind: 'flow',
+                label: 'Root',
+                status: 'active',
+                startedAt: 1,
+                rootId: 'RunNode-recovered',
+                children: [],
+              },
+            ],
+            possibleEvents: [],
+            flowHierarchy: [{ flowRunNodeId: 'RunNode-recovered', label: 'Root' }],
+          },
+          state: RUNNING,
         },
-        state: RUNNING,
-      },
-    });
+      });
     await waitFor(ctx.sys, ctx.handle, (v) => v.at === 'ready.shown');
 
     expect(ctx.read().data.brainIsDead).toBe(false);

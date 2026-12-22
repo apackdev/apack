@@ -25,23 +25,27 @@ const scriptFiles = (dir: string): string[] =>
 
 /** Code lines only: the two compliant scripts each explain the rule in a comment naming `process.exit()` */
 const codeLines = (file: string): string[] =>
-  fs.readFileSync(file, 'utf-8').split('\n').map((l) => l.trim()).filter((l) => !l.startsWith('//') && !l.startsWith('*'));
+  fs
+    .readFileSync(file, 'utf-8')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => !l.startsWith('//') && !l.startsWith('*'));
 
 describe('a script that reprints a captured buffer', () => {
   // `scripts/lib/exit-on-epipe.ts` needs no exception here: it calls `process.exit` legitimately, and it
   // does not capture a buffer, so it was never in this set. An exception that never fires is worse than
   // none — the first draft of this check carried one.
   // An import of it, not a mention: a script naming it in a comment captures nothing
-  const capturing = scriptFiles(SCRIPTS)
-    .filter((file) => codeLines(file).some((line) => /\bfrom\s+['"][^'"]*bounded-spawn(\.ts)?['"]/.test(line)));
+  const capturing = scriptFiles(SCRIPTS).filter((file) =>
+    codeLines(file).some((line) => /\bfrom\s+['"][^'"]*bounded-spawn(\.ts)?['"]/.test(line)),
+  );
 
   it('there are some, so this check is not vacuous', () => {
     expect(capturing.map((f) => path.relative(REPO_ROOT, f)).sort()).not.toEqual([]);
   });
 
   it.each(capturing.map((f) => path.relative(REPO_ROOT, f)))('%s sets process.exitCode rather than calling process.exit()', (rel) => {
-    const offending = codeLines(path.join(REPO_ROOT, rel))
-      .filter((line) => /\bprocess\.exit\s*\(/.test(line));
+    const offending = codeLines(path.join(REPO_ROOT, rel)).filter((line) => /\bprocess\.exit\s*\(/.test(line));
     expect(offending, 'use `process.exitCode = n` (and return); process.exit() truncates buffered output').toEqual([]);
   });
 });

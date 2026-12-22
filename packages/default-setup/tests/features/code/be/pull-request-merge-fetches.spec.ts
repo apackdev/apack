@@ -22,7 +22,8 @@ let app: Awaited<ReturnType<typeof startApp>> | undefined;
 beforeEach(() => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-merge-home-')));
   dirs.push(home);
-  for (const [name, value] of Object.entries({ HOME: home, XDG_CONFIG_HOME: home, GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' })) vi.stubEnv(name, value);
+  for (const [name, value] of Object.entries({ HOME: home, XDG_CONFIG_HOME: home, GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' }))
+    vi.stubEnv(name, value);
 });
 afterEach(async () => {
   await app?.stop();
@@ -53,14 +54,18 @@ it('fetches the base a merge moved, and tells every window the repository change
 
   // GitHub's merge: the pull request's commit lands on main
   let merged = '';
-  const api = await startGitHubApiStandIn({ rest: { 'PUT /repos/octo/repo/pulls/7/merge': async () => {
-    fs.writeFileSync(path.join(author, 'b.txt'), 'two\n');
-    await git(author, 'add', '.');
-    await git(author, 'commit', '--quiet', '-m', 'Merge pull request #7');
-    await git(author, 'push', '--quiet', remote.directory, 'main');
-    merged = await git(author, 'rev-parse', 'HEAD');
-    return { body: { merged: true } };
-  } } });
+  const api = await startGitHubApiStandIn({
+    rest: {
+      'PUT /repos/octo/repo/pulls/7/merge': async () => {
+        fs.writeFileSync(path.join(author, 'b.txt'), 'two\n');
+        await git(author, 'add', '.');
+        await git(author, 'commit', '--quiet', '-m', 'Merge pull request #7');
+        await git(author, 'push', '--quiet', remote.directory, 'main');
+        merged = await git(author, 'rev-parse', 'HEAD');
+        return { body: { merged: true } };
+      },
+    },
+  });
   stops.push(api.close);
   mockService('github', createGitHubSignIn({ endpoints: { web: remote.web, api: api.endpoints.api }, clientId: 'client-1' }));
   services.secrets.own.set('github', JSON.stringify({ token: TOKEN, scopes: ['repo'], account: { login: 'octocat' } }));
@@ -73,6 +78,6 @@ it('fetches the base a merge moved, and tells every window the repository change
 
   // Each announcement is a change the windows are told of; the one that matters is the fetch's
   do await app.nextEmit('code', 'pr.GIT_STATUS_REFRESHED');
-  while (await git(checkout, 'rev-parse', 'origin/main') !== merged);
+  while ((await git(checkout, 'rev-parse', 'origin/main')) !== merged);
   expect(remote.signIns.length, "fetched with the app's sign-in").toBeGreaterThan(0);
 });

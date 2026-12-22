@@ -1,7 +1,9 @@
 <template>
   <div :class="['flex flex-col h-full w-[250px] min-w-[250px] border-neutral-800', panelPosition === 'right' ? 'border-l' : 'border-r']">
     <!-- Header. A click anywhere on it leaves the selected task, as pressing the list's title does -->
-    <div role="presentation" class="flex items-center justify-between px-3 py-2 border-b border-neutral-800 cursor-pointer transition-colors"
+    <div
+      role="presentation"
+      class="flex items-center justify-between px-3 py-2 border-b border-neutral-800 cursor-pointer transition-colors"
       :class="!selectedTaskId ? 'bg-neutral-700' : 'hover:bg-neutral-800'"
       @click="$emit('deselect-task')"
       @contextmenu.prevent="handleHeaderContextMenu"
@@ -59,12 +61,7 @@
     </div>
 
     <!-- Header context menu -->
-    <ContextMenuPopup
-      :show="showHeaderMenu"
-      :pos="headerMenuPos"
-      :items="headerMenuItems"
-      @close="showHeaderMenu = false"
-    />
+    <ContextMenuPopup :show="showHeaderMenu" :pos="headerMenuPos" :items="headerMenuItems" @close="showHeaderMenu = false" />
 
     <!-- Task list -->
     <div
@@ -74,7 +71,6 @@
       @dragover.prevent="handleRootDragOver"
       @drop="handleRootDrop"
     >
-
       <!-- Incomplete tasks -->
       <NoteTreeItem
         v-for="task in incompleteTasks"
@@ -146,7 +142,10 @@
       </template>
 
       <!-- Empty state -->
-      <div v-if="incompleteTasks.length === 0 && (!showCompleted || completedTasks.length === 0)" class="px-3 py-4 text-xs text-neutral-500 text-center">
+      <div
+        v-if="incompleteTasks.length === 0 && (!showCompleted || completedTasks.length === 0)"
+        class="px-3 py-4 text-xs text-neutral-500 text-center"
+      >
         No tasks yet
       </div>
     </div>
@@ -154,54 +153,48 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import type { NoteSummary } from '#generated/types.ts'
-import { Copy, Plus, ListChecks, Eye, EyeOff, FilePlus, MoreHorizontal, Trash2 } from 'lucide-vue-next'
-import {
-  DropdownMenuRoot,
-  DropdownMenuTrigger,
-  DropdownMenuPortal,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from 'reka-ui'
-import NoteTreeItem from './NoteTreeItem.vue'
-import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup'
-import { useNoteMoveKeys } from '../composables/useNoteMoveKeys.ts'
-import { useNoteTreeDragDrop } from '../composables/useNoteTreeDragDrop.ts'
-import { useContextMenu, type MenuItem } from '@apackdev/ui/composables/useContextMenu'
-import { useTrackedMenuOpen } from '@apackdev/sdk/fe'
+import { computed, ref } from 'vue';
+import type { NoteSummary } from '#generated/types.ts';
+import { Copy, Plus, ListChecks, Eye, EyeOff, FilePlus, MoreHorizontal, Trash2 } from 'lucide-vue-next';
+import { DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenuContent, DropdownMenuItem } from 'reka-ui';
+import NoteTreeItem from './NoteTreeItem.vue';
+import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup';
+import { useNoteMoveKeys } from '../composables/useNoteMoveKeys.ts';
+import { useNoteTreeDragDrop } from '../composables/useNoteTreeDragDrop.ts';
+import { useContextMenu, type MenuItem } from '@apackdev/ui/composables/useContextMenu';
+import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
 
 const props = defineProps<{
-  tasks: NoteSummary[]
-  allNotes: readonly NoteSummary[]
-  selectedTaskId: string | null
-  expandedNodeIds: readonly string[]
-  currentNoteId: string | null
-  currentNoteTitle: string
-  currentNoteIcon: string | null
-  showCompleted: boolean
-  panelPosition?: 'left' | 'right'
-  showCollapseIcon?: boolean
-}>()
+  tasks: NoteSummary[];
+  allNotes: readonly NoteSummary[];
+  selectedTaskId: string | null;
+  expandedNodeIds: readonly string[];
+  currentNoteId: string | null;
+  currentNoteTitle: string;
+  currentNoteIcon: string | null;
+  showCompleted: boolean;
+  panelPosition?: 'left' | 'right';
+  showCollapseIcon?: boolean;
+}>();
 
 const emit = defineEmits<{
-  (e: 'select-task', taskId: string): void
-  (e: 'deselect-task'): void
-  (e: 'create-task'): void
-  (e: 'create-task-child', parentId: string): void
-  (e: 'delete-task', taskId: string): void
-  (e: 'toggle-complete', taskId: string): void
-  (e: 'toggle-show-completed'): void
-  (e: 'toggle-expand', nodeId: string): void
-  (e: 'move-task', noteIds: string[], newParentId: string | null): void
-  (e: 'reorder-task', noteId: string, newParentId: string | null, newIndex: number): void
-  (e: 'create-subnote', parentId: string): void
-  (e: 'open-note', noteId: string): void
-  (e: 'toggle-hide-completed', nodeId: string): void
-  (e: 'update-icon', noteId: string, icon: string | null): void
-  (e: 'delete-tasklist'): void
-  (e: 'toggle-favorite', noteId: string): void
-}>()
+  (e: 'select-task', taskId: string): void;
+  (e: 'deselect-task'): void;
+  (e: 'create-task'): void;
+  (e: 'create-task-child', parentId: string): void;
+  (e: 'delete-task', taskId: string): void;
+  (e: 'toggle-complete', taskId: string): void;
+  (e: 'toggle-show-completed'): void;
+  (e: 'toggle-expand', nodeId: string): void;
+  (e: 'move-task', noteIds: string[], newParentId: string | null): void;
+  (e: 'reorder-task', noteId: string, newParentId: string | null, newIndex: number): void;
+  (e: 'create-subnote', parentId: string): void;
+  (e: 'open-note', noteId: string): void;
+  (e: 'toggle-hide-completed', nodeId: string): void;
+  (e: 'update-icon', noteId: string, icon: string | null): void;
+  (e: 'delete-tasklist'): void;
+  (e: 'toggle-favorite', noteId: string): void;
+}>();
 
 const { handleDragStart, handleDragOver, handleDragLeave, handleDrop, handleDragEnd, cancelDragLeave, getItemClass, dropIndicator } =
   useNoteTreeDragDrop({
@@ -211,59 +204,61 @@ const { handleDragStart, handleDragOver, handleDragLeave, handleDrop, handleDrag
     expandedNodeIds: computed(() => props.expandedNodeIds),
     onMove: (noteIds, newParentId) => emit('move-task', noteIds, newParentId),
     onReorder: (noteId, newParentId, newIndex) => emit('reorder-task', noteId, newParentId, newIndex),
-  })
+  });
 
-const listRef = ref<HTMLElement | null>(null)
+const listRef = ref<HTMLElement | null>(null);
 const { onMoveKey, shortcuts: moveShortcuts } = useNoteMoveKeys({
   notes: computed(() => props.allNotes),
   rootId: computed(() => props.currentNoteId),
   tree: listRef,
   onReorder: (noteId, newParentId, newIndex) => emit('reorder-task', noteId, newParentId, newIndex),
   onReveal: (noteId) => {
-    if (!props.expandedNodeIds.includes(noteId)) emit('toggle-expand', noteId)
+    if (!props.expandedNodeIds.includes(noteId)) emit('toggle-expand', noteId);
   },
-})
+});
 
-const dropdownOpen = ref(false)
-useTrackedMenuOpen(dropdownOpen)
-const { showMenu: showHeaderMenu, menuPos: headerMenuPos, open: openHeaderMenu } = useContextMenu()
+const dropdownOpen = ref(false);
+useTrackedMenuOpen(dropdownOpen);
+const { showMenu: showHeaderMenu, menuPos: headerMenuPos, open: openHeaderMenu } = useContextMenu();
 
 function handleHeaderContextMenu(e: MouseEvent) {
-  openHeaderMenu(e, headerMenuItems.value.length)
+  openHeaderMenu(e, headerMenuItems.value.length);
 }
 
 const headerMenuItems = computed<MenuItem[]>(() => {
-  const items: MenuItem[] = []
-  items.push({ label: 'Add Document', icon: FilePlus, class: 'text-neutral-300', action: () => emit('create-subnote', props.currentNoteId!) })
+  const items: MenuItem[] = [];
+  items.push({
+    label: 'Add Document',
+    icon: FilePlus,
+    class: 'text-neutral-300',
+    action: () => emit('create-subnote', props.currentNoteId!),
+  });
   items.push({
     label: props.showCompleted ? 'Hide Completed' : 'Show Completed',
     icon: props.showCompleted ? EyeOff : Eye,
     class: 'text-neutral-300',
     action: () => emit('toggle-show-completed'),
-  })
-  items.push({ label: 'Copy Id', icon: Copy, class: 'text-neutral-300', action: () => navigator.clipboard.writeText(props.currentNoteId!) })
-  items.push({ label: 'Delete', icon: Trash2, class: 'text-red-400', iconClass: 'text-red-400', action: () => emit('delete-tasklist') })
-  return items
-})
+  });
+  items.push({
+    label: 'Copy Id',
+    icon: Copy,
+    class: 'text-neutral-300',
+    action: () => navigator.clipboard.writeText(props.currentNoteId!),
+  });
+  items.push({ label: 'Delete', icon: Trash2, class: 'text-red-400', iconClass: 'text-red-400', action: () => emit('delete-tasklist') });
+  return items;
+});
 
 function handleRootDragOver(e: DragEvent) {
-  cancelDragLeave()
-  e.dataTransfer!.dropEffect = 'move'
+  cancelDragLeave();
+  e.dataTransfer!.dropEffect = 'move';
 }
 
 function handleRootDrop(e: DragEvent) {
-  handleDrop(e, props.currentNoteId)
+  handleDrop(e, props.currentNoteId);
 }
 
-const incompleteTasks = computed(() =>
-  props.tasks
-    .filter(t => !t.completed)
-    .sort((a, b) => a.displayOrder - b.displayOrder)
-)
+const incompleteTasks = computed(() => props.tasks.filter((t) => !t.completed).sort((a, b) => a.displayOrder - b.displayOrder));
 
-const completedTasks = computed(() =>
-  props.tasks
-    .filter(t => t.completed)
-    .sort((a, b) => a.displayOrder - b.displayOrder)
-)
+const completedTasks = computed(() => props.tasks.filter((t) => t.completed).sort((a, b) => a.displayOrder - b.displayOrder));
 </script>

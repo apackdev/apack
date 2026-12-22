@@ -4,8 +4,20 @@ import { createScrollPositioning } from '#features/threads/fe/chat/scroll-positi
 it('keeps automatic paging disabled throughout replacement and initial positioning', () => {
   const frames = new Map<number, () => void>();
   let next = 0;
-  const positioning = createScrollPositioning(callback => { frames.set(++next, callback); return next; }, id => { frames.delete(id); });
-  const flush = () => { const pending = [...frames.values()]; frames.clear(); pending.forEach(callback => callback()); };
+  const positioning = createScrollPositioning(
+    (callback) => {
+      frames.set(++next, callback);
+      return next;
+    },
+    (id) => {
+      frames.delete(id);
+    },
+  );
+  const flush = () => {
+    const pending = [...frames.values()];
+    frames.clear();
+    pending.forEach((callback) => callback());
+  };
   const scroll = vi.fn();
   positioning.position(scroll);
   expect(positioning.ready()).toBe(false);
@@ -26,6 +38,7 @@ it('keeps automatic paging disabled throughout replacement and initial positioni
   expect(frames.size).toBe(0);
 
   positioning.position(scroll);
-  flush(); flush();
+  flush();
+  flush();
   expect(positioning.ready()).toBe(true);
 });

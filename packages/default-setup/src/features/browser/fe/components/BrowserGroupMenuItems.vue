@@ -25,9 +25,12 @@ const editingName = ref(props.name);
 // The menu's arrow keys walk its items alone, so the field gives the focus to the first and takes it back from it
 const nameInput = ref<HTMLInputElement | null>(null);
 
-watch(() => props.name, (newName) => {
-  editingName.value = newName;
-});
+watch(
+  () => props.name,
+  (newName) => {
+    editingName.value = newName;
+  },
+);
 
 const handleRename = () => {
   if (editingName.value.trim() !== props.name) {
@@ -49,7 +52,8 @@ const handleKeydown = (event: KeyboardEvent) => {
   }
 };
 
-const ITEM_CLASS = 'flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none';
+const ITEM_CLASS =
+  'flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none';
 </script>
 
 <template>
@@ -98,7 +102,11 @@ const ITEM_CLASS = 'flex items-center gap-2 px-3 py-2 text-sm transition-colors 
     Ungroup
   </component>
 
-  <component :is="ItemComponent" @select="$emit('close-all')" class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-red-400 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none">
+  <component
+    :is="ItemComponent"
+    @select="$emit('close-all')"
+    class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-red-400 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
+  >
     <Trash2 class="w-4 h-4" />
     Close Group
   </component>

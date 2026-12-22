@@ -20,12 +20,10 @@ export interface TabGroup {
 }
 
 export function getNextAvailableColor(tabGroups: readonly TabGroup[], isPinned = false): TabGroupColor {
-  const sameRowGroups = tabGroups.filter(g => (g.isPinned || false) === isPinned);
+  const sameRowGroups = tabGroups.filter((g) => (g.isPinned || false) === isPinned);
   const lastColor = sameRowGroups[sameRowGroups.length - 1]?.color;
   const nextIndex = tabGroups.length % ALL_COLORS.length;
-  return ALL_COLORS[nextIndex] === lastColor
-    ? ALL_COLORS[(nextIndex + 1) % ALL_COLORS.length]
-    : ALL_COLORS[nextIndex];
+  return ALL_COLORS[nextIndex] === lastColor ? ALL_COLORS[(nextIndex + 1) % ALL_COLORS.length] : ALL_COLORS[nextIndex];
 }
 
 export function saveTabGroups(storage: SurfaceStorage, name: string, groups: readonly TabGroup[]): void {
@@ -46,13 +44,13 @@ export function loadTabGroups(storage: SurfaceStorage, name: string): TabGroup[]
 
     return groups.filter((group): group is TabGroup => {
       return (
-        typeof group === 'object' &&
-        group !== null &&
-        typeof group.id === 'string' &&
-        typeof group.name === 'string' &&
-        typeof group.color === 'string' &&
-        typeof group.isCollapsed === 'boolean' &&
-        typeof group.order === 'number'
+        typeof group === 'object'
+        && group !== null
+        && typeof group.id === 'string'
+        && typeof group.name === 'string'
+        && typeof group.color === 'string'
+        && typeof group.isCollapsed === 'boolean'
+        && typeof group.order === 'number'
       );
     });
   } catch (error) {

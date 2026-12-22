@@ -25,10 +25,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: { sourceThreadId: EntityId; newThreadId: EntityId; sourceMessageId?: string },
-  services: Services,
-) {
+export async function action(params: { sourceThreadId: EntityId; newThreadId: EntityId; sourceMessageId?: string }, services: Services) {
   const { sourceThreadId, newThreadId, sourceMessageId } = params;
 
   if (!sourceThreadId || !newThreadId) {
@@ -56,7 +53,7 @@ export async function action(
   if (sourceMessageId) {
     const threadData = services.repository.chatQueries.threadData(sourceThreadId);
     const messages = threadData?.messages ?? [];
-    const targetIndex = messages.findIndex(m => m.id === sourceMessageId);
+    const targetIndex = messages.findIndex((m) => m.id === sourceMessageId);
     if (targetIndex >= 0) {
       // The fork-point message itself might be an assistant message with a cliUuid.
       // Otherwise walk backwards to find the nearest one.
@@ -78,19 +75,21 @@ export async function action(
   if (cliUuid && sourceState.sessionId) {
     let uuidValid = false;
     try {
-      const transcript = await services.cli.claudeCode.viewSession(
-        sourceState.sessionId,
-        { cwd: sourceState.cwd },
-      );
-      uuidValid = transcript.some(e => e.type === 'assistant' && 'uuid' in e && e.uuid === cliUuid);
+      const transcript = await services.cli.claudeCode.viewSession(sourceState.sessionId, { cwd: sourceState.cwd });
+      uuidValid = transcript.some((e) => e.type === 'assistant' && 'uuid' in e && e.uuid === cliUuid);
     } catch (err) {
       log.warn('[fork] could not validate cliUuid against session JSONL', {
-        sourceThreadId, sessionId: sourceState.sessionId, cliUuid, err: messageOf(err),
+        sourceThreadId,
+        sessionId: sourceState.sessionId,
+        cliUuid,
+        err: messageOf(err),
       });
     }
     if (!uuidValid) {
       log.info('[fork] cliUuid not found in current session (likely post-compaction) — forking from end', {
-        sourceThreadId, cliUuid, sessionId: sourceState.sessionId,
+        sourceThreadId,
+        cliUuid,
+        sessionId: sourceState.sessionId,
       });
       cliUuid = undefined;
     }

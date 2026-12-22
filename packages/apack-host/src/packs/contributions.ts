@@ -42,40 +42,78 @@ function designationsOf(reg: PackRegistration): Record<string, FeatureRef> {
 }
 
 /** Capture ownership and collection membership once; executable values retain their identity. */
-export function admitContributions(registration: PackRegistration, { steps: declarations, eventContracts, migrationOwner, serviceOwner, servicesForAction }: {
-  serviceOwner?: PackServiceOwner;
-  servicesForAction: PackServiceAccess['servicesForAction'];
-  steps?: DeclarationData<Record<string, StepEntry>>;
-  eventContracts?: Readonly<PackEventContracts>;
-  migrationOwner?: { version?: string; dependencies?: Readonly<Record<string, string>> };
-}, origin?: PackOrigin) {
+export function admitContributions(
+  registration: PackRegistration,
+  {
+    steps: declarations,
+    eventContracts,
+    migrationOwner,
+    serviceOwner,
+    servicesForAction,
+  }: {
+    serviceOwner?: PackServiceOwner;
+    servicesForAction: PackServiceAccess['servicesForAction'];
+    steps?: DeclarationData<Record<string, StepEntry>>;
+    eventContracts?: Readonly<PackEventContracts>;
+    migrationOwner?: { version?: string; dependencies?: Readonly<Record<string, string>> };
+  },
+  origin?: PackOrigin,
+) {
   const registrationId = randomUUID();
-  const migrations = (line: MigrationLine) => registration.migrations?.[line]?.map(({ target, description, up }) =>
-    Object.freeze({ target, description, up }));
-  const steps = (registration.steps ?? []).map(binding => {
-    if (!declarations || !Object.hasOwn(declarations, binding.type)) throw new Error(`Pack "${registration.id}" needs accepted declarations for step "${binding.type}"`);
-    return [binding.type, Object.freeze({ packId: registration.id, registrationId, servicesForAction,
-      declaration: captureStepDeclaration(declarations[binding.type]), binding,
-      ...(origin && { declarationRevision: origin.declarationRevision, buildRevision: origin.buildRevision }),
-    })] as const;
+  const migrations = (line: MigrationLine) =>
+    registration.migrations?.[line]?.map(({ target, description, up }) => Object.freeze({ target, description, up }));
+  const steps = (registration.steps ?? []).map((binding) => {
+    if (!declarations || !Object.hasOwn(declarations, binding.type))
+      throw new Error(`Pack "${registration.id}" needs accepted declarations for step "${binding.type}"`);
+    return [
+      binding.type,
+      Object.freeze({
+        packId: registration.id,
+        registrationId,
+        servicesForAction,
+        declaration: captureStepDeclaration(declarations[binding.type]),
+        binding,
+        ...(origin && { declarationRevision: origin.declarationRevision, buildRevision: origin.buildRevision }),
+      }),
+    ] as const;
   });
   return {
     id: registration.id,
     registrationId,
     serviceOwner,
-    migrationOwner: migrationOwner && { id: registration.id, version: migrationOwner.version,
-      dependencies: migrationOwner.dependencies, migrations: { app: migrations('app'), pack: migrations('pack') } },
+    migrationOwner: migrationOwner && {
+      id: registration.id,
+      version: migrationOwner.version,
+      dependencies: migrationOwner.dependencies,
+      migrations: { app: migrations('app'), pack: migrations('pack') },
+    },
     steps,
-    systems: new Map(featuresOf(registration).flatMap(({ featureId, ref, feature }) => feature.system
-      ? [[ref, { machine: feature.system.machine, receives: [...eventContracts![featureId].system!.incoming, ...SYSTEM_EVENT_TYPES],
-        asks: new Map(Object.entries(eventContracts![featureId].system!.asks ?? {})) }] as const] : [])),
-    surfaceEvents: new Map(featuresOf(registration).flatMap(({ featureId, ref, feature }) => feature.surface
-      ? [[ref, [...eventContracts![featureId].surface!.receives, ...SURFACE_EVENT_TYPES]] as const] : [])),
+    systems: new Map(
+      featuresOf(registration).flatMap(({ featureId, ref, feature }) =>
+        feature.system
+          ? [
+              [
+                ref,
+                {
+                  machine: feature.system.machine,
+                  receives: [...eventContracts![featureId].system!.incoming, ...SYSTEM_EVENT_TYPES],
+                  asks: new Map(Object.entries(eventContracts![featureId].system!.asks ?? {})),
+                },
+              ] as const,
+            ]
+          : [],
+      ),
+    ),
+    surfaceEvents: new Map(
+      featuresOf(registration).flatMap(({ featureId, ref, feature }) =>
+        feature.surface ? [[ref, [...eventContracts![featureId].surface!.receives, ...SURFACE_EVENT_TYPES]] as const] : [],
+      ),
+    ),
     designations: designationsOf(registration),
     repositories: new Map(Object.entries(registration.repositories ?? {})),
     services: new Map(Object.entries(registration.services ?? {})),
-    artifacts: (registration.artifacts ?? []).map(value => [value.type, value] as const),
-    blocks: (registration.blocks ?? []).map(value => [value.type, value] as const),
+    artifacts: (registration.artifacts ?? []).map((value) => [value.type, value] as const),
+    blocks: (registration.blocks ?? []).map((value) => [value.type, value] as const),
     contentWriters: Object.entries(registration.contentWriters ?? {}),
     appliers: [...(registration.appliers ?? [])],
   };

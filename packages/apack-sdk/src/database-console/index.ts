@@ -9,7 +9,21 @@
 import { boundHost, type HostCallReports, type HostDiagnostics } from '../runtime/host-runtime.ts';
 import type { EarsNames } from '../runtime/packs-view.ts';
 import { EARS as EARS_NAMES } from '../types/index.ts';
-import { boundEars, catalog, transact, untypedQuery, untypedCreate, untypedUpsert, untypedWrite, getRow, getRoles, getRelation, findRelations, removeRelation, getSchemaStats } from '../ears/index.ts';
+import {
+  boundEars,
+  catalog,
+  transact,
+  untypedQuery,
+  untypedCreate,
+  untypedUpsert,
+  untypedWrite,
+  getRow,
+  getRoles,
+  getRelation,
+  findRelations,
+  removeRelation,
+  getSchemaStats,
+} from '../ears/index.ts';
 import { defineEars } from '@elmdb/ears';
 import { createLogger } from '../logger/logger.ts';
 import { errorMessage } from '../utils/shared.ts';
@@ -21,7 +35,7 @@ const { getAttr } = /*#__PURE__*/ defineEars(boundEars);
 /** The running app's diagnostics, refusing in an app without them */
 function diagnostics(): HostDiagnostics {
   const held = boundHost().diagnostics;
-  if (!held) throw new Error('engineCalls counts a development app\'s calls to its databases, and this app is not one');
+  if (!held) throw new Error("engineCalls counts a development app's calls to its databases, and this app is not one");
   return held;
 }
 
@@ -98,8 +112,8 @@ function accountedFor<T extends object>(what: string, names: T, hint?: string): 
       if (isProbe(property)) return undefined;
       throw new Error(
         `"${property}" is not ${what} this database can account for.\n`
-        + `  Known: ${Object.keys(target).sort().join(', ')}`
-        + (hint === undefined ? '' : `\n  ${hint}`),
+          + `  Known: ${Object.keys(target).sort().join(', ')}`
+          + (hint === undefined ? '' : `\n  ${hint}`),
       );
     },
     // Asking whether a name is there is a question, not a use of it, so it answers rather than throwing
@@ -163,20 +177,25 @@ function closableWriteHelpers(): { helpers: typeof writeHelpers; close: () => vo
   let open = true;
 
   const dropped = (what: string): void => {
-    logger.error(`${what} ran after its transaction ended, so it wrote nothing: only what transaction code does before it returns is in the transaction`);
+    logger.error(
+      `${what} ran after its transaction ended, so it wrote nothing: only what transaction code does before it returns is in the transaction`,
+    );
   };
 
   /** What a helper hands back once closed: there is no entity behind it, so its reads answer `undefined` */
-  const noEntity: object = new Proxy({}, {
-    get(_target, member) {
-      if (typeof member === 'symbol' || isProbe(member)) return undefined;
-      if (isBuilderRead(member)) return () => undefined;
-      return () => {
-        dropped(`write builder's ${member}`);
-        return member === 'destroy' ? undefined : noEntity;
-      };
+  const noEntity: object = new Proxy(
+    {},
+    {
+      get(_target, member) {
+        if (typeof member === 'symbol' || isProbe(member)) return undefined;
+        if (isBuilderRead(member)) return () => undefined;
+        return () => {
+          dropped(`write builder's ${member}`);
+          return member === 'destroy' ? undefined : noEntity;
+        };
+      },
     },
-  });
+  );
 
   /** A builder that writes only while the run is open, chaining as the builder it wraps does */
   const closing = (builder: object): object => {
@@ -197,11 +216,13 @@ function closableWriteHelpers(): { helpers: typeof writeHelpers; close: () => vo
     return wrapper;
   };
 
-  const startsBuilder = <Args extends unknown[]>(name: string, helper: (...args: Args) => object) => (...args: Args): object => {
-    if (open) return closing(helper(...args));
-    dropped(name);
-    return noEntity;
-  };
+  const startsBuilder =
+    <Args extends unknown[]>(name: string, helper: (...args: Args) => object) =>
+    (...args: Args): object => {
+      if (open) return closing(helper(...args));
+      dropped(name);
+      return noEntity;
+    };
 
   const helpers = {
     create: startsBuilder('create', untypedCreate as (...args: unknown[]) => object),
@@ -213,7 +234,12 @@ function closableWriteHelpers(): { helpers: typeof writeHelpers; close: () => vo
     },
   } as typeof writeHelpers;
 
-  return { helpers, close: () => { open = false; } };
+  return {
+    helpers,
+    close: () => {
+      open = false;
+    },
+  };
 }
 
 /**
@@ -234,10 +260,14 @@ export async function runTransactionCode(code: string, scope: ConsoleScope): Pro
     });
   } catch (error) {
     if (returnedPromise) {
-      throw new Error('Transaction failed: transaction code must be synchronous, and this returned a promise.\n'
-        + '  Nothing it wrote was kept: a transaction is undone as a whole, and what runs after it writes nothing.');
+      throw new Error(
+        'Transaction failed: transaction code must be synchronous, and this returned a promise.\n'
+          + '  Nothing it wrote was kept: a transaction is undone as a whole, and what runs after it writes nothing.',
+      );
     }
-    throw new Error(`Transaction failed: ${errorMessage(error)}\n  Nothing it wrote was kept: a transaction is undone as a whole.`, { cause: error });
+    throw new Error(`Transaction failed: ${errorMessage(error)}\n  Nothing it wrote was kept: a transaction is undone as a whole.`, {
+      cause: error,
+    });
   } finally {
     close();
   }

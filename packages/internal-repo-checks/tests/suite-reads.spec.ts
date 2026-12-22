@@ -88,7 +88,11 @@ function reads(suite: UnitSuite): { reached: string[]; declared: Set<string> } {
     // crediting it with one invents an input nothing declares, which the step case below reports as the step
     // under-declaring. Per-half is the tighter question and needs the specs split first, which `halfOfPath`
     // can do and this does not.
-    declared: new Set(halvesOf(suite).flatMap((half) => suiteInputs(suite, half)).flatMap(filesUnder)),
+    declared: new Set(
+      halvesOf(suite)
+        .flatMap((half) => suiteInputs(suite, half))
+        .flatMap(filesUnder),
+    ),
   };
   walked.set(suite.dir, found);
   return found;
@@ -113,9 +117,12 @@ describe('a suite declares what its specs read', () => {
       const { reached, declared } = reads(suite);
       return reached.filter((file) => !declared.has(file)).map((file) => `${suite.dir} reads ${file}`);
     });
-    expect(undeclared, 'a spec loads these and nothing re-runs it when they change. Declare them: a file in '
-      + "another package means that package belongs in this one's dependencies, and a file beside the "
-      + 'package means a missing entry in WORKSPACE_PARTS').toEqual([]);
+    expect(
+      undeclared,
+      'a spec loads these and nothing re-runs it when they change. Declare them: a file in '
+        + "another package means that package belongs in this one's dependencies, and a file beside the "
+        + 'package means a missing entry in WORKSPACE_PARTS',
+    ).toEqual([]);
   });
 });
 
@@ -135,8 +142,7 @@ describe('a suite declares what its specs read', () => {
  */
 const stepFiles = new Map<string, Set<string>>();
 function filesOf(step: string): Set<string> {
-  const found = stepFiles.get(step)
-    ?? new Set(CHAIN_STEPS.find((s) => s.name === step)!.inputs.flatMap(filesUnder));
+  const found = stepFiles.get(step) ?? new Set(CHAIN_STEPS.find((s) => s.name === step)!.inputs.flatMap(filesUnder));
   stepFiles.set(step, found);
   return found;
 }
@@ -150,19 +156,25 @@ describe('a step declares what the suites it runs read', () => {
 
   it('finds every suite-running step, so the rule below is not checking an empty list', () => {
     const found = population('suite-running step and suite pairs', pairs(), { atLeast: 12 });
-    expect(new Set(found.map((pair) => pair.step)).size,
-      'every suite resolved to one step, so a whole pool could be missing').toBeGreaterThan(2);
+    expect(
+      new Set(found.map((pair) => pair.step)).size,
+      'every suite resolved to one step, so a whole pool could be missing',
+    ).toBeGreaterThan(2);
   });
 
   it('leaves no suite input outside the step that runs it', () => {
     const missing = pairs().flatMap(({ step, suite }) => {
       const declared = filesOf(step);
-      return [...reads(suite).declared].filter((file) => !declared.has(file))
+      return [...reads(suite).declared]
+        .filter((file) => !declared.has(file))
         .slice(0, 3)
         .map((file) => `${step} runs ${suite.dir}, which reads ${file}`);
     });
-    expect(missing, 'the step caches on less than its suites read, so it can stamp green over work it '
-      + 'skipped. Build its inputs with `inputsForSuites`, as the pools do').toEqual([]);
+    expect(
+      missing,
+      'the step caches on less than its suites read, so it can stamp green over work it '
+        + 'skipped. Build its inputs with `inputsForSuites`, as the pools do',
+    ).toEqual([]);
   });
 });
 
@@ -189,15 +201,16 @@ describe('a suite declares what its runner loads', () => {
     inputs.some((input) => input === file || file.startsWith(input.endsWith('/') ? input : `${input}/`));
 
   it('covers every setup file every config loads, in each half it runs', () => {
-    const missing = UNIT_SUITES.flatMap((suite) => halvesOf(suite).flatMap((half) => {
-      const inputs = suiteInputs(suite, half);
-      return population('setup files', SUITE_SETUP_FILES)
-        .filter((file) => !covers(inputs, file))
-        .map((file) => `${suite.workspace} (${half}) does not declare ${file}`);
-    }));
+    const missing = UNIT_SUITES.flatMap((suite) =>
+      halvesOf(suite).flatMap((half) => {
+        const inputs = suiteInputs(suite, half);
+        return population('setup files', SUITE_SETUP_FILES)
+          .filter((file) => !covers(inputs, file))
+          .map((file) => `${suite.workspace} (${half}) does not declare ${file}`);
+      }),
+    );
 
-    expect(missing, 'a project whose runner moved is stale: add it to SUITE_SETUP_FILES or the suite\'s reads')
-      .toEqual([]);
+    expect(missing, "a project whose runner moved is stale: add it to SUITE_SETUP_FILES or the suite's reads").toEqual([]);
   });
 
   // The rule over a doctored declaration, because the real one passes and a case that only ever reports

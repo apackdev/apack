@@ -11,8 +11,7 @@ export type BuildInputObserver = (file: string, kind: BuildInputKind) => void;
  * or an installed pack holds.
  */
 export function isSystemFile(name: string): boolean {
-  return name === '.DS_Store' || name === 'Thumbs.db' || name === 'desktop.ini'
-    || name.startsWith('._'); // macOS, beside each file on a volume that cannot hold its metadata
+  return name === '.DS_Store' || name === 'Thumbs.db' || name === 'desktop.ini' || name.startsWith('._'); // macOS, beside each file on a volume that cannot hold its metadata
 }
 
 /**
@@ -22,14 +21,20 @@ export function isSystemFile(name: string): boolean {
  */
 const NEVER_AUTHORED = new Set([
   // Version control's own folders
-  '.git', '.hg', '.svn', '.jj',
+  '.git',
+  '.hg',
+  '.svn',
+  '.jj',
   'node_modules',
   // Vim's test of whether it can write beside the file being saved
   '4913',
   // JetBrains' and Visual Studio's state for the folder, rewritten while it is open
-  '.idea', '.vs',
+  '.idea',
+  '.vs',
   // Tool caches
-  '.eslintcache', '.turbo', '.vite',
+  '.eslintcache',
+  '.turbo',
+  '.vite',
 ]);
 
 /**
@@ -52,7 +57,8 @@ const NEVER_AUTHORED_PATTERNS: readonly RegExp[] = [
  */
 const BUILT_AT_ROOT = new Set(['dist', '.apack', 'coverage', 'test-results', 'playwright-report']);
 
-const neverAuthored = (name: string) => isSystemFile(name) || NEVER_AUTHORED.has(name) || NEVER_AUTHORED_PATTERNS.some(pattern => pattern.test(name));
+const neverAuthored = (name: string) =>
+  isSystemFile(name) || NEVER_AUTHORED.has(name) || NEVER_AUTHORED_PATTERNS.some((pattern) => pattern.test(name));
 
 /** Whether a pack-relative path belongs to authored inputs, shared by builds and watchers. */
 export function isPackInputPath(relative: string, generated = false): boolean {
@@ -63,7 +69,14 @@ export function isPackInputPath(relative: string, generated = false): boolean {
 }
 
 /** Authored files, regardless of extension or source folder; build/dependency trees are separate inputs. */
-export function packInputFiles(root: string, { generated = false, modulesOnly = false, onLink }: { generated?: boolean; modulesOnly?: boolean; onLink?: (file: string, directory: boolean) => void } = {}): string[] {
+export function packInputFiles(
+  root: string,
+  {
+    generated = false,
+    modulesOnly = false,
+    onLink,
+  }: { generated?: boolean; modulesOnly?: boolean; onLink?: (file: string, directory: boolean) => void } = {},
+): string[] {
   const files: string[] = [];
   const ancestors = new Set<string>();
   function walk(dir: string): void {
@@ -96,12 +109,14 @@ export interface PackInputWatchTarget {
 /** Linked sources use the same traversal and exclusions as input hashing. */
 export function packInputWatchTargets(root: string): PackInputWatchTarget[] {
   const targets: PackInputWatchTarget[] = [{ directory: root, relative: '' }];
-  packInputFiles(root, { onLink(file, directory) {
-    const target = fs.realpathSync.native(file);
-    const relative = path.relative(root, file);
-    targets.push({ directory: path.dirname(target), child: path.basename(target), relative });
-    if (directory) targets.push({ directory: target, relative });
-  } });
+  packInputFiles(root, {
+    onLink(file, directory) {
+      const target = fs.realpathSync.native(file);
+      const relative = path.relative(root, file);
+      targets.push({ directory: path.dirname(target), child: path.basename(target), relative });
+      if (directory) targets.push({ directory: target, relative });
+    },
+  });
   return targets;
 }
 
@@ -118,13 +133,19 @@ export function packInputsHash(root: string, options?: { generated?: boolean; mo
 
 /** Each authored file with its content's hash, for `changedPackInputs` to compare a later reading with */
 export function packInputHashes(root: string): Record<string, string> {
-  return Object.fromEntries(packInputFiles(root)
-    .map(file => [file, createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest('hex')]));
+  return Object.fromEntries(
+    packInputFiles(root).map((file) => [
+      file,
+      createHash('sha256')
+        .update(fs.readFileSync(path.join(root, file)))
+        .digest('hex'),
+    ]),
+  );
 }
 
 /** The authored files added, removed or rewritten since `before` was read */
 export function changedPackInputs(root: string, before: Readonly<Record<string, string>>): string[] {
   const now = packInputHashes(root);
-  const hashIn = (hashes: Readonly<Record<string, string>>, file: string) => Object.hasOwn(hashes, file) ? hashes[file] : undefined;
-  return [...new Set([...Object.keys(before), ...Object.keys(now)])].filter(file => hashIn(before, file) !== hashIn(now, file)).sort();
+  const hashIn = (hashes: Readonly<Record<string, string>>, file: string) => (Object.hasOwn(hashes, file) ? hashes[file] : undefined);
+  return [...new Set([...Object.keys(before), ...Object.keys(now)])].filter((file) => hashIn(before, file) !== hashIn(now, file)).sort();
 }

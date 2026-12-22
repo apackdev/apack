@@ -29,7 +29,9 @@ describe('the Packs tab', () => {
     const app = createShell(shell.options, { ownsLastActiveSurface: false }).start();
     try {
       const snap = app.system.read({ ref: 'host/packs' }) as { at?: string; data: unknown };
-      expect(computeCrumbs({ id: 'host/packs', at: snap.at, data: snap.data, chrome: packsChrome }).crumbs.map((c) => c.label)).toEqual(['Packs']);
+      expect(computeCrumbs({ id: 'host/packs', at: snap.at, data: snap.data, chrome: packsChrome }).crumbs.map((c) => c.label)).toEqual([
+        'Packs',
+      ]);
     } finally {
       app.stop();
     }

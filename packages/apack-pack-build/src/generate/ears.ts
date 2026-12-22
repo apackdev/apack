@@ -123,7 +123,8 @@ export function rowRulesLiteral(context: GenerationContext): string {
   // build here, rather than the install at the host registry. A dependency's snapshot carries its manifest whole
   const taken = new Map<string, string>();
   for (const [depId, snapshot] of depSnapshots) {
-    for (const [type, prefix] of Object.entries(_packShortCodes(snapshot.manifest))) taken.set(prefix, `${type} of the dependency "${depId}"`);
+    for (const [type, prefix] of Object.entries(_packShortCodes(snapshot.manifest)))
+      taken.set(prefix, `${type} of the dependency "${depId}"`);
   }
   for (const [entity, prefix] of prefixes) {
     const owner = taken.get(prefix);
@@ -138,50 +139,85 @@ export function rowRulesLiteral(context: GenerationContext): string {
     // The engine writes a short code and #generated/ears types it, from the prefix the entry declares: a shape
     // declaring the field would be a second account of it, which could disagree with the first
     if (declaresShortCode) {
-      throw new Error(`Entity "${entity}": ${source}#${exportName} declares shortCode, which the engine writes: `
-        + (declared === undefined
-          ? 'remove it, or number the entity by giving its manifest entry a "shortCode" prefix'
-          : `remove it — the manifest entry's "${declared}" types the field, as ShortCodeOf<'${entity}'> from #generated/ears`));
+      throw new Error(
+        `Entity "${entity}": ${source}#${exportName} declares shortCode, which the engine writes: `
+          + (declared === undefined
+            ? 'remove it, or number the entity by giving its manifest entry a "shortCode" prefix'
+            : `remove it — the manifest entry's "${declared}" types the field, as ShortCodeOf<'${entity}'> from #generated/ears`),
+      );
     }
     // The database is told of each required field, and holds a field's name lowerCamelCase
     const unnamed = required.filter((field) => !_FIELD_NAME_PATTERN.test(field));
     if (unnamed.length > 0) {
-      throw new Error(`Entity "${entity}": ${source}#${exportName} requires ${unnamed.map((field) => `"${field}"`).join(', ')}, `
-        + 'which the database can\'t hold as a required field: name it lowerCamelCase, or make it optional');
+      throw new Error(
+        `Entity "${entity}": ${source}#${exportName} requires ${unnamed.map((field) => `"${field}"`).join(', ')}, `
+          + "which the database can't hold as a required field: name it lowerCamelCase, or make it optional",
+      );
     }
     const indexes = indexed.get(entity);
     // An index names a field the shape declares: one it doesn't is a typo, or a field that is gone
     const unknown = indexes?.filter((field) => !fields.includes(field) && field !== 'shortCode') ?? [];
     if (unknown.length > 0) {
-      throw new Error(`Entity "${entity}": its indexes name ${unknown.map((field) => `"${field}"`).join(', ')}, which ${source}#${exportName} doesn't declare`);
+      throw new Error(
+        `Entity "${entity}": its indexes name ${unknown.map((field) => `"${field}"`).join(', ')}, which ${source}#${exportName} doesn't declare`,
+      );
     }
     // A text index reads fields the shape declares, as an index does
     const search = searched.get(entity);
     const embed = embedded.get(entity);
     const substrings = substringed.get(entity);
-    for (const [index, named] of [['search', Object.keys(search?.fields ?? {})], ['embed', embed?.from ?? []], ['substrings', substrings ?? []]] as const) {
+    for (const [index, named] of [
+      ['search', Object.keys(search?.fields ?? {})],
+      ['embed', embed?.from ?? []],
+      ['substrings', substrings ?? []],
+    ] as const) {
       const unread = named.filter((field) => !fields.includes(field));
       if (unread.length > 0) {
-        throw new Error(`Entity "${entity}": its ${index} names ${unread.map((field) => `"${field}"`).join(', ')}, which ${source}#${exportName} doesn't declare`);
+        throw new Error(
+          `Entity "${entity}": its ${index} names ${unread.map((field) => `"${field}"`).join(', ')}, which ${source}#${exportName} doesn't declare`,
+        );
       }
     }
     rules[entity] = {
-      required, ...(declared !== undefined && { shortCode: declared }), ...(indexes && { indexes }), ...(search && { search }), ...(embed && { embed }),
-      ...(substrings && { substrings }), ...(ordered.has(entity) && { changeOrder: true }), ...(Object.keys(types).length > 0 && { fields: types }),
+      required,
+      ...(declared !== undefined && { shortCode: declared }),
+      ...(indexes && { indexes }),
+      ...(search && { search }),
+      ...(embed && { embed }),
+      ...(substrings && { substrings }),
+      ...(ordered.has(entity) && { changeOrder: true }),
+      ...(Object.keys(types).length > 0 && { fields: types }),
     };
   }
   for (const { name: entity, shortCode, indexes, search, embed, substrings, changeOrder } of entities) {
-    if (shaped.has(entity) || (shortCode === undefined && indexes === undefined && search === undefined && embed === undefined && substrings === undefined && !changeOrder)) continue;
+    if (
+      shaped.has(entity)
+      || (shortCode === undefined
+        && indexes === undefined
+        && search === undefined
+        && embed === undefined
+        && substrings === undefined
+        && !changeOrder)
+    )
+      continue;
     rules[entity] = {
-      required: [], ...(shortCode !== undefined && { shortCode }), ...(indexes && { indexes }), ...(search && { search }), ...(embed && { embed }),
-      ...(substrings && { substrings }), ...(changeOrder && { changeOrder: true }),
+      required: [],
+      ...(shortCode !== undefined && { shortCode }),
+      ...(indexes && { indexes }),
+      ...(search && { search }),
+      ...(embed && { embed }),
+      ...(substrings && { substrings }),
+      ...(changeOrder && { changeOrder: true }),
     };
   }
   return dataLiteral(rules);
 }
 
 /** This pack's own shaped entities, each shape checked to be a type its module exports unless `checked` is false */
-function packShapes(context: GenerationContext, checked = true): Array<{ entity: string; source: string; exportName: string; file: string }> {
+function packShapes(
+  context: GenerationContext,
+  checked = true,
+): Array<{ entity: string; source: string; exportName: string; file: string }> {
   const { manifest } = context;
   return _packEntities(manifest).flatMap(({ name: entity, shape }) => {
     if (shape === null) return [];
@@ -226,5 +262,9 @@ function shapeTypes(context: GenerationContext): ModuleExports {
   const { facadeSources, root } = context;
   if (context.shapeReader) return context.shapeReader;
   const sources = new Map([...facadeSources, [resolve(root, 'src/__generated__/ears.ts'), generateEars(context, false)]]);
-  return context.shapeReader = createModuleExports(root, [...packShapes(context, false).map(({ file }) => file), ...sources.keys()], sources);
+  return (context.shapeReader = createModuleExports(
+    root,
+    [...packShapes(context, false).map(({ file }) => file), ...sources.keys()],
+    sources,
+  ));
 }

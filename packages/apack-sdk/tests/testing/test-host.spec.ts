@@ -51,7 +51,10 @@ describe('the test host', () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     createLogger('memos').info('saved', { id: 1 });
     testRootEvents.emitLog({ level: 'info', message: 'from the bus' });
-    expect(info.mock.calls).toEqual([['[memos]', 'saved', { id: 1 }], ['[test]', 'from the bus']]);
+    expect(info.mock.calls).toEqual([
+      ['[memos]', 'saved', { id: 1 }],
+      ['[test]', 'from the bus'],
+    ]);
     vi.restoreAllMocks();
   });
 
@@ -77,26 +80,29 @@ describe('the test host', () => {
     testPacks.repositories.delete('memoQueries');
   });
 
-  it.each(['memoQueries', '__proto__', 'constructor', 'toString'])('reads the repository named %s from the registered packs, and names one nobody declares', (name) => {
-    expect(() => repository[name]).toThrow(`[repository] "${name}" is not registered: a pack declares its repositories in apack.json`);
-    const value = { owner: name };
-    testPacks.repositories.set(name, value);
-    try {
-      expect(repository[name]).toBe(value);
-      expect(() => repository.owner).toThrow('is not registered');
-      expect((repository as Record<symbol, unknown>)[Symbol.iterator]).toBeUndefined();
-    } finally {
-      testPacks.repositories.delete(name);
-    }
-  });
+  it.each(['memoQueries', '__proto__', 'constructor', 'toString'])(
+    'reads the repository named %s from the registered packs, and names one nobody declares',
+    (name) => {
+      expect(() => repository[name]).toThrow(`[repository] "${name}" is not registered: a pack declares its repositories in apack.json`);
+      const value = { owner: name };
+      testPacks.repositories.set(name, value);
+      try {
+        expect(repository[name]).toBe(value);
+        expect(() => repository.owner).toThrow('is not registered');
+        expect((repository as Record<symbol, unknown>)[Symbol.iterator]).toBeUndefined();
+      } finally {
+        testPacks.repositories.delete(name);
+      }
+    },
+  );
 
   it('keeps the packs and version it was first started with', () => {
     expect(() => startTestRuntime({ entityTypes: ['Memo'] })).not.toThrow();
     expect(() => startTestRuntime({ appVersion: '2.0.0' })).toThrow('pass appVersion on its first call');
-    expect(() => startTestRuntime({ packs: testPacksView() }))
-      .toThrow('pass packs on its first call');
-    expect(() => startTestRuntime({ onboarding: { isComplete: () => true, complete: () => {} } }))
-      .toThrow('pass onboarding on its first call');
+    expect(() => startTestRuntime({ packs: testPacksView() })).toThrow('pass packs on its first call');
+    expect(() => startTestRuntime({ onboarding: { isComplete: () => true, complete: () => {} } })).toThrow(
+      'pass onboarding on its first call',
+    );
   });
 
   it('binds the test app again once a test unbound it, printing each log event still once', () => {

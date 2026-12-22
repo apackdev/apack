@@ -56,18 +56,20 @@ describe('withModuleBridge', () => {
     const internals = Module as typeof Module & { _resolveFilename: (...args: unknown[]) => string };
     let calls = 0;
 
-    const result = withModuleBridge(options, () => withModuleBridge(options, () => {
-      const resolve = internals._resolveFilename;
-      internals._resolveFilename = function (...args: unknown[]) {
-        if (args[0] === lib && ++calls > 10) throw new Error('Recursive host resolution');
-        return resolve.apply(this, args);
-      };
-      try {
-        return createRequire(path.join(runtimeDir, 'entry.cjs')).resolve(lib);
-      } finally {
-        internals._resolveFilename = resolve;
-      }
-    }));
+    const result = withModuleBridge(options, () =>
+      withModuleBridge(options, () => {
+        const resolve = internals._resolveFilename;
+        internals._resolveFilename = function (...args: unknown[]) {
+          if (args[0] === lib && ++calls > 10) throw new Error('Recursive host resolution');
+          return resolve.apply(this, args);
+        };
+        try {
+          return createRequire(path.join(runtimeDir, 'entry.cjs')).resolve(lib);
+        } finally {
+          internals._resolveFilename = resolve;
+        }
+      }),
+    );
 
     expect(result).toBe(hostEntry);
     expect(calls).toBeLessThanOrEqual(3);
@@ -123,7 +125,9 @@ describe('withModuleBridge', () => {
 
     const runtime = path.join(packDir, 'runtime.cjs');
     fs.writeFileSync(runtime, `module.exports = require('${lib}');`);
-    const loaded = withModuleBridge({ modules: {}, hostPackages: [lib], resolveFrom }, () => createRequire(runtime)(runtime)) as { copy: string };
+    const loaded = withModuleBridge({ modules: {}, hostPackages: [lib], resolveFrom }, () => createRequire(runtime)(runtime)) as {
+      copy: string;
+    };
 
     expect(loaded.copy).toBe("the host's");
     // Not merely that the require worked: it is the host's module object, the one the app itself holds
@@ -135,7 +139,10 @@ describe('withModuleBridge', () => {
     const lib = name('subpath-dep');
     const dir = path.join(root, 'node_modules', lib);
     fs.mkdirSync(path.join(dir, 'v4'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: lib, main: 'index.js', exports: { '.': './index.js', './v4': './v4/index.js' } }));
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: lib, main: 'index.js', exports: { '.': './index.js', './v4': './v4/index.js' } }),
+    );
     fs.writeFileSync(path.join(dir, 'index.js'), `module.exports = { which: 'root' };`);
     fs.writeFileSync(path.join(dir, 'v4', 'index.js'), `module.exports = { which: 'v4' };`);
 
@@ -152,7 +159,9 @@ describe('withModuleBridge', () => {
     const missing = name('not-installed');
     const runtime = writeRuntime(`module.exports = require('${missing}');`);
 
-    const loaded = withModuleBridge({ modules: {}, resolveFrom, stubMissing: true }, () => createRequire(runtime)(runtime)) as { run(): void };
+    const loaded = withModuleBridge({ modules: {}, resolveFrom, stubMissing: true }, () => createRequire(runtime)(runtime)) as {
+      run(): void;
+    };
 
     expect(() => loaded.run()).toThrow(`"${missing}" isn't installed (read run)`);
     expect(() => (loaded as unknown as () => void)()).toThrow(`"${missing}" isn't installed (called)`);
@@ -162,26 +171,32 @@ describe('withModuleBridge', () => {
     const lib = name('lib');
     installPackage(lib, `module.exports = { value: 'real copy' };`);
     const runtime = writeRuntime(`module.exports = require('${lib}/gone');`);
-    expect(() => withModuleBridge({ modules: {}, resolveFrom, bridgedPackages: [lib] }, () => createRequire(runtime)(runtime)))
-      .toThrow(`${lib}/gone isn't provided by this apack: rebuild the pack with the current @apackdev/cli`);
+    expect(() => withModuleBridge({ modules: {}, resolveFrom, bridgedPackages: [lib] }, () => createRequire(runtime)(runtime))).toThrow(
+      `${lib}/gone isn't provided by this apack: rebuild the pack with the current @apackdev/cli`,
+    );
   });
 
   it('throws for an app-only specifier, saying only the app loads it', () => {
     const lib = name('lib');
     installPackage(lib, `module.exports = { value: 'real copy' };`);
     const runtime = writeRuntime(`module.exports = require('${lib}');`);
-    expect(() => withModuleBridge({ modules: {}, resolveFrom, appOnly: { [lib]: "the app's store" } }, () => createRequire(runtime)(runtime)))
-      .toThrow(new RegExp(`${lib} is only for the app[\\s\\S]*can't import it`));
+    expect(() =>
+      withModuleBridge({ modules: {}, resolveFrom, appOnly: { [lib]: "the app's store" } }, () => createRequire(runtime)(runtime)),
+    ).toThrow(new RegExp(`${lib} is only for the app[\\s\\S]*can't import it`));
   });
 
-  it("still throws for a missing package without stubMissing, and for a missing relative file", () => {
+  it('still throws for a missing package without stubMissing, and for a missing relative file', () => {
     const missing = name('not-installed');
     const bare = writeRuntime(`module.exports = require('${missing}');`);
     expect(() => withModuleBridge({ modules: {}, resolveFrom }, () => createRequire(bare)(bare))).toThrow(/Cannot find module/);
-    expect(() => withModuleBridge({ modules: {}, hostPackages: [missing], resolveFrom }, () => createRequire(bare)(bare))).toThrow(/Cannot find module/);
+    expect(() => withModuleBridge({ modules: {}, hostPackages: [missing], resolveFrom }, () => createRequire(bare)(bare))).toThrow(
+      /Cannot find module/,
+    );
 
     const relative = path.join(runtimeDir, 'relative.cjs');
     fs.writeFileSync(relative, `module.exports = require('./${missing}');`);
-    expect(() => withModuleBridge({ modules: {}, resolveFrom, stubMissing: true }, () => createRequire(relative)(relative))).toThrow(/Cannot find module/);
+    expect(() => withModuleBridge({ modules: {}, resolveFrom, stubMissing: true }, () => createRequire(relative)(relative))).toThrow(
+      /Cannot find module/,
+    );
   });
 });

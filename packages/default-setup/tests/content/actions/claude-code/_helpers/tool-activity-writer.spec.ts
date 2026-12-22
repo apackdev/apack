@@ -13,8 +13,13 @@ import { createToolActivityWriter } from '../../../../../src/content/actions/cla
 import { recordTurnWrites } from './_support/turn-writes.ts';
 
 const MESSAGE = 'message-one' as EntityId;
-const entry = (id: string, over: Record<string, unknown> = {}) =>
-  ({ id, tool: 'Read', summary: `${id}.ts`, status: 'running' as const, ...over });
+const entry = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  tool: 'Read',
+  summary: `${id}.ts`,
+  status: 'running' as const,
+  ...over,
+});
 
 /**
  * Every write of the block's own props, in order.
@@ -23,11 +28,14 @@ const entry = (id: string, over: Record<string, unknown> = {}) =>
  * one of these — `props.state` is what every props write carries and the fold's never does.
  */
 const blockWrites = (writes: readonly string[]) =>
-  writes.map((write) => JSON.parse(write))
-    .filter((write) => write.type === 'tool-activity' && write.props?.state !== undefined);
+  writes.map((write) => JSON.parse(write)).filter((write) => write.type === 'tool-activity' && write.props?.state !== undefined);
 
-beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); });
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('what the tool-activity writer writes', () => {
   /**
@@ -194,7 +202,6 @@ describe('what the tool-activity writer writes', () => {
     expect(block.props.artifactRef).toMatchObject({ artifactId: 'art-1' });
     expect(block.props.entries.map((one: { id: string }) => one.id)).toEqual(['one']);
   });
-
 
   /**
    * **`'error'` is terminal, and the entries do not always record why it was set.** A caller finalises with

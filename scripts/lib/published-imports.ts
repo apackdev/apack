@@ -8,7 +8,6 @@ import ts from 'typescript';
 import { packageName } from '@apackdev/host/build/specifiers';
 import { SOURCE_CONDITION } from '@apackdev/host/build/source-resolution';
 
-
 /** Package name → files importing it, across a package's shipped modules. */
 export class BareImports {
   private readonly imports = new Map<string, Set<string>>();
@@ -26,18 +25,20 @@ export class BareImports {
       write: false,
       logLevel: 'silent',
       tsconfigRaw: { compilerOptions: { verbatimModuleSyntax: true } },
-      plugins: [{
-        name: 'collect-bare-imports',
-        setup: (b) => {
-          b.onResolve({ filter: /^[^./]/ }, (args) => {
-            const name = packageName(args.path);
-            if (!this.imports.has(name)) this.imports.set(name, new Set());
-            this.imports.get(name)!.add(path.relative(this.srcDir, importer));
-            return { path: args.path, external: true };
-          });
-          b.onResolve({ filter: /^\./ }, (args) => ({ path: args.path, external: true }));
+      plugins: [
+        {
+          name: 'collect-bare-imports',
+          setup: (b) => {
+            b.onResolve({ filter: /^[^./]/ }, (args) => {
+              const name = packageName(args.path);
+              if (!this.imports.has(name)) this.imports.set(name, new Set());
+              this.imports.get(name)!.add(path.relative(this.srcDir, importer));
+              return { path: args.path, external: true };
+            });
+            b.onResolve({ filter: /^\./ }, (args) => ({ path: args.path, external: true }));
+          },
         },
-      }],
+      ],
     });
   }
 
@@ -64,25 +65,27 @@ export class BareImports {
   }
 
   /** Throws when a shipped module imports a package the manifest doesn't declare. */
-  assertDeclared(manifest: { name: string; dependencies?: Record<string, string>; peerDependencies?: Record<string, string> }, workspaceManifest: string): void {
+  assertDeclared(
+    manifest: { name: string; dependencies?: Record<string, string>; peerDependencies?: Record<string, string> },
+    workspaceManifest: string,
+  ): void {
     const declared = new Set([manifest.name, ...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.peerDependencies ?? {})]);
     const builtins = new Set([...builtinModules, ...builtinModules.map((m) => `node:${m}`)]);
     const undeclared = [...this.imports].filter(([name]) => !declared.has(name) && !builtins.has(name));
     if (undeclared.length === 0) return;
     throw new Error(
-      `Shipped ${manifest.name} modules import packages the published manifest does not declare:\n` +
-      undeclared.map(([name, importers]) => `  ${name} <- ${[...importers].slice(0, 3).join(', ')}`).join('\n') +
-      `\nAdd them to ${workspaceManifest} dependencies (or peerDependencies for host-shared libraries).`,
+      `Shipped ${manifest.name} modules import packages the published manifest does not declare:\n`
+        + undeclared.map(([name, importers]) => `  ${name} <- ${[...importers].slice(0, 3).join(', ')}`).join('\n')
+        + `\nAdd them to ${workspaceManifest} dependencies (or peerDependencies for host-shared libraries).`,
     );
   }
 }
 
-
-
 /** Throws when an exports target outside the source condition wasn't built. */
 export function assertExportTargetsBuilt(pkgDir: string, exportsMap: Record<string, unknown>, distDir = path.join(pkgDir, 'dist')): void {
   const targets = (entry: unknown): string[] =>
-    typeof entry === 'string' ? [entry]
+    typeof entry === 'string'
+      ? [entry]
       : Object.entries(entry as Record<string, unknown>).flatMap(([condition, t]) => (condition === SOURCE_CONDITION ? [] : targets(t)));
   // A build asks this of the tree it has just staged, before that tree is renamed over `dist` — so a target
   // naming `dist` is re-rooted at wherever the build actually wrote it. Checking after the swap would leave a
@@ -92,7 +95,9 @@ export function assertExportTargetsBuilt(pkgDir: string, exportsMap: Record<stri
     const underDist = path.relative(path.join(pkgDir, 'dist'), full);
     return underDist.startsWith('..') ? full : path.join(distDir, underDist);
   };
-  const missing = Object.values(exportsMap).flatMap(targets).filter((t) => !fs.existsSync(resolved(t)));
+  const missing = Object.values(exportsMap)
+    .flatMap(targets)
+    .filter((t) => !fs.existsSync(resolved(t)));
   if (missing.length > 0) throw new Error(`Export targets were not built:\n  ${missing.join('\n  ')}`);
 }
 
@@ -129,8 +134,9 @@ export function rewriteDeclarationExtensions(outDir: string): number {
     // of the closing quote, so the text is located from `pos` and the name's length rather than `end`.
     // Positions come in the scanner's order, not the file's, so rewrite from the end: an earlier edit
     // would shift every position after it.
-    const relative = ts.preProcessFile(before, true, true).importedFiles
-      .filter(({ fileName }) => /^\.\.?\//.test(fileName) && fileName.endsWith('.ts'))
+    const relative = ts
+      .preProcessFile(before, true, true)
+      .importedFiles.filter(({ fileName }) => /^\.\.?\//.test(fileName) && fileName.endsWith('.ts'))
       .sort((a, b) => b.pos - a.pos);
     if (relative.length === 0) continue;
     let after = before;
@@ -140,7 +146,9 @@ export function rewriteDeclarationExtensions(outDir: string): number {
       // Cheap insurance against a TypeScript release moving these: a mismatch means the offsets no
       // longer mean what this assumes, and rewriting blind would corrupt every published declaration.
       if (before.slice(start, stop) !== fileName) {
-        throw new Error(`${file}: expected "${fileName}" at ${start} but found "${before.slice(start, stop)}" — ts.preProcessFile's FileReference offsets have changed`);
+        throw new Error(
+          `${file}: expected "${fileName}" at ${start} but found "${before.slice(start, stop)}" — ts.preProcessFile's FileReference offsets have changed`,
+        );
       }
       after = after.slice(0, start) + `${fileName.slice(0, -'.ts'.length)}.js` + after.slice(stop);
     }

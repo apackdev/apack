@@ -13,10 +13,20 @@ export function compilerWatchFixture(roots: string[]) {
   fs.mkdirSync(path.join(pack, 'src'), { recursive: true });
   fs.writeFileSync(path.join(pack, 'src/index.ts'), "export type { Contract } from 'outside';");
   fs.writeFileSync(path.join(pack, 'tsconfig.json'), JSON.stringify({ extends: '../base.json' }));
-  const configure = (target = 'contract.d.ts') => fs.writeFileSync(path.join(root, 'base.json'), JSON.stringify({
-    compilerOptions: { noLib: true, types: [], baseUrl: '.', paths: { outside: [target] },
-      module: 'ESNext', moduleResolution: 'Bundler' },
-  }));
+  const configure = (target = 'contract.d.ts') =>
+    fs.writeFileSync(
+      path.join(root, 'base.json'),
+      JSON.stringify({
+        compilerOptions: {
+          noLib: true,
+          types: [],
+          baseUrl: '.',
+          paths: { outside: [target] },
+          module: 'ESNext',
+          moduleResolution: 'Bundler',
+        },
+      }),
+    );
   configure();
   fs.writeFileSync(path.join(root, 'contract.d.ts'), 'export type Contract = string;');
   const physicalRoot = fs.realpathSync(root);
@@ -31,7 +41,8 @@ export function compilerWatchFixture(roots: string[]) {
   vi.spyOn(installation, 'compilerPackageDirectory').mockReturnValue(compiler);
   const readRuntime = runtime.readCompilerRuntimeInputs;
   vi.spyOn(runtime, 'readCompilerRuntimeInputs').mockImplementation((_executable, _electron, onFile, observe) =>
-    readRuntime(executable, false, onFile, observe));
+    readRuntime(executable, false, onFile, observe),
+  );
   vi.stubEnv('ESBUILD_BINARY_PATH', path.relative(pack, override));
   return { root, pack, configure, compiler, entry, executable, override };
 }

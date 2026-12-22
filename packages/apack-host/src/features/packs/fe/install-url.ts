@@ -40,7 +40,8 @@ export function readInstallLink(params: Record<string, string>): InstallLink {
 /** The one call a window makes when the platform hands it an install link: opens the Packs surface on what it asks */
 export function installFromProtocol(params: Record<string, string>): void {
   const link = readInstallLink(params);
-  untypedOpenSurface(HOST.packs, 'problem' in link
-    ? { type: 'UI.INSTALL_LINK_REFUSED', problem: link.problem }
-    : { type: 'UI.REVIEW_INSTALL', request: link.request });
+  untypedOpenSurface(
+    HOST.packs,
+    'problem' in link ? { type: 'UI.INSTALL_LINK_REFUSED', problem: link.problem } : { type: 'UI.REVIEW_INSTALL', request: link.request },
+  );
 }

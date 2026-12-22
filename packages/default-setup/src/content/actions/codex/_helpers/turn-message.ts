@@ -12,7 +12,9 @@ export function createTurnMessage({ services }: TurnContext, { messageId, writer
   /** The messages the app server sent the text of as it was written */
   const streamed = new Set<string>();
 
-  const finaliseThinking = () => { if (thinking.isStreaming) thinking.finalise(); };
+  const finaliseThinking = () => {
+    if (thinking.isStreaming) thinking.finalise();
+  };
 
   /**
    * Drops the `Thinking…` placeholder, once, and **only while the reply is still empty**.
@@ -44,7 +46,9 @@ export function createTurnMessage({ services }: TurnContext, { messageId, writer
 
   return {
     toolActivity,
-    get text() { return writer.text; },
+    get text() {
+      return writer.text;
+    },
     say,
     sayIn,
 

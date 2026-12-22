@@ -9,14 +9,15 @@ import { importCompiledContent } from '@apackdev/sdk/utils';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 
 const declaration: NativePackDeclaration = {
-  id: 'native-content', data: { entities: { Memo: {} } },
-  content: { writers: { Memo: 'absent/writers.ts#memoWriter' },
-    sources: { memos: { applier: 'absent/memos.ts' } },
-  },
+  id: 'native-content',
+  data: { entities: { Memo: {} } },
+  content: { writers: { Memo: 'absent/writers.ts#memoWriter' }, sources: { memos: { applier: 'absent/memos.ts' } } },
 };
 
 function binding() {
-  return { id: declaration.id, ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {} },
+  return {
+    id: declaration.id,
+    ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {} },
     contentWriters: { Memo: { find: vi.fn(() => undefined) } },
     appliers: [{ key: 'memos', apply: vi.fn(() => ({ created: 1, updated: 0, skipped: 0 })) }],
   };
@@ -43,7 +44,9 @@ it('discovers native content without modules and preserves explicit application 
     expect(importCompiledContent({ compiledDir: dir })).toEqual({});
     expect(runtime.appliers[0].apply).toHaveBeenCalledOnce();
     expect(registry.catalog.getSnapshot().native[0]).toBe(metadata);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 it.each([
@@ -56,8 +59,9 @@ it.each([
   const registry = createPackRegistry({ nativeDeclarations: [declaration] });
   const before = registry.catalog.getSnapshot();
   const bindServices = vi.fn();
-  expect(() => registry.registerPack({ ...binding(), ...changes, bindServices } as never))
-    .toThrow(`Native pack "${declaration.id}" runtime ${field} does not match its admitted declarations`);
+  expect(() => registry.registerPack({ ...binding(), ...changes, bindServices } as never)).toThrow(
+    `Native pack "${declaration.id}" runtime ${field} does not match its admitted declarations`,
+  );
   expect(bindServices).not.toHaveBeenCalled();
   expect(registry.getPackRegistration(declaration.id)).toBeNull();
   expect(registry.contentWriters('Memo')).toBeUndefined();
@@ -66,8 +70,9 @@ it.each([
 });
 
 it('refuses a native writer for an entity it does not declare', () => {
-  expect(_nativePackDeclarationProblem({ ...declaration, data: {} }))
-    .toContain('A content writer for "Memo": only entity types this pack declares');
+  expect(_nativePackDeclarationProblem({ ...declaration, data: {} })).toContain(
+    'A content writer for "Memo": only entity types this pack declares',
+  );
 });
 
 it.each([
@@ -75,13 +80,16 @@ it.each([
   { sources: { memos: { path: 'source', format: 'memo' } } },
   { sources: { memos: { applier: 'memos.ts', path: 'source' } } },
   { datasets: { memos: { path: 'source', format: 'memo' } } },
-])('refuses native build declarations without a native compiler: %j', content => {
+])('refuses native build declarations without a native compiler: %j', (content) => {
   expect(_nativePackDeclarationProblem({ ...declaration, content })).toBeDefined();
 });
 
 it('accepts a native writer owned by a feature', () => {
-  expect(_nativePackDeclarationProblem({ id: 'feature-content',
-    features: { memos: { description: 'Manage memos.', entities: { Memo: {} } } },
-    content: declaration.content,
-  })).toBeUndefined();
+  expect(
+    _nativePackDeclarationProblem({
+      id: 'feature-content',
+      features: { memos: { description: 'Manage memos.', entities: { Memo: {} } } },
+      content: declaration.content,
+    }),
+  ).toBeUndefined();
 });

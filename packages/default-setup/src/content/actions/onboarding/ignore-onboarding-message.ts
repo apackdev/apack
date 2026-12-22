@@ -11,10 +11,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: { threadId: EntityId; messageId: EntityId },
-  services: Services,
-) {
+export async function action(params: { threadId: EntityId; messageId: EntityId }, services: Services) {
   // If onboarding is already complete, do nothing
   if (services.onboarding.isComplete()) {
     return { success: true, skipped: true };

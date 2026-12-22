@@ -48,12 +48,20 @@ it("reads a closed pull request's changes after its branch is deleted, and says 
   await app.send('code', { type: 'SET_BASE_DIRECTORY', path: checkout });
   await app.settle();
 
-  expect(await app.ask('code', { type: 'pr.GET_BRANCH_DIFF', baseBranch: 'main', headBranch: 'feature', prNumber: 1 }, asWindow))
-    .toMatchObject({ ok: true, value: { baseBranch: 'main', headBranch: 'feature', files: [{ path: 'b.txt' }] } });
+  expect(
+    await app.ask('code', { type: 'pr.GET_BRANCH_DIFF', baseBranch: 'main', headBranch: 'feature', prNumber: 1 }, asWindow),
+  ).toMatchObject({ ok: true, value: { baseBranch: 'main', headBranch: 'feature', files: [{ path: 'b.txt' }] } });
 
-  expect(await app.ask('code', { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'b.txt', baseBranch: 'main', headBranch: 'feature', prNumber: 1 }, asWindow))
-    .toMatchObject({ ok: true, value: { path: 'b.txt', originalContent: '', modifiedContent: 'two\n' } });
+  expect(
+    await app.ask(
+      'code',
+      { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'b.txt', baseBranch: 'main', headBranch: 'feature', prNumber: 1 },
+      asWindow,
+    ),
+  ).toMatchObject({ ok: true, value: { path: 'b.txt', originalContent: '', modifiedContent: 'two\n' } });
 
-  expect(await app.ask('code', { type: 'pr.GET_BRANCH_DIFF', baseBranch: 'main', headBranch: 'feature' }, asWindow))
-    .toMatchObject({ ok: false, failure: { message: 'feature is no longer on the remote, so its changes cannot be compared.' } });
+  expect(await app.ask('code', { type: 'pr.GET_BRANCH_DIFF', baseBranch: 'main', headBranch: 'feature' }, asWindow)).toMatchObject({
+    ok: false,
+    failure: { message: 'feature is no longer on the remote, so its changes cannot be compared.' },
+  });
 });

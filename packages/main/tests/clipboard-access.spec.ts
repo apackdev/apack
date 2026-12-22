@@ -1,8 +1,8 @@
 // What a program may put on the clipboard: text, and no more than one write holds. The write is the main process's, so
 // it is checked here without a window: the test reads what reached the clipboard, not whether a call was made.
-import {beforeEach, describe, expect, it} from 'vitest';
-import {clipboard, ipcMain, resetElectronStub} from './electron-stub.ts';
-import {MAX_CLIPBOARD_TEXT, clipboardTextProblem, registerClipboardHandler, writeClipboardText} from '../src/modules/clipboard-access.ts';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { clipboard, ipcMain, resetElectronStub } from './electron-stub.ts';
+import { MAX_CLIPBOARD_TEXT, clipboardTextProblem, registerClipboardHandler, writeClipboardText } from '../src/modules/clipboard-access.ts';
 
 beforeEach(() => resetElectronStub());
 
@@ -19,7 +19,7 @@ describe('what a program may put on the clipboard', () => {
   });
 
   it('refuses what is not text, and writes nothing for it', () => {
-    for (const value of [undefined, null, 42, {text: 'x'}, ['x']]) {
+    for (const value of [undefined, null, 42, { text: 'x' }, ['x']]) {
       expect(writeClipboardText(value), String(value)).toBe(false);
     }
     expect(clipboard.written).toEqual([]);

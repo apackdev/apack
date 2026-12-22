@@ -19,14 +19,43 @@ for (const scenario of options.scenarios) {
   const command = performanceQualificationCommand(scenario, output, options, process.env);
   console.log(`Qualifying ${scenario}: ${options.mode} versus ${options.comparison}; evidence: ${output}`);
   const result = await boundedSpawn(process.execPath, command.args, BUDGET_MS.scenario.ms, { cwd: root, env: command.env, stream: true });
-  writeFileSync(path.join(output, 'invocation.json'), JSON.stringify({ code: result.code, durationMs: result.ms,
-    timedOut: result.timedOut ?? false, aborted: result.aborted ?? false, command: [process.execPath, ...command.args] }, null, 2));
+  writeFileSync(
+    path.join(output, 'invocation.json'),
+    JSON.stringify(
+      {
+        code: result.code,
+        durationMs: result.ms,
+        timedOut: result.timedOut ?? false,
+        aborted: result.aborted ?? false,
+        command: [process.execPath, ...command.args],
+      },
+      null,
+      2,
+    ),
+  );
   if (result.code !== 0) throw Error(`Qualification process failed; evidence: ${output}`);
   const comparison = readPerformanceModeComparison(output, options.measured);
-  const status = options.measured < 20 ? 'contract-only' : comparison.budget?.assessment === 'over-budget' ? 'over-budget'
-    : comparison.budget?.assessment === 'unresolved' ? 'unresolved' : 'qualified';
+  const status =
+    options.measured < 20
+      ? 'contract-only'
+      : comparison.budget?.assessment === 'over-budget'
+        ? 'over-budget'
+        : comparison.budget?.assessment === 'unresolved'
+          ? 'unresolved'
+          : 'qualified';
   writeFileSync(path.join(output, 'comparison.json'), JSON.stringify({ status, ...comparison }, null, 2));
-  console.log(JSON.stringify({ scenario, status, baseline: comparison.baseline.summary, candidate: comparison.candidate.summary,
-    medianDifferenceMs: comparison.medianDifferenceMs, medianChangePercent: comparison.medianChangePercent, budget: comparison.budget }));
-  if (['over-budget', 'unresolved'].includes(status)) { process.exitCode = 1; }
+  console.log(
+    JSON.stringify({
+      scenario,
+      status,
+      baseline: comparison.baseline.summary,
+      candidate: comparison.candidate.summary,
+      medianDifferenceMs: comparison.medianDifferenceMs,
+      medianChangePercent: comparison.medianChangePercent,
+      budget: comparison.budget,
+    }),
+  );
+  if (['over-budget', 'unresolved'].includes(status)) {
+    process.exitCode = 1;
+  }
 }

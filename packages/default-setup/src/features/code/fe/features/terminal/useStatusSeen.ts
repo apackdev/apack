@@ -1,8 +1,8 @@
 // Says the person is looking at a terminal for as long as a component showing it is mounted: when something
 // its programs finished or failed at arrives while the window has the focus, and when the window gets it.
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
-import { useState } from '#generated/state-fe.ts'
-import { needsLooking } from './status.ts'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
+import { useState } from '#generated/state-fe.ts';
+import { needsLooking } from './status.ts';
 
 /**
  * `terminalId` is the terminal the calling component shows, which for the panel changes.
@@ -12,17 +12,17 @@ import { needsLooking } from './status.ts'
  * already report, are not the only ways someone comes to be looking.
  */
 export function useStatusSeen(terminalId: () => string | undefined): void {
-  const { child } = useState('code')
-  const { state: terminal, send } = useState(() => child('terminal'))
+  const { child } = useState('code');
+  const { state: terminal, send } = useState(() => child('terminal'));
   const unseen = computed(() => {
-    const id = terminalId()
-    return id !== undefined && needsLooking(terminal.value?.data.terminals.find(t => t.id === id)?.statuses)
-  })
+    const id = terminalId();
+    return id !== undefined && needsLooking(terminal.value?.data.terminals.find((t) => t.id === id)?.statuses);
+  });
   const look = () => {
-    const id = terminalId()
-    if (id !== undefined && unseen.value && document.hasFocus()) send({ type: 'terminal.SEEN', terminalId: id })
-  }
-  watch(unseen, look)
-  onMounted(() => window.addEventListener('focus', look))
-  onBeforeUnmount(() => window.removeEventListener('focus', look))
+    const id = terminalId();
+    if (id !== undefined && unseen.value && document.hasFocus()) send({ type: 'terminal.SEEN', terminalId: id });
+  };
+  watch(unseen, look);
+  onMounted(() => window.addEventListener('focus', look));
+  onBeforeUnmount(() => window.removeEventListener('focus', look));
 }

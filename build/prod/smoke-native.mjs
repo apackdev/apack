@@ -34,7 +34,8 @@ if (!fs.existsSync(path.join(appDir, 'package.json'))) {
 }
 
 /** Files beside a Windows or Linux app's executable that are Electron's own, not the app */
-const ELECTRON_OWN = /^(chrome-sandbox|chrome_crashpad_handler|Uninstall .*\.exe|elevate\.exe|.*\.(dll|so(\.\d+)*|pak|bin|dat|json|dylib|txt|html))$|^LICENSE/;
+const ELECTRON_OWN =
+  /^(chrome-sandbox|chrome_crashpad_handler|Uninstall .*\.exe|elevate\.exe|.*\.(dll|so(\.\d+)*|pak|bin|dat|json|dylib|txt|html))$|^LICENSE/;
 
 /** The app's executable, from where electron-builder puts the app dir on each platform */
 function findExecutable() {
@@ -51,7 +52,8 @@ function findExecutable() {
   }
   // Linux names the executable per channel (electron-builder.mjs, `linuxExecutable`), so take the one file there that
   // is the app rather than spell the name twice
-  const candidates = fs.readdirSync(unpacked, { withFileTypes: true })
+  const candidates = fs
+    .readdirSync(unpacked, { withFileTypes: true })
     .filter((entry) => entry.isFile() && !ELECTRON_OWN.test(entry.name))
     .filter((entry) => (fs.statSync(path.join(unpacked, entry.name)).mode & 0o111) !== 0)
     .map((entry) => entry.name);
@@ -137,9 +139,14 @@ try {
   // Preserve completed stage witnesses even when a later load hangs or exits. The final error message
   // alone can be empty for a terminated Windows GUI-subsystem executable.
   if (error.stdout) process.stdout.write(error.stdout);
-  console.error('Packaged native process outcome: ' + JSON.stringify({
-    code: error.code, signal: error.signal, killed: error.killed,
-  }));
+  console.error(
+    'Packaged native process outcome: '
+      + JSON.stringify({
+        code: error.code,
+        signal: error.signal,
+        killed: error.killed,
+      }),
+  );
   console.error(`Packaged native modules failed to load in ${executable}:\n${error.stderr || error.message}`);
   process.exitCode = 1;
 } finally {

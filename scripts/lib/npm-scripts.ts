@@ -20,8 +20,15 @@ import { REPO_ROOT } from '@apackdev/host/build/packages-built';
  */
 export function withoutComments(text: string, shell: boolean): string {
   return shell
-    ? text.split('\n').map((l) => l.replace(/(^|\s)#.*$/, '$1')).join('\n')
-    : text.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+    ? text
+        .split('\n')
+        .map((l) => l.replace(/(^|\s)#.*$/, '$1'))
+        .join('\n')
+    : text
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .split('\n')
+        .map((l) => l.replace(/\/\/.*$/, ''))
+        .join('\n');
 }
 
 /** The root `package.json`'s scripts, which is what a chain step's name resolves against */

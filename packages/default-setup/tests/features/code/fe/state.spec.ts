@@ -43,7 +43,9 @@ const startOver = async (h: ReturnType<typeof started>, start: { baseDirectory: 
 const dataOf = (h: ReturnType<typeof started>) => h.read().data;
 const storedTabs = (): { tabs: Array<{ path: string }> } => JSON.parse(localStorage.getItem(TABS_KEY) ?? '{"tabs":[]}');
 
-beforeEach(() => { localStorage.clear(); });
+beforeEach(() => {
+  localStorage.clear();
+});
 afterEach(() => {
   for (const h of running.splice(0)) h.stop();
   // Stopping a surface disposes its pool, which is one case's subject and no other's
@@ -53,13 +55,16 @@ afterEach(() => {
 describe('settling a restore that did not finish', () => {
   /** A previous session: one file and one terminal, the terminal pinned and in a group */
   const seedTwoTabs = () => {
-    localStorage.setItem(TABS_KEY, JSON.stringify({
-      tabs: [
-        { path: '/src/a.ts', type: 'file', order: 0 },
-        { path: 'terminal:t-1', type: 'terminal', terminalId: 't-1', order: 1, isPinned: true, groupId: 'g-1' },
-      ],
-      activeFilePath: '/src/a.ts',
-    }));
+    localStorage.setItem(
+      TABS_KEY,
+      JSON.stringify({
+        tabs: [
+          { path: '/src/a.ts', type: 'file', order: 0 },
+          { path: 'terminal:t-1', type: 'terminal', terminalId: 't-1', order: 1, isPinned: true, groupId: 'g-1' },
+        ],
+        activeFilePath: '/src/a.ts',
+      }),
+    );
     localStorage.setItem(GROUPS_KEY, JSON.stringify([{ id: 'g-1', name: 'shells', color: 'blue', isCollapsed: false, order: 0 }]));
   };
 
@@ -71,8 +76,10 @@ describe('settling a restore that did not finish', () => {
 
     h.send({ type: 'RESTORE_PERSISTED_TABS_SETTLED' });
 
-    expect(storedTabs().tabs.map((tab) => tab.path), 'persisting the pruned list is what made the loss permanent')
-      .toEqual(['/src/a.ts', 'terminal:t-1']);
+    expect(
+      storedTabs().tabs.map((tab) => tab.path),
+      'persisting the pruned list is what made the loss permanent',
+    ).toEqual(['/src/a.ts', 'terminal:t-1']);
   });
 
   it('keeps the metadata of a tab that has not arrived, so a late one still has its pin and group', () => {
@@ -120,8 +127,10 @@ describe('settling a restore that did not finish', () => {
     // One of the two arrives; the other is still expected, so the batch is in flight
     h.send({ type: 'ADD_TAB', tab: { path: '/src/a.ts' } as OpenFile });
 
-    expect(storedTabs().tabs.map((tab) => tab.path), 'a save mid-restore wrote the list it had so far')
-      .toEqual(['/src/a.ts', 'terminal:t-1']);
+    expect(
+      storedTabs().tabs.map((tab) => tab.path),
+      'a save mid-restore wrote the list it had so far',
+    ).toEqual(['/src/a.ts', 'terminal:t-1']);
   });
 
   it('keeps what has not arrived when a close forces a save mid-restore', () => {
@@ -132,8 +141,10 @@ describe('settling a restore that did not finish', () => {
     h.send({ type: 'ADD_TAB', tab: { path: '/src/a.ts' } as OpenFile });
     h.send({ type: 'CLOSE_TAB', path: '/src/a.ts' });
 
-    expect(storedTabs().tabs.map((tab) => tab.path), 'the close wrote a list without the tab still arriving')
-      .toEqual(['terminal:t-1']);
+    expect(
+      storedTabs().tabs.map((tab) => tab.path),
+      'the close wrote a list without the tab still arriving',
+    ).toEqual(['terminal:t-1']);
   });
 
   it('keeps a still-expected tab s group when another tab arrives after the settle', () => {
@@ -144,8 +155,10 @@ describe('settling a restore that did not finish', () => {
     // `/src/a.ts` arrives late; `terminal:t-1` is still expected, and `g-1` is its group
     h.send({ type: 'ADD_TAB', tab: { path: '/src/a.ts' } as OpenFile });
 
-    expect(dataOf(h).tabGroups.map((group) => group.id), 'the group of a tab still coming was pruned')
-      .toEqual(['g-1']);
+    expect(
+      dataOf(h).tabGroups.map((group) => group.id),
+      'the group of a tab still coming was pruned',
+    ).toEqual(['g-1']);
   });
 
   it('leaves a still-expected tab s group in storage when another tab arrives after the settle', () => {
@@ -156,8 +169,10 @@ describe('settling a restore that did not finish', () => {
     h.send({ type: 'ADD_TAB', tab: { path: '/src/a.ts' } as OpenFile });
 
     const stored = JSON.parse(localStorage.getItem(GROUPS_KEY) ?? '[]') as Array<{ id: string }>;
-    expect(stored.map((group) => group.id), 'storage lost the group, so the next launch has nothing to restore it from')
-      .toEqual(['g-1']);
+    expect(
+      stored.map((group) => group.id),
+      'storage lost the group, so the next launch has nothing to restore it from',
+    ).toEqual(['g-1']);
   });
 
   it('stops waiting, so a restore settles exactly once', () => {
@@ -174,7 +189,10 @@ describe('settling a restore that did not finish', () => {
 describe('moving a terminal from a tab into the panel', () => {
   it('prunes the group it emptied', () => {
     const h = started();
-    h.send({ type: 'ADD_TAB', tab: { path: 'terminal:t-1', isTerminal: true, terminalInfo: { id: 't-1', title: 't-1', cwd: '/tmp' } } as never });
+    h.send({
+      type: 'ADD_TAB',
+      tab: { path: 'terminal:t-1', isTerminal: true, terminalInfo: { id: 't-1', title: 't-1', cwd: '/tmp' } } as never,
+    });
     h.send({ type: 'CREATE_GROUP', name: 'shells', tabPaths: ['terminal:t-1'] });
     expect(dataOf(h).tabGroups).toHaveLength(1);
 
@@ -187,9 +205,13 @@ describe('moving a terminal from a tab into the panel', () => {
 
 describe('which window keeps the layout', () => {
   const aWindowWithATab = (ownsAppLayout?: boolean) => {
-    localStorage.setItem(TABS_KEY, JSON.stringify({
-      tabs: [{ path: '/src/a.ts', type: 'file', order: 0 }], activeFilePath: '/src/a.ts',
-    }));
+    localStorage.setItem(
+      TABS_KEY,
+      JSON.stringify({
+        tabs: [{ path: '/src/a.ts', type: 'file', order: 0 }],
+        activeFilePath: '/src/a.ts',
+      }),
+    );
     const h = started();
     if (ownsAppLayout !== undefined) h.send({ type: 'SURFACE_STARTED', ownsAppLayout });
     // The restore gives up, which is what makes this machine one that saves from here on
@@ -201,8 +223,10 @@ describe('which window keeps the layout', () => {
   it('writes nothing when the shell says another window keeps it', () => {
     aWindowWithATab(false);
 
-    expect(storedTabs().tabs.map((tab) => tab.path), "the popout rewrote the main window's tabs")
-      .toEqual(['/src/a.ts']);
+    expect(
+      storedTabs().tabs.map((tab) => tab.path),
+      "the popout rewrote the main window's tabs",
+    ).toEqual(['/src/a.ts']);
   });
 
   it('writes when the shell says this window keeps it', () => {
@@ -223,8 +247,7 @@ describe('the terminal pool the code surface holds', () => {
     const h = started();
     h.send({ type: 'ADD_TAB', tab: { path: '/src/a.ts' } as OpenFile });
 
-    expect(terminalPool.disposeAll, 'a running surface disposed the emulators it is drawing with')
-      .not.toHaveBeenCalled();
+    expect(terminalPool.disposeAll, 'a running surface disposed the emulators it is drawing with').not.toHaveBeenCalled();
   });
 
   it('is disposed when the surface stops, which is when the shell replaces this frontend', () => {
@@ -232,14 +255,17 @@ describe('the terminal pool the code surface holds', () => {
 
     h.stop();
 
-    expect(terminalPool.disposeAll, 'the stopped surface left its emulators in the window')
-      .toHaveBeenCalledTimes(1);
+    expect(terminalPool.disposeAll, 'the stopped surface left its emulators in the window').toHaveBeenCalledTimes(1);
   });
 });
 
 describe('an open diff read again', () => {
-  const unstaged = (modifiedContent: string, originalContent = 'in the index\n') =>
-    ({ path: 'a.ts', staged: false, originalContent, modifiedContent });
+  const unstaged = (modifiedContent: string, originalContent = 'in the index\n') => ({
+    path: 'a.ts',
+    staged: false,
+    originalContent,
+    modifiedContent,
+  });
   const theTab = (h: ReturnType<typeof started>) => dataOf(h).openFiles.find((file) => file.path === 'diff:a.ts:unstaged') as OpenFile;
   const opened = async () => {
     const { diffTab } = await import('#features/code/fe/utils/diff-tabs.ts');

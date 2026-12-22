@@ -44,8 +44,12 @@ function recorder() {
 /** The bytes a run of writes asks the engine to store, which is the figure G1 was priced in */
 const writtenBytes = (writes: Write[]) => writes.reduce((total, one) => total + one.text.length, 0);
 
-beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); });
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('what a streamed reply writes', () => {
   it('writes the row on its own clock, not on the feed s', () => {
@@ -135,7 +139,10 @@ describe('what a streamed reply writes', () => {
     writer.flush();
     writer.flush();
 
-    expect(feed.map(one => one.text), 'a feed carries characters, so an empty one is no event').toEqual(['a']);
+    expect(
+      feed.map((one) => one.text),
+      'a feed carries characters, so an empty one is no event',
+    ).toEqual(['a']);
   });
 
   /**
@@ -172,12 +179,12 @@ describe('the last word is said once', () => {
     writer.push('the answer');
     writer.finalize('a warning instead');
     const afterFirst = writes.length;
-    const doneCount = feed.filter(one => one.done).length;
+    const doneCount = feed.filter((one) => one.done).length;
 
     writer.finalize();
 
     expect(writes).toHaveLength(afterFirst);
-    expect(feed.filter(one => one.done)).toHaveLength(doneCount);
+    expect(feed.filter((one) => one.done)).toHaveLength(doneCount);
     expect(writer.text).toBe('a warning instead');
   });
 
@@ -218,7 +225,7 @@ describe('the last word is said once', () => {
 
     writer.finalize();
 
-    expect(writes, 'the row is not this writer\'s to decide').toHaveLength(0);
+    expect(writes, "the row is not this writer's to decide").toHaveLength(0);
     expect(feed, 'and no window holds a run of this message').toHaveLength(0);
   });
 

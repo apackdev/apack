@@ -9,7 +9,8 @@ export function createOwnedStepStore<V>() {
   return {
     set(type: string, value: V, owner: string): void {
       const previous = owners.get(type);
-      if (previous !== undefined) throw new Error(`Step "${type}" is already owned by pack "${previous}"; pack "${owner}" cannot register it again`);
+      if (previous !== undefined)
+        throw new Error(`Step "${type}" is already owned by pack "${previous}"; pack "${owner}" cannot register it again`);
       owners.set(type, owner);
       values.set(type, value);
     },

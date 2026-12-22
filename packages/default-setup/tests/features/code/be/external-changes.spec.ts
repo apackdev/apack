@@ -26,12 +26,25 @@ async function codeOverPlainDirectory() {
   const broker = recordingBroker();
   app = await startApp({ systems: ['code', 'host/settings'] });
   await app.connect();
-  await app.send('host/settings', { type: 'UPDATE_SETTINGS', target: { kind: 'feature', featureRef: 'default-setup/code' }, path: ['defaultBaseDirectory'], value: directory }, { settingsAccess: { kind: 'host', service: getTestSettings() } });
+  await app.send(
+    'host/settings',
+    {
+      type: 'UPDATE_SETTINGS',
+      target: { kind: 'feature', featureRef: 'default-setup/code' },
+      path: ['defaultBaseDirectory'],
+      value: directory,
+    },
+    { settingsAccess: { kind: 'host', service: getTestSettings() } },
+  );
   await app.settle();
-  await expect.poll(() => (watcherOf(app!.system('code').read().data.gitWatcher as WatcherHandle | null) as { isActive(): boolean } | undefined)?.isActive()).toBe(true);
+  await expect
+    .poll(() =>
+      (watcherOf(app!.system('code').read().data.gitWatcher as WatcherHandle | null) as { isActive(): boolean } | undefined)?.isActive(),
+    )
+    .toBe(true);
   return { directory, broker };
 }
-const announcements = () => app!.emitted('code').filter(event => event.type === 'commit.REPOSITORY_CHANGED').length;
+const announcements = () => app!.emitted('code').filter((event) => event.type === 'commit.REPOSITORY_CHANGED').length;
 
 describe('a change no file event reported', () => {
   it('is announced when the code system is asked to check', async () => {
@@ -53,12 +66,17 @@ describe('a change no file event reported', () => {
     expect(await app!.ask('code', { type: 'explorer.READ_FILE', path: file }, { client: 'c-main' })).toMatchObject({ ok: true });
 
     // Each round is a change of its own, so the round the watcher first looked at the file in does not matter
-    await expect.poll(async () => {
-      fs.appendFileSync(file, 'more\n');
-      await app!.send('code', { type: 'CHECK_FOR_EXTERNAL_CHANGES' });
-      return app!.emitted('code').filter(event => event.type === 'explorer.FILE_CHANGED_EXTERNALLY')
-        .map(event => event.data).at(-1);
-    }).toMatchObject({ path: file, changeType: 'change' });
+    await expect
+      .poll(async () => {
+        fs.appendFileSync(file, 'more\n');
+        await app!.send('code', { type: 'CHECK_FOR_EXTERNAL_CHANGES' });
+        return app!
+          .emitted('code')
+          .filter((event) => event.type === 'explorer.FILE_CHANGED_EXTERNALLY')
+          .map((event) => event.data)
+          .at(-1);
+      })
+      .toMatchObject({ path: file, changeType: 'change' });
   });
 
   it('is looked for when a terminal command finishes, and not at every prompt', async () => {

@@ -19,14 +19,7 @@ import {
 import type { EARS } from '@apackdev/sdk';
 import { Archive, Copy, Pin, Trash2 } from 'lucide-vue-next';
 import { state } from '#generated/state.ts';
-import type {
-  AgentSettings,
-  ChatStart,
-  Tab,
-  ThreadCreateData,
-  ThreadEditFields,
-  ThreadsSettings,
-} from '#generated/types.ts';
+import type { AgentSettings, ChatStart, Tab, ThreadCreateData, ThreadEditFields, ThreadsSettings } from '#generated/types.ts';
 import type { OutgoingThreadsEvents } from '#features/threads/be/types.ts';
 import type { Contract, ThreadListItem, ThreadsContext, ThreadsInboxEvent } from './contract.ts';
 import {
@@ -194,38 +187,48 @@ export const threadsChrome: SurfaceChrome<Value<ThreadsShape>> = {
         const { viewHeader } = snap.data;
         return [
           ...(viewHeader.pinned
-            ? [{
-                label: 'Unpin Thread',
-                icon: Pin,
-                event: { type: 'THREAD_ACTION' as const, action: 'unpin' as const, threadId: viewHeader.id },
-              }]
-            : [{
-                label: 'Pin Thread',
-                icon: Pin,
-                event: { type: 'THREAD_ACTION' as const, action: 'pin' as const, threadId: viewHeader.id },
-              }]),
+            ? [
+                {
+                  label: 'Unpin Thread',
+                  icon: Pin,
+                  event: { type: 'THREAD_ACTION' as const, action: 'unpin' as const, threadId: viewHeader.id },
+                },
+              ]
+            : [
+                {
+                  label: 'Pin Thread',
+                  icon: Pin,
+                  event: { type: 'THREAD_ACTION' as const, action: 'pin' as const, threadId: viewHeader.id },
+                },
+              ]),
           ...(viewHeader.archived
-            ? [{
-                label: 'Unarchive Thread',
-                icon: Archive,
-                event: { type: 'THREAD_ACTION' as const, action: 'unarchive' as const, threadId: viewHeader.id },
-              }]
-            : !viewHeader.pinned
-              ? [{
-                  label: 'Archive Thread',
+            ? [
+                {
+                  label: 'Unarchive Thread',
                   icon: Archive,
-                  event: { type: 'THREAD_ACTION' as const, action: 'archive' as const, threadId: viewHeader.id },
-                  confirm: `Archive thread "${viewHeader.topic || 'Untitled'}"? It will be hidden from all lists.`,
-                }]
+                  event: { type: 'THREAD_ACTION' as const, action: 'unarchive' as const, threadId: viewHeader.id },
+                },
+              ]
+            : !viewHeader.pinned
+              ? [
+                  {
+                    label: 'Archive Thread',
+                    icon: Archive,
+                    event: { type: 'THREAD_ACTION' as const, action: 'archive' as const, threadId: viewHeader.id },
+                    confirm: `Archive thread "${viewHeader.topic || 'Untitled'}"? It will be hidden from all lists.`,
+                  },
+                ]
               : []),
           ...(!viewHeader.pinned
-            ? [{
-                label: 'Delete Thread',
-                icon: Trash2,
-                event: { type: 'THREAD_ACTION' as const, action: 'delete' as const, threadId: viewHeader.id },
-                iconColor: 'text-red-400',
-                confirm: `Are you sure you want to delete thread "${viewHeader.topic || 'Untitled'}"? This will permanently delete all messages and other data associated.`,
-              }]
+            ? [
+                {
+                  label: 'Delete Thread',
+                  icon: Trash2,
+                  event: { type: 'THREAD_ACTION' as const, action: 'delete' as const, threadId: viewHeader.id },
+                  iconColor: 'text-red-400',
+                  confirm: `Are you sure you want to delete thread "${viewHeader.topic || 'Untitled'}"? This will permanently delete all messages and other data associated.`,
+                },
+              ]
             : []),
           {
             label: 'Copy Id',
@@ -256,7 +259,10 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
   // Follows the pointer for as long as this surface runs, and takes its listener back when it stops.
   setup: () => {
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
-    const follow = (event: MouseEvent) => { mouseX = event.clientX; mouseY = event.clientY; };
+    const follow = (event: MouseEvent) => {
+      mouseX = event.clientX;
+      mouseY = event.clientY;
+    };
     window.addEventListener('mousemove', follow, { passive: true });
     return () => {
       window.removeEventListener('mousemove', follow);
@@ -278,7 +284,7 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
         const start: ChatStart = outcome.value;
         const extracted = extractChatSettings(start.settings?.chat || { modes: [], hotkeys: {} });
 
-        const backendTabs: Tab[] = start.tabs.map(tab => ({
+        const backendTabs: Tab[] = start.tabs.map((tab) => ({
           id: tab.id,
           label: tab.label,
           artifacts: [],
@@ -287,7 +293,7 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
         const stored = loadTabsFromStorage();
         const tabs: Tab[] = [...backendTabs];
         for (const storedTab of stored?.tabs ?? []) {
-          const backend = tabs.find(t => t.id === storedTab.id);
+          const backend = tabs.find((t) => t.id === storedTab.id);
           if (backend) {
             if (storedTab.groupId && !backend.groupId) backend.groupId = storedTab.groupId;
           } else {
@@ -299,9 +305,10 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
             });
           }
         }
-        const activeTabId = stored?.activeTabId && tabs.some(t => t.id === stored.activeTabId)
-          ? stored.activeTabId
-          : (start.currentThreadId ?? tabs[0]?.id ?? '');
+        const activeTabId =
+          stored?.activeTabId && tabs.some((t) => t.id === stored.activeTabId)
+            ? stored.activeTabId
+            : (start.currentThreadId ?? tabs[0]?.id ?? '');
 
         tell(child('catalog'), { type: 'SETTINGS_UPDATED', settings: start.settings });
         tell(child('activeChat'), { type: 'SETTINGS_UPDATED', settings: start.settings, initial: true });
@@ -401,13 +408,14 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
       data: { navHistory: pushNavHistory(data.navHistory, 'dashboard') },
     }),
     NAVIGATE_BACK: (_event, { data, tell, child }) =>
-      navigateHistory(data, 'back', tell, threadId => tell(child('detail'), { type: 'OPEN_DETAIL', threadId })),
+      navigateHistory(data, 'back', tell, (threadId) => tell(child('detail'), { type: 'OPEN_DETAIL', threadId })),
     NAVIGATE_FORWARD: (_event, { data, tell, child }) =>
-      navigateHistory(data, 'forward', tell, threadId => tell(child('detail'), { type: 'OPEN_DETAIL', threadId })),
+      navigateHistory(data, 'forward', tell, (threadId) => tell(child('detail'), { type: 'OPEN_DETAIL', threadId })),
     TRAIL_CLICK: (event, { data }) => {
       if (event.target === 'list') return { at: 'list', data: { navHistory: pushNavHistory(data.navHistory, 'list') } };
       if (event.target === 'kanban') return { at: 'kanban', data: { navHistory: pushNavHistory(data.navHistory, 'kanban') } };
-      if (event.target === 'create') return { at: 'create', data: { ...createStart(), navHistory: pushNavHistory(data.navHistory, 'create') } };
+      if (event.target === 'create')
+        return { at: 'create', data: { ...createStart(), navHistory: pushNavHistory(data.navHistory, 'create') } };
       if (event.target === 'view') return;
       if (event.target === 'dashboard') return { at: 'dashboard', data: { navHistory: pushNavHistory(data.navHistory, 'dashboard') } };
     },

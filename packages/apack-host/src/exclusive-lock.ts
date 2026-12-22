@@ -45,8 +45,13 @@ export function readLock(file: string): LockFile | null {
   try {
     const held = JSON.parse(fs.readFileSync(file, 'utf-8')) as Partial<LockFile>;
     if (typeof held.pid !== 'number' || typeof held.machine !== 'string') return null;
-    return { pid: held.pid, machine: held.machine, what: String(held.what ?? 'a tool'), since: String(held.since ?? ''),
-      ...(typeof held.token === 'string' ? { token: held.token } : {}) };
+    return {
+      pid: held.pid,
+      machine: held.machine,
+      what: String(held.what ?? 'a tool'),
+      since: String(held.since ?? ''),
+      ...(typeof held.token === 'string' ? { token: held.token } : {}),
+    };
   } catch {
     return null;
   }
@@ -100,15 +105,18 @@ export interface ExclusiveLock extends Disposable {
  * is deliberate — nothing nests today (the build takes this only through code generation, once), and a lock that
  * quietly succeeds when you already hold it is a lock that cannot tell you that you hold it twice.
  */
-export function holdExclusiveLock(options: {
-  file: string;
-  what: string;
-  refuse: (holder: string) => Error;
-}): ExclusiveLock {
+export function holdExclusiveLock(options: { file: string; what: string; refuse: (holder: string) => Error }): ExclusiveLock {
   const { file, what, refuse } = options;
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  let released = false, acquired = false;
-  const mine: LockFile = { pid: process.pid, machine: os.hostname(), what, since: new Date().toISOString(), token: randomBytes(16).toString('hex') };
+  let released = false,
+    acquired = false;
+  const mine: LockFile = {
+    pid: process.pid,
+    machine: os.hostname(),
+    what,
+    since: new Date().toISOString(),
+    token: randomBytes(16).toString('hex'),
+  };
   const release = () => {
     if (released) return;
     released = true;
@@ -154,7 +162,10 @@ const POLL_MS = 500;
 /** How often a waiter reads the holder's CPU: a listing of every process is too costly for each poll */
 const HOLDER_READ_MS = 5_000;
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 /** How a wait on a held lock reads its holder: injected by a spec, so its bound is reached without waiting it out */
 export interface HolderWatchOptions {
@@ -177,8 +188,10 @@ function watchHolder(file: string, { idleMs = IDLE_MS / 2, now = Date.now, readW
     const holder = readLock(file);
     const pid = holder !== null && holder.machine === os.hostname() ? holder.pid : undefined;
     const at = now();
-    const current = watching !== undefined && watching.pid === pid ? watching
-      : { pid, tracker: createStallTracker(idleMs, at), readAt: Number.NEGATIVE_INFINITY };
+    const current =
+      watching !== undefined && watching.pid === pid
+        ? watching
+        : { pid, tracker: createStallTracker(idleMs, at), readAt: Number.NEGATIVE_INFINITY };
     watching = current;
     if (at - current.readAt < Math.min(HOLDER_READ_MS, idleMs / 4)) return false;
     current.readAt = at;
@@ -190,7 +203,10 @@ function watchHolder(file: string, { idleMs = IDLE_MS / 2, now = Date.now, readW
  * Waits while `file` is held, for as long as its holder works, without taking it: for a reader of output another
  * process is writing under the lock. Answers whether it was released, or `false` when the holder stopped working.
  */
-export async function waitWhileHeld(file: string, options: HolderWatchOptions & { pause?: (ms: number) => Promise<void> } = {}): Promise<boolean> {
+export async function waitWhileHeld(
+  file: string,
+  options: HolderWatchOptions & { pause?: (ms: number) => Promise<void> } = {},
+): Promise<boolean> {
   const stalled = watchHolder(file, options);
   const pause = options.pause ?? sleep;
   while (findLockHolder(file)) {
@@ -223,15 +239,17 @@ export async function waitWhileHeld(file: string, options: HolderWatchOptions & 
  * Separate from `holdExclusiveLock` rather than an option on it, because that one is synchronous and its three
  * callers take it inline; an `await` there would reach every one of them for a wait none of them wants.
  */
-export async function holdExclusiveLockWaiting(options: {
-  file: string;
-  what: string;
-  refuse: (holder: string, waited: boolean) => Error;
-  /** Whether to wait for a held lock at all: without it, a held lock is refused at once */
-  wait: boolean;
-  onWait?: (holder: string) => void;
-  pause?: (ms: number) => Promise<void>;
-} & HolderWatchOptions): Promise<ExclusiveLock> {
+export async function holdExclusiveLockWaiting(
+  options: {
+    file: string;
+    what: string;
+    refuse: (holder: string, waited: boolean) => Error;
+    /** Whether to wait for a held lock at all: without it, a held lock is refused at once */
+    wait: boolean;
+    onWait?: (holder: string) => void;
+    pause?: (ms: number) => Promise<void>;
+  } & HolderWatchOptions,
+): Promise<ExclusiveLock> {
   const { file, what, refuse, wait, onWait, pause = sleep } = options;
   const stalled = watchHolder(file, options);
   let told = false;
@@ -243,7 +261,7 @@ export async function holdExclusiveLockWaiting(options: {
     try {
       return holdExclusiveLock({ file, what, refuse: (holder) => refuse(holder, told) });
     } catch (err) {
-      if (!wait || await stalled()) throw err;
+      if (!wait || (await stalled())) throw err;
       if (!told) {
         told = true;
         onWait?.(findLockHolder(file) ?? what);

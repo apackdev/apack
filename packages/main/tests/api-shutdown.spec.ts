@@ -5,10 +5,17 @@ import { ProcessManager } from '../src/modules/api-server/process-manager.ts';
 import { logError } from '../src/modules/api-server/logger.ts';
 
 vi.mock('../src/modules/api-server/logger.ts', () => ({
-  logInfo: vi.fn(), logError: vi.fn(), logWarn: vi.fn(), getLogger: vi.fn(), logStartupBanner: vi.fn(),
+  logInfo: vi.fn(),
+  logError: vi.fn(),
+  logWarn: vi.fn(),
+  getLogger: vi.fn(),
+  logStartupBanner: vi.fn(),
 }));
 
-afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
 
 function application() {
   const events = new EventEmitter();
@@ -28,11 +35,15 @@ function application() {
 
 it('defers quit until API exit and lets the resumed quit proceed', async () => {
   let exited!: () => void;
-  const stop = vi.spyOn(ProcessManager.prototype, 'stop').mockReturnValue(new Promise(resolve => { exited = resolve; }));
+  const stop = vi.spyOn(ProcessManager.prototype, 'stop').mockReturnValue(
+    new Promise((resolve) => {
+      exited = resolve;
+    }),
+  );
   const { app, attempts } = application();
   app.quit();
   app.quit();
-  expect(attempts.every(event => event.preventDefault.mock.calls.length === 1)).toBe(true);
+  expect(attempts.every((event) => event.preventDefault.mock.calls.length === 1)).toBe(true);
   expect(stop).toHaveBeenCalledTimes(1);
   expect(app.quit).toHaveBeenCalledTimes(2);
   exited();

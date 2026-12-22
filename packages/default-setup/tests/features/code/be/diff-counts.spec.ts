@@ -18,9 +18,11 @@ afterEach(async () => {
 });
 const asWindow = { client: 'c-main' };
 const git = async (cwd: string, ...args: string[]) =>
-  String((await execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd })).stdout).trim();
+  String(
+    (await execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd })).stdout,
+  ).trim();
 
-it('answers the status with each file\'s count, and a stash\'s files without applying it', async () => {
+it("answers the status with each file's count, and a stash's files without applying it", async () => {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-counts-')));
   dirs.push(directory);
   const write = (file: string, content: string) => fs.writeFileSync(path.join(directory, file), content);

@@ -28,16 +28,14 @@ export function truncatePath(path: string, maxSegments: number = 4): PathSegment
   if (!path) return [];
 
   // Normalize path - remove trailing slash if present
-  const normalizedPath = path.endsWith('/') && path.length > 1
-    ? path.slice(0, -1)
-    : path;
+  const normalizedPath = path.endsWith('/') && path.length > 1 ? path.slice(0, -1) : path;
 
   // Split into segments and filter out empty strings
   const allSegments = normalizedPath.split('/').filter(Boolean);
 
   // If path length is within limit, return all segments
   if (allSegments.length <= maxSegments) {
-    return allSegments.map(name => ({ name, isEllipsis: false }));
+    return allSegments.map((name) => ({ name, isEllipsis: false }));
   }
 
   // Truncate: keep first 2 and last 2, show ellipsis in middle
@@ -46,7 +44,7 @@ export function truncatePath(path: string, maxSegments: number = 4): PathSegment
   const lastSegments = allSegments.slice(-2);
 
   // Add first segments
-  firstSegments.forEach(name => {
+  firstSegments.forEach((name) => {
     result.push({ name, isEllipsis: false });
   });
 
@@ -54,7 +52,7 @@ export function truncatePath(path: string, maxSegments: number = 4): PathSegment
   result.push({ name: '...', isEllipsis: true });
 
   // Add last segments
-  lastSegments.forEach(name => {
+  lastSegments.forEach((name) => {
     result.push({ name, isEllipsis: false });
   });
 

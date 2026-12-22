@@ -1,7 +1,14 @@
 <template>
   <div class="flex flex-col h-full bg-neutral-900">
     <!-- Header -->
-    <NameSaveHeader #default="{ inputId }" label="Name" :isEditing="isEditMode" :isValid="isValid" @back="emit('CANCEL_EDIT')" @save="handleSave">
+    <NameSaveHeader
+      #default="{ inputId }"
+      label="Name"
+      :isEditing="isEditMode"
+      :isValid="isValid"
+      @back="emit('CANCEL_EDIT')"
+      @save="handleSave"
+    >
       <!-- Edit mode: input with shortCode badge -->
       <div
         v-if="isEditMode"
@@ -21,7 +28,8 @@
           :class="copied ? 'text-green-400' : 'text-blue-400 hover:text-blue-300'"
           title="Click to copy"
           @click="copyShortCode"
-        >{{ props.document!.shortCode }}</button>
+          >{{ props.document!.shortCode }}</button
+        >
       </div>
       <!-- Create mode: bare input -->
       <input
@@ -44,7 +52,7 @@
             <ContentSectionEditor
               v-for="(section, index) in formData.content"
               :key="index"
-              :ref="el => setSectionRef(el, index)"
+              :ref="(el) => setSectionRef(el, index)"
               :section="section"
               :show-remove="formData.content.length > 1"
               :file-name="formData.name"
@@ -75,16 +83,10 @@
             >
               <ChevronRight class="w-4 h-4 transition-transform" :class="{ 'rotate-90': tagsExpanded }" />
               Tags
-              <span v-if="formData.tags.length > 0 && !tagsExpanded" class="ml-2 text-neutral-500">
-                ({{ formData.tags.length }})
-              </span>
+              <span v-if="formData.tags.length > 0 && !tagsExpanded" class="ml-2 text-neutral-500"> ({{ formData.tags.length }}) </span>
             </button>
             <div v-if="tagsExpanded" class="space-y-3">
-              <TagInput
-                :modelValue="formData.tags"
-                @update:modelValue="updateTags"
-                :availableTags="availableTags"
-              />
+              <TagInput :modelValue="formData.tags" @update:modelValue="updateTags" :availableTags="availableTags" />
             </div>
           </div>
         </form>
@@ -94,79 +96,81 @@
 </template>
 
 <script setup lang="ts">
-
-import { ref, computed, reactive, watch, onMounted, nextTick, type ComponentPublicInstance } from 'vue'
-import { ChevronRight, Plus } from 'lucide-vue-next'
-import NameSaveHeader from '@apackdev/ui/design/NameSaveHeader'
-import ContentSectionEditor from './content-sections/ContentSectionEditor.vue'
-import TagInput from '@apackdev/ui/design/tag-input'
-import { useSettings } from '#generated/settings-fe.ts'
-import type { DocumentDTO } from '#generated/types.ts'
-import type { ContentSection } from '#features/library/be/types.ts'
+import { ref, computed, reactive, watch, onMounted, nextTick, type ComponentPublicInstance } from 'vue';
+import { ChevronRight, Plus } from 'lucide-vue-next';
+import NameSaveHeader from '@apackdev/ui/design/NameSaveHeader';
+import ContentSectionEditor from './content-sections/ContentSectionEditor.vue';
+import TagInput from '@apackdev/ui/design/tag-input';
+import { useSettings } from '#generated/settings-fe.ts';
+import type { DocumentDTO } from '#generated/types.ts';
+import type { ContentSection } from '#features/library/be/types.ts';
 
 const props = defineProps<{
-  selectedCollectionId?: string
-  document?: DocumentDTO
-}>()
+  selectedCollectionId?: string;
+  document?: DocumentDTO;
+}>();
 
 const emit = defineEmits<{
-  SAVE_DOCUMENT: [{ name: string; content: ContentSection[]; tags: string[]; collectionId?: string }]
-  CANCEL_EDIT: []
-}>()
+  SAVE_DOCUMENT: [{ name: string; content: ContentSection[]; tags: string[]; collectionId?: string }];
+  CANCEL_EDIT: [];
+}>();
 
-const isEditMode = computed(() => !!props.document)
-const isSymlink = computed(() => props.document?.id?.startsWith('symlink:') ?? false)
-const mediaEntityId = crypto.randomUUID()
+const isEditMode = computed(() => !!props.document);
+const isSymlink = computed(() => props.document?.id?.startsWith('symlink:') ?? false);
+const mediaEntityId = crypto.randomUUID();
 
-const settings = useSettings('library')
+const settings = useSettings('library');
 
 const formData = reactive({
   name: '',
   content: [{ type: 'markdown', text: '' }] as ContentSection[],
   tags: [] as string[],
   collectionId: props.selectedCollectionId,
-})
+});
 
 // Edit mode: hydrate from document
 onMounted(() => {
   if (props.document) {
-    formData.name = props.document.name
-    formData.content = props.document.content ? [...props.document.content] : []
-    formData.tags = props.document.tags ? [...props.document.tags] : []
+    formData.name = props.document.name;
+    formData.content = props.document.content ? [...props.document.content] : [];
+    formData.tags = props.document.tags ? [...props.document.tags] : [];
   }
-})
+});
 
 // Create mode: track collectionId changes
-watch(() => props.selectedCollectionId, (newValue) => {
-  if (!isEditMode.value) formData.collectionId = newValue
-})
+watch(
+  () => props.selectedCollectionId,
+  (newValue) => {
+    if (!isEditMode.value) formData.collectionId = newValue;
+  },
+);
 
-const copied = ref(false)
-const tagsExpanded = ref(false)
-const sectionRefs = ref<(InstanceType<typeof ContentSectionEditor> | null)[]>([])
+const copied = ref(false);
+const tagsExpanded = ref(false);
+const sectionRefs = ref<(InstanceType<typeof ContentSectionEditor> | null)[]>([]);
 
 const isValid = computed(() => {
-  return formData.name.trim() !== '' && formData.content.length > 0
-})
+  return formData.name.trim() !== '' && formData.content.length > 0;
+});
 
 const availableTags = computed(() => {
-  return settings.value.value?.tags || []
-})
+  return settings.value.value?.tags || [];
+});
 
 function updateTags(newTags: string[]) {
-  formData.tags = newTags
+  formData.tags = newTags;
 }
 
 function addContentSection() {
-  formData.content.push({ type: 'markdown', text: '' } as ContentSection)
+  formData.content.push({ type: 'markdown', text: '' } as ContentSection);
 }
 
 function updateContentSection(index: number, section: ContentSection) {
-  formData.content[index] = section
+  formData.content[index] = section;
 }
 
 function removeContentSection(index: number) {
-  formData.content.splice(index, 1)
+  formData.content.splice(index, 1);
 }
 
 function handleSave() {
@@ -175,27 +179,27 @@ function handleSave() {
     content: formData.content,
     tags: formData.tags,
     collectionId: isEditMode.value ? props.document!.collectionId : formData.collectionId,
-  })
+  });
 }
 
 function copyShortCode() {
-  const code = props.document!.shortCode
-  if (!code) return
-  navigator.clipboard.writeText(code)
-  copied.value = true
+  const code = props.document!.shortCode;
+  if (!code) return;
+  navigator.clipboard.writeText(code);
+  copied.value = true;
   setTimeout(() => {
-    copied.value = false
-  }, 2000)
+    copied.value = false;
+  }, 2000);
 }
 
 function setSectionRef(el: Element | ComponentPublicInstance | null, index: number) {
   if (el) {
-    sectionRefs.value[index] = el as InstanceType<typeof ContentSectionEditor>
+    sectionRefs.value[index] = el as InstanceType<typeof ContentSectionEditor>;
   }
 }
 
 async function handleTypeChanged(index: number) {
-  await nextTick()
-  sectionRefs.value[index]?.scrollIntoView()
+  await nextTick();
+  sectionRefs.value[index]?.scrollIntoView();
 }
 </script>

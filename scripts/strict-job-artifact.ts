@@ -19,13 +19,20 @@ import { DEP_FILE_DIR } from './lib/dep-files.ts';
 import { PACKAGE_DIRS } from './lib/workspace-deps.ts';
 
 const relative = (file: string) => path.relative(REPO_ROOT, file).split(path.sep).join('/');
-const ignored = execFileSync('git', ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory'],
-  { cwd: REPO_ROOT, encoding: 'utf8' }).split('\n').filter(Boolean)
+const ignored = execFileSync('git', ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory'], {
+  cwd: REPO_ROOT,
+  encoding: 'utf8',
+})
+  .split('\n')
+  .filter(Boolean)
   .map((entry) => entry.replace(/\/$/, ''))
   .filter((entry) => !entry.split('/').includes('node_modules'));
 // The chain's stamps, without its per-run evidence directories and lock
 const chainStamps = fs.existsSync(STAMP_DIR)
-  ? fs.readdirSync(STAMP_DIR).filter((name) => name.endsWith('.json')).map((name) => relative(path.join(STAMP_DIR, name)))
+  ? fs
+      .readdirSync(STAMP_DIR)
+      .filter((name) => name.endsWith('.json'))
+      .map((name) => relative(path.join(STAMP_DIR, name)))
   : [];
 const caches = [
   relative(path.join(REPO_ROOT, 'node_modules', '.cache', 'apack-packages-build')),

@@ -12,15 +12,24 @@ export function createFrontendResourceFixture({ captureCompiler }: PackBuilderOp
   let root: string | undefined;
   let signal: AbortSignal | undefined;
   const watchers: ReturnType<typeof startTestPackBuildWatcher>[] = [];
-  beforeEach(context => { signal = context.signal; });
+  beforeEach((context) => {
+    signal = context.signal;
+  });
   afterEach(async () => {
     try {
-      const results = await Promise.allSettled(watchers.splice(0)
-        .map(starting => starting.then(watcher => watcher.close(), () => {})));
-      const failures = results.flatMap(result => result.status === 'rejected' ? [result.reason] : []);
+      const results = await Promise.allSettled(
+        watchers.splice(0).map((starting) =>
+          starting.then(
+            (watcher) => watcher.close(),
+            () => {},
+          ),
+        ),
+      );
+      const failures = results.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
       if (failures.length) throw new AggregateError(failures, 'Could not close frontend fixture watchers');
     } finally {
-      vi.unstubAllEnvs(); vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+      vi.restoreAllMocks();
     }
     if (root) fs.rmSync(root, { recursive: true, force: true });
     root = undefined;
@@ -59,6 +68,8 @@ export function externalGlobConsumer(fixture: ReturnType<typeof createFrontendRe
 
 export function readFrontendOutput(pack: string, extension: string): string {
   const directory = path.join(pack, 'dist/runtime');
-  return filesUnder(directory).filter(file => file.endsWith(extension))
-    .map(file => fs.readFileSync(path.join(directory, file), 'utf8')).join('\n');
+  return filesUnder(directory)
+    .filter((file) => file.endsWith(extension))
+    .map((file) => fs.readFileSync(path.join(directory, file), 'utf8'))
+    .join('\n');
 }

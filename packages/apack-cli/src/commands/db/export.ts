@@ -14,7 +14,7 @@ const OPTIONS = {
 export const EXPORT_USAGE = [
   'Usage: apack db export --out <dir> [--type <Entity>...] [options]',
   '',
-  'Writes each entity type\'s entities, with every attribute, to <dir>/<Entity>.json (or .csv), the relations to',
+  "Writes each entity type's entities, with every attribute, to <dir>/<Entity>.json (or .csv), the relations to",
   '<dir>/Relation.json (each { id, kind, source, target, info }, and weight for a weighted kind; not with --type), and',
   'a summary to <dir>/export.json.',
   'Roles are an attribute, `role`.',
@@ -58,7 +58,10 @@ export async function dbExport(args: string[], io: DbIo): Promise<void> {
     let relations: number | undefined;
     if (!requested) {
       const rows = db.ears.findRelations();
-      fs.writeFileSync(path.join(outDir, `${RESERVED_ENTITY_TYPES.relation}.${format}`), format === 'csv' ? toCSV(rows) : `${toJSON(rows)}\n`);
+      fs.writeFileSync(
+        path.join(outDir, `${RESERVED_ENTITY_TYPES.relation}.${format}`),
+        format === 'csv' ? toCSV(rows) : `${toJSON(rows)}\n`,
+      );
       relations = rows.length;
       io.out(`relations: ${relations}`);
     }

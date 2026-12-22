@@ -11,22 +11,22 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed } from 'vue';
 
 const props = defineProps<{
-  modelValue: string | number
-  class?: string
+  modelValue: string | number;
+  class?: string;
   /** What a screen reader calls the select, where no `<label>` names it */
-  label?: string
-}>()
+  label?: string;
+}>();
 
 defineEmits<{
-  'update:modelValue': [value: string | number]
-}>()
+  'update:modelValue': [value: string | number];
+}>();
 
 // Minimal base styling - just the essentials for the custom chevron
-const baseClass = 'cursor-pointer focus:outline-none'
+const baseClass = 'cursor-pointer focus:outline-none';
 
 // Allow custom classes to be passed in for form-specific styling
-const customClass = computed(() => props.class || '')
+const customClass = computed(() => props.class || '');
 </script>

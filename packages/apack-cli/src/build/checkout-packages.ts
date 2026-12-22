@@ -43,8 +43,8 @@ export function checkoutFor(packDir: string): string | undefined {
 
 /** The package build units of every checkout these directories' packages come from; none when all are installed. */
 export function checkoutBuildUnits(directories: readonly string[]): BuildUnit[] {
-  const checkouts = new Set(directories.map(checkoutFor).filter(checkout => checkout !== undefined));
-  return [...checkouts].flatMap(checkout => Object.values(buildUnitsIn(checkout)));
+  const checkouts = new Set(directories.map(checkoutFor).filter((checkout) => checkout !== undefined));
+  return [...checkouts].flatMap((checkout) => Object.values(buildUnitsIn(checkout)));
 }
 
 /**
@@ -63,7 +63,9 @@ export function ensureCheckoutPackages(packDir: string, stdio: StdioOptions = 'i
   // npm is a shell script on Windows, which spawn cannot launch without one
   const windows = process.platform === 'win32';
   const result = spawnSync(windows ? 'npm.cmd' : 'npm', ['run', 'packages:ensure'], {
-    cwd: checkout, stdio, shell: windows,
+    cwd: checkout,
+    stdio,
+    shell: windows,
     // The selected pack compiler's binary need not match checkout tools' own esbuild versions.
     env: { ...process.env, ESBUILD_BINARY_PATH: undefined },
   });

@@ -16,7 +16,10 @@ afterEach(async () => {
   await app?.stop();
   app = undefined;
   resetTestData();
-  for (const [name, value] of [['GIT_TEST_ASSUME_DIFFERENT_OWNER', before.owner], ['GIT_CONFIG_GLOBAL', before.global]] as const) {
+  for (const [name, value] of [
+    ['GIT_TEST_ASSUME_DIFFERENT_OWNER', before.owner],
+    ['GIT_CONFIG_GLOBAL', before.global],
+  ] as const) {
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;
   }
@@ -58,15 +61,15 @@ it('tells the window git will not read the repository for who owns it, naming it
   expect(path.resolve((data as { ownership: { directory: string } }).ownership.directory)).toBe(directory);
 });
 
-it('reads the repository once the window trusts it, having written only the user\'s safe.directory', async () => {
+it("reads the repository once the window trusts it, having written only the user's safe.directory", async () => {
   const { directory, global } = await codeOverARepositoryAnotherUserOwns();
   await refused(askForStatus());
 
   const trusted = app!.ask('code', { type: 'commit.TRUST_OWNERSHIP' }, asWindow);
   await answered(trusted);
 
-  const status = await answered(askForStatus()) as { files: { path: string }[] };
-  expect(status.files.map(file => file.path)).toEqual(['a.txt']);
+  const status = (await answered(askForStatus())) as { files: { path: string }[] };
+  expect(status.files.map((file) => file.path)).toEqual(['a.txt']);
   expect(fs.readFileSync(global, 'utf8')).toContain('[safe]');
   expect(fs.readFileSync(path.join(directory, '.git', 'config'), 'utf8')).not.toContain('safe');
 });

@@ -9,10 +9,7 @@ export const meta: ActionMeta = {
   input: {},
 };
 
-export async function action(
-  _params: Record<string, unknown>,
-  services: Services,
-) {
+export async function action(_params: Record<string, unknown>, services: Services) {
   const ASSISTANT_BIRTH_ROLE = 'assistant_birth';
 
   // Check if birth thread already exists and has valid data
@@ -46,7 +43,7 @@ export async function action(
   // Send welcome message with "Let's go" button
   const { messageId } = services.chat.sendChoiceBlock({
     threadId,
-    text: "Welcome! Ready to get started?",
+    text: 'Welcome! Ready to get started?',
     prompt: '',
     choices: [{ id: 'continue', label: "Let's go", description: '' }],
     allowCustom: false,
@@ -71,7 +68,7 @@ export async function action(
 
   // Create note artifact pointing to the welcome note (after thread is open)
   const notes = services.repository.noteQueries.allDTOs();
-  const welcomeNote = notes.find(n => n.title === 'welcome');
+  const welcomeNote = notes.find((n) => n.title === 'welcome');
 
   if (welcomeNote) {
     services.artifact.create({

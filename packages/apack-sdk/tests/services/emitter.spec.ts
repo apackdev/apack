@@ -29,17 +29,24 @@ function sent(send: () => void): unknown[] {
 
 describe('services.emitter', () => {
   it('sends to the system a <packId>/<featureId> name resolves to', () => {
-    expect(sent(() => {
-      createActionEmitter().tell('default-setup/notes', { type: 'GET_NOTES' });
-      createActionEmitter().tell('ext/notes', { type: 'GET_NOTES' });
-    })).toEqual([{ to: 'default-setup/notes', call: expect.any(String), event: { type: 'GET_NOTES' } }, { to: 'ext/notes', call: expect.any(String), event: { type: 'GET_NOTES' } }]);
+    expect(
+      sent(() => {
+        createActionEmitter().tell('default-setup/notes', { type: 'GET_NOTES' });
+        createActionEmitter().tell('ext/notes', { type: 'GET_NOTES' });
+      }),
+    ).toEqual([
+      { to: 'default-setup/notes', call: expect.any(String), event: { type: 'GET_NOTES' } },
+      { to: 'ext/notes', call: expect.any(String), event: { type: 'GET_NOTES' } },
+    ]);
   });
 
   it("sends to the surface a <packId>/<featureId> name is, the host's included", () => {
-    expect(sent(() => {
-      createActionEmitter().broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' });
-      createActionEmitter().broadcast('host/application', { type: 'APPLICATION_HOTKEYS', hotkeys: {} });
-    })).toEqual([
+    expect(
+      sent(() => {
+        createActionEmitter().broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' });
+        createActionEmitter().broadcast('host/application', { type: 'APPLICATION_HOTKEYS', hotkeys: {} });
+      }),
+    ).toEqual([
       { to: 'default-setup/threads', call: expect.any(String), event: { type: 'SET_PHASE', phase: 'Edit' } },
       { to: 'host/application', call: expect.any(String), event: { type: 'APPLICATION_HOTKEYS', hotkeys: {} } },
     ]);
@@ -47,18 +54,23 @@ describe('services.emitter', () => {
 
   // The host is a pack: its surfaces are named like any other's
   it("throws for a host surface's bare id, naming its ref", () => {
-    expect(() => createActionEmitter().broadcast('application', { type: 'APPLICATION_HOTKEYS', hotkeys: {} }))
-      .toThrow('No registered surface is named "application": actions name a surface "<packId>/<featureId>" — did you mean "host/application"?');
+    expect(() => createActionEmitter().broadcast('application', { type: 'APPLICATION_HOTKEYS', hotkeys: {} })).toThrow(
+      'No registered surface is named "application": actions name a surface "<packId>/<featureId>" — did you mean "host/application"?',
+    );
   });
 
   // The documented form before surfaces were addressed per pack: an action a user wrote then still says this
   it('throws for a bare feature name, naming the pack it most likely means, and sends nothing', () => {
-    expect(sent(() => {
-      expect(() => createActionEmitter().broadcast('threads', { type: 'SET_PHASE', phase: 'Edit' }))
-        .toThrow('No registered surface is named "threads": actions name a surface "<packId>/<featureId>" — did you mean "default-setup/threads"?');
-      expect(() => createActionEmitter().tell('notes', { type: 'GET_NOTES' }))
-        .toThrow('No registered system is named "notes": actions name a system "<packId>/<featureId>"');
-    })).toEqual([]);
+    expect(
+      sent(() => {
+        expect(() => createActionEmitter().broadcast('threads', { type: 'SET_PHASE', phase: 'Edit' })).toThrow(
+          'No registered surface is named "threads": actions name a surface "<packId>/<featureId>" — did you mean "default-setup/threads"?',
+        );
+        expect(() => createActionEmitter().tell('notes', { type: 'GET_NOTES' })).toThrow(
+          'No registered system is named "notes": actions name a system "<packId>/<featureId>"',
+        );
+      }),
+    ).toEqual([]);
   });
 
   it('throws for a name no pack registered', () => {
@@ -86,20 +98,31 @@ describe('services.emitter', () => {
 describe('createActionEmitter', () => {
   const emitter = createActionEmitter({ from: 'default-setup', via: 'action:Summarise Thread' });
 
-  it("stamps the pack running the action and the action itself on what it sends", () => {
-    expect(sent(() => {
-      emitter.broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' });
-      emitter.tell('ext/notes', { type: 'GET_NOTES' });
-    })).toEqual([
-      { to: 'default-setup/threads', call: expect.any(String), event: { type: 'SET_PHASE', phase: 'Edit' }, from: 'default-setup', via: 'action:Summarise Thread' },
+  it('stamps the pack running the action and the action itself on what it sends', () => {
+    expect(
+      sent(() => {
+        emitter.broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' });
+        emitter.tell('ext/notes', { type: 'GET_NOTES' });
+      }),
+    ).toEqual([
+      {
+        to: 'default-setup/threads',
+        call: expect.any(String),
+        event: { type: 'SET_PHASE', phase: 'Edit' },
+        from: 'default-setup',
+        via: 'action:Summarise Thread',
+      },
       { to: 'ext/notes', call: expect.any(String), event: { type: 'GET_NOTES' }, from: 'default-setup', via: 'action:Summarise Thread' },
     ]);
   });
 
   it('still refuses a bare feature name, so the stamp buys no new way to name things', () => {
-    expect(sent(() => {
-      expect(() => emitter.broadcast('threads', { type: 'SET_PHASE', phase: 'Edit' }))
-        .toThrow('No registered surface is named "threads"');
-    })).toEqual([]);
+    expect(
+      sent(() => {
+        expect(() => emitter.broadcast('threads', { type: 'SET_PHASE', phase: 'Edit' })).toThrow(
+          'No registered surface is named "threads"',
+        );
+      }),
+    ).toEqual([]);
   });
 });

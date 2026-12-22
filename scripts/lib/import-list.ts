@@ -37,12 +37,13 @@ const PARITY_HEADINGS: Record<PackParity['kind'], string> = {
  *
  * Takes the rules so a case can render a parity a real rule does not have yet.
  */
-export const ruleRows = (checks: readonly ImportRule[]): readonly RuleRow[] => checks.map((rule) => ({
-  id: rule.id,
-  paths: rule.overPaths ? 'yes' : 'no',
-  parity: rule.packRule === undefined ? 'no — see below' : `yes, as \`${rule.packRule}\``,
-  reports: rule.rule.split(':')[0],
-}));
+export const ruleRows = (checks: readonly ImportRule[]): readonly RuleRow[] =>
+  checks.map((rule) => ({
+    id: rule.id,
+    paths: rule.overPaths ? 'yes' : 'no',
+    parity: rule.packRule === undefined ? 'no — see below' : `yes, as \`${rule.packRule}\``,
+    reports: rule.rule.split(':')[0],
+  }));
 
 /**
  * Those rows as lines, each column as wide as its own longest entry: a width guessed from today's entries is one
@@ -57,7 +58,10 @@ export const ruleTable = (rows: readonly RuleRow[]): string[] => {
     ['what it reports', 0, (row: RuleRow) => row.reports],
   ] as const;
   const line = (cell: (column: (typeof columns)[number]) => string) =>
-    columns.map((column) => cell(column).padEnd(column[1])).join('').trimEnd();
+    columns
+      .map((column) => cell(column).padEnd(column[1]))
+      .join('')
+      .trimEnd();
   return [line((column) => column[0]), ...rows.map((row) => line((column) => column[2](row)))];
 };
 
@@ -69,8 +73,10 @@ export const ruleTable = (rows: readonly RuleRow[]): string[] => {
  */
 export const listLines = (checks: readonly ImportRule[]): string[] => {
   const repoOnly = checks.filter((rule) => rule.repoOnly !== undefined);
-  const lines = [...ruleTable(ruleRows(checks)),
-    `\n${repoOnly.length} of ${checks.length} are this repo's alone. What an external pack does without each:\n`];
+  const lines = [
+    ...ruleTable(ruleRows(checks)),
+    `\n${repoOnly.length} of ${checks.length} are this repo's alone. What an external pack does without each:\n`,
+  ];
   for (const [kind, heading] of Object.entries(PARITY_HEADINGS)) {
     const group = repoOnly.filter((rule) => rule.repoOnly!.kind === kind);
     if (group.length === 0) continue;

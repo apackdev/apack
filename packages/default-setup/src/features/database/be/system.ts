@@ -31,9 +31,7 @@ const busyMessage = (operation: ExclusiveOperation): string => {
 };
 
 type DatabaseShape = {
-  internal:
-    | { type: 'ACQUIRE'; operation: ExclusiveOperation }
-    | { type: 'RELEASE' };
+  internal: { type: 'ACQUIRE'; operation: ExclusiveOperation } | { type: 'RELEASE' };
   states: {
     idle: {};
     busy: { data: { operation: ExclusiveOperation } };
@@ -60,11 +58,7 @@ async function ran(what: string, run: () => Promise<unknown>) {
  * Mutating operations (`EXECUTE_TRANSACTION`, `IMPORT_DATABASE`, `RESET_DATABASE`) are mutually exclusive via the
  * `idle` / `busy` states so a backup import, reset, or transaction cannot race over the store.
  */
-export const databaseSystem = state<
-  DatabaseShape,
-  never,
-  NormalizeAsks<ContractAsks<Contract>>
->()({
+export const databaseSystem = state<DatabaseShape, never, NormalizeAsks<ContractAsks<Contract>>>()({
   initial: 'idle',
   answers: {
     EXECUTE_QUERY: (args) => ran('Query execution', () => executeQuery(args.code)),
@@ -178,14 +172,16 @@ export const databaseSystem = state<
         // The brain stops itself: replacing the data sends DATA_REPLACED, which it answers by killing a flow
         // whose rows are gone. It is not restarted here, which is what the message below tells the user
         // A store the backup listed but didn't hold came back empty: said, not silently dropped
-        const nothingToRestore = missingDatabases.length > 0
-          ? ` The backup listed ${missingDatabases.join(', ')} but held nothing for it, so it is now empty.`
-          : '';
+        const nothingToRestore =
+          missingDatabases.length > 0
+            ? ` The backup listed ${missingDatabases.join(', ')} but held nothing for it, so it is now empty.`
+            : '';
         // Rows of a type no installed pack declares: kept, but nothing reads them until that pack is back
-        const fromMissingPacks = unknownEntityTypes.length > 0
-          ? ` It also holds ${unknownEntityTypes.map(([type, count]) => `${count} ${type}`).join(', ')} that no installed pack declares;`
-            + ' those stay until the pack that declared them is installed again.'
-          : '';
+        const fromMissingPacks =
+          unknownEntityTypes.length > 0
+            ? ` It also holds ${unknownEntityTypes.map(([type, count]) => `${count} ${type}`).join(', ')} that no installed pack declares;`
+              + ' those stay until the pack that declared them is installed again.'
+            : '';
         broadcast('database', { type: 'DATABASE_REPLACED' });
         return { message: `Import successful.${nothingToRestore}${fromMissingPacks} Please restart the brain manually.` };
       } finally {

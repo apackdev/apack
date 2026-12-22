@@ -1,26 +1,20 @@
 <template>
-  <div
-    class="run-node-item"
-    :class="{ 'has-children': hasChildren(node) }"
-  >
+  <div class="run-node-item" :class="{ 'has-children': hasChildren(node) }">
     <div
       class="relative w-full overflow-hidden run-node-container group"
       :class="[itemClasses, isExpanded && (hasChildren(node) || hasDetails) ? 'expanded' : '']"
     >
       <!-- Clickable header area -->
-      <button
-        class="relative w-full run-node-header"
-        :class="[glowClasses]"
-        @click="handleClick"
-        @dblclick="handleDoubleClick"
-      >
+      <button class="relative w-full run-node-header" :class="[glowClasses]" @click="handleClick" @dblclick="handleDoubleClick">
         <!-- Main content -->
         <div class="relative z-10 flex items-center gap-2 px-3 py-2.5">
           <!-- Expand/Collapse icon -->
           <ChevronRight
             v-if="hasChildren(node) || hasDetails"
-            :class="['w-3.5 h-3.5 text-neutral-500 transition-all flex-shrink-0',
-                     { 'rotate-90': isExpanded, 'text-neutral-300': isExpanded }]"
+            :class="[
+              'w-3.5 h-3.5 text-neutral-500 transition-all flex-shrink-0',
+              { 'rotate-90': isExpanded, 'text-neutral-300': isExpanded },
+            ]"
           />
 
           <!-- Icon dot with enhanced styling -->
@@ -31,7 +25,9 @@
 
           <!-- Node label with context -->
           <div class="flex-1 min-w-0 text-left relative pr-16">
-            <span class="text-xs font-medium tracking-tight truncate transition-colors duration-200 text-white/90 group-hover:text-white block">
+            <span
+              class="text-xs font-medium tracking-tight truncate transition-colors duration-200 text-white/90 group-hover:text-white block"
+            >
               {{ node.label || getNodeTypeLabel() }}
             </span>
             <!-- Timestamp positioned absolutely -->
@@ -41,24 +37,18 @@
           </div>
 
           <!-- Node type icon -->
-          <component
-            v-if="nodeIcon"
-            :is="nodeIcon"
-            class="w-3.5 h-3.5 transition-all duration-200"
-            :class="iconComponentClasses"
-          />
+          <component v-if="nodeIcon" :is="nodeIcon" class="w-3.5 h-3.5 transition-all duration-200" :class="iconComponentClasses" />
 
           <!-- Status indicator with better sizing -->
-          <div
-            v-if="node.status"
-            class="relative flex items-center ml-1"
-          >
+          <div v-if="node.status" class="relative flex items-center ml-1">
             <div
               :class="[
                 'rounded-full transition-all',
-                depth === 0 ? 'w-1.5 h-1.5 ring-2 ring-offset-2 ring-offset-neutral-900' : 'w-1 h-1 ring-1 ring-offset-1 ring-offset-neutral-900',
+                depth === 0
+                  ? 'w-1.5 h-1.5 ring-2 ring-offset-2 ring-offset-neutral-900'
+                  : 'w-1 h-1 ring-1 ring-offset-1 ring-offset-neutral-900',
                 statusClasses,
-                statusRingClasses
+                statusRingClasses,
               ]"
             />
           </div>
@@ -75,14 +65,14 @@
           </div>
 
           <!-- All info inline at the bottom with responsive breakpoints -->
-          <div class="flex flex-wrap items-start gap-2 text-xs overflow-hidden"
-               :class="recordedDetails && Object.keys(recordedDetails).length > 0 ? 'pt-3 border-t border-neutral-800/30' : ''">
+          <div
+            class="flex flex-wrap items-start gap-2 text-xs overflow-hidden"
+            :class="recordedDetails && Object.keys(recordedDetails).length > 0 ? 'pt-3 border-t border-neutral-800/30' : ''"
+          >
             <!-- Left side: Step/Event/Flow Type and Entity ID -->
             <div class="flex items-center gap-x-3 min-w-[150px] mr-auto">
               <!-- Step/Event/Flow Type -->
-              <span v-if="node.kind === 'flow'" class="text-purple-400 font-medium flex-shrink-0">
-                flow
-              </span>
+              <span v-if="node.kind === 'flow'" class="text-purple-400 font-medium flex-shrink-0"> flow </span>
               <span v-else-if="node.kind === 'step' && node.stepNodeType" class="text-blue-400 font-medium flex-shrink-0">
                 {{ node.stepNodeType }}
               </span>
@@ -146,9 +136,16 @@ import { ref, computed } from 'vue';
 import { ChevronRight } from 'lucide-vue-next';
 import type { RunTree, RunNode } from '@apackdev/sdk/steps';
 import DataRenderer from './DataRenderer.vue';
-import { useNodeStyles } from './node-styles.ts'
+import { useNodeStyles } from './node-styles.ts';
 
-const { getNodeConfig, getInspectionItemClasses, getPaletteIconClasses, getPaletteIconComponentClasses, getPaletteGlowClasses, getNodeStatusClasses } = useNodeStyles()
+const {
+  getNodeConfig,
+  getInspectionItemClasses,
+  getPaletteIconClasses,
+  getPaletteIconComponentClasses,
+  getPaletteGlowClasses,
+  getNodeStatusClasses,
+} = useNodeStyles();
 
 interface Props {
   node: RunNode | RunTree;
@@ -158,7 +155,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  depth: 0
+  depth: 0,
 });
 
 const emit = defineEmits<{
@@ -183,7 +180,9 @@ const recordedDetails = computed(() => {
   const node = props.nodeDetails ?? props.node;
   const recorded = recordedOf(node);
   if (node.result === undefined) return recorded;
-  return recorded !== null && typeof recorded === 'object' ? { ...recorded, result: node.result } : { input: recorded, result: node.result };
+  return recorded !== null && typeof recorded === 'object'
+    ? { ...recorded, result: node.result }
+    : { input: recorded, result: node.result };
 });
 
 const effectiveNodeType = computed((): string => {
@@ -194,9 +193,12 @@ const effectiveNodeType = computed((): string => {
   }
 
   switch (props.node.kind) {
-    case 'flow': return 'flow';
-    case 'event': return 'listener';
-    default: return 'action';
+    case 'flow':
+      return 'flow';
+    case 'event':
+      return 'listener';
+    default:
+      return 'action';
   }
 });
 
@@ -222,11 +224,16 @@ const statusClasses = computed(() => {
 
 const statusRingClasses = computed(() => {
   switch (props.node?.status) {
-    case 'active': return 'ring-green-400/30';
-    case 'stopped': return 'ring-yellow-400/30';
-    case 'completed': return 'ring-blue-400/30';
-    case 'failed': return 'ring-red-400/30';
-    default: return 'ring-neutral-400/30';
+    case 'active':
+      return 'ring-green-400/30';
+    case 'stopped':
+      return 'ring-yellow-400/30';
+    case 'completed':
+      return 'ring-blue-400/30';
+    case 'failed':
+      return 'ring-red-400/30';
+    default:
+      return 'ring-neutral-400/30';
   }
 });
 
@@ -243,7 +250,7 @@ const formatTimestamp = (timestamp: number) => {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
-    hour12: false
+    hour12: false,
   });
 };
 
@@ -295,7 +302,9 @@ const handleDoubleClick = () => {
   border-radius: 0.375rem;
   border: 1px solid transparent;
   background: rgba(255, 255, 255, 0.02);
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
 
   &.expanded {
     background: rgba(255, 255, 255, 0.025);
@@ -311,7 +320,9 @@ const handleDoubleClick = () => {
   border: none;
   cursor: pointer;
   padding: 0;
-  transition: filter 0.15s ease, opacity 0.15s ease;
+  transition:
+    filter 0.15s ease,
+    opacity 0.15s ease;
   border-radius: 0.375rem;
 }
 
@@ -328,7 +339,10 @@ const handleDoubleClick = () => {
 }
 
 .run-node-header * {
-  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .run-node-children {

@@ -9,8 +9,6 @@ import { _appDirOf } from '@apackdev/sdk/env';
 
 const recordedPacks = () => readInstalledPacks();
 
-
-
 function mockReleases(releases: Array<{ tag_name: string; draft?: boolean; prerelease?: boolean }>) {
   const fetchMock = vi.fn(async () => new Response(JSON.stringify(releases), { status: 200 }));
   vi.stubGlobal('fetch', fetchMock);
@@ -58,14 +56,28 @@ describe('findLatestRelease', () => {
   });
 
   it('fails with the cause when GitHub refuses: rate limit, private or missing repository', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('limited', { status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1900000000' } })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () => new Response('limited', { status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1900000000' } }),
+      ),
+    );
     await expect(findLatestRelease('acme/pack')).rejects.toThrow(/rate limit is used up[\s\S]*set GITHUB_TOKEN/);
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('Not Found', { status: 404 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('Not Found', { status: 404 })),
+    );
     await expect(findLatestRelease('acme/pack')).rejects.toThrow(/not found[\s\S]*set GITHUB_TOKEN/);
     // Too many requests too quickly, with quota to spare
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('slow down', { status: 403, headers: { 'x-ratelimit-remaining': '4999', 'retry-after': '60' } })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('slow down', { status: 403, headers: { 'x-ratelimit-remaining': '4999', 'retry-after': '60' } })),
+    );
     await expect(findLatestRelease('acme/pack')).rejects.toThrow(/rate limiting these requests/);
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 401 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('nope', { status: 401 })),
+    );
     await expect(findLatestRelease('acme/pack')).rejects.toThrow(/needs credentials[\s\S]*set GITHUB_TOKEN/);
   });
 
@@ -74,18 +86,33 @@ describe('findLatestRelease', () => {
     try {
       const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
         if (url.endsWith('/releases?per_page=100')) {
-          return new Response(JSON.stringify([
-            { tag_name: 'v2.0.0', assets: [{ name: 'p-2.0.0.tgz.integrity.json', url: 'https://api.github.com/repos/acme/pack/releases/assets/7', browser_download_url: 'https://github.com/x' }] },
-            { tag_name: 'v1.0.0', assets: [] },
-          ]), { status: 200 });
+          return new Response(
+            JSON.stringify([
+              {
+                tag_name: 'v2.0.0',
+                assets: [
+                  {
+                    name: 'p-2.0.0.tgz.integrity.json',
+                    url: 'https://api.github.com/repos/acme/pack/releases/assets/7',
+                    browser_download_url: 'https://github.com/x',
+                  },
+                ],
+              },
+              { tag_name: 'v1.0.0', assets: [] },
+            ]),
+            { status: 200 },
+          );
         }
         if (url.endsWith('/assets/7')) return new Response(JSON.stringify({ hostVersion: '>=9.0.0' }), { status: 200 });
-        if (url === 'https://api.github.com/repos/acme/pack/contents/apack.json?ref=v1.0.0') return new Response(JSON.stringify({ hostVersion: '>=0.1.0' }), { status: 200 });
+        if (url === 'https://api.github.com/repos/acme/pack/contents/apack.json?ref=v1.0.0')
+          return new Response(JSON.stringify({ hostVersion: '>=0.1.0' }), { status: 200 });
         return new Response('unexpected', { status: 500 });
       });
       vi.stubGlobal('fetch', fetchMock);
       expect(await findLatestRelease('acme/pack', { hostVersion: '0.4.0' })).toEqual({ version: '1.0.0', tag: 'v1.0.0' });
-      expect(fetchMock.mock.calls.every(([, init]) => (init?.headers as Record<string, string> | undefined)?.Authorization === 'Bearer secret')).toBe(true);
+      expect(
+        fetchMock.mock.calls.every(([, init]) => (init?.headers as Record<string, string> | undefined)?.Authorization === 'Bearer secret'),
+      ).toBe(true);
       expect(fetchMock.mock.calls.length).toBeGreaterThan(0);
       expect((fetchMock.mock.calls[1]?.[1]?.headers as Record<string, string> | undefined)?.Accept).toBe('application/octet-stream');
     } finally {
@@ -116,7 +143,9 @@ describe('findLatestRelease', () => {
     it('keeps a release whose manifest has no hostVersion or cannot be read', async () => {
       mockReleasesWithManifests({});
       expect(await findLatestRelease('acme/pack', { hostVersion: '0.4.2' })).toEqual({
-        version: '1.9.1', tag: 'v1.9.1', hostVersionUnverified: expect.stringMatching(/apack\.json was not found/),
+        version: '1.9.1',
+        tag: 'v1.9.1',
+        hostVersionUnverified: expect.stringMatching(/apack\.json was not found/),
       });
     });
 
@@ -151,8 +180,16 @@ describe('checkForUpdates', () => {
 
   it('never fetches or offers remote releases for an app-managed record with a stray remote source', async () => {
     installed('demo-pack', '1.0.0');
-    writeInstalledPacks([{ id: 'demo-pack', enabled: true, updatesWith: 'app', shippedRevision: 'a'.repeat(64),
-      installedFrom: 'acme/pack', availableVersion: '2.0.0' }]);
+    writeInstalledPacks([
+      {
+        id: 'demo-pack',
+        enabled: true,
+        updatesWith: 'app',
+        shippedRevision: 'a'.repeat(64),
+        installedFrom: 'acme/pack',
+        availableVersion: '2.0.0',
+      },
+    ]);
     const fetch = mockReleases([{ tag_name: 'v2.0.0' }]);
     expect(await checkForUpdates()).toEqual([]);
     expect(getAvailableUpdates()).toEqual([]);
@@ -161,22 +198,36 @@ describe('checkForUpdates', () => {
 
   it('checks every time, replacing what an earlier check recorded', async () => {
     installed('demo-pack', '1.0.0');
-    writeInstalledPacks([{ id: 'demo-pack', enabled: true, installedFrom: 'acme/pack', availableVersion: '1.5.0', availableTag: 'v1.5.0' }]);
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.startsWith('https://api.github.com/')
-      ? new Response(JSON.stringify([{ tag_name: 'v1.2.0' }]), { status: 200 })
-      : new Response(JSON.stringify({ hostVersion: '>=0.4.0' }), { status: 200 })));
+    writeInstalledPacks([
+      { id: 'demo-pack', enabled: true, installedFrom: 'acme/pack', availableVersion: '1.5.0', availableTag: 'v1.5.0' },
+    ]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.startsWith('https://api.github.com/')
+          ? new Response(JSON.stringify([{ tag_name: 'v1.2.0' }]), { status: 200 })
+          : new Response(JSON.stringify({ hostVersion: '>=0.4.0' }), { status: 200 }),
+      ),
+    );
 
-    expect(await checkForUpdates({ hostVersion: '0.4.0' })).toEqual([{ packId: 'demo-pack', currentVersion: '1.0.0', availableVersion: '1.2.0', installedFrom: 'acme/pack' }]);
+    expect(await checkForUpdates({ hostVersion: '0.4.0' })).toEqual([
+      { packId: 'demo-pack', currentVersion: '1.0.0', availableVersion: '1.2.0', installedFrom: 'acme/pack' },
+    ]);
     expect(recordedPacks()[0]).toMatchObject({ availableVersion: '1.2.0', availableTag: 'v1.2.0' });
     expect(recordedPacks()[0].updateCheckError).toBeUndefined();
   });
 
-  it("says so when every newer release needs a newer apack", async () => {
+  it('says so when every newer release needs a newer apack', async () => {
     installed('demo-pack', '1.0.0');
     writeInstalledPacks([{ id: 'demo-pack', enabled: true, installedFrom: 'acme/pack' }]);
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.startsWith('https://api.github.com/')
-      ? new Response(JSON.stringify([{ tag_name: 'v2.0.0' }, { tag_name: 'v1.9.0' }]), { status: 200 })
-      : new Response(JSON.stringify({ hostVersion: '>=9.0.0' }), { status: 200 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.startsWith('https://api.github.com/')
+          ? new Response(JSON.stringify([{ tag_name: 'v2.0.0' }, { tag_name: 'v1.9.0' }]), { status: 200 })
+          : new Response(JSON.stringify({ hostVersion: '>=9.0.0' }), { status: 200 }),
+      ),
+    );
 
     expect(await checkForUpdates({ hostVersion: '0.4.0' })).toEqual([]);
     expect(recordedPacks()[0]).toMatchObject({ updateCheckError: 'No release of acme/pack supports this apack (0.4.0)' });
@@ -186,7 +237,10 @@ describe('checkForUpdates', () => {
   it('records why a check failed and checks again next time', async () => {
     installed('demo-pack', '1.0.0');
     writeInstalledPacks([{ id: 'demo-pack', enabled: true, installedFrom: 'acme/pack' }]);
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('limited', { status: 429, headers: { 'x-ratelimit-remaining': '0' } })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('limited', { status: 429, headers: { 'x-ratelimit-remaining': '0' } })),
+    );
 
     expect(await checkForUpdates({ hostVersion: '0.4.0' })).toEqual([]);
     const entry = recordedPacks()[0];
@@ -196,9 +250,14 @@ describe('checkForUpdates', () => {
   it('records a release whose compatibility could not be confirmed', async () => {
     installed('demo-pack', '1.0.0');
     writeInstalledPacks([{ id: 'demo-pack', enabled: true, installedFrom: 'acme/pack' }]);
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.startsWith('https://api.github.com/')
-      ? new Response(JSON.stringify([{ tag_name: 'v1.2.0' }]), { status: 200 })
-      : new Response('Not Found', { status: 404 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.startsWith('https://api.github.com/')
+          ? new Response(JSON.stringify([{ tag_name: 'v1.2.0' }]), { status: 200 })
+          : new Response('Not Found', { status: 404 }),
+      ),
+    );
 
     expect(await checkForUpdates({ hostVersion: '0.4.0' })).toHaveLength(1);
     expect(recordedPacks()[0].updateCheckError).toMatch(/^Couldn't confirm v1\.2\.0 supports this apack: .*apack\.json was not found/);

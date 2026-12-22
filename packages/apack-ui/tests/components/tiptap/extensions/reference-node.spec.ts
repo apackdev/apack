@@ -17,71 +17,125 @@ let bindings: Map<string, ReferenceBinding<ReferenceTypeConfig>>;
 let ready: boolean;
 function addType(name: string) {
   const featureRef = resolveName('links', name + '-pack');
-  entries.push({ packId: name + '-pack', featureRef, origin: 'native', enabled: true, declaration: {
-    types: { [name]: { category: 'links', icon: 'Link', svgElements: [] } }, categories: {},
-  } });
+  entries.push({
+    packId: name + '-pack',
+    featureRef,
+    origin: 'native',
+    enabled: true,
+    declaration: {
+      types: { [name]: { category: 'links', icon: 'Link', svgElements: [] } },
+      categories: {},
+    },
+  });
   bindings.set(name, { featureRef, binding: { category: 'links', icon: {}, svgElements: [] } });
 }
 
 const editors: Editor[] = [];
 let dom: JSDOM;
 beforeEach(() => {
-  entries = []; bindings = new Map(); ready = true;
-  addType('thread'); addType('document');
-  startFeTestRuntime({ stateSystem: { send: (_handle: unknown, event: unknown) => send(event) } as never, settings: {} as never, secrets: {} as never, client: {} as never,
-    catalog: { frontend: () => [], artifacts: () => [], blocks: () => [], events: () => [], dsl: () => [], steps: () => [], status: () => ready ? 'ready' : 'disconnected', problem: () => undefined, references: () => entries,
-      subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; } },
-    packs: { referenceTypes: () => bindings } as never });
+  entries = [];
+  bindings = new Map();
+  ready = true;
+  addType('thread');
+  addType('document');
+  startFeTestRuntime({
+    stateSystem: { send: (_handle: unknown, event: unknown) => send(event) } as never,
+    settings: {} as never,
+    secrets: {} as never,
+    client: {} as never,
+    catalog: {
+      frontend: () => [],
+      artifacts: () => [],
+      blocks: () => [],
+      events: () => [],
+      dsl: () => [],
+      steps: () => [],
+      status: () => (ready ? 'ready' : 'disconnected'),
+      problem: () => undefined,
+      references: () => entries,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+    },
+    packs: { referenceTypes: () => bindings } as never,
+  });
   dom = new JSDOM('<!doctype html><html><body></body></html>');
   // Keep Node's TextEncoder/Uint8Array realm intact for the pack's esbuild harness.
-  for (const key of ['window', 'document', 'DOMParser', 'HTMLElement', 'Node', 'MutationObserver', 'MouseEvent', 'getComputedStyle'] as const)
+  for (const key of [
+    'window',
+    'document',
+    'DOMParser',
+    'HTMLElement',
+    'Node',
+    'MutationObserver',
+    'MouseEvent',
+    'getComputedStyle',
+  ] as const)
     vi.stubGlobal(key, key === 'window' ? dom.window : dom.window[key]);
 });
-afterEach(() => { for (const editor of editors.splice(0)) editor.destroy(); dom.window.close(); stopFeTestRuntime(); expect(listeners.size).toBe(0); vi.unstubAllGlobals(); vi.clearAllMocks(); });
+afterEach(() => {
+  for (const editor of editors.splice(0)) editor.destroy();
+  dom.window.close();
+  stopFeTestRuntime();
+  expect(listeners.size).toBe(0);
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
 const editor = (content: object | string) => {
-  const element = document.createElement('div'); document.body.appendChild(element);
+  const element = document.createElement('div');
+  document.body.appendChild(element);
   const instance = new Editor({ element, editable: false, extensions: [StarterKit, Markdown, ReferenceNode], content });
-  editors.push(instance); return instance;
+  editors.push(instance);
+  return instance;
 };
 const reference = (id: string | null, refType = 'thread', label = 'Friendly label', shortCode = 'THR-12') => ({
-  type: 'reference', attrs: { refType, refId: id, shortCode, label },
+  type: 'reference',
+  attrs: { refType, refId: id, shortCode, label },
 });
 const content = (...references: ReturnType<typeof reference>[]) => ({ type: 'doc', content: [{ type: 'paragraph', content: references }] });
 const attrs = (instance: Editor) => {
   const found: Record<string, unknown>[] = [];
-  instance.state.doc.descendants(node => { if (node.type.name === 'reference') found.push(node.attrs); });
+  instance.state.doc.descendants((node) => {
+    if (node.type.name === 'reference') found.push(node.attrs);
+  });
   return found;
 };
-const markdown = (instance: Editor): string => (instance.storage as unknown as { markdown: { getMarkdown(): string } }).markdown.getMarkdown();
+const markdown = (instance: Editor): string =>
+  (instance.storage as unknown as { markdown: { getMarkdown(): string } }).markdown.getMarkdown();
 
-it.each([['thread', 'Thread-first', 'THR-12'], ['document', 'Document-first', 'DOC-12']])(
-  'keeps the %s entity id through HTML and Markdown instead of its display code', (type, id, code) => {
-    const original = editor(content(reference(id, type, 'Friendly label', code)));
-    const href = `apack-ref://${type}/${id}`;
-    expect(original.getHTML()).toContain(`href="${href}"`);
-    expect(attrs(editor(original.getHTML()))).toMatchObject([{ refId: id, shortCode: code, label: 'Friendly label' }]);
-    expect(markdown(original)).toBe(`[Friendly label](${href})`);
-    const restored = editor(markdown(original));
-    expect(attrs(restored)).toMatchObject([{ refId: id, label: 'Friendly label' }]);
-    restored.view.dom.querySelector('.reference-pill')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(send).toHaveBeenCalledWith({ type: 'OPEN_ENTITY', id });
-  },
-);
+it.each([
+  ['thread', 'Thread-first', 'THR-12'],
+  ['document', 'Document-first', 'DOC-12'],
+])('keeps the %s entity id through HTML and Markdown instead of its display code', (type, id, code) => {
+  const original = editor(content(reference(id, type, 'Friendly label', code)));
+  const href = `apack-ref://${type}/${id}`;
+  expect(original.getHTML()).toContain(`href="${href}"`);
+  expect(attrs(editor(original.getHTML()))).toMatchObject([{ refId: id, shortCode: code, label: 'Friendly label' }]);
+  expect(markdown(original)).toBe(`[Friendly label](${href})`);
+  const restored = editor(markdown(original));
+  expect(attrs(restored)).toMatchObject([{ refId: id, label: 'Friendly label' }]);
+  restored.view.dom.querySelector('.reference-pill')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(send).toHaveBeenCalledWith({ type: 'OPEN_ENTITY', id });
+});
 
 it('keeps distinct ids when two references share a short code', () => {
   const original = editor(content(reference('Thread-one'), reference('Thread-two')));
-  expect(attrs(editor(markdown(original))).map(value => value.refId)).toEqual(['Thread-one', 'Thread-two']);
+  expect(attrs(editor(markdown(original))).map((value) => value.refId)).toEqual(['Thread-one', 'Thread-two']);
 });
 
 it('encodes targets once and escapes punctuation in visible Markdown labels', () => {
-  const id = 'Thread-a/(part)#value %'; const label = 'A [label] with \\ punctuation';
+  const id = 'Thread-a/(part)#value %';
+  const label = 'A [label] with \\ punctuation';
   const original = editor(content(reference(id, 'thread', label)));
   expect(markdown(original)).toContain('apack-ref://thread/Thread-a%2F%28part%29%23value%20%25');
   expect(attrs(editor(markdown(original)))).toMatchObject([{ refId: id, label }]);
   expect(attrs(editor(original.getHTML()))).toMatchObject([{ refId: id, label }]);
 });
 
-it.each(['apack-ref://thread/', 'apack-ref://thread/Thread-%ZZ'])('refuses an empty or malformed encoded target %s', href => {
+it.each(['apack-ref://thread/', 'apack-ref://thread/Thread-%ZZ'])('refuses an empty or malformed encoded target %s', (href) => {
   expect(attrs(editor(`<p><a href="${href}">Bad reference</a></p>`))).toEqual([]);
 });
 
@@ -118,8 +172,17 @@ it('parses a new external reference in an already-created editor without startin
 it('refreshes presentation and requests opening independently of reference bindings', () => {
   const opened = editor(content(reference('Thread-one')));
   const pill = opened.view.dom.querySelector('.reference-pill')!;
-  entries = entries.map(entry => entry.packId === 'thread-pack' ? { ...entry, declaration: { ...entry.declaration,
-    types: { thread: { ...entry.declaration.types.thread, svgElements: [['path', { d: 'M2 4h8' }]] } } } } : entry);
+  entries = entries.map((entry) =>
+    entry.packId === 'thread-pack'
+      ? {
+          ...entry,
+          declaration: {
+            ...entry.declaration,
+            types: { thread: { ...entry.declaration.types.thread, svgElements: [['path', { d: 'M2 4h8' }]] } },
+          },
+        }
+      : entry,
+  );
   const notified = [...listeners];
   for (const listener of notified) listener();
   expect(pill.querySelector('path')?.getAttribute('d')).toBe('M2 4h8');
@@ -127,7 +190,8 @@ it('refreshes presentation and requests opening independently of reference bindi
   pill.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(send).toHaveBeenLastCalledWith({ type: 'OPEN_ENTITY', id: 'Thread-one' });
   expect(opened.getHTML()).toContain('apack-ref://thread/Thread-one');
-  ready = true; bindings.delete('thread');
+  ready = true;
+  bindings.delete('thread');
   pill.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(send).toHaveBeenCalledTimes(2);
 });
@@ -141,8 +205,10 @@ it('retired node views release navigation handlers as well as declaration listen
   expect(send).not.toHaveBeenCalled();
 });
 
-it.each(['html', 'markdown'] as const)('preserves a cold %s target and updates presentation without replacing document state', format => {
-  entries = []; bindings.clear(); ready = false;
+it.each(['html', 'markdown'] as const)('preserves a cold %s target and updates presentation without replacing document state', (format) => {
+  entries = [];
+  bindings.clear();
+  ready = false;
   const href = 'apack-ref://memo/Memo-before-catalog';
   const opened = editor(format === 'html' ? `<p><a href="${href}">Saved memo</a></p>` : `[Saved memo](${href})`);
   expect(attrs(opened)).toMatchObject([{ refType: 'memo', refId: 'Memo-before-catalog' }]);
@@ -150,9 +216,12 @@ it.each(['html', 'markdown'] as const)('preserves a cold %s target and updates p
   const state = opened.state;
   const node = opened.view.dom.querySelector('.reference-pill')!;
   addType('memo');
-  entries = entries.map(entry => ({ ...entry, declaration: { ...entry.declaration,
-    types: { memo: { ...entry.declaration.types.memo, svgElements: [['path', { d: 'M2 4h8' }]] } } } }));
-  const notified = [...listeners]; for (const listener of notified) listener();
+  entries = entries.map((entry) => ({
+    ...entry,
+    declaration: { ...entry.declaration, types: { memo: { ...entry.declaration.types.memo, svgElements: [['path', { d: 'M2 4h8' }]] } } },
+  }));
+  const notified = [...listeners];
+  for (const listener of notified) listener();
   expect(opened.state).toBe(state);
   expect(opened.view.dom.querySelector('.reference-pill')).toBe(node);
   expect(node.querySelector('path')?.getAttribute('d')).toBe('M2 4h8');
@@ -161,13 +230,16 @@ it.each(['html', 'markdown'] as const)('preserves a cold %s target and updates p
   ready = true;
   node.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(send).toHaveBeenCalledWith({ type: 'OPEN_ENTITY', id: 'Memo-before-catalog' });
-  entries = []; bindings.clear();
+  entries = [];
+  bindings.clear();
   expect(markdown(opened)).toBe(`[Saved memo](${href})`);
   expect(opened.getHTML()).toContain(href);
 });
 
 it('keeps ordinary web/mail links separate from internal references', () => {
-  entries = []; bindings.clear(); ready = false;
+  entries = [];
+  bindings.clear();
+  ready = false;
   const opened = editor('<p><a href="https://example.com/a">Web</a> <a href="mailto:hello@example.com">Mail</a></p>');
   expect(attrs(opened)).toEqual([]);
   expect(opened.getHTML()).toContain('https://example.com/a');

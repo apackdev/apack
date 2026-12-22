@@ -24,8 +24,11 @@ export async function action(params: Record<string, unknown>, services: Services
 
   const queued = dequeueMessage(services, threadId);
   if (queued?.messageId) {
-    try { services.chat.updateMessageState(queued.messageId as EntityId, { status: 'cancelled' }); }
-    catch { /* entity already deleted */ }
+    try {
+      services.chat.updateMessageState(queued.messageId as EntityId, { status: 'cancelled' });
+    } catch {
+      /* entity already deleted */
+    }
   }
   return { success: true };
 }

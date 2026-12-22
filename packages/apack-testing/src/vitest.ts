@@ -26,8 +26,6 @@ export interface IsolatedDataDir {
   setupFiles: string[];
 }
 
-
-
 /**
  * What the progress guard reads (`vitest-progress-guard.ts`, one of the data dir's setup files) from a config:
  * the CPU it gives each test, and, for the guard's own specs, how long a test may go without CPU.
@@ -56,7 +54,7 @@ export interface ProgressMeta {
  * `@vitest/runner`, which this package does not depend on, and augmenting it would put that import into the
  * published declarations. So the field is typed here (`ProgressMeta`) and handed over as vitest's own type.
  */
-export const cpuBudget = (ms: number): Partial<TaskMeta> => ({ cpuBudgetMs: ms } satisfies ProgressMeta) as Partial<TaskMeta>;
+export const cpuBudget = (ms: number): Partial<TaskMeta> => ({ cpuBudgetMs: ms }) satisfies ProgressMeta as Partial<TaskMeta>;
 
 /** A sibling module of this one, with this module's extension (source .ts, or the bundle's .js) */
 function sibling(name: string): string {
@@ -105,7 +103,12 @@ export function isolatedDataDir(prefix = 'apack-tests-'): IsolatedDataDir {
     dir,
     env: { APACK_ENV: 'test', APACK_USER_DATA_DIR: dir },
     globalSetup: [sibling('vitest-teardown')],
-    setupFiles: [sibling('vitest-exit-with-parent'), sibling('vitest-progress-guard'), sibling('vitest-git-config'), sibling('vitest-worker')],
+    setupFiles: [
+      sibling('vitest-exit-with-parent'),
+      sibling('vitest-progress-guard'),
+      sibling('vitest-git-config'),
+      sibling('vitest-worker'),
+    ],
   };
 }
 
@@ -154,9 +157,11 @@ async function vueSfcPlugin(): Promise<NonNullable<ViteUserConfig['plugins']>[nu
     const { default: vue } = await import('@vitejs/plugin-vue');
     return vue();
   } catch (err) {
-    throw new Error('definePackTestConfig({ vue: true }) compiles this pack\'s .vue files and needs '
-      + `@vitejs/plugin-vue, which could not be loaded: ${(err as Error).message}\n`
-      + 'Install it in the pack (npm i -D @vitejs/plugin-vue), or drop `vue: true` to stub SFCs instead.');
+    throw new Error(
+      "definePackTestConfig({ vue: true }) compiles this pack's .vue files and needs "
+        + `@vitejs/plugin-vue, which could not be loaded: ${(err as Error).message}\n`
+        + 'Install it in the pack (npm i -D @vitejs/plugin-vue), or drop `vue: true` to stub SFCs instead.',
+    );
   }
 }
 

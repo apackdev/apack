@@ -11,7 +11,9 @@ function pack(file: string, content: string): string {
   fs.writeFileSync(path.join(root, file), content);
   return root;
 }
-afterEach(() => { for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+});
 
 describe('pack input identity', () => {
   it('is independent of checkout location and distinguishes ambiguous filename/content concatenation', () => {
@@ -41,9 +43,26 @@ describe('pack input identity', () => {
     const files = packInputFiles(root);
 
     const left = [
-      '.DS_Store', 'Thumbs.db', 'desktop.ini', '4913', '.eslintcache', '._a.ts', '.a.ts.swp', '.a.ts.swo', 'a.ts~',
-      '.#a.ts', '#a.ts#', 'tsconfig.tsbuildinfo', 'npm-debug.log', 'npm-debug.log.1', '.nfs0000a1',
-      'yarn-debug.log', 'yarn-error.log', 'pnpm-debug.log', '.pnpm-debug.log', 'lerna-debug.log',
+      '.DS_Store',
+      'Thumbs.db',
+      'desktop.ini',
+      '4913',
+      '.eslintcache',
+      '._a.ts',
+      '.a.ts.swp',
+      '.a.ts.swo',
+      'a.ts~',
+      '.#a.ts',
+      '#a.ts#',
+      'tsconfig.tsbuildinfo',
+      'npm-debug.log',
+      'npm-debug.log.1',
+      '.nfs0000a1',
+      'yarn-debug.log',
+      'yarn-error.log',
+      'pnpm-debug.log',
+      '.pnpm-debug.log',
+      'lerna-debug.log',
     ];
     for (const directory of ['', 'src']) for (const name of left) fs.writeFileSync(path.join(root, directory, name), 'left');
     for (const directory of ['.hg', '.svn', '.jj', '.turbo', '.idea', '.vs', 'src/.vite']) {
@@ -71,7 +90,19 @@ describe('pack input identity', () => {
 
   it('keeps authored files whose names only resemble what a tool leaves', () => {
     const root = pack('entry.ts', 'source');
-    const authored = ['swap.ts', 'notes.swpx', 'a~b.ts', '#readme.md', 'tsbuildinfo.ts', '.nfsrc.json5', 'log.npm-debug.ts', 'x._y.ts', 'dev.log', '.vscode', 'yarn-debug.ts'];
+    const authored = [
+      'swap.ts',
+      'notes.swpx',
+      'a~b.ts',
+      '#readme.md',
+      'tsbuildinfo.ts',
+      '.nfsrc.json5',
+      'log.npm-debug.ts',
+      'x._y.ts',
+      'dev.log',
+      '.vscode',
+      'yarn-debug.ts',
+    ];
     for (const name of authored) fs.writeFileSync(path.join(root, name), 'authored');
 
     expect(packInputFiles(root)).toEqual(['entry.ts', ...authored].sort());
@@ -144,5 +175,5 @@ it('derives linked-directory and atomic-file replacement watches from authored i
   const targets = packInputWatchTargets(root);
   expect(targets).toContainEqual({ directory: fs.realpathSync.native(linked), relative: 'schemas' });
   expect(targets).toContainEqual({ directory: fs.realpathSync.native(linked), child: 'schema.json', relative: 'schema.json' });
-  expect(targets.some(target => target.relative.startsWith('node_modules'))).toBe(false);
+  expect(targets.some((target) => target.relative.startsWith('node_modules'))).toBe(false);
 });

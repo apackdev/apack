@@ -44,9 +44,10 @@ describe('the app build legs', () => {
   });
 
   it('names a script each workspace really has', () => {
-    expect(problems(RUNTIME_BUILD_LEGS),
-      'npm exits 0 for a script a workspace does not have, so this leg would build nothing and pass')
-      .toEqual([]);
+    expect(
+      problems(RUNTIME_BUILD_LEGS),
+      'npm exits 0 for a script a workspace does not have, so this leg would build nothing and pass',
+    ).toEqual([]);
   });
 
   it('builds each workspace once', () => {
@@ -87,7 +88,6 @@ describe('the app build legs', () => {
   });
 });
 
-
 it('reads the workspace API type contract from source without needing an API build', () => {
   const configFile = ts.readConfigFile(path.join(REPO_ROOT, 'packages/renderer/tsconfig.app.json'), ts.sys.readFile);
   expect(configFile.error).toBeUndefined();
@@ -106,9 +106,12 @@ it('reads the workspace API type contract from source without needing an API bui
   const inThisCheckout = REPO_ROOT.toLowerCase() + path.sep;
   const serverOutput = path.join(REPO_ROOT, 'packages/server/dist').toLowerCase() + path.sep;
   const real = (file: string) => (ts.sys.realpath?.(file) ?? file).toLowerCase();
-  const withoutBuild = { ...ts.sys, fileExists: (file: string) => ts.sys.fileExists(file)
-    && real(file).startsWith(inThisCheckout) && !real(file).startsWith(serverOutput) };
-  const resolve = (options: ts.CompilerOptions) => ts.resolveModuleName('@app/server', importer, options, withoutBuild).resolvedModule?.resolvedFileName;
+  const withoutBuild = {
+    ...ts.sys,
+    fileExists: (file: string) => ts.sys.fileExists(file) && real(file).startsWith(inThisCheckout) && !real(file).startsWith(serverOutput),
+  };
+  const resolve = (options: ts.CompilerOptions) =>
+    ts.resolveModuleName('@app/server', importer, options, withoutBuild).resolvedModule?.resolvedFileName;
   expect(resolve(config.options)).toBe(path.join(REPO_ROOT, 'packages/server/src/types.ts'));
   expect(resolve({ ...config.options, customConditions: [] })).toBeUndefined();
 });

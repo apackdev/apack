@@ -75,7 +75,10 @@ const { full, bail, dry, targets, flags } = splitArgs(process.argv.slice(2));
 /** What git reports as changed, repo-relative. `planChanged` derives the packages and reads the paths itself */
 function changed(): string[] {
   const out = spawnSync('git', ['status', '--porcelain'], { cwd: ROOT, encoding: 'utf-8' }).stdout ?? '';
-  return out.split('\n').filter(Boolean).map((l) => l.slice(3).trim().split(' -> ').pop()!);
+  return out
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => l.slice(3).trim().split(' -> ').pop()!);
 }
 
 /** Runs the plan and answers its exit code: set rather than exited with, so streamed output is never cut */
@@ -87,9 +90,8 @@ async function main(): Promise<number> {
     return 0;
   }
 
-  const { runs, unmatched, ambiguous } = targets.length > 0
-    ? planTargets(targets, flags, ROOT, { full })
-    : planChanged(changedPaths, flags, ROOT, { full });
+  const { runs, unmatched, ambiguous } =
+    targets.length > 0 ? planTargets(targets, flags, ROOT, { full }) : planChanged(changedPaths, flags, ROOT, { full });
 
   // A change set with nothing a spec could cover: the plan is no runs, and saying so is the whole answer
   if (runs.length === 0 && targets.length === 0) {
@@ -106,7 +108,9 @@ async function main(): Promise<number> {
   // and running two dozen across eight suites because a word was short is not the narrowest thing that could fail.
   if (ambiguous.length > 0) {
     for (const { query, specs } of ambiguous) {
-      console.error(`"${query}" matches ${specs.length} specs across ${new Set(specs.map((f) => packageOf(path.relative(ROOT, f)))).size} suites:\n`);
+      console.error(
+        `"${query}" matches ${specs.length} specs across ${new Set(specs.map((f) => packageOf(path.relative(ROOT, f)))).size} suites:\n`,
+      );
       for (const f of specs) console.error(`  ${path.relative(ROOT, f)}`);
       console.error(`\nRun one, or several:\n  npm run spec -- ${path.relative(ROOT, specs[0])}`);
     }
@@ -199,12 +203,20 @@ async function main(): Promise<number> {
       measured += price.ms;
       unpriced += price.unpriced.length;
       if (price.measuredAt !== undefined && (oldest === undefined || price.measuredAt < oldest)) oldest = price.measuredAt;
-      console.log(`   ${specs.length} spec${specs.length === 1 ? '' : 's'}${price.priced === 0 ? '' : `, ${asDuration(price.ms)} of file time`}`);
+      console.log(
+        `   ${specs.length} spec${specs.length === 1 ? '' : 's'}${price.priced === 0 ? '' : `, ${asDuration(price.ms)} of file time`}`,
+      );
       // Named rather than counted free, which is the whole difference between a partial total and a wrong one
       if (price.unpriced.length > 0) {
-        console.log(`   ${price.unpriced.length} not measured on this machine yet: ${price.unpriced.slice(0, 3).join(', ')}${price.unpriced.length > 3 ? `, and ${price.unpriced.length - 3} more` : ''}`);
+        console.log(
+          `   ${price.unpriced.length} not measured on this machine yet: ${price.unpriced.slice(0, 3).join(', ')}${price.unpriced.length > 3 ? `, and ${price.unpriced.length - 3} more` : ''}`,
+        );
       }
-      for (const note of run.notes ?? []) if (!said.has(note)) { console.log(`   ${note}`); said.add(note); }
+      for (const note of run.notes ?? [])
+        if (!said.has(note)) {
+          console.log(`   ${note}`);
+          said.add(note);
+        }
       if (run.beyond !== undefined) {
         console.log(`   not in this answer: ${run.beyond.covers} — ${run.beyond.how}`);
       }
@@ -214,8 +226,13 @@ async function main(): Promise<number> {
     // the ratio between the two was 1.55:1 and 2.18:1, so a wall figure here would be wrong by more than it
     // is worth. And it is the last run on this machine rather than a record: nothing is committed, so there
     // is no number to go stale and a clone that has run nothing says so instead of guessing.
-    const where = oldest === undefined ? 'nothing measured on this machine yet' : `${asDuration(measured)} of file time, measured here ${asLocalTime(oldest)}`;
-    console.log(`\n${listed} spec${listed === 1 ? '' : 's'} across ${runs.length} run${runs.length === 1 ? '' : 's'}; ${where}${unpriced === 0 ? '' : ` (${unpriced} unmeasured)`}.`);
+    const where =
+      oldest === undefined
+        ? 'nothing measured on this machine yet'
+        : `${asDuration(measured)} of file time, measured here ${asLocalTime(oldest)}`;
+    console.log(
+      `\n${listed} spec${listed === 1 ? '' : 's'} across ${runs.length} run${runs.length === 1 ? '' : 's'}; ${where}${unpriced === 0 ? '' : ` (${unpriced} unmeasured)`}.`,
+    );
     if (oldest !== undefined) console.log('File time, not wall: a pool runs it across workers. Run the unit pools to refresh it.');
     return 0;
   }
@@ -233,17 +250,27 @@ async function main(): Promise<number> {
       if (run.label !== ENSURE_LABEL) console.log(`\n→ ${run.label}`);
       const counter = run.claimsCoverageOf === undefined ? undefined : counted(run, index);
       // Bounded for its process group: a vitest that dies on a worker's native abort leaves no workers behind
-      const result = await boundedSpawn(run.command, counter?.args ?? [...run.args], BUDGET_MS.scenario.ms,
-        { cwd: run.cwd, stream: true, ...(counter?.env !== undefined && { env: counter.env }) });
+      const result = await boundedSpawn(run.command, counter?.args ?? [...run.args], BUDGET_MS.scenario.ms, {
+        cwd: run.cwd,
+        stream: true,
+        ...(counter?.env !== undefined && { env: counter.env }),
+      });
       const verdict = verdictOf(run, result.code, counter?.read());
       if (verdict === 'fail') {
         failed++;
         // The failure is the answer, and every run behind it is a bill for information already in hand
-        if (bail) { notReached = runs.slice(index + 1); break; }
+        if (bail) {
+          notReached = runs.slice(index + 1);
+          break;
+        }
       }
       if (verdict === 'uncovered') uncovered.push(run);
       if (verdict === 'no count') noCount.push(run.label);
-      for (const note of run.notes ?? []) if (!said.has(note)) { console.log(`   ${note}`); said.add(note); }
+      for (const note of run.notes ?? [])
+        if (!said.has(note)) {
+          console.log(`   ${note}`);
+          said.add(note);
+        }
       // Said only when the run answered something: when it did not, the edge is the whole answer and is
       // reported below instead, where it replaces a sentence that would be false
       if (run.beyond !== undefined && verdict === 'pass') {
@@ -266,15 +293,19 @@ async function main(): Promise<number> {
   // exist behind a build this run did not do. A content source is the second, never the first
   for (const run of uncovered) {
     const target = run.claimsCoverageOf!;
-    console.error(run.beyond === undefined
-      ? `\nNo spec covers ${target} — nothing ran, so nothing passed.`
-      : `\nNothing ran for ${target}. It is covered by ${run.beyond.covers} — an edge that runs through a `
-        + `build, so no module graph connects the two.\n  ${run.beyond.how}`);
+    console.error(
+      run.beyond === undefined
+        ? `\nNo spec covers ${target} — nothing ran, so nothing passed.`
+        : `\nNothing ran for ${target}. It is covered by ${run.beyond.covers} — an edge that runs through a `
+            + `build, so no module graph connects the two.\n  ${run.beyond.how}`,
+    );
   }
   // Loud rather than assumed, because assuming it ran something is how the check would stop checking
   for (const label of noCount) {
-    console.error(`\n${label}: the spec count never arrived, so whether anything ran is unknown.`
-      + `\n  ${path.relative(ROOT, COUNT_REPORTER)} did not write it — is it still a reporter vitest calls?`);
+    console.error(
+      `\n${label}: the spec count never arrived, so whether anything ran is unknown.`
+        + `\n  ${path.relative(ROOT, COUNT_REPORTER)} did not write it — is it still a reporter vitest calls?`,
+    );
   }
   return exitCodeFor({ failed, uncovered: uncovered.length, noCount: noCount.length });
 }

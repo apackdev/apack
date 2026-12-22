@@ -19,7 +19,9 @@ describe('the API store across a restart', () => {
   it('reads what the previous run committed', async () => {
     const first = openAppStore();
     expect(_getLmdbPath().startsWith(dataDir)).toBe(true);
-    transact(() => untypedCreate('Prompt', { id: 'Prompt-restart', label: 'written before the restart', inputs: {}, templateFn: 'return ""' }));
+    transact(() =>
+      untypedCreate('Prompt', { id: 'Prompt-restart', label: 'written before the restart', inputs: {}, templateFn: 'return ""' }),
+    );
     first.database.close();
     first.runHistory.database.close();
     // A new process starts with nothing bound, and a new engine

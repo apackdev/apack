@@ -8,9 +8,7 @@ import { cachedBetaBuilds, ensureBetaApp, type PackagedApp } from './beta-app';
 import { checkoutFor } from '../build/checkout-packages';
 
 /** An app to launch a pack in: a built monorepo checkout, or a packaged app build. */
-export type PackHost =
-  | { kind: 'source'; root: string }
-  | { kind: 'packaged'; executable: string; version: string };
+export type PackHost = { kind: 'source'; root: string } | { kind: 'packaged'; executable: string; version: string };
 
 /** A human host request, distinct from a resolved executable identity. */
 type HostSelection = { path: string } | { beta: true };
@@ -37,7 +35,8 @@ export function sourceAppProblems(root: string): string[] {
   if (!fs.existsSync(path.join(root, 'packages', 'entry-point.mjs'))) return ['not an apack checkout (no packages/entry-point.mjs)'];
   if (!fs.existsSync(path.join(root, 'node_modules', 'electron'))) problems.push('node_modules/electron is missing (run npm install)');
   for (const pkg of ['main', 'renderer']) {
-    if (!fs.existsSync(path.join(root, 'packages', pkg, 'dist'))) problems.push(`packages/${pkg}/dist is missing (run npm run build:default-setup && npm run build:runtime)`);
+    if (!fs.existsSync(path.join(root, 'packages', pkg, 'dist')))
+      problems.push(`packages/${pkg}/dist is missing (run npm run build:default-setup && npm run build:runtime)`);
   }
   return problems;
 }
@@ -46,7 +45,7 @@ export function sourceTarget(root: string, from: string): PackHost & { kind: 'so
   const resolved = path.resolve(expandHome(root));
   const problems = sourceAppProblems(resolved);
   if (problems.length > 0) {
-    throw new Error(`${from} (${resolved}) can't be used:\n${problems.map(p => `  - ${p}`).join('\n')}`);
+    throw new Error(`${from} (${resolved}) can't be used:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
   }
   return { kind: 'source', root: fs.realpathSync(resolved) };
 }
@@ -141,12 +140,12 @@ function namedHost(flags: HostFlags | undefined, env: NodeJS.ProcessEnv): NamedH
 export async function configuredHostPackagesDir(options: HostPackagesOptions = {}): Promise<{ dir: string; label: string } | null> {
   const { dirs = cliDirs(), env = process.env, hostVersion = '*', from, checkout = checkoutFor } = options;
   const betaApp = betaAppFrom(options);
-  const asPackages = (app: PackagedApp) =>
-    ({ dir: packagedAppPackagesDir(app.executable), label: `apack Beta ${app.version}` });
+  const asPackages = (app: PackagedApp) => ({ dir: packagedAppPackagesDir(app.executable), label: `apack Beta ${app.version}` });
 
   if (env.APACK_HOST_ROOT && env.APACK_HOST_EXECUTABLE) throw new Error('Choose one resolved host identity.');
   if (env.APACK_HOST_ROOT) return { dir: path.join(env.APACK_HOST_ROOT, 'packages'), label: `apack checkout ${env.APACK_HOST_ROOT}` };
-  if (env.APACK_HOST_EXECUTABLE) return { dir: packagedAppPackagesDir(env.APACK_HOST_EXECUTABLE), label: `apack bundle ${env.APACK_HOST_EXECUTABLE}` };
+  if (env.APACK_HOST_EXECUTABLE)
+    return { dir: packagedAppPackagesDir(env.APACK_HOST_EXECUTABLE), label: `apack bundle ${env.APACK_HOST_EXECUTABLE}` };
   const named = namedHost(undefined, env);
   if (!named) {
     const found = from === undefined ? undefined : checkout(from);
@@ -165,7 +164,7 @@ export async function configuredHostPackagesDir(options: HostPackagesOptions = {
   // Build/test are not upgrade commands: reuse a compatible cached beta before consulting the network.
   const cached = cachedBetaApp(dirs, hostVersion);
   if (!cached && options.readOnly) throw new Error('Selected beta host has no compatible cached build. Fetch the host before validating.');
-  return asPackages(cached ?? await betaApp(hostVersion, dirs.cache));
+  return asPackages(cached ?? (await betaApp(hostVersion, dirs.cache)));
 }
 
 /** Source selection for offline mutations; storage/cwd never chooses an app or fetches a beta. */
@@ -245,10 +244,9 @@ export interface HostResolutionOptions extends HostLookupOptions {
 /** The Beta build the pack's `hostVersion` asks for, downloaded if it isn't cached. */
 async function packagedTarget(options: HostResolutionOptions): Promise<PackHost> {
   const { hostVersion, dirs = cliDirs() } = options;
-  const app = cachedBetaApp(dirs, hostVersion) ?? await betaAppFrom(options)(hostVersion, dirs.cache);
+  const app = cachedBetaApp(dirs, hostVersion) ?? (await betaAppFrom(options)(hostVersion, dirs.cache));
   return { kind: 'packaged', executable: app.executable, version: packagedAppVersion(app.executable) ?? app.version };
 }
-
 
 /** One description of the resolved host for command output. */
 export function hostLabel(app: PackHost): string {
@@ -277,8 +275,8 @@ export async function deriveHost(options: HostResolutionOptions): Promise<{ targ
 export async function resolvePackHost(options: HostResolutionOptions): Promise<PackHost> {
   const { target, from } = await deriveHost(options);
   if (options.hostVersion !== '*') {
-    const version = target.kind === 'packaged' ? target.version
-      : JSON.parse(fs.readFileSync(path.join(target.root, 'package.json'), 'utf-8')).version;
+    const version =
+      target.kind === 'packaged' ? target.version : JSON.parse(fs.readFileSync(path.join(target.root, 'package.json'), 'utf-8')).version;
     if (typeof version !== 'string' || !semver.satisfies(version, options.hostVersion, { includePrerelease: true })) {
       throw new Error(`Host ${version} does not satisfy hostVersion ${options.hostVersion}.`);
     }
@@ -289,7 +287,8 @@ export async function resolvePackHost(options: HostResolutionOptions): Promise<P
 
 /** Pin dependency resolution and execution to one build; discard inherited selection requests. */
 export function setHostHandoff(host: PackHost, env: NodeJS.ProcessEnv): void {
-  for (const key of ['APACK_HOST', 'APACK_APP', 'APACK_BUILD', 'APACK_CHANNEL', 'APACK_HOST_ROOT', 'APACK_HOST_EXECUTABLE']) delete env[key];
+  for (const key of ['APACK_HOST', 'APACK_APP', 'APACK_BUILD', 'APACK_CHANNEL', 'APACK_HOST_ROOT', 'APACK_HOST_EXECUTABLE'])
+    delete env[key];
   if (host.kind === 'source') env.APACK_HOST_ROOT = host.root;
   else env.APACK_HOST_EXECUTABLE = host.executable;
 }

@@ -23,10 +23,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, unknown>,
-  services: Services,
-) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId } = params as { threadId: string };
   const log = services.logger;
 
@@ -39,9 +36,7 @@ export async function action(
     title?: string;
     content: unknown;
   }>;
-  const draft = artifacts.find(
-    a => a.type === 'plan' && (a.content as Partial<PlanArtifactContent>)?.status === 'draft',
-  );
+  const draft = artifacts.find((a) => a.type === 'plan' && (a.content as Partial<PlanArtifactContent>)?.status === 'draft');
   const planContent = (draft?.content as Partial<PlanArtifactContent>)?.notes || '';
   const planTitle = draft?.title || 'Implementation';
   const planPrompt = `Implement the following plan:\n\n${planContent}`;

@@ -4,7 +4,9 @@ import { defectGuard } from '@apackdev/state/testing';
 import { createSettingsMachine } from '../../../../src/features/settings/fe/machine.ts';
 
 it('submits app resets through injected host administration and reports ingress failures', async () => {
-  const reset = vi.fn(async () => { throw new Error('connection closed'); });
+  const reset = vi.fn(async () => {
+    throw new Error('connection closed');
+  });
   const report = vi.fn();
   using guard = defectGuard();
   using sys = system({ side: 'window', onDefect: guard.onDefect });

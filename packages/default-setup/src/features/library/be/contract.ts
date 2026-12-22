@@ -4,7 +4,7 @@
 import type { LibraryAsks, LibrarySystemContext, OutgoingLibraryEvents } from './types.ts';
 
 export type Contract = {
-  context: LibrarySystemContext
-  outgoing: OutgoingLibraryEvents
-  asks: LibraryAsks
-}
+  context: LibrarySystemContext;
+  outgoing: OutgoingLibraryEvents;
+  asks: LibraryAsks;
+};

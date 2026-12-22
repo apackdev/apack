@@ -21,7 +21,10 @@ afterEach(() => {
 
 it('uses Escape while a node has its details open, and only then', async () => {
   startFeTestRuntime();
-  const tree = { data: { flowRunNodeId: 'RunNode-0', runNodeTree: [], possibleEvents: [], flowHierarchy: [] }, state: { type: 'BRAIN_STATE', paused: false, inspectEnabled: false } };
+  const tree = {
+    data: { flowRunNodeId: 'RunNode-0', runNodeTree: [], possibleEvents: [], flowHierarchy: [] },
+    state: { type: 'BRAIN_STATE', paused: false, inspectEnabled: false },
+  };
   sys.attach({
     tell: () => {},
     ask: (_to, name, _args, _progress, done) => {

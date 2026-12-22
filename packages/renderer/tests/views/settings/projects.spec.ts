@@ -27,7 +27,11 @@ vi.mock('vue-arrange', () => ({
       // A row is its object's, as vue-arrange has it when it is given no key
       const keys = new WeakMap<AppProject, symbol>();
       const keyOf = (item: AppProject) => keys.get(item) ?? keys.set(item, Symbol()).get(item)!;
-      return () => h('div', (props.list as AppProject[]).map(item => h('div', { key: keyOf(item) }, slots.default?.({ item }))));
+      return () =>
+        h(
+          'div',
+          (props.list as AppProject[]).map((item) => h('div', { key: keyOf(item) }, slots.default?.({ item }))),
+        );
     },
   }),
 }));
@@ -35,18 +39,30 @@ vi.mock('vue-arrange', () => ({
 const originalElectron = Object.getOwnPropertyDescriptor(window, 'electronAPI');
 let app: App | undefined;
 afterEach(async () => {
-  app?.unmount(); app = undefined; disconnectWindowSettings(); await Promise.resolve(); send.mockClear(); vi.useRealTimers();
+  app?.unmount();
+  app = undefined;
+  disconnectWindowSettings();
+  await Promise.resolve();
+  send.mockClear();
+  vi.useRealTimers();
   if (originalElectron) Object.defineProperty(window, 'electronAPI', originalElectron);
   else Reflect.deleteProperty(window, 'electronAPI');
 });
 async function render(settings: AppProject[], save = vi.fn()) {
-  const data: SettingsSnapshot = { runId: 'project-run', revision: 0, status: 'ready',
+  const data: SettingsSnapshot = {
+    runId: 'project-run',
+    revision: 0,
+    status: 'ready',
     values: { app: { projects: settings, hotkeys: {}, personal: {} }, packs: {}, features: {} },
     catalog: { revision: 0, app: { schema: { type: 'object' }, defaults: {} }, packs: {}, features: {}, dependencies: {} },
   };
   const ready = connectWindowSettings();
   for (let index = 0; index < 6; index++) await Promise.resolve();
-  windowSettings.receive({ to: 'host/settings', answering: send.mock.calls.at(-1)![0].call, event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot: data } } });
+  windowSettings.receive({
+    to: 'host/settings',
+    answering: send.mock.calls.at(-1)![0].call,
+    event: { type: 'ASK_ANSWERED', asked: 'GET_SETTINGS', answer: { snapshot: data } },
+  });
   await ready;
   const el = document.createElement('div');
   app = createApp(Projects, { settings, 'onUpdate-setting': save });
@@ -67,8 +83,11 @@ it('edits its own project and directory copies before the parent accepts a save'
   const el = await render(snapshot, saves);
   await rename(el);
   expect(snapshot[0].name).toBe('Original');
-  Object.defineProperty(window, 'electronAPI', { configurable: true, value: { fileUtils: { selectDirectory: vi.fn().mockResolvedValue('/second') } } });
-  const add = [...el.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Add Directory'))!;
+  Object.defineProperty(window, 'electronAPI', {
+    configurable: true,
+    value: { fileUtils: { selectDirectory: vi.fn().mockResolvedValue('/second') } },
+  });
+  const add = [...el.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Add Directory'))!;
   add.click();
   await nextTick();
   vi.advanceTimersByTime(500);
@@ -92,12 +111,12 @@ it('cancels a pending debounced write when the form is disposed', async () => {
   const saves = vi.fn();
   await rename(await render([{ name: 'Original', directories: [], color: 'blue' }], saves));
   expect(vi.getTimerCount()).toBe(1);
-  app?.unmount(); app = undefined;
+  app?.unmount();
+  app = undefined;
   expect(vi.getTimerCount()).toBe(0);
   vi.advanceTimersByTime(500);
   expect(saves).not.toHaveBeenCalled();
 });
-
 
 it('retains an unsaved draft and its original comparison when another window changes projects', async () => {
   vi.useFakeTimers();
@@ -114,7 +133,10 @@ it('retains an unsaved draft and its original comparison when another window cha
   await nextTick();
   expect(el.querySelector<HTMLInputElement>('input[placeholder="Project name"]')?.value).toBe('Edited');
   vi.advanceTimersByTime(500);
-  expect(saves.mock.calls[0][0]).toMatchObject({ value: [{ name: 'Edited' }], condition: { runId: 'project-run', expected: { exists: true, value: original } } });
+  expect(saves.mock.calls[0][0]).toMatchObject({
+    value: [{ name: 'Edited' }],
+    condition: { runId: 'project-run', expected: { exists: true, value: original } },
+  });
 });
 
 it('moves a project with Alt and an arrow, saves it once, and leaves the focus where it is when the save comes back', async () => {

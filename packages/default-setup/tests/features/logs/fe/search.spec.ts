@@ -41,7 +41,7 @@ describe('searchLog', () => {
     level: 'info',
     message: 'User authentication successful',
     source: 'auth-service',
-    meta: { userId: '123', action: 'login' }
+    meta: { userId: '123', action: 'login' },
   };
 
   it('should include log when no filters', () => {

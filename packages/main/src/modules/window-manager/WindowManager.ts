@@ -1,27 +1,27 @@
-import type {AppModule} from '../../AppModule.ts';
-import {MainModuleScope} from '../../MainModuleScope.ts';
-import {BrowserWindow, ipcMain, app, dialog, shell} from 'electron';
+import type { AppModule } from '../../AppModule.ts';
+import { MainModuleScope } from '../../MainModuleScope.ts';
+import { BrowserWindow, ipcMain, app, dialog, shell } from 'electron';
 import contextMenu from 'electron-context-menu';
-import type {AppInitConfig} from '../../AppInitConfig.ts';
-import type {ApiServer} from '../api-server/ApiServer.ts';
-import type {SplashScreen} from '../splash-screen/SplashScreen.ts';
-import {join} from 'node:path';
-import {WINDOW_CONFIG} from './constants.ts';
-import {getWindowIcon} from './helpers.ts';
+import type { AppInitConfig } from '../../AppInitConfig.ts';
+import type { ApiServer } from '../api-server/ApiServer.ts';
+import type { SplashScreen } from '../splash-screen/SplashScreen.ts';
+import { join } from 'node:path';
+import { WINDOW_CONFIG } from './constants.ts';
+import { getWindowIcon } from './helpers.ts';
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
-import {getMediaBasePath} from '../media-protocol/paths.ts';
-import {logRenderer, logRendererFatal} from '../api-server/logger.ts';
-import {performanceStartupQuery} from '../performance/startup.ts';
-import {splitRef} from '@apackdev/sdk/ids';
-import {openExternalUrl, openFilePath} from '../shell-access.ts';
-import {registerClipboardHandler} from '../clipboard-access.ts';
-import {registerTerminalLinkHandler} from '../terminal-link-access.ts';
-import {registerNotifyHandler} from '../notify-access.ts';
+import { getMediaBasePath } from '../media-protocol/paths.ts';
+import { logRenderer, logRendererFatal } from '../api-server/logger.ts';
+import { performanceStartupQuery } from '../performance/startup.ts';
+import { splitRef } from '@apackdev/sdk/ids';
+import { openExternalUrl, openFilePath } from '../shell-access.ts';
+import { registerClipboardHandler } from '../clipboard-access.ts';
+import { registerTerminalLinkHandler } from '../terminal-link-access.ts';
+import { registerNotifyHandler } from '../notify-access.ts';
 
 class WindowManager implements AppModule {
-  readonly #preload: {path: string};
-  readonly #renderer: {path: string} | URL;
+  readonly #preload: { path: string };
+  readonly #renderer: { path: string } | URL;
   readonly #openDevTools;
   readonly #apiServer?: ApiServer;
   readonly #splashScreen?: SplashScreen;
@@ -33,11 +33,16 @@ class WindowManager implements AppModule {
   /** Settles once the app may open its main window, which waits for the backend */
   readonly #mayOpen = Promise.withResolvers<void>();
 
-  constructor({initConfig, openDevTools = false, apiServer, splashScreen}: {
-    initConfig: AppInitConfig, 
-    openDevTools?: boolean, 
-    apiServer?: ApiServer,
-    splashScreen?: SplashScreen
+  constructor({
+    initConfig,
+    openDevTools = false,
+    apiServer,
+    splashScreen,
+  }: {
+    initConfig: AppInitConfig;
+    openDevTools?: boolean;
+    apiServer?: ApiServer;
+    splashScreen?: SplashScreen;
   }) {
     this.#preload = initConfig.preload;
     this.#renderer = initConfig.renderer;
@@ -46,24 +51,24 @@ class WindowManager implements AppModule {
     this.#splashScreen = splashScreen;
   }
 
-  async enable({app}: MainModuleScope): Promise<void> {
+  async enable({ app }: MainModuleScope): Promise<void> {
     await app.whenReady();
-    
+
     // Set dock icon for macOS in development (production uses bundled icon from Info.plist)
     if (!app.isPackaged && process.platform === 'darwin' && app.dock) {
       app.dock.setIcon(getWindowIcon('png'));
     }
-    
+
     // Set up window control handlers
     this.setupWindowControls();
     this.setupRendererLogHandlers();
     this.logLostChildProcesses(app);
-    
+
     // Update splash screen status while waiting for API server
     if (this.#splashScreen) {
       // this.#splashScreen.updateStatus('Waking Up Assistant');
     }
-    
+
     // Wait for API server to be ready before creating window
     if (this.#apiServer) {
       try {
@@ -97,12 +102,12 @@ class WindowManager implements AppModule {
         return;
       }
     }
-    
+
     // Update splash status
     if (this.#splashScreen && this.#splashScreen.isVisible()) {
       // this.#splashScreen.updateStatus('Loading...');
     }
-    
+
     this.#mayOpen.resolve();
     await this.restoreOrCreateWindow(true);
 
@@ -174,7 +179,7 @@ class WindowManager implements AppModule {
       const win = BrowserWindow.fromWebContents(event.sender);
       if (win) {
         const y = Math.round((42 * zoomFactor - 12) / 2);
-        win.setWindowButtonPosition({x: 10, y});
+        win.setWindowButtonPosition({ x: 10, y });
       }
     });
 
@@ -197,41 +202,47 @@ class WindowManager implements AppModule {
     });
 
     // Handle file/directory selection dialog
-    ipcMain.handle('dialog:select-path', async (event, options?: {
-      allowMultiple?: boolean;
-      type: 'file' | 'directory' | 'both';
-    }) => {
-      const window = BrowserWindow.getFocusedWindow();
-      if (!window) return null;
+    ipcMain.handle(
+      'dialog:select-path',
+      async (
+        event,
+        options?: {
+          allowMultiple?: boolean;
+          type: 'file' | 'directory' | 'both';
+        },
+      ) => {
+        const window = BrowserWindow.getFocusedWindow();
+        if (!window) return null;
 
-      const type = options?.type || 'file';
-      const properties: NonNullable<Electron.OpenDialogOptions['properties']> = [];
+        const type = options?.type || 'file';
+        const properties: NonNullable<Electron.OpenDialogOptions['properties']> = [];
 
-      if (type === 'directory') {
-        properties.push('openDirectory');
-      } else if (type === 'file') {
-        properties.push('openFile');
-      } else {
-        // 'both' - works on macOS, shows directory picker on Windows/Linux
-        properties.push('openFile', 'openDirectory');
-      }
+        if (type === 'directory') {
+          properties.push('openDirectory');
+        } else if (type === 'file') {
+          properties.push('openFile');
+        } else {
+          // 'both' - works on macOS, shows directory picker on Windows/Linux
+          properties.push('openFile', 'openDirectory');
+        }
 
-      if (options?.allowMultiple) {
-        properties.push('multiSelections');
-      }
+        if (options?.allowMultiple) {
+          properties.push('multiSelections');
+        }
 
-      const result = await dialog.showOpenDialog(window, {
-        properties,
-        title: type === 'directory' ? 'Select Directory' : 'Select File',
-        defaultPath: app.getPath('home'),
-      });
+        const result = await dialog.showOpenDialog(window, {
+          properties,
+          title: type === 'directory' ? 'Select Directory' : 'Select File',
+          defaultPath: app.getPath('home'),
+        });
 
-      if (result.canceled || result.filePaths.length === 0) {
-        return null;
-      }
+        if (result.canceled || result.filePaths.length === 0) {
+          return null;
+        }
 
-      return options?.allowMultiple ? result.filePaths : result.filePaths[0];
-    });
+        return options?.allowMultiple ? result.filePaths : result.filePaths[0];
+      },
+    );
 
     // Handle file reading
     ipcMain.handle('file:read', async (event, filePath: string) => {
@@ -298,7 +309,14 @@ class WindowManager implements AppModule {
 
     // Media delete handler
     ipcMain.handle('media:delete', async (_event, entityId: string, filename: string) => {
-      if (!entityId || !filename || entityId.includes('..') || filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+      if (
+        !entityId
+        || !filename
+        || entityId.includes('..')
+        || filename.includes('..')
+        || filename.includes('/')
+        || filename.includes('\\')
+      ) {
         throw new Error('Invalid path');
       }
       const filePath = join(getMediaBasePath(), entityId, filename);
@@ -316,28 +334,34 @@ class WindowManager implements AppModule {
   }
 
   private setupRendererLogHandlers(): void {
-    ipcMain.handle('renderer-log:write', (_event, entry: {
-      level?: 'debug' | 'info' | 'warn' | 'error';
-      source?: string;
-      message?: string;
-      stack?: string;
-      meta?: unknown;
-      fatal?: boolean;
-    }) => {
-      const level = entry.level ?? 'info';
-      const payload = {
-        source: entry.source ?? 'renderer',
-        message: entry.message ?? '',
-        stack: entry.stack,
-        meta: entry.meta,
-      };
+    ipcMain.handle(
+      'renderer-log:write',
+      (
+        _event,
+        entry: {
+          level?: 'debug' | 'info' | 'warn' | 'error';
+          source?: string;
+          message?: string;
+          stack?: string;
+          meta?: unknown;
+          fatal?: boolean;
+        },
+      ) => {
+        const level = entry.level ?? 'info';
+        const payload = {
+          source: entry.source ?? 'renderer',
+          message: entry.message ?? '',
+          stack: entry.stack,
+          meta: entry.meta,
+        };
 
-      if (entry.fatal ?? (level === 'error')) {
-        logRendererFatal(payload.message || 'renderer error', payload);
-      } else {
-        logRenderer(level, payload);
-      }
-    });
+        if (entry.fatal ?? level === 'error') {
+          logRendererFatal(payload.message || 'renderer error', payload);
+        } else {
+          logRenderer(level, payload);
+        }
+      },
+    );
   }
 
   /**
@@ -434,7 +458,7 @@ class WindowManager implements AppModule {
       title: WINDOW_CONFIG.MAIN_TITLE,
       icon: iconPath, // Set the window icon
       titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
-      ...(process.platform === 'darwin' ? { trafficLightPosition: {x: 10, y: 15} } : {}),
+      ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 10, y: 15 } } : {}),
       frame: false, // All platforms: frameless with custom window controls
       transparent: false,
       vibrancy: 'under-window', // macOS: window vibrancy effect
@@ -506,7 +530,7 @@ class WindowManager implements AppModule {
       title,
       icon: iconPath,
       titleBarStyle: 'hidden',
-      ...(process.platform === 'darwin' ? { trafficLightPosition: {x: 14, y: 10} } : {}),
+      ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 14, y: 10 } } : {}),
       frame: false,
       transparent: false,
       vibrancy: 'under-window',
@@ -521,9 +545,7 @@ class WindowManager implements AppModule {
     });
 
     browserWindow.webContents.on('before-input-event', (event, input) => {
-      const isCloseShortcut = input.key.toLowerCase() === 'w' && (
-        process.platform === 'darwin' ? input.meta : input.control
-      );
+      const isCloseShortcut = input.key.toLowerCase() === 'w' && (process.platform === 'darwin' ? input.meta : input.control);
 
       if (isCloseShortcut) {
         event.preventDefault();
@@ -576,7 +598,9 @@ class WindowManager implements AppModule {
       });
       await ready;
       return window;
-    })().finally(() => { this.#opening = undefined; });
+    })().finally(() => {
+      this.#opening = undefined;
+    });
     return this.#opening;
   }
 
@@ -608,7 +632,6 @@ class WindowManager implements AppModule {
 
     return window;
   }
-
 }
 
 export function createWindowManagerModule(...args: ConstructorParameters<typeof WindowManager>) {

@@ -31,21 +31,32 @@ function playTurn(options: Record<string, any>): PlayedTurn {
   let ended = false;
   let wake = () => {};
   let settle!: { resolve: (value: any) => void; reject: (error: Error) => void };
-  const result = new Promise<any>((resolve, reject) => { settle = { resolve, reject }; });
+  const result = new Promise<any>((resolve, reject) => {
+    settle = { resolve, reject };
+  });
   result.catch(() => {});
-  const end = () => { ended = true; wake(); };
+  const end = () => {
+    ended = true;
+    wake();
+  };
   const turn: PlayedTurn = {
     options,
     killed: false,
     responses: [],
-    say(line) { lines.push(line); wake(); },
+    say(line) {
+      lines.push(line);
+      wake();
+    },
     finish(text = 'done') {
       turn.say({ type: 'result', subtype: 'success', session_id: 'session-1', result: text, total_cost_usd: 0, duration_ms: 1 });
       settle.resolve({ sessionId: 'session-1', text });
       end();
     },
     fallSilent: end,
-    die(error) { settle.reject(error); end(); },
+    die(error) {
+      settle.reject(error);
+      end();
+    },
     handle: {
       sessionId: Promise.resolve('session-1'),
       result,
@@ -54,12 +65,16 @@ function playTurn(options: Record<string, any>): PlayedTurn {
           for (;;) {
             while (lines.length > 0) yield lines.shift() as never;
             if (ended) return;
-            await new Promise<void>((resolve) => { wake = resolve; });
+            await new Promise<void>((resolve) => {
+              wake = resolve;
+            });
           }
         },
       },
       send: () => {},
-      respond: (requestId, response) => { turn.responses.push({ requestId, response }); },
+      respond: (requestId, response) => {
+        turn.responses.push({ requestId, response });
+      },
       interrupt: () => {},
       close: async () => {},
       kill: () => {
@@ -113,16 +128,24 @@ export function standInClaude({ run, context = '' }: { run?: (options: any) => P
   mockService<Services, 'prompt'>('prompt', { usePrompt: vi.fn((label: string) => label) } as never);
   mockService<Services, 'action'>('action', {
     executeIfFound: vi.fn(async (label: string, params: Record<string, any>) =>
-      label === 'Claude Code Chat' ? claudeChat(params, services) : undefined),
+      label === 'Claude Code Chat' ? claudeChat(params, services) : undefined,
+    ),
   } as never);
 
   return {
     turns,
     contextReads,
     brainEvents,
-    completed: () => brainEvents.filter(event => event.eventType === 'cc.stream.completed').map(event => event.payload),
-    hold() { gate = new Promise<void>((resolve) => { open = resolve; }); },
-    launch() { open(); gate = undefined; },
+    completed: () => brainEvents.filter((event) => event.eventType === 'cc.stream.completed').map((event) => event.payload),
+    hold() {
+      gate = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+    },
+    launch() {
+      open();
+      gate = undefined;
+    },
   };
 }
 
@@ -136,7 +159,7 @@ export function claudeThread(cwd: string, state: Record<string, unknown> = {}): 
 /** The user's message on a thread, sent to the chat as the flow sends it */
 export async function sendToClaude(threadId: EntityId, text: string, params: Record<string, unknown> = {}) {
   const { id: messageId } = repository.chatCommands.addMessage({ threadId, sender: 'user', text });
-  return { messageId, result: await claudeChat({ threadId, text, messageId, ...params }, services) as Record<string, any> };
+  return { messageId, result: (await claudeChat({ threadId, text, messageId, ...params }, services)) as Record<string, any> };
 }
 
 export const claudeState = (threadId: EntityId) =>

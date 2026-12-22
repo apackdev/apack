@@ -1,16 +1,8 @@
 <template>
   <div class="collapsible-section">
     <div class="flex items-center w-full" :class="buttonClass">
-      <button
-        type="button"
-        :aria-expanded="isOpen"
-        @click="toggle"
-        class="flex items-center gap-2 text-left focus:outline-none"
-      >
-        <ChevronRight
-          class="w-4 h-4 transition-transform text-neutral-500"
-          :class="{ 'rotate-90': isOpen }"
-        />
+      <button type="button" :aria-expanded="isOpen" @click="toggle" class="flex items-center gap-2 text-left focus:outline-none">
+        <ChevronRight class="w-4 h-4 transition-transform text-neutral-500" :class="{ 'rotate-90': isOpen }" />
         <span class="text-xs font-medium tracking-wider uppercase text-neutral-400 cursor-pointer">
           <slot name="label">{{ label }}</slot>
         </span>
@@ -29,14 +21,17 @@
 import { ref, onMounted, watch, computed } from 'vue';
 import { ChevronRight } from 'lucide-vue-next';
 
-const props = withDefaults(defineProps<{
-  label?: string;
-  buttonClass?: string;
-  defaultOpen?: boolean;
-  modelValue?: boolean; // For v-model binding
-}>(), {
-  modelValue: undefined
-});
+const props = withDefaults(
+  defineProps<{
+    label?: string;
+    buttonClass?: string;
+    defaultOpen?: boolean;
+    modelValue?: boolean; // For v-model binding
+  }>(),
+  {
+    modelValue: undefined,
+  },
+);
 
 const emit = defineEmits<{
   toggle: [isOpen: boolean];
@@ -70,9 +65,12 @@ onMounted(() => {
 });
 
 // Sync internal state when modelValue changes (for cases where it transitions from undefined to defined)
-watch(() => props.modelValue, (newVal) => {
-  if (newVal !== undefined) {
-    internalIsOpen.value = newVal;
-  }
-});
+watch(
+  () => props.modelValue,
+  (newVal) => {
+    if (newVal !== undefined) {
+      internalIsOpen.value = newVal;
+    }
+  },
+);
 </script>

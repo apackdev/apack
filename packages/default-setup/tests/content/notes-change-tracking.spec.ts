@@ -22,14 +22,11 @@ const manifest = JSON.parse(fs.readFileSync(path.join(PACK_DIR, 'apack.json'), '
 /** default-setup's notes format; the test setup registers its Note content writers with the pack */
 const NOTES_FORMAT = manifest.content!.formats.notes as ContentFormatConfig;
 
-
 const dirs: string[] = [];
 const compiled = new Map<string, { dir: string; records: ContentItem[] }>();
 function compile(sources: 'v1' | 'v2' | 'default-setup') {
   if (!compiled.has(sources)) {
-    const source = sources === 'default-setup'
-      ? path.join(PACK_DIR, 'src/content/notes')
-      : path.join(FIXTURES, sources, 'notes');
+    const source = sources === 'default-setup' ? path.join(PACK_DIR, 'src/content/notes') : path.join(FIXTURES, sources, 'notes');
     const records = compileBuiltinFormat('notes', NOTES_FORMAT, source);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'notes-content-'));
     dirs.push(dir);
@@ -44,7 +41,12 @@ afterAll(() => {
   for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-const applier = createFormatApplier({ key: 'notes', entities: ['Note'], identity: NOTES_FORMAT.identity, relKind: NOTES_FORMAT.tree?.relKind });
+const applier = createFormatApplier({
+  key: 'notes',
+  entities: ['Note'],
+  identity: NOTES_FORMAT.identity,
+  relKind: NOTES_FORMAT.tree?.relKind,
+});
 
 /**
  * **The record the apply reads and writes, carried from the run before**, as the app's boot carries it: the
@@ -63,7 +65,9 @@ function reset(): void {
  * this a case that did not reset first would read a record describing entities the last test left behind,
  * and every item would resolve as one the user had deleted.
  */
-beforeEach(() => { applied = undefined; });
+beforeEach(() => {
+  applied = undefined;
+});
 function contentNotes(
   sources: 'v1' | 'v2' | 'default-setup',
   options: { mode?: ImportMode; include?: ContentSelection; unrecorded?: boolean } = {},
@@ -78,12 +82,12 @@ function contentNotes(
   });
 }
 
-
 /** The notes part of a snapshot, as the goldens record it */
 /** Every Note row with this title, deleted ones included: a recreated note is a second id, not a changed row */
 function notesTitled(title: string): EARS.EntityId[] {
-  return (entityIds() as EARS.EntityId[]).filter((id) => id.startsWith('Note-')
-    && (query.withTrashed.ids(id).pickAll() as Array<Record<string, unknown>>)[0]?.title === title);
+  return (entityIds() as EARS.EntityId[]).filter(
+    (id) => id.startsWith('Note-') && (query.withTrashed.ids(id).pickAll() as Array<Record<string, unknown>>)[0]?.title === title,
+  );
 }
 
 function notesOf(snap: Snapshot, { withHash = false } = {}) {
@@ -123,7 +127,11 @@ function expectWrittenValues(row: Record<string, unknown>, record: ContentItem) 
     contentHash: row.contentHash,
   }).toEqual({
     ...defaults,
-    ...Object.fromEntries(Object.keys(defaults).filter((field) => record[field] !== undefined).map((field) => [field, record[field]])),
+    ...Object.fromEntries(
+      Object.keys(defaults)
+        .filter((field) => record[field] !== undefined)
+        .map((field) => [field, record[field]]),
+    ),
     title: record.title,
     content: record.content,
     contentHash: record.contentHash,
@@ -138,9 +146,15 @@ function addLinkTargets() {
 
 /** A row's REFERENCES targets in a snapshot */
 const referencesOf = (snap: Snapshot, alias: string) =>
-  snap.relations.filter((relation) => relation.startsWith(`${alias} --references--> `)).map((relation) => relation.split(' --references--> ')[1]).sort();
+  snap.relations
+    .filter((relation) => relation.startsWith(`${alias} --references--> `))
+    .map((relation) => relation.split(' --references--> ')[1])
+    .sort();
 /** The note ids a record's content links to */
-const linksOf = (record: ContentItem) => [...String(record.content ?? '').matchAll(/\]\(apack-ref:\/\/note\/([^)]+)\)/g)].map((match) => `Note:${decodeURIComponent(match[1])}`).sort();
+const linksOf = (record: ContentItem) =>
+  [...String(record.content ?? '').matchAll(/\]\(apack-ref:\/\/note\/([^)]+)\)/g)]
+    .map((match) => `Note:${decodeURIComponent(match[1])}`)
+    .sort();
 
 /**
  * The Decision 10 rules for a re-apply: an existing row is left as it was when its stored hash matches
@@ -191,37 +205,46 @@ describe('notes applying (generic pipeline)', () => {
     for (const [alias, row] of Object.entries(rows)) expect(row.contentHash, alias).toBeTruthy();
   });
 
-  it.each([undefined, 'replace-on-collision', 'keep-existing'] as const)('re-applying unchanged sources in mode %s changes nothing', (mode) => {
-    reset();
-    contentNotes('v1', { mode });
-    const before = snapshot();
-    const counts = contentNotes('v1', { mode });
-    expect(snapshot()).toEqual(before);
-    // Seven notes; keep-existing skips the two top-level notes with their subtrees
-    expect(counts).toEqual({ created: 0, updated: 0, skipped: mode === 'keep-existing' ? 2 : 7 });
-  });
+  it.each([undefined, 'replace-on-collision', 'keep-existing'] as const)(
+    're-applying unchanged sources in mode %s changes nothing',
+    (mode) => {
+      reset();
+      contentNotes('v1', { mode });
+      const before = snapshot();
+      const counts = contentNotes('v1', { mode });
+      expect(snapshot()).toEqual(before);
+      // Seven notes; keep-existing skips the two top-level notes with their subtrees
+      expect(counts).toEqual({ created: 0, updated: 0, skipped: mode === 'keep-existing' ? 2 : 7 });
+    },
+  );
 
-  it.each([undefined, 'replace-on-collision', 'keep-existing'] as const)('re-applying changed sources in mode %s follows the change-tracking rules', (mode) => {
-    reset();
-    addLinkTargets();
-    contentNotes('v1', { mode });
-    const before = snapshot();
-    contentNotes('v2', { mode });
-    const after = snapshot();
-    expectReapply(before, after, compile('v2').records, mode);
-    // Welcome's v2 content links to another note: the update moves its REFERENCES link
-    expect(referencesOf(before, 'Note:Welcome')).toEqual(['Note:Note-external-plan']);
-    expect(referencesOf(after, 'Note:Welcome')).toEqual([mode === 'keep-existing' ? 'Note:Note-external-plan' : 'Note:Note-external-roadmap']);
-    // A change two folders down is written too
-    expect(after.rows['Note:Projects/Archive/Old Task'].completed).toBe(mode !== 'keep-existing');
-  });
+  it.each([undefined, 'replace-on-collision', 'keep-existing'] as const)(
+    're-applying changed sources in mode %s follows the change-tracking rules',
+    (mode) => {
+      reset();
+      addLinkTargets();
+      contentNotes('v1', { mode });
+      const before = snapshot();
+      contentNotes('v2', { mode });
+      const after = snapshot();
+      expectReapply(before, after, compile('v2').records, mode);
+      // Welcome's v2 content links to another note: the update moves its REFERENCES link
+      expect(referencesOf(before, 'Note:Welcome')).toEqual(['Note:Note-external-plan']);
+      expect(referencesOf(after, 'Note:Welcome')).toEqual([
+        mode === 'keep-existing' ? 'Note:Note-external-plan' : 'Note:Note-external-roadmap',
+      ]);
+      // A change two folders down is written too
+      expect(after.rows['Note:Projects/Archive/Old Task'].completed).toBe(mode !== 'keep-existing');
+    },
+  );
 
   it('leaves a note without a stored contentHash alone (user-owned)', () => {
     reset();
     addLinkTargets();
     contentNotes('v1');
-    const welcome = (entityIds() as EARS.EntityId[]).find((id) =>
-      id.startsWith('Note-') && (query.ids(id).pickAll() as Array<Record<string, unknown>>)[0]?.title === 'Welcome');
+    const welcome = (entityIds() as EARS.EntityId[]).find(
+      (id) => id.startsWith('Note-') && (query.ids(id).pickAll() as Array<Record<string, unknown>>)[0]?.title === 'Welcome',
+    );
     // `find` can miss, and `dropAttribute(undefined)` drops nothing: the case would then content, re-apply and
     // assert that an untracked note was left alone without ever having untracked one. The premise is checked.
     if (!welcome) throw new Error('no written Welcome note to untrack, so this case would assert nothing');
@@ -255,7 +278,7 @@ describe('notes applying (generic pipeline)', () => {
 
     const after = notesTitled('Welcome');
     expect(after, 'the apply created a second Welcome beside the deleted one').toEqual(welcome);
-    expect(query.trashed('Note').ids(), 'still in the user\'s trash').toContain(welcome[0]);
+    expect(query.trashed('Note').ids(), "still in the user's trash").toContain(welcome[0]);
   });
 
   /**
@@ -280,8 +303,10 @@ describe('notes applying (generic pipeline)', () => {
     contentNotes('v2', { mode: 'replace-on-collision' });
 
     expect(notesTitled('Projects'), 'the deleted parent was written again').toEqual(projects);
-    expect(snapshot().rows['Note:Projects/Archive/Old Task'].completed,
-      'a child under a deleted parent was updated, so the applier descended into it').toBe(false);
+    expect(
+      snapshot().rows['Note:Projects/Archive/Old Task'].completed,
+      'a child under a deleted parent was updated, so the applier descended into it',
+    ).toBe(false);
   });
 
   /**

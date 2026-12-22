@@ -80,9 +80,11 @@ function humanizeBranchName(branch: string): string {
 type GitHubRefusal = (kind: 'github', message: string, data: { reason: GitHubApiFailure }) => Error;
 
 /** A refusal of GitHub's as the asker is told it, with the reason the panel acts on; any other error as it is */
-const refusedBy = (refuse: GitHubRefusal) => (error: unknown): never => {
-  throw error instanceof GitHubApiError ? refuse('github', error.message, { reason: error.reason }) : error;
-};
+const refusedBy =
+  (refuse: GitHubRefusal) =>
+  (error: unknown): never => {
+    throw error instanceof GitHubApiError ? refuse('github', error.message, { reason: error.reason }) : error;
+  };
 
 /**
  * Runs `work` against GitHub's API for the repository the checkout's remote names, with this app's sign-in, and that

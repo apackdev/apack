@@ -8,7 +8,7 @@ describe('pack declaration binding', () => {
     expect(_packDeclarationProblem(expected, { ...expected, features: {} })).toBeUndefined();
   });
 
-  it.each([null, undefined, 1, 'example', {}])('refuses missing registrations: %j', binding => {
+  it.each([null, undefined, 1, 'example', {}])('refuses missing registrations: %j', (binding) => {
     expect(_packDeclarationProblem(expected, binding)).toBeDefined();
   });
 
@@ -16,7 +16,7 @@ describe('pack declaration binding', () => {
     expect(_packDeclarationProblem(expected, { ...expected, id: 'other' })).toContain('another pack');
   });
 
-  it.each([undefined, 'previous'])('refuses stale or absent declaration identities: %j', declarationRevision => {
+  it.each([undefined, 'previous'])('refuses stale or absent declaration identities: %j', (declarationRevision) => {
     expect(_packDeclarationProblem(expected, { ...expected, declarationRevision })).toContain('rebuild');
   });
 });

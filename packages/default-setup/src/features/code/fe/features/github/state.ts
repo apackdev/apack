@@ -69,13 +69,10 @@ export const githubState = state<CodeGitHubShape, CodeGitHubEvent>()({
     },
     // Entering `signingIn` again ends the sign-in under way and starts this one
     'github.SIGN_IN': () => ({ at: 'signingIn', data: { failure: null, code: null } }),
-    'github.CANCEL_SIGN_IN': (_event, { snapshot }) =>
-      snapshot.at === 'signingIn' ? { at: 'idle', data: { code: null } } : undefined,
+    'github.CANCEL_SIGN_IN': (_event, { snapshot }) => (snapshot.at === 'signingIn' ? { at: 'idle', data: { code: null } } : undefined),
     // Another window's sign-in, or this one's, ends any this window shows
     'github.ACCOUNT_CHANGED': ({ account }, { snapshot }) =>
-      snapshot.at === 'signingIn'
-        ? { at: 'idle', data: { account, failure: null, code: null } }
-        : { data: { account, failure: null } },
+      snapshot.at === 'signingIn' ? { at: 'idle', data: { account, failure: null, code: null } } : { data: { account, failure: null } },
   },
   states: {
     idle: {},
@@ -114,10 +111,7 @@ export const githubState = state<CodeGitHubShape, CodeGitHubEvent>()({
           whenPending: 'restart',
           work: async (code) => {
             const bridge = globalThis.window?.electronAPI;
-            await Promise.all([
-              bridge?.clipboard.writeText(code.userCode),
-              bridge?.shell.openExternal(code.verificationUri),
-            ]);
+            await Promise.all([bridge?.clipboard.writeText(code.userCode), bridge?.shell.openExternal(code.verificationUri)]);
           },
           done: () => {},
         }),

@@ -38,7 +38,9 @@ describe('driving EARS with @apackdev/clock', () => {
       const deliveries: number[] = [];
       const watching = engine.watch(
         () => engine.query('Task').ids().length,
-        (count) => { deliveries.push(count); },
+        (count) => {
+          deliveries.push(count);
+        },
       );
 
       // Initial delivery runs on a microtask
@@ -104,7 +106,9 @@ describe('driving EARS with @apackdev/clock', () => {
     const deliveries: number[] = [];
     const watching = engine.watch(
       () => engine.query('Task').ids().length,
-      (count) => { deliveries.push(count); },
+      (count) => {
+        deliveries.push(count);
+      },
     );
     await flushMicrotasks();
     expect(deliveries).toEqual([0]);
@@ -122,7 +126,9 @@ describe('driving EARS with @apackdev/clock', () => {
     // advancing the clock sees the closed database and tears down with no delivery, and closing the clock never throws
     engine.watch(
       () => engine.query('Task').ids().length,
-      (count) => { deliveries.push(count); },
+      (count) => {
+        deliveries.push(count);
+      },
     );
     await flushMicrotasks();
     engine.create('Task', { title: 'after-second-watch' });
@@ -181,7 +187,9 @@ describe('driving EARS with @apackdev/clock', () => {
       const counts: number[] = [];
       const watching = engine.watch(
         () => engine.query('Task').ids().length,
-        (count) => { counts.push(count); },
+        (count) => {
+          counts.push(count);
+        },
       );
       await watching.caughtUp();
       engine.create('Task', { title: 'live' });

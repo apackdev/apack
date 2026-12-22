@@ -32,8 +32,9 @@ describe('getEventValidationMap', () => {
 
   // The registry makes every ref `<packId>/<featureId>`, so a feature id naming another pack's feature is refused
   it('refuses a feature id that is not one segment', () => {
-    expect(() => registerPack({ id: 'stray-pack', features: { 'other-pack/logs': { system: { machine, receives: [] } } } }))
-      .toThrow(/Invalid native declarations:.*features.other-pack\/logs/);
+    expect(() => registerPack({ id: 'stray-pack', features: { 'other-pack/logs': { system: { machine, receives: [] } } } })).toThrow(
+      /Invalid native declarations:.*features.other-pack\/logs/,
+    );
   });
 
   // The host is a pack like any other: its features' systems are checked the same way — and one of them is also
@@ -42,8 +43,9 @@ describe('getEventValidationMap', () => {
   it("lists the host's systems once it registers", () => {
     expect(getEventValidationMap().has('host/application')).toBe(false);
     registerPack(hostRegistration({ application: { machine, receives: ['HELLO'] } }));
-    expect(getEventValidationMap().get('host/application'))
-      .toEqual(new Set(['HELLO', ...SYSTEM_EVENT_TYPES, ...HOST_SYSTEM_EVENT_TYPES['host/application']]));
+    expect(getEventValidationMap().get('host/application')).toEqual(
+      new Set(['HELLO', ...SYSTEM_EVENT_TYPES, ...HOST_SYSTEM_EVENT_TYPES['host/application']]),
+    );
     // The bus is no feature's system, so its entry is only what packs may send it
     expect(getEventValidationMap().get('host/bus')).toEqual(new Set(HOST_SYSTEM_EVENT_TYPES['host/bus']));
     unregisterPack('host');
@@ -70,7 +72,7 @@ describe('getSurfaceEventValidationMap', () => {
   });
 
   // A surface its pack's systems send nothing to gets only the app's events: any other send there is a mistake
-  it('gives a surface with no declared events only the app\'s', () => {
+  it("gives a surface with no declared events only the app's", () => {
     registry.registerPack({ id: 'quiet-pack', features: { quiet: surface() } });
     expect(registry.getSurfaceEventValidationMap().get('quiet-pack/quiet')).toEqual(receives());
     registry.unregisterPack('quiet-pack');
@@ -122,11 +124,13 @@ describe('native fixture admission', () => {
   it('is unlisted again when its extensions are refused', () => {
     const registry = createNativePackTestRegistry();
     // Two appliers for one key: refused before registering any contribution
-    expect(() => registry.registerPack({
-      id: 'clumsy-pack',
-      features: { memos: surface(['MEMO_ADDED']) },
-      appliers: [{ key: 'notes' } as never, { key: 'notes' } as never],
-    })).toThrow('runtime appliers does not match its admitted declarations');
+    expect(() =>
+      registry.registerPack({
+        id: 'clumsy-pack',
+        features: { memos: surface(['MEMO_ADDED']) },
+        appliers: [{ key: 'notes' } as never, { key: 'notes' } as never],
+      }),
+    ).toThrow('runtime appliers does not match its admitted declarations');
     expect(registry.getSurfaceEventValidationMap().has('clumsy-pack/memos')).toBe(false);
     expect(registry.getRegisteredPackSystemIds('clumsy-pack')).toEqual([]);
   });
@@ -137,11 +141,21 @@ describe('a host surface', () => {
     const registry = createNativePackTestRegistry();
     registry.registerPack(hostRegistration());
     expect(registry.getSurfaceEventValidationMap().get('host/packs')).toEqual(receives(...PACKS_SURFACE_EVENT_TYPES));
-    expect(registry.getSurfaceEventValidationMap().get('host/application')).toEqual(receives('CLIENT_CONNECTED', 'APPLICATION_HOTKEYS', 'SURFACE_VISIBILITY_UPDATED', 'COMMANDS_UPDATED', 'ONBOARDING_COMPLETE', 'OPEN_SURFACE', 'PACK_RUNTIMES_UPDATED'));
+    expect(registry.getSurfaceEventValidationMap().get('host/application')).toEqual(
+      receives(
+        'CLIENT_CONNECTED',
+        'APPLICATION_HOTKEYS',
+        'SURFACE_VISIBILITY_UPDATED',
+        'COMMANDS_UPDATED',
+        'ONBOARDING_COMPLETE',
+        'OPEN_SURFACE',
+        'PACK_RUNTIMES_UPDATED',
+      ),
+    );
   });
 
   // The host is the pack `host`, so a pack with a `packs` feature of its own is not a contest
-  it("keeps its ref whatever a pack names its own feature", () => {
+  it('keeps its ref whatever a pack names its own feature', () => {
     const registry = createNativePackTestRegistry();
     registry.registerPack({ id: 'owner-pack', features: { packs: surface(['NOT_THE_HOSTS']) } });
     registry.registerPack(hostRegistration());

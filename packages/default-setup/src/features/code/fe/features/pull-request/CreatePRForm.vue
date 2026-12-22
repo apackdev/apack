@@ -46,11 +46,7 @@
           @change="$emit('update-field', 'baseBranch', ($event.target as HTMLSelectElement).value)"
           class="flex-1 min-w-0 px-2 py-1.5 text-xs rounded bg-neutral-800 border border-neutral-700 text-neutral-200 focus:outline-none focus:border-blue-600 appearance-none cursor-pointer"
         >
-          <option
-            v-for="branch in branchOptions"
-            :key="branch"
-            :value="branch"
-          >{{ branch }}</option>
+          <option v-for="branch in branchOptions" :key="branch" :value="branch">{{ branch }}</option>
         </select>
       </div>
     </div>
@@ -79,40 +75,40 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-import type { CreateDraft } from '#features/code/fe/features/pull-request/state.ts'
-import { GitPullRequest, Loader2, FileEdit, GitBranch, ArrowRight } from 'lucide-vue-next'
-import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor'
+import { computed, useId } from 'vue';
+import type { CreateDraft } from '#features/code/fe/features/pull-request/state.ts';
+import { GitPullRequest, Loader2, FileEdit, GitBranch, ArrowRight } from 'lucide-vue-next';
+import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 
 const props = defineProps<{
-  title: string
-  body: string
-  baseBranch: string
-  defaultBaseBranch: string
-  headBranch: string
-  branches: readonly string[]
-  isCreating: boolean
-}>()
+  title: string;
+  body: string;
+  baseBranch: string;
+  defaultBaseBranch: string;
+  headBranch: string;
+  branches: readonly string[];
+  isCreating: boolean;
+}>();
 
-const titleId = useId()
-const baseId = useId()
+const titleId = useId();
+const baseId = useId();
 
 // Ensure defaultBaseBranch is always in the list, even if branches haven't loaded
 const branchOptions = computed(() => {
   if (props.branches.length === 0 && props.defaultBaseBranch) {
-    return [props.defaultBaseBranch]
+    return [props.defaultBaseBranch];
   }
   if (props.defaultBaseBranch && !props.branches.includes(props.defaultBaseBranch)) {
-    return [props.defaultBaseBranch, ...props.branches]
+    return [props.defaultBaseBranch, ...props.branches];
   }
-  return props.branches
-})
+  return props.branches;
+});
 
 defineEmits<{
-  'update-field': [field: keyof CreateDraft, value: string]
-  'submit': []
-  'submit-draft': []
-}>()
+  'update-field': [field: keyof CreateDraft, value: string];
+  'submit': [];
+  'submit-draft': [];
+}>();
 </script>
 
 <style scoped>

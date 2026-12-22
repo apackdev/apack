@@ -26,7 +26,11 @@ beforeEach(() => {
 
 afterEach(() => {
   stopListening();
-  try { registry.unregisterPack(PACK_ID); } catch { /* not registered */ }
+  try {
+    registry.unregisterPack(PACK_ID);
+  } catch {
+    /* not registered */
+  }
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 

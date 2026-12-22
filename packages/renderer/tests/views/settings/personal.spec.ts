@@ -6,15 +6,21 @@ import PersonalInfo from '@/views/settings/canvas/components/GeneralSettings/Per
 vi.mock('@/runtime/settings', () => ({ useWindowSettingsSnapshot: () => ref({ runId: 'personal-run' }) }));
 
 let app: App | undefined;
-afterEach(() => { app?.unmount(); app = undefined; vi.useRealTimers(); });
+afterEach(() => {
+  app?.unmount();
+  app = undefined;
+  vi.useRealTimers();
+});
 
 function render(value: AppPersonalInfo) {
   const settings = ref(value);
   const saved = vi.fn(async (_update: SettingUpdate) => ({ status: 'saved' as const }));
   const el = document.createElement('div');
-  app = createApp(defineComponent({
-    setup: () => () => h(PersonalInfo, { settings: settings.value, saveSetting: saved }),
-  }));
+  app = createApp(
+    defineComponent({
+      setup: () => () => h(PersonalInfo, { settings: settings.value, saveSetting: saved }),
+    }),
+  );
   app.mount(el);
   return { el, settings, saved };
 }
@@ -62,17 +68,22 @@ it('does not save after the form is disposed', async () => {
   vi.useFakeTimers();
   const { el, saved } = render({ name: 'Ada' });
   await input(el, 'name', 'Pending');
-  app!.unmount(); app = undefined;
+  app!.unmount();
+  app = undefined;
   vi.advanceTimersByTime(500);
   expect(saved).not.toHaveBeenCalled();
 });
-
 
 it('preserves newer typing when the previous save is echoed and then submits it against that saved value', async () => {
   vi.useFakeTimers();
   const { el, settings, saved } = render({ name: 'Ada' });
   let finish!: (result: { status: 'saved' }) => void;
-  saved.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  saved.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
   await input(el, 'name', 'Grace');
   await vi.advanceTimersByTimeAsync(500);
   const first = saved.mock.calls[0][0];
@@ -83,15 +94,22 @@ it('preserves newer typing when the previous save is echoed and then submits it 
   finish({ status: 'saved' });
   await vi.advanceTimersByTimeAsync(500);
   expect(saved).toHaveBeenCalledTimes(2);
-  expect(saved.mock.calls[1][0]).toMatchObject({ value: { name: 'Grace Hopper' },
-    condition: { expected: { exists: true, value: first.value } } });
+  expect(saved.mock.calls[1][0]).toMatchObject({
+    value: { name: 'Grace Hopper' },
+    condition: { expected: { exists: true, value: first.value } },
+  });
 });
 
 it('discards queued typing when a remote reset supersedes an in-flight save', async () => {
   vi.useFakeTimers();
   const { el, settings, saved } = render({ name: 'Ada' });
   let finish!: (result: { status: 'saved' }) => void;
-  saved.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  saved.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
   await input(el, 'name', 'Grace');
   await vi.advanceTimersByTimeAsync(500);
   await input(el, 'name', 'New draft');
@@ -102,7 +120,6 @@ it('discards queued typing when a remote reset supersedes an in-flight save', as
   expect(el.querySelector<HTMLInputElement>('#name')!.value).toBe('');
   expect(saved).toHaveBeenCalledTimes(1);
 });
-
 
 it('preserves pending typing across an equivalent snapshot from an unrelated settings write', async () => {
   vi.useFakeTimers();
@@ -115,12 +132,16 @@ it('preserves pending typing across an equivalent snapshot from an unrelated set
   expect(saved.mock.calls[0][0]).toMatchObject({ value: { name: 'Pending' } });
 });
 
-
 it('still saves edits made after a remote reset while the superseded request is settling', async () => {
   vi.useFakeTimers();
   const { el, settings, saved } = render({ name: 'Ada' });
   let finish!: (result: { status: 'saved' }) => void;
-  saved.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  saved.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
   await input(el, 'name', 'Previous');
   await vi.advanceTimersByTimeAsync(500);
   settings.value = {};
@@ -130,6 +151,5 @@ it('still saves edits made after a remote reset while the superseded request is 
   expect(saved).toHaveBeenCalledTimes(1);
   finish({ status: 'saved' });
   await vi.advanceTimersByTimeAsync(500);
-  expect(saved.mock.calls[1][0]).toMatchObject({ value: { name: 'After reset' },
-    condition: { expected: { exists: true, value: {} } } });
+  expect(saved.mock.calls[1][0]).toMatchObject({ value: { name: 'After reset' }, condition: { expected: { exists: true, value: {} } } });
 });

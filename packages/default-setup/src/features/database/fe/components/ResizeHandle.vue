@@ -3,9 +3,7 @@
   <div
     role="presentation"
     class="absolute group"
-    :class="orientation === 'vertical'
-      ? 'top-0 right-0 w-1 h-full cursor-col-resize'
-      : 'bottom-0 left-0 right-0 h-1 cursor-row-resize'"
+    :class="orientation === 'vertical' ? 'top-0 right-0 w-1 h-full cursor-col-resize' : 'bottom-0 left-0 right-0 h-1 cursor-row-resize'"
     @mousedown="$emit('start', $event)"
     @keydown="handleKeydown"
   >
@@ -25,33 +23,33 @@
 
 <script setup lang="ts">
 const props = defineProps<{
-  label: string
+  label: string;
   /** Vertical is the line between two panels side by side, moved left and right */
-  orientation: 'vertical' | 'horizontal'
-  value: number
-  min: number
-  max: number
+  orientation: 'vertical' | 'horizontal';
+  value: number;
+  min: number;
+  max: number;
   /** How far one press of an arrow key moves it */
-  step: number
-}>()
+  step: number;
+}>();
 
 const emit = defineEmits<{
   /** A drag began; the panel's owner follows the pointer */
-  start: [event: MouseEvent]
-  'update:value': [value: number]
-}>()
+  start: [event: MouseEvent];
+  'update:value': [value: number];
+}>();
 
 function handleKeydown(event: KeyboardEvent) {
-  const [smaller, larger] = props.orientation === 'vertical' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown']
+  const [smaller, larger] = props.orientation === 'vertical' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
   const moved = {
     [smaller]: props.value - props.step,
     [larger]: props.value + props.step,
     Home: props.min,
     End: props.max,
-  }[event.key]
-  if (moved === undefined) return
+  }[event.key];
+  if (moved === undefined) return;
 
-  event.preventDefault()
-  emit('update:value', Math.max(props.min, Math.min(props.max, moved)))
+  event.preventDefault();
+  emit('update:value', Math.max(props.min, Math.min(props.max, moved)));
 }
 </script>

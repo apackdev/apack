@@ -10,16 +10,18 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Copy, Check } from 'lucide-vue-next'
+import { ref } from 'vue';
+import { Copy, Check } from 'lucide-vue-next';
 
-const props = defineProps<{ text: string }>()
+const props = defineProps<{ text: string }>();
 
-const copied = ref(false)
+const copied = ref(false);
 
 function copyToClipboard() {
-  navigator.clipboard.writeText(props.text)
-  copied.value = true
-  setTimeout(() => { copied.value = false }, 2000)
+  navigator.clipboard.writeText(props.text);
+  copied.value = true;
+  setTimeout(() => {
+    copied.value = false;
+  }, 2000);
 }
 </script>

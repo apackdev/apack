@@ -21,9 +21,7 @@
               :aria-pressed="activeTab === 'export'"
               :class="[
                 'px-4 py-1.5 text-sm font-medium rounded-md transition-all duration-200 flex items-center gap-2',
-                activeTab === 'export'
-                  ? 'bg-neutral-700 text-white'
-                  : 'text-neutral-400 hover:text-neutral-200'
+                activeTab === 'export' ? 'bg-neutral-700 text-white' : 'text-neutral-400 hover:text-neutral-200',
               ]"
               @click="activeTab = 'export'"
             >
@@ -35,9 +33,7 @@
               :aria-pressed="activeTab === 'import'"
               :class="[
                 'px-4 py-1.5 text-sm font-medium rounded-md transition-all duration-200 flex items-center gap-2',
-                activeTab === 'import'
-                  ? 'bg-neutral-700 text-white'
-                  : 'text-neutral-400 hover:text-neutral-200'
+                activeTab === 'import' ? 'bg-neutral-700 text-white' : 'text-neutral-400 hover:text-neutral-200',
               ]"
               @click="activeTab = 'import'"
             >
@@ -54,7 +50,7 @@
               'relative px-5 py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center gap-2 disabled:cursor-not-allowed',
               activeTab === 'export'
                 ? 'bg-blue-600 hover:bg-blue-700 disabled:bg-neutral-800 disabled:text-neutral-500 text-white'
-                : 'bg-red-600 hover:bg-red-700 disabled:bg-neutral-800 disabled:text-neutral-500 text-white'
+                : 'bg-red-600 hover:bg-red-700 disabled:bg-neutral-800 disabled:text-neutral-500 text-white',
             ]"
           >
             <template v-if="isProcessing">
@@ -74,10 +70,8 @@
     <!-- Content Area -->
     <div class="flex-1 overflow-y-auto">
       <div class="max-w-4xl mx-auto p-4">
-
         <!-- Export Tab Content -->
         <div v-if="activeTab === 'export'" class="space-y-6">
-
           <!-- Backup Location Section -->
           <div class="bg-neutral-900/50 rounded-xl border border-neutral-800 p-6">
             <div class="space-y-4">
@@ -105,7 +99,9 @@
               </div>
 
               <div>
-                <label :for="`${formId}-name`" class="block text-xs font-medium text-neutral-400 mb-2">Backup Name <span class="text-neutral-600">(Optional)</span></label>
+                <label :for="`${formId}-name`" class="block text-xs font-medium text-neutral-400 mb-2"
+                  >Backup Name <span class="text-neutral-600">(Optional)</span></label
+                >
                 <div class="relative">
                   <FileText class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
                   <input
@@ -125,22 +121,22 @@
             <div class="flex items-center justify-between mb-4">
               <h3 class="text-sm font-medium text-white">Databases</h3>
               <div class="text-xs text-neutral-400 bg-neutral-800/50 px-3 py-1 rounded-full">
-                {{ Object.values(selectedDatabases).filter(v => v).length }} selected
+                {{ Object.values(selectedDatabases).filter((v) => v).length }} selected
               </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
               <!-- Main Database Card -->
               <label class="relative cursor-pointer group">
-                <input
-                  type="checkbox"
-                  v-model="selectedDatabases.lmdb"
-                  class="peer sr-only"
-                />
-                <div class="p-4 bg-neutral-800/50 border border-neutral-700 rounded-lg transition-all duration-200 peer-checked:border-blue-500/50 peer-checked:bg-blue-500/5 hover:bg-neutral-800/70">
+                <input type="checkbox" v-model="selectedDatabases.lmdb" class="peer sr-only" />
+                <div
+                  class="p-4 bg-neutral-800/50 border border-neutral-700 rounded-lg transition-all duration-200 peer-checked:border-blue-500/50 peer-checked:bg-blue-500/5 hover:bg-neutral-800/70"
+                >
                   <div class="flex items-start gap-3">
                     <div class="relative mt-0.5">
-                      <div class="w-5 h-5 rounded border-2 border-neutral-600 bg-neutral-900 transition-all peer-checked:border-blue-500 peer-checked:bg-blue-500"></div>
+                      <div
+                        class="w-5 h-5 rounded border-2 border-neutral-600 bg-neutral-900 transition-all peer-checked:border-blue-500 peer-checked:bg-blue-500"
+                      ></div>
                       <Check v-if="selectedDatabases.lmdb" class="absolute inset-0 w-5 h-5 text-white p-0.5" />
                     </div>
                     <div class="flex-1">
@@ -181,15 +177,15 @@
 
               <!-- Run History Card -->
               <label class="relative cursor-pointer group">
-                <input
-                  type="checkbox"
-                  v-model="selectedDatabases.runHistory"
-                  class="peer sr-only"
-                />
-                <div class="p-4 bg-neutral-800/50 border border-neutral-700 rounded-lg transition-all duration-200 peer-checked:border-blue-500/50 peer-checked:bg-blue-500/5 hover:bg-neutral-800/70">
+                <input type="checkbox" v-model="selectedDatabases.runHistory" class="peer sr-only" />
+                <div
+                  class="p-4 bg-neutral-800/50 border border-neutral-700 rounded-lg transition-all duration-200 peer-checked:border-blue-500/50 peer-checked:bg-blue-500/5 hover:bg-neutral-800/70"
+                >
                   <div class="flex items-start gap-3">
                     <div class="relative mt-0.5">
-                      <div class="w-5 h-5 rounded border-2 border-neutral-600 bg-neutral-900 transition-all peer-checked:border-blue-500 peer-checked:bg-blue-500"></div>
+                      <div
+                        class="w-5 h-5 rounded border-2 border-neutral-600 bg-neutral-900 transition-all peer-checked:border-blue-500 peer-checked:bg-blue-500"
+                      ></div>
                       <Check v-if="selectedDatabases.runHistory" class="absolute inset-0 w-5 h-5 text-white p-0.5" />
                     </div>
                     <div class="flex-1">
@@ -202,15 +198,12 @@
                   </div>
                 </div>
               </label>
-
             </div>
           </div>
-
         </div>
 
         <!-- Import Tab Content -->
         <div v-if="activeTab === 'import'" class="space-y-6">
-
           <!-- Import Location Section -->
           <div class="bg-neutral-900/50 rounded-xl border border-neutral-800 p-6">
             <div class="flex gap-2">
@@ -277,12 +270,9 @@
           <div class="bg-amber-500/10 border border-amber-500/20 rounded-xl p-4">
             <div class="flex items-center gap-3">
               <AlertTriangle class="w-5 h-5 text-amber-500 flex-shrink-0" />
-              <p class="text-sm text-amber-400">
-                Importing will replace all existing data. This action cannot be undone.
-              </p>
+              <p class="text-sm text-amber-400"> Importing will replace all existing data. This action cannot be undone. </p>
             </div>
           </div>
-
         </div>
       </div>
     </div>
@@ -290,9 +280,9 @@
 </template>
 
 <script setup lang="ts">
-import { surfaceStorage } from '@apackdev/sdk/fe'
-import { ref as featureRef } from '#generated/ref.ts'
-import { useState } from '#generated/state-fe.ts'
+import { surfaceStorage } from '@apackdev/sdk/fe';
+import { ref as featureRef } from '#generated/ref.ts';
+import { useState } from '#generated/state-fe.ts';
 
 import { ref, computed, watch, onMounted, useId } from 'vue';
 import {
@@ -312,7 +302,7 @@ import {
   Check,
   Calendar,
   HardDrive,
-  Image as ImageIcon
+  Image as ImageIcon,
 } from 'lucide-vue-next';
 import ToastNotification from '@apackdev/ui/design/ToastNotification';
 
@@ -345,7 +335,7 @@ const backupInfo = ref<typeof database.value.data.backupInfo>(null);
 
 // Computed
 const canExport = computed(() => {
-  return exportPath.value && Object.values(selectedDatabases.value).some(v => v);
+  return exportPath.value && Object.values(selectedDatabases.value).some((v) => v);
 });
 
 const canImport = computed(() => {
@@ -375,26 +365,32 @@ function handleUnifiedAction() {
 }
 
 // Watch for backup info updates
-watch(() => database.value.data.backupInfo, (newInfo) => {
-  if (newInfo) {
-    backupInfo.value = newInfo;
-  }
-});
+watch(
+  () => database.value.data.backupInfo,
+  (newInfo) => {
+    if (newInfo) {
+      backupInfo.value = newInfo;
+    }
+  },
+);
 
 // The host publishes restored state to live consumers; presentation reports the operation's result.
-watch(() => database.value.data.backupResult, (result) => {
-  if (!result) return;
-  const operation = result.operation === 'export' ? 'Export' : 'Import';
-  if (result.unknownDatabases?.length) {
-    askAboutUnknownDatabases(result.unknownDatabases);
-  } else if (result.error) {
-    toast.value?.error(`${operation} failed`, result.error);
-  } else if (result.operation === 'export') {
-    toast.value?.success('Backup exported successfully!');
-  } else {
-    toast.value?.success('Backup imported successfully!', result.message);
-  }
-});
+watch(
+  () => database.value.data.backupResult,
+  (result) => {
+    if (!result) return;
+    const operation = result.operation === 'export' ? 'Export' : 'Import';
+    if (result.unknownDatabases?.length) {
+      askAboutUnknownDatabases(result.unknownDatabases);
+    } else if (result.error) {
+      toast.value?.error(`${operation} failed`, result.error);
+    } else if (result.operation === 'export') {
+      toast.value?.success('Backup exported successfully!');
+    } else {
+      toast.value?.success('Backup imported successfully!', result.message);
+    }
+  },
+);
 
 // Load saved paths from this surface's storage on mount
 onMounted(() => {
@@ -449,7 +445,9 @@ async function selectImportDirectory() {
 function handleImport(skipUnknownDatabases = false) {
   if (!canImport.value) return;
 
-  const confirmed = confirm('Are you sure you want to import this backup? This will stop the assistant\'s brain and replace all of your current data with the imported data.');
+  const confirmed = confirm(
+    "Are you sure you want to import this backup? This will stop the assistant's brain and replace all of your current data with the imported data.",
+  );
   if (!confirmed) return;
 
   send({ type: 'BACKUP.IMPORT', path: importPath.value, skipUnknownDatabases });
@@ -458,8 +456,8 @@ function handleImport(skipUnknownDatabases = false) {
 /** A backup from a newer apack: the user says whether to import it without what this one can't hold */
 function askAboutUnknownDatabases(stores: string[]): void {
   const importAnyway = confirm(
-    `This backup was made by a newer apack and also holds ${stores.join(', ')}, which this version doesn't have.\n\n` +
-    'Nothing has been changed yet. Import it without those, replacing your current data with the rest?',
+    `This backup was made by a newer apack and also holds ${stores.join(', ')}, which this version doesn't have.\n\n`
+      + 'Nothing has been changed yet. Import it without those, replacing your current data with the rest?',
   );
   if (importAnyway) send({ type: 'BACKUP.IMPORT', path: importPath.value, skipUnknownDatabases: true });
 }
@@ -504,15 +502,19 @@ function formatSize(bytes: number) {
 }
 
 /* Custom checkbox styling */
-input[type="checkbox"]:checked ~ div .w-5.h-5.bg-neutral-900 {
+input[type='checkbox']:checked ~ div .w-5.h-5.bg-neutral-900 {
   background-color: rgb(59 130 246);
   border-color: rgb(59 130 246);
 }
 
 /* Smooth loading animation */
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .animate-spin {

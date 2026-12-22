@@ -79,8 +79,10 @@ export type FeatureEventCatalogEntry = {
   readonly enabled?: boolean;
   readonly declarationRevision?: string;
   readonly buildRevision?: string;
-} & ({ readonly status: 'compiled'; readonly declaration: DeclarationData<FeatureEventContract> }
-  | { readonly status: 'unavailable'; readonly declaration?: never });
+} & (
+  | { readonly status: 'compiled'; readonly declaration: DeclarationData<FeatureEventContract> }
+  | { readonly status: 'unavailable'; readonly declaration?: never }
+);
 
 /** Typed projections of the common declaration inventory; reading never activates a pack. */
 export interface PackCatalogView {

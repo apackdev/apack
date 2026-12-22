@@ -5,7 +5,6 @@ import { EARS } from '#generated/ears.ts';
 import { parseReferenceHref } from '@apackdev/sdk/framework';
 import { NOTE_TYPE_TO_REFERENCE_TYPE } from '../../reference-types.ts';
 
-
 /**
  * Extract canonical note, task and task-list targets from internal Markdown references.
  */

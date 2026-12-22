@@ -18,13 +18,25 @@ test('real onboarding writes app and feature preferences without a settings asse
     await expect(appPage.getByRole('heading', { name: 'Settings JSON' })).toBeVisible();
     await expect(appPage.locator('.monaco-editor')).toBeVisible();
   };
-  const readJson = () => appPage.evaluate(() => (window as any).monaco.editor.getEditors()
-    .find((editor: any) => editor.getDomNode()?.getBoundingClientRect().width > 0
-      && editor.getModel()?.getLanguageId() === 'json').getModel().getValue() as string);
+  const readJson = () =>
+    appPage.evaluate(
+      () =>
+        (window as any).monaco.editor
+          .getEditors()
+          .find((editor: any) => editor.getDomNode()?.getBoundingClientRect().width > 0 && editor.getModel()?.getLanguageId() === 'json')
+          .getModel()
+          .getValue() as string,
+    );
   const saveJson = async (text: string) => {
-    await appPage.evaluate(text => (window as any).monaco.editor.getEditors()
-      .find((editor: any) => editor.getDomNode()?.getBoundingClientRect().width > 0
-        && editor.getModel()?.getLanguageId() === 'json').getModel().setValue(text), text);
+    await appPage.evaluate(
+      (text) =>
+        (window as any).monaco.editor
+          .getEditors()
+          .find((editor: any) => editor.getDomNode()?.getBoundingClientRect().width > 0 && editor.getModel()?.getLanguageId() === 'json')
+          .getModel()
+          .setValue(text),
+      text,
+    );
     await appPage.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
   };
@@ -33,13 +45,18 @@ test('real onboarding writes app and feature preferences without a settings asse
     await appPage.evaluate(() => {
       const app = (window as any).applicationState;
       app.sendToSurface('default-setup/database', { type: 'BACK_TO_EXPLORER' });
-      app.sendToSurface('default-setup/database', { type: 'QUERY.UPDATE', code: `return {
+      app.sendToSurface('default-setup/database', {
+        type: 'QUERY.UPDATE',
+        code: `return {
         app: query('AppState').pickOne(['hasOnboarded']),
         threads: query.all().withRole('assistant_birth').pick(['context', 'topic'])
-      };` });
+      };`,
+      });
     });
     await appPage.getByRole('button', { name: 'Execute', exact: true }).click();
-    await expect.poll(() => appPage.evaluate(() => (window as any).applicationState.system.snapshot()['default-setup/database']?.pending?.query)).toBe(false);
+    await expect
+      .poll(() => appPage.evaluate(() => (window as any).applicationState.system.snapshot()['default-setup/database']?.pending?.query))
+      .toBe(false);
     const result = await appPage.evaluate(() => {
       const context = (window as any).applicationState.readSurface('default-setup/database').data;
       return { value: context.queryResult, error: context.error };
@@ -86,10 +103,13 @@ test('real onboarding writes app and feature preferences without a settings asse
   try {
     if (original !== undefined) {
       await openJson();
-      if (await readJson() !== original) await saveJson(original);
+      if ((await readJson()) !== original) await saveJson(original);
     }
   } catch (error) {
-    if (!failed) { failed = true; failure = error; }
+    if (!failed) {
+      failed = true;
+      failure = error;
+    }
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }

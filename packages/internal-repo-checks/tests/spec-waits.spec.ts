@@ -83,8 +83,7 @@ const NOT_CONVERTED_YET: readonly string[] = [
 ];
 
 /** Every spec file the unit suites hold — the population a finding can come from */
-const specs = (): string[] =>
-  UNIT_SUITES.flatMap((suite) => specFilesUnder(path.join(REPO_ROOT, 'packages', suite.dir, 'tests')));
+const specs = (): string[] => UNIT_SUITES.flatMap((suite) => specFilesUnder(path.join(REPO_ROOT, 'packages', suite.dir, 'tests')));
 
 /** Every bare wait in them */
 const waits = (): BareWait[] => specs().flatMap((file) => bareWaits(file, REPO_ROOT));
@@ -102,19 +101,24 @@ describe('a spec waits for the thing it waits for', () => {
       .filter((wait) => !accounted.has(bareWaitKey(wait)))
       .map((wait) => `${wait.file}:${wait.line} > ${wait.name}`);
 
-    expect(unaccounted, [
-      'A spec may not sleep and then assert. Await the thing instead — `settles` from @apackdev/sdk/testing',
-      'for a condition to poll (the one a pack can reach too), or `_whenSatisfied`/`_byDeadline` from',
-      '@apackdev/sdk/testing/waiting for an event. If the elapsed time really is the subject, add it to',
-      'BARE_WAIT_BY_DESIGN with the reason.',
-    ].join(' ')).toEqual([]);
+    expect(
+      unaccounted,
+      [
+        'A spec may not sleep and then assert. Await the thing instead — `settles` from @apackdev/sdk/testing',
+        'for a condition to poll (the one a pack can reach too), or `_whenSatisfied`/`_byDeadline` from',
+        '@apackdev/sdk/testing/waiting for an event. If the elapsed time really is the subject, add it to',
+        'BARE_WAIT_BY_DESIGN with the reason.',
+      ].join(' '),
+    ).toEqual([]);
   });
 
   // A list is honest only while each entry is still real; a converted wait should leave its row behind
   it('lists nothing whose wait has gone', () => {
     const live = new Set(waits().map(bareWaitKey));
-    expect([...accounted].filter((key) => !live.has(key)), 'drop these: the wait they name is no longer there')
-      .toEqual([]);
+    expect(
+      [...accounted].filter((key) => !live.has(key)),
+      'drop these: the wait they name is no longer there',
+    ).toEqual([]);
   });
 
   /**
@@ -142,7 +146,6 @@ const CLOCK_BY_DESIGN: Record<string, string> = {
   // finding and not paperwork.
 };
 
-
 /**
  * Every test file the clocks are counted over: **the vitest trees, and only those.**
  *
@@ -165,7 +168,8 @@ const CLOCK_BY_DESIGN: Record<string, string> = {
  */
 const testFiles = (): string[] =>
   UNIT_SUITES.map((suite) => path.join(REPO_ROOT, 'packages', suite.dir, 'tests'))
-    .flatMap((dir) => tsFilesUnder(dir)).filter((file) => !/\/(node_modules|dist|\.apack)\//.test(file));
+    .flatMap((dir) => tsFilesUnder(dir))
+    .filter((file) => !/\/(node_modules|dist|\.apack)\//.test(file));
 
 const clocksByFile = (): Map<string, Clock[]> => {
   const byFile = new Map<string, Clock[]>();
@@ -181,29 +185,38 @@ describe('a test is bounded by its progress, not a clock', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clocked-deadlines-'));
     try {
       const file = path.join(dir, 'case.spec.ts');
-      fs.writeFileSync(file, [
-        "import { execFile, spawnSync } from 'node:child_process';",
-        "import { promisify } from 'node:util';",
-        "import { execFileWhileWorking } from '@apackdev/sdk/progress';",
-        'const run = promisify(execFile);',
-        // clocks
-        'await vi.waitFor(check, { timeout: 20_000 });',
-        'await expect.poll(read, 5_000);',
-        "spawnSync('git', [], { timeout: 1_000 });",
-        "await run('ps', [], { timeout: 2_000 });",
-        'AbortSignal.timeout(500);',
-        'test.setTimeout(180_000);',
-        'await page.waitForTimeout(300);',
-        "await expect(page.locator('x')).toBeVisible({ timeout: 10_000 });",
-        // not clocks: CPU, a switch, data, a handle, and the runner's own (another check's subject)
-        "await execFileWhileWorking('ps', [], { timeout: 5_000 });",
-        'await vi.waitFor(check, { timeout: 0 });',
-        'expect(options).toEqual({ timeout: 5_000 });',
-        'pending.set(id, { timeout: setTimeout(fail, 5_000) });',
-        "it.skip('slow', { timeout: 9_000 }, () => {});",
-      ].join('\n'));
+      fs.writeFileSync(
+        file,
+        [
+          "import { execFile, spawnSync } from 'node:child_process';",
+          "import { promisify } from 'node:util';",
+          "import { execFileWhileWorking } from '@apackdev/sdk/progress';",
+          'const run = promisify(execFile);',
+          // clocks
+          'await vi.waitFor(check, { timeout: 20_000 });',
+          'await expect.poll(read, 5_000);',
+          "spawnSync('git', [], { timeout: 1_000 });",
+          "await run('ps', [], { timeout: 2_000 });",
+          'AbortSignal.timeout(500);',
+          'test.setTimeout(180_000);',
+          'await page.waitForTimeout(300);',
+          "await expect(page.locator('x')).toBeVisible({ timeout: 10_000 });",
+          // not clocks: CPU, a switch, data, a handle, and the runner's own (another check's subject)
+          "await execFileWhileWorking('ps', [], { timeout: 5_000 });",
+          'await vi.waitFor(check, { timeout: 0 });',
+          'expect(options).toEqual({ timeout: 5_000 });',
+          'pending.set(id, { timeout: setTimeout(fail, 5_000) });',
+          "it.skip('slow', { timeout: 9_000 }, () => {});",
+        ].join('\n'),
+      );
       expect(clockedDeadlines(file, dir).map((clock) => clock.what)).toEqual([
-        'vi.waitFor', 'expect.poll', 'spawnSync', 'run', 'AbortSignal.timeout', 'test.setTimeout', 'page.waitForTimeout',
+        'vi.waitFor',
+        'expect.poll',
+        'spawnSync',
+        'run',
+        'AbortSignal.timeout',
+        'test.setTimeout',
+        'page.waitForTimeout',
         'toBeVisible',
       ]);
     } finally {
@@ -219,16 +232,17 @@ describe('a test is bounded by its progress, not a clock', () => {
     const unaccounted = [...clocksByFile()]
       .filter(([file]) => CLOCK_BY_DESIGN[file] === undefined)
       .flatMap(([, clocks]) => clocks.map((clock) => `${clock.file}:${clock.line}: ${clock.what}`));
-    expect(unaccounted, [
-      'A wait on another process takes no deadline: the progress guard bounds the test. Drop the timeout, or bound a',
-      'child process with execFileWhileWorking. A wait on this process\'s own state may keep one, in CLOCK_BY_DESIGN.',
-    ].join(' ')).toEqual([]);
+    expect(
+      unaccounted,
+      [
+        'A wait on another process takes no deadline: the progress guard bounds the test. Drop the timeout, or bound a',
+        "child process with execFileWhileWorking. A wait on this process's own state may keep one, in CLOCK_BY_DESIGN.",
+      ].join(' '),
+    ).toEqual([]);
   });
-
 
   it('lists nothing by design that no longer holds a clock', () => {
     const byFile = clocksByFile();
     expect(Object.keys(CLOCK_BY_DESIGN).filter((file) => !byFile.has(file))).toEqual([]);
   });
-
 });

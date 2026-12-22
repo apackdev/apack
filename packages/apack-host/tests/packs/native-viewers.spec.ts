@@ -9,7 +9,9 @@ const declaration: NativePackDeclaration = {
 };
 
 function binding() {
-  return { id: declaration.id, artifacts: [{ type: 'card' }],
+  return {
+    id: declaration.id,
+    artifacts: [{ type: 'card' }],
     blocks: [{ type: 'answer', kind: 'input' as const, be: { generateAsideText: vi.fn(() => 'Answer') } }],
   };
 }
@@ -50,8 +52,9 @@ it.each([
   const registry = createPackRegistry({ nativeDeclarations: [declaration] });
   const before = registry.catalog.getSnapshot();
   const bindServices = vi.fn();
-  expect(() => registry.registerPack({ ...binding(), ...changes, bindServices } as never))
-    .toThrow(`Native pack "${declaration.id}" runtime ${path} does not match its admitted declarations`);
+  expect(() => registry.registerPack({ ...binding(), ...changes, bindServices } as never)).toThrow(
+    `Native pack "${declaration.id}" runtime ${path} does not match its admitted declarations`,
+  );
   expect(bindServices).not.toHaveBeenCalled();
   expect(registry.getPackRegistration(declaration.id)).toBeNull();
   expect(registry.artifact('card')).toBeUndefined();
@@ -61,6 +64,5 @@ it.each([
 
 it('refuses a backend facet absent from the native declaration', () => {
   const registry = createPackRegistry({ nativeDeclarations: [{ id: 'display-only', blocks: { text: {} } }] });
-  expect(() => registry.registerPack({ id: 'display-only', blocks: [{ type: 'text', be: {} }] }))
-    .toThrow('blocks.text.be');
+  expect(() => registry.registerPack({ id: 'display-only', blocks: [{ type: 'text', be: {} }] })).toThrow('blocks.text.be');
 });

@@ -1,6 +1,9 @@
 <template>
   <div v-if="collapsed && !open">
-    <button class="px-2 py-1 text-xs text-neutral-400 hover:text-white rounded-md hover:bg-neutral-800/50 flex items-center gap-1" @click="start">
+    <button
+      class="px-2 py-1 text-xs text-neutral-400 hover:text-white rounded-md hover:bg-neutral-800/50 flex items-center gap-1"
+      @click="start"
+    >
       <Plus class="w-3 h-3" />
       {{ addText }}
     </button>
@@ -25,13 +28,23 @@
         @keyup.enter="submit"
         @keyup.escape="cancel"
       />
-      <button type="button" :aria-label="visible ? 'Hide key' : 'Show key'" class="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5" @click="visible = !visible">
+      <button
+        type="button"
+        :aria-label="visible ? 'Hide key' : 'Show key'"
+        class="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5"
+        @click="visible = !visible"
+      >
         <Eye v-if="!visible" class="w-3.5 h-3.5 text-gray-400" />
         <EyeOff v-else class="w-3.5 h-3.5 text-gray-400" />
       </button>
     </div>
     <div class="flex justify-end gap-1">
-      <button class="p-1.5 hover:bg-neutral-800 rounded-md" title="Save" :disabled="saving || !name.trim() || !value.trim()" @click="submit">
+      <button
+        class="p-1.5 hover:bg-neutral-800 rounded-md"
+        title="Save"
+        :disabled="saving || !name.trim() || !value.trim()"
+        @click="submit"
+      >
         <Check class="w-3.5 h-3.5 text-green-400" />
       </button>
       <button v-if="collapsed" class="p-1.5 hover:bg-neutral-800 rounded-md" title="Cancel" @click="cancel">
@@ -42,53 +55,58 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { Check, Eye, EyeOff, Plus, X } from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue';
+import { Check, Eye, EyeOff, Plus, X } from 'lucide-vue-next';
 
 // Saves only on Enter or the Save button: a half-typed key is never sent. `save` resolves whether the key was stored;
 // the row keeps what was typed until it was, so a failed save needs no re-entry.
 const props = defineProps<{
-  namePlaceholder: string
-  valuePlaceholder: string
-  defaultName?: string
-  collapsed: boolean
-  addText: string
-  save: (label: string, value: string) => Promise<boolean>
-}>()
+  namePlaceholder: string;
+  valuePlaceholder: string;
+  defaultName?: string;
+  collapsed: boolean;
+  addText: string;
+  save: (label: string, value: string) => Promise<boolean>;
+}>();
 
-const open = ref(false)
-const visible = ref(false)
-const name = ref(props.defaultName ?? '')
-const value = ref('')
+const open = ref(false);
+const visible = ref(false);
+const name = ref(props.defaultName ?? '');
+const value = ref('');
 // Each opened or cancelled entry gets a new token: a save that finishes after its entry was cancelled neither clears
 // nor blocks the entry typed since
-const entry = ref(0)
-const savingEntry = ref<number | null>(null)
-const saving = computed(() => savingEntry.value === entry.value)
+const entry = ref(0);
+const savingEntry = ref<number | null>(null);
+const saving = computed(() => savingEntry.value === entry.value);
 
-watch(() => props.defaultName, (next) => { if (!value.value) name.value = next ?? '' })
+watch(
+  () => props.defaultName,
+  (next) => {
+    if (!value.value) name.value = next ?? '';
+  },
+);
 
 function start() {
-  entry.value++
-  open.value = true
+  entry.value++;
+  open.value = true;
 }
 
 async function submit() {
-  const current = entry.value
-  if (savingEntry.value === current || !name.value.trim() || !value.value.trim()) return
-  savingEntry.value = current
+  const current = entry.value;
+  if (savingEntry.value === current || !name.value.trim() || !value.value.trim()) return;
+  savingEntry.value = current;
   try {
-    if (await props.save(name.value.trim(), value.value.trim()) && current === entry.value) cancel()
+    if ((await props.save(name.value.trim(), value.value.trim())) && current === entry.value) cancel();
   } finally {
-    if (savingEntry.value === current) savingEntry.value = null
+    if (savingEntry.value === current) savingEntry.value = null;
   }
 }
 
 function cancel() {
-  entry.value++
-  open.value = false
-  visible.value = false
-  name.value = props.defaultName ?? ''
-  value.value = ''
+  entry.value++;
+  open.value = false;
+  visible.value = false;
+  name.value = props.defaultName ?? '';
+  value.value = '';
 }
 </script>

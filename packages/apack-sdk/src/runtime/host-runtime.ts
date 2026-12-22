@@ -101,10 +101,18 @@ export function bindHost(runtime: HostRuntime): void {
   bound = runtime;
   generation++;
   _setBackendHostPort({
-    get transport() { return runtime.transport; },
-    get packs() { return runtime.packs; },
-    get diagnostics() { return runtime.diagnostics; },
-    get runHistory() { return runtime.services?.runHistory; },
+    get transport() {
+      return runtime.transport;
+    },
+    get packs() {
+      return runtime.packs;
+    },
+    get diagnostics() {
+      return runtime.diagnostics;
+    },
+    get runHistory() {
+      return runtime.services?.runHistory;
+    },
   });
   _bindEars(runtime.ears);
   setSecretValueMatcher(runtime.redaction && ((text, from, to) => runtime.redaction!.matchesSecret(text, from, to)));
@@ -127,7 +135,9 @@ export function _isHostBound(): boolean {
 /** @internal The bound app; throws, naming bindHost, when none is */
 export function boundHost(): HostRuntime {
   if (!bound) {
-    throw new Error('No host is bound: the app binds one at boot with bindHost(runtime) from @apackdev/sdk/runtime, and unit tests with startTestRuntime() from @apackdev/sdk/testing');
+    throw new Error(
+      'No host is bound: the app binds one at boot with bindHost(runtime) from @apackdev/sdk/runtime, and unit tests with startTestRuntime() from @apackdev/sdk/testing',
+    );
   }
   return bound;
 }

@@ -1,4 +1,4 @@
-import {build, createServer} from 'vite';
+import { build, createServer } from 'vite';
 import { fork, spawn } from 'child_process';
 import path from 'path';
 import { prepareCheckoutProfile } from '../scripts/lib/dev-profile.mjs';
@@ -46,7 +46,9 @@ const devBuild = fork(path.resolve('packages/apack-cli/bin/apack.mjs'), ['pack',
 });
 process.on('exit', () => devBuild.kill());
 const devBuildReady = new Promise((resolve) => {
-  devBuild.on('message', (msg) => { if (msg.type === 'ready') resolve(); });
+  devBuild.on('message', (msg) => {
+    if (msg.type === 'ready') resolve();
+  });
   devBuild.on('exit', (code) => {
     if (code !== 0) {
       console.error(`[dev-mode] default-setup's build watcher failed with code ${code}`);
@@ -103,17 +105,14 @@ process.env.APACK_DEV_RELOAD = '1';
 
 // ── 4. Build preload and main in parallel ──
 /** @type {string[]} */
-const packagesToStart = [
-  'packages/preload',
-  'packages/main',
-];
+const packagesToStart = ['packages/preload', 'packages/main'];
 
 await Promise.all(
-  packagesToStart.map(pkg =>
+  packagesToStart.map((pkg) =>
     build({
       mode,
       root: path.resolve(pkg),
       plugins: [rendererWatchServerProvider],
-    })
-  )
+    }),
+  ),
 );

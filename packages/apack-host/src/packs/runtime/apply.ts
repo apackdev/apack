@@ -48,9 +48,8 @@ export interface PackApplyFailure {
 }
 
 function applyErrors(result: Record<string, { errors?: string[] }> | undefined): string[] {
-  return Object.entries(result ?? {}).flatMap(([key, counts]) => (counts?.errors ?? []).map(e => `${key}: ${e}`));
+  return Object.entries(result ?? {}).flatMap(([key, counts]) => (counts?.errors ?? []).map((e) => `${key}: ${e}`));
 }
-
 
 /**
  * What applying a pack's content needs: which pack, where its compiled content is, and what it depends on.
@@ -75,7 +74,10 @@ export interface PackContentTarget {
  * `docs/archive/goals/goal-pack-apply-order-and-retry.md` is about.
  */
 function dependencyState(dependencies: Record<string, string> | undefined): string {
-  return Object.keys(dependencies ?? {}).sort().map((id) => `${id}:${appliedContent.get(id).revision}`).join('|');
+  return Object.keys(dependencies ?? {})
+    .sort()
+    .map((id) => `${id}:${appliedContent.get(id).revision}`)
+    .join('|');
 }
 
 /** What each kind of offer says, in the one log line that reports them */
@@ -123,7 +125,10 @@ function reportOffers(packId: string, offers: ReadonlyMap<string, ContentOffer>)
  * failing data isn't re-imported on every boot. What is stored alongside it is the state its dependencies were in,
  * so the retry happens when that changes rather than never.
  */
-export function applyPacks(packs: Iterable<PackContentTarget>, importContent: typeof importCompiledContent = importCompiledContent): PackApplyFailure[] {
+export function applyPacks(
+  packs: Iterable<PackContentTarget>,
+  importContent: typeof importCompiledContent = importCompiledContent,
+): PackApplyFailure[] {
   const failures: PackApplyFailure[] = [];
   const outcomes = new Map<string, string | undefined>();
 
@@ -162,11 +167,15 @@ export function applyPacks(packs: Iterable<PackContentTarget>, importContent: ty
     try {
       // `replace-on-collision` is what the appliers do by default — they branch only on `keep-existing` and
       // `wipe-and-replace` — so naming it changes nothing and says what this is
-      errors = applyErrors(boundEars().transact(() => importContent({
-        compiledDir: contentDir,
-        mode: 'replace-on-collision',
-        applied: record,
-      })));
+      errors = applyErrors(
+        boundEars().transact(() =>
+          importContent({
+            compiledDir: contentDir,
+            mode: 'replace-on-collision',
+            applied: record,
+          }),
+        ),
+      );
     } catch (err) {
       errors = [errorMessage(err)];
     }
@@ -204,4 +213,3 @@ export function applyPacks(packs: Iterable<PackContentTarget>, importContent: ty
   recordApplyOutcomes(outcomes);
   return failures;
 }
-

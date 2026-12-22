@@ -35,7 +35,7 @@ export function inspectionToggled(sizes: ShellPanelSizes): ShellPanelSizes {
   const collapsed = sizes.inspectionWidth === 0;
   return {
     ...sizes,
-    inspectionWidth: collapsed ? (sizes.previousInspectionWidth || DEFAULT_SIZES.inspectionWidth) : 0,
+    inspectionWidth: collapsed ? sizes.previousInspectionWidth || DEFAULT_SIZES.inspectionWidth : 0,
     previousInspectionWidth: collapsed ? sizes.previousInspectionWidth : sizes.inspectionWidth,
   };
 }

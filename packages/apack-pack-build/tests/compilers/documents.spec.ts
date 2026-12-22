@@ -13,7 +13,9 @@ import { afterAll, expect, it } from 'vitest';
 import { commandsCompiler, documentsCompiler } from '../../src/compilers/documents.ts';
 
 const dirs: string[] = [];
-afterAll(() => { for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true }); });
+afterAll(() => {
+  for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
+});
 
 /** A source directory holding one markdown file per `[name, frontmatter]` */
 function source(files: Array<[string, string]>): string {
@@ -28,16 +30,28 @@ function source(files: Array<[string, string]>): string {
 const compile = { packDir: os.tmpdir(), importModule: async () => ({}) };
 
 const typesOf = (records: Array<Record<string, unknown>>) =>
-  Object.fromEntries(records.map(record => [record.name, record.documentType]));
+  Object.fromEntries(records.map((record) => [record.name, record.documentType]));
 
 it('defaults a document in the commands source to a command list, and takes what one declares', async () => {
-  const { records } = await commandsCompiler.compile(source([['quiet', ''], ['declared', 'type: notes\n']]), compile);
+  const { records } = await commandsCompiler.compile(
+    source([
+      ['quiet', ''],
+      ['declared', 'type: notes\n'],
+    ]),
+    compile,
+  );
 
   expect(typesOf(records)).toEqual({ quiet: 'commands', declared: 'notes' });
 });
 
 it('leaves a document untyped unless it says what it is', async () => {
-  const { records } = await documentsCompiler.compile(source([['plain', ''], ['claimed', 'type: commands\n']]), compile);
+  const { records } = await documentsCompiler.compile(
+    source([
+      ['plain', ''],
+      ['claimed', 'type: commands\n'],
+    ]),
+    compile,
+  );
 
   // The one the goal exists for: a command is a document with a type, so a document that declares it is
   // served beside the pack's own without living in the commands source
@@ -55,13 +69,23 @@ it('compiles folders into collections holding their documents, with sections par
 
   const { records } = await documentsCompiler.compile(dir, compile);
 
-  expect(records).toEqual([{
-    entity: 'Collection', name: 'Guides', description: 'How to', contentHash: expect.any(String),
-    children: [{
-      entity: 'Document', name: 'Start', tags: ['intro'], content: [{ type: 'list', items: ['one', 'two'] }],
+  expect(records).toEqual([
+    {
+      entity: 'Collection',
+      name: 'Guides',
+      description: 'How to',
       contentHash: expect.any(String),
-    }],
-  }]);
+      children: [
+        {
+          entity: 'Document',
+          name: 'Start',
+          tags: ['intro'],
+          content: [{ type: 'list', items: ['one', 'two'] }],
+          contentHash: expect.any(String),
+        },
+      ],
+    },
+  ]);
 });
 
 it('leaves the frontmatter out of a document with nothing under it', async () => {

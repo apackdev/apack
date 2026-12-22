@@ -6,18 +6,8 @@
  * calls (such as `startStartupRecording` in `main.ts`) await the first port cleanly, and notifies the shell
  * whenever the backend restarts or reloads with a fresh port generation.
  */
-import {
-  dial,
-  join,
-  type Following,
-  type Link,
-  type Outcome,
-  type Port,
-} from '@apackdev/link';
-import {
-  createHostControlClient,
-  type HostControlContract,
-} from '@apackdev/host/transport/control-contract';
+import { dial, join, type Following, type Link, type Outcome, type Port } from '@apackdev/link';
+import { createHostControlClient, type HostControlContract } from '@apackdev/host/transport/control-contract';
 import {
   attachMessageOrigin,
   BUS_LINK_TARGET,
@@ -121,12 +111,28 @@ export function createWindowTransport(
     if (activeSession === session) {
       activeSession = undefined;
     }
-    try { session.control.dispose(); } catch { /* best-effort teardown */ }
-    try { session.link.close(); } catch { /* best-effort teardown */ }
-    try { session.mux.close(); } catch { /* best-effort teardown */ }
+    try {
+      session.control.dispose();
+    } catch {
+      /* best-effort teardown */
+    }
+    try {
+      session.link.close();
+    } catch {
+      /* best-effort teardown */
+    }
+    try {
+      session.mux.close();
+    } catch {
+      /* best-effort teardown */
+    }
     if (notifyDisconnect) {
       for (const sub of Array.from(subscribers)) {
-        try { sub.onDisconnected(); } catch (error) { console.error('[transport] onDisconnected failed:', error); }
+        try {
+          sub.onDisconnected();
+        } catch (error) {
+          console.error('[transport] onDisconnected failed:', error);
+        }
       }
     }
   }
@@ -153,7 +159,11 @@ export function createWindowTransport(
         if (!message) return;
         attachMessageOrigin(message, how?.origin);
         for (const sub of Array.from(subscribers)) {
-          try { sub.onMessage(message); } catch (error) { console.error('[transport] onMessage failed:', error); }
+          try {
+            sub.onMessage(message);
+          } catch (error) {
+            console.error('[transport] onMessage failed:', error);
+          }
         }
       },
       ask: (_to, _name, _args, _heard, ended) => {
@@ -186,7 +196,11 @@ export function createWindowTransport(
       waiter.resolve(session);
     }
     for (const sub of Array.from(subscribers)) {
-      try { sub.onConnected(); } catch (error) { console.error('[transport] onConnected failed:', error); }
+      try {
+        sub.onConnected();
+      } catch (error) {
+        console.error('[transport] onConnected failed:', error);
+      }
     }
   }
 
@@ -196,13 +210,7 @@ export function createWindowTransport(
 
     if (!statusAttached && bridge.apiStatus) {
       statusAttached = true;
-      bridge.apiStatus.onEvent((event: {
-        type: string;
-        restarting?: boolean;
-        error?: unknown;
-        message?: string;
-        source?: string;
-      }) => {
+      bridge.apiStatus.onEvent((event: { type: string; restarting?: boolean; error?: unknown; message?: string; source?: string }) => {
         if (event.type === 'api:started' || event.type === 'api:restarting') {
           permanentFailure = undefined;
           return;
@@ -212,15 +220,17 @@ export function createWindowTransport(
           failPendingWaiters(new Error(apiFailureMessage(event)));
         }
       });
-      void bridge.apiStatus.getStatus().then((status) => {
-        if (activeSession && !activeSession.closed) return;
-        if (status.error && !status.running && status.restartAttempts >= 3) {
-          const msg = typeof status.error === 'string'
-            ? status.error
-            : status.error.message || 'The backend process stopped unexpectedly.';
-          failPendingWaiters(new Error(msg));
-        }
-      }).catch(() => {});
+      void bridge.apiStatus
+        .getStatus()
+        .then((status) => {
+          if (activeSession && !activeSession.closed) return;
+          if (status.error && !status.running && status.restartAttempts >= 3) {
+            const msg =
+              typeof status.error === 'string' ? status.error : status.error.message || 'The backend process stopped unexpectedly.';
+            failPendingWaiters(new Error(msg));
+          }
+        })
+        .catch(() => {});
     }
 
     if (!bridgeAttached && bridge.backendPort) {
@@ -288,11 +298,11 @@ export function createWindowTransport(
     ): Promise<ControlRequests[M]['output']> {
       const [input, options] = args as [ControlRequests[M]['input'], ControlCallOptions | undefined];
       const session = await waitForSession(options?.signal);
-      return await (session.control.call as (
-        m: string,
-        i: unknown,
-        o?: ControlCallOptions,
-      ) => Promise<ControlRequests[M]['output']>)(method, input, options);
+      return await (session.control.call as (m: string, i: unknown, o?: ControlCallOptions) => Promise<ControlRequests[M]['output']>)(
+        method,
+        input,
+        options,
+      );
     },
 
     /** Calls a Host Control RPC method only when an open session already exists; returns `undefined` without waiting otherwise. */
@@ -305,11 +315,11 @@ export function createWindowTransport(
       const session = activeSession;
       if (!session || session.closed) return Promise.resolve(undefined);
       const [input, options] = args as [ControlRequests[M]['input'], ControlCallOptions | undefined];
-      return (session.control.call as (
-        m: string,
-        i: unknown,
-        o?: ControlCallOptions,
-      ) => Promise<ControlRequests[M]['output']>)(method, input, options);
+      return (session.control.call as (m: string, i: unknown, o?: ControlCallOptions) => Promise<ControlRequests[M]['output']>)(
+        method,
+        input,
+        options,
+      );
     },
 
     /** Opens a Host Control RPC subscription on the active `mux.control` lane. */
@@ -324,9 +334,7 @@ export function createWindowTransport(
       if (!session || session.closed) {
         let stopped = false;
         const waitController = new AbortController();
-        const waitSignal = options?.signal
-          ? AbortSignal.any([options.signal, waitController.signal])
-          : waitController.signal;
+        const waitSignal = options?.signal ? AbortSignal.any([options.signal, waitController.signal]) : waitController.signal;
         const wait = waitForSession(waitSignal);
         let inner: ControlSubscriptionHandle | undefined;
         void wait.then(
@@ -340,9 +348,10 @@ export function createWindowTransport(
           },
           (error) => {
             if (stopped) return;
-            const rpcError = error instanceof ControlRpcError
-              ? error
-              : new ControlRpcError('CLOSED', error instanceof Error ? error.message : String(error));
+            const rpcError =
+              error instanceof ControlRpcError
+                ? error
+                : new ControlRpcError('CLOSED', error instanceof Error ? error.message : String(error));
             handlers.onEnd?.(rpcError);
           },
         );
@@ -380,12 +389,7 @@ export function createWindowTransport(
     },
 
     /** Executes a native `@apackdev/link` ask against a backend system, propagating `AbortSignal` via `left`. */
-    async linkAsk(
-      to: string,
-      name: string,
-      args: unknown,
-      options: LinkAskOptions = {},
-    ): Promise<Outcome> {
+    async linkAsk(to: string, name: string, args: unknown, options: LinkAskOptions = {}): Promise<Outcome> {
       const { signal, diagnostics, heard } = options;
       if (signal?.aborted) {
         throw signal.reason ?? new DOMException('Aborted', 'AbortError');
@@ -401,7 +405,9 @@ export function createWindowTransport(
           to,
           name,
           args,
-          (update) => { if (!settled) heard?.(update); },
+          (update) => {
+            if (!settled) heard?.(update);
+          },
           (outcome) => {
             if (settled) return;
             settled = true;

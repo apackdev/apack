@@ -1,8 +1,16 @@
 // What the library's tree shows, read from the surface's actor
 import type { Page } from '@playwright/test';
 
-interface ShownItem { id: string; type: 'folder' | 'document'; name: string }
-interface LibraryShown { items: ShownItem[]; expandedFolderIds: string[]; expandedFolderChildren: Record<string, ShownItem[]> }
+interface ShownItem {
+  id: string;
+  type: 'folder' | 'document';
+  name: string;
+}
+interface LibraryShown {
+  items: ShownItem[];
+  expandedFolderIds: string[];
+  expandedFolderChildren: Record<string, ShownItem[]>;
+}
 
 /**
  * The documents the library's tree shows, as its actor holds them. Each call expands every folder shown and not yet
@@ -20,7 +28,8 @@ export async function libraryDocuments(appPage: Page): Promise<string[]> {
     const { items, expandedFolderIds, expandedFolderChildren } = snap.data;
     const shown = [...items, ...Object.values(expandedFolderChildren).flat()];
     for (const item of shown) {
-      if (item.type === 'folder' && !expandedFolderIds.includes(item.id)) app.sendToSurface('default-setup/library', { type: 'EXPAND_FOLDER', folderId: item.id });
+      if (item.type === 'folder' && !expandedFolderIds.includes(item.id))
+        app.sendToSurface('default-setup/library', { type: 'EXPAND_FOLDER', folderId: item.id });
     }
     return shown.filter((item) => item.type === 'document').map((item) => item.name);
   });

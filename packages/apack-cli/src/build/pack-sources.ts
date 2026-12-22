@@ -39,24 +39,36 @@ export function* sourceFiles(dir: string, skip: (entryName: string) => boolean =
  * passed, so `block.content[i]` is `code[offset + i]`; `pack-sources.spec.ts` asserts that rather than trusting
  * it, because every splice `specifiers:fix` makes rests on it.
  */
-export function codeBlocks(file: string, code: string): { content: string; lineOffset: number; offset: number; src?: string; lang?: string }[] {
+export function codeBlocks(
+  file: string,
+  code: string,
+): { content: string; lineOffset: number; offset: number; src?: string; lang?: string }[] {
   if (!file.endsWith('.vue')) return [{ content: code, lineOffset: 0, offset: 0 }];
   const { descriptor } = parseSfc(code, { filename: file });
-  return [descriptor.script, descriptor.scriptSetup].filter((block) => block !== null)
-    .map((block) => ({ content: block.content, lineOffset: block.loc.start.line - 1, offset: block.loc.start.offset,
-      ...(block.src && { src: block.src }), ...(block.lang && { lang: block.lang }) }));
+  return [descriptor.script, descriptor.scriptSetup]
+    .filter((block) => block !== null)
+    .map((block) => ({
+      content: block.content,
+      lineOffset: block.loc.start.line - 1,
+      offset: block.loc.start.offset,
+      ...(block.src && { src: block.src }),
+      ...(block.lang && { lang: block.lang }),
+    }));
 }
 
 /** One block of a pack's code as a syntax tree, with positions, so a caller can report a line */
 export function parseSource(file: string, content: string): ts.SourceFile {
-  return ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true,
-    /\.[jt]sx$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  return ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true, /\.[jt]sx$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 }
 
 /** The module a static import or export, or a dynamic import(), names */
 export function moduleOf(node: ts.Node): string | undefined {
-  const literal = ts.isImportDeclaration(node) || ts.isExportDeclaration(node) ? node.moduleSpecifier
-    : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword ? node.arguments[0] : undefined;
+  const literal =
+    ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
+      ? node.moduleSpecifier
+      : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
+        ? node.arguments[0]
+        : undefined;
   return literal && ts.isStringLiteralLike(literal) ? literal.text : undefined;
 }
 
@@ -73,11 +85,22 @@ function specifiersIn(source: ts.SourceFile): { text: string; line: number; star
   const found: { text: string; line: number; start: number; end: number }[] = [];
   const visit = (node: ts.Node): void => {
     let literal: ts.StringLiteralLike | undefined;
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) literal = node.moduleSpecifier;
-    else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference) && ts.isStringLiteral(node.moduleReference.expression)) literal = node.moduleReference.expression;
-    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) literal = node.argument.literal;
-    else if (ts.isCallExpression(node) && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])
-      && (node.expression.kind === ts.SyntaxKind.ImportKeyword || MODULE_PATH_CALLS.test(node.expression.getText(source)))) {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier))
+      literal = node.moduleSpecifier;
+    else if (
+      ts.isImportEqualsDeclaration(node)
+      && ts.isExternalModuleReference(node.moduleReference)
+      && ts.isStringLiteral(node.moduleReference.expression)
+    )
+      literal = node.moduleReference.expression;
+    else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal))
+      literal = node.argument.literal;
+    else if (
+      ts.isCallExpression(node)
+      && node.arguments[0]
+      && ts.isStringLiteralLike(node.arguments[0])
+      && (node.expression.kind === ts.SyntaxKind.ImportKeyword || MODULE_PATH_CALLS.test(node.expression.getText(source)))
+    ) {
       literal = node.arguments[0] as ts.StringLiteralLike;
     }
     if (literal) {
@@ -164,15 +187,19 @@ export function readSource(file: string): SourceView {
   const seen = views.get(file);
   if (seen) return seen;
   const code = fs.readFileSync(file, 'utf-8');
-  const blocks: Block[] = codeBlocks(file, code)
-    .map(({ content, lineOffset, offset }) => ({ source: parseSource(file, content), lineOffset, offset }));
+  const blocks: Block[] = codeBlocks(file, code).map(({ content, lineOffset, offset }) => ({
+    source: parseSource(file, content),
+    lineOffset,
+    offset,
+  }));
   const specifiers = blocks.flatMap(({ source, lineOffset, offset }) =>
     specifiersIn(source).map((found) => ({
       text: found.text,
       line: found.line + lineOffset,
       start: found.start + offset,
       end: found.end + offset,
-    })));
+    })),
+  );
   const view: SourceView = {
     file,
     code,
@@ -200,4 +227,3 @@ export function readSource(file: string): SourceView {
   views.set(file, view);
   return view;
 }
-

@@ -18,10 +18,12 @@ afterEach(async () => {
 });
 const asWindow = { client: 'c-main' };
 const git = async (cwd: string, ...args: string[]) =>
-  String((await execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd })).stdout).trim();
+  String(
+    (await execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd })).stdout,
+  ).trim();
 type Page = { commits: { subject: string; parents: string[] }[]; cursor?: string; path?: string; continued?: boolean };
 
-it('answers the history with parents, and a file\'s history across its rename', async () => {
+it("answers the history with parents, and a file's history across its rename", async () => {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-history-')));
   dirs.push(directory);
   await git(directory, 'init', '--quiet', '--initial-branch=main');
@@ -40,7 +42,11 @@ it('answers the history with parents, and a file\'s history across its rename', 
 
   const whole = app.ask('code', { type: 'commit.LOG_LIST' }, asWindow);
   const data = await answered(whole);
-  expect((data as Page).commits.map(({ subject, parents }) => [subject, parents.length])).toEqual([['other', 1], ['renamed', 1], ['first', 0]]);
+  expect((data as Page).commits.map(({ subject, parents }) => [subject, parents.length])).toEqual([
+    ['other', 1],
+    ['renamed', 1],
+    ['first', 0],
+  ]);
 
   const ofFile = app.ask('code', { type: 'commit.LOG_LIST', path: 'new.txt' }, asWindow);
   const history = await answered(ofFile);

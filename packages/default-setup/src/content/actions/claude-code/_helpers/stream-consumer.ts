@@ -102,7 +102,9 @@ export async function consumeStream(handle: QueryHandle, ctx: TurnContext, write
     else closeReply(ctx, message, result);
 
     // Close stdin so the CLI subprocess exits cleanly (prevents child leak).
-    try { await handle.close(); } catch (closeErr) {
+    try {
+      await handle.close();
+    } catch (closeErr) {
       log.debug('handle.close failed', { message: (closeErr as Error)?.message });
     }
 
@@ -135,7 +137,10 @@ export async function consumeStream(handle: QueryHandle, ctx: TurnContext, write
     message.finaliseThinking();
     message.toolActivity.finalise('error');
     withdrawControlRequest(services, threadId);
-    finalizeSessionError(services, threadId, message.writer, error, message.writer.text, { isRevert: !!ctx.revertCliUuid, sessionReached: session.reached });
+    finalizeSessionError(services, threadId, message.writer, error, message.writer.text, {
+      isRevert: !!ctx.revertCliUuid,
+      sessionReached: session.reached,
+    });
     message.markForkable();
 
     // Kill the CLI subprocess on error (it may be in a bad state), and wait for it
@@ -143,7 +148,9 @@ export async function consumeStream(handle: QueryHandle, ctx: TurnContext, write
     try {
       handle.kill();
       await handle.close();
-    } catch { /* already gone */ }
+    } catch {
+      /* already gone */
+    }
 
     await end({ hadErrors: true, error });
   } finally {
@@ -261,8 +268,8 @@ function closeFailedReply(ctx: TurnContext, message: TurnMessage, error: string)
 
 /** Tells the flow the turn is over → CC: Turn Completed updates the chat state and the diff artifact */
 function emitCompleted({ services, threadId }: TurnContext, outcome: Record<string, unknown>): void {
-  services.emitter.tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT',
-    eventType: 'cc.stream.completed',
-    payload: { threadId, ...outcome },
-  });
+  services.emitter.tell(
+    { role: 'brain' },
+    { type: 'TRIGGER_BRAIN_EVENT', eventType: 'cc.stream.completed', payload: { threadId, ...outcome } },
+  );
 }

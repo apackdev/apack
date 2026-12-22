@@ -36,7 +36,8 @@ export async function buildPackConfigFromManifest(
       ...resolveContentSources(manifest, packDir, options.dependencies),
       ...resolveContentSources(manifest, packDir, options.dependencies, 'datasets'),
     },
-    loadDefinitions: (importModule = importPackModule) => loadPackDefinitions(manifest, packDir, options.dependencyStepModules ?? [], importModule),
+    loadDefinitions: (importModule = importPackModule) =>
+      loadPackDefinitions(manifest, packDir, options.dependencyStepModules ?? [], importModule),
   };
 }
 
@@ -50,7 +51,12 @@ function mergeStep(steps: Map<string, StepDefinition>, def: StepDefinition): voi
  * The definitions a pack compiles with: its dependencies' steps (their build/steps.build.mjs), then its own
  * steps, plus the artifacts and blocks its manifest declares. A pack step whose type a dependency defines throws.
  */
-async function loadPackDefinitions(manifest: PackManifest, packDir: string, dependencyStepModules: readonly string[], importModule: PackModuleLoader): Promise<PackBuildDefinitions> {
+async function loadPackDefinitions(
+  manifest: PackManifest,
+  packDir: string,
+  dependencyStepModules: readonly string[],
+  importModule: PackModuleLoader,
+): Promise<PackBuildDefinitions> {
   const steps = new Map<string, StepDefinition>();
   // Step type → dependency module defining it; a pack step with the same type would silently
   // merge over the dependency's definition
@@ -75,7 +81,7 @@ async function loadPackDefinitions(manifest: PackManifest, packDir: string, depe
     if (!fs.existsSync(generated)) {
       throw new Error(
         `${STEPS_BUILD_MODULE} is missing and the manifest declares ${declaredSteps.length} step(s) `
-        + `(${declaredSteps.join(', ')}). Run "apack pack generate-entries".`,
+          + `(${declaredSteps.join(', ')}). Run "apack pack generate-entries".`,
       );
     }
     for (const step of (findExportedArray(await importModule(generated)) ?? []) as StepDefinition[]) {

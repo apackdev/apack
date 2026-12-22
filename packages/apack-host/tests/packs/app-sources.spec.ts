@@ -22,16 +22,27 @@ afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 function source(folder: string, id = 'default-pack', title = 'App default'): string {
   const dir = path.join(root, folder);
-  const manifest: PackManifest = { id, name: title, version: '1.0.0', extensions: {
-    settings: { assistant: { schema: { type: 'object', properties: { title: { type: 'string' } },
-      required: ['title'], additionalProperties: false }, defaults: { title } } },
-  } };
+  const manifest: PackManifest = {
+    id,
+    name: title,
+    version: '1.0.0',
+    extensions: {
+      settings: {
+        assistant: {
+          schema: { type: 'object', properties: { title: { type: 'string' } }, required: ['title'], additionalProperties: false },
+          defaults: { title },
+        },
+      },
+    },
+  };
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, PACK_LAYOUT.manifest), JSON.stringify(manifest));
   writeInstalledPackFixture(path.join(dir, 'dist'), manifest);
   const marker = path.join(tmp, 'activated');
-  fs.writeFileSync(path.join(dir, 'dist', PACK_LAYOUT.runtimeEntry),
-    `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'activated'); throw new Error('No source activation');`);
+  fs.writeFileSync(
+    path.join(dir, 'dist', PACK_LAYOUT.runtimeEntry),
+    `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'activated'); throw new Error('No source activation');`,
+  );
   sealBuild(dir);
   return dir;
 }
@@ -49,16 +60,18 @@ describe('app-shipped source declarations', () => {
       for (const file of [receipt, path.join(dir, 'dist', PACK_LAYOUT.snapshot)]) {
         expect(reads.mock.calls.filter(([name]) => name === file)).toHaveLength(1);
       }
-    } finally { reads.mockRestore(); syncBuiltinESMExports(); }
+    } finally {
+      reads.mockRestore();
+      syncBuiltinESMExports();
+    }
     expect(input.problems).toEqual([]);
-    expect(input.sources).toMatchObject([{ id: 'default-pack', dir,
-      sourceRevision: expect.stringMatching(/^[a-f0-9]{64}$/) }]);
+    expect(input.sources).toMatchObject([{ id: 'default-pack', dir, sourceRevision: expect.stringMatching(/^[a-f0-9]{64}$/) }]);
     expect(input.sources[0].files).toEqual(readPackBuild(path.join(dir, 'dist')).integrity.files);
     expect(fs.statSync(receipt).mtimeMs).toBe(before);
     expect(fs.readdirSync(tmp).sort()).toEqual(['sources']);
   });
 
-  it.each(['unbuilt', 'edited-runtime', 'edited-manifest'])('reports %s without offering an unchecked source', kind => {
+  it.each(['unbuilt', 'edited-runtime', 'edited-manifest'])('reports %s without offering an unchecked source', (kind) => {
     const dir = source('default');
     if (kind === 'unbuilt') fs.rmSync(path.join(dir, 'dist'), { recursive: true });
     if (kind === 'edited-runtime') fs.appendFileSync(path.join(dir, 'dist', PACK_LAYOUT.runtimeEntry), '\n// edited');
@@ -72,14 +85,14 @@ describe('app-shipped source declarations', () => {
     expect(fs.existsSync(path.join(tmp, 'activated'))).toBe(false);
   });
 
-  it.each([false, true])('refuses every duplicate claimant, including an invalid build: %s', corrupt => {
+  it.each([false, true])('refuses every duplicate claimant, including an invalid build: %s', (corrupt) => {
     const first = source('first');
     const second = source('second');
     if (corrupt) fs.rmSync(path.join(second, 'dist'), { recursive: true });
     const input = readAppPackSources(root);
     expect(input.sources).toEqual([]);
-    const conflicts = input.problems.filter(problem => problem.message.includes('Duplicate'));
-    expect(conflicts.map(problem => problem.dir)).toEqual([first, second]);
+    const conflicts = input.problems.filter((problem) => problem.message.includes('Duplicate'));
+    expect(conflicts.map((problem) => problem.dir)).toEqual([first, second]);
     for (const problem of conflicts) {
       expect(problem.message).toContain(first);
       expect(problem.message).toContain(second);
@@ -147,9 +160,12 @@ describe('app-shipped source declarations', () => {
     const offer = readAppPackSources(root).sources[0];
     fs.appendFileSync(path.join(dir, 'dist', PACK_LAYOUT.runtimeEntry), '\n// rebuilt');
     sealBuild(dir);
-    await expect(restoreShippedPack('default-pack', dir, packs, {
-      installedPacksFile: records, expectedSourceRevision: offer.sourceRevision,
-    })).rejects.toThrow('changed before restoration acceptance');
+    await expect(
+      restoreShippedPack('default-pack', dir, packs, {
+        installedPacksFile: records,
+        expectedSourceRevision: offer.sourceRevision,
+      }),
+    ).rejects.toThrow('changed before restoration acceptance');
     expect(fs.readFileSync(records, 'utf8')).toBe(before);
     expect(readPackBuild(path.join(packs, 'default-pack')).revision).toBe(incumbent.revision);
   });

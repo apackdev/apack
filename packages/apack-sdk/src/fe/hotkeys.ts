@@ -17,7 +17,7 @@ export interface HotkeyEvent {
 
 export type HotkeysMap = {
   [action: string]: KeyboardShortcut | null | undefined;
-}
+};
 
 export interface SurfaceHotkeyDefinition {
   action: string;
@@ -31,8 +31,7 @@ export interface SurfaceHotkeyDefinition {
  * answer that makes `cmd` mean Control there. Every call site that compares a hotkey takes it as an argument,
  * so nothing here depends on a platform it cannot be told about.
  */
-export const primaryModifierIsMeta = (): boolean =>
-  typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
+export const primaryModifierIsMeta = (): boolean => typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
 
 /**
  * Whether `event` is the key combination `config` names.
@@ -45,11 +44,7 @@ export const primaryModifierIsMeta = (): boolean =>
  *
  * `cmdIsMeta` is an argument so that the behaviour on a platform is testable from any platform.
  */
-export function matchesHotkey(
-  event: HotkeyEvent,
-  config: KeyboardShortcut,
-  cmdIsMeta = primaryModifierIsMeta(),
-): boolean {
+export function matchesHotkey(event: HotkeyEvent, config: KeyboardShortcut, cmdIsMeta = primaryModifierIsMeta()): boolean {
   if (!config?.key) return false;
 
   const wantsAccelerator = config.modifiers.includes('cmd');
@@ -57,10 +52,10 @@ export function matchesHotkey(
   const wantsCtrl = config.modifiers.includes('ctrl') || (!cmdIsMeta && wantsAccelerator);
 
   const modifierMatch =
-    (wantsMeta === event.metaKey) &&
-    (wantsCtrl === event.ctrlKey) &&
-    (config.modifiers.includes('alt') || config.modifiers.includes('option') ? event.altKey : !event.altKey) &&
-    (config.modifiers.includes('shift') === event.shiftKey);
+    wantsMeta === event.metaKey
+    && wantsCtrl === event.ctrlKey
+    && (config.modifiers.includes('alt') || config.modifiers.includes('option') ? event.altKey : !event.altKey)
+    && config.modifiers.includes('shift') === event.shiftKey;
 
   return event.key.toLowerCase() === config.key.toLowerCase() && modifierMatch;
 }
@@ -88,20 +83,12 @@ export function processHotkeys<const T extends Record<string, string>, H = unkno
 export function createHotkeyProcessor<
   const TMap extends Record<string, string>,
   TContext extends { hotkeys: HotkeysMap } = { hotkeys: HotkeysMap },
-  TEvent = HotkeyEvent
+  TEvent = HotkeyEvent,
 >(actionMap: TMap) {
-  return ({ event, context, self }: {
-    event: TEvent;
-    context: TContext;
-    self: { send: (event: { type: TMap[keyof TMap] }) => void };
-  }) => {
+  return ({ event, context, self }: { event: TEvent; context: TContext; self: { send: (event: { type: TMap[keyof TMap] }) => void } }) => {
     const hotkeyEvent = event as HotkeyEvent;
 
-    const actionType = processHotkeys(
-      hotkeyEvent,
-      context.hotkeys,
-      actionMap
-    );
+    const actionType = processHotkeys(hotkeyEvent, context.hotkeys, actionMap);
 
     if (actionType) {
       self.send({ type: actionType });

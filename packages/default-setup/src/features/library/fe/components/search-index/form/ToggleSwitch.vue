@@ -17,16 +17,16 @@
 
 <script setup lang="ts">
 const props = defineProps<{
-  modelValue: boolean
+  modelValue: boolean;
   /** The id of the text beside the switch that says what it turns on */
-  labelId: string
-}>()
+  labelId: string;
+}>();
 
 const emit = defineEmits<{
-  'update:modelValue': [value: boolean]
-}>()
+  'update:modelValue': [value: boolean];
+}>();
 
 function toggle() {
-  emit('update:modelValue', !props.modelValue)
+  emit('update:modelValue', !props.modelValue);
 }
 </script>

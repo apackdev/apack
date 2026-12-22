@@ -56,8 +56,9 @@ const ignorePatterns = (script: string): string[] =>
 async function reportedFiles(args: readonly string[]): Promise<string[]> {
   let stdout = '';
   try {
-    ({ stdout } = await execFileWhileWorking(path.join(REPO_ROOT, 'node_modules', '.bin', 'oxlint'), [...args, '-f', 'json'],
-      { cwd: REPO_ROOT }));
+    ({ stdout } = await execFileWhileWorking(path.join(REPO_ROOT, 'node_modules', '.bin', 'oxlint'), [...args, '-f', 'json'], {
+      cwd: REPO_ROOT,
+    }));
   } catch (error) {
     stdout = (error as { stdout?: string }).stdout ?? '';
   }
@@ -84,12 +85,16 @@ describe("the lint gate's scaffold exclusion", () => {
    * nothing to report.
    */
   it('reports them once that exclusion is dropped, which is what makes it load-bearing', async () => {
-    const kept = oxlintArgs('lint:check').filter((arg, index, args) =>
-      !(arg.startsWith(TEMPLATES) && args[index - 1] === '--ignore-pattern') && !(args[index + 1]?.startsWith(TEMPLATES) && arg === '--ignore-pattern'));
-    expect(kept, 'no argument was dropped, so this ran the unmutated gate and proves nothing')
-      .not.toEqual(oxlintArgs('lint:check'));
-    expect(underTemplates(await reportedFiles(kept)),
-      'the scaffold templates offend no lint rule, so excluding them protects nothing').not.toEqual([]);
+    const kept = oxlintArgs('lint:check').filter(
+      (arg, index, args) =>
+        !(arg.startsWith(TEMPLATES) && args[index - 1] === '--ignore-pattern')
+        && !(args[index + 1]?.startsWith(TEMPLATES) && arg === '--ignore-pattern'),
+    );
+    expect(kept, 'no argument was dropped, so this ran the unmutated gate and proves nothing').not.toEqual(oxlintArgs('lint:check'));
+    expect(
+      underTemplates(await reportedFiles(kept)),
+      'the scaffold templates offend no lint rule, so excluding them protects nothing',
+    ).not.toEqual([]);
   });
 
   /**
@@ -120,28 +125,40 @@ describe('a lint disable that names a rule nothing enables', () => {
    * JSON form: one entry per rule, naming its category, where the text form is a layout for people to read
    */
   async function correctnessRules(): Promise<Set<string>> {
-    const { stdout: listing } = await execFileWhileWorking(path.join(REPO_ROOT, 'node_modules', '.bin', 'oxlint'),
-      ['--rules', '-f', 'json'], { cwd: REPO_ROOT });
-    const rules = new Set((JSON.parse(listing) as { value?: string; category?: string }[])
-      .filter(({ category }) => category === 'correctness')
-      .map(({ value }) => value ?? '')
-      .filter((value) => value !== ''));
-    expect(rules.size, "oxlint's `--rules` listing named no correctness rule, so every name below would fail")
-      .toBeGreaterThan(0);
+    const { stdout: listing } = await execFileWhileWorking(
+      path.join(REPO_ROOT, 'node_modules', '.bin', 'oxlint'),
+      ['--rules', '-f', 'json'],
+      { cwd: REPO_ROOT },
+    );
+    const rules = new Set(
+      (JSON.parse(listing) as { value?: string; category?: string }[])
+        .filter(({ category }) => category === 'correctness')
+        .map(({ value }) => value ?? '')
+        .filter((value) => value !== ''),
+    );
+    expect(rules.size, "oxlint's `--rules` listing named no correctness rule, so every name below would fail").toBeGreaterThan(0);
     return rules;
   }
 
   /** The rules eslint runs over one file, by their full names; none for a file its config leaves out */
   const eslint = new ESLint({ cwd: REPO_ROOT });
   async function eslintRules(file: string): Promise<Set<string>> {
-    const config = await eslint.calculateConfigForFile(path.join(REPO_ROOT, file)) as { rules?: Record<string, readonly [number]> } | undefined;
-    return new Set(Object.entries(config?.rules ?? {}).filter(([, [severity]]) => severity > 0).map(([rule]) => rule));
+    const config = (await eslint.calculateConfigForFile(path.join(REPO_ROOT, file))) as
+      | { rules?: Record<string, readonly [number]> }
+      | undefined;
+    return new Set(
+      Object.entries(config?.rules ?? {})
+        .filter(([, [severity]]) => severity > 0)
+        .map(([rule]) => rule),
+    );
   }
 
   it('is not there — every one names a rule its file is actually linted for', async () => {
     const enabled = await correctnessRules();
-    expect(await eslintRules('packages/apack-ui/src/design/button.vue'), 'eslint runs no rule, so every name it alone has would fail')
-      .toContain('@typescript-eslint/no-explicit-any');
+    expect(
+      await eslintRules('packages/apack-ui/src/design/button.vue'),
+      'eslint runs no rule, so every name it alone has would fail',
+    ).toContain('@typescript-eslint/no-explicit-any');
 
     const files = repoFiles().filter((file) => /\.(ts|tsx|vue|mts|cts|mjs|cjs|js)$/.test(file));
     const inert: string[] = [];
@@ -150,7 +167,11 @@ describe('a lint disable that names a rule nothing enables', () => {
       const source = fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8');
       for (const [, named] of source.matchAll(DISABLE)) {
         // `-- reason` is the comment's own, and oxlint lists a rule without its plugin's prefix
-        for (const rule of named.split('--')[0]!.split(',').map((name) => name.trim()).filter(Boolean)) {
+        for (const rule of named
+          .split('--')[0]!
+          .split(',')
+          .map((name) => name.trim())
+          .filter(Boolean)) {
           seen += 1;
           if (enabled.has(rule.replace(/^.*\//, '')) || (await eslintRules(file)).has(rule)) continue;
           inert.push(`${file}: ${rule}`);
@@ -159,7 +180,10 @@ describe('a lint disable that names a rule nothing enables', () => {
     }
 
     expect(seen, 'no disable comment was found at all, so this passed over nothing').toBeGreaterThan(0);
-    expect(inert, 'no linter runs these rules over these files — so they suppress '
-      + 'nothing and read as protection. Delete the comment, or fix what it was hiding').toEqual([]);
+    expect(
+      inert,
+      'no linter runs these rules over these files — so they suppress '
+        + 'nothing and read as protection. Delete the comment, or fix what it was hiding',
+    ).toEqual([]);
   });
 });

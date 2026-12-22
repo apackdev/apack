@@ -22,7 +22,19 @@
 import { Session } from 'node:inspector';
 import { isMainThread } from 'node:worker_threads';
 import { aroundAll, aroundEach, expect, inject, vi } from 'vitest';
-import { IDLE_MS, cpuAdded, describeRefusal, describeTree, readTreeCpuMs, storageHold, unmetWaits, watchWork, type Watch, type WatchClock, type WorkReading } from '@apackdev/sdk/progress';
+import {
+  IDLE_MS,
+  cpuAdded,
+  describeRefusal,
+  describeTree,
+  readTreeCpuMs,
+  storageHold,
+  unmetWaits,
+  watchWork,
+  type Watch,
+  type WatchClock,
+  type WorkReading,
+} from '@apackdev/sdk/progress';
 // What a config provides and a test declares to it are typed with the package's vitest entry, which packs import
 import type { ProgressMeta } from './vitest.ts';
 import { describeLeftovers, leftoversIn, listProcesses, type Leftover } from './leftover-processes.ts';
@@ -36,7 +48,11 @@ const realClock: WatchClock = { now: Date.now.bind(Date), every: setInterval, st
 const realTimeout = setTimeout;
 
 const provided = <K extends 'apack.idleMs' | 'apack.testCpuMs'>(key: K): number | undefined => {
-  try { return inject(key); } catch { return undefined; }
+  try {
+    return inject(key);
+  } catch {
+    return undefined;
+  }
 };
 
 const idleMs = provided('apack.idleMs') ?? IDLE_MS;
@@ -62,7 +78,9 @@ const WRAPPED_WAIT_FOR = Symbol.for('apack.vitest.waitForWrapped');
 if (!(WRAPPED_WAIT_FOR in vi.waitFor)) {
   const waitFor = vi.waitFor.bind(vi);
   const wrapped = ((callback, options = {}) =>
-    waitFor(callback, typeof options === 'number' ? options : { timeout: idleMs, ...options })) as typeof vi.waitFor & { [WRAPPED_WAIT_FOR]?: true };
+    waitFor(callback, typeof options === 'number' ? options : { timeout: idleMs, ...options })) as typeof vi.waitFor & {
+    [WRAPPED_WAIT_FOR]?: true;
+  };
   wrapped[WRAPPED_WAIT_FOR] = true;
   vi.waitFor = wrapped;
 }
@@ -106,17 +124,20 @@ function workerWork(): WorkReading & { now(): number } {
     const own = process.cpuUsage(ownAtStart);
     return (own.user + own.system) / 1000 + childrenMs;
   };
-  return Object.assign(async () => {
-    const tree = await tracked(readTreeCpuMs(process.pid));
-    if (tree !== undefined) {
-      const children = new Map([...tree].filter(([pid]) => pid !== process.pid));
-      // The first reading is the baseline: a child a hook left running did its earlier work for the hook
-      if (lastChildren !== undefined) childrenMs += cpuAdded(lastChildren, children);
-      lastChildren = children;
-    }
-    return now();
-  // A worker waiting on a disk is slow and not stuck, as any tree is (`storageHold`)
-  }, { now, held: () => tracked(storageHold(process.pid)) });
+  return Object.assign(
+    async () => {
+      const tree = await tracked(readTreeCpuMs(process.pid));
+      if (tree !== undefined) {
+        const children = new Map([...tree].filter(([pid]) => pid !== process.pid));
+        // The first reading is the baseline: a child a hook left running did its earlier work for the hook
+        if (lastChildren !== undefined) childrenMs += cpuAdded(lastChildren, children);
+        lastChildren = children;
+      }
+      return now();
+      // A worker waiting on a disk is slow and not stuck, as any tree is (`storageHold`)
+    },
+    { now, held: () => tracked(storageHold(process.pid)) },
+  );
 }
 
 /**
@@ -134,21 +155,35 @@ const judged = (): readonly Running[] => (tests.size > 0 ? [...tests] : hooks.sl
 function judgeAfresh(): void {
   watching?.watch.stop();
   const running = judged();
-  if (running.length === 0) { watching = undefined; return; }
+  if (running.length === 0) {
+    watching = undefined;
+    return;
+  }
   const alone = running.length === 1 && !running[0]!.shared ? running[0] : undefined;
   const work = workerWork();
   const watch = watchWork({
     // `watchWork` loosens the ceiling under APACK_CEILING=loose, as it does for every bound
     // The worker's own CPU is counted from here (`workerWork`), and a test may hold this timer off for as long as
     // it works synchronously: its first reading is work, not a baseline
-    work, idleMs, clock: realClock, ceilingMs: alone?.budgetMs, countsFromWatch: true,
+    work,
+    idleMs,
+    clock: realClock,
+    ceilingMs: alone?.budgetMs,
+    countsFromWatch: true,
     onRefused: (refusal) => {
-      const together = running.length > 1 ? `, with ${running.length - 1} other test${running.length > 2 ? 's' : ''} running beside it` : '';
-      const why = refusal.kind === 'stalled'
-        ? `stalled: its worker's process tree used no CPU for ${idleMs / 1000}s${together}${refusal.held === undefined ? ''
-          : `, after ${Math.round(refusal.held.ms / 1000)}s of waiting on storage that was allowed for (${refusal.held.by})`}. Inspect what it was waiting on; a test that is only slow is never failed for it.`
-        : `${describeRefusal(refusal)}. A loop that spins reads as CPU close to its wall time.`;
-      const fail = (found = '') => { for (const each of running) each.fail(new Error(`${each.what} ${why}${found}`)); };
+      const together =
+        running.length > 1 ? `, with ${running.length - 1} other test${running.length > 2 ? 's' : ''} running beside it` : '';
+      const why =
+        refusal.kind === 'stalled'
+          ? `stalled: its worker's process tree used no CPU for ${idleMs / 1000}s${together}${
+              refusal.held === undefined
+                ? ''
+                : `, after ${Math.round(refusal.held.ms / 1000)}s of waiting on storage that was allowed for (${refusal.held.by})`
+            }. Inspect what it was waiting on; a test that is only slow is never failed for it.`
+          : `${describeRefusal(refusal)}. A loop that spins reads as CPU close to its wall time.`;
+      const fail = (found = '') => {
+        for (const each of running) each.fail(new Error(`${each.what} ${why}${found}`));
+      };
       if (refusal.kind !== 'stalled') return fail();
       // What it was waiting on, read before the test is failed and its processes are stopped by its teardown
       void whatWasWaiting().then(fail, () => fail());
@@ -162,16 +197,24 @@ function judgeAfresh(): void {
  * that works for minutes and then stops, where what it was waiting on at the end says nothing of what it did
  * before. Off unless asked for, since a sampler in every worker of every run is a cost nothing has measured.
  */
-const profiler = process.env.APACK_STALL_PROFILE === '1' ? (() => {
-  const session = new Session();
-  session.connect();
-  session.post('Profiler.enable');
-  session.post('Profiler.setSamplingInterval', { interval: 10_000 });
-  session.post('Profiler.start');
-  return session;
-})() : undefined;
+const profiler =
+  process.env.APACK_STALL_PROFILE === '1'
+    ? (() => {
+        const session = new Session();
+        session.connect();
+        session.post('Profiler.enable');
+        session.post('Profiler.setSamplingInterval', { interval: 10_000 });
+        session.post('Profiler.start');
+        return session;
+      })()
+    : undefined;
 
-interface ProfileNode { callFrame: { functionName: string; url: string; lineNumber: number }; hitCount?: number; id: number; children?: number[] }
+interface ProfileNode {
+  callFrame: { functionName: string; url: string; lineNumber: number };
+  hitCount?: number;
+  id: number;
+  children?: number[];
+}
 
 /** The functions this worker spent the most time in itself, and the callers it spent the most time under */
 function whereTheCpuWent(): Promise<string> {
@@ -181,7 +224,8 @@ function whereTheCpuWent(): Promise<string> {
       profiler.post('Profiler.start');
       if (error || !result) return resolve('');
       const nodes = result.profile.nodes as ProfileNode[];
-      const name = (node: ProfileNode) => `${node.callFrame.functionName || '(anonymous)'} ${node.callFrame.url.replace(/^.*\/(packages|node_modules)\//, '$1/')}:${node.callFrame.lineNumber + 1}`;
+      const name = (node: ProfileNode) =>
+        `${node.callFrame.functionName || '(anonymous)'} ${node.callFrame.url.replace(/^.*\/(packages|node_modules)\//, '$1/')}:${node.callFrame.lineNumber + 1}`;
       const total = nodes.reduce((sum, node) => sum + (node.hitCount ?? 0), 0) || 1;
       const self = new Map<string, number>();
       for (const node of nodes) self.set(name(node), (self.get(name(node)) ?? 0) + (node.hitCount ?? 0));
@@ -194,14 +238,26 @@ function whereTheCpuWent(): Promise<string> {
         if (fresh) seen.add(mine);
         let hits = node.hitCount ?? 0;
         for (const child of node.children ?? []) hits += inclusive(byId.get(child)!, seen);
-        if (fresh) { within.set(mine, (within.get(mine) ?? 0) + hits); seen.delete(mine); }
+        if (fresh) {
+          within.set(mine, (within.get(mine) ?? 0) + hits);
+          seen.delete(mine);
+        }
         return hits;
       };
       if (nodes[0]) inclusive(nodes[0], new Set());
-      const top = (counts: Map<string, number>, skip: (key: string) => boolean) => [...counts].filter(([key]) => !skip(key))
-        .sort((a, b) => b[1] - a[1]).slice(0, 14).map(([key, hits]) => `  ${(100 * hits / total).toFixed(1).padStart(5)}%  ${key}`).join('\n');
-      resolve(`Where this worker's own CPU went (${total} samples):\n${top(self, () => false)}\nand under which calls of this repository's:\n${
-        top(within, (key) => !key.includes(' packages/'))}\n`);
+      const top = (counts: Map<string, number>, skip: (key: string) => boolean) =>
+        [...counts]
+          .filter(([key]) => !skip(key))
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 14)
+          .map(([key, hits]) => `  ${((100 * hits) / total).toFixed(1).padStart(5)}%  ${key}`)
+          .join('\n');
+      resolve(
+        `Where this worker's own CPU went (${total} samples):\n${top(self, () => false)}\nand under which calls of this repository's:\n${top(
+          within,
+          (key) => !key.includes(' packages/'),
+        )}\n`,
+      );
     });
   });
 }
@@ -222,15 +278,22 @@ async function whatWasWaiting(): Promise<string> {
   const spent = await whereTheCpuWent();
   return [
     '',
-    waits.length > 0 ? `Still waiting for:\n${waits.map((wait) => `  ${wait}`).join('\n')}` : 'No wait of its own was unmet (`settles`): it was awaiting something that never answered.',
+    waits.length > 0
+      ? `Still waiting for:\n${waits.map((wait) => `  ${wait}`).join('\n')}`
+      : 'No wait of its own was unmet (`settles`): it was awaiting something that never answered.',
     `Its event loop held: ${[...held].map(([resource, count]) => `${count} ${resource}`).join(', ') || 'nothing'}`,
     tree ?? 'Its process tree could not be listed.',
     spent,
   ].join('\n');
 }
 
-function watch(kind: 'hooks' | 'test', what: string, budgetMs: number | undefined, run: () => Promise<unknown>,
-  ended?: (entry: Running, spentMs: number) => void): Promise<void> {
+function watch(
+  kind: 'hooks' | 'test',
+  what: string,
+  budgetMs: number | undefined,
+  run: () => Promise<unknown>,
+  ended?: (entry: Running, spentMs: number) => void,
+): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     let settled = false;
     const leave = () => {
@@ -241,19 +304,39 @@ function watch(kind: 'hooks' | 'test', what: string, budgetMs: number | undefine
       judgeAfresh();
     };
     const entry: Running = {
-      what, budgetMs, shared: false,
-      fail: (error) => { if (!settled) { leave(); reject(error); } },
+      what,
+      budgetMs,
+      shared: false,
+      fail: (error) => {
+        if (!settled) {
+          leave();
+          reject(error);
+        }
+      },
     };
     if (kind === 'test') {
-      if (tests.size > 0) { entry.shared = true; for (const other of tests) other.shared = true; }
+      if (tests.size > 0) {
+        entry.shared = true;
+        for (const other of tests) other.shared = true;
+      }
       tests.add(entry);
     } else {
       hooks.push(entry);
     }
     judgeAfresh();
     run().then(
-      () => { if (!settled) { leave(); resolve(); } },
-      (error: unknown) => { if (!settled) { leave(); reject(error); } },
+      () => {
+        if (!settled) {
+          leave();
+          resolve();
+        }
+      },
+      (error: unknown) => {
+        if (!settled) {
+          leave();
+          reject(error);
+        }
+      },
     );
   });
 }
@@ -276,7 +359,10 @@ async function leftBehind(since: number): Promise<Leftover[]> {
   // A pool of threads runs every file in one process, whose descendants are every file's
   if (!isMainThread) return [];
   for (const waitMs of [0, ...LEFTOVER_LOOKS_MS]) {
-    if (waitMs > 0) await new Promise((resolve) => { realTimeout(resolve, waitMs); });
+    if (waitMs > 0)
+      await new Promise((resolve) => {
+        realTimeout(resolve, waitMs);
+      });
     const rows = await listProcesses();
     if (!rows) return [];
     const left = leftoversIn(rows, process.pid, since).filter(({ process: each }) => !reported.has(each.pid));
@@ -306,8 +392,16 @@ aroundAll(async (runSuite) => {
 aroundEach(async (runTest, context) => {
   const meta = context.task.meta as ProgressMeta;
   const budget = meta.cpuBudgetMs ?? defaultBudgetMs;
-  await watch('test', `"${context.task.name}"`, budget, async () => { await runTest(); }, (entry, spentMs) => {
-    // A shared test's spend is its siblings' too, so it records none rather than one a reporter would misread
-    if (!entry.shared) meta.cpuMs = Math.round(spentMs);
-  });
+  await watch(
+    'test',
+    `"${context.task.name}"`,
+    budget,
+    async () => {
+      await runTest();
+    },
+    (entry, spentMs) => {
+      // A shared test's spend is its siblings' too, so it records none rather than one a reporter would misread
+      if (!entry.shared) meta.cpuMs = Math.round(spentMs);
+    },
+  );
 });

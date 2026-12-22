@@ -15,11 +15,11 @@
 // file is ours, it sources the user's own configuration first so nothing of theirs is lost, and it adds the
 // hook at the end. Nothing is typed, nothing echoes, and there is no race — the shell has read it before it
 // draws its first prompt.
-import * as path from 'path'
-import { resolveAppEnvironment } from '@apackdev/sdk/env'
+import * as path from 'path';
+import { resolveAppEnvironment } from '@apackdev/sdk/env';
 
 /** The environment variable a shell is started with when its marks are to be vouched for: the session's key */
-export const MARKS_KEY_VARIABLE = 'APACK_MARKS_KEY'
+export const MARKS_KEY_VARIABLE = 'APACK_MARKS_KEY';
 
 // **The two marks a hook vouches for, which are what a command's record is made from.**
 //
@@ -73,8 +73,13 @@ const OSC633 = {
   // cmdlet failing after one would be reported with that program's code: the value is the same object
   // for as long as nothing has set it again, which is what tells a code this command set from one it
   // was left
-  powershell: '$Global:__apackKey = $env:' + MARKS_KEY_VARIABLE + '\r\n'
-    + 'Remove-Item Env:' + MARKS_KEY_VARIABLE + ' -ErrorAction SilentlyContinue\r\n'
+  powershell:
+    '$Global:__apackKey = $env:'
+    + MARKS_KEY_VARIABLE
+    + '\r\n'
+    + 'Remove-Item Env:'
+    + MARKS_KEY_VARIABLE
+    + ' -ErrorAction SilentlyContinue\r\n'
     + '$Global:__apackSeq = 0\r\n'
     + '$Global:__apackPrompt = $function:prompt\r\n'
     + '$Global:__apackRan = $false\r\n'
@@ -116,18 +121,20 @@ const OSC633 = {
     + '}\r\n',
   // `$P` is the directory as `PROMPT` expands it, which nothing can encode: a directory with a `%` and two
   // hex digits after it in its name is read as the character they spell
-  cmd: '@echo off\r\n'
-    + 'prompt $e]633;P;Cwd=$P$e\\$e]633;A$e\\$P$G$e]633;B$e\\\r\n',
-}
+  cmd: '@echo off\r\n' + 'prompt $e]633;P;Cwd=$P$e\\$e]633;A$e\\$P$G$e]633;B$e\\\r\n',
+};
 
 /** The control characters a line or a directory can hold and a mark cannot, C0 and DEL, each as the two digits it is escaped with */
-const CONTROLS = Array.from({ length: 33 }, (_, at) => (at === 32 ? 0x7f : at).toString(16).padStart(2, '0'))
+const CONTROLS = Array.from({ length: 33 }, (_, at) => (at === 32 ? 0x7f : at).toString(16).padStart(2, '0'));
 
 /**
  * bash's and zsh's statements that replace each control character in the variable `s` with its escape,
  * from the character numbered `from`: 1 for a shell whose variables cannot hold a NUL
  */
-const escapeControls = (from: number) => CONTROLS.slice(from).map(hex => `s=\${s//$'\\x${hex}'/%${hex}}`).join('; ')
+const escapeControls = (from: number) =>
+  CONTROLS.slice(from)
+    .map((hex) => `s=\${s//$'\\x${hex}'/%${hex}}`)
+    .join('; ');
 
 /**
  * What a POSIX shell is told to report, as the hook each is given.
@@ -237,7 +244,7 @@ const MARKS = {
     '  if [ -n "$__apack_their_debug" ]; then trap \'__apack_preexec; eval "$__apack_their_debug"\' DEBUG; else trap \'__apack_preexec\' DEBUG; fi',
     // An array from bash 5.1 on where the user's configuration made it one, a string otherwise
     '  if [[ "$(declare -p PROMPT_COMMAND 2>/dev/null)" == "declare -a"* ]]; then PROMPT_COMMAND=(__apack_precmd "${PROMPT_COMMAND[@]}" __apack_ready)',
-    '  else PROMPT_COMMAND=$\'__apack_precmd\\n\'"${PROMPT_COMMAND-}"$\'\\n__apack_ready\'; fi',
+    "  else PROMPT_COMMAND=$'__apack_precmd\\n'\"${PROMPT_COMMAND-}\"$'\\n__apack_ready'; fi",
     'fi',
   ].join('\n'),
   zsh: [
@@ -278,41 +285,41 @@ const MARKS = {
     // an event's functions in the order they were defined, so the finish follows `D` as it does in bash
     'function __apack_postexec --on-event fish_postexec; __apack_finish $status; end',
   ].join('\n'),
-}
+};
 
 /**
  * How bash and zsh take the key, as the first line of the first file of ours each reads: before the user's
  * own configuration, so that nothing it starts inherits the key either. It is assigned once and never
  * again, which is what keeps it unexported under an `allexport` their configuration turns on later.
  */
-const TAKE_KEY = '__apack_key=${' + MARKS_KEY_VARIABLE + '-}; unset ' + MARKS_KEY_VARIABLE
+const TAKE_KEY = '__apack_key=${' + MARKS_KEY_VARIABLE + '-}; unset ' + MARKS_KEY_VARIABLE;
 
 /** A file this feature writes, and what goes in it */
 export interface IntegrationFile {
   /** Relative to the integration directory */
-  at: string
-  contents: string
+  at: string;
+  contents: string;
 }
 
 /** How to start a shell so that it reports what the terminal needs */
 export interface ShellIntegration {
   /** The shell's own launch arguments */
-  args: string[]
+  args: string[];
   /** Added to the session's environment */
-  env: Record<string, string>
+  env: Record<string, string>;
   /** What has to be on disk before the shell starts */
-  files: IntegrationFile[]
+  files: IntegrationFile[];
   /**
    * Whether the hook vouches for its marks. A shell started for one that does is given a key in
    * `MARKS_KEY_VARIABLE`, and whatever reads its marks is given the same key; one that does not is given
    * none, and what it reports stays a claim.
    */
-  keyed: boolean
+  keyed: boolean;
 }
 
 /** Where this feature keeps the files it starts shells with: inside the app's own data directory */
 export function integrationDirectory(userDataDir = resolveAppEnvironment().userDataDir): string {
-  return path.join(userDataDir, 'apack', 'shell-integration')
+  return path.join(userDataDir, 'apack', 'shell-integration');
 }
 
 /**
@@ -330,7 +337,7 @@ export function integrationFor(
   platform: NodeJS.Platform = process.platform,
   env: NodeJS.ProcessEnv = process.env,
 ): ShellIntegration | undefined {
-  const name = (platform === 'win32' ? path.win32.basename(shell) : path.basename(shell)).toLowerCase()
+  const name = (platform === 'win32' ? path.win32.basename(shell) : path.basename(shell)).toLowerCase();
 
   if (platform === 'win32') {
     // **A file, as every other shell gets, rather than the script inlined into an argument.** Both forms
@@ -342,7 +349,7 @@ export function integrationFor(
         env: {},
         files: [{ at: 'apack.ps1', contents: OSC633.powershell }],
         keyed: true,
-      }
+      };
     }
     if (name.startsWith('cmd')) {
       return {
@@ -350,15 +357,15 @@ export function integrationFor(
         env: {},
         files: [{ at: 'apack.cmd', contents: OSC633.cmd }],
         keyed: false,
-      }
+      };
     }
     // bash.exe and wsl.exe reach a POSIX shell through a Windows launcher, and what they need there is not
     // what the branches below write for a shell this process can see
-    return undefined
+    return undefined;
   }
 
   if (name.includes('bash')) {
-    const file = path.join(directory, 'apack.bash')
+    const file = path.join(directory, 'apack.bash');
     return {
       // `--init-file` *replaces* the user's own startup file rather than adding to it, which is why ours
       // sources theirs first: without that line an integrated shell is one with no configuration. Theirs is
@@ -366,13 +373,16 @@ export function integrationFor(
       // is not there, so a terminal case times the app and not the developer's dotfiles (`appLaunchEnv`)
       args: ['--init-file', file],
       env: {},
-      files: [{
-        at: 'apack.bash',
-        contents: `# Written by apack. Sources your own configuration first, then reports where it is and what it runs.\n`
-          + `${TAKE_KEY}\n[ -f "\${APACK_BASHRC:-$HOME/.bashrc}" ] && . "\${APACK_BASHRC:-$HOME/.bashrc}"\n${MARKS.bash}\n`,
-      }],
+      files: [
+        {
+          at: 'apack.bash',
+          contents:
+            `# Written by apack. Sources your own configuration first, then reports where it is and what it runs.\n`
+            + `${TAKE_KEY}\n[ -f "\${APACK_BASHRC:-$HOME/.bashrc}" ] && . "\${APACK_BASHRC:-$HOME/.bashrc}"\n${MARKS.bash}\n`,
+        },
+      ],
       keyed: true,
-    }
+    };
   }
 
   if (name.includes('zsh')) {
@@ -380,49 +390,56 @@ export function integrationFor(
     // the user starts *from* this one must find their own files, not ours
     // Inside double quotes in the files below: the literal `$HOME` is left to expand, and a path the user
     // set has the four characters double quotes still read escaped
-    const theirs = env.ZDOTDIR === undefined ? '$HOME' : env.ZDOTDIR.replace(/[\\"$`]/g, '\\$&')
+    const theirs = env.ZDOTDIR === undefined ? '$HOME' : env.ZDOTDIR.replace(/[\\"$`]/g, '\\$&');
     return {
       args: [],
       env: { ZDOTDIR: directory },
-      files: [{
-        // **`.zshenv` is written as well as `.zshrc`, because zsh reads it from `ZDOTDIR` too — first, and
-        // for every shell.** With the variable pointed here and no file of ours in its place, the user's own
-        // `.zshenv` was simply skipped: an integrated terminal lost whatever they set there, which is where
-        // `PATH` and version managers usually go, and only in this app. It also honours a `ZDOTDIR` their
-        // own `.zshenv` sets, which is how a dotfile manager redirects zsh: that value is what `.zshrc`
-        // below then sources, and `ZDOTDIR` is put back to ours so this file's own `.zshrc` is still read.
-        at: '.zshenv',
-        contents: `# Written by apack. zsh reads .zshenv from ZDOTDIR, so without this one yours is skipped.\n`
-          // Quoted, because this is either a path the user set or the literal `$HOME`: double quotes expand
-          // the second and keep the first whole, where unquoted a directory with a space in it split and
-          // zsh ran the tail as a command
-          + `${TAKE_KEY}\n__apack_zdotdir="$ZDOTDIR"\nZDOTDIR="${theirs}"\n`
-          + `[ -f "\${ZDOTDIR}/.zshenv" ] && . "\${ZDOTDIR}/.zshenv"\n`
-          + `APACK_USER_ZDOTDIR="$ZDOTDIR"\nZDOTDIR="$__apack_zdotdir"\nunset __apack_zdotdir\n`,
-      }, {
-        at: '.zshrc',
-        contents: `# Written by apack. Sources your own configuration first, then reports where it is and what it runs.\n`
-          + `ZDOTDIR="\${APACK_USER_ZDOTDIR:-${theirs}}"\nunset APACK_USER_ZDOTDIR\n`
-          + `[ -f "\${ZDOTDIR}/.zshrc" ] && . "\${ZDOTDIR}/.zshrc"\n${MARKS.zsh}\n`,
-      }],
+      files: [
+        {
+          // **`.zshenv` is written as well as `.zshrc`, because zsh reads it from `ZDOTDIR` too — first, and
+          // for every shell.** With the variable pointed here and no file of ours in its place, the user's own
+          // `.zshenv` was simply skipped: an integrated terminal lost whatever they set there, which is where
+          // `PATH` and version managers usually go, and only in this app. It also honours a `ZDOTDIR` their
+          // own `.zshenv` sets, which is how a dotfile manager redirects zsh: that value is what `.zshrc`
+          // below then sources, and `ZDOTDIR` is put back to ours so this file's own `.zshrc` is still read.
+          at: '.zshenv',
+          contents:
+            `# Written by apack. zsh reads .zshenv from ZDOTDIR, so without this one yours is skipped.\n`
+            // Quoted, because this is either a path the user set or the literal `$HOME`: double quotes expand
+            // the second and keep the first whole, where unquoted a directory with a space in it split and
+            // zsh ran the tail as a command
+            + `${TAKE_KEY}\n__apack_zdotdir="$ZDOTDIR"\nZDOTDIR="${theirs}"\n`
+            + `[ -f "\${ZDOTDIR}/.zshenv" ] && . "\${ZDOTDIR}/.zshenv"\n`
+            + `APACK_USER_ZDOTDIR="$ZDOTDIR"\nZDOTDIR="$__apack_zdotdir"\nunset __apack_zdotdir\n`,
+        },
+        {
+          at: '.zshrc',
+          contents:
+            `# Written by apack. Sources your own configuration first, then reports where it is and what it runs.\n`
+            + `ZDOTDIR="\${APACK_USER_ZDOTDIR:-${theirs}}"\nunset APACK_USER_ZDOTDIR\n`
+            + `[ -f "\${ZDOTDIR}/.zshrc" ] && . "\${ZDOTDIR}/.zshrc"\n${MARKS.zsh}\n`,
+        },
+      ],
       keyed: true,
-    }
+    };
   }
 
   if (name.includes('fish')) {
     // fish reads `vendor_conf.d` out of every `XDG_DATA_DIRS` entry, which is additive by design — so this
     // is the one shell that needs nothing of the user's sourced back
-    const existing = env.XDG_DATA_DIRS ?? '/usr/local/share:/usr/share'
+    const existing = env.XDG_DATA_DIRS ?? '/usr/local/share:/usr/share';
     return {
       args: [],
       env: { XDG_DATA_DIRS: `${directory}:${existing}` },
-      files: [{
-        at: path.join('fish', 'vendor_conf.d', 'apack.fish'),
-        contents: `# Written by apack. Reports where it is and what it runs.\n${MARKS.fish}\n`,
-      }],
+      files: [
+        {
+          at: path.join('fish', 'vendor_conf.d', 'apack.fish'),
+          contents: `# Written by apack. Reports where it is and what it runs.\n${MARKS.fish}\n`,
+        },
+      ],
       keyed: true,
-    }
+    };
   }
 
-  return undefined
+  return undefined;
 }

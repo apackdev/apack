@@ -37,7 +37,10 @@
       leave-from-class="translate-y-0 opacity-100"
       leave-to-class="-translate-y-full opacity-0"
     >
-      <div v-if="brain.data.brainIsPaused" class="absolute top-0 left-0 right-0 z-10 flex items-center justify-center gap-3 px-4 py-1.5 bg-amber-900/80 border-b border-amber-700/50 text-amber-200 text-xs">
+      <div
+        v-if="brain.data.brainIsPaused"
+        class="absolute top-0 left-0 right-0 z-10 flex items-center justify-center gap-3 px-4 py-1.5 bg-amber-900/80 border-b border-amber-700/50 text-amber-200 text-xs"
+      >
         <span>Brain Paused — Events Queued</span>
         <button
           class="px-2 py-0.5 text-xs font-medium rounded bg-amber-700/60 hover:bg-amber-600/60 text-amber-100 transition-colors"
@@ -61,13 +64,16 @@
         v-if="brain.data.latestRuntimeError"
         :class="[
           'absolute left-0 right-0 z-20 flex items-center justify-between gap-3 border-b border-red-700/50 bg-red-950/90 px-4 py-2 text-xs text-red-100',
-          brain.data.brainIsPaused ? 'top-8' : 'top-0'
+          brain.data.brainIsPaused ? 'top-8' : 'top-0',
         ]"
       >
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <span class="font-semibold">Brain runtime error</span>
-            <span v-if="brain.data.latestRuntimeError.nodeLabel || brain.data.latestRuntimeError.actionLabel" class="truncate text-red-200/80">
+            <span
+              v-if="brain.data.latestRuntimeError.nodeLabel || brain.data.latestRuntimeError.actionLabel"
+              class="truncate text-red-200/80"
+            >
               {{ brain.data.latestRuntimeError.nodeLabel || brain.data.latestRuntimeError.actionLabel }}
             </span>
           </div>
@@ -98,11 +104,19 @@
       />
 
       <!-- Brain Stopped Overlay -->
-      <div v-if="brain.data.brainIsDead && brain.data.runNodeTree && brain.data.runNodeTree.length" class="absolute inset-0 z-20 flex items-center justify-center bg-neutral-900/60 backdrop-blur-[1px]">
+      <div
+        v-if="brain.data.brainIsDead && brain.data.runNodeTree && brain.data.runNodeTree.length"
+        class="absolute inset-0 z-20 flex items-center justify-center bg-neutral-900/60 backdrop-blur-[1px]"
+      >
         <div class="text-center">
           <div class="flex items-center justify-center w-14 h-14 mx-auto mb-4 rounded-full bg-neutral-800/80 border border-neutral-700/50">
             <svg class="w-7 h-7 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636l-12.728 12.728m0-12.728l12.728 12.728" />
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M18.364 5.636l-12.728 12.728m0-12.728l12.728 12.728"
+              />
             </svg>
           </div>
           <p class="text-sm font-medium text-neutral-300">Brain Stopped</p>
@@ -118,17 +132,14 @@
     </div>
 
     <!-- Step Node Details Panel (Slide-out) -->
-    <StepNodeDetails
-      :node="brain.data.selectedStepNode"
-      @close="handleCloseDetails"
-    />
+    <StepNodeDetails :node="brain.data.selectedStepNode" @close="handleCloseDetails" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { useState } from '#generated/state-fe.ts'
+import { useState } from '#generated/state-fe.ts';
 
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue';
 import RunNodeGraph from './components/RunNodeGraph.vue';
 import EventsList from './components/EventsList.vue';
 import StepNodeDetails from './components/StepNodeDetails.vue';

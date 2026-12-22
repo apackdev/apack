@@ -16,19 +16,26 @@ export type TestPackBuildWatcher = Awaited<ReturnType<typeof startPackBuildWatch
 };
 
 /** Separate a missing watch request from compilation; callers retain their notification/output checks. */
-export async function startTestPackBuildWatcher(root: string,
-  { captureCompiler, refreshPackages, packagesState, ...options }: Omit<WatchOptions, 'builder'> & PackBuilderOptions = {}): Promise<TestPackBuildWatcher> {
+export async function startTestPackBuildWatcher(
+  root: string,
+  { captureCompiler, refreshPackages, packagesState, ...options }: Omit<WatchOptions, 'builder'> & PackBuilderOptions = {},
+): Promise<TestPackBuildWatcher> {
   const builder = createPackBuilder(root, { captureCompiler, refreshPackages, packagesState });
   const build = builder.build.bind(builder);
   const builds: Promise<{ interrupted: boolean; error?: unknown }>[] = [];
-  builder.build = input => {
+  builder.build = (input) => {
     const deadline = _workingSignal();
     const signal = input?.signal ? AbortSignal.any([input.signal, deadline]) : deadline;
     const running = build({ ...input, signal });
-    builds.push(running.then(() => ({ interrupted: false }), error => ({
-      interrupted: signal.aborted,
-      error: deadline.aborted ? new Error(`Pack build for "${root}" was stopped: ${String(deadline.reason)}`, { cause: error }) : error,
-    })));
+    builds.push(
+      running.then(
+        () => ({ interrupted: false }),
+        (error) => ({
+          interrupted: signal.aborted,
+          error: deadline.aborted ? new Error(`Pack build for "${root}" was stopped: ${String(deadline.reason)}`, { cause: error }) : error,
+        }),
+      ),
+    );
     return running;
   };
   try {
@@ -40,7 +47,10 @@ export async function startTestPackBuildWatcher(root: string,
       done,
       // Awaited with no deadline of its own: a cleanup that stops working is the progress guard's to end
       close() {
-        return closing ??= watcher.close().finally(() => done).then(() => undefined);
+        return (closing ??= watcher
+          .close()
+          .finally(() => done)
+          .then(() => undefined));
       },
       async rebuildAfter(edit) {
         const before = builds.length;

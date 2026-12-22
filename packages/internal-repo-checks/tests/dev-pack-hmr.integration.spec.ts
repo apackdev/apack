@@ -38,8 +38,10 @@ let walked = 0;
 
 beforeAll(async () => {
   const external = path.join(REPO_ROOT, 'tests', 'packs', 'external-pack');
-  expect(fs.existsSync(path.join(external, 'src', '__generated__', 'pack-entry-fe.ts')),
-    'External fixture frontend is missing; run npm run test:external-pack:contract first').toBe(true);
+  expect(
+    fs.existsSync(path.join(external, 'src', '__generated__', 'pack-entry-fe.ts')),
+    'External fixture frontend is missing; run npm run test:external-pack:contract first',
+  ).toBe(true);
   // How a pack outside `packages/` joins the loop. The workspace packs need no naming.
   // **Absolute**, because the variable is resolved against `process.cwd()` and this suite has two runners:
   // the pooled config from the repo root, and `npm run spec`, which runs it with the package as cwd. A
@@ -58,23 +60,30 @@ beforeAll(async () => {
   let queue = ['/src/main.ts'];
   for (let depth = 0; depth < 12 && queue.length > 0; depth++) {
     const next = new Set<string>();
-    await Promise.all(queue.map(async (url) => {
-      if (seen.has(url) || seen.size > 4000) return;
-      seen.add(url);
-      try {
-        await server.transformRequest(url);
-        const mod = await server.moduleGraph.getModuleByUrl(url);
-        for (const imported of mod?.importedModules ?? []) if (imported.id) next.add(imported.url);
-      } catch { /* a module the page would not have reached either */ }
-    }));
+    await Promise.all(
+      queue.map(async (url) => {
+        if (seen.has(url) || seen.size > 4000) return;
+        seen.add(url);
+        try {
+          await server.transformRequest(url);
+          const mod = await server.moduleGraph.getModuleByUrl(url);
+          for (const imported of mod?.importedModules ?? []) if (imported.id) next.add(imported.url);
+        } catch {
+          /* a module the page would not have reached either */
+        }
+      }),
+    );
     queue = [...next];
   }
   walked = seen.size;
 });
 
 afterAll(async () => {
-  try { await server?.close(); }
-  finally { vi.unstubAllEnvs(); }
+  try {
+    await server?.close();
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
 
 describe('a pack whose source this machine has', () => {
@@ -82,15 +91,18 @@ describe('a pack whose source this machine has', () => {
     expect(walked, 'the entry transformed nothing — the dev server config is broken, not the packs').toBeGreaterThan(500);
   });
 
-  it.each(PACKS)('has $label in the renderer\'s own module graph, accepting its own updates', ({ component }) => {
+  it.each(PACKS)("has $label in the renderer's own module graph, accepting its own updates", ({ component }) => {
     const file = path.join(REPO_ROOT, component);
     expect(fs.existsSync(file), `${component} is gone — point this at a component that exists`).toBe(true);
 
     // The component's own module, whose id is the file: a file also has its SFC parts (`?vue&type=style…`)
     // and a file-only node for what watches it (Tailwind's sources), neither of which is what an edit patches
-    const mod = [...server.moduleGraph.getModulesByFile(file) ?? []].find((m) => m.id === normalizePath(file));
-    expect(mod, `${component} is not in the graph: its pack is fetched over pack://, so editing it reloads `
-      + 'the window. APACK_DEV_PACK_DIRS or the workspace scan is what puts it here').toBeDefined();
+    const mod = [...(server.moduleGraph.getModulesByFile(file) ?? [])].find((m) => m.id === normalizePath(file));
+    expect(
+      mod,
+      `${component} is not in the graph: its pack is fetched over pack://, so editing it reloads `
+        + 'the window. APACK_DEV_PACK_DIRS or the workspace scan is what puts it here',
+    ).toBeDefined();
     // Vite's condition for patching a module instead of reloading the page
     expect(mod!.isSelfAccepting, `${component} is in the graph but does not accept its own updates`).toBe(true);
     expect(mod!.importers.size, `nothing imports ${component}, so an update has no boundary to stop at`).toBeGreaterThan(0);

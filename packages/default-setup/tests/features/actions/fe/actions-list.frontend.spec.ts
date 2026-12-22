@@ -8,8 +8,16 @@ afterEach(unmountAll);
 it('opens the action whose name is pressed, once', async () => {
   const open = vi.fn();
   await mount(ActionsList, {
-    actions: [{ id: 'action-a', label: 'First' }, { id: 'action-b', label: 'Second' }],
-    categories: [], selectedCategories: [], hasActions: true, hasMore: false, loadingMore: false, onSelect: open,
+    actions: [
+      { id: 'action-a', label: 'First' },
+      { id: 'action-b', label: 'Second' },
+    ],
+    categories: [],
+    selectedCategories: [],
+    hasActions: true,
+    hasMore: false,
+    loadingMore: false,
+    onSelect: open,
   });
 
   button('Second').focus();

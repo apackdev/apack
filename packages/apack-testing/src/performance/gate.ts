@@ -7,7 +7,12 @@ import { z } from 'zod';
 import type { PerformanceScheduleEntry } from './comparison.ts';
 import type { PerformanceTrial } from './report.ts';
 
-const configurationSchema = z.object({ directory: z.string().min(1), deadline: z.number().finite().positive(), mode: z.enum(['disabled', 'lightweight', 'detailed']), lastIndex: z.number().int().min(5).max(104) });
+const configurationSchema = z.object({
+  directory: z.string().min(1),
+  deadline: z.number().finite().positive(),
+  mode: z.enum(['disabled', 'lightweight', 'detailed']),
+  lastIndex: z.number().int().min(5).max(104),
+});
 function configuration() {
   const input = process.env.APACK_PERFORMANCE_GATE;
   if (!input) return undefined;
@@ -41,12 +46,20 @@ export async function waitForPerformanceTrial(entry: PerformanceScheduleEntry, t
       await delay(20);
     }
     const value = read(permission) as { index?: unknown; mode?: unknown };
-    if (value.index !== entry.index || value.mode !== entry.mode || Date.now() >= gate.deadline) throw Error('Invalid or expired revision permission');
+    if (value.index !== entry.index || value.mode !== entry.mode || Date.now() >= gate.deadline)
+      throw Error('Invalid or expired revision permission');
   }
   if (target) {
     const window = await target.application.browserWindow(target.page);
-    try { await window.evaluate(window => { window.show(); window.focus(); window.webContents.focus(); }); }
-    finally { await window.dispose(); }
+    try {
+      await window.evaluate((window) => {
+        window.show();
+        window.focus();
+        window.webContents.focus();
+      });
+    } finally {
+      await window.dispose();
+    }
     await target.page.waitForFunction(() => document.hasFocus());
   }
 }

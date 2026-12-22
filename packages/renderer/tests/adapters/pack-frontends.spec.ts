@@ -3,11 +3,11 @@ import { packFrontendIO } from '@/adapters/pack-frontends';
 
 const stylesheetUrl = (packId = 'ext', revision = 'a') => `pack://${packId}/builds/${revision.repeat(64)}/runtime/fe.css`;
 const links = () => [...document.querySelectorAll('link[data-pack-id]')] as HTMLLinkElement[];
-const linkFor = (href: string) => links().find(link => link.href === href)!;
+const linkFor = (href: string) => links().find((link) => link.href === href)!;
 const load = (href: string) => linkFor(href).onload?.(new Event('load'));
 
 afterEach(() => {
-  for (const id of new Set(links().map(link => link.dataset.packId!))) packFrontendIO.styles.remove(id);
+  for (const id of new Set(links().map((link) => link.dataset.packId!))) packFrontendIO.styles.remove(id);
 });
 
 describe('owned pack styles', () => {

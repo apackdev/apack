@@ -3,10 +3,16 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  debugPortArgsFor, lastAttachedAt, publishSession, readDevToolsPort, readSession, sessionFile,
+  debugPortArgsFor,
+  lastAttachedAt,
+  publishSession,
+  readDevToolsPort,
+  readSession,
+  sessionFile,
   startedByFromEnv,
   touchSession,
-  STARTED_BY_ENV, type DevSession,
+  STARTED_BY_ENV,
+  type DevSession,
 } from '../src/dev-session.ts';
 
 let dataDir: string;
@@ -71,12 +77,12 @@ describe('reading a session', () => {
     expect(readSession(dataDir)).toBeUndefined();
   });
 
-  it.each([0, -1, 1.5])('ignores unsafe supervisor pid %s before any liveness check', supervisorPid => {
+  it.each([0, -1, 1.5])('ignores unsafe supervisor pid %s before any liveness check', (supervisorPid) => {
     publishSession(session({ supervisorPid }));
     expect(readSession(dataDir)).toBeUndefined();
   });
 
-  it.each([0, -1, 65_536, 1.5])('ignores invalid debug port %s', debugPort => {
+  it.each([0, -1, 65_536, 1.5])('ignores invalid debug port %s', (debugPort) => {
     publishSession(session({ debugPort }));
     expect(readSession(dataDir)).toBeUndefined();
   });
@@ -188,8 +194,7 @@ describe('the debug port for a launch', () => {
   /** The firing case: a file from a previous run of the same data dir is not an answer. */
   it('is not one a previous run left behind', async () => {
     writePort(58009, 10 * 60_000);
-    await expect(readDevToolsPort(dataDir, { after: Date.now(), work: idle, idleMs: 300 }))
-      .rejects.toThrow(/No debug port appeared/);
+    await expect(readDevToolsPort(dataDir, { after: Date.now(), work: idle, idleMs: 300 })).rejects.toThrow(/No debug port appeared/);
   });
 
   it('waits for one that is not there yet, rather than giving up', async () => {

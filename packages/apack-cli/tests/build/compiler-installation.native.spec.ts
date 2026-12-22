@@ -5,7 +5,14 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fork } from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
-import { COMPILER_STORE_ENTRIES, captureCompilerInstallation, compilerStoreEntries, removeCompilerStoreDirectory, removeCompilerStoreEntry, type CompilerInstallation } from '../../src/build/compiler-installation.ts';
+import {
+  COMPILER_STORE_ENTRIES,
+  captureCompilerInstallation,
+  compilerStoreEntries,
+  removeCompilerStoreDirectory,
+  removeCompilerStoreEntry,
+  type CompilerInstallation,
+} from '../../src/build/compiler-installation.ts';
 import { isCompilerLocationPath } from '../../src/build/compiler-installation-inputs.ts';
 import { cliBin } from '../../src/utils.ts';
 import { cpuBudget } from '@apackdev/testing/vitest';
@@ -22,9 +29,9 @@ const stores: string[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  await Promise.all(installations.splice(0).map(installation => installation.dispose()));
-  await Promise.all(stores.splice(0).map(store => removeCompilerStoreDirectory(store)));
-  roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true }));
+  await Promise.all(installations.splice(0).map((installation) => installation.dispose()));
+  await Promise.all(stores.splice(0).map((store) => removeCompilerStoreDirectory(store)));
+  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
 });
 
 function fixture() {
@@ -41,29 +48,40 @@ function fixture() {
   write('node_modules/helper/index.cjs', 'module.exports = require("nested");');
   write('node_modules/helper/node_modules/nested/package.json', JSON.stringify({ name: 'nested', main: 'index.cjs' }));
   write('node_modules/helper/node_modules/nested/index.cjs', 'module.exports = "captured";');
-  return { root, write, async capture() {
-    const installation = await captureCompilerInstallation(root);
-    installations.push(installation);
-    return installation;
-  } };
+  return {
+    root,
+    write,
+    async capture() {
+      const installation = await captureCompilerInstallation(root);
+      installations.push(installation);
+      return installation;
+    },
+  };
 }
 
 function esbuildFixture() {
   const compiler = fixture();
   const require = createRequire(import.meta.url);
   const dependency = path.dirname(require.resolve('esbuild/package.json'));
-  const executable = createRequire(path.join(dependency, 'package.json')).resolve(`@esbuild/${process.platform}-${process.arch}/${process.platform === 'win32' ? 'esbuild.exe' : 'bin/esbuild'}`);
+  const executable = createRequire(path.join(dependency, 'package.json')).resolve(
+    `@esbuild/${process.platform}-${process.arch}/${process.platform === 'win32' ? 'esbuild.exe' : 'bin/esbuild'}`,
+  );
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-external-esbuild-'));
   roots.push(outside);
   const file = path.join(outside, path.basename(executable));
   const bytes = fs.readFileSync(executable);
   compiler.write('package.json', JSON.stringify({ type: 'module', dependencies: { esbuild: '*' } }));
   fs.symlinkSync(dependency, path.join(compiler.root, 'node_modules/esbuild'), 'dir');
-  compiler.write('bin/apack.mjs', `import {transformSync} from 'esbuild'; console.log(transformSync('let value = 1', {minify:true}).code.trim());`);
+  compiler.write(
+    'bin/apack.mjs',
+    `import {transformSync} from 'esbuild'; console.log(transformSync('let value = 1', {minify:true}).code.trim());`,
+  );
   const options = { cwd: compiler.root, env: { ESBUILD_BINARY_PATH: path.relative(compiler.root, file) } };
-  const run = (installation: CompilerInstallation) => printed(process.execPath, [installation.bin], {
-    cwd: compiler.root, env: { ...process.env, ...installation.environment },
-  });
+  const run = (installation: CompilerInstallation) =>
+    printed(process.execPath, [installation.bin], {
+      cwd: compiler.root,
+      env: { ...process.env, ...installation.environment },
+    });
   const capture = async () => {
     const installation = await captureCompilerInstallation(compiler.root, options);
     installations.push(installation);
@@ -97,13 +115,15 @@ it('executes its owned runtime and refuses a damaged, aliased or missing copy', 
   expect(installation.isCurrent(compiler.root)).toBe(false);
 });
 
-it.skipIf(process.platform === 'win32' || !!process.versions.electron)('retains runtime execution after its selected source is replaced', async () => {
-  const compiler = fixture();
-  const runtime = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-selected-runtime-'));
-  roots.push(runtime);
-  const executable = path.join(runtime, path.basename(process.execPath));
-  fs.copyFileSync(process.execPath, executable, fs.constants.COPYFILE_FICLONE);
-  const script = `
+it.skipIf(process.platform === 'win32' || !!process.versions.electron)(
+  'retains runtime execution after its selected source is replaced',
+  async () => {
+    const compiler = fixture();
+    const runtime = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-selected-runtime-'));
+    roots.push(runtime);
+    const executable = path.join(runtime, path.basename(process.execPath));
+    fs.copyFileSync(process.execPath, executable, fs.constants.COPYFILE_FICLONE);
+    const script = `
     import fs from 'node:fs';
     import {execFileSync} from 'node:child_process';
     import {captureCompilerInstallation} from ${JSON.stringify(new URL('../../src/build/compiler-installation.ts', import.meta.url).href)};
@@ -117,28 +137,41 @@ it.skipIf(process.platform === 'win32' || !!process.versions.electron)('retains 
       }));
     } finally { await captured.dispose(); }
   `;
-  const output = await printed(executable, ['--import', 'tsx', '--conditions=@apackdev/source', '--input-type=module', '-e', script, compiler.root]);
-  expect(JSON.parse(output)).toEqual({ current: false, output: 'captured' });
-});
+    const output = await printed(executable, [
+      '--import',
+      'tsx',
+      '--conditions=@apackdev/source',
+      '--input-type=module',
+      '-e',
+      script,
+      compiler.root,
+    ]);
+    expect(JSON.parse(output)).toEqual({ current: false, output: 'captured' });
+  },
+);
 
-it('owns a relative external esbuild executable and detects changed selection and bytes', { meta: cpuBudget(2 * 15_000 + 5_000) }, async () => {
-  const compiler = esbuildFixture();
-  fs.writeFileSync(compiler.file, compiler.bytes, { mode: 0o755 });
-  const first = await compiler.capture();
-  const same = await compiler.capture();
-  expect(first.hash).toBe(same.hash);
-  expect(first.isCurrent(compiler.root, compiler.options)).toBe(true);
-  expect(await compiler.run(first)).toBe('let value=1;');
-  fs.writeFileSync(compiler.file, 'CHANGED');
-  expect(first.isCurrent(compiler.root, compiler.options)).toBe(false);
-  const changed = await compiler.capture();
-  expect(changed.hash).not.toBe(first.hash);
-  fs.rmSync(compiler.file);
-  expect(await compiler.run(first)).toBe('let value=1;');
-  fs.writeFileSync(compiler.file, compiler.bytes, { mode: 0o755 });
-  expect(first.isCurrent(compiler.root, { ...compiler.options, env: {} })).toBe(false);
-  expect(first.isCurrent(compiler.root, compiler.options)).toBe(true);
-});
+it(
+  'owns a relative external esbuild executable and detects changed selection and bytes',
+  { meta: cpuBudget(2 * 15_000 + 5_000) },
+  async () => {
+    const compiler = esbuildFixture();
+    fs.writeFileSync(compiler.file, compiler.bytes, { mode: 0o755 });
+    const first = await compiler.capture();
+    const same = await compiler.capture();
+    expect(first.hash).toBe(same.hash);
+    expect(first.isCurrent(compiler.root, compiler.options)).toBe(true);
+    expect(await compiler.run(first)).toBe('let value=1;');
+    fs.writeFileSync(compiler.file, 'CHANGED');
+    expect(first.isCurrent(compiler.root, compiler.options)).toBe(false);
+    const changed = await compiler.capture();
+    expect(changed.hash).not.toBe(first.hash);
+    fs.rmSync(compiler.file);
+    expect(await compiler.run(first)).toBe('let value=1;');
+    fs.writeFileSync(compiler.file, compiler.bytes, { mode: 0o755 });
+    expect(first.isCurrent(compiler.root, { ...compiler.options, env: {} })).toBe(false);
+    expect(first.isCurrent(compiler.root, compiler.options)).toBe(true);
+  },
+);
 
 it('detects damage to its captured external esbuild executable', async () => {
   // Its own store, for the same reason as the runtime's damage case: the entry it damages is otherwise shared
@@ -179,7 +212,7 @@ it('executes captured nested dependencies after their original files are removed
   expect(fs.existsSync(installation.bin)).toBe(true);
 });
 
-it.each(['executable', 'addon'] as const)('executes a captured platform %s after its source package is removed', async kind => {
+it.each(['executable', 'addon'] as const)('executes a captured platform %s after its source package is removed', async (kind) => {
   const require = createRequire(import.meta.url);
   const compiler = fixture();
   let source: string;
@@ -187,13 +220,18 @@ it.each(['executable', 'addon'] as const)('executes a captured platform %s after
   let file: string;
   if (kind === 'executable') {
     const esbuild = createRequire(require.resolve('esbuild/package.json'));
-    source = esbuild.resolve(`@esbuild/${process.platform}-${process.arch}/${process.platform === 'win32' ? 'esbuild.exe' : 'bin/esbuild'}`);
+    source = esbuild.resolve(
+      `@esbuild/${process.platform}-${process.arch}/${process.platform === 'win32' ? 'esbuild.exe' : 'bin/esbuild'}`,
+    );
     expected = require('esbuild/package.json').version;
     file = process.platform === 'win32' ? 'native.exe' : 'native';
-    compiler.write('node_modules/helper/index.cjs', `module.exports = require('node:child_process').execFileSync(require('node:path').join(__dirname, '${file}'), ['--version'], {encoding: 'utf8'}).trim();`);
+    compiler.write(
+      'node_modules/helper/index.cjs',
+      `module.exports = require('node:child_process').execFileSync(require('node:path').join(__dirname, '${file}'), ['--version'], {encoding: 'utf8'}).trim();`,
+    );
   } else {
     require('rollup/parseAst');
-    const addon = Object.keys(require.cache).find(file => file.endsWith('.node') && path.basename(file).startsWith('rollup.'));
+    const addon = Object.keys(require.cache).find((file) => file.endsWith('.node') && path.basename(file).startsWith('rollup.'));
     if (!addon) throw new Error('Rollup did not load its platform addon');
     source = addon;
     expected = 'function';
@@ -271,9 +309,15 @@ it('captures dependencies resolved through NODE_PATH and executes without their 
       console.log(execFileSync(process.execPath, [captured.bin], {encoding: 'utf8', env: {...process.env, NODE_PATH: ''}}).trim());
     } finally { await captured.dispose(); }
   `;
-  expect(await printed(process.execPath, ['--import', 'tsx', '--conditions=@apackdev/source', '--input-type=module', '-e', script, compiler.root, global], {
-    env: { ...process.env, NODE_PATH: global },
-  })).toBe('captured');
+  expect(
+    await printed(
+      process.execPath,
+      ['--import', 'tsx', '--conditions=@apackdev/source', '--input-type=module', '-e', script, compiler.root, global],
+      {
+        env: { ...process.env, NODE_PATH: global },
+      },
+    ),
+  ).toBe('captured');
 });
 
 /** An interrupted capture leaves no entry behind, and nothing a later reuse could mistake for a whole one */
@@ -282,7 +326,9 @@ it('removes an incomplete installation when capture fails', async () => {
   const store = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-compiler-store-'));
   roots.push(store);
   vi.stubEnv('APACK_COMPILER_STORE', store);
-  vi.spyOn(fs, 'writeFileSync').mockImplementation(() => { throw new Error('capture write failed'); });
+  vi.spyOn(fs, 'writeFileSync').mockImplementation(() => {
+    throw new Error('capture write failed');
+  });
   await expect(compiler.capture()).rejects.toThrow('capture write failed');
   expect(compilerStoreEntries(store)).toEqual([]);
 });
@@ -365,14 +411,21 @@ it('keeps an owned worker in its captured compiler instead of handing off to the
   compiler.write('project/node_modules/@apackdev/cli/bin/apack.mjs', 'throw new Error("Escaped to the project compiler");');
   const installation = await compiler.capture();
   const child = fork(installation.bin, ['pack', 'build'], {
-    cwd: path.join(compiler.root, 'project'), env: { ...process.env, APACK_BUILD_WORKER: '1' }, execArgv: [],
+    cwd: path.join(compiler.root, 'project'),
+    env: { ...process.env, APACK_BUILD_WORKER: '1' },
+    execArgv: [],
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
   });
   const messages: unknown[] = [];
   let errors = '';
-  child.on('message', message => messages.push(message));
-  child.stderr!.on('data', chunk => { errors += chunk; });
-  const closed = new Promise<number | null>((resolve, reject) => { child.once('error', reject); child.once('close', resolve); });
+  child.on('message', (message) => messages.push(message));
+  child.stderr!.on('data', (chunk) => {
+    errors += chunk;
+  });
+  const closed = new Promise<number | null>((resolve, reject) => {
+    child.once('error', reject);
+    child.once('close', resolve);
+  });
   try {
     expect(await closed, errors).toBe(0);
     expect(messages).toEqual([{ compiled: true }]);
@@ -382,7 +435,7 @@ it('keeps an owned worker in its captured compiler instead of handing off to the
   }
 });
 
-it('treats lookups along the installation\'s location as the compiler\'s, and the pack\'s own as inputs', () => {
+it("treats lookups along the installation's location as the compiler's, and the pack's own as inputs", () => {
   const home = path.join(path.parse(process.cwd()).root, 'home', 'author');
   const installation = path.join(home, 'Library', 'Caches', 'apack-cli', 'compilers', '0123456789abcdef');
   const pack = path.join(home, 'projects', 'pack');

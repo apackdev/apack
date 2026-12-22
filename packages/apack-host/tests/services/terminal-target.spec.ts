@@ -41,13 +41,25 @@ function reading() {
   let output = '';
   let notify = () => {};
   return {
-    listeners: { onOutput(data: string) { output += data; notify(); }, onExit() {} },
-    shows: (text: string) => _whenSatisfied(
-      (tell) => { notify = tell; return () => { notify = () => {}; }; },
-      () => (output.includes(text) ? { output } : undefined),
-      `the session to print ${text}`,
-      15_000,
-    ),
+    listeners: {
+      onOutput(data: string) {
+        output += data;
+        notify();
+      },
+      onExit() {},
+    },
+    shows: (text: string) =>
+      _whenSatisfied(
+        (tell) => {
+          notify = tell;
+          return () => {
+            notify = () => {};
+          };
+        },
+        () => (output.includes(text) ? { output } : undefined),
+        `the session to print ${text}`,
+        15_000,
+      ),
   };
 }
 
@@ -66,9 +78,15 @@ describe.skipIf(!BINARY || process.platform === 'win32')('a terminal on a target
     const local = await service.open({ cols: 80, rows: 24, shell: '/bin/sh' }, near.listeners);
     expect(local.target).toBeNull();
     expect(local.pid).not.toBe(session.pid);
-    expect((await service.sessions()).map(({ pid }) => pid), 'the far session is listed on this machine').toEqual([local.pid]);
+    expect(
+      (await service.sessions()).map(({ pid }) => pid),
+      'the far session is listed on this machine',
+    ).toEqual([local.pid]);
     const again = { command: [BINARY, 'proxy', path.join(elsewhere[0]!, 'far.sock')] };
-    expect((await service.at(again).sessions()).map(({ pid }) => pid), 'the same command is the same target').toEqual([session.pid]);
+    expect(
+      (await service.at(again).sessions()).map(({ pid }) => pid),
+      'the same command is the same target',
+    ).toEqual([session.pid]);
   });
 
   it('is drawn by a window from the socket in front of the same command', async () => {
@@ -83,7 +101,10 @@ describe.skipIf(!BINARY || process.platform === 'win32')('a terminal on a target
       socket.once('connect', () => socket.write(endpoint.greeting));
       socket.on('data', (chunk) => {
         read += chunk.toString('utf8');
-        if (read.includes('\n')) { socket.destroy(); resolve(read.slice(0, read.indexOf('\n'))); }
+        if (read.includes('\n')) {
+          socket.destroy();
+          resolve(read.slice(0, read.indexOf('\n')));
+        }
       });
       socket.once('error', reject);
     });
@@ -93,8 +114,7 @@ describe.skipIf(!BINARY || process.platform === 'win32')('a terminal on a target
   it('says why when the command reaches nothing', async () => {
     service = createTerminalService();
     const unreachable = { command: ['/bin/sh', '-c', 'echo "ssh: connect to host devbox port 22: No route to host" >&2; exit 255'] };
-    await expect(service.at(unreachable).open({ cols: 80, rows: 24 }, reading().listeners))
-      .rejects.toThrow(/No route to host/);
+    await expect(service.at(unreachable).open({ cols: 80, rows: 24 }, reading().listeners)).rejects.toThrow(/No route to host/);
   });
 
   it('says what a command that hangs was doing when it was given up on', async () => {
@@ -104,8 +124,9 @@ describe.skipIf(!BINARY || process.platform === 'win32')('a terminal on a target
     // A command that starts, complains, and never answers: a host that takes no connection
     const hangs = { command: ['/bin/sh', '-c', 'echo "waiting for the daemon" >&2; exec sleep 600'] };
 
-    await expect(service.at(hangs).open({ cols: 80, rows: 24 }, reading().listeners))
-      .rejects.toThrow(/\/bin\/sh has run for \d+\.\ds and written nothing; it said: waiting for the daemon/);
+    await expect(service.at(hangs).open({ cols: 80, rows: 24 }, reading().listeners)).rejects.toThrow(
+      /\/bin\/sh has run for \d+\.\ds and written nothing; it said: waiting for the daemon/,
+    );
   });
 
   it('is reached once it is there, however often its command reached nothing before', async () => {
@@ -113,7 +134,9 @@ describe.skipIf(!BINARY || process.platform === 'win32')('a terminal on a target
     // A command that reaches nothing until a file says the far side is up: a network that came back
     const far = target();
     const up = path.join(path.dirname(far.command[2]!), 'up');
-    const reaches = { command: ['/bin/sh', '-c', `[ -f "${up}" ] || { echo "not there yet" >&2; exit 255; }; exec "${BINARY}" proxy "${far.command[2]}"`] };
+    const reaches = {
+      command: ['/bin/sh', '-c', `[ -f "${up}" ] || { echo "not there yet" >&2; exit 255; }; exec "${BINARY}" proxy "${far.command[2]}"`],
+    };
 
     // More often than a broker of this machine's is given to start, which is a binary that stays broken
     for (let tried = 0; tried < 5; tried += 1) {

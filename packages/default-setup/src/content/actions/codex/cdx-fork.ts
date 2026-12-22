@@ -19,10 +19,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: CommandParams,
-  services: Services,
-) {
+export async function action(params: CommandParams, services: Services) {
   const { threadId } = params;
 
   let result: CommandReply;
@@ -39,15 +36,12 @@ export async function action(
   return { success: true, command: 'cdx-fork', text: result.text };
 }
 
-async function handleFork(
-  services: Services,
-  threadId?: EntityId,
-): Promise<CommandReply> {
+async function handleFork(services: Services, threadId?: EntityId): Promise<CommandReply> {
   if (!threadId) return { text: 'No active thread.' };
 
   const threadData = services.repository.chatQueries.threadData(threadId);
   const messages = threadData?.messages ?? [];
-  const lastAssistant = messages.findLast(m => m.sender === 'assistant');
+  const lastAssistant = messages.findLast((m) => m.sender === 'assistant');
   if (!lastAssistant?.id) return { text: 'No assistant message to fork from.' };
 
   const topic = threadData?.topic || 'Untitled';

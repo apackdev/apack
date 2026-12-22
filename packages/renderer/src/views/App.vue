@@ -18,7 +18,11 @@ const recovery = useSettingsRecovery();
  * meant for.
  */
 const WelcomeComponent = shallowRef(fePacks.getAppExtension('welcome'));
-onScopeDispose(fePacks.onChanged(() => { WelcomeComponent.value = fePacks.getAppExtension('welcome'); }));
+onScopeDispose(
+  fePacks.onChanged(() => {
+    WelcomeComponent.value = fePacks.getAppExtension('welcome');
+  }),
+);
 const { state: shell } = useHostState('application');
 const isWelcome = computed(() => shell.value.at === 'onboarding.letter');
 const isConnecting = computed(() => shell.value.at === 'running.connecting');

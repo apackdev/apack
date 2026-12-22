@@ -30,8 +30,8 @@ export function assertNodeSupportsCompiler(version: string = process.versions.no
   if (compareVersions(version, COMPILER_NODE_FLOOR) >= 0) return;
   throw new Error(
     `The pack compiler needs Node ${COMPILER_NODE_FLOOR} or newer; this is Node ${version}. `
-    + 'Older module hooks reject the CommonJS load result the compiler\'s own hooks pass through, '
-    + 'which fails the build from inside a module hook rather than in your pack. '
-    + 'Install Node 24 LTS and build again.',
+      + "Older module hooks reject the CommonJS load result the compiler's own hooks pass through, "
+      + 'which fails the build from inside a module hook rather than in your pack. '
+      + 'Install Node 24 LTS and build again.',
   );
 }

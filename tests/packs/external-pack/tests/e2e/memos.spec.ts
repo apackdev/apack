@@ -6,7 +6,7 @@ import { acceptedRuntime, frontendAccepted, frontendUnloaded } from './_support/
 
 test('advanced settings JSON provides offline declared completion, descriptions and validated saves', async ({ appPage, app }) => {
   const externalRequests: string[] = [];
-  await appPage.route(/^https?:\/\//, route => {
+  await appPage.route(/^https?:\/\//, (route) => {
     const url = new URL(route.request().url());
     if (['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return route.continue();
     externalRequests.push(url.href);
@@ -35,13 +35,17 @@ test('advanced settings JSON provides offline declared completion, descriptions 
   const save = appPage.getByRole('button', { name: 'Save', exact: true });
   await expect(save).toBeDisabled();
   await expect(appPage.getByText(/features\/e2e-fixture\/memos.*string/)).toBeVisible();
-  await expect.poll(async () => appPage.evaluate(async () => {
-    const monaco = (window as any).monaco;
-    const model = monaco.editor.getModels().find((model: any) => model.getLanguageId() === 'json');
-    const worker = await (await monaco.json.getWorker())(model.uri);
-    const diagnostics = await worker.doValidation(model.uri.toString());
-    return diagnostics.map((problem: any) => problem.message) as string[];
-  })).toContain('Incorrect type. Expected "string".');
+  await expect
+    .poll(async () =>
+      appPage.evaluate(async () => {
+        const monaco = (window as any).monaco;
+        const model = monaco.editor.getModels().find((model: any) => model.getLanguageId() === 'json');
+        const worker = await (await monaco.json.getWorker())(model.uri);
+        const diagnostics = await worker.doValidation(model.uri.toString());
+        return diagnostics.map((problem: any) => problem.message) as string[];
+      }),
+    )
+    .toContain('Incorrect type. Expected "string".');
   const assistance = await appPage.evaluate(async (text) => {
     const monaco = (window as any).monaco;
     const model = monaco.editor.getModels().find((model: any) => model.getLanguageId() === 'json');
@@ -58,14 +62,17 @@ test('advanced settings JSON provides offline declared completion, descriptions 
     const insertion = incomplete.indexOf('\n      \n', incomplete.indexOf('"e2e-fixture/memos"')) + 7;
     const at = model.getPositionAt(insertion);
     const completion = await worker.doComplete(model.uri.toString(), { line: at.lineNumber - 1, character: at.column - 1 });
-    return { hover: JSON.stringify(hover), completions: completion.items.map((item: any) => item.label) as string[],
-      validDiagnostics: validDiagnostics.map((problem: any) => problem.message) as string[] };
+    return {
+      hover: JSON.stringify(hover),
+      completions: completion.items.map((item: any) => item.label) as string[],
+      validDiagnostics: validDiagnostics.map((problem: any) => problem.message) as string[],
+    };
   }, original);
   expect(assistance.validDiagnostics).toEqual([]);
   expect(assistance.hover).toContain('Heading shown above the memo list');
   expect(assistance.completions).toContain('listTitle');
   await expect(save).toBeDisabled();
-  await appPage.evaluate(text => {
+  await appPage.evaluate((text) => {
     const monaco = (window as any).monaco;
     const model = monaco.editor.getModels().find((model: any) => model.getLanguageId() === 'json');
     const data = JSON.parse(text);
@@ -85,7 +92,7 @@ test('advanced settings JSON provides offline declared completion, descriptions 
 test('pack surface renders with its own styles', async ({ appPage, app }) => {
   const network = await appPage.context().newCDPSession(appPage);
   const resources: string[] = [];
-  network.on('Network.requestWillBeSent', event => {
+  network.on('Network.requestWillBeSent', (event) => {
     if (event.request.url.startsWith('pack://e2e-fixture/')) resources.push(event.request.url);
   });
   await network.send('Network.enable');
@@ -102,8 +109,8 @@ test('pack surface renders with its own styles', async ({ appPage, app }) => {
     const style = await appPage.locator('link[data-pack-id="e2e-fixture"]').getAttribute('href');
     const buildBase = style!.replace(/runtime\/fe\.css$/, '');
     expect(buildBase).toMatch(/^pack:\/\/e2e-fixture\/builds\/[a-f0-9]{64}\/$/);
-    expect(resources.filter(url => url.endsWith('.js') && !url.endsWith('/fe.js')).length).toBeGreaterThan(0);
-    expect(resources.every(url => url.startsWith(buildBase))).toBe(true);
+    expect(resources.filter((url) => url.endsWith('.js') && !url.endsWith('/fe.js')).length).toBeGreaterThan(0);
+    expect(resources.every((url) => url.startsWith(buildBase))).toBe(true);
 
     // The form is data-independent (the memo list grows across runs), so it can be a stable
     // baseline that catches pack styles regressing. Update with: npm run test:external-pack -- -u
@@ -160,10 +167,11 @@ test("the pack's feature settings are defaults in the app", async ({ appPage, ap
   await app.waitForSurface('memos');
   await expect(await openMemoPreferences(appPage, app)).toHaveValue('Memos');
   // Its settings hide its sidebar tab by default; the surface is still there to open
-  const visibleIds = () => appPage.evaluate(() => {
-    const { surfaceIds, surfaceVisibility } = (window as any).applicationState.read().data;
-    return (surfaceIds as string[]).filter((id) => surfaceVisibility[id] !== false);
-  });
+  const visibleIds = () =>
+    appPage.evaluate(() => {
+      const { surfaceIds, surfaceVisibility } = (window as any).applicationState.read().data;
+      return (surfaceIds as string[]).filter((id) => surfaceVisibility[id] !== false);
+    });
   await expect.poll(visibleIds).toContain('default-setup/threads');
   await expect.poll(visibleIds).not.toContain('e2e-fixture/memos');
 });
@@ -171,7 +179,10 @@ test("the pack's feature settings are defaults in the app", async ({ appPage, ap
 test("a re-enabled pack's surface gets its startup data again", async ({ appPage, app }) => {
   await app.waitForSurface('memos');
   const surfaceIds = () => appPage.evaluate(() => [...(window as any).applicationState.read().data.surfaceIds] as string[]);
-  const toggle = () => appPage.evaluate(() => (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'e2e-fixture' }));
+  const toggle = () =>
+    appPage.evaluate(() =>
+      (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'e2e-fixture' }),
+    );
 
   // Disabled while active: its surface actor must stop, or re-enabling can't spawn it again
   await app.navigate('memos');
@@ -192,15 +203,27 @@ test("a re-enabled pack's surface gets its startup data again", async ({ appPage
   await expect(appPage.getByTestId('memo-list').getByText('Written from markdown', { exact: true })).toBeVisible();
 });
 
-test('writes untyped and reads back through the SDK\'s services, on the app\'s engine', async ({ appPage, app }) => {
+test("writes untyped and reads back through the SDK's services, on the app's engine", async ({ appPage, app }) => {
   await app.waitForSurface('memos');
   await app.navigate('memos');
   const text = `memo note ${Date.now()}`;
   // The memos system writes a note with untypedCreate (@apackdev/sdk/ears, bridged to the app's) and reads it through
   // services.repository
-  await appPage.evaluate((t) => (window as any).applicationState.sendToSurface('e2e-fixture/memos', { type: 'MEMOS.ADD_NOTE', text: t }), text);
-  const noteFor = () => appPage.evaluate((t) => ((window as any).applicationState.readSurface('e2e-fixture/memos').data.notes as Array<{ text: string; note: { title: string } | null }>)
-    .find((entry) => entry.text === t), text);
+  await appPage.evaluate(
+    (t) => (window as any).applicationState.sendToSurface('e2e-fixture/memos', { type: 'MEMOS.ADD_NOTE', text: t }),
+    text,
+  );
+  const noteFor = () =>
+    appPage.evaluate(
+      (t) =>
+        (
+          (window as any).applicationState.readSurface('e2e-fixture/memos').data.notes as Array<{
+            text: string;
+            note: { title: string } | null;
+          }>
+        ).find((entry) => entry.text === t),
+      text,
+    );
   await expect.poll(noteFor).toMatchObject({ text, note: { title: text } });
 });
 
@@ -256,16 +279,21 @@ test('same-named pack preferences stay independent through save, disable and res
   const shipped = appPage.getByLabel('Assistant name', { exact: true });
   await selectFixture();
   await expect(fixture).toHaveValue('Memo helper');
-  await fixture.fill('Morgan'); await fixture.blur();
+  await fixture.fill('Morgan');
+  await fixture.blur();
   await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
   await selectDefault();
   await expect(shipped).toHaveValue('');
-  await shipped.fill('Ada'); await shipped.blur();
+  await shipped.fill('Ada');
+  await shipped.blur();
   await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
   await selectFixture();
   await expect(fixture).toHaveValue('Morgan');
 
-  const toggle = () => appPage.evaluate(() => (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'e2e-fixture' }));
+  const toggle = () =>
+    appPage.evaluate(() =>
+      (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'e2e-fixture' }),
+    );
   const runtime = await acceptedRuntime(appPage, 'e2e-fixture');
   await toggle();
   await frontendUnloaded(appPage, 'e2e-fixture');
@@ -301,7 +329,6 @@ test('host personal settings follow edits in another window', async ({ appPage, 
   }
 });
 
-
 test('external reference declarations feed the existing editor and picker with canonical navigation', async ({ appPage, app }) => {
   await app.waitForSurface('memos');
   await app.navigate('memos');
@@ -310,14 +337,20 @@ test('external reference declarations feed the existing editor and picker with c
   await appPage.getByTestId('memo-input').fill('Reference fixture memo');
   await appPage.getByTestId('memo-add').click();
   await expect(appPage.getByTestId('memo-list').getByText('Reference fixture memo')).toBeVisible();
-  const memoId = await appPage.evaluate(() =>
-    (window as any).applicationState.readSurface('e2e-fixture/memos').data.memos.find((memo: any) => memo.text === 'Reference fixture memo').id as string);
+  const memoId = await appPage.evaluate(
+    () =>
+      (window as any).applicationState
+        .readSurface('e2e-fixture/memos')
+        .data.memos.find((memo: any) => memo.text === 'Reference fixture memo').id as string,
+  );
   // The preview is already mounted: a newly supplied external URI uses the generic live parser.
   await appPage.getByTestId('memo-input').fill(`[Reference fixture memo](apack-ref://memo/${encodeURIComponent(memoId)})`);
   const pill = appPage.getByTestId('memo-preview').locator('.reference-pill');
   await expect(pill).toHaveText('Reference fixture memo');
   await pill.click();
-  await expect.poll(() => appPage.evaluate(() => (window as any).applicationState.readSurface('e2e-fixture/memos').data.highlighted)).toBe(memoId);
+  await expect
+    .poll(() => appPage.evaluate(() => (window as any).applicationState.readSurface('e2e-fixture/memos').data.highlighted))
+    .toBe(memoId);
   await editor.click();
   await editor.pressSequentially('#memos:');
   const suggestion = appPage.locator('.reference-suggestion-popup');

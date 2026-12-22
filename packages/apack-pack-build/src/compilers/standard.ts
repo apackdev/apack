@@ -25,10 +25,11 @@ interface DslCompiled {
   errors: string[];
 }
 
-const labelledItems = (data: DslCompiled) => data.records.map((record) => ({
-  key: record.label,
-  ...(record.description && { description: record.description }),
-}));
+const labelledItems = (data: DslCompiled) =>
+  data.records.map((record) => ({
+    key: record.label,
+    ...(record.description && { description: record.description }),
+  }));
 
 export const actionsCompiler: SpecialtyCompiler<DslCompiled> = {
   identity: ['label'],
@@ -82,10 +83,11 @@ export const flowsCompiler: SpecialtyCompiler<FlowDSL> = {
 
   output: (flows) => (Object.keys(flows).length > 0 ? hashFlows(flows) : {}),
   count: (flows) => Object.keys(flows).length,
-  items: (flows) => Object.entries(flows).map(([name, flow]) => {
-    const description: unknown = Array.isArray(flow) ? undefined : (flow as { description?: unknown }).description;
-    return { key: name, ...(typeof description === 'string' && { description }) };
-  }),
+  items: (flows) =>
+    Object.entries(flows).map(([name, flow]) => {
+      const description: unknown = Array.isArray(flow) ? undefined : (flow as { description?: unknown }).description;
+      return { key: name, ...(typeof description === 'string' && { description }) };
+    }),
 };
 
 /** Content keys the SDK compiles itself */

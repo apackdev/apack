@@ -23,9 +23,11 @@
               role="presentation"
               :data-tab-id="item.tab.id"
               class="flex items-center gap-1.5 px-3 py-1 rounded-md text-xs max-w-[200px] min-w-[80px] cursor-pointer transition-colors group"
-              :class="item.tab.id === activeTabId
-                ? 'bg-neutral-800 text-neutral-100'
-                : 'text-neutral-400 hover:bg-neutral-800/50 hover:text-neutral-200'"
+              :class="
+                item.tab.id === activeTabId
+                  ? 'bg-neutral-800 text-neutral-100'
+                  : 'text-neutral-400 hover:bg-neutral-800/50 hover:text-neutral-200'
+              "
               :style="item.tab.groupId ? { borderBottom: `2px solid var(--color-${getGroupColor(item.tab.groupId)})` } : {}"
               @click="$emit('select', item.tab.id)"
               @mousedown.middle.prevent="$emit('close', item.tab.id)"
@@ -37,9 +39,25 @@
                 class="flex-shrink-0 p-0.5 rounded hover:bg-neutral-700 text-neutral-500 hover:text-neutral-200"
                 @click.stop="$emit('close', item.tab.id)"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="10"
+                  height="10"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
               </button>
-              <div v-if="item.tab.isLoading" class="w-3.5 h-3.5 flex-shrink-0 rounded-full border-2 border-neutral-600 border-t-neutral-300 animate-spin" />
+              <div
+                v-if="item.tab.isLoading"
+                class="w-3.5 h-3.5 flex-shrink-0 rounded-full border-2 border-neutral-600 border-t-neutral-300 animate-spin"
+              />
               <img
                 v-else-if="item.tab.favicon && !failedFavicons.has(item.tab.id)"
                 :src="item.tab.favicon"
@@ -141,7 +159,20 @@
       class="flex items-center justify-center w-6 h-6 rounded-md text-neutral-500 hover:text-neutral-200 hover:bg-neutral-800 transition-colors flex-shrink-0"
       @click="$emit('create')"
     >
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg>
     </button>
   </div>
 </template>
@@ -151,15 +182,23 @@ import { reactive, computed, ref, toRef, watch } from 'vue';
 import { useTabKeys } from '@apackdev/ui/composables/useTabKeys';
 import { Copy, VolumeX, Volume2, X, XCircle, FolderPlus, FolderMinus, Plus, ChevronRight } from 'lucide-vue-next';
 import {
-  ContextMenuRoot, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
-  ContextMenuSeparator, ContextMenuPortal, ContextMenuSub, ContextMenuSubTrigger, ContextMenuSubContent,
+  ContextMenuRoot,
+  ContextMenuTrigger,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuPortal,
+  ContextMenuSub,
+  ContextMenuSubTrigger,
+  ContextMenuSubContent,
 } from 'reka-ui';
 import type { BrowserTab } from '../state.ts';
 import type { TabGroup, TabGroupColor } from '@apackdev/sdk/fe';
 import BrowserGroupLabel from './BrowserGroupLabel.vue';
 import './group-colors.css';
 
-const MENU_ITEM_CLASS = 'flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none';
+const MENU_ITEM_CLASS =
+  'flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none';
 
 const failedFavicons = reactive(new Set<number>());
 
@@ -187,19 +226,21 @@ const emit = defineEmits<{
 
 // Clear failed state when a tab gets a new favicon URL
 const faviconCache = new Map<number, string>();
-watch(() => props.tabs, (tabs) => {
-  for (const tab of tabs) {
-    const prev = faviconCache.get(tab.id);
-    if (tab.favicon && tab.favicon !== prev) {
-      failedFavicons.delete(tab.id);
+watch(
+  () => props.tabs,
+  (tabs) => {
+    for (const tab of tabs) {
+      const prev = faviconCache.get(tab.id);
+      if (tab.favicon && tab.favicon !== prev) {
+        failedFavicons.delete(tab.id);
+      }
+      faviconCache.set(tab.id, tab.favicon);
     }
-    faviconCache.set(tab.id, tab.favicon);
-  }
-}, { deep: true });
+  },
+  { deep: true },
+);
 
-type SortedItem =
-  | { type: 'group'; group: TabGroup }
-  | { type: 'tab'; tab: BrowserTab };
+type SortedItem = { type: 'group'; group: TabGroup } | { type: 'tab'; tab: BrowserTab };
 
 // Build a flat list: [ungrouped tabs] interspersed with [group label + group tabs]
 const sortedItems = computed((): SortedItem[] => {
@@ -251,6 +292,6 @@ const { onTabKey, tabShortcuts } = useTabKeys({
 });
 
 function getGroupColor(groupId: string): string {
-  return props.tabGroups.find(g => g.id === groupId)?.color ?? 'gray';
+  return props.tabGroups.find((g) => g.id === groupId)?.color ?? 'gray';
 }
 </script>

@@ -98,7 +98,12 @@ export function generateAppliers(context: GenerationContext): string {
      */
     if (source.kind === 'declared') {
       applierImports.add('createFormatApplier');
-      const options = { key, entities: [SDK_ENTITIES.Document], identity: ['name'], ...(source.onUserEdit && { onUserEdit: source.onUserEdit }) };
+      const options = {
+        key,
+        entities: [SDK_ENTITIES.Document],
+        identity: ['name'],
+        ...(source.onUserEdit && { onUserEdit: source.onUserEdit }),
+      };
       registrations.push(`createFormatApplier(${dataLiteral(options)})`);
       continue;
     }
@@ -116,7 +121,9 @@ export function generateAppliers(context: GenerationContext): string {
     const { format } = source;
     for (const entity of formatEntities(format)) {
       if (!entityNames.has(entity)) {
-        throw new Error(`Content "${key}": format "${source.formatRef}" writes entity "${entity}", which isn't declared by this pack, its dependencies or the SDK`);
+        throw new Error(
+          `Content "${key}": format "${source.formatRef}" writes entity "${entity}", which isn't declared by this pack, its dependencies or the SDK`,
+        );
       }
     }
     if (source.applier) {

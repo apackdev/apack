@@ -5,7 +5,7 @@ import { eventTypes } from '../../src/events/index.ts';
 
 type MemoEvents = { type: 'MEMO_ADDED'; text: string } | { type: 'MEMOS_CLEARED' };
 
-it('lists the union\'s event types as a value', () => {
+it("lists the union's event types as a value", () => {
   expect(eventTypes<MemoEvents>()('MEMO_ADDED', 'MEMOS_CLEARED')).toEqual(['MEMO_ADDED', 'MEMOS_CLEARED']);
 });
 

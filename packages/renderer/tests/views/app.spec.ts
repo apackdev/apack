@@ -14,7 +14,9 @@ import { HOST, provideHostState } from '@apackdev/host/fe';
 import { fePacks } from '@/runtime/packs';
 import App from '@/views/App.vue';
 
-vi.mock('@/views/WebApp.vue', () => ({ default: defineComponent({ render: () => h('div', { class: 'web-app' }, h('button', 'A surface')) }) }));
+vi.mock('@/views/WebApp.vue', () => ({
+  default: defineComponent({ render: () => h('div', { class: 'web-app' }, h('button', 'A surface')) }),
+}));
 vi.mock('@/views/SurfacePopoutApp.vue', () => ({ default: defineComponent({ render: () => h('div', { class: 'popout' }) }) }));
 vi.mock('@/views/settings/SettingsRecovery.vue', () => ({ default: defineComponent({ render: () => h('div', { class: 'recovery' }) }) }));
 // A real ref, not a plain object: `App.vue` branches on `v-if="recovery"`, and a plain `{ value: undefined }`
@@ -26,9 +28,12 @@ vi.mock('@/runtime/settings', async () => {
 
 const Welcome = defineComponent({ render: () => h('div', { class: 'pack-welcome' }, 'Hello') });
 
-const stubShellState = state<{
-  states: { onboarding: { states: { letter: Record<string, never> } } };
-}, never>()({
+const stubShellState = state<
+  {
+    states: { onboarding: { states: { letter: Record<string, never> } } };
+  },
+  never
+>()({
   initial: 'onboarding',
   states: {
     onboarding: {
@@ -96,7 +101,7 @@ describe('the welcome overlay a pack contributes', () => {
 });
 
 describe('the keys every surface of the window has', () => {
-  it("ask for the menu of what has the focus on Shift+F10, which macOS sends no event for", () => {
+  it('ask for the menu of what has the focus on Shift+F10, which macOS sends no event for', () => {
     vi.stubGlobal('navigator', { platform: 'MacIntel' });
     const mounted = document.body.appendChild(render());
     try {

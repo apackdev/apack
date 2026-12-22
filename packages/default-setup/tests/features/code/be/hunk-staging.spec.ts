@@ -44,10 +44,10 @@ async function diffOf(staged: boolean) {
   return (await answered(call)) as { hunks: Hunk[] };
 }
 
-it('tells the window the pieces of a file\'s change with its diff', async () => {
+it("tells the window the pieces of a file's change with its diff", async () => {
   await codeOverTwoEdits();
 
-  expect((await diffOf(false)).hunks.map(hunk => hunk.newStart)).toEqual([1, 32]);
+  expect((await diffOf(false)).hunks.map((hunk) => hunk.newStart)).toEqual([1, 32]);
   expect((await diffOf(true)).hunks).toEqual([]);
 });
 
@@ -59,8 +59,14 @@ it('stages the one piece the window asks for, answers it, and has the piece on t
 
   expect(await answered(call)).toEqual({ path: 'a.txt', staged: false, hunk: top!.id });
   expect(await git(directory, 'show', ':a.txt')).toBe(lines({ 3: 'the top edit' }));
-  expect((await diffOf(false)).hunks.map(hunk => hunk.newStart), 'what is left to stage').toEqual([32]);
-  expect((await diffOf(true)).hunks.map(hunk => hunk.newStart), 'and what can be taken back').toEqual([1]);
+  expect(
+    (await diffOf(false)).hunks.map((hunk) => hunk.newStart),
+    'what is left to stage',
+  ).toEqual([32]);
+  expect(
+    (await diffOf(true)).hunks.map((hunk) => hunk.newStart),
+    'and what can be taken back',
+  ).toEqual([1]);
 });
 
 it('tells the window a piece is out of date when the file changed since it was read, and stages nothing', async () => {

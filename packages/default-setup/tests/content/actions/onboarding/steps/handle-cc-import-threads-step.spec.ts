@@ -25,42 +25,60 @@ afterEach(() => {
 
 function session(file: string, lines: object[]) {
   fs.mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
-  fs.writeFileSync(path.join(folder, file), lines.map(line => JSON.stringify(line)).join('\n') + '\n');
+  fs.writeFileSync(path.join(folder, file), lines.map((line) => JSON.stringify(line)).join('\n') + '\n');
 }
 
-const claudeSession = () => session('claude/projects/-work-shop/11111111-aaaa.jsonl', [
-  { type: 'user', uuid: 'u1', cwd: '/work/shop', message: { role: 'user', content: 'Fix the basket total' } },
-  // A tool's use has no text of its own, and its result comes back as the user's turn
-  { type: 'assistant', uuid: 'a1', message: { role: 'assistant', content: [{ type: 'tool_use', name: 'Read', input: {} }] } },
-  { type: 'user', uuid: 'u2', message: { role: 'user', content: [{ type: 'tool_result', content: 'file text' }] } },
-  { type: 'assistant', uuid: 'a2', message: { role: 'assistant', content: [{ type: 'text', text: 'The total' }, { type: 'text', text: 'is right now' }] } },
-]);
-const codexSession = () => session('codex/sessions/2026/12/01/rollout.jsonl', [
-  { type: 'session_meta', payload: { id: '22222222-bbbb', cwd: '/work/api' } },
-  { type: 'response_item', payload: { role: 'user', content: [{ type: 'input_text', text: '<environment_context>shell</environment_context>' }] } },
-  { type: 'response_item', payload: { role: 'user', content: [{ type: 'input_text', text: 'Add a health check' }] } },
-  { type: 'response_item', payload: { role: 'assistant', content: [{ type: 'output_text', text: 'Added at /health' }] } },
-]);
+const claudeSession = () =>
+  session('claude/projects/-work-shop/11111111-aaaa.jsonl', [
+    { type: 'user', uuid: 'u1', cwd: '/work/shop', message: { role: 'user', content: 'Fix the basket total' } },
+    // A tool's use has no text of its own, and its result comes back as the user's turn
+    { type: 'assistant', uuid: 'a1', message: { role: 'assistant', content: [{ type: 'tool_use', name: 'Read', input: {} }] } },
+    { type: 'user', uuid: 'u2', message: { role: 'user', content: [{ type: 'tool_result', content: 'file text' }] } },
+    {
+      type: 'assistant',
+      uuid: 'a2',
+      message: {
+        role: 'assistant',
+        content: [
+          { type: 'text', text: 'The total' },
+          { type: 'text', text: 'is right now' },
+        ],
+      },
+    },
+  ]);
+const codexSession = () =>
+  session('codex/sessions/2026/12/01/rollout.jsonl', [
+    { type: 'session_meta', payload: { id: '22222222-bbbb', cwd: '/work/api' } },
+    {
+      type: 'response_item',
+      payload: { role: 'user', content: [{ type: 'input_text', text: '<environment_context>shell</environment_context>' }] },
+    },
+    { type: 'response_item', payload: { role: 'user', content: [{ type: 'input_text', text: 'Add a health check' }] } },
+    { type: 'response_item', payload: { role: 'assistant', content: [{ type: 'output_text', text: 'Added at /health' }] } },
+  ]);
 
-const imported = () => repository.threadQueries.all().filter(thread => thread.id !== threadId);
+const imported = () => repository.threadQueries.all().filter((thread) => thread.id !== threadId);
 const said = (id: EntityId) =>
   repository.threadQueries.messages(id).map(({ sender, text, context }) => ({ sender, text, ...(context && { context }) }));
 
-it('imports each CLI\'s sessions with what was said, and offers them to continue', async () => {
+it("imports each CLI's sessions with what was said, and offers them to continue", async () => {
   claudeSession();
   codexSession();
 
   expect(await importThreads({ threadId, response: ['cc', 'codex'] }, services)).toEqual({ success: true, step: 'pick-thread' });
 
-  const claude = imported().find(thread => thread.tags?.includes('claude-code'))!;
-  expect(claude).toMatchObject({ topic: '[shop] Fix the basket total', context: { claudeCode: { sessionId: '11111111-aaaa', cwd: '/work/shop' } } });
+  const claude = imported().find((thread) => thread.tags?.includes('claude-code'))!;
+  expect(claude).toMatchObject({
+    topic: '[shop] Fix the basket total',
+    context: { claudeCode: { sessionId: '11111111-aaaa', cwd: '/work/shop' } },
+  });
   expect(said(claude.id)).toEqual([
     { sender: 'user', text: 'Fix the basket total', context: { cliUuid: 'u1' } },
     { sender: 'assistant', text: '(tool use only)', context: { cliUuid: 'a1' } },
     { sender: 'assistant', text: 'The total\nis right now', context: { cliUuid: 'a2' } },
   ]);
 
-  const codex = imported().find(thread => thread.tags?.includes('codex'))!;
+  const codex = imported().find((thread) => thread.tags?.includes('codex'))!;
   expect(codex).toMatchObject({ topic: '[api] Add a health check', context: { codex: { threadId: '22222222-bbbb' } } });
   expect(said(codex.id)).toEqual([
     { sender: 'user', text: 'Add a health check' },
@@ -74,7 +92,7 @@ it('imports only the CLI that was picked, and a session once', async () => {
   codexSession();
   await importThreads({ threadId, response: ['cc'] }, services);
   await importThreads({ threadId, response: 'cc' }, services);
-  expect(imported().map(thread => thread.topic)).toEqual(['[shop] Fix the basket total']);
+  expect(imported().map((thread) => thread.topic)).toEqual(['[shop] Fix the basket total']);
 });
 
 it('imports nothing when skipped', async () => {

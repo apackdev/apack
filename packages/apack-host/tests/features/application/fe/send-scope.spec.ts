@@ -20,7 +20,9 @@ type TestSurfaceEvent = SurfaceLifecycleEvent | { type: 'SELECT_ARTIFACT'; artif
 function recording(id: string, window: string): Surface {
   const s = state<{}, TestSurfaceEvent>()({
     on: {
-      SELECT_ARTIFACT: (event) => { heard.push({ window, type: event.type }); },
+      SELECT_ARTIFACT: (event) => {
+        heard.push({ window, type: event.type });
+      },
     },
   });
   return { id, label: id, icon: 'Zap', state: s, canvas: {} } as unknown as Surface;
@@ -44,7 +46,10 @@ beforeEach(() => {
   main = windowNamed('main');
   popout = windowNamed('popout');
 });
-afterEach(() => { main.app.stop(); popout.app.stop(); });
+afterEach(() => {
+  main.app.stop();
+  popout.app.stop();
+});
 
 /**
  * The delivery scope on the shell's path, which is one of the four places a message gets named and the only one
@@ -58,7 +63,9 @@ describe('a surface handling what the shell gave it', () => {
   /** A window whose surface records the delivery in scope for every event it handles */
   function watching() {
     const seen: Array<{ type: string; receiver: string | undefined }> = [];
-    const record = (event: { type: string }) => { seen.push({ type: event.type, receiver: _currentDelivery()?.receiver }); };
+    const record = (event: { type: string }) => {
+      seen.push({ type: event.type, receiver: _currentDelivery()?.receiver });
+    };
     const s = state<{}, TestSurfaceEvent>()({
       on: {
         SURFACE_STARTED: record,
@@ -86,8 +93,7 @@ describe('a surface handling what the shell gave it', () => {
       w.shell.client.receive({ to: 'default-setup/notes', event: { type: 'SELECT_ARTIFACT', artifactId: 'a1' } });
       await settle();
 
-      expect(receiverFor(w.seen, 'SELECT_ARTIFACT'), 'so a send the handler makes can be answered back here')
-        .toBe('default-setup/notes');
+      expect(receiverFor(w.seen, 'SELECT_ARTIFACT'), 'so a send the handler makes can be answered back here').toBe('default-setup/notes');
     } finally {
       w.app.stop();
     }
@@ -119,7 +125,10 @@ describe('a surface handling what the shell gave it', () => {
     try {
       await settle();
       expect(receiverFor(w.seen, 'SURFACE_STARTED')).toBe('default-setup/notes');
-      expect(w.seen.filter((entry) => entry.type === 'SURFACE_STARTED'), 'once').toHaveLength(1);
+      expect(
+        w.seen.filter((entry) => entry.type === 'SURFACE_STARTED'),
+        'once',
+      ).toHaveLength(1);
     } finally {
       w.app.stop();
     }
@@ -134,7 +143,9 @@ describe('a surface handling what the shell gave it', () => {
     try {
       await settle();
       const seen: Array<{ type: string; receiver: string | undefined }> = [];
-      const record = (event: { type: string }) => { seen.push({ type: event.type, receiver: _currentDelivery()?.receiver }); };
+      const record = (event: { type: string }) => {
+        seen.push({ type: event.type, receiver: _currentDelivery()?.receiver });
+      };
       const s = state<{}, TestSurfaceEvent>()({
         on: {
           SURFACE_STARTED: record,
@@ -149,7 +160,10 @@ describe('a surface handling what the shell gave it', () => {
       await settle();
 
       expect(receiverFor(seen, 'SURFACE_STARTED')).toBe('ext/own');
-      expect(seen.filter((entry) => entry.type === 'SURFACE_STARTED'), 'once').toHaveLength(1);
+      expect(
+        seen.filter((entry) => entry.type === 'SURFACE_STARTED'),
+        'once',
+      ).toHaveLength(1);
     } finally {
       w.app.stop();
     }
@@ -159,7 +173,8 @@ describe('a surface handling what the shell gave it', () => {
 describe('how far each send reaches', () => {
   it('delivers a backend send to that surface in every window', async () => {
     // What the bus does with a `broadcast`: it goes out on every window's subscription
-    for (const w of [main, popout]) w.shell.client.receive({ to: 'default-setup/threads', event: { type: 'SELECT_ARTIFACT', artifactId: 'a1' } });
+    for (const w of [main, popout])
+      w.shell.client.receive({ to: 'default-setup/threads', event: { type: 'SELECT_ARTIFACT', artifactId: 'a1' } });
     await settle();
 
     expect(heard).toEqual([
@@ -180,7 +195,9 @@ describe('how far each send reaches', () => {
     main.shell.client.receive({ to: 'memo-pack/memoz', from: 'memo-pack', event: { type: 'MEMO_ADDED' } });
     await settle();
 
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('No surface is running at memo-pack/memoz for MEMO_ADDED sent by "memo-pack"'));
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('No surface is running at memo-pack/memoz for MEMO_ADDED sent by "memo-pack"'),
+    );
     warn.mockRestore();
   });
 
@@ -218,7 +235,13 @@ describe('how far each send reaches', () => {
   it('names the action too, for a send an action made', async () => {
     await settle();
 
-    main.app.send({ type: 'SEND_TO_SURFACE', surface: 'memo-pack/memoz', events: [{ type: 'ADD_MEMO' }], from: 'memo-pack', via: 'action:Add Memo' });
+    main.app.send({
+      type: 'SEND_TO_SURFACE',
+      surface: 'memo-pack/memoz',
+      events: [{ type: 'ADD_MEMO' }],
+      from: 'memo-pack',
+      via: 'action:Add Memo',
+    });
     await settle();
 
     expect(main.shell.notify.error).toHaveBeenCalledWith(
@@ -234,10 +257,7 @@ describe('how far each send reaches', () => {
     main.app.send({ type: 'SEND_TO_SURFACE', surface: 'memo-pack/memoz', events: [{ type: 'ADD_MEMO' }] });
     await settle();
 
-    expect(main.shell.notify.error).toHaveBeenCalledWith(
-      "Couldn't reach memo-pack/memoz",
-      'No surface is declared at "memo-pack/memoz".',
-    );
+    expect(main.shell.notify.error).toHaveBeenCalledWith("Couldn't reach memo-pack/memoz", 'No surface is declared at "memo-pack/memoz".');
   });
 
   it("delivers the renderer's send to the window it was made in, and to no other", async () => {

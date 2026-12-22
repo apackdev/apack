@@ -12,73 +12,77 @@
 
 /** A turn's hold on its thread, from `claimTurn` until the turn releases it or is ended */
 export interface TurnClaim {
-  readonly threadId: string
+  readonly threadId: string;
 }
 
 export interface TurnSlots<Handle> {
   /** Takes the thread's slot for a new turn; nothing when the thread has a turn, starting or running */
-  claimTurn(threadId: string): TurnClaim | undefined
+  claimTurn(threadId: string): TurnClaim | undefined;
   /** Whether the thread has a turn, starting or running */
-  hasTurn(threadId: string): boolean
+  hasTurn(threadId: string): boolean;
   /** Whether this turn is still its thread's: false once it was released or ended */
-  holdsTurn(claim: TurnClaim): boolean
+  holdsTurn(claim: TurnClaim): boolean;
   /**
    * Keeps what the turn's process is reached through, once it runs. A turn that was ended while it was starting has
    * no slot to keep it in: its handle is ended too, and the answer is false
    */
-  storeHandle(claim: TurnClaim, handle: Handle): boolean
+  storeHandle(claim: TurnClaim, handle: Handle): boolean;
   /** The handle of the thread's turn; nothing while the turn is starting, or when there is none */
-  getHandle(threadId: string): Handle | undefined
+  getHandle(threadId: string): Handle | undefined;
   /** Gives the thread back, the turn being over. Does nothing for a turn that no longer has it */
-  releaseTurn(claim: TurnClaim): void
+  releaseTurn(claim: TurnClaim): void;
   /** Ends the thread's turn, starting or running, and gives the thread back */
-  endTurn(threadId: string): void
+  endTurn(threadId: string): void;
   /** Gives every thread back, and the handles that were held */
-  takeAll(): Handle[]
+  takeAll(): Handle[];
 }
 
 export function createTurnSlots<Handle>(end: (handle: Handle) => void): TurnSlots<Handle> {
-  const slots = new Map<string, { claim: TurnClaim; handle?: Handle }>()
+  const slots = new Map<string, { claim: TurnClaim; handle?: Handle }>();
   const heldBy = (claim: TurnClaim) => {
-    const slot = slots.get(claim.threadId)
-    return slot?.claim === claim ? slot : undefined
-  }
+    const slot = slots.get(claim.threadId);
+    return slot?.claim === claim ? slot : undefined;
+  };
   const tryEnd = (handle: Handle) => {
-    try { end(handle) } catch { /* already gone */ }
-  }
+    try {
+      end(handle);
+    } catch {
+      /* already gone */
+    }
+  };
   return {
     claimTurn(threadId) {
-      if (slots.has(threadId)) return undefined
-      const claim: TurnClaim = { threadId }
-      slots.set(threadId, { claim })
-      return claim
+      if (slots.has(threadId)) return undefined;
+      const claim: TurnClaim = { threadId };
+      slots.set(threadId, { claim });
+      return claim;
     },
     hasTurn: (threadId) => slots.has(threadId),
     holdsTurn: (claim) => heldBy(claim) !== undefined,
     storeHandle(claim, handle) {
-      const slot = heldBy(claim)
+      const slot = heldBy(claim);
       if (!slot) {
-        tryEnd(handle)
-        return false
+        tryEnd(handle);
+        return false;
       }
-      slot.handle = handle
-      return true
+      slot.handle = handle;
+      return true;
     },
     getHandle: (threadId) => slots.get(threadId)?.handle,
     releaseTurn(claim) {
-      if (heldBy(claim)) slots.delete(claim.threadId)
+      if (heldBy(claim)) slots.delete(claim.threadId);
     },
     endTurn(threadId) {
-      const slot = slots.get(threadId)
-      if (!slot) return
+      const slot = slots.get(threadId);
+      if (!slot) return;
       // Given back first: the turn's own consumer hears its process end, and reads that it was ended rather than failed
-      slots.delete(threadId)
-      if (slot.handle !== undefined) tryEnd(slot.handle)
+      slots.delete(threadId);
+      if (slot.handle !== undefined) tryEnd(slot.handle);
     },
     takeAll() {
-      const handles = [...slots.values()].flatMap(({ handle }) => handle === undefined ? [] : [handle])
-      slots.clear()
-      return handles
+      const handles = [...slots.values()].flatMap(({ handle }) => (handle === undefined ? [] : [handle]));
+      slots.clear();
+      return handles;
     },
-  }
+  };
 }

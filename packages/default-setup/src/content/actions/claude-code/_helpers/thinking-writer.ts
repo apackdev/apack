@@ -33,11 +33,7 @@ export interface ThinkingWriter {
   readonly isStreaming: boolean;
 }
 
-export function createThinkingWriter(
-  services: Services,
-  messageId: EntityId,
-  opts: ThinkingWriterOptions = {},
-): ThinkingWriter {
+export function createThinkingWriter(services: Services, messageId: EntityId, opts: ThinkingWriterOptions = {}): ThinkingWriter {
   const intervalMs = opts.intervalMs ?? ROW_INTERVAL_MS;
   let buffer = '';
   let firstPushAt = 0;
@@ -130,8 +126,12 @@ export function createThinkingWriter(
   }
 
   return {
-    get hasContent() { return buffer.length > 0; },
-    get isStreaming() { return state === 'streaming'; },
+    get hasContent() {
+      return buffer.length > 0;
+    },
+    get isStreaming() {
+      return state === 'streaming';
+    },
 
     push(text: string): void {
       if (!text || state === 'done') return;
@@ -139,7 +139,10 @@ export function createThinkingWriter(
       buffer += text;
       // The first content is the block appearing, which is written at once; everything after it is growth,
       // which the feed carries while the row collects it on the durable interval
-      if (!blockId) { writeNow(); return; }
+      if (!blockId) {
+        writeNow();
+        return;
+      }
       feed();
       schedule();
     },

@@ -18,7 +18,10 @@ const activeStyles = new Map<string, PackFrontendStyle>();
 
 function prepareStyle(packId: string, href: string): PackFrontendStyle {
   let pool = styles.get(packId);
-  if (!pool) { pool = new Map(); styles.set(packId, pool); }
+  if (!pool) {
+    pool = new Map();
+    styles.set(packId, pool);
+  }
   let entry = pool.get(href);
   let append = false;
   if (!entry) {
@@ -29,15 +32,24 @@ function prepareStyle(packId: string, href: string): PackFrontendStyle {
     link.dataset.packId = packId;
     let resolve!: () => void;
     let reject!: (error: Error) => void;
-    const ready = new Promise<void>((yes, no) => { resolve = yes; reject = no; });
-    const candidate: StyleEntry = { link, ready, state: 'pending', leases: new Set(), fail(error) {
-      if (candidate.state !== 'pending') return;
-      candidate.state = 'failed';
-      link.onload = link.onerror = null;
-      link.remove();
-      if (pool!.get(href) === candidate) pool!.delete(href);
-      reject(error);
-    } };
+    const ready = new Promise<void>((yes, no) => {
+      resolve = yes;
+      reject = no;
+    });
+    const candidate: StyleEntry = {
+      link,
+      ready,
+      state: 'pending',
+      leases: new Set(),
+      fail(error) {
+        if (candidate.state !== 'pending') return;
+        candidate.state = 'failed';
+        link.onload = link.onerror = null;
+        link.remove();
+        if (pool!.get(href) === candidate) pool!.delete(href);
+        reject(error);
+      },
+    };
     link.onload = () => {
       if (candidate.state !== 'pending') return;
       candidate.state = 'ready';
@@ -52,7 +64,9 @@ function prepareStyle(packId: string, href: string): PackFrontendStyle {
   const owned = entry;
   let disposed = false;
   let cancel!: (error: Error) => void;
-  const cancellation = new Promise<never>((_resolve, reject) => { cancel = reject; });
+  const cancellation = new Promise<never>((_resolve, reject) => {
+    cancel = reject;
+  });
   const ready = Promise.race([owned.ready, cancellation]);
   // Explicit disposal may happen before a caller starts awaiting readiness.
   void ready.catch(() => {});
@@ -82,8 +96,12 @@ function prepareStyle(packId: string, href: string): PackFrontendStyle {
   };
   owned.leases.add(lease);
   if (append) {
-    try { document.head.appendChild(owned.link); }
-    catch (error) { lease.dispose(); throw error; }
+    try {
+      document.head.appendChild(owned.link);
+    } catch (error) {
+      lease.dispose();
+      throw error;
+    }
   }
   return lease;
 }

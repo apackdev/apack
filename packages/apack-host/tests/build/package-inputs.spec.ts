@@ -6,7 +6,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createPackageDigestCache, readFileDigest, readPackageInputs, readPackageInputsAsync } from '../../src/build/package-inputs.ts';
 
 const roots: string[] = [];
-afterEach(() => { vi.restoreAllMocks(); roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true })); });
+afterEach(() => {
+  vi.restoreAllMocks();
+  roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
+});
 function tree() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-npm-inputs-'));
   roots.push(root);
@@ -28,13 +31,23 @@ it('keeps async inventory, bytes, probes and callback order identical to synchro
   const owners = [{ id: 'compiler', directory: pack.root, development: true, contents: true }];
   const capture = () => {
     const events: unknown[] = [];
-    return { events, options: {
-      observe: (file: string, kind: string) => { events.push(['probe', file, kind]); },
-      onDirectory: (file: string, names: readonly string[]) => { events.push(['directory', file, [...names]]); },
-      onFile: (file: unknown, bytes: Buffer) => { events.push(['file', file, bytes.toString('hex')]); },
-    } };
+    return {
+      events,
+      options: {
+        observe: (file: string, kind: string) => {
+          events.push(['probe', file, kind]);
+        },
+        onDirectory: (file: string, names: readonly string[]) => {
+          events.push(['directory', file, [...names]]);
+        },
+        onFile: (file: unknown, bytes: Buffer) => {
+          events.push(['file', file, bytes.toString('hex')]);
+        },
+      },
+    };
   };
-  const sync = capture(), asynchronous = capture();
+  const sync = capture(),
+    asynchronous = capture();
   const expected = readPackageInputs(owners, sync.options);
   expect(await readPackageInputsAsync(owners, asynchronous.options)).toEqual(expected);
   expect(asynchronous.events).toEqual(sync.events);
@@ -46,7 +59,9 @@ it('accepts cancellation between async file reads instead of blocking through th
   let files = 0;
   const reading = readPackageInputsAsync([{ id: 'compiler', directory: pack.root, contents: true }], {
     signal: stopped.signal,
-    onFile() { if (++files === 1) setImmediate(() => stopped.abort()); },
+    onFile() {
+      if (++files === 1) setImmediate(() => stopped.abort());
+    },
   });
   await expect(reading).rejects.toMatchObject({ name: 'AbortError' });
   expect(files).toBe(1);
@@ -63,20 +78,25 @@ it('hashes blocked package metadata and transitive helper bytes without loading 
   expect(pack.hash()).not.toBe(before);
 });
 
-it.each(['types.d.ts', 'data.json', 'styles.css', 'native.node'])('includes installed package input %s and its addition/removal', file => {
-  const pack = tree(), target = `node_modules/compiler/${file}`;
-  const before = pack.hash();
-  pack.write(target, 'before');
-  const added = pack.hash();
-  expect(added).not.toBe(before);
-  pack.write(target, 'after');
-  expect(pack.hash()).not.toBe(added);
-  fs.rmSync(path.join(pack.root, target));
-  expect(pack.hash()).toBe(before);
-});
+it.each(['types.d.ts', 'data.json', 'styles.css', 'native.node'])(
+  'includes installed package input %s and its addition/removal',
+  (file) => {
+    const pack = tree(),
+      target = `node_modules/compiler/${file}`;
+    const before = pack.hash();
+    pack.write(target, 'before');
+    const added = pack.hash();
+    expect(added).not.toBe(before);
+    pack.write(target, 'after');
+    expect(pack.hash()).not.toBe(added);
+    fs.rmSync(path.join(pack.root, target));
+    expect(pack.hash()).toBe(before);
+  },
+);
 
 it('follows package-local overrides and observes changes to resolution edges', () => {
-  const pack = tree(), before = pack.hash();
+  const pack = tree(),
+    before = pack.hash();
   pack.manifest('node_modules/compiler/node_modules/helper', { name: 'helper', version: '1.0.0' });
   pack.write('node_modules/compiler/node_modules/helper/index.js', 'export const value = 3;');
   expect(pack.hash()).not.toBe(before);
@@ -89,8 +109,11 @@ it('follows package-local overrides and observes changes to resolution edges', (
 
 it('records absent optional packages and current conditional export changes', () => {
   const pack = tree();
-  pack.manifest('node_modules/compiler', { name: 'compiler', optionalDependencies: { optional: '*' },
-    exports: { import: './index.js', require: './other.cjs', types: './types.d.ts' } });
+  pack.manifest('node_modules/compiler', {
+    name: 'compiler',
+    optionalDependencies: { optional: '*' },
+    exports: { import: './index.js', require: './other.cjs', types: './types.d.ts' },
+  });
   const before = pack.hash();
   pack.manifest('node_modules/optional', { name: 'optional', version: '1.0.0' });
   expect(pack.hash()).not.toBe(before);
@@ -100,7 +123,8 @@ it('records absent optional packages and current conditional export changes', ()
 });
 
 it('is independent of checkout paths and touches, and excludes root build output', () => {
-  const first = tree(), second = tree();
+  const first = tree(),
+    second = tree();
   fs.utimesSync(path.join(second.root, 'node_modules/helper/index.js'), new Date(), new Date(Date.now() + 60_000));
   second.write('dist/runtime/index.cjs', 'consumer output');
   expect(first.hash()).toBe(second.hash());
@@ -108,7 +132,11 @@ it('is independent of checkout paths and touches, and excludes root build output
 
 it('bounds workspace inputs by source exports and published roots, including globbed data roots', () => {
   const pack = tree();
-  pack.manifest('node_modules/compiler', { name: 'compiler', exports: { '.': { '@apackdev/source': './src/index.ts', default: './dist/index.js' } }, files: ['dist', 'data/*.json'] });
+  pack.manifest('node_modules/compiler', {
+    name: 'compiler',
+    exports: { '.': { '@apackdev/source': './src/index.ts', default: './dist/index.js' } },
+    files: ['dist', 'data/*.json'],
+  });
   pack.write('node_modules/compiler/src/index.ts', 'source');
   pack.write('node_modules/compiler/dist/index.js', 'published');
   pack.write('node_modules/compiler/data/schema.json', '{}');
@@ -133,7 +161,11 @@ it('preserves development dependency coverage for a root first reached through a
   const pack = tree();
   const owner = path.join(pack.root, 'node_modules/compiler');
   pack.manifest('node_modules/compiler', { name: 'compiler', devDependencies: { helper: '*' } });
-  const hash = () => readPackageInputs([{ id: 'pack', directory: pack.root }, { id: 'compiler', directory: owner, development: true }]).hash;
+  const hash = () =>
+    readPackageInputs([
+      { id: 'pack', directory: pack.root },
+      { id: 'compiler', directory: owner, development: true },
+    ]).hash;
   const before = hash();
   pack.write('node_modules/helper/index.js', 'changed root development dependency');
   expect(hash()).not.toBe(before);
@@ -173,13 +205,15 @@ it('exposes the resolved graph, copied bytes and blocked exports without activat
   const pack = tree();
   const copies = new Map<string, string>();
   const inputs = readPackageInputs([{ id: 'compiler', directory: pack.root, contents: true }], {
-    onFile(file, bytes) { copies.set(file.source, bytes.toString()); },
+    onFile(file, bytes) {
+      copies.set(file.source, bytes.toString());
+    },
   });
   const owner = inputs.nodes[inputs.roots[0]!.node]!;
   const compiler = inputs.nodes[owner.dependencies.compiler!]!;
   const helper = inputs.nodes[compiler.dependencies.helper!]!;
   expect(compiler.directory).toBe(fs.realpathSync.native(path.join(pack.root, 'node_modules/compiler')));
-  expect(helper.files.map(file => file.path)).toContain('index.js');
+  expect(helper.files.map((file) => file.path)).toContain('index.js');
   expect(copies.get(path.join(helper.directory, 'index.js'))).toBe('export const value = 1;');
 });
 
@@ -219,11 +253,13 @@ it('preserves physical file origins through nested directory and file links', ()
   fs.symlinkSync('../../outside', link, 'dir');
   const copies = new Map<string, string>();
   const inputs = readPackageInputs([{ id: 'pack', directory: pack.root }], {
-    onFile(file, bytes) { copies.set(file.source, bytes.toString()); },
+    onFile(file, bytes) {
+      copies.set(file.source, bytes.toString());
+    },
   });
   const compiler = inputs.nodes[inputs.nodes[0]!.dependencies.compiler!]!;
   for (const name of ['value.cjs', 'alias.cjs']) {
-    expect(compiler.files.find(file => file.path === `assets/nested/${name}`)).toMatchObject({ source, mode });
+    expect(compiler.files.find((file) => file.path === `assets/nested/${name}`)).toMatchObject({ source, mode });
   }
   expect(copies.get(source)).toBe('module.exports = 1;');
   expect(pack.hash()).toBe(inputs.hash);
@@ -234,10 +270,11 @@ it('preserves physical file origins through nested directory and file links', ()
 
 it('includes root contents when any logical owner requests them', () => {
   const pack = tree();
-  const hash = () => readPackageInputs([
-    { id: 'metadata', directory: pack.root },
-    { id: 'compiler', directory: pack.root, contents: true },
-  ]).hash;
+  const hash = () =>
+    readPackageInputs([
+      { id: 'metadata', directory: pack.root },
+      { id: 'compiler', directory: pack.root, contents: true },
+    ]).hash;
   const before = hash();
   pack.write('compiler.js', 'changed compiler implementation');
   expect(hash()).not.toBe(before);
@@ -268,15 +305,18 @@ it('includes dangling link membership and detects when its target appears', () =
   expect(pack.hash()).not.toBe(dangling);
 });
 
-it('in resolution mode reads only what resolvers read directly, and keeps every package file\'s membership', () => {
+it("in resolution mode reads only what resolvers read directly, and keeps every package file's membership", () => {
   const pack = tree();
   pack.write('node_modules/helper/tsconfig.base.json', '{}');
   const read = () => {
     const files: string[] = [];
     const inputs = readPackageInputs([{ id: 'pack', directory: pack.root, development: true }], {
-      dependencyContents: 'resolution', onFile: file => { files.push(path.basename(file.source)); },
+      dependencyContents: 'resolution',
+      onFile: (file) => {
+        files.push(path.basename(file.source));
+      },
     });
-    return { files: [...new Set(files)].sort(), hash: inputs.hash, unread: inputs.nodes.flatMap(node => node.unread) };
+    return { files: [...new Set(files)].sort(), hash: inputs.hash, unread: inputs.nodes.flatMap((node) => node.unread) };
   };
   const before = read();
   expect(before.files).toEqual(['package.json', 'tsconfig.base.json']);
@@ -290,12 +330,14 @@ it('in resolution mode reads only what resolvers read directly, and keeps every 
   expect(read().hash).not.toBe(before.hash);
 });
 
-it('reads an owner\'s graph whole when that owner asks for it, whatever the default', () => {
+it("reads an owner's graph whole when that owner asks for it, whatever the default", () => {
   const pack = tree();
-  const inputs = readPackageInputs([{ id: 'compiler', directory: pack.root, dependencyContents: 'all' }], { dependencyContents: 'resolution' });
-  const dependencies = inputs.nodes.filter(node => node.directory !== fs.realpathSync.native(pack.root));
-  expect(dependencies.map(node => node.contents)).toEqual(['all', 'all']);
-  expect(dependencies.flatMap(node => node.unread)).toEqual([]);
+  const inputs = readPackageInputs([{ id: 'compiler', directory: pack.root, dependencyContents: 'all' }], {
+    dependencyContents: 'resolution',
+  });
+  const dependencies = inputs.nodes.filter((node) => node.directory !== fs.realpathSync.native(pack.root));
+  expect(dependencies.map((node) => node.contents)).toEqual(['all', 'all']);
+  expect(dependencies.flatMap((node) => node.unread)).toEqual([]);
 });
 
 /** A reader whose clock runs days ahead, so a fixture written a moment ago counts as long unwritten. */
@@ -355,7 +397,10 @@ it('reads a lately written file a second time, a tick of the filesystem later, b
   const digests = createPackageDigestCache({ elapsed: () => elapsed });
   const expected = readPackageInputs(owners).hash;
   const reads = vi.spyOn(fs, 'readFileSync');
-  const read = () => { expect(readPackageInputs(owners, { digests }).hash).toBe(expected); return readsOf(reads, helper); };
+  const read = () => {
+    expect(readPackageInputs(owners, { digests }).hash).toBe(expected);
+    return readsOf(reads, helper);
+  };
   expect(read()).toBe(1);
   elapsed = 1_000;
   expect(read()).toBe(2);
@@ -371,7 +416,12 @@ it('hands a capture its bytes whatever digests are kept', () => {
   const digests = settledDigests();
   readPackageInputs(owners, { digests });
   const captured: string[] = [];
-  readPackageInputs(owners, { digests, onFile: (file, bytes) => { captured.push(`${file.path}:${bytes.length}`); } });
+  readPackageInputs(owners, {
+    digests,
+    onFile: (file, bytes) => {
+      captured.push(`${file.path}:${bytes.length}`);
+    },
+  });
   expect(captured).toContain('index.js:23');
 });
 

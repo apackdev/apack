@@ -30,10 +30,13 @@
   <span
     v-if="activity?.progress"
     class="flex-shrink-0 text-[10px] tabular-nums"
-    :class="activity.progress.state === 'error' ? 'text-red-400' : activity.progress.state === 'paused' ? 'text-amber-400' : 'text-blue-400'"
+    :class="
+      activity.progress.state === 'error' ? 'text-red-400' : activity.progress.state === 'paused' ? 'text-amber-400' : 'text-blue-400'
+    "
     :title="progressTitle"
     data-terminal-progress
-  >{{ activity.progress.percent === null ? '…' : `${activity.progress.percent}%` }}</span>
+    >{{ activity.progress.percent === null ? '…' : `${activity.progress.percent}%` }}</span
+  >
   <span
     v-if="activity?.notification || activity?.bell"
     role="img"
@@ -45,33 +48,38 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { CircleAlert, CircleCheck, CircleHelp, KeyRound, LoaderCircle, Pin, ShieldQuestion } from 'lucide-vue-next'
-import type { TerminalActivity } from '#features/code/fe/features/terminal/state.ts'
-import type { TerminalStatus } from '#features/code/be/types.ts'
-import { statusTitle } from '#features/code/fe/features/terminal/status.ts'
+import { computed } from 'vue';
+import { CircleAlert, CircleCheck, CircleHelp, KeyRound, LoaderCircle, Pin, ShieldQuestion } from 'lucide-vue-next';
+import type { TerminalActivity } from '#features/code/fe/features/terminal/state.ts';
+import type { TerminalStatus } from '#features/code/be/types.ts';
+import { statusTitle } from '#features/code/fe/features/terminal/status.ts';
 
 const props = defineProps<{
-  activity: TerminalActivity | undefined
-  kept: boolean
+  activity: TerminalActivity | undefined;
+  kept: boolean;
   /** The one record to show of what the terminal's programs say they are doing (`statusToShow`), where there is one */
-  status?: TerminalStatus
-}>()
+  status?: TerminalStatus;
+}>();
 
 const statusClass = computed(() => {
   switch (props.status?.state) {
-    case 'blocked': return 'text-amber-400'
-    case 'error': return 'text-red-400'
-    case 'done': return 'text-green-400'
-    case 'working': return 'text-blue-400'
-    default: return 'text-neutral-500'
+    case 'blocked':
+      return 'text-amber-400';
+    case 'error':
+      return 'text-red-400';
+    case 'done':
+      return 'text-green-400';
+    case 'working':
+      return 'text-blue-400';
+    default:
+      return 'text-neutral-500';
   }
-})
+});
 
 const progressTitle = computed(() => {
-  const progress = props.activity?.progress
-  if (!progress) return ''
-  const said = progress.state === 'error' ? 'Reports an error' : progress.state === 'paused' ? 'Paused' : 'Working'
-  return progress.percent === null ? said : `${said}, ${progress.percent}% done`
-})
+  const progress = props.activity?.progress;
+  if (!progress) return '';
+  const said = progress.state === 'error' ? 'Reports an error' : progress.state === 'paused' ? 'Paused' : 'Working';
+  return progress.percent === null ? said : `${said}, ${progress.percent}% done`;
+});
 </script>

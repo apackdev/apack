@@ -22,13 +22,19 @@ function heldRun() {
     state,
     run: () => {
       state.entered++;
-      return new Promise<void>((resolve) => { state.finish = resolve; });
+      return new Promise<void>((resolve) => {
+        state.finish = resolve;
+      });
     },
   };
 }
 
-beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); });
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('the watch loop', () => {
   it('coalesces a burst of edits into one run', async () => {
@@ -107,7 +113,6 @@ describe('the watch loop', () => {
     expect(state.entered).toBe(2);
   });
 });
-
 
 it('closing the runner cancels queued and future requests', async () => {
   const { state, run } = heldRun();

@@ -18,19 +18,20 @@ vi.mock('@elmdb/ears/database', async (importOriginal) => {
   const real = await importOriginal<typeof import('@elmdb/ears/database')>();
   return {
     ...real,
-    openDatabase: (options: Parameters<typeof real.openDatabase>[0]): EarsDatabase => new Proxy(real.openDatabase(options), {
-      get(target, key) {
-        if (key === 'openReport' && fake.report) return { ...target.openReport, ...fake.report };
-        if (key === 'acknowledgeRestore') {
-          return () => {
-            if (fake.acknowledgeFails) throw new Error('the record could not be written');
-            fake.acknowledged++;
-          };
-        }
-        const value: unknown = Reflect.get(target, key, target);
-        return typeof value === 'function' ? value.bind(target) : value;
-      },
-    }),
+    openDatabase: (options: Parameters<typeof real.openDatabase>[0]): EarsDatabase =>
+      new Proxy(real.openDatabase(options), {
+        get(target, key) {
+          if (key === 'openReport' && fake.report) return { ...target.openReport, ...fake.report };
+          if (key === 'acknowledgeRestore') {
+            return () => {
+              if (fake.acknowledgeFails) throw new Error('the record could not be written');
+              fake.acknowledged++;
+            };
+          }
+          const value: unknown = Reflect.get(target, key, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      }),
   };
 });
 
@@ -38,9 +39,17 @@ vi.mock('@apackdev/sdk/logger', async (importOriginal) => {
   const real = await importOriginal<typeof import('@apackdev/sdk/logger')>();
   return {
     ...real,
-    createLogger: (source?: string, options?: Parameters<typeof real.createLogger>[1]) => source === 'database'
-      ? { debug: () => {}, info: () => {}, warn: (message: string) => { fake.warnings.push(message); }, error: () => {} }
-      : real.createLogger(source, options),
+    createLogger: (source?: string, options?: Parameters<typeof real.createLogger>[1]) =>
+      source === 'database'
+        ? {
+            debug: () => {},
+            info: () => {},
+            warn: (message: string) => {
+              fake.warnings.push(message);
+            },
+            error: () => {},
+          }
+        : real.createLogger(source, options),
   };
 });
 
@@ -48,7 +57,9 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'host-open-'));
 const open: RunsDatabase[] = [];
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 beforeEach(() => Object.assign(fake, { report: undefined, acknowledged: 0, acknowledgeFails: false, warnings: [] }));
-afterEach(() => { for (const runs of open.splice(0)) if (runs.database.isOpen) runs.database.close(); });
+afterEach(() => {
+  for (const runs of open.splice(0)) if (runs.database.isOpen) runs.database.close();
+});
 
 const dir = () => path.join(fs.mkdtempSync(path.join(root, 'case-')), 'run-history');
 function opened(at: string, options: { readOnly?: boolean } = {}): RunsDatabase {
@@ -64,7 +75,13 @@ describe('a restore the open found', () => {
     closed(opened(at));
     fake.report = { restored: { sequence: 41 } };
     opened(at);
-    expect(fake.warnings).toEqual([expect.stringMatching(new RegExp(`${at.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} was taken back to its last synced commit, sequence 41: a power loss or a failed sync lost the commits made after it`))]);
+    expect(fake.warnings).toEqual([
+      expect.stringMatching(
+        new RegExp(
+          `${at.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} was taken back to its last synced commit, sequence 41: a power loss or a failed sync lost the commits made after it`,
+        ),
+      ),
+    ]);
     expect(fake.acknowledged).toBe(1);
   });
 

@@ -20,7 +20,10 @@ export const meta: ActionMeta = {
 
 export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId, response, ...given } = params as {
-    threadId: string; requestId?: number; decision?: ApprovalDecision; response?: ApprovalResponse;
+    threadId: string;
+    requestId?: number;
+    decision?: ApprovalDecision;
+    response?: ApprovalResponse;
   };
 
   if (!threadId) return { success: false, reason: 'missing threadId' };

@@ -20,7 +20,7 @@ export function codeOf(source: string): string {
         if (quote !== null) {
           if (ch === '\\') i += 1;
           else if (ch === quote) quote = null;
-        } else if (ch === '\'' || ch === '"' || ch === '`') quote = ch;
+        } else if (ch === "'" || ch === '"' || ch === '`') quote = ch;
         else if (ch === '/' && line[i + 1] === '/') return line.slice(0, i);
       }
       return line;

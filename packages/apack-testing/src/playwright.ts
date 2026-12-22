@@ -83,12 +83,15 @@ function ignored(testIgnore: PlaywrightTestConfig['testIgnore']): (string | RegE
   return Array.isArray(testIgnore) ? [...testIgnore] : [testIgnore];
 }
 
-
 /** Manual application qualification in tests/performance: one owned app, explicit trials, no automatic diagnostic overhead. */
 export function definePerformanceConfig(options: PlaywrightTestConfig = {}): PlaywrightTestConfig {
   return defineConfig({
-    testDir: '.', testMatch: '*.spec.ts', workers: 1, retries: 0,
-    timeout: 120_000, outputDir: '../../.apack/performance/playwright',
+    testDir: '.',
+    testMatch: '*.spec.ts',
+    workers: 1,
+    retries: 0,
+    timeout: 120_000,
+    outputDir: '../../.apack/performance/playwright',
     use: { viewport: { width: 1400, height: 900 }, trace: 'off', screenshot: 'off' },
     ...options,
   });

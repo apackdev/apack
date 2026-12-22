@@ -32,10 +32,7 @@ export const DONT_BYPASS = new Set(['ExitPlanMode', 'AskUserQuestion']);
  * substring) so malicious path crafting like `.claude/plans-evil/`
  * can't slip through.
  */
-export function isPlanFileWrite(
-  toolName: string,
-  input: unknown,
-): boolean {
+export function isPlanFileWrite(toolName: string, input: unknown): boolean {
   if (toolName !== 'Write') return false;
   if (!input || typeof input !== 'object') return false;
   const filePath = (input as { file_path?: unknown }).file_path;

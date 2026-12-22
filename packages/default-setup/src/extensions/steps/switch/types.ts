@@ -3,12 +3,13 @@ import type { DSLNodeBase, DSLStepNode } from '@apackdev/sdk/build';
 
 import { BinaryOperator } from '@apackdev/sdk/utils';
 
-
-export type Predicate = {
-  key: string;
-  operator: BinaryOperator;
-  value?: unknown;
-} | ((context: unknown) => boolean);
+export type Predicate =
+  | {
+      key: string;
+      operator: BinaryOperator;
+      value?: unknown;
+    }
+  | ((context: unknown) => boolean);
 
 export type Condition = {
   predicate?: Predicate;

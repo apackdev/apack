@@ -4,6 +4,6 @@
 import type { PromptAsks, OutgoingPromptEvents } from './types.ts';
 
 export type Contract = {
-  outgoing: OutgoingPromptEvents
-  asks: PromptAsks
-}
+  outgoing: OutgoingPromptEvents;
+  asks: PromptAsks;
+};

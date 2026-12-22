@@ -39,7 +39,9 @@
               @click="$emit('select', prompt.id)"
             >
               <td class="px-6 py-1.5 whitespace-nowrap">
-                <button type="button" class="text-sm font-medium text-neutral-100" @click.stop="$emit('select', prompt.id)">{{ prompt.label }}</button>
+                <button type="button" class="text-sm font-medium text-neutral-100" @click.stop="$emit('select', prompt.id)">{{
+                  prompt.label
+                }}</button>
               </td>
               <td class="px-6 py-1.5 min-w-[200px]">
                 <span class="text-sm text-neutral-400 line-clamp-1" :title="prompt.description">
@@ -69,7 +71,11 @@
                     <span
                       v-if="Object.keys(prompt.inputs || {}).length > 2"
                       class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-md bg-neutral-800/30 text-neutral-500 whitespace-nowrap flex-shrink-0"
-                      :title="Object.keys(prompt.inputs || {}).slice(2).join(', ')"
+                      :title="
+                        Object.keys(prompt.inputs || {})
+                          .slice(2)
+                          .join(', ')
+                      "
                     >
                       +{{ Object.keys(prompt.inputs || {}).length - 2 }} more
                     </span>
@@ -98,18 +104,13 @@
       </div>
 
       <!-- Empty State (only when no prompts exist at all) -->
-      <div
-        v-if="!hasPrompts"
-        class="flex flex-col items-center pt-10 h-full"
-      >
+      <div v-if="!hasPrompts" class="flex flex-col items-center pt-10 h-full">
         <div class="flex flex-col items-center max-w-sm text-center">
           <div class="flex items-center justify-center w-16 h-16 mb-4 rounded-full bg-neutral-800">
             <Sparkle class="w-8 h-8 text-neutral-500" />
           </div>
           <h3 class="mb-2 text-lg font-semibold text-neutral-100">No prompts yet</h3>
-          <p class="mb-6 text-sm text-neutral-400">
-            Create your first prompt template to get started with reusable AI workflows
-          </p>
+          <p class="mb-6 text-sm text-neutral-400"> Create your first prompt template to get started with reusable AI workflows </p>
           <Button @click="$emit('create')" variant="primary">
             <Plus class="w-4 h-4" />
             <span>New Prompt</span>
@@ -151,7 +152,7 @@ const { onScroll } = useInfiniteScroll({
   hasMore: () => props.hasMore,
   loading: () => props.loadingMore,
   onLoadMore: () => emit('load-more'),
-})
+});
 
 function confirmDelete(prompt: Read<PromptEntity>) {
   if (confirm(`Are you sure you want to delete "${prompt.label}"?`)) {
@@ -162,20 +163,20 @@ function confirmDelete(prompt: Read<PromptEntity>) {
 // Get category name and style
 function getCategoryName(categoryName?: string) {
   if (!categoryName) return 'none';
-  const category = props.categories.find(c => c.name === categoryName);
+  const category = props.categories.find((c) => c.name === categoryName);
   return category?.name || categoryName;
 }
 
 function categoryStyle(categoryName?: string) {
   if (!categoryName) return {}; // Return empty object for inline styles when no category
 
-  const category = props.categories.find(c => c.name === categoryName);
+  const category = props.categories.find((c) => c.name === categoryName);
   if (!category) {
     // Default style for unrecognized categories - neutral like input fields
     return {
       backgroundColor: 'rgb(38 38 38)', // bg-neutral-800
       color: 'rgb(245 245 245)', // text-neutral-100
-      borderColor: 'rgb(64 64 64)' // border-neutral-700
+      borderColor: 'rgb(64 64 64)', // border-neutral-700
     };
   }
 
@@ -183,7 +184,7 @@ function categoryStyle(categoryName?: string) {
   return {
     backgroundColor: `${category.color}1A`, // 10% opacity
     color: category.color,
-    borderColor: `${category.color}33` // 20% opacity
+    borderColor: `${category.color}33`, // 20% opacity
   };
 }
 </script>

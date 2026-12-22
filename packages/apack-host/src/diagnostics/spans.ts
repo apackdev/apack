@@ -19,13 +19,22 @@ export function createSpanRecording(options: {
     onEnd(span: ReadableSpan) {
       if (stopped) return;
       // Instrumentation must name operations explicitly; arbitrary names and payloads do not enter reports.
-      if (!names.has(span.name)) { rejected++; return; }
+      if (!names.has(span.name)) {
+        rejected++;
+        return;
+      }
       try {
         const context = span.spanContext();
         droppedMetadata += span.droppedAttributesCount + span.droppedLinksCount + Math.max(0, span.links.length - 32);
-        const selected = Object.fromEntries(Object.entries(span.attributes).filter(([key, value]) =>
-          attributes.has(key) && (typeof value === 'boolean' || typeof value === 'number' && Number.isFinite(value)
-            || typeof value === 'string' && value.length <= 128)));
+        const selected = Object.fromEntries(
+          Object.entries(span.attributes).filter(
+            ([key, value]) =>
+              attributes.has(key)
+              && (typeof value === 'boolean'
+                || (typeof value === 'number' && Number.isFinite(value))
+                || (typeof value === 'string' && value.length <= 128)),
+          ),
+        );
         const encoded = JSON.stringify({
           name: span.name,
           traceId: context.traceId,
@@ -35,7 +44,7 @@ export function createSpanRecording(options: {
           duration: span.duration,
           status: span.status.code,
           attributes: selected,
-          links: span.links.slice(0, 32).map(link => ({ traceId: link.context.traceId, spanId: link.context.spanId })),
+          links: span.links.slice(0, 32).map((link) => ({ traceId: link.context.traceId, spanId: link.context.spanId })),
           droppedLinks: span.droppedLinksCount + Math.max(0, span.links.length - 32),
         });
         buffer.append(encoded, encoder.encode(encoded).byteLength);
@@ -45,11 +54,15 @@ export function createSpanRecording(options: {
       }
     },
     async forceFlush() {},
-    async shutdown() { stopped = true; },
+    async shutdown() {
+      stopped = true;
+    },
   };
   return {
     processor,
-    dropMetadata(count: number) { droppedMetadata += count; },
+    dropMetadata(count: number) {
+      droppedMetadata += count;
+    },
     snapshot() {
       const report = buffer.snapshot();
       return { ...report, rejected, droppedMetadata, complete: !report.truncated && rejected === 0 && droppedMetadata === 0 };

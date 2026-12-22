@@ -78,13 +78,21 @@ export type BackupStores = { lmdb: BackupStore } & Partial<Record<Exclude<Databa
  * moment rather than whatever the files happened to say as they were read.
  */
 const pathExists = (target: string): Promise<boolean> =>
-  fsp.access(target).then(() => true, () => false);
+  fsp.access(target).then(
+    () => true,
+    () => false,
+  );
 
 export async function exportDatabase(
   stores: BackupStores,
   targetPath: string,
-  { name, databases = ['lmdb'], mediaPath, appVersion, log = defaultLog }:
-    { name?: string; databases?: DatabaseName[]; mediaPath: string; appVersion?: string; log?: BackupLog },
+  {
+    name,
+    databases = ['lmdb'],
+    mediaPath,
+    appVersion,
+    log = defaultLog,
+  }: { name?: string; databases?: DatabaseName[]; mediaPath: string; appVersion?: string; log?: BackupLog },
 ): Promise<string> {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const fullBackupPath = path.join(targetPath, name || `apack-backup-${timestamp}`);
@@ -98,19 +106,22 @@ export async function exportDatabase(
     }
   }
 
-  await fsp.writeFile(path.join(fullBackupPath, 'metadata.json'), `${JSON.stringify({
-    timestamp: Date.now(),
-    databases,
-    includesMedia,
-    // What wrote it, for the refusal message and for reading a backup folder by eye. Provenance only: whether a
-    // backup restores is settled by opening its databases (readBackup), never by what this says.
-    ...(appVersion !== undefined && { appVersion }),
-    storageFormats: Object.fromEntries(databases.map((name) => [name, DATABASES[name].format])),
-  })}\n`);
+  await fsp.writeFile(
+    path.join(fullBackupPath, 'metadata.json'),
+    `${JSON.stringify({
+      timestamp: Date.now(),
+      databases,
+      includesMedia,
+      // What wrote it, for the refusal message and for reading a backup folder by eye. Provenance only: whether a
+      // backup restores is settled by opening its databases (readBackup), never by what this says.
+      ...(appVersion !== undefined && { appVersion }),
+      storageFormats: Object.fromEntries(databases.map((name) => [name, DATABASES[name].format])),
+    })}\n`,
+  );
 
   for (const dbName of databases) {
     const store = stores[dbName];
-    if (store && await pathExists(store.path)) {
+    if (store && (await pathExists(store.path))) {
       await store.copyTo(path.join(fullBackupPath, dbName));
       log.info(`Backed up ${dbName}`);
     }
@@ -132,17 +143,26 @@ export async function importDatabase(
   stores: BackupStores,
   backupPath: string,
   mediaPath: string,
-  { skipUnknownDatabases = false, entityTypes = [], log = defaultLog, validate, accept, restored, withReplacement = replace => replace() }:
-    {
-      skipUnknownDatabases?: boolean; entityTypes?: Iterable<string>; log?: BackupLog;
-      validate?: (ears: Ears) => void;
-      /** Hydrate and accept the installed data before the rollback copy can be removed. */
-      accept?: (result: DatabaseImportResult) => Promise<void>;
-      /** Reload the previous data after a refused installation has been restored. */
-      restored?: () => Promise<void>;
-      /** Runs only after the candidate validates; the app uses this to suspend and refresh settings. */
-      withReplacement?: (replace: () => Promise<DatabaseImportResult>) => Promise<DatabaseImportResult>;
-    } = {},
+  {
+    skipUnknownDatabases = false,
+    entityTypes = [],
+    log = defaultLog,
+    validate,
+    accept,
+    restored,
+    withReplacement = (replace) => replace(),
+  }: {
+    skipUnknownDatabases?: boolean;
+    entityTypes?: Iterable<string>;
+    log?: BackupLog;
+    validate?: (ears: Ears) => void;
+    /** Hydrate and accept the installed data before the rollback copy can be removed. */
+    accept?: (result: DatabaseImportResult) => Promise<void>;
+    /** Reload the previous data after a refused installation has been restored. */
+    restored?: () => Promise<void>;
+    /** Runs only after the candidate validates; the app uses this to suspend and refresh settings. */
+    withReplacement?: (replace: () => Promise<DatabaseImportResult>) => Promise<DatabaseImportResult>;
+  } = {},
 ): Promise<DatabaseImportResult> {
   const temporary = await fsp.mkdtemp(path.join(path.dirname(stores.lmdb.path), '.apack-import-'));
   const candidate = path.join(temporary, 'candidate');
@@ -162,9 +182,12 @@ export async function importDatabase(
     const { databases, unknownDatabases, missingDatabases, unknownEntityTypes } = contents;
     if (unknownDatabases.length && !skipUnknownDatabases) throw new UnknownBackupDatabasesError(unknownDatabases);
     if (unknownDatabases.length) log.warn('Importing without the stores this apack does not have', { unknownDatabases });
-    if (missingDatabases.length) log.warn('The backup lists stores it has no folder for; they are omitted from restore', { missingDatabases });
+    if (missingDatabases.length)
+      log.warn('The backup lists stores it has no folder for; they are omitted from restore', { missingDatabases });
     if (unknownEntityTypes.length) {
-      log.warn('The backup holds entities of types no installed pack declares', { types: unknownEntityTypes.map(([type, count]) => `${type} (${count})`) });
+      log.warn('The backup holds entities of types no installed pack declares', {
+        types: unknownEntityTypes.map(([type, count]) => `${type} (${count})`),
+      });
     }
     // A store the backup holds and the caller has none for is left out, as a store it doesn't know is
     const restoring = databases.flatMap((name) => {
@@ -175,7 +198,7 @@ export async function importDatabase(
       for (const { name, store } of restoring) await store.copyTo(path.join(rollback, name));
       const candidateMedia = path.join(candidate, 'media');
       const hasMedia = await pathExists(candidateMedia);
-      if (hasMedia && await pathExists(mediaPath)) await fsp.cp(mediaPath, path.join(rollback, 'media'), { recursive: true });
+      if (hasMedia && (await pathExists(mediaPath))) await fsp.cp(mediaPath, path.join(rollback, 'media'), { recursive: true });
       try {
         // Each store takes the backup's contents in one unit, open all the while: a reader sees the old or the new
         for (const { name, store } of restoring) {
@@ -215,7 +238,7 @@ export async function importDatabase(
 export async function readBackupSummary(backupPath: string) {
   try {
     const metadataPath = path.join(backupPath, 'metadata.json');
-    if (!await pathExists(metadataPath)) return null;
+    if (!(await pathExists(metadataPath))) return null;
 
     const metadata = JSON.parse(await fsp.readFile(metadataPath, 'utf8'));
     // The databases a restore would bring back (see importDatabase)
@@ -317,12 +340,10 @@ export function readBackup(dir: string, entityTypes: Iterable<string> = [], vali
     validate?.(engine);
     const perType = new Map(Object.entries(engine.admin.countEntities()));
     const known = new Set(entityTypes);
-    const counts = [...known].sort()
-      .flatMap((type) => (perType.has(type) ? [[type, perType.get(type)!] as [string, number]] : []));
+    const counts = [...known].sort().flatMap((type) => (perType.has(type) ? [[type, perType.get(type)!] as [string, number]] : []));
     // With no types to check against there is nothing to call unknown, so an import that doesn't ask stays quiet
-    const unknownEntityTypes = known.size === 0
-      ? []
-      : [...perType].filter(([type]) => !known.has(type)).sort(([a], [b]) => a.localeCompare(b));
+    const unknownEntityTypes =
+      known.size === 0 ? [] : [...perType].filter(([type]) => !known.has(type)).sort(([a], [b]) => a.localeCompare(b));
     return {
       ...(typeof metadata.timestamp === 'number' && { timestamp: metadata.timestamp }),
       ...(appVersion !== undefined && { appVersion }),
@@ -339,5 +360,4 @@ export function readBackup(dir: string, entityTypes: Iterable<string> = [], vali
   }
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);

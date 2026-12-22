@@ -1,6 +1,9 @@
 <template>
   <div>
-    <div class="flex items-center justify-between h-header pl-4 pr-2 border-b border-neutral-800 panel-header" :class="{ 'panel-drag': !isAnyMenuOpen }">
+    <div
+      class="flex items-center justify-between h-header pl-4 pr-2 border-b border-neutral-800 panel-header"
+      :class="{ 'panel-drag': !isAnyMenuOpen }"
+    >
       <div class="flex items-center gap-2 min-w-0">
         <component :is="icon" :size="16" class="text-neutral-400 shrink-0" />
         <div class="flex items-center gap-1.5 text-sm min-w-0">
@@ -50,7 +53,7 @@
             'relative p-1.5 rounded transition-colors',
             code.data.selectedPanel === panel.id
               ? 'bg-primary-700 text-neutral-100'
-              : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800'
+              : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800',
           ]"
           :title="panel.label"
         >
@@ -58,7 +61,8 @@
           <span
             v-if="panel.id === 'commit' && changeCount > 0"
             class="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[14px] h-3.5 px-[2px] text-[9px] font-bold leading-none text-white bg-blue-600 rounded-full"
-          >{{ changeCount }}</span>
+            >{{ changeCount }}</span
+          >
         </button>
 
         <div class="h-5 w-px bg-neutral-700 mx-1"></div>
@@ -74,7 +78,7 @@
             'p-1.5 rounded transition-colors',
             code.data.selectedPanel === panel.id
               ? 'bg-primary-700 text-neutral-100'
-              : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800'
+              : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800',
           ]"
           :title="panel.label"
         >
@@ -86,82 +90,72 @@
 </template>
 
 <script setup lang="ts">
-
-import type { Component } from 'vue'
-import { computed } from 'vue'
-import { isAnyMenuOpen } from '@apackdev/sdk/fe'
-import type { PanelType } from '#features/code/fe/contract.ts'
-import { within } from '@apackdev/state'
-import { useState } from '#generated/state-fe.ts'
-import BaseDirectoryMenu from '#features/code/fe/features/explorer/components/BaseDirectoryMenu.vue'
-import {
-  FolderOpen,
-  Search,
-  GitCommitVertical,
-  GitPullRequest,
-  Play,
-  Sparkle,
-} from 'lucide-vue-next'
+import type { Component } from 'vue';
+import { computed } from 'vue';
+import { isAnyMenuOpen } from '@apackdev/sdk/fe';
+import type { PanelType } from '#features/code/fe/contract.ts';
+import { within } from '@apackdev/state';
+import { useState } from '#generated/state-fe.ts';
+import BaseDirectoryMenu from '#features/code/fe/features/explorer/components/BaseDirectoryMenu.vue';
+import { FolderOpen, Search, GitCommitVertical, GitPullRequest, Play, Sparkle } from 'lucide-vue-next';
 
 defineProps<{
-  icon: Component
-  title: string
-  clickable?: boolean
-}>()
+  icon: Component;
+  title: string;
+  clickable?: boolean;
+}>();
 
 defineEmits<{
-  'title-click': []
-}>()
+  'title-click': [];
+}>();
 
-const { state: code, send, child } = useState('code')
-const { send: sendExplorer } = useState(() => child('explorer'))
-const { send: sendTerminal } = useState(() => child('terminal'))
-const { state: git } = useState(() => child('commit'))
+const { state: code, send, child } = useState('code');
+const { send: sendExplorer } = useState(() => child('explorer'));
+const { send: sendTerminal } = useState(() => child('terminal'));
+const { state: git } = useState(() => child('commit'));
 
-const changeCount = computed(() => (git.value && within(git.value, 'open') ? git.value.data.gitStatus.length : 0))
+const changeCount = computed(() => (git.value && within(git.value, 'open') ? git.value.data.gitStatus.length : 0));
 
-const directoryMenuPanels: readonly PanelType[] = ['explorer', 'commit', 'pr', 'search']
-const showDirectoryMenu = computed(() =>
-  directoryMenuPanels.includes(code.value.data.selectedPanel)
-)
+const directoryMenuPanels: readonly PanelType[] = ['explorer', 'commit', 'pr', 'search'];
+const showDirectoryMenu = computed(() => directoryMenuPanels.includes(code.value.data.selectedPanel));
 
 const handleDirectorySelect = async () => {
   if (!window.electronAPI?.fileUtils.selectDirectory) {
-    console.error('Directory selection API not available')
-    return
+    console.error('Directory selection API not available');
+    return;
   }
   try {
-    const directoryPath = await window.electronAPI.fileUtils.selectDirectory()
+    const directoryPath = await window.electronAPI.fileUtils.selectDirectory();
     if (directoryPath && directoryPath !== code.value.data.baseDirectory) {
-      sendExplorer({ type: 'explorer.SET_BASE_DIRECTORY', path: directoryPath })
+      sendExplorer({ type: 'explorer.SET_BASE_DIRECTORY', path: directoryPath });
     }
   } catch (error) {
-    console.error('Error selecting directory:', error)
+    console.error('Error selecting directory:', error);
   }
-}
+};
 
 const handleProjectDirectorySelect = (path: string) => {
-  sendExplorer({ type: 'explorer.SET_BASE_DIRECTORY', path })
-}
+  sendExplorer({ type: 'explorer.SET_BASE_DIRECTORY', path });
+};
 
 const codePanels = [
   { id: 'explorer', label: 'Explorer', icon: FolderOpen },
   { id: 'commit', label: 'Commit Changes', icon: GitCommitVertical },
   { id: 'pr', label: 'Pull Request', icon: GitPullRequest },
   { id: 'search', label: 'Search', icon: Search },
-] as const
+] as const;
 
 const internalsPanels = [
   { id: 'actions', label: 'Actions', icon: Play },
-  { id: 'prompts', label: 'Prompts', icon: Sparkle }
-] as const
+  { id: 'prompts', label: 'Prompts', icon: Sparkle },
+] as const;
 
 const selectPanel = (panel: 'explorer' | 'search' | 'commit' | 'pr' | 'actions' | 'prompts') => {
   send({
     type: 'SELECT_PANEL',
-    panel
-  })
-}
+    panel,
+  });
+};
 </script>
 
 <style scoped>

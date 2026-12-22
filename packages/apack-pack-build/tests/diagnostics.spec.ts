@@ -16,20 +16,43 @@ describe('pack validation diagnostics', () => {
   it('preserves the manifest address, owner and schema error independently of text rendering', () => {
     expect(parseManifest({ id: 'demo', name: 'Demo', version: '1.0.0', nonsense: {} })).toMatchObject({
       status: 'invalid',
-      diagnostics: [{
-        code: 'manifest.unrecognized_keys', severity: 'error', packId: 'demo', path: [],
-        message: expect.stringContaining('nonsense'),
-      }],
+      diagnostics: [
+        {
+          code: 'manifest.unrecognized_keys',
+          severity: 'error',
+          packId: 'demo',
+          path: [],
+          message: expect.stringContaining('nonsense'),
+        },
+      ],
     });
-    expect(parseManifest({ id: 'demo', name: 'Demo', version: '1.0.0', features: { test: { description: 'Exercise system validation.', system: { entry: 1 } } } }).diagnostics[0])
-      .toMatchObject({ code: 'manifest.invalid_type', path: ['features', 'test', 'system', 'entry'] });
+    expect(
+      parseManifest({
+        id: 'demo',
+        name: 'Demo',
+        version: '1.0.0',
+        features: { test: { description: 'Exercise system validation.', system: { entry: 1 } } },
+      }).diagnostics[0],
+    ).toMatchObject({ code: 'manifest.invalid_type', path: ['features', 'test', 'system', 'entry'] });
   });
 
   it('addresses a missing source file as a feature declaration', () => {
-    expect(validatePackSources('/no-such-pack', { id: 'demo', features: { test: { description: 'Exercise system validation.', system: { entry: 'src/system.ts' } } } }))
-      .toMatchObject({ status: 'invalid', diagnostics: [{
-        code: 'feature.missing-file', severity: 'error', packId: 'demo',
-        path: ['features', 'test', 'system', 'entry'], source: 'src/system.ts',
-      }] });
+    expect(
+      validatePackSources('/no-such-pack', {
+        id: 'demo',
+        features: { test: { description: 'Exercise system validation.', system: { entry: 'src/system.ts' } } },
+      }),
+    ).toMatchObject({
+      status: 'invalid',
+      diagnostics: [
+        {
+          code: 'feature.missing-file',
+          severity: 'error',
+          packId: 'demo',
+          path: ['features', 'test', 'system', 'entry'],
+          source: 'src/system.ts',
+        },
+      ],
+    });
   });
 });

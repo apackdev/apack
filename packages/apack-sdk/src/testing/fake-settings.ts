@@ -35,7 +35,9 @@ function setIn(node: Record<string, unknown>, path: readonly string[], value: un
   const next = { ...node };
   Object.defineProperty(next, key, {
     value: setIn(isPlainObject(child) ? { ...child } : {}, rest, value),
-    writable: true, enumerable: true, configurable: true,
+    writable: true,
+    enumerable: true,
+    configurable: true,
   });
   return next;
 }
@@ -56,14 +58,18 @@ export function fakeSettings(document: Record<string, unknown> = {}): FakeSettin
   const updates: FakeSettingsUpdate[] = [];
   const resets: FakeSettingsReset[] = [];
   const listeners = new Set<() => void>();
-  const tell = () => { for (const listener of listeners) listener(); };
+  const tell = () => {
+    for (const listener of listeners) listener();
+  };
 
   return {
     updates,
     resets,
-    get: <T,>(target: SettingsTarget) => settingsTargetPath(target).reduce<unknown>((value, key) =>
-      isPlainObject(value) && hasOwn(value, key) ? value[key] : undefined,
-      doc) as T | undefined,
+    get: <T>(target: SettingsTarget) =>
+      settingsTargetPath(target).reduce<unknown>(
+        (value, key) => (isPlainObject(value) && hasOwn(value, key) ? value[key] : undefined),
+        doc,
+      ) as T | undefined,
     status: () => 'ready',
     subscribe(listener) {
       listeners.add(listener);

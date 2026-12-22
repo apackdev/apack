@@ -16,7 +16,11 @@ describe('resetting settings', () => {
     untypedWrite(APP_STATE_ID).set('packVersions', { 'memo-pack': '1.2.0' }).set('failedAgainst', { 'memo-pack': 'provider:' });
     featureSettings.forFeature('threads').set({ path: ['recentThreadsSortOrder'], value: 'created' });
 
-    const call = await app.send('host/settings', { type: 'RESET_ALL_SETTINGS' }, { settingsAccess: { kind: 'host', service: getTestSettings() }, sender: 'host/settings', client: 'c-window' });
+    const call = await app.send(
+      'host/settings',
+      { type: 'RESET_ALL_SETTINGS' },
+      { settingsAccess: { kind: 'host', service: getTestSettings() }, sender: 'host/settings', client: 'c-window' },
+    );
     await app.nextEmit('host/settings', 'ASK_ANSWERED', { answering: call });
 
     expect(featureSettings.forFeature('threads').get()).not.toMatchObject({ recentThreadsSortOrder: 'created' });

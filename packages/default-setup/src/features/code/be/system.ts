@@ -18,11 +18,7 @@ import type { Contract } from './contract.ts';
 import type { AppSettings } from '@apackdev/sdk/types';
 import { services } from '#generated/services.ts';
 import { state, type PackNet } from '#generated/state.ts';
-import type {
-  ContractAsks,
-  IncomingOnlyEventsOf,
-  NormalizeAsks,
-} from '@apackdev/sdk/events';
+import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents, StateMatchesContract } from '@apackdev/sdk/framework';
 import { answered, given, state as standaloneState, type Answered, type AskScope, type Outcome, type Read } from '@apackdev/state';
 import { clearCliPathCache, isCliName, testCli, type CliName } from './utils/resolve-cli.ts';
@@ -96,9 +92,7 @@ const repositoryOwnerState = standaloneState<
     HOLD: ({ repository }, { snapshot }) => {
       if (snapshot.at === 'holding' && repository === snapshot.data.active) return;
       if (snapshot.at === 'empty' && !repository) return;
-      return repository
-        ? { at: 'holding', data: { active: repository } }
-        : { at: 'empty' };
+      return repository ? { at: 'holding', data: { active: repository } } : { at: 'empty' };
     },
   },
   states: {
@@ -189,109 +183,260 @@ type DelegatedAskHandlers = {
  * preserving progress streaming, cancellation (`signal`), and typed refusal kinds/payloads.
  */
 const DELEGATED_CHILD_ASKS: DelegatedAskHandlers = {
-  'explorer.LIST_FILES': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.LIST_FILES', args), refuse), { data: () => {} }),
-  'explorer.READ_FILE': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.READ_FILE', args), refuse), { data: () => {} }),
-  'explorer.WRITE_FILE': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.WRITE_FILE', args), refuse), { data: () => {} }),
-  'explorer.DELETE_FILE': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.DELETE_FILE', args), refuse), { data: () => {} }),
-  'explorer.RENAME_FILE': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.RENAME_FILE', args), refuse), { data: () => {} }),
-  'explorer.CREATE_DIRECTORY': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.CREATE_DIRECTORY', args), refuse), { data: () => {} }),
-  'explorer.QUICK_OPEN_SEARCH': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.QUICK_OPEN_SEARCH', args), refuse), { data: () => {} }),
-  'explorer.MOVE_FILES': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.MOVE_FILES', args), refuse), { data: () => {} }),
-  'explorer.COPY_FILES': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.COPY_FILES', args), refuse), { data: () => {} }),
-  'search.SEARCH_FILES': async (args, { ask, child, progress, refuse }) => answered(unwrapChildOutcome(await ask(child('search'), 'search.SEARCH_FILES', args, (updates) => { for (const u of updates) progress(u); }), refuse), { data: () => {} }),
-  'commit.GET_GIT_STATUS': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_GIT_STATUS', args), refuse), { data: () => {} }),
-  'commit.GET_GIT_DIFF': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_GIT_DIFF', args), refuse), { data: () => {} }),
-  'commit.STAGE_FILES': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STAGE_FILES', args), refuse), { data: () => {} }),
-  'commit.UNSTAGE_FILES': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.UNSTAGE_FILES', args), refuse), { data: () => {} }),
-  'commit.COMMIT': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.COMMIT', args), refuse), { data: () => {} }),
-  'commit.REVERT_FILE': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.REVERT_FILE', args), refuse), { data: () => {} }),
-  'commit.REVERT_FILES': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.REVERT_FILES', args), refuse), { data: () => {} }),
-  'commit.PREVIEW_DISCARD': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.PREVIEW_DISCARD', args), refuse), { data: () => {} }),
-  'commit.RESTORE_DISCARDED': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.RESTORE_DISCARDED', args), refuse), { data: () => {} }),
-  'commit.TRUST_REPOSITORY': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.TRUST_REPOSITORY', args), refuse), { data: () => {} }),
-  'commit.TRUST_OWNERSHIP': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.TRUST_OWNERSHIP', args), refuse), { data: () => {} }),
-  'commit.GET_ALL_BRANCHES': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_ALL_BRANCHES', args), refuse), { data: () => {} }),
-  'commit.CHECKOUT_BRANCH': async (args, { ask, child, progress, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.CHECKOUT_BRANCH', args, (updates) => { for (const u of updates) progress(u); }), refuse), { data: () => {} }),
-  'commit.CREATE_BRANCH': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.CREATE_BRANCH', args), refuse), { data: () => {} }),
-  'commit.PUBLISH_BRANCH': async (args, { ask, child, progress, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.PUBLISH_BRANCH', args, (updates) => { for (const u of updates) progress(u); }), refuse), { data: () => {} }),
-  'commit.PULL_BRANCH': async (args, { ask, child, progress, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.PULL_BRANCH', args, (updates) => { for (const u of updates) progress(u); }), refuse), { data: () => {} }),
-  'commit.GENERATE_MESSAGE': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GENERATE_MESSAGE', args), refuse), { data: () => {} }),
-  'commit.STASH_PUSH': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_PUSH', args), refuse), { data: () => {} }),
-  'commit.CREATE_TAG': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.CREATE_TAG', args), refuse), { data: () => {} }),
-  'commit.DELETE_TAG': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.DELETE_TAG', args), refuse), { data: () => {} }),
-  'commit.PUSH_TAG': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.PUSH_TAG', args), refuse), { data: () => {} }),
-  'commit.RENAME_BRANCH': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.RENAME_BRANCH', args), refuse), { data: () => {} }),
-  'commit.SPEED_UP_STATUS': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.SPEED_UP_STATUS', args), refuse), { data: () => {} }),
-  'commit.STASH_LIST': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_LIST', args), refuse), { data: () => {} }),
-  'commit.STASH_APPLY': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_APPLY', args), refuse), { data: () => {} }),
-  'commit.STASH_POP': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_POP', args), refuse), { data: () => {} }),
-  'commit.STASH_DROP': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_DROP', args), refuse), { data: () => {} }),
-  'commit.STASH_CLEAR': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_CLEAR', args), refuse), { data: () => {} }),
-  'commit.GET_STASH_CHANGES': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_STASH_CHANGES', args), refuse), { data: () => {} }),
-  'commit.GET_BLAME': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_BLAME', args), refuse), { data: () => {} }),
-  'commit.UPDATE_SUBMODULE': async (args, { ask, child, progress, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.UPDATE_SUBMODULE', args, (updates) => { for (const u of updates) progress(u); }), refuse), { data: () => {} }),
-  'commit.UNDO_LAST': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.UNDO_LAST', args), refuse), { data: () => {} }),
-  'commit.WORKTREE_LIST': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.WORKTREE_LIST', args), refuse), { data: () => {} }),
-  'commit.WORKTREE_ADD': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.WORKTREE_ADD', args), refuse), { data: () => {} }),
-  'commit.WORKTREE_REMOVE': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.WORKTREE_REMOVE', args), refuse), { data: () => {} }),
-  'commit.RESOLVE_CONFLICT': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.RESOLVE_CONFLICT', args), refuse), { data: () => {} }),
-  'commit.MARK_RESOLVED': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.MARK_RESOLVED', args), refuse), { data: () => {} }),
-  'commit.RESOLVE_ALL_CONFLICTS': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.RESOLVE_ALL_CONFLICTS', args), refuse), { data: () => {} }),
-  'commit.MOVE_OPERATION': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.MOVE_OPERATION', args), refuse), { data: () => {} }),
-  'commit.START_OPERATION': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.START_OPERATION', args), refuse), { data: () => {} }),
-  'commit.AMEND': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.AMEND', args), refuse), { data: () => {} }),
-  'commit.GET_COMMIT_MESSAGE': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_COMMIT_MESSAGE', args), refuse), { data: () => {} }),
-  'commit.READ_TRAILERS': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.READ_TRAILERS', args), refuse), { data: () => {} }),
-  'commit.REMOVE_TRAILER': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.REMOVE_TRAILER', args), refuse), { data: () => {} }),
-  'commit.REWRITE_COMMIT': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.REWRITE_COMMIT', args), refuse), { data: () => {} }),
-  'commit.PREVIEW_MERGE': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.PREVIEW_MERGE', args), refuse), { data: () => {} }),
-  'commit.LIST_UNTRACKED': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.LIST_UNTRACKED', args), refuse), { data: () => {} }),
-  'commit.APPLY_HUNK': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.APPLY_HUNK', args), refuse), { data: () => {} }),
-  'commit.SET_UP_SIGN_IN': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.SET_UP_SIGN_IN', args), refuse), { data: () => {} }),
-  'commit.LOG_LIST': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.LOG_LIST', args), refuse), { data: () => {} }),
-  'commit.REVERT_COMMIT': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.REVERT_COMMIT', args), refuse), { data: () => {} }),
-  'commit.RESET_TO_COMMIT': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('commit'), 'commit.RESET_TO_COMMIT', args), refuse), { data: () => {} }),
-  'pr.GET_BRANCH_DIFF': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_BRANCH_DIFF', args), refuse), { data: () => {} }),
-  'pr.GET_BRANCH_FILE_DIFF': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_BRANCH_FILE_DIFF', args), refuse), { data: () => {} }),
-  'pr.LIST_PRS': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.LIST_PRS', args), refuse), { data: () => {} }),
-  'pr.CHECKOUT_PR': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CHECKOUT_PR', args), refuse), { data: () => {} }),
-  'pr.SELECT_PR': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.SELECT_PR', args), refuse), { data: () => {} }),
-  'pr.CREATE_PR': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CREATE_PR', args), refuse), { data: () => {} }),
-  'pr.MERGE_PR': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.MERGE_PR', args), refuse), { data: () => {} }),
-  'pr.CLOSE_PR': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CLOSE_PR', args), refuse), { data: () => {} }),
-  'pr.TOGGLE_DRAFT': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.TOGGLE_DRAFT', args), refuse), { data: () => {} }),
-  'pr.CHECK_BRANCH_PR': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CHECK_BRANCH_PR', args), refuse), { data: () => {} }),
-  'pr.CHECK_GITHUB_ACCESS': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CHECK_GITHUB_ACCESS', args), refuse), { data: () => {} }),
-  'pr.GET_PR_AUTOFILL': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_PR_AUTOFILL', args), refuse), { data: () => {} }),
-  'pr.GET_SMART_BASE_BRANCH': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_SMART_BASE_BRANCH', args), refuse), { data: () => {} }),
-  'pr.DELETE_BRANCH': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.DELETE_BRANCH', args), refuse), { data: () => {} }),
-  'pr.UPDATE_PR': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.UPDATE_PR', args), refuse), { data: () => {} }),
-  'pr.CREATE_COMMENT': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CREATE_COMMENT', args), refuse), { data: () => {} }),
-  'pr.EDIT_COMMENT': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.EDIT_COMMENT', args), refuse), { data: () => {} }),
-  'pr.DELETE_COMMENT': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.DELETE_COMMENT', args), refuse), { data: () => {} }),
-  'pr.GET_COMMENTS': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_COMMENTS', args), refuse), { data: () => {} }),
-  'pr.GET_REVIEW_THREADS': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_REVIEW_THREADS', args), refuse), { data: () => {} }),
-  'pr.REPLY_TO_THREAD': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.REPLY_TO_THREAD', args), refuse), { data: () => {} }),
-  'pr.RESOLVE_THREAD': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.RESOLVE_THREAD', args), refuse), { data: () => {} }),
-  'pr.UNRESOLVE_THREAD': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.UNRESOLVE_THREAD', args), refuse), { data: () => {} }),
-  'pr.EDIT_REVIEW_COMMENT': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.EDIT_REVIEW_COMMENT', args), refuse), { data: () => {} }),
-  'pr.DELETE_REVIEW_COMMENT': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('pr'), 'pr.DELETE_REVIEW_COMMENT', args), refuse), { data: () => {} }),
-  'terminal.CREATE_TERMINAL': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.CREATE_TERMINAL', args), refuse), { data: () => {} }),
-  'terminal.CLOSE_TERMINAL': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.CLOSE_TERMINAL', args), refuse), { data: () => {} }),
-  'terminal.RESTART_TERMINAL': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.RESTART_TERMINAL', args), refuse), { data: () => {} }),
-  'terminal.RESIZE_TERMINAL': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.RESIZE_TERMINAL', args), refuse), { data: () => {} }),
-  'terminal.RENAME_TERMINAL': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.RENAME_TERMINAL', args), refuse), { data: () => {} }),
-  'terminal.REFRESH_LIST': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.REFRESH_LIST', args), refuse), { data: () => {} }),
-  'terminal.OPEN_TERMINAL_TAB': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.OPEN_TERMINAL_TAB', args), refuse), { data: () => {} }),
-  'terminal.KEEP_TERMINAL': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.KEEP_TERMINAL', args), refuse), { data: () => {} }),
-  'terminal.REWIND': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.REWIND', args), refuse), { data: () => {} }),
-  'terminal.REWIND_SEEK': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.REWIND_SEEK', args), refuse), { data: () => {} }),
-  'codeActions.OPEN_ACTION': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('codeActions'), 'codeActions.OPEN_ACTION', args), refuse), { data: () => {} }),
-  'codeActions.SAVE_ACTION': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('codeActions'), 'codeActions.SAVE_ACTION', args), refuse), { data: () => {} }),
-  'codePrompts.OPEN_PROMPT': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('codePrompts'), 'codePrompts.OPEN_PROMPT', args), refuse), { data: () => {} }),
-  'codePrompts.SAVE_PROMPT': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('codePrompts'), 'codePrompts.SAVE_PROMPT', args), refuse), { data: () => {} }),
-  'github.GET_ACCOUNT': async (args, { ask, child, refuse }) => answered(unwrapChildOutcome(await ask(child('github'), 'github.GET_ACCOUNT', args), refuse), { data: () => {} }),
-  'github.SIGN_IN': async (args, { ask, child, progress, refuse }) => answered(unwrapChildOutcome(await ask(child('github'), 'github.SIGN_IN', args, (updates) => { for (const u of updates) progress(u); }), refuse), { data: () => {} }),
+  'explorer.LIST_FILES': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.LIST_FILES', args), refuse), { data: () => {} }),
+  'explorer.READ_FILE': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.READ_FILE', args), refuse), { data: () => {} }),
+  'explorer.WRITE_FILE': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.WRITE_FILE', args), refuse), { data: () => {} }),
+  'explorer.DELETE_FILE': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.DELETE_FILE', args), refuse), { data: () => {} }),
+  'explorer.RENAME_FILE': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.RENAME_FILE', args), refuse), { data: () => {} }),
+  'explorer.CREATE_DIRECTORY': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.CREATE_DIRECTORY', args), refuse), { data: () => {} }),
+  'explorer.QUICK_OPEN_SEARCH': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.QUICK_OPEN_SEARCH', args), refuse), { data: () => {} }),
+  'explorer.MOVE_FILES': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.MOVE_FILES', args), refuse), { data: () => {} }),
+  'explorer.COPY_FILES': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('explorer'), 'explorer.COPY_FILES', args), refuse), { data: () => {} }),
+  'search.SEARCH_FILES': async (args, { ask, child, progress, refuse }) =>
+    answered(
+      unwrapChildOutcome(
+        await ask(child('search'), 'search.SEARCH_FILES', args, (updates) => {
+          for (const u of updates) progress(u);
+        }),
+        refuse,
+      ),
+      { data: () => {} },
+    ),
+  'commit.GET_GIT_STATUS': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_GIT_STATUS', args), refuse), { data: () => {} }),
+  'commit.GET_GIT_DIFF': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_GIT_DIFF', args), refuse), { data: () => {} }),
+  'commit.STAGE_FILES': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STAGE_FILES', args), refuse), { data: () => {} }),
+  'commit.UNSTAGE_FILES': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.UNSTAGE_FILES', args), refuse), { data: () => {} }),
+  'commit.COMMIT': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.COMMIT', args), refuse), { data: () => {} }),
+  'commit.REVERT_FILE': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.REVERT_FILE', args), refuse), { data: () => {} }),
+  'commit.REVERT_FILES': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.REVERT_FILES', args), refuse), { data: () => {} }),
+  'commit.PREVIEW_DISCARD': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.PREVIEW_DISCARD', args), refuse), { data: () => {} }),
+  'commit.RESTORE_DISCARDED': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.RESTORE_DISCARDED', args), refuse), { data: () => {} }),
+  'commit.TRUST_REPOSITORY': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.TRUST_REPOSITORY', args), refuse), { data: () => {} }),
+  'commit.TRUST_OWNERSHIP': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.TRUST_OWNERSHIP', args), refuse), { data: () => {} }),
+  'commit.GET_ALL_BRANCHES': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_ALL_BRANCHES', args), refuse), { data: () => {} }),
+  'commit.CHECKOUT_BRANCH': async (args, { ask, child, progress, refuse }) =>
+    answered(
+      unwrapChildOutcome(
+        await ask(child('commit'), 'commit.CHECKOUT_BRANCH', args, (updates) => {
+          for (const u of updates) progress(u);
+        }),
+        refuse,
+      ),
+      { data: () => {} },
+    ),
+  'commit.CREATE_BRANCH': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.CREATE_BRANCH', args), refuse), { data: () => {} }),
+  'commit.PUBLISH_BRANCH': async (args, { ask, child, progress, refuse }) =>
+    answered(
+      unwrapChildOutcome(
+        await ask(child('commit'), 'commit.PUBLISH_BRANCH', args, (updates) => {
+          for (const u of updates) progress(u);
+        }),
+        refuse,
+      ),
+      { data: () => {} },
+    ),
+  'commit.PULL_BRANCH': async (args, { ask, child, progress, refuse }) =>
+    answered(
+      unwrapChildOutcome(
+        await ask(child('commit'), 'commit.PULL_BRANCH', args, (updates) => {
+          for (const u of updates) progress(u);
+        }),
+        refuse,
+      ),
+      { data: () => {} },
+    ),
+  'commit.GENERATE_MESSAGE': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GENERATE_MESSAGE', args), refuse), { data: () => {} }),
+  'commit.STASH_PUSH': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_PUSH', args), refuse), { data: () => {} }),
+  'commit.CREATE_TAG': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.CREATE_TAG', args), refuse), { data: () => {} }),
+  'commit.DELETE_TAG': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.DELETE_TAG', args), refuse), { data: () => {} }),
+  'commit.PUSH_TAG': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.PUSH_TAG', args), refuse), { data: () => {} }),
+  'commit.RENAME_BRANCH': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.RENAME_BRANCH', args), refuse), { data: () => {} }),
+  'commit.SPEED_UP_STATUS': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.SPEED_UP_STATUS', args), refuse), { data: () => {} }),
+  'commit.STASH_LIST': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_LIST', args), refuse), { data: () => {} }),
+  'commit.STASH_APPLY': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_APPLY', args), refuse), { data: () => {} }),
+  'commit.STASH_POP': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_POP', args), refuse), { data: () => {} }),
+  'commit.STASH_DROP': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_DROP', args), refuse), { data: () => {} }),
+  'commit.STASH_CLEAR': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.STASH_CLEAR', args), refuse), { data: () => {} }),
+  'commit.GET_STASH_CHANGES': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_STASH_CHANGES', args), refuse), { data: () => {} }),
+  'commit.GET_BLAME': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_BLAME', args), refuse), { data: () => {} }),
+  'commit.UPDATE_SUBMODULE': async (args, { ask, child, progress, refuse }) =>
+    answered(
+      unwrapChildOutcome(
+        await ask(child('commit'), 'commit.UPDATE_SUBMODULE', args, (updates) => {
+          for (const u of updates) progress(u);
+        }),
+        refuse,
+      ),
+      { data: () => {} },
+    ),
+  'commit.UNDO_LAST': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.UNDO_LAST', args), refuse), { data: () => {} }),
+  'commit.WORKTREE_LIST': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.WORKTREE_LIST', args), refuse), { data: () => {} }),
+  'commit.WORKTREE_ADD': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.WORKTREE_ADD', args), refuse), { data: () => {} }),
+  'commit.WORKTREE_REMOVE': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.WORKTREE_REMOVE', args), refuse), { data: () => {} }),
+  'commit.RESOLVE_CONFLICT': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.RESOLVE_CONFLICT', args), refuse), { data: () => {} }),
+  'commit.MARK_RESOLVED': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.MARK_RESOLVED', args), refuse), { data: () => {} }),
+  'commit.RESOLVE_ALL_CONFLICTS': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.RESOLVE_ALL_CONFLICTS', args), refuse), { data: () => {} }),
+  'commit.MOVE_OPERATION': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.MOVE_OPERATION', args), refuse), { data: () => {} }),
+  'commit.START_OPERATION': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.START_OPERATION', args), refuse), { data: () => {} }),
+  'commit.AMEND': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.AMEND', args), refuse), { data: () => {} }),
+  'commit.GET_COMMIT_MESSAGE': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.GET_COMMIT_MESSAGE', args), refuse), { data: () => {} }),
+  'commit.READ_TRAILERS': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.READ_TRAILERS', args), refuse), { data: () => {} }),
+  'commit.REMOVE_TRAILER': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.REMOVE_TRAILER', args), refuse), { data: () => {} }),
+  'commit.REWRITE_COMMIT': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.REWRITE_COMMIT', args), refuse), { data: () => {} }),
+  'commit.PREVIEW_MERGE': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.PREVIEW_MERGE', args), refuse), { data: () => {} }),
+  'commit.LIST_UNTRACKED': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.LIST_UNTRACKED', args), refuse), { data: () => {} }),
+  'commit.APPLY_HUNK': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.APPLY_HUNK', args), refuse), { data: () => {} }),
+  'commit.SET_UP_SIGN_IN': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.SET_UP_SIGN_IN', args), refuse), { data: () => {} }),
+  'commit.LOG_LIST': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.LOG_LIST', args), refuse), { data: () => {} }),
+  'commit.REVERT_COMMIT': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.REVERT_COMMIT', args), refuse), { data: () => {} }),
+  'commit.RESET_TO_COMMIT': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('commit'), 'commit.RESET_TO_COMMIT', args), refuse), { data: () => {} }),
+  'pr.GET_BRANCH_DIFF': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_BRANCH_DIFF', args), refuse), { data: () => {} }),
+  'pr.GET_BRANCH_FILE_DIFF': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_BRANCH_FILE_DIFF', args), refuse), { data: () => {} }),
+  'pr.LIST_PRS': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.LIST_PRS', args), refuse), { data: () => {} }),
+  'pr.CHECKOUT_PR': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CHECKOUT_PR', args), refuse), { data: () => {} }),
+  'pr.SELECT_PR': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.SELECT_PR', args), refuse), { data: () => {} }),
+  'pr.CREATE_PR': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CREATE_PR', args), refuse), { data: () => {} }),
+  'pr.MERGE_PR': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.MERGE_PR', args), refuse), { data: () => {} }),
+  'pr.CLOSE_PR': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CLOSE_PR', args), refuse), { data: () => {} }),
+  'pr.TOGGLE_DRAFT': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.TOGGLE_DRAFT', args), refuse), { data: () => {} }),
+  'pr.CHECK_BRANCH_PR': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CHECK_BRANCH_PR', args), refuse), { data: () => {} }),
+  'pr.CHECK_GITHUB_ACCESS': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CHECK_GITHUB_ACCESS', args), refuse), { data: () => {} }),
+  'pr.GET_PR_AUTOFILL': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_PR_AUTOFILL', args), refuse), { data: () => {} }),
+  'pr.GET_SMART_BASE_BRANCH': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_SMART_BASE_BRANCH', args), refuse), { data: () => {} }),
+  'pr.DELETE_BRANCH': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.DELETE_BRANCH', args), refuse), { data: () => {} }),
+  'pr.UPDATE_PR': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.UPDATE_PR', args), refuse), { data: () => {} }),
+  'pr.CREATE_COMMENT': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CREATE_COMMENT', args), refuse), { data: () => {} }),
+  'pr.EDIT_COMMENT': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.EDIT_COMMENT', args), refuse), { data: () => {} }),
+  'pr.DELETE_COMMENT': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.DELETE_COMMENT', args), refuse), { data: () => {} }),
+  'pr.GET_COMMENTS': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_COMMENTS', args), refuse), { data: () => {} }),
+  'pr.GET_REVIEW_THREADS': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_REVIEW_THREADS', args), refuse), { data: () => {} }),
+  'pr.REPLY_TO_THREAD': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.REPLY_TO_THREAD', args), refuse), { data: () => {} }),
+  'pr.RESOLVE_THREAD': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.RESOLVE_THREAD', args), refuse), { data: () => {} }),
+  'pr.UNRESOLVE_THREAD': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.UNRESOLVE_THREAD', args), refuse), { data: () => {} }),
+  'pr.EDIT_REVIEW_COMMENT': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.EDIT_REVIEW_COMMENT', args), refuse), { data: () => {} }),
+  'pr.DELETE_REVIEW_COMMENT': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.DELETE_REVIEW_COMMENT', args), refuse), { data: () => {} }),
+  'terminal.CREATE_TERMINAL': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.CREATE_TERMINAL', args), refuse), { data: () => {} }),
+  'terminal.CLOSE_TERMINAL': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.CLOSE_TERMINAL', args), refuse), { data: () => {} }),
+  'terminal.RESTART_TERMINAL': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.RESTART_TERMINAL', args), refuse), { data: () => {} }),
+  'terminal.RESIZE_TERMINAL': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.RESIZE_TERMINAL', args), refuse), { data: () => {} }),
+  'terminal.RENAME_TERMINAL': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.RENAME_TERMINAL', args), refuse), { data: () => {} }),
+  'terminal.REFRESH_LIST': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.REFRESH_LIST', args), refuse), { data: () => {} }),
+  'terminal.OPEN_TERMINAL_TAB': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.OPEN_TERMINAL_TAB', args), refuse), { data: () => {} }),
+  'terminal.KEEP_TERMINAL': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.KEEP_TERMINAL', args), refuse), { data: () => {} }),
+  'terminal.REWIND': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.REWIND', args), refuse), { data: () => {} }),
+  'terminal.REWIND_SEEK': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.REWIND_SEEK', args), refuse), { data: () => {} }),
+  'codeActions.OPEN_ACTION': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('codeActions'), 'codeActions.OPEN_ACTION', args), refuse), { data: () => {} }),
+  'codeActions.SAVE_ACTION': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('codeActions'), 'codeActions.SAVE_ACTION', args), refuse), { data: () => {} }),
+  'codePrompts.OPEN_PROMPT': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('codePrompts'), 'codePrompts.OPEN_PROMPT', args), refuse), { data: () => {} }),
+  'codePrompts.SAVE_PROMPT': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('codePrompts'), 'codePrompts.SAVE_PROMPT', args), refuse), { data: () => {} }),
+  'github.GET_ACCOUNT': async (args, { ask, child, refuse }) =>
+    answered(unwrapChildOutcome(await ask(child('github'), 'github.GET_ACCOUNT', args), refuse), { data: () => {} }),
+  'github.SIGN_IN': async (args, { ask, child, progress, refuse }) =>
+    answered(
+      unwrapChildOutcome(
+        await ask(child('github'), 'github.SIGN_IN', args, (updates) => {
+          for (const u of updates) progress(u);
+        }),
+        refuse,
+      ),
+      { data: () => {} },
+    ),
 };
 
 export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
@@ -318,9 +463,7 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
           // Off unless the setting asks for it, whatever the build: a status runs for most file events
           setDebugEnabled(GIT_COMMAND_LOG, codeSettings?.logGitCommands === true);
 
-          const gitRepo = baseDir
-            ? openGitRepository(baseDir, { readGitHubToken: () => storedSignIn(githubRuntime)?.token })
-            : null;
+          const gitRepo = baseDir ? openGitRepository(baseDir, { readGitHubToken: () => storedSignIn(githubRuntime)?.token }) : null;
           let gitRepository: RepositoryHandle | null = null;
           try {
             if (gitRepo) {
@@ -351,9 +494,11 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
       },
     },
     ready: {
-      setup: ({ data }) => () => {
-        destroyGitHubRuntime(data.githubRuntime);
-      },
+      setup:
+        ({ data }) =>
+        () => {
+          destroyGitHubRuntime(data.githubRuntime);
+        },
       starts: (start) => ({
         repositoryOwner: start(repositoryOwnerState, {
           given: (data) => ({ initial: data.gitRepository }),
@@ -453,9 +598,9 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
 
           // A new default moves the explorer there at once; the same default arriving again leaves the user's browsing alone
           if (
-            settings.defaultBaseDirectory &&
-            settings.defaultBaseDirectory !== data.defaultBaseDirectory &&
-            settings.defaultBaseDirectory !== data.baseDirectory
+            settings.defaultBaseDirectory
+            && settings.defaultBaseDirectory !== data.defaultBaseDirectory
+            && settings.defaultBaseDirectory !== data.baseDirectory
           ) {
             // Apply the new default base directory; mark as non-navigation so it doesn't overwrite baseDirectory
             raise({

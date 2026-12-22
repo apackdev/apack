@@ -2,7 +2,14 @@
 import * as path from 'node:path';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { resolveAppEnvironment, APP_ENVS, _appDirOf, type AppEnvironment, type AppEnv } from '@apackdev/sdk/env';
-import { assertNoDatabaseWriter, findRunningApp, holdDatabaseWriteLock, openAppDatabase, type AppDatabase, type RunningApp } from '@apackdev/host/database';
+import {
+  assertNoDatabaseWriter,
+  findRunningApp,
+  holdDatabaseWriteLock,
+  openAppDatabase,
+  type AppDatabase,
+  type RunningApp,
+} from '@apackdev/host/database';
 import { connectToolClient, createToolLinkClient, inspectApiRuntime, type ToolClient } from '@apackdev/host/transport/tool-client';
 import { consoleEars, type ConsoleScope } from '@apackdev/sdk/database-console';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
@@ -28,7 +35,7 @@ const TARGET_OPTIONS = {
 } satisfies ParseArgsConfig['options'];
 
 export const TARGET_USAGE = [
-  '  --data-dir <path>      A data dir, a copy of the user\'s for example',
+  "  --data-dir <path>      A data dir, a copy of the user's for example",
   '  --profile <name>       Built-in or custom stored profile',
   '  --schema-from <path>   Packs to read entity types from, for a data dir that publishes none: a snapshot,',
   '                         a pack directory, or a directory of them (an app, a checkout)',
@@ -49,8 +56,11 @@ export function parseDbArgs<O extends NonNullable<ParseArgsConfig['options']>>(a
   } catch (error) {
     throw new Error(`${(error as Error).message}\n\n${usage}`);
   }
-  const { 'data-dir': dataDir, profile: profileValues, 'schema-from': schemaFrom } = parsed.values as
-    { 'data-dir'?: string; profile?: string[]; 'schema-from'?: string };
+  const {
+    'data-dir': dataDir,
+    profile: profileValues,
+    'schema-from': schemaFrom,
+  } = parsed.values as { 'data-dir'?: string; profile?: string[]; 'schema-from'?: string };
   if (profileValues && profileValues.length > 1) throw new Error('Specify --profile once.');
   const profile = profileValues?.[0];
   // An empty value would otherwise read as "not given" and target the default data dir
@@ -59,14 +69,15 @@ export function parseDbArgs<O extends NonNullable<ParseArgsConfig['options']>>(a
   if (schemaFrom !== undefined && schemaFrom.trim() === '') throw new Error(`--schema-from needs a path\n\n${usage}`);
   const named = [profile !== undefined && '--profile', dataDir !== undefined && '--data-dir'].filter(Boolean) as string[];
   if (named.length > 1) throw new Error(`Name one data dir, not ${named.length}: ${named.join(', ')}\n\n${usage}`);
-  const env: AppEnv = APP_ENVS.find(env => env === profile) ?? defaultDataEnv();
+  const env: AppEnv = APP_ENVS.find((env) => env === profile) ?? defaultDataEnv();
   // Explicit targets override inherited data paths. Only an unnamed read honors APACK_USER_DATA_DIR.
-  const userDataDir = dataDir !== undefined ? path.resolve(dataDir)
-    : profile !== undefined ? resolveStoredProfile(cliDirs(), profile)
-    : undefined;
+  const userDataDir =
+    dataDir !== undefined ? path.resolve(dataDir) : profile !== undefined ? resolveStoredProfile(cliDirs(), profile) : undefined;
   const context = resolveAppEnvironment({ env, ...(userDataDir !== undefined && { userDataDir }) });
   const target: DbTarget = {
-    env, userDataDir: context.userDataDir, named: named.length === 1,
+    env,
+    userDataDir: context.userDataDir,
+    named: named.length === 1,
     ...(schemaFrom !== undefined && { schemaFrom: path.resolve(schemaFrom) }),
   };
   return { values: parsed.values as typeof parsed.values & Record<keyof O, unknown>, positionals: parsed.positionals, target };
@@ -87,8 +98,7 @@ export interface RunningAppTransactions {
   close(): Promise<void>;
 }
 
-const clearHint = (running: RunningApp): string =>
-  running.marker ? ` If it isn't running, delete ${running.marker} and try again.` : '';
+const clearHint = (running: RunningApp): string => (running.marker ? ` If it isn't running, delete ${running.marker} and try again.` : '');
 
 /**
  * Connects to the running app's local tool socket to route console transaction code through `EXECUTE_TRANSACTION`,
@@ -96,10 +106,7 @@ const clearHint = (running: RunningApp): string =>
  * (for example a production build without `APACK_TOOL_SOCKET=1`, or while the API is starting), rather than falling
  * back silently to direct file writes that can stop the running app on a write conflict.
  */
-export async function connectRunningAppTransactions(
-  target: DbTarget,
-  io: DbIo,
-): Promise<RunningAppTransactions | null> {
+export async function connectRunningAppTransactions(target: DbTarget, io: DbIo): Promise<RunningAppTransactions | null> {
   if (!target.named) {
     throw new Error('Name the data dir to change: --profile <name> or --data-dir <path>');
   }
@@ -112,7 +119,7 @@ export async function connectRunningAppTransactions(
   if (inspected.status !== 'live' || !inspected.record.socket || !inspected.record.token) {
     throw new Error(
       `apack is running on ${target.userDataDir} (${running.why}) and exposes no local tool socket to route this write through: `
-      + `quit it first, or pass --allow-running-app to write directly (concurrent direct writes can stop the running app on a write conflict).${clearHint(running)}`,
+        + `quit it first, or pass --allow-running-app to write directly (concurrent direct writes can stop the running app on a write conflict).${clearHint(running)}`,
     );
   }
 
@@ -122,7 +129,7 @@ export async function connectRunningAppTransactions(
   } catch (error) {
     throw new Error(
       `Couldn't reach the running apack on ${target.userDataDir} (${errorMessage(error)}): `
-      + `quit it first, or pass --allow-running-app to write directly (concurrent direct writes can stop the running app on a write conflict).${clearHint(running)}`,
+        + `quit it first, or pass --allow-running-app to write directly (concurrent direct writes can stop the running app on a write conflict).${clearHint(running)}`,
       { cause: error },
     );
   }
@@ -157,7 +164,11 @@ export interface OpenOptions {
  * which data dir it means, so the production app's data is never the one a forgotten flag hits. A read sees what an app
  * running there has committed, and says so.
  */
-export async function openTarget(target: DbTarget, { changes, command, allowRunningApp = false }: OpenOptions, io: DbIo): Promise<AppDatabase> {
+export async function openTarget(
+  target: DbTarget,
+  { changes, command, allowRunningApp = false }: OpenOptions,
+  io: DbIo,
+): Promise<AppDatabase> {
   const write = changes !== 'nothing';
   if (write && !target.named) {
     throw new Error('Name the data dir to change: --profile <name> or --data-dir <path>');
@@ -173,16 +184,21 @@ export async function openTarget(target: DbTarget, { changes, command, allowRunn
     if (running && changes === 'everything') {
       // Named only here: a refusal has to say how to get out of it, and the file is the way out when the app
       // that wrote it is gone. The warning below must not say it — there the app really is running.
-      throw new Error(`apack is running on ${target.userDataDir} (${running.why}): quit it first, this command changes its database.${clearHint(running)}`);
+      throw new Error(
+        `apack is running on ${target.userDataDir} (${running.why}): quit it first, this command changes its database.${clearHint(running)}`,
+      );
     }
     if (running && changes === 'rows' && !allowRunningApp) {
-      const hint = command === 'script'
-        ? 'quit it first, pass --read-only if only reading, use `apack db exec` to route a transaction through the running app, or pass --allow-running-app to write directly (concurrent direct writes can stop the running app on a write conflict).'
-        : 'quit it first, or pass --allow-running-app to write directly (concurrent direct writes can stop the running app on a write conflict).';
+      const hint =
+        command === 'script'
+          ? 'quit it first, pass --read-only if only reading, use `apack db exec` to route a transaction through the running app, or pass --allow-running-app to write directly (concurrent direct writes can stop the running app on a write conflict).'
+          : 'quit it first, or pass --allow-running-app to write directly (concurrent direct writes can stop the running app on a write conflict).';
       throw new Error(`apack is running on ${target.userDataDir} (${running.why}): ${hint}${clearHint(running)}`);
     }
     if (running && directBesideApp) {
-      io.err(`Warning: apack is running on it (${running.why}); writing directly because --allow-running-app was passed — concurrent writes can stop the running app on a write conflict`);
+      io.err(
+        `Warning: apack is running on it (${running.why}); writing directly because --allow-running-app was passed — concurrent writes can stop the running app on a write conflict`,
+      );
     }
     if (running && !write) io.err(`Warning: apack is running on it (${running.why}); this reads what it has committed, as of each query`);
     const db = await openAppDatabase({
@@ -202,11 +218,19 @@ export async function openTarget(target: DbTarget, { changes, command, allowRunn
     if (undeclared.length > 0) {
       const listed = undeclared.map(({ type, rows }) => `${type} (${rows})`).join(', ');
       io.err(`Note: no installed pack declares these entity types, which the data holds anyway: ${listed}.`);
-      io.err('  A query may name them here, and so may a write — but no installed pack checks what it writes, '
-        + 'so name their pack with --schema-from before changing them.');
+      io.err(
+        '  A query may name them here, and so may a write — but no installed pack checks what it writes, '
+          + 'so name their pack with --schema-from before changing them.',
+      );
     }
     if (lock) {
-      const close = () => { try { db.close(); } finally { lock.release(); } };
+      const close = () => {
+        try {
+          db.close();
+        } finally {
+          lock.release();
+        }
+      };
       return { ...db, close, [Symbol.dispose]: close };
     }
     return db;
@@ -228,13 +252,17 @@ export function withoutAdmin(db: AppDatabase): AppDatabase {
   return {
     ...db,
     ears: new Proxy(db.ears, { get: (engine, key) => (key === 'admin' ? refuse('db.ears.admin') : Reflect.get(engine, key)) }),
-    get admin() { return refuse('db.admin'); },
-    get database() { return refuse('db.database'); },
+    get admin() {
+      return refuse('db.admin');
+    },
+    get database() {
+      return refuse('db.database');
+    },
   };
 }
 
 /** The message of whatever a command threw */
-const reason = (error: unknown) => (errorMessage(error));
+const reason = (error: unknown) => errorMessage(error);
 
 /**
  * Runs `use` with the database and closes it after whatever happens. Closing syncs what the command committed to disk,
@@ -251,8 +279,10 @@ export async function withDatabase<T>(db: AppDatabase, use: () => Promise<T> | T
   try {
     db.close();
   } catch (closeFailure) {
-    failure = failure === undefined ? closeFailure
-      : new Error(`${reason(failure)}\n  The database also failed to close: ${reason(closeFailure)}`, { cause: failure });
+    failure =
+      failure === undefined
+        ? closeFailure
+        : new Error(`${reason(failure)}\n  The database also failed to close: ${reason(closeFailure)}`, { cause: failure });
   }
   if (failure !== undefined) throw failure;
   return result!;
@@ -290,8 +320,11 @@ export function undeclaredEntityTypes(db: AppDatabase): Array<{ type: string; ro
 export function consoleScope(db: AppDatabase): ConsoleScope {
   const observed = Object.fromEntries(Object.keys(db.ears.getSchemaStats().entities).map((type) => [type, type]));
   return {
-    EARS: consoleEars({ entities: { ...observed, ...db.schema.entities }, relKinds: db.schema.relKinds, roles: db.schema.roles }, {
-      hint: 'Name the pack that declares it with --schema-from, which takes a snapshot, a pack, or a directory of packs.',
-    }),
+    EARS: consoleEars(
+      { entities: { ...observed, ...db.schema.entities }, relKinds: db.schema.relKinds, roles: db.schema.roles },
+      {
+        hint: 'Name the pack that declares it with --schema-from, which takes a snapshot, a pack, or a directory of packs.',
+      },
+    ),
   };
 }

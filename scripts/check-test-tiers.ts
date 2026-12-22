@@ -58,11 +58,17 @@ function problems(): string[] {
     // with them could not fail. What is left is the half no reading of the inputs can answer.
     if (needsApp(step)) continue;
     const script = name;
-    if (!(script in all)) { found.push(`${name}: no such npm script`); continue; }
+    if (!(script in all)) {
+      found.push(`${name}: no such npm script`);
+      continue;
+    }
     const { text } = reachableText(script, all, { skip: SELF });
     const hit = APP_MARKERS.find((m) => m.test(text));
-    if (hit) found.push(`${name} reaches the app (${String(hit)}) and declares none of ${APP_OUTPUTS.join(', ')} among its inputs. `
-      + 'Either it does not need the app, or it does and must declare what it reads — which is what orders it after build:runtime.');
+    if (hit)
+      found.push(
+        `${name} reaches the app (${String(hit)}) and declares none of ${APP_OUTPUTS.join(', ')} among its inputs. `
+          + 'Either it does not need the app, or it does and must declare what it reads — which is what orders it after build:runtime.',
+      );
   }
   return found;
 }
@@ -70,7 +76,9 @@ function problems(): string[] {
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   const found = problems();
   if (found.length === 0) {
-    console.log(`✅ ${CHAIN_STEPS.filter((s) => !needsApp(s)).length} chain steps reach no app, ${CHAIN_STEPS.filter((s) => needsApp(s)).length} read one`);
+    console.log(
+      `✅ ${CHAIN_STEPS.filter((s) => !needsApp(s)).length} chain steps reach no app, ${CHAIN_STEPS.filter((s) => needsApp(s)).length} read one`,
+    );
   } else {
     fs.writeSync(2, `${found.join('\n')}\n`);
     process.exitCode = 1;

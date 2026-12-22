@@ -20,8 +20,20 @@ function fakeChannelFactory() {
   const created: BrokerMessageChannel<FakePort>[] = [];
   const createChannel = (): BrokerMessageChannel<FakePort> => {
     seq += 1;
-    const port1: FakePort = { label: `c${seq}:backend`, closed: false, close() { this.closed = true; } };
-    const port2: FakePort = { label: `c${seq}:window`, closed: false, close() { this.closed = true; } };
+    const port1: FakePort = {
+      label: `c${seq}:backend`,
+      closed: false,
+      close() {
+        this.closed = true;
+      },
+    };
+    const port2: FakePort = {
+      label: `c${seq}:window`,
+      closed: false,
+      close() {
+        this.closed = true;
+      },
+    };
     const pair = { port1, port2 };
     created.push(pair);
     return pair;
@@ -41,7 +53,9 @@ function fakeBackend() {
   return {
     backend,
     posted,
-    failNext(fail = true) { shouldThrow = fail; },
+    failNext(fail = true) {
+      shouldThrow = fail;
+    },
   };
 }
 
@@ -83,7 +97,9 @@ function fakeWindow(id: number) {
     crashRenderer() {
       emitter.emit('render-process-gone');
     },
-    failPost(fail = true) { shouldThrowOnPost = fail; },
+    failPost(fail = true) {
+      shouldThrowOnPost = fail;
+    },
   };
 }
 
@@ -133,19 +149,13 @@ describe('PortBroker', () => {
 
     // Backend 1 becomes ready: generation 1 channel handed to w1
     expect(broker.onBackendReady(be1.backend)).toBe(1);
-    expect(be1.posted).toEqual([
-      { message: { type: 'window-port', windowId: 10, generation: 1 }, transfer: [created[0]!.port1] },
-    ]);
-    expect(w1.posted).toEqual([
-      { channel: API_PORT_CHANNELS.PORT, message: { generation: 1 }, transfer: [created[0]!.port2] },
-    ]);
+    expect(be1.posted).toEqual([{ message: { type: 'window-port', windowId: 10, generation: 1 }, transfer: [created[0]!.port1] }]);
+    expect(w1.posted).toEqual([{ channel: API_PORT_CHANNELS.PORT, message: { generation: 1 }, transfer: [created[0]!.port2] }]);
 
     // Window 2 connects while backend 1 is already ready: immediate handoff at generation 1
     expect(broker.requestPort(w2.contents)).toBe(true);
     expect(be1.posted).toHaveLength(2);
-    expect(w2.posted).toEqual([
-      { channel: API_PORT_CHANNELS.PORT, message: { generation: 1 }, transfer: [created[1]!.port2] },
-    ]);
+    expect(w2.posted).toEqual([{ channel: API_PORT_CHANNELS.PORT, message: { generation: 1 }, transfer: [created[1]!.port2] }]);
 
     // Backend 1 dies: both windows notified once (duplicate onBackendStopped is idempotent)
     broker.onBackendStopped();
@@ -157,9 +167,7 @@ describe('PortBroker', () => {
     w2.destroy();
     expect(broker.windowCount()).toBe(1);
     expect(broker.onBackendReady(be2.backend)).toBe(2);
-    expect(be2.posted).toEqual([
-      { message: { type: 'window-port', windowId: 10, generation: 2 }, transfer: [created[2]!.port1] },
-    ]);
+    expect(be2.posted).toEqual([{ message: { type: 'window-port', windowId: 10, generation: 2 }, transfer: [created[2]!.port1] }]);
     expect(w1.posted).toHaveLength(2);
     expect(w1.posted[1]).toEqual({
       channel: API_PORT_CHANNELS.PORT,

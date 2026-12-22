@@ -2,7 +2,14 @@ import { _parseStartupPerformance } from '../../src/runtime/performance.ts';
 import { afterEach, expect, it, vi } from 'vitest';
 import { startFeTestRuntime, stopFeTestRuntime } from '../../src/testing/fe-runtime.ts';
 import { untypedTell, type Message } from '../../src/events/index.ts';
-import { _performanceEnvelope, _performanceCarrier, _withPerformanceCarrier, _withPerformanceDelivery, _withPerformanceEvent, type PerformanceExecution } from '../../src/runtime/performance.ts';
+import {
+  _performanceEnvelope,
+  _performanceCarrier,
+  _withPerformanceCarrier,
+  _withPerformanceDelivery,
+  _withPerformanceEvent,
+  type PerformanceExecution,
+} from '../../src/runtime/performance.ts';
 
 afterEach(stopFeTestRuntime);
 
@@ -10,9 +17,12 @@ it('carries diagnostic context on the envelope without changing business event d
   const messages: Message[] = [];
   const diagnostics: PerformanceExecution = {
     capture: () => ({ traceparent: '00-11111111111111111111111111111111-2222222222222222-01' }),
-    withCarrier: (_carrier, fn) => fn(), carryEvent() {}, withEvent: (_event, fn) => fn(), record() {},
+    withCarrier: (_carrier, fn) => fn(),
+    carryEvent() {},
+    withEvent: (_event, fn) => fn(),
+    record() {},
   };
-  startFeTestRuntime({ diagnostics, client: { send: message => messages.push(message) } });
+  startFeTestRuntime({ diagnostics, client: { send: (message) => messages.push(message) } });
   const event = { type: 'PING', value: 'business data' };
   untypedTell('pack/system', event);
   expect(messages[0]).toMatchObject({ to: 'pack/system', diagnostics: diagnostics.capture() });
@@ -35,17 +45,35 @@ it('keeps idle boundary calls transparent and preserves the original thrown valu
   expect(_withPerformanceCarrier(undefined, () => 42)).toBe(42);
   expect(_withPerformanceEvent(null, () => 43)).toBe(43);
   const failure = Error('business failure');
-  expect(() => _withPerformanceDelivery(message.event, undefined, () => { throw failure; })).toThrow(failure);
+  expect(() =>
+    _withPerformanceDelivery(message.event, undefined, () => {
+      throw failure;
+    }),
+  ).toThrow(failure);
 });
 it('restores explicitly carried event causes and clears missing inbound context', () => {
   let current: unknown;
   const causes = new WeakMap<object, unknown>();
   const within = <T>(carrier: unknown, fn: () => T): T => {
-    const previous = current; current = carrier;
-    try { return fn(); } finally { current = previous; }
+    const previous = current;
+    current = carrier;
+    try {
+      return fn();
+    } finally {
+      current = previous;
+    }
   };
-  startFeTestRuntime({ diagnostics: { capture: () => ({}), withCarrier: within,
-    carryEvent: (event, carrier) => { causes.set(event, carrier); }, withEvent: (event, fn) => within(causes.get(event), fn), record() {} } });
+  startFeTestRuntime({
+    diagnostics: {
+      capture: () => ({}),
+      withCarrier: within,
+      carryEvent: (event, carrier) => {
+        causes.set(event, carrier);
+      },
+      withEvent: (event, fn) => within(causes.get(event), fn),
+      record() {},
+    },
+  });
   const cause = { traceparent: 'explicit cause' };
   const event = { type: 'PING' };
   _withPerformanceCarrier(cause, () => {

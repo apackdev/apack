@@ -11,11 +11,11 @@ type ToolItem = Exclude<CodexItem, { type: 'agentMessage' | 'plan' }>;
 const mcpToolName = (item: { server: string; tool: string }) => `${item.server}/${item.tool}`;
 
 /** The files a change is of: a moved one is two, where it was and where it went */
-const filesIn = (changes: CodexFileChange[]) => changes.flatMap(({ path, kind }) =>
-  kind.type === 'update' && kind.move_path ? [path, kind.move_path] : [path]);
+const filesIn = (changes: CodexFileChange[]) =>
+  changes.flatMap(({ path, kind }) => (kind.type === 'update' && kind.move_path ? [path, kind.move_path] : [path]));
 
 /** What a tool gave, short enough for its row */
-const preview = (output: string) => output.length > 120 ? `${output.slice(0, 117)}…` : output;
+const preview = (output: string) => (output.length > 120 ? `${output.slice(0, 117)}…` : output);
 
 export function createToolTracking(message: TurnMessage) {
   const mutatedPaths = new Set<string>();
@@ -42,11 +42,19 @@ export function createToolTracking(message: TurnMessage) {
   };
 
   return {
-    get callCount() { return callCount; },
+    get callCount() {
+      return callCount;
+    },
     /** Whether a command or a change of files failed. A tool of an MCP server that did is the model's to deal with */
-    get failed() { return failed; },
-    get mutatedPaths() { return [...mutatedPaths]; },
-    get recentTools() { return recentTools.slice(-5); },
+    get failed() {
+      return failed;
+    },
+    get mutatedPaths() {
+      return [...mutatedPaths];
+    },
+    get recentTools() {
+      return recentTools.slice(-5);
+    },
     /** The files a change of files is of, by its item's id */
     filesOf: (itemId: string) => changing.get(itemId) ?? [],
 
@@ -89,7 +97,9 @@ export function createToolTracking(message: TurnMessage) {
 
 /** What a change of files does to each, in one line */
 function summaryOf(changes: CodexFileChange[]): string {
-  return changes.map(({ path, kind }) => kind.type === 'update' && kind.move_path
-    ? `move: ${path} to ${kind.move_path}`
-    : `${kind.type}: ${path}`).join(', ') || 'File changes';
+  return (
+    changes
+      .map(({ path, kind }) => (kind.type === 'update' && kind.move_path ? `move: ${path} to ${kind.move_path}` : `${kind.type}: ${path}`))
+      .join(', ') || 'File changes'
+  );
 }

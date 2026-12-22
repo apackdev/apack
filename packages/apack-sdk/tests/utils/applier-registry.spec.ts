@@ -27,7 +27,14 @@ function compiledDir(packId?: string): string {
 /** An applier that records which directories it written */
 function recording(key: string, created: number): ContentApplier & { seen: string[] } {
   const seen: string[] = [];
-  return { key, seen, apply: (ctx: ApplyContext) => { seen.push(ctx.compiledDir); return { created, updated: 0, skipped: 0 }; } };
+  return {
+    key,
+    seen,
+    apply: (ctx: ApplyContext) => {
+      seen.push(ctx.compiledDir);
+      return { created, updated: 0, skipped: 0 };
+    },
+  };
 }
 
 describe('importCompiledContent', () => {
@@ -58,7 +65,13 @@ describe('importCompiledContent', () => {
 
   it('applies flows after what they name, wherever the pack lists them', () => {
     const applied: string[] = [];
-    const applier = (key: string): ContentApplier => ({ key, apply: () => { applied.push(key); return { created: 0, updated: 0, skipped: 0 }; } });
+    const applier = (key: string): ContentApplier => ({
+      key,
+      apply: () => {
+        applied.push(key);
+        return { created: 0, updated: 0, skipped: 0 };
+      },
+    });
     registerAppliers('pack-a', ['flows', 'notes', 'prompts', 'actions'].map(applier));
 
     importCompiledContent({ compiledDir: compiledDir('pack-a') });
@@ -84,8 +97,7 @@ describe('importCompiledContent', () => {
     const dir = compiledDir('pack-a');
     const applied: ApplyRecord = applyRecord(new Map([['pack-a:notes/x', { parts: {} }]]));
 
-    expect(() => importCompiledContent({ compiledDir: dir, force: true, applied }))
-      .toThrow('force overwrites the user');
+    expect(() => importCompiledContent({ compiledDir: dir, force: true, applied })).toThrow('force overwrites the user');
     expect(applier.seen, 'and nothing ran').toEqual([]);
 
     importCompiledContent({ compiledDir: dir, force: true, applied: applyRecord() });

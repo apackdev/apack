@@ -31,53 +31,58 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { History } from 'lucide-vue-next'
-import { rewindViewId, type TerminalInfo } from '#features/code/fe/features/terminal/state.ts'
-import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts'
-import { useState } from '#generated/state-fe.ts'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { History } from 'lucide-vue-next';
+import { rewindViewId, type TerminalInfo } from '#features/code/fe/features/terminal/state.ts';
+import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
+import { useState } from '#generated/state-fe.ts';
 
 /** How often a drag of the moment asks for another: each is a screen rebuilt and sent */
-const SEEK_EVERY_MS = 50
+const SEEK_EVERY_MS = 50;
 
-const props = defineProps<{ terminalInfo: TerminalInfo }>()
+const props = defineProps<{ terminalInfo: TerminalInfo }>();
 
-const { child } = useState('code')
-const { state: terminals, send } = useState(() => child('terminal'))
-const rewind = computed(() =>
-  terminals.value?.data.rewind?.terminalId === props.terminalInfo.id ? terminals.value.data.rewind : null)
-const container = ref<HTMLElement>()
+const { child } = useState('code');
+const { state: terminals, send } = useState(() => child('terminal'));
+const rewind = computed(() => (terminals.value?.data.rewind?.terminalId === props.terminalInfo.id ? terminals.value.data.rewind : null));
+const container = ref<HTMLElement>();
 
-const shown = computed(() => rewind.value ? new Date(rewind.value.at).toLocaleTimeString() : '')
+const shown = computed(() => (rewind.value ? new Date(rewind.value.at).toLocaleTimeString() : ''));
 
 // The recording is drawn by a view of its own, pooled under a name no terminal has
-watch(() => rewind.value?.session, async (session, _before, onCleanup) => {
-  if (!session) return
-  await nextTick()
-  if (!container.value) return
-  const id = rewindViewId(session)
-  // A recording is on this machine's broker and has no shell under it, whatever the terminal it is of has
-  terminalPool.ensure({ ...props.terminalInfo, id: id as TerminalInfo['id'], session, exited: undefined, target: undefined })
-  // Drawn at the grid that fits where it is shown, as a terminal is
-  const attachment = terminalPool.attach(id, container.value, {
-    onResize: ({ cols, rows }) => send({ type: 'terminal.REWIND_RESIZE', cols, rows }),
-  })
-  onCleanup(() => { attachment?.release() })
-}, { immediate: true })
+watch(
+  () => rewind.value?.session,
+  async (session, _before, onCleanup) => {
+    if (!session) return;
+    await nextTick();
+    if (!container.value) return;
+    const id = rewindViewId(session);
+    // A recording is on this machine's broker and has no shell under it, whatever the terminal it is of has
+    terminalPool.ensure({ ...props.terminalInfo, id: id as TerminalInfo['id'], session, exited: undefined, target: undefined });
+    // Drawn at the grid that fits where it is shown, as a terminal is
+    const attachment = terminalPool.attach(id, container.value, {
+      onResize: ({ cols, rows }) => send({ type: 'terminal.REWIND_RESIZE', cols, rows }),
+    });
+    onCleanup(() => {
+      attachment?.release();
+    });
+  },
+  { immediate: true },
+);
 
-let wanted: number | undefined
-let waiting: ReturnType<typeof setTimeout> | undefined
+let wanted: number | undefined;
+let waiting: ReturnType<typeof setTimeout> | undefined;
 function seek(at: number) {
-  wanted = at
+  wanted = at;
   waiting ??= setTimeout(() => {
-    waiting = undefined
-    if (wanted !== undefined) send({ type: 'terminal.REWIND_SEEK', at: wanted })
-  }, SEEK_EVERY_MS)
+    waiting = undefined;
+    if (wanted !== undefined) send({ type: 'terminal.REWIND_SEEK', at: wanted });
+  }, SEEK_EVERY_MS);
 }
 
 // Looking back ends with the host that was showing it: a recording nobody is looking at is closed
 onBeforeUnmount(() => {
-  if (waiting) clearTimeout(waiting)
-  if (rewind.value) send({ type: 'terminal.REWIND_CLOSE' })
-})
+  if (waiting) clearTimeout(waiting);
+  if (rewind.value) send({ type: 'terminal.REWIND_CLOSE' });
+});
 </script>

@@ -29,10 +29,7 @@ export async function action(_params: Record<string, unknown>, services: Service
     const cdx = thread.context?.codex as CodexThreadState | undefined;
     if (!cdx || services.codex.hasTurn(thread.id)) continue;
 
-    const needsRepair =
-      cdx.chatState === 'working' ||
-      cdx.pendingApproval !== undefined ||
-      cdx.queuedMessage !== undefined;
+    const needsRepair = cdx.chatState === 'working' || cdx.pendingApproval !== undefined || cdx.queuedMessage !== undefined;
 
     if (!needsRepair) continue;
 

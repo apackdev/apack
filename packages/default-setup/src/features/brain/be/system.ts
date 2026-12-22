@@ -26,7 +26,9 @@ function noRootFlowError(): Error | undefined {
   if (repository.flowsQueries.rootFlow()) return undefined;
   const flowCount = repository.flowsQueries.list().flows.length;
   if (flowCount === 0) return undefined;
-  return new Error(`No flow has the root role (${flowCount} flows exist): mark one \`root: true\` in its flow source, or make one the root flow in Flows`);
+  return new Error(
+    `No flow has the root role (${flowCount} flows exist): mark one \`root: true\` in its flow source, or make one the root flow in Flows`,
+  );
 }
 
 function reportStartError(error: Error) {
@@ -39,13 +41,11 @@ function buildBrainState(
   startError: Error | undefined,
   paused: boolean,
 ): Extract<OutgoingBrainEvents, { type: 'BRAIN_STATE' }> {
-  const inspectEnabled = featureSettings.forFeature('brain').get()?.inspectEnabled ?? (process.env.NODE_ENV !== 'production');
+  const inspectEnabled = featureSettings.forFeature('brain').get()?.inspectEnabled ?? process.env.NODE_ENV !== 'production';
   setDebugEnabled('brain', inspectEnabled);
   return {
     type: 'BRAIN_STATE',
-    ...(runningRootFlowId
-      ? { rootFlowId: runningRootFlowId }
-      : { startError: startError?.message }),
+    ...(runningRootFlowId ? { rootFlowId: runningRootFlowId } : { startError: startError?.message }),
     paused,
     inspectEnabled,
   };
@@ -55,10 +55,7 @@ function buildBrainState(
 const openedRun = (runNodeId: RunNodeId) => ({ runNodeId, data: repository.brainQueries.extendedRunNodeData(runNodeId) });
 
 /** Collects `flowRunNodeId` and every active descendant subflow spawned under it. */
-function collectDescendantFlowIds(
-  flows: Readonly<Record<string, Read<BrainFlowSpec>>>,
-  rootId: string,
-): Set<string> {
+function collectDescendantFlowIds(flows: Readonly<Record<string, Read<BrainFlowSpec>>>, rootId: string): Set<string> {
   const toRemove = new Set<string>([rootId]);
   let added = true;
   while (added) {
@@ -162,11 +159,7 @@ function dispatchBrainEvent(
   }
 }
 
-export const brainSystem = state<
-  BrainShape,
-  BrainEvent,
-  NormalizeAsks<ContractAsks<Contract>>
->()({
+export const brainSystem = state<BrainShape, BrainEvent, NormalizeAsks<ContractAsks<Contract>>>()({
   data: {
     startError: undefined,
     startErrorReported: false,
@@ -211,9 +204,7 @@ export const brainSystem = state<
       const rootRunId = isRunning ? snapshot.data.rootRunId : undefined;
       let flowData: FlowRunNodeData;
       try {
-        flowData = flowId
-          ? repository.brainQueries.extendedRunNodeData(flowId)
-          : repository.brainQueries.rootData(rootRunId);
+        flowData = flowId ? repository.brainQueries.extendedRunNodeData(flowId) : repository.brainQueries.rootData(rootRunId);
       } catch {
         // A run the history no longer holds (pruned, or the data replaced)
         flowData = { flowRunNodeId: '' as EARS.EntityId, runNodeTree: [], possibleEvents: [], flowHierarchy: [] };
@@ -387,12 +378,7 @@ export const brainSystem = state<
             logger.info('Brain flow machine killed and its runs stopped');
             return { at: 'stopped' };
           }
-          if (
-            ev.parentFlowRunNodeId &&
-            ev.parentFlowRunNodeId in data.flows &&
-            ev.flowStepNodeId &&
-            ev.parentEventRunNodeId
-          ) {
+          if (ev.parentFlowRunNodeId && ev.parentFlowRunNodeId in data.flows && ev.flowStepNodeId && ev.parentEventRunNodeId) {
             tell(child('flow', ev.parentFlowRunNodeId), {
               type: 'SUBFLOW_COMPLETED',
               subflowRunNodeId: ev.flowRunNodeId,
@@ -448,18 +434,12 @@ export const brainSystem = state<
           on: {
             TRIGGER_BRAIN_EVENT: (ev, { data }) => ({
               data: {
-                eventQueue: [
-                  ...data.eventQueue,
-                  { eventType: ev.eventType, payload: ev.payload, targetFlowId: ev.targetFlowId },
-                ],
+                eventQueue: [...data.eventQueue, { eventType: ev.eventType, payload: ev.payload, targetFlowId: ev.targetFlowId }],
               },
             }),
             HANDLE_BRAIN_EVENT: (ev, { data }) => ({
               data: {
-                eventQueue: [
-                  ...data.eventQueue,
-                  { eventType: ev.eventType, payload: ev.payload, targetFlowId: ev.targetFlowId },
-                ],
+                eventQueue: [...data.eventQueue, { eventType: ev.eventType, payload: ev.payload, targetFlowId: ev.targetFlowId }],
               },
             }),
             RESUME_BRAIN: (_ev, { data, tell, child, raise, broadcast }) => {

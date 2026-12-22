@@ -3,7 +3,11 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  bundledPackages, esbuildBundledPackages, packageOf, rollupBundledPackages, type BundledPackage,
+  bundledPackages,
+  esbuildBundledPackages,
+  packageOf,
+  rollupBundledPackages,
+  type BundledPackage,
 } from '../../src/build/bundled-packages.ts';
 
 /**
@@ -11,7 +15,9 @@ import {
  * third-party notices credit. Over module ids and package trees made here.
  */
 const made: string[] = [];
-afterEach(() => { for (const dir of made.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const dir of made.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
 
 function tree(files: Record<string, string>): string {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bundled-')));
@@ -50,8 +56,10 @@ describe('the package a module id belongs to', () => {
   it('is the nearest named package of the file, found where a linked package really is', () => {
     const root = repository();
     expect(packageOf(path.join(root, 'node_modules/vue/dist/vue.js'), root)).toMatchObject({ name: 'vue', version: '3.5.0' });
-    expect(packageOf(path.join(root, 'node_modules/@apackdev/git/dist/index.js'), root))
-      .toMatchObject({ name: '@apackdev/git', dir: path.join(root, 'vendor-checkout') });
+    expect(packageOf(path.join(root, 'node_modules/@apackdev/git/dist/index.js'), root)).toMatchObject({
+      name: '@apackdev/git',
+      dir: path.join(root, 'vendor-checkout'),
+    });
   });
 
   it('ignores a query, and maps a virtual id to the package that injects it', () => {
@@ -78,11 +86,20 @@ describe('the plugins', () => {
   it("hand over every chunk's modules from a Rollup or Vite build, and ignore assets", () => {
     const root = repository();
     let recorded: BundledPackage[] = [];
-    const plugin = rollupBundledPackages((packages) => { recorded = packages; }, { fromDir: root });
-    plugin.generateBundle.call(undefined, {}, {
-      'index.js': { type: 'chunk', moduleIds: [path.join(root, 'node_modules/vue/dist/vue.js'), '\0vite/preload-helper.js'] },
-      'index.css': { type: 'asset' },
-    });
+    const plugin = rollupBundledPackages(
+      (packages) => {
+        recorded = packages;
+      },
+      { fromDir: root },
+    );
+    plugin.generateBundle.call(
+      undefined,
+      {},
+      {
+        'index.js': { type: 'chunk', moduleIds: [path.join(root, 'node_modules/vue/dist/vue.js'), '\0vite/preload-helper.js'] },
+        'index.css': { type: 'asset' },
+      },
+    );
     expect(names(recorded)).toEqual(['vite@7.0.0', 'vue@3.5.0']);
   });
 
@@ -91,8 +108,17 @@ describe('the plugins', () => {
     let recorded: BundledPackage[] = [];
     let onEnd: ((result: { metafile?: { inputs: Record<string, unknown> } }) => void) | undefined;
     const initialOptions: { metafile?: boolean; absWorkingDir?: string } = { absWorkingDir: root };
-    esbuildBundledPackages((packages) => { recorded = packages; }, { fromDir: root })
-      .setup({ initialOptions, onEnd: (callback) => { onEnd = callback; } });
+    esbuildBundledPackages(
+      (packages) => {
+        recorded = packages;
+      },
+      { fromDir: root },
+    ).setup({
+      initialOptions,
+      onEnd: (callback) => {
+        onEnd = callback;
+      },
+    });
     expect(initialOptions.metafile).toBe(true);
     onEnd!({ metafile: { inputs: { 'node_modules/vue/dist/vue.js': {}, 'virtual-ns:thing': {} } } });
     expect(names(recorded)).toEqual(['esbuild@0.25.0', 'vue@3.5.0']);

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { readSurfaceState, useSurfaceState } from '#generated/fe.ts';
 
 describe('typed reads of a surface state', () => {
-  it('types a dependency read from that pack\'s published state, and its own as always present', () => {
+  it("types a dependency read from that pack's published state, and its own as always present", () => {
     // Never called: tsc checks these lines when it runs over the pack's tests
     const reads = () => {
       // A dependency's frontend may still be loading, so what comes back may be undefined — and the type says so

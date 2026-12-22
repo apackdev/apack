@@ -41,21 +41,36 @@ function socket(): string {
     : path.join(directory, 'b.sock');
 }
 
-const held = <T extends { close(): void | Promise<void> }>(one: T): T => { open.push(one); return one; };
+const held = <T extends { close(): void | Promise<void> }>(one: T): T => {
+  open.push(one);
+  return one;
+};
 
 /** Collects what a session's listener was told, and lets a case await the first of it */
 function listener() {
   const exits: Array<number | null> = [];
   let notify = () => {};
   return {
-    listeners: { onOutput() {}, onExit(code: number | null) { exits.push(code); notify(); } },
+    listeners: {
+      onOutput() {},
+      onExit(code: number | null) {
+        exits.push(code);
+        notify();
+      },
+    },
     exits,
-    told: (what: string) => _whenSatisfied(
-      (tell) => { notify = tell; return () => { notify = () => {}; }; },
-      () => (exits.length > 0 ? { exits } : undefined),
-      what,
-      10_000,
-    ),
+    told: (what: string) =>
+      _whenSatisfied(
+        (tell) => {
+          notify = tell;
+          return () => {
+            notify = () => {};
+          };
+        },
+        () => (exits.length > 0 ? { exits } : undefined),
+        what,
+        10_000,
+      ),
   };
 }
 
@@ -86,13 +101,21 @@ describe.skipIf(!BINARY)('when the broker is gone', () => {
     const client = await startBroker({ binary: BINARY, socket: at });
     let forgotten = 0;
     let notify = () => {};
-    client.onGone(() => { forgotten += 1; notify(); });
+    client.onGone(() => {
+      forgotten += 1;
+      notify();
+    });
     await client.open({ cols: 80, rows: 24 }, listener().listeners);
 
     await broker.kill();
 
     await _whenSatisfied(
-      (tell) => { notify = tell; return () => { notify = () => {}; }; },
+      (tell) => {
+        notify = tell;
+        return () => {
+          notify = () => {};
+        };
+      },
       () => (forgotten > 0 ? { forgotten } : undefined),
       'the broker to be reported gone',
       10_000,
@@ -119,7 +142,9 @@ describe.skipIf(!BINARY)('when the broker is gone', () => {
     const client = await startBroker({ binary: BINARY, socket: at });
     const leaving = listener();
     let forgotten = 0;
-    client.onGone(() => { forgotten += 1; });
+    client.onGone(() => {
+      forgotten += 1;
+    });
     await client.open({ cols: 80, rows: 24 }, leaving.listeners);
 
     await client.close();

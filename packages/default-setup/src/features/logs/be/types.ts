@@ -26,16 +26,13 @@ export type LogsAsks = {
   GET_LOGS: { answer: { logs: LogEntry[]; settings: LogsSettings } };
 };
 
-export type LogsInternalEvents =
-  | {
-    type: 'ADD_LOG';
-    log: Omit<LogEntry, 'id' | 'timestamp'>;
-  };
+export type LogsInternalEvents = {
+  type: 'ADD_LOG';
+  log: Omit<LogEntry, 'id' | 'timestamp'>;
+};
 
 /** What the logs system sends every window: each entry as it is logged — a feed — and that the buffer was cleared */
-export type OutgoingLogsEvents =
-  | { type: 'LOG_ADDED'; log: LogEntry }
-  | { type: 'LOGS_CLEARED' };
+export type OutgoingLogsEvents = { type: 'LOG_ADDED'; log: LogEntry } | { type: 'LOGS_CLEARED' };
 
 export interface LogsContext {
   logs: LogEntry[];

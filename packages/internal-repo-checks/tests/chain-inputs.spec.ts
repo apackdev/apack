@@ -16,7 +16,17 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { BUILD_UNITS, covers, excludedBySuffix, fingerprintUnit, inputFiles, NOT_A_BUILD_INPUT, REPO_ROOT, repoRelative, type TreeReader } from '@apackdev/host/build/packages-built';
+import {
+  BUILD_UNITS,
+  covers,
+  excludedBySuffix,
+  fingerprintUnit,
+  inputFiles,
+  NOT_A_BUILD_INPUT,
+  REPO_ROOT,
+  repoRelative,
+  type TreeReader,
+} from '@apackdev/host/build/packages-built';
 import { PUBLISH_TREE } from '@apackdev/host/build/published-manifest';
 import { CHAIN_STEPS, dependsOn, suiteInputs, SUITE_READS, WORKSPACE_PARTS, type ChainStep } from '../../../scripts/lib/chain-steps.ts';
 import { UNIT_SUITES } from '../../../scripts/lib/unit-suites.ts';
@@ -44,8 +54,7 @@ const NOT_A_CHAIN_INPUT: Record<string, string> = {
 // coverage claim skipped the files that drive the app entirely.
 const CODE = /\.(ts|tsx|vue|mts|cts|mjs|cjs|js|sh)$/;
 
-const trackedCode = (): string[] =>
-  repoFiles().filter((file) => CODE.test(file));
+const trackedCode = (): string[] => repoFiles().filter((file) => CODE.test(file));
 
 /**
  * The walk under one declared path, memoised for this file.
@@ -80,13 +89,11 @@ const coveredBy = (steps: readonly Pick<ChainStep, 'inputs' | 'excludeSuffixes'>
   return covered;
 };
 
-
-
 describe('the chain reads every source file', () => {
   it('has no tracked code that no step names', () => {
     const covered = coveredBy(CHAIN_STEPS);
     const missing = trackedCode().filter((file) => !covered.has(file) && !(file in NOT_A_CHAIN_INPUT));
-    expect(missing, 'add these to a step\'s inputs, or to NOT_A_CHAIN_INPUT with a reason').toEqual([]);
+    expect(missing, "add these to a step's inputs, or to NOT_A_CHAIN_INPUT with a reason").toEqual([]);
   });
 
   // A list of exceptions is only honest while each one is still an exception
@@ -157,7 +164,10 @@ describe('the chain reads every source file', () => {
           const value = args[i + 1];
           expect(value, `\`${arg}\` ends \`${call.trim()}\` with nothing to read`).toBeDefined();
           if (arg === '--ignore-pattern') ignores.push(value!.replace(/^['"]|['"]$/g, ''));
-          if (arg === '--ignore-path') expect(value, `this only reads \`--ignore-path .gitignore\`, whose exclusions are already absent from git ls-files`).toBe('.gitignore');
+          if (arg === '--ignore-path')
+            expect(value, `this only reads \`--ignore-path .gitignore\`, whose exclusions are already absent from git ls-files`).toBe(
+              '.gitignore',
+            );
           i += 1;
           continue;
         }
@@ -179,8 +189,10 @@ describe('the chain reads every source file', () => {
       return walked;
     };
 
-    const passes = TYPECHECK_LEGS.flatMap((leg) => clauses(expanded(leg.command)).filter(isOxlintCall))
-      .map((call) => ({ call, files: walkedBy(call) }));
+    const passes = TYPECHECK_LEGS.flatMap((leg) => clauses(expanded(leg.command)).filter(isOxlintCall)).map((call) => ({
+      call,
+      files: walkedBy(call),
+    }));
     expect(passes, 'no oxlint call was derived').not.toEqual([]);
     for (const pass of passes) {
       expect(pass.files.size, `\`${pass.call.trim()}\` derived no file, so it demands nothing`).toBeGreaterThan(0);
@@ -198,37 +210,43 @@ describe('the chain reads every source file', () => {
 
   // None of these is code by its extension, so the coverage case above says nothing of one left out: the step that
   // compiles or serves it would stay cached over an edit to it
-  it("reads every program a workspace compiles and every page it serves", () => {
+  it('reads every program a workspace compiles and every page it serves', () => {
     const parts = new Set<string>(WORKSPACE_PARTS);
-    const found = repoFiles('packages').map((file) => file.split('/').slice(2)).filter(([part, ...rest]) =>
-      part === 'public' || (rest.length === 0 && /^tsconfig.*\.json$|\.html$/.test(part ?? '')));
+    const found = repoFiles('packages')
+      .map((file) => file.split('/').slice(2))
+      .filter(([part, ...rest]) => part === 'public' || (rest.length === 0 && /^tsconfig.*\.json$|\.html$/.test(part ?? '')));
     expect(found.map(([part]) => part)).toEqual(expect.arrayContaining(['tsconfig.json', 'index.html', 'public']));
-    expect([...new Set(found.map(([part]) => part!))].filter((part) => !parts.has(part)), 'add these to WORKSPACE_PARTS').toEqual([]);
+    expect(
+      [...new Set(found.map(([part]) => part!))].filter((part) => !parts.has(part)),
+      'add these to WORKSPACE_PARTS',
+    ).toEqual([]);
   });
 
   it('rebuilds the app when its host implementations change', () => {
-    const step = CHAIN_STEPS.find(candidate => candidate.name === 'build:runtime')!;
+    const step = CHAIN_STEPS.find((candidate) => candidate.name === 'build:runtime')!;
     const host = 'packages/apack-host/';
-    const reached = closureOf([
-      path.join(REPO_ROOT, host, 'src/fe/index.ts'),
-      path.join(REPO_ROOT, host, 'src/services/index.ts'),
-    ], file => !file.startsWith(host)).filter(file => file.startsWith(host));
+    const reached = closureOf(
+      [path.join(REPO_ROOT, host, 'src/fe/index.ts'), path.join(REPO_ROOT, host, 'src/services/index.ts')],
+      (file) => !file.startsWith(host),
+    ).filter((file) => file.startsWith(host));
     expect(reached).toContain(host + 'src/features/settings/fe/machine.ts');
     expect(reached).toContain(host + 'src/features/settings/be/store.ts');
     const covered = coveredBy([step]);
-    expect(reached.filter(file => !covered.has(file))).toEqual([]);
+    expect(reached.filter((file) => !covered.has(file))).toEqual([]);
   });
 
   it('gives every step the files its script reaches', () => {
     const all = rootScripts();
     const missing = CHAIN_STEPS.flatMap((step) => {
       const covered = coveredBy([step]);
-      return [...reachableText(step.name, all).files]
-        // A module that only decides *whether* to do the work cannot change what the step accepts, so a step
-        // reaching one need not declare it — the same list `package-freshness.spec.ts` reads
-        .filter((file) => NOT_A_BUILD_INPUT[file] === undefined)
-        .filter((file) => !covered.has(file))
-        .map((file) => `${step.name} reaches ${file} and does not declare it`);
+      return (
+        [...reachableText(step.name, all).files]
+          // A module that only decides *whether* to do the work cannot change what the step accepts, so a step
+          // reaching one need not declare it — the same list `package-freshness.spec.ts` reads
+          .filter((file) => NOT_A_BUILD_INPUT[file] === undefined)
+          .filter((file) => !covered.has(file))
+          .map((file) => `${step.name} reaches ${file} and does not declare it`)
+      );
     });
     expect(missing).toEqual([]);
   });
@@ -258,10 +276,12 @@ describe('the chain reads every source file', () => {
     const written = CHAIN_STEPS.flatMap((step) => step.outputs ?? []);
     const produced = (input: string): boolean => written.some((out) => covers(out, input) || covers(input, out));
 
-    const absent = CHAIN_STEPS.flatMap((step) => step.inputs
-      .filter((input) => !fs.existsSync(path.join(REPO_ROOT, input)))
-      .filter((input) => !offered(input) && !produced(input))
-      .map((input) => `${step.name} declares ${input}, which names nothing`));
+    const absent = CHAIN_STEPS.flatMap((step) =>
+      step.inputs
+        .filter((input) => !fs.existsSync(path.join(REPO_ROOT, input)))
+        .filter((input) => !offered(input) && !produced(input))
+        .map((input) => `${step.name} declares ${input}, which names nothing`),
+    );
     expect(absent, 'a hand-written input that names no file is a step caching over a gap').toEqual([]);
   });
 });
@@ -297,7 +317,8 @@ describe('the chain reads every source file', () => {
 describe('a step keys on a staged publish tree only if it reads one', () => {
   /** A step that reads a staged tree, and what reads it. An entry that stops applying is reported. */
   const READS_A_PUBLISHED_TREE: Record<string, string> = {
-    'packages:check': 'publint reads each staged tree and attw a tarball packed from one, neither over the '
+    'packages:check':
+      'publint reads each staged tree and attw a tarball packed from one, neither over the '
       + 'dist they are staged from — which is the point of it, since a tarball is what npm ships',
   };
 
@@ -306,10 +327,11 @@ describe('a step keys on a staged publish tree only if it reads one', () => {
     step.inputs.some((input) => filesUnder(input).some((file) => file.split('/').includes(PUBLISH_TREE)));
 
   /** One path for the real case and the mutation, so the mutation exercises the rule rather than a copy of it */
-  const unexplained = (steps: readonly ChainStep[]): string[] => steps
-    .filter((step) => declaresAStagedTree(step))
-    .filter((step) => READS_A_PUBLISHED_TREE[step.name] === undefined)
-    .map((step) => `${step.name} keys on a staged publish tree and does not read one — spread PACKAGE_BUILD_READS`);
+  const unexplained = (steps: readonly ChainStep[]): string[] =>
+    steps
+      .filter((step) => declaresAStagedTree(step))
+      .filter((step) => READS_A_PUBLISHED_TREE[step.name] === undefined)
+      .map((step) => `${step.name} keys on a staged publish tree and does not read one — spread PACKAGE_BUILD_READS`);
 
   it('leaves none of them keying on one it never opens', () => {
     expect(unexplained(CHAIN_STEPS)).toEqual([]);
@@ -317,8 +339,9 @@ describe('a step keys on a staged publish tree only if it reads one', () => {
 
   it('finds the step that does read one, so this is not a check over nothing', () => {
     const found = CHAIN_STEPS.filter((step) => declaresAStagedTree(step)).map((step) => step.name);
-    expect(found, 'no step declares a staged tree, so the rule above passes over an empty list')
-      .toEqual(Object.keys(READS_A_PUBLISHED_TREE));
+    expect(found, 'no step declares a staged tree, so the rule above passes over an empty list').toEqual(
+      Object.keys(READS_A_PUBLISHED_TREE),
+    );
   });
 
   /** The data is a list, so the case mutates it rather than trusting that it could fail */
@@ -338,8 +361,10 @@ describe('a step keys on a staged publish tree only if it reads one', () => {
    */
   it('says nothing about the step that writes them', () => {
     const ensure = CHAIN_STEPS.find((step) => step.name === 'packages:ensure')!;
-    expect(ensure.outputs?.some((out) => out.endsWith(`/${PUBLISH_TREE}`)),
-      'packages:ensure stopped declaring the staged trees it writes, which is what this rule rests on').toBe(true);
+    expect(
+      ensure.outputs?.some((out) => out.endsWith(`/${PUBLISH_TREE}`)),
+      'packages:ensure stopped declaring the staged trees it writes, which is what this rule rests on',
+    ).toBe(true);
     expect(unexplained([ensure]), 'it was reported for writing what it declares as an output').toEqual([]);
   });
 });
@@ -359,8 +384,7 @@ describe('a step declares the modules its script imports', () => {
    * thirty.
    */
   const inScripts = [path.join(REPO_ROOT, 'scripts')];
-  const table = new Set(reachableFrom([path.join(REPO_ROOT, 'scripts/lib/chain-steps.ts')], inScripts)
-    .map((file) => repoRelative(file)));
+  const table = new Set(reachableFrom([path.join(REPO_ROOT, 'scripts/lib/chain-steps.ts')], inScripts).map((file) => repoRelative(file)));
   const decidesWhether = (file: string): boolean => NOT_A_BUILD_INPUT[file] !== undefined;
   const excused = (file: string): boolean => table.has(file) || decidesWhether(file);
   /**
@@ -368,17 +392,13 @@ describe('a step declares the modules its script imports', () => {
    * `scripts/lib/chain-steps.ts`): EARS' imports reach the binding's protocol types in `node_modules/elmdb`, which no
    * step lists file by file
    */
-  const pinned = (file: string, covered: Set<string>): boolean =>
-    /(^|\/)node_modules\//.test(file) && covered.has('package-lock.json');
+  const pinned = (file: string, covered: Set<string>): boolean => /(^|\/)node_modules\//.test(file) && covered.has('package-lock.json');
 
   /** The `.ts` entries a step's script names, which is where the text-level case above already ends */
   const entriesOf = (step: ChainStep, all: ReturnType<typeof rootScripts>): string[] =>
-    [...reachableText(step.name, all).files]
-      .filter((file) => /\.m?ts$/.test(file))
-      .map((file) => path.join(REPO_ROOT, file));
+    [...reachableText(step.name, all).files].filter((file) => /\.m?ts$/.test(file)).map((file) => path.join(REPO_ROOT, file));
 
-  const walked = (step: ChainStep, all: ReturnType<typeof rootScripts>): string[] =>
-    closureOf(entriesOf(step, all), decidesWhether);
+  const walked = (step: ChainStep, all: ReturnType<typeof rootScripts>): string[] => closureOf(entriesOf(step, all), decidesWhether);
 
   it('leaves nothing its script imports undeclared', () => {
     const all = rootScripts();
@@ -389,21 +409,23 @@ describe('a step declares the modules its script imports', () => {
         .filter((file) => !excused(file) && !covered.has(file) && !pinned(file, covered))
         .map((file) => `${step.name} imports ${file} and does not declare it`);
     });
-    expect(missing,
-      'editing one of these moves what the step produces while its fingerprint reads fresh')
-      .toEqual([]);
+    expect(missing, 'editing one of these moves what the step produces while its fingerprint reads fresh').toEqual([]);
   });
 
   /** What stops the case above passing by walking nothing */
   it('follows a step script past itself', () => {
     const all = rootScripts();
-    const sizes = CHAIN_STEPS.filter((step) => entriesOf(step, all).length > 0)
-      .map((step) => ({ name: step.name, size: walked(step, all).length }));
+    const sizes = CHAIN_STEPS.filter((step) => entriesOf(step, all).length > 0).map((step) => ({
+      name: step.name,
+      size: walked(step, all).length,
+    }));
     expect(sizes.length, 'no step names a .ts entry, so this case reads nothing').toBeGreaterThan(5);
     // A step whose only entry is pruned walks to that entry alone, which is the prune working rather than the
     // walk failing — so the claim is that some step resolves past its entry, not that every one does
-    expect(sizes.some(({ size }) => size > 1),
-      'every closure is its entry alone, which means the walk resolved nothing').toBe(true);
+    expect(
+      sizes.some(({ size }) => size > 1),
+      'every closure is its entry alone, which means the walk resolved nothing',
+    ).toBe(true);
   });
 });
 
@@ -440,9 +462,9 @@ describe('a step that drives the app fixture declares the bundle it drives', () 
   // Only the cacheable ones: a step that never caches cannot cache over anything, so the rule has no
   // subject there. `test` is the one that drives the app and declares no bundle, and carries its reason
   // for never caching instead
-  const drivers = CHAIN_STEPS
-    .filter((step) => step.neverCachedBecause === undefined)
-    .filter((step) => DRIVES_THE_APP.test(reachableText(step.name, all).text));
+  const drivers = CHAIN_STEPS.filter((step) => step.neverCachedBecause === undefined).filter((step) =>
+    DRIVES_THE_APP.test(reachableText(step.name, all).text),
+  );
 
   it('finds the steps that drive it, so this is not a check over nothing', () => {
     expect(drivers.map((step) => step.name).sort()).not.toEqual([]);
@@ -489,8 +511,9 @@ describe('a unit suite whose specs name build output declares it', () => {
   // detector must not read a package's own name as evidence about it; the same mistake as scanning the file
   // that declares these patterns.
   const readsPackages = (dir: string, texts: string[]): boolean => {
-    const pretest = (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf-8')) as
-      { scripts?: Record<string, string> }).scripts?.pretest ?? '';
+    const pretest =
+      (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', dir, 'package.json'), 'utf-8')) as { scripts?: Record<string, string> })
+        .scripts?.pretest ?? '';
     if (pretest.includes('ensure-packages-built')) return true;
     return dir !== 'apack-testing' && texts.some((text) => text.includes('@apackdev/testing'));
   };
@@ -502,12 +525,16 @@ describe('a unit suite whose specs name build output declares it', () => {
 
   it('matches the ways a suite reaches a built pack, and nothing that merely contains one of their names', () => {
     expect(readsPack(['process.env.PACK_DIR']), 'the fixture variable').toBe(true);
-    expect(readsPack(["path.join(REPO, 'default-setup', 'dist')"]), 'the pack\'s dist by segments').toBe(true);
-    expect(readsPack(['packages/default-setup/dist/runtime/index.cjs']), 'the pack\'s dist by path').toBe(true);
-    expect(readsPack(["process.env.APACK_DEV_PACK_DIRS = 'tests/packs/external-pack'"]),
-      'a variable whose name contains PACK_DIR but names a pack\'s source').toBe(false);
-    expect(readsPack(['packages/default-setup/src/features/notes/fe/canvas.vue']),
-      "the pack's source, which `build:default-setup` owns rather than this").toBe(false);
+    expect(readsPack(["path.join(REPO, 'default-setup', 'dist')"]), "the pack's dist by segments").toBe(true);
+    expect(readsPack(['packages/default-setup/dist/runtime/index.cjs']), "the pack's dist by path").toBe(true);
+    expect(
+      readsPack(["process.env.APACK_DEV_PACK_DIRS = 'tests/packs/external-pack'"]),
+      "a variable whose name contains PACK_DIR but names a pack's source",
+    ).toBe(false);
+    expect(
+      readsPack(['packages/default-setup/src/features/notes/fe/canvas.vue']),
+      "the pack's source, which `build:default-setup` owns rather than this",
+    ).toBe(false);
   });
 
   it('leaves none of them undeclared', () => {
@@ -524,9 +551,7 @@ describe('a unit suite whose specs name build output declares it', () => {
   // There is deliberately no check that a declared reader also needs the step that writes what it reads:
   // `POOL_STEPS` derives `needs` from this same table, so the two cannot disagree and such a test could
   // never fail. The declaration is the single point of truth, which is why getting it right is measured.
-
 });
-
 
 // Every gitignored input has to be accounted for.
 //
@@ -565,13 +590,14 @@ describe('a pool declares the modules that run it', () => {
   it('leaves nothing its runner imports undeclared, bar the step table it reads its inputs from', () => {
     const table = closure('scripts/lib/chain-steps.ts');
     const machinery = [...closure('scripts/test-unit-pool.ts')].filter((file) => !table.has(file)).sort();
-    expect(machinery.length, 'the walk found no pool machinery, so this would pass over nothing')
-      .toBeGreaterThan(2);
+    expect(machinery.length, 'the walk found no pool machinery, so this would pass over nothing').toBeGreaterThan(2);
     // Every suite declares the same runner set, so one is enough to ask — and `suiteInputs` is where it comes
     // from, which is what both cache layers read
     const declared = new Set(suiteInputs(UNIT_SUITES[0]!, 'fast'));
-    expect(machinery.filter((file) => !declared.has(file)),
-      'a pool runs through these and no project of it would notice them changing').toEqual([]);
+    expect(
+      machinery.filter((file) => !declared.has(file)),
+      'a pool runs through these and no project of it would notice them changing',
+    ).toEqual([]);
   });
 });
 
@@ -597,13 +623,14 @@ describe("a suite's half declares the config that runs it", () => {
 
   it('gives a pack suite neither, its own config being in its workspace', () => {
     expect(suiteInputs(pack, 'fast').filter((input) => [FAST, INTEGRATION].includes(input))).toEqual([]);
-    expect(suiteInputs(pack, 'fast'), 'its own config is what it runs under, through its workspace')
-      .toContain(path.join('packages', pack.dir, 'vitest.config.ts'));
+    expect(suiteInputs(pack, 'fast'), 'its own config is what it runs under, through its workspace').toContain(
+      path.join('packages', pack.dir, 'vitest.config.ts'),
+    );
   });
 
   it('declares generated fixture inputs only for the repository integration half', () => {
-    const suite = UNIT_SUITES.find(suite => suite.dir === 'internal-repo-checks')!;
-    const outputs = CHAIN_STEPS.find(step => step.name === 'test:external-pack:contract')!.outputs!;
+    const suite = UNIT_SUITES.find((suite) => suite.dir === 'internal-repo-checks')!;
+    const outputs = CHAIN_STEPS.find((step) => step.name === 'test:external-pack:contract')!.outputs!;
     expect(outputs.length).toBeGreaterThan(0);
     for (const output of outputs) {
       expect(suiteInputs(suite, 'integration')).toContain(output);
@@ -615,9 +642,13 @@ describe("a suite's half declares the config that runs it", () => {
 describe('a gitignored input belongs to someone', () => {
   let ignoredRoots: readonly string[] = [];
   beforeAll(async () => {
-    const { stdout } = await execFileWhileWorking('git', ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory'],
-      { cwd: REPO_ROOT });
-    ignoredRoots = stdout.split('\n').filter(Boolean).map((entry) => entry.replace(/\/$/, ''));
+    const { stdout } = await execFileWhileWorking('git', ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory'], {
+      cwd: REPO_ROOT,
+    });
+    ignoredRoots = stdout
+      .split('\n')
+      .filter(Boolean)
+      .map((entry) => entry.replace(/\/$/, ''));
   });
   const isIgnored = (file: string): boolean => ignoredRoots.some((root) => file === root || file.startsWith(`${root}/`));
 
@@ -635,24 +666,20 @@ describe('a gitignored input belongs to someone', () => {
   it.each(CHAIN_STEPS.map((step) => step.name))('%s', (name) => {
     const step = byName.get(name)!;
     const accountedFor = [
-      ...step.outputs ?? [],
-      ...step.excludes ?? [],
+      ...(step.outputs ?? []),
+      ...(step.excludes ?? []),
       ...[...ancestorsOf(name)].flatMap((need) => byName.get(need)?.outputs ?? []),
     ];
     const unaccounted = [...new Set(step.inputs.flatMap((input) => inputFiles(path.join(REPO_ROOT, input))))]
       .filter((file) => isIgnored(file))
       .filter((file) => !accountedFor.some((owned) => covers(owned, file)));
 
-    expect([...new Set(unaccounted.map((file) => file.split('/').slice(0, 5).join('/')))],
-      `${name} hashes generated files nobody declares: depend on the step that writes them, or list them in \`excludes\` with why this step reads around them`)
-      .toEqual([]);
+    expect(
+      [...new Set(unaccounted.map((file) => file.split('/').slice(0, 5).join('/')))],
+      `${name} hashes generated files nobody declares: depend on the step that writes them, or list them in \`excludes\` with why this step reads around them`,
+    ).toEqual([]);
   });
 });
-
-
-
-
-
 
 // A step that reads what another step writes has to depend on it.
 //
@@ -690,7 +717,8 @@ describe('a step that reads what another writes depends on it', () => {
           if ((step.excludes ?? []).some((excluded) => covers(excluded, output))) continue;
           // Either end: the input is under the output, or the input is a tree containing it
           const touching = step.inputs.filter((input) => covers(output, input) || covers(input, output));
-          if (touching.length > 0) missing.push(`${step.name} declares ${touching[0]}, which ${producer.name} writes (${output}), and does not need it`);
+          if (touching.length > 0)
+            missing.push(`${step.name} declares ${touching[0]}, which ${producer.name} writes (${output}), and does not need it`);
         }
       }
     }
@@ -715,13 +743,14 @@ describe('a step keys on the command it runs', () => {
     const byText = new Map<string, string[]>();
     for (const step of CHAIN_STEPS) {
       const text = commandText(step.name, all);
-      expect(text, `${step.name} resolves to no command, so its key is its inputs alone and a change to `
-        + 'its script would not re-run it').not.toBe('');
+      expect(
+        text,
+        `${step.name} resolves to no command, so its key is its inputs alone and a change to ` + 'its script would not re-run it',
+      ).not.toBe('');
       byText.set(text, [...(byText.get(text) ?? []), step.name]);
     }
     const shared = [...byText.values()].filter((names) => names.length > 1);
-    expect(shared, 'these steps have one command between them, so one cannot be invalidated without the other')
-      .toEqual([]);
+    expect(shared, 'these steps have one command between them, so one cannot be invalidated without the other').toEqual([]);
   });
 
   /**
@@ -764,37 +793,48 @@ describe('a step keys on the command it runs', () => {
   it('keys package.json only for steps that read it or cover shared build metadata', () => {
     const cached = CHAIN_STEPS.filter((step) => step.neverCachedBecause === undefined);
     expect(cached.length, 'no step is cached, so this passes over nothing').toBeGreaterThan(20);
-    expect(cached.filter((step) => step.inputs.includes('package.json')).map((step) => step.name),
+    expect(
+      cached.filter((step) => step.inputs.includes('package.json')).map((step) => step.name),
       'a step keying on the whole manifest re-runs when any unrelated script is edited; add one here only '
-      + 'with the dep-file evidence that it reads the manifest').toEqual([
-        'build:default-setup', 'facade:check', 'test:external-pack:contract', 'test:external-pack:fork',
-        'typecheck:renderer', 'typecheck:server', 'check:specifiers', 'typecheck:scripts', 'check:tiers',
-        'lint:check', 'format:check', 'test:unit:host', 'test:integration', 'build:runtime',
-      ]);
+        + 'with the dep-file evidence that it reads the manifest',
+    ).toEqual([
+      'build:default-setup',
+      'facade:check',
+      'test:external-pack:contract',
+      'test:external-pack:fork',
+      'typecheck:renderer',
+      'typecheck:server',
+      'check:specifiers',
+      'typecheck:scripts',
+      'check:tiers',
+      'lint:check',
+      'format:check',
+      'test:unit:host',
+      'test:integration',
+      'build:runtime',
+    ]);
   });
 });
 
-
 describe('consumer fingerprints observe runtime and shared test inputs', () => {
   it.each([
-    ...['test:external-pack:app', 'test:smoke', 'test:e2e', 'test:packaged-authoring:app']
-      .map(name => [name, 'packages/default-setup/dist/runtime/fe.js']),
-    ...['typecheck:scripts', 'lint:check', 'test:unit:host', 'test:e2e']
-      .map(name => [name, 'tests/_support/conversations.ts']),
-  ])(
-    '%s invalidates when %s changes', (name, file) => {
-      const step = CHAIN_STEPS.find(step => step.name === name)!;
-      let bytes = 'original input';
-      const tree: TreeReader = {
-        listInputs: target => covers(repoRelative(path.resolve(REPO_ROOT, target)), file) ? [file] : [],
-        listOutputs: () => [],
-        read: () => Buffer.from(bytes),
-        digest: () => createHash('sha256').update(bytes).digest('hex'),
-      };
-      const unit = { ...step, outputs: step.outputs ?? [] };
-      const before = fingerprintUnit(unit, undefined, tree);
-      bytes = 'changed input';
-      expect(fingerprintUnit(unit, undefined, tree)).not.toBe(before);
-    },
-  );
+    ...['test:external-pack:app', 'test:smoke', 'test:e2e', 'test:packaged-authoring:app'].map((name) => [
+      name,
+      'packages/default-setup/dist/runtime/fe.js',
+    ]),
+    ...['typecheck:scripts', 'lint:check', 'test:unit:host', 'test:e2e'].map((name) => [name, 'tests/_support/conversations.ts']),
+  ])('%s invalidates when %s changes', (name, file) => {
+    const step = CHAIN_STEPS.find((step) => step.name === name)!;
+    let bytes = 'original input';
+    const tree: TreeReader = {
+      listInputs: (target) => (covers(repoRelative(path.resolve(REPO_ROOT, target)), file) ? [file] : []),
+      listOutputs: () => [],
+      read: () => Buffer.from(bytes),
+      digest: () => createHash('sha256').update(bytes).digest('hex'),
+    };
+    const unit = { ...step, outputs: step.outputs ?? [] };
+    const before = fingerprintUnit(unit, undefined, tree);
+    bytes = 'changed input';
+    expect(fingerprintUnit(unit, undefined, tree)).not.toBe(before);
+  });
 });

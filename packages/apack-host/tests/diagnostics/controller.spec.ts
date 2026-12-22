@@ -34,7 +34,16 @@ it('unwinds prior attachments if an observer cannot attach', async () => {
   const controller = createPerformanceController(() => new BrowserRecordingContext());
   const detach = vi.fn();
   controller.attach({ admin: { observe: () => detach } }, 'app');
-  controller.attach({ admin: { observe: () => { throw Error('observe unavailable'); } } }, 'runHistory');
+  controller.attach(
+    {
+      admin: {
+        observe: () => {
+          throw Error('observe unavailable');
+        },
+      },
+    },
+    'runHistory',
+  );
   expect(() => controller.start('lightweight')).toThrow('observe unavailable');
   expect(detach).toHaveBeenCalledTimes(1);
   await controller.stop();
@@ -46,13 +55,25 @@ it('restores browser callback context after return, throw and asynchronous sched
   const key = createContextKey('test');
   const scope = ROOT_CONTEXT.setValue(key, 42);
   expect(manager.with(scope, () => manager.active().getValue(key))).toBe(42);
-  expect(() => manager.with(scope, () => { throw Error('business error'); })).toThrow('business error');
+  expect(() =>
+    manager.with(scope, () => {
+      throw Error('business error');
+    }),
+  ).toThrow('business error');
   expect(manager.active()).toBe(ROOT_CONTEXT);
   const read = manager.bind(scope, () => manager.active().getValue(key));
   expect(read()).toBe(42);
-  const object = { value: 7, read: manager.bind(scope, function(this: { value: number }) { return [this.value, manager.active().getValue(key)]; }) };
+  const object = {
+    value: 7,
+    read: manager.bind(scope, function (this: { value: number }) {
+      return [this.value, manager.active().getValue(key)];
+    }),
+  };
   expect(object.read()).toEqual([7, 42]);
-  await manager.with(scope, async () => { await Promise.resolve(); expect(manager.active()).toBe(ROOT_CONTEXT); });
+  await manager.with(scope, async () => {
+    await Promise.resolve();
+    expect(manager.active()).toBe(ROOT_CONTEXT);
+  });
   expect(manager.active()).toBe(ROOT_CONTEXT);
 });
 

@@ -48,14 +48,10 @@ function startThreads() {
 }
 
 /** Ends an ask, and lets the surface take how it ended */
-async function end(
-  ctx: ReturnType<typeof startThreads>,
-  ask: ReturnType<typeof startThreads>['asks'][number],
-  refusal?: string,
-) {
+async function end(ctx: ReturnType<typeof startThreads>, ask: ReturnType<typeof startThreads>['asks'][number], refusal?: string) {
   const before = Object.keys(ctx.readCatalog().pending.fieldWrite).length;
   ask.done(refusal === undefined ? { ok: true, value: undefined } : { ok: false, failure: { kind: 'failed', message: refusal } });
-  await waitFor(ctx.sys, ctx.catalog, v => Object.keys(v.pending.fieldWrite).length < before);
+  await waitFor(ctx.sys, ctx.catalog, (v) => Object.keys(v.pending.fieldWrite).length < before);
 }
 
 const links = [{ relation: 'blocks', id: 'Thread-b' }];

@@ -40,9 +40,7 @@ const defaultClock: Clock = {
 };
 
 /** A message in for a system (INCOMING) or out for a surface (OUTGOING) */
-export type BusEvent =
-  | { type: 'INCOMING'; message: Message }
-  | { type: 'OUTGOING'; message: Message };
+export type BusEvent = { type: 'INCOMING'; message: Message } | { type: 'OUTGOING'; message: Message };
 
 /** Restarts a pack's systems: stops each running one, then starts those still registered */
 export type ReloadPackEvent = { type: 'RELOAD_PACK'; packId: string; systemIds: string[] };
@@ -77,10 +75,7 @@ export type BackendEvents =
   | { type: 'SYSTEMS_STOPPED'; afterStop(): void };
 
 /** The events a bus source can feed it: OUTGOING for sends to surfaces from outside a system (`broadcast`) */
-export type BusSourceEvent = Extract<
-  BackendEvents,
-  { type: 'INCOMING' | 'OUTGOING' | 'CLIENT_CONNECTED' | 'PACK_CLIENT_CONNECTED' }
->;
+export type BusSourceEvent = Extract<BackendEvents, { type: 'INCOMING' | 'OUTGOING' | 'CLIENT_CONNECTED' | 'PACK_CLIENT_CONNECTED' }>;
 
 /** Committed snapshot value of a running `@apackdev/state` backend system. */
 export interface StateSystemValue {
@@ -150,7 +145,8 @@ export interface BusOptions {
   registry: Pick<
     PackRegistry,
     'getRegisteredSystems' | 'getRegisteredPackSystemIds' | 'getSurfaceEventValidationMap' | 'getEventValidationMap' | 'askKinds'
-  > & Partial<Pick<PackRegistry, 'designation'>>;
+  >
+    & Partial<Pick<PackRegistry, 'designation'>>;
   /** The systems the bus runs, by id; defaults to every system in `registry` */
   systems?(): ReadonlyMap<string, PackSystemLogic>;
   /** Delivers a message a system sent to a frontend surface */
@@ -239,7 +235,9 @@ export function createBus(options: BusOptions): BackendBus {
     isRunning: (ref) => handles.has(ref),
     onOutgoing: (message) => options.onOutgoing(message),
     ...(options.participantClient ? { participantClient: options.participantClient } : {}),
-    onFact: (fact) => { queue.push(fact); },
+    onFact: (fact) => {
+      queue.push(fact);
+    },
   });
 
   const announcer = createAnnouncer({
@@ -247,11 +245,14 @@ export function createBus(options: BusOptions): BackendBus {
     systemIds: () => systems().keys(),
     clientLoadedPacks,
     isRunning: (ref) => handles.has(ref),
-    tell: (id, event) => deliverAs({ to: id }, event, () => {
-      sys.port.tell(id, event);
-    }),
+    tell: (id, event) =>
+      deliverAs({ to: id }, event, () => {
+        sys.port.tell(id, event);
+      }),
     ...(options.connectedEvents ? { connectedEvents: options.connectedEvents } : {}),
-    sendOutgoing: (message) => { queue.push({ type: 'OUTGOING', message }); },
+    sendOutgoing: (message) => {
+      queue.push({ type: 'OUTGOING', message });
+    },
   });
 
   const queue: QueueItem[] = [];
@@ -368,11 +369,12 @@ export function createBus(options: BusOptions): BackendBus {
           });
         });
       },
-      subscribe: (listener) => sys.subscribe((changed) => {
-        if (!changed.includes(id) || handles.get(id)?.handle !== handle) return;
-        const snap = sys.read(handle) as StateSystemValue | undefined;
-        if (snap !== undefined) listener(snap);
-      }),
+      subscribe: (listener) =>
+        sys.subscribe((changed) => {
+          if (!changed.includes(id) || handles.get(id)?.handle !== handle) return;
+          const snap = sys.read(handle) as StateSystemValue | undefined;
+          if (snap !== undefined) listener(snap);
+        }),
     };
   }
 
@@ -492,9 +494,17 @@ export function createBus(options: BusOptions): BackendBus {
           }
         }
       } else if (item.type === 'TEARDOWN_PACK' && item.afterStop) {
-        try { item.afterStop(); } catch (error) { notifyError(error); }
+        try {
+          item.afterStop();
+        } catch (error) {
+          notifyError(error);
+        }
       } else if (item.type === 'SYSTEMS_STOPPED') {
-        try { item.afterStop(); } catch (error) { notifyError(error); }
+        try {
+          item.afterStop();
+        } catch (error) {
+          notifyError(error);
+        }
       }
     }
   }

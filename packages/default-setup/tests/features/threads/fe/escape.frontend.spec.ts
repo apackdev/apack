@@ -9,7 +9,10 @@ import { bindSettings } from '#generated/settings-fe.ts';
 import { provide } from '#generated/state-fe.ts';
 import { button, mount, press, unmountAll } from '../../../_support/page.ts';
 
-const SHELL = { at: 'running.connected', data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, commands: [], panelSizes: {} } };
+const SHELL = {
+  at: 'running.connected',
+  data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, commands: [], panelSizes: {} },
+};
 
 let sys: ReturnType<typeof system>;
 let settings: ReturnType<typeof bindSettings>;
@@ -17,7 +20,11 @@ let paused: number;
 
 beforeEach(async () => {
   // What a browser has and jsdom does not
-  const observer = class { observe() {} unobserve() {} disconnect() {} };
+  const observer = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
   vi.stubGlobal('ResizeObserver', observer);
   vi.stubGlobal('IntersectionObserver', observer);
   Element.prototype.scrollIntoView = () => {};
@@ -28,7 +35,15 @@ beforeEach(async () => {
   sys = system({ side: 'window' });
   sys.start('default-setup/threads', threadsState);
   paused = 0;
-  const props = reactive({ currentThread: null, currentMode: 'Chat', modes: [{ id: 'chat', name: 'Chat' }], isBusy: true, onPause: () => { paused += 1; } });
+  const props = reactive({
+    currentThread: null,
+    currentMode: 'Chat',
+    modes: [{ id: 'chat', name: 'Chat' }],
+    isBusy: true,
+    onPause: () => {
+      paused += 1;
+    },
+  });
   await mount(ChatInput, props, (app) => provide(app, sys));
   await nextTick();
 });

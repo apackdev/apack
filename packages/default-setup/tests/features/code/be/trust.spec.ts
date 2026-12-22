@@ -65,8 +65,8 @@ it('reads the repository once the window trusts it, and remembers that in the co
   const trusted = app!.ask('code', { type: 'commit.TRUST_REPOSITORY', repository }, asWindow);
   expect(await answered(trusted)).toEqual({ repository });
 
-  const status = await answered(askForStatus()) as { files: { path: string }[] };
-  expect(status.files.map(file => file.path)).toEqual(['a.txt']);
+  const status = (await answered(askForStatus())) as { files: { path: string }[] };
+  expect(status.files.map((file) => file.path)).toEqual(['a.txt']);
   expect(ran(), 'git runs what the repository names, as it does in a terminal').toBe(true);
   expect(featureSettings.forFeature('code').get().trustedRepositories).toEqual([repository]);
 });

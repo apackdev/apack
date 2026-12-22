@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
-  blockFrom, factorText, headroom, IMPLAUSIBLE_FACTOR, lastPerPid, parseSamples, ranked, roleOf,
-  RPC_WINDOW_MS, type Sample, TICK_MS, verdict, verdictLine,
+  blockFrom,
+  factorText,
+  headroom,
+  IMPLAUSIBLE_FACTOR,
+  lastPerPid,
+  parseSamples,
+  ranked,
+  roleOf,
+  RPC_WINDOW_MS,
+  type Sample,
+  TICK_MS,
+  verdict,
+  verdictLine,
 } from '../../../scripts/lib/loop-blocks.ts';
 import { TICK_MS as SAMPLER_TICK_MS } from '../../../scripts/lib/loop-sample.mjs';
 
@@ -15,8 +26,16 @@ import { TICK_MS as SAMPLER_TICK_MS } from '../../../scripts/lib/loop-sample.mjs
  */
 
 const sample = (over: Partial<Sample> & Pick<Sample, 'pid'>): Sample => ({
-  ppid: 1, worker: null, file: null, argv: 'node', wallMs: 1000, eluPct: 50,
-  loopMaxMs: 0, worstGapMs: 0, p99Ms: 0, ...over,
+  ppid: 1,
+  worker: null,
+  file: null,
+  argv: 'node',
+  wallMs: 1000,
+  eluPct: 50,
+  loopMaxMs: 0,
+  worstGapMs: 0,
+  p99Ms: 0,
+  ...over,
 });
 
 describe('the longest a loop went without turning', () => {
@@ -94,8 +113,7 @@ describe('what the run licenses you to say', () => {
   // A worker, because only a worker has a birpc window — `verdict` ignores everything else
   // ppid 999 is outside the sample set, so each row is the topmost holder of its worker id — a row that
   // is its own parent reads as something a worker spawned, which is what `roleOf` is built to tell apart
-  const at = (pid: number, blockMs: number): Sample =>
-    sample({ pid, ppid: 999, worker: '1', loopMaxMs: blockMs });
+  const at = (pid: number, blockMs: number): Sample => sample({ pid, ppid: 999, worker: '1', loopMaxMs: blockMs });
   const rows = roleOf([at(1, 38_000), at(2, 9500), at(3, 0)]);
 
   /**
@@ -147,8 +165,7 @@ describe('the verdict', () => {
   // A worker, because only a worker has a birpc window — `verdict` ignores everything else
   // ppid 999 is outside the sample set, so each row is the topmost holder of its worker id — a row that
   // is its own parent reads as something a worker spawned, which is what `roleOf` is built to tell apart
-  const at = (pid: number, blockMs: number): Sample =>
-    sample({ pid, ppid: 999, worker: '1', loopMaxMs: blockMs });
+  const at = (pid: number, blockMs: number): Sample => sample({ pid, ppid: 999, worker: '1', loopMaxMs: blockMs });
 
   it('names a breach as the failure it causes', () => {
     expect(verdictLine(roleOf([at(1, RPC_WINDOW_MS + 1)]))).toContain('Timeout calling');
@@ -195,8 +212,7 @@ describe('reading what the sampler wrote', () => {
    * appear still has to be reportable, or the first run where it does looks clean.
    */
   it('counts what it could not read rather than dropping it silently', () => {
-    expect(parseSamples(`{"pid":2,"ppi\n${JSON.stringify(sample({ pid: 1 }))}\nalso not json`))
-      .toMatchObject({ dropped: 2 });
+    expect(parseSamples(`{"pid":2,"ppi\n${JSON.stringify(sample({ pid: 1 }))}\nalso not json`)).toMatchObject({ dropped: 2 });
   });
 
   it('is empty for an empty file rather than throwing', () => {

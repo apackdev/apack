@@ -4,13 +4,23 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defineEars, type EARS, type UntypedSchema } from '@elmdb/ears';
 import { _createTestEngine } from '../../src/testing/index.ts';
 import {
-  _bindEars, boundEars, findRelations, isEntityType, transact, wouldCreateCycle,
-  untypedCreate, untypedQuery, untypedUpsert, untypedWrite,
+  _bindEars,
+  boundEars,
+  findRelations,
+  isEntityType,
+  transact,
+  wouldCreateCycle,
+  untypedCreate,
+  untypedQuery,
+  untypedUpsert,
+  untypedWrite,
 } from '../../src/ears/index.ts';
 
 const engineWith = (types: ReadonlySet<string>) => _createTestEngine({ entityTypes: [...types] });
 
-afterEach(() => { _bindEars(undefined); });
+afterEach(() => {
+  _bindEars(undefined);
+});
 
 describe('with no engine bound', () => {
   it('every operation throws, naming how to bind one', () => {
@@ -47,7 +57,12 @@ describe('_bindEars', () => {
     expect(boundEars()).toBe(second);
 
     _bindEars(first);
-    expect(defineEars<UntypedSchema & { shapes: { Note: { title: string } }; names: 'Note' }>(boundEars).query('Note').pickAll().map((row) => row.title)).toEqual(['first']);
+    expect(
+      defineEars<UntypedSchema & { shapes: { Note: { title: string } }; names: 'Note' }>(boundEars)
+        .query('Note')
+        .pickAll()
+        .map((row) => row.title),
+    ).toEqual(['first']);
     expect(first.query.ids(id).pickOne()).toMatchObject({ title: 'first' });
   });
 });

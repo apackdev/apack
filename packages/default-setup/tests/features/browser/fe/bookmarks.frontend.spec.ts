@@ -4,7 +4,10 @@ import { button, mount, press, unmountAll } from '../../../_support/page.ts';
 
 afterEach(unmountAll);
 
-const bookmarks = [{ url: 'https://one.example', title: 'One' }, { url: 'https://two.example', title: 'Two' }];
+const bookmarks = [
+  { url: 'https://one.example', title: 'One' },
+  { url: 'https://two.example', title: 'Two' },
+];
 
 it('a bookmark opens and is removed from the keyboard as with the mouse', async () => {
   const navigate = vi.fn();

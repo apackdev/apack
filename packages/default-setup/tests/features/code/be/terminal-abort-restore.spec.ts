@@ -17,9 +17,13 @@ afterEach(() => {
 describe('terminalSystem restore gate abort safety', () => {
   it('aborts CREATE_TERMINAL without spawning a PTY when stopped during restore', async () => {
     let releaseRestore!: () => void;
-    const restoreGate = new Promise<void>((resolve) => { releaseRestore = resolve; });
+    const restoreGate = new Promise<void>((resolve) => {
+      releaseRestore = resolve;
+    });
     let markRestoreStarted!: () => void;
-    const restoreStarted = new Promise<void>((resolve) => { markRestoreStarted = resolve; });
+    const restoreStarted = new Promise<void>((resolve) => {
+      markRestoreStarted = resolve;
+    });
 
     // Persist a terminal row with a session id so restoreAll blocks on `services.terminal.sessions()`
     const rowId = newId(EARS.Entity.Terminal);

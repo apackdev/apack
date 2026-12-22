@@ -15,9 +15,7 @@
         <button
           @click="send({ type: 'VIEW_LIST' })"
           class="p-1.5 rounded-md transition-colors"
-          :class="isListView
-            ? 'bg-neutral-700 text-neutral-100'
-            : 'text-neutral-400 hover:text-neutral-200'"
+          :class="isListView ? 'bg-neutral-700 text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'"
           :aria-pressed="isListView"
           title="List View"
         >
@@ -26,9 +24,7 @@
         <button
           @click="send({ type: 'VIEW_KANBAN' })"
           class="p-1.5 rounded-md transition-colors"
-          :class="isKanbanView
-            ? 'bg-neutral-700 text-neutral-100'
-            : 'text-neutral-400 hover:text-neutral-200'"
+          :class="isKanbanView ? 'bg-neutral-700 text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'"
           :aria-pressed="isKanbanView"
           title="Kanban Board"
         >
@@ -37,9 +33,7 @@
         <button
           @click="send({ type: 'VIEW_DASHBOARD' })"
           class="p-1.5 rounded-md transition-colors"
-          :class="isDashboardView
-            ? 'bg-neutral-700 text-neutral-100'
-            : 'text-neutral-400 hover:text-neutral-200'"
+          :class="isDashboardView ? 'bg-neutral-700 text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'"
           :aria-pressed="isDashboardView"
           title="Dashboard"
         >
@@ -63,11 +57,7 @@
           @toggle-root-only="sendCatalog({ type: 'TOGGLE_ROOT_ONLY_FILTER' })"
           @toggle-view-archive="sendCatalog({ type: 'TOGGLE_VIEW_ARCHIVE' })"
         >
-          <Button
-            type="button"
-            variant="transparent"
-            class="!text-sm !px-3 !py-1.5"
-          >
+          <Button type="button" variant="transparent" class="!text-sm !px-3 !py-1.5">
             <Filter :size="14" />
             <span>Filter</span>
           </Button>
@@ -80,9 +70,7 @@
           @click="sendCatalog({ type: 'CLEAR_FILTERS' })"
         >
           <span>Clear filters</span>
-          <span class="ml-1 text-neutral-500">
-            ({{ activeFilterCount }})
-          </span>
+          <span class="ml-1 text-neutral-500"> ({{ activeFilterCount }}) </span>
         </Button>
       </div>
       <!-- Search input -->
@@ -119,56 +107,57 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
-import { Search, Filter, List, Columns3, PanelLeft, History, Archive, X } from 'lucide-vue-next'
-import Button from '@apackdev/ui/design/button'
-import FilterPopover from './FilterPopover.vue'
-import { useState } from '#generated/state-fe.ts'
-import type { ThreadTagOption } from '#generated/types.ts'
+import { ref, computed, watch } from 'vue';
+import { Search, Filter, List, Columns3, PanelLeft, History, Archive, X } from 'lucide-vue-next';
+import Button from '@apackdev/ui/design/button';
+import FilterPopover from './FilterPopover.vue';
+import { useState } from '#generated/state-fe.ts';
+import type { ThreadTagOption } from '#generated/types.ts';
 
-const { state: threads, send, child } = useState('threads')
-const { state: catalog, send: sendCatalog } = useState(() => child('catalog'))
-const isDashboardView = computed(() => threads.value.at === 'dashboard')
-const isListView = computed(() => threads.value.at === 'list')
-const isKanbanView = computed(() => threads.value.at === 'kanban')
+const { state: threads, send, child } = useState('threads');
+const { state: catalog, send: sendCatalog } = useState(() => child('catalog'));
+const isDashboardView = computed(() => threads.value.at === 'dashboard');
+const isListView = computed(() => threads.value.at === 'list');
+const isKanbanView = computed(() => threads.value.at === 'kanban');
 
-const showArchived = computed(() => catalog.value?.data.showArchived ?? false)
-const filters = computed(() => catalog.value?.data.filters ?? { statuses: [], tags: [], chatStates: [], search: '', showRootOnly: true })
-const statuses = computed(() => catalog.value?.data.settings?.statuses || [])
-const chatStateConfigs = computed(() => catalog.value?.data.settings?.chatStates || [])
+const showArchived = computed(() => catalog.value?.data.showArchived ?? false);
+const filters = computed(() => catalog.value?.data.filters ?? { statuses: [], tags: [], chatStates: [], search: '', showRootOnly: true });
+const statuses = computed(() => catalog.value?.data.settings?.statuses || []);
+const chatStateConfigs = computed(() => catalog.value?.data.settings?.chatStates || []);
 
 const allTags = computed<readonly ThreadTagOption[]>(() => {
-  const settingsTags = catalog.value?.data.availableTags || []
-  const settingsTagNames = new Set(settingsTags.map(t => t.name))
-  const adHocNames = new Set<string>()
+  const settingsTags = catalog.value?.data.availableTags || [];
+  const settingsTagNames = new Set(settingsTags.map((t) => t.name));
+  const adHocNames = new Set<string>();
   for (const thread of Object.values(catalog.value?.data.threadMap ?? {})) {
     if (thread.tags) {
       for (const tag of thread.tags) {
-        if (!settingsTagNames.has(tag)) adHocNames.add(tag)
+        if (!settingsTagNames.has(tag)) adHocNames.add(tag);
       }
     }
   }
-  if (adHocNames.size === 0) return settingsTags
-  return [...settingsTags, ...[...adHocNames].sort().map(name => ({ name }))]
-})
+  if (adHocNames.size === 0) return settingsTags;
+  return [...settingsTags, ...[...adHocNames].sort().map((name) => ({ name }))];
+});
 
-const activeFilterCount = computed(() =>
-  filters.value.statuses.length + filters.value.tags.length + filters.value.chatStates.length
-)
+const activeFilterCount = computed(() => filters.value.statuses.length + filters.value.tags.length + filters.value.chatStates.length);
 
-const searchKeyword = ref(filters.value.search ?? '')
-let searchTimeout: ReturnType<typeof setTimeout> | undefined
+const searchKeyword = ref(filters.value.search ?? '');
+let searchTimeout: ReturnType<typeof setTimeout> | undefined;
 watch(searchKeyword, (val) => {
-  clearTimeout(searchTimeout)
+  clearTimeout(searchTimeout);
   searchTimeout = setTimeout(() => {
-    sendCatalog({ type: 'SET_SEARCH', keyword: val })
-  }, 200)
-})
+    sendCatalog({ type: 'SET_SEARCH', keyword: val });
+  }, 200);
+});
 
 // Sync search input when filters are cleared externally
-watch(() => filters.value.search, (val) => {
-  if (val === '' && searchKeyword.value !== '') {
-    searchKeyword.value = ''
-  }
-})
+watch(
+  () => filters.value.search,
+  (val) => {
+    if (val === '' && searchKeyword.value !== '') {
+      searchKeyword.value = '';
+    }
+  },
+);
 </script>

@@ -33,8 +33,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import type { Editor } from '@tiptap/vue-3'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import type { Editor } from '@tiptap/vue-3';
 import {
   ChevronDown,
   Check,
@@ -47,47 +47,113 @@ import {
   ListChecks,
   Quote,
   CodeSquare,
-} from 'lucide-vue-next'
-import { usePopupKeys } from '../../../composables/usePopupKeys.ts'
+} from 'lucide-vue-next';
+import { usePopupKeys } from '../../../composables/usePopupKeys.ts';
 
-const props = defineProps<{ editor: Editor }>()
+const props = defineProps<{ editor: Editor }>();
 
-const open = ref(false)
-const wrapperRef = ref<HTMLElement>()
-const menuRef = ref<HTMLElement>()
-usePopupKeys({ isOpen: () => open.value, close: () => { open.value = false }, menu: () => menuRef.value })
+const open = ref(false);
+const wrapperRef = ref<HTMLElement>();
+const menuRef = ref<HTMLElement>();
+usePopupKeys({
+  isOpen: () => open.value,
+  close: () => {
+    open.value = false;
+  },
+  menu: () => menuRef.value,
+});
 
 const nodeTypes = computed(() => {
-  const e = props.editor
+  const e = props.editor;
   return [
-    { name: 'paragraph', label: 'Text', icon: Pilcrow, isActive: () => e.isActive('paragraph') && !e.isActive('bulletList') && !e.isActive('orderedList') && !e.isActive('taskList') && !e.isActive('blockquote') && !e.isActive('codeBlock'), command: () => e.chain().focus().setParagraph().run() },
-    { name: 'heading1', label: 'Heading 1', icon: Heading1, isActive: () => e.isActive('heading', { level: 1 }), command: () => e.chain().focus().toggleHeading({ level: 1 }).run() },
-    { name: 'heading2', label: 'Heading 2', icon: Heading2, isActive: () => e.isActive('heading', { level: 2 }), command: () => e.chain().focus().toggleHeading({ level: 2 }).run() },
-    { name: 'heading3', label: 'Heading 3', icon: Heading3, isActive: () => e.isActive('heading', { level: 3 }), command: () => e.chain().focus().toggleHeading({ level: 3 }).run() },
-    { name: 'bulletList', label: 'Bullet List', icon: List, isActive: () => e.isActive('bulletList'), command: () => e.chain().focus().toggleBulletList().run() },
-    { name: 'orderedList', label: 'Numbered List', icon: ListOrdered, isActive: () => e.isActive('orderedList'), command: () => e.chain().focus().toggleOrderedList().run() },
-    { name: 'taskList', label: 'To-Do List', icon: ListChecks, isActive: () => e.isActive('taskList'), command: () => e.chain().focus().toggleTaskList().run() },
-    { name: 'blockquote', label: 'Quote', icon: Quote, isActive: () => e.isActive('blockquote'), command: () => e.chain().focus().toggleBlockquote().run() },
-    { name: 'codeBlock', label: 'Code Block', icon: CodeSquare, isActive: () => e.isActive('codeBlock'), command: () => e.chain().focus().toggleCodeBlock().run() },
-  ]
-})
+    {
+      name: 'paragraph',
+      label: 'Text',
+      icon: Pilcrow,
+      isActive: () =>
+        e.isActive('paragraph')
+        && !e.isActive('bulletList')
+        && !e.isActive('orderedList')
+        && !e.isActive('taskList')
+        && !e.isActive('blockquote')
+        && !e.isActive('codeBlock'),
+      command: () => e.chain().focus().setParagraph().run(),
+    },
+    {
+      name: 'heading1',
+      label: 'Heading 1',
+      icon: Heading1,
+      isActive: () => e.isActive('heading', { level: 1 }),
+      command: () => e.chain().focus().toggleHeading({ level: 1 }).run(),
+    },
+    {
+      name: 'heading2',
+      label: 'Heading 2',
+      icon: Heading2,
+      isActive: () => e.isActive('heading', { level: 2 }),
+      command: () => e.chain().focus().toggleHeading({ level: 2 }).run(),
+    },
+    {
+      name: 'heading3',
+      label: 'Heading 3',
+      icon: Heading3,
+      isActive: () => e.isActive('heading', { level: 3 }),
+      command: () => e.chain().focus().toggleHeading({ level: 3 }).run(),
+    },
+    {
+      name: 'bulletList',
+      label: 'Bullet List',
+      icon: List,
+      isActive: () => e.isActive('bulletList'),
+      command: () => e.chain().focus().toggleBulletList().run(),
+    },
+    {
+      name: 'orderedList',
+      label: 'Numbered List',
+      icon: ListOrdered,
+      isActive: () => e.isActive('orderedList'),
+      command: () => e.chain().focus().toggleOrderedList().run(),
+    },
+    {
+      name: 'taskList',
+      label: 'To-Do List',
+      icon: ListChecks,
+      isActive: () => e.isActive('taskList'),
+      command: () => e.chain().focus().toggleTaskList().run(),
+    },
+    {
+      name: 'blockquote',
+      label: 'Quote',
+      icon: Quote,
+      isActive: () => e.isActive('blockquote'),
+      command: () => e.chain().focus().toggleBlockquote().run(),
+    },
+    {
+      name: 'codeBlock',
+      label: 'Code Block',
+      icon: CodeSquare,
+      isActive: () => e.isActive('codeBlock'),
+      command: () => e.chain().focus().toggleCodeBlock().run(),
+    },
+  ];
+});
 
 const activeLabel = computed(() => {
-  const active = nodeTypes.value.find(t => t.isActive())
-  return active?.label ?? 'Multiple'
-})
+  const active = nodeTypes.value.find((t) => t.isActive());
+  return active?.label ?? 'Multiple';
+});
 
 function runCommand(item: { command: () => void }) {
-  item.command()
-  open.value = false
+  item.command();
+  open.value = false;
 }
 
 function onClickOutside(event: MouseEvent) {
   if (open.value && wrapperRef.value && !wrapperRef.value.contains(event.target as Node)) {
-    open.value = false
+    open.value = false;
   }
 }
 
-onMounted(() => document.addEventListener('click', onClickOutside))
-onBeforeUnmount(() => document.removeEventListener('click', onClickOutside))
+onMounted(() => document.addEventListener('click', onClickOutside));
+onBeforeUnmount(() => document.removeEventListener('click', onClickOutside));
 </script>

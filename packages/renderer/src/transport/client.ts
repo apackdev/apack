@@ -149,8 +149,7 @@ export const feClient: ShellClient = {
     };
   },
 
-  packClientReady: (packId, registrationId) =>
-    windowTransport.controlCall('packs.clientReady', { packId, registrationId }),
+  packClientReady: (packId, registrationId) => windowTransport.controlCall('packs.clientReady', { packId, registrationId }),
 
   loadedPacks: () => windowTransport.controlCall('packs.loaded'),
 
@@ -162,19 +161,25 @@ export const feClient: ShellClient = {
     return Boolean((outcome.value as { exists?: unknown } | undefined)?.exists);
   },
 
-  describeConnection: () => window.electronAPI?.apiStatus?.getStatus()
-    .then((status) => [
-      'The backend did not respond within 30 seconds.',
-      '',
-      `Startup ID: ${status.startupId || window.electronAPI?.startupId || 'unknown'}`,
-      `API running: ${status.running ? 'yes' : 'no'}`,
-      `Restart attempts: ${status.restartAttempts}`,
-      status.error ? `Last backend error: ${typeof status.error === 'string' ? status.error : status.error.message}` : undefined,
-      '',
-      `Main log: ${status.logPath}`,
-      `Renderer log: ${status.rendererLogPath}`,
-      `App events log: ${status.appEventsLogPath}`,
-    ].filter(Boolean).join('\n'))
-    .catch(() => 'The backend did not respond within 30 seconds and API status could not be read.')
+  describeConnection: () =>
+    window.electronAPI?.apiStatus
+      ?.getStatus()
+      .then((status) =>
+        [
+          'The backend did not respond within 30 seconds.',
+          '',
+          `Startup ID: ${status.startupId || window.electronAPI?.startupId || 'unknown'}`,
+          `API running: ${status.running ? 'yes' : 'no'}`,
+          `Restart attempts: ${status.restartAttempts}`,
+          status.error ? `Last backend error: ${typeof status.error === 'string' ? status.error : status.error.message}` : undefined,
+          '',
+          `Main log: ${status.logPath}`,
+          `Renderer log: ${status.rendererLogPath}`,
+          `App events log: ${status.appEventsLogPath}`,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      )
+      .catch(() => 'The backend did not respond within 30 seconds and API status could not be read.')
     ?? Promise.resolve('The backend did not respond within 30 seconds, and this window has no API status to read.'),
 };

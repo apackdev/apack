@@ -24,7 +24,14 @@ const HELPERS = path.resolve(import.meta.dirname, '..', '..', '..', '..', '..', 
 const SPECS = import.meta.dirname;
 
 /** The writes a turn writer makes: the service calls that reach a message's rows */
-const ROW_WRITES = new Set(['updateMessageState', 'updateMessageBlock', 'appendMessageBlockText', 'updateMessageToolEntry', 'removeMessageBlock', 'compactMessageBlock']);
+const ROW_WRITES = new Set([
+  'updateMessageState',
+  'updateMessageBlock',
+  'appendMessageBlockText',
+  'updateMessageToolEntry',
+  'removeMessageBlock',
+  'compactMessageBlock',
+]);
 
 /**
  * Whether a source holds a turn writer: **a factory per message whose returned functions write its rows.**
@@ -46,8 +53,8 @@ export function turnWriterIn(text: string, file: string): boolean {
   const writesARow = (node: ts.Node): boolean => {
     let found = false;
     const look = (inner: ts.Node): void => {
-      if (ts.isCallExpression(inner) && ts.isPropertyAccessExpression(inner.expression)
-        && ROW_WRITES.has(inner.expression.name.text)) found = true;
+      if (ts.isCallExpression(inner) && ts.isPropertyAccessExpression(inner.expression) && ROW_WRITES.has(inner.expression.name.text))
+        found = true;
       ts.forEachChild(inner, look);
     };
     ts.forEachChild(node, look);
@@ -58,8 +65,12 @@ export function turnWriterIn(text: string, file: string): boolean {
   const nestedWritesARow = (factory: ts.Node): boolean => {
     let found = false;
     const look = (inner: ts.Node): void => {
-      if (inner !== factory && (ts.isFunctionDeclaration(inner) || ts.isArrowFunction(inner)
-        || ts.isFunctionExpression(inner) || ts.isMethodDeclaration(inner)) && writesARow(inner)) found = true;
+      if (
+        inner !== factory
+        && (ts.isFunctionDeclaration(inner) || ts.isArrowFunction(inner) || ts.isFunctionExpression(inner) || ts.isMethodDeclaration(inner))
+        && writesARow(inner)
+      )
+        found = true;
       ts.forEachChild(inner, look);
     };
     ts.forEachChild(factory, look);
@@ -71,20 +82,35 @@ export function turnWriterIn(text: string, file: string): boolean {
 
   let writer = false;
   const visit = (node: ts.Node): void => {
-    if ((ts.isFunctionDeclaration(node) || ts.isArrowFunction(node) || ts.isFunctionExpression(node))
-      && takesAMessage(node) && nestedWritesARow(node)) writer = true;
+    if (
+      (ts.isFunctionDeclaration(node) || ts.isArrowFunction(node) || ts.isFunctionExpression(node))
+      && takesAMessage(node)
+      && nestedWritesARow(node)
+    )
+      writer = true;
     ts.forEachChild(node, visit);
   };
   visit(source);
   return writer;
 }
 
-const helperSources = (): string[] => [...population('the claude-code action helpers',
-  fs.readdirSync(HELPERS).filter((file) => file.endsWith('.ts')).map((file) => path.join(HELPERS, file)))];
+const helperSources = (): string[] => [
+  ...population(
+    'the claude-code action helpers',
+    fs
+      .readdirSync(HELPERS)
+      .filter((file) => file.endsWith('.ts'))
+      .map((file) => path.join(HELPERS, file)),
+  ),
+];
 
 /** The turn writers, derived: every helper that defers a flush and writes a row */
-const turnWriters = (files: string[] = helperSources()): string[] => [...population('the turn writers',
-  files.filter((file) => turnWriterIn(fs.readFileSync(file, 'utf-8'), file)).map((file) => path.basename(file)))];
+const turnWriters = (files: string[] = helperSources()): string[] => [
+  ...population(
+    'the turn writers',
+    files.filter((file) => turnWriterIn(fs.readFileSync(file, 'utf-8'), file)).map((file) => path.basename(file)),
+  ),
+];
 
 /** This file, which bounds nothing and names every writer, so it must not count as any writer's spec */
 const SELF = 'turn-writers.spec.ts';
@@ -122,10 +148,11 @@ describe('every turn writer is bounded', () => {
   });
 
   it('has a spec bounding each of them', () => {
-    expect(unboundedAmong(turnWriters(), boundedWriters()),
-      'a writer flushes a turn\'s growing state and nothing holds what it writes to a multiple of what it '
-      + 'keeps: drive it against `recordTurnWrites` and assert `written()` against `kept()`')
-      .toEqual([]);
+    expect(
+      unboundedAmong(turnWriters(), boundedWriters()),
+      "a writer flushes a turn's growing state and nothing holds what it writes to a multiple of what it "
+        + 'keeps: drive it against `recordTurnWrites` and assert `written()` against `kept()`',
+    ).toEqual([]);
   });
 
   /**
@@ -148,8 +175,9 @@ describe('every turn writer is bounded', () => {
    */
   it('follows the population it is given', () => {
     const whole = turnWriters();
-    expect(whole, 'the file this drops is not in the answer to begin with, so nothing is being mutated')
-      .toContain('tool-activity-writer.ts');
+    expect(whole, 'the file this drops is not in the answer to begin with, so nothing is being mutated').toContain(
+      'tool-activity-writer.ts',
+    );
 
     const short = helperSources().filter((file) => path.basename(file) !== 'tool-activity-writer.ts');
     expect(turnWriters(short)).toEqual(whole.filter((writer) => writer !== 'tool-activity-writer.ts'));
@@ -157,16 +185,31 @@ describe('every turn writer is bounded', () => {
 
   /** And the detector itself, over sources written to be each shape */
   it.each([
-    ['hands back a function that writes',
-      'export function make(services, messageId) { return { push: () => services.chat.updateMessageBlock(messageId, b) }; }', true],
-    ['writes a row itself, taking no message',
-      'export function once(services, threadId) { services.chat.updateMessageBlock(threadId, b); }', false],
-    ['writes a row itself for a message, handing back nothing',
-      'export function once(services, messageId) { services.chat.updateMessageBlock(messageId, b); }', false],
-    ['hands back a function that writes nothing',
-      'export function make(services, messageId) { return { push: () => count(messageId) }; }', false],
-    ['names a write in a comment only',
-      'export function make(services, messageId) { return { push: () => /* services.chat.updateMessageBlock */ 1 }; }', false],
+    [
+      'hands back a function that writes',
+      'export function make(services, messageId) { return { push: () => services.chat.updateMessageBlock(messageId, b) }; }',
+      true,
+    ],
+    [
+      'writes a row itself, taking no message',
+      'export function once(services, threadId) { services.chat.updateMessageBlock(threadId, b); }',
+      false,
+    ],
+    [
+      'writes a row itself for a message, handing back nothing',
+      'export function once(services, messageId) { services.chat.updateMessageBlock(messageId, b); }',
+      false,
+    ],
+    [
+      'hands back a function that writes nothing',
+      'export function make(services, messageId) { return { push: () => count(messageId) }; }',
+      false,
+    ],
+    [
+      'names a write in a comment only',
+      'export function make(services, messageId) { return { push: () => /* services.chat.updateMessageBlock */ 1 }; }',
+      false,
+    ],
     ['neither', 'export const value = 1;', false],
   ])('reads a source that %s', (_what, text, expected) => {
     expect(turnWriterIn(text, 'probe.ts')).toBe(expected);

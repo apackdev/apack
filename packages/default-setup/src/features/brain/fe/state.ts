@@ -6,12 +6,7 @@ import { state } from '#generated/state.ts';
 import type { FlowRunNodeData } from '#generated/types.ts';
 import type { BrainStateEvent, OutgoingBrainEvents } from '#features/brain/be/types.ts';
 import type { BrainContext } from './contract.ts';
-import {
-  applyRunNodeSpawn,
-  denormalizeRunNodeTree,
-  normalizeRunNodeTree,
-  type NormalizedRunNodeTree,
-} from './run-tree.ts';
+import { applyRunNodeSpawn, denormalizeRunNodeTree, normalizeRunNodeTree, type NormalizedRunNodeTree } from './run-tree.ts';
 
 export const id = 'brain' as const;
 
@@ -152,9 +147,7 @@ function runContext(data: Read<FlowRunNodeData>) {
  * What an answered tree puts in the state: the tree, unless the brain is stopped, and then the brain's state it was
  * answered with, which a window just started has not heard yet
  */
-function answeredTree(
-  { data, state: brainStateVal }: Read<{ data: FlowRunNodeData; state: BrainStateEvent }>,
-) {
+function answeredTree({ data, state: brainStateVal }: Read<{ data: FlowRunNodeData; state: BrainStateEvent }>) {
   return { ...(!brainStateVal.rootFlowId ? {} : runContext(data)), ...brainStateContext(brainStateVal) };
 }
 
@@ -211,19 +204,53 @@ export const brainChrome: SurfaceChrome<Value<BrainShape>> = {
               target: `flow:${flow.flowRunNodeId}`,
             })),
       menu: ({ data }) => [
-        { label: 'Watched Events', icon: Activity, event: { type: 'TOGGLE_LEFT_PANEL' }, isActive: data.showLeftPanel, iconColor: 'text-primary-400' },
-        { label: 'Auto-focus Animations', icon: Play, event: { type: 'TOGGLE_ANIMATIONS' }, isActive: data.animationsEnabled, iconColor: 'text-blue-400' },
+        {
+          label: 'Watched Events',
+          icon: Activity,
+          event: { type: 'TOGGLE_LEFT_PANEL' },
+          isActive: data.showLeftPanel,
+          iconColor: 'text-primary-400',
+        },
+        {
+          label: 'Auto-focus Animations',
+          icon: Play,
+          event: { type: 'TOGGLE_ANIMATIONS' },
+          isActive: data.animationsEnabled,
+          iconColor: 'text-blue-400',
+        },
         ...(data.brainIsDead
-          ? [{ separator: true, label: 'Start Brain', icon: PlayCircle, event: { type: 'RESTART_BRAIN' as const }, iconColor: 'text-green-400' }]
+          ? [
+              {
+                separator: true,
+                label: 'Start Brain',
+                icon: PlayCircle,
+                event: { type: 'RESTART_BRAIN' as const },
+                iconColor: 'text-green-400',
+              },
+            ]
           : [
               ...(data.brainIsPaused
-                ? [{ separator: true, label: 'Resume Brain', icon: PlayCircle, event: { type: 'RESUME_BRAIN' as const }, iconColor: 'text-green-400' }]
-                : [{ separator: true, label: 'Pause Brain', icon: Pause, event: { type: 'PAUSE_BRAIN' as const }, iconColor: 'text-yellow-400' }]
-              ),
+                ? [
+                    {
+                      separator: true,
+                      label: 'Resume Brain',
+                      icon: PlayCircle,
+                      event: { type: 'RESUME_BRAIN' as const },
+                      iconColor: 'text-green-400',
+                    },
+                  ]
+                : [
+                    {
+                      separator: true,
+                      label: 'Pause Brain',
+                      icon: Pause,
+                      event: { type: 'PAUSE_BRAIN' as const },
+                      iconColor: 'text-yellow-400',
+                    },
+                  ]),
               { label: 'Restart Brain', icon: RefreshCw, event: { type: 'RESTART_BRAIN' as const }, iconColor: 'text-amber-400' },
               { label: 'Kill Brain', icon: Power, event: { type: 'KILL_BRAIN' as const }, iconColor: 'text-red-400' },
-            ]
-        ),
+            ]),
       ],
     },
   },
@@ -301,11 +328,8 @@ const brainState = state<BrainShape, BrainEvents>()({
         details: load('brain', 'GET_RUN_NODE_DETAILS', {
           from: ['detailsRequest'],
           args: ({ detailsRequest }) => (detailsRequest ? { runNodeId: detailsRequest.runNodeId } : null),
-          done: (outcome) => (
-            outcome.ok
-              ? { data: { selectedStepNode: (outcome.value.details || undefined) as RunNode | undefined } }
-              : undefined
-          ),
+          done: (outcome) =>
+            outcome.ok ? { data: { selectedStepNode: (outcome.value.details || undefined) as RunNode | undefined } } : undefined,
         }),
       }),
       on: {

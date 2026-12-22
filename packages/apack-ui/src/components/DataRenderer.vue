@@ -21,15 +21,11 @@
         :class="compact ? 'p-1' : 'px-2 py-1'"
         :title="copied ? 'Copied!' : 'Copy to clipboard'"
       >
-        <component
-          :is="copied ? Check : Copy"
-          :size="12"
-          :class="copied ? 'text-green-400' : ''"
-        />
+        <component :is="copied ? Check : Copy" :size="12" :class="copied ? 'text-green-400' : ''" />
         <span v-if="!compact">{{ copied ? 'Copied' : 'Copy' }}</span>
       </button>
     </div>
-    
+
     <!-- Scrollable container that respects parent width but allows content to expand -->
     <div class="overflow-x-auto max-w-full">
       <div class="font-mono text-xs w-max">
@@ -38,11 +34,11 @@
           <span class="text-[10px] tracking-wider uppercase text-neutral-600 flex-shrink-0">{{ getType(data) }}</span>
           <span :class="getPrimitiveClass(data)" class="whitespace-nowrap">{{ formatPrimitive(data) }}</span>
         </div>
-        
+
         <!-- Arrays -->
         <div v-else-if="Array.isArray(data)" class="inline-block">
-          <button 
-            @click="toggleExpanded" 
+          <button
+            @click="toggleExpanded"
             class="inline-flex items-center gap-1 px-1 py-0.5 text-xs text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 rounded transition-all flex-shrink-0"
           >
             <ChevronRight :class="['transition-transform duration-200', expanded && 'rotate-90']" :size="10" />
@@ -60,18 +56,16 @@
             </div>
           </Transition>
         </div>
-        
+
         <!-- Objects -->
         <div v-else-if="isObject(data)" class="inline-block">
-          <button 
-            @click="toggleExpanded" 
+          <button
+            @click="toggleExpanded"
             class="inline-flex items-center gap-1 px-1 py-0.5 text-xs text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 rounded transition-all flex-shrink-0"
           >
             <ChevronRight :class="['transition-transform duration-200', expanded && 'rotate-90']" :size="10" />
             <span class="text-purple-400">Object</span>
-            <span class="text-neutral-500" v-if="Object.keys(data).length > 0">
-              ({{ Object.keys(data).length }})
-            </span>
+            <span class="text-neutral-500" v-if="Object.keys(data).length > 0"> ({{ Object.keys(data).length }}) </span>
           </button>
           <Transition name="expand">
             <div v-if="expanded" class="mt-1">
@@ -102,24 +96,27 @@ import { ref } from 'vue';
 import { ChevronRight, Copy, Check, Maximize2 } from 'lucide-vue-next';
 import JsonViewerDialog from './JsonViewerDialog.vue';
 
-const props = withDefaults(defineProps<{
-  data: unknown;
-  defaultExpanded?: boolean;
-  depth?: number;
-  compact?: boolean;
-  hideExpand?: boolean;
-}>(), {
-  depth: 0,
-  compact: false,
-  hideExpand: false
-});
+const props = withDefaults(
+  defineProps<{
+    data: unknown;
+    defaultExpanded?: boolean;
+    depth?: number;
+    compact?: boolean;
+    hideExpand?: boolean;
+  }>(),
+  {
+    depth: 0,
+    compact: false,
+    hideExpand: false,
+  },
+);
 
 // Initialize expanded state
 // If defaultExpanded is explicitly set, use it
 // Otherwise, expand if we're at the root level (depth is 0)
 // const expanded = ref(
-//   props.defaultExpanded !== undefined 
-//     ? props.defaultExpanded 
+//   props.defaultExpanded !== undefined
+//     ? props.defaultExpanded
 //     : props.depth === 0
 // );
 const expanded = ref(true);
@@ -135,17 +132,11 @@ const toggleExpanded = () => {
 };
 
 const isPrimitive = (value: unknown): boolean => {
-  return value === null || 
-    value === undefined ||
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean';
+  return value === null || value === undefined || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> => {
-  return value !== null && 
-    typeof value === 'object' && 
-    !Array.isArray(value);
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 };
 
 const getType = (value: unknown): string => {
@@ -233,4 +224,4 @@ const getViewerTitle = () => {
   opacity: 1;
   transform: scaleY(1) translateY(0);
 }
-</style> 
+</style>

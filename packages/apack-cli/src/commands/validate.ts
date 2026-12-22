@@ -2,7 +2,13 @@ import { _packServiceSelection } from '@apackdev/pack-format';
 import { _parseServiceReference } from '@apackdev/sdk/framework';
 import { HOST_PACK_ID } from '@apackdev/sdk/ids';
 import * as path from 'node:path';
-import { generatePackFiles, hasDeclaredStateEntries, validateManifest, validatePackGraphs, validatePackSources } from '@apackdev/pack-build';
+import {
+  generatePackFiles,
+  hasDeclaredStateEntries,
+  validateManifest,
+  validatePackGraphs,
+  validatePackSources,
+} from '@apackdev/pack-build';
 import { packValidation, type PackDiagnostic, type PackValidation, type SkippedPackCheck } from '@apackdev/pack-format';
 import { compileSettingsDefinition, settingsDeclarationDiagnostics } from '@apackdev/host/packs';
 import { dependencyTypes, type ResolvedDeps } from './generate';
@@ -36,30 +42,40 @@ export async function validatePack(root: string): Promise<PackValidation & { dep
     let resolved: ResolvedDeps | undefined;
     const inspection = await inspectDependencies(root, manifest.dependencies);
     dependencies = inspection.entries;
-    const failed = dependencies.filter(entry => entry.status !== 'resolved');
+    const failed = dependencies.filter((entry) => entry.status !== 'resolved');
     if (failed.length) {
-      const reason = failed.map(entry => `${entry.id} (${entry.spec}): ${entry.problem}`).join('; ');
+      const reason = failed.map((entry) => `${entry.id} (${entry.spec}): ${entry.problem}`).join('; ');
       diagnostics.push({
-        code: 'dependency.unresolved', severity: 'warning', packId, path: ['dependencies'],
-        message: reason, suggestion: 'Run "apack pack fetch-deps"; build linked dependencies first.',
+        code: 'dependency.unresolved',
+        severity: 'warning',
+        packId,
+        path: ['dependencies'],
+        message: reason,
+        suggestion: 'Run "apack pack fetch-deps"; build linked dependencies first.',
       });
       skippedChecks.push({ check: 'dependencies', reason });
     } else resolved = dependencyTypes(inspection.files);
 
     // Required APIs are declaration data: invalid own source must not hide a provider error.
-    const requiredProviders = (manifest.consumes?.services ?? []).map(ref => _parseServiceReference(ref).packId)
-      .filter(id => id !== manifest.id && id !== HOST_PACK_ID);
-    if (requiredProviders.some(id => !inspection.files.has(id))) {
+    const requiredProviders = (manifest.consumes?.services ?? [])
+      .map((ref) => _parseServiceReference(ref).packId)
+      .filter((id) => id !== manifest.id && id !== HOST_PACK_ID);
+    if (requiredProviders.some((id) => !inspection.files.has(id))) {
       skippedChecks.push({ check: 'consumed-services', reason: 'Requires local declarations for the requested service providers.' });
     } else {
       try {
-        _packServiceSelection({ ...manifest, services: manifest.extensions?.services }, id => {
+        _packServiceSelection({ ...manifest, services: manifest.extensions?.services }, (id) => {
           const declaration = inspection.files.get(id)?.snapshot.manifest;
           return declaration && { ...declaration, services: declaration.extensions?.services };
         });
       } catch (error) {
-        diagnostics.push({ code: 'consumed-services.invalid', severity: 'error', packId,
-          path: ['consumes', 'services'], message: errorMessage(error) });
+        diagnostics.push({
+          code: 'consumed-services.invalid',
+          severity: 'error',
+          packId,
+          path: ['consumes', 'services'],
+          message: errorMessage(error),
+        });
       }
     }
 
@@ -102,10 +118,13 @@ export async function validatePack(root: string): Promise<PackValidation & { dep
 
   // Independent source rules still run when other checks fail.
   for (const [key, found] of packRuleProblems(root)) {
-    const rule = PACK_RULES.find(candidate => candidate.key === key);
+    const rule = PACK_RULES.find((candidate) => candidate.key === key);
     for (const problem of found) {
       diagnostics.push({
-        code: `rule.${key}`, severity: 'error', packId, path: [],
+        code: `rule.${key}`,
+        severity: 'error',
+        packId,
+        path: [],
         message: `${problem}  (${key}: ${rule?.rule ?? ''})`,
       });
     }
@@ -120,8 +139,11 @@ export async function validate(args: string[]) {
     console.log(JSON.stringify(report));
   } else {
     console.log(`Validating pack at: ${root}`);
-    for (const [severity, heading, symbol] of [['warning', 'Warnings', '!'], ['error', 'Errors', 'x']] as const) {
-      const issues = report.diagnostics.filter(issue => issue.severity === severity);
+    for (const [severity, heading, symbol] of [
+      ['warning', 'Warnings', '!'],
+      ['error', 'Errors', 'x'],
+    ] as const) {
+      const issues = report.diagnostics.filter((issue) => issue.severity === severity);
       if (!issues.length) continue;
       console.log(`\n${heading}:`);
       for (const issue of issues) {

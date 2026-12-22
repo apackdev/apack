@@ -91,11 +91,13 @@ export function captureCompilationInputs(packRoot: string, view?: PackCompilerIn
   const observationRoot = compilerSourcePath(fs.realpathSync.native(packRoot), compiler?.paths ?? []);
   let tree: CompilerReadTree | undefined;
   let disposed = false;
-  const assertOpen = () => { if (disposed) throw new Error('Compiler input operation outlived its build'); };
+  const assertOpen = () => {
+    if (disposed) throw new Error('Compiler input operation outlived its build');
+  };
   const owners: PackageInputOwner[] = [{ id: 'pack', directory: packRoot, development: true }];
   // Without a captured installation the CLI's own graph is the compiler, read whole as an installation is
   if (!compiler) owners.unshift({ id: 'cli', directory: cliRoot, development: false, dependencyContents: 'all' });
-  const discovered = modules.packageDirectories.filter(directory => !capturedPackages.has(directory));
+  const discovered = modules.packageDirectories.filter((directory) => !capturedPackages.has(directory));
   const current = (capture = false) => {
     const inputs = readPackageInputs(owners, {
       discovered,
@@ -103,7 +105,10 @@ export function captureCompilationInputs(packRoot: string, view?: PackCompilerIn
       onFile: capture ? (file, bytes) => modules.captureFile(file.source, bytes) : undefined,
     });
     const compilerIdentity = compiler?.hash ?? buildToolHash();
-    const hash = createHash('sha256').update(compilerIdentity).update(inputs.hash).update(modules.hash)
+    const hash = createHash('sha256')
+      .update(compilerIdentity)
+      .update(inputs.hash)
+      .update(modules.hash)
       // Preload order and native flags can change behavior while reading identical files.
       .update(startup ? executionIdentity : compilerExecutionIdentity(nativeEnvironment, undefined, compiler?.paths))
       .update(JSON.stringify(startup?.initial?.map(hashCompilerInputObservations) ?? []))
@@ -112,33 +117,42 @@ export function captureCompilationInputs(packRoot: string, view?: PackCompilerIn
   };
   const { hash, packages, compilerIdentity } = current(true);
   const sourcePath = (file: string): string => tree?.sourcePath(file) ?? compilerSourcePath(file, compiler?.paths ?? []);
-  const readTree = (): CompilerReadTree => withoutCompilerFileReads(() => {
-    assertOpen();
-    if (!tree) {
-      const links = packages.nodes.flatMap(node => [
-        ...node.links.map(link => ({ file: path.join(node.directory, link.path), target: link.target })),
-        ...Object.entries(node.dependencies).flatMap(([name, index]) => index === null ? []
-          : [{ file: node.lookups[name]!, target: packages.nodes[index]!.directory }]),
-      ]);
-      for (const link of links) {
-        modules.captureLocation(link.file, 'file');
-        modules.ancestors(link.file);
+  const readTree = (): CompilerReadTree =>
+    withoutCompilerFileReads(() => {
+      assertOpen();
+      if (!tree) {
+        const links = packages.nodes.flatMap((node) => [
+          ...node.links.map((link) => ({ file: path.join(node.directory, link.path), target: link.target })),
+          ...Object.entries(node.dependencies).flatMap(([name, index]) =>
+            index === null ? [] : [{ file: node.lookups[name]!, target: packages.nodes[index]!.directory }],
+          ),
+        ]);
+        for (const link of links) {
+          modules.captureLocation(link.file, 'file');
+          modules.ancestors(link.file);
+        }
+        const snapshot = modules.snapshot();
+        const locations = [
+          ...snapshot.locations,
+          ...packages.nodes.flatMap((node) =>
+            node.directories.map((directory) => ({ file: directory.source, physical: directory.source, kind: 'directory' })),
+          ),
+        ];
+        tree = createCompilerReadTree({ ...snapshot, locations, links }, compiler?.paths ?? [], (file, bytes, readPath) =>
+          native.projectMetadata(file, bytes, readPath),
+        );
       }
-      const snapshot = modules.snapshot();
-      const locations = [...snapshot.locations, ...packages.nodes.flatMap(node => node.directories
-        .map(directory => ({ file: directory.source, physical: directory.source, kind: 'directory' })))];
-      tree = createCompilerReadTree({ ...snapshot, locations, links }, compiler?.paths ?? [], (file, bytes, readPath) => native.projectMetadata(file, bytes, readPath));
-    }
-    return tree;
-  });
+      return tree;
+    });
   const canonicalRoot = fs.realpathSync.native(packRoot);
-  const ownsToolPath = (file: string) => !!compiler
-    && (isOwnedCompilerPath(file, compiler.directory) || isCompilerLocationPath(file, compiler.directory, canonicalRoot));
+  const ownsToolPath = (file: string) =>
+    !!compiler && (isOwnedCompilerPath(file, compiler.directory) || isCompilerLocationPath(file, compiler.directory, canonicalRoot));
   const executable = nativeEnvironment.elf?.executable;
   const ownedExecutable = compiler && executable && isOwnedCompilerPath(executable, compiler.directory) ? executable : undefined;
   const ownExecutableAlias = `/proc/${process.pid}/exe`;
-  const native = createNativeInputReader(modules, packages, sourcePath, snapshot => readTree().include(snapshot), {
-    environment: nativeEnvironment, admitNative: startup?.nativeModule,
+  const native = createNativeInputReader(modules, packages, sourcePath, (snapshot) => readTree().include(snapshot), {
+    environment: nativeEnvironment,
+    admitNative: startup?.nativeModule,
   });
   const workspace = process.env[BUILD_INPUTS_DIRECTORY_ENV];
   /** `replayStartup: false` only where the startup threads have just asserted their own observations. */
@@ -160,7 +174,7 @@ export function captureCompilationInputs(packRoot: string, view?: PackCompilerIn
   return {
     isInput(file) {
       if (ownsToolPath(file)) return false;
-      const internal = [workspace, tree?.directory].some(directory => {
+      const internal = [workspace, tree?.directory].some((directory) => {
         if (!directory) return false;
         const relative = relativeCompilerPath(directory, file);
         return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
@@ -174,9 +188,12 @@ export function captureCompilationInputs(packRoot: string, view?: PackCompilerIn
       return withoutCompilerFileReads(() => {
         assertOpen();
         const bytes = modules.readBytes(file);
-        if (tree && bytes !== undefined) tree.include({
-          files: [modules.captureFile(file, bytes)], locations: [modules.captureLocation(file, 'file')!], links: [],
-        });
+        if (tree && bytes !== undefined)
+          tree.include({
+            files: [modules.captureFile(file, bytes)],
+            locations: [modules.captureLocation(file, 'file')!],
+            links: [],
+          });
         return bytes;
       });
     },
@@ -191,8 +208,11 @@ export function captureCompilationInputs(packRoot: string, view?: PackCompilerIn
       const bytes = modules.readDataBytes(file);
       const location = modules.captureLocation(file, 'file');
       const owned = readTree();
-      owned.includeData({ files: bytes === undefined ? [] : [modules.captureFile(file, bytes)],
-        locations: [...(location ? [location] : []), ...modules.ancestors(file)], links: [] });
+      owned.includeData({
+        files: bytes === undefined ? [] : [modules.captureFile(file, bytes)],
+        locations: [...(location ? [location] : []), ...modules.ancestors(file)],
+        links: [],
+      });
       return owned.dataPath(file);
     },
     readDirectory(file, options) {
@@ -227,7 +247,9 @@ export function captureCompilationInputs(packRoot: string, view?: PackCompilerIn
     },
     readTree,
     sourcePath,
-    diagnostic(message) { return compilerDiagnostic(tree?.diagnostic(message) ?? message, compiler?.paths ?? []); },
+    diagnostic(message) {
+      return compilerDiagnostic(tree?.diagnostic(message) ?? message, compiler?.paths ?? []);
+    },
     nativeModule(file) {
       assertOpen();
       if (ownsToolPath(file)) return startup?.nativeModule(file) ?? file;
@@ -235,8 +257,19 @@ export function captureCompilationInputs(packRoot: string, view?: PackCompilerIn
       native.prepare(file, path.dirname(file));
       return startup?.nativeModule(file) ?? readTree().path(file);
     },
-    prepareNative(specifier, importer) { withoutCompilerFileReads(() => { readTree(); native.prepare(specifier, sourcePath(importer)); }); },
-    requireParent(file) { return withoutCompilerFileReads(() => { readTree(); native.prepare(file, path.dirname(sourcePath(file))); return readTree().path(file); }); },
+    prepareNative(specifier, importer) {
+      withoutCompilerFileReads(() => {
+        readTree();
+        native.prepare(specifier, sourcePath(importer));
+      });
+    },
+    requireParent(file) {
+      return withoutCompilerFileReads(() => {
+        readTree();
+        native.prepare(file, path.dirname(sourcePath(file)));
+        return readTree().path(file);
+      });
+    },
     retainInputs(inputs) {
       assertOpen();
       retained.add(inputs);
@@ -249,29 +282,49 @@ export function captureCompilationInputs(packRoot: string, view?: PackCompilerIn
       // The immutable installation owns its namespace, including paths absent from the copy.
       // Projecting those absences back onto the original machine would misidentify source changes.
       const observed = modules.observations(ownsToolPath);
-      const observations = createCompilerInputObservations(observed.root,
-        [observed, ...startupObservations, ...[...retained].map(inputs => ({
-          root: observationRoot, entries: inputs.observations,
-        }))]).snapshot();
-      const relative = (directory: string) => path.relative(observations.root,
-        compilerSourcePath(directory, compiler?.paths ?? [])).split(path.sep).join('/');
+      const observations = createCompilerInputObservations(observed.root, [
+        observed,
+        ...startupObservations,
+        ...[...retained].map((inputs) => ({
+          root: observationRoot,
+          entries: inputs.observations,
+        })),
+      ]).snapshot();
+      const relative = (directory: string) =>
+        path
+          .relative(observations.root, compilerSourcePath(directory, compiler?.paths ?? []))
+          .split(path.sep)
+          .join('/');
       return {
         compiler: compilerIdentity,
         execution: cryptoHash('sha256', executionIdentity, 'hex'),
         options: [...new Set(options)].sort(),
-        packages: { hash: packages.hash, owners: owners.map(owner => ({ ...owner,
-          directory: relative(owner.directory),
-        })), discovered: discovered.map(relative) },
+        packages: {
+          hash: packages.hash,
+          owners: owners.map((owner) => ({ ...owner, directory: relative(owner.directory) })),
+          discovered: discovered.map(relative),
+        },
         observations: observations.entries,
       };
     },
-    prepareNativeSource(file, contents) { assertOpen(); withoutCompilerFileReads(() => native.prepareSource(sourcePath(file), contents)); },
+    prepareNativeSource(file, contents) {
+      assertOpen();
+      withoutCompilerFileReads(() => native.prepareSource(sourcePath(file), contents));
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
-      withoutCompilerFileReads(() => { try { modules.dispose(); } finally { tree?.dispose(); } });
+      withoutCompilerFileReads(() => {
+        try {
+          modules.dispose();
+        } finally {
+          tree?.dispose();
+        }
+      });
     },
-    [Symbol.dispose]() { this.dispose(); },
+    [Symbol.dispose]() {
+      this.dispose();
+    },
     assertCurrent,
   };
 }

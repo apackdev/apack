@@ -27,4 +27,4 @@ defineProps<{
   error: string | null;
   successMessage: string;
 }>();
-</script> 
+</script>

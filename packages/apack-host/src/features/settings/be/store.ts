@@ -7,7 +7,16 @@ import type { EARS } from '@apackdev/sdk';
 import { _afterUnitCommit } from '@apackdev/sdk/ears';
 import { _settingsJsonProblems, type SettingsCatalog } from '@apackdev/sdk/framework';
 import { deepMerge, isPlainObject } from '@apackdev/sdk/utils/pure';
-import { settingsTargetPath, type SettingsDocument, type SettingsOverrides, type SettingsTarget, type SettingsSnapshot, type SettingsRecovery, type SettingsRecoveryRequest, type SettingsWriteCondition } from '@apackdev/sdk/types';
+import {
+  settingsTargetPath,
+  type SettingsDocument,
+  type SettingsOverrides,
+  type SettingsTarget,
+  type SettingsSnapshot,
+  type SettingsRecovery,
+  type SettingsRecoveryRequest,
+  type SettingsWriteCondition,
+} from '@apackdev/sdk/types';
 import type { SettingsChange } from '@apackdev/sdk/services';
 import { authorizeSettings, settingsDefinition } from '../authorization.ts';
 import { getIn, isEqual, removeIn, SettingsRefusedError, setIn } from '../document.ts';
@@ -48,7 +57,10 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     return definitions;
   }
 
-  function defaults(): SettingsDocument { declarations(); return validation.defaults; }
+  function defaults(): SettingsDocument {
+    declarations();
+    return validation.defaults;
+  }
   function rawStored(): unknown {
     const row = ears().query.ids(SETTINGS_ID).pickOne(['data']);
     if (row === undefined) return {};
@@ -87,8 +99,11 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
   }
   const tell = (change: SettingsChange) => {
     for (const listener of listeners) {
-      try { listener(change); }
-      catch (error) { logger.error('Settings subscriber failed', error instanceof Error ? error : new Error(String(error))); }
+      try {
+        listener(change);
+      } catch (error) {
+        logger.error('Settings subscriber failed', error instanceof Error ? error : new Error(String(error)));
+      }
     }
   };
   const targetDefinition = (target: SettingsTarget) => settingsDefinition(declarations(), target);
@@ -101,10 +116,19 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
 
   function compare(condition: SettingsWriteCondition | undefined, value: unknown): void {
     if (condition === undefined) return;
-    if (_settingsJsonProblems(condition).length || !isPlainObject(condition) || typeof condition.runId !== 'string' || !isPlainObject(condition.expected)
-      || typeof condition.expected.exists !== 'boolean') throw new SettingsRefusedError(['Invalid settings write comparison']);
-    if (condition.runId !== runId || condition.expected.exists !== (value !== undefined)
-      || (condition.expected.exists && !isEqual(value, condition.expected.value))) {
+    if (
+      _settingsJsonProblems(condition).length
+      || !isPlainObject(condition)
+      || typeof condition.runId !== 'string'
+      || !isPlainObject(condition.expected)
+      || typeof condition.expected.exists !== 'boolean'
+    )
+      throw new SettingsRefusedError(['Invalid settings write comparison']);
+    if (
+      condition.runId !== runId
+      || condition.expected.exists !== (value !== undefined)
+      || (condition.expected.exists && !isEqual(value, condition.expected.value))
+    ) {
       throw new SettingsRefusedError(['This setting changed since editing began. Review the current value before saving.']);
     }
   }
@@ -137,7 +161,9 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
 
   return {
     getAll: effective,
-    enterRecovery: () => { recovering = true; },
+    enterRecovery: () => {
+      recovering = true;
+    },
     /**
      * Takes a stored row another process wrote, telling subscribers as for any write if it changed anything. What a tool
      * writes is checked as it commits (`refuseInvalidSettings`), so a row that fails here came past every writer this
@@ -150,10 +176,15 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
       const problems = validation.inspect(raw);
       if (problems.length > 0) {
         // Nothing to tell anyone: reads refuse it, so what they were shown stands until a restart offers recovery
-        logger.error(`The stored settings are invalid, and the next start offers to recover them: ${problems.map(problem => problem.message).join('; ')}`);
+        logger.error(
+          `The stored settings are invalid, and the next start offers to recover them: ${problems.map((problem) => problem.message).join('; ')}`,
+        );
         return;
       }
-      if (adopted === undefined || isEqual(raw, adopted)) { adopted = raw; return; }
+      if (adopted === undefined || isEqual(raw, adopted)) {
+        adopted = raw;
+        return;
+      }
       adopted = raw;
       revision++;
       tell('written');
@@ -162,18 +193,27 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     recover(request: SettingsRecoveryRequest): void {
       if (replacingData) throw new SettingsRefusedError(['Data is being replaced. Wait before repairing settings.']);
       const current = getRecovery();
-      if (!current?.problems.length || !isPlainObject(request) || _settingsJsonProblems(request).length || !isEqual(request.version, current.version)) {
+      if (
+        !current?.problems.length
+        || !isPlainObject(request)
+        || _settingsJsonProblems(request).length
+        || !isEqual(request.version, current.version)
+      ) {
         throw new SettingsRefusedError(['Settings changed. Review the current problems before resetting.']);
       }
-      if (request.reset === 'all') { write({}); return; }
-      if (!Array.isArray(request.reset) || !request.reset.length || current.problems.some(problem => !problem.target)) {
+      if (request.reset === 'all') {
+        write({});
+        return;
+      }
+      if (!Array.isArray(request.reset) || !request.reset.length || current.problems.some((problem) => !problem.target)) {
         throw new SettingsRefusedError(['Select affected settings groups, or reset all preferences for a malformed document.']);
       }
-      const affected = new Set(current.problems.map(problem => JSON.stringify(settingsTargetPath(problem.target!))));
+      const affected = new Set(current.problems.map((problem) => JSON.stringify(settingsTargetPath(problem.target!))));
       let next = rawStored();
       for (const target of request.reset) {
         targetDefinition(target);
-        if (!affected.has(JSON.stringify(settingsTargetPath(target)))) throw new SettingsRefusedError(['Only affected settings groups can be reset during recovery.']);
+        if (!affected.has(JSON.stringify(settingsTargetPath(target))))
+          throw new SettingsRefusedError(['Only affected settings groups can be reset during recovery.']);
         next = removeIn(next, settingsTargetPath(target));
       }
       write(next);
@@ -182,7 +222,7 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     assertValidStoredRow(): void {
       declarations();
       const problems = validation.inspect(rawStored());
-      if (problems.length > 0) throw new SettingsRefusedError(problems.map(problem => problem.message));
+      if (problems.length > 0) throw new SettingsRefusedError(problems.map((problem) => problem.message));
     },
     getSnapshot(): SettingsSnapshot {
       const published = replacementSnapshot ?? { values: effective(), catalog: declarations() };
@@ -196,7 +236,8 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     set(target: SettingsTarget, path: readonly string[], value: unknown, caller?: string, condition?: SettingsWriteCondition): void {
       authorize(target, caller, true);
       refuseDuringRecovery();
-      if (!Array.isArray(path) || path.some(key => typeof key !== 'string')) throw new SettingsRefusedError(['Settings paths contain strings']);
+      if (!Array.isArray(path) || path.some((key) => typeof key !== 'string'))
+        throw new SettingsRefusedError(['Settings paths contain strings']);
       if (condition) compare(condition, getIn(effective(), [...settingsTargetPath(target), ...path]));
       write(setIn(stored(), [...settingsTargetPath(target), ...path], value));
     },
@@ -225,18 +266,29 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     onChange(listener: (change: SettingsChange) => void): () => void {
       listeners.add(listener);
       const stopCatalog = onCatalogChanged?.(() => listener('written'));
-      return () => { listeners.delete(listener); stopCatalog?.(); };
+      return () => {
+        listeners.delete(listener);
+        stopCatalog?.();
+      };
     },
     async whileReplacingData<T>(replace: () => Promise<T>): Promise<T> {
       // Database hydration bypasses the writer. Readers retain the published view until replacement settles.
       if (replacingData === 0) replacementSnapshot = { values: publishable(), catalog: declarations() };
-      if (replacingData++ === 0) { revision++; tell('replacing'); }
+      if (replacingData++ === 0) {
+        revision++;
+        tell('replacing');
+      }
       // Host-owned initialization/migrations may write; unrelated async callers still wait.
       const scope = { active: true };
-      try { return await replacement.run(scope, replace); }
-      finally {
+      try {
+        return await replacement.run(scope, replace);
+      } finally {
         scope.active = false;
-        if (--replacingData === 0) { replacementSnapshot = undefined; revision++; tell('replaced'); }
+        if (--replacingData === 0) {
+          replacementSnapshot = undefined;
+          revision++;
+          tell('replaced');
+        }
       }
     },
   };

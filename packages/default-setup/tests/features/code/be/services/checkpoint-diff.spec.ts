@@ -34,22 +34,30 @@ afterEach(() => {
 async function patchOf(work: () => void, after: () => void = () => {}): Promise<string> {
   const from = await cliService.git.checkpoint({ cwd: directory });
   work();
-  const paths = (await cliService.git.changedSince(from.id, { cwd: directory })).map(change => change.path);
+  const paths = (await cliService.git.changedSince(from.id, { cwd: directory })).map((change) => change.path);
   const to = await cliService.git.checkpoint({ cwd: directory, paths });
   after();
   return cliService.git.diffBetween(from.id, to.id, { cwd: directory, paths });
 }
 
 /** A patch as the lines that say what changed: each file's header, whether it was made or deleted, and its lines */
-const said = (patch: string) => patch.split('\n').filter(line => !/^(index |--- |\+\+\+ |@@ |$)/.test(line));
+const said = (patch: string) => patch.split('\n').filter((line) => !/^(index |--- |\+\+\+ |@@ |$)/.test(line));
 
 it('holds a file that was made and one that was deleted, each whole', async () => {
-  expect(said(await patchOf(() => {
-    write('made.txt', 'new\n');
-    fs.rmSync(file('b.txt'));
-  }))).toEqual([
-    'diff --git a/b.txt b/b.txt', 'deleted file mode 100644', '-one',
-    'diff --git a/made.txt b/made.txt', 'new file mode 100644', '+new',
+  expect(
+    said(
+      await patchOf(() => {
+        write('made.txt', 'new\n');
+        fs.rmSync(file('b.txt'));
+      }),
+    ),
+  ).toEqual([
+    'diff --git a/b.txt b/b.txt',
+    'deleted file mode 100644',
+    '-one',
+    'diff --git a/made.txt b/made.txt',
+    'new file mode 100644',
+    '+new',
   ]);
 });
 
@@ -57,15 +65,28 @@ it('leaves out what a file already held that was never committed, and what was d
   write('a.txt', 'one\ntwo\nmine, before\n');
   write('untracked.txt', 'mine\n');
 
-  expect(said(await patchOf(() => {
-    write('a.txt', "one\ntwo\nmine, before\nthe turn's\n");
-    write('untracked.txt', "mine\nthe turn's\n");
-  }, () => {
-    write('a.txt', 'one\nafter\n');
-    fs.rmSync(file('untracked.txt'));
-  }))).toEqual([
-    'diff --git a/a.txt b/a.txt', ' one', ' two', ' mine, before', "+the turn's",
-    'diff --git a/untracked.txt b/untracked.txt', ' mine', "+the turn's",
+  expect(
+    said(
+      await patchOf(
+        () => {
+          write('a.txt', "one\ntwo\nmine, before\nthe turn's\n");
+          write('untracked.txt', "mine\nthe turn's\n");
+        },
+        () => {
+          write('a.txt', 'one\nafter\n');
+          fs.rmSync(file('untracked.txt'));
+        },
+      ),
+    ),
+  ).toEqual([
+    'diff --git a/a.txt b/a.txt',
+    ' one',
+    ' two',
+    ' mine, before',
+    "+the turn's",
+    'diff --git a/untracked.txt b/untracked.txt',
+    ' mine',
+    "+the turn's",
   ]);
 });
 
@@ -73,7 +94,8 @@ it('says a binary file differs, and nothing of what is in it', async () => {
   write('logo.bin', Buffer.from([0, 1, 2]));
 
   expect(said(await patchOf(() => write('logo.bin', Buffer.from([0, 3, 4]))))).toEqual([
-    'diff --git a/logo.bin b/logo.bin', 'Binary files a/logo.bin and b/logo.bin differ',
+    'diff --git a/logo.bin b/logo.bin',
+    'Binary files a/logo.bin and b/logo.bin differ',
   ]);
 });
 
@@ -87,16 +109,22 @@ it('reads a path as that path, whether it begins with a dash or holds what a pat
   // `a.txt` changed too, and is what two of these would match as patterns
   const patch = await cliService.git.diffBetween(from.id, to.id, { cwd: directory, paths: names });
 
-  expect(said(patch).filter(line => line.startsWith('diff --git')).sort()).toEqual(names.map(name => `diff --git a/${name} b/${name}`).sort());
+  expect(
+    said(patch)
+      .filter((line) => line.startsWith('diff --git'))
+      .sort(),
+  ).toEqual(names.map((name) => `diff --git a/${name} b/${name}`).sort());
   expect(fs.readdirSync(directory)).not.toContain('stolen');
 });
 
 it('answers every file a turn changed, however many there are', async () => {
   const names = Array.from({ length: 450 }, (_, n) => `many/${n}.txt`);
 
-  const patch = await patchOf(() => { for (const name of names) write(name, 'made\n'); });
+  const patch = await patchOf(() => {
+    for (const name of names) write(name, 'made\n');
+  });
 
-  expect(said(patch).filter(line => line.startsWith('diff --git'))).toHaveLength(names.length);
+  expect(said(patch).filter((line) => line.startsWith('diff --git'))).toHaveLength(names.length);
 });
 
 // Fires for a patch read with `git diff`, or in the repository, without the switches that turn these off
@@ -110,10 +138,16 @@ it.each(['local', 'global'])('runs nothing the %s configuration names for a diff
   fs.writeFileSync(file('.git/global-attributes'), attributes);
   trustRepository(file('.git'));
   for (const [key, value] of [
-    ['diff.external', program], ['diff.named.command', program], ['diff.named.textconv', program],
-    ['diff.noprefix', 'true'], ['diff.context', '0'], ['color.ui', 'always'], ['color.diff', 'always'],
+    ['diff.external', program],
+    ['diff.named.command', program],
+    ['diff.named.textconv', program],
+    ['diff.noprefix', 'true'],
+    ['diff.context', '0'],
+    ['color.ui', 'always'],
+    ['color.diff', 'always'],
     ['core.attributesFile', file('.git/global-attributes')],
-  ]) await git('config', `--${scope}`, key!, value!);
+  ])
+    await git('config', `--${scope}`, key!, value!);
 
   const patch = await patchOf(() => {
     write('a.txt', 'one\nthree\n');

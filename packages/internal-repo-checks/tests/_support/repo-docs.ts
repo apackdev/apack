@@ -14,16 +14,18 @@ const NAMED_GUIDE = /(^|\/)(CLAUDE|README|TYPED-EARS)\.md$/;
  * links mean something else: a library document's `media/pic.png` is resolved by the media store against the written
  * tree, not by this checkout's directory layout. A `CLAUDE.md` among them is still a guide.
  */
-export const repoDocs = (): string[] => repoFiles('*.md')
-  .filter((file) => file.startsWith('docs/') || !file.includes('/') || NAMED_GUIDE.test(file))
-  .filter((file) => !file.includes('/fixtures/') && (!file.includes('/content/') || file.endsWith('/CLAUDE.md')));
+export const repoDocs = (): string[] =>
+  repoFiles('*.md')
+    .filter((file) => file.startsWith('docs/') || !file.includes('/') || NAMED_GUIDE.test(file))
+    .filter((file) => !file.includes('/fixtures/') && (!file.includes('/content/') || file.endsWith('/CLAUDE.md')));
 
 /**
  * The documents that describe the repo as it is, so a name in one is a claim about the code now. A plan, a goal or an
  * issue names what is not there yet, and the archive, an evidence record, a prompt and the changelog what was there
  * when they were written.
  */
-export const liveGuides = (): string[] => repoDocs()
-  .filter((file) => file !== 'CHANGELOG.md')
-  .filter((file) => !/^docs\/(archive|plans|goals|issues|deferred)\//.test(file))
-  .filter((file) => !/^docs\/references\/(evidence|prompts)\//.test(file));
+export const liveGuides = (): string[] =>
+  repoDocs()
+    .filter((file) => file !== 'CHANGELOG.md')
+    .filter((file) => !/^docs\/(archive|plans|goals|issues|deferred)\//.test(file))
+    .filter((file) => !/^docs\/references\/(evidence|prompts)\//.test(file));

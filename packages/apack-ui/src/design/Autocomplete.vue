@@ -35,9 +35,7 @@
               @mousedown.prevent="selectSuggestion(suggestion)"
               :class="[
                 'px-3 py-2 text-sm cursor-pointer transition-colors',
-                selectedIndex === index
-                  ? 'bg-blue-600 text-white'
-                  : 'text-neutral-300 hover:bg-neutral-800'
+                selectedIndex === index ? 'bg-blue-600 text-white' : 'text-neutral-300 hover:bg-neutral-800',
               ]"
             >
               {{ suggestion }}
@@ -50,147 +48,142 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, nextTick, useId } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick, useId } from 'vue';
 
 const props = defineProps<{
-  modelValue: string
-  suggestions: string[]
-  placeholder?: string
-  type?: string
-  inputClass?: string
+  modelValue: string;
+  suggestions: string[];
+  placeholder?: string;
+  type?: string;
+  inputClass?: string;
   /** What a screen reader calls the input; the placeholder when absent */
-  label?: string
-}>()
+  label?: string;
+}>();
 
 const emit = defineEmits<{
-  'update:modelValue': [value: string]
-  'enter': []
-}>()
+  'update:modelValue': [value: string];
+  'enter': [];
+}>();
 
-const inputRef = ref<HTMLInputElement>()
-const listId = useId()
-const optionId = (index: number) => `${listId}-${index}`
-const showDropdown = ref(false)
-const selectedIndex = ref(-1)
+const inputRef = ref<HTMLInputElement>();
+const listId = useId();
+const optionId = (index: number) => `${listId}-${index}`;
+const showDropdown = ref(false);
+const selectedIndex = ref(-1);
 const dropdownStyle = ref<{ top: string; left: string; width: string }>({
   top: '0px',
   left: '0px',
-  width: '0px'
-})
+  width: '0px',
+});
 
 const filteredSuggestions = computed(() => {
-  const value = props.modelValue.toLowerCase()
-  if (!value) return []
-  
-  return props.suggestions
-    .filter(s => s.toLowerCase().startsWith(value))
-    .slice(0, 5)
-})
+  const value = props.modelValue.toLowerCase();
+  if (!value) return [];
 
-const isListShown = computed(() => showDropdown.value && filteredSuggestions.value.length > 0)
+  return props.suggestions.filter((s) => s.toLowerCase().startsWith(value)).slice(0, 5);
+});
+
+const isListShown = computed(() => showDropdown.value && filteredSuggestions.value.length > 0);
 
 watch(filteredSuggestions, () => {
-  selectedIndex.value = -1
-})
+  selectedIndex.value = -1;
+});
 
 const handleInput = (event: Event) => {
-  const value = (event.target as HTMLInputElement).value
-  emit('update:modelValue', value)
-  showDropdown.value = true
-}
+  const value = (event.target as HTMLInputElement).value;
+  emit('update:modelValue', value);
+  showDropdown.value = true;
+};
 
 const handleKeydown = (event: KeyboardEvent) => {
   if (!showDropdown.value || filteredSuggestions.value.length === 0) {
     if (event.key === 'Enter') {
-      event.preventDefault()
-      emit('enter')
+      event.preventDefault();
+      emit('enter');
     }
-    return
+    return;
   }
 
   switch (event.key) {
     case 'ArrowDown':
-      event.preventDefault()
-      selectedIndex.value = Math.min(
-        selectedIndex.value + 1,
-        filteredSuggestions.value.length - 1
-      )
-      break
+      event.preventDefault();
+      selectedIndex.value = Math.min(selectedIndex.value + 1, filteredSuggestions.value.length - 1);
+      break;
     case 'ArrowUp':
-      event.preventDefault()
-      selectedIndex.value = Math.max(selectedIndex.value - 1, -1)
-      break
+      event.preventDefault();
+      selectedIndex.value = Math.max(selectedIndex.value - 1, -1);
+      break;
     case 'Enter':
-      event.preventDefault()
+      event.preventDefault();
       if (selectedIndex.value >= 0) {
-        selectSuggestion(filteredSuggestions.value[selectedIndex.value])
+        selectSuggestion(filteredSuggestions.value[selectedIndex.value]);
       } else {
-        showDropdown.value = false
-        emit('enter')
+        showDropdown.value = false;
+        emit('enter');
       }
-      break
+      break;
     case 'Escape':
-      showDropdown.value = false
-      selectedIndex.value = -1
-      break
+      showDropdown.value = false;
+      selectedIndex.value = -1;
+      break;
     case 'Tab':
       if (selectedIndex.value >= 0) {
-        event.preventDefault()
-        selectSuggestion(filteredSuggestions.value[selectedIndex.value])
+        event.preventDefault();
+        selectSuggestion(filteredSuggestions.value[selectedIndex.value]);
       } else if (filteredSuggestions.value.length > 0) {
-        event.preventDefault()
-        selectSuggestion(filteredSuggestions.value[0])
+        event.preventDefault();
+        selectSuggestion(filteredSuggestions.value[0]);
       }
-      break
+      break;
   }
-}
+};
 
 const selectSuggestion = (suggestion: string) => {
-  emit('update:modelValue', suggestion)
-  showDropdown.value = false
-  selectedIndex.value = -1
-  inputRef.value?.focus()
-}
+  emit('update:modelValue', suggestion);
+  showDropdown.value = false;
+  selectedIndex.value = -1;
+  inputRef.value?.focus();
+};
 
 const updateDropdownPosition = () => {
-  if (!inputRef.value || !showDropdown.value) return
-  
-  const rect = inputRef.value.getBoundingClientRect()
+  if (!inputRef.value || !showDropdown.value) return;
+
+  const rect = inputRef.value.getBoundingClientRect();
   dropdownStyle.value = {
     top: `${rect.bottom + 4}px`,
     left: `${rect.left}px`,
-    width: `${rect.width}px`
-  }
-}
+    width: `${rect.width}px`,
+  };
+};
 
 const handleFocus = async () => {
-  showDropdown.value = true
-  await nextTick()
-  updateDropdownPosition()
-}
+  showDropdown.value = true;
+  await nextTick();
+  updateDropdownPosition();
+};
 
 const handleBlur = () => {
   setTimeout(() => {
-    showDropdown.value = false
-    selectedIndex.value = -1
-  }, 200)
-}
+    showDropdown.value = false;
+    selectedIndex.value = -1;
+  }, 200);
+};
 
 watch(showDropdown, (isVisible) => {
   if (isVisible) {
-    updateDropdownPosition()
+    updateDropdownPosition();
   }
-})
+});
 
 onMounted(() => {
-  window.addEventListener('scroll', updateDropdownPosition, true)
-  window.addEventListener('resize', updateDropdownPosition)
-})
+  window.addEventListener('scroll', updateDropdownPosition, true);
+  window.addEventListener('resize', updateDropdownPosition);
+});
 
 onUnmounted(() => {
-  window.removeEventListener('scroll', updateDropdownPosition, true)
-  window.removeEventListener('resize', updateDropdownPosition)
-})
+  window.removeEventListener('scroll', updateDropdownPosition, true);
+  window.removeEventListener('resize', updateDropdownPosition);
+});
 </script>
 
 <style scoped>

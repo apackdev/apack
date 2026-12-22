@@ -85,7 +85,13 @@ function createTestPacks(): TestPacks {
 /** The in-memory stand-in for the registered packs that `startTestRuntime` binds */
 export const testPacks: TestPacks = createTestPacks();
 
-const noSettings: SettingsCatalog = { revision: 0, app: { schema: { type: 'object' }, defaults: {} }, packs: {}, features: {}, dependencies: {} };
+const noSettings: SettingsCatalog = {
+  revision: 0,
+  app: { schema: { type: 'object' }, defaults: {} },
+  packs: {},
+  features: {},
+  dependencies: {},
+};
 
 /** Definitions of `registered` with the ones tests put in `own` in place of those of the same type, then the rest of `own` */
 function withOwn<T extends { type: string }>(registered: readonly T[] = [], own: Map<string, T>): T[] {
@@ -107,10 +113,17 @@ const ownBindings = new WeakMap<StepDefinition, StepBackendBinding>();
 function ownStepBinding(definition: StepDefinition, entry: StepCatalogEntry): StepBackendBinding {
   let binding = ownBindings.get(definition);
   if (!binding) {
-    binding = Object.freeze({ packId: entry.packId, declaration: structuredClone(entry.declaration),
-      declarationRevision: entry.declarationRevision, buildRevision: entry.buildRevision,
-      registrationId: `test-step-${++nextStepIdentity}`, binding: definition,
-      servicesForAction: () => { throw new Error(`Standalone step "${definition.type}" has no accepted service binding`); } });
+    binding = Object.freeze({
+      packId: entry.packId,
+      declaration: structuredClone(entry.declaration),
+      declarationRevision: entry.declarationRevision,
+      buildRevision: entry.buildRevision,
+      registrationId: `test-step-${++nextStepIdentity}`,
+      binding: definition,
+      servicesForAction: () => {
+        throw new Error(`Standalone step "${definition.type}" has no accepted service binding`);
+      },
+    });
     ownBindings.set(definition, binding);
   }
   return binding;
@@ -137,7 +150,7 @@ export function testPacksView(registered?: PackRegistryView): PackRegistryView {
     step: (type) => {
       const own = testPacks.steps.get(type);
       const def = registered?.step(type);
-      return own && def ? _mergeStepDefinitions(def, own) : own ?? def;
+      return own && def ? _mergeStepDefinitions(def, own) : (own ?? def);
     },
     steps: () => stepsWithOwn(registered?.steps()),
     artifact: (type) => testPacks.artifacts.get(type) ?? registered?.artifact(type),
@@ -155,7 +168,10 @@ export function testPacksView(registered?: PackRegistryView): PackRegistryView {
     settingsCatalog: () => registered?.settingsCatalog() ?? noSettings,
     onCatalogChanged: (listener) => registered?.onCatalogChanged(listener) ?? (() => {}),
     surfaceDefaults: () => registered?.surfaceDefaults() ?? {},
-    help: () => ({ articles: [...(registered?.help().articles ?? []), ...[...testPacks.help.values()].flat()], problems: registered?.help().problems ?? [] }),
+    help: () => ({
+      articles: [...(registered?.help().articles ?? []), ...[...testPacks.help.values()].flat()],
+      problems: registered?.help().problems ?? [],
+    }),
     earsNames: () => {
       const base = registered?.earsNames() ?? { entities: { ...SDK_ENTITIES }, relKinds: { ...SDK_REL_KINDS }, roles: { ...SDK_ROLES } };
       return {

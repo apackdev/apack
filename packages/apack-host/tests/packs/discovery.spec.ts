@@ -35,8 +35,13 @@ describe('installed build admission', () => {
   it('refuses a complete build installed under another owner and never runs its modules', () => {
     writeManifest('local-pack', { id: 'other-pack', name: 'Other', version: '1.0.0' });
     const entries = readInstalledPackBuilds(packagesDir);
-    expect(entries).toEqual([{ id: 'local-pack', dir: path.join(packagesDir, 'local-pack'),
-      problem: 'Installed directory "local-pack" contains pack "other-pack"' }]);
+    expect(entries).toEqual([
+      {
+        id: 'local-pack',
+        dir: path.join(packagesDir, 'local-pack'),
+        problem: 'Installed directory "local-pack" contains pack "other-pack"',
+      },
+    ]);
     expect(discoverPacks(packagesDir)).toEqual([]);
   });
 
@@ -56,8 +61,8 @@ describe('installed build admission', () => {
       },
     });
     const entries = readInstalledPackBuilds(packagesDir);
-    expect(entries.find(e => e.id === 'healthy-pack')?.build).toBeDefined();
-    const broken = entries.find(e => e.id === 'broken-settings');
+    expect(entries.find((e) => e.id === 'healthy-pack')?.build).toBeDefined();
+    const broken = entries.find((e) => e.id === 'broken-settings');
     expect(broken?.build).toBeUndefined();
     expect(broken?.problem).toContain('manifest.extensions.settings.prefs.defaults.limit');
   });
@@ -97,8 +102,9 @@ describe('installedPacks', () => {
     onDisk('memo-pack', '1.0.0');
     onDisk('scribble-pack', '1.0.0');
     writeInstalledPacks([{ id: 'memo-pack', enabled: false }]);
-    expect(installedPacks().map(pack => [pack.record.id, pack.record.enabled])).toEqual([
-      ['memo-pack', false], ['scribble-pack', true],
+    expect(installedPacks().map((pack) => [pack.record.id, pack.record.enabled])).toEqual([
+      ['memo-pack', false],
+      ['scribble-pack', true],
     ]);
   });
 
@@ -112,9 +118,11 @@ describe('installedPacks', () => {
 
     onDisk('memo-pack', '2.0.0');
 
-    expect(installedPacks()).toMatchObject([{
-      manifest: { version: '2.0.0' },
-      record: { installedFrom: 'acme/memo-pack', installedAt: '2020-01-01T00:00:00.000Z' },
-    }]);
+    expect(installedPacks()).toMatchObject([
+      {
+        manifest: { version: '2.0.0' },
+        record: { installedFrom: 'acme/memo-pack', installedAt: '2020-01-01T00:00:00.000Z' },
+      },
+    ]);
   });
 });

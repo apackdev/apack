@@ -6,7 +6,9 @@ import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { PLAYWRIGHT_VERSION } from '../../src/commands/init-tests.ts';
 
 it("pins the Playwright the repo's own tests install", () => {
-  const { devDependencies } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')) as { devDependencies: Record<string, string> };
+  const { devDependencies } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')) as {
+    devDependencies: Record<string, string>;
+  };
   expect(devDependencies['@playwright/test']).toBe(PLAYWRIGHT_VERSION);
   expect(devDependencies['playwright-core']).toBe(PLAYWRIGHT_VERSION);
 });

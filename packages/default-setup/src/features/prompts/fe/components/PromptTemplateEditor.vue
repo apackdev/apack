@@ -22,4 +22,4 @@ defineProps<{
 defineEmits<{
   update: [value: string];
 }>();
-</script> 
+</script>

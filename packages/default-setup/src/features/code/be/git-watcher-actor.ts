@@ -48,9 +48,7 @@ function stopWatcherOnce(handle: WatcherHandle): Promise<void> {
 }
 
 function activeOf(selection: GitWatcherSelection): ActiveWatcherSelection | null {
-  return selection.watcher && selection.repository
-    ? { watcher: selection.watcher, repository: selection.repository }
-    : null;
+  return selection.watcher && selection.repository ? { watcher: selection.watcher, repository: selection.repository } : null;
 }
 
 type GitWatcherShape = {

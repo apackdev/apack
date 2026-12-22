@@ -5,17 +5,23 @@ type Registration = {
 };
 const { extend, resolveHost, launch } = vi.hoisted(() => ({
   extend: vi.fn<(fixtures: Registration) => object>(() => ({})),
-  resolveHost: vi.fn(() => { throw new Error('host is not built'); }),
+  resolveHost: vi.fn(() => {
+    throw new Error('host is not built');
+  }),
   launch: vi.fn(),
 }));
-vi.mock('@playwright/test', async importOriginal => ({
-  ...await importOriginal<typeof import('@playwright/test')>(),
-  test: { extend }, _electron: { launch },
+vi.mock('@playwright/test', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@playwright/test')>()),
+  test: { extend },
+  _electron: { launch },
 }));
 vi.mock('../src/test-host.ts', () => ({ resolveTestHost: resolveHost }));
 import { createTest, test as defaultTest } from '../src/index.ts';
 
-beforeEach(() => { resolveHost.mockClear(); launch.mockClear(); });
+beforeEach(() => {
+  resolveHost.mockClear();
+  launch.mockClear();
+});
 
 it('registers default and explicit fixtures without resolving or launching an app', () => {
   expect(defaultTest).toBeDefined();

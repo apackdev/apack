@@ -23,10 +23,13 @@ describe('redactSecretText', () => {
   });
 
   it('redacts the quoted values of credential fields in printed objects and JSON', () => {
-    expect(redactSecretText(`{ apiKey: 'mistralkey123', 'x-api-key': "it's", nested: { authorization: 'Bearer abc' } }`))
-      .toBe(`{ apiKey: '${REDACTED}', 'x-api-key': "${REDACTED}", nested: { authorization: '${REDACTED}' } }`);
+    expect(redactSecretText(`{ apiKey: 'mistralkey123', 'x-api-key': "it's", nested: { authorization: 'Bearer abc' } }`)).toBe(
+      `{ apiKey: '${REDACTED}', 'x-api-key': "${REDACTED}", nested: { authorization: '${REDACTED}' } }`,
+    );
     expect(redactSecretText(JSON.stringify({ token: 'abc\\"def', label: 'Work' }))).toBe(`{"token":"${REDACTED}","label":"Work"}`);
-    expect(redactSecretText(`{ maxTokens: 'many', token: 5, password: '', secretName: 'Work' }`)).toBe(`{ maxTokens: 'many', token: 5, password: '', secretName: 'Work' }`);
+    expect(redactSecretText(`{ maxTokens: 'many', token: 5, password: '', secretName: 'Work' }`)).toBe(
+      `{ maxTokens: 'many', token: 5, password: '', secretName: 'Work' }`,
+    );
   });
 
   it('leaves words that only contain a prefix, and short strings, alone', () => {
@@ -37,7 +40,11 @@ describe('redactSecretText', () => {
 
 describe('redactSecrets', () => {
   it("redacts credential fields whatever they hold (how prefix-less keys, like Mistral's, are caught)", () => {
-    const redacted = redactSecrets({ apiKey: 'mistralkeywithnoprefix123456', nested: [{ note: 'sk-abcdefghij1234567890' }], label: 'Work' });
+    const redacted = redactSecrets({
+      apiKey: 'mistralkeywithnoprefix123456',
+      nested: [{ note: 'sk-abcdefghij1234567890' }],
+      label: 'Work',
+    });
     expect(redacted).toEqual({ apiKey: REDACTED, nested: [{ note: REDACTED }], label: 'Work' });
   });
 
@@ -80,9 +87,18 @@ describe('redactSecrets', () => {
 
   it("keeps an error's cause and own fields, and dates", () => {
     const at = new Date('2026-01-02T03:04:05Z');
-    const error = Object.assign(new Error('401 for sk-abcdefghij1234567890', { cause: new Error('socket closed') }), { code: 'E_AUTH', status: 401 });
+    const error = Object.assign(new Error('401 for sk-abcdefghij1234567890', { cause: new Error('socket closed') }), {
+      code: 'E_AUTH',
+      status: 401,
+    });
     const redacted = redactSecrets({ error, at }) as unknown as { error: Record<string, unknown>; at: Date };
-    expect(redacted.error).toMatchObject({ name: 'Error', message: `401 for ${REDACTED}`, code: 'E_AUTH', status: 401, cause: { name: 'Error', message: 'socket closed' } });
+    expect(redacted.error).toMatchObject({
+      name: 'Error',
+      message: `401 for ${REDACTED}`,
+      code: 'E_AUTH',
+      status: 401,
+      cause: { name: 'Error', message: 'socket closed' },
+    });
     expect(redacted.at).toEqual(at);
   });
 

@@ -20,11 +20,15 @@ process.env.APACK_ENV = 'test';
 process.env.APACK_USER_DATA_DIR = dataDir;
 
 /** Whether anything accepts a connection where this data dir's broker listens */
-const listening = () => new Promise<boolean>((resolve) => {
-  const socket = net.createConnection(socketPath());
-  socket.once('connect', () => { socket.destroy(); resolve(true); });
-  socket.once('error', () => resolve(false));
-});
+const listening = () =>
+  new Promise<boolean>((resolve) => {
+    const socket = net.createConnection(socketPath());
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('error', () => resolve(false));
+  });
 
 let service: ReturnType<typeof createTerminalService> | undefined;
 let started: StartedBroker | undefined;
@@ -53,7 +57,7 @@ describe.skipIf(!BINARY)('asking what sessions are running', () => {
     expect(await service.sessions()).toEqual([]);
 
     const session = await service.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
-    expect((await service.sessions()).map(one => one.id)).toEqual([session.id]);
+    expect((await service.sessions()).map((one) => one.id)).toEqual([session.id]);
     await session.terminate();
   });
 
@@ -62,7 +66,7 @@ describe.skipIf(!BINARY)('asking what sessions are running', () => {
     expect(await service.sessions()).toEqual([]);
 
     const session = await service.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
-    expect((await service.sessions()).map(one => one.id)).toEqual([session.id]);
+    expect((await service.sessions()).map((one) => one.id)).toEqual([session.id]);
     await session.terminate();
   });
 });

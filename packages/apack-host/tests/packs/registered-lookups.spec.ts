@@ -20,7 +20,9 @@ import { SURFACE_EVENT_TYPES } from '@apackdev/sdk/events';
 const receives = (...types: string[]) => new Set([...types, ...SURFACE_EVENT_TYPES]);
 
 // How this spec registers and unregisters packs: a registry it creates, bound for the SDK's lookups
-const registry = createNativePackTestRegistry({ settingsForPack: () => ({ get: <T>() => ({} as T), set() {}, reset() {}, onChange: () => () => {} }) });
+const registry = createNativePackTestRegistry({
+  settingsForPack: () => ({ get: <T>() => ({}) as T, set() {}, reset() {}, onChange: () => () => {} }),
+});
 startTestRuntime({ packs: registry });
 const register = (pack: PackRegistration) => registry.registerPack(pack);
 const unregister = (packId: string) => registry.unregisterPack(packId);
@@ -68,7 +70,7 @@ describe('steps', () => {
     expect(conditions).toEqual([{ label: 'Else' }]);
     expect(stepRegistry.createNodeDefaults('branch')).toEqual({ nodeType: 'branch', label: 'Branch', conditions: [{ label: 'Else' }] });
   });
-  it("are found once their pack registers, and gone once it unregisters", () => {
+  it('are found once their pack registers, and gone once it unregisters', () => {
     add({ id: 'note-pack', steps: [noteStep, tickTrigger] });
 
     expect(stepRegistry.get('note')).toEqual(noteStep);
@@ -90,8 +92,9 @@ describe('steps', () => {
 
   it("aren't found when their pack's content declarations are refused", () => {
     add({ id: 'first-pack', features: { chat: { designation: 'standup' } } });
-    expect(() => add({ id: 'second-pack', steps: [noteStep], features: { chat: { designation: 'standup' } } }))
-      .toThrow('Designation collision');
+    expect(() => add({ id: 'second-pack', steps: [noteStep], features: { chat: { designation: 'standup' } } })).toThrow(
+      'Designation collision',
+    );
     expect(stepRegistry.get('note')).toBeUndefined();
     expect(stepRegistry.all()).toEqual([]);
   });
@@ -122,14 +125,16 @@ describe('artifacts and blocks', () => {
 
   it("aren't found when their pack's content declarations are refused", () => {
     add({ id: 'memo-pack', ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {} }, contentWriters: { Memo: {} } });
-    expect(() => add({ id: 'card-pack', artifacts: [cardView], blocks: [choice], contentWriters: { Memo: {} } })).toThrow('A content writer for "Memo": only entity types this pack declares');
+    expect(() => add({ id: 'card-pack', artifacts: [cardView], blocks: [choice], contentWriters: { Memo: {} } })).toThrow(
+      'A content writer for "Memo": only entity types this pack declares',
+    );
     expect(artifactRegistry.has('card-view')).toBe(false);
     expect(blockRegistry.has('choice')).toBe(false);
   });
 });
 
 describe('services', () => {
-  it("are reachable through services while their pack is registered", () => {
+  it('are reachable through services while their pack is registered', () => {
     const memos = { list: () => [] };
     const generated = _createPackServices();
     add({ id: 'memo-pack', services: { memos }, bindServices: generated.bindServices });
@@ -144,7 +149,9 @@ describe('services', () => {
   it("aren't reachable when their pack collides with another's", () => {
     add({ id: 'first-pack', services: { memos: {} } });
     const generated = _createPackServices();
-    expect(() => add({ id: 'second-pack', services: { memos: {}, cards: {} }, bindServices: generated.bindServices })).toThrow('Service collision: key "memos"');
+    expect(() => add({ id: 'second-pack', services: { memos: {}, cards: {} }, bindServices: generated.bindServices })).toThrow(
+      'Service collision: key "memos"',
+    );
     expect(() => generated.services.cards).toThrow('until the host accepts');
     expect(registry.getRegisteredServices().cards).toBeUndefined();
   });
@@ -196,16 +203,19 @@ describe('appliers', () => {
     expect(importCompiledContent({ compiledDir: compiledDir('pack-a') })).toEqual({});
   });
 
-  it("refuse two appliers for one key in a pack, registering none of the pack", () => {
-    expect(() => add({ id: 'pack-a', steps: [noteStep], appliers: [applier('notes', 1), applier('notes', 2)] }))
-      .toThrow('Native pack "pack-a" runtime appliers does not match its admitted declarations');
+  it('refuse two appliers for one key in a pack, registering none of the pack', () => {
+    expect(() => add({ id: 'pack-a', steps: [noteStep], appliers: [applier('notes', 1), applier('notes', 2)] })).toThrow(
+      'Native pack "pack-a" runtime appliers does not match its admitted declarations',
+    );
     expect(importCompiledContent({ compiledDir: compiledDir('pack-a') })).toEqual({});
     expect(stepRegistry.has('note')).toBe(false);
   });
 
   it("aren't run when their pack's registration is refused later on", () => {
     add({ id: 'first-pack', features: { chat: { designation: 'standup' } } });
-    expect(() => add({ id: 'pack-a', appliers: [applier('notes', 1)], features: { chat: { designation: 'standup' } } })).toThrow('Designation collision');
+    expect(() => add({ id: 'pack-a', appliers: [applier('notes', 1)], features: { chat: { designation: 'standup' } } })).toThrow(
+      'Designation collision',
+    );
     expect(importCompiledContent({ compiledDir: compiledDir('pack-a') })).toEqual({});
   });
 });
@@ -214,15 +224,27 @@ describe('appliers', () => {
 describe('captured contribution addresses', () => {
   it('reads a definition address once, captures data and preserves executable identity across removal', async () => {
     const { createPackRegistry } = await import('../../src/packs/registry.ts');
-    const isolated = createPackRegistry({ nativeDeclarations: [{ id: 'captured-address', features: { lib: { description: 'Holder.', designation: 'notebook' } },
-      steps: { stuck: { node: { label: 'Stuck' } } } }] });
+    const isolated = createPackRegistry({
+      nativeDeclarations: [
+        {
+          id: 'captured-address',
+          features: { lib: { description: 'Holder.', designation: 'notebook' } },
+          steps: { stuck: { node: { label: 'Stuck' } } },
+        },
+      ],
+    });
     const readType = vi.fn(() => {
       if (readType.mock.calls.length > 1) throw new Error('type cannot be read again');
       return 'stuck';
     });
-    const step: StepDefinition = { get type() { return readType(); }, kind: 'step', node: { label: 'Stuck' } };
-    isolated.registerPack({ id: 'captured-address', steps: [step],
-      features: { lib: { designation: 'notebook' } } });
+    const step: StepDefinition = {
+      get type() {
+        return readType();
+      },
+      kind: 'step',
+      node: { label: 'Stuck' },
+    };
+    isolated.registerPack({ id: 'captured-address', steps: [step], features: { lib: { designation: 'notebook' } } });
     const accepted = isolated.step('stuck');
     expect(accepted?.node?.label).toBe('Stuck');
     step.node!.label = 'Caller mutation';
@@ -243,8 +265,9 @@ describe('step wire ownership', () => {
   it('refuses another active owner and allows reuse after the owner unregisters', () => {
     const original = { type: 'shared', kind: 'step' as const, node: { label: 'Shared' }, build: build('Shared') };
     add({ id: 'first-pack', steps: [original] });
-    expect(() => add({ id: 'second-pack', steps: [{ ...original, node: { label: 'Second' } }] }))
-      .toThrow(/Step "shared".*first-pack.*second-pack/);
+    expect(() => add({ id: 'second-pack', steps: [{ ...original, node: { label: 'Second' } }] })).toThrow(
+      /Step "shared".*first-pack.*second-pack/,
+    );
     expect(stepRegistry.get('shared')?.node?.label).toBe('Shared');
     expect(stepRegistry.get('shared')?.build?.compile).toBe(original.build?.compile);
     remove('first-pack');
@@ -273,7 +296,7 @@ describe('two packs naming the same feature', () => {
     const map = registry.getSurfaceEventValidationMap();
     expect(map.get('first-pack/memos')).toEqual(receives('FIRST_EVENT'));
     expect(map.get('second-pack/memos')).toEqual(receives('SECOND_EVENT'));
-    expect(map.has('memos'), 'a bare feature id is nobody\'s address').toBe(false);
+    expect(map.has('memos'), "a bare feature id is nobody's address").toBe(false);
     expect(stepRegistry.has('note')).toBe(true);
   });
 
@@ -289,7 +312,9 @@ describe('two packs naming the same feature', () => {
 
 describe('a pack whose registration is refused', () => {
   const scratch: string[] = [];
-  afterEach(() => { for (const dir of scratch.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
+  afterEach(() => {
+    for (const dir of scratch.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  });
   /** A compiled content directory whose content.json names `packId` */
   const contentOf = (packId: string) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'refused-rollback-'));
@@ -308,20 +333,28 @@ describe('a pack whose registration is refused', () => {
       ears: { entities: { Note: 'Note' }, relKinds: {}, roles: {} },
       contentWriters: { Note: {} },
       appliers: [anApplier('notes')],
-      features: { notes: { designation: 'notebook', surface: { receives: [] }, settings: { defaults: { from: 'incumbent' }, schema: { type: 'object' } } } },
+      features: {
+        notes: {
+          designation: 'notebook',
+          surface: { receives: [] },
+          settings: { defaults: { from: 'incumbent' }, schema: { type: 'object' } },
+        },
+      },
     });
 
     // Every kind of its own, and the role the incumbent already plays — the candidate is refused atomically
-    expect(() => add({
-      id: 'refused',
-      steps: [tickTrigger],
-      artifacts: [{ type: 'card-view' }],
-      blocks: [{ type: 'card-block' }],
-      ears: { entities: { Card: 'Card' }, relKinds: {}, roles: {} },
-      contentWriters: { Card: {} },
-      appliers: [anApplier('cards')],
-      features: { cards: { designation: 'notebook', surface: { receives: [] }, settings: { defaults: {}, schema: { type: 'object' } } } },
-    })).toThrow('Designation collision');
+    expect(() =>
+      add({
+        id: 'refused',
+        steps: [tickTrigger],
+        artifacts: [{ type: 'card-view' }],
+        blocks: [{ type: 'card-block' }],
+        ears: { entities: { Card: 'Card' }, relKinds: {}, roles: {} },
+        contentWriters: { Card: {} },
+        appliers: [anApplier('cards')],
+        features: { cards: { designation: 'notebook', surface: { receives: [] }, settings: { defaults: {}, schema: { type: 'object' } } } },
+      }),
+    ).toThrow('Designation collision');
 
     // Nothing of the refused pack survives
     expect(stepRegistry.has('tick')).toBe(false);
@@ -341,12 +374,17 @@ describe('a pack whose registration is refused', () => {
 
   it('leaves no origin behind either', () => {
     add({ id: 'holder-pack', features: { chat: { designation: 'standup' } } });
-    const origin = { declarationRevision: 'fixture-revision', id: 'refused-pack', name: 'Refused', version: '1.0.0', dir: '/packs/refused-pack' };
+    const origin = {
+      declarationRevision: 'fixture-revision',
+      id: 'refused-pack',
+      name: 'Refused',
+      version: '1.0.0',
+      dir: '/packs/refused-pack',
+    };
 
-    expect(() => registry.registerPack(
-      { id: 'refused-pack', features: { chat: { designation: 'standup' } } },
-      origin,
-    )).toThrow('Designation collision');
+    expect(() => registry.registerPack({ id: 'refused-pack', features: { chat: { designation: 'standup' } } }, origin)).toThrow(
+      'Designation collision',
+    );
 
     expect(registry.packOrigin('refused-pack')).toBeNull();
     expect(registry.loadedPacks().map((o) => o.id)).not.toContain('refused-pack');
@@ -354,12 +392,24 @@ describe('a pack whose registration is refused', () => {
 });
 
 it('reads declared visibility before runtime registration and follows declaration replacement', () => {
-  const isolated = createNativePackTestRegistry({ settingsForPack: () => ({ get: <T>() => ({} as T), set() {}, reset() {}, onChange: () => () => {} }) });
-  isolated.catalog.setNative([{ id: 'static-pack', features: { view: {
-    description: 'A declared navigation destination.', surface: {
-      label: 'View', state: 'unavailable.ts#state', defaultVisible: false,
+  const isolated = createNativePackTestRegistry({
+    settingsForPack: () => ({ get: <T>() => ({}) as T, set() {}, reset() {}, onChange: () => () => {} }),
+  });
+  isolated.catalog.setNative([
+    {
+      id: 'static-pack',
+      features: {
+        view: {
+          description: 'A declared navigation destination.',
+          surface: {
+            label: 'View',
+            state: 'unavailable.ts#state',
+            defaultVisible: false,
+          },
+        },
+      },
     },
-  } } }]);
+  ]);
   expect(isolated.getPackRegistration('static-pack')).toBeNull();
   expect(isolated.surfaceDefaults()).toEqual({ 'static-pack/view': false });
   isolated.catalog.setNative([]);
@@ -377,11 +427,25 @@ describe('feature settings defaults', () => {
 
     add({ id: 'memo-pack', features: { memos } });
     add({ id: 'card-pack', features: { cards } });
-    registry.catalog.setNative(registry.catalog.getSnapshot().native.map(pack => pack.id !== 'card-pack' ? pack : {
-      ...pack, features: { cards: { ...pack.features!.cards!, surface: {
-        label: 'Cards', state: 'fixtures/cards.ts#state', defaultVisible: false,
-      } } },
-    }));
+    registry.catalog.setNative(
+      registry.catalog.getSnapshot().native.map((pack) =>
+        pack.id !== 'card-pack'
+          ? pack
+          : {
+              ...pack,
+              features: {
+                cards: {
+                  ...pack.features!.cards!,
+                  surface: {
+                    label: 'Cards',
+                    state: 'fixtures/cards.ts#state',
+                    defaultVisible: false,
+                  },
+                },
+              },
+            },
+      ),
+    );
     expect(getSettingsCatalog().features).toEqual({ 'memo-pack/memos': memos.settings });
     expect(registry.surfaceDefaults()).toEqual({ 'card-pack/cards': false });
     expect(getSettingsCatalog().revision).toBeGreaterThan(before);
@@ -399,6 +463,4 @@ describe('feature settings defaults', () => {
     add({ id: 'memo-pack', features: { memos } });
     expect(changed.mock.calls).toHaveLength(afterRemoving);
   });
-
 });
-

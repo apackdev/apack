@@ -18,7 +18,22 @@ import { CONFIG_BY_HALF, hasSplit, type Half } from './spec-halves.ts';
 import { coresFor } from './core-budget.ts';
 import { UNIT_SUITES, type UnitSuite } from './unit-suites.ts';
 import type { ReportedRun } from './spec-durations-reporter.ts';
-import { asDuration, cachedDurations, costliestFiles, costOf, halfBound, halfTotal, markedSpecs, outlierIn, placementOf, readDurationRuns, trendIn, uncheckedNote, UNMARKED_NOTE, type FileDuration } from './spec-durations.ts';
+import {
+  asDuration,
+  cachedDurations,
+  costliestFiles,
+  costOf,
+  halfBound,
+  halfTotal,
+  markedSpecs,
+  outlierIn,
+  placementOf,
+  readDurationRuns,
+  trendIn,
+  uncheckedNote,
+  UNMARKED_NOTE,
+  type FileDuration,
+} from './spec-durations.ts';
 
 /**
  * Beside the package builds' and the chain's stamps, in the same cache directory and the same format, so one
@@ -90,8 +105,7 @@ export const PROVENANCES = ['chain', 'alone'] as const;
 export type Provenance = (typeof PROVENANCES)[number];
 
 /** Which kind of run this is. Anything that is not the chain is `alone`, including a pack author's. */
-export const provenanceOf = (env: NodeJS.ProcessEnv = process.env): Provenance =>
-  (env[CHAIN_RUN_ENV] === '1' ? 'chain' : 'alone');
+export const provenanceOf = (env: NodeJS.ProcessEnv = process.env): Provenance => (env[CHAIN_RUN_ENV] === '1' ? 'chain' : 'alone');
 
 /** Whether this run may record what it proved */
 export const recordsVerdict = (env: NodeJS.ProcessEnv = process.env): boolean => env[DIAGNOSTIC_RUN_ENV] !== '1';
@@ -116,8 +130,7 @@ export async function recordRun(
   await stampedRunAll(units, run);
 }
 
-const projectArgs = (suites: readonly UnitSuite[]): string[] =>
-  suites.flatMap((suite) => ['--project', suite.workspace]);
+const projectArgs = (suites: readonly UnitSuite[]): string[] => suites.flatMap((suite) => ['--project', suite.workspace]);
 
 // Host suites may split into named subprojects (`<workspace>:pure`, `<workspace>:isolated`) so pure specs
 // run with `isolate: false` while global-mutating specs stay isolated; selecting both the workspace name
@@ -138,8 +151,7 @@ const REPORTER = path.join(REPO_ROOT, 'scripts', 'lib', 'spec-durations-reporter
 const reporterArgs = (): string[] => ['--reporter=default', `--reporter=${REPORTER}`];
 
 /** A budget caps the configured pool width; it never raises it above this machine's default. */
-export const poolWorkerLimit = (pool: Pool, budget?: number): number =>
-  Math.min(budget ?? Infinity, coresFor(poolStepName(pool)));
+export const poolWorkerLimit = (pool: Pool, budget?: number): number => Math.min(budget ?? Infinity, coresFor(poolStepName(pool)));
 
 /** The chain's admitted budget also bounds the worker processes its pools start. */
 export function poolWorkers(pool: Pool, env: NodeJS.ProcessEnv = process.env): number | undefined {
@@ -175,13 +187,24 @@ export const POOLS = {
     half: 'fast' as Half,
     suites: () => UNIT_SUITES.filter((suite) => suite.kind === 'host'),
     // with-source supplies the @apackdev/source condition the host suites resolve under
-    run: (stale: readonly UnitSuite[], workers?: number) => [{ suites: stale, command: 'node', args: ['scripts/with-source.mjs', 'npx', 'vitest', 'run', ...hostProjectArgs(stale), ...workerArgs(workers), ...reporterArgs()] }],
+    run: (stale: readonly UnitSuite[], workers?: number) => [
+      {
+        suites: stale,
+        command: 'node',
+        args: ['scripts/with-source.mjs', 'npx', 'vitest', 'run', ...hostProjectArgs(stale), ...workerArgs(workers), ...reporterArgs()],
+      },
+    ],
   },
   pack: {
     half: 'fast' as Half,
     suites: () => UNIT_SUITES.filter((suite) => suite.kind === 'pack'),
     // `--` so npm forwards the reporter flags to vitest rather than reading them itself
-    run: (stale: readonly UnitSuite[], workers?: number) => stale.map((suite) => ({ suites: [suite], command: 'npm', args: ['test', '-w', suite.workspace, '--', ...workerArgs(workers), ...reporterArgs()] })),
+    run: (stale: readonly UnitSuite[], workers?: number) =>
+      stale.map((suite) => ({
+        suites: [suite],
+        command: 'npm',
+        args: ['test', '-w', suite.workspace, '--', ...workerArgs(workers), ...reporterArgs()],
+      })),
   },
   integration: {
     half: 'integration' as Half,
@@ -189,21 +212,50 @@ export const POOLS = {
     // The root integration config declares the condition itself, and carries the worker cap that makes this
     // pool faster at half the cores than at all of them. Bail is a CLI option so Vitest forwards it to
     // each project; a root-only test.bail setting is not inherited by project configs.
-    run: (stale: readonly UnitSuite[], workers?: number) => [{ suites: stale, command: 'npx', args: ['vitest', 'run', '--bail=1', '--config', CONFIG_BY_HALF.integration, ...projectArgs(stale), ...workerArgs(workers), ...reporterArgs()] }],
+    run: (stale: readonly UnitSuite[], workers?: number) => [
+      {
+        suites: stale,
+        command: 'npx',
+        args: [
+          'vitest',
+          'run',
+          '--bail=1',
+          '--config',
+          CONFIG_BY_HALF.integration,
+          ...projectArgs(stale),
+          ...workerArgs(workers),
+          ...reporterArgs(),
+        ],
+      },
+    ],
   },
   native: {
     half: 'native' as Half,
     suites: () => NATIVE_SUITES,
     // The same shape as integration, over the native half's root config
-    run: (stale: readonly UnitSuite[], workers?: number) => [{ suites: stale, command: 'npx', args: ['vitest', 'run', '--bail=1', '--config', CONFIG_BY_HALF.native, ...projectArgs(stale), ...workerArgs(workers), ...reporterArgs()] }],
+    run: (stale: readonly UnitSuite[], workers?: number) => [
+      {
+        suites: stale,
+        command: 'npx',
+        args: [
+          'vitest',
+          'run',
+          '--bail=1',
+          '--config',
+          CONFIG_BY_HALF.native,
+          ...projectArgs(stale),
+          ...workerArgs(workers),
+          ...reporterArgs(),
+        ],
+      },
+    ],
   },
 } as const;
 
 export type Pool = keyof typeof POOLS;
 
 /** The pools by the chain step each one is, so a step name can be asked which pool it is */
-const POOL_BY_STEP: ReadonlyMap<string, Pool> =
-  new Map((Object.keys(POOLS) as Pool[]).map((pool) => [poolStepName(pool), pool]));
+const POOL_BY_STEP: ReadonlyMap<string, Pool> = new Map((Object.keys(POOLS) as Pool[]).map((pool) => [poolStepName(pool), pool]));
 
 export const poolForStep = (step: string): Pool | undefined => POOL_BY_STEP.get(step);
 
@@ -224,16 +276,19 @@ export function measureCommandFor(stepName: string, budget?: number): string {
   const pool = POOL_BY_STEP.get(stepName);
   if (pool === undefined) return `npm run ${stepName}`;
   const reporters = new Set(reporterArgs());
-  return POOLS[pool].run(POOLS[pool].suites(), budget === undefined ? undefined : poolWorkerLimit(pool, budget))
-    .map(({ command, args }) => {
-      const kept = args.filter((arg) => !reporters.has(arg));
-      // npm's `--` forwards the flags after it; with the reporters gone it forwards nothing and reads as a
-      // typo in a line someone is about to run
-      if (kept.at(-1) === '--') kept.pop();
-      return [command, ...kept].join(' ');
-    })
-    // A pool that runs one invocation per suite costs all of them, so the remedy has to as well
-    .join(' && ');
+  return (
+    POOLS[pool]
+      .run(POOLS[pool].suites(), budget === undefined ? undefined : poolWorkerLimit(pool, budget))
+      .map(({ command, args }) => {
+        const kept = args.filter((arg) => !reporters.has(arg));
+        // npm's `--` forwards the flags after it; with the reporters gone it forwards nothing and reads as a
+        // typo in a line someone is about to run
+        if (kept.at(-1) === '--') kept.pop();
+        return [command, ...kept].join(' ');
+      })
+      // A pool that runs one invocation per suite costs all of them, so the remedy has to as well
+      .join(' && ')
+  );
 }
 
 /**
@@ -244,10 +299,14 @@ export function measureCommandFor(stepName: string, budget?: number): string {
  * reason (`pruneStamps`, `scripts/chain.ts`): a cache that only ever grows is one where a name collision with
  * something long gone is a silent pass.
  */
-export const livePoolStamps = (): Set<string> => new Set(
-  (Object.keys(POOLS) as Pool[]).flatMap((name) => POOLS[name].suites().flatMap((suite) =>
-    PROVENANCES.map((provenance) => path.basename(poolStampFor(suite, POOLS[name].half, provenance))))),
-);
+export const livePoolStamps = (): Set<string> =>
+  new Set(
+    (Object.keys(POOLS) as Pool[]).flatMap((name) =>
+      POOLS[name]
+        .suites()
+        .flatMap((suite) => PROVENANCES.map((provenance) => path.basename(poolStampFor(suite, POOLS[name].half, provenance)))),
+    ),
+  );
 
 /**
  * One run per pool, beside the stamps it writes.
@@ -268,10 +327,13 @@ export function holdPoolLock(pool: Pool, file = poolLockFor(pool)): ExclusiveLoc
   return holdExclusiveLock({
     file,
     what: `npm run ${poolStepName(pool)}`,
-    refuse: (holder) => new Error(`another ${pool} pool run holds ${path.relative(process.cwd(), file)}: ${holder}\n`
-      + "Both would stamp the projects the other is still running, so neither run's record would describe a\n"
-      + 'run that happened. Wait for it to finish.\n'
-      + `If none is running, delete ${path.relative(process.cwd(), file)} and try again.`),
+    refuse: (holder) =>
+      new Error(
+        `another ${pool} pool run holds ${path.relative(process.cwd(), file)}: ${holder}\n`
+          + "Both would stamp the projects the other is still running, so neither run's record would describe a\n"
+          + 'run that happened. Wait for it to finish.\n'
+          + `If none is running, delete ${path.relative(process.cwd(), file)} and try again.`,
+      ),
   });
 }
 
@@ -311,7 +373,10 @@ export const poolUnitFor = (suite: UnitSuite, pool: Pool, provenance: Provenance
   return {
     inputs: inputs.map((input) => path.join(REPO_ROOT, input)),
     outputs: [],
-    command: `${POOLS[pool].run([suite], workers).map(({ command, args }) => [command, ...args].join(' ')).join(' && ')} [${provenance}]`,
+    command: `${POOLS[pool]
+      .run([suite], workers)
+      .map(({ command, args }) => [command, ...args].join(' '))
+      .join(' && ')} [${provenance}]`,
   };
 };
 
@@ -354,8 +419,10 @@ const outlierLines = (rows: readonly FileDuration[], half: Half, width: number, 
   if (found === undefined) return [];
   const named = found.above.map((row) => `${row.dir}/${row.file}`).join(', ');
   const sizes = found.above.map((row) => asDuration(row.ms)).join(' + ');
-  return [`${`${found.ratio.toFixed(1)}x`.padStart(width)}  ${named} at ${sizes} against `
-    + `${asDuration(found.belowMs)} — out of line with its half, so a candidate for splitting`];
+  return [
+    `${`${found.ratio.toFixed(1)}x`.padStart(width)}  ${named} at ${sizes} against `
+      + `${asDuration(found.belowMs)} — out of line with its half, so a candidate for splitting`,
+  ];
 };
 
 /**
@@ -372,16 +439,21 @@ const outlierLines = (rows: readonly FileDuration[], half: Half, width: number, 
  * waiting on each other, and the step's own start-up. Nothing in this subsystem measures either, which is
  * what the line says rather than implies.
  */
-const unaccountedLines = (bound: { floorMs: number; perCoreMs: number; binds: string },
-  width: number, wallMs: number | undefined): string[] => {
+const unaccountedLines = (
+  bound: { floorMs: number; perCoreMs: number; binds: string },
+  width: number,
+  wallMs: number | undefined,
+): string[] => {
   // No bound to subtract from where overhead was never recorded, and nothing to say about a step whose
   // wall this caller did not measure — a spec reading the cache is the case for the second
   if (wallMs === undefined || bound.binds === 'unknown') return [];
   const lower = Math.max(bound.floorMs, bound.perCoreMs);
   const gap = wallMs - lower;
   if (gap <= 0) return [];
-  return [`${asDuration(gap).padStart(width)}  of the step's ${asDuration(wallMs)} is neither figure`
-    + ' — contention and start-up, which nothing here measures'];
+  return [
+    `${asDuration(gap).padStart(width)}  of the step's ${asDuration(wallMs)} is neither figure`
+      + ' — contention and start-up, which nothing here measures',
+  ];
 };
 
 /**
@@ -401,20 +473,27 @@ const unaccountedLines = (bound: { floorMs: number; perCoreMs: number; binds: st
  * p90, so a partial run's is taken over whichever projects happened to be stale. Where it cannot speak it
  * says why, rather than leaving the half with no line.
  */
-const placementLines = (rows: readonly FileDuration[], marked: ReadonlyMap<string, Map<string, string>>,
-  half: Half, width: number, measured: number, all: number): string[] => {
+const placementLines = (
+  rows: readonly FileDuration[],
+  marked: ReadonlyMap<string, Map<string, string>>,
+  half: Half,
+  width: number,
+  measured: number,
+  all: number,
+): string[] => {
   const placement = placementOf(rows, marked, { whole: measured === all });
   const unmarked = placement.unmarked.filter((row) => row.half === half);
   const unchecked = placement.unplaceable.find((one) => one.half === half);
   const lines: string[] = [];
   if (unmarked.length > 0) {
     const named = unmarked.map((row) => `${row.dir}/${row.file}`).join(', ');
-    lines.push(`${String(unmarked.length).padStart(width)}  in the slow tail and unmarked: ${named}`
-      + ` — ${UNMARKED_NOTE}`);
+    lines.push(`${String(unmarked.length).padStart(width)}  in the slow tail and unmarked: ${named}` + ` — ${UNMARKED_NOTE}`);
   }
   if (unchecked !== undefined) {
-    lines.push(`${'—'.padStart(width)}  no @slow: marker checked here — `
-      + uncheckedNote(unchecked.why, { files: unchecked.files, covered: measured, all }));
+    lines.push(
+      `${'—'.padStart(width)}  no @slow: marker checked here — `
+        + uncheckedNote(unchecked.why, { files: unchecked.files, covered: measured, all }),
+    );
   }
   return lines;
 };
@@ -439,8 +518,10 @@ const markerReachLines = (marked: ReadonlyMap<string, Map<string, string>>, widt
   const dirs = [...marked].flatMap(([dir, files]) => [...files.keys()].map(() => dir));
   const stuck = dirs.filter((dir) => !hasSplit(path.join(root, 'packages', dir)));
   if (stuck.length === 0) return [];
-  return [`${String(stuck.length).padStart(width)}  of ${dirs.length} @slow: marker(s) sit in a package with`
-    + ' no second half, so no spec they guard can move without a new vitest config'];
+  return [
+    `${String(stuck.length).padStart(width)}  of ${dirs.length} @slow: marker(s) sit in a package with`
+      + ' no second half, so no spec they guard can move without a new vitest config',
+  ];
 };
 
 /**
@@ -470,9 +551,12 @@ const markerReachLines = (marked: ReadonlyMap<string, Map<string, string>>, widt
  * `since` is left out, so a partial run reports its own subset and a run that measured nothing reports
  * nothing.
  */
-export function poolDurationLines(pool: Pool, width: number, since: Date,
-  { root = REPO_ROOT, workers = coresFor(poolStepName(pool)), wallMs }:
-    { root?: string; workers?: number; wallMs?: number } = {}): string[] {
+export function poolDurationLines(
+  pool: Pool,
+  width: number,
+  since: Date,
+  { root = REPO_ROOT, workers = coresFor(poolStepName(pool)), wallMs }: { root?: string; workers?: number; wallMs?: number } = {},
+): string[] {
   const { half, suites } = POOLS[pool];
   const covered = suites();
   const rows = cachedDurations(root, covered, half, since);
@@ -493,15 +577,15 @@ export function poolDurationLines(pool: Pool, width: number, since: Date,
     // Which of the two can bound the run, because a floor under `work/cores` cannot — and reading it the
     // other way is what split a 96-case file for no gain. `halfBound` carries that story.
     bound.binds === 'unknown'
-      // No verdict rather than the wrong one: without overhead the work is understated, so the floor looks
-      // binding when it is not — which is the reading that split a 96-case file for nothing
-      ? `${asDuration(bound.perCoreMs).padStart(width)}  work/cores over a ${asDuration(bound.floorMs)} floor`
+      ? // No verdict rather than the wrong one: without overhead the work is understated, so the floor looks
+        // binding when it is not — which is the reading that split a 96-case file for nothing
+        `${asDuration(bound.perCoreMs).padStart(width)}  work/cores over a ${asDuration(bound.floorMs)} floor`
         + ` — which binds is unknown: ${bound.unmeasured} file(s) predate overhead, so re-run the pool`
-      // The clause is on the line because the verdict alone reads as a prediction, and acting on one that
-      // way is what split the integration half's largest file for no wall-clock gain — both figures are
-      // measured inside the pool, so they compare soundly with each other and with nothing else.
-      // `halfBound` carries the measurement; this is the half of it a reader of the output needs.
-      : `${asDuration(bound.perCoreMs).padStart(width)}  work/cores against a ${asDuration(bound.floorMs)} floor`
+      : // The clause is on the line because the verdict alone reads as a prediction, and acting on one that
+        // way is what split the integration half's largest file for no wall-clock gain — both figures are
+        // measured inside the pool, so they compare soundly with each other and with nothing else.
+        // `halfBound` carries the measurement; this is the half of it a reader of the output needs.
+        `${asDuration(bound.perCoreMs).padStart(width)}  work/cores against a ${asDuration(bound.floorMs)} floor`
         + ` — ${bound.binds}-bound: the larger of the two, which is not a prediction of the wall`,
     ...unaccountedLines(bound, width, wallMs),
     ...outlierLines(rows, half, width, measured.size === covered.length),
@@ -517,9 +601,11 @@ export function poolDurationLines(pool: Pool, width: number, since: Date,
       // The cost, with the test time beside it where overhead is the larger part — otherwise a reader
       // comparing this column to the half's total is comparing two different quantities
       const cost = costOf(row);
-      return `${asDuration(cost).padStart(width)}  ${row.dir}/${row.file}`
+      return (
+        `${asDuration(cost).padStart(width)}  ${row.dir}/${row.file}`
         + `${cost - row.ms > row.ms ? `, ${asDuration(row.ms)} of it tests` : ''}${moved}`
-        + `${reason === undefined ? '' : `  @slow: ${reason}`}`;
+        + `${reason === undefined ? '' : `  @slow: ${reason}`}`
+      );
     }),
   ];
 }

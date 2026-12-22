@@ -21,10 +21,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: { threadId: EntityId },
-  services: Services,
-) {
+export async function action(params: { threadId: EntityId }, services: Services) {
   const { threadId } = params;
 
   if (!threadId) {

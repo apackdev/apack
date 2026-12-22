@@ -16,14 +16,13 @@ import { cpuBudget } from '@apackdev/testing/vitest';
  * The scaffold an outside author starts from must build, typecheck and pack as
  * generated. Runs the real CLI in a temp dir outside the monorepo; only the
  * toolchain's node_modules are borrowed from the repo (no Electron).
- */const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
+ */ const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
 const CLI = path.join(REPO_ROOT, 'packages', 'apack-cli', 'bin', 'apack.mjs');
 
 let tmp: string;
 let pack: string;
 /** What `init` printed: it names scripts, so it is held to the same rule as the files it wrote */
 let initOutput: string;
-
 
 let active: ReturnType<typeof runCommand> | undefined;
 let testSignal: AbortSignal | undefined;
@@ -34,7 +33,7 @@ beforeEach(async ({ signal }) => {
 });
 
 function run(cmd: string, args: string[], cwd: string) {
-  return active = runCommand(cmd, args, cwd, { signal: testSignal });
+  return (active = runCommand(cmd, args, cwd, { signal: testSignal }));
 }
 
 function callCli(cwd: string, command: string, args: string[] = []) {
@@ -84,54 +83,78 @@ describe('apack pack init → add feature → build → tsc → pack', () => {
     expect(result.output).toMatch(/must start with a lowercase letter and contain only letters and digits/);
   });
 
-  it('adds a feature, builds, typechecks and packs a verified archive', { meta: cpuBudget(5 * 60_000 + (180_000 + 120_000) + 20_000) }, async () => {
-    // produces: the features (full surface + headless system-only) the build below compiles
-    expect((await callCli(pack, 'add', ['feature', 'notes', '--description', 'Manage notes.', '--label', 'Notes', '--designation', 'notebook'])).code).toBe(0);
-    expect((await callCli(pack, 'add', ['feature', 'git', '--description', 'Git repository operations.', '--system-only'])).code).toBe(0);
-    const manifest = JSON.parse(fs.readFileSync(path.join(pack, 'apack.json'), 'utf-8'));
-    expect(manifest.features.notes.types).toBe('src/features/notes/be/types.ts');
-    expect(manifest.features.notes.description).toBe('Manage notes.');
-    expect(manifest.features.notes.settings.form).toBe('src/features/notes/fe/settings.vue');
-    expect(manifest.features.notes.designation).toBe('notebook');
-    expect(manifest.features.git.system).toEqual({
-      entry: 'src/features/git/be/system.ts',
-      contract: 'src/features/git/be/contract.ts#Contract',
-    });
-    expect(manifest.features.git.surface).toBeUndefined();
-    for (const command of ['validate', 'doctor']) {
-      const result = await run(process.execPath, [CLI, 'pack', command], pack);
-      expect(result.code, result.output).toBe(0);
-    }
+  it(
+    'adds a feature, builds, typechecks and packs a verified archive',
+    { meta: cpuBudget(5 * 60_000 + (180_000 + 120_000) + 20_000) },
+    async () => {
+      // produces: the features (full surface + headless system-only) the build below compiles
+      expect(
+        (
+          await callCli(pack, 'add', [
+            'feature',
+            'notes',
+            '--description',
+            'Manage notes.',
+            '--label',
+            'Notes',
+            '--designation',
+            'notebook',
+          ])
+        ).code,
+      ).toBe(0);
+      expect((await callCli(pack, 'add', ['feature', 'git', '--description', 'Git repository operations.', '--system-only'])).code).toBe(0);
+      const manifest = JSON.parse(fs.readFileSync(path.join(pack, 'apack.json'), 'utf-8'));
+      expect(manifest.features.notes.types).toBe('src/features/notes/be/types.ts');
+      expect(manifest.features.notes.description).toBe('Manage notes.');
+      expect(manifest.features.notes.settings.form).toBe('src/features/notes/fe/settings.vue');
+      expect(manifest.features.notes.designation).toBe('notebook');
+      expect(manifest.features.git.system).toEqual({
+        entry: 'src/features/git/be/system.ts',
+        contract: 'src/features/git/be/contract.ts#Contract',
+      });
+      expect(manifest.features.git.surface).toBeUndefined();
+      for (const command of ['validate', 'doctor']) {
+        const result = await run(process.execPath, [CLI, 'pack', command], pack);
+        expect(result.code, result.output).toBe(0);
+      }
 
-    // produces: the dist files and apply JSON asserted just below
-    const build = await callCli(pack, 'build');
-    expect(build.code, build.output).toBe(0);
-    expect(fs.existsSync(path.join(pack, 'dist', 'runtime', 'index.cjs'))).toBe(true);
-    expect(fs.existsSync(path.join(pack, 'dist', 'runtime', 'fe.js'))).toBe(true);
-    // The scaffold's example entry content the pack's own entity type from markdown
-    const examples = JSON.parse(fs.readFileSync(path.join(pack, 'dist', 'runtime', 'content', 'examples.content.json'), 'utf-8'));
-    expect(examples.records).toEqual([expect.objectContaining({ entity: 'DemoPack', title: 'Hello', content: expect.stringContaining('hello.md') })]);
+      // produces: the dist files and apply JSON asserted just below
+      const build = await callCli(pack, 'build');
+      expect(build.code, build.output).toBe(0);
+      expect(fs.existsSync(path.join(pack, 'dist', 'runtime', 'index.cjs'))).toBe(true);
+      expect(fs.existsSync(path.join(pack, 'dist', 'runtime', 'fe.js'))).toBe(true);
+      // The scaffold's example entry content the pack's own entity type from markdown
+      const examples = JSON.parse(fs.readFileSync(path.join(pack, 'dist', 'runtime', 'content', 'examples.content.json'), 'utf-8'));
+      expect(examples.records).toEqual([
+        expect.objectContaining({ entity: 'DemoPack', title: 'Hello', content: expect.stringContaining('hello.md') }),
+      ]);
 
-    // typecheck: the TypeScript API builds the same program tsc --noEmit would, in this process
-    const tsc = await typecheckPack(pack);
-    expect(tsc.code, tsc.output).toBe(0);
+      // typecheck: the TypeScript API builds the same program tsc --noEmit would, in this process
+      const tsc = await typecheckPack(pack);
+      expect(tsc.code, tsc.output).toBe(0);
 
-    const out = path.join(tmp, 'out');
-    // produces: the archive extractPackArchive/verifyPack read below
-    const packed = await callCli(pack, 'export', ['--out', out]);
-    expect(packed.code, packed.output).toBe(0);
-    const archive = path.join(out, 'demo-pack-0.1.0.tgz');
-    const [sha256] = fs.readFileSync(`${archive}.sha256`, 'utf8').split(/\s+/);
-    expect(sha256).toMatch(/^[a-f0-9]{64}$/);
-    const extracted = await extractPackArchive(archive, path.join(tmp, 'extract'), sha256);
-    expect(verifyPack(extracted).id).toBe('demo-pack');
-    const guide = fs.readFileSync(path.join(REPO_ROOT, 'docs/public-facing/pack-builds.md'), 'utf8');
-    for (const file of [PACK_LAYOUT.manifest, PACK_LAYOUT.integrity, PACK_LAYOUT.runtimeEntry, PACK_LAYOUT.feEntry, PACK_LAYOUT.snapshot]) {
-      expect(fs.existsSync(path.join(extracted, file)), file).toBe(true);
-      expect(guide, `Missing public build path ${file}`).toContain('`' + file + '`');
-    }
-
-  });
+      const out = path.join(tmp, 'out');
+      // produces: the archive extractPackArchive/verifyPack read below
+      const packed = await callCli(pack, 'export', ['--out', out]);
+      expect(packed.code, packed.output).toBe(0);
+      const archive = path.join(out, 'demo-pack-0.1.0.tgz');
+      const [sha256] = fs.readFileSync(`${archive}.sha256`, 'utf8').split(/\s+/);
+      expect(sha256).toMatch(/^[a-f0-9]{64}$/);
+      const extracted = await extractPackArchive(archive, path.join(tmp, 'extract'), sha256);
+      expect(verifyPack(extracted).id).toBe('demo-pack');
+      const guide = fs.readFileSync(path.join(REPO_ROOT, 'docs/public-facing/pack-builds.md'), 'utf8');
+      for (const file of [
+        PACK_LAYOUT.manifest,
+        PACK_LAYOUT.integrity,
+        PACK_LAYOUT.runtimeEntry,
+        PACK_LAYOUT.feEntry,
+        PACK_LAYOUT.snapshot,
+      ]) {
+        expect(fs.existsSync(path.join(extracted, file)), file).toBe(true);
+        expect(guide, `Missing public build path ${file}`).toContain('`' + file + '`');
+      }
+    },
+  );
 
   /**
    * The facade round trip through the **scripts the scaffold writes**, on a pack scaffolded the way an author
@@ -142,22 +165,26 @@ describe('apack pack init → add feature → build → tsc → pack', () => {
    * build — is `tests/commands/facade-report.integration.spec.ts`, so this runs on the pack the case above
    * built: the cases here share one pack in declaration order.
    */
-  it('records the facade dependents compile against, and then reports it up to date', { meta: cpuBudget(3 * 60_000 + 20_000) }, async () => {
-    const report = path.join(pack, 'etc', 'pack-types.api.md');
-    // Nothing is recorded before the first update: there is no report to be stale against
-    expect(fs.existsSync(report)).toBe(false);
-    const missing = await callCli(pack, 'facade-report');
-    expect(missing.code, missing.output).toBe(1);
-    expect(missing.output).toContain("doesn't exist");
+  it(
+    'records the facade dependents compile against, and then reports it up to date',
+    { meta: cpuBudget(3 * 60_000 + 20_000) },
+    async () => {
+      const report = path.join(pack, 'etc', 'pack-types.api.md');
+      // Nothing is recorded before the first update: there is no report to be stale against
+      expect(fs.existsSync(report)).toBe(false);
+      const missing = await callCli(pack, 'facade-report');
+      expect(missing.code, missing.output).toBe(1);
+      expect(missing.output).toContain("doesn't exist");
 
-    const written = await callCli(pack, 'facade-report', ['--update']);
-    expect(written.code, written.output).toBe(0);
-    expect(fs.readFileSync(report, 'utf-8')).toContain('Facade types report for the "demo-pack" pack');
+      const written = await callCli(pack, 'facade-report', ['--update']);
+      expect(written.code, written.output).toBe(0);
+      expect(fs.readFileSync(report, 'utf-8')).toContain('Facade types report for the "demo-pack" pack');
 
-    const checked = await callCli(pack, 'facade-report');
-    expect(checked.code, checked.output).toBe(0);
-    expect(checked.output).toContain('is up to date');
-  });
+      const checked = await callCli(pack, 'facade-report');
+      expect(checked.code, checked.output).toBe(0);
+      expect(checked.output).toContain('is up to date');
+    },
+  );
 
   /**
    * Every file the scaffold ships that names a command — both workflows and the README — held to the scripts
@@ -206,7 +233,12 @@ describe('apack pack init → add feature → build → tsc → pack', () => {
 
     const offenders: string[] = [];
     const judge = (where: string, lines: readonly string[]) => {
-      offenders.push(...lines.map((line) => unknown(line.trim())).filter((x): x is string => x !== undefined).map((x) => `${where}: ${x}`));
+      offenders.push(
+        ...lines
+          .map((line) => unknown(line.trim()))
+          .filter((x): x is string => x !== undefined)
+          .map((x) => `${where}: ${x}`),
+      );
     };
 
     for (const name of ['ci.yml', 'release.yml']) {
@@ -215,13 +247,19 @@ describe('apack pack init → add feature → build → tsc → pack', () => {
       const text = fs.readFileSync(file, 'utf-8');
       // Throws on a malformed template rather than reading nothing out of it
       const workflow = parseYaml(text) as { jobs?: Record<string, { steps?: { run?: string }[] }> };
-      const runSteps = Object.values(workflow.jobs ?? {}).flatMap((job) => (job.steps ?? []).filter((step) => typeof step.run === 'string'));
+      const runSteps = Object.values(workflow.jobs ?? {}).flatMap((job) =>
+        (job.steps ?? []).filter((step) => typeof step.run === 'string'),
+      );
       // Steps against steps, not lines against steps: a multi-line `run: |` block inflates a line count, and
       // the loose comparison this replaced would pass while the walk had missed a whole step. A literal
       // `run:` inside a block scalar's body would fail this — rare, loud, and fixable by adjusting the count
-      expect(runSteps.length, `${name}: parsed a different number of run steps than the file has`)
-        .toBe((text.match(/^\s*-? ?run:/gm) ?? []).length);
-      judge(name, runSteps.flatMap((step) => step.run!.split('\n')));
+      expect(runSteps.length, `${name}: parsed a different number of run steps than the file has`).toBe(
+        (text.match(/^\s*-? ?run:/gm) ?? []).length,
+      );
+      judge(
+        name,
+        runSteps.flatMap((step) => step.run!.split('\n')),
+      );
     }
 
     const readme = fs.readFileSync(path.join(pack, 'README.md'), 'utf-8');
@@ -230,56 +268,75 @@ describe('apack pack init → add feature → build → tsc → pack', () => {
     judge('README.md', named);
 
     // What `init` prints is the first thing an author reads, and it names scripts that can be renamed
-    const printed = initOutput.split('\n').map((line) => line.trim()).filter((line) => RUNNERS.includes(line.split(/\s+/)[0] ?? ''));
-    expect(printed.length, "init printed no commands, so this passed over nothing").toBeGreaterThan(0);
+    const printed = initOutput
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => RUNNERS.includes(line.split(/\s+/)[0] ?? ''));
+    expect(printed.length, 'init printed no commands, so this passed over nothing').toBeGreaterThan(0);
     judge('init output', printed);
 
     expect(offenders, 'these name a script or command the scaffold does not provide').toEqual([]);
   });
 
-  it('adds a step (declared, shipped in build/steps.build.mjs) and a service that build', { meta: cpuBudget(3 * 60_000 + (180_000 + 120_000) + 20_000) }, async () => {
-    // produces: the step whose manifest entry and bundled build facet are asserted below
-    expect((await callCli(pack, 'add', ['step', 'ping'])).code).toBe(0);
-    // produces: the service whose manifest and generated files are asserted below
-    expect((await callCli(pack, 'add', ['service', 'cache'])).code).toBe(0);
-    const manifest = JSON.parse(fs.readFileSync(path.join(pack, 'apack.json'), 'utf-8'));
-    expect(manifest.extensions.services).toEqual({ cache: 'src/extensions/services/cache.ts#cacheService' });
-    expect(manifest.extensions.steps).toEqual({
-      ping: {
-        kind: 'step',
-        node: { label: 'Ping', defaultLabel: 'Ping' },
-        build: { compile: 'src/extensions/steps/ping/build.ts#compile', validate: 'src/extensions/steps/ping/build.ts#validate', getLabel: 'src/extensions/steps/ping/build.ts#getLabel' },
-        types: 'src/extensions/steps/ping/types.ts',
-        fe: { colorKey: 'indigo', nodeConfig: { icon: 'Box',
-          connectionRules: { inputs: -1, outputs: -1 }, category: 'logic', isImplemented: true },
-          components: { form: { entry: 'src/extensions/steps/ping/form.vue', load: 'lazy' } } },
-      },
-    });
+  it(
+    'adds a step (declared, shipped in build/steps.build.mjs) and a service that build',
+    { meta: cpuBudget(3 * 60_000 + (180_000 + 120_000) + 20_000) },
+    async () => {
+      // produces: the step whose manifest entry and bundled build facet are asserted below
+      expect((await callCli(pack, 'add', ['step', 'ping'])).code).toBe(0);
+      // produces: the service whose manifest and generated files are asserted below
+      expect((await callCli(pack, 'add', ['service', 'cache'])).code).toBe(0);
+      const manifest = JSON.parse(fs.readFileSync(path.join(pack, 'apack.json'), 'utf-8'));
+      expect(manifest.extensions.services).toEqual({ cache: 'src/extensions/services/cache.ts#cacheService' });
+      expect(manifest.extensions.steps).toEqual({
+        ping: {
+          kind: 'step',
+          node: { label: 'Ping', defaultLabel: 'Ping' },
+          build: {
+            compile: 'src/extensions/steps/ping/build.ts#compile',
+            validate: 'src/extensions/steps/ping/build.ts#validate',
+            getLabel: 'src/extensions/steps/ping/build.ts#getLabel',
+          },
+          types: 'src/extensions/steps/ping/types.ts',
+          fe: {
+            colorKey: 'indigo',
+            nodeConfig: { icon: 'Box', connectionRules: { inputs: -1, outputs: -1 }, category: 'logic', isImplemented: true },
+            components: { form: { entry: 'src/extensions/steps/ping/form.vue', load: 'lazy' } },
+          },
+        },
+      });
 
-    // produces: the build whose steps.build.mjs is imported below
-    const build = await callCli(pack, 'build');
-    expect(build.code, build.output).toBe(0);
-    const stepsBuild = await import(path.join(pack, 'dist', 'build', 'steps.build.mjs'));
-    expect(stepsBuild.steps.map((step: { type: string }) => step.type)).toEqual(['ping']);
+      // produces: the build whose steps.build.mjs is imported below
+      const build = await callCli(pack, 'build');
+      expect(build.code, build.output).toBe(0);
+      const stepsBuild = await import(path.join(pack, 'dist', 'build', 'steps.build.mjs'));
+      expect(stepsBuild.steps.map((step: { type: string }) => step.type)).toEqual(['ping']);
 
-    // typecheck: as above
-    const tsc = await typecheckPack(pack);
-    expect(tsc.code, tsc.output).toBe(0);
-  });
+      // typecheck: as above
+      const tsc = await typecheckPack(pack);
+      expect(tsc.code, tsc.output).toBe(0);
+    },
+  );
 
-  it('regenerates entries when a source file codegen reads changes, not only the manifest', { meta: cpuBudget(2 * 60_000 + 20_000) }, async () => {
-    const servicePath = path.join(pack, 'src', 'extensions', 'services', 'cache.ts');
-    fs.writeFileSync(servicePath, 'export const cacheService = {};\n');
+  it(
+    'regenerates entries when a source file codegen reads changes, not only the manifest',
+    { meta: cpuBudget(2 * 60_000 + 20_000) },
+    async () => {
+      const servicePath = path.join(pack, 'src', 'extensions', 'services', 'cache.ts');
+      fs.writeFileSync(servicePath, 'export const cacheService = {};\n');
 
-    // produces: regenerates services.ts, whose content is asserted below
-    // Both runs use the actual CLI's conditions; Vitest's development condition is a different input.
-    const generate = await run('node', [CLI, 'pack', 'generate-entries'], pack);
-    expect(generate.code, generate.output).toBe(0);
-    expect(generate.output).not.toMatch(/inputs unchanged/);
-    expect(fs.readFileSync(path.join(pack, 'src', '__generated__', 'services.ts'), 'utf-8')).toMatch(/import \{ cacheService as __service_cache \}/);
-    // process: the stdout a second, unchanged run prints is the assertion
-    expect((await run('node', [CLI, 'pack', 'generate-entries'], pack)).output).toMatch(/inputs unchanged/);
-  });
+      // produces: regenerates services.ts, whose content is asserted below
+      // Both runs use the actual CLI's conditions; Vitest's development condition is a different input.
+      const generate = await run('node', [CLI, 'pack', 'generate-entries'], pack);
+      expect(generate.code, generate.output).toBe(0);
+      expect(generate.output).not.toMatch(/inputs unchanged/);
+      expect(fs.readFileSync(path.join(pack, 'src', '__generated__', 'services.ts'), 'utf-8')).toMatch(
+        /import \{ cacheService as __service_cache \}/,
+      );
+      // process: the stdout a second, unchanged run prints is the assertion
+      expect((await run('node', [CLI, 'pack', 'generate-entries'], pack)).output).toMatch(/inputs unchanged/);
+    },
+  );
 
   it('keeps unit tests runnable after init-tests adds Playwright specs', { meta: cpuBudget(2 * 60_000 + 20_000) }, async () => {
     // produces: the Playwright specs the vitest run below picks up
@@ -301,24 +358,32 @@ describe('apack pack init → add feature → build → tsc → pack', () => {
     expect(unitOutput).not.toMatch(/failed/);
   });
 
-  it('refuses to build, pack or generate entries for a manifest the installer would reject', { meta: cpuBudget(3 * 60_000 + 20_000) }, async () => {
-    const manifestPath = path.join(pack, 'apack.json');
-    const original = fs.readFileSync(manifestPath, 'utf-8');
-    const manifest = JSON.parse(original);
-    // A feature id becomes a name in generated code, so an underscore is one the installer rejects
-    manifest.features = { notes_v2: Object.values(manifest.features)[0] };
-    fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
-    try {
-      for (const args of [['pack', 'build'], ['pack', 'export', '--out', path.join(tmp, 'invalid-out')], ['pack', 'generate-entries', '--force']]) {
-        // process: each command's exit code and message for an invalid manifest is the assertion
-        const result = await run('node', [CLI, ...args], pack);
-        expect(result.code, args.join(' ')).not.toBe(0);
-        expect(result.output).toMatch(/apack\.json is invalid/);
+  it(
+    'refuses to build, pack or generate entries for a manifest the installer would reject',
+    { meta: cpuBudget(3 * 60_000 + 20_000) },
+    async () => {
+      const manifestPath = path.join(pack, 'apack.json');
+      const original = fs.readFileSync(manifestPath, 'utf-8');
+      const manifest = JSON.parse(original);
+      // A feature id becomes a name in generated code, so an underscore is one the installer rejects
+      manifest.features = { notes_v2: Object.values(manifest.features)[0] };
+      fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+      try {
+        for (const args of [
+          ['pack', 'build'],
+          ['pack', 'export', '--out', path.join(tmp, 'invalid-out')],
+          ['pack', 'generate-entries', '--force'],
+        ]) {
+          // process: each command's exit code and message for an invalid manifest is the assertion
+          const result = await run('node', [CLI, ...args], pack);
+          expect(result.code, args.join(' ')).not.toBe(0);
+          expect(result.output).toMatch(/apack\.json is invalid/);
+        }
+      } finally {
+        fs.writeFileSync(manifestPath, original);
       }
-    } finally {
-      fs.writeFileSync(manifestPath, original);
-    }
-  });
+    },
+  );
 
   it('fails the build on an unresolvable dependency', { meta: cpuBudget(2 * 60_000 + 20_000) }, async () => {
     const manifestPath = path.join(pack, 'apack.json');
@@ -338,9 +403,8 @@ describe('apack pack init → add feature → build → tsc → pack', () => {
     const packed = await run('node', [CLI, 'pack', 'export', '--out', path.join(tmp, 'stale-out')], pack);
     expect(packed.code).not.toBe(0);
     // Either the authored inventory or the manifest bytes may be the first differing observation.
-    expect([
-      'Compiler startup input changed: ["authored-files"]',
-      'Compiler startup input changed: ["file","apack.json"]',
-    ]).toContain(packed.output.trim());
+    expect(['Compiler startup input changed: ["authored-files"]', 'Compiler startup input changed: ["file","apack.json"]']).toContain(
+      packed.output.trim(),
+    );
   });
 });

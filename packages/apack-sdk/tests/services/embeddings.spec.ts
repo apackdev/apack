@@ -26,7 +26,7 @@ startTestRuntime({
 });
 
 describe('embedPending', () => {
-  it('embeds what a write left pending with the index\'s model, then near finds it, until its text changes', async () => {
+  it("embeds what a write left pending with the index's model, then near finds it, until its text changes", async () => {
     const ears = boundEars();
     const card = ears.create('Card', { text: 'an apple\n\na boat' }).id();
     const other = ears.create('Other', { text: 'stars' }).id();
@@ -48,7 +48,7 @@ describe('embedPending', () => {
     expect(await embedPending()).toEqual({ stored: 0, stale: 0 });
   });
 
-  it('embeds a search\'s text with the model the type\'s vector index names', async () => {
+  it("embeds a search's text with the model the type's vector index names", async () => {
     expect(await embedSearchText('Other', 'a boat')).toEqual([0, 1, 0]);
     expect(inference.calls.at(-1)).toEqual({ kind: 'embedding', model: 'cohere:embed-english-v3.0', values: ['a boat'] });
   });

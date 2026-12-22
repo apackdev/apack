@@ -47,8 +47,7 @@ import { ENSURE, LEG_BUDGET, TYPECHECK_LEGS } from './lib/typecheck-legs.ts';
  * `box()` rather than `os.cpus().length`, which counts the host's cores where this reads a container's
  * quota — `core-budget.ts` has the reasoning, and this was the last place in the repo getting it wrong.
  */
-const budgetFrom = (cores: string | undefined, jobs: number): number =>
-  asCount(cores, 'cores') ?? Math.min(jobs, Math.max(2, box()));
+const budgetFrom = (cores: string | undefined, jobs: number): number => asCount(cores, 'cores') ?? Math.min(jobs, Math.max(2, box()));
 
 /** One thing this runner spawns: a leg, a prerequisite that writes, or a recorded file's check */
 interface Job {
@@ -63,10 +62,11 @@ interface Job {
 /** Borrow chain ownership, allowing a different derivation mode to declare its own deadline class. */
 function borrowed({ name, command, cwd, budget }: TypecheckCommand): Job {
   const step = CHAIN_STEPS.find((candidate) => candidate.name === name);
-  if (!step) throw new Error(`${name} is not a chain step, so there is no class or cost to borrow — `
-    + 'either it was renamed or it belongs in TYPECHECK_LEGS');
-  return { name, command, cwd, budget: budget ?? step.budget, cores: coresFor(name),
-    dependsOn: [ENSURE, CODEGEN] };
+  if (!step)
+    throw new Error(
+      `${name} is not a chain step, so there is no class or cost to borrow — ` + 'either it was renamed or it belongs in TYPECHECK_LEGS',
+    );
+  return { name, command, cwd, budget: budget ?? step.budget, cores: coresFor(name), dependsOn: [ENSURE, CODEGEN] };
 }
 
 /**
@@ -86,14 +86,19 @@ const JOBS: readonly Job[] = [
   })),
   // Generation captures the compiler/dependency installation before compiling declarations; it is a
   // pack compilation prerequisite, rather than one of the single-tsc reader legs.
-  { ...GENERATE_ENTRIES, budget: 'suite',
-    cores: 1, dependsOn: [ENSURE] },
+  { ...GENERATE_ENTRIES, budget: 'suite', cores: 1, dependsOn: [ENSURE] },
   ...RECORDED_FILE_CHECKS.map(borrowed),
 ];
 
 const secs = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 
-interface Outcome { readonly ms: number; readonly code: number; readonly output: string; readonly timedOut?: true; readonly stalled?: true }
+interface Outcome {
+  readonly ms: number;
+  readonly code: number;
+  readonly output: string;
+  readonly timedOut?: true;
+  readonly stalled?: true;
+}
 
 const done = new Map<string, Outcome>();
 
@@ -128,9 +133,10 @@ for (const leg of failed) {
   const outcome = done.get(leg.name)!;
   // `LEG_BUDGET`, never the literal: this named `'quick'` while the kill above read `BUDGET_MS[LEG_BUDGET]`,
   // so changing the legs' class would have had the message report a deadline other than the one that fired
-  const why = outcome.timedOut === true
-    ? whyKilled({ what: leg.name, budget: leg.budget, stalled: outcome.stalled })
-    : `${leg.name} failed (exit ${outcome.code})`;
+  const why =
+    outcome.timedOut === true
+      ? whyKilled({ what: leg.name, budget: leg.budget, stalled: outcome.stalled })
+      : `${leg.name} failed (exit ${outcome.code})`;
   process.stderr.write(`\n${'─'.repeat(72)}\n${why}\n${'─'.repeat(72)}\n${outcome.output}\n`);
 }
 

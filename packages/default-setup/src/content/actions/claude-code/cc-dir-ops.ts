@@ -22,15 +22,14 @@ export const meta: ActionMeta = {
   },
 };
 
-type Handler = (
-  args: string[],
-  services: Services,
-  threadId?: EntityId,
-) => Promise<CommandReply>;
+type Handler = (args: string[], services: Services, threadId?: EntityId) => Promise<CommandReply>;
 
 /** Rejoin args (split by dispatcher) into a single path, stripping flags and trailing slashes. */
 function parseDirPath(args: string[]): string {
-  return args.filter(a => !a.startsWith('--')).join(' ').replace(/\/+$/, '');
+  return args
+    .filter((a) => !a.startsWith('--'))
+    .join(' ')
+    .replace(/\/+$/, '');
 }
 
 /** Shorten a path to at most the last 2 segments for display. */
@@ -44,10 +43,7 @@ const handlers: Record<string, Handler> = {
   'set-dir': handleSetDir,
 };
 
-export async function action(
-  params: CommandParams,
-  services: Services,
-) {
+export async function action(params: CommandParams, services: Services) {
   const { command, text, threadId } = params;
   const name = command.replace(/^cc-/, '');
   const args = commandArgs(text);
@@ -74,11 +70,7 @@ export async function action(
 
 // ── Handlers ────────────────────────────────────────────────────────
 
-async function handleAddDir(
-  args: string[],
-  services: Services,
-  threadId?: EntityId,
-): Promise<CommandReply> {
+async function handleAddDir(args: string[], services: Services, threadId?: EntityId): Promise<CommandReply> {
   if (!args.length) return { text: 'Usage: /cc-add-dir <path> [--remember]' };
 
   const remember = args.includes('--remember');
@@ -110,11 +102,7 @@ async function handleAddDir(
   return { text: `Added directory: ${dirPath}${suffix}` };
 }
 
-async function handleSetDir(
-  args: string[],
-  services: Services,
-  threadId?: EntityId,
-): Promise<CommandReply> {
+async function handleSetDir(args: string[], services: Services, threadId?: EntityId): Promise<CommandReply> {
   const dirPath = parseDirPath(args);
   if (!dirPath) return { text: 'Usage: /cc-set-dir <path>' };
 

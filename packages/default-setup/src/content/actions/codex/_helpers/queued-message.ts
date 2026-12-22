@@ -22,11 +22,7 @@ export async function sendWaitingMessage(services: Services, threadId: EntityId)
   if (queued) await replayQueuedMessage(services, threadId, queued);
 }
 
-export async function replayQueuedMessage(
-  services: Services,
-  threadId: EntityId,
-  queued: QueuedMessage,
-): Promise<void> {
+export async function replayQueuedMessage(services: Services, threadId: EntityId, queued: QueuedMessage): Promise<void> {
   const log = services.logger;
   log.info('[codex consumer] replaying queued message', { threadId });
   if (queued.messageId) {

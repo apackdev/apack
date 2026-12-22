@@ -25,13 +25,7 @@ import { resolvePlanDraft } from './plan-artifact.ts';
  * the backend). Duplicated here so helper files in this folder can typecheck
  * without reaching across package boundaries.
  */
-export type PermissionMode =
-  | 'default'
-  | 'acceptEdits'
-  | 'plan'
-  | 'bypassPermissions'
-  | 'dontAsk'
-  | 'auto';
+export type PermissionMode = 'default' | 'acceptEdits' | 'plan' | 'bypassPermissions' | 'dontAsk' | 'auto';
 
 /** Unified chat state used in backend events and on the frontend. */
 export type ChatState = 'idle' | 'working' | 'paused' | 'error' | 'success';
@@ -186,11 +180,7 @@ export function getClaudeState(services: Services, threadId: string): ClaudeCode
  * Persist a sessionId onto a thread (merging with any existing `context`)
  * and add the `claude-code` tag if missing. Idempotent.
  */
-export function persistClaudeState(
-  services: Services,
-  threadId: string,
-  state: ClaudeCodeThreadState,
-): void {
+export function persistClaudeState(services: Services, threadId: string, state: ClaudeCodeThreadState): void {
   const thread = services.repository.threadQueries.byId(threadId as EntityId);
   if (!thread) return;
 
@@ -210,9 +200,7 @@ export function persistClaudeState(
   };
 
   const existingTags = thread.tags ?? [];
-  const nextTags = existingTags.includes(CLAUDE_CODE_TAG)
-    ? existingTags
-    : [...existingTags, CLAUDE_CODE_TAG];
+  const nextTags = existingTags.includes(CLAUDE_CODE_TAG) ? existingTags : [...existingTags, CLAUDE_CODE_TAG];
 
   services.repository.threadCommands.update(threadId as EntityId, {
     context: nextContext,
@@ -247,11 +235,11 @@ export function updateClaudeState(
  * This marker makes the artifact list show a session card in the UI.
  */
 export function ensureSessionMarker(services: Services, threadId: EntityId): EntityId {
-  const { artifactId } = services.artifact.findOrCreateByType(
-    threadId,
-    'claude-session',
-    { title: 'Claude Code session', content: {}, color: 'purple' },
-  );
+  const { artifactId } = services.artifact.findOrCreateByType(threadId, 'claude-session', {
+    title: 'Claude Code session',
+    content: {},
+    color: 'purple',
+  });
   return artifactId;
 }
 
@@ -260,11 +248,7 @@ export function ensureSessionMarker(services: Services, threadId: EntityId): Ent
  * frontend threads surface. This is the single call site for chat state
  * transitions.
  */
-export function updateChatState(
-  services: Services,
-  threadId: EntityId,
-  chatState: ChatState,
-): void {
+export function updateChatState(services: Services, threadId: EntityId, chatState: ChatState): void {
   persistClaudeState(services, threadId as string, { chatState });
   services.threads.updateChatState(threadId, chatState);
 }
@@ -292,11 +276,7 @@ export function extractStaleSessionId(errorMessage: string): string | undefined 
  * Mark the session as broken: set chatState to 'error', store the error
  * message, and clear the sessionId so the next turn starts fresh.
  */
-export function markSessionBroken(
-  services: Services,
-  threadId: EntityId,
-  errorMessage: string,
-): void {
+export function markSessionBroken(services: Services, threadId: EntityId, errorMessage: string): void {
   persistClaudeState(services, threadId as string, {
     sessionError: errorMessage,
     sessionId: undefined,
@@ -312,11 +292,7 @@ export function markSessionBroken(
  * goal status (met/failed — kept for UI display) or remove it entirely
  * (explicit clear).
  */
-export function endGoal(
-  services: Services,
-  threadId: string,
-  status: 'met' | 'failed' | undefined,
-): void {
+export function endGoal(services: Services, threadId: string, status: 'met' | 'failed' | undefined): void {
   const state = getClaudeState(services, threadId);
   if (!state?.goal) return;
   const restore = state.goal.prevPermissionMode ?? 'default';
@@ -372,7 +348,9 @@ export function withdrawControlRequest(services: Services, threadId: string): vo
   const pending = getClaudeState(services, threadId)?.pendingControlRequest;
   if (!pending) return;
   services.logger.info('withdrawing the pending control request', {
-    threadId, toolName: pending.toolName, approvalMessageId: pending.approvalMessageId,
+    threadId,
+    toolName: pending.toolName,
+    approvalMessageId: pending.approvalMessageId,
   });
   if (pending.toolName === 'ExitPlanMode') resolvePlanDraft(services, threadId as EntityId, 'rejected');
   services.chat.updateMessageState(pending.approvalMessageId as EntityId, {

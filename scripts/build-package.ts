@@ -69,8 +69,10 @@ async function main(): Promise<void> {
   replaceDir(stagedDir, outDir);
   // What npm publishes: the derived manifest and a copy of what `files` names, checked against itself
   const treeDir = stagePublishTree(pkgDir, pkg);
-  console.log(`Built ${pkg.name}@${pkg.version} into ${path.relative(process.cwd(), outDir)}`
-    + `, staged for publishing in ${path.relative(process.cwd(), treeDir)}`);
+  console.log(
+    `Built ${pkg.name}@${pkg.version} into ${path.relative(process.cwd(), outDir)}`
+      + `, staged for publishing in ${path.relative(process.cwd(), treeDir)}`,
+  );
 }
 
 // The build's own success stamp: written only if main() returns, and cleared before it touches dist

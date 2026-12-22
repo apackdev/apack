@@ -12,20 +12,34 @@ describe('typed backend answer refusals', () => {
       systems: ['flows', 'actions', 'prompts', 'notes', 'library', 'threads'],
     });
     try {
-      expect(await app.ask('flows', { type: 'IMPORT_DSL', dsl: { badFlow: { steps: 'not-valid' } } }))
-        .toMatchObject({ ok: false, failure: { kind: 'invalid' } });
-      expect(await app.ask('actions', { type: 'IMPORT_ACTIONS', actions: 'not-an-array' }))
-        .toMatchObject({ ok: false, failure: { kind: 'invalid' } });
-      expect(await app.ask('prompts', { type: 'IMPORT_PROMPTS', prompts: 'not-an-array' }))
-        .toMatchObject({ ok: false, failure: { kind: 'invalid' } });
-      expect(await app.ask('notes', { type: 'IMPORT_NOTES', directory: emptyDir }))
-        .toMatchObject({ ok: false, failure: { kind: 'invalid' } });
-      expect(await app.ask('library', { type: 'IMPORT_LIBRARY', directory: emptyDir }))
-        .toMatchObject({ ok: false, failure: { kind: 'invalid' } });
-      expect(await app.ask('threads', { type: 'IMPORT_THREADS', directory: emptyDir }))
-        .toMatchObject({ ok: false, failure: { kind: 'invalid' } });
-      expect(await app.ask('threads', { type: 'FORK_THREAD', threadId: '', messageId: 'm-1' }))
-        .toMatchObject({ ok: false, failure: { kind: 'invalid' } });
+      expect(await app.ask('flows', { type: 'IMPORT_DSL', dsl: { badFlow: { steps: 'not-valid' } } })).toMatchObject({
+        ok: false,
+        failure: { kind: 'invalid' },
+      });
+      expect(await app.ask('actions', { type: 'IMPORT_ACTIONS', actions: 'not-an-array' })).toMatchObject({
+        ok: false,
+        failure: { kind: 'invalid' },
+      });
+      expect(await app.ask('prompts', { type: 'IMPORT_PROMPTS', prompts: 'not-an-array' })).toMatchObject({
+        ok: false,
+        failure: { kind: 'invalid' },
+      });
+      expect(await app.ask('notes', { type: 'IMPORT_NOTES', directory: emptyDir })).toMatchObject({
+        ok: false,
+        failure: { kind: 'invalid' },
+      });
+      expect(await app.ask('library', { type: 'IMPORT_LIBRARY', directory: emptyDir })).toMatchObject({
+        ok: false,
+        failure: { kind: 'invalid' },
+      });
+      expect(await app.ask('threads', { type: 'IMPORT_THREADS', directory: emptyDir })).toMatchObject({
+        ok: false,
+        failure: { kind: 'invalid' },
+      });
+      expect(await app.ask('threads', { type: 'FORK_THREAD', threadId: '', messageId: 'm-1' })).toMatchObject({
+        ok: false,
+        failure: { kind: 'invalid' },
+      });
       expect(takeSystemErrors(), 'typed refusals must not report system errors').toEqual([]);
     } finally {
       await app.stop();

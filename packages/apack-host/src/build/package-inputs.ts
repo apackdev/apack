@@ -86,14 +86,25 @@ export interface PackageDigestCache {
   save(): void;
 }
 
-interface HeldDigest { size: bigint; mtimeNs: bigint; ctimeNs: bigint; ino: bigint; digest: string; seen: number; settled: boolean; used: number }
+interface HeldDigest {
+  size: bigint;
+  mtimeNs: bigint;
+  ctimeNs: bigint;
+  ino: bigint;
+  digest: string;
+  seen: number;
+  settled: boolean;
+  used: number;
+}
 type StoredDigest = [size: string, mtimeNs: string, ctimeNs: string, ino: string, digest: string, used: number];
 
 function readStoredDigests(file: string): Record<string, StoredDigest> {
   try {
     const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
     return stored?.format === 1 && stored.entries && typeof stored.entries === 'object' ? stored.entries : {};
-  } catch { return {}; }
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -126,8 +137,20 @@ export function createPackageDigestCache(options: { now?: () => number; elapsed?
   let dirty = false;
   if (store) {
     for (const [file, [size, mtimeNs, ctimeNs, ino, digest, used]] of Object.entries(readStoredDigests(store))) {
-      try { held.set(file, { size: BigInt(size), mtimeNs: BigInt(mtimeNs), ctimeNs: BigInt(ctimeNs), ino: BigInt(ino), digest, seen: -Infinity, settled: true, used }); }
-      catch { /* An entry that is not one is not kept */ }
+      try {
+        held.set(file, {
+          size: BigInt(size),
+          mtimeNs: BigInt(mtimeNs),
+          ctimeNs: BigInt(ctimeNs),
+          ino: BigInt(ino),
+          digest,
+          seen: -Infinity,
+          settled: true,
+          used,
+        });
+      } catch {
+        /* An entry that is not one is not kept */
+      }
     }
   }
   return {
@@ -173,9 +196,13 @@ export function createPackageDigestCache(options: { now?: () => number; elapsed?
         try {
           fs.writeFileSync(written, JSON.stringify({ format: 1, entries }));
           fs.renameSync(written, store);
-        } finally { fs.rmSync(written, { force: true }); }
+        } finally {
+          fs.rmSync(written, { force: true });
+        }
         dirty = false;
-      } catch { /* A cache that could not be written is one the next reader fills */ }
+      } catch {
+        /* A cache that could not be written is one the next reader fills */
+      }
     },
   };
 }
@@ -193,14 +220,19 @@ export function readFileDigest(file: string, digests?: PackageDigestCache): stri
 
 /** Package inventory ignores tool/cache trees; capture and validation use the same membership. */
 export function readPackageDirectoryEntries(directory: string): fs.Dirent[] {
-  return fs.readdirSync(directory, { withFileTypes: true })
-    .filter(entry => !['node_modules', '.git', '.temp', '.apack', '.cache'].includes(entry.name))
-    .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+  return fs
+    .readdirSync(directory, { withFileTypes: true })
+    .filter((entry) => !['node_modules', '.git', '.temp', '.apack', '.cache'].includes(entry.name))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
 /** Resolve package ownership without executing an entry or requiring package.json to be exported. */
-export function findPackageDirectory(owner: string, name: string, observe?: BuildInputObserver): { directory: string; lookup: string } | undefined {
-  if (!/^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/i.test(name) || name.split('/').some(part => part === '.' || part === '..')) {
+export function findPackageDirectory(
+  owner: string,
+  name: string,
+  observe?: BuildInputObserver,
+): { directory: string; lookup: string } | undefined {
+  if (!/^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/i.test(name) || name.split('/').some((part) => part === '.' || part === '..')) {
     throw new Error(`Invalid npm dependency name: ${name}`);
   }
   for (const directory of createRequire(path.join(owner, 'package.json')).resolve.paths(name) ?? []) {
@@ -215,7 +247,12 @@ export function findPackageDirectory(owner: string, name: string, observe?: Buil
 /** The files esbuild, Vite and TypeScript resolution read directly, outside a compiler's captured reads. */
 const resolutionFile = (name: string) => name === 'package.json' || name === 'jsconfig.json' || /^tsconfig.*\.json$/.test(name);
 
-function* readPackageFiles(node: PackageInputNode, targets: readonly string[], owners: ReadonlyMap<string, unknown>, { observe, onFile, onDirectory, digests }: PackageInputOptions): Generator<string, void, Buffer> {
+function* readPackageFiles(
+  node: PackageInputNode,
+  targets: readonly string[],
+  owners: ReadonlyMap<string, unknown>,
+  { observe, onFile, onDirectory, digests }: PackageInputOptions,
+): Generator<string, void, Buffer> {
   const root = node.directory;
   const everything = node.contents === 'all';
   const ancestors = new Set<string>();
@@ -231,7 +268,10 @@ function* readPackageFiles(node: PackageInputNode, targets: readonly string[], o
     const stat = entry && !link ? entry : fs.statSync(file, { throwIfNoEntry: false });
     const relative = path.relative(root, file).split(path.sep).join('/');
     if (link) {
-      node.links.push({ path: relative, target: stat ? fs.realpathSync.native(file) : path.resolve(path.dirname(file), fs.readlinkSync(file)) });
+      node.links.push({
+        path: relative,
+        target: stat ? fs.realpathSync.native(file) : path.resolve(path.dirname(file), fs.readlinkSync(file)),
+      });
     }
     if (!stat) return;
     if (stat.isFile()) {
@@ -249,17 +289,20 @@ function* readPackageFiles(node: PackageInputNode, targets: readonly string[], o
     node.directories.push({ path: relative, source: real });
     observe?.(file, 'entries');
     const entries = readPackageDirectoryEntries(file);
-    onDirectory?.(real, entries.map(entry => entry.name));
+    onDirectory?.(
+      real,
+      entries.map((entry) => entry.name),
+    );
     for (const child of entries) {
       walk(path.join(file, child.name), child, real);
     }
     ancestors.delete(real);
   }
   for (const target of targets) walk(path.join(root, target));
-  for (const [file, physical] of [...files].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
+  for (const [file, physical] of [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     const { source } = physical;
     const known = onFile ? undefined : digests?.lookup(source);
-    const mode = physical.mode ?? ((known?.mode ?? fs.statSync(source).mode) & 0o777);
+    const mode = physical.mode ?? (known?.mode ?? fs.statSync(source).mode) & 0o777;
     if (known?.digest !== undefined) {
       node.files.push({ path: file, source, mode, hash: known.digest });
       continue;
@@ -271,13 +314,14 @@ function* readPackageFiles(node: PackageInputNode, targets: readonly string[], o
     onFile?.(input, bytes);
   }
   node.unread.sort();
-  node.directories.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
-  node.links.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+  node.directories.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  node.links.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
 /** Workspace export roots include source and published code; installed packages include all shipped files. */
 function packageTargets(manifest: Record<string, unknown>): string[] {
-  const workspace = JSON.stringify(manifest.exports ?? {}).includes('"@apackdev/source"')
+  const workspace =
+    JSON.stringify(manifest.exports ?? {}).includes('"@apackdev/source"')
     || (manifest.private === true && typeof manifest.name === 'string' && manifest.name.startsWith('@apackdev/'));
   if (!workspace) return ['.'];
   const targets = new Set(['package.json']);
@@ -320,14 +364,26 @@ function* packageInputReads(owners: readonly PackageInputOwner[], options: Packa
     seen.set(root, index);
     const file = path.join(root, 'package.json');
     observe?.(file, 'file');
-    const bytes = fs.existsSync(file) ? (yield file) : null;
+    const bytes = fs.existsSync(file) ? yield file : null;
     const metadata = bytes?.toString('utf8') ?? null;
     const manifest = metadata ? JSON.parse(metadata) : {};
-    const node: PackageInputNode = { directory: root, metadata, contents, files: [], unread: [], directories: [], links: [],
-      dependencies: Object.create(null), lookups: Object.create(null) };
+    const node: PackageInputNode = {
+      directory: root,
+      metadata,
+      contents,
+      files: [],
+      unread: [],
+      directories: [],
+      links: [],
+      dependencies: Object.create(null),
+      lookups: Object.create(null),
+    };
     nodes.push(node);
-    if (bytes && onFile) onFile({ path: 'package.json', source: fs.realpathSync.native(file), mode: fs.statSync(file).mode & 0o777,
-      hash: digestOf(bytes) }, bytes);
+    if (bytes && onFile)
+      onFile(
+        { path: 'package.json', source: fs.realpathSync.native(file), mode: fs.statSync(file).mode & 0o777, hash: digestOf(bytes) },
+        bytes,
+      );
     if (contents !== 'none') yield* readPackageFiles(node, packageTargets(manifest), rootInputs, options);
     return index;
   }
@@ -338,11 +394,18 @@ function* packageInputReads(owners: readonly PackageInputOwner[], options: Packa
     const node = nodes[index]!;
     development = rootInputs.get(node.directory)?.development ?? development;
     const manifest = node.metadata ? JSON.parse(node.metadata) : {};
-    const names = Object.keys({ ...manifest.dependencies, ...manifest.peerDependencies,
-      ...manifest.optionalDependencies, ...(development && manifest.devDependencies) }).sort();
+    const names = Object.keys({
+      ...manifest.dependencies,
+      ...manifest.peerDependencies,
+      ...manifest.optionalDependencies,
+      ...(development && manifest.devDependencies),
+    }).sort();
     for (const name of names) {
       const dependency = findPackageDirectory(node.directory, name, observe);
-      if (!dependency) { node.dependencies[name] = null; continue; }
+      if (!dependency) {
+        node.dependencies[name] = null;
+        continue;
+      }
       const child = yield* register(dependency.directory, contents);
       node.dependencies[name] = child;
       node.lookups[name] = dependency.lookup;
@@ -352,8 +415,11 @@ function* packageInputReads(owners: readonly PackageInputOwner[], options: Packa
   // Consumer roots normally have their own authored scope. Pre-register roots so cycles cannot
   // accidentally include their build output in their own input key.
   const roots: Array<{ id: string; node: number }> = [];
-  for (const owner of owners) roots.push({ id: owner.id,
-    node: yield* register(owner.directory, rootInputs.get(fs.realpathSync.native(owner.directory))!.contents ? 'all' : 'none') });
+  for (const owner of owners)
+    roots.push({
+      id: owner.id,
+      node: yield* register(owner.directory, rootInputs.get(fs.realpathSync.native(owner.directory))!.contents ? 'all' : 'none'),
+    });
   // A package two owners reach keeps the mode of the first owner to reach it
   for (const [index, owner] of owners.entries()) {
     yield* populate(roots[index]!.node, owner.development ?? false, owner.dependencyContents ?? dependencyContents);
@@ -364,13 +430,13 @@ function* packageInputReads(owners: readonly PackageInputOwner[], options: Packa
     yield* populate(index, false, dependencyContents);
     imported.push(index);
   }
-  const identity = nodes.map(node => ({
+  const identity = nodes.map((node) => ({
     metadata: node.metadata,
     contents: node.contents,
-    files: node.files.map(file => [file.path, file.hash, file.mode & 0o111, path.relative(node.directory, file.source)]),
+    files: node.files.map((file) => [file.path, file.hash, file.mode & 0o111, path.relative(node.directory, file.source)]),
     unread: node.unread,
-    directories: node.directories.map(directory => [directory.path, path.relative(node.directory, directory.source)]),
-    links: node.links.map(link => [link.path, path.relative(node.directory, link.target)]),
+    directories: node.directories.map((directory) => [directory.path, path.relative(node.directory, directory.source)]),
+    links: node.links.map((link) => [link.path, path.relative(node.directory, link.target)]),
     dependencies: node.dependencies,
   }));
   return { hash: hash('sha256', JSON.stringify({ roots, imported, nodes: identity }), 'hex'), roots, imported, nodes };
@@ -385,8 +451,10 @@ export function readPackageInputs(owners: readonly PackageInputOwner[], options:
 }
 
 /** Yield filesystem work during installation capture without weakening byte verification. */
-export async function readPackageInputsAsync(owners: readonly PackageInputOwner[],
-  options: PackageInputOptions & { signal?: AbortSignal } = {}): Promise<PackageInputs> {
+export async function readPackageInputsAsync(
+  owners: readonly PackageInputOwner[],
+  options: PackageInputOptions & { signal?: AbortSignal } = {},
+): Promise<PackageInputs> {
   options.signal?.throwIfAborted();
   const reads = packageInputReads(owners, options);
   let next = reads.next();

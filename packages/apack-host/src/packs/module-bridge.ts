@@ -34,7 +34,9 @@ const STUB_PREFIX = '__missing_module__/';
 
 function missingModule(name: string): unknown {
   const fail = (use: string) => {
-    throw new Error(`"${name}" isn't installed (${use}). It's a package a dependency's runtime uses; install it, or mock the service that uses it.`);
+    throw new Error(
+      `"${name}" isn't installed (${use}). It's a package a dependency's runtime uses; install it, or mock the service that uses it.`,
+    );
   };
   return new Proxy(function missing() {}, {
     get: (_target, property) => (property === '__esModule' ? false : fail(`read ${String(property)}`)),
@@ -58,7 +60,9 @@ function primeRequireCache(cache: NodeJS.Dict<NodeJS.Module>, modules: Readonly<
     try {
       const realPath = hostRequire.resolve(specifier);
       if (!cache[realPath]) cache[realPath] = entry;
-    } catch { /* the bridge key is enough */ }
+    } catch {
+      /* the bridge key is enough */
+    }
   }
 }
 
@@ -149,7 +153,7 @@ export function withModuleBridge<T>(options: ModuleBridgeOptions, fn: () => T): 
     if (options.appOnly && hasOwn(options.appOnly, request)) {
       throw new Error(`${request} is only for the app (${options.appOnly[request]}); pack code can't import it`);
     }
-    if (options.bridgedPackages?.some(pkg => request === pkg || request.startsWith(`${pkg}/`))) {
+    if (options.bridgedPackages?.some((pkg) => request === pkg || request.startsWith(`${pkg}/`))) {
       throw new Error(`${request} isn't provided by this apack: rebuild the pack with the current @apackdev/cli`);
     }
     const host = resolveFromHost(request);

@@ -1,28 +1,16 @@
 <template>
   <div v-if="!isMac" class="window-controls">
-    <button
-      @click="minimize"
-      class="control-button"
-      title="Minimize"
-    >
+    <button @click="minimize" class="control-button" title="Minimize">
       <svg width="8" height="1" viewBox="0 0 8 1">
         <rect width="8" height="1" fill="currentColor" />
       </svg>
     </button>
-    <button
-      @click="maximize"
-      class="control-button"
-      title="Maximize"
-    >
+    <button @click="maximize" class="control-button" title="Maximize">
       <svg width="8" height="8" viewBox="0 0 8 8">
         <rect width="8" height="8" fill="none" stroke="currentColor" stroke-width="1" />
       </svg>
     </button>
-    <button
-      @click="close"
-      class="control-button close"
-      title="Close"
-    >
+    <button @click="close" class="control-button close" title="Close">
       <svg width="8" height="8" viewBox="0 0 8 8">
         <path d="M0 0 L8 8 M8 0 L0 8" stroke="currentColor" stroke-width="1.2" />
       </svg>

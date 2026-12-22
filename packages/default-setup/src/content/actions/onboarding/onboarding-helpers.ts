@@ -5,7 +5,14 @@ export interface OnboardingState {
   step: 'welcome' | 'projects' | 'import-threads' | 'pick-thread' | 'choose-mode' | 'complete';
   threadId: EntityId;
   pendingMessageId: EntityId;
-  data: { cliFound?: boolean; authenticated?: boolean; codexFound?: boolean; ccSessionCount?: number; codexSessionCount?: number; chosenMode?: string };
+  data: {
+    cliFound?: boolean;
+    authenticated?: boolean;
+    codexFound?: boolean;
+    ccSessionCount?: number;
+    codexSessionCount?: number;
+    chosenMode?: string;
+  };
 }
 
 /** The thread's onboarding state as the caller's own copy: a step changes it, and `persistOnboardingState` keeps it */
@@ -36,8 +43,9 @@ export function flashState(services: Services, threadId: EntityId, stateId: stri
 
 /** Recent imported threads from both providers, sorted by recency. */
 export function getRecentImportedThreads(services: Services, excludeThreadId: EntityId, limit = 7): ThreadEntity[] {
-  return services.repository.threadQueries.all()
-    .filter(t => (t.tags?.includes('claude-code') || t.tags?.includes('codex')) && t.id !== excludeThreadId)
+  return services.repository.threadQueries
+    .all()
+    .filter((t) => (t.tags?.includes('claude-code') || t.tags?.includes('codex')) && t.id !== excludeThreadId)
     .sort((a, b) => (b.lastMessageTimestamp || b.timestamp) - (a.lastMessageTimestamp || a.timestamp))
     .slice(0, limit);
 }
@@ -101,7 +109,7 @@ export function finishOnboarding(
         threadId,
         text: "You're all setup! Here are some of your previous threads. Or click `+ New thread` below the chat to get to work on something new!",
         prompt: 'Continue a previous thread',
-        choices: recentThreads.map(t => ({ id: t.id, label: t.topic || 'Untitled', description: t.tags?.join(', ') || '' })),
+        choices: recentThreads.map((t) => ({ id: t.id, label: t.topic || 'Untitled', description: t.tags?.join(', ') || '' })),
         allowCustom: false,
         forkable: false,
       });
@@ -122,8 +130,7 @@ export function finishOnboarding(
   flashState(services, threadId, 'success', 'idle');
 
   // Use the mode the user chose, or auto-detect from available CLIs
-  const defaultMode = state.data.chosenMode
-    || ((!state.data.cliFound && state.data.codexFound) ? 'Codex' : 'Claude Code');
+  const defaultMode = state.data.chosenMode || (!state.data.cliFound && state.data.codexFound ? 'Codex' : 'Claude Code');
   // The chat's settings reach every window with the change; the mode is what the chat's input offers now
   services.settings.set({ kind: 'feature', featureRef: 'default-setup/threads' }, ['chat', 'defaultMode'], defaultMode);
   services.emitter.broadcast('default-setup/threads', {

@@ -13,7 +13,14 @@ import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { loadAppPacks, startPacks } from '@apackdev/host/packs/runtime';
 // The app's own features: its registration, and the systems it runs for them
 import {
-  APPLICATION_SYSTEM_EVENTS, createApplicationSystem, createPacksSystem, createSettingsSystem, hostRegistration, hostDeclaration, packsEvents, settingsEvents,
+  APPLICATION_SYSTEM_EVENTS,
+  createApplicationSystem,
+  createPacksSystem,
+  createSettingsSystem,
+  hostRegistration,
+  hostDeclaration,
+  packsEvents,
+  settingsEvents,
 } from '@apackdev/host/features';
 import { createAppBus, createParticipantClaims, type BackendBus } from '@apackdev/host/bus';
 import { createHostRuntime } from '@apackdev/host/services';
@@ -135,7 +142,13 @@ export function openAppStore(performance?: ReturnType<typeof createNodePerforman
   appPerformance?.attach(engine, 'app');
   appPerformance?.attach(runHistory.engine, 'runHistory');
   runtime = createHostRuntime({
-    database, runHistory, engine, clock: clock.clock, transport: { rootEvents }, appVersion: APP_VERSION, packs,
+    database,
+    runHistory,
+    engine,
+    clock: clock.clock,
+    transport: { rootEvents },
+    appVersion: APP_VERSION,
+    packs,
     performance: appPerformance?.execution,
     countCalls: resolveAppEnvironment().env === 'development',
   });
@@ -154,7 +167,15 @@ export function openAppStore(performance?: ReturnType<typeof createNodePerforman
   const previousClock = appClock;
   appClock = clock;
   previousClock?.close();
-  return { database, runHistory, engine, packs, clock, catchUpProjections: () => runtime.catchUpProjections(), leaveTerminals: () => runtime.leaveTerminals() };
+  return {
+    database,
+    runHistory,
+    engine,
+    packs,
+    clock,
+    catchUpProjections: () => runtime.catchUpProjections(),
+    leaveTerminals: () => runtime.leaveTerminals(),
+  };
 }
 
 /**
@@ -177,14 +198,15 @@ export async function setupBackend(): Promise<void> {
     if (startup) {
       await startup.controller.ready();
       await startup.run(() => initializeBackend(startup.controller));
-    }
-    else await initializeBackend();
+    } else await initializeBackend();
     startup?.finish();
-  } catch (error) { startup?.finish('error'); throw error; }
+  } catch (error) {
+    startup?.finish('error');
+    throw error;
+  }
 }
 
 async function initializeBackend(performance?: ReturnType<typeof createNodePerformanceController>): Promise<void> {
-
   // Before anything opens the database: a tool replacing it (`apack db reset`, `import`) holds a lock until it's done,
   // and boot's own writes (content applied, migrations) would land in the middle of that
   const appContext = resolveAppEnvironment();
@@ -216,11 +238,17 @@ async function initializeBackend(performance?: ReturnType<typeof createNodePerfo
     // nothing looks the same either way: on a fresh data dir both give an app with no surfaces
     console.warn('[packs] SHIPPED_PACKS_DIR is not set, so no pack the app ships is installed');
   } else {
-    const results = await installShippedPacks(shippedDir, appContext.packsDir, { installedPacksFile: appContext.installedPacksFile, hostVersion: APP_VERSION, packFormat: PACK_SNAPSHOT_FORMAT, settingsOverrides: () => storedSettings(engine) });
+    const results = await installShippedPacks(shippedDir, appContext.packsDir, {
+      installedPacksFile: appContext.installedPacksFile,
+      hostVersion: APP_VERSION,
+      packFormat: PACK_SNAPSHOT_FORMAT,
+      settingsOverrides: () => storedSettings(engine),
+    });
     if (results.length === 0) console.warn(`[packs] ${shippedDir} holds no pack to install`);
     for (const result of results) {
       if (result.outcome === 'failed') console.error(`[packs] Could not install ${result.id}, which this app ships: ${result.error}`);
-      else if (result.outcome === 'installed' || result.outcome === 'updated') console.log(`[packs] ${result.outcome === 'updated' ? 'Updated' : 'Installed'} ${result.id}, which this app ships`);
+      else if (result.outcome === 'installed' || result.outcome === 'updated')
+        console.log(`[packs] ${result.outcome === 'updated' ? 'Updated' : 'Installed'} ${result.id}, which this app ships`);
     }
   }
 
@@ -232,19 +260,23 @@ async function initializeBackend(performance?: ReturnType<typeof createNodePerfo
     console.error('[settings] Preferences require an explicit reset before normal startup:', settingsProblems);
     _settingsAdmin().enterRecovery();
     // This process remains host-only even after repair. Relaunch owns normal initialization.
-    packs.catalog.setSettingsAdmission(() => { throw new Error('Restart the app after repairing settings before changing packs.'); });
+    packs.catalog.setSettingsAdmission(() => {
+      throw new Error('Restart the app after repairing settings before changing packs.');
+    });
   }
 
-  packs.registerPack(hostRegistration({
-    settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
-    ...(!recoveringSettings && {
-      application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
-      packs: { machine: createPacksSystem(packs), receives: [...packsEvents] },
+  packs.registerPack(
+    hostRegistration({
+      settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
+      ...(!recoveringSettings && {
+        application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
+        packs: { machine: createPacksSystem(packs), receives: [...packsEvents] },
+      }),
     }),
-  }));
+  );
 
   // Recovery starts only host actors; no executable external pack is imported.
-  const loadedPacks = observeIndexAdmission(appPerformance, () => recoveringSettings ? [] : loadAppPacks(packs).loaded);
+  const loadedPacks = observeIndexAdmission(appPerformance, () => (recoveringSettings ? [] : loadAppPacks(packs).loaded));
 
   console.log(`[app] apack v${APP_VERSION} startupId=${process.env.APACK_STARTUP_ID ?? 'unknown'}`);
 

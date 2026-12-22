@@ -23,23 +23,34 @@ beforeAll(async () => {
   const config = path.join(scratch, 'crlf.json');
   fs.writeFileSync(config, JSON.stringify({ ...JSON.parse(fs.readFileSync(CONFIG, 'utf-8')), endOfLine: 'crlf' }));
   // It exits 1 when it lists any, as it does here
-  const { stdout } = await execFileWhileWorking(process.execPath, [OXFMT, '--list-different', '--config', config, '.'], { cwd: REPO_ROOT })
-    .catch((listed: { stdout: string }) => listed);
+  const { stdout } = await execFileWhileWorking(process.execPath, [OXFMT, '--list-different', '--config', config, '.'], {
+    cwd: REPO_ROOT,
+  }).catch((listed: { stdout: string }) => listed);
   formatted = stdout.split('\n').filter(Boolean);
 });
-afterAll(() => { fs.rmSync(scratch, { recursive: true, force: true }); });
+afterAll(() => {
+  fs.rmSync(scratch, { recursive: true, force: true });
+});
 
 describe('the format check', () => {
   it('reads the source, the pages and the workflows', () => {
-    expect(formatted).toEqual(expect.arrayContaining([
-      'packages/apack-sdk/src/index.ts', 'packages/renderer/index.html', 'packages/apack-ui/src/design/button.vue', '.github/workflows/ci.yml',
-    ]));
+    expect(formatted).toEqual(
+      expect.arrayContaining([
+        'packages/apack-sdk/src/index.ts',
+        'packages/renderer/index.html',
+        'packages/apack-ui/src/design/button.vue',
+        '.github/workflows/ci.yml',
+      ]),
+    );
   });
 
   it('runs again when any file it reads changes', () => {
     const step = CHAIN_STEPS.find(({ name }) => name === 'format:check')!;
     const declared = new Set(step.inputs.flatMap((input) => inputFiles(path.join(REPO_ROOT, input))));
-    expect(formatted.filter((file) => !declared.has(file)), 'add these to EVERY_SOURCE, or to .prettierignore with a reason').toEqual([]);
+    expect(
+      formatted.filter((file) => !declared.has(file)),
+      'add these to EVERY_SOURCE, or to .prettierignore with a reason',
+    ).toEqual([]);
     for (const config of ['.oxfmtrc.json', '.prettierignore']) expect(declared, config).toContain(config);
   });
 
@@ -57,7 +68,10 @@ describe('the format check', () => {
 
   it('leaves out only what is there', () => {
     const files = repoFiles();
-    const left = fs.readFileSync(path.join(REPO_ROOT, '.prettierignore'), 'utf-8').split('\n').filter((line) => line !== '' && !line.startsWith('#'));
+    const left = fs
+      .readFileSync(path.join(REPO_ROOT, '.prettierignore'), 'utf-8')
+      .split('\n')
+      .filter((line) => line !== '' && !line.startsWith('#'));
     expect(left).not.toEqual([]);
     // A line with a slash inside it is from the root, and any other is of that name wherever it is, as git reads one
     const matches = (line: string) => {
@@ -65,6 +79,9 @@ describe('the format check', () => {
       const pattern = `${name.includes('/') ? '' : '**/'}${name}${name === line ? '' : '/**'}`;
       return files.some((file) => path.matchesGlob(file, pattern));
     };
-    expect(left.filter((line) => !matches(line)), 'these name nothing any more').toEqual([]);
+    expect(
+      left.filter((line) => !matches(line)),
+      'these name nothing any more',
+    ).toEqual([]);
   });
 });

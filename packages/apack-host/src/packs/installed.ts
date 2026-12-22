@@ -55,15 +55,24 @@ function getInstalledPacksPath(): string {
 export function isPackRecord(row: unknown): row is PackRecord {
   if (!row || typeof row !== 'object' || Array.isArray(row)) return false;
   const record = row as Partial<PackRecord>;
-  return typeof record.id === 'string' && PACK_ID_PATTERN.test(record.id)
+  return (
+    typeof record.id === 'string'
+    && PACK_ID_PATTERN.test(record.id)
     && typeof record.enabled === 'boolean'
-    && [record.installedAt, record.installedFrom, record.availableVersion, record.availableTag,
-      record.lastError, record.updateCheckError].every(value => value === undefined || typeof value === 'string')
+    && [
+      record.installedAt,
+      record.installedFrom,
+      record.availableVersion,
+      record.availableTag,
+      record.lastError,
+      record.updateCheckError,
+    ].every((value) => value === undefined || typeof value === 'string')
     && (record.updatesWith === undefined || record.updatesWith === 'app' || record.updatesWith === 'user')
     && (record.shippedRevision === undefined
       ? record.updatesWith !== 'app'
       : typeof record.shippedRevision === 'string' && /^[a-f0-9]{64}$/.test(record.shippedRevision))
-    && (record.suppressAppInstall === undefined || record.suppressAppInstall === true);
+    && (record.suppressAppInstall === undefined || record.suppressAppInstall === true)
+  );
 }
 
 /**
@@ -75,14 +84,18 @@ export function isPackRecord(row: unknown): row is PackRecord {
 export function readInstalledPacks(installedPacksPath = getInstalledPacksPath(), { strict = false } = {}): PackRecord[] {
   try {
     const data: InstalledPacksFile = JSON.parse(fs.readFileSync(installedPacksPath, 'utf-8'));
-    if (strict && (!data || !Array.isArray(data.packs)
-      || data.packs.some(row => !isPackRecord(row?.enabled === undefined ? { ...row, enabled: true } : row)))) {
+    if (
+      strict
+      && (!data
+        || !Array.isArray(data.packs)
+        || data.packs.some((row) => !isPackRecord(row?.enabled === undefined ? { ...row, enabled: true } : row)))
+    ) {
       throw new Error('Invalid installed pack records');
     }
-    if (strict && new Set(data.packs.map(e => e.id)).size !== data.packs.length) {
+    if (strict && new Set(data.packs.map((e) => e.id)).size !== data.packs.length) {
       throw new Error('Duplicate installed pack records');
     }
-    return (data.packs ?? []).map(e => ({ ...e, enabled: e.enabled ?? true }));
+    return (data.packs ?? []).map((e) => ({ ...e, enabled: e.enabled ?? true }));
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];
     if (strict) throw new Error(`Cannot read ${installedPacksPath}: ${(err as Error).message}`, { cause: err });
@@ -93,12 +106,12 @@ export function readInstalledPacks(installedPacksPath = getInstalledPacksPath(),
 
 /** A decision that depends on an existing row must fail if the profile cannot be read. */
 export function readPackRecord(id: string): PackRecord {
-  return readInstalledPacks(undefined, { strict: true }).find(row => row.id === id) ?? { id, enabled: true };
+  return readInstalledPacks(undefined, { strict: true }).find((row) => row.id === id) ?? { id, enabled: true };
 }
 
 /** What the app has recorded, by pack id, for the packs it has recorded anything about. */
 export function packRecords(): Map<string, PackRecord> {
-  return new Map(readInstalledPacks().map(e => [e.id, e]));
+  return new Map(readInstalledPacks().map((e) => [e.id, e]));
 }
 
 /**
@@ -121,7 +134,11 @@ export function packRecord(id: string, records = packRecords()): PackRecord {
  * would have it read the database by a schema the app can't start with.
  */
 export function disabledPackIds(installedPacksPath = getInstalledPacksPath()): ReadonlySet<string> {
-  return new Set(readInstalledPacks(installedPacksPath).filter(e => !e.enabled).map(e => e.id));
+  return new Set(
+    readInstalledPacks(installedPacksPath)
+      .filter((e) => !e.enabled)
+      .map((e) => e.id),
+  );
 }
 
 /**
@@ -157,8 +174,8 @@ function saveInstalledPacks(entries: PackRecord[], installedPacksPath: string): 
  * Returning the row it was given writes nothing either.
  */
 function changeRecord(id: string, change: (record: PackRecord) => PackRecord | undefined): RecordWrite {
-  return updateInstalledPacks(entries => {
-    const existing = entries.find(e => e.id === id);
+  return updateInstalledPacks((entries) => {
+    const existing = entries.find((e) => e.id === id);
     const next = change(existing ?? { id, enabled: true });
     return next === undefined || next === existing ? entries : addInstalledPack(entries, next);
   });
@@ -191,15 +208,15 @@ export function setPackEnabled(id: string, enabled: boolean): boolean {
 
 /** The live toggle has to follow a published choice even when the directory sync failed. */
 export function savePackEnabled(id: string, enabled: boolean): RecordWrite {
-  return changeRecord(id, record => ({ ...record, enabled }));
+  return changeRecord(id, (record) => ({ ...record, enabled }));
 }
 
 /** Record an install for the selected CLI or development profile and return whether to start it. */
 export function recordUserInstall(file: string, id: string, installedFrom?: string): boolean {
   const records = readInstalledPacks(file, { strict: true });
-  const old = records.find(record => record.id === id) ?? { id, enabled: true };
+  const old = records.find((record) => record.id === id) ?? { id, enabled: true };
   const next = userInstallRow(installedFrom, 'preserve')(old);
-  if (!writeInstalledPacks([...records.filter(record => record.id !== id), next], file)) {
+  if (!writeInstalledPacks([...records.filter((record) => record.id !== id), next], file)) {
     throw new Error(`Could not record the pack's source in ${file}`);
   }
   return next.enabled;
@@ -207,11 +224,16 @@ export function recordUserInstall(file: string, id: string, installedFrom?: stri
 
 /** Records what an update check found for a pack, or why it couldn't say. */
 export function recordUpdateCheck(id: string, found: Pick<PackRecord, 'availableVersion' | 'availableTag' | 'updateCheckError'>): boolean {
-  return changeRecord(id, record => ({ ...record, ...found })) === 'saved';
+  return changeRecord(id, (record) => ({ ...record, ...found })) === 'saved';
 }
 
 /** An update preserves the chosen source and enablement. The old build's offer no longer applies. */
-export function updatedPackRow({ availableVersion: _version, availableTag: _tag, updateCheckError: _check, ...rest }: PackRecord): PackRecord {
+export function updatedPackRow({
+  availableVersion: _version,
+  availableTag: _tag,
+  updateCheckError: _check,
+  ...rest
+}: PackRecord): PackRecord {
   return rest;
 }
 
@@ -227,18 +249,20 @@ export function recordUpdateInstalled(id: string): boolean {
  */
 export function recordApplyOutcomes(outcomes: ReadonlyMap<string, string | undefined>): boolean {
   if (!outcomes.size) return true;
-  return updateInstalledPacks(entries => {
-    const records = new Map(entries.map(entry => [entry.id, entry]));
-    let changed = false;
-    for (const [id, problem] of outcomes) {
-      const record = records.get(id) ?? { id, enabled: true };
-      const lastError = problem || undefined;
-      if (record.lastError === lastError) continue;
-      records.set(id, { ...record, lastError });
-      changed = true;
-    }
-    return changed ? [...records.values()] : entries;
-  }) === 'saved';
+  return (
+    updateInstalledPacks((entries) => {
+      const records = new Map(entries.map((entry) => [entry.id, entry]));
+      let changed = false;
+      for (const [id, problem] of outcomes) {
+        const record = records.get(id) ?? { id, enabled: true };
+        const lastError = problem || undefined;
+        if (record.lastError === lastError) continue;
+        records.set(id, { ...record, lastError });
+        changed = true;
+      }
+      return changed ? [...records.values()] : entries;
+    }) === 'saved'
+  );
 }
 
 /**
@@ -250,14 +274,16 @@ export function recordApplyOutcomes(outcomes: ReadonlyMap<string, string | undef
  * that is merely mid-install.
  */
 export function forgetPacksExcept(installed: ReadonlySet<string>, installedPacksPath = getInstalledPacksPath()): boolean {
-  return updateInstalledPacks(entries => {
-    const kept = entries.filter(e => installed.has(e.id) || e.suppressAppInstall);
-    return kept.length === entries.length ? entries : kept;
-  }, installedPacksPath) === 'saved';
+  return (
+    updateInstalledPacks((entries) => {
+      const kept = entries.filter((e) => installed.has(e.id) || e.suppressAppInstall);
+      return kept.length === entries.length ? entries : kept;
+    }, installedPacksPath) === 'saved'
+  );
 }
 
 function addInstalledPack(entries: PackRecord[], pack: PackRecord): PackRecord[] {
-  const idx = entries.findIndex(e => e.id === pack.id);
+  const idx = entries.findIndex((e) => e.id === pack.id);
   if (idx < 0) return [...entries, pack];
   const entry: PackRecord = { ...pack, installedAt: pack.installedAt ?? entries[idx].installedAt };
   return [...entries.slice(0, idx), entry, ...entries.slice(idx + 1)];
@@ -266,8 +292,9 @@ function addInstalledPack(entries: PackRecord[], pack: PackRecord): PackRecord[]
 /** Applies `mutate` and writes the result, reporting whether what it changed reached disk. */
 function updateInstalledPacks(mutate: (entries: PackRecord[]) => PackRecord[], installedPacksPath = getInstalledPacksPath()): RecordWrite {
   let entries: PackRecord[];
-  try { entries = readInstalledPacks(installedPacksPath, { strict: true }); }
-  catch (err) {
+  try {
+    entries = readInstalledPacks(installedPacksPath, { strict: true });
+  } catch (err) {
     logger.error('Cannot change the installed packs:', err as Error);
     return 'failed';
   }

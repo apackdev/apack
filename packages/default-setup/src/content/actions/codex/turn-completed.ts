@@ -51,13 +51,17 @@ export async function action(params: Record<string, unknown>, services: Services
     turns: (prev.turns ?? 0) + 1,
     totalTokens: usage ?? prev.totalTokens,
     toolCallCount: (prev.toolCallCount ?? 0) + (toolCallCount ?? 0),
-    recentTools: Array.isArray(recentTools) && recentTools.length > 0
-      ? [...(prev.recentTools ?? []), ...recentTools.map(tool => ({
-        name: tool.name,
-        summary: tool.summary ?? '',
-        at: tool.at,
-      }))].slice(-5)
-      : prev.recentTools,
+    recentTools:
+      Array.isArray(recentTools) && recentTools.length > 0
+        ? [
+            ...(prev.recentTools ?? []),
+            ...recentTools.map((tool) => ({
+              name: tool.name,
+              summary: tool.summary ?? '',
+              at: tool.at,
+            })),
+          ].slice(-5)
+        : prev.recentTools,
     lastTurnAt: Date.now(),
   }));
 
@@ -91,12 +95,7 @@ export async function action(params: Record<string, unknown>, services: Services
   const artifactId = await createTurnDiff(services, { threadId: threadId as EntityId, turn, mutatedPaths, cwd: cdxState?.cwd });
 
   // Stopping a turn stops the loop toward the goal too, until the user says something more
-  const shouldContinueGoal = !!(
-    cdxState?.goal?.status === 'active' &&
-    !running &&
-    !hadErrors &&
-    !stopped
-  );
+  const shouldContinueGoal = !!(cdxState?.goal?.status === 'active' && !running && !hadErrors && !stopped);
 
   return { success: true, hadErrors: !!hadErrors, artifactId, shouldContinueGoal };
 }

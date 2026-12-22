@@ -37,7 +37,14 @@ function createNoopPort(onTell?: (to: string, event: unknown, cause?: string) =>
 
 function askPromise(port: Port, to: string, name: string, args: unknown, cause?: string) {
   return new Promise<{ ok: true; value: unknown } | { ok: false; failure: { kind: string; message: string } }>((resolve) => {
-    port.ask(to, name, args, () => {}, (outcome) => resolve(outcome), cause ? { cause } : undefined);
+    port.ask(
+      to,
+      name,
+      args,
+      () => {},
+      (outcome) => resolve(outcome),
+      cause ? { cause } : undefined,
+    );
   });
 }
 
@@ -52,23 +59,27 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
     sharedEmitter.removeAllListeners();
   });
 
-  function setup(options: {
-    bus?: BackendBus;
-    views?: ViewHost;
-    packs?: LinkBusPacks;
-  } = {}) {
+  function setup(
+    options: {
+      bus?: BackendBus;
+      views?: ViewHost;
+      packs?: LinkBusPacks;
+    } = {},
+  ) {
     const emitter = sharedEmitter;
     const claims = createParticipantClaims();
     const packs: LinkBusPacks = options.packs ?? {
-      getEventValidationMap: () => new Map([
-        ['memo-pack/memos', new Set(['ADD_MEMO'])],
-        [HOST.settings, new Set(['GET_SETTINGS', 'UPDATE_SETTINGS', 'RESET_APP'])],
-        [HOST.application, new Set(['ENTITY_EXISTS'])],
-      ]),
-      getSurfaceEventValidationMap: () => new Map([
-        ['memo-pack/memos', new Set(['MEMO_ADDED'])],
-        [HOST.settings, new Set(['SETTINGS_LOADED'])],
-      ]),
+      getEventValidationMap: () =>
+        new Map([
+          ['memo-pack/memos', new Set(['ADD_MEMO'])],
+          [HOST.settings, new Set(['GET_SETTINGS', 'UPDATE_SETTINGS', 'RESET_APP'])],
+          [HOST.application, new Set(['ENTITY_EXISTS'])],
+        ]),
+      getSurfaceEventValidationMap: () =>
+        new Map([
+          ['memo-pack/memos', new Set(['MEMO_ADDED'])],
+          [HOST.settings, new Set(['SETTINGS_LOADED'])],
+        ]),
     };
     const views: ViewHost = options.views ?? {
       watch: () => ({ stop: () => {}, caughtUp: (then) => then() }),
@@ -88,10 +99,13 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
       const [clientTransport, serverTransport] = memoryPair();
       const received: Message[] = [];
       const link = dial(clientTransport);
-      const remote = join(link, createNoopPort((to, payload, cause) => {
-        const msg = decodeBusEnvelope(to, payload, decodeDiagnosticCause(cause));
-        if (msg) received.push(msg);
-      }));
+      const remote = join(
+        link,
+        createNoopPort((to, payload, cause) => {
+          const msg = decodeBusEnvelope(to, payload, decodeDiagnosticCause(cause));
+          if (msg) received.push(msg);
+        }),
+      );
       acceptor.take(serverTransport, owner);
       cleanups.push(() => link.close());
       return { link, remote, received, owner };
@@ -167,12 +181,14 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
     });
 
     // Claimed participant is accepted as a sender
-    expect(await askPromise(
-      first.remote,
-      BUS_LINK_TARGET,
-      BUS_SEND_ASK,
-      encodeBusSendPayload({ to: 'memo-pack/memos', event: { type: 'ADD_MEMO' }, sender: HOST.drive }),
-    )).toEqual({ ok: true, value: undefined });
+    expect(
+      await askPromise(
+        first.remote,
+        BUS_LINK_TARGET,
+        BUS_SEND_ASK,
+        encodeBusSendPayload({ to: 'memo-pack/memos', event: { type: 'ADD_MEMO' }, sender: HOST.drive }),
+      ),
+    ).toEqual({ ok: true, value: undefined });
     expect(incoming.at(-1)).toMatchObject({ sender: HOST.drive, client: 'tool:1' });
 
     // Closing the first owner releases the claim for the second
@@ -209,20 +225,20 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
     const cancelled = vi.fn();
     let resolvePending: (() => void) | undefined;
     const registry = createNativePackTestRegistry();
-    const appMachine = state<
-      {},
-      never,
-      { ENTITY_EXISTS: { args: { id: string }; answer: { exists: boolean } } }
-    >()({
+    const appMachine = state<{}, never, { ENTITY_EXISTS: { args: { id: string }; answer: { exists: boolean } } }>()({
       answers: {
         ENTITY_EXISTS: async ({ id }, { signal }) => {
           if (id === 'slow') {
             await new Promise<void>((resolve) => {
               resolvePending = resolve;
-              signal.addEventListener('abort', () => {
-                cancelled();
-                resolve();
-              }, { once: true });
+              signal.addEventListener(
+                'abort',
+                () => {
+                  cancelled();
+                  resolve();
+                },
+                { once: true },
+              );
             });
           }
           return { exists: id === 'Note-1' };
@@ -260,7 +276,13 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
       value: { exists: false },
     });
 
-    const cancel = client.remote.ask(HOST.application, 'ENTITY_EXISTS', { id: 'slow' }, () => {}, () => {});
+    const cancel = client.remote.ask(
+      HOST.application,
+      'ENTITY_EXISTS',
+      { id: 'slow' },
+      () => {},
+      () => {},
+    );
     await vi.waitFor(() => expect(resolvePending).toBeDefined());
     cancel();
     await vi.waitFor(() => expect(cancelled).toHaveBeenCalledOnce());
@@ -282,10 +304,14 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
           if (args.id === 'hold') {
             await new Promise<void>((resolve) => {
               releaseAsk = resolve;
-              signal.addEventListener('abort', () => {
-                askAborted = true;
-                resolve();
-              }, { once: true });
+              signal.addEventListener(
+                'abort',
+                () => {
+                  askAborted = true;
+                  resolve();
+                },
+                { once: true },
+              );
             });
           }
           return { exists: true, client: observedClient };
@@ -321,25 +347,40 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
     const inboundOrigin: Origin = { from: 'win-sys-1', step: 7, opId: 3, ref: 'host/application' };
     let progressOrigin: Origin | undefined;
     let answerOrigin: Origin | undefined;
-    const immediate = await new Promise<{ ok: true; value: unknown } | { ok: false; failure: { kind: string; message: string } }>((resolve) => {
-      client.remote.ask(
-        HOST.application,
-        'ENTITY_EXISTS',
-        { id: 'fast' },
-        (_update, how) => { progressOrigin = how?.origin; },
-        (outcome, how) => { answerOrigin = how?.origin; resolve(outcome); },
-        { origin: inboundOrigin },
-      );
-    });
+    const immediate = await new Promise<{ ok: true; value: unknown } | { ok: false; failure: { kind: string; message: string } }>(
+      (resolve) => {
+        client.remote.ask(
+          HOST.application,
+          'ENTITY_EXISTS',
+          { id: 'fast' },
+          (_update, how) => {
+            progressOrigin = how?.origin;
+          },
+          (outcome, how) => {
+            answerOrigin = how?.origin;
+            resolve(outcome);
+          },
+          { origin: inboundOrigin },
+        );
+      },
+    );
     expect(immediate).toEqual({ ok: true, value: { exists: true, client: 'window:31:1:session-a' } });
     expect(observedClient).toBe('window:31:1:session-a');
-    expect(steps.some((step) => step.handled.some((h) => h.kind === 'ask' && h.origin?.from === 'win-sys-1' && h.origin?.step === 7))).toBe(true);
+    expect(steps.some((step) => step.handled.some((h) => h.kind === 'ask' && h.origin?.from === 'win-sys-1' && h.origin?.step === 7))).toBe(
+      true,
+    );
     expect(progressOrigin?.from).toBeDefined();
     expect(answerOrigin?.from).toBeDefined();
     expect(steps.some((step) => step.systemId === answerOrigin?.from && step.number === answerOrigin?.step)).toBe(true);
 
     // Start a long-running native ask and disconnect the link -> handler's AbortSignal must abort
-    client.remote.ask(HOST.application, 'ENTITY_EXISTS', { id: 'hold' }, () => {}, () => {});
+    client.remote.ask(
+      HOST.application,
+      'ENTITY_EXISTS',
+      { id: 'hold' },
+      () => {},
+      () => {},
+    );
     await vi.waitFor(() => expect(releaseAsk).toBeDefined());
     expect(askAborted).toBe(false);
 
@@ -355,7 +396,9 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
         watchers.set(`${request.ref}:${request.view}`, entry);
         queueMicrotask(() => observer({ ok: true, value: ['v1'], commit: 1 }));
         return {
-          stop: () => { entry.stopped = true; },
+          stop: () => {
+            entry.stopped = true;
+          },
           caughtUp: (then) => then(),
         };
       },
@@ -382,7 +425,13 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
     await vi.waitFor(() => expect(watchers.get('memo-pack/memos:list')!.stopped).toBe(true));
 
     // Also verify link close stops active watches
-    client.remote.follow('memo-pack/memos', 'detail', {}, () => {}, () => {});
+    client.remote.follow(
+      'memo-pack/memos',
+      'detail',
+      {},
+      () => {},
+      () => {},
+    );
     await vi.waitFor(() => expect(watchers.has('memo-pack/memos:detail')).toBe(true));
     acceptor.gone('window:40:1');
     await vi.waitFor(() => expect(watchers.get('memo-pack/memos:detail')!.stopped).toBe(true));
@@ -410,7 +459,11 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
           },
           surface: { receives: ['MEMO_CREATED'] },
           views: defineViews({
-            titles: () => engine.query('Memo').ids().map((id) => String(engine.getAttr(id, 'title'))),
+            titles: () =>
+              engine
+                .query('Memo')
+                .ids()
+                .map((id) => String(engine.getAttr(id, 'title'))),
           }),
         },
       },
@@ -434,13 +487,16 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
     let latestTitles: string[] = [];
     let titlesAtTell: string[] | undefined;
 
-    const remote = join(link, createNoopPort((to, payload, cause) => {
-      const msg = decodeBusEnvelope(to, payload, decodeDiagnosticCause(cause));
-      if (msg?.event.type === 'MEMO_CREATED') {
-        titlesAtTell = [...latestTitles];
-        arrivalOrder.push(`tell:${String((msg.event as { title?: string }).title)}`);
-      }
-    }));
+    const remote = join(
+      link,
+      createNoopPort((to, payload, cause) => {
+        const msg = decodeBusEnvelope(to, payload, decodeDiagnosticCause(cause));
+        if (msg?.event.type === 'MEMO_CREATED') {
+          titlesAtTell = [...latestTitles];
+          arrivalOrder.push(`tell:${String((msg.event as { title?: string }).title)}`);
+        }
+      }),
+    );
     acceptor.take(serverTransport, 'window:50:1');
 
     remote.follow(

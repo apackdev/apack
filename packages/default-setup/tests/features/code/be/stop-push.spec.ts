@@ -22,13 +22,22 @@ afterEach(async () => {
 const asWindow = { client: 'c-main' };
 const git = (cwd: string, ...args: string[]) =>
   execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd });
-const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
 /** Asks `check` until it holds, for something that happens once another process has done it */
 const until = async <T>(check: () => T | undefined): Promise<T> => {
   for (;;) {
     const held = check();
     if (held !== undefined) return held;
-    await new Promise<void>((resolve) => { setImmediate(resolve); });
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
   }
 };
 
@@ -43,8 +52,11 @@ it('stops a push that is waiting on the remote once whoever asked for it stops w
   await git(directory, 'remote', 'add', 'origin', 'ssh://example.invalid/repo.git');
   const pidFile = path.join(fixture, 'pid');
   const helper = path.join(fixture, 'ssh.cjs');
-  fs.writeFileSync(helper, `require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
-setInterval(() => { if (!require('fs').existsSync(${JSON.stringify(fixture)})) process.exit(0) }, 100);`);
+  fs.writeFileSync(
+    helper,
+    `require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
+setInterval(() => { if (!require('fs').existsSync(${JSON.stringify(fixture)})) process.exit(0) }, 100);`,
+  );
   const quoted = (file: string) => `"${file.replaceAll('\\', '/')}"`;
   process.env.GIT_SSH_COMMAND = `${quoted(process.execPath)} ${quoted(helper)}`;
   app = await startApp({ systems: ['code'] });
@@ -54,7 +66,10 @@ setInterval(() => { if (!require('fs').existsSync(${JSON.stringify(fixture)})) p
 
   const stopping = new AbortController();
   const pushed = app.ask('code', { type: 'commit.PUBLISH_BRANCH' }, { ...asWindow, signal: stopping.signal });
-  const ssh = await until(() => { const pid = fs.existsSync(pidFile) ? Number(fs.readFileSync(pidFile, 'utf8')) : 0; return pid > 0 ? pid : undefined; });
+  const ssh = await until(() => {
+    const pid = fs.existsSync(pidFile) ? Number(fs.readFileSync(pidFile, 'utf8')) : 0;
+    return pid > 0 ? pid : undefined;
+  });
   stopping.abort(new Error('the user stopped the push'));
 
   await expect(pushed, 'nobody waits on it, and nothing is said to have failed').rejects.toThrow('the user stopped the push');

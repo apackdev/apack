@@ -6,15 +6,24 @@ export function _settingsJsonProblems(value: unknown): SettingsProblem[] {
   const problems: SettingsProblem[] = [];
   const ancestors = new Set<object>();
   function visit(value: unknown, path: string[]): void {
-    if (value === null || typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) return;
-    if (typeof value !== 'object' || ancestors.has(value)
-      || (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null)) {
-      problems.push({ path, keyword: 'json', message: 'Settings values must be finite, acyclic JSON data; use reset instead of undefined' });
+    if (value === null || typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)))
+      return;
+    if (
+      typeof value !== 'object'
+      || ancestors.has(value)
+      || (!Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null)
+    ) {
+      problems.push({
+        path,
+        keyword: 'json',
+        message: 'Settings values must be finite, acyclic JSON data; use reset instead of undefined',
+      });
       return;
     }
     ancestors.add(value);
     const array = Array.isArray(value);
-    if (Object.getOwnPropertySymbols(value).length) problems.push({ path, keyword: 'json', message: 'Settings cannot contain symbol keys' });
+    if (Object.getOwnPropertySymbols(value).length)
+      problems.push({ path, keyword: 'json', message: 'Settings cannot contain symbol keys' });
     for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
       if (array && key === 'length') continue;
       const index = Number(key);
@@ -26,7 +35,8 @@ export function _settingsJsonProblems(value: unknown): SettingsProblem[] {
     if (array) {
       let index = 0;
       while (index < value.length && hasOwn(value, index)) index++;
-      if (index < value.length) problems.push({ path: [...path, String(index)], keyword: 'json', message: 'Settings arrays cannot contain holes' });
+      if (index < value.length)
+        problems.push({ path: [...path, String(index)], keyword: 'json', message: 'Settings arrays cannot contain holes' });
     }
     ancestors.delete(value);
   }
@@ -38,16 +48,20 @@ export function _settingsJsonProblems(value: unknown): SettingsProblem[] {
 function checkSettingsSchemaReferences(schema: SettingsSchema): void {
   function visit(value: unknown, root = false): void {
     if (!value || typeof value !== 'object') return;
-    if (Array.isArray(value)) { value.forEach(child => visit(child)); return; }
+    if (Array.isArray(value)) {
+      value.forEach((child) => visit(child));
+      return;
+    }
     for (const [key, child] of Object.entries(value)) {
       if (['default', 'const', 'enum', 'examples'].includes(key)) continue;
       if (key === '$async') throw new Error('Settings schemas must use synchronous draft-07 validation; $async is unsupported');
       if (key === '$ref' && typeof child === 'string' && child !== '#' && !child.startsWith('#/')) {
         throw new Error(`Settings schemas require document-local JSON Pointer references: ${child}`);
       }
-      if (key === '$id' && !root) throw new Error('Nested settings schema identifiers are unsupported; use definitions and document-local references');
+      if (key === '$id' && !root)
+        throw new Error('Nested settings schema identifiers are unsupported; use definitions and document-local references');
       if (['properties', 'patternProperties', 'definitions', 'dependencies'].includes(key) && child && typeof child === 'object') {
-        Object.values(child).forEach(entry => visit(entry));
+        Object.values(child).forEach((entry) => visit(entry));
       } else visit(child);
     }
   }
@@ -68,7 +82,8 @@ export function _assertSettingsDefinitionStructure(definition: SettingsDefinitio
       throw new Error(`Settings ${key} must be ${key === 'description' ? 'a string' : 'a nonempty string'}`);
     }
   }
-  if (definition.access !== undefined && !['shared', 'owner'].includes(definition.access)) throw new Error('Settings access must be shared or owner');
+  if (definition.access !== undefined && !['shared', 'owner'].includes(definition.access))
+    throw new Error('Settings access must be shared or owner');
   const schemaProblems = _settingsJsonProblems(definition.schema);
   if (schemaProblems.length) throw new Error(`Settings schema must be JSON data: ${schemaProblems[0].message}`);
   if (definition.schema?.type !== 'object') throw new Error('Settings schema must declare an object at its root');

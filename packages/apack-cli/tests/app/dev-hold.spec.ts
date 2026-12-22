@@ -14,7 +14,7 @@ function held(options: { app?: boolean; profile?: boolean } = {}) {
   const order: string[] = [];
   const fakeApp = { kill: () => order.push('app.kill') } as unknown as ChildProcess;
   const hold = createDevHold({
-    removeMarker: packId => order.push(`marker.remove:${packId}`),
+    removeMarker: (packId) => order.push(`marker.remove:${packId}`),
     ...(profile ? { removeProfile: () => order.push('profile.remove') } : {}),
     awaitExit: () => {
       order.push('app.exited');
@@ -31,9 +31,7 @@ describe('what a dev session holds', () => {
   it('lets go of the records, then the app, and only then the data dir', async () => {
     const { hold, order } = held();
     await hold.release();
-    expect(order).toEqual([
-      'marker.remove:memos', 'session.unpublish', 'app.kill', 'app.exited', 'profile.remove',
-    ]);
+    expect(order).toEqual(['marker.remove:memos', 'session.unpublish', 'app.kill', 'app.exited', 'profile.remove']);
   });
 
   it('stops before the data dir when all it can do is synchronous', () => {
@@ -57,7 +55,7 @@ describe('what a dev session holds', () => {
     const { hold, order } = held();
     hold.forgetApp();
     await hold.release();
-    expect(order.filter(step => step.startsWith('app.'))).toEqual([]);
+    expect(order.filter((step) => step.startsWith('app.'))).toEqual([]);
     // The data dir still goes: there is nothing left holding its files
     expect(order).toContain('profile.remove');
   });
@@ -74,8 +72,13 @@ it('concurrent shutdown callers wait until the app exits and profile cleanup com
   let removed = false;
   const hold = createDevHold({
     removeMarker: () => {},
-    awaitExit: () => new Promise<void>(resolve => { finish = resolve; }),
-    removeProfile: () => { removed = true; },
+    awaitExit: () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    removeProfile: () => {
+      removed = true;
+    },
   });
   hold.holdsApp({ kill: () => {} } as unknown as ChildProcess);
   const signal = hold.release();
@@ -88,10 +91,11 @@ it('concurrent shutdown callers wait until the app exits and profile cleanup com
   expect(removed).toBe(true);
 });
 
-
 it('closes the watcher before app teardown and closes a late watcher immediately', async () => {
   const { hold, order } = held();
-  hold.holdsWatcher(() => { order.push('watcher.close'); });
+  hold.holdsWatcher(() => {
+    order.push('watcher.close');
+  });
   await hold.release();
   expect(order[0]).toBe('watcher.close');
   expect(order.indexOf('watcher.close')).toBeLessThan(order.indexOf('app.kill'));
@@ -100,11 +104,15 @@ it('closes the watcher before app teardown and closes a late watcher immediately
   expect(late).toHaveBeenCalledOnce();
 });
 
-
 it('waits for an in-flight watcher operation before removing the profile', async () => {
   const { hold, order } = held();
   let finish!: () => void;
-  hold.holdsWatcher(() => new Promise<void>(resolve => { finish = resolve; }));
+  hold.holdsWatcher(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
   const released = hold.release();
   await Promise.resolve();
   expect(order).toContain('app.kill');

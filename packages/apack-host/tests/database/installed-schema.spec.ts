@@ -10,8 +10,7 @@ import { _appDirOf } from '@apackdev/sdk/env';
 afterEach(removeTempDirs);
 
 const manifestFile = (dir: string, id: string) => path.join(_appDirOf(dir), 'packs', id, 'apack.json');
-const write = (file: string, content: unknown) =>
-  fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
+const write = (file: string, content: unknown) => fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
 
 describe('a file readInstalledSchema cannot use', () => {
   // One kind of file to report on, since every pack is read from its own installed manifest: whichever pack
@@ -20,15 +19,19 @@ describe('a file readInstalledSchema cannot use', () => {
     const dir = dataDirWithPacks({ external: [{ id: 'bookmarks', entities: { Bookmark: 'Bookmark' } }] });
     write(manifestFile(dir, 'bookmarks'), { id: 'bookmarks', name: 'Bookmarks', version: '1.0.0', data: { relations: 'nonsense' } });
     sealPack(path.dirname(manifestFile(dir, 'bookmarks')));
-    expect(() => readInstalledSchema(schemaContext(dir))).toThrow(`Pack "bookmarks" declarations in ${path.dirname(manifestFile(dir, 'bookmarks'))}: its manifest does not match its built declarations`);
+    expect(() => readInstalledSchema(schemaContext(dir))).toThrow(
+      `Pack "bookmarks" declarations in ${path.dirname(manifestFile(dir, 'bookmarks'))}: its manifest does not match its built declarations`,
+    );
   });
 
   // The pack the app ships is read exactly the same way, from the same place
-  it("names the manifest of a pack the app ships", () => {
+  it('names the manifest of a pack the app ships', () => {
     const dir = dataDirWithPacks();
     write(manifestFile(dir, 'core'), { id: 'core', name: 'Core', version: '1.0.0', data: { entities: ['Note'] } });
     sealPack(path.dirname(manifestFile(dir, 'core')));
-    expect(() => readInstalledSchema(schemaContext(dir))).toThrow(`Pack "core" declarations in ${path.dirname(manifestFile(dir, 'core'))}: its manifest does not match its built declarations`);
+    expect(() => readInstalledSchema(schemaContext(dir))).toThrow(
+      `Pack "core" declarations in ${path.dirname(manifestFile(dir, 'core'))}: its manifest does not match its built declarations`,
+    );
   });
 
   it("refuses a registry it can't read, rather than taking in packs the app leaves out", () => {
@@ -45,11 +48,18 @@ describe('a file readInstalledSchema cannot use', () => {
 
 describe('packs declaring the same name', () => {
   it('are refused, as the app refuses to register them', () => {
-    const colliding = dataDirWithPacks({ external: [{ id: 'a', entities: { Shared: 'Shared' } }, { id: 'b', entities: { Shared: 'Shared' } }] });
+    const colliding = dataDirWithPacks({
+      external: [
+        { id: 'a', entities: { Shared: 'Shared' } },
+        { id: 'b', entities: { Shared: 'Shared' } },
+      ],
+    });
     expect(() => readInstalledSchema(schemaContext(colliding))).toThrow('Two packs declare the entity type Shared: "a" and "b"');
 
     const overApp = dataDirWithPacks({ external: [{ id: 'a', entities: { Flow: 'Flow' } }] });
-    expect(() => readInstalledSchema(schemaContext(overApp))).toThrow('"Flow" is defined by the SDK and available to every pack: remove it');
+    expect(() => readInstalledSchema(schemaContext(overApp))).toThrow(
+      '"Flow" is defined by the SDK and available to every pack: remove it',
+    );
   });
 });
 
@@ -57,9 +67,16 @@ it('discovers feature-owned typed and untyped entities without authored source o
   const dir = dataDirWithPacks();
   const packDir = path.dirname(manifestFile(dir, 'offline'));
   writeInstalledPackFixture(packDir, {
-    id: 'offline', name: 'Offline', version: '1.0.0',
+    id: 'offline',
+    name: 'Offline',
+    version: '1.0.0',
     data: { relations: { note_link: {} } },
-    features: { notes: { description: 'Feature declaration fixture.', entities: { OfflineNote: { shape: 'src/types.ts#NoteShape' }, OfflineIndex: {} } } },
+    features: {
+      notes: {
+        description: 'Feature declaration fixture.',
+        entities: { OfflineNote: { shape: 'src/types.ts#NoteShape' }, OfflineIndex: {} },
+      },
+    },
   });
   expect(fs.existsSync(path.join(packDir, 'src'))).toBe(false);
   const schema = readInstalledSchema(schemaContext(dir));
@@ -69,9 +86,13 @@ it('discovers feature-owned typed and untyped entities without authored source o
 });
 
 describe("a pack's short code prefixes, read from its manifest", () => {
-  const numbered = (id: string, entity: string, prefix: string) => ({
-    id, name: id, version: '1.0.0', data: { entities: { [entity]: { shortCode: prefix } } },
-  }) as Parameters<typeof writeInstalledPackFixture>[1];
+  const numbered = (id: string, entity: string, prefix: string) =>
+    ({
+      id,
+      name: id,
+      version: '1.0.0',
+      data: { entities: { [entity]: { shortCode: prefix } } },
+    }) as Parameters<typeof writeInstalledPackFixture>[1];
 
   it("number a pack's entity type outside the app, as the app numbers it, beside the SDK's rules", () => {
     const dir = dataDirWithPacks();
@@ -80,14 +101,20 @@ describe("a pack's short code prefixes, read from its manifest", () => {
     expect(schema.getRowRules?.('Memo')).toEqual({ required: [], shortCode: 'MEM' });
     expect(schema.getRowRules?.('Document')).toMatchObject({ shortCode: 'DOC' });
     expect(schema.getRowRules?.('Unnumbered')).toBeUndefined();
-    expect([schema.entityTypeOfShortCode('MEM-4'), schema.entityTypeOfShortCode('DOC-4'), schema.entityTypeOfShortCode('XYZ-4')]).toEqual(['Memo', 'Document', undefined]);
+    expect([schema.entityTypeOfShortCode('MEM-4'), schema.entityTypeOfShortCode('DOC-4'), schema.entityTypeOfShortCode('XYZ-4')]).toEqual([
+      'Memo',
+      'Document',
+      undefined,
+    ]);
   });
 
   it('are refused when two packs share one, as the app refuses to register them', () => {
     const dir = dataDirWithPacks();
     writeInstalledPackFixture(path.dirname(manifestFile(dir, 'a')), numbered('a', 'Memo', 'MEM'));
     writeInstalledPackFixture(path.dirname(manifestFile(dir, 'b')), numbered('b', 'Member', 'MEM'));
-    expect(() => readInstalledSchema(schemaContext(dir))).toThrow('The short code prefix MEM numbers both Memo of pack "a" and Member of pack "b"');
+    expect(() => readInstalledSchema(schemaContext(dir))).toThrow(
+      'The short code prefix MEM numbers both Memo of pack "a" and Member of pack "b"',
+    );
   });
 
   it("are refused when a pack takes one of the SDK's, naming the SDK's type", () => {
@@ -100,9 +127,13 @@ describe("a pack's short code prefixes, read from its manifest", () => {
 // `--schema-from` names a place, so one flag covers every pack behind it: a snapshot file, a pack directory, or a
 // directory of pack directories. Each shape in the wild supplies a different file, which is what the probe order is for.
 describe('--schema-from', () => {
-  const pack = (id: string, entity: string) => ({
-    id, name: id, version: '1.0.0', data: { entities: { [entity]: {} } },
-  }) as Parameters<typeof writeInstalledPackFixture>[1];
+  const pack = (id: string, entity: string) =>
+    ({
+      id,
+      name: id,
+      version: '1.0.0',
+      data: { entities: { [entity]: {} } },
+    }) as Parameters<typeof writeInstalledPackFixture>[1];
 
   /** A published or installed pack: the snapshot and no manifest, which is what `host-packs/` holds */
   function snapshotOnlyPack(dir: string, id: string, entity: string): string {

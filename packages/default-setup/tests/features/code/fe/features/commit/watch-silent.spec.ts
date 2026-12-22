@@ -12,7 +12,14 @@ afterEach(() => {
 async function report(h: CommitHarness, { watching, watchSilent }: { watching: boolean; watchSilent?: boolean }) {
   h.send({ type: 'commit.REFRESH_STATUS' });
   await h.latestAsk('commit.GET_GIT_STATUS').answer({
-    files: [], truncated: false, branch: 'main', hasUpstream: false, commitsAhead: 0, commitsBehind: 0, watching, ...(watchSilent && { watchSilent }),
+    files: [],
+    truncated: false,
+    branch: 'main',
+    hasUpstream: false,
+    commitsAhead: 0,
+    commitsBehind: 0,
+    watching,
+    ...(watchSilent && { watchSilent }),
   });
 }
 

@@ -19,8 +19,11 @@ const repoRoot = path.resolve(import.meta.dirname, '..');
 
 function isPublished(name: string, version: string): boolean {
   try {
-    return execFileSync('npm', ['view', `${name}@${version}`, 'version'], { stdio: ['ignore', 'pipe', 'ignore'] })
-      .toString().trim() === version;
+    return (
+      execFileSync('npm', ['view', `${name}@${version}`, 'version'], { stdio: ['ignore', 'pipe', 'ignore'] })
+        .toString()
+        .trim() === version
+    );
   } catch {
     return false;
   }
@@ -47,10 +50,12 @@ const asked = [...new Set(wanted.map(({ name, spec }) => `${name}@${spec}`))];
 const held = new Set<string>();
 // Eight lookups at a time: each is an npm process
 for (let at = 0; at < asked.length; at += 8) {
-  await Promise.all(asked.slice(at, at + 8).map(async (each) => {
-    const split = each.lastIndexOf('@');
-    if (await onRegistry(each.slice(0, split), each.slice(split + 1))) held.add(each);
-  }));
+  await Promise.all(
+    asked.slice(at, at + 8).map(async (each) => {
+      const split = each.lastIndexOf('@');
+      if (await onRegistry(each.slice(0, split), each.slice(split + 1))) held.add(each);
+    }),
+  );
 }
 const missing = wanted.filter(({ name, spec }) => !held.has(`${name}@${spec}`));
 if (missing.length > 0) {

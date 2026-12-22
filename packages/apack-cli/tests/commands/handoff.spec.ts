@@ -23,10 +23,7 @@ describe('apack bin hand-off', () => {
     const projectCli = path.join(tmp, 'node_modules', '@apackdev', 'cli');
     fs.mkdirSync(path.join(projectCli, 'bin'), { recursive: true });
     fs.writeFileSync(path.join(projectCli, 'package.json'), JSON.stringify({ name: '@apackdev/cli', version: '9.9.9' }));
-    fs.writeFileSync(
-      path.join(projectCli, 'bin', 'apack.mjs'),
-      "console.log('project cli ' + process.argv.slice(2).join(' '));\n",
-    );
+    fs.writeFileSync(path.join(projectCli, 'bin', 'apack.mjs'), "console.log('project cli ' + process.argv.slice(2).join(' '));\n");
     const nested = path.join(tmp, 'src');
     fs.mkdirSync(nested);
 

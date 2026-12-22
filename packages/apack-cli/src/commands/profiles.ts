@@ -27,8 +27,21 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { cliDirs, type CliDirs } from '../app/pack-host';
 import { refuseUndeclaredArgs } from '../command-args.ts';
 import {
-  REGENERABLE_DIRS, chromiumLockHeld, dirBytes, dataDirInUse, profileNameProblem, listProfiles, mintProfile, openProfile,
-  chromiumHolding, endAppHolding, removeProfile, renameProfile, size, trimDataDir, type ListedProfile,
+  REGENERABLE_DIRS,
+  chromiumLockHeld,
+  dirBytes,
+  dataDirInUse,
+  profileNameProblem,
+  listProfiles,
+  mintProfile,
+  openProfile,
+  chromiumHolding,
+  endAppHolding,
+  removeProfile,
+  renameProfile,
+  size,
+  trimDataDir,
+  type ListedProfile,
 } from '../app/profiles';
 
 const HELP = `
@@ -112,11 +125,7 @@ const note = (profile: ListedProfile): string => {
   }
   // An app with no session file is one that published no debug port, so nothing can attach to it — still
   // running, and still worth saying, because it is what makes the dir unavailable
-  return profile.inUse
-    ? 'an app is running on it'
-    : profile.leaked
-      ? 'left by a run that has gone'
-      : profile.ephemeral ? 'ephemeral' : '';
+  return profile.inUse ? 'an app is running on it' : profile.leaked ? 'left by a run that has gone' : profile.ephemeral ? 'ephemeral' : '';
 };
 
 /**
@@ -137,24 +146,33 @@ export function list(dirs: CliDirs, { sizes, all, json = false, resolve, bytes =
   /** Taken only where asked for, since taking it is the slow half */
   const sized = (dir: string): string => size(bytes(dir));
   const envs = environmentRows(resolve);
-  const profiles = listProfiles(dirs).filter(profile => all || !profile.ephemeral);
+  const profiles = listProfiles(dirs).filter((profile) => all || !profile.ephemeral);
   if (json) {
-    console.log(JSON.stringify({
-      environments: envs.map(row => ({ ...row, ...(sizes && { bytes: row.exists ? bytes(row.dir) : 0 }) })),
-      profiles: profiles.map(profile => ({ ...profile, session: readSession(profile.dir) ?? null, ...(sizes && { bytes: bytes(profile.dir) }) })),
-    }));
+    console.log(
+      JSON.stringify({
+        environments: envs.map((row) => ({ ...row, ...(sizes && { bytes: row.exists ? bytes(row.dir) : 0 }) })),
+        profiles: profiles.map((profile) => ({
+          ...profile,
+          session: readSession(profile.dir) ?? null,
+          ...(sizes && { bytes: bytes(profile.dir) }),
+        })),
+      }),
+    );
     return;
   }
   const width = Math.max(...envs.map((row) => row.env.length), 'ENVIRONMENT'.length);
 
   console.log(`\n  ${'ENVIRONMENT'.padEnd(width)}${sizes ? '    SIZE' : ''}  APP         DATA DIR`);
   for (const row of envs) {
-    const running = row.session === undefined
-      ? '  (running)'
-      : `  (running, started by ${row.session.startedBy === 'drive' ? 'a question' : 'a development session'} — pid ${row.session.supervisorPid})`;
+    const running =
+      row.session === undefined
+        ? '  (running)'
+        : `  (running, started by ${row.session.startedBy === 'drive' ? 'a question' : 'a development session'} — pid ${row.session.supervisorPid})`;
     const state = !row.exists ? '  (none yet)' : !row.hasAppData ? '  (no app data)' : row.inUse ? running : '';
-    console.log(`  ${row.env.padEnd(width)}${sizes ? `  ${(row.exists ? sized(row.dir) : '—').padStart(6)}` : ''}`
-      + `  ${(row.version ?? '—').padEnd(10)}  ${row.dir}${state}`);
+    console.log(
+      `  ${row.env.padEnd(width)}${sizes ? `  ${(row.exists ? sized(row.dir) : '—').padStart(6)}` : ''}`
+        + `  ${(row.version ?? '—').padEnd(10)}  ${row.dir}${state}`,
+    );
   }
 
   if (profiles.length === 0) {
@@ -164,8 +182,10 @@ export function list(dirs: CliDirs, { sizes, all, json = false, resolve, bytes =
   const names = Math.max(...profiles.map((profile) => profile.name.length), 'PROFILE'.length);
   console.log(`\n  ${'PROFILE'.padEnd(names)}${sizes ? '    SIZE' : ''}  CREATED`);
   for (const profile of profiles) {
-    console.log(`  ${profile.name.padEnd(names)}${sizes ? `  ${sized(profile.dir).padStart(6)}` : ''}`
-      + `  ${(profile.created ?? '—').slice(0, 10).padEnd(10)} ${note(profile)}`.trimEnd());
+    console.log(
+      `  ${profile.name.padEnd(names)}${sizes ? `  ${sized(profile.dir).padStart(6)}` : ''}`
+        + `  ${(profile.created ?? '—').slice(0, 10).padEnd(10)} ${note(profile)}`.trimEnd(),
+    );
   }
   console.log();
 }
@@ -193,10 +213,10 @@ export function remove(dirs: CliDirs, names: string[], leaked: boolean): void {
   const doomed = leaked
     ? profiles.filter((profile) => profile.leaked)
     : names.map((name) => {
-      const found = profiles.find((profile) => profile.name === name);
-      if (!found) throw new Error(`No profile named "${name}". Run apack profiles to see what there is.`);
-      return found;
-    });
+        const found = profiles.find((profile) => profile.name === name);
+        if (!found) throw new Error(`No profile named "${name}". Run apack profiles to see what there is.`);
+        return found;
+      });
 
   if (doomed.length === 0) {
     console.log(leaked ? '  no profiles were left behind' : '  nothing to remove');
@@ -227,9 +247,7 @@ export function remove(dirs: CliDirs, names: string[], leaked: boolean): void {
  * say which with a flag. A name that is neither lists what there is rather than resolving to a path the
  * caller never typed.
  */
-function dataDirsNamed(
-  dirs: CliDirs, names: string[], resolve: (env: AppEnv) => string,
-): { label: string; dir: string }[] {
+function dataDirsNamed(dirs: CliDirs, names: string[], resolve: (env: AppEnv) => string): { label: string; dir: string }[] {
   const profiles = listProfiles(dirs);
   if (names.length === 0) {
     return [
@@ -254,7 +272,8 @@ function dataDirsNamed(
  * one a silent listing would hide.
  */
 export function trim(
-  dirs: CliDirs, names: string[],
+  dirs: CliDirs,
+  names: string[],
   { resolve = appDataDirFor, bytes = dirBytes }: { resolve?: (env: AppEnv) => string; bytes?: (dir: string) => number } = {},
 ): void {
   const targets = dataDirsNamed(dirs, names, resolve);
@@ -284,7 +303,9 @@ export function trim(
  * a mistyped pid reaches something else entirely.
  */
 export async function stop(
-  dirs: CliDirs, names: string[], all: boolean,
+  dirs: CliDirs,
+  names: string[],
+  all: boolean,
   { resolve = appDataDirFor }: { resolve?: (env: AppEnv) => string } = {},
 ): Promise<void> {
   const targets = all ? dataDirsNamed(dirs, [], resolve) : dataDirsNamed(dirs, names, resolve);
@@ -336,7 +357,12 @@ export function pidHolding(dir: string): number | undefined {
 
 /** What the listing (no subcommand) and each subcommand take, the names they act on aside */
 const TAKES: Record<string, readonly string[]> = {
-  '': ['--sizes', '--all', '--json'], new: [], rename: [], rm: ['--leaked'], trim: [], stop: ['--all'],
+  '': ['--sizes', '--all', '--json'],
+  new: [],
+  rename: [],
+  rm: ['--leaked'],
+  trim: [],
+  stop: ['--all'],
 };
 
 /**
@@ -350,7 +376,7 @@ export function profilesRequest(args: string[]): { subcommand: string | undefine
   if (!takes) throw new Error(`Unknown subcommand "${subcommand}". See apack profiles --help.`);
   if (flags.includes('--json') && subcommand !== undefined) throw new Error('--json is supported only for profile listings.');
   refuseUndeclaredArgs(flags, { flags: takes }, ['apack profiles', subcommand].filter(Boolean).join(' '));
-  if (flags.filter(flag => flag === '--json').length > 1) throw new Error('Specify --json once.');
+  if (flags.filter((flag) => flag === '--json').length > 1) throw new Error('Specify --json once.');
   if (subcommand === 'stop' && flags.includes('--all') && rest.length > 0) {
     throw new Error(`apack profiles stop takes names or --all, not both. Drop --all to close the app on ${rest.join(', ')}.`);
   }

@@ -7,8 +7,16 @@ import { parseArgs } from 'node:util';
 import type { Reporter } from 'vitest/reporters';
 import { verifyHoistedOverrides } from './lib/external-packages.mjs';
 import {
-  STORAGE_WORK_VERSION, STORAGE_INSTRUMENT, byteTable, readBudgets, storageDifferences, storageWork,
-  validateReport, verifyReleases, type StorageReport, type StorageWork,
+  STORAGE_WORK_VERSION,
+  STORAGE_INSTRUMENT,
+  byteTable,
+  readBudgets,
+  storageDifferences,
+  storageWork,
+  validateReport,
+  verifyReleases,
+  type StorageReport,
+  type StorageWork,
 } from './lib/storage-work.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -21,8 +29,12 @@ function workerSearchPaths(directory: string, names: string[]) {
   const modules = path.join(directory, 'node_modules');
   const paths = new Set<string>();
   for (const tree of [
-    'scripts', 'packages/default-setup/src', 'packages/default-setup/tests',
-    'packages/apack-sdk/dist', 'packages/apack-testing/dist', ...names.map(name => `node_modules/${name}`),
+    'scripts',
+    'packages/default-setup/src',
+    'packages/default-setup/tests',
+    'packages/apack-sdk/dist',
+    'packages/apack-testing/dist',
+    ...names.map((name) => `node_modules/${name}`),
   ]) {
     const cwd = path.join(directory, tree);
     // Include intermediate workspace and scope directories up to the verified hoist.
@@ -41,14 +53,21 @@ function workerSearchPaths(directory: string, names: string[]) {
 export function installedReleases(directory: string) {
   const installed = json(path.join(directory, 'node_modules/.package-lock.json')).packages;
   const locked = json(path.join(directory, 'package-lock.json')).packages;
-  const bindings = Object.keys(installed).filter(key => key.startsWith('node_modules/@elmdb/binding-'))
-    .map(key => key.slice('node_modules/'.length));
+  const bindings = Object.keys(installed)
+    .filter((key) => key.startsWith('node_modules/@elmdb/binding-'))
+    .map((key) => key.slice('node_modules/'.length));
   const dependencies: Record<string, string> = {};
   for (const name of ['elmdb', '@elmdb/ears', '@apackdev/state', ...bindings]) {
     const key = `node_modules/${name}`;
     const entry = installed[key];
-    if (entry?.link || !entry?.resolved || entry.resolved !== locked[key]?.resolved || !entry.integrity
-      || entry.integrity !== locked[key]?.integrity || json(path.join(directory, key, 'package.json')).name !== name) {
+    if (
+      entry?.link
+      || !entry?.resolved
+      || entry.resolved !== locked[key]?.resolved
+      || !entry.integrity
+      || entry.integrity !== locked[key]?.integrity
+      || json(path.join(directory, key, 'package.json')).name !== name
+    ) {
       throw new Error(`Cannot identify released ${name}. Use the pinned install from npm ci.`);
     }
     dependencies[name] = entry.resolved;
@@ -85,7 +104,7 @@ export async function measureStorage(argv: string[]) {
   // prefers a local .node file over the platform package.
   const load = createRequire(import.meta.url);
   const database = createRequire(load.resolve('@elmdb/ears/database'));
-  const binding = Object.keys(dependencies).find(name => name.startsWith('@elmdb/binding-'))!;
+  const binding = Object.keys(dependencies).find((name) => name.startsWith('@elmdb/binding-'))!;
   if (database('elmdb') !== load.cache[load.resolve(binding)]?.exports) {
     throw new Error(`elmdb did not load the installed ${binding}`);
   }
@@ -106,16 +125,37 @@ export async function measureStorage(argv: string[]) {
     },
   };
 
-  const specs = ['threads/be/query-work', 'threads/be/storage-chat', 'threads/be/storage-tools',
-    'threads/be/storage-writer', 'brain/be/storage-history'];
-  const run = await startVitest('test', specs.map(spec => `tests/features/${spec}.spec.ts`), {
-    root: path.join(root, 'packages/default-setup'), watch: false, maxWorkers: 1, silent: 'passed-only', reporters: ['default', reporter],
-  });
+  const specs = [
+    'threads/be/query-work',
+    'threads/be/storage-chat',
+    'threads/be/storage-tools',
+    'threads/be/storage-writer',
+    'brain/be/storage-history',
+  ];
+  const run = await startVitest(
+    'test',
+    specs.map((spec) => `tests/features/${spec}.spec.ts`),
+    {
+      root: path.join(root, 'packages/default-setup'),
+      watch: false,
+      maxWorkers: 1,
+      silent: 'passed-only',
+      reporters: ['default', reporter],
+    },
+  );
   await run.close();
   if (process.exitCode) return;
   const result: StorageReport = {
-    version: STORAGE_WORK_VERSION, instrument: STORAGE_INSTRUMENT, at, revision, dirty, dependencies,
-    node: process.version, platform: process.platform, arch: process.arch, ...storageWork(samples),
+    version: STORAGE_WORK_VERSION,
+    instrument: STORAGE_INSTRUMENT,
+    at,
+    revision,
+    dirty,
+    dependencies,
+    node: process.version,
+    platform: process.platform,
+    arch: process.arch,
+    ...storageWork(samples),
   };
   if (previous) console.log(storageDifferences(previous, result).join('\n') || 'All exact storage counts and environment match.');
   console.log(byteTable(result, previous).join('\n'));

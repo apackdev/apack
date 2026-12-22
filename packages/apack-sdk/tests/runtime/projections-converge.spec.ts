@@ -14,7 +14,9 @@ import { _installProjections } from '../../src/runtime/projections.ts';
 import { startTestRuntime, testPacks } from '../../src/testing/index.ts';
 
 startTestRuntime();
-afterEach(() => { testPacks.projections.length = 0; });
+afterEach(() => {
+  testPacks.projections.length = 0;
+});
 
 const TASKS = Array.from({ length: 6 }, (_, i) => `Task-${i}`);
 
@@ -47,11 +49,16 @@ type Step =
 function anOp(r: ReturnType<typeof random>): Op {
   const id = r.pick(TASKS);
   switch (r.below(5)) {
-    case 0: return { op: 'create', type: 'Task', id, fields: { value: r.below(10) } };
-    case 1: return { op: 'set', id, fields: { value: r.below(10) } };
-    case 2: return { op: 'trash', id };
-    case 3: return { op: 'restore', id };
-    default: return { op: 'destroy', id };
+    case 0:
+      return { op: 'create', type: 'Task', id, fields: { value: r.below(10) } };
+    case 1:
+      return { op: 'set', id, fields: { value: r.below(10) } };
+    case 2:
+      return { op: 'trash', id };
+    case 3:
+      return { op: 'restore', id };
+    default:
+      return { op: 'destroy', id };
   }
 }
 
@@ -75,7 +82,11 @@ const requireFromEars = createRequire(createRequire(import.meta.url).resolve('@e
 
 /** Another process holding the database open: it does what it's sent, each its own commit, and answers */
 function anotherProcess(path: string) {
-  const child: ChildProcess = spawn(process.execPath, ['-e', `
+  const child: ChildProcess = spawn(
+    process.execPath,
+    [
+      '-e',
+      `
     const { Database } = require(${JSON.stringify(requireFromEars.resolve('elmdb'))});
     const { Packr } = require(${JSON.stringify(requireFromEars.resolve('msgpackr'))});
     const packr = new Packr({ useRecords: false, moreTypes: true, mapsAsObjects: true });
@@ -97,7 +108,11 @@ function anotherProcess(path: string) {
       }
     });
     process.stdout.write('ready\\n');
-  `, path], { stdio: ['pipe', 'pipe', 'inherit'] });
+  `,
+      path,
+    ],
+    { stdio: ['pipe', 'pipe', 'inherit'] },
+  );
   const heard: Array<() => void> = [];
   let partial = '';
   child.stdout!.setEncoding('utf8').on('data', (chunk: string) => {
@@ -105,8 +120,13 @@ function anotherProcess(path: string) {
     partial = lines.pop()!;
     for (const _ of lines) heard.shift()?.();
   });
-  const answered = () => new Promise<void>((resolve) => { heard.push(resolve); });
-  const gone = new Promise<void>((resolve) => { child.once('close', () => resolve()); });
+  const answered = () =>
+    new Promise<void>((resolve) => {
+      heard.push(resolve);
+    });
+  const gone = new Promise<void>((resolve) => {
+    child.once('close', () => resolve());
+  });
   return {
     ready: answered(),
     async send(message: Record<string, unknown>) {
@@ -114,7 +134,10 @@ function anotherProcess(path: string) {
       child.stdin!.write(`${JSON.stringify(message)}\n`);
       await reply;
     },
-    async stop() { child.kill('SIGKILL'); await gone; },
+    async stop() {
+      child.kill('SIGKILL');
+      await gone;
+    },
     gone: () => child.exitCode !== null || child.signalCode !== null,
   };
 }
@@ -140,7 +163,9 @@ function mirroring(engine: EarsEngine) {
   return {
     from: ['Task'],
     version: 1,
-    apply(ids: readonly string[]) { for (const id of ids) sync(id); },
+    apply(ids: readonly string[]) {
+      for (const id of ids) sync(id);
+    },
     reset() {
       for (const id of engine.query.withTrashed('Mirror').ids()) engine.write(id).destroy();
     },
@@ -149,10 +174,15 @@ function mirroring(engine: EarsEngine) {
 
 async function run(seed: number): Promise<void> {
   const directory = mkdtempSync(join(tmpdir(), 'projections-converge-'));
-  const database = openDatabase({ path: directory, syncs: false, schema: {
-    types: { Task: { required: [], indexes: [], changeOrder: true }, Mirror: { required: [], indexes: [] } },
-    relations: {}, roles: [],
-  } });
+  const database = openDatabase({
+    path: directory,
+    syncs: false,
+    schema: {
+      types: { Task: { required: [], indexes: [], changeOrder: true }, Mirror: { required: [], indexes: [] } },
+      relations: {},
+      roles: [],
+    },
+  });
   const engine = createEarsEngine({ database });
   const projection = mirroring(engine);
   testPacks.projections.length = 0;
@@ -176,7 +206,9 @@ async function run(seed: number): Promise<void> {
           else if (step.op.op === 'trash') engine.write(id).trash();
           else if (step.op.op === 'restore') engine.write(id).restore();
           else engine.write(id).destroy();
-        } catch { /* refused, as the same op there would be */ }
+        } catch {
+          /* refused, as the same op there would be */
+        }
       } else if (step.step === 'catchUp') {
         // The invariant holds whenever the app has caught up, not only at the end
         await startOver();
@@ -192,7 +224,9 @@ async function run(seed: number): Promise<void> {
         await startOver();
         expect(mirrors(engine), `seed ${seed}`).toEqual(expected(engine));
       } else {
-        await there.send(step.step === 'there' ? { op: step.op, die: step.die } : step.step === 'burst' ? { burst: step.count } : { reset: true });
+        await there.send(
+          step.step === 'there' ? { op: step.op, die: step.die } : step.step === 'burst' ? { burst: step.count } : { reset: true },
+        );
         if (there.gone()) {
           there = anotherProcess(directory);
           await there.ready;

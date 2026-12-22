@@ -7,11 +7,7 @@ import type { PackCatalogFrame } from '@apackdev/host/packs';
 import { createControlServer, muxTransport } from '@apackdev/host/transport/mux';
 import type { HostControlContract } from '@apackdev/host/transport/control-contract';
 import { toolSocketTransport } from '@apackdev/host/transport/tool-client';
-import {
-  startToolSocketServer,
-  writeApiRuntimeFile,
-  type ToolSocketServer,
-} from '@apackdev/host/transport/tool-socket';
+import { startToolSocketServer, writeApiRuntimeFile, type ToolSocketServer } from '@apackdev/host/transport/tool-socket';
 import { connectToolClientIn, readApiRuntimeIn } from '../../src/engine/tool-client.ts';
 
 const cleanupDirs: string[] = [];
@@ -86,13 +82,16 @@ describe('connectToolClientIn / readApiRuntimeIn', () => {
             'packs.catalog': {
               coalesce: true,
               subscribe: (_input, sink) => {
-                const push = () => sink.push({
-                  runId: 'testing-run',
-                  snapshot: { revision: catalogRevision, packs: [] },
-                } as unknown as PackCatalogFrame);
+                const push = () =>
+                  sink.push({
+                    runId: 'testing-run',
+                    snapshot: { revision: catalogRevision, packs: [] },
+                  } as unknown as PackCatalogFrame);
                 catalogListeners.add(push);
                 push();
-                return () => { catalogListeners.delete(push); };
+                return () => {
+                  catalogListeners.delete(push);
+                };
               },
             },
           },

@@ -23,8 +23,7 @@ export function githubToken(): string | undefined {
 export type GitHubFailure = 'rate-limited' | 'not-found' | 'unauthorized' | 'failed';
 
 /** The variable a token came from, so a message names the one the user actually set */
-const tokenVar = (): string | undefined =>
-  process.env.GITHUB_TOKEN ? 'GITHUB_TOKEN' : process.env.GH_TOKEN ? 'GH_TOKEN' : undefined;
+const tokenVar = (): string | undefined => (process.env.GITHUB_TOKEN ? 'GITHUB_TOKEN' : process.env.GH_TOKEN ? 'GH_TOKEN' : undefined);
 
 export class GitHubRequestError extends Error {
   readonly reason: GitHubFailure;
@@ -56,7 +55,7 @@ export async function githubFetch(url: string, accept = 'application/vnd.github+
   }
   if (response.ok) return response;
 
-  const tokenHint = githubToken() ? '' : '; set GITHUB_TOKEN';  // no token yet, so name the documented one
+  const tokenHint = githubToken() ? '' : '; set GITHUB_TOKEN'; // no token yet, so name the documented one
   if ((response.status === 403 || response.status === 429) && response.headers.get('x-ratelimit-remaining') === '0') {
     const reset = Number(response.headers.get('x-ratelimit-reset'));
     const when = Number.isFinite(reset) && reset > 0 ? ` until ${new Date(reset * 1000).toISOString()}` : '';
@@ -76,7 +75,11 @@ export async function githubFetch(url: string, accept = 'application/vnd.github+
     );
   }
   if (response.status === 404) {
-    throw new GitHubRequestError(`${url} was not found: it doesn't exist or it's private${tokenHint ? `${tokenHint} with access to it` : ''}`, 'not-found', 404);
+    throw new GitHubRequestError(
+      `${url} was not found: it doesn't exist or it's private${tokenHint ? `${tokenHint} with access to it` : ''}`,
+      'not-found',
+      404,
+    );
   }
   throw new GitHubRequestError(`GitHub request to ${url} failed: ${response.status} ${response.statusText}`, 'failed', response.status);
 }
@@ -98,6 +101,9 @@ export function fetchReleaseAsset(asset: GitHubReleaseAsset): Promise<Response> 
 /** A file at a tag: the contents API when authenticated (private repositories), else raw.githubusercontent.com. */
 export function fetchRepoFile(owner: string, repo: string, ref: string, file: string): Promise<Response> {
   return githubToken()
-    ? githubFetch(`https://api.github.com/repos/${owner}/${repo}/contents/${file}?ref=${encodeURIComponent(ref)}`, 'application/vnd.github.raw+json')
+    ? githubFetch(
+        `https://api.github.com/repos/${owner}/${repo}/contents/${file}?ref=${encodeURIComponent(ref)}`,
+        'application/vnd.github.raw+json',
+      )
     : githubFetch(`https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(ref)}/${file}`, 'application/json');
 }

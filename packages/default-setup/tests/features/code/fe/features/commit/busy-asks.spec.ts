@@ -28,7 +28,9 @@ it('ends a running push only on its own failure, not on a failed blame', async (
 
   expect(h.remotes().pending.push, 'the push goes on').toBe(true);
   expect(h.open().data, 'the blame is let go of').toMatchObject({
-    blame: null, progress: { during: 'push' }, gitError: 'no such path in HEAD',
+    blame: null,
+    progress: { during: 'push' },
+    gitError: 'no such path in HEAD',
   });
 
   await h.latestAsk('commit.PUBLISH_BRANCH').refuse('Failed to push', { kind: 'git' });
@@ -48,11 +50,36 @@ it('shows a failure of another ask, and ends nothing else with it', async () => 
 });
 
 it.each([
-  ['a stash', (h: CommitHarness) => h.sendStashes({ type: 'STASH_PUSH' }), 'commit.STASH_PUSH', (h: CommitHarness) => h.stashes().pending.stash],
-  ['a worktree added', (h: CommitHarness) => h.sendWorktrees({ type: 'WORKTREE_ADD', path: '/work/two', branch: 'two' }), 'commit.WORKTREE_ADD', (h: CommitHarness) => h.worktrees().at === 'adding'],
-  ['a worktree switch', (h: CommitHarness) => h.sendWorktrees({ type: 'WORKTREE_SWITCH', path: '/work/two' }), 'commit.WORKTREE_SWITCH', (h: CommitHarness) => h.worktrees().at === 'switching'],
-  ['speeding the status up', (h: CommitHarness) => h.send({ type: 'commit.SPEED_UP_STATUS' }), 'commit.SPEED_UP_STATUS', (h: CommitHarness) => h.open().pending.speedUp],
-  ['a checkout', (h: CommitHarness) => h.sendRemotes({ type: 'CHECKOUT_BRANCH' }), 'commit.CHECKOUT_BRANCH', (h: CommitHarness) => h.remotes().pending.checkout],
+  [
+    'a stash',
+    (h: CommitHarness) => h.sendStashes({ type: 'STASH_PUSH' }),
+    'commit.STASH_PUSH',
+    (h: CommitHarness) => h.stashes().pending.stash,
+  ],
+  [
+    'a worktree added',
+    (h: CommitHarness) => h.sendWorktrees({ type: 'WORKTREE_ADD', path: '/work/two', branch: 'two' }),
+    'commit.WORKTREE_ADD',
+    (h: CommitHarness) => h.worktrees().at === 'adding',
+  ],
+  [
+    'a worktree switch',
+    (h: CommitHarness) => h.sendWorktrees({ type: 'WORKTREE_SWITCH', path: '/work/two' }),
+    'commit.WORKTREE_SWITCH',
+    (h: CommitHarness) => h.worktrees().at === 'switching',
+  ],
+  [
+    'speeding the status up',
+    (h: CommitHarness) => h.send({ type: 'commit.SPEED_UP_STATUS' }),
+    'commit.SPEED_UP_STATUS',
+    (h: CommitHarness) => h.open().pending.speedUp,
+  ],
+  [
+    'a checkout',
+    (h: CommitHarness) => h.sendRemotes({ type: 'CHECKOUT_BRANCH' }),
+    'commit.CHECKOUT_BRANCH',
+    (h: CommitHarness) => h.remotes().pending.checkout,
+  ],
 ] as const)('is no longer busy with %s once it fails', async (_what, trigger, sent, isBusy) => {
   const h = open();
   h.sendRemotes({ type: 'UPDATE_BRANCH_INPUT', input: 'two' });
@@ -106,7 +133,9 @@ it("keeps a failed push's error, and what can be done about it, through a status
   const h = open();
   h.sendRemotes({ type: 'PUSH_BRANCH' });
   const signIn = { host: 'github.com', kind: 'github' } as const;
-  await h.latestAsk('commit.PUBLISH_BRANCH').refuse('the remote asked for a sign-in', { kind: 'git', code: 'authentication', during: 'push', signIn });
+  await h
+    .latestAsk('commit.PUBLISH_BRANCH')
+    .refuse('the remote asked for a sign-in', { kind: 'git', code: 'authentication', during: 'push', signIn });
 
   await statusAsked(h).answer(STATUS);
 

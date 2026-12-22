@@ -34,7 +34,7 @@ const SETTLE_LOOKS_MS = [100, 200, 400, 600, 700];
 
 /** The processes of `leader`'s group that are still running, from one listing: its members other than the leader */
 export function leftIn(rows: readonly GroupProcess[], leader: number): GroupProcess[] {
-  return rows.filter(row => row.pgid === leader && row.pid !== leader && !row.exited);
+  return rows.filter((row) => row.pgid === leader && row.pid !== leader && !row.exited);
 }
 
 /** The rows of `ps -A -o pid=,pgid=,stat=,command=` */
@@ -48,8 +48,12 @@ export function parsePs(listing: string): GroupProcess[] {
 /** Every process on the machine, or nothing when no listing could be taken */
 function listProcesses(): Promise<GroupProcess[] | undefined> {
   return new Promise((resolve) => {
-    execFile('ps', ['-A', '-o', 'pid=,pgid=,stat=,command='], { maxBuffer: 64 * 1024 * 1024, encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' } },
-      (error, stdout) => resolve(error ? undefined : parsePs(stdout)));
+    execFile(
+      'ps',
+      ['-A', '-o', 'pid=,pgid=,stat=,command='],
+      { maxBuffer: 64 * 1024 * 1024, encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' } },
+      (error, stdout) => resolve(error ? undefined : parsePs(stdout)),
+    );
   });
 }
 
@@ -60,7 +64,10 @@ function listProcesses(): Promise<GroupProcess[] | undefined> {
 export async function leftRunning(leader: number): Promise<GroupProcess[]> {
   if (process.platform === 'win32') return [];
   for (const waitMs of [0, ...SETTLE_LOOKS_MS]) {
-    if (waitMs > 0) await new Promise((resolve) => { setTimeout(resolve, waitMs); });
+    if (waitMs > 0)
+      await new Promise((resolve) => {
+        setTimeout(resolve, waitMs);
+      });
     const rows = await listProcesses();
     if (!rows) return [];
     const left = leftIn(rows, leader);
@@ -72,7 +79,9 @@ export async function leftRunning(leader: number): Promise<GroupProcess[]> {
 /** What a run is told of the processes its command left, each with what it was running */
 export function describeLeft(left: readonly GroupProcess[]): string {
   const count = left.length === 1 ? 'a process' : `${left.length} processes`;
-  return `\n[bounded] it exited and left ${count} running, which ${left.length === 1 ? 'was' : 'were'} then killed:\n`
-    + left.map(row => `  pid ${row.pid}: ${row.command.slice(0, 300)}\n`).join('')
-    + 'Whatever started one is to stop it and wait for it to exit: a run that passes with one still running passes only where something kills it afterwards.\n';
+  return (
+    `\n[bounded] it exited and left ${count} running, which ${left.length === 1 ? 'was' : 'were'} then killed:\n`
+    + left.map((row) => `  pid ${row.pid}: ${row.command.slice(0, 300)}\n`).join('')
+    + 'Whatever started one is to stop it and wait for it to exit: a run that passes with one still running passes only where something kills it afterwards.\n'
+  );
 }

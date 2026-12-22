@@ -9,10 +9,14 @@ import { manageInstalledApp, pickAppRelease, type AppCommandDependencies } from 
 
 const release = (version: string, prerelease = false) => {
   const name = `${prerelease ? 'apack-Beta' : 'apack'}-${version}-mac-arm64.zip`;
-  return { tag_name: `v${version}`, prerelease, assets: [
-    { name, browser_download_url: 'https://fixture.test/app.zip' },
-    { name: `${name}.sha256`, browser_download_url: 'https://fixture.test/app.sha256' },
-  ] };
+  return {
+    tag_name: `v${version}`,
+    prerelease,
+    assets: [
+      { name, browser_download_url: 'https://fixture.test/app.zip' },
+      { name: `${name}.sha256`, browser_download_url: 'https://fixture.test/app.sha256' },
+    ],
+  };
 };
 
 describe('app command arguments', () => {
@@ -41,7 +45,11 @@ describe('app command arguments', () => {
     expect(pickAppRelease([{ ...release('0.4.1'), assets: release('0.4.0').assets }], 'production')).toBeNull();
   });
   it("passes over a newer release that holds no macOS files yet, as another platform's workflow leaves one", () => {
-    const windowsOnly = { tag_name: 'v0.4.1', prerelease: false, assets: [{ name: 'apack-0.4.1-win-x64.exe', browser_download_url: 'https://fixture.test/app.exe' }] };
+    const windowsOnly = {
+      tag_name: 'v0.4.1',
+      prerelease: false,
+      assets: [{ name: 'apack-0.4.1-win-x64.exe', browser_download_url: 'https://fixture.test/app.exe' }],
+    };
     expect(pickAppRelease([windowsOnly, release('0.4.0')], 'production')?.version).toBe('0.4.0');
     expect(pickAppRelease([windowsOnly, release('0.4.0')], 'production', '0.4.1')).toBeNull();
   });
@@ -49,7 +57,9 @@ describe('app command arguments', () => {
 
 describe.skipIf(process.platform !== 'darwin' || process.arch !== 'arm64')('app lifecycle with temporary bundles', () => {
   const dirs: string[] = [];
-  afterEach(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+  });
 
   function fixture() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-app-install-spec-'));
@@ -62,8 +72,13 @@ describe.skipIf(process.platform !== 'darwin' || process.arch !== 'arm64')('app 
     fs.writeFileSync(data, 'user data');
     const bundle = (dest: string, version: string, id = 'dev.apack.app') => {
       fs.mkdirSync(path.join(dest, 'Contents', 'MacOS'), { recursive: true });
-      fs.writeFileSync(path.join(dest, 'Contents', 'Info.plist'), `<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>${id}</string><key>CFBundleShortVersionString</key><string>${version}</string></dict></plist>`);
-      fs.writeFileSync(path.join(dest, 'Contents', 'MacOS', id === 'dev.apack.beta' ? 'apack Beta' : 'apack'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+      fs.writeFileSync(
+        path.join(dest, 'Contents', 'Info.plist'),
+        `<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>${id}</string><key>CFBundleShortVersionString</key><string>${version}</string></dict></plist>`,
+      );
+      fs.writeFileSync(path.join(dest, 'Contents', 'MacOS', id === 'dev.apack.beta' ? 'apack Beta' : 'apack'), '#!/bin/sh\nexit 0\n', {
+        mode: 0o755,
+      });
       fs.writeFileSync(path.join(dest, 'version'), version);
     };
     bundle(source, '0.4.0');
@@ -101,7 +116,7 @@ describe.skipIf(process.platform !== 'darwin' || process.arch !== 'arm64')('app 
     f.bundle(f.app, '0.3.14');
     f.quit.mockImplementation(async () => {
       expect(fs.readFileSync(path.join(f.app, 'version'), 'utf8')).toBe('0.3.14');
-      expect(fs.readdirSync(f.applications).some(name => name.includes('.installing-'))).toBe(true);
+      expect(fs.readdirSync(f.applications).some((name) => name.includes('.installing-'))).toBe(true);
     });
     await manageInstalledApp({ action: 'install', channel: 'production', replace: true }, f.deps);
     expect(f.quit).toHaveBeenCalledOnce();
@@ -111,7 +126,9 @@ describe.skipIf(process.platform !== 'darwin' || process.arch !== 'arm64')('app 
     const f = fixture();
     f.bundle(f.app, '0.3.14');
     f.download.mockImplementation(async () => Readable.from(['bad bytes']));
-    await expect(manageInstalledApp({ action: 'install', channel: 'production', replace: true }, f.deps)).rejects.toThrow('Checksum mismatch');
+    await expect(manageInstalledApp({ action: 'install', channel: 'production', replace: true }, f.deps)).rejects.toThrow(
+      'Checksum mismatch',
+    );
     expect(fs.readFileSync(path.join(f.app, 'version'), 'utf8')).toBe('0.3.14');
     expect(f.quit).not.toHaveBeenCalled();
     expect(fs.readdirSync(f.applications)).toEqual(['apack.app']);
@@ -149,7 +166,10 @@ describe.skipIf(process.platform !== 'darwin' || process.arch !== 'arm64')('app 
   it('refuses a concurrent app operation before downloading or quitting', async () => {
     const f = fixture();
     const lock = path.join(f.applications, '.apack.manage.lock');
-    fs.writeFileSync(lock, JSON.stringify({ pid: process.ppid, machine: os.hostname(), what: 'another app install', since: new Date().toISOString() }));
+    fs.writeFileSync(
+      lock,
+      JSON.stringify({ pid: process.ppid, machine: os.hostname(), what: 'another app install', since: new Date().toISOString() }),
+    );
     await expect(manageInstalledApp({ action: 'install', channel: 'production' }, f.deps)).rejects.toThrow('Another app operation');
     expect(f.download).not.toHaveBeenCalled();
     expect(f.quit).not.toHaveBeenCalled();

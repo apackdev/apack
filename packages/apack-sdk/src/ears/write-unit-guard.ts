@@ -20,9 +20,7 @@ export class WriteOutsideUnitError extends Error {
   readonly code = WROTE_OUTSIDE_A_STEP;
 
   constructor(operation: string) {
-    super(
-      `${WROTE_OUTSIDE_A_STEP}: Cannot call ${operation}() outside a @apackdev/state step or explicit transact() unit.`,
-    );
+    super(`${WROTE_OUTSIDE_A_STEP}: Cannot call ${operation}() outside a @apackdev/state step or explicit transact() unit.`);
     this.name = 'WriteOutsideUnitError';
   }
 }
@@ -57,10 +55,7 @@ const WRITE_BUILDER_MUTATORS = new Set<PropertyKey>([
   'destroy',
 ]);
 
-function guardBuilder<E extends string>(
-  builder: WriteBuilder<E>,
-  assertInUnit: (operation: string) => void,
-): WriteBuilder<E> {
+function guardBuilder<E extends string>(builder: WriteBuilder<E>, assertInUnit: (operation: string) => void): WriteBuilder<E> {
   const proxy: WriteBuilder<E> = new Proxy(builder, {
     get(target, prop, receiver) {
       const value = Reflect.get(target, prop, receiver);
@@ -86,10 +81,7 @@ function guardBuilder<E extends string>(
  *
  * @internal
  */
-export function _guardBareWrites(
-  engine: EarsEngine,
-  options: { readonly enforced?: boolean } = {},
-): EarsEngine {
+export function _guardBareWrites(engine: EarsEngine, options: { readonly enforced?: boolean } = {}): EarsEngine {
   const target = engine as GuardedEngine;
   const existing = target[GUARD_CONTROL];
   if (existing) {
@@ -174,10 +166,8 @@ export function _guardBareWrites(
   const wrappedTransact = (<T>(fn: () => T, opts?: Parameters<typeof origTransact>[1]): T =>
     runUnit(() => origTransact(fn, opts))) as EarsEngine['transact'];
 
-  const wrappedTransactWithoutHook = (<T>(
-    fn: () => T,
-    opts?: Parameters<typeof origTransactWithoutHook>[1],
-  ): T => runUnit(() => origTransactWithoutHook(fn, opts))) as EarsEngine['admin']['transactWithoutHook'];
+  const wrappedTransactWithoutHook = (<T>(fn: () => T, opts?: Parameters<typeof origTransactWithoutHook>[1]): T =>
+    runUnit(() => origTransactWithoutHook(fn, opts))) as EarsEngine['admin']['transactWithoutHook'];
 
   const wrappedCreate = ((...args: Parameters<typeof origCreate>) => {
     assertInUnit('create');
@@ -272,11 +262,7 @@ export function _isFlushingUnitCommit(): boolean {
  *
  * @internal
  */
-export function _afterUnitCommit(
-  engine: Pick<Ears, 'query' | 'upsert'>,
-  fn: () => void,
-  onRollback?: () => void,
-): void {
+export function _afterUnitCommit(engine: Pick<Ears, 'query' | 'upsert'>, fn: () => void, onRollback?: () => void): void {
   const control = (engine as GuardedEngine)[GUARD_CONTROL];
   if (control) control.afterCommit(fn, onRollback);
   else fn();

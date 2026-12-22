@@ -5,8 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { schedule, type SchedulableStep } from '../../../scripts/lib/chain-schedule.ts';
 import { coresFor } from '../../../scripts/lib/core-budget.ts';
 
-const step = (name: string, dependsOn: string[] = [], extra: Partial<SchedulableStep> = {}): SchedulableStep =>
-  ({ name, dependsOn, ...extra });
+const step = (name: string, dependsOn: string[] = [], extra: Partial<SchedulableStep> = {}): SchedulableStep => ({
+  name,
+  dependsOn,
+  ...extra,
+});
 
 /** A runner that records concurrency and finishes a step when told, so ordering is asserted rather than timed */
 function runner(failing: string[] = []) {
@@ -24,18 +27,23 @@ function runner(failing: string[] = []) {
     peak = Math.max(peak, live);
     liveCores += s.cores ?? 1;
     peakCores = Math.max(peakCores, liveCores);
-    return new Promise<boolean>((resolve) => release.set(s.name, () => {
-      live -= 1;
-      liveCores -= s.cores ?? 1;
-      resolve(!failing.includes(s.name));
-    }));
+    return new Promise<boolean>((resolve) =>
+      release.set(s.name, () => {
+        live -= 1;
+        liveCores -= s.cores ?? 1;
+        resolve(!failing.includes(s.name));
+      }),
+    );
   };
   /** Lets every step that has started and not finished complete, repeatedly, until the run settles */
   const drain = async (): Promise<void> => {
     for (let i = 0; i < 50 && release.size > 0; i += 1) {
       // The copy is the point: `done()` resolves a promise whose continuation writes back into `release`.
       // eslint-disable-next-line no-useless-spread
-      for (const [name, done] of [...release]) { release.delete(name); done(); }
+      for (const [name, done] of [...release]) {
+        release.delete(name);
+        done();
+      }
       await new Promise((r) => setImmediate(r));
     }
   };
@@ -66,23 +74,23 @@ describe('schedule', () => {
   });
 
   it.each(['test:external-pack:fork', 'test:external-pack:contract', 'test:packaged-authoring:author'])(
-    'reserves the full pack-build width for %s on a two-core budget', async name => {
+    'reserves the full pack-build width for %s on a two-core budget',
+    async (name) => {
       const r = runner();
       const cores = coresFor(name, 10);
       expect(cores).toBe(coresFor('build:default-setup', 10));
-      const done = schedule({ steps: [step(name, [], { cores }), step('other')],
-        budget: 2, skip: never, run: r.run });
+      const done = schedule({ steps: [step(name, [], { cores }), step('other')], budget: 2, skip: never, run: r.run });
       await r.drain();
       await done;
       expect(r.peak()).toBe(1);
-    });
+    },
+  );
 
   it('reserves both cores for the pack typecheck', async () => {
     const r = runner();
     const cores = coresFor('typecheck:pack', 10);
     expect(cores).toBe(2);
-    const done = schedule({ steps: [step('typecheck:pack', [], { cores }), step('other')],
-      budget: 2, skip: never, run: r.run });
+    const done = schedule({ steps: [step('typecheck:pack', [], { cores }), step('other')], budget: 2, skip: never, run: r.run });
     await r.drain();
     await done;
     expect(r.peak()).toBe(1);
@@ -267,8 +275,13 @@ describe('a step that has to wait for something outside the graph', () => {
   const never = () => false;
   const gate = (open: () => boolean, pauses: { n: number } = { n: 0 }, left: string[] = []) => ({
     admit: () => open(),
-    leave: (s: SchedulableStep) => { left.push(s.name); },
-    pause: async () => { pauses.n++; await new Promise((resolve) => setImmediate(resolve)); },
+    leave: (s: SchedulableStep) => {
+      left.push(s.name);
+    },
+    pause: async () => {
+      pauses.n++;
+      await new Promise((resolve) => setImmediate(resolve));
+    },
   });
 
   it('holds no budget while it waits, so the steps it would have blocked run past it', async () => {
@@ -276,19 +289,32 @@ describe('a step that has to wait for something outside the graph', () => {
     let open = false;
     const admission = { ...gate(() => open), admit: (s: SchedulableStep) => s.name !== 'wide' || open };
     const result = await schedule({
-      steps: [step('wide', [], { cores: 5 }), step('cheap', [], { cores: 5 })], budget: 5, skip: never, admission,
-      run: async (s) => { order.push(s.name); if (s.name === 'cheap') open = true; return true; },
+      steps: [step('wide', [], { cores: 5 }), step('cheap', [], { cores: 5 })],
+      budget: 5,
+      skip: never,
+      admission,
+      run: async (s) => {
+        order.push(s.name);
+        if (s.name === 'cheap') open = true;
+        return true;
+      },
     });
     expect(order).toEqual(['cheap', 'wide']);
     expect(result.failed).toBeUndefined();
   });
 
-  it('never starts it once something has failed, and doesn\'t wait for it', async () => {
+  it("never starts it once something has failed, and doesn't wait for it", async () => {
     const admission = { ...gate(() => false), admit: (s: SchedulableStep) => s.name !== 'wide' };
     const ran: string[] = [];
     const result = await schedule({
-      steps: [step('wide'), step('fails')], budget: 2, skip: never, admission,
-      run: async (s) => { ran.push(s.name); return false; },
+      steps: [step('wide'), step('fails')],
+      budget: 2,
+      skip: never,
+      admission,
+      run: async (s) => {
+        ran.push(s.name);
+        return false;
+      },
     });
     expect(ran).toEqual(['fails']);
     expect(result.failed).toBe('fails');
@@ -296,11 +322,18 @@ describe('a step that has to wait for something outside the graph', () => {
   });
 
   it('keeps asking while nothing else runs, and asks whether to skip it once', async () => {
-    let asked = 0, skips = 0;
+    let asked = 0,
+      skips = 0;
     const pauses = { n: 0 };
     const result = await schedule({
-      steps: [step('wide')], budget: 1, admission: gate(() => ++asked === 4, pauses),
-      skip: () => { skips++; return false; }, run: async () => true,
+      steps: [step('wide')],
+      budget: 1,
+      admission: gate(() => ++asked === 4, pauses),
+      skip: () => {
+        skips++;
+        return false;
+      },
+      run: async () => true,
     });
     expect(result.started).toEqual(['wide']);
     expect(pauses.n).toBe(3);
@@ -310,9 +343,14 @@ describe('a step that has to wait for something outside the graph', () => {
   it('tells of each step that ended, passing, failing or throwing', async () => {
     const ended: string[] = [];
     await schedule({
-      steps: [step('passes'), step('fails'), step('throws')], budget: 3, skip: never,
+      steps: [step('passes'), step('fails'), step('throws')],
+      budget: 3,
+      skip: never,
       admission: gate(() => true, { n: 0 }, ended),
-      run: async (s) => { if (s.name === 'throws') throw new Error('no'); return s.name === 'passes'; },
+      run: async (s) => {
+        if (s.name === 'throws') throw new Error('no');
+        return s.name === 'passes';
+      },
     });
     expect(ended.sort()).toEqual(['fails', 'passes', 'throws']);
   });
@@ -321,13 +359,24 @@ describe('a step that has to wait for something outside the graph', () => {
     const refused = new Error('a lock it will not wait for');
     let finished = false;
     const result = await schedule({
-      steps: [step('running'), step('refused')], budget: 2, skip: never,
-      admission: { ...gate(() => true), admit: (s: SchedulableStep) => { if (s.name === 'refused') throw refused; return true; } },
-      run: async () => { await new Promise((resolve) => setImmediate(resolve)); finished = true; return true; },
+      steps: [step('running'), step('refused')],
+      budget: 2,
+      skip: never,
+      admission: {
+        ...gate(() => true),
+        admit: (s: SchedulableStep) => {
+          if (s.name === 'refused') throw refused;
+          return true;
+        },
+      },
+      run: async () => {
+        await new Promise((resolve) => setImmediate(resolve));
+        finished = true;
+        return true;
+      },
     });
     expect(finished).toBe(true);
     expect(result.failed).toBe('refused');
     expect(result.threw).toEqual([{ step: 'refused', error: refused }]);
   });
 });
-

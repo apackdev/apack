@@ -2,7 +2,11 @@ import path from 'node:path';
 import { readPeDirectoryEntries } from './compiler-pe-activation.ts';
 import { isBuiltin } from 'node:module';
 import ts from 'typescript';
-import { assertCapturedCompilerLibraries, captureCompilerLibraryEnvironment, type CompilerLibraryEnvironment } from './compiler-native-libraries.ts';
+import {
+  assertCapturedCompilerLibraries,
+  captureCompilerLibraryEnvironment,
+  type CompilerLibraryEnvironment,
+} from './compiler-native-libraries.ts';
 import { compilerGlobDirectories } from './compiler-source-globs.ts';
 import type { PackageInputs } from '@apackdev/host/build/package-inputs';
 import { captureCompilerPackage } from './compiler-package-inputs.ts';
@@ -10,26 +14,37 @@ import type { readCompilerModuleInputs } from './compiler-module-inputs.ts';
 import type { CompilerReadSnapshot } from './compiler-read-tree.ts';
 
 type NativeInputView = ReturnType<typeof readCompilerModuleInputs>;
-type PendingInputs = { files: Array<CompilerReadSnapshot['files'][number]>; locations: Array<CompilerReadSnapshot['locations'][number]>; links: Array<CompilerReadSnapshot['links'][number]> };
+type PendingInputs = {
+  files: Array<CompilerReadSnapshot['files'][number]>;
+  locations: Array<CompilerReadSnapshot['locations'][number]>;
+  links: Array<CompilerReadSnapshot['links'][number]>;
+};
 
 /** Admit lookup namespaces, not a second resolver: esbuild still selects files and package exports. */
-export function createNativeInputReader(view: NativeInputView, initialPackages: PackageInputs,
-  sourcePath: (file: string) => string, include: (snapshot: CompilerReadSnapshot) => void,
-  options: { environment?: CompilerLibraryEnvironment; admitNative?(file: string): void } = {}) {
+export function createNativeInputReader(
+  view: NativeInputView,
+  initialPackages: PackageInputs,
+  sourcePath: (file: string) => string,
+  include: (snapshot: CompilerReadSnapshot) => void,
+  options: { environment?: CompilerLibraryEnvironment; admitNative?(file: string): void } = {},
+) {
   const environment = options.environment ?? captureCompilerLibraryEnvironment();
   const directories = new Set<string>();
   // Only a package captured whole is skipped below; a native addon's package is otherwise captured whole on load.
-  const packages = new Set(initialPackages.nodes.filter(node => node.contents === 'all').map(node => node.directory));
+  const packages = new Set(initialPackages.nodes.filter((node) => node.contents === 'all').map((node) => node.directory));
   const configurations = new Map<string, ts.CompilerOptions>();
-  const configFiles = new Set([...(view.configuration?.files.keys() ?? []), ...(view.declarationConfiguration?.files.keys() ?? [])]
-    .filter(file => path.basename(file) !== 'package.json').map(sourcePath));
+  const configFiles = new Set(
+    [...(view.configuration?.files.keys() ?? []), ...(view.declarationConfiguration?.files.keys() ?? [])]
+      .filter((file) => path.basename(file) !== 'package.json')
+      .map(sourcePath),
+  );
   const packageTargets = new Set<string>();
   const scopes = new Map<string, { options: ts.CompilerOptions; packageRoot?: string; imports?: Record<string, unknown> }>();
   let pending: PendingInputs;
   let primed = false;
 
   function includePending() {
-    const locations = new Map(pending.locations.map(location => [JSON.stringify(location), location]));
+    const locations = new Map(pending.locations.map((location) => [JSON.stringify(location), location]));
     include({ ...pending, locations: [...locations.values()] });
   }
 
@@ -50,20 +65,25 @@ export function createNativeInputReader(view: NativeInputView, initialPackages: 
   function configuration(file: string): ts.CompilerOptions {
     const known = configurations.get(file);
     if (known) return known;
-    const parsed = ts.getParsedCommandLineOfConfigFile(file, {}, {
-      ...ts.sys, ...view.fileSystem,
-      readDirectory: () => [],
-      readFile(file) {
-        const text = data(file);
-        if (text !== undefined) {
-          const physical = sourcePath(view.fileSystem.realpath(file));
-          if (path.basename(file) !== 'package.json') configFiles.add(physical);
-        }
-        return text;
+    const parsed = ts.getParsedCommandLineOfConfigFile(
+      file,
+      {},
+      {
+        ...ts.sys,
+        ...view.fileSystem,
+        readDirectory: () => [],
+        readFile(file) {
+          const text = data(file);
+          if (text !== undefined) {
+            const physical = sourcePath(view.fileSystem.realpath(file));
+            if (path.basename(file) !== 'package.json') configFiles.add(physical);
+          }
+          return text;
+        },
+        // This reader observes configuration dependencies. The actual native compiler validates them.
+        onUnRecoverableConfigFileDiagnostic() {},
       },
-      // This reader observes configuration dependencies. The actual native compiler validates them.
-      onUnRecoverableConfigFileDiagnostic() {},
-    });
+    );
     const options = parsed?.options ?? {};
     configurations.set(file, options);
     return options;
@@ -139,9 +159,11 @@ export function createNativeInputReader(view: NativeInputView, initialPackages: 
   function match(pattern: string, value: string): string | undefined {
     const star = pattern.indexOf('*');
     if (star < 0) return pattern === value ? '' : undefined;
-    const before = pattern.slice(0, star), after = pattern.slice(star + 1);
+    const before = pattern.slice(0, star),
+      after = pattern.slice(star + 1);
     return value.startsWith(before) && value.endsWith(after) && value.length >= before.length + after.length
-      ? value.slice(before.length, value.length - after.length) : undefined;
+      ? value.slice(before.length, value.length - after.length)
+      : undefined;
   }
   const requests = new Set<string>();
   function request(specifier: string, importer: string) {
@@ -157,15 +179,20 @@ export function createNativeInputReader(view: NativeInputView, initialPackages: 
     for (const [pattern, targets] of Object.entries(metadata.options.paths ?? {})) {
       const value = match(pattern, specifier);
       if (value === undefined || typeof base !== 'string') continue;
-      if (Array.isArray(targets)) for (const target of targets) {
-        if (typeof target === 'string') candidate(path.resolve(base, target.replace('*', value)));
-      }
+      if (Array.isArray(targets))
+        for (const target of targets) {
+          if (typeof target === 'string') candidate(path.resolve(base, target.replace('*', value)));
+        }
     }
     if (typeof metadata.options.baseUrl === 'string') candidate(path.resolve(metadata.options.baseUrl, specifier));
     if (specifier.startsWith('#')) {
       function targets(value: unknown, replacement: string) {
-        if (typeof value === 'string') request(value.startsWith('.') ? path.resolve(metadata.packageRoot!, value.replace('*', replacement)) : value.replace('*', replacement), metadata.packageRoot!);
-        else if (value && typeof value === 'object') Object.values(value).forEach(value => targets(value, replacement));
+        if (typeof value === 'string')
+          request(
+            value.startsWith('.') ? path.resolve(metadata.packageRoot!, value.replace('*', replacement)) : value.replace('*', replacement),
+            metadata.packageRoot!,
+          );
+        else if (value && typeof value === 'object') Object.values(value).forEach((value) => targets(value, replacement));
       }
       for (const [pattern, value] of Object.entries(metadata.imports ?? {})) {
         const replacement = match(pattern, specifier);
@@ -174,7 +201,10 @@ export function createNativeInputReader(view: NativeInputView, initialPackages: 
       return;
     }
     if (isBuiltin(specifier) || /^[a-z][\w+.-]*:/i.test(specifier)) return;
-    const name = specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/');
+    const name = specifier
+      .split('/')
+      .slice(0, specifier.startsWith('@') ? 2 : 1)
+      .join('/');
     for (let current = importer; ; current = path.dirname(current)) {
       const file = path.join(current, 'node_modules', name);
       const metadata = path.join(file, 'package.json');
@@ -212,42 +242,61 @@ export function createNativeInputReader(view: NativeInputView, initialPackages: 
       pending = { files: [], locations: [], links: [] };
       if (!primed) {
         primed = true;
-        if (!view.configuration) for (const node of initialPackages.nodes) for (const file of node.files) {
-          if (path.basename(file.path) === 'tsconfig.json') configuration(file.source);
-        }
+        if (!view.configuration)
+          for (const node of initialPackages.nodes)
+            for (const file of node.files) {
+              if (path.basename(file.path) === 'tsconfig.json') configuration(file.source);
+            }
       }
       try {
         request(specifier, importer);
         // Namespace candidates may include unused native entrypoints. Check selected absolute images,
         // including repeated loads whose resolution namespace is already admitted.
-        if ((process.platform === 'darwin' || process.platform === 'linux' || process.platform === 'win32') && path.isAbsolute(specifier) && specifier.endsWith('.node')) {
+        if (
+          (process.platform === 'darwin' || process.platform === 'linux' || process.platform === 'win32')
+          && path.isAbsolute(specifier)
+          && specifier.endsWith('.node')
+        ) {
           // Startup owns process-wide native copies, including images already loaded by preloads.
           if (options.admitNative) options.admitNative(specifier);
-          else assertCapturedCompilerLibraries(specifier, scope(path.dirname(specifier)).packageRoot ?? path.dirname(specifier), {
-            readEntries(file) { location(file, 'entries'); view.fileSystem.getDirectories(file); return readPeDirectoryEntries(file); },
-            directoryExists(file) { location(file, 'directory'); return view.fileSystem.directoryExists(file); },
-            arch: process.arch, environment,
-            realpath: file => view.fileSystem.realpath(file),
-            read(file) {
-              const bytes = view.readBytes(file);
-              if (bytes !== undefined) pending.files.push(view.captureFile(file, bytes));
-              location(file, 'file');
-              return bytes;
-            },
-          });
+          else
+            assertCapturedCompilerLibraries(specifier, scope(path.dirname(specifier)).packageRoot ?? path.dirname(specifier), {
+              readEntries(file) {
+                location(file, 'entries');
+                view.fileSystem.getDirectories(file);
+                return readPeDirectoryEntries(file);
+              },
+              directoryExists(file) {
+                location(file, 'directory');
+                return view.fileSystem.directoryExists(file);
+              },
+              arch: process.arch,
+              environment,
+              realpath: (file) => view.fileSystem.realpath(file),
+              read(file) {
+                const bytes = view.readBytes(file);
+                if (bytes !== undefined) pending.files.push(view.captureFile(file, bytes));
+                location(file, 'file');
+                return bytes;
+              },
+            });
         }
-      } finally { includePending(); }
+      } finally {
+        includePending();
+      }
     },
     projectMetadata(file: string, bytes: Buffer, readPath: (file: string) => string): Buffer {
-      const config = configFiles.has(file), pkg = path.basename(file) === 'package.json';
+      const config = configFiles.has(file),
+        pkg = path.basename(file) === 'package.json';
       if (!config && !pkg) return bytes;
       const metadata = json(bytes.toString('utf8'));
       if (!metadata) return bytes;
-      const absolute = (value: unknown) => typeof value === 'string' && path.isAbsolute(value) ? readPath(value) : value;
+      const absolute = (value: unknown) => (typeof value === 'string' && path.isAbsolute(value) ? readPath(value) : value);
       function references(value: unknown): unknown {
         if (typeof value === 'string') return absolute(value);
         if (Array.isArray(value)) return value.map(references);
-        if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, value]) => [key, references(value)]));
+        if (value && typeof value === 'object')
+          return Object.fromEntries(Object.entries(value).map(([key, value]) => [key, references(value)]));
         return value;
       }
       if (pkg) {
@@ -260,8 +309,10 @@ export function createNativeInputReader(view: NativeInputView, initialPackages: 
         const options = metadata.compilerOptions as Record<string, unknown> | undefined;
         if (options && typeof options === 'object' && !Array.isArray(options)) {
           options.baseUrl = absolute(options.baseUrl);
-          if (options.paths && typeof options.paths === 'object' && !Array.isArray(options.paths)) options.paths = Object.fromEntries(Object.entries(options.paths)
-            .map(([name, targets]) => [name, Array.isArray(targets) ? targets.map(absolute) : targets]));
+          if (options.paths && typeof options.paths === 'object' && !Array.isArray(options.paths))
+            options.paths = Object.fromEntries(
+              Object.entries(options.paths).map(([name, targets]) => [name, Array.isArray(targets) ? targets.map(absolute) : targets]),
+            );
         }
       }
       return Buffer.from(JSON.stringify(metadata));

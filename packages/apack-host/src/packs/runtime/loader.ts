@@ -33,14 +33,15 @@ export interface LoadedPack {
   origin: PackOrigin;
 }
 
-
 let _hostSdkVersion: string | undefined;
 function getHostSdkVersion(): string | undefined {
   if (_hostSdkVersion !== undefined) return _hostSdkVersion || undefined;
   try {
     const sdkEntry = esmRequire.resolve('@apackdev/sdk/package.json');
     _hostSdkVersion = findSdkVersion(path.dirname(sdkEntry)) ?? '';
-  } catch { _hostSdkVersion = ''; }
+  } catch {
+    _hostSdkVersion = '';
+  }
   return _hostSdkVersion || undefined;
 }
 
@@ -64,21 +65,22 @@ function skipped(id: string, problem: string): PackLoadProblem {
 }
 
 /** Reads an installed pack and its runtime, or says why it can't be loaded */
-export function loadSingleExternalPack(
-  registry: Pick<PackRegistry, 'catalog'>,
-  dir: string,
-): LoadedPack | PackLoadProblem {
+export function loadSingleExternalPack(registry: Pick<PackRegistry, 'catalog'>, dir: string): LoadedPack | PackLoadProblem {
   let build;
-  try { build = readInstalledPackBuild(dir); }
-  catch (error) { return skipped(path.basename(dir), (error as Error).message); }
+  try {
+    build = readInstalledPackBuild(dir);
+  } catch (error) {
+    return skipped(path.basename(dir), (error as Error).message);
+  }
   const { snapshot, integrity, revision: buildRevision } = build;
   const { manifest, declarationRevision } = snapshot;
   try {
     registry.catalog.assertPackSettings(manifest);
     registry.catalog.assertPackDestinations({ dir, snapshot });
     assertPackServiceRequirements(registry.catalog.getSnapshot(), { origin: 'installed', declaration: manifest });
+  } catch (error) {
+    return skipped(manifest.id, (error as Error).message);
   }
-  catch (error) { return skipped(manifest.id, (error as Error).message); }
   const buildFiles = Object.freeze({ ...integrity.files });
   const appVersion = getAppVersion();
   if (!isHostCompatible(manifest.hostVersion, appVersion)) {
@@ -94,7 +96,17 @@ export function loadSingleExternalPack(
 
   return {
     registration,
-    origin: { id: manifest.id, name: manifest.name, version: manifest.version, declarationRevision, buildRevision, buildFiles, eventContracts: snapshot.eventContracts, dir, manifest },
+    origin: {
+      id: manifest.id,
+      name: manifest.name,
+      version: manifest.version,
+      declarationRevision,
+      buildRevision,
+      buildFiles,
+      eventContracts: snapshot.eventContracts,
+      dir,
+      manifest,
+    },
   };
 }
 
@@ -113,7 +125,8 @@ function loadBundledRuntime(
   try {
     registration = withHostResolution(() => {
       const mod = esmRequire(runtimeEntry);
-      const problem = _packDeclarationProblem({ id: manifest.id, declarationRevision }, mod.registration)
+      const problem =
+        _packDeclarationProblem({ id: manifest.id, declarationRevision }, mod.registration)
         ?? backendBindingProblem(manifest, mod.registration, eventContracts);
       if (problem) return { problem };
       mod.setCompiledDir?.(path.join(dir, PACK_LAYOUT.contentDir));
@@ -130,10 +143,9 @@ function loadBundledRuntime(
 
 export function clearPackRequireCache(packDir: string): void {
   // Node keys its cache by real path; callers may name the installed tree through a symlink.
-  const prefixes = [path.resolve(packDir), ...(fs.existsSync(packDir) ? [fs.realpathSync(packDir)] : [])]
-    .map(dir => dir + path.sep);
+  const prefixes = [path.resolve(packDir), ...(fs.existsSync(packDir) ? [fs.realpathSync(packDir)] : [])].map((dir) => dir + path.sep);
   for (const key of Object.keys(esmRequire.cache)) {
-    if (prefixes.some(prefix => key.startsWith(prefix))) {
+    if (prefixes.some((prefix) => key.startsWith(prefix))) {
       delete esmRequire.cache[key];
     }
   }
@@ -155,7 +167,7 @@ export function loadExternalPacks(registry: LoadProblemSink & Pick<PackRegistry,
     logger.warn('Cannot establish which pack records are safe to prune', error as Error);
   }
   const disabled = disabledPackIds();
-  const enabled = discovered.filter(entry => !disabled.has(entry.id)).sort((a, b) => a.id.localeCompare(b.id));
+  const enabled = discovered.filter((entry) => !disabled.has(entry.id)).sort((a, b) => a.id.localeCompare(b.id));
 
   if (enabled.length === 0) return [];
 
@@ -168,12 +180,17 @@ export function loadExternalPacks(registry: LoadProblemSink & Pick<PackRegistry,
       registry.recordLoadProblem(entry.id, entry.problem);
       continue;
     }
-    const problem = registry.catalog.getSnapshot().problems.find(problem => problem.id === entry.id);
+    const problem = registry.catalog.getSnapshot().problems.find((problem) => problem.id === entry.id);
     if (problem) {
       registry.recordLoadProblem(entry.id, problem.message);
       continue;
     }
-    const { dir, build: { snapshot: { manifest } } } = entry;
+    const {
+      dir,
+      build: {
+        snapshot: { manifest },
+      },
+    } = entry;
     const pack = loadSingleExternalPack(registry, dir);
     if ('problem' in pack) registry.recordLoadProblem(manifest.id, pack.problem);
     else loaded.push(pack);

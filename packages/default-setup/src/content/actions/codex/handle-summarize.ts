@@ -90,7 +90,11 @@ export async function action(params: Record<string, unknown>, services: Services
     // completes the turn, and takes the error for the summary that hides every message before it
     writer.finalize(`⚠️ Codex summarize failed — ${failure || 'unknown error'}.`);
     services.codex.releaseTurn(claim);
-    try { services.codex.unregisterConsumer(state.threadId); } catch { /* ok */ }
+    try {
+      services.codex.unregisterConsumer(state.threadId);
+    } catch {
+      /* ok */
+    }
     updateChatState(services, threadId as EntityId, 'error');
     await sendWaitingMessage(services, threadId as EntityId);
     return { success: false, error: failure, revert };

@@ -5,7 +5,7 @@ import { afterEach, expect, it } from 'vitest';
 import { createModuleExports } from '../src/module-exports.ts';
 
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true })));
+afterEach(() => roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 
 it('refuses missing inherited configuration instead of reading exports under partial options', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-module-config-'));

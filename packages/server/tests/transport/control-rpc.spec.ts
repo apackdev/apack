@@ -90,11 +90,7 @@ async function flushMicrotasks(turns = 8): Promise<void> {
   }
 }
 
-async function expectRpcError(
-  promise: Promise<unknown>,
-  code: string,
-  messagePattern?: RegExp,
-): Promise<ControlRpcError> {
+async function expectRpcError(promise: Promise<unknown>, code: string, messagePattern?: RegExp): Promise<ControlRpcError> {
   try {
     await promise;
   } catch (error) {
@@ -314,32 +310,17 @@ describe('Host Control RPC (packages/server/src/transport/control-rpc.ts)', () =
 
       try {
         // Provider validation
-        await expectRpcError(
-          client.call('secrets.add', { provider: '' as SecretProvider, label: 'Work', value: 'sk-1' }),
-          'BAD_REQUEST',
-        );
+        await expectRpcError(client.call('secrets.add', { provider: '' as SecretProvider, label: 'Work', value: 'sk-1' }), 'BAD_REQUEST');
         await expectRpcError(
           client.call('secrets.add', { provider: 'unsupported' as SecretProvider, label: 'Work', value: 'sk-1' }),
           'BAD_REQUEST',
         );
 
         // Label bounds (1..100)
-        await expectRpcError(
-          client.call('secrets.add', { provider: 'openai', label: '', value: 'sk-1' }),
-          'BAD_REQUEST',
-        );
-        await expectRpcError(
-          client.call('secrets.add', { provider: 'openai', label: 'a'.repeat(101), value: 'sk-1' }),
-          'BAD_REQUEST',
-        );
-        await expectRpcError(
-          client.call('secrets.rename', { id: 'Secret-1', label: '' }),
-          'BAD_REQUEST',
-        );
-        await expectRpcError(
-          client.call('secrets.rename', { id: 'Secret-1', label: 'b'.repeat(101) }),
-          'BAD_REQUEST',
-        );
+        await expectRpcError(client.call('secrets.add', { provider: 'openai', label: '', value: 'sk-1' }), 'BAD_REQUEST');
+        await expectRpcError(client.call('secrets.add', { provider: 'openai', label: 'a'.repeat(101), value: 'sk-1' }), 'BAD_REQUEST');
+        await expectRpcError(client.call('secrets.rename', { id: 'Secret-1', label: '' }), 'BAD_REQUEST');
+        await expectRpcError(client.call('secrets.rename', { id: 'Secret-1', label: 'b'.repeat(101) }), 'BAD_REQUEST');
 
         // Value bounds (1..10000) — oversized secret value must never appear in error message
         const oversizedSecret = `sk-secret-prefix-${'x'.repeat(10_000)}`;
@@ -349,10 +330,7 @@ describe('Host Control RPC (packages/server/src/transport/control-rpc.ts)', () =
         );
         expect(addOversizedErr.message).not.toContain('sk-secret-prefix-');
 
-        await expectRpcError(
-          client.call('secrets.add', { provider: 'openai', label: 'Work', value: '' }),
-          'BAD_REQUEST',
-        );
+        await expectRpcError(client.call('secrets.add', { provider: 'openai', label: 'Work', value: '' }), 'BAD_REQUEST');
 
         const replaceOversizedErr = await expectRpcError(
           client.call('secrets.replaceValue', { id: 'Secret-1', value: oversizedSecret }),
@@ -360,18 +338,9 @@ describe('Host Control RPC (packages/server/src/transport/control-rpc.ts)', () =
         );
         expect(replaceOversizedErr.message).not.toContain('sk-secret-prefix-');
 
-        await expectRpcError(
-          client.call('secrets.replaceValue', { id: '', value: 'sk-valid' }),
-          'BAD_REQUEST',
-        );
-        await expectRpcError(
-          client.call('secrets.select', { id: '' }),
-          'BAD_REQUEST',
-        );
-        await expectRpcError(
-          client.call('secrets.delete', { id: '' }),
-          'BAD_REQUEST',
-        );
+        await expectRpcError(client.call('secrets.replaceValue', { id: '', value: 'sk-valid' }), 'BAD_REQUEST');
+        await expectRpcError(client.call('secrets.select', { id: '' }), 'BAD_REQUEST');
+        await expectRpcError(client.call('secrets.delete', { id: '' }), 'BAD_REQUEST');
 
         // Underlying store errors must also scrub the secret value
         const addStoreErr = await expectRpcError(
@@ -451,10 +420,7 @@ describe('Host Control RPC (packages/server/src/transport/control-rpc.ts)', () =
         );
 
         // Unregistered pack runtime maps SettingsRefusedError -> FORBIDDEN
-        await expectRpcError(
-          first.client.call('settings.openPack', { ...packStamp, registrationId: 'stale-reg' }),
-          'FORBIDDEN',
-        );
+        await expectRpcError(first.client.call('settings.openPack', { ...packStamp, registrationId: 'stale-reg' }), 'FORBIDDEN');
 
         // Authority comes strictly from connection-scoped credential, never payload fields
         await first.client.call('settings.mutate', {
@@ -637,9 +603,7 @@ describe('Host Control RPC (packages/server/src/transport/control-rpc.ts)', () =
         expect(await client.call('packs.loaded')).toEqual([entry]);
 
         // Matching registrationId succeeds
-        await expect(
-          client.call('packs.clientReady', { packId: 'default-setup', registrationId: 'reg-live-1' }),
-        ).resolves.toBeUndefined();
+        await expect(client.call('packs.clientReady', { packId: 'default-setup', registrationId: 'reg-live-1' })).resolves.toBeUndefined();
         expect(packs.readyCalls).toEqual([{ packId: 'default-setup', registrationId: 'reg-live-1' }]);
 
         // Stale or missing registrationId returns CONFLICT
@@ -675,16 +639,8 @@ describe('Host Control RPC (packages/server/src/transport/control-rpc.ts)', () =
       const { client, clientMux } = createPairedConnection();
 
       try {
-        await expectRpcError(
-          client.call('performance.start', { mode: 'lightweight' }),
-          'FORBIDDEN',
-          /only in development and test/,
-        );
-        await expectRpcError(
-          client.call('performance.stop'),
-          'FORBIDDEN',
-          /only in development and test/,
-        );
+        await expectRpcError(client.call('performance.start', { mode: 'lightweight' }), 'FORBIDDEN', /only in development and test/);
+        await expectRpcError(client.call('performance.stop'), 'FORBIDDEN', /only in development and test/);
       } finally {
         clientMux.close();
       }
@@ -700,10 +656,7 @@ describe('Host Control RPC (packages/server/src/transport/control-rpc.ts)', () =
 
       try {
         // Invalid input rejected with BAD_REQUEST
-        await expectRpcError(
-          ownerConn.client.call('performance.start', { mode: 'bogus' as 'lightweight' }),
-          'BAD_REQUEST',
-        );
+        await expectRpcError(ownerConn.client.call('performance.start', { mode: 'bogus' as 'lightweight' }), 'BAD_REQUEST');
         await expectRpcError(
           ownerConn.client.call('performance.start', { mode: 'lightweight', startup: 'yes' as unknown as boolean }),
           'BAD_REQUEST',
@@ -714,16 +667,8 @@ describe('Host Control RPC (packages/server/src/transport/control-rpc.ts)', () =
 
         // Owner starts recording; other connection gets CONFLICT on start and FORBIDDEN on stop
         await ownerConn.client.call('performance.start', { mode: 'lightweight' });
-        await expectRpcError(
-          otherConn.client.call('performance.start', { mode: 'lightweight' }),
-          'CONFLICT',
-          /already active/,
-        );
-        await expectRpcError(
-          otherConn.client.call('performance.stop'),
-          'FORBIDDEN',
-          /does not own/,
-        );
+        await expectRpcError(otherConn.client.call('performance.start', { mode: 'lightweight' }), 'CONFLICT', /already active/);
+        await expectRpcError(otherConn.client.call('performance.stop'), 'FORBIDDEN', /does not own/);
 
         const span = controller.begin('app.thread.open');
         span?.end();
@@ -765,21 +710,13 @@ describe('Host Control RPC (packages/server/src/transport/control-rpc.ts)', () =
       const conn = createPairedConnection({ connectionId: 'startup-owner', performance: sharedPerformance });
 
       try {
-        await expectRpcError(
-          conn.client.call('performance.start', { mode: 'disabled', startup: true }),
-          'CONFLICT',
-          /matching startup/,
-        );
+        await expectRpcError(conn.client.call('performance.start', { mode: 'disabled', startup: true }), 'CONFLICT', /matching startup/);
 
         await conn.client.call('performance.start', { mode: 'lightweight', startup: true });
         const report = await conn.client.call('performance.stop');
         expect(report.complete).toBe(true);
 
-        await expectRpcError(
-          conn.client.call('performance.start', { mode: 'lightweight', startup: true }),
-          'CONFLICT',
-          /matching startup/,
-        );
+        await expectRpcError(conn.client.call('performance.start', { mode: 'lightweight', startup: true }), 'CONFLICT', /matching startup/);
       } finally {
         conn.clientMux.close();
       }
@@ -789,7 +726,9 @@ describe('Host Control RPC (packages/server/src/transport/control-rpc.ts)', () =
       const controller = createNodePerformanceController();
       let resolveReady!: () => void;
       const readySpy = vi.spyOn(controller, 'ready').mockReturnValueOnce(
-        new Promise<void>((resolve) => { resolveReady = resolve; }),
+        new Promise<void>((resolve) => {
+          resolveReady = resolve;
+        }),
       );
       const sharedPerformance = createHostPerformanceControl(controller);
       const first = createPairedConnection({ connectionId: 'perf-init', performance: sharedPerformance });
@@ -822,16 +761,8 @@ describe('Host Control RPC (packages/server/src/transport/control-rpc.ts)', () =
       const { client, clientMux } = createPairedConnection();
 
       try {
-        await expectRpcError(
-          client.call('dev.reload', { packId: 'default-setup' }),
-          'FORBIDDEN',
-          /only in development and test/,
-        );
-        await expectRpcError(
-          client.call('dev.install', { root: '/abs/path/to/pack' }),
-          'FORBIDDEN',
-          /only in development and test/,
-        );
+        await expectRpcError(client.call('dev.reload', { packId: 'default-setup' }), 'FORBIDDEN', /only in development and test/);
+        await expectRpcError(client.call('dev.install', { root: '/abs/path/to/pack' }), 'FORBIDDEN', /only in development and test/);
       } finally {
         clientMux.close();
       }

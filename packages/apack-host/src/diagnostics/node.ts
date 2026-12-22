@@ -16,11 +16,19 @@ export function createNodePerformanceController() {
     start(mode: RecordingMode) {
       if (stopping) throw Error('A performance recording is still stopping');
       controller.start(mode);
-      try { if (mode !== 'disabled') statistics = createProcessStatistics(); }
-      catch (error) { void controller.stop().catch(() => {}); throw error; }
+      try {
+        if (mode !== 'disabled') statistics = createProcessStatistics();
+      } catch (error) {
+        void controller.stop().catch(() => {});
+        throw error;
+      }
       profileStartFailed = false;
       if (mode === 'detailed') {
-        try { profiles = createNodeProfiles(); } catch { profileStartFailed = true; }
+        try {
+          profiles = createNodeProfiles();
+        } catch {
+          profileStartFailed = true;
+        }
       }
     },
     ready: () => profiles?.ready ?? Promise.resolve(),
@@ -32,7 +40,9 @@ export function createNodePerformanceController() {
       try {
         processStatistics = statistics?.stop();
         processStatisticsFailures = processStatistics?.samplingFailures ?? 0;
-      } catch { processStatisticsFailures++; }
+      } catch {
+        processStatisticsFailures++;
+      }
       statistics = undefined;
       const profile = profiles;
       profiles = undefined;
@@ -42,13 +52,19 @@ export function createNodePerformanceController() {
         if (traceResult.status === 'rejected') throw traceResult.reason;
         const value = traceResult.value;
         const captured = profileResult.status === 'fulfilled' ? profileResult.value : undefined;
-        const profileFailures = (startFailed ? 1 : 0) + (profileResult.status === 'rejected' ? 1 : captured?.failures ?? 0);
-        return { ...value, processId: process.pid, ...(processStatistics && { processStatistics }), ...(captured && { profiles: captured }),
+        const profileFailures = (startFailed ? 1 : 0) + (profileResult.status === 'rejected' ? 1 : (captured?.failures ?? 0));
+        return {
+          ...value,
+          processId: process.pid,
+          ...(processStatistics && { processStatistics }),
+          ...(captured && { profiles: captured }),
           ...(profileFailures && { profileFailures }),
           ...(processStatisticsFailures && { processStatisticsFailures }),
-          complete: value.complete && processStatisticsFailures === 0 && profileFailures === 0 && (!captured || captured.complete) };
-      })()
-        .finally(() => { stopping = undefined; });
+          complete: value.complete && processStatisticsFailures === 0 && profileFailures === 0 && (!captured || captured.complete),
+        };
+      })().finally(() => {
+        stopping = undefined;
+      });
       return stopping;
     },
   };

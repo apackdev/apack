@@ -39,16 +39,19 @@ export interface NativePackDeclaration extends PackDataDeclarations, FrontendDec
   /** Native APIs without a feature owner; values identify their composition bindings. */
   services?: Record<string, string>;
   repositories?: Record<string, string>;
-  features?: Record<string, {
-    description: string;
-    entities?: Record<string, PackEntityDeclaration>;
-    designation?: string;
-    settings?: SettingsDefinition;
-    surface?: SurfaceDeclaration;
-    references?: ReferenceDeclarations;
-    services?: Record<string, string>;
-    repositories?: Record<string, string>;
-  }>;
+  features?: Record<
+    string,
+    {
+      description: string;
+      entities?: Record<string, PackEntityDeclaration>;
+      designation?: string;
+      settings?: SettingsDefinition;
+      surface?: SurfaceDeclaration;
+      references?: ReferenceDeclarations;
+      services?: Record<string, string>;
+      repositories?: Record<string, string>;
+    }
+  >;
 }
 
 /** Observe committed declaration changes, independently of executable pack activation. */

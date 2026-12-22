@@ -5,14 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { _mergeStepDefinitions, type StepDefinition } from '../../src/steps/index.ts';
 
 const facet = (name: string) => ({ [name]: true }) as never;
-const step = (parts: Partial<StepDefinition>): StepDefinition => ({ type: 'note', ...parts } as StepDefinition);
+const step = (parts: Partial<StepDefinition>): StepDefinition => ({ type: 'note', ...parts }) as StepDefinition;
 
 describe('merging a step definition into one of its type', () => {
-  it("combines the facets two registrations set between them", () => {
-    const merged = _mergeStepDefinitions(
-      step({ kind: 'step', build: facet('build') }),
-      step({ fe: facet('fe') }),
-    );
+  it('combines the facets two registrations set between them', () => {
+    const merged = _mergeStepDefinitions(step({ kind: 'step', build: facet('build') }), step({ fe: facet('fe') }));
 
     expect(merged).toMatchObject({ type: 'note', kind: 'step', build: facet('build'), fe: facet('fe') });
   });
@@ -25,11 +22,12 @@ describe('merging a step definition into one of its type', () => {
 
   // Spread alone would drop it: `{ ...existing, ...def }` copies an explicit `undefined` over. Generated
   // pack code that writes `dsl: someCondition ? x : undefined` is the shape that would hit it.
-  it("keeps the earlier facet when the later registration names it but sets nothing", () => {
-    const merged = _mergeStepDefinitions(
-      step({ dsl: facet('dsl'), trigger: facet('trigger') }),
-      { type: 'note', dsl: undefined, trigger: undefined } as StepDefinition,
-    );
+  it('keeps the earlier facet when the later registration names it but sets nothing', () => {
+    const merged = _mergeStepDefinitions(step({ dsl: facet('dsl'), trigger: facet('trigger') }), {
+      type: 'note',
+      dsl: undefined,
+      trigger: undefined,
+    } as StepDefinition);
 
     expect(merged.dsl).toEqual(facet('dsl'));
     expect(merged.trigger).toEqual(facet('trigger'));

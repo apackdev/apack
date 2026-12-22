@@ -113,9 +113,7 @@ describe('findRunningApp', () => {
 
     stop();
 
-    expect(findRunningApp(ctx)?.why, "the earlier run removed the later one's marker").toBe(
-      `its process is running (pid ${process.pid})`,
-    );
+    expect(findRunningApp(ctx)?.why, "the earlier run removed the later one's marker").toBe(`its process is running (pid ${process.pid})`);
   });
 });
 

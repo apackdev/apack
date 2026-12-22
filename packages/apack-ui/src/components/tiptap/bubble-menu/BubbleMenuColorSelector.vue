@@ -58,16 +58,21 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import type { Editor } from '@tiptap/vue-3'
-import { ChevronDown, Check } from 'lucide-vue-next'
-import { usePopupKeys } from '../../../composables/usePopupKeys.ts'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import type { Editor } from '@tiptap/vue-3';
+import { ChevronDown, Check } from 'lucide-vue-next';
+import { usePopupKeys } from '../../../composables/usePopupKeys.ts';
 
-const props = defineProps<{ editor: Editor }>()
+const props = defineProps<{ editor: Editor }>();
 
-const open = ref(false)
-const wrapperRef = ref<HTMLElement>()
-usePopupKeys({ isOpen: () => open.value, close: () => { open.value = false } })
+const open = ref(false);
+const wrapperRef = ref<HTMLElement>();
+usePopupKeys({
+  isOpen: () => open.value,
+  close: () => {
+    open.value = false;
+  },
+});
 
 const textColors = [
   { name: 'Default', value: null },
@@ -79,7 +84,7 @@ const textColors = [
   { name: 'Orange', value: '#fb923c' },
   { name: 'Pink', value: '#f472b6' },
   { name: 'Gray', value: '#a3a3a3' },
-]
+];
 
 const highlightColors = [
   { name: 'None', value: null },
@@ -91,46 +96,46 @@ const highlightColors = [
   { name: 'Orange', value: 'rgba(251,146,60,0.25)' },
   { name: 'Pink', value: 'rgba(244,114,182,0.25)' },
   { name: 'Gray', value: 'rgba(163,163,163,0.2)' },
-]
+];
 
 const currentColor = computed(() => {
-  return props.editor.getAttributes('textStyle').color || '#f5f5f5'
-})
+  return props.editor.getAttributes('textStyle').color || '#f5f5f5';
+});
 
 function isActiveColor(value: string | null) {
-  if (value === null) return !props.editor.getAttributes('textStyle').color
-  return props.editor.getAttributes('textStyle').color === value
+  if (value === null) return !props.editor.getAttributes('textStyle').color;
+  return props.editor.getAttributes('textStyle').color === value;
 }
 
 function isActiveHighlight(value: string | null) {
-  if (value === null) return !props.editor.isActive('highlight')
-  return props.editor.isActive('highlight', { color: value })
+  if (value === null) return !props.editor.isActive('highlight');
+  return props.editor.isActive('highlight', { color: value });
 }
 
 function setTextColor(value: string | null) {
   if (value === null) {
-    props.editor.chain().focus().unsetColor().run()
+    props.editor.chain().focus().unsetColor().run();
   } else {
-    props.editor.chain().focus().setColor(value).run()
+    props.editor.chain().focus().setColor(value).run();
   }
-  open.value = false
+  open.value = false;
 }
 
 function setHighlight(value: string | null) {
   if (value === null) {
-    props.editor.chain().focus().unsetHighlight().run()
+    props.editor.chain().focus().unsetHighlight().run();
   } else {
-    props.editor.chain().focus().setHighlight({ color: value }).run()
+    props.editor.chain().focus().setHighlight({ color: value }).run();
   }
-  open.value = false
+  open.value = false;
 }
 
 function onClickOutside(event: MouseEvent) {
   if (open.value && wrapperRef.value && !wrapperRef.value.contains(event.target as Node)) {
-    open.value = false
+    open.value = false;
   }
 }
 
-onMounted(() => document.addEventListener('click', onClickOutside))
-onBeforeUnmount(() => document.removeEventListener('click', onClickOutside))
+onMounted(() => document.addEventListener('click', onClickOutside));
+onBeforeUnmount(() => document.removeEventListener('click', onClickOutside));
 </script>

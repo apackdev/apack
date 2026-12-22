@@ -17,7 +17,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const [key, value] of [['APACK_ENV', saved.env], ['APACK_USER_DATA_DIR', saved.dir]] as const) {
+  for (const [key, value] of [
+    ['APACK_ENV', saved.env],
+    ['APACK_USER_DATA_DIR', saved.dir],
+  ] as const) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
@@ -25,9 +28,12 @@ afterEach(() => {
 });
 
 function writeRegistry(entry: Record<string, unknown>) {
-  fs.writeFileSync(path.join(_appDirOf(tmpDir), 'installed-packs.json'), JSON.stringify({
-    packs: [{ name: 'p', version: '1.0.0', dir: '', enabled: true, installedAt: '', ...entry }],
-  }));
+  fs.writeFileSync(
+    path.join(_appDirOf(tmpDir), 'installed-packs.json'),
+    JSON.stringify({
+      packs: [{ name: 'p', version: '1.0.0', dir: '', enabled: true, installedAt: '', ...entry }],
+    }),
+  );
 }
 
 /** A registry that recorded `problems` as the packs' load problems */
@@ -44,7 +50,7 @@ describe('activationProblem', () => {
     expect(activationProblem(registry({ broken: 'its snapshot is format 2' }), 'broken', false)).toContain('its snapshot is format 2');
   });
 
-  it("reports the apply error of a pack that activated", () => {
+  it('reports the apply error of a pack that activated', () => {
     writeRegistry({ id: 'bad-content', lastError: 'flows: invalid' });
     expect(activationProblem(registry(), 'bad-content', true)).toContain('flows: invalid');
   });

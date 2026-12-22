@@ -1,4 +1,4 @@
-import type { TerminalColors } from '@apackdev/sdk/services'
+import type { TerminalColors } from '@apackdev/sdk/services';
 
 /**
  * The colours a terminal is drawn in.
@@ -28,8 +28,8 @@ export const TERMINAL_THEME = {
   brightBlue: '#3b8eea',
   brightMagenta: '#d670d6',
   brightCyan: '#29b8db',
-  brightWhite: '#e5e5e5'
-} as const
+  brightWhite: '#e5e5e5',
+} as const;
 
 /** The same colours as a session is told them: the sixteen named ones in palette order */
 export const TERMINAL_COLORS: TerminalColors = {
@@ -37,9 +37,21 @@ export const TERMINAL_COLORS: TerminalColors = {
   background: TERMINAL_THEME.background,
   cursor: TERMINAL_THEME.cursor,
   ansi: [
-    TERMINAL_THEME.black, TERMINAL_THEME.red, TERMINAL_THEME.green, TERMINAL_THEME.yellow,
-    TERMINAL_THEME.blue, TERMINAL_THEME.magenta, TERMINAL_THEME.cyan, TERMINAL_THEME.white,
-    TERMINAL_THEME.brightBlack, TERMINAL_THEME.brightRed, TERMINAL_THEME.brightGreen, TERMINAL_THEME.brightYellow,
-    TERMINAL_THEME.brightBlue, TERMINAL_THEME.brightMagenta, TERMINAL_THEME.brightCyan, TERMINAL_THEME.brightWhite,
+    TERMINAL_THEME.black,
+    TERMINAL_THEME.red,
+    TERMINAL_THEME.green,
+    TERMINAL_THEME.yellow,
+    TERMINAL_THEME.blue,
+    TERMINAL_THEME.magenta,
+    TERMINAL_THEME.cyan,
+    TERMINAL_THEME.white,
+    TERMINAL_THEME.brightBlack,
+    TERMINAL_THEME.brightRed,
+    TERMINAL_THEME.brightGreen,
+    TERMINAL_THEME.brightYellow,
+    TERMINAL_THEME.brightBlue,
+    TERMINAL_THEME.brightMagenta,
+    TERMINAL_THEME.brightCyan,
+    TERMINAL_THEME.brightWhite,
   ],
-}
+};

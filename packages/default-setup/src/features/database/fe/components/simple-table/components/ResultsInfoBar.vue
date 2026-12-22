@@ -5,7 +5,13 @@
       <div class="flex items-center gap-4 text-sm">
         <!-- Result count with small icon -->
         <div class="flex items-center gap-1.5">
-          <svg v-if="!queryResult" class="w-3.5 h-3.5 text-neutral-500 dark:text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg
+            v-if="!queryResult"
+            class="w-3.5 h-3.5 text-neutral-500 dark:text-neutral-400"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
           </svg>
           <template v-if="!queryResult">
@@ -75,4 +81,4 @@ function getExecutionTimeClass(time: number): string {
   }
   return 'text-red-600 dark:text-red-400'; // Slow
 }
-</script> 
+</script>

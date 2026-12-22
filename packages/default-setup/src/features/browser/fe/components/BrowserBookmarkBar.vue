@@ -1,5 +1,8 @@
 <template>
-  <div data-testid="browser-bookmark-bar" class="flex items-center gap-0.5 px-2 py-1 bg-neutral-900 border-b border-neutral-800 overflow-x-auto scrollbar-hide">
+  <div
+    data-testid="browser-bookmark-bar"
+    class="flex items-center gap-0.5 px-2 py-1 bg-neutral-900 border-b border-neutral-800 overflow-x-auto scrollbar-hide"
+  >
     <ContextMenuRoot v-for="bookmark in bookmarks" :key="bookmark.url">
       <ContextMenuTrigger as-child>
         <button
@@ -47,5 +50,6 @@ const emit = defineEmits<{
 
 const failedFavicons = reactive(new Set<string>());
 
-const MENU_ITEM_CLASS = 'flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none';
+const MENU_ITEM_CLASS =
+  'flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none';
 </script>

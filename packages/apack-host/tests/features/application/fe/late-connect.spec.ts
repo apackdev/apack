@@ -16,7 +16,10 @@ beforeEach(() => {
   shell.client.connect();
 });
 
-afterEach(() => { app.stop(); vi.useRealTimers(); });
+afterEach(() => {
+  app.stop();
+  vi.useRealTimers();
+});
 
 const backendAnswers = (hasOnboarded = true) =>
   shell.client.receive({ to: 'host/application', event: { type: 'CLIENT_CONNECTED', hasOnboarded, surfaceVisibility: {} } });
@@ -53,7 +56,11 @@ it('starts a user who has not onboarded there, however late the backend answers'
 
 it('puts no page up for a connection that arrived while it was reading why there was none', async () => {
   let describe: (details: string) => void = () => {};
-  shell.client.describeConnection.mockReturnValue(new Promise<string>((resolve) => { describe = resolve; }));
+  shell.client.describeConnection.mockReturnValue(
+    new Promise<string>((resolve) => {
+      describe = resolve;
+    }),
+  );
   await vi.advanceTimersByTimeAsync(30_000);
 
   backendAnswers();

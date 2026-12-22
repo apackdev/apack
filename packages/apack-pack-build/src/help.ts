@@ -14,7 +14,12 @@ export function compileHelp(root: string, manifest: PackManifest): HelpDocument[
     const relative = path.relative(base, file);
     return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
   };
-  if (!inside(path.resolve(root), dir) || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory() || !inside(fs.realpathSync(root), fs.realpathSync(dir))) {
+  if (
+    !inside(path.resolve(root), dir)
+    || !fs.existsSync(dir)
+    || !fs.statSync(dir).isDirectory()
+    || !inside(fs.realpathSync(root), fs.realpathSync(dir))
+  ) {
     throw new Error(`Help directory "${manifest.extensions.help.path}" must exist inside the pack.`);
   }
   const files: string[] = [];
@@ -28,7 +33,7 @@ export function compileHelp(root: string, manifest: PackManifest): HelpDocument[
   }
   walk(dir);
   const ids = new Set<string>();
-  const documents = files.map(file => {
+  const documents = files.map((file) => {
     const { body, frontmatter: meta } = parseMarkdownFile(fs.readFileSync(file, 'utf8'), file);
     const tree = fromMarkdown(body);
     const heading = tree.children[0];
@@ -38,17 +43,29 @@ export function compileHelp(root: string, manifest: PackManifest): HelpDocument[
     if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(id)) throw new Error(`${file}: invalid help id.`);
     if (ids.has(id)) throw new Error(`${file}: duplicate help id "${id}".`);
     ids.add(id);
-    if (meta.order !== undefined && (typeof meta.order !== 'number' || !Number.isFinite(meta.order))) throw new Error(`${file}: order must be a finite number.`);
-    if (meta.features !== undefined && (!Array.isArray(meta.features) || meta.features.some(f => typeof f !== 'string' || !Object.prototype.hasOwnProperty.call(manifest.features ?? {}, f)))) {
+    if (meta.order !== undefined && (typeof meta.order !== 'number' || !Number.isFinite(meta.order)))
+      throw new Error(`${file}: order must be a finite number.`);
+    if (
+      meta.features !== undefined
+      && (!Array.isArray(meta.features)
+        || meta.features.some((f) => typeof f !== 'string' || !Object.prototype.hasOwnProperty.call(manifest.features ?? {}, f)))
+    ) {
       throw new Error(`${file}: features must name features declared by this pack.`);
     }
     tree.children.shift();
-    return { file, tree, article: { id, title, body: '',
-      ...(meta.features !== undefined ? { features: meta.features as string[] } : {}),
-      ...(meta.order !== undefined ? { order: meta.order as number } : {}),
-    } satisfies HelpDocument };
+    return {
+      file,
+      tree,
+      article: {
+        id,
+        title,
+        body: '',
+        ...(meta.features !== undefined ? { features: meta.features as string[] } : {}),
+        ...(meta.order !== undefined ? { order: meta.order as number } : {}),
+      } satisfies HelpDocument,
+    };
   });
-  const byFile = new Map(documents.map(d => [d.file, d.article.id]));
+  const byFile = new Map(documents.map((d) => [d.file, d.article.id]));
   for (const { file, tree, article } of documents) {
     // Rewrite Markdown article destinations to an internal HTTPS-shaped URL the safe viewer accepts.
     // The parser distinguishes real links from inline, indented and fenced code examples.
@@ -62,17 +79,17 @@ export function compileHelp(root: string, manifest: PackManifest): HelpDocument[
     rewriteLinks(tree, resolveLink);
     article.body = toMarkdown(tree).trim();
   }
-  return documents.map(d => d.article);
+  return documents.map((d) => d.article);
 }
 
 function headingText(node: Nodes): string {
   if (node.type === 'html') return '';
   if ('value' in node) return node.value;
   if ('children' in node) return node.children.map(headingText).join('');
-  return node.type === 'image' ? node.alt ?? '' : '';
+  return node.type === 'image' ? (node.alt ?? '') : '';
 }
 
 function rewriteLinks(node: Nodes, resolve: (href: string) => string): void {
   if (node.type === 'link' || node.type === 'definition') node.url = resolve(node.url);
-  if ('children' in node) node.children.forEach(child => rewriteLinks(child, resolve));
+  if ('children' in node) node.children.forEach((child) => rewriteLinks(child, resolve));
 }

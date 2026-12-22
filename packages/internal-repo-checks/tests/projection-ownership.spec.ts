@@ -25,7 +25,10 @@ const INSTALLER = '_installProjections';
 const CODE = /\.(?:[cm]?[jt]s|tsx|vue)$/;
 
 function namingInstaller(files: ReadonlyArray<{ readonly file: string; readonly text: string }>): string[] {
-  return files.filter(({ text }) => text.includes(INSTALLER)).map(({ file }) => file).sort();
+  return files
+    .filter(({ text }) => text.includes(INSTALLER))
+    .map(({ file }) => file)
+    .sort();
 }
 
 describe('projection cursor single-consumer ownership', () => {
@@ -36,7 +39,7 @@ describe('projection cursor single-consumer ownership', () => {
     expect(
       namingInstaller(files),
       `only createHostRuntime (packages/apack-host/src/services/index.ts) may install projections in production; `
-      + `allowed files: ${Object.keys(PROJECTION_INSTALL_OWNERS).join(', ')}`,
+        + `allowed files: ${Object.keys(PROJECTION_INSTALL_OWNERS).join(', ')}`,
     ).toEqual(Object.keys(PROJECTION_INSTALL_OWNERS).sort());
 
     const servicesIndex = fs.readFileSync(path.join(REPO_ROOT, 'packages/apack-host/src/services/index.ts'), 'utf8');
@@ -48,9 +51,11 @@ describe('projection cursor single-consumer ownership', () => {
   });
 
   it('catches an unauthorized caller and passes ordinary code', () => {
-    expect(namingInstaller([
-      { file: 'packages/apack-cli/src/commands/db/code.ts', text: 'const runner = _installProjections(db.ears);' },
-      { file: 'packages/apack-cli/src/commands/db/query.ts', text: 'return runQueryCode(code, scope);' },
-    ])).toEqual(['packages/apack-cli/src/commands/db/code.ts']);
+    expect(
+      namingInstaller([
+        { file: 'packages/apack-cli/src/commands/db/code.ts', text: 'const runner = _installProjections(db.ears);' },
+        { file: 'packages/apack-cli/src/commands/db/query.ts', text: 'return runQueryCode(code, scope);' },
+      ]),
+    ).toEqual(['packages/apack-cli/src/commands/db/code.ts']);
   });
 });

@@ -8,7 +8,9 @@ import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { AppGitRepository, APP_TIES } from '#features/code/be/services/app-git-repository.ts';
 
 const dirs: string[] = [];
-afterEach(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
 
 const git = (cwd: string, ...args: string[]) =>
   execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd });
@@ -25,27 +27,35 @@ async function repository() {
   await git(root, 'commit', '--quiet', '-m', 'first');
   return root;
 }
-const refusal = (attempt: Promise<unknown>) => attempt.then(
-  () => { throw new Error('it did not fail'); },
-  (error: Error & { code?: string }) => ({ code: error.code, message: error.message }),
-);
+const refusal = (attempt: Promise<unknown>) =>
+  attempt.then(
+    () => {
+      throw new Error('it did not fail');
+    },
+    (error: Error & { code?: string }) => ({ code: error.code, message: error.message }),
+  );
 const opened = (root: string) => new AppGitRepository(root, { ...APP_TIES, isTrusted: () => true });
 
 it('says there is nothing staged to commit', async () => {
   const root = await repository();
 
-  expect(await refusal(opened(root).commit('nothing'))).toEqual({ code: 'nothing-to-commit', message: 'There is nothing staged to commit.' });
+  expect(await refusal(opened(root).commit('nothing'))).toEqual({
+    code: 'nothing-to-commit',
+    message: 'There is nothing staged to commit.',
+  });
 });
 
 it('says a branch of that name already exists', async () => {
   const root = await repository();
   await git(root, 'branch', 'topic');
 
-  expect(await refusal(opened(root).worktreeAdd(path.join(scratch('named-failure-worktree-'), 'topic'), 'topic', true)))
-    .toMatchObject({ code: 'branch-exists', message: expect.stringContaining('already exists') });
+  expect(await refusal(opened(root).worktreeAdd(path.join(scratch('named-failure-worktree-'), 'topic'), 'topic', true))).toMatchObject({
+    code: 'branch-exists',
+    message: expect.stringContaining('already exists'),
+  });
 });
 
-it('says the host refused a push, in the host\'s own words', async () => {
+it("says the host refused a push, in the host's own words", async () => {
   const root = await repository();
   const remote = scratch('named-failure-host-');
   await git(remote, 'init', '--quiet', '--bare', '--initial-branch=main');
@@ -55,6 +65,7 @@ it('says the host refused a push, in the host\'s own words', async () => {
   await git(root, 'remote', 'add', 'origin', remote);
 
   expect(await refusal(opened(root).pushBranch())).toEqual({
-    code: 'host-refused', message: 'Failed to push: The host refused the push: GH006: Protected branch update failed for refs/heads/main.',
+    code: 'host-refused',
+    message: 'Failed to push: The host refused the push: GH006: Protected branch update failed for refs/heads/main.',
   });
 });

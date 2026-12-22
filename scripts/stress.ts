@@ -77,7 +77,11 @@ async function stress(): Promise<number> {
       if (result.code !== 0) {
         failed += 1;
         // Said here as well as kept: the file may not outlive the run (a container's is gone when it exits)
-        console.log(failureOf(result.output).map((line) => `    ${line}`).join('\n'));
+        console.log(
+          failureOf(result.output)
+            .map((line) => `    ${line}`)
+            .join('\n'),
+        );
       }
     }
   } finally {

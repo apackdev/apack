@@ -56,10 +56,20 @@ const refusesToFetch = await (async () => {
     await git(remote, 'commit', '--quiet', '-m', 'one');
     fs.writeFileSync(path.join(remote, 'a.txt'), 'two\n');
     await git(remote, 'commit', '--quiet', '-am', 'two');
-    await execFileWhileWorking(resolveGitPath(), ['clone', '--quiet', '--filter=blob:none', `file://${remote.replaceAll('\\', '/')}`, 'clone'], { cwd: remote });
+    await execFileWhileWorking(
+      resolveGitPath(),
+      ['clone', '--quiet', '--filter=blob:none', `file://${remote.replaceAll('\\', '/')}`, 'clone'],
+      { cwd: remote },
+    );
     const clone = path.join(remote, 'clone');
     const old = String((await execFileWhileWorking(resolveGitPath(), ['rev-parse', 'HEAD~1:a.txt'], { cwd: clone })).stdout).trim();
-    return await execFileWhileWorking(resolveGitPath(), ['cat-file', 'blob', old], { cwd: clone, env: { ...process.env, GIT_NO_LAZY_FETCH: '1' } }).then(() => false, () => true);
+    return await execFileWhileWorking(resolveGitPath(), ['cat-file', 'blob', old], {
+      cwd: clone,
+      env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
+    }).then(
+      () => false,
+      () => true,
+    );
   } finally {
     fs.rmSync(remote, { recursive: true, force: true });
   }
@@ -70,13 +80,20 @@ it.runIf(refusesToFetch)('says a file diff needs a version the clone was not giv
 
   const asked = await app!.ask('code', { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'a.txt', baseBranch: 'HEAD~1' }, asWindow);
 
-  expect(asked).toEqual({ ok: false, failure: { kind: 'content-missing', message: expect.any(String), path: 'a.txt', baseBranch: 'HEAD~1' } });
+  expect(asked).toEqual({
+    ok: false,
+    failure: { kind: 'content-missing', message: expect.any(String), path: 'a.txt', baseBranch: 'HEAD~1' },
+  });
 });
 
 it('fetches the version a file diff needs when the window asks it to', async () => {
   await partialClone();
 
-  const asked = await app!.ask('code', { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'a.txt', baseBranch: 'HEAD~1', fetchMissing: true }, asWindow);
+  const asked = await app!.ask(
+    'code',
+    { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'a.txt', baseBranch: 'HEAD~1', fetchMissing: true },
+    asWindow,
+  );
 
   expect(asked).toMatchObject({ ok: true, value: { path: 'a.txt', originalContent: 'one\n', modifiedContent: 'two\n' } });
 });

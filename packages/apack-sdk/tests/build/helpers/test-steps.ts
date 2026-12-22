@@ -24,7 +24,9 @@ export const listenerTrigger: StepDefinition = {
     compile(track, trackId, ts, trackKey) {
       const t = track as Record<string, unknown>;
       return {
-        id: trackId, entityType: 'Node', createdAt: ts,
+        id: trackId,
+        entityType: 'Node',
+        createdAt: ts,
         nodeType: 'listener',
         label: t.label || t.event || 'Listener',
         description: t.description,
@@ -47,7 +49,9 @@ export const scheduleTrigger: StepDefinition = {
     compile(track, trackId, ts, trackKey) {
       const t = track as Record<string, unknown>;
       return {
-        id: trackId, entityType: 'Node', createdAt: ts,
+        id: trackId,
+        entityType: 'Node',
+        createdAt: ts,
         nodeType: 'schedule',
         label: (t as any).label || 'Schedule',
         description: (t as any).description,
@@ -125,7 +129,9 @@ export const llmStep: StepDefinition = {
       return (step.label as string) || (step.prompt as string) || `LLM ${index}`;
     },
     decompile(node, ctx) {
-      const promptLabel = node.promptTemplateId ? ctx.promptMap.get(node.promptTemplateId as string) || node.promptTemplateId : node.label || 'Unknown Prompt';
+      const promptLabel = node.promptTemplateId
+        ? ctx.promptMap.get(node.promptTemplateId as string) || node.promptTemplateId
+        : node.label || 'Unknown Prompt';
       const dsl: Record<string, unknown> = { type: 'llm', prompt: promptLabel };
       if (node.label && node.label !== promptLabel) dsl.label = node.label;
       if (node.description) dsl.description = node.description;
@@ -357,7 +363,22 @@ function parseExpressionToPredicate(expr: string): { key: string; operator: Bina
     'is_null': BinaryOperator.IS_NULL,
   };
 
-  const operatorPatterns = ['===', '!==', '>=', '<=', '!=', '==', '>', '<', 'contains', 'starts_with', 'ends_with', 'matches', 'is_empty', 'is_null'];
+  const operatorPatterns = [
+    '===',
+    '!==',
+    '>=',
+    '<=',
+    '!=',
+    '==',
+    '>',
+    '<',
+    'contains',
+    'starts_with',
+    'ends_with',
+    'matches',
+    'is_empty',
+    'is_null',
+  ];
 
   for (const op of operatorPatterns) {
     const regex = new RegExp(`^(.+?)\\s*${op.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(.*)$`, 'i');
@@ -376,8 +397,7 @@ function parseExpressionToPredicate(expr: string): { key: string; operator: Bina
         if (parsedValue === 'true') parsedValue = true;
         else if (parsedValue === 'false') parsedValue = false;
         else if (!isNaN(Number(parsedValue)) && parsedValue !== '') parsedValue = Number(parsedValue);
-        else if ((parsedValue.startsWith("'") && parsedValue.endsWith("'")) ||
-                 (parsedValue.startsWith('"') && parsedValue.endsWith('"'))) {
+        else if ((parsedValue.startsWith("'") && parsedValue.endsWith("'")) || (parsedValue.startsWith('"') && parsedValue.endsWith('"'))) {
           parsedValue = parsedValue.slice(1, -1);
         }
       }
@@ -395,7 +415,7 @@ export const switchStep: StepDefinition = {
     compile(node, nodeId, ts) {
       const conditions = (node.conditions as any[]).map((c: any, ci: number) => ({
         predicate: parseExpressionToPredicate(c.if),
-        label: c.steps?.length > 0 ? (c.steps[0].label || c.steps[0].type || `branch-${ci}`) : `branch-${ci}`,
+        label: c.steps?.length > 0 ? c.steps[0].label || c.steps[0].type || `branch-${ci}` : `branch-${ci}`,
       }));
 
       if (Array.isArray(node.else) && (node.else as any[]).length > 0) {
@@ -419,16 +439,24 @@ export const switchStep: StepDefinition = {
     validate: () => [],
     decompile(node, ctx) {
       const operatorToDsl: Record<string, string> = {
-        equals: '==', not_equals: '!=', greater_than: '>', less_than: '<',
-        greater_than_or_equals: '>=', less_than_or_equals: '<=',
-        contains: 'contains', starts_with: 'starts_with', ends_with: 'ends_with',
-        matches: 'matches', is_empty: 'is_empty', is_null: 'is_null',
+        equals: '==',
+        not_equals: '!=',
+        greater_than: '>',
+        less_than: '<',
+        greater_than_or_equals: '>=',
+        less_than_or_equals: '<=',
+        contains: 'contains',
+        starts_with: 'starts_with',
+        ends_with: 'ends_with',
+        matches: 'matches',
+        is_empty: 'is_empty',
+        is_null: 'is_null',
       };
       const conditions = (Array.isArray(node.conditions) ? node.conditions : []) as Array<{
         predicate?: { key: string; operator: string; value?: unknown };
         label?: string;
       }>;
-      const validConditions = conditions.filter(c => {
+      const validConditions = conditions.filter((c) => {
         if (!c.predicate) return false;
         return (c.predicate as any).key && (c.predicate as any).key.trim() !== '';
       });

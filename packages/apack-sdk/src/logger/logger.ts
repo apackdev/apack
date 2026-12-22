@@ -21,7 +21,7 @@ export type LogEvent = {
   source?: string;
   meta?: Record<string, unknown>;
   stack?: string;
-}
+};
 
 const debugEnabled = new Map<string, boolean>();
 
@@ -51,16 +51,18 @@ export function isDebugEnabled(source: string): boolean {
  */
 function serializable(value: unknown): unknown {
   const seen = new WeakSet<object>();
-  return JSON.parse(JSON.stringify(value, (_key, field: unknown) => {
-    if (typeof field === 'bigint') return field.toString();
-    if (typeof field === 'object' && field !== null) {
-      if (seen.has(field)) return '[Repeated]';
-      seen.add(field);
-    }
-    if (typeof field === 'function') return '[Function]';
-    if (field === undefined) return '[Undefined]';
-    return field;
-  }) ?? 'null');
+  return JSON.parse(
+    JSON.stringify(value, (_key, field: unknown) => {
+      if (typeof field === 'bigint') return field.toString();
+      if (typeof field === 'object' && field !== null) {
+        if (seen.has(field)) return '[Repeated]';
+        seen.add(field);
+      }
+      if (typeof field === 'function') return '[Function]';
+      if (field === undefined) return '[Undefined]';
+      return field;
+    }) ?? 'null',
+  );
 }
 
 /** The stack an error entry carries: the reported error's, else where it was logged */
@@ -101,7 +103,9 @@ function log(level: LogLevel, source: string | undefined, args: unknown[]): void
 export function createLogger(source?: string, options: LoggerOptions = {}): Logger {
   const gate = options.debug && source !== undefined ? source : undefined;
   return {
-    debug: (...args) => { if (gate === undefined || isDebugEnabled(gate)) log('debug', source, args); },
+    debug: (...args) => {
+      if (gate === undefined || isDebugEnabled(gate)) log('debug', source, args);
+    },
     info: (...args) => log('info', source, args),
     warn: (...args) => log('warn', source, args),
     error: (...args) => log('error', source, args),

@@ -58,9 +58,11 @@ async function main(): Promise<void> {
   try {
     const started = idleNow();
     if (refusesAsBusy({ idle: started, floor, force })) {
-      throw new Error(`The machine is ${Math.round(started * 100)}% idle and this refuses below `
-        + `${Math.round(floor * 100)}%. Blocks measured now are about the machine, not the command.\n`
-        + '  Wait, or pass --busy to induce load deliberately, or --force.');
+      throw new Error(
+        `The machine is ${Math.round(started * 100)}% idle and this refuses below `
+          + `${Math.round(floor * 100)}%. Blocks measured now are about the machine, not the command.\n`
+          + '  Wait, or pass --busy to induce load deliberately, or --force.',
+      );
     }
 
     fs.writeFileSync(samplesAt, '');
@@ -74,8 +76,7 @@ async function main(): Promise<void> {
     const { samples, dropped } = parseSamples(fs.readFileSync(samplesAt, 'utf-8'));
     const rows = roleOf(lastPerPid(samples));
     if (rows.length === 0) {
-      throw new Error('No process recorded a sample. The command started no node process, or started one '
-        + 'that strips NODE_OPTIONS.');
+      throw new Error('No process recorded a sample. The command started no node process, or started one ' + 'that strips NODE_OPTIONS.');
     }
 
     const ending = run.timedOut === true ? '— timed out' : run.code === 0 ? '' : `— exited ${run.code}`;
@@ -83,20 +84,25 @@ async function main(): Promise<void> {
     // ELU beside the block says *why* a process was quiet: a loop at 4% was waiting, one at 99% was
     // working, and only the second is a block anyone can shorten. It is the number that settled which
     // side of the rpc had failed
-    console.log(`\n  ${pad('process', 8)} ${pad('what it was running', WIDTH)} ${pad('worst block', 12)} `
-      + `${pad('breaches at', 12)} elu`);
+    console.log(
+      `\n  ${pad('process', 8)} ${pad('what it was running', WIDTH)} ${pad('worst block', 12)} ` + `${pad('breaches at', 12)} elu`,
+    );
     for (const row of ranked(rows).slice(0, 10)) {
       // The factor is a birpc window, which only a worker has: a compiler blocking for 25s is doing its job
       const factor = row.role === 'worker' ? factorText(row.blockMs) : '';
-      console.log(`  ${pad(row.role, 8)} ${pad(shortPath(row.file ?? row.argv), WIDTH)} `
-        + `${pad(seconds(row.blockMs), 12)} ${pad(factor === '' ? '' : `${factor} slower`, 12)} ${row.eluPct}%`);
+      console.log(
+        `  ${pad(row.role, 8)} ${pad(shortPath(row.file ?? row.argv), WIDTH)} `
+          + `${pad(seconds(row.blockMs), 12)} ${pad(factor === '' ? '' : `${factor} slower`, 12)} ${row.eluPct}%`,
+      );
     }
 
     // "Before the run", said outright: one run has no moment between runs to sample, and a reading taken
     // *during* it measures the command — a quiet box reads 0% idle while a test suite uses it. The
     // burners are already spinning when it is taken, so it is still what `--busy` achieved
-    console.log(`\n  ${rows.length} processes, ${rows.filter((row) => row.role === 'worker').length} pool `
-      + `workers, ${conditions({ idles: [started], floor, busy, forced: force })} before the run`);
+    console.log(
+      `\n  ${rows.length} processes, ${rows.filter((row) => row.role === 'worker').length} pool `
+        + `workers, ${conditions({ idles: [started], floor, busy, forced: force })} before the run`,
+    );
     console.log(`  ${verdictLine(rows)}`);
     if (dropped > 0) {
       console.log(`  ${dropped} sample lines could not be read, so that many processes may be missing here.`);

@@ -60,8 +60,12 @@ describe('on the bound bus', () => {
       untypedBroadcast('memo-pack/memos', { type: 'SURFACE_PICKED', surfaceId: 'default-setup/notes' });
       untypedTell('memo-pack/memos', { type: 'OPEN', systemId: 'kept', surfaceId: 'also-kept' });
     });
-    expect(sent.toSurfaces).toEqual([{ to: 'memo-pack/memos', call: expect.any(String), event: { type: 'SURFACE_PICKED', surfaceId: 'default-setup/notes' } }]);
-    expect(sent.incoming).toEqual([{ to: 'memo-pack/memos', call: expect.any(String), event: { type: 'OPEN', systemId: 'kept', surfaceId: 'also-kept' } }]);
+    expect(sent.toSurfaces).toEqual([
+      { to: 'memo-pack/memos', call: expect.any(String), event: { type: 'SURFACE_PICKED', surfaceId: 'default-setup/notes' } },
+    ]);
+    expect(sent.incoming).toEqual([
+      { to: 'memo-pack/memos', call: expect.any(String), event: { type: 'OPEN', systemId: 'kept', surfaceId: 'also-kept' } },
+    ]);
   });
 
   it('onIncoming and onLog hear the bus until unsubscribed', () => {
@@ -73,7 +77,10 @@ describe('on the bound bus', () => {
     stop.forEach((unsubscribe) => unsubscribe());
     testRootEvents.emitIncoming({ to: 'memos', event: { type: 'ADD_MEMO' } });
     testRootEvents.emitLog({ level: 'debug', message: 'y' });
-    expect(heard).toEqual([{ to: 'memos', event: { type: 'ADD_MEMO' } }, { level: 'debug', message: 'x' }]);
+    expect(heard).toEqual([
+      { to: 'memos', event: { type: 'ADD_MEMO' } },
+      { level: 'debug', message: 'x' },
+    ]);
   });
 
   it('createLogger emits one redacted log event per entry, with meta that JSON holds and an error stack, and prints only through the bus', () => {
@@ -82,16 +89,18 @@ describe('on the bound bus', () => {
     circular.self = circular;
     const failure = new Error('bad key sk-proj-abcdef1234567890');
     const { logs } = onBus(() => createLogger('memos').error('saving sk-ant-abcdef1234567890 failed', { error: failure, circular }));
-    expect(logs).toEqual([{
-      level: 'error',
-      source: 'memos',
-      message: 'saving [redacted] failed',
-      meta: {
-        error: { name: 'Error', message: 'bad key [redacted]', stack: expect.stringContaining('bad key [redacted]') },
-        circular: { apiKey: '[redacted]', fn: '[Function]', self: '[Circular Reference]' },
+    expect(logs).toEqual([
+      {
+        level: 'error',
+        source: 'memos',
+        message: 'saving [redacted] failed',
+        meta: {
+          error: { name: 'Error', message: 'bad key [redacted]', stack: expect.stringContaining('bad key [redacted]') },
+          circular: { apiKey: '[redacted]', fn: '[Function]', self: '[Circular Reference]' },
+        },
+        stack: expect.stringContaining('bad key [redacted]'),
       },
-      stack: expect.stringContaining('bad key [redacted]'),
-    }]);
+    ]);
     // The test host prints each log event once, as the app's log capture does
     expect(printed).toHaveBeenCalledTimes(1);
   });
@@ -110,7 +119,7 @@ describe('on the bound bus', () => {
     expect(logs[0].meta).toEqual({ id: 'Note-1', count: '9007199254740993' });
   });
 
-  it("gives an error entry without an error the stack where it was logged", () => {
+  it('gives an error entry without an error the stack where it was logged', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { logs } = onBus(() => createLogger('memos').error('no error given'));
     expect(logs[0].stack).toContain('bound-transport.spec.ts');
@@ -120,10 +129,11 @@ describe('on the bound bus', () => {
 describe('with a frontend bound too', () => {
   it('sends to systems through the frontend, whose packs the lookups read', () => {
     const sentByFrontend: Message[] = [];
-    bindFeHost({ catalog: {} as never,
+    bindFeHost({
+      catalog: {} as never,
       stateSystem: {} as never,
       secrets: {} as never,
-    settings: {} as never,
+      settings: {} as never,
       client: { send: (message) => sentByFrontend.push(message), watchView: () => () => {} },
       packs: { designation: (role: string) => (role === 'brain' ? 'brain-surface' : undefined) } as never,
     });

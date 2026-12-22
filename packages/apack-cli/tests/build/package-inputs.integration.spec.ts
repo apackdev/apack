@@ -27,24 +27,30 @@ function vueRuntimeConsumer(kind: 'inline' | 'external' | 'linked' = 'inline') {
   return vueRuntimePack(root, kind);
 }
 
-it.each(['inline', 'external', 'linked'] as const)('invalidates compiler inputs and recompiles a Vue-only import (%s script)', async kind => {
-  const { pack, helper, frontend } = vueRuntimeConsumer(kind);
-  const inputs = captureCompilationInputs(pack);
-  const compile = async () => {
-    const result = await bundlePackFE({ packDir: pack, entryPoint: path.join(pack, 'src/canvas.vue'),
-      outputDir: path.dirname(frontend) });
-    expect(result.success, result.error).toBe(true);
-  };
-  await compile();
-  expect(fs.readFileSync(frontend, 'utf8')).toContain('BEFORE');
-  // A dependency's runtime file is an input once read through the capture, as a compiler using it does
-  expect(inputs.readFile(helper)?.toString()).toContain('BEFORE');
-  fs.writeFileSync(helper, "export const marker = 'AFTERX';");
-  expect(() => inputs.assertCurrent()).toThrow('Compiler or installed package inputs changed');
-  await compile();
-  expect(fs.readFileSync(frontend, 'utf8')).toContain('AFTERX');
-  expect(fs.readFileSync(frontend, 'utf8')).not.toContain('BEFORE');
-});
+it.each(['inline', 'external', 'linked'] as const)(
+  'invalidates compiler inputs and recompiles a Vue-only import (%s script)',
+  async (kind) => {
+    const { pack, helper, frontend } = vueRuntimeConsumer(kind);
+    const inputs = captureCompilationInputs(pack);
+    const compile = async () => {
+      const result = await bundlePackFE({
+        packDir: pack,
+        entryPoint: path.join(pack, 'src/canvas.vue'),
+        outputDir: path.dirname(frontend),
+      });
+      expect(result.success, result.error).toBe(true);
+    };
+    await compile();
+    expect(fs.readFileSync(frontend, 'utf8')).toContain('BEFORE');
+    // A dependency's runtime file is an input once read through the capture, as a compiler using it does
+    expect(inputs.readFile(helper)?.toString()).toContain('BEFORE');
+    fs.writeFileSync(helper, "export const marker = 'AFTERX';");
+    expect(() => inputs.assertCurrent()).toThrow('Compiler or installed package inputs changed');
+    await compile();
+    expect(fs.readFileSync(frontend, 'utf8')).toContain('AFTERX');
+    expect(fs.readFileSync(frontend, 'utf8')).not.toContain('BEFORE');
+  },
+);
 
 async function consumer() {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-installed-types-'));
@@ -55,24 +61,48 @@ async function consumer() {
   fs.symlinkSync(path.join(REPO_ROOT, 'node_modules/@elmdb'), path.join(modules, '@elmdb'), 'dir');
   const library = path.join(modules, 'external-events');
   fs.mkdirSync(library);
-  fs.writeFileSync(path.join(library, 'package.json'), JSON.stringify({ name: 'external-events', version: '1.0.0',
-    exports: { '.': { types: './index.d.ts', default: './index.js' } } }));
+  fs.writeFileSync(
+    path.join(library, 'package.json'),
+    JSON.stringify({ name: 'external-events', version: '1.0.0', exports: { '.': { types: './index.d.ts', default: './index.js' } } }),
+  );
   fs.writeFileSync(path.join(library, 'index.js'), 'throw new Error("Do not activate declaration providers");');
   const declarations = (event: string) => `export type Contract = { incoming: { type: 'FETCH' }; outgoing: { type: '${event}' } };`;
   fs.writeFileSync(path.join(library, 'index.d.ts'), declarations('BEFORE'));
-  const manifest = { id: 'type-consumer', name: 'Type Consumer', version: '1.0.0',
-    features: { view: { description: 'Imported event contract.', system: { entry: 'src/system.ts', contract: 'src/contract.ts#Contract' },
-      surface: { label: 'View', state: 'src/surface.ts' } } } };
-  const pack = preparePack(root, manifest.id, {
-    'apack.json': JSON.stringify(manifest),
-    'package.json': JSON.stringify({ ...JSON.parse(packageJson(manifest.id)), dependencies: {
-      'external-events': '1.0.0', '@apackdev/sdk': '0.1.0', '@apackdev/state': '0.1.0', '@elmdb/ears': '0.1.0' } }),
-    'tsconfig.json': tsconfig, 'src/contract.ts': "export type { Contract } from 'external-events';",
-    'src/surface.ts': "import { state } from '@apackdev/state'; export default state()({});",
-    'src/system.ts': `import { state } from '@apackdev/state'; import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';
+  const manifest = {
+    id: 'type-consumer',
+    name: 'Type Consumer',
+    version: '1.0.0',
+    features: {
+      view: {
+        description: 'Imported event contract.',
+        system: { entry: 'src/system.ts', contract: 'src/contract.ts#Contract' },
+        surface: { label: 'View', state: 'src/surface.ts' },
+      },
+    },
+  };
+  const pack = preparePack(
+    root,
+    manifest.id,
+    {
+      'apack.json': JSON.stringify(manifest),
+      'package.json': JSON.stringify({
+        ...JSON.parse(packageJson(manifest.id)),
+        dependencies: {
+          'external-events': '1.0.0',
+          '@apackdev/sdk': '0.1.0',
+          '@apackdev/state': '0.1.0',
+          '@elmdb/ears': '0.1.0',
+        },
+      }),
+      'tsconfig.json': tsconfig,
+      'src/contract.ts': "export type { Contract } from 'external-events';",
+      'src/surface.ts': "import { state } from '@apackdev/state'; export default state()({});",
+      'src/system.ts': `import { state } from '@apackdev/state'; import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';
 import type { Contract } from './contract.ts';
 export default state<{}, IncomingOnlyEventsOf<Contract>>()({});`,
-  }, modules);
+    },
+    modules,
+  );
   const first = await callCli(pack, 'generate-entries');
   expect(first.code, first.output).toBe(0);
   const events = path.join(pack, 'src/__generated__/pack-entry.ts');
@@ -112,27 +142,39 @@ it('preserves generated files when installed package bytes change during async g
   expect(fs.readFileSync(stampFile)).toEqual(stamp);
 });
 
-
-it('keeps a captured build current after standalone generation with unchanged generated code', { meta: cpuBudget(180_000 + 60_000 + 60_000 + 20_000) }, async () => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-generation-inputs-'));
-  const pack = preparePack(root, 'generation-inputs', {
-    'apack.json': JSON.stringify({ id: 'generation-inputs', name: 'Generation Inputs', version: '1.0.0' }),
-    'package.json': packageJson('generation-inputs'), 'tsconfig.json': tsconfig,
-  }, path.join(REPO_ROOT, 'node_modules'));
-  await runPackBuild(pack, { args: ['--skip-fe'] });
-  const inputs = readPackBuildInputs(path.join(pack, 'dist'));
-  assertPackBuildInputsCurrent(pack, inputs);
-  const generated = () => Object.fromEntries(packInputFiles(pack, { generated: true })
-    .filter(file => file.startsWith('src/__generated__/'))
-    .map(file => [file, fs.readFileSync(path.join(pack, file), 'utf8')]));
-  const before = generated();
-  const stampFile = path.join(pack, '.apack/generate-entries.json');
-  const stamp = fs.readFileSync(stampFile);
-  const result = await callCli(pack, 'generate-entries');
-  expect(result.code, result.output).toBe(0);
-  expect(generated()).toEqual(before);
-  expect(fs.readFileSync(stampFile)).not.toEqual(stamp);
-  assertPackBuildInputsCurrent(pack, inputs);
-  fs.appendFileSync(path.join(pack, 'src/__generated__/ears.ts'), '\n// changed generated module\n');
-  expect(() => assertPackBuildInputsCurrent(pack, inputs)).toThrow('Compiler startup input changed');
-});
+it(
+  'keeps a captured build current after standalone generation with unchanged generated code',
+  { meta: cpuBudget(180_000 + 60_000 + 60_000 + 20_000) },
+  async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-generation-inputs-'));
+    const pack = preparePack(
+      root,
+      'generation-inputs',
+      {
+        'apack.json': JSON.stringify({ id: 'generation-inputs', name: 'Generation Inputs', version: '1.0.0' }),
+        'package.json': packageJson('generation-inputs'),
+        'tsconfig.json': tsconfig,
+      },
+      path.join(REPO_ROOT, 'node_modules'),
+    );
+    await runPackBuild(pack, { args: ['--skip-fe'] });
+    const inputs = readPackBuildInputs(path.join(pack, 'dist'));
+    assertPackBuildInputsCurrent(pack, inputs);
+    const generated = () =>
+      Object.fromEntries(
+        packInputFiles(pack, { generated: true })
+          .filter((file) => file.startsWith('src/__generated__/'))
+          .map((file) => [file, fs.readFileSync(path.join(pack, file), 'utf8')]),
+      );
+    const before = generated();
+    const stampFile = path.join(pack, '.apack/generate-entries.json');
+    const stamp = fs.readFileSync(stampFile);
+    const result = await callCli(pack, 'generate-entries');
+    expect(result.code, result.output).toBe(0);
+    expect(generated()).toEqual(before);
+    expect(fs.readFileSync(stampFile)).not.toEqual(stamp);
+    assertPackBuildInputsCurrent(pack, inputs);
+    fs.appendFileSync(path.join(pack, 'src/__generated__/ears.ts'), '\n// changed generated module\n');
+    expect(() => assertPackBuildInputsCurrent(pack, inputs)).toThrow('Compiler startup input changed');
+  },
+);

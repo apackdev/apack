@@ -21,10 +21,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: CommandParams,
-  services: Services,
-) {
+export async function action(params: CommandParams, services: Services) {
   const { text, threadId } = params;
   const args = commandArgs(text);
 
@@ -43,11 +40,7 @@ export async function action(
   return { success: true, command: 'cc-compact', text: result.text };
 }
 
-async function handleCompact(
-  args: string[],
-  services: Services,
-  threadId?: EntityId,
-): Promise<CommandReply> {
+async function handleCompact(args: string[], services: Services, threadId?: EntityId): Promise<CommandReply> {
   if (!threadId) return { text: 'No active thread — run a Claude Code turn first.' };
 
   const ccState = getClaudeState(services, threadId);
@@ -92,6 +85,6 @@ async function handleCompact(
     if (!holdsTurn(claim)) return { text: 'Compaction stopped.' };
     throw error;
   } finally {
-    if (holdsTurn(claim) && !await giveThreadBack(services, claim)) updateChatState(services, threadId, 'idle');
+    if (holdsTurn(claim) && !(await giveThreadBack(services, claim))) updateChatState(services, threadId, 'idle');
   }
 }

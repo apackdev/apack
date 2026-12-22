@@ -96,7 +96,10 @@ it('puts the next look off by the interval for a branch with nothing to fetch, r
   fakeTimer();
   let looks = 0;
   let looked: Promise<boolean> | undefined;
-  repo.whenFetchDue(() => { looks++; looked = repo.fetchIfDue(); });
+  repo.whenFetchDue(() => {
+    looks++;
+    looked = repo.fetchIfDue();
+  });
   vi.advanceTimersByTime(0);
   expect(looks).toBe(1);
   expect(await looked, 'it follows no remote branch').toBe(false);
@@ -137,7 +140,9 @@ it('fetches on the commit system with no window asking, and announces what it br
   const repo = await cloneBehindItsRemote();
   repo.setFetchConfig(true, 180);
   let announced!: () => void;
-  const announcement = new Promise<void>(resolve => { announced = resolve; });
+  const announcement = new Promise<void>((resolve) => {
+    announced = resolve;
+  });
   const clock: Clock = {
     now: () => Date.now(),
     after: (ms, fn) => {

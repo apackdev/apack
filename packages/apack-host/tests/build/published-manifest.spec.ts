@@ -7,7 +7,13 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  manifestPaths, missingPublishedPaths, packTree, publishedManifest, registryDependencies, stagePublishTree, workspacePackList,
+  manifestPaths,
+  missingPublishedPaths,
+  packTree,
+  publishedManifest,
+  registryDependencies,
+  stagePublishTree,
+  workspacePackList,
 } from '../../src/build/published-manifest.ts';
 
 // What a published tarball may say, and what the build stages for npm to publish.
@@ -16,8 +22,12 @@ import {
 // which proves the staging applied this function — both sides move together, so it cannot prove the function is
 // right. This is where that is established.
 let dir: string;
-beforeEach(() => { dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'published-manifest-'))); });
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+beforeEach(() => {
+  dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'published-manifest-')));
+});
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 
 /** A package on disk: `files: ["dist"]`, one built module, and whatever else the case adds */
 function pkg(extra: Record<string, string> = {}, manifest: Record<string, unknown> = {}): Record<string, unknown> {
@@ -35,15 +45,19 @@ function pkg(extra: Record<string, string> = {}, manifest: Record<string, unknow
 
 describe('publishedManifest', () => {
   it('drops the source branch and keeps what a consumer resolves', () => {
-    expect(publishedManifest({
-      exports: { '.': { '@apackdev/source': './src/index.ts', types: './dist/index.d.ts', default: './dist/index.js' } },
-    })).toEqual({ exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } } });
+    expect(
+      publishedManifest({
+        exports: { '.': { '@apackdev/source': './src/index.ts', types: './dist/index.d.ts', default: './dist/index.js' } },
+      }),
+    ).toEqual({ exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } } });
   });
 
   it('drops it at any depth', () => {
-    expect(publishedManifest({
-      exports: { './x': { types: { '@apackdev/source': './src/x.ts', default: './dist/x.d.ts' }, default: './dist/x.js' } },
-    })).toEqual({ exports: { './x': { types: { default: './dist/x.d.ts' }, default: './dist/x.js' } } });
+    expect(
+      publishedManifest({
+        exports: { './x': { types: { '@apackdev/source': './src/x.ts', default: './dist/x.d.ts' }, default: './dist/x.js' } },
+      }),
+    ).toEqual({ exports: { './x': { types: { default: './dist/x.d.ts' }, default: './dist/x.js' } } });
   });
 
   /**
@@ -55,7 +69,10 @@ describe('publishedManifest', () => {
    */
   it('drops an entry the source branch was the whole of, rather than emptying it', () => {
     const published = publishedManifest({
-      exports: { '.': { '@apackdev/source': './src/index.ts', default: './dist/index.js' }, './internals': { '@apackdev/source': './src/internals.ts' } },
+      exports: {
+        '.': { '@apackdev/source': './src/index.ts', default: './dist/index.js' },
+        './internals': { '@apackdev/source': './src/internals.ts' },
+      },
     });
     expect(published.exports).toEqual({ '.': { default: './dist/index.js' } });
     expect(Object.keys(published.exports as object)).not.toContain('./internals');
@@ -73,19 +90,28 @@ describe('publishedManifest', () => {
 
   it('leaves every other field exactly as it was', () => {
     const manifest = {
-      name: '@fake/pkg', version: '1.0.0', type: 'module', files: ['dist', 'schema.json'],
-      publishConfig: { access: 'public', provenance: true }, peerDependencies: { lmdb: '^3' },
-      peerDependenciesMeta: { lmdb: { optional: true } }, sideEffects: false,
+      name: '@fake/pkg',
+      version: '1.0.0',
+      type: 'module',
+      files: ['dist', 'schema.json'],
+      publishConfig: { access: 'public', provenance: true },
+      peerDependencies: { lmdb: '^3' },
+      peerDependenciesMeta: { lmdb: { optional: true } },
+      sideEffects: false,
     };
     expect(publishedManifest(manifest)).toEqual(manifest);
   });
-
 });
 
 describe('registryDependencies', () => {
   it('asks the registry for every dependency but one the same publish puts there', () => {
     const engine = publishedManifest({ name: '@fake/engine', dependencies: { vendored: '0.1.0', msgpackr: '^1' } });
-    const sdk = { name: '@fake/sdk', dependencies: { '@fake/engine': '^1' }, peerDependencies: { vue: '^3' }, optionalDependencies: { fsevents: '^2' } };
+    const sdk = {
+      name: '@fake/sdk',
+      dependencies: { '@fake/engine': '^1' },
+      peerDependencies: { vue: '^3' },
+      optionalDependencies: { fsevents: '^2' },
+    };
     const byName = (deps: Array<{ name: string }>) => [...deps].sort((a, b) => a.name.localeCompare(b.name));
     expect(byName(registryDependencies([engine, sdk]))).toEqual([
       { dependent: '@fake/sdk', name: 'fsevents', spec: '^2' },
@@ -128,8 +154,7 @@ describe('packTree', () => {
       expect(path.dirname(tarball)).toBe(dest);
       expect(fs.existsSync(tarball), 'the path it reports is the file it wrote').toBe(true);
       expect(fs.readdirSync(dest)).toEqual([path.basename(tarball)]);
-      expect(fs.readdirSync(dir, { recursive: true, encoding: 'utf-8' }).sort(),
-        'nothing new in the tree it packed').toEqual(before);
+      expect(fs.readdirSync(dir, { recursive: true, encoding: 'utf-8' }).sort(), 'nothing new in the tree it packed').toEqual(before);
     } finally {
       fs.rmSync(dest, { recursive: true, force: true });
     }
@@ -149,10 +174,13 @@ describe('packTree', () => {
 
 describe('stagePublishTree', () => {
   it('stages exactly what npm would pack, with the derived manifest over it', () => {
-    const manifest = pkg({ 'README.md': '# fake\n' }, {
-      scripts: { build: 'tsc' },
-      exports: { '.': { '@apackdev/source': './src/index.ts', types: './dist/index.d.ts', default: './dist/index.js' } },
-    });
+    const manifest = pkg(
+      { 'README.md': '# fake\n' },
+      {
+        scripts: { build: 'tsc' },
+        exports: { '.': { '@apackdev/source': './src/index.ts', types: './dist/index.d.ts', default: './dist/index.js' } },
+      },
+    );
     const tree = stagePublishTree(dir, manifest);
 
     expect([...workspacePackList(tree)].sort()).toEqual([...workspacePackList(dir)].sort());
@@ -187,15 +215,17 @@ describe('stagePublishTree', () => {
 describe('missingPublishedPaths', () => {
   it('reports what a manifest names and the tarball lacks, bracketing the keys', () => {
     const files = new Set(['dist/index.js']);
-    expect(missingPublishedPaths({ exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } } }, files))
-      .toEqual(['exports["."]["types"] -> ./dist/index.d.ts']);
+    expect(missingPublishedPaths({ exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } } }, files)).toEqual([
+      'exports["."]["types"] -> ./dist/index.d.ts',
+    ]);
   });
 
   /** A `*` target is a pattern, so something has to match it — a pattern matching nothing passed every check */
   it('treats a pattern as met only when a packed file matches it', () => {
     expect(missingPublishedPaths({ exports: { './*': './dist/*.js' } }, new Set(['dist/x.js']))).toEqual([]);
-    expect(missingPublishedPaths({ exports: { './*': './dist/*.js' } }, new Set(['other/x.js'])))
-      .toEqual(['exports["./*"] -> ./dist/*.js']);
+    expect(missingPublishedPaths({ exports: { './*': './dist/*.js' } }, new Set(['other/x.js']))).toEqual([
+      'exports["./*"] -> ./dist/*.js',
+    ]);
   });
 
   it('reads bin, which is the only path a manifest with no exports map names', () => {

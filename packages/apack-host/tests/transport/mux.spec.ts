@@ -138,21 +138,11 @@ describe('muxTransport', () => {
     await flushMicrotasks();
 
     // Verify exact wire prefixes
-    expect(pair.wireFromA).toEqual([
-      'Lhello',
-      'L',
-      Uint8Array.of(0x00, 0x01, 0x02, 0xff),
-      Uint8Array.of(0x00),
-    ]);
+    expect(pair.wireFromA).toEqual(['Lhello', 'L', Uint8Array.of(0x00, 0x01, 0x02, 0xff), Uint8Array.of(0x00)]);
 
     const receivedB: RawMessage[] = [];
     muxB.link.onData((data) => receivedB.push(data));
-    expect(receivedB).toEqual([
-      'hello',
-      '',
-      Uint8Array.of(0x01, 0x02, 0xff),
-      new Uint8Array(0),
-    ]);
+    expect(receivedB).toEqual(['hello', '', Uint8Array.of(0x01, 0x02, 0xff), new Uint8Array(0)]);
 
     // Bidirectional live delivery from B -> A
     const receivedA: RawMessage[] = [];
@@ -277,9 +267,13 @@ describe('Control RPC server & client', () => {
         ping: () => 'pong',
         slow: (_input, { signal }) =>
           new Promise<string>((resolve) => {
-            signal.addEventListener('abort', () => {
-              slowAborted = true;
-            }, { once: true });
+            signal.addEventListener(
+              'abort',
+              () => {
+                slowAborted = true;
+              },
+              { once: true },
+            );
             resolveSlow = resolve;
           }),
         failCoded: () => {
@@ -400,10 +394,14 @@ describe('Control RPC server & client', () => {
     // 1. Ordered streaming subscription + unsub cleanup
     const ticksReceived: string[] = [];
     const tickEnds: Array<ControlRpcError | undefined> = [];
-    const tickHandle = client.subscribe('ticks', { prefix: 't' }, {
-      onData: (v) => ticksReceived.push(v),
-      onEnd: (err) => tickEnds.push(err),
-    });
+    const tickHandle = client.subscribe(
+      'ticks',
+      { prefix: 't' },
+      {
+        onData: (v) => ticksReceived.push(v),
+        onEnd: (err) => tickEnds.push(err),
+      },
+    );
     await flushMicrotasks();
     tickSink.push('a');
     tickSink.push('b');
@@ -496,9 +494,14 @@ describe('Control RPC server & client', () => {
     });
     const syncClient = createControlClient<SyncTickContract>(syncClientMux.control);
     const clientCoalesced: string[] = [];
-    const clientCoalesceHandle = syncClient.subscribe('ticks', { prefix: 'c' }, {
-      onData: (v) => clientCoalesced.push(v),
-    }, { coalesce: true });
+    const clientCoalesceHandle = syncClient.subscribe(
+      'ticks',
+      { prefix: 'c' },
+      {
+        onData: (v) => clientCoalesced.push(v),
+      },
+      { coalesce: true },
+    );
     syncSink.push('v1');
     syncSink.push('v2');
     syncSink.push('v3');
@@ -532,16 +535,24 @@ describe('Control RPC server & client', () => {
       requests: {
         slow: (_input, { signal }) =>
           new Promise<string>(() => {
-            signal.addEventListener('abort', () => {
-              serverRequestAborted = true;
-            }, { once: true });
+            signal.addEventListener(
+              'abort',
+              () => {
+                serverRequestAborted = true;
+              },
+              { once: true },
+            );
           }),
       },
       subscriptions: {
         ticks: (_input, sink) => {
-          sink.signal.addEventListener('abort', () => {
-            serverSubAborted = true;
-          }, { once: true });
+          sink.signal.addEventListener(
+            'abort',
+            () => {
+              serverSubAborted = true;
+            },
+            { once: true },
+          );
           return () => {
             serverSubCleanedUp += 1;
           };
@@ -554,17 +565,29 @@ describe('Control RPC server & client', () => {
     let clientControlClosed = 0;
     let serverLinkClosed = 0;
     let serverControlClosed = 0;
-    clientMux.link.onClose(() => { clientLinkClosed += 1; });
-    clientMux.control.onClose(() => { clientControlClosed += 1; });
-    serverMux.link.onClose(() => { serverLinkClosed += 1; });
-    serverMux.control.onClose(() => { serverControlClosed += 1; });
+    clientMux.link.onClose(() => {
+      clientLinkClosed += 1;
+    });
+    clientMux.control.onClose(() => {
+      clientControlClosed += 1;
+    });
+    serverMux.link.onClose(() => {
+      serverLinkClosed += 1;
+    });
+    serverMux.control.onClose(() => {
+      serverControlClosed += 1;
+    });
 
     const inFlightCall = client.call('slow', { tag: 'hang' });
     const subErrors: Array<ControlRpcError | undefined> = [];
-    const subHandle = client.subscribe('ticks', { prefix: 't' }, {
-      onData: () => {},
-      onEnd: (err) => subErrors.push(err),
-    });
+    const subHandle = client.subscribe(
+      'ticks',
+      { prefix: 't' },
+      {
+        onData: () => {},
+        onEnd: (err) => subErrors.push(err),
+      },
+    );
 
     await flushMicrotasks();
     expect(client.pendingCallCount).toBe(1);
@@ -598,16 +621,22 @@ describe('Control RPC server & client', () => {
     // Calls & subscriptions after close fail immediately with TRANSPORT_CLOSED
     await expect(client.call('slow', { tag: 'after' })).rejects.toMatchObject({ code: 'TRANSPORT_CLOSED' });
     const lateEnds: Array<ControlRpcError | undefined> = [];
-    const lateSub = client.subscribe('ticks', { prefix: 'after' }, {
-      onData: () => {},
-      onEnd: (err) => lateEnds.push(err),
-    });
+    const lateSub = client.subscribe(
+      'ticks',
+      { prefix: 'after' },
+      {
+        onData: () => {},
+        onEnd: (err) => lateEnds.push(err),
+      },
+    );
     expect(lateSub.closed).toBe(true);
     expect(lateEnds[0]).toMatchObject({ code: 'TRANSPORT_CLOSED' });
 
     // Late onClose registrations fire immediately
     let lateClose = 0;
-    clientMux.link.onClose(() => { lateClose += 1; });
+    clientMux.link.onClose(() => {
+      lateClose += 1;
+    });
     expect(lateClose).toBe(1);
   });
 });

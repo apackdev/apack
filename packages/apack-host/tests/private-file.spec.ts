@@ -14,7 +14,8 @@ vi.mock('node:fs', async (importOriginal) => {
     openSync: (file: fs.PathLike, flags: fs.OpenMode, mode?: fs.Mode) => {
       // The retry test selects Windows behavior on POSIX. Keep the real host's directory-open mode
       // while still performing an actual directory fsync; hosted Windows exercises r+ directly.
-      const simulatedDirectory = platform !== 'win32' && process.platform === 'win32' && flags === 'r+' && actual.statSync(file).isDirectory();
+      const simulatedDirectory =
+        platform !== 'win32' && process.platform === 'win32' && flags === 'r+' && actual.statSync(file).isDirectory();
       return actual.openSync(file, simulatedDirectory ? 'r' : flags, mode);
     },
     renameSync: (from: fs.PathLike, to: fs.PathLike) => {
@@ -55,11 +56,12 @@ describe('writePrivateFile', () => {
   });
 
   it('finishes short writes without splitting or dropping Unicode bytes', () => {
-    const file = path.join(tempDir(), 'recovery.json'), contents = 'é🙂 recovery metadata '.repeat(10);
+    const file = path.join(tempDir(), 'recovery.json'),
+      contents = 'é🙂 recovery metadata '.repeat(10);
     const write = fs.writeSync;
     const writes = vi.spyOn(fs, 'writeSync').mockImplementation((...args: unknown[]) => {
       const [fd, data, offset, length] = args;
-      const bytes = typeof data === 'string' ? Buffer.from(data) : data as Uint8Array;
+      const bytes = typeof data === 'string' ? Buffer.from(data) : (data as Uint8Array);
       return write(Number(fd), bytes, Number(offset ?? 0), Math.min(Number(length ?? bytes.byteLength), 3));
     });
     writePrivateFile(file, contents);
@@ -109,7 +111,8 @@ describe('writePrivateFile', () => {
   });
 
   it('opens a writable directory descriptor for the Windows publication barrier', () => {
-    const dir = tempDir(), file = path.join(dir, 'secrets.json');
+    const dir = tempDir(),
+      file = path.join(dir, 'secrets.json');
     Object.defineProperty(process, 'platform', { value: 'win32' });
     const open = vi.spyOn(fs, 'openSync');
     writePrivateFile(file, 'installed');
@@ -120,13 +123,18 @@ describe('writePrivateFile', () => {
   it('retains a published file and reports its committed outcome when the directory flush fails', () => {
     const file = path.join(tempDir(), 'secrets.json');
     writePrivateFile(file, 'incumbent');
-    const failure = Object.assign(new Error('directory flush refused'), { code: 'EIO' }), sync = fs.fsyncSync;
-    vi.spyOn(fs, 'fsyncSync').mockImplementation(fd => {
+    const failure = Object.assign(new Error('directory flush refused'), { code: 'EIO' }),
+      sync = fs.fsyncSync;
+    vi.spyOn(fs, 'fsyncSync').mockImplementation((fd) => {
       if (fs.fstatSync(fd).isDirectory()) throw failure;
       sync(fd);
     });
     let caught: unknown;
-    try { writePrivateFile(file, 'installed'); } catch (error) { caught = error; }
+    try {
+      writePrivateFile(file, 'installed');
+    } catch (error) {
+      caught = error;
+    }
     expect(caught).toMatchObject({ code: 'NOT_DURABLE', publishedPath: file, cause: failure });
     expect(fs.readFileSync(file, 'utf8')).toBe('installed');
     expect(fs.readdirSync(path.dirname(file))).toEqual(['secrets.json']);
@@ -136,10 +144,17 @@ describe('writePrivateFile', () => {
     const file = path.join(tempDir(), 'secrets.json');
     writePrivateFile(file, 'incumbent');
     const cleanup = Object.assign(new Error('cleanup refused'), { code: 'EACCES' });
-    renameFailures.code = 'EXDEV'; renameFailures.count = 1;
-    vi.spyOn(fs, 'rmSync').mockImplementationOnce(() => { throw cleanup; });
+    renameFailures.code = 'EXDEV';
+    renameFailures.count = 1;
+    vi.spyOn(fs, 'rmSync').mockImplementationOnce(() => {
+      throw cleanup;
+    });
     let caught: unknown;
-    try { writePrivateFile(file, 'refused'); } catch (error) { caught = error; }
+    try {
+      writePrivateFile(file, 'refused');
+    } catch (error) {
+      caught = error;
+    }
     expect(caught).toBeInstanceOf(AggregateError);
     const error = caught as AggregateError;
     expect(error.cause).toMatchObject({ code: 'EXDEV' });
@@ -151,8 +166,11 @@ describe('writePrivateFile', () => {
 // Runtime contact records must retain atomicity and privacy without blocking on durability.
 describe('writePrivateRuntimeFile', () => {
   it('publishes complete private bytes without syncing and preserves the incumbent on refusal', () => {
-    const dir = tempDir(), file = path.join(dir, 'api-token');
-    const sync = vi.spyOn(fs, 'fsyncSync').mockImplementation(() => { throw new Error('unexpected sync'); });
+    const dir = tempDir(),
+      file = path.join(dir, 'api-token');
+    const sync = vi.spyOn(fs, 'fsyncSync').mockImplementation(() => {
+      throw new Error('unexpected sync');
+    });
     const contents = 'é🙂 token';
     writePrivateRuntimeFile(file, contents);
     expect(fs.readFileSync(file, 'utf8')).toBe(contents);

@@ -17,7 +17,15 @@ import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { INTEGRATION_SUITES, NATIVE_SUITES } from '../../../scripts/lib/chain-steps.ts';
 import { DEADLINE_FACTOR, SIZE_MS, UNIT_SUITES, type Size } from '../../../scripts/lib/unit-suites.ts';
 import ts from 'typescript';
-import { clockedDeadlines, constantMs, overrideKey, sizeOf, specFilesUnder, timeoutOverrides, type TimeoutOverride } from '../../../scripts/lib/test-timeouts.ts';
+import {
+  clockedDeadlines,
+  constantMs,
+  overrideKey,
+  sizeOf,
+  specFilesUnder,
+  timeoutOverrides,
+  type TimeoutOverride,
+} from '../../../scripts/lib/test-timeouts.ts';
 import { repoFiles } from './_support/repo-files.ts';
 import { population } from '@apackdev/sdk/testing';
 
@@ -44,96 +52,97 @@ const TIMEOUT_EXCEPTIONS: Record<string, string> = {
     'Four sequential commands: init/add/archive retain 60s each; the real Electron build includes captured backend (180s allowance) and cold frontend (120s). Control 39257458780 reaches frontend compilation before the former 180s full-build limit aborts it. The 540s case composes these commands plus 60s verification/disposal, retaining forced-close grace and every runtime/output/retirement/passive-archive assertion.',
 
   'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > adds a step (declared, shipped in build/steps.build.mjs) and a service that build':
-    "Step generation (60s), service generation (60s), public backend/frontend build (180s + 120s), typecheck (60s) and cleanup (20s) are sequential. Diagnostic 39306120746 measures the build at 116.345s and the two generators at 23.120s/49.270s; Run 39309152812 proves a full public build exceeds the mistaken backend-only 120s limit after emitting its frontend. Match the existing Electron public-build composition; separate command bounds remain cancellable.",
+    'Step generation (60s), service generation (60s), public backend/frontend build (180s + 120s), typecheck (60s) and cleanup (20s) are sequential. Diagnostic 39306120746 measures the build at 116.345s and the two generators at 23.120s/49.270s; Run 39309152812 proves a full public build exceeds the mistaken backend-only 120s limit after emitting its frontend. Match the existing Electron public-build composition; separate command bounds remain cancellable.',
   'packages/apack-cli/tests/build/frontend-resources-watch.native.spec.ts > watches initially empty external Tailwind content through nested directory links':
-    "Initial capture precedes two directory-membership/link-retarget builds, with separate request, compiler and notification bounds from watch-builds.",
+    'Initial capture precedes two directory-membership/link-retarget builds, with separate request, compiler and notification bounds from watch-builds.',
   'packages/apack-cli/tests/build/staged-dsl.integration.spec.ts > preserves a verified build on a later failure, then publishes and reuses the current definitions with its frontend':
-    "Five real builds cover publication, refusal, repair, reuse and removal, followed by verification and disposal.",
+    'Five real builds cover publication, refusal, repair, reuse and removal, followed by verification and disposal.',
   'packages/apack-cli/tests/build/build-output-swap.integration.spec.ts > does not reuse facade files from an incumbent with stamps from a refused replacement':
-    "Three sequential real builds, including refusal and recovery, followed by integrity verification and disposal.",
+    'Three sequential real builds, including refusal and recovery, followed by integrity verification and disposal.',
   'packages/apack-cli/tests/build/watch-external-types.native.spec.ts > rebuilds external contracts and recovers a retargeted missing input without an authored edit':
-    "Initial capture precedes replacement, refusal and recovery builds; watch-builds bounds each request/compiler operation before the unchanged notification checks.",
+    'Initial capture precedes replacement, refusal and recovery builds; watch-builds bounds each request/compiler operation before the unchanged notification checks.',
   'packages/apack-cli/tests/build/compiler-pe-libraries.native.spec.ts > repairs a failed Vite assembly context through newly discovered watch inputs':
     'The cold initial build (120s; 118.6s on the two-core Windows runner in 39635524957) precedes four watch phases of up to 60s each: the initial frontend, the refused build, draining a refused build its own edits queued, and the repair build. Cleanup has 20s. Every refusal, subscription, publication and loaded-value assertion remains.',
   'packages/apack-cli/tests/build/build-worker.native.spec.ts > uses the captured compiler and retains unchanged build/cache identity on repeat builds':
     'Two independent cold compiler installations/builds plus archive and reuse verification. On the two-core Windows VM, the first build takes 155.705 seconds and 240 seconds expires during the second. Two-worker macOS control 39206807491 completes the second build at 111.034 seconds; the broad pool expires at its former 120s outer bound after the first build. The same sequential scenario gets 360 seconds on every platform. Both builders are teardown-owned and all source-path, cache, output and disposal assertions remain.',
-  "packages/apack-cli/tests/build/unchanged-build.integration.spec.ts > keeps dist and repeats its warnings, until it is forced or a dependency was built again":
-    "A dependency and its dependent are each built cold, then forced, kept and built again after the dependency moves: five real backend builds (60s each) and one that ends early, in sequence, since what each keeps is what the one before it published, followed by verification and disposal (20s).",
-  "packages/apack-cli/tests/build/build-output-swap.integration.spec.ts > publishes help as snapshot data and retains accepted articles after an invalid edit":
-    "Two successful builds and one refused help edit share the case; retain article, revision and staging assertions.",
-  "packages/apack-cli/tests/build/dependency-inputs.integration.spec.ts > retains the consumer build when a content compiler changes accepted dependency bytes":
-    "Producer and consumer builds precede a refused replacement; dependency bytes and incumbent verification remain required.",
-  "packages/apack-cli/tests/build/build-registry.integration.spec.ts > compiles flows against the steps it loaded, and leaves the bound registry untouched":
-    "One successful compilation and one refused replacement share the scenario; retain registry and receipt assertions.",
-  "packages/apack-cli/tests/build/frontend-resources.integration.spec.ts > rebuilds Vue styles after only an external stylesheet changes":
-    "Initial publication and stylesheet-only rebuild are sequential; verification and disposal follow.",
-  "packages/apack-cli/tests/commands/scaffold.integration.spec.ts > adds a feature, builds, typechecks and packs a verified archive":
-    "Feature generation, validate, doctor, typecheck and archive have 60s allowances, the full public build has 180s backend + 120s frontend, and extraction/verification/cleanup have 20s. Commands run asynchronously with independent cancellation.",
-  "packages/apack-cli/tests/commands/scaffold.integration.spec.ts > records the facade dependents compile against, and then reports it up to date":
-    "Three source-facade derivations (60s each) on the pack the preceding case built precede verification/cleanup (20s); keep missing, update and current-report assertions.",
-  "packages/apack-cli/tests/commands/scaffold.integration.spec.ts > keeps unit tests runnable after init-tests adds Playwright specs":
+  'packages/apack-cli/tests/build/unchanged-build.integration.spec.ts > keeps dist and repeats its warnings, until it is forced or a dependency was built again':
+    'A dependency and its dependent are each built cold, then forced, kept and built again after the dependency moves: five real backend builds (60s each) and one that ends early, in sequence, since what each keeps is what the one before it published, followed by verification and disposal (20s).',
+  'packages/apack-cli/tests/build/build-output-swap.integration.spec.ts > publishes help as snapshot data and retains accepted articles after an invalid edit':
+    'Two successful builds and one refused help edit share the case; retain article, revision and staging assertions.',
+  'packages/apack-cli/tests/build/dependency-inputs.integration.spec.ts > retains the consumer build when a content compiler changes accepted dependency bytes':
+    'Producer and consumer builds precede a refused replacement; dependency bytes and incumbent verification remain required.',
+  'packages/apack-cli/tests/build/build-registry.integration.spec.ts > compiles flows against the steps it loaded, and leaves the bound registry untouched':
+    'One successful compilation and one refused replacement share the scenario; retain registry and receipt assertions.',
+  'packages/apack-cli/tests/build/frontend-resources.integration.spec.ts > rebuilds Vue styles after only an external stylesheet changes':
+    'Initial publication and stylesheet-only rebuild are sequential; verification and disposal follow.',
+  'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > adds a feature, builds, typechecks and packs a verified archive':
+    'Feature generation, validate, doctor, typecheck and archive have 60s allowances, the full public build has 180s backend + 120s frontend, and extraction/verification/cleanup have 20s. Commands run asynchronously with independent cancellation.',
+  'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > records the facade dependents compile against, and then reports it up to date':
+    'Three source-facade derivations (60s each) on the pack the preceding case built precede verification/cleanup (20s); keep missing, update and current-report assertions.',
+  'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > keeps unit tests runnable after init-tests adds Playwright specs':
     "Test scaffolding and the pack's nested Vitest process each retain a 60s operation bound; compose those with 20s verification/cleanup.",
-  "packages/apack-cli/tests/commands/scaffold.integration.spec.ts > refuses to build, pack or generate entries for a manifest the installer would reject":
-    "Three distinct CLI refusals each retain a 60s operation bound; compose them with 20s verification/cleanup rather than timing their sum as one operation.",
-  "packages/apack-cli/tests/build/tool-identity.integration.spec.ts > refuses skipped generation after a packaged helper chunk changes at the same CLI version":
+  'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > refuses to build, pack or generate entries for a manifest the installer would reject':
+    'Three distinct CLI refusals each retain a 60s operation bound; compose them with 20s verification/cleanup rather than timing their sum as one operation.',
+  'packages/apack-cli/tests/build/tool-identity.integration.spec.ts > refuses skipped generation after a packaged helper chunk changes at the same CLI version':
     "Two generations, a refused build and a regeneration from a copied packaged CLI are sequential, each a cold CLI start with its own 60s bound; compose them with 20s verification/cleanup. Strict run 39585955406 measured the four at 62.6s together, past the half's 60s.",
-  "packages/apack-cli/tests/commands/scaffold.integration.spec.ts > regenerates entries when a source file codegen reads changes, not only the manifest":
-    "Two separate CLI generation commands prove invalidation and subsequent unchanged reuse.",
-  "packages/apack-cli/tests/build/dsl-snapshot.integration.spec.ts > publishes and reuses editor definitions without globals or frontend activation, readable from an installed copy without source":
-    "Two real builds prove editor definition publication and cached reuse; installed source-free discovery, integrity and input-record verification follow.",
-  "packages/apack-cli/tests/build/compiler-esbuild-configuration.integration.spec.ts > publishes captured %s despite a transient live edit restored during bundling":
-    "A complete cold backend build generates and bundles declarations before staging, source-path checks and actual runtime execution; verification follows its 120s build allowance.",
-  "packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > scaffolds a hyphenated trigger with declared track metadata and checked callbacks":
-    "Pack initialization, trigger scaffolding with code generation and TypeScript checking are three sequential toolchain operations.",
-  "packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > scaffolds an artifact viewer taking artifact, declared with its icon and viewer":
-    "Each of two artifact scaffolds regenerates pack entries; declaration and component assertions follow.",
-  "packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > scaffolds display blocks taking their props and input blocks taking disabled/response, emitting submit/cancel":
-    "Display and input block scaffolds each regenerate entries before component/manifest verification.",
-  "packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > declares each migration under its version line and the version it targets, which the pack entry registers and tsc accepts":
-    "Four migration scaffolds, explicit generation and a real TypeScript program run sequentially.",
-  "packages/apack-cli/tests/build/watch-module-freshness.native.spec.ts > refreshes flow modules loaded through ordinary imports on the next watched build":
-    "Initial capture precedes a real flow rebuild; its request, compiler operation and original notification check have separate bounds.",
-  "packages/apack-cli/tests/build/watch-module-freshness.native.spec.ts > recompiles changed transitive content modules and retains the accepted build on failure":
-    "Initial capture precedes a replacement and a refused content build, each with separate request/compiler bounds and the original notification check.",
-  "packages/apack-cli/tests/build/frontend-workers.native.spec.ts > retains the accepted build after a worker error and publishes its repair":
-    "Initial capture precedes refused and repaired worker builds, bounded separately from their unchanged notification checks.",
-  "packages/apack-cli/tests/build/frontend-resources-watch.native.spec.ts > watches an external %s asset in a separate directory":
-    "Initial capture precedes an asset rebuild; watch-builds separates the request/compiler limits from the original notification check.",
-  "packages/apack-cli/tests/build/package-inputs-watch.native.spec.ts > automatically rebuilds an undeclared runtime imported by $name without a type or authored edit":
-    "Initial capture precedes an imported-runtime rebuild with separate request/compiler bounds and the original notification check.",
-  "packages/apack-cli/tests/build/editor-declarations.integration.spec.ts > builds declared editor members and step presentation, then discovers a copied source-free build":
-    "A cold captured public build precedes source-free inspection, actual frontend loading and disposal.",
-  "packages/apack-cli/tests/build/package-inputs.integration.spec.ts > keeps a captured build current after standalone generation with unchanged generated code":
-    "Cold public build, standalone generation and common-record replays run sequentially.",
-  "packages/apack-cli/tests/commands/info.integration.spec.ts > reports authentic compiled content and cached dependency provenance after producer source removal":
-    "Two actual pack builds and three CLI archive/inspection commands precede source-removal/provenance assertions.",
-  "packages/apack-cli/tests/build/frontend-generation.native.spec.ts > refreshes backend and live frontend together, retains failed incumbents and awaits retirement":
-    "Frontend startup, refused cold replacement and repaired cold replacement are sequential; existing 2s HMR/fetch limits and retirement checks remain.",
-  "packages/apack-cli/tests/build/build-output-swap.integration.spec.ts > rebuilds damaged %s data instead of renewing its checksums":
-    "Two sequential captured builds precede checksum, facade restoration and staged-build verification; both variants exceeded the former 60s case limit.",
-  "packages/apack-cli/tests/build/dependency-graph.integration.spec.ts > still fails when two independent packs declare the same entity":
-    "A rival pack build precedes a separate public CLI collision refusal and its diagnostic assertions; the combined case exceeded 60s.",
-  "packages/apack-cli/tests/commands/scaffold.integration.spec.ts > fails the build on an unresolvable dependency":
-    "Separate public build and archive refusals verify the diagnostic and retained incumbent; their combined case exceeded 60s.",
-  "packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > generates flow helpers for the kebab-case step that typecheck with tsc":
-    "Step scaffolding/regeneration, explicit code generation and a separate TypeScript program run sequentially; affected acceptance measured 51.5s against the old 60s aggregate.",
-  "packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > refuses a version it already declares on that line, leaving the manifest as it was":
-    "After the immediate duplicate refusal, app-line migration scaffolding/regeneration, explicit generation and a separate typecheck run sequentially.",
-  "packages/apack-cli/tests/commands/facade-report.integration.spec.ts > checks the verified current build without changing generated files":
-    "Publishing the newly authored report requires a cold build before passive from-build inspection and unchanged-file assertions.",
-  "packages/apack-cli/tests/build/frontend-resources-watch.native.spec.ts > recovers a missing nested stylesheet while retaining the accepted build":
-    "After the separate startup hook, replacement, missing-input refusal and repair each need a bounded request/build followed by the unchanged notification check.",
-  "packages/apack-cli/tests/build/watch-publication.native.spec.ts > publishes source and manifest edits together and retains the incumbent after refusal":
-    "After initial setup, changed, refused and repaired builds each have separate request/compiler/notification bounds, retaining host reload and incumbent assertions.",
-  "packages/apack-cli/tests/build/watch-publication.native.spec.ts > follows retargeted manifest links through refusal, repair and atomic replacement":
-    "A malformed-manifest preflight refusal keeps its original 20s bound; repair and atomic replacement then use separate request/build/notification bounds.",
+  'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > regenerates entries when a source file codegen reads changes, not only the manifest':
+    'Two separate CLI generation commands prove invalidation and subsequent unchanged reuse.',
+  'packages/apack-cli/tests/build/dsl-snapshot.integration.spec.ts > publishes and reuses editor definitions without globals or frontend activation, readable from an installed copy without source':
+    'Two real builds prove editor definition publication and cached reuse; installed source-free discovery, integrity and input-record verification follow.',
+  'packages/apack-cli/tests/build/compiler-esbuild-configuration.integration.spec.ts > publishes captured %s despite a transient live edit restored during bundling':
+    'A complete cold backend build generates and bundles declarations before staging, source-path checks and actual runtime execution; verification follows its 120s build allowance.',
+  'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > scaffolds a hyphenated trigger with declared track metadata and checked callbacks':
+    'Pack initialization, trigger scaffolding with code generation and TypeScript checking are three sequential toolchain operations.',
+  'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > scaffolds an artifact viewer taking artifact, declared with its icon and viewer':
+    'Each of two artifact scaffolds regenerates pack entries; declaration and component assertions follow.',
+  'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > scaffolds display blocks taking their props and input blocks taking disabled/response, emitting submit/cancel':
+    'Display and input block scaffolds each regenerate entries before component/manifest verification.',
+  'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > declares each migration under its version line and the version it targets, which the pack entry registers and tsc accepts':
+    'Four migration scaffolds, explicit generation and a real TypeScript program run sequentially.',
+  'packages/apack-cli/tests/build/watch-module-freshness.native.spec.ts > refreshes flow modules loaded through ordinary imports on the next watched build':
+    'Initial capture precedes a real flow rebuild; its request, compiler operation and original notification check have separate bounds.',
+  'packages/apack-cli/tests/build/watch-module-freshness.native.spec.ts > recompiles changed transitive content modules and retains the accepted build on failure':
+    'Initial capture precedes a replacement and a refused content build, each with separate request/compiler bounds and the original notification check.',
+  'packages/apack-cli/tests/build/frontend-workers.native.spec.ts > retains the accepted build after a worker error and publishes its repair':
+    'Initial capture precedes refused and repaired worker builds, bounded separately from their unchanged notification checks.',
+  'packages/apack-cli/tests/build/frontend-resources-watch.native.spec.ts > watches an external %s asset in a separate directory':
+    'Initial capture precedes an asset rebuild; watch-builds separates the request/compiler limits from the original notification check.',
+  'packages/apack-cli/tests/build/package-inputs-watch.native.spec.ts > automatically rebuilds an undeclared runtime imported by $name without a type or authored edit':
+    'Initial capture precedes an imported-runtime rebuild with separate request/compiler bounds and the original notification check.',
+  'packages/apack-cli/tests/build/editor-declarations.integration.spec.ts > builds declared editor members and step presentation, then discovers a copied source-free build':
+    'A cold captured public build precedes source-free inspection, actual frontend loading and disposal.',
+  'packages/apack-cli/tests/build/package-inputs.integration.spec.ts > keeps a captured build current after standalone generation with unchanged generated code':
+    'Cold public build, standalone generation and common-record replays run sequentially.',
+  'packages/apack-cli/tests/commands/info.integration.spec.ts > reports authentic compiled content and cached dependency provenance after producer source removal':
+    'Two actual pack builds and three CLI archive/inspection commands precede source-removal/provenance assertions.',
+  'packages/apack-cli/tests/build/frontend-generation.native.spec.ts > refreshes backend and live frontend together, retains failed incumbents and awaits retirement':
+    'Frontend startup, refused cold replacement and repaired cold replacement are sequential; existing 2s HMR/fetch limits and retirement checks remain.',
+  'packages/apack-cli/tests/build/build-output-swap.integration.spec.ts > rebuilds damaged %s data instead of renewing its checksums':
+    'Two sequential captured builds precede checksum, facade restoration and staged-build verification; both variants exceeded the former 60s case limit.',
+  'packages/apack-cli/tests/build/dependency-graph.integration.spec.ts > still fails when two independent packs declare the same entity':
+    'A rival pack build precedes a separate public CLI collision refusal and its diagnostic assertions; the combined case exceeded 60s.',
+  'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > fails the build on an unresolvable dependency':
+    'Separate public build and archive refusals verify the diagnostic and retained incumbent; their combined case exceeded 60s.',
+  'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > generates flow helpers for the kebab-case step that typecheck with tsc':
+    'Step scaffolding/regeneration, explicit code generation and a separate TypeScript program run sequentially; affected acceptance measured 51.5s against the old 60s aggregate.',
+  'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > refuses a version it already declares on that line, leaving the manifest as it was':
+    'After the immediate duplicate refusal, app-line migration scaffolding/regeneration, explicit generation and a separate typecheck run sequentially.',
+  'packages/apack-cli/tests/commands/facade-report.integration.spec.ts > checks the verified current build without changing generated files':
+    'Publishing the newly authored report requires a cold build before passive from-build inspection and unchanged-file assertions.',
+  'packages/apack-cli/tests/build/frontend-resources-watch.native.spec.ts > recovers a missing nested stylesheet while retaining the accepted build':
+    'After the separate startup hook, replacement, missing-input refusal and repair each need a bounded request/build followed by the unchanged notification check.',
+  'packages/apack-cli/tests/build/watch-publication.native.spec.ts > publishes source and manifest edits together and retains the incumbent after refusal':
+    'After initial setup, changed, refused and repaired builds each have separate request/compiler/notification bounds, retaining host reload and incumbent assertions.',
+  'packages/apack-cli/tests/build/watch-publication.native.spec.ts > follows retargeted manifest links through refusal, repair and atomic replacement':
+    'A malformed-manifest preflight refusal keeps its original 20s bound; repair and atomic replacement then use separate request/build/notification bounds.',
 };
 
 /** Every override in the repo's spec files, with the size it has to fit inside */
 function overrides(): (TimeoutOverride & { size?: Size; budget?: number })[] {
-  const specs = UNIT_SUITES.flatMap(suite => specFilesUnder(path.join(REPO_ROOT, 'packages', suite.dir, 'tests')));
-  const helpers = repoFiles().filter(file => file.includes('/tests/_support/') && file.endsWith('.ts'))
-    .map(file => path.join(REPO_ROOT, file));
+  const specs = UNIT_SUITES.flatMap((suite) => specFilesUnder(path.join(REPO_ROOT, 'packages', suite.dir, 'tests')));
+  const helpers = repoFiles()
+    .filter((file) => file.includes('/tests/_support/') && file.endsWith('.ts'))
+    .map((file) => path.join(REPO_ROOT, file));
   return [...new Set([...specs, ...helpers])]
     .flatMap((file) => timeoutOverrides(file, REPO_ROOT))
     .map((override) => {
@@ -152,9 +161,7 @@ function configs(): { file: string; size: Size }[] {
     ...NATIVE_SUITES.map((suite) => path.join('packages', suite.dir, 'vitest.native.config.ts')),
     'playwright.config.ts',
   ];
-  return found
-    .filter((file) => fs.existsSync(path.join(REPO_ROOT, file)))
-    .map((file) => ({ file, size: sizeOf(file) }));
+  return found.filter((file) => fs.existsSync(path.join(REPO_ROOT, file))).map((file) => ({ file, size: sizeOf(file) }));
 }
 
 const TIMEOUT_KEYS = ['testTimeout', 'hookTimeout', 'teardownTimeout', 'timeout'];
@@ -204,7 +211,6 @@ function timeoutSources(file: string): string[] {
   return [helperBody(fs.readFileSync(path.join(REPO_ROOT, source), 'utf-8'), helper), own];
 }
 
-
 /**
  * The backstops `definePackE2EConfig` declares, read from the helper's own body rather than restated here.
  *
@@ -214,8 +220,7 @@ function timeoutSources(file: string): string[] {
  * because the test or the assertion is killed first, so the number is a claim nothing honours.
  */
 function playwrightBackstops(): { test: number; assertion: number } {
-  const body = helperBody(
-    fs.readFileSync(path.join(REPO_ROOT, DELEGATES.definePackE2EConfig!), 'utf-8'), 'definePackE2EConfig');
+  const body = helperBody(fs.readFileSync(path.join(REPO_ROOT, DELEGATES.definePackE2EConfig!), 'utf-8'), 'definePackE2EConfig');
   const read = (pattern: RegExp): number | undefined => {
     const found = pattern.exec(body);
     return found === null ? undefined : Number(found[1]!.replace(/_/g, ''));
@@ -229,8 +234,8 @@ function playwrightBackstops(): { test: number; assertion: number } {
 }
 
 /** Where Playwright runs: the trees whose configs delegate to `definePackE2EConfig` */
-const playwrightSpecs = (): string[] => repoFiles()
-  .filter((file) => file.endsWith('.ts') && /(^tests\/(e2e|acceptance)\/|\/tests\/e2e\/)/.test(file));
+const playwrightSpecs = (): string[] =>
+  repoFiles().filter((file) => file.endsWith('.ts') && /(^tests\/(e2e|acceptance)\/|\/tests\/e2e\/)/.test(file));
 
 /** Each `test(...)` in a Playwright spec: the lines it spans, and the budget it declares for itself */
 function testsIn(absFile: string): { from: number; to: number; budget?: number }[] {
@@ -244,8 +249,12 @@ function testsIn(absFile: string): { from: number; to: number; budget?: number }
       if (ts.isIdentifier(head) && head.text === 'test' && node.arguments.length >= 2) {
         let budget: number | undefined;
         const findBudget = (inner: ts.Node): void => {
-          if (ts.isCallExpression(inner) && dottedName(inner.expression) === 'test.setTimeout'
-            && inner.arguments[0] !== undefined && ts.isNumericLiteral(inner.arguments[0])) {
+          if (
+            ts.isCallExpression(inner)
+            && dottedName(inner.expression) === 'test.setTimeout'
+            && inner.arguments[0] !== undefined
+            && ts.isNumericLiteral(inner.arguments[0])
+          ) {
             budget = Number(inner.arguments[0].text.replace(/_/g, ''));
           }
           ts.forEachChild(inner, findBudget);
@@ -264,7 +273,10 @@ function testsIn(absFile: string): { from: number; to: number; budget?: number }
 function dottedName(node: ts.Expression): string | undefined {
   const parts: string[] = [];
   let at: ts.Expression = node;
-  while (ts.isPropertyAccessExpression(at)) { parts.unshift(at.name.text); at = at.expression; }
+  while (ts.isPropertyAccessExpression(at)) {
+    parts.unshift(at.name.text);
+    at = at.expression;
+  }
   if (!ts.isIdentifier(at)) return undefined;
   parts.unshift(at.text);
   return parts.join('.');
@@ -339,32 +351,49 @@ function declaredTimeouts(file: string): { key: string; ms: number }[] {
 
 describe('a test does not quietly buy itself more CPU than its size allows', () => {
   it('declares no CPU budget above its size budget, except where the list says why', () => {
-    const over = overrides().filter((override) => override.kind === 'cpu')
+    const over = overrides()
+      .filter((override) => override.kind === 'cpu')
       .filter((override) => override.budget === undefined || override.ms === undefined || override.ms > override.budget)
       .filter((override) => !(overrideKey(override) in TIMEOUT_EXCEPTIONS))
-      .map((override) => `${override.file}:${override.line} ${override.runner} sets ${override.ms === undefined ? 'a timeout this cannot evaluate' : `${override.ms / 1000}s`}; `
-        + (override.budget === undefined ? 'a shared helper\'s budget requires explicit review'
-          : `a ${override.size} target allows ${override.budget / 1000}s`));
+      .map(
+        (override) =>
+          `${override.file}:${override.line} ${override.runner} sets ${override.ms === undefined ? 'a timeout this cannot evaluate' : `${override.ms / 1000}s`}; `
+          + (override.budget === undefined
+            ? "a shared helper's budget requires explicit review"
+            : `a ${override.size} target allows ${override.budget / 1000}s`),
+      );
     expect(over, 'remove it, or add it to TIMEOUT_EXCEPTIONS with the reason it needs more').toEqual([]);
   });
 
   // A list of exceptions is honest only while each one is still an exception: an override that has gone, or
   // that now fits its size's budget, excuses nothing
   it('lists no exception whose override has gone or fits its budget', () => {
-    const live = new Set(overrides()
-      .filter((override) => override.kind === 'cpu')
-      .filter((override) => override.budget === undefined || override.ms === undefined || override.ms > override.budget)
-      .map(overrideKey));
-    expect(Object.keys(TIMEOUT_EXCEPTIONS).filter((key) => !live.has(key)), 'drop these from TIMEOUT_EXCEPTIONS').toEqual([]);
+    const live = new Set(
+      overrides()
+        .filter((override) => override.kind === 'cpu')
+        .filter((override) => override.budget === undefined || override.ms === undefined || override.ms > override.budget)
+        .map(overrideKey),
+    );
+    expect(
+      Object.keys(TIMEOUT_EXCEPTIONS).filter((key) => !live.has(key)),
+      'drop these from TIMEOUT_EXCEPTIONS',
+    ).toEqual([]);
   });
 });
 
 describe('no test is timed out by the clock', () => {
   it('sets no timeout vitest measures on the clock, in any test or hook', () => {
-    const clocks = overrides().filter((override) => override.kind === 'clock')
-      .map((override) => `${override.file}:${override.line} ${override.runner} sets ${override.ms === undefined ? 'a timeout' : `${override.ms / 1000}s`} on the clock`);
-    expect(clocks, 'a busy machine reaches any clock: declare `meta: cpuBudget(ms)` for a test that needs more CPU, '
-      + 'and nothing for a hook, which the guard bounds by its progress').toEqual([]);
+    const clocks = overrides()
+      .filter((override) => override.kind === 'clock')
+      .map(
+        (override) =>
+          `${override.file}:${override.line} ${override.runner} sets ${override.ms === undefined ? 'a timeout' : `${override.ms / 1000}s`} on the clock`,
+      );
+    expect(
+      clocks,
+      'a busy machine reaches any clock: declare `meta: cpuBudget(ms)` for a test that needs more CPU, '
+        + 'and nothing for a hook, which the guard bounds by its progress',
+    ).toEqual([]);
   });
 
   // Over a file written here, so each form the reader must refuse has a firing case of its own, and the form it
@@ -373,13 +402,16 @@ describe('no test is timed out by the clock', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'suite-timeouts-'));
     try {
       const file = path.join(dir, 'forms.spec.ts');
-      fs.writeFileSync(file, [
-        "it('trailing', () => {}, 5_000);",
-        "it('options', { timeout: 2 * 1_000 }, () => {});",
-        "beforeAll(() => {}, 7_000);",
-        "it('budget', { meta: cpuBudget(90_000) }, () => {});",
-        "it('plain', () => {});",
-      ].join('\n'));
+      fs.writeFileSync(
+        file,
+        [
+          "it('trailing', () => {}, 5_000);",
+          "it('options', { timeout: 2 * 1_000 }, () => {});",
+          'beforeAll(() => {}, 7_000);',
+          "it('budget', { meta: cpuBudget(90_000) }, () => {});",
+          "it('plain', () => {});",
+        ].join('\n'),
+      );
       expect(timeoutOverrides(file, dir).map(({ name, runner, kind, ms }) => ({ name: name || runner, kind, ms }))).toEqual([
         { name: 'trailing', kind: 'clock', ms: 5_000 },
         { name: 'options', kind: 'clock', ms: 2_000 },
@@ -403,8 +435,14 @@ function clockedExecs(absFile: string): number[] {
   const source = ts.createSourceFile(absFile, fs.readFileSync(absFile, 'utf8'), ts.ScriptTarget.Latest, true);
   const lines: number[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'promisify'
-      && node.arguments.length === 1 && ts.isIdentifier(node.arguments[0]!) && node.arguments[0].text === 'execFile') {
+    if (
+      ts.isCallExpression(node)
+      && ts.isIdentifier(node.expression)
+      && node.expression.text === 'promisify'
+      && node.arguments.length === 1
+      && ts.isIdentifier(node.arguments[0]!)
+      && node.arguments[0].text === 'execFile'
+    ) {
       lines.push(source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1);
     }
     ts.forEachChild(node, visit);
@@ -414,15 +452,22 @@ function clockedExecs(absFile: string): number[] {
 }
 
 describe('a spec starts a process bounded by its progress, not the clock', () => {
-  const testFiles = (): string[] => [...new Set(UNIT_SUITES.flatMap((suite) => {
-    const tests = path.join(REPO_ROOT, 'packages', suite.dir, 'tests');
-    return fs.existsSync(tests) ? repoFiles().filter((file) => file.startsWith(`packages/${suite.dir}/tests/`) && file.endsWith('.ts')) : [];
-  }))];
+  const testFiles = (): string[] => [
+    ...new Set(
+      UNIT_SUITES.flatMap((suite) => {
+        const tests = path.join(REPO_ROOT, 'packages', suite.dir, 'tests');
+        return fs.existsSync(tests)
+          ? repoFiles().filter((file) => file.startsWith(`packages/${suite.dir}/tests/`) && file.endsWith('.ts'))
+          : [];
+      }),
+    ),
+  ];
 
   it('uses execFileWhileWorking rather than promisify(execFile), except where the list says why', () => {
     const files = testFiles();
     expect(files.length, 'no test files derived, so this passes over nothing').toBeGreaterThan(100);
-    const found = files.filter((file) => !(file in CLOCKED_EXEC_ALLOWED))
+    const found = files
+      .filter((file) => !(file in CLOCKED_EXEC_ALLOWED))
       .flatMap((file) => clockedExecs(path.join(REPO_ROOT, file)).map((line) => `${file}:${line}`));
     expect(found, 'use execFileWhileWorking (@apackdev/sdk/progress), whose timeout is CPU').toEqual([]);
   });
@@ -436,11 +481,10 @@ describe('a spec starts a process bounded by its progress, not the clock', () =>
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clocked-exec-'));
     try {
       const file = path.join(dir, 'forms.spec.ts');
-      fs.writeFileSync(file, [
-        'const run = promisify(execFile);',
-        "await promisify(execFile)('node', []);",
-        "const text = 'promisify(execFile)';",
-      ].join('\n'));
+      fs.writeFileSync(
+        file,
+        ['const run = promisify(execFile);', "await promisify(execFile)('node', []);", "const text = 'promisify(execFile)';"].join('\n'),
+      );
       expect(clockedExecs(file)).toEqual([1, 2]);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -449,8 +493,8 @@ describe('a spec starts a process bounded by its progress, not the clock', () =>
 });
 
 describe('a timeout written as a sum of its phases', () => {
-  const expression = (text: string) => (ts.createSourceFile('x.ts', `(${text})`, ts.ScriptTarget.Latest)
-    .statements[0] as ts.ExpressionStatement).expression;
+  const expression = (text: string) =>
+    (ts.createSourceFile('x.ts', `(${text})`, ts.ScriptTarget.Latest).statements[0] as ts.ExpressionStatement).expression;
 
   it('is evaluated exactly, so a composed budget is checked against its size like a literal', () => {
     expect(constantMs(expression('2 * 60_000 + 60_000 + 20_000'))).toBe(200_000);
@@ -468,8 +512,7 @@ describe('a timeout written as a sum of its phases', () => {
  * times the budget, since a test that spends past its budget is reported rather than failed; Playwright's `timeout`
  * is the budget itself, the E2E suite keeping its own model.
  */
-const deadlineFor = (file: string, size: Size): number =>
-  (file.endsWith('playwright.config.ts') ? 1 : DEADLINE_FACTOR) * SIZE_MS[size];
+const deadlineFor = (file: string, size: Size): number => (file.endsWith('playwright.config.ts') ? 1 : DEADLINE_FACTOR) * SIZE_MS[size];
 
 const isPlaywright = (file: string): boolean => file.endsWith('playwright.config.ts');
 
@@ -488,17 +531,21 @@ const loadsGuard = (file: string): boolean => {
  * which replaces the whole object, so an option a config declared there would be dropped without a word. Read as
  * text, as every other question here is, ignoring comments.
  */
-const declaresExpect = (sources: readonly string[]): boolean => sources.join('\n').split('\n')
-  .map((line) => line.trim())
-  .some((line) => !line.startsWith('//') && !line.startsWith('*') && /\bexpect\s*:\s*\{/.test(line));
+const declaresExpect = (sources: readonly string[]): boolean =>
+  sources
+    .join('\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .some((line) => !line.startsWith('//') && !line.startsWith('*') && /\bexpect\s*:\s*\{/.test(line));
 
 describe('a suite bounds a test by its size, and never by the clock', () => {
   // The population, not a spot check: a config nobody derived is one whose budget nothing holds
   it('finds every test config, so none goes unchecked', () => {
     const found = configs();
     expect(found.length, 'no configs derived, so every case below passes over nothing').toBeGreaterThan(10);
-    expect(new Set(found.map(({ size }) => size)), 'every size has a config, or one branch is never taken')
-      .toEqual(new Set(Object.keys(SIZE_MS)));
+    expect(new Set(found.map(({ size }) => size)), 'every size has a config, or one branch is never taken').toEqual(
+      new Set(Object.keys(SIZE_MS)),
+    );
   });
 
   it.each(configs())('$file declares nothing above its $size deadline', ({ file, size }) => {
@@ -514,19 +561,29 @@ describe('a suite bounds a test by its size, and never by the clock', () => {
    * number nobody chose, measured on the clock. Equality, not a floor: the budget belongs to the size, so a suite
    * that wants a different one is asking for a different size.
    */
-  it.each(configs().filter(({ file }) => !isPlaywright(file)))('$file gives its tests the $size CPU deadline, with the clock off', ({ file, size }) => {
-    const declared = new Map(declaredTimeouts(file).map(({ key, ms }) => [key, ms]));
-    const expected = new Map([['testTimeout', 0], ['hookTimeout', 0], [CPU_KEY, deadlineFor(file, size)]]);
-    const wrong = [...expected].filter(([key, ms]) => declared.get(key) !== ms)
-      .map(([key, ms]) => `${key} is ${declared.has(key) ? `${declared.get(key)!}` : 'not declared'}, not ${ms}`);
-    expect(wrong, `${file} is ${size}`).toEqual([]);
-    expect(loadsGuard(file), `${file} turns the clock off without the progress guard, which leaves a hang unbounded`).toBe(true);
-    expect(declaresExpect(timeoutSources(file)), `${file} declares \`expect\` options, which the guard's \`vi.setConfig\` replaces`).toBe(false);
-  });
+  it.each(configs().filter(({ file }) => !isPlaywright(file)))(
+    '$file gives its tests the $size CPU deadline, with the clock off',
+    ({ file, size }) => {
+      const declared = new Map(declaredTimeouts(file).map(({ key, ms }) => [key, ms]));
+      const expected = new Map([
+        ['testTimeout', 0],
+        ['hookTimeout', 0],
+        [CPU_KEY, deadlineFor(file, size)],
+      ]);
+      const wrong = [...expected]
+        .filter(([key, ms]) => declared.get(key) !== ms)
+        .map(([key, ms]) => `${key} is ${declared.has(key) ? `${declared.get(key)!}` : 'not declared'}, not ${ms}`);
+      expect(wrong, `${file} is ${size}`).toEqual([]);
+      expect(loadsGuard(file), `${file} turns the clock off without the progress guard, which leaves a hang unbounded`).toBe(true);
+      expect(declaresExpect(timeoutSources(file)), `${file} declares \`expect\` options, which the guard's \`vi.setConfig\` replaces`).toBe(
+        false,
+      );
+    },
+  );
 
   it('reads a config declaring `expect` options as one, and a comment naming them as none', () => {
     expect(declaresExpect(['test: {', '  expect: { requireAssertions: true },', '}'])).toBe(true);
-    expect(declaresExpect(['test: {', '  // expect: { poll: … } is the guard\'s', '  testTimeout: 0,', '}'])).toBe(false);
+    expect(declaresExpect(['test: {', "  // expect: { poll: … } is the guard's", '  testTimeout: 0,', '}'])).toBe(false);
   });
 
   it.each(configs().filter(({ file }) => isPlaywright(file)))('$file declares its $size deadline', ({ file, size }) => {
@@ -613,10 +670,13 @@ describe('a Playwright wait fits inside the test it runs in', () => {
     const over = playwrightSpecs()
       .filter((file) => BACKSTOP_BY_DESIGN[file] === undefined)
       .flatMap((file) => waitsPastTheirTest(file, configBound));
-    expect(over, [
-      'Playwright ends the test at its timeout, so a wait that long can never finish and its failure names no',
-      "condition: shorten it, or raise that test's own budget with test.setTimeout.",
-    ].join(' ')).toEqual([]);
+    expect(
+      over,
+      [
+        'Playwright ends the test at its timeout, so a wait that long can never finish and its failure names no',
+        "condition: shorten it, or raise that test's own budget with test.setTimeout.",
+      ].join(' '),
+    ).toEqual([]);
   });
 
   /**
@@ -634,28 +694,36 @@ describe('a Playwright wait fits inside the test it runs in', () => {
         fs.writeFileSync(path.join(dir, name), body);
         return path.relative(REPO_ROOT, path.join(dir, name));
       };
-      const past = write('past.spec.ts',
+      const past = write(
+        'past.spec.ts',
         "import { test, expect } from '@playwright/test';\n"
-        + "test('waits for its whole test', async () => {\n"
-        + '  await expect.poll(() => true, { timeout: 60_000 }).toBe(true);\n'
-        + '});\n');
-      const roomy = write('roomy.spec.ts',
+          + "test('waits for its whole test', async () => {\n"
+          + '  await expect.poll(() => true, { timeout: 60_000 }).toBe(true);\n'
+          + '});\n',
+      );
+      const roomy = write(
+        'roomy.spec.ts',
         "import { test, expect } from '@playwright/test';\n"
-        + "test('gave itself room first', async () => {\n"
-        + '  test.setTimeout(180_000);\n'
-        + '  await expect.poll(() => true, { timeout: 60_000 }).toBe(true);\n'
-        + '});\n');
-      const unbounded = write('unbounded.spec.ts',
+          + "test('gave itself room first', async () => {\n"
+          + '  test.setTimeout(180_000);\n'
+          + '  await expect.poll(() => true, { timeout: 60_000 }).toBe(true);\n'
+          + '});\n',
+      );
+      const unbounded = write(
+        'unbounded.spec.ts',
         "import { test, expect } from '@playwright/test';\n"
-        + "test('turned its clock off', async () => {\n"
-        + '  test.setTimeout(0);\n'
-        + '  await expect.poll(() => true, { timeout: 60_000 }).toBe(true);\n'
-        + '});\n');
-      const inside = write('inside.spec.ts',
+          + "test('turned its clock off', async () => {\n"
+          + '  test.setTimeout(0);\n'
+          + '  await expect.poll(() => true, { timeout: 60_000 }).toBe(true);\n'
+          + '});\n',
+      );
+      const inside = write(
+        'inside.spec.ts',
         "import { test, expect } from '@playwright/test';\n"
-        + "test('waits for part of its test', async () => {\n"
-        + '  await expect.poll(() => true, { timeout: 5_000 }).toBe(true);\n'
-        + '});\n');
+          + "test('waits for part of its test', async () => {\n"
+          + '  await expect.poll(() => true, { timeout: 5_000 }).toBe(true);\n'
+          + '});\n',
+      );
 
       expect(waitsPastTheirTest(past, 60_000)).toHaveLength(1);
       expect(waitsPastTheirTest(past, 60_000)[0]).toContain('60000ms inside a 60000ms test');

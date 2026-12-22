@@ -28,18 +28,27 @@ const ROOT_FILES = ['server.ts', 'types.ts'];
  */
 const read = <T>(what: string, xs: T[]): T[] => [...population(`${what} in api/src`, xs)];
 
-const entries = () => read('entries',
-  fs.readdirSync(SRC, { withFileTypes: true }).filter((e) => !e.name.startsWith('.')));
+const entries = () =>
+  read(
+    'entries',
+    fs.readdirSync(SRC, { withFileTypes: true }).filter((e) => !e.name.startsWith('.')),
+  );
 
 describe('packages/server/src', () => {
   it('holds one folder per job, and no folder named for a layer', () => {
-    const folders = entries().filter((e) => e.isDirectory()).map((e) => e.name).sort();
+    const folders = entries()
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort();
 
     expect(folders, 'app runtime belongs in @apackdev/host; a new folder here is a new job').toEqual(JOBS);
   });
 
   it('keeps at its root only the entry and the types entry', () => {
-    const files = entries().filter((e) => e.isFile()).map((e) => e.name).sort();
+    const files = entries()
+      .filter((e) => e.isFile())
+      .map((e) => e.name)
+      .sort();
 
     expect(files).toEqual([...ROOT_FILES].sort());
   });
@@ -65,8 +74,10 @@ describe('packages/server/src', () => {
   });
 
   it('renders nothing: no .vue here', () => {
-    const vue = read('paths', fs.readdirSync(SRC, { recursive: true, encoding: 'utf-8' })).map(String).filter((f) => f.endsWith('.vue'));
+    const vue = read('paths', fs.readdirSync(SRC, { recursive: true, encoding: 'utf-8' }))
+      .map(String)
+      .filter((f) => f.endsWith('.vue'));
 
-    expect(vue, 'views are the renderer\'s').toEqual([]);
+    expect(vue, "views are the renderer's").toEqual([]);
   });
 });

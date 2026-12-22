@@ -28,7 +28,10 @@ function postprocess(raw: string): string {
   let msg = raw.trim();
 
   // Strip markdown code fences
-  msg = msg.replace(/^```(?:\w+)?\n?/, '').replace(/\n?```$/, '').trim();
+  msg = msg
+    .replace(/^```(?:\w+)?\n?/, '')
+    .replace(/\n?```$/, '')
+    .trim();
 
   // Strip preamble like "Here is a commit message:" or "Sure, here's..."
   msg = msg.replace(/^(?:here(?:'s| is) (?:a |the )?(?:commit )?message[:\s]*)/i, '').trim();
@@ -42,10 +45,7 @@ function postprocess(raw: string): string {
   return msg;
 }
 
-export async function action(
-  params: { diff?: string; branch?: string; repoName?: string; client?: string },
-  services: Services,
-) {
+export async function action(params: { diff?: string; branch?: string; repoName?: string; client?: string }, services: Services) {
   const { diff, branch, repoName, client } = params;
   // The window that asked: a flow run has no return address, so the ask carried its connection. With none, no
   // window asked, and there is nobody to tell what this would make

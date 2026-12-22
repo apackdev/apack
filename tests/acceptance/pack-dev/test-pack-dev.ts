@@ -19,23 +19,31 @@ const output = path.join(root, '.apack/tests/results/pack-dev.log');
 fs.mkdirSync(path.dirname(output), { recursive: true });
 const log = fs.createWriteStream(output);
 const child = spawn(process.execPath, [path.join(root, 'packages/apack-cli/bin/apack.mjs'), 'pack', 'dev', '--host', root], {
-  cwd: pack, env: { ...process.env, APACK_USER_DATA_DIR: userDataDir }, stdio: ['ignore', 'pipe', 'pipe'],
+  cwd: pack,
+  env: { ...process.env, APACK_USER_DATA_DIR: userDataDir },
+  stdio: ['ignore', 'pipe', 'pipe'],
 });
 let text = '';
-for (const stream of [child.stdout, child.stderr]) stream.on('data', data => {
-  text += String(data);
-  log.write(data);
-  process.stdout.write(data);
-});
+for (const stream of [child.stdout, child.stderr])
+  stream.on('data', (data) => {
+    text += String(data);
+    log.write(data);
+    process.stdout.write(data);
+  });
 // Register before signalling; even a fast successful exit must be observed.
 const closed = once(child, 'close');
 // Bound each complete fixture build separately; startup performs two builds.
 const BUILD_TIMEOUT_MS = 300_000;
 async function waitForPhase(marker: string, timeout: number, message: string): Promise<void> {
-  await expect.poll(() => {
-    if (child.exitCode !== null || child.signalCode !== null) throw new Error(`pack dev exited early: ${text}`);
-    return text.includes(marker);
-  }, { timeout, message }).toBe(true);
+  await expect
+    .poll(
+      () => {
+        if (child.exitCode !== null || child.signalCode !== null) throw new Error(`pack dev exited early: ${text}`);
+        return text.includes(marker);
+      },
+      { timeout, message },
+    )
+    .toBe(true);
 }
 let browser: Browser | undefined;
 try {
@@ -45,7 +53,10 @@ try {
   await waitForPhase('[watch] Watching build inputs', BUILD_TIMEOUT_MS, 'watcher initial publication');
   const session = JSON.parse(fs.readFileSync(sessionFile(userDataDir), 'utf8'));
   browser = await chromium.connectOverCDP(`http://127.0.0.1:${session.debugPort}`);
-  const page = browser.contexts()[0]!.pages().find(page => page.url().includes('/renderer/dist/index.html'))!;
+  const page = browser
+    .contexts()[0]!
+    .pages()
+    .find((page) => page.url().includes('/renderer/dist/index.html'))!;
   expect(page, 'the app renderer is available over its development session').toBeTruthy();
   const runtime = () => page.evaluate(() => (window as any).applicationState?.read()?.data.acceptedPackRuntimes['e2e-fixture']);
   await expect.poll(runtime).toBeTruthy();
@@ -55,20 +66,34 @@ try {
   fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
   const installed = path.join(resolveAppEnvironment({ env: 'development', userDataDir }).packsDir, manifest.id, 'apack.json');
   // Bound complete publication separately from the frontend's 30s acknowledgment.
-  await expect.poll(() => {
-    if (child.exitCode !== null || child.signalCode !== null) throw new Error(`pack dev exited during rebuild: ${text}`);
-    try { return JSON.parse(fs.readFileSync(installed, 'utf8')).features.memos.settings.defaults.listTitle; }
-    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
-  }, { timeout: BUILD_TIMEOUT_MS, message: 'watcher rebuilds and installs the changed declaration' }).toBe('CLI rebuild memos');
-  await expect.poll(async () => {
-    const current = await runtime();
-    return !!current && current !== previous;
-  }, { message: 'installed rebuild accepted by the running frontend' }).toBe(true);
+  await expect
+    .poll(
+      () => {
+        if (child.exitCode !== null || child.signalCode !== null) throw new Error(`pack dev exited during rebuild: ${text}`);
+        try {
+          return JSON.parse(fs.readFileSync(installed, 'utf8')).features.memos.settings.defaults.listTitle;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        }
+      },
+      { timeout: BUILD_TIMEOUT_MS, message: 'watcher rebuilds and installs the changed declaration' },
+    )
+    .toBe('CLI rebuild memos');
+  await expect
+    .poll(
+      async () => {
+        const current = await runtime();
+        return !!current && current !== previous;
+      },
+      { message: 'installed rebuild accepted by the running frontend' },
+    )
+    .toBe(true);
   expect(JSON.parse(fs.readFileSync(installed, 'utf8')).features.memos.settings.defaults.listTitle).toBe('CLI rebuild memos');
   console.log('PASS: source pack dev initially installs, watches a manifest edit, and delivers a new accepted runtime');
 } finally {
-  try { await browser?.close(); }
-  finally {
+  try {
+    await browser?.close();
+  } finally {
     console.log(`Stopping pack dev supervisor ${child.pid} (exit=${child.exitCode}, signal=${child.signalCode})`);
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
     // Capture the owned supervisor's stack before the existing shutdown bound expires.
@@ -82,10 +107,13 @@ try {
     }, 10_000);
     diagnostic.unref();
     try {
-      await Promise.race([closed, new Promise<never>((_, reject) => {
-        const timer = setTimeout(() => reject(new Error(`pack dev cleanup exceeded 15s; see ${output}`)), 15_000);
-        timer.unref();
-      })]);
+      await Promise.race([
+        closed,
+        new Promise<never>((_, reject) => {
+          const timer = setTimeout(() => reject(new Error(`pack dev cleanup exceeded 15s; see ${output}`)), 15_000);
+          timer.unref();
+        }),
+      ]);
     } finally {
       clearTimeout(diagnostic);
       log.end();

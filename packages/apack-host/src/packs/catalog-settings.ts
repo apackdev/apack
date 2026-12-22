@@ -3,7 +3,11 @@ import { resolveName, PACK_ID_PATTERN, FEATURE_ID_PATTERN } from '@apackdev/sdk/
 import { compileSettingsDefinition } from '../features/settings/compile.ts';
 
 /** One projection for installed, native and prospective settings declarations. */
-export function settingsForDeclarations(app: SettingsDefinition, declarations: readonly Pick<NativePackDeclaration, 'id' | 'dependencies' | 'settings' | 'features'>[], revision = 0): SettingsCatalog {
+export function settingsForDeclarations(
+  app: SettingsDefinition,
+  declarations: readonly Pick<NativePackDeclaration, 'id' | 'dependencies' | 'settings' | 'features'>[],
+  revision = 0,
+): SettingsCatalog {
   const ids = new Set<string>();
   const groups: Record<string, Record<string, SettingsDefinition>> = {};
   const features: Record<string, SettingsDefinition> = {};

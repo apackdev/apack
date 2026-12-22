@@ -63,12 +63,15 @@ const HOST_PROVIDED_PACKAGES = [...Object.keys(SHARED_DEPS), ...HOST_RESOLVED_BI
  */
 export function withHostResolution<T>(fn: () => T): T {
   keepHostModulesResolvable({ modules: SDK_BRIDGE, hostPackages: HOST_PROVIDED_PACKAGES, resolveFrom: import.meta.url });
-  return withModuleBridge({
-    modules: SDK_BRIDGE,
-    hostPackages: HOST_PROVIDED_PACKAGES,
-    resolveFrom: import.meta.url,
-    // A runtime built against a shared-instance module this app no longer has fails, saying to rebuild it
-    bridgedPackages: SHARED_INSTANCE_PACKAGES,
-    appOnly: APP_ONLY_EXPORTS,
-  }, fn);
+  return withModuleBridge(
+    {
+      modules: SDK_BRIDGE,
+      hostPackages: HOST_PROVIDED_PACKAGES,
+      resolveFrom: import.meta.url,
+      // A runtime built against a shared-instance module this app no longer has fails, saying to rebuild it
+      bridgedPackages: SHARED_INSTANCE_PACKAGES,
+      appOnly: APP_ONLY_EXPORTS,
+    },
+    fn,
+  );
 }

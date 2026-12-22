@@ -9,7 +9,8 @@ const fixture = createFrontendResourceFixture();
 it('retains actual CSS, lazy, worker, map and public bytes for final candidate verification', async () => {
   const { pack } = fixture.consumer();
   for (const [file, bytes] of Object.entries({
-    'src/output-entry.js': 'import "./proof.css"; export const lazy = () => import("./lazy.js"); export const worker = () => new Worker(new URL("./worker.js", import.meta.url), { type: "module" });',
+    'src/output-entry.js':
+      'import "./proof.css"; export const lazy = () => import("./lazy.js"); export const worker = () => new Worker(new URL("./worker.js", import.meta.url), { type: "module" });',
     'src/lazy.js': 'export const value = "LAZY";',
     'src/worker.js': 'self.postMessage("WORKER");',
     'src/proof.css': '.proof { color: red; }',
@@ -22,15 +23,29 @@ it('retains actual CSS, lazy, worker, map and public bytes for final candidate v
   const outputDir = path.join(pack, 'dist/runtime');
   const outputs = createBuildOutputs(outputDir);
   const expected = new Map<string, string | Uint8Array>();
-  const result = await bundlePackFE({ packDir: pack, entryPoint: path.join(pack, 'src/output-entry.js'), outputDir,
-    recordOutput(file, bytes) { expected.set(path.relative(outputDir, file), bytes); outputs.record(file, bytes); } });
+  const result = await bundlePackFE({
+    packDir: pack,
+    entryPoint: path.join(pack, 'src/output-entry.js'),
+    outputDir,
+    recordOutput(file, bytes) {
+      expected.set(path.relative(outputDir, file), bytes);
+      outputs.record(file, bytes);
+    },
+  });
   expect(result.success, result.error).toBe(true);
   expect(() => outputs.assertCurrent()).not.toThrow();
-  expect([...expected.keys()]).toEqual(expect.arrayContaining([
-    'fe.js', 'fe.css', 'fe.js.map', 'nested/proof.txt',
-    expect.stringMatching(/lazy.*\.js$/), expect.stringMatching(/worker.*\.js$/),
-    expect.stringMatching(/lazy.*\.js\.map$/), expect.stringMatching(/worker.*\.js\.map$/),
-  ]));
+  expect([...expected.keys()]).toEqual(
+    expect.arrayContaining([
+      'fe.js',
+      'fe.css',
+      'fe.js.map',
+      'nested/proof.txt',
+      expect.stringMatching(/lazy.*\.js$/),
+      expect.stringMatching(/worker.*\.js$/),
+      expect.stringMatching(/lazy.*\.js\.map$/),
+      expect.stringMatching(/worker.*\.js\.map$/),
+    ]),
+  );
   for (const [file, bytes] of expected) {
     fs.unlinkSync(path.join(outputDir, file));
     expect(() => outputs.assertCurrent(), file).toThrow(/missing or changed/);

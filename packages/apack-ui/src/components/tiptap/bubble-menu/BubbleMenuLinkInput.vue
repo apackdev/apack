@@ -10,59 +10,70 @@
       @keydown.enter="applyLink"
       @keydown.escape="cancel"
     />
-    <button type="button" @click="applyLink" class="px-2 py-1 text-xs bg-blue-600 hover:bg-blue-500 text-white rounded">
-      Apply
-    </button>
-    <button v-if="hasExistingLink" type="button" @click="removeLink" class="p-1 text-neutral-400 hover:text-red-400 transition-colors" title="Remove link">
+    <button type="button" @click="applyLink" class="px-2 py-1 text-xs bg-blue-600 hover:bg-blue-500 text-white rounded"> Apply </button>
+    <button
+      v-if="hasExistingLink"
+      type="button"
+      @click="removeLink"
+      class="p-1 text-neutral-400 hover:text-red-400 transition-colors"
+      title="Remove link"
+    >
       <X :size="14" />
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
-import type { Editor } from '@tiptap/vue-3'
-import { X } from 'lucide-vue-next'
+import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue';
+import type { Editor } from '@tiptap/vue-3';
+import { X } from 'lucide-vue-next';
 
-const props = defineProps<{ editor: Editor }>()
+const props = defineProps<{ editor: Editor }>();
 
-const visible = ref(false)
-const linkUrl = ref('')
-const inputRef = ref<HTMLInputElement>()
-const hasExistingLink = ref(false)
+const visible = ref(false);
+const linkUrl = ref('');
+const inputRef = ref<HTMLInputElement>();
+const hasExistingLink = ref(false);
 
 function reset() {
-  visible.value = false
-  linkUrl.value = ''
+  visible.value = false;
+  linkUrl.value = '';
 }
 
-onMounted(() => { props.editor.on('selectionUpdate', reset) })
-onBeforeUnmount(() => { props.editor.off('selectionUpdate', reset) })
+onMounted(() => {
+  props.editor.on('selectionUpdate', reset);
+});
+onBeforeUnmount(() => {
+  props.editor.off('selectionUpdate', reset);
+});
 
 function show() {
-  const existing = props.editor.getAttributes('link').href
-  linkUrl.value = existing || ''
-  hasExistingLink.value = !!existing
-  visible.value = true
-  nextTick(() => inputRef.value?.focus())
+  const existing = props.editor.getAttributes('link').href;
+  linkUrl.value = existing || '';
+  hasExistingLink.value = !!existing;
+  visible.value = true;
+  nextTick(() => inputRef.value?.focus());
 }
 
 function applyLink() {
-  const url = linkUrl.value.trim()
-  if (!url) { reset(); return }
-  props.editor.chain().focus().setLink({ href: url }).run()
-  reset()
+  const url = linkUrl.value.trim();
+  if (!url) {
+    reset();
+    return;
+  }
+  props.editor.chain().focus().setLink({ href: url }).run();
+  reset();
 }
 
 function removeLink() {
-  props.editor.chain().focus().unsetLink().run()
-  reset()
+  props.editor.chain().focus().unsetLink().run();
+  reset();
 }
 
 function cancel() {
-  reset()
-  props.editor.chain().focus().run()
+  reset();
+  props.editor.chain().focus().run();
 }
 
-defineExpose({ show })
+defineExpose({ show });
 </script>

@@ -20,9 +20,7 @@
           :key="i"
           :class="[
             'w-2 h-2 rounded-full transition-all',
-            i < currentStep ? 'bg-primary-500'
-              : i === currentStep ? 'bg-primary-400 ring-2 ring-primary-400/40'
-              : 'bg-neutral-600'
+            i < currentStep ? 'bg-primary-500' : i === currentStep ? 'bg-primary-400 ring-2 ring-primary-400/40' : 'bg-neutral-600',
           ]"
         />
         <span class="text-xs text-neutral-500 ml-1">{{ currentStep + 1 }} / {{ questions.length }}</span>
@@ -47,17 +45,17 @@
             disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
             isSelected(choice.id)
               ? 'bg-primary-600/20 border-primary-600 ring-2 ring-primary-600/50'
-              : 'bg-neutral-700/50 border-neutral-600 hover:border-neutral-500'
+              : 'bg-neutral-700/50 border-neutral-600 hover:border-neutral-500',
           ]"
         >
           <span class="flex items-start gap-3">
-            <span :class="[
-              'flex-shrink-0 w-5 h-5 rounded transition-all',
-              currentQ.multiSelect ? 'rounded-md' : 'rounded-full',
-              isSelected(choice.id)
-                ? 'bg-primary-600 border-2 border-primary-600'
-                : 'bg-neutral-600 border-2 border-neutral-500'
-            ]">
+            <span
+              :class="[
+                'flex-shrink-0 w-5 h-5 rounded transition-all',
+                currentQ.multiSelect ? 'rounded-md' : 'rounded-full',
+                isSelected(choice.id) ? 'bg-primary-600 border-2 border-primary-600' : 'bg-neutral-600 border-2 border-neutral-500',
+              ]"
+            >
               <span v-if="isSelected(choice.id)" class="w-full h-full flex items-center justify-center">
                 <Check class="w-3 h-3 text-white" />
               </span>
@@ -95,9 +93,10 @@
             'px-3 py-1.5 text-sm rounded-md transition-colors',
             disabled
               ? 'bg-neutral-700/50 text-neutral-500 cursor-not-allowed opacity-50'
-              : 'bg-neutral-700 hover:bg-neutral-600 text-neutral-300'
+              : 'bg-neutral-700 hover:bg-neutral-600 text-neutral-300',
           ]"
-        >Back</button>
+          >Back</button
+        >
         <div class="flex-1" />
         <button
           @click="$emit('cancel')"
@@ -106,9 +105,10 @@
             'px-3 py-1.5 text-sm rounded-md transition-colors',
             disabled
               ? 'bg-neutral-700/50 text-neutral-500 cursor-not-allowed opacity-50'
-              : 'bg-neutral-700 hover:bg-neutral-600 text-neutral-300'
+              : 'bg-neutral-700 hover:bg-neutral-600 text-neutral-300',
           ]"
-        >Cancel</button>
+          >Cancel</button
+        >
         <button
           :disabled="!canSubmit || disabled"
           @click="handleNext"
@@ -116,117 +116,118 @@
             'px-3 py-1.5 text-sm rounded-md transition-colors',
             canSubmit && !disabled
               ? 'bg-primary-600 hover:bg-primary-500 text-white'
-              : 'bg-neutral-700 text-neutral-500 cursor-not-allowed'
+              : 'bg-neutral-700 text-neutral-500 cursor-not-allowed',
           ]"
-        >{{ isLastStep ? 'Submit' : 'Next' }}</button>
+          >{{ isLastStep ? 'Submit' : 'Next' }}</button
+        >
       </div>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { Check } from 'lucide-vue-next'
-import type { BlockResponse } from '#features/threads/be/types.ts'
+import { ref, computed } from 'vue';
+import { Check } from 'lucide-vue-next';
+import type { BlockResponse } from '#features/threads/be/types.ts';
 
 interface Question {
-  question: string
-  header?: string
-  options: Array<{ id: string; label: string; description?: string }>
-  multiSelect?: boolean
-  allowCustom?: boolean
+  question: string;
+  header?: string;
+  options: Array<{ id: string; label: string; description?: string }>;
+  multiSelect?: boolean;
+  allowCustom?: boolean;
 }
 
 const props = defineProps<{
-  questions: Question[]
-  disabled?: boolean
-  response?: BlockResponse | null
-}>()
+  questions: Question[];
+  disabled?: boolean;
+  response?: BlockResponse | null;
+}>();
 
 const emit = defineEmits<{
-  (e: 'submit', value: string | Record<string, string>): void
-  (e: 'cancel'): void
-}>()
+  (e: 'submit', value: string | Record<string, string>): void;
+  (e: 'cancel'): void;
+}>();
 
-const isWizard = computed(() => props.questions.length > 1)
-const currentStep = ref(0)
-const answers = ref<Record<string, string>>({})
-const selectedIds = ref<string[]>([])
-const customInput = ref('')
+const isWizard = computed(() => props.questions.length > 1);
+const currentStep = ref(0);
+const answers = ref<Record<string, string>>({});
+const selectedIds = ref<string[]>([]);
+const customInput = ref('');
 
-const currentQ = computed(() => props.questions[currentStep.value] ?? props.questions[0])
-const isLastStep = computed(() => currentStep.value >= props.questions.length - 1)
+const currentQ = computed(() => props.questions[currentStep.value] ?? props.questions[0]);
+const isLastStep = computed(() => currentStep.value >= props.questions.length - 1);
 
-const canSubmit = computed(() =>
-  selectedIds.value.length > 0 || customInput.value.trim().length > 0
-)
+const canSubmit = computed(() => selectedIds.value.length > 0 || customInput.value.trim().length > 0);
 
 const responseDisplay = computed(() => {
-  const { response } = props
-  if (!response) return ''
-  if (typeof response === 'string') return response
-  return 'cancelled' in response ? 'Skipped' : Object.values(response).join(', ')
-})
+  const { response } = props;
+  if (!response) return '';
+  if (typeof response === 'string') return response;
+  return 'cancelled' in response ? 'Skipped' : Object.values(response).join(', ');
+});
 
-function isSelected(id: string) { return selectedIds.value.includes(id) }
+function isSelected(id: string) {
+  return selectedIds.value.includes(id);
+}
 
 function toggleChoice(id: string) {
   if (currentQ.value.multiSelect) {
-    const i = selectedIds.value.indexOf(id)
-    if (i > -1) selectedIds.value.splice(i, 1)
-    else selectedIds.value.push(id)
+    const i = selectedIds.value.indexOf(id);
+    if (i > -1) selectedIds.value.splice(i, 1);
+    else selectedIds.value.push(id);
   } else {
     if (selectedIds.value[0] === id) {
-      selectedIds.value = []
+      selectedIds.value = [];
     } else {
-      selectedIds.value = [id]
+      selectedIds.value = [id];
       // Auto-advance for single-select (unless wizard needs explicit Next)
-      if (!isWizard.value) handleNext()
+      if (!isWizard.value) handleNext();
     }
   }
 }
 
 function getCurrentAnswer(): string {
-  if (customInput.value.trim()) return customInput.value.trim()
-  if (currentQ.value.multiSelect) return selectedIds.value.join(', ')
-  return selectedIds.value[0] || ''
+  if (customInput.value.trim()) return customInput.value.trim();
+  if (currentQ.value.multiSelect) return selectedIds.value.join(', ');
+  return selectedIds.value[0] || '';
 }
 
 function handleNext() {
-  if (!canSubmit.value) return
+  if (!canSubmit.value) return;
 
   if (isWizard.value && !isLastStep.value) {
-    answers.value[currentQ.value.question] = getCurrentAnswer()
-    currentStep.value++
-    selectedIds.value = []
-    customInput.value = ''
+    answers.value[currentQ.value.question] = getCurrentAnswer();
+    currentStep.value++;
+    selectedIds.value = [];
+    customInput.value = '';
   } else if (isWizard.value) {
-    answers.value[currentQ.value.question] = getCurrentAnswer()
-    emit('submit', { ...answers.value })
+    answers.value[currentQ.value.question] = getCurrentAnswer();
+    emit('submit', { ...answers.value });
   } else {
-    emit('submit', getCurrentAnswer())
+    emit('submit', getCurrentAnswer());
   }
 }
 
 function onCustomKeydown(e: KeyboardEvent) {
   if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault()
-    if (!props.disabled) handleNext()
+    e.preventDefault();
+    if (!props.disabled) handleNext();
   }
 }
 
 function autoResize(e: Event) {
-  const el = e.target as HTMLTextAreaElement
-  el.style.height = 'auto'
-  el.style.height = el.scrollHeight + 'px'
+  const el = e.target as HTMLTextAreaElement;
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 'px';
 }
 
 function prevStep() {
   if (currentStep.value > 0) {
-    currentStep.value--
-    const prev = answers.value[currentQ.value.question]
-    selectedIds.value = prev ? [prev] : []
-    customInput.value = ''
+    currentStep.value--;
+    const prev = answers.value[currentQ.value.question];
+    selectedIds.value = prev ? [prev] : [];
+    customInput.value = '';
   }
 }
 </script>

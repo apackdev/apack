@@ -4,7 +4,10 @@
 // decisions live here where a spec can ask them.
 
 /** One shard of a pool's specs, as vitest's `--shard` takes it: 1-based, `index <= total` */
-export interface Shard { readonly index: number; readonly total: number }
+export interface Shard {
+  readonly index: number;
+  readonly total: number;
+}
 
 export function parseShard(value: string): Shard {
   const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(value);
@@ -15,7 +18,10 @@ export function parseShard(value: string): Shard {
 
 export const shardArg = (shard: Shard): string => `--shard=${shard.index}/${shard.total}`;
 
-interface Selectable { readonly name: string; readonly dependsOn: readonly string[] }
+interface Selectable {
+  readonly name: string;
+  readonly dependsOn: readonly string[];
+}
 
 /**
  * The named steps alone, with their edges to steps outside the selection removed.
@@ -25,8 +31,11 @@ interface Selectable { readonly name: string; readonly dependsOn: readonly strin
  * refusal naming the step that needs it. Running against outputs that are missing or stale would pass over
  * nothing, which is the failure a split gate is most likely to hide.
  */
-export function selectOnly<T extends Selectable>(steps: readonly T[], names: readonly string[],
-  whyNotCurrent: (producer: string) => string | null): T[] {
+export function selectOnly<T extends Selectable>(
+  steps: readonly T[],
+  names: readonly string[],
+  whyNotCurrent: (producer: string) => string | null,
+): T[] {
   const wanted = new Set(names);
   const unknown = names.filter((name) => !steps.some((step) => step.name === name));
   if (unknown.length > 0) throw new Error(`--only names no chain step: ${unknown.join(', ')}`);
@@ -80,8 +89,12 @@ export const POOL_JOBS: Readonly<Record<'integration' | 'native', string>> = {
  * write, and no step declares them as outputs, so the graph alone cannot place them before the pool.
  * `readsApp` is `needsApp` (`chain-steps.ts`), passed in so this module stays a function of the graph.
  */
-export function strictJobSteps(steps: readonly Selectable[], job: StrictJob, typecheckLegs: readonly string[],
-  readsApp: (step: string) => boolean): string[] {
+export function strictJobSteps(
+  steps: readonly Selectable[],
+  job: StrictJob,
+  typecheckLegs: readonly string[],
+  readsApp: (step: string) => boolean,
+): string[] {
   const byName = new Map(steps.map((step) => [step.name, step]));
   const closure = (roots: readonly string[], stop: ReadonlySet<string> = new Set()): Set<string> => {
     const found = new Set<string>();

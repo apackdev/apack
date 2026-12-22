@@ -31,15 +31,27 @@ export async function bundlePackFlowHelpers(
   typesDir: string,
   options: BundleFlowHelpersOptions = {},
 ): Promise<{ success: true; flowHelpers: PackFlowHelpers } | { success: false; error: string }> {
-  const bundled = await bundlePackFlowHelpersModule(packDir, { release: options.release, compilation: options.compilation, recordReads: options.recordModuleReads });
+  const bundled = await bundlePackFlowHelpersModule(packDir, {
+    release: options.release,
+    compilation: options.compilation,
+    recordReads: options.recordModuleReads,
+  });
   if (!bundled.success) return bundled;
 
   const typesFile = path.join(typesDir, FLOW_HELPERS_TYPES_FILE);
-  const types = await bundleDeclarations(packDir, path.join(packDir, 'src', '__generated__', 'flow-helpers.ts'), typesFile, { forDependents: true, recordReads: options.recordTypeReads, compilation: options.compilation, recordOutput: options.recordOutput });
+  const types = await bundleDeclarations(packDir, path.join(packDir, 'src', '__generated__', 'flow-helpers.ts'), typesFile, {
+    forDependents: true,
+    recordReads: options.recordTypeReads,
+    compilation: options.compilation,
+    recordOutput: options.recordOutput,
+  });
   if (!types.success) return types;
   const problems = facadeProblems(packDir, typesFile);
   if (problems.length > 0) {
-    return { success: false, error: `the flow helpers' types aren't usable by packs that depend on this one:\n${problems.map((p) => `  - ${p}`).join('\n')}` };
+    return {
+      success: false,
+      error: `the flow helpers' types aren't usable by packs that depend on this one:\n${problems.map((p) => `  - ${p}`).join('\n')}`,
+    };
   }
 
   return { success: true, flowHelpers: { exports: bundled.exports, module: bundled.module, types: types.content } };

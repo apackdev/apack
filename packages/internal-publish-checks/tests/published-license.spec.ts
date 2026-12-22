@@ -14,13 +14,18 @@ import { PACKAGES_BUILT } from '../src/published-packages';
 const ROOT_LICENSE = fs.readFileSync(path.join(REPO_ROOT, 'LICENSE'), 'utf8');
 
 /** The packages npm stages from their own directory: their published tree is `publish/` */
-const STAGED = Object.entries(publishedTreeDirs()).filter(([, tree]) => path.basename(tree) === 'publish').map(([pkg]) => pkg);
+const STAGED = Object.entries(publishedTreeDirs())
+  .filter(([, tree]) => path.basename(tree) === 'publish')
+  .map(([pkg]) => pkg);
 
 describe('the license of each published package', () => {
   it("is the repository's, in each package staged from its own directory", () => {
-    const copies = population('the packages staged from their own directory', STAGED, { atLeast: 2 })
-      .map((pkg) => [pkg, path.join(REPO_ROOT, 'packages', pkg, 'LICENSE')] as const);
-    expect(copies.filter(([, file]) => !fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== ROOT_LICENSE).map(([pkg]) => pkg)).toEqual([]);
+    const copies = population('the packages staged from their own directory', STAGED, { atLeast: 2 }).map(
+      (pkg) => [pkg, path.join(REPO_ROOT, 'packages', pkg, 'LICENSE')] as const,
+    );
+    expect(copies.filter(([, file]) => !fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== ROOT_LICENSE).map(([pkg]) => pkg)).toEqual(
+      [],
+    );
   });
 
   it.skipIf(!PACKAGES_BUILT)("is in every published tree, and is the repository's", () => {

@@ -20,9 +20,10 @@ const snapshot = createSettingsStore({ ears: boundEars, catalog: () => catalog.s
 /** What a send emitted, whichever direction it went */
 function emitted(send: () => void, listen: 'surface' | 'system'): Message[] {
   const seen: Message[] = [];
-  const stop = listen === 'surface'
-    ? testRootEvents.onSurfaceSend((message) => seen.push(message))
-    : testRootEvents.onIncoming((message) => seen.push(message));
+  const stop =
+    listen === 'surface'
+      ? testRootEvents.onSurfaceSend((message) => seen.push(message))
+      : testRootEvents.onIncoming((message) => seen.push(message));
   try {
     send();
   } finally {
@@ -33,21 +34,25 @@ function emitted(send: () => void, listen: 'surface' | 'system'): Message[] {
 
 describe('the host sends as itself', () => {
   it('stamps a send to one of its own surfaces, named as a pack names its own', () => {
-    expect(emitted(() => broadcast('settings', { type: 'SETTINGS_LOADED', snapshot }), 'surface'))
-      .toEqual([{ to: HOST.settings, from: 'host', call: expect.any(String), event: { type: 'SETTINGS_LOADED', snapshot } }]);
+    expect(emitted(() => broadcast('settings', { type: 'SETTINGS_LOADED', snapshot }), 'surface')).toEqual([
+      { to: HOST.settings, from: 'host', call: expect.any(String), event: { type: 'SETTINGS_LOADED', snapshot } },
+    ]);
   });
 
   it('stamps a send to one of its own systems', () => {
-    expect(emitted(() => tell('packs', { type: 'GET_INSTALLED_PACKS' }), 'system'))
-      .toEqual([{ to: HOST.packs, from: 'host', call: expect.any(String), event: { type: 'GET_INSTALLED_PACKS' } }]);
+    expect(emitted(() => tell('packs', { type: 'GET_INSTALLED_PACKS' }), 'system')).toEqual([
+      { to: HOST.packs, from: 'host', call: expect.any(String), event: { type: 'GET_INSTALLED_PACKS' } },
+    ]);
   });
 
   // The unbound sends take a ref and check nothing: they are what an action reaches through `services.emitter`
   it('leaves a send made outside a pack unstamped, and unchecked', () => {
-    expect(emitted(() => untypedBroadcast(HOST.settings, { type: 'SETTINGS_LOADED' }), 'surface'))
-      .toEqual([{ to: HOST.settings, call: expect.any(String), event: { type: 'SETTINGS_LOADED' } }]);
-    expect(emitted(() => untypedTell(HOST.packs, { type: 'GET_PACKS' }), 'system'))
-      .toEqual([{ to: HOST.packs, call: expect.any(String), event: { type: 'GET_PACKS' } }]);
+    expect(emitted(() => untypedBroadcast(HOST.settings, { type: 'SETTINGS_LOADED' }), 'surface')).toEqual([
+      { to: HOST.settings, call: expect.any(String), event: { type: 'SETTINGS_LOADED' } },
+    ]);
+    expect(emitted(() => untypedTell(HOST.packs, { type: 'GET_PACKS' }), 'system')).toEqual([
+      { to: HOST.packs, call: expect.any(String), event: { type: 'GET_PACKS' } },
+    ]);
   });
 
   /** The map is the check: a name nothing declares, and an event that surface doesn't take, are both compile errors */

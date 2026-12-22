@@ -17,7 +17,8 @@
             v-if="pack.updatesWith === 'app'"
             class="px-1.5 py-0.5 text-[10px] font-medium text-neutral-500 bg-neutral-800 border border-neutral-700/50 rounded cursor-default"
             title="Updates with the app"
-          >App-managed</span>
+            >App-managed</span
+          >
         </div>
         <div class="flex items-center gap-1.5">
           <span class="text-xs text-neutral-500">{{ pack.id }}</span>
@@ -70,9 +71,11 @@
           <div>
             <p class="text-sm text-neutral-200">{{ offer.label }}</p>
             <p class="text-xs text-neutral-400 mt-0.5">
-              {{ offer.kind === 'update'
-                ? `You changed this, and ${pack.name}${pack.version ? ` v${pack.version}` : ''} ships a newer version.`
-                : `You changed this, and ${pack.name} no longer ships it.` }}
+              {{
+                offer.kind === 'update'
+                  ? `You changed this, and ${pack.name}${pack.version ? ` v${pack.version}` : ''} ships a newer version.`
+                  : `You changed this, and ${pack.name} no longer ships it.`
+              }}
             </p>
           </div>
 
@@ -85,11 +88,11 @@
               </ul>
             </div>
             <div class="min-w-0">
-              <p class="text-neutral-500 mb-1">{{ offer.kind === 'update' ? `${pack.name}${pack.version ? ` v${pack.version}` : ''}` : 'The pack' }}</p>
+              <p class="text-neutral-500 mb-1">{{
+                offer.kind === 'update' ? `${pack.name}${pack.version ? ` v${pack.version}` : ''}` : 'The pack'
+              }}</p>
               <p class="text-neutral-400">
-                {{ offer.kind === 'update'
-                  ? 'Replaces the whole item, your changes included.'
-                  : 'Ships this item no longer.' }}
+                {{ offer.kind === 'update' ? 'Replaces the whole item, your changes included.' : 'Ships this item no longer.' }}
               </p>
             </div>
           </div>
@@ -100,18 +103,21 @@
               class="px-2.5 py-1 text-xs font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded hover:bg-emerald-500/20 transition-colors"
               data-testid="offer-take"
               @click="$emit('restoreContent', offer.key)"
-            >Take the new version</button>
+              >Take the new version</button
+            >
             <button
               class="px-2.5 py-1 text-xs font-medium text-neutral-300 bg-neutral-700/50 border border-neutral-600/50 rounded hover:bg-neutral-700 transition-colors"
               data-testid="offer-keep"
               @click="$emit('dismissOffer', offer.key)"
-            >Keep mine</button>
+              >Keep mine</button
+            >
             <button
               v-if="offer.kind === 'removed'"
               class="text-neutral-500 hover:text-red-400 transition-colors text-xs"
               data-testid="offer-delete"
               @click="$emit('deleteContent', offer.key)"
-            >Delete it</button>
+              >Delete it</button
+            >
           </div>
         </div>
       </section>
@@ -129,7 +135,8 @@
             class="px-2.5 py-1 text-xs text-neutral-400 hover:text-neutral-200 transition-colors flex-shrink-0"
             data-testid="kept-reset"
             @click="$emit('restoreContent', kept.key)"
-          >Reset to factory</button>
+            >Reset to factory</button
+          >
         </div>
       </section>
 
@@ -148,8 +155,13 @@
               :class="pack.enabled ? 'translate-x-4' : 'translate-x-0'"
             />
           </button>
-          <button v-if="pack.appUpdate" :disabled="updating || busy" class="text-xs text-emerald-400 disabled:opacity-50"
-            data-testid="pack-app-update" @click="$emit('appUpdate', pack.appUpdate.sourceRevision)">
+          <button
+            v-if="pack.appUpdate"
+            :disabled="updating || busy"
+            class="text-xs text-emerald-400 disabled:opacity-50"
+            data-testid="pack-app-update"
+            @click="$emit('appUpdate', pack.appUpdate.sourceRevision)"
+          >
             {{ updating ? 'Updating...' : `Update from app v${pack.appUpdate.version}` }}
           </button>
           <button
@@ -160,31 +172,56 @@
           >
             {{ updating ? 'Updating...' : 'Update' }}
           </button>
-          <button
-            class="text-neutral-500 hover:text-red-400 transition-colors text-xs"
-            @click="$emit('uninstall', pack.id)"
-          >
+          <button class="text-neutral-500 hover:text-red-400 transition-colors text-xs" @click="$emit('uninstall', pack.id)">
             Remove
           </button>
         </div>
       </section>
 
       <section class="space-y-3 px-4 py-3 bg-neutral-800/50 rounded-lg" data-testid="pack-replacement">
-        <p class="text-xs text-neutral-400">{{ pack.updatesWith === 'app' ? 'Updates with the app.' : 'Updates are user-managed.' }}
-          Replacing changes this pack's files and keeps your stored settings.</p>
+        <p class="text-xs text-neutral-400"
+          >{{ pack.updatesWith === 'app' ? 'Updates with the app.' : 'Updates are user-managed.' }} Replacing changes this pack's files and
+          keeps your stored settings.</p
+        >
         <div class="flex gap-2">
-          <input v-model="replacement" placeholder="Local path, URL, or owner/repo" aria-label="Pack to replace this one with"
-            class="flex-1 min-w-0 px-2 py-1 bg-neutral-900 text-sm rounded" :disabled="busy" />
-          <button :disabled="busy || !replacement.trim()" class="text-xs text-primary-400 disabled:opacity-50"
-            data-testid="pack-replace" @click="$emit('replace', replacement.trim())">Replace</button>
+          <input
+            v-model="replacement"
+            placeholder="Local path, URL, or owner/repo"
+            aria-label="Pack to replace this one with"
+            class="flex-1 min-w-0 px-2 py-1 bg-neutral-900 text-sm rounded"
+            :disabled="busy"
+          />
+          <button
+            :disabled="busy || !replacement.trim()"
+            class="text-xs text-primary-400 disabled:opacity-50"
+            data-testid="pack-replace"
+            @click="$emit('replace', replacement.trim())"
+            >Replace</button
+          >
         </div>
         <template v-if="appSource">
-          <button v-if="!confirmingRestore" :disabled="busy" class="text-xs text-primary-400" data-testid="pack-restore"
-            @click="confirmingRestore = appSource.sourceRevision">Restore app default v{{ appSource.version }}</button>
+          <button
+            v-if="!confirmingRestore"
+            :disabled="busy"
+            class="text-xs text-primary-400"
+            data-testid="pack-restore"
+            @click="confirmingRestore = appSource.sourceRevision"
+            >Restore app default v{{ appSource.version }}</button
+          >
           <div v-else class="space-y-2" data-testid="pack-restore-confirmation">
-            <p class="text-xs text-neutral-300">Replace your installed files with the selected app default and enable it? Stored settings are kept.</p>
-            <button :disabled="busy" class="text-xs text-primary-400 mr-3" data-testid="pack-confirm-restore"
-              @click="$emit('restore', confirmingRestore); confirmingRestore = null">Restore</button>
+            <p class="text-xs text-neutral-300"
+              >Replace your installed files with the selected app default and enable it? Stored settings are kept.</p
+            >
+            <button
+              :disabled="busy"
+              class="text-xs text-primary-400 mr-3"
+              data-testid="pack-confirm-restore"
+              @click="
+                $emit('restore', confirmingRestore);
+                confirmingRestore = null;
+              "
+              >Restore</button
+            >
             <button class="text-xs text-neutral-400" @click="confirmingRestore = null">Cancel</button>
           </div>
         </template>
@@ -238,13 +275,16 @@
               <span
                 v-if="feature.designation"
                 class="px-1 py-0.5 text-[9px] font-medium text-neutral-500 bg-neutral-800 border border-neutral-700/50 rounded"
-              >{{ feature.designation }}</span>
+                >{{ feature.designation }}</span
+              >
             </div>
             <p class="text-xs text-neutral-400 mb-1">{{ feature.description }}</p>
             <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-neutral-500">
               <span v-if="feature.hasSystem">system</span>
               <span v-if="feature.surface">surface</span>
-              <span v-if="feature.references && Object.keys(feature.references.types).length">references: {{ Object.keys(feature.references.types).join(', ') }}</span>
+              <span v-if="feature.references && Object.keys(feature.references.types).length"
+                >references: {{ Object.keys(feature.references.types).join(', ') }}</span
+              >
               <span v-if="feature.services.length">services: {{ feature.services.join(', ') }}</span>
             </div>
           </div>
@@ -257,11 +297,7 @@
         <section v-if="pack.systems.length > 0">
           <SectionHeader label="Systems" :count="pack.systems.length" />
           <div class="flex flex-wrap gap-1.5">
-            <span
-              v-for="sys in pack.systems"
-              :key="sys"
-              class="chip"
-            >{{ sys }}</span>
+            <span v-for="sys in pack.systems" :key="sys" class="chip">{{ sys }}</span>
           </div>
         </section>
 
@@ -269,11 +305,7 @@
         <section v-if="pack.services.length > 0">
           <SectionHeader label="Services" :count="pack.services.length" />
           <div class="flex flex-wrap gap-1.5">
-            <span
-              v-for="svc in pack.services"
-              :key="svc"
-              class="chip"
-            >{{ svc }}</span>
+            <span v-for="svc in pack.services" :key="svc" class="chip">{{ svc }}</span>
           </div>
         </section>
       </template>
@@ -282,11 +314,7 @@
       <section v-if="packServiceNames.length > 0">
         <SectionHeader label="Pack Services" :count="packServiceNames.length" />
         <div class="flex flex-wrap gap-1.5">
-          <span
-            v-for="svc in packServiceNames"
-            :key="svc"
-            class="chip"
-          >{{ svc }}</span>
+          <span v-for="svc in packServiceNames" :key="svc" class="chip">{{ svc }}</span>
         </div>
       </section>
 
@@ -294,11 +322,7 @@
       <section v-if="pack.lifecycleHooks.length > 0">
         <SectionHeader label="Boot Hooks" :count="pack.lifecycleHooks.length" />
         <div class="flex flex-wrap gap-1.5">
-          <span
-            v-for="hook in pack.lifecycleHooks"
-            :key="hook"
-            class="chip"
-          >{{ hook }}</span>
+          <span v-for="hook in pack.lifecycleHooks" :key="hook" class="chip">{{ hook }}</span>
         </div>
       </section>
 
@@ -306,11 +330,7 @@
       <section v-if="entityEntries.length > 0">
         <SectionHeader label="Entities" :count="entityEntries.length" />
         <div class="flex flex-wrap gap-1.5">
-          <span
-            v-for="[key] in entityEntries"
-            :key="key"
-            class="chip"
-          >{{ key }}</span>
+          <span v-for="[key] in entityEntries" :key="key" class="chip">{{ key }}</span>
         </div>
       </section>
 
@@ -318,11 +338,7 @@
       <section v-if="relKindEntries.length > 0">
         <SectionHeader label="Relation Kinds" :count="relKindEntries.length" />
         <div class="flex flex-wrap gap-1.5">
-          <span
-            v-for="[, value] in relKindEntries"
-            :key="value"
-            class="chip"
-          >{{ value }}</span>
+          <span v-for="[, value] in relKindEntries" :key="value" class="chip">{{ value }}</span>
         </div>
       </section>
 
@@ -330,11 +346,7 @@
       <section v-if="roleEntries.length > 0">
         <SectionHeader label="Roles" :count="roleEntries.length" />
         <div class="flex flex-wrap gap-1.5">
-          <span
-            v-for="[, value] in roleEntries"
-            :key="value"
-            class="chip"
-          >{{ value }}</span>
+          <span v-for="[, value] in roleEntries" :key="value" class="chip">{{ value }}</span>
         </div>
       </section>
 
@@ -342,11 +354,7 @@
       <section v-if="pack.steps.length > 0">
         <SectionHeader label="Steps" :count="pack.steps.length" />
         <div class="flex flex-wrap gap-1.5">
-          <span
-            v-for="step in pack.steps"
-            :key="step"
-            class="chip"
-          >{{ step }}</span>
+          <span v-for="step in pack.steps" :key="step" class="chip">{{ step }}</span>
         </div>
       </section>
 
@@ -354,11 +362,7 @@
       <section v-if="pack.artifacts.length > 0">
         <SectionHeader label="Artifacts" :count="pack.artifacts.length" />
         <div class="flex flex-wrap gap-1.5">
-          <span
-            v-for="art in pack.artifacts"
-            :key="art"
-            class="chip"
-          >{{ art }}</span>
+          <span v-for="art in pack.artifacts" :key="art" class="chip">{{ art }}</span>
         </div>
       </section>
 
@@ -366,11 +370,7 @@
       <section v-if="pack.blocks.length > 0">
         <SectionHeader label="Blocks" :count="pack.blocks.length" />
         <div class="flex flex-wrap gap-1.5">
-          <span
-            v-for="block in pack.blocks"
-            :key="block"
-            class="chip"
-          >{{ block }}</span>
+          <span v-for="block in pack.blocks" :key="block" class="chip">{{ block }}</span>
         </div>
       </section>
 
@@ -398,10 +398,22 @@ import { ArrowLeft, Shield } from 'lucide-vue-next';
 import type { AppPackSourceSummary, InstalledPackSummary } from '@apackdev/host/fe';
 import SectionHeader from './SectionHeader.vue';
 
-const props = defineProps<{ pack: InstalledPackSummary; appSource?: AppPackSourceSummary; updating?: boolean; busy?: boolean; confirmingUninstall?: boolean }>();
+const props = defineProps<{
+  pack: InstalledPackSummary;
+  appSource?: AppPackSourceSummary;
+  updating?: boolean;
+  busy?: boolean;
+  confirmingUninstall?: boolean;
+}>();
 const replacement = ref('');
 const confirmingRestore = ref<string | null>(null);
-watch(() => props.pack.id, () => { replacement.value = ''; confirmingRestore.value = null; });
+watch(
+  () => props.pack.id,
+  () => {
+    replacement.value = '';
+    confirmingRestore.value = null;
+  },
+);
 
 defineEmits<{
   back: [];
@@ -433,14 +445,14 @@ const featureServiceNames = computed(() => {
   return names;
 });
 
-const packServiceNames = computed(() =>
-  props.pack.services.filter(s => !featureServiceNames.value.has(s))
-);
+const packServiceNames = computed(() => props.pack.services.filter((s) => !featureServiceNames.value.has(s)));
 
 function formatDate(iso: string): string {
   try {
     return new Date(iso).toLocaleDateString(undefined, {
-      year: 'numeric', month: 'short', day: 'numeric',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
     });
   } catch {
     return iso;

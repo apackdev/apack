@@ -25,6 +25,5 @@ export function parseNodeOptions(value = '') {
 
 /** Escape only what Node interprets inside a quoted argument; preserve all other bytes. */
 export function formatNodeOptions(args) {
-  return args.map(option => /[ "\\]/.test(option)
-    ? `"${option.replace(/["\\]/g, '\\$&')}"` : option).join(' ');
+  return args.map((option) => (/[ "\\]/.test(option) ? `"${option.replace(/["\\]/g, '\\$&')}"` : option)).join(' ');
 }

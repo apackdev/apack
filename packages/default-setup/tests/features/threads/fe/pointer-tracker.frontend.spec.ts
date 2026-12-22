@@ -18,7 +18,13 @@ function recordingWindow() {
   const remove = vi.spyOn(window, 'removeEventListener').mockImplementation(((type: string, listener: never) => {
     listening.get(type)?.delete(listener);
   }) as never);
-  return { held: (type: string) => listening.get(type)?.size ?? 0, restore: () => { add.mockRestore(); remove.mockRestore(); } };
+  return {
+    held: (type: string) => listening.get(type)?.size ?? 0,
+    restore: () => {
+      add.mockRestore();
+      remove.mockRestore();
+    },
+  };
 }
 
 function startSurface() {

@@ -11,12 +11,7 @@ const CONTEXT_THRESHOLDS = [25, 50, 75, 90];
  * thread context directly when done. Fire-and-forget — never blocks
  * the turn completion flow.
  */
-export function refreshContextUsage(
-  services: Services,
-  threadId: EntityId,
-  sessionId: string,
-  sessionCwd: string | undefined,
-): void {
+export function refreshContextUsage(services: Services, threadId: EntityId, sessionId: string, sessionCwd: string | undefined): void {
   (async () => {
     const ctxHandle = await services.cli.claudeCode.query({
       ...(sessionCwd && { cwd: sessionCwd }),
@@ -34,13 +29,11 @@ export function refreshContextUsage(
     const prev = getClaudeState(services, threadId as string);
     const alerted: number[] = prev?.alertedThresholds ?? [];
     const pct = contextUsage.percentage;
-    const newAlerts = CONTEXT_THRESHOLDS.filter(t => pct >= t && !alerted.includes(t));
+    const newAlerts = CONTEXT_THRESHOLDS.filter((t) => pct >= t && !alerted.includes(t));
 
     updateClaudeState(services, threadId, (prevContent) => ({
       contextUsage,
-      ...(newAlerts.length > 0
-        ? { alertedThresholds: [...(prevContent.alertedThresholds ?? []), ...newAlerts] }
-        : {}),
+      ...(newAlerts.length > 0 ? { alertedThresholds: [...(prevContent.alertedThresholds ?? []), ...newAlerts] } : {}),
     }));
 
     if (newAlerts.length > 0) {
@@ -57,7 +50,7 @@ export function refreshContextUsage(
         forkable: false,
       });
     }
-  })().catch(err => {
+  })().catch((err) => {
     services.logger.debug('/context background query failed (non-critical)', { message: err?.message });
   });
 }

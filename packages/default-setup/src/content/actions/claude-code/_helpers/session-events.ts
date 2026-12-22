@@ -15,7 +15,9 @@ export function createSessionEvents(turn: TurnContext) {
 
   return {
     /** Whether the CLI said it has the session, so that a process that dies later leaves one to resume */
-    get reached() { return reached; },
+    get reached() {
+      return reached;
+    },
 
     /**
      * The first `system/init` line, which carries the session's id, model and folder. The CLI makes a session's worktree
@@ -37,10 +39,14 @@ export function createSessionEvents(turn: TurnContext) {
           sessionWorktree: useWorktree ?? false,
         });
       }
-      services.emitter.tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT',
-        eventType: 'cc.stream.started',
-        payload: { threadId, sessionId: line.session_id || '', model: line.model || '', cwd: line.cwd || '' },
-      });
+      services.emitter.tell(
+        { role: 'brain' },
+        {
+          type: 'TRIGGER_BRAIN_EVENT',
+          eventType: 'cc.stream.started',
+          payload: { threadId, sessionId: line.session_id || '', model: line.model || '', cwd: line.cwd || '' },
+        },
+      );
     },
 
     /**

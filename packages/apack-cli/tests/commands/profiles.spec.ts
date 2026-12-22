@@ -23,7 +23,11 @@ let dirs: CliDirs;
 const resolve = (env: AppEnv): string => path.join(tmp, 'envs', env);
 const bytes = vi.fn((_dir: string) => 1_500_000_000);
 
-const printed = (): string => vi.mocked(console.log).mock.calls.map((call) => String(call[0])).join('\n');
+const printed = (): string =>
+  vi
+    .mocked(console.log)
+    .mock.calls.map((call) => String(call[0]))
+    .join('\n');
 
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-profiles-cmd-'));
@@ -91,7 +95,14 @@ describe('a live app on an environment row', () => {
     fs.mkdirSync(appDir, { recursive: true });
     fs.writeFileSync(path.join(appDir, 'host.json'), JSON.stringify({ version: '0.3.14' }));
     fs.writeFileSync(path.join(appDir, 'api-runtime.json'), JSON.stringify({ pid }));
-    publishSession({ host: { kind: 'source', root: process.cwd() }, env: 'development', debugPort: 51873, dataDir: dir, supervisorPid: pid, startedBy });
+    publishSession({
+      host: { kind: 'source', root: process.cwd() },
+      env: 'development',
+      debugPort: 51873,
+      dataDir: dir,
+      supervisorPid: pid,
+      startedBy,
+    });
   };
 
   it.each(['production', 'beta', 'preview', 'development', 'test'] as const)('says so on the %s row', (env) => {
@@ -262,7 +273,7 @@ describe('trim', () => {
       fs.writeFileSync(path.join(dir, name, 'blob'), 'x'.repeat(cacheBytes));
     }
     fs.mkdirSync(_appDirOf(dir), { recursive: true });
-    fs.writeFileSync(path.join(_appDirOf(dir), 'ears-db'), 'the user\'s notes');
+    fs.writeFileSync(path.join(_appDirOf(dir), 'ears-db'), "the user's notes");
     for (const keep of ['Local Storage', 'Partitions', 'Preferences']) {
       fs.mkdirSync(path.join(dir, keep), { recursive: true });
       fs.writeFileSync(path.join(dir, keep, 'state'), 'keep me');
@@ -323,8 +334,7 @@ describe('trim', () => {
     trim(dirs, ['probe'], { resolve, bytes: () => 1024 });
     expect(fs.existsSync(path.join(probe.dir, 'Code Cache'))).toBe(false);
 
-    expect(() => trim(dirs, ['nope'], { resolve, bytes: () => 1024 }))
-      .toThrow(/not a built-in or custom profile.*production.*probe/s);
+    expect(() => trim(dirs, ['nope'], { resolve, bytes: () => 1024 })).toThrow(/not a built-in or custom profile.*production.*probe/s);
   });
 
   it('totals what it freed', () => {
@@ -350,7 +360,15 @@ describe('stop', () => {
   const occupy = (env: AppEnv, { session, lock }: { session?: number; lock?: number }) => {
     const dir = resolve(env);
     fs.mkdirSync(_appDirOf(dir), { recursive: true });
-    if (session !== undefined) publishSession({ host: { kind: 'source', root: process.cwd() }, env: 'development', debugPort: 1, dataDir: dir, supervisorPid: session, startedBy: 'dev' });
+    if (session !== undefined)
+      publishSession({
+        host: { kind: 'source', root: process.cwd() },
+        env: 'development',
+        debugPort: 1,
+        dataDir: dir,
+        supervisorPid: session,
+        startedBy: 'dev',
+      });
     // Through `appLockFile` rather than a join: it is under the app dir, and a spec that joined its own
     // path would be the second opinion `dataDirInUse`'s header records the cost of
     if (lock !== undefined) fs.writeFileSync(appLockFile(dir), JSON.stringify({ pid: lock, machine: os.hostname() }));
@@ -438,8 +456,7 @@ describe('stop', () => {
       await stop(dirs, ['development', 'beta'], false, { resolve });
 
       expect(printed()).toMatch(/closing the app on development/);
-      expect(printed(), 'the half it could not reach is named too')
-        .toMatch(/held by an app on another machine/);
+      expect(printed(), 'the half it could not reach is named too').toMatch(/held by an app on another machine/);
     } finally {
       child.kill('SIGKILL');
     }
@@ -530,7 +547,7 @@ describe('a browser holding a data dir', () => {
     fs.mkdirSync(path.join(dir, 'Cache'), { recursive: true });
     singletonLock(dir, `${os.hostname()}-${process.pid}`);
 
-    trim(dirs, ["development"], { resolve, bytes: () => 1024 });
+    trim(dirs, ['development'], { resolve, bytes: () => 1024 });
 
     expect(fs.existsSync(path.join(dir, 'Cache'))).toBe(true);
     expect(printed()).toMatch(/development.*an app is running on it/);

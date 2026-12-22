@@ -68,7 +68,11 @@ export function createLifecycleBridge(
 
   function closePendingWindowPorts(): void {
     for (const entry of pendingWindowPorts.splice(0)) {
-      try { entry.port.close(); } catch { /* already closed */ }
+      try {
+        entry.port.close();
+      } catch {
+        /* already closed */
+      }
     }
   }
 
@@ -89,7 +93,11 @@ export function createLifecycleBridge(
 
   function handleWindowPort(port: UtilityMessagePort, info: WindowPortInfo): void {
     if (shutdownRequested) {
-      try { port.close(); } catch { /* already closed */ }
+      try {
+        port.close();
+      } catch {
+        /* already closed */
+      }
       return;
     }
     if (windowPortHandler) {
@@ -134,11 +142,7 @@ export function createLifecycleBridge(
           && event.ports?.[0]
         ) {
           handleWindowPort(event.ports[0], { windowId: payload.windowId, generation: payload.generation });
-        } else if (
-          payload.type === 'window-gone'
-          && typeof payload.windowId === 'number'
-          && Number.isFinite(payload.windowId)
-        ) {
+        } else if (payload.type === 'window-gone' && typeof payload.windowId === 'number' && Number.isFinite(payload.windowId)) {
           handleWindowGone(payload.windowId);
         }
       });
@@ -242,14 +246,12 @@ export const registerGracefulShutdown = (handler: () => void): void => defaultBr
 export const registerPowerState = (handler: (state: PowerState) => void): (() => void) => defaultBridge.registerPowerState(handler);
 
 /** Binds the handler for direct `MessagePortMain` channels brokered from main for app windows; drains any queued during boot. */
-export const registerWindowPortHandler = (
-  handler: (port: UtilityMessagePort, info: WindowPortInfo) => void,
-): (() => void) => defaultBridge.registerWindowPortHandler(handler);
+export const registerWindowPortHandler = (handler: (port: UtilityMessagePort, info: WindowPortInfo) => void): (() => void) =>
+  defaultBridge.registerWindowPortHandler(handler);
 
 /** Binds the handler for window teardown signals (`destroyed` / `render-process-gone`) from main; drains any queued during boot. */
-export const registerWindowGoneHandler = (
-  handler: (windowId: number) => void,
-): (() => void) => defaultBridge.registerWindowGoneHandler(handler);
+export const registerWindowGoneHandler = (handler: (windowId: number) => void): (() => void) =>
+  defaultBridge.registerWindowGoneHandler(handler);
 
 /** Notifies Electron main over `parentPort` once the server is listening (chunk-proof structured signal). */
 export const notifyServerReady = (socket?: string): void => defaultBridge.notifyServerReady(socket);

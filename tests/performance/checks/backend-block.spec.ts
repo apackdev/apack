@@ -18,8 +18,14 @@ test('attributes an injected CPU block to the backend process', async ({ app, ap
       const win = window as unknown as PerformanceWindow;
       const action = win.__performance.begin('app.dispatch', { 'app.scenario': 'backend-block-counterfactual' })!;
       try {
-        action.within(() => win.applicationState.send({ type: 'SEND_TO_SURFACE', surface: 'default-setup/database', events: [{
-          type: 'QUERY.EXECUTE', code: `
+        action.within(() =>
+          win.applicationState.send({
+            type: 'SEND_TO_SURFACE',
+            surface: 'default-setup/database',
+            events: [
+              {
+                type: 'QUERY.EXECUTE',
+                code: `
             const baseline = process.cpuUsage();
             const deadline = Date.now() + 5000;
             let used;
@@ -27,24 +33,47 @@ test('attributes an injected CPU block to the backend process', async ({ app, ap
             while (used.user + used.system < 200000 && Date.now() < deadline);
             return { marker: 'performance-backend-block', pid: process.pid, cpuMicros: used.user + used.system };
           `,
-        }] }));
-      } finally { action.end(); }
+              },
+            ],
+          }),
+        );
+      } finally {
+        action.end();
+      }
     });
-    await expect.poll(() => appPage.evaluate(() => {
-      const context = (window as unknown as PerformanceWindow).applicationState.readSurface('default-setup/database').data as unknown as { queryResult?: { marker?: string }; error?: string };
-      return context.queryResult?.marker;
-    })).toBe('performance-backend-block');
+    await expect
+      .poll(() =>
+        appPage.evaluate(() => {
+          const context = (window as unknown as PerformanceWindow).applicationState.readSurface('default-setup/database')
+            .data as unknown as { queryResult?: { marker?: string }; error?: string };
+          return context.queryResult?.marker;
+        }),
+      )
+      .toBe('performance-backend-block');
   } finally {
     const reply = await appPage.evaluate(() => {
       const win = window as unknown as PerformanceWindow;
-      const context = win.applicationState.readSurface('default-setup/database').data as unknown as { queryResult?: { marker?: string; pid?: number; cpuMicros?: number } };
+      const context = win.applicationState.readSurface('default-setup/database').data as unknown as {
+        queryResult?: { marker?: string; pid?: number; cpuMicros?: number };
+      };
       return context.queryResult;
     });
     const reports = await appPage.evaluate(() => (window as unknown as PerformanceWindow).__performance.stop());
     const statistics = reports.backend?.processStatistics;
-    writeFileSync(path.join(output, 'counterfactual.json'), JSON.stringify({ fixture: 'backend-cpu-block-v1', mainPid, reply, reports }, null, 2));
-    writeFileSync(path.join(output, 'trace.json'), JSON.stringify(chromeTrace(Object.entries({ renderer: reports.renderer, backend: reports.backend })
-      .filter(([, report]) => report).map(([process, report]) => ({ process, report })))));
+    writeFileSync(
+      path.join(output, 'counterfactual.json'),
+      JSON.stringify({ fixture: 'backend-cpu-block-v1', mainPid, reply, reports }, null, 2),
+    );
+    writeFileSync(
+      path.join(output, 'trace.json'),
+      JSON.stringify(
+        chromeTrace(
+          Object.entries({ renderer: reports.renderer, backend: reports.backend })
+            .filter(([, report]) => report)
+            .map(([process, report]) => ({ process, report })),
+        ),
+      ),
+    );
     expect(reports.complete, `Evidence: ${output}`).toBe(true);
     expect(reply?.pid).not.toBe(mainPid);
     expect(reports.backend?.processId).toBe(reply?.pid);

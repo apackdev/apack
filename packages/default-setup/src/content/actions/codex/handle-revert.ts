@@ -17,9 +17,7 @@ export const meta: ActionMeta = {
 
 function isCodexThreadNotFound(error: unknown): boolean {
   const message = String((error as Error)?.message || error || '').toLowerCase();
-  return message.includes('thread not found')
-    || message.includes('thread_not_found')
-    || /not found.*thread/.test(message);
+  return message.includes('thread not found') || message.includes('thread_not_found') || /not found.*thread/.test(message);
 }
 
 function sendRollbackFailureMessage(services: Services, threadId: string, message: string): void {

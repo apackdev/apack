@@ -48,8 +48,7 @@ export function criticalPath<S extends SchedulableStep>(steps: readonly S[]): { 
  */
 export const measurementsFrom = (
   results: readonly { readonly step: string; readonly ms: number; readonly timedOut?: true }[],
-): Map<string, number> =>
-  new Map(results.filter((result) => result.timedOut !== true).map((result) => [result.step, result.ms]));
+): Map<string, number> => new Map(results.filter((result) => result.timedOut !== true).map((result) => [result.step, result.ms]));
 
 /**
  * Steps that passed and still would not be cached next run.

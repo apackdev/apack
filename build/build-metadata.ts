@@ -26,7 +26,9 @@ export function resolveBuildMetadata(env: NodeJS.ProcessEnv = process.env): Buil
   }
   const version = env.APACK_BUILD_VERSION || pkg.version;
   if (channel === 'preview' && !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)-preview\.(0|[1-9]\d*)$/.test(version)) {
-    throw new Error('Preview builds require APACK_BUILD_VERSION=<version>-preview.<iteration>. Use npm run build:preview -- --version <version>.');
+    throw new Error(
+      'Preview builds require APACK_BUILD_VERSION=<version>-preview.<iteration>. Use npm run build:preview -- --version <version>.',
+    );
   }
   return { version, ...resolveBuildIdentity(channel) };
 }
@@ -45,7 +47,8 @@ export function resolveBuildIdentity(channel: string): Omit<BuildMetadata, 'vers
 /** A new directory for each packaging run; workspace dist remains for development/checks. */
 export function createBuildSession(env: NodeJS.ProcessEnv = process.env): string {
   const metadata = resolveBuildMetadata(env);
-  if (!['production', 'beta', 'preview'].includes(metadata.channel)) throw new Error('Packaging requires a production, beta, or preview channel.');
+  if (!['production', 'beta', 'preview'].includes(metadata.channel))
+    throw new Error('Packaging requires a production, beta, or preview channel.');
   const parent = path.resolve('.temp/app-builds');
   fs.mkdirSync(parent, { recursive: true });
   const root = fs.mkdtempSync(path.join(parent, `${metadata.channel}-`));
@@ -55,7 +58,8 @@ export function createBuildSession(env: NodeJS.ProcessEnv = process.env): string
 
 export function readBuildManifest(root: string): BuildMetadata {
   const metadata = JSON.parse(fs.readFileSync(path.join(root, 'build-manifest.json'), 'utf8')) as BuildMetadata;
-  if (!['production', 'beta', 'preview'].includes(metadata.channel) || !metadata.version) throw new Error('Invalid packaged build manifest');
+  if (!['production', 'beta', 'preview'].includes(metadata.channel) || !metadata.version)
+    throw new Error('Invalid packaged build manifest');
   return metadata;
 }
 
@@ -67,20 +71,24 @@ export function appBuildOutput(workspace: AppWorkspace): string {
 }
 
 function buildOutputHashes(root: string): Record<string, string> {
-  const files = APP_WORKSPACES.flatMap(workspace => {
+  const files = APP_WORKSPACES.flatMap((workspace) => {
     const dir = path.join(root, 'packages', workspace, 'dist');
     const entries = fs.readdirSync(dir, { recursive: true, withFileTypes: true });
-    const unexpected = entries.find(entry => !entry.isFile() && !entry.isDirectory());
+    const unexpected = entries.find((entry) => !entry.isFile() && !entry.isDirectory());
     if (unexpected) throw new Error(`Unexpected build output: ${path.join(unexpected.parentPath, unexpected.name)}`);
-    const output = entries.filter(entry => entry.isFile()).map(entry => path.join(entry.parentPath, entry.name));
+    const output = entries.filter((entry) => entry.isFile()).map((entry) => path.join(entry.parentPath, entry.name));
     if (!output.length) throw new Error(`Missing build output: ${workspace}`);
     return output;
   });
   files.push(path.join(root, 'build-manifest.json'));
-  return Object.fromEntries(files.sort().map(file => [
-    path.relative(root, file).split(path.sep).join('/'),
-    createHash('sha256').update(fs.readFileSync(file)).digest('hex'),
-  ]));
+  return Object.fromEntries(
+    files
+      .sort()
+      .map((file) => [
+        path.relative(root, file).split(path.sep).join('/'),
+        createHash('sha256').update(fs.readFileSync(file)).digest('hex'),
+      ]),
+  );
 }
 
 /** Where a workspace's record of the third-party packages its bundle inlined is kept, outside its sealed `dist` */
@@ -98,7 +106,7 @@ export function recordBundledPackages(workspace: AppWorkspace, packages: { name:
   if (!root) return;
   const file = bundledPackagesFile(root, workspace);
   const held = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as { packages: typeof packages }).packages : [];
-  const byDir = new Map([...held, ...packages].map(entry => [entry.dir, entry]));
+  const byDir = new Map([...held, ...packages].map((entry) => [entry.dir, entry]));
   const key = (entry: { name: string; version: string }) => `${entry.name}@${entry.version}`;
   const merged = [...byDir.values()].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -112,9 +120,11 @@ export function recordBundledPackages(workspace: AppWorkspace, packages: { name:
  */
 export function sealBuildSession(root: string): void {
   readBuildManifest(root);
-  const unrecorded = APP_WORKSPACES.filter(workspace => !fs.existsSync(bundledPackagesFile(root, workspace)));
+  const unrecorded = APP_WORKSPACES.filter((workspace) => !fs.existsSync(bundledPackagesFile(root, workspace)));
   if (unrecorded.length) {
-    throw new Error(`No record of the packages ${unrecorded.join(', ')} inlined: each bundler's config records them (recordBundledPackages)`);
+    throw new Error(
+      `No record of the packages ${unrecorded.join(', ')} inlined: each bundler's config records them (recordBundledPackages)`,
+    );
   }
   fs.writeFileSync(path.join(root, 'build-integrity.json'), JSON.stringify(buildOutputHashes(root), null, 2) + '\n');
 }

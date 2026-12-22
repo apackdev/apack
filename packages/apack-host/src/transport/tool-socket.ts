@@ -92,11 +92,9 @@ export interface ToolSocketConnection {
   readonly initialBytes: Buffer;
 }
 
-const errorCode = (error: unknown): string | undefined =>
-  (error as NodeJS.ErrnoException | undefined)?.code;
+const errorCode = (error: unknown): string | undefined => (error as NodeJS.ErrnoException | undefined)?.code;
 
-const isNamedPipeAddress = (address: string): boolean =>
-  address.startsWith('\\\\.\\pipe\\') || address.startsWith('//./pipe/');
+const isNamedPipeAddress = (address: string): boolean => address.startsWith('\\\\.\\pipe\\') || address.startsWith('//./pipe/');
 
 /** Whether a process running in `appEnv` should bind the local tool socket and publish `{ pid, socket, token }`. */
 export function shouldExposeToolSocket(appEnv: AppEnv, env: NodeJS.ProcessEnv = process.env): boolean {
@@ -288,7 +286,12 @@ async function preparePosixSocketPath(socketPath: string): Promise<void> {
   if ((dirStat.mode & 0o777) !== 0o700) {
     fs.chmodSync(dir, 0o700);
     dirStat = fs.lstatSync(dir);
-    if (dirStat.isSymbolicLink() || !dirStat.isDirectory() || (currentUid !== undefined && dirStat.uid !== currentUid) || (dirStat.mode & 0o777) !== 0o700) {
+    if (
+      dirStat.isSymbolicLink()
+      || !dirStat.isDirectory()
+      || (currentUid !== undefined && dirStat.uid !== currentUid)
+      || (dirStat.mode & 0o777) !== 0o700
+    ) {
       throw new Error(`Failed to enforce 0700 permissions on tool socket directory: ${dir}`);
     }
   }
@@ -417,11 +420,8 @@ export function takeToolSocketHandoff(socket: net.Socket): {
   release(): void;
 } {
   const guard = handoffGuards.get(socket);
-  const closedDuringHandoff = (guard?.closed ?? false)
-    || socket.destroyed
-    || socket.readableEnded
-    || socket.readableAborted
-    || socket.errored != null;
+  const closedDuringHandoff =
+    (guard?.closed ?? false) || socket.destroyed || socket.readableEnded || socket.readableAborted || socket.errored != null;
   return {
     closedDuringHandoff,
     release: () => guard?.release(),

@@ -64,11 +64,16 @@ export function constantMs(node: ts.Expression): number | undefined {
   const right = constantMs(node.right);
   if (left === undefined || right === undefined) return undefined;
   switch (node.operatorToken.kind) {
-    case ts.SyntaxKind.PlusToken: return left + right;
-    case ts.SyntaxKind.MinusToken: return left - right;
-    case ts.SyntaxKind.AsteriskToken: return left * right;
-    case ts.SyntaxKind.SlashToken: return left / right;
-    default: return undefined;
+    case ts.SyntaxKind.PlusToken:
+      return left + right;
+    case ts.SyntaxKind.MinusToken:
+      return left - right;
+    case ts.SyntaxKind.AsteriskToken:
+      return left * right;
+    case ts.SyntaxKind.SlashToken:
+      return left / right;
+    default:
+      return undefined;
   }
 }
 
@@ -82,14 +87,15 @@ export function timeoutOverrides(absFile: string, repoRoot: string): TimeoutOver
       while (ts.isPropertyAccessExpression(head) || ts.isCallExpression(head)) head = head.expression;
       if (ts.isIdentifier(head) && RUNNERS.has(head.text)) {
         const first = node.arguments[0];
-        const record = (at: ts.Node, kind: TimeoutOverride['kind'], ms: number | undefined) => found.push({
-          file: path.relative(repoRoot, absFile),
-          runner: head.text,
-          name: first && ts.isStringLiteralLike(first) ? first.text : '',
-          ms,
-          line: source.getLineAndCharacterOfPosition(at.getStart(source)).line + 1,
-          kind,
-        });
+        const record = (at: ts.Node, kind: TimeoutOverride['kind'], ms: number | undefined) =>
+          found.push({
+            file: path.relative(repoRoot, absFile),
+            runner: head.text,
+            name: first && ts.isStringLiteralLike(first) ? first.text : '',
+            ms,
+            line: source.getLineAndCharacterOfPosition(at.getStart(source)).line + 1,
+            kind,
+          });
         const isFunction = (candidate: ts.Node) => ts.isArrowFunction(candidate) || ts.isFunctionExpression(candidate);
         // A trailing timeout: whatever sits after the function, which a test's options object never does
         const trailing = node.arguments[HOOKS.has(head.text) ? 1 : 2];
@@ -184,17 +190,17 @@ export function bareWaits(absFile: string, repoRoot: string): BareWait[] {
 
   const visit = (node: ts.Node): void => {
     // A declaration's name, or a test's, so the key is stable across edits; a line number is the last resort
-    const named = (ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node)) && node.name && ts.isIdentifier(node.name)
-      ? node.name.text
-      : ts.isCallExpression(node) && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])
-        ? node.arguments[0].text
-        : undefined;
+    const named =
+      (ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node)) && node.name && ts.isIdentifier(node.name)
+        ? node.name.text
+        : ts.isCallExpression(node) && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])
+          ? node.arguments[0].text
+          : undefined;
     if (named !== undefined) enclosing.push(named);
 
     if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'Promise') {
       const executor = node.arguments?.[0];
-      const resolve = executor && (ts.isArrowFunction(executor) || ts.isFunctionExpression(executor))
-        ? executor.parameters[0] : undefined;
+      const resolve = executor && (ts.isArrowFunction(executor) || ts.isFunctionExpression(executor)) ? executor.parameters[0] : undefined;
       if (executor && resolve && ts.isIdentifier(resolve.name)) {
         const timer = sleepsIn(executor, resolve.name.text);
         if (timer) {
@@ -254,8 +260,15 @@ const CHILD_PROCESS = new Set(['node:child_process', 'child_process']);
 const WAITERS = new Set(['vi.waitFor', 'expect.poll']);
 /** Matchers whose argument is the value expected, so a `timeout` in it is data rather than an option */
 const DATA_MATCHERS = new Set([
-  'toEqual', 'toStrictEqual', 'toMatchObject', 'objectContaining', 'toHaveBeenCalledWith', 'toHaveBeenLastCalledWith',
-  'toHaveBeenNthCalledWith', 'toContainEqual', 'toHaveProperty',
+  'toEqual',
+  'toStrictEqual',
+  'toMatchObject',
+  'objectContaining',
+  'toHaveBeenCalledWith',
+  'toHaveBeenLastCalledWith',
+  'toHaveBeenNthCalledWith',
+  'toContainEqual',
+  'toHaveProperty',
 ]);
 
 const isZero = (node: ts.Node): boolean => ts.isNumericLiteral(node) && Number(node.text) === 0;
@@ -267,8 +280,13 @@ function timeoutIn(node: ts.Node | undefined): boolean {
     if (ts.isShorthandPropertyAssignment(property)) return property.name.text === 'timeout';
     // A timer's handle stored under the name is the hand-written kind, which this does not claim to see
     const handle = (value: ts.Expression) => ts.isCallExpression(value) && dotted(value.expression) === 'setTimeout';
-    return ts.isPropertyAssignment(property) && ts.isIdentifier(property.name) && property.name.text === 'timeout'
-      && !isZero(property.initializer) && !handle(property.initializer);
+    return (
+      ts.isPropertyAssignment(property)
+      && ts.isIdentifier(property.name)
+      && property.name.text === 'timeout'
+      && !isZero(property.initializer)
+      && !handle(property.initializer)
+    );
   });
 }
 
@@ -311,15 +329,23 @@ export function clockedDeadlines(absFile: string, repoRoot: string): Clock[] {
   const spawners = new Set<string>();
   const namespaces = new Set<string>();
   for (const statement of source.statements) {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)
-      || !CHILD_PROCESS.has(statement.moduleSpecifier.text)) continue;
+    if (
+      !ts.isImportDeclaration(statement)
+      || !ts.isStringLiteral(statement.moduleSpecifier)
+      || !CHILD_PROCESS.has(statement.moduleSpecifier.text)
+    )
+      continue;
     const bindings = statement.importClause?.namedBindings;
     if (bindings !== undefined && ts.isNamedImports(bindings)) for (const element of bindings.elements) spawners.add(element.name.text);
     if (bindings !== undefined && ts.isNamespaceImport(bindings)) namespaces.add(bindings.name.text);
     if (statement.importClause?.name !== undefined) namespaces.add(statement.importClause.name.text);
   }
-  const promisified = (node: ts.Node): boolean => ts.isCallExpression(node) && dotted(node.expression)?.split('.').at(-1) === 'promisify'
-    && node.arguments.length === 1 && ts.isIdentifier(node.arguments[0]!) && spawners.has(node.arguments[0].text);
+  const promisified = (node: ts.Node): boolean =>
+    ts.isCallExpression(node)
+    && dotted(node.expression)?.split('.').at(-1) === 'promisify'
+    && node.arguments.length === 1
+    && ts.isIdentifier(node.arguments[0]!)
+    && spawners.has(node.arguments[0].text);
   const spawns = (callee: ts.Expression): boolean => {
     if (ts.isIdentifier(callee)) return spawners.has(callee.text);
     if (promisified(callee)) return true;
@@ -327,12 +353,13 @@ export function clockedDeadlines(absFile: string, repoRoot: string): Clock[] {
   };
 
   const found: Clock[] = [];
-  const record = (at: ts.Node, what: string) => found.push({
-    file: path.relative(repoRoot, absFile),
-    line: source.getLineAndCharacterOfPosition(at.getStart(source)).line + 1,
-    what,
-    ...(ts.isCallExpression(at) ? { ms: msOf(at) } : {}),
-  });
+  const record = (at: ts.Node, what: string) =>
+    found.push({
+      file: path.relative(repoRoot, absFile),
+      line: source.getLineAndCharacterOfPosition(at.getStart(source)).line + 1,
+      what,
+      ...(ts.isCallExpression(at) ? { ms: msOf(at) } : {}),
+    });
   const visit = (node: ts.Node): void => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined && promisified(node.initializer)) {
       spawners.add(node.name.text);
@@ -348,8 +375,13 @@ export function clockedDeadlines(absFile: string, repoRoot: string): Clock[] {
         if (node.arguments.some(timeoutIn)) record(node, name ?? 'child_process');
       } else if (name === 'AbortSignal.timeout' || name === '_byDeadline' || name === 'test.setTimeout' || method === 'waitForTimeout') {
         record(node, name ?? method!);
-      } else if (name !== undefined && WAITERS.has(name) && node.arguments[1] !== undefined
-        && !ts.isObjectLiteralExpression(node.arguments[1]) && !isZero(node.arguments[1])) {
+      } else if (
+        name !== undefined
+        && WAITERS.has(name)
+        && node.arguments[1] !== undefined
+        && !ts.isObjectLiteralExpression(node.arguments[1])
+        && !isZero(node.arguments[1])
+      ) {
         record(node, name);
       } else if (method !== undefined && !runner && !DATA_MATCHERS.has(method) && node.arguments.some(timeoutIn)) {
         record(node, name ?? method);

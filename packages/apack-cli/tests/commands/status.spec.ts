@@ -9,9 +9,15 @@ it('reports an absent app without creating its installation or data directory', 
   try {
     const dataDir = path.join(root, 'data');
     expect(appStatus('preview', { applications: root, dataDir })).toMatchObject({
-      channel: 'preview', installed: false, version: null, running: false, dataDir,
+      channel: 'preview',
+      installed: false,
+      version: null,
+      running: false,
+      dataDir,
       appPath: path.join(root, 'apack Preview.app'),
     });
     expect(fs.existsSync(dataDir)).toBe(false);
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

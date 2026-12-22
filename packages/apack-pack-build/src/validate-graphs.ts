@@ -2,13 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
 import { analyseGraphs, composeGraphs, type GraphFinding, type StateGraph } from '@apackdev/state/graph';
-import {
-  packFeatures,
-  packValidation,
-  type PackDiagnostic,
-  type PackManifest,
-  type PackValidation,
-} from '@apackdev/pack-format';
+import { packFeatures, packValidation, type PackDiagnostic, type PackManifest, type PackValidation } from '@apackdev/pack-format';
 import { _parseModulePath, _parseModuleReference } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { findSourceModule, SCRIPT_MODULE_EXTENSIONS } from './source-module.ts';
@@ -101,11 +95,7 @@ function isLocalSourcePath(target: string, realPackRoot: string): boolean {
   if (!target.startsWith(rootPrefix)) return false;
   const rel = target.slice(rootPrefix.length);
   const generatedPrefix = path.join('src', '__generated__') + path.sep;
-  return (
-    !rel.startsWith(generatedPrefix)
-    && !rel.split(path.sep).includes('node_modules')
-    && isTsSourceFile(target)
-  );
+  return !rel.startsWith(generatedPrefix) && !rel.split(path.sep).includes('node_modules') && isTsSourceFile(target);
 }
 
 function resolveLocalModule(
@@ -126,11 +116,7 @@ function resolveLocalModule(
  * (enforcing canonical path containment and excluding `src/__generated__` and `node_modules`) so orthogonal child
  * state files are analysed and composed alongside their parent entries.
  */
-function discoverReachableStateFiles(
-  realPackRoot: string,
-  entryFiles: readonly string[],
-  tsconfigPath: string,
-): DiscoveredFiles {
+function discoverReachableStateFiles(realPackRoot: string, entryFiles: readonly string[], tsconfigPath: string): DiscoveredFiles {
   const options = loadCompilerOptions(tsconfigPath);
   const host = ts.createCompilerHost(options);
   const generatedStateFile = path.join(realPackRoot, 'src', '__generated__', 'state.ts');
@@ -267,7 +253,7 @@ function resolveExportTarget(
           namespaceImports.set(stmt.importClause.namedBindings.name.text, specifier);
         }
       }
-    } else if (ts.isVariableStatement(stmt) && !stmt.modifiers?.some(m => m.kind === ts.SyntaxKind.DeclareKeyword)) {
+    } else if (ts.isVariableStatement(stmt) && !stmt.modifiers?.some((m) => m.kind === ts.SyntaxKind.DeclareKeyword)) {
       for (const decl of stmt.declarationList.declarations) {
         if (ts.isIdentifier(decl.name)) {
           const isFunction = Boolean(decl.initializer && isFunctionExpr(unwrapExpr(decl.initializer)));
@@ -347,8 +333,8 @@ function resolveExportTarget(
     if (exportName === 'default' && ts.isExportAssignment(stmt) && !stmt.isExportEquals) {
       return resolveExpr(stmt.expression);
     }
-    if (ts.isFunctionDeclaration(stmt) && stmt.body && stmt.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword)) {
-      const isDefault = stmt.modifiers.some(m => m.kind === ts.SyntaxKind.DefaultKeyword);
+    if (ts.isFunctionDeclaration(stmt) && stmt.body && stmt.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) {
+      const isDefault = stmt.modifiers.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
       if ((exportName === 'default' && isDefault) || (exportName !== 'default' && !isDefault && stmt.name?.text === exportName)) {
         return { file, exportName, span: sourceSpanOf(sf, stmt), isFunction: true };
       }
@@ -356,8 +342,8 @@ function resolveExportTarget(
     if (
       exportName !== 'default'
       && ts.isVariableStatement(stmt)
-      && stmt.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword)
-      && !stmt.modifiers.some(m => m.kind === ts.SyntaxKind.DeclareKeyword)
+      && stmt.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
+      && !stmt.modifiers.some((m) => m.kind === ts.SyntaxKind.DeclareKeyword)
     ) {
       for (const decl of stmt.declarationList.declarations) {
         if (ts.isIdentifier(decl.name) && decl.name.text === exportName) {
@@ -407,8 +393,8 @@ function resolveExportTarget(
 function pickRootGraph(candidates: readonly StateGraph[], preferFirst: boolean): StateGraph | undefined {
   if (candidates.length === 0) return undefined;
   if (candidates.length === 1) return candidates[0];
-  const started = new Set(candidates.flatMap(graph => graph.startedChildren ?? []));
-  const roots = candidates.filter(graph => !started.has(graph.title));
+  const started = new Set(candidates.flatMap((graph) => graph.startedChildren ?? []));
+  const roots = candidates.filter((graph) => !started.has(graph.title));
   const pool = roots.length > 0 ? roots : candidates;
   return preferFirst ? pool[0] : pool.at(-1);
 }
@@ -485,15 +471,15 @@ function buildWiring(
     const graphs = byFile.get(targetFile);
     if (!graphs || graphs.length === 0) return undefined;
     const inSpan = graphs.filter(
-      graph => !claimed.has(graph) && graph.location !== undefined && isInSpan(graph.location.line, graph.location.column, span),
+      (graph) => !claimed.has(graph) && graph.location !== undefined && isInSpan(graph.location.line, graph.location.column, span),
     );
     return pickRootGraph(inSpan, true);
   };
 
   for (const { entry, target } of resolved) {
     if (target.external || !target.span) continue;
-    const chosen = matchInSpan(target.file, target.span)
-      ?? (target.callee?.span ? matchInSpan(target.callee.file, target.callee.span) : undefined);
+    const chosen =
+      matchInSpan(target.file, target.span) ?? (target.callee?.span ? matchInSpan(target.callee.file, target.callee.span) : undefined);
     if (chosen) bind(entry, chosen);
   }
 
@@ -501,12 +487,12 @@ function buildWiring(
     if (target.external || target.span || matched.has(entry)) continue;
     const graphs = byFile.get(target.file);
     if (!graphs || graphs.length === 0) continue;
-    const unclaimed = graphs.filter(graph => !claimed.has(graph));
+    const unclaimed = graphs.filter((graph) => !claimed.has(graph));
     if (unclaimed.length === 0) continue;
 
     let chosen: StateGraph | undefined;
     if (target.exportName !== 'default') {
-      chosen = unclaimed.find(graph => graph.title === target.exportName);
+      chosen = unclaimed.find((graph) => graph.title === target.exportName);
     }
     if (!chosen && (targetsByFile.get(target.file)?.size ?? 0) === 1) {
       chosen = pickRootGraph(unclaimed, false);
@@ -521,16 +507,13 @@ function buildWiring(
     return only.manifestPath;
   };
 
-  const targetContains = (target: ResolvedExportTarget, file: string, line: number, column: number): boolean => (
+  const targetContains = (target: ResolvedExportTarget, file: string, line: number, column: number): boolean =>
     (target.file === file && target.span !== undefined && isInSpan(line, column, target.span))
-    || (target.callee !== undefined && targetContains(target.callee, file, line, column))
-  );
+    || (target.callee !== undefined && targetContains(target.callee, file, line, column));
 
   const pathForFinding = (finding: GraphFinding): readonly string[] => {
     const file = canonicalPath(finding.file);
-    const spanMatches = resolved.filter(
-      ({ target }) => !target.external && targetContains(target, file, finding.line, finding.column),
-    );
+    const spanMatches = resolved.filter(({ target }) => !target.external && targetContains(target, file, finding.line, finding.column));
     if (spanMatches.length === 1) return spanMatches[0].entry.manifestPath;
     return uniqueFilePath(file);
   };
@@ -546,11 +529,8 @@ function diagnosticFromFinding(
   graphTitle?: string,
 ): PackDiagnostic {
   const location = relativeLocation(realPackRoot, finding);
-  const code = finding.kind === 'defect'
-    ? 'state-graph.defect'
-    : finding.kind === 'uncertain'
-      ? 'state-graph.uncertain'
-      : 'state-graph.advisory';
+  const code =
+    finding.kind === 'defect' ? 'state-graph.defect' : finding.kind === 'uncertain' ? 'state-graph.uncertain' : 'state-graph.advisory';
   const severity: PackDiagnostic['severity'] = finding.kind === 'defect' ? 'error' : 'warning';
   const prefix = graphTitle ? `[${graphTitle}] ` : '';
   return {
@@ -565,7 +545,7 @@ function diagnosticFromFinding(
 
 /** Whether the manifest declares at least one feature system or surface state entry. */
 export function hasDeclaredStateEntries(manifest: Partial<PackManifest>): boolean {
-  return packFeatures(manifest).some(feature => Boolean(feature.system?.entry || feature.surface?.state));
+  return packFeatures(manifest).some((feature) => Boolean(feature.system?.entry || feature.surface?.state));
 }
 
 /**
@@ -581,34 +561,40 @@ export function validatePackGraphs(packRoot: string, manifest: Partial<PackManif
     const realPackRoot = canonicalPath(packRoot);
     const tsconfigPath = path.join(realPackRoot, 'tsconfig.json');
     if (!fs.existsSync(tsconfigPath)) {
-      return packValidation([], [{
-        check: 'state-graph',
-        reason: 'Missing tsconfig.json; cannot resolve state-graph types for declared features.',
-      }]);
+      return packValidation(
+        [],
+        [
+          {
+            check: 'state-graph',
+            reason: 'Missing tsconfig.json; cannot resolve state-graph types for declared features.',
+          },
+        ],
+      );
     }
 
-    const entryFileSet = [...new Set(entries.map(entry => entry.file))];
+    const entryFileSet = [...new Set(entries.map((entry) => entry.file))];
     const { files, usesGeneratedState, options, host } = discoverReachableStateFiles(realPackRoot, entryFileSet, tsconfigPath);
     if (usesGeneratedState && !fs.existsSync(path.join(realPackRoot, 'src', '__generated__', 'state.ts'))) {
-      return packValidation([], [{
-        check: 'state-graph',
-        reason: 'Generated state bindings (src/__generated__/state.ts) are absent; run "apack pack generate-entries" first.',
-      }]);
+      return packValidation(
+        [],
+        [
+          {
+            check: 'state-graph',
+            reason: 'Generated state bindings (src/__generated__/state.ts) are absent; run "apack pack generate-entries" first.',
+          },
+        ],
+      );
     }
 
     const skippedFindings: GraphFinding[] = [];
     const byFile = analyseGraphs(files, {
       tsconfig: tsconfigPath,
-      onSkipped: (finding) => { skippedFindings.push(finding); },
+      onSkipped: (finding) => {
+        skippedFindings.push(finding);
+      },
     });
 
-    const { wiring, manifestPathByGraph, uniqueFilePath, pathForFinding } = buildWiring(
-      entries,
-      byFile,
-      realPackRoot,
-      options,
-      host,
-    );
+    const { wiring, manifestPathByGraph, uniqueFilePath, pathForFinding } = buildWiring(entries, byFile, realPackRoot, options, host);
     const diagnostics: PackDiagnostic[] = [];
 
     for (const finding of skippedFindings) {
@@ -629,25 +615,29 @@ export function validatePackGraphs(packRoot: string, manifest: Partial<PackManif
       diagnostics.push(diagnosticFromFinding(realPackRoot, manifest.id, pathForFinding(finding), finding));
     }
 
-    diagnostics.push(...checkMachineHandlerDiscipline({
-      realPackRoot,
-      packId: manifest.id,
-      files,
-      options,
-      host,
-      byFile,
-      manifestPathByGraph,
-      pathForFinding: (finding) => pathForFinding({ ...finding, kind: 'defect', message: '' }),
-    }));
+    diagnostics.push(
+      ...checkMachineHandlerDiscipline({
+        realPackRoot,
+        packId: manifest.id,
+        files,
+        options,
+        host,
+        byFile,
+        manifestPathByGraph,
+        pathForFinding: (finding) => pathForFinding({ ...finding, kind: 'defect', message: '' }),
+      }),
+    );
 
     return packValidation(diagnostics);
   } catch (error) {
-    return packValidation([{
-      code: 'state-graph.failed',
-      severity: 'error',
-      packId: manifest.id,
-      path: [],
-      message: `State graph analysis failed: ${errorMessage(error)}`,
-    }]);
+    return packValidation([
+      {
+        code: 'state-graph.failed',
+        severity: 'error',
+        packId: manifest.id,
+        path: [],
+        message: `State graph analysis failed: ${errorMessage(error)}`,
+      },
+    ]);
   }
 }

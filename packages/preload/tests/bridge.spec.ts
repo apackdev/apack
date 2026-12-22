@@ -110,7 +110,7 @@ describe('what reaches the window', () => {
   });
 });
 
-describe('a window\'s connection to the terminal broker', () => {
+describe("a window's connection to the terminal broker", () => {
   /**
    * A socket a case holds the other end of, standing in for the broker: what the window sent, and a way to
    * answer. A real socket, since the bridge's whole job here is what it does with one.
@@ -134,21 +134,26 @@ describe('a window\'s connection to the terminal broker', () => {
     });
     await new Promise<void>((resolve) => server.listen(socket, resolve));
     /** Resolves once everything received, joined, satisfies `enough` */
-    const until = (enough: (all: string) => boolean) => new Promise<string>((resolve) => {
-      const check = () => {
-        const all = Buffer.concat(received).toString('latin1');
-        if (!enough(all)) return;
-        arrived.delete(check);
-        resolve(all);
-      };
-      arrived.add(check);
-      check();
-    });
+    const until = (enough: (all: string) => boolean) =>
+      new Promise<string>((resolve) => {
+        const check = () => {
+          const all = Buffer.concat(received).toString('latin1');
+          if (!enough(all)) return;
+          arrived.delete(check);
+          resolve(all);
+        };
+        arrived.add(check);
+        check();
+      });
     return {
       socket,
       until,
-      say: (bytes: string | Uint8Array) => { peer!.write(bytes); },
-      hangUp: () => { peer!.destroy(); },
+      say: (bytes: string | Uint8Array) => {
+        peer!.write(bytes);
+      },
+      hangUp: () => {
+        peer!.destroy();
+      },
       close: () => {
         peer?.destroy();
         server.close();
@@ -170,13 +175,25 @@ describe('a window\'s connection to the terminal broker', () => {
     const chunks: Uint8Array[] = [];
     let closed = 0;
     const woken = new Set<() => void>();
-    stream.onData((chunk: Uint8Array) => { chunks.push(chunk); for (const wake of woken) wake(); });
-    stream.onClose(() => { closed += 1; for (const wake of woken) wake(); });
-    const until = (enough: () => boolean) => new Promise<void>((resolve) => {
-      const check = () => { if (enough()) { woken.delete(check); resolve(); } };
-      woken.add(check);
-      check();
+    stream.onData((chunk: Uint8Array) => {
+      chunks.push(chunk);
+      for (const wake of woken) wake();
     });
+    stream.onClose(() => {
+      closed += 1;
+      for (const wake of woken) wake();
+    });
+    const until = (enough: () => boolean) =>
+      new Promise<void>((resolve) => {
+        const check = () => {
+          if (enough()) {
+            woken.delete(check);
+            resolve();
+          }
+        };
+        woken.add(check);
+        check();
+      });
     return { stream, until, text: () => Buffer.concat(chunks).toString('latin1'), closed: () => closed };
   }
 
@@ -196,7 +213,9 @@ describe('a window\'s connection to the terminal broker', () => {
       far.say('DEF');
       await near.until(() => near.text().length >= 6);
       expect(near.text()).toBe('ABCDEF');
-    } finally { far.close(); }
+    } finally {
+      far.close();
+    }
   });
 
   /**
@@ -214,7 +233,9 @@ describe('a window\'s connection to the terminal broker', () => {
       far.say('{"kind":"hello","protocol":1,"history":1000}\n');
       near.stream.send(Uint8Array.of(4));
       expect(await far.until((all) => all.length >= GREETING.length + 4)).toBe(`${GREETING}\x01\x02\x03\x04`);
-    } finally { far.close(); }
+    } finally {
+      far.close();
+    }
   });
 
   /**
@@ -231,7 +252,9 @@ describe('a window\'s connection to the terminal broker', () => {
       await near.until(() => near.closed() > 0);
       expect(near.text()).toBe('');
       expect(await far.until(() => true), 'what the page sent reached a broker that proved nothing').toBe(GREETING);
-    } finally { far.close(); }
+    } finally {
+      far.close();
+    }
   });
 
   it('hands over what follows an answer that carries the proof main expects', async () => {
@@ -242,7 +265,9 @@ describe('a window\'s connection to the terminal broker', () => {
       far.say('{"kind":"hello","protocol":1,"history":1000,"proof":"expected"}\nABC');
       await near.until(() => near.text().length >= 3);
       expect(near.text()).toBe('ABC');
-    } finally { far.close(); }
+    } finally {
+      far.close();
+    }
   });
 
   it('is over when the broker refuses the greeting, and nothing of the refusal reaches the page', async () => {
@@ -254,7 +279,9 @@ describe('a window\'s connection to the terminal broker', () => {
       await near.until(() => near.closed() > 0);
       expect(near.closed()).toBe(1);
       expect(near.text()).toBe('');
-    } finally { far.close(); }
+    } finally {
+      far.close();
+    }
   });
 
   it('is over, once, when the broker goes or the page closes it', async () => {
@@ -268,7 +295,9 @@ describe('a window\'s connection to the terminal broker', () => {
       near.stream.close();
       near.stream.send(Uint8Array.of(9));
       expect(near.closed()).toBe(1);
-    } finally { far.close(); }
+    } finally {
+      far.close();
+    }
   });
 
   /** Main answers nothing when there is no broker: the window is told its terminals have none, not hung */

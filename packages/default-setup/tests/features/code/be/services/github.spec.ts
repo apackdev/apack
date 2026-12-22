@@ -6,38 +6,56 @@ import { createGitHubSignIn, GitHubSignInError, GITHUB_SCOPES, type Wait } from 
 import { startGitHubStandIn, STAND_IN_TOKEN, type TokenAnswer } from '../_support/github-stand-in.ts';
 
 const stops: Array<() => Promise<void>> = [];
-afterEach(async () => { for (const stop of stops.splice(0)) await stop(); });
+afterEach(async () => {
+  for (const stop of stops.splice(0)) await stop();
+});
 
 /** A sign-in over a stand-in answering `tokenAnswers`, whose waits are recorded and pass at once */
 async function signIn(tokenAnswers: TokenAnswer[], { clock = () => 0, expiresIn }: { clock?: () => number; expiresIn?: number } = {}) {
   const standIn = await startGitHubStandIn({ tokenAnswers, ...(expiresIn !== undefined && { expiresIn }) });
   stops.push(standIn.close);
   const waits: number[] = [];
-  const wait: Wait = async (ms, signal) => { waits.push(ms); signal.throwIfAborted(); };
+  const wait: Wait = async (ms, signal) => {
+    waits.push(ms);
+    signal.throwIfAborted();
+  };
   return { ...standIn, waits, github: createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1', wait, now: clock }) };
 }
 
-const reasonOf = (promise: Promise<unknown>) => promise.then(
-  () => 'resolved',
-  (error: unknown) => error instanceof GitHubSignInError ? error.reason : `not a sign-in failure: ${String(error)}`,
-);
+const reasonOf = (promise: Promise<unknown>) =>
+  promise.then(
+    () => 'resolved',
+    (error: unknown) => (error instanceof GitHubSignInError ? error.reason : `not a sign-in failure: ${String(error)}`),
+  );
 
 it('gives the code to show, asks at the interval GitHub set until approved, and says whose account it is', async () => {
-  const { github, waits, requests } = await signIn([{ error: 'authorization_pending' }, { access_token: STAND_IN_TOKEN, scope: 'repo,workflow' }]);
+  const { github, waits, requests } = await signIn([
+    { error: 'authorization_pending' },
+    { access_token: STAND_IN_TOKEN, scope: 'repo,workflow' },
+  ]);
   const signal = new AbortController().signal;
 
   const code = await github.fetchDeviceCode(signal);
-  expect(code).toMatchObject({ userCode: 'ABCD-1234', verificationUri: 'https://github.com/login/device', intervalMs: 5000, expiresAt: 900_000 });
+  expect(code).toMatchObject({
+    userCode: 'ABCD-1234',
+    verificationUri: 'https://github.com/login/device',
+    intervalMs: 5000,
+    expiresAt: 900_000,
+  });
   expect(requests[0]).toMatchObject({ path: '/login/device/code', fields: { client_id: 'client-1', scope: GITHUB_SCOPES.join(' ') } });
 
   expect(await github.pollForToken(code, signal)).toEqual({ token: STAND_IN_TOKEN, scopes: ['repo', 'workflow'] });
   expect(waits, 'one wait before each ask').toEqual([5000, 5000]);
-  expect(requests.filter(request => request.path === '/login/oauth/access_token').map(request => request.fields)).toEqual([
+  expect(requests.filter((request) => request.path === '/login/oauth/access_token').map((request) => request.fields)).toEqual([
     { client_id: 'client-1', device_code: 'device-1', grant_type: 'urn:ietf:params:oauth:grant-type:device_code' },
     { client_id: 'client-1', device_code: 'device-1', grant_type: 'urn:ietf:params:oauth:grant-type:device_code' },
   ]);
 
-  expect(await github.fetchAccount(STAND_IN_TOKEN, signal)).toEqual({ login: 'octocat', name: 'The Octocat', avatarUrl: 'https://avatars.example/octocat' });
+  expect(await github.fetchAccount(STAND_IN_TOKEN, signal)).toEqual({
+    login: 'octocat',
+    name: 'The Octocat',
+    avatarUrl: 'https://avatars.example/octocat',
+  });
   expect(requests.at(-1)?.authorization).toBe(`Bearer ${STAND_IN_TOKEN}`);
 });
 
@@ -65,7 +83,10 @@ it('ends as expired when GitHub says the code expired, and when the code has exp
   const code = await lapsed.github.fetchDeviceCode(signal);
   time = 10_000;
   expect(await reasonOf(lapsed.github.pollForToken(code, signal))).toBe('expired');
-  expect(lapsed.requests.filter(request => request.path === '/login/oauth/access_token'), 'GitHub is not asked about an expired code').toEqual([]);
+  expect(
+    lapsed.requests.filter((request) => request.path === '/login/oauth/access_token'),
+    'GitHub is not asked about an expired code',
+  ).toEqual([]);
 });
 
 it('ends as denied when the user refused it at GitHub, and as failed on an answer it does not know', async () => {

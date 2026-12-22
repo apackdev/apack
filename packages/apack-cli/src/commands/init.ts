@@ -82,42 +82,44 @@ export const PACK_TSCONFIG = {
 
 const TSCONFIG_TEMPLATE = JSON.stringify(PACK_TSCONFIG, null, 2);
 
-
-const PACKAGE_JSON_TEMPLATE = (name: string) => JSON.stringify({
-  name: `@apack-pack/${name}`,
-  version: '0.1.0',
-  private: true,
-  type: 'module',
-  imports: {
-    '#generated/*': './src/__generated__/*',
-  },
-  scripts: {
-    prepare: 'apack pack generate-entries',
-    build: 'apack pack build',
-    validate: 'apack pack validate',
-    dev: 'apack pack dev',
-    test: 'vitest run',
-    typecheck: 'tsc --noEmit',
-    // The facade dependents compile against, recorded for review. Either half bundles the facade itself, so
-    // neither needs a build; `etc/pack-types.api.md` appears at the first `facade:update` rather than at init
-    'facade:check': 'apack pack facade-report',
-    'facade:update': 'apack pack facade-report --update',
-  },
-  dependencies: {
-    '@apackdev/sdk': SDK_RANGE(),
-  },
-  devDependencies: {
-    // Pinned per project: a global, Homebrew or app-bundled `apack` hands off to this one
-    '@apackdev/cli': `^${cliVersion()}`,
-    // Unit tests run the pack's content and repositories in memory (@apackdev/testing/harness)
-    ...UNIT_TEST_DEV_DEPENDENCIES(SDK_RANGE()),
-    // The scaffold's tsconfig uses Node types
-    '@types/node': '^24.12.0',
-    typescript: '^5.8.3',
-  },
-}, null, 2);
-
-
+const PACKAGE_JSON_TEMPLATE = (name: string) =>
+  JSON.stringify(
+    {
+      name: `@apack-pack/${name}`,
+      version: '0.1.0',
+      private: true,
+      type: 'module',
+      imports: {
+        '#generated/*': './src/__generated__/*',
+      },
+      scripts: {
+        prepare: 'apack pack generate-entries',
+        build: 'apack pack build',
+        validate: 'apack pack validate',
+        dev: 'apack pack dev',
+        test: 'vitest run',
+        typecheck: 'tsc --noEmit',
+        // The facade dependents compile against, recorded for review. Either half bundles the facade itself, so
+        // neither needs a build; `etc/pack-types.api.md` appears at the first `facade:update` rather than at init
+        'facade:check': 'apack pack facade-report',
+        'facade:update': 'apack pack facade-report --update',
+      },
+      dependencies: {
+        '@apackdev/sdk': SDK_RANGE(),
+      },
+      devDependencies: {
+        // Pinned per project: a global, Homebrew or app-bundled `apack` hands off to this one
+        '@apackdev/cli': `^${cliVersion()}`,
+        // Unit tests run the pack's content and repositories in memory (@apackdev/testing/harness)
+        ...UNIT_TEST_DEV_DEPENDENCIES(SDK_RANGE()),
+        // The scaffold's tsconfig uses Node types
+        '@types/node': '^24.12.0',
+        typescript: '^5.8.3',
+      },
+    },
+    null,
+    2,
+  );
 
 // One of the four templates that cannot be a file under `templates/` (`src/templates.ts` has the list):
 // electron-builder strips every `.d.ts` from the packaged app whatever its `files` array says — measured, zero
@@ -156,11 +158,15 @@ export function npmUpgradeStep(): string | undefined {
   const windows = process.platform === 'win32';
   const { stdout } = spawnSync(windows ? 'npm.cmd' : 'npm', ['--version'], { encoding: 'utf-8', shell: windows });
   const version = semver.coerce(stdout ?? '');
-  return version && version.major < NPM_FLOOR ? `npm install -g npm@${NPM_FLOOR}   # npm ${version.version} can't install vitest 4.1` : undefined;
+  return version && version.major < NPM_FLOOR
+    ? `npm install -g npm@${NPM_FLOOR}   # npm ${version.version} can't install vitest 4.1`
+    : undefined;
 }
 
 /** The files vitest loads its config from, in the order it looks for them */
-export const VITEST_CONFIG_FILES = ['vitest.config', 'vite.config'].flatMap((name) => ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs'].map((ext) => `${name}.${ext}`));
+export const VITEST_CONFIG_FILES = ['vitest.config', 'vite.config'].flatMap((name) =>
+  ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs'].map((ext) => `${name}.${ext}`),
+);
 
 export interface UnitTestSetup {
   /** Files written */
@@ -200,10 +206,13 @@ function installedPackage(root: string, name: string): PackageJson | undefined {
 function outdatedReason(root: string, name: string, declared: string, wanted: string): string | undefined {
   const installed = installedPackage(root, name);
   if (name === '@apackdev/testing') {
-    if (installed && !installed.exports?.['./harness']) return `the installed ${installed.version ?? 'version'} has no @apackdev/testing/harness`;
-    if (semver.validRange(declared) && !semver.intersects(declared, wanted)) return `${declared} doesn't match the pack's @apackdev/sdk ${wanted}`;
+    if (installed && !installed.exports?.['./harness'])
+      return `the installed ${installed.version ?? 'version'} has no @apackdev/testing/harness`;
+    if (semver.validRange(declared) && !semver.intersects(declared, wanted))
+      return `${declared} doesn't match the pack's @apackdev/sdk ${wanted}`;
   } else {
-    if (installed?.version && semver.valid(installed.version) && semver.lt(installed.version, VITEST_FLOOR)) return `the installed ${installed.version} is before ${VITEST_FLOOR}`;
+    if (installed?.version && semver.valid(installed.version) && semver.lt(installed.version, VITEST_FLOOR))
+      return `the installed ${installed.version} is before ${VITEST_FLOOR}`;
     if (semver.validRange(declared) && !semver.intersects(declared, `>=${VITEST_FLOOR}`)) return `${declared} is before ${VITEST_FLOOR}`;
   }
   return undefined;
@@ -248,7 +257,6 @@ export function scaffoldUnitTestSetup(root: string): UnitTestSetup {
   return { created, keptConfig, addedDependencies, upgrades };
 }
 
-
 const GITIGNORE_TEMPLATE = `node_modules/
 dist/
 .apack/
@@ -261,8 +269,11 @@ async function prompt(question: string, defaultValue?: string): Promise<string> 
   const suffix = defaultValue ? ` (${defaultValue})` : '';
   return new Promise((resolve, reject) => {
     // The reader re-emits its input's errors on its own, and one with no listener throws rather than rejecting
-    rl.once('error', error => { rl.close(); reject(error); });
-    rl.question(`${question}${suffix}: `, answer => {
+    rl.once('error', (error) => {
+      rl.close();
+      reject(error);
+    });
+    rl.question(`${question}${suffix}: `, (answer) => {
       rl.close();
       resolve(answer.trim() || defaultValue || '');
     });
@@ -270,7 +281,7 @@ async function prompt(question: string, defaultValue?: string): Promise<string> 
 }
 
 export async function init(args: string[]) {
-  const name = args[0] || await prompt('Pack name', 'my-pack');
+  const name = args[0] || (await prompt('Pack name', 'my-pack'));
 
   validateName(name, 'Pack');
 

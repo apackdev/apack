@@ -8,9 +8,14 @@ import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { gitHubRepoOf, resolveSshHost } from '#features/code/be/services/ssh-host.ts';
 
 const dirs: string[] = [];
-afterEach(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => {
+  for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
 
-const hasSsh = await execFileWhileWorking('ssh', ['-V'], { timeout: 5_000 }).then(() => true, () => false);
+const hasSsh = await execFileWhileWorking('ssh', ['-V'], { timeout: 5_000 }).then(
+  () => true,
+  () => false,
+);
 
 /** An SSH config holding `text`, as a user's would */
 function sshConfig(text: string): string {
@@ -23,21 +28,36 @@ function sshConfig(text: string): string {
 
 const WEB = 'https://github.com';
 
-it.skipIf(!hasSsh)('names the repository behind an alias ssh connects to GitHub, and nothing behind one it connects elsewhere', async () => {
-  const configFile = sshConfig([
-    'Host github-work', '  HostName github.com', '  User git', '  IdentityFile ~/.ssh/work',
-    'Host github_personal', '  HostName github.com',
-    'Host github-443', '  HostName ssh.github.com', '  Port 443',
-    'Host gitlab-work', '  HostName gitlab.com',
-  ].join('\n'));
+it.skipIf(!hasSsh)(
+  'names the repository behind an alias ssh connects to GitHub, and nothing behind one it connects elsewhere',
+  async () => {
+    const configFile = sshConfig(
+      [
+        'Host github-work',
+        '  HostName github.com',
+        '  User git',
+        '  IdentityFile ~/.ssh/work',
+        'Host github_personal',
+        '  HostName github.com',
+        'Host github-443',
+        '  HostName ssh.github.com',
+        '  Port 443',
+        'Host gitlab-work',
+        '  HostName gitlab.com',
+      ].join('\n'),
+    );
 
-  expect(await gitHubRepoOf('git@github-work:octo/repo.git', WEB, { configFile })).toEqual({ owner: 'octo', name: 'repo' });
-  expect(await gitHubRepoOf('ssh://github-443/octo/repo', WEB, { configFile })).toEqual({ owner: 'octo', name: 'repo' });
-  expect(await gitHubRepoOf('git@github_personal:octo/repo.git', WEB, { configFile }), 'an alias may hold an underscore').toEqual({ owner: 'octo', name: 'repo' });
-  expect(await resolveSshHost('github-443', { configFile })).toEqual({ hostname: 'ssh.github.com', port: 443 });
-  expect(await gitHubRepoOf('git@gitlab-work:octo/repo.git', WEB, { configFile })).toBeUndefined();
-  expect(await gitHubRepoOf('git@unaliased:octo/repo.git', WEB, { configFile }), 'a host no alias names is itself').toBeUndefined();
-});
+    expect(await gitHubRepoOf('git@github-work:octo/repo.git', WEB, { configFile })).toEqual({ owner: 'octo', name: 'repo' });
+    expect(await gitHubRepoOf('ssh://github-443/octo/repo', WEB, { configFile })).toEqual({ owner: 'octo', name: 'repo' });
+    expect(await gitHubRepoOf('git@github_personal:octo/repo.git', WEB, { configFile }), 'an alias may hold an underscore').toEqual({
+      owner: 'octo',
+      name: 'repo',
+    });
+    expect(await resolveSshHost('github-443', { configFile })).toEqual({ hostname: 'ssh.github.com', port: 443 });
+    expect(await gitHubRepoOf('git@gitlab-work:octo/repo.git', WEB, { configFile })).toBeUndefined();
+    expect(await gitHubRepoOf('git@unaliased:octo/repo.git', WEB, { configFile }), 'a host no alias names is itself').toBeUndefined();
+  },
+);
 
 it.skipIf(!hasSsh)('asks ssh again once the SSH config changes', async () => {
   const configFile = sshConfig('Host github-work\n  HostName gitlab.com\n');

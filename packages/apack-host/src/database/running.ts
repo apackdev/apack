@@ -60,7 +60,9 @@ export function publishRunningApp(userDataDir: string): () => void {
     try {
       const held = JSON.parse(fs.readFileSync(file, 'utf-8')) as AppLock;
       if (sameWriter(held, mine)) fs.rmSync(file, { force: true });
-    } catch { /* gone, or unreadable: nothing of ours to remove */ }
+    } catch {
+      /* gone, or unreadable: nothing of ours to remove */
+    }
   };
 }
 

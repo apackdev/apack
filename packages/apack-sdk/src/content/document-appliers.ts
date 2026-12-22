@@ -13,13 +13,14 @@ export interface DocumentApplierOptions {
   onUserEdit?: ContentEditPolicy;
 }
 
-const documentTreeApplier = (key: string, options: DocumentApplierOptions): ContentApplier => createFormatApplier({
-  key,
-  entities: [SDK_ENTITIES.Collection, SDK_ENTITIES.Document],
-  identity: ['name'],
-  media: true,
-  ...options,
-});
+const documentTreeApplier = (key: string, options: DocumentApplierOptions): ContentApplier =>
+  createFormatApplier({
+    key,
+    entities: [SDK_ENTITIES.Collection, SDK_ENTITIES.Document],
+    identity: ['name'],
+    media: true,
+    ...options,
+  });
 
 export function createDocumentsApplier(options: DocumentApplierOptions = {}): ContentApplier {
   return documentTreeApplier('documents', options);

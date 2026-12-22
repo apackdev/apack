@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ContextMenuItem } from '@apackdev/sdk/fe';
-import {
-  computeTrail,
-  topLevelState,
-  type SurfaceChrome,
-  type SurfaceStateValue,
-} from '../../../../src/features/application/fe/chrome.ts';
+import { computeTrail, topLevelState, type SurfaceChrome, type SurfaceStateValue } from '../../../../src/features/application/fe/chrome.ts';
 
 describe('topLevelState', () => {
   it('extracts the first dot-delimited segment or returns undefined for empty paths', () => {
@@ -201,11 +196,7 @@ describe('computeTrail', () => {
         { label: 'Roadmap', target: 'editor', info: 'n2' },
       ]);
       expect(trail.target).toBe('editor');
-      expect(trail.contextMenu).toEqual([
-        rootItem,
-        { ...deleteItem, separator: true },
-        pinItem,
-      ]);
+      expect(trail.contextMenu).toEqual([rootItem, { ...deleteItem, separator: true }, pinItem]);
       // Does not mutate the original state menu item
       expect(deleteItem.separator).toBeUndefined();
     });
@@ -259,11 +250,7 @@ describe('computeTrail', () => {
         },
       };
 
-      expect(computeTrail(chrome, { at: 'view', data: {} }).contextMenu).toEqual([
-        rootItem,
-        alreadySeparated,
-        pinItem,
-      ]);
+      expect(computeTrail(chrome, { at: 'view', data: {} }).contextMenu).toEqual([rootItem, alreadySeparated, pinItem]);
     });
   });
 

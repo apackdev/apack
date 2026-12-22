@@ -1,8 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import {
-  asNumber, awaitQuiet, citation, conditions, coresBusy, cpuTimes, driftedDuring, groupBySignature, idleFrom, IDLE_FLOOR,
-  pairedDelta, parseFlags, rateOf, refusesAsBusy, runOrder,
-  signatureOf, summarise, upperBound, workCitation, workOf,
+  asNumber,
+  awaitQuiet,
+  citation,
+  conditions,
+  coresBusy,
+  cpuTimes,
+  driftedDuring,
+  groupBySignature,
+  idleFrom,
+  IDLE_FLOOR,
+  pairedDelta,
+  parseFlags,
+  rateOf,
+  refusesAsBusy,
+  runOrder,
+  signatureOf,
+  summarise,
+  upperBound,
+  workCitation,
+  workOf,
 } from '../../../scripts/lib/measure.ts';
 
 /**
@@ -73,8 +90,7 @@ describe('how much of the box a run used', () => {
   it('is a fraction of the box, so the core count scales it', () => {
     const half = cpuTimes(times(500, 500));
     expect(coresBusy(cpuTimes(times(0, 0)), half, 10)).toBeCloseTo(5, 5);
-    expect(coresBusy(cpuTimes(times(0, 0)), half, 2), 'the same utilisation on a smaller box is fewer cores')
-      .toBeCloseTo(1, 5);
+    expect(coresBusy(cpuTimes(times(0, 0)), half, 2), 'the same utilisation on a smaller box is fewer cores').toBeCloseTo(1, 5);
   });
 
   /** It is `idleFrom` underneath, so an unreadable window is loud here too rather than reported as idle */
@@ -99,8 +115,6 @@ describe('when a measurement is refused', () => {
   it('is suppressed by --force', () => {
     expect(refusesAsBusy({ ...busy, force: true })).toBe(false);
   });
-
-
 
   it('takes the floor it is given, so a deliberate lower bar is possible', () => {
     expect(refusesAsBusy({ ...busy, floor: 0.1 })).toBe(false);
@@ -174,8 +188,7 @@ describe('the conditions a run happened under', () => {
   });
 
   it('names induced load, in either mode, because only one of them used to', () => {
-    expect(conditions({ ...quiet, busy: 12, idles: [0.2, 0.05] }))
-      .toBe('under 12 induced busy cores, 5%-20% idle');
+    expect(conditions({ ...quiet, busy: 12, idles: [0.2, 0.05] })).toBe('under 12 induced busy cores, 5%-20% idle');
   });
 
   /**
@@ -194,8 +207,12 @@ describe('the conditions a run happened under', () => {
 
 describe('what a number is quoted as', () => {
   const base = {
-    summary: summarise([45_000, 48_000, 49_000]), on: '2026-09-29',
-    idles: [0.92], floor: IDLE_FLOOR, busy: 0, forced: false,
+    summary: summarise([45_000, 48_000, 49_000]),
+    on: '2026-09-29',
+    idles: [0.92],
+    floor: IDLE_FLOOR,
+    busy: 0,
+    forced: false,
   };
 
   // A number without its conditions is an assertion; with them it is a citation, and the difference is
@@ -224,8 +241,7 @@ describe('counting failures rather than timing successes', () => {
 
   // The same failure on two machines, or two line numbers apart, is one failure
   it('groups a failure across the tokens that vary between runs', () => {
-    expect(signatureOf(birpc('/Users/a/node_modules/vitest', 53)))
-      .toBe(signatureOf(birpc('/Users/b/other/vitest', 991)));
+    expect(signatureOf(birpc('/Users/a/node_modules/vitest', 53))).toBe(signatureOf(birpc('/Users/b/other/vitest', 991)));
   });
 
   it('keeps distinct failures distinct', () => {
@@ -246,17 +262,27 @@ describe('counting failures rather than timing successes', () => {
 
   it('counts each group and keeps one example verbatim', () => {
     const groups = groupBySignature([
-      { ms: 1, ...birpc('/a', 1) }, { ms: 1, ...birpc('/b', 2) }, { ms: 1, ...assertion },
+      { ms: 1, ...birpc('/a', 1) },
+      { ms: 1, ...birpc('/b', 2) },
+      { ms: 1, ...assertion },
       { ms: 1, code: 0, stderr: '' },
     ]);
-    expect(groups.map((g) => g.count), 'commonest first').toEqual([2, 1]);
+    expect(
+      groups.map((g) => g.count),
+      'commonest first',
+    ).toEqual([2, 1]);
     // Normalised for grouping, verbatim for reading: the grouping is a convenience, the text is the evidence
     expect(groups[0]!.signature).toContain('rpc.js:N:N');
     expect(groups[0]!.exemplar).toContain('rpc.js:1:10');
   });
 
   it('reads a rate over the trials, passes included', () => {
-    expect(rateOf([{ ms: 1, code: 1, stderr: '' }, { ms: 1, code: 0, stderr: '' }])).toBe(0.5);
+    expect(
+      rateOf([
+        { ms: 1, code: 1, stderr: '' },
+        { ms: 1, code: 0, stderr: '' },
+      ]),
+    ).toBe(0.5);
   });
 
   /**
@@ -294,7 +320,8 @@ describe('the arguments both measure commands take', () => {
 
   it('reads a value flag, a boolean and the command', () => {
     expect(parseFlags(['--runs', '3', '--force', 'npm test'], spec)).toMatchObject({
-      values: { runs: '3' }, positionals: ['npm test'],
+      values: { runs: '3' },
+      positionals: ['npm test'],
     });
     expect(parseFlags(['--force'], spec).flags.has('force')).toBe(true);
   });
@@ -321,7 +348,7 @@ describe('the arguments both measure commands take', () => {
   it('names the flag when its value is not a number, rather than printing usage at everything', () => {
     expect(() => asNumber('abc', 'runs')).toThrow(/`--runs` takes a number, not "abc"/);
     expect(asNumber(undefined, 'runs'), 'absent is not an error; the caller has a default').toBeUndefined();
-    expect(asNumber('0', 'runs'), 'zero is a number, and the range is the caller\'s').toBe(0);
+    expect(asNumber('0', 'runs'), "zero is a number, and the range is the caller's").toBe(0);
   });
 });
 
@@ -365,7 +392,9 @@ describe('the work a run did, as its wrapper reports it', () => {
   });
 
   it('reads CPU alone from a block whose instruction line is missing, which an older macOS writes', () => {
-    const older = TIME_L.split('\n').filter((line) => !line.includes('instructions retired')).join('\n');
+    const older = TIME_L.split('\n')
+      .filter((line) => !line.includes('instructions retired'))
+      .join('\n');
     expect(workOf(older).work).toEqual({ cpuMs: 20 });
   });
 
@@ -379,15 +408,22 @@ describe('the work a run did, as its wrapper reports it', () => {
 
 describe('what a measurement of work is quoted as', () => {
   it('leads with instructions and their range, then CPU, and carries no idle reading because it needs none', () => {
-    expect(workCitation({ instructions: summarise([19_938_301_403, 19_951_534_584]), cpu: summarise([1_130, 1_240]), on: '2026-11-07' }))
-      .toBe('19.94G instructions median of 2 (19.94G-19.95G), 1.2s CPU, 2026-11-07');
+    expect(
+      workCitation({ instructions: summarise([19_938_301_403, 19_951_534_584]), cpu: summarise([1_130, 1_240]), on: '2026-11-07' }),
+    ).toBe('19.94G instructions median of 2 (19.94G-19.95G), 1.2s CPU, 2026-11-07');
   });
 });
 
 describe('a latency run waiting for a quiet box', () => {
   const clock = (readings: number[]) => {
     let at = 0;
-    return { now: () => at, pause: async () => { at += 5_000; }, idle: () => readings.shift() ?? 0 };
+    return {
+      now: () => at,
+      pause: async () => {
+        at += 5_000;
+      },
+      idle: () => readings.shift() ?? 0,
+    };
   };
 
   it('starts at once on a quiet box', async () => {
@@ -404,6 +440,8 @@ describe('a latency run waiting for a quiet box', () => {
 
   it('refuses once its wait is spent, rather than waiting for ever or at once', async () => {
     const { now, pause, idle } = clock(Array.from({ length: 200 }, () => 0.1));
-    await expect(awaitQuiet({ floor: 0.7, idle, now, pause, waitMs: 60_000 })).rejects.toThrow(/stayed below the 70% idle floor for 1 minutes/);
+    await expect(awaitQuiet({ floor: 0.7, idle, now, pause, waitMs: 60_000 })).rejects.toThrow(
+      /stayed below the 70% idle floor for 1 minutes/,
+    );
   });
 });

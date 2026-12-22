@@ -8,10 +8,15 @@ import { stagingDirName } from '../../src/replace-dir.ts';
 
 // Real profile and real placement. Interrupt only the named journal operation.
 const fault = vi.hoisted(() => ({
-  journal: '', failingDir: '', reading: false, beforeRemoval: false, afterRemoval: false, sync: false,
+  journal: '',
+  failingDir: '',
+  reading: false,
+  beforeRemoval: false,
+  afterRemoval: false,
+  sync: false,
   writing: undefined as undefined | (() => number),
 }));
-vi.mock('node:fs', async load => {
+vi.mock('node:fs', async (load) => {
   const actual = await load<typeof import('node:fs')>();
   return {
     ...actual,
@@ -20,8 +25,7 @@ vi.mock('node:fs', async load => {
       return actual.openSync(file, flags, mode);
     },
     writeSync: (fd: number, value: string | Buffer, offset: number, length: number) => {
-      if (!fault.writing) return typeof value === 'string'
-        ? actual.writeSync(fd, value) : actual.writeSync(fd, value, offset, length);
+      if (!fault.writing) return typeof value === 'string' ? actual.writeSync(fd, value) : actual.writeSync(fd, value, offset, length);
       const limit = fault.writing();
       const bytes = typeof value === 'string' ? Buffer.from(value) : value;
       return actual.writeSync(fd, bytes, offset ?? 0, Math.min(limit, length ?? bytes.length));
@@ -76,10 +80,13 @@ it('publishes the entire UTF-8 journal exclusively, even across short writes and
     }
     return 1;
   };
-  placePack(dir, id, candidate, { recordFile, accept: () => {
-    expect(JSON.parse(fs.readFileSync(fault.journal, 'utf8')).record.row).toEqual(before[0]);
-    expect(() => removePack(dir, id)).toThrow('in progress');
-  } });
+  placePack(dir, id, candidate, {
+    recordFile,
+    accept: () => {
+      expect(JSON.parse(fs.readFileSync(fault.journal, 'utf8')).record.row).toEqual(before[0]);
+      expect(() => removePack(dir, id)).toThrow('in progress');
+    },
+  });
   expect(observed).toBe(true);
   expect(fs.readdirSync(dir)).toEqual([id]);
 });
@@ -93,17 +100,23 @@ it('stops before moving anything if the journal write makes no progress', () => 
 
 it('protects a retired incumbent across a journal read error, then restores it with its row once', () => {
   fault.beforeRemoval = true;
-  expect(() => placePack(dir, id, candidate, { recordFile, accept: () => {
-    expect(writeInstalledPacks([{ id, enabled: true }], recordFile)).toBe(true);
-  } })).toThrow('cannot unlink');
+  expect(() =>
+    placePack(dir, id, candidate, {
+      recordFile,
+      accept: () => {
+        expect(writeInstalledPacks([{ id, enabled: true }], recordFile)).toBe(true);
+      },
+    }),
+  ).toThrow('cannot unlink');
   fault.beforeRemoval = false;
   const files = fs.readdirSync(dir).sort();
-  expect(files.some(name => name.includes('.retired-'))).toBe(true);
+  expect(files.some((name) => name.includes('.retired-'))).toBe(true);
   const unrelated = stagingDirName('another', 'retired');
   fs.mkdirSync(path.join(dir, unrelated));
   fault.reading = true;
   expect(recoverStagingDirs(dir)).toMatchObject({
-    removed: [unrelated], failed: [{ name: path.basename(fault.journal), error: expect.stringContaining('journal unavailable') }],
+    removed: [unrelated],
+    failed: [{ name: path.basename(fault.journal), error: expect.stringContaining('journal unavailable') }],
   });
   fault.reading = false;
   expect(interruptedReplacementProblem(dest)).toBeDefined();
@@ -115,18 +128,21 @@ it('protects a retired incumbent across a journal read error, then restores it w
   expect(recoverStagingDirs(dir)).toEqual({ restored: [], removed: [], failed: [] });
 });
 
-it.each(['first install', 'replacement', 'removal'])('reports an unconfirmed %s after journal unlink without promising rollback', operation => {
-  if (operation === 'first install') fs.rmSync(dest, { recursive: true });
-  fault.afterRemoval = true;
-  expect(() => operation === 'removal' ? removePack(dir, id) : placePack(dir, id, candidate)).toThrow(
-    expect.objectContaining({ code: 'NOT_DURABLE', removedPath: fault.journal, message: expect.stringMatching(/unconfirmed/i) }),
-  );
-  fault.sync = false;
-  expect(fs.existsSync(fault.journal)).toBe(false);
-  expect(recoverStagingDirs(dir)).toMatchObject({ restored: [], failed: [] });
-  if (operation === 'removal') expect(fs.existsSync(dest)).toBe(false);
-  else expect(version()).toBe('new');
-});
+it.each(['first install', 'replacement', 'removal'])(
+  'reports an unconfirmed %s after journal unlink without promising rollback',
+  (operation) => {
+    if (operation === 'first install') fs.rmSync(dest, { recursive: true });
+    fault.afterRemoval = true;
+    expect(() => (operation === 'removal' ? removePack(dir, id) : placePack(dir, id, candidate))).toThrow(
+      expect.objectContaining({ code: 'NOT_DURABLE', removedPath: fault.journal, message: expect.stringMatching(/unconfirmed/i) }),
+    );
+    fault.sync = false;
+    expect(fs.existsSync(fault.journal)).toBe(false);
+    expect(recoverStagingDirs(dir)).toMatchObject({ restored: [], failed: [] });
+    if (operation === 'removal') expect(fs.existsSync(dest)).toBe(false);
+    else expect(version()).toBe('new');
+  },
+);
 
 it('retries a rollback interrupted after restoring the incumbent without displacing it again', () => {
   fault.beforeRemoval = true;
@@ -139,12 +155,17 @@ it('retries a rollback interrupted after restoring the incumbent without displac
   expect(fs.readdirSync(dir)).toEqual([id]);
 });
 
-it.each([true, false])('reconfirms a visible row restoration before dropping the journal (had row %s)', hadRow => {
+it.each([true, false])('reconfirms a visible row restoration before dropping the journal (had row %s)', (hadRow) => {
   if (!hadRow) fs.unlinkSync(recordFile);
   fault.beforeRemoval = true;
-  expect(() => placePack(dir, id, candidate, { recordFile, accept: () => {
-    expect(writeInstalledPacks([{ id, enabled: true }], recordFile)).toBe(true);
-  } })).toThrow('cannot unlink');
+  expect(() =>
+    placePack(dir, id, candidate, {
+      recordFile,
+      accept: () => {
+        expect(writeInstalledPacks([{ id, enabled: true }], recordFile)).toBe(true);
+      },
+    }),
+  ).toThrow('cannot unlink');
   fault.beforeRemoval = false;
   fault.failingDir = root;
   for (let attempt = 0; attempt < 2; ++attempt) {

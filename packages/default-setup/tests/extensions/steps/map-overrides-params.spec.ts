@@ -3,12 +3,12 @@
 // where "the mapping wins" is a question rather than an answer, since there is no mapped value to win with.
 //
 // Recorded before the behaviour changes, so the diff that changes it names exactly what moves.
-import { describe, expect, it } from 'vitest'
-import { importFlows, startApp } from '@apackdev/testing/harness'
-import { entry, fire, keepAlive, on } from '#generated/flow-helpers.ts'
-import { untypedQuery } from '@apackdev/sdk/ears'
+import { describe, expect, it } from 'vitest';
+import { importFlows, startApp } from '@apackdev/testing/harness';
+import { entry, fire, keepAlive, on } from '#generated/flow-helpers.ts';
+import { untypedQuery } from '@apackdev/sdk/ears';
 
-const notes = () => untypedQuery('SearchIndex').pickAll() as Array<Record<string, unknown>>
+const notes = () => untypedQuery('SearchIndex').pickAll() as Array<Record<string, unknown>>;
 
 /** A create step that sets `content` literally *and* maps it, so the two overlap on one field */
 async function runWithBoth(map: Record<string, unknown>) {
@@ -17,40 +17,38 @@ async function runWithBoth(map: Record<string, unknown>) {
       root: true,
       tracks: [
         entry([keepAlive()]),
-        on('go', [[
-          { type: 'create', entity: 'SearchIndex', label: 'mk', params: { content: 'the literal' }, map },
-        ]]),
+        on('go', [[{ type: 'create', entity: 'SearchIndex', label: 'mk', params: { content: 'the literal' }, map }]]),
       ],
     },
-  })
-  const app = await startApp({ systems: ['brain'] })
-  await app.runFlow('Outer', { event: 'go', data: { present: 'from the event' } })
-  await app.settle()
-  return app
+  });
+  const app = await startApp({ systems: ['brain'] });
+  await app.runFlow('Outer', { event: 'go', data: { present: 'from the event' } });
+  await app.settle();
+  return app;
 }
 
 describe('a mapping and a literal params entry on one field', () => {
   it('takes the mapping when its source resolves', async () => {
-    await runWithBoth({ content: '$.event.data.payload.present' })
+    await runWithBoth({ content: '$.event.data.payload.present' });
 
-    expect(notes().at(-1)!.content).toBe('from the event')
-  })
+    expect(notes().at(-1)!.content).toBe('from the event');
+  });
 
   it('takes the fallback when the source misses and one is given', async () => {
-    await runWithBoth({ content: { source: '$.event.data.payload.absent', default: 'the fallback' } })
+    await runWithBoth({ content: { source: '$.event.data.payload.absent', default: 'the fallback' } });
 
-    expect(notes().at(-1)!.content).toBe('the fallback')
-  })
+    expect(notes().at(-1)!.content).toBe('the fallback');
+  });
 
   // A mapping that resolved to nothing writes nothing, so the literal shows through. It used to write the
   // target as `undefined`, which overrides in a spread, and the step ran on nothing rather than on the value
   // the author had typed beside the mapping.
   it('leaves the literal alone when the source misses and no fallback is given', async () => {
-    await runWithBoth({ content: '$.event.data.payload.absent' })
+    await runWithBoth({ content: '$.event.data.payload.absent' });
 
-    expect(notes().at(-1)!.content).toBe('the literal')
-  })
-})
+    expect(notes().at(-1)!.content).toBe('the literal');
+  });
+});
 
 /**
  * The fire step is where this mattered most, because its fallback is not a spread: it asks whether the mapping
@@ -62,24 +60,21 @@ describe('a fire step whose payload mapping resolves to nothing', () => {
     importFlows({
       Outer: {
         root: true,
-        tracks: [
-          entry([keepAlive()]),
-          on('go', [[fire('ping', { payload: { a: 1 }, map: { payload: source } })]]),
-        ],
+        tracks: [entry([keepAlive()]), on('go', [[fire('ping', { payload: { a: 1 }, map: { payload: source } })]])],
       },
-    })
-    const app = await startApp({ systems: ['brain'] })
-    await app.runFlow('Outer', { event: 'go', data: { present: 'from the event' } })
-    await app.settle()
-    const step = app.flowSteps('Outer').find((s) => s.label === 'ping')
-    return (step?.result as { payload?: unknown } | undefined)?.payload
+    });
+    const app = await startApp({ systems: ['brain'] });
+    await app.runFlow('Outer', { event: 'go', data: { present: 'from the event' } });
+    await app.settle();
+    const step = app.flowSteps('Outer').find((s) => s.label === 'ping');
+    return (step?.result as { payload?: unknown } | undefined)?.payload;
   }
 
   it('fires the payload set beside the mapping', async () => {
-    expect(await firePayload('$.event.data.payload.absent')).toEqual({ a: 1 })
-  })
+    expect(await firePayload('$.event.data.payload.absent')).toEqual({ a: 1 });
+  });
 
   it('still fires the mapped value when the source resolves', async () => {
-    expect(await firePayload('$.event.data.payload.present')).toBe('from the event')
-  })
-})
+    expect(await firePayload('$.event.data.payload.present')).toBe('from the event');
+  });
+});

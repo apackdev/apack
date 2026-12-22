@@ -75,7 +75,9 @@ const MODULE_EXTENSIONS = new Set([...SCRIPT_MODULE_EXTENSIONS, '.vue', '.json',
  */
 export function toImportPath(root: string, manifestPath: string): string {
   const normalized = manifestPath.split('\\').join('/');
-  const fromGenerated = relative(join(root, 'src', '__generated__'), resolve(root, normalized)).split('\\').join('/');
+  const fromGenerated = relative(join(root, 'src', '__generated__'), resolve(root, normalized))
+    .split('\\')
+    .join('/');
   const rel = fromGenerated.startsWith('.') ? fromGenerated : `./${fromGenerated}`;
   if (MODULE_EXTENSIONS.has(extname(rel))) return rel;
   if (!existsSync(join(root, `${normalized}.ts`)) && existsSync(join(root, normalized, 'index.ts'))) {

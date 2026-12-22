@@ -5,13 +5,17 @@ import { importPackModule } from '../module-loader.ts';
 import type { PackModuleLoader } from '../types.ts';
 import { isFlowConfig, validateFlowDSL as validate, type FlowConfig, type FlowDSL, type ValidationResult } from '@apackdev/sdk/build';
 
-export async function loadFlowsFromDir(flowsDir: string, importModule: PackModuleLoader = importPackModule): Promise<{
+export async function loadFlowsFromDir(
+  flowsDir: string,
+  importModule: PackModuleLoader = importPackModule,
+): Promise<{
   merged: FlowDSL;
   rootFlowName: string | null;
   loaded: number;
 }> {
-  const tsFiles = fs.readdirSync(flowsDir)
-    .filter(f => f.endsWith('.ts') && !f.endsWith('.example.ts') && !f.startsWith('_'))
+  const tsFiles = fs
+    .readdirSync(flowsDir)
+    .filter((f) => f.endsWith('.ts') && !f.endsWith('.example.ts') && !f.startsWith('_'))
     .sort();
 
   const merged: FlowDSL = {};
@@ -59,7 +63,8 @@ export function hashFlows(merged: FlowDSL): Record<string, object> {
   const hashed: Record<string, object> = {};
   for (const [name, entry] of Object.entries(merged)) {
     const config = isFlowConfig(entry) ? entry : { tracks: entry };
-    const contentHash = crypto.createHash('sha256')
+    const contentHash = crypto
+      .createHash('sha256')
       .update(JSON.stringify({ tracks: config.tracks, root: (config as FlowConfig).root }))
       .digest('hex')
       .slice(0, 16);

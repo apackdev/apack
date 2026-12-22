@@ -57,8 +57,15 @@ describe('scaffoldUnitTestSetup', () => {
 
   it('names the upgrade for an installed @apackdev/testing without the harness and a vitest before 3, keeping them', () => {
     const root = pack({
-      'package.json': packageJson({ dependencies: { '@apackdev/sdk': '^0.0.7' }, devDependencies: { '@apackdev/testing': '^0.0.7', vitest: '^2.1.0' } }),
-      'node_modules/@apackdev/testing/package.json': JSON.stringify({ name: '@apackdev/testing', version: '0.0.7', exports: { '.': './dist/index.js' } }),
+      'package.json': packageJson({
+        dependencies: { '@apackdev/sdk': '^0.0.7' },
+        devDependencies: { '@apackdev/testing': '^0.0.7', vitest: '^2.1.0' },
+      }),
+      'node_modules/@apackdev/testing/package.json': JSON.stringify({
+        name: '@apackdev/testing',
+        version: '0.0.7',
+        exports: { '.': './dist/index.js' },
+      }),
     });
 
     const setup = scaffoldUnitTestSetup(root);
@@ -72,7 +79,12 @@ describe('scaffoldUnitTestSetup', () => {
   });
 
   it("names the upgrade for an @apackdev/testing range that doesn't match the pack's @apackdev/sdk", () => {
-    const root = pack({ 'package.json': packageJson({ dependencies: { '@apackdev/sdk': '^0.1.0' }, devDependencies: { '@apackdev/testing': '^0.2.0', vitest: '^3.2.4' } }) });
+    const root = pack({
+      'package.json': packageJson({
+        dependencies: { '@apackdev/sdk': '^0.1.0' },
+        devDependencies: { '@apackdev/testing': '^0.2.0', vitest: '^3.2.4' },
+      }),
+    });
 
     expect(scaffoldUnitTestSetup(root).upgrades).toEqual([
       { name: '@apackdev/testing', range: '^0.1.0', reason: "^0.2.0 doesn't match the pack's @apackdev/sdk ^0.1.0" },
@@ -82,7 +94,11 @@ describe('scaffoldUnitTestSetup', () => {
   it('checks the installed vitest when the declared range allows 3', () => {
     const root = pack({
       'package.json': packageJson({ devDependencies: { '@apackdev/testing': '*', vitest: '*' } }),
-      'node_modules/@apackdev/testing/package.json': JSON.stringify({ name: '@apackdev/testing', version: '0.1.0', exports: { './harness': './dist/harness.js' } }),
+      'node_modules/@apackdev/testing/package.json': JSON.stringify({
+        name: '@apackdev/testing',
+        version: '0.1.0',
+        exports: { './harness': './dist/harness.js' },
+      }),
       'node_modules/vitest/package.json': JSON.stringify({ name: 'vitest', version: '2.1.9' }),
     });
 
@@ -100,7 +116,7 @@ function npmReporting(version: string): void {
 }
 
 describe.skipIf(process.platform === 'win32')('npmUpgradeStep', () => {
-  it('names the upgrade for an npm that cannot install the setup\'s vitest', () => {
+  it("names the upgrade for an npm that cannot install the setup's vitest", () => {
     npmReporting('10.9.9');
     expect(npmUpgradeStep()).toMatch(/^npm install -g npm@11\b.*npm 10\.9\.9/);
   });

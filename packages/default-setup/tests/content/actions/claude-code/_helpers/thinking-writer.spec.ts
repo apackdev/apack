@@ -45,11 +45,14 @@ const writerOn = (services: Services) => createThinkingWriter(services, 'message
 
 /** The text a window ends up with: the row it last read, with every delta spliced onto it in turn. */
 const windowText = (row: string, feed: Feed[]) =>
-  feed.filter(one => !one.done).reduce((text, one) => text.slice(0, one.at) + one.text, row);
+  feed.filter((one) => !one.done).reduce((text, one) => text.slice(0, one.at) + one.text, row);
 
-
-beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); });
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('what a growing thinking block costs', () => {
   /**
@@ -145,7 +148,8 @@ describe('what a growing thinking block costs', () => {
     const AMPLIFICATION = 4;
     const { services, writes } = recorder();
     const writer = writerOn(services);
-    const ticks = 720, growth = 50;
+    const ticks = 720,
+      growth = 50;
 
     for (let tick = 0; tick < ticks; tick++) {
       writer.push('x'.repeat(growth));

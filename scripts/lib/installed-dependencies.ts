@@ -54,8 +54,12 @@ export function lockfileDrift(repoRoot: string): string | undefined {
       if (!want.optional && !want.devOptional) missing.push(key);
       continue;
     }
-    if (have.version !== want.version || have.resolved !== want.resolved || have.integrity !== want.integrity
-      || Boolean(have.link) !== Boolean(want.link)) {
+    if (
+      have.version !== want.version
+      || have.resolved !== want.resolved
+      || have.integrity !== want.integrity
+      || Boolean(have.link) !== Boolean(want.link)
+    ) {
       differs.push(`${key} ${have.version ?? '(link)'} where the lockfile has ${want.version ?? '(link)'}`);
     }
   }
@@ -84,7 +88,7 @@ export function duplicateCopies(repoRoot: string): string[] {
   const copies = Object.entries(packagesOf(hidden)).flatMap(([key, entry]) => {
     const name = key.slice(key.lastIndexOf(marker) + marker.length);
     if (!key.includes(marker) || !SINGLE_COPY_PACKAGES.includes(name)) return [];
-    return [{ name, copy: entry.link ? entry.resolved ?? key : key, where: key }];
+    return [{ name, copy: entry.link ? (entry.resolved ?? key) : key, where: key }];
   });
   return extraCopies(copies).map((refusal) => `node_modules holds a package twice — ${refusal}`);
 }
@@ -93,8 +97,9 @@ export function duplicateCopies(repoRoot: string): string[] {
 export function installRefusals(repoRoot: string): string[] {
   // The broker only once the install matches, since a stale or absent install is its own refusal and may hold no broker
   const drift = lockfileDrift(repoRoot);
-  return [drift, ...duplicateCopies(repoRoot), drift === undefined ? missingBroker(repoRoot) : undefined]
-    .filter((line) => line !== undefined);
+  return [drift, ...duplicateCopies(repoRoot), drift === undefined ? missingBroker(repoRoot) : undefined].filter(
+    (line) => line !== undefined,
+  );
 }
 
 function packagesOf(file: string): Record<string, LockedPackage> {

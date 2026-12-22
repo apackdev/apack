@@ -86,7 +86,6 @@ export async function handler(input: StepInput, node: unknown, ctx: ExecutionCon
     });
 
     a.send({ type: 'COMPLETE', result });
-
   } catch (error) {
     const runtimeError = reportError({
       error,

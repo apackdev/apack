@@ -6,7 +6,45 @@ import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { INTERRUPTS } from '@apackdev/host/exclusive-lock';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { ABSENT, ALLOW_UNBUILT, BUILD_UNITS, packageBuildState, buildScriptFor, changedInputs, CHECKOUT_MARKER, covers, declaredPaths, diffableStamp, ensurePackagesBuilt, fingerprintInputs, fingerprintUnit, fingerprintWithDigests, freshnessSweep, inputFiles, outputDigests, INPUTS_CHANGED, PACKAGES_PREBUILT_ENV, packageWriter, PackagesWentStale, repoRelative, NOT_A_BUILD_INPUT, REPO_ROOT, staleMessage, stampRecord, stampedBuild, stampedRun, stampedRunAll, stampFile, unbuiltRefusal, unitStaleReason, waitForPackageBuild, withBuildLock, type BuildIntent, type BuildUnit, type StaleUnit } from '@apackdev/host/build/packages-built';
+import {
+  ABSENT,
+  ALLOW_UNBUILT,
+  BUILD_UNITS,
+  packageBuildState,
+  buildScriptFor,
+  changedInputs,
+  CHECKOUT_MARKER,
+  covers,
+  declaredPaths,
+  diffableStamp,
+  ensurePackagesBuilt,
+  fingerprintInputs,
+  fingerprintUnit,
+  fingerprintWithDigests,
+  freshnessSweep,
+  inputFiles,
+  outputDigests,
+  INPUTS_CHANGED,
+  PACKAGES_PREBUILT_ENV,
+  packageWriter,
+  PackagesWentStale,
+  repoRelative,
+  NOT_A_BUILD_INPUT,
+  REPO_ROOT,
+  staleMessage,
+  stampRecord,
+  stampedBuild,
+  stampedRun,
+  stampedRunAll,
+  stampFile,
+  unbuiltRefusal,
+  unitStaleReason,
+  waitForPackageBuild,
+  withBuildLock,
+  type BuildIntent,
+  type BuildUnit,
+  type StaleUnit,
+} from '@apackdev/host/build/packages-built';
 
 /**
  * The freshness rule behind `npm test -w @apackdev/cli`'s pretest (@apackdev/host/build/packages-built):
@@ -50,7 +88,10 @@ function fixture(): Fixture {
 /** What a successful build of the fixture writes */
 function stampFor(f: Fixture): string {
   const stamp = path.join(f.root, 'stamp.json');
-  fs.writeFileSync(stamp, JSON.stringify({ ...fingerprintWithDigests(f.unit), declared: declaredPaths(f.unit), outputFiles: outputDigests(f.unit) }));
+  fs.writeFileSync(
+    stamp,
+    JSON.stringify({ ...fingerprintWithDigests(f.unit), declared: declaredPaths(f.unit), outputFiles: outputDigests(f.unit) }),
+  );
   return stamp;
 }
 
@@ -71,7 +112,9 @@ describe('what a walk of a declared input leaves out', () => {
     fs.writeFileSync(path.join(dir, 'vite.config.bundled_abc123.cjs'), '');
     fs.writeFileSync(path.join(dir, 'electron-builder.mjs'), '');
 
-    const found = inputFiles(dir).map((file) => path.basename(file)).sort();
+    const found = inputFiles(dir)
+      .map((file) => path.basename(file))
+      .sort();
 
     expect(found).toEqual(['electron-builder.mjs', 'tsup.config.ts']);
   });
@@ -100,7 +143,10 @@ describe('the watched input set', () => {
   });
 
   it('covers each package build script and the configs it reads', () => {
-    for (const [pkg, unit] of [['apack-sdk', '@apackdev/sdk'], ['apack-ui', '@apackdev/ui']] as const) {
+    for (const [pkg, unit] of [
+      ['apack-sdk', '@apackdev/sdk'],
+      ['apack-ui', '@apackdev/ui'],
+    ] as const) {
       const inputs = new Set(BUILD_UNITS[unit].inputs);
       for (const input of ['src', 'package.json', 'tsconfig.json', 'tsconfig.package.json']) {
         expect(inputs, `${unit}: ${input}`).toContain(path.join(REPO_ROOT, 'packages', pkg, input));
@@ -122,7 +168,9 @@ describe('the watched input set', () => {
   });
 
   it('names only paths that exist, so a renamed input cannot drop out unnoticed', () => {
-    const missing = Object.values(BUILD_UNITS).flatMap((unit) => [...unit.inputs]).filter((input) => !fs.existsSync(input));
+    const missing = Object.values(BUILD_UNITS)
+      .flatMap((unit) => [...unit.inputs])
+      .filter((input) => !fs.existsSync(input));
     expect(missing).toEqual([]);
   });
 
@@ -245,10 +293,12 @@ describe('the stamp protocol', () => {
     // this file running at all.
     const inlinesHost = (workspace: string) => buildScriptFor(workspace) === 'scripts/bundle-package.ts';
     // A listed file in a package's own tree is that package's source, and so an input of its own build
-    const packageDirs = new Map(fs.readdirSync(path.join(REPO_ROOT, 'packages')).flatMap((dir) => {
-      const manifest = path.join(REPO_ROOT, 'packages', dir, 'package.json');
-      return fs.existsSync(manifest) ? [[JSON.parse(fs.readFileSync(manifest, 'utf8')).name as string, dir] as const] : [];
-    }));
+    const packageDirs = new Map(
+      fs.readdirSync(path.join(REPO_ROOT, 'packages')).flatMap((dir) => {
+        const manifest = path.join(REPO_ROOT, 'packages', dir, 'package.json');
+        return fs.existsSync(manifest) ? [[JSON.parse(fs.readFileSync(manifest, 'utf8')).name as string, dir] as const] : [];
+      }),
+    );
     const ownSource = (workspace: string, rule: string) => rule.startsWith(`packages/${packageDirs.get(workspace)}/`);
     const offences = Object.keys(BUILD_UNITS).flatMap((workspace) => {
       if (inlinesHost(workspace)) return [];
@@ -305,15 +355,22 @@ describe('repoRelative', () => {
    * notice — so the check is on the source rather than on a result.
    */
   it('is the only way these modules make a repo-relative path', () => {
-    const onTheCachePath = ['packages/apack-host/src/build/packages-built.ts', 'scripts/lib/chain-steps.ts',
-      'scripts/lib/chain-output.ts', 'scripts/chain.ts'];
+    const onTheCachePath = [
+      'packages/apack-host/src/build/packages-built.ts',
+      'scripts/lib/chain-steps.ts',
+      'scripts/lib/chain-output.ts',
+      'scripts/chain.ts',
+    ];
     const offenders = onTheCachePath.flatMap((file) => {
       const source = fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8');
-      return source.split('\n')
-        .map((line, index) => ({ at: `${file}:${index + 1}`, line }))
-        // The definition itself is the one place it may appear
-        .filter(({ line }) => line.includes('path.relative(REPO_ROOT') && !line.includes('export const repoRelative'))
-        .map(({ at }) => at);
+      return (
+        source
+          .split('\n')
+          .map((line, index) => ({ at: `${file}:${index + 1}`, line }))
+          // The definition itself is the one place it may appear
+          .filter(({ line }) => line.includes('path.relative(REPO_ROOT') && !line.includes('export const repoRelative'))
+          .map(({ at }) => at)
+      );
     });
     expect(offenders, 'use repoRelative, or a covers comparison has one POSIX side and one platform side').toEqual([]);
   });
@@ -325,7 +382,7 @@ describe('the input fingerprint', () => {
   // reads, the fixture-pack check writes each pack's `dist` under the `tests/packs` it reads — and both
   // were self-invalidating in waiting: the only thing keeping them cached was those builds happening to be
   // byte-identical, and the pack build already is not (union ordering in its emitted declarations).
-  it('ignores a change under the unit\'s own output, and still sees one under its inputs', () => {
+  it("ignores a change under the unit's own output, and still sees one under its inputs", () => {
     const f = fixture();
     // The output tree sits inside the input tree, which is the shape that caused this
     const nested = path.join(f.src, 'generated');
@@ -432,8 +489,10 @@ describe('the input fingerprint', () => {
     it('does not move a unit for a suffix nothing under its inputs has', () => {
       const t = bothKinds();
       const before = fingerprintUnit(t.unit);
-      expect(fingerprintUnit({ ...t.unit, excludeSuffixes: [...t.unit.excludeSuffixes!, '.graphql'] }),
-        'excluding a suffix the tree has none of re-keyed the unit').toBe(before);
+      expect(
+        fingerprintUnit({ ...t.unit, excludeSuffixes: [...t.unit.excludeSuffixes!, '.graphql'] }),
+        'excluding a suffix the tree has none of re-keyed the unit',
+      ).toBe(before);
     });
   });
 
@@ -593,7 +652,7 @@ describe('which inputs changed', () => {
     expect(changes.changed).toEqual([]);
   });
 
-  it('ignores a change under the unit\'s own output, as the fingerprint does', () => {
+  it("ignores a change under the unit's own output, as the fingerprint does", () => {
     const f = fixture();
     // The output inside the input tree, the shape that makes a step self-invalidating
     const nested = path.join(f.src, 'generated');
@@ -623,18 +682,30 @@ describe('which inputs changed', () => {
   it('collects a digest per file that the hash taken beside it agrees with', () => {
     const f = fixture();
     const files: Record<string, string> = {};
-    const collected = fingerprintInputs(f.unit.inputs, [], (file, digest) => { files[file] = digest; });
+    const collected = fingerprintInputs(f.unit.inputs, [], (file, digest) => {
+      files[file] = digest;
+    });
     expect(collected, 'collecting moved the verdict').toBe(fingerprintInputs(f.unit.inputs));
-    expect(Object.keys(files).map((file) => path.basename(file)).sort()).toEqual(['a.ts', 'b.ts', 'package.json']);
+    expect(
+      Object.keys(files)
+        .map((file) => path.basename(file))
+        .sort(),
+    ).toEqual(['a.ts', 'b.ts', 'package.json']);
     const a = rel(path.join(f.src, 'a.ts'));
-    expect(files[a]).toBe(createHash('sha256').update(fs.readFileSync(path.join(f.src, 'a.ts'))).digest('hex'));
+    expect(files[a]).toBe(
+      createHash('sha256')
+        .update(fs.readFileSync(path.join(f.src, 'a.ts')))
+        .digest('hex'),
+    );
 
     // The map's keys are the files the hash walked and no others, so a diff over it cannot name a file the
     // verdict never read. A declared input that is not there is not walked at all — `ABSENT` is for the
     // narrower case of a file that goes between the walk and the read, which the hash counts and so must this
     const absent = path.join(f.root, 'tsdown.config.ts');
     const missing: Record<string, string> = {};
-    fingerprintInputs([...f.unit.inputs, absent], [], (file, digest) => { missing[file] = digest; });
+    fingerprintInputs([...f.unit.inputs, absent], [], (file, digest) => {
+      missing[file] = digest;
+    });
     expect(missing[rel(absent)]).toBeUndefined();
     expect(Object.keys(missing).sort()).toEqual(Object.keys(files).sort());
     expect(ABSENT, 'the word the hash frames a vanished file with, so a digest map agrees with it').toBe('absent');
@@ -782,8 +853,7 @@ describe('diffableStamp', () => {
     expect(diffableStamp({ ...complete, takenAt: 'a', builtAt: 'b' })).toEqual({
       stamp: { ...complete, takenAt: 'a', builtAt: 'b' },
     });
-    expect(diffableStamp({ ...complete, takenAt: 7 }).stamp?.takenAt, 'a time that is not a string is no time')
-      .toBeUndefined();
+    expect(diffableStamp({ ...complete, takenAt: 7 }).stamp?.takenAt, 'a time that is not a string is no time').toBeUndefined();
   });
 
   /**
@@ -792,13 +862,11 @@ describe('diffableStamp', () => {
    * it throw. Both are visible in the bytes, which is why no version has to be remembered for them.
    */
   it('refuses a digest map whose values are not digests', () => {
-    expect(why({ ...complete, files: { 'packages/x/src/a.ts': 7 } }))
-      .toBe('its record of what it read is in a shape this cannot read');
+    expect(why({ ...complete, files: { 'packages/x/src/a.ts': 7 } })).toBe('its record of what it read is in a shape this cannot read');
   });
 
   it('refuses a declared set that is not a list of paths', () => {
-    expect(why({ ...complete, declared: { 'packages/x/src': true } }))
-      .toBe('its record of what it read is in a shape this cannot read');
+    expect(why({ ...complete, declared: { 'packages/x/src': true } })).toBe('its record of what it read is in a shape this cannot read');
   });
 
   /**
@@ -807,14 +875,12 @@ describe('diffableStamp', () => {
    * declares as gained and every number as lost, which is a confident answer about a tree nothing read.
    */
   it('refuses a declared set that is a list of something other than paths', () => {
-    expect(why({ ...complete, declared: [1, 2] }))
-      .toBe('its record of what it read is in a shape this cannot read');
+    expect(why({ ...complete, declared: [1, 2] })).toBe('its record of what it read is in a shape this cannot read');
   });
 
   /** The mirror, and why a digest map is asked whether it is an array: `Object.values` of one is all strings */
   it('refuses a digest map that is an array', () => {
-    expect(why({ ...complete, files: ['d', 'e'] }))
-      .toBe('its record of what it read is in a shape this cannot read');
+    expect(why({ ...complete, files: ['d', 'e'] })).toBe('its record of what it read is in a shape this cannot read');
   });
 
   it('refuses one with nothing to diff against', () => {
@@ -878,8 +944,9 @@ describe('the stale message', () => {
       { workspace: '@apackdev/ui', reason: INPUTS_CHANGED },
     ]);
     expect(message.split('\n')).toHaveLength(2);
-    expect(message.split('\n')[1], 'a stamp from before the digests existed still reads as it did')
-      .toBe('  @apackdev/ui: its inputs changed since the last successful run');
+    expect(message.split('\n')[1], 'a stamp from before the digests existed still reads as it did').toBe(
+      '  @apackdev/ui: its inputs changed since the last successful run',
+    );
   });
 });
 
@@ -899,12 +966,14 @@ describe('a stamped build', () => {
   it('leaves no stamp when the build throws, however complete its output looks', async () => {
     const f = fixture();
     await run(f, () => {});
-    await expect(run(f, () => {
-      fs.rmSync(f.out, { recursive: true, force: true }); // as every build starts
-      fs.mkdirSync(f.out, { recursive: true });
-      fs.writeFileSync(path.join(f.out, 'half.js'), 'partial');
-      throw new Error('tsc failed');
-    })).rejects.toThrow('tsc failed');
+    await expect(
+      run(f, () => {
+        fs.rmSync(f.out, { recursive: true, force: true }); // as every build starts
+        fs.mkdirSync(f.out, { recursive: true });
+        fs.writeFileSync(path.join(f.out, 'half.js'), 'partial');
+        throw new Error('tsc failed');
+      }),
+    ).rejects.toThrow('tsc failed');
     expect(fs.existsSync(path.join(f.root, 'stamp.json'))).toBe(false);
     expect(unitStaleReason(f.unit, path.join(f.root, 'stamp.json'))).toMatch(/no stamp/);
   });
@@ -922,7 +991,9 @@ describe('a stamped build', () => {
     const f = fixture();
     await run(f, () => fs.writeFileSync(path.join(f.out, 'built.js'), 'ok'));
     let reasonDuringBuild: string | null = 'never asked';
-    await run(f, () => { reasonDuringBuild = unitStaleReason(f.unit, path.join(f.root, 'stamp.json')); });
+    await run(f, () => {
+      reasonDuringBuild = unitStaleReason(f.unit, path.join(f.root, 'stamp.json'));
+    });
     expect(reasonDuringBuild).toBeNull();
   });
 
@@ -940,10 +1011,22 @@ describe('a stamped build', () => {
     // The second arrival of two racing freshness fixes: the first built it while this one waited, so
     // there is nothing left to do. A command was asked for a build and gets one.
     let built = false;
-    await run(f, () => { built = true; }, 'freshness');
+    await run(
+      f,
+      () => {
+        built = true;
+      },
+      'freshness',
+    );
     expect(built, 'a freshness fix rebuilt a unit that was already fresh').toBe(false);
 
-    await run(f, () => { built = true; }, 'command');
+    await run(
+      f,
+      () => {
+        built = true;
+      },
+      'command',
+    );
     expect(built, 'a command skipped a build it was asked for').toBe(true);
   });
 
@@ -978,7 +1061,13 @@ describe('the build lock on the way out', () => {
     const before = listeners();
     let during: ReturnType<typeof listeners> | undefined;
 
-    await withBuildLock('@apackdev/sdk', () => { during = listeners(); }, file);
+    await withBuildLock(
+      '@apackdev/sdk',
+      () => {
+        during = listeners();
+      },
+      file,
+    );
 
     for (const [signal, count] of Object.entries(before)) {
       expect(during![signal as keyof typeof before], `${signal} while the lock was held`).toBe(count + 1);
@@ -991,7 +1080,15 @@ describe('the build lock on the way out', () => {
     const file = path.join(tempDir(), 'packages-build.lock');
     const before = listeners();
 
-    await expect(withBuildLock('@apackdev/sdk', () => { throw new Error('boom'); }, file)).rejects.toThrow('boom');
+    await expect(
+      withBuildLock(
+        '@apackdev/sdk',
+        () => {
+          throw new Error('boom');
+        },
+        file,
+      ),
+    ).rejects.toThrow('boom');
 
     expect(listeners()).toEqual(before);
     expect(fs.existsSync(file), 'and the lock itself is gone').toBe(false);
@@ -1004,7 +1101,9 @@ describe('waiting for a build in flight', () => {
     fs.writeFileSync(file, JSON.stringify({ pid, label, startedAt: new Date().toISOString() }));
   // Holders the cases start, given the lock file's path, and ended after each case
   const holders: ChildProcess[] = [];
-  afterEach(() => { for (const holder of holders.splice(0)) holder.kill('SIGKILL'); });
+  afterEach(() => {
+    for (const holder of holders.splice(0)) holder.kill('SIGKILL');
+  });
   const holder = (script: string, file: string): number => {
     const child = spawn(process.execPath, ['-e', script, file], { stdio: 'ignore' });
     holders.push(child);
@@ -1041,13 +1140,19 @@ describe('waiting for a build in flight', () => {
   it('follows a holder that hands the lock to a busy successor', () => {
     const file = lockFile();
     const busy = holder("setTimeout(() => require('node:fs').rmSync(process.argv[1]), 6000)", file);
-    hold(file, holder(`setTimeout(() => require('node:fs').writeFileSync(process.argv[1], JSON.stringify({ pid: ${busy}, label: 'next', startedAt: new Date().toISOString() })), 1000)`, file));
+    hold(
+      file,
+      holder(
+        `setTimeout(() => require('node:fs').writeFileSync(process.argv[1], JSON.stringify({ pid: ${busy}, label: 'next', startedAt: new Date().toISOString() })), 1000)`,
+        file,
+      ),
+    );
     let spent = 0;
-    const readTreeCpu = (pid: number) => pid === busy ? new Map([[pid, spent += 1_000]]) : new Map([[pid, 0]]);
+    const readTreeCpu = (pid: number) => (pid === busy ? new Map([[pid, (spent += 1_000)]]) : new Map([[pid, 0]]));
     const started = Date.now();
     const wait = waitForPackageBuild({ file, idleMs: 4_000, readTreeCpu });
     expect(wait?.ended, 'the successor was given up on rather than followed').toBe('released');
-    expect(Date.now() - started, 'the busy successor was charged its idle predecessor\'s silence').toBeGreaterThanOrEqual(5_000);
+    expect(Date.now() - started, "the busy successor was charged its idle predecessor's silence").toBeGreaterThanOrEqual(5_000);
   });
 });
 
@@ -1056,9 +1161,13 @@ describe('the build lock', () => {
 
   it('refuses a second build while one holds it', async () => {
     const file = lockFile();
-    await withBuildLock('@apackdev/sdk', async () => {
-      await expect(withBuildLock('@apackdev/ui', () => 'never', file)).rejects.toThrow(/another package build holds/);
-    }, file);
+    await withBuildLock(
+      '@apackdev/sdk',
+      async () => {
+        await expect(withBuildLock('@apackdev/ui', () => 'never', file)).rejects.toThrow(/another package build holds/);
+      },
+      file,
+    );
   });
 
   it('waits for a live holder when the build is a freshness fix, where a command fails at once', async () => {
@@ -1074,21 +1183,34 @@ describe('the build lock', () => {
     // The wait is bounded by the holder's work, and says so: this process holds it and is blocked in the wait, so
     // it does no work, which is what a wedged holder looks like — reported, not waited on forever
     const waited = Date.now();
-    await expect(withBuildLock('@apackdev/sdk', () => 'never', file, { intent: 'freshness', idleMs: 1_000 }))
-      .rejects.toThrow(/after waiting while it did no work for 1(\.0)?s/);
+    await expect(withBuildLock('@apackdev/sdk', () => 'never', file, { intent: 'freshness', idleMs: 1_000 })).rejects.toThrow(
+      /after waiting while it did no work for 1(\.0)?s/,
+    );
     expect(Date.now() - waited, 'a freshness fix gave up without waiting').toBeGreaterThanOrEqual(900);
   });
 
   it('names the holder', async () => {
     const file = lockFile();
-    await withBuildLock('@apackdev/sdk', async () => {
-      await expect(withBuildLock('@apackdev/ui', () => 'never', file)).rejects.toThrow(new RegExp(`pid ${process.pid}.*@apackdev/sdk`));
-    }, file);
+    await withBuildLock(
+      '@apackdev/sdk',
+      async () => {
+        await expect(withBuildLock('@apackdev/ui', () => 'never', file)).rejects.toThrow(new RegExp(`pid ${process.pid}.*@apackdev/sdk`));
+      },
+      file,
+    );
   });
 
   it('releases it afterwards, including when the build throws', async () => {
     const file = lockFile();
-    await expect(withBuildLock('@apackdev/sdk', () => { throw new Error('build failed'); }, file)).rejects.toThrow('build failed');
+    await expect(
+      withBuildLock(
+        '@apackdev/sdk',
+        () => {
+          throw new Error('build failed');
+        },
+        file,
+      ),
+    ).rejects.toThrow('build failed');
     expect(fs.existsSync(file)).toBe(false);
     await expect(withBuildLock('@apackdev/ui', () => 'ok', file)).resolves.toBe('ok');
   });
@@ -1120,7 +1242,9 @@ describe('recording that something ran', () => {
     fs.writeFileSync(stamp, JSON.stringify({ fingerprint: 'stale' }));
 
     let stampPresentDuringRun = true;
-    await stampedRun('a-unit', f.unit, stamp, () => { stampPresentDuringRun = fs.existsSync(stamp); });
+    await stampedRun('a-unit', f.unit, stamp, () => {
+      stampPresentDuringRun = fs.existsSync(stamp);
+    });
 
     expect(stampPresentDuringRun, 'a run that dies halfway would leave the old stamp readable').toBe(false);
     expect(unitStaleReason(f.unit, stamp)).toBeNull();
@@ -1140,7 +1264,11 @@ describe('recording that something ran', () => {
   it('writes no stamp when the run throws', async () => {
     const f = fixture();
     const stamp = path.join(f.root, 'stamp.json');
-    await expect(stampedRun('a-unit', f.unit, stamp, () => { throw new Error('the build failed'); })).rejects.toThrow('the build failed');
+    await expect(
+      stampedRun('a-unit', f.unit, stamp, () => {
+        throw new Error('the build failed');
+      }),
+    ).rejects.toThrow('the build failed');
     expect(fs.existsSync(stamp)).toBe(false);
   });
 
@@ -1152,16 +1280,30 @@ describe('recording that something ran', () => {
 
     it('stamps all of them when it passes', async () => {
       const { a, b, stamps } = two();
-      await stampedRunAll([{ label: 'a', unit: a.unit, stamp: stamps.a }, { label: 'b', unit: b.unit, stamp: stamps.b }], () => {});
+      await stampedRunAll(
+        [
+          { label: 'a', unit: a.unit, stamp: stamps.a },
+          { label: 'b', unit: b.unit, stamp: stamps.b },
+        ],
+        () => {},
+      );
       expect(unitStaleReason(a.unit, stamps.a)).toBeNull();
       expect(unitStaleReason(b.unit, stamps.b)).toBeNull();
     });
 
     it('stamps none of them when it throws, so a failure leaves the whole run unrecorded', async () => {
       const { a, b, stamps } = two();
-      await expect(stampedRunAll([{ label: 'a', unit: a.unit, stamp: stamps.a }, { label: 'b', unit: b.unit, stamp: stamps.b }], () => {
-        throw new Error('the suite failed');
-      })).rejects.toThrow('the suite failed');
+      await expect(
+        stampedRunAll(
+          [
+            { label: 'a', unit: a.unit, stamp: stamps.a },
+            { label: 'b', unit: b.unit, stamp: stamps.b },
+          ],
+          () => {
+            throw new Error('the suite failed');
+          },
+        ),
+      ).rejects.toThrow('the suite failed');
       expect(fs.existsSync(stamps.a)).toBe(false);
       expect(fs.existsSync(stamps.b)).toBe(false);
     });
@@ -1171,9 +1313,15 @@ describe('recording that something ran', () => {
     // against. Every fingerprint is taken before anything runs.
     it('fingerprints every unit before the run starts, not as each is reached', async () => {
       const { a, b, stamps } = two();
-      await stampedRunAll([{ label: 'a', unit: a.unit, stamp: stamps.a }, { label: 'b', unit: b.unit, stamp: stamps.b }], () => {
-        fs.writeFileSync(path.join(b.src, 'a.ts'), 'export const a = 42;\n');
-      });
+      await stampedRunAll(
+        [
+          { label: 'a', unit: a.unit, stamp: stamps.a },
+          { label: 'b', unit: b.unit, stamp: stamps.b },
+        ],
+        () => {
+          fs.writeFileSync(path.join(b.src, 'a.ts'), 'export const a = 42;\n');
+        },
+      );
       expect(unitStaleReason(a.unit, stamps.a), 'a was untouched by the run').toBeNull();
       expect(unitStaleReason(b.unit, stamps.b), 'b changed during the run and must not read as covered').toMatch(/inputs changed/);
     });
@@ -1219,7 +1367,11 @@ describe('a lock still on disk when the packages went stale', () => {
 
   // A crashed writer's record outlives it, and before this nothing read it
   it('names a holder that is gone, and says its lock was left behind', () => {
-    const file = lockAt({ pid: process.pid, label: '@apackdev/sdk', startedAt: new Date(Date.now() - (os.uptime() + 3600) * 1000).toISOString() });
+    const file = lockAt({
+      pid: process.pid,
+      label: '@apackdev/sdk',
+      startedAt: new Date(Date.now() - (os.uptime() + 3600) * 1000).toISOString(),
+    });
 
     const writer = packageWriter(undefined, file);
 
@@ -1279,13 +1431,13 @@ describe('ensurePackagesBuilt, where the caller says the packages are already bu
   it('reports what moved and builds nothing', () => {
     const { refusal, built, reported } = refusalWith(() => undefined);
 
-    expect(() => withFlag('1', () => ensurePackagesBuilt({ wait: () => undefined, stale: () => moved, build: () => {}, report: () => {} })))
-      .toThrow(PackagesWentStale);
+    expect(() =>
+      withFlag('1', () => ensurePackagesBuilt({ wait: () => undefined, stale: () => moved, build: () => {}, report: () => {} })),
+    ).toThrow(PackagesWentStale);
     expect(built, 'it built under the flag, which is the race the refusal exists to avoid').toEqual([]);
     expect(reported, 'the refusal carries the message; printing one too says it twice').toEqual([]);
     expect(refusal).toContain('@apackdev/sdk');
-    expect(refusal, 'a reader has to be told which file moved, or the refusal names no suspect')
-      .toContain('src/index.ts');
+    expect(refusal, 'a reader has to be told which file moved, or the refusal names no suspect').toContain('src/index.ts');
   });
 
   /**
@@ -1311,14 +1463,18 @@ describe('ensurePackagesBuilt, where the caller says the packages are already bu
     const { refusal } = refusalWith(() => undefined);
 
     expect(refusal).toContain('nothing took the build lock');
-    expect(refusal, 'what that leaves, so the reader knows where to look').toMatch(/an editor, a tool outside the lock, or another session/);
+    expect(refusal, 'what that leaves, so the reader knows where to look').toMatch(
+      /an editor, a tool outside the lock, or another session/,
+    );
     expect(refusal, 'no pid it does not have').not.toMatch(/pid \d/);
   });
 
   // The other direction, which is every ordinary caller: the same staleness is work to do, not a refusal
   it('builds the stale workspace when no caller claims to have built it', () => {
     const built: string[] = [];
-    withFlag(undefined, () => ensurePackagesBuilt({ wait: () => undefined, stale: () => moved, build: (w) => built.push(w), report: () => {} }));
+    withFlag(undefined, () =>
+      ensurePackagesBuilt({ wait: () => undefined, stale: () => moved, build: (w) => built.push(w), report: () => {} }),
+    );
     expect(built).toEqual(['@apackdev/sdk']);
   });
 
@@ -1333,8 +1489,14 @@ describe('ensurePackagesBuilt, where the caller says the packages are already bu
   it('waits for a build already in flight before it reads any stamp', () => {
     const order: string[] = [];
     ensurePackagesBuilt({
-      wait: () => { order.push('wait'); return undefined; },
-      stale: () => { order.push('stale'); return []; },
+      wait: () => {
+        order.push('wait');
+        return undefined;
+      },
+      stale: () => {
+        order.push('stale');
+        return [];
+      },
       build: () => order.push('build'),
       report: () => {},
     });
@@ -1350,26 +1512,38 @@ describe('ensurePackagesBuilt, where the caller says the packages are already bu
   });
 });
 
-
-it.each(['bin/compiler-windows.ps1', 'templates/pack.json', 'LICENSE', 'apack.schema.json'])('refuses deleted or changed copied CLI output: %s', target => {
-  const f = fixture();
-  const cliRoot = path.join(REPO_ROOT, 'packages/apack-cli');
-  const output = path.join(f.root, 'dist/package');
-  const unit: BuildUnit = { inputs: [f.src], outputs: BUILD_UNITS['@apackdev/cli'].outputs.map(file => path.join(f.root, path.relative(cliRoot, file))) };
-  for (const [file, bytes] of [['package.json', '{}'], ['dist/cli.js', 'export {};'], ['bin/compiler-windows.ps1', 'launcher'], ['templates/pack.json', '{}'], ['LICENSE', 'MIT License'], ['apack.schema.json', '{}']]) {
-    const destination = path.join(output, file);
-    fs.mkdirSync(path.dirname(destination), { recursive: true });
-    fs.writeFileSync(destination, bytes);
-  }
-  const stamp = stampFor({ ...f, unit });
-  expect(unitStaleReason(unit, stamp)).toBeNull();
-  const file = path.join(output, target);
-  const original = fs.readFileSync(file);
-  fs.rmSync(file);
-  // A file declared as an output itself, as LICENSE is, reads as not built when it is gone
-  expect(unitStaleReason(unit, stamp)).toMatch(/outputs changed|not built/);
-  fs.writeFileSync(file, original);
-  expect(unitStaleReason(unit, stamp)).toBeNull();
-  fs.writeFileSync(file, 'changed');
-  expect(unitStaleReason(unit, stamp)).toMatch(/outputs changed/);
-});
+it.each(['bin/compiler-windows.ps1', 'templates/pack.json', 'LICENSE', 'apack.schema.json'])(
+  'refuses deleted or changed copied CLI output: %s',
+  (target) => {
+    const f = fixture();
+    const cliRoot = path.join(REPO_ROOT, 'packages/apack-cli');
+    const output = path.join(f.root, 'dist/package');
+    const unit: BuildUnit = {
+      inputs: [f.src],
+      outputs: BUILD_UNITS['@apackdev/cli'].outputs.map((file) => path.join(f.root, path.relative(cliRoot, file))),
+    };
+    for (const [file, bytes] of [
+      ['package.json', '{}'],
+      ['dist/cli.js', 'export {};'],
+      ['bin/compiler-windows.ps1', 'launcher'],
+      ['templates/pack.json', '{}'],
+      ['LICENSE', 'MIT License'],
+      ['apack.schema.json', '{}'],
+    ]) {
+      const destination = path.join(output, file);
+      fs.mkdirSync(path.dirname(destination), { recursive: true });
+      fs.writeFileSync(destination, bytes);
+    }
+    const stamp = stampFor({ ...f, unit });
+    expect(unitStaleReason(unit, stamp)).toBeNull();
+    const file = path.join(output, target);
+    const original = fs.readFileSync(file);
+    fs.rmSync(file);
+    // A file declared as an output itself, as LICENSE is, reads as not built when it is gone
+    expect(unitStaleReason(unit, stamp)).toMatch(/outputs changed|not built/);
+    fs.writeFileSync(file, original);
+    expect(unitStaleReason(unit, stamp)).toBeNull();
+    fs.writeFileSync(file, 'changed');
+    expect(unitStaleReason(unit, stamp)).toMatch(/outputs changed/);
+  },
+);

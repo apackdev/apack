@@ -8,11 +8,7 @@ export function wrapInFlow(steps: any[], event = 'go'): FlowDSL {
 }
 
 /** Build a FlowDSL containing a switch node as the first step, with optional else and after-step */
-export function makeSwitchDSL(
-  conditions: Array<{ if: string; steps: any[] }>,
-  elseSteps?: any[],
-  afterStep?: any,
-): FlowDSL {
+export function makeSwitchDSL(conditions: Array<{ if: string; steps: any[] }>, elseSteps?: any[], afterStep?: any): FlowDSL {
   const steps: any[] = [
     {
       type: 'switch',
@@ -26,10 +22,12 @@ export function makeSwitchDSL(
 
 /** Compile a switch with a single condition and return its parsed predicate */
 export function parsedPredicate(expr: string) {
-  const dsl = wrapInFlow([{
-    type: 'switch',
-    conditions: [{ if: expr, steps: [{ type: 'action', action: 'x' }] }],
-  }]);
+  const dsl = wrapInFlow([
+    {
+      type: 'switch',
+      conditions: [{ if: expr, steps: [{ type: 'action', action: 'x' }] }],
+    },
+  ]);
   const result = compile(dsl);
   const switchNode = findEntity(result.entity, (e: any) => e.nodeType === 'switch');
   return switchNode.conditions[0].predicate;

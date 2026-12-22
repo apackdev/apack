@@ -74,8 +74,12 @@ async function turn(services: Services, { thinkingTicks = 120, growth = 50, tool
   return thinking.buildBlock()?.props.content.length ?? 0;
 }
 
-beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); });
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('what a turn writes to the row', () => {
   /**

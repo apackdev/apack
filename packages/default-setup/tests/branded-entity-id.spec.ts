@@ -22,7 +22,7 @@ describe('Branded EntityId — phantom type parameter', () => {
     expectTypeOf<EARS.EntityId<'Action'>>().not.toEqualTypeOf<EARS.EntityId<'Thread'>>();
   });
 
-  it('a plain id is accepted where a tagged one is expected; another entity\'s id is not', () => {
+  it("a plain id is accepted where a tagged one is expected; another entity's id is not", () => {
     const openNote = (id: EARS.EntityId<'Note'>) => id;
     const plain = 'note-1' as EARS.EntityId;
     openNote(plain);

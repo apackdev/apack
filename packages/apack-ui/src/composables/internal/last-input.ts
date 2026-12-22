@@ -1,11 +1,15 @@
-import { onScopeDispose } from 'vue'
+import { onScopeDispose } from 'vue';
 
 /** Right while anything below is listening, which is all that reads it */
-let wasKey = false
-let listening = 0
+let wasKey = false;
+let listening = 0;
 
-const onKey = () => { wasKey = true }
-const onPointer = () => { wasKey = false }
+const onKey = () => {
+  wasKey = true;
+};
+const onPointer = () => {
+  wasKey = false;
+};
 
 /**
  * Answers whether the last thing the user did was press a key, which is what tells a menu opened by a key, whose first
@@ -14,16 +18,16 @@ const onPointer = () => { wasKey = false }
 export function useLastInputWasKey(): () => boolean {
   if (listening++ === 0) {
     // What was pressed while nothing listened isn't known
-    wasKey = false
-    window.addEventListener('keydown', onKey, true)
-    window.addEventListener('pointerdown', onPointer, true)
-    window.addEventListener('pointermove', onPointer, true)
+    wasKey = false;
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('pointerdown', onPointer, true);
+    window.addEventListener('pointermove', onPointer, true);
   }
   onScopeDispose(() => {
-    if (--listening > 0) return
-    window.removeEventListener('keydown', onKey, true)
-    window.removeEventListener('pointerdown', onPointer, true)
-    window.removeEventListener('pointermove', onPointer, true)
-  })
-  return () => wasKey
+    if (--listening > 0) return;
+    window.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('pointerdown', onPointer, true);
+    window.removeEventListener('pointermove', onPointer, true);
+  });
+  return () => wasKey;
 }

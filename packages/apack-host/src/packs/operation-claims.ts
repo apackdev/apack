@@ -29,7 +29,9 @@ export function createOperationClaims(): Pick<PackRegistry, 'claimPackOperation'
     claimAllPackOperations() {
       if (allClaimed || operations.size > 0) return null;
       allClaimed = true;
-      return claimed(() => { allClaimed = false; });
+      return claimed(() => {
+        allClaimed = false;
+      });
     },
   };
 }

@@ -1,6 +1,6 @@
-import {BrowserWindow, WebContentsView, session, type Session} from 'electron';
-import {limitSitePermissions} from './site-permissions.ts';
-import type {TabState, TabBounds} from './types.ts';
+import { BrowserWindow, WebContentsView, session, type Session } from 'electron';
+import { limitSitePermissions } from './site-permissions.ts';
+import type { TabState, TabBounds } from './types.ts';
 
 const BROWSER_PARTITION = 'persist:browser';
 
@@ -27,7 +27,7 @@ export class BrowserTabManager {
   readonly #favicons = new Map<number, string>(); // tabId → last known favicon URL
   readonly #persistedIds = new Map<number, string>(); // tabId → stable app-level tab ID
   #activeTabId: number | null = null;
-  #bounds: TabBounds = {x: 0, y: 0, width: 800, height: 600};
+  #bounds: TabBounds = { x: 0, y: 0, width: 800, height: 600 };
   #visible = false;
   #browserSession: Session;
   #mainWindow: BrowserWindow;
@@ -43,9 +43,7 @@ export class BrowserTabManager {
 
     // Strip Electron/app identifiers from user agent
     const defaultUA = ses.getUserAgent();
-    const cleanUA = defaultUA
-      .replace(/\s*Electron\/[\w.]+/, '')
-      .replace(/\s*apack\/[\w.]+/, '');
+    const cleanUA = defaultUA.replace(/\s*Electron\/[\w.]+/, '').replace(/\s*apack\/[\w.]+/, '');
     ses.setUserAgent(cleanUA);
 
     limitSitePermissions(ses);
@@ -90,11 +88,11 @@ export class BrowserTabManager {
     };
 
     wc.on('did-start-loading', () => {
-      sendUpdate({isLoading: true});
+      sendUpdate({ isLoading: true });
     });
 
     wc.on('did-stop-loading', () => {
-      sendUpdate({isLoading: false});
+      sendUpdate({ isLoading: false });
     });
 
     const onNavigate = () => {
@@ -109,13 +107,13 @@ export class BrowserTabManager {
     wc.on('did-navigate-in-page', onNavigate);
 
     wc.on('page-title-updated', (_e, title) => {
-      sendUpdate({title});
+      sendUpdate({ title });
     });
 
     wc.on('page-favicon-updated', (_e, favicons) => {
       if (favicons.length > 0) {
         this.#favicons.set(id, favicons[0]);
-        sendUpdate({favicon: favicons[0]});
+        sendUpdate({ favicon: favicons[0] });
       }
     });
 
@@ -157,11 +155,11 @@ export class BrowserTabManager {
     });
 
     // Intercept new window/popup requests → create a new tab
-    wc.setWindowOpenHandler(({url}) => {
+    wc.setWindowOpenHandler(({ url }) => {
       if (url && url !== 'about:blank') {
         this.createTab(url);
       }
-      return {action: 'deny'};
+      return { action: 'deny' };
     });
   }
 
@@ -169,7 +167,10 @@ export class BrowserTabManager {
     view.setBounds(this.#bounds);
   }
 
-  createTab(url?: string, options?: { lazy?: boolean; title?: string; favicon?: string; activate?: boolean; persistedId?: string }): TabState | null {
+  createTab(
+    url?: string,
+    options?: { lazy?: boolean; title?: string; favicon?: string; activate?: boolean; persistedId?: string },
+  ): TabState | null {
     if (this.#mainWindow.isDestroyed()) return null;
 
     const view = new WebContentsView({
@@ -201,7 +202,7 @@ export class BrowserTabManager {
       if (options?.lazy) {
         this.#pendingUrls.set(id, targetUrl);
       } else {
-        view.webContents.loadURL(targetUrl).catch(err => {
+        view.webContents.loadURL(targetUrl).catch((err) => {
           console.error(`[Browser] Failed to load URL: ${targetUrl}`, err);
         });
       }
@@ -213,16 +214,16 @@ export class BrowserTabManager {
     }
     const tabState: TabState = options?.lazy
       ? {
-        id,
-        persistedId: options.persistedId,
-        url: targetUrl,
-        title: options.title || 'New Tab',
-        favicon: options.favicon || '',
-        isLoading: false,
-        canGoBack: false,
-        canGoForward: false,
-        isMuted: false,
-      }
+          id,
+          persistedId: options.persistedId,
+          url: targetUrl,
+          title: options.title || 'New Tab',
+          favicon: options.favicon || '',
+          isLoading: false,
+          canGoBack: false,
+          canGoForward: false,
+          isMuted: false,
+        }
       : this.#getTabState(view);
 
     // Send tab-created BEFORE selectTab so the renderer has the tab in its
@@ -246,7 +247,7 @@ export class BrowserTabManager {
     const view = this.#tabs.get(tabId);
     if (!view) return;
     this.#pendingUrls.delete(tabId);
-    view.webContents.loadURL(url).catch(err => {
+    view.webContents.loadURL(url).catch((err) => {
       console.error(`[Browser] Failed to load URL: ${url}`, err);
     });
   }
@@ -319,7 +320,7 @@ export class BrowserTabManager {
       }
     }
 
-    view.webContents.loadURL(normalizedUrl).catch(err => {
+    view.webContents.loadURL(normalizedUrl).catch((err) => {
       console.error(`[Browser] Navigation failed: ${normalizedUrl}`, err);
     });
   }
@@ -397,7 +398,7 @@ export class BrowserTabManager {
   }
 
   getAllTabs(): TabState[] {
-    return [...this.#tabs.values()].map(v => this.#getTabState(v));
+    return [...this.#tabs.values()].map((v) => this.#getTabState(v));
   }
 
   destroy(): void {

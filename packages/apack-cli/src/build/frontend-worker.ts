@@ -15,8 +15,11 @@ const grouped = process.env[COMPILER_PROCESS_GROUP_ENV] === '1';
 delete process.env[COMPILER_PROCESS_GROUP_ENV];
 process.once('disconnect', () => {
   if (grouped) {
-    try { process.kill(-process.pid, 'SIGKILL'); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ESRCH') console.error(errorMessage(error)); }
+    try {
+      process.kill(-process.pid, 'SIGKILL');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') console.error(errorMessage(error));
+    }
   }
   process.exit(1);
 });
@@ -47,17 +50,26 @@ try {
   const configuration = await packDevServerConfig(root, entry);
   configuration.cacheDir = path.join(directory, 'vite');
   const server = await createServer(configuration);
-  process.on('message', async message => {
+  process.on('message', async (message) => {
     if (message && typeof message === 'object' && 'type' in message && message.type === 'frontend-inputs' && 'id' in message) {
-      try { await assertCurrent(); process.send?.({ type: 'frontend-inputs', id: message.id, current: true }); }
-      catch { process.send?.({ type: 'frontend-inputs', id: message.id, current: false }); }
+      try {
+        await assertCurrent();
+        process.send?.({ type: 'frontend-inputs', id: message.id, current: true });
+      } catch {
+        process.send?.({ type: 'frontend-inputs', id: message.id, current: false });
+      }
       return;
     }
     if (message !== 'frontend-close') return;
-    try { await checking; await server.close(); }
-    finally {
-      try { await inputs.close(); }
-      finally { process.exit(0); }
+    try {
+      await checking;
+      await server.close();
+    } finally {
+      try {
+        await inputs.close();
+      } finally {
+        process.exit(0);
+      }
     }
   });
   await server.listen();

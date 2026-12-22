@@ -25,9 +25,15 @@ vi.mock('@apackdev/host/secrets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@apackdev/host/secrets')>()),
   // Records every reach for the credential store, so a test can assert it was never written
   osKeyVault: (service: string) => ({
-    backend: 'fake', protection: 'os-keystore' as const,
-    get: (account: string) => { osEntries.push({ service, account }); return 'the-data-key'; },
-    set: (account: string) => { osEntries.push({ service, account }); },
+    backend: 'fake',
+    protection: 'os-keystore' as const,
+    get: (account: string) => {
+      osEntries.push({ service, account });
+      return 'the-data-key';
+    },
+    set: (account: string) => {
+      osEntries.push({ service, account });
+    },
     delete: () => {},
   }),
 }));
@@ -71,8 +77,9 @@ describe('copying keys into a new profile', () => {
     const copied = _appDataPaths(dir).secretsFile;
     expect(fs.existsSync(copied), 'the keys are in the profile').toBe(true);
     const keyFile = path.join(path.dirname(copied), 'secrets.key');
-    expect(JSON.parse(fs.readFileSync(keyFile, 'utf-8')), 'and so is the data key that decrypts them')
-      .toEqual({ 'secrets:k_1': 'the-data-key' });
+    expect(JSON.parse(fs.readFileSync(keyFile, 'utf-8')), 'and so is the data key that decrypts them').toEqual({
+      'secrets:k_1': 'the-data-key',
+    });
     // One reach, to read the source key, under the environment's real app name — the service the app's own
     // store uses. `appDataDirFor` is mocked to a temp dir here, so an assertion that still names
     // `apack-dev` is what shows the service comes from the app name and not from that directory.
@@ -96,8 +103,10 @@ describe('copying keys into a new profile', () => {
 
   it('reads a source that already uses a file vault without going near the keychain', async () => {
     const { copySecretsInto } = await import('../../src/app/profile-secrets.ts');
-    writeSource({ format: 1, protection: 'unprotected', keyId: 'k_2', secrets: [{ provider: 'groq' }] },
-                { 'secrets:k_2': 'file-held-key' });
+    writeSource(
+      { format: 1, protection: 'unprotected', keyId: 'k_2', secrets: [{ provider: 'groq' }] },
+      { 'secrets:k_2': 'file-held-key' },
+    );
     const dir = path.join(tmp, 'inst');
     fs.mkdirSync(dir);
 
@@ -107,7 +116,6 @@ describe('copying keys into a new profile', () => {
     const keyFile = path.join(path.dirname(_appDataPaths(dir).secretsFile), 'secrets.key');
     expect(JSON.parse(fs.readFileSync(keyFile, 'utf-8'))).toEqual({ 'secrets:k_2': 'file-held-key' });
   });
-
 });
 
 describe('when there is nothing useful to copy', () => {

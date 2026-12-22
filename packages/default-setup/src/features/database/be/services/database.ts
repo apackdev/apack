@@ -50,9 +50,7 @@ export function buildQueryContext(): { schema: string; topology: string } {
     edges.set(edgeKey, (edges.get(edgeKey) ?? 0) + 1);
   }
 
-  const topologyLines = [...edges.entries()]
-    .sort(([, a], [, b]) => b - a)
-    .map(([edge, count]) => `  ${edge} (${count})`);
+  const topologyLines = [...edges.entries()].sort(([, a], [, b]) => b - a).map(([edge, count]) => `  ${edge} (${count})`);
 
   return {
     schema: schemaLines.join('\n\n'),

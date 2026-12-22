@@ -1,15 +1,14 @@
-import {AppModule} from '../AppModule.ts';
-import {MainModuleScope} from '../MainModuleScope.ts';
+import { AppModule } from '../AppModule.ts';
+import { MainModuleScope } from '../MainModuleScope.ts';
 
 export class HardwareAccelerationModule implements AppModule {
   readonly #shouldBeDisabled: boolean;
 
-
-  constructor({enable}: {enable: boolean}) {
+  constructor({ enable }: { enable: boolean }) {
     this.#shouldBeDisabled = !enable;
   }
 
-  enable({app}: MainModuleScope): Promise<void> | void {
+  enable({ app }: MainModuleScope): Promise<void> | void {
     if (this.#shouldBeDisabled) {
       app.disableHardwareAcceleration();
     }

@@ -20,8 +20,7 @@ export interface StepDurationRecord {
  */
 export const UNREAD_STEP_SECONDS = 10;
 
-export const stepDurationsFile = (root: string): string =>
-  path.join(root, 'node_modules', '.cache', 'apack-step-durations', 'steps.json');
+export const stepDurationsFile = (root: string): string => path.join(root, 'node_modules', '.cache', 'apack-step-durations', 'steps.json');
 
 const sound = (value: unknown): StepDurationRecord | undefined => {
   if (typeof value !== 'object' || value === null) return undefined;
@@ -48,7 +47,7 @@ const median = (values: readonly number[]): number => {
 export function readStepSeconds(root: string): Map<string, number> {
   const readings = new Map<string, number[]>();
   for (const run of readWindow(stepDurationsFile(root), sound) ?? []) {
-    for (const [step, ms] of Object.entries(run.ms)) readings.set(step, [...readings.get(step) ?? [], ms]);
+    for (const [step, ms] of Object.entries(run.ms)) readings.set(step, [...(readings.get(step) ?? []), ms]);
   }
   return new Map([...readings].map(([step, ms]) => [step, Math.round(median(ms) / 100) / 10]));
 }

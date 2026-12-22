@@ -3,7 +3,13 @@ import type { ActionMeta } from '@apackdev/sdk/build';
 import type { EntityId, Services } from '#generated/services.ts';
 import type { SessionInfo } from '#features/code/be/services/claude-code/sessions.ts';
 import type { CodexSessionInfo } from '#features/code/be/services/codex/sessions.ts';
-import { getOnboardingState, persistOnboardingState, showChooseModeOrFinish, flashState, getRecentImportedThreads } from '../onboarding-helpers.ts';
+import {
+  getOnboardingState,
+  persistOnboardingState,
+  showChooseModeOrFinish,
+  flashState,
+  getRecentImportedThreads,
+} from '../onboarding-helpers.ts';
 
 export const meta: ActionMeta = {
   label: 'Handle Import Threads Step',
@@ -15,10 +21,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: { threadId: EntityId; response: unknown },
-  services: Services,
-) {
+export async function action(params: { threadId: EntityId; response: unknown }, services: Services) {
   const { threadId } = params;
   const response = params.response;
   const state = getOnboardingState(services, threadId);
@@ -39,14 +42,14 @@ export async function action(
   const recentThreads = getRecentImportedThreads(services, threadId);
 
   if (recentThreads.length > 0) {
-    const choices = recentThreads.map(t => ({
+    const choices = recentThreads.map((t) => ({
       id: t.id,
       label: t.topic || 'Untitled',
     }));
 
     const { messageId } = services.chat.sendChoiceBlock({
       threadId,
-      text: "Here are your most recent threads. Want to continue where you left off?",
+      text: 'Here are your most recent threads. Want to continue where you left off?',
       prompt: 'Pick a thread to continue',
       choices,
       skipOption: { id: 'skip', label: 'Skip' },
@@ -72,7 +75,7 @@ export async function action(
 async function importSelectedSessions(services: Services, providers: { cc: boolean; codex: boolean }) {
   try {
     const projects = services.settings.get<AppSettings>({ kind: 'app' }).projects ?? [];
-    const selectedDirs = new Set(projects.flatMap(p => p.directories ?? []));
+    const selectedDirs = new Set(projects.flatMap((p) => p.directories ?? []));
 
     // Build dedup sets from existing threads
     const existingCcIds = new Set<string>();
@@ -88,16 +91,16 @@ async function importSelectedSessions(services: Services, providers: { cc: boole
     if (providers.cc) {
       const ccSessions = await services.cli.claudeCode.listAllSessions({ limit: 50 }).catch(() => []);
       const ccToImport = ccSessions
-        .filter(s => !selectedDirs.size || (s.cwd && selectedDirs.has(s.cwd)))
-        .filter(s => !existingCcIds.has(s.id));
+        .filter((s) => !selectedDirs.size || (s.cwd && selectedDirs.has(s.cwd)))
+        .filter((s) => !existingCcIds.has(s.id));
       if (ccToImport.length) await importCcSessions(services, ccToImport);
     }
 
     if (providers.codex) {
       const codexSessions = await services.codex.listAllSessions({ limit: 50 }).catch(() => []);
       const codexToImport = codexSessions
-        .filter(s => !selectedDirs.size || (s.cwd && selectedDirs.has(s.cwd)))
-        .filter(s => !existingCodexIds.has(s.id));
+        .filter((s) => !selectedDirs.size || (s.cwd && selectedDirs.has(s.cwd)))
+        .filter((s) => !existingCodexIds.has(s.id));
       if (codexToImport.length) await importCodexSessions(services, codexToImport);
     }
   } catch {
@@ -108,7 +111,11 @@ async function importSelectedSessions(services: Services, providers: { cc: boole
 // ─── CC import ──────────────────────────────────────────────────────────────
 
 /** What the import reads of a line of a Claude Code session file */
-interface CcEntry { type?: string; uuid?: string; message?: { role?: string; content?: unknown } }
+interface CcEntry {
+  type?: string;
+  uuid?: string;
+  message?: { role?: string; content?: unknown };
+}
 
 async function importCcSessions(services: Services, toImport: SessionInfo[]) {
   const CONCURRENCY = 8;
@@ -116,16 +123,20 @@ async function importCcSessions(services: Services, toImport: SessionInfo[]) {
   for (let i = 0; i < toImport.length; i += CONCURRENCY) {
     const batch = toImport.slice(i, i + CONCURRENCY);
     const results = await Promise.all(
-      batch.map(async session => {
+      batch.map(async (session) => {
         try {
           const transcript = session.file
             ? await services.cli.claudeCode.viewSessionByFile(session.file)
             : await services.cli.claudeCode.viewSession(session.id, { cwd: session.cwd });
           return { session, transcript: transcript as CcEntry[] };
-        } catch { return null; }
-      })
+        } catch {
+          return null;
+        }
+      }),
     );
-    for (const r of results) { if (r) loaded.push(r); }
+    for (const r of results) {
+      if (r) loaded.push(r);
+    }
   }
 
   for (const { session, transcript } of loaded) {
@@ -138,7 +149,10 @@ async function importCcSessions(services: Services, toImport: SessionInfo[]) {
         for (const e of transcript) {
           if (e.type === 'user' && e.message?.role === 'user') {
             const text = extractCcText(e.message.content);
-            if (text) { sessionTitle = text.slice(0, 60); break; }
+            if (text) {
+              sessionTitle = text.slice(0, 60);
+              break;
+            }
           }
         }
         if (!sessionTitle) sessionTitle = `Session ${session.id.slice(0, 8)}`;
@@ -177,21 +191,32 @@ async function importCcSessions(services: Services, toImport: SessionInfo[]) {
         artifactType: 'claude-session',
         title: 'Claude Code session',
         content: {
-          sessionId: session.id, model: '', cwd,
-          startedAt: Date.now(), lastTurnAt: Date.now(), turns: 0,
-          totalCostUsd: 0, chatState: 'idle',
-          toolCallCount: 0, permissionMode: 'default',
+          sessionId: session.id,
+          model: '',
+          cwd,
+          startedAt: Date.now(),
+          lastTurnAt: Date.now(),
+          turns: 0,
+          totalCostUsd: 0,
+          chatState: 'idle',
+          toolCallCount: 0,
+          permissionMode: 'default',
         },
         threadId: newThreadId,
       });
-    } catch { /* skip individual failures */ }
+    } catch {
+      /* skip individual failures */
+    }
   }
 }
 
 // ─── Codex import ───────────────────────────────────────────────────────────
 
 /** What the import reads of a line of a Codex session file */
-interface CodexEntry { type?: string; payload?: { role?: string; content?: unknown } }
+interface CodexEntry {
+  type?: string;
+  payload?: { role?: string; content?: unknown };
+}
 
 async function importCodexSessions(services: Services, toImport: CodexSessionInfo[]) {
   const CONCURRENCY = 8;
@@ -199,14 +224,18 @@ async function importCodexSessions(services: Services, toImport: CodexSessionInf
   for (let i = 0; i < toImport.length; i += CONCURRENCY) {
     const batch = toImport.slice(i, i + CONCURRENCY);
     const results = await Promise.all(
-      batch.map(async session => {
+      batch.map(async (session) => {
         try {
           const transcript = await services.codex.viewSessionByFile(session.file);
           return { session, transcript };
-        } catch { return null; }
-      })
+        } catch {
+          return null;
+        }
+      }),
     );
-    for (const r of results) { if (r) loaded.push(r); }
+    for (const r of results) {
+      if (r) loaded.push(r);
+    }
   }
 
   for (const { session, transcript } of loaded) {
@@ -263,28 +292,31 @@ async function importCodexSessions(services: Services, toImport: CodexSessionInf
         content: {},
         threadId: newThreadId,
       });
-    } catch { /* skip individual failures */ }
+    } catch {
+      /* skip individual failures */
+    }
   }
 }
 
 // ─── Text extraction helpers ────────────────────────────────────────────────
 
-interface ContentBlock { type?: string; text?: string }
+interface ContentBlock {
+  type?: string;
+  text?: string;
+}
 
 /** Extract text from Claude Code message content (string or text blocks). */
 function extractCcText(content: unknown): string {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
-  return (content as ContentBlock[])
-    .flatMap(b => b.type === 'text' && b.text ? [b.text] : [])
-    .join('\n');
+  return (content as ContentBlock[]).flatMap((b) => (b.type === 'text' && b.text ? [b.text] : [])).join('\n');
 }
 
 /** Extract text from Codex response_item content (input_text/output_text blocks). */
 function extractCodexText(content: unknown): string {
   if (!Array.isArray(content)) return '';
   return (content as ContentBlock[])
-    .flatMap(b => (b.type === 'input_text' || b.type === 'output_text') && b.text ? [b.text] : [])
-    .filter(text => !text.startsWith('<environment_context>'))
+    .flatMap((b) => ((b.type === 'input_text' || b.type === 'output_text') && b.text ? [b.text] : []))
+    .filter((text) => !text.startsWith('<environment_context>'))
     .join('\n');
 }

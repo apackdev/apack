@@ -19,13 +19,14 @@ import type { GenerationContext } from './context.ts';
 export function generateEvents(context: GenerationContext): string {
   const { manifest, root, depIds } = context;
   const features = packFeatures(manifest);
-  const systemFeatures = features.filter(f => f.system);
-  const surfaceFeatures = features.filter(f => f.surface);
+  const systemFeatures = features.filter((f) => f.system);
+  const surfaceFeatures = features.filter((f) => f.surface);
   const hasSystems = systemFeatures.length > 0;
 
   // Each system's sent events, read from its spec: the one place they are declared
-  const outgoingAliases = surfaceFeatures.filter(f => f.system)
-    .map(f => `type __events_${f.id} = OutgoingEventsOf<__SystemContracts['${f.id}']>;`)
+  const outgoingAliases = surfaceFeatures
+    .filter((f) => f.system)
+    .map((f) => `type __events_${f.id} = OutgoingEventsOf<__SystemContracts['${f.id}']>;`)
     .join('\n');
   // Each surface's declared contract, from the leaf module apack.json names — never the surface module itself,
   // whose machine imports cycle back through this file
@@ -34,17 +35,24 @@ export function generateEvents(context: GenerationContext): string {
     .map(([id, contract]) => `import type { ${contract.exportName} as __contract_${id} } from '${toImportPath(root, contract.source)}';`)
     .join('\n');
   const acceptsAliases = surfaceFeatures
-    .flatMap(f => contracts.has(f.id)
-      ? [`type __accepts_${f.id} = SurfaceInboxOf<__contract_${f.id}>;`, `type __public_${f.id} = PublicSurfaceInboxOf<__contract_${f.id}>;`]
-      : [`type __accepts_${f.id} = never;`, `type __public_${f.id} = never;`])
+    .flatMap((f) =>
+      contracts.has(f.id)
+        ? [
+            `type __accepts_${f.id} = SurfaceInboxOf<__contract_${f.id}>;`,
+            `type __public_${f.id} = PublicSurfaceInboxOf<__contract_${f.id}>;`,
+          ]
+        : [`type __accepts_${f.id} = never;`, `type __public_${f.id} = never;`],
+    )
     .join('\n');
   // A surface receives what its own feature's system sends it, and whatever it declares anyone else may send
-  const entries = surfaceFeatures.map((f) => {
-    const ownSystem = systemFeatures.some(s => s.id === f.id) ? [`__events_${f.id}`] : [];
-    return `  '${f.id}': ${[...ownSystem, `__accepts_${f.id}`].join(' | ')};`;
-  }).join('\n');
-  const systemEntries = systemFeatures.map(f => `  '${f.id}': IncomingEventsOf<__SystemContracts['${f.id}']>;`).join('\n');
-  const askEntries = systemFeatures.map(f => `  '${f.id}': ContractAsks<__SystemContracts['${f.id}']>;`).join('\n');
+  const entries = surfaceFeatures
+    .map((f) => {
+      const ownSystem = systemFeatures.some((s) => s.id === f.id) ? [`__events_${f.id}`] : [];
+      return `  '${f.id}': ${[...ownSystem, `__accepts_${f.id}`].join(' | ')};`;
+    })
+    .join('\n');
+  const systemEntries = systemFeatures.map((f) => `  '${f.id}': IncomingEventsOf<__SystemContracts['${f.id}']>;`).join('\n');
+  const askEntries = systemFeatures.map((f) => `  '${f.id}': ContractAsks<__SystemContracts['${f.id}']>;`).join('\n');
   const pack = `'${manifest.id}'`;
   const depSurfaces = depTypeImports(context, 'PackSurfaceEvents');
   const depSystems = depTypeImports(context, 'PackSystemEvents');
@@ -85,7 +93,7 @@ ${entries}
  * pack may send, and it mirrors \`PackSystemEvents\`.
  */
 export type PackSurfaceEvents = {
-${surfaceFeatures.map(f => `  '${f.id}': __public_${f.id};`).join('\n')}
+${surfaceFeatures.map((f) => `  '${f.id}': __public_${f.id};`).join('\n')}
 };
 
 /** Feature id → the events this pack's system for that feature receives (dependents name it \`${manifest.id}/<feature>\`). */

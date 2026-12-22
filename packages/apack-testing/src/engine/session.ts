@@ -24,8 +24,7 @@ import type { BusMessage } from './api-client.ts';
  * which verb and why. `ok: false` with the message keeps the session usable: a bad query is an answer, and
  * the next verb can still be asked.
  */
-export type EngineResult = { readonly ok: true; readonly value: unknown }
-  | { readonly ok: false; readonly error: string };
+export type EngineResult = { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: string };
 
 /**
  * What a verb needs from a page — and the two kinds of evaluation are separate methods on purpose.
@@ -245,8 +244,7 @@ export const evalSource = (body: string): string => `(async () => {
   }
 })()`;
 
-type Evaluated = { cloneable: true; value: unknown }
-  | { cloneable: false; described: string; keys: readonly string[] };
+type Evaluated = { cloneable: true; value: unknown } | { cloneable: false; described: string; keys: readonly string[] };
 
 /** What `wait` waits for: a dotted state path, or a surface arriving. Exactly one, never both */
 export type WaitTarget = { readonly state: string } | { readonly surface: string };
@@ -329,8 +327,7 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
    */
   const sendToApp = (message: Record<string, unknown>): Promise<unknown> =>
     page.evaluateWith((event: Record<string, unknown>) => {
-      (window as unknown as { applicationState: { send: (event: unknown) => void } })
-        .applicationState.send(event);
+      (window as unknown as { applicationState: { send: (event: unknown) => void } }).applicationState.send(event);
       return null;
     }, message);
 
@@ -377,11 +374,15 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
           reject(channelGone(call, api.failure));
           return;
         }
-        reject(new Error(`no answer to ${call} within ${REPLY_TIMEOUT_MS}ms. `
-          + `Either it is still running, or nothing provides ${to}, or that system answered with a `
-          + `broadcast rather than a reply — which an app built before ${DRIVE_REF} existed does. A broadcast `
-          + 'answers no call at all, so it cannot be matched here however it is delivered, and GET /events '
-          + 'would show the answer arriving unaddressed.'));
+        reject(
+          new Error(
+            `no answer to ${call} within ${REPLY_TIMEOUT_MS}ms. `
+              + `Either it is still running, or nothing provides ${to}, or that system answered with a `
+              + `broadcast rather than a reply — which an app built before ${DRIVE_REF} existed does. A broadcast `
+              + 'answers no call at all, so it cannot be matched here however it is delivered, and GET /events '
+              + 'would show the answer arriving unaddressed.',
+          ),
+        );
       }, REPLY_TIMEOUT_MS);
       waiting.add(waiter);
     });
@@ -408,11 +409,7 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
    * than only one that declares a correlation field: the envelope's call needs nothing of the receiver,
    * because `reply` echoes whatever it was entered under.
    */
-  const roundTrip = async (
-    to: string,
-    event: Record<string, unknown>,
-    send: SessionApi['send'] = api.send,
-  ): Promise<unknown> => {
+  const roundTrip = async (to: string, event: Record<string, unknown>, send: SessionApi['send'] = api.send): Promise<unknown> => {
     // Minted here, by the asker: an answer can only name an ask if the ask named itself first
     const call = newCall();
     // Armed before the send, so an answer that arrives immediately is not missed
@@ -441,7 +438,8 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
    * In the app's window an unhandled rejection is fatal (its error page), so every call is settled here: an
    * event no session is listening for is one nobody asked about.
    */
-  const installBridge = () => page.evaluateExpression(`(() => {
+  const installBridge = () =>
+    page.evaluateExpression(`(() => {
     const win = window;
     if (win.${BRIDGE_FLAG}) return null;
     win.${BRIDGE_FLAG} = true;
@@ -528,21 +526,25 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
       await installBridge();
     },
 
-    reload: () => attempt('reload', async () => {
-      // The port returns when the window is usable again, so there is nothing to wait for here
-      await page.reload();
-      // A fresh document dropped the inspector and the flag that guards it; `exposeFunction` survives
-      await installBridge();
-      return null;
-    }),
+    reload: () =>
+      attempt('reload', async () => {
+        // The port returns when the window is usable again, so there is nothing to wait for here
+        await page.reload();
+        // A fresh document dropped the inspector and the flag that guards it; `exposeFunction` survives
+        await installBridge();
+        return null;
+      }),
 
-    evaluate: (body) => attempt('eval', async () => {
-      const result = await page.evaluateExpression(evalSource(body)) as Evaluated;
-      if (result.cloneable) return result.value;
-      throw new Error(`the result is not serialisable (${result.described}`
-        + `${result.keys.length > 0 ? `, keys: ${result.keys.join(', ')}` : ''})`
-        + ' — return JSON.stringify(...) or a projection of it instead');
-    }),
+    evaluate: (body) =>
+      attempt('eval', async () => {
+        const result = (await page.evaluateExpression(evalSource(body))) as Evaluated;
+        if (result.cloneable) return result.value;
+        throw new Error(
+          `the result is not serialisable (${result.described}`
+            + `${result.keys.length > 0 ? `, keys: ${result.keys.join(', ')}` : ''})`
+            + ' — return JSON.stringify(...) or a projection of it instead',
+        );
+      }),
 
     send: (event) => attempt('send', () => sendToApp(event)),
 
@@ -553,21 +555,25 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
     query: (code) => attempt('query', () => runCode('EXECUTE_QUERY', code)),
     transact: (code) => attempt('transact', () => runCode('EXECUTE_TRANSACTION', code)),
 
-    state: () => attempt('state', () => page.evaluateExpression(`(() => {
+    state: () =>
+      attempt('state', () =>
+        page.evaluateExpression(`(() => {
       const snap = window.applicationState?.read();
       return {
         value: snap?.at,
         surface: snap?.data?.activeSurfaceId ?? '',
         surfaces: [...(snap?.data?.surfaceIds ?? [])],
       };
-    })()`)),
+    })()`),
+      ),
 
     /** The fixture's wait, so a reply arrives when the state does rather than when something asks again */
-    wait: (target, timeoutMs) => attempt('wait', async () => {
-      if ('state' in target) await page.waitForState(target.state, timeoutMs);
-      else await page.waitForSurface(target.surface, timeoutMs);
-      return target;
-    }),
+    wait: (target, timeoutMs) =>
+      attempt('wait', async () => {
+        if ('state' in target) await page.waitForState(target.state, timeoutMs);
+        else await page.waitForSurface(target.surface, timeoutMs);
+        return target;
+      }),
 
     navigate: (surfaceId) => attempt('navigate', () => sendToApp({ type: 'SELECT_SURFACE', surface: surfaceId })),
 
@@ -579,7 +585,9 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
      * the same expression was written out by hand at every call site, which is four chances to get the
      * ref or the optional chain wrong.
      */
-    surface: (ref, at) => attempt('surface', () => page.evaluateExpression(`(() => {
+    surface: (ref, at) =>
+      attempt('surface', () =>
+        page.evaluateExpression(`(() => {
       const snap = window.applicationState?.readSurface?.(${JSON.stringify(ref)});
       if (!snap) return { running: false };
       const data = snap.data ?? {};
@@ -588,11 +596,24 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
       if (!at) return { running: true, state: data };
       const value = at.split('.').reduce((held, key) => (held == null ? held : held[key]), data);
       return { running: true, state: value ?? null };
-    })()`)),
+    })()`),
+      ),
 
-    click: (selector) => attempt('click', async () => { await page.click(selector); return selector; }),
-    fill: (selector, text) => attempt('fill', async () => { await page.fill(selector, text); return selector; }),
-    press: (key, selector) => attempt('press', async () => { await page.press(key, selector); return key; }),
+    click: (selector) =>
+      attempt('click', async () => {
+        await page.click(selector);
+        return selector;
+      }),
+    fill: (selector, text) =>
+      attempt('fill', async () => {
+        await page.fill(selector, text);
+        return selector;
+      }),
+    press: (key, selector) =>
+      attempt('press', async () => {
+        await page.press(key, selector);
+        return key;
+      }),
     snapshot: () => attempt('snapshot', () => page.ariaSnapshot()),
 
     /**
@@ -602,9 +623,7 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
      * it at all — so it reports the emulation and not the app. `window.innerWidth` is the size the layout
      * actually has, which is the question.
      */
-    viewport: () => attempt('viewport', () => page.evaluateExpression(
-      '({ width: window.innerWidth, height: window.innerHeight })',
-    )),
+    viewport: () => attempt('viewport', () => page.evaluateExpression('({ width: window.innerWidth, height: window.innerHeight })')),
 
     /**
      * Answers with the size that was taken, not the size that was asked for.
@@ -618,40 +637,46 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
     setViewport: (width, height) => attempt('setViewport', () => page.setViewport(width, height)),
 
     /** The host snapshot includes effective values, lifecycle status and declaration metadata. */
-    settings: () => attempt('settings', async () => {
-      const read = await roundTrip(SETTINGS_SYSTEM, { type: 'GET_SETTINGS' }) as { snapshot?: unknown; recovery?: unknown };
-      if (read.snapshot === undefined) throw new Error('the settings need repair before they can be read; open the app to repair them');
-      return read.snapshot;
-    }),
+    settings: () =>
+      attempt('settings', async () => {
+        const read = (await roundTrip(SETTINGS_SYSTEM, { type: 'GET_SETTINGS' })) as { snapshot?: unknown; recovery?: unknown };
+        if (read.snapshot === undefined) throw new Error('the settings need repair before they can be read; open the app to repair them');
+        return read.snapshot;
+      }),
 
     /** Waits for the host writer's saved/refused answer, rather than merely accepting the send. */
-    setSetting: (target, at, value) => attempt('setSetting', () => roundTrip(
-      SETTINGS_SYSTEM,
-      {
-        type: 'UPDATE_SETTINGS',
-        target,
-        path: at.split('.'),
-        value,
-      },
-      api.sendSettings,
-    ).then(() => undefined)),
+    setSetting: (target, at, value) =>
+      attempt('setSetting', () =>
+        roundTrip(
+          SETTINGS_SYSTEM,
+          {
+            type: 'UPDATE_SETTINGS',
+            target,
+            path: at.split('.'),
+            value,
+          },
+          api.sendSettings,
+        ).then(() => undefined),
+      ),
 
-    logs: ({ since, source }) => attempt('logs', async () => {
-      const lines = readLog().split('\n').filter(Boolean);
-      const at = since === undefined ? -1 : lines.findIndex((line) => line.includes(since));
-      // A marker nobody can find is a failure, not an empty filter: answering with the whole log would be
-      // read as "everything here is new", which is the same bytes as a right answer and a wrong meaning
-      if (since !== undefined && at === -1) {
-        throw new Error(`no line contains ${JSON.stringify(since)}, so there is nothing to answer "since"`);
-      }
-      const after = lines.slice(at + 1);
-      return source === undefined ? after : after.filter((line) => line.includes(source));
-    }),
+    logs: ({ since, source }) =>
+      attempt('logs', async () => {
+        const lines = readLog().split('\n').filter(Boolean);
+        const at = since === undefined ? -1 : lines.findIndex((line) => line.includes(since));
+        // A marker nobody can find is a failure, not an empty filter: answering with the whole log would be
+        // read as "everything here is new", which is the same bytes as a right answer and a wrong meaning
+        if (since !== undefined && at === -1) {
+          throw new Error(`no line contains ${JSON.stringify(since)}, so there is nothing to answer "since"`);
+        }
+        const after = lines.slice(at + 1);
+        return source === undefined ? after : after.filter((line) => line.includes(source));
+      }),
 
-    screenshot: (name) => attempt('screenshot', async () => {
-      await page.screenshot(name);
-      return name;
-    }),
+    screenshot: (name) =>
+      attempt('screenshot', async () => {
+        await page.screenshot(name);
+        return name;
+      }),
 
     /**
      * Read and cleared, so each call answers "since you last asked" rather than "since the session began".
@@ -673,12 +698,15 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
      * an hour would collect every drop and fail at the very end, naming them all and blaming the
      * session. Clearing here hands them to whoever asked instead.
      */
-    drainDrops: () => attempt('drops', () => page.evaluateExpression(`(() => {
+    drainDrops: () =>
+      attempt('drops', () =>
+        page.evaluateExpression(`(() => {
       const win = window;
       const dropped = win.__droppedSends ?? [];
       win.__droppedSends = [];
       return dropped;
-    })()`)),
+    })()`),
+      ),
 
     /** The same bargain as `drainDrops`, for the renderer errors the fixture accumulates without bound */
     drainErrors: () => ({ ok: true, value: takeErrors() }),

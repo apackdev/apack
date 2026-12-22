@@ -1,152 +1,155 @@
 <template>
   <div class="@container relative max-w-[80%] mx-auto pb-2" ref="containerRef">
     <Teleport to="body">
-    <div
-      v-if="isOpen"
-      ref="popupRef"
-      class="@container fixed p-1 border border-neutral-700 bg-neutral-900 rounded-lg shadow-xl max-h-80 overflow-y-auto animate-slide-down z-50"
-      :style="popupStyle"
-    >
-      <div v-if="recentThreads.length === 0" class="py-8 text-center">
-        <div class="flex flex-col items-center gap-1.5">
-          <History :size="20" class="text-neutral-700" />
-          <p class="text-sm text-neutral-400">No threads yet</p>
-          <p class="text-xs text-neutral-600">Recent threads will appear here</p>
-        </div>
-      </div>
-      <div v-else class="flex flex-col">
-        <ContextMenuRoot v-for="(thread, index) in recentThreads" :key="thread.id">
-          <ContextMenuTrigger as-child>
-        <!-- A click anywhere on the row opens the thread, as pressing its name does -->
-        <div
-          ref="threadRowRefs"
-          role="presentation"
-          class="group flex items-center gap-3 w-full px-3 py-2 rounded-md cursor-pointer transition-colors"
-          :class="[
-            selectedIndex === index ? 'bg-neutral-700/60 text-white' : 'hover:bg-neutral-800 hover:text-white',
-            thread.id === currentThread?.id ? 'bg-blue-500/15' : '',
-          ]"
-          @click="handleSelectThread(thread.id)"
-        >
-          <span class="shrink-0 relative inline-block w-1.5 h-1.5">
-            <span
-              class="block w-full h-full rounded-full transition-colors"
-              :class="isThreadBusyLocal(thread.id) ? 'mosaic-dot' : ''"
-              :style="!isThreadBusyLocal(thread.id) ? { backgroundColor: getThreadDotColorLocal(thread.id) || '#525252' } : undefined"
-            />
-            <span
-              v-if="isThreadBusyLocal(thread.id)"
-              class="absolute inset-0 rounded-full scale-[2] mosaic-glow"
-            />
-          </span>
-          <input
-            v-if="editingThreadId === thread.id"
-            ref="renameInputRef"
-            v-model="editingName"
-            type="text"
-            aria-label="Thread name"
-            class="flex-1 min-w-0 text-sm bg-neutral-800 text-neutral-100 border border-neutral-600 rounded px-1.5 py-0.5 outline-none focus:border-neutral-400"
-            @keydown.enter.stop.prevent="confirmRename(); focusRow(index)"
-            @keydown.escape.stop.prevent="cancelRename(); focusRow(index)"
-            @blur="confirmRename"
-            @click.stop
-          />
-          <button
-            v-else
-            type="button"
-            class="flex-1 min-w-0 truncate text-left text-sm text-neutral-300 group-hover:text-white"
-            :aria-current="thread.id === currentThread?.id || undefined"
-            @click.stop="handleSelectThread(thread.id)"
-          >
-            {{ thread.topic || 'Untitled' }}
-          </button>
-          <button
-            v-if="thread.pinned"
-            type="button"
-            class="flex items-center px-1.5 py-1 text-blue-400 hover:text-blue-300 transition-colors"
-            title="Unpin thread"
-            @click.stop="handleUnpinThread(thread.id)"
-          >
-            <Pin :size="12" />
-          </button>
-          <button
-            v-if="!thread.pinned"
-            type="button"
-            class="flex items-center px-1.5 py-1 text-neutral-600 hover:text-neutral-300 transition-colors opacity-0 group-hover:opacity-100"
-            title="Pin thread"
-            @click.stop="handlePinThread(thread.id)"
-          >
-            <Pin :size="12" />
-          </button>
-          <span class="shrink-0 text-xs tabular-nums text-neutral-600">
-            {{ formatTime(thread.timestamp) }}
-          </span>
-          <div class="shrink-0 flex items-center gap-0.5 ml-1">
-            <button
-              type="button"
-              class="flex items-center gap-1.5 px-2 py-1 rounded text-xs text-neutral-400 hover:text-white hover:bg-neutral-700 transition-colors"
-              title="Open thread details"
-              @click.stop="handleViewThread(thread.id)"
-            >
-              <FileText :size="12" />
-              <span class="hidden @lg:inline">Details</span>
-            </button>
-            <button
-              type="button"
-              class="flex items-center gap-1.5 px-2 py-1 rounded text-xs text-neutral-400 hover:text-white hover:bg-neutral-700 transition-colors"
-              title="Open thread artifacts"
-              @click.stop="handleViewArtifacts(thread.id)"
-            >
-              <PanelLeft :size="12" />
-              <span class="hidden @lg:inline">Artifacts</span>
-            </button>
-            <span v-if="thread.pinned" class="invisible flex items-center gap-1.5 px-1.5 py-1 text-xs">
-              <Archive :size="12" />
-              <span class="hidden @lg:inline">Archive</span>
-            </span>
-            <ContextMenuRoot v-else>
-              <ContextMenuTrigger as-child>
-                <button
-                  type="button"
-                  class="flex items-center gap-1.5 px-1.5 py-1 rounded text-xs text-neutral-400 hover:text-amber-400 hover:bg-amber-400/10 transition-colors"
-                  title="Archive thread (right-click to delete)"
-                  @click.stop="handleArchiveThread(thread.id)"
-                >
-                  <Archive :size="12" />
-                  <span class="hidden @lg:inline">Archive</span>
-                </button>
-              </ContextMenuTrigger>
-              <ContextMenuPortal>
-                <ContextMenuContent
-                  class="bg-neutral-800 border border-neutral-700 rounded-md p-1 min-w-[120px] shadow-[0_10px_38px_-10px_rgba(0,0,0,0.75),0_10px_20px_-15px_rgba(0,0,0,0.4)] z-50"
-                  :side-offset="2"
-                >
-                  <ContextMenuItem
-                    class="flex items-center gap-2 px-3 py-2 text-sm rounded cursor-pointer text-red-400 hover:bg-neutral-700 transition-colors outline-none"
-                    @select="handleDeleteThread(thread.id)"
-                  >
-                    <Trash2 :size="14" />
-                    Delete
-                  </ContextMenuItem>
-                </ContextMenuContent>
-              </ContextMenuPortal>
-            </ContextMenuRoot>
+      <div
+        v-if="isOpen"
+        ref="popupRef"
+        class="@container fixed p-1 border border-neutral-700 bg-neutral-900 rounded-lg shadow-xl max-h-80 overflow-y-auto animate-slide-down z-50"
+        :style="popupStyle"
+      >
+        <div v-if="recentThreads.length === 0" class="py-8 text-center">
+          <div class="flex flex-col items-center gap-1.5">
+            <History :size="20" class="text-neutral-700" />
+            <p class="text-sm text-neutral-400">No threads yet</p>
+            <p class="text-xs text-neutral-600">Recent threads will appear here</p>
           </div>
         </div>
-          </ContextMenuTrigger>
-          <ThreadContextMenu
-            :is-pinned="!!thread.pinned"
-            :is-archived="false"
-            :copy-text="thread.shortCode || thread.id"
-            @rename="startRename(thread.id, thread.topic)"
-            @pin="handlePinThread(thread.id)"
-            @unpin="handleUnpinThread(thread.id)"
-            @archive="handleArchiveThread(thread.id)"
-            @delete="handleDeleteThread(thread.id)"
-          />
-        </ContextMenuRoot>
+        <div v-else class="flex flex-col">
+          <ContextMenuRoot v-for="(thread, index) in recentThreads" :key="thread.id">
+            <ContextMenuTrigger as-child>
+              <!-- A click anywhere on the row opens the thread, as pressing its name does -->
+              <div
+                ref="threadRowRefs"
+                role="presentation"
+                class="group flex items-center gap-3 w-full px-3 py-2 rounded-md cursor-pointer transition-colors"
+                :class="[
+                  selectedIndex === index ? 'bg-neutral-700/60 text-white' : 'hover:bg-neutral-800 hover:text-white',
+                  thread.id === currentThread?.id ? 'bg-blue-500/15' : '',
+                ]"
+                @click="handleSelectThread(thread.id)"
+              >
+                <span class="shrink-0 relative inline-block w-1.5 h-1.5">
+                  <span
+                    class="block w-full h-full rounded-full transition-colors"
+                    :class="isThreadBusyLocal(thread.id) ? 'mosaic-dot' : ''"
+                    :style="!isThreadBusyLocal(thread.id) ? { backgroundColor: getThreadDotColorLocal(thread.id) || '#525252' } : undefined"
+                  />
+                  <span v-if="isThreadBusyLocal(thread.id)" class="absolute inset-0 rounded-full scale-[2] mosaic-glow" />
+                </span>
+                <input
+                  v-if="editingThreadId === thread.id"
+                  ref="renameInputRef"
+                  v-model="editingName"
+                  type="text"
+                  aria-label="Thread name"
+                  class="flex-1 min-w-0 text-sm bg-neutral-800 text-neutral-100 border border-neutral-600 rounded px-1.5 py-0.5 outline-none focus:border-neutral-400"
+                  @keydown.enter.stop.prevent="
+                    confirmRename();
+                    focusRow(index);
+                  "
+                  @keydown.escape.stop.prevent="
+                    cancelRename();
+                    focusRow(index);
+                  "
+                  @blur="confirmRename"
+                  @click.stop
+                />
+                <button
+                  v-else
+                  type="button"
+                  class="flex-1 min-w-0 truncate text-left text-sm text-neutral-300 group-hover:text-white"
+                  :aria-current="thread.id === currentThread?.id || undefined"
+                  @click.stop="handleSelectThread(thread.id)"
+                >
+                  {{ thread.topic || 'Untitled' }}
+                </button>
+                <button
+                  v-if="thread.pinned"
+                  type="button"
+                  class="flex items-center px-1.5 py-1 text-blue-400 hover:text-blue-300 transition-colors"
+                  title="Unpin thread"
+                  @click.stop="handleUnpinThread(thread.id)"
+                >
+                  <Pin :size="12" />
+                </button>
+                <button
+                  v-if="!thread.pinned"
+                  type="button"
+                  class="flex items-center px-1.5 py-1 text-neutral-600 hover:text-neutral-300 transition-colors opacity-0 group-hover:opacity-100"
+                  title="Pin thread"
+                  @click.stop="handlePinThread(thread.id)"
+                >
+                  <Pin :size="12" />
+                </button>
+                <span class="shrink-0 text-xs tabular-nums text-neutral-600">
+                  {{ formatTime(thread.timestamp) }}
+                </span>
+                <div class="shrink-0 flex items-center gap-0.5 ml-1">
+                  <button
+                    type="button"
+                    class="flex items-center gap-1.5 px-2 py-1 rounded text-xs text-neutral-400 hover:text-white hover:bg-neutral-700 transition-colors"
+                    title="Open thread details"
+                    @click.stop="handleViewThread(thread.id)"
+                  >
+                    <FileText :size="12" />
+                    <span class="hidden @lg:inline">Details</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="flex items-center gap-1.5 px-2 py-1 rounded text-xs text-neutral-400 hover:text-white hover:bg-neutral-700 transition-colors"
+                    title="Open thread artifacts"
+                    @click.stop="handleViewArtifacts(thread.id)"
+                  >
+                    <PanelLeft :size="12" />
+                    <span class="hidden @lg:inline">Artifacts</span>
+                  </button>
+                  <span v-if="thread.pinned" class="invisible flex items-center gap-1.5 px-1.5 py-1 text-xs">
+                    <Archive :size="12" />
+                    <span class="hidden @lg:inline">Archive</span>
+                  </span>
+                  <ContextMenuRoot v-else>
+                    <ContextMenuTrigger as-child>
+                      <button
+                        type="button"
+                        class="flex items-center gap-1.5 px-1.5 py-1 rounded text-xs text-neutral-400 hover:text-amber-400 hover:bg-amber-400/10 transition-colors"
+                        title="Archive thread (right-click to delete)"
+                        @click.stop="handleArchiveThread(thread.id)"
+                      >
+                        <Archive :size="12" />
+                        <span class="hidden @lg:inline">Archive</span>
+                      </button>
+                    </ContextMenuTrigger>
+                    <ContextMenuPortal>
+                      <ContextMenuContent
+                        class="bg-neutral-800 border border-neutral-700 rounded-md p-1 min-w-[120px] shadow-[0_10px_38px_-10px_rgba(0,0,0,0.75),0_10px_20px_-15px_rgba(0,0,0,0.4)] z-50"
+                        :side-offset="2"
+                      >
+                        <ContextMenuItem
+                          class="flex items-center gap-2 px-3 py-2 text-sm rounded cursor-pointer text-red-400 hover:bg-neutral-700 transition-colors outline-none"
+                          @select="handleDeleteThread(thread.id)"
+                        >
+                          <Trash2 :size="14" />
+                          Delete
+                        </ContextMenuItem>
+                      </ContextMenuContent>
+                    </ContextMenuPortal>
+                  </ContextMenuRoot>
+                </div>
+              </div>
+            </ContextMenuTrigger>
+            <ThreadContextMenu
+              :is-pinned="!!thread.pinned"
+              :is-archived="false"
+              :copy-text="thread.shortCode || thread.id"
+              @rename="startRename(thread.id, thread.topic)"
+              @pin="handlePinThread(thread.id)"
+              @unpin="handleUnpinThread(thread.id)"
+              @archive="handleArchiveThread(thread.id)"
+              @delete="handleDeleteThread(thread.id)"
+            />
+          </ContextMenuRoot>
+        </div>
       </div>
-    </div>
     </Teleport>
 
     <!-- A click anywhere on the bar opens and closes the list, a press of its button among them -->
@@ -164,11 +167,15 @@
       </button>
 
       <div class="flex-grow min-w-0 px-2 @md:px-12 pb-2 text-sm text-center text-neutral-500 cursor-pointer">
-        <span
-          v-if="currentThread?.topic"
-          class="group inline-flex items-center justify-center gap-2 max-w-full"
-        >
-          <button type="button" class="shrink-0 cursor-pointer transition-colors hover:text-neutral-200" title="Toggle thread sidebar" @mousedown.prevent @click.stop="handleToggleSidebar" @contextmenu.prevent.stop="handleToggleInlineDashboard">
+        <span v-if="currentThread?.topic" class="group inline-flex items-center justify-center gap-2 max-w-full">
+          <button
+            type="button"
+            class="shrink-0 cursor-pointer transition-colors hover:text-neutral-200"
+            title="Toggle thread sidebar"
+            @mousedown.prevent
+            @click.stop="handleToggleSidebar"
+            @contextmenu.prevent.stop="handleToggleInlineDashboard"
+          >
             <PanelLeft :size="14" />
           </button>
           <input
@@ -179,12 +186,27 @@
             aria-label="Thread name"
             :size="Math.max(editingName.length + 1, 1)"
             class="min-w-0 text-sm bg-neutral-800 text-neutral-100 border border-neutral-600 rounded px-1.5 py-0.5 outline-none focus:border-neutral-400 text-center"
-            @keydown.enter.stop.prevent="confirmTitleBarRename(); focusTitle()"
-            @keydown.escape.stop.prevent="cancelTitleBarRename(); focusTitle()"
+            @keydown.enter.stop.prevent="
+              confirmTitleBarRename();
+              focusTitle();
+            "
+            @keydown.escape.stop.prevent="
+              cancelTitleBarRename();
+              focusTitle();
+            "
             @blur="confirmTitleBarRename"
             @click.stop
           />
-          <button v-else ref="titleRef" type="button" class="min-w-[3ch] truncate cursor-pointer transition-colors hover:text-neutral-200 hover:underline underline-offset-4 decoration-neutral-600" title="Thread Artifacts" @click.stop="handleTitleClick" @contextmenu.prevent="startTitleBarRename">{{ currentThread?.topic }}</button>
+          <button
+            v-else
+            ref="titleRef"
+            type="button"
+            class="min-w-[3ch] truncate cursor-pointer transition-colors hover:text-neutral-200 hover:underline underline-offset-4 decoration-neutral-600"
+            title="Thread Artifacts"
+            @click.stop="handleTitleClick"
+            @contextmenu.prevent="startTitleBarRename"
+            >{{ currentThread?.topic }}</button
+          >
         </span>
       </div>
 
@@ -201,9 +223,7 @@
         </ContextMenuTrigger>
 
         <ContextMenuPortal>
-          <ContextMenuContent
-            class="w-fit bg-neutral-900 border border-neutral-700 rounded-md shadow-lg py-1 z-50"
-          >
+          <ContextMenuContent class="w-fit bg-neutral-900 border border-neutral-700 rounded-md shadow-lg py-1 z-50">
             <ContextMenuSub>
               <ContextMenuSubTrigger
                 class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none data-[state=open]:bg-neutral-800"
@@ -237,9 +257,7 @@
                     <span class="truncate">{{ dirName(dir) }}</span>
                   </ContextMenuItem>
                 </template>
-                <div v-if="projects.length === 0" class="px-3 py-2 text-xs text-neutral-500 italic">
-                  No projects configured
-                </div>
+                <div v-if="projects.length === 0" class="px-3 py-2 text-xs text-neutral-500 italic"> No projects configured </div>
               </ContextMenuSubContent>
             </ContextMenuSub>
 
@@ -268,9 +286,7 @@
                     <span class="truncate">{{ projectThread.topic || 'Untitled' }}</span>
                   </div>
                 </ContextMenuItem>
-                <div v-if="recentThreads.length === 0" class="px-3 py-2 text-sm text-neutral-500 italic">
-                  No threads available
-                </div>
+                <div v-if="recentThreads.length === 0" class="px-3 py-2 text-sm text-neutral-500 italic"> No threads available </div>
               </ContextMenuSubContent>
             </ContextMenuSub>
           </ContextMenuContent>
@@ -281,12 +297,24 @@
 </template>
 
 <script setup lang="ts">
-import { useAppSettings } from '#generated/settings-fe.ts'
-import { useState } from '#generated/state-fe.ts'
-import { ref, onMounted, onUnmounted, computed, watch, nextTick, type CSSProperties } from 'vue'
-import { Archive, History, ChevronUp, ChevronRight, Plus, PanelLeft, FileText, Pin, Trash2, FolderOpen, GitBranchPlus } from 'lucide-vue-next'
+import { useAppSettings } from '#generated/settings-fe.ts';
+import { useState } from '#generated/state-fe.ts';
+import { ref, onMounted, onUnmounted, computed, watch, nextTick, type CSSProperties } from 'vue';
+import {
+  Archive,
+  History,
+  ChevronUp,
+  ChevronRight,
+  Plus,
+  PanelLeft,
+  FileText,
+  Pin,
+  Trash2,
+  FolderOpen,
+  GitBranchPlus,
+} from 'lucide-vue-next';
 import type { ThreadEntity } from '#generated/types.ts';
-import type { AgentThreadData } from '#generated/types.ts'
+import type { AgentThreadData } from '#generated/types.ts';
 import {
   ContextMenuRoot,
   ContextMenuTrigger,
@@ -297,329 +325,332 @@ import {
   ContextMenuSub,
   ContextMenuSubTrigger,
   ContextMenuSubContent,
-} from 'reka-ui'
-import ThreadContextMenu from '#features/threads/fe/canvas/components/thread-context-menu.vue'
-import { getThreadDotColor, isThreadBusy } from './thread-status.ts'
+} from 'reka-ui';
+import ThreadContextMenu from '#features/threads/fe/canvas/components/thread-context-menu.vue';
+import { getThreadDotColor, isThreadBusy } from './thread-status.ts';
 
 export interface ThreadsProps {
   currentThread: AgentThreadData | null;
-  recentThreads: ThreadEntity[]
+  recentThreads: ThreadEntity[];
 }
 
-const props = defineProps<ThreadsProps>()
-const isOpen = ref(false)
-const selectedIndex = ref(-1)
-const containerRef = ref<HTMLDivElement | null>(null)
-const popupRef = ref<HTMLDivElement | null>(null)
-const threadRowRefs = ref<HTMLDivElement[]>([])
-const toggleRef = ref<HTMLButtonElement | null>(null)
-const titleRef = ref<HTMLButtonElement | null>(null)
+const props = defineProps<ThreadsProps>();
+const isOpen = ref(false);
+const selectedIndex = ref(-1);
+const containerRef = ref<HTMLDivElement | null>(null);
+const popupRef = ref<HTMLDivElement | null>(null);
+const threadRowRefs = ref<HTMLDivElement[]>([]);
+const toggleRef = ref<HTMLButtonElement | null>(null);
+const titleRef = ref<HTMLButtonElement | null>(null);
 
 // Inline rename state for recent threads list
-const editingThreadId = ref<string | null>(null)
-const editingName = ref('')
-const renameInputRef = ref<HTMLInputElement[] | null>(null)
+const editingThreadId = ref<string | null>(null);
+const editingName = ref('');
+const renameInputRef = ref<HTMLInputElement[] | null>(null);
 
 // Inline rename state for title bar
-const editingTitleBar = ref(false)
-const titleBarInputRef = ref<HTMLInputElement | null>(null)
+const editingTitleBar = ref(false);
+const titleBarInputRef = ref<HTMLInputElement | null>(null);
 
 // Position the teleported popup above the container using fixed coords
-const popupStyle = ref<CSSProperties>({})
+const popupStyle = ref<CSSProperties>({});
 
 /** What had the focus when the list opened: the chat's text, for one opened with its shortcut */
-let openedFrom: HTMLElement | null = null
+let openedFrom: HTMLElement | null = null;
 
 // Sync, since its shortcut takes the focus from the text as it opens the list, and closing takes the rows away
-watch(isOpen, (open) => {
-  if (open) openedFrom = document.activeElement === document.body ? null : document.activeElement as HTMLElement | null
-  else if (popupRef.value?.querySelector(':focus-visible')) (openedFrom?.isConnected ? openedFrom : toggleRef.value)?.focus()
-}, { flush: 'sync' })
+watch(
+  isOpen,
+  (open) => {
+    if (open) openedFrom = document.activeElement === document.body ? null : (document.activeElement as HTMLElement | null);
+    else if (popupRef.value?.querySelector(':focus-visible')) (openedFrom?.isConnected ? openedFrom : toggleRef.value)?.focus();
+  },
+  { flush: 'sync' },
+);
 
 function closeByKey() {
-  isOpen.value = false
-  if (document.activeElement === document.body) openedFrom?.focus()
+  isOpen.value = false;
+  if (document.activeElement === document.body) openedFrom?.focus();
 }
 
 watch(isOpen, async (open) => {
-  if (!open || !containerRef.value) return
-  await nextTick()
-  const rect = containerRef.value.getBoundingClientRect()
+  if (!open || !containerRef.value) return;
+  await nextTick();
+  const rect = containerRef.value.getBoundingClientRect();
   popupStyle.value = {
     bottom: `${window.innerHeight - rect.top + 8}px`,
     left: `${rect.left}px`,
     width: `${rect.width}px`,
-  }
-})
+  };
+});
 
 // Get threads from the threads surface catalog child
-const { child } = useState('threads')
-const { state: catalog, send: sendCatalog } = useState(() => child('catalog'))
+const { child } = useState('threads');
+const { state: catalog, send: sendCatalog } = useState(() => child('catalog'));
 
 function getThreadDotColorLocal(threadId: string): string | undefined {
-  const data = catalog.value?.data
-  if (!data) return undefined
-  return getThreadDotColor(threadId, data.chatStates, data.chatStateOverrides, data.settings)
+  const data = catalog.value?.data;
+  if (!data) return undefined;
+  return getThreadDotColor(threadId, data.chatStates, data.chatStateOverrides, data.settings);
 }
 
 function isThreadBusyLocal(threadId: string): boolean {
-  const data = catalog.value?.data
-  if (!data) return false
-  return isThreadBusy(threadId, data.chatStates, data.chatStateOverrides, data.settings)
+  const data = catalog.value?.data;
+  if (!data) return false;
+  return isThreadBusy(threadId, data.chatStates, data.chatStateOverrides, data.settings);
 }
 
-const recentThreads = computed(() => props.recentThreads)
+const recentThreads = computed(() => props.recentThreads);
 
 const handleClickOutside = (event: MouseEvent) => {
-  if (editingThreadId.value) return
-  const target = event.target as Node
+  if (editingThreadId.value) return;
+  const target = event.target as Node;
   if (containerRef.value && !containerRef.value.contains(target) && (!popupRef.value || !popupRef.value.contains(target))) {
-    isOpen.value = false
+    isOpen.value = false;
   }
-}
+};
 
 function isNonChatInputFocused() {
-  const el = document.activeElement as HTMLElement | null
-  if (!el) return false
-  if (el.closest?.('.ProseMirror')) return false
-  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable
-    || !!el.closest?.('.monaco-editor')
+  const el = document.activeElement as HTMLElement | null;
+  if (!el) return false;
+  if (el.closest?.('.ProseMirror')) return false;
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable || !!el.closest?.('.monaco-editor');
 }
 
 /** Gives a row's name the focus, once the list is drawn as it now stands */
 async function focusRow(index: number) {
-  await nextTick()
-  const row = threadRowRefs.value[index]
-  row?.scrollIntoView?.({ block: 'nearest' })
-  row?.querySelector('button')?.focus({ preventScroll: true })
+  await nextTick();
+  const row = threadRowRefs.value[index];
+  row?.scrollIntoView?.({ block: 'nearest' });
+  row?.querySelector('button')?.focus({ preventScroll: true });
 }
 
 function highlight(index: number) {
-  selectedIndex.value = index
-  focusRow(index)
+  selectedIndex.value = index;
+  focusRow(index);
 }
 
 const handleKeydown = (e: KeyboardEvent) => {
   // Ctrl+Space: toggle popup (only when not typing in an editor/input)
   if (e.key === ' ' && e.ctrlKey && !e.metaKey && !e.shiftKey) {
-    if (!isOpen.value && isNonChatInputFocused()) return
-    e.preventDefault()
-    selectedIndex.value = -1
-    if (isOpen.value) return closeByKey()
-    isOpen.value = true
-    ;(document.activeElement as HTMLElement)?.blur()
-    return
+    if (!isOpen.value && isNonChatInputFocused()) return;
+    e.preventDefault();
+    selectedIndex.value = -1;
+    if (isOpen.value) return closeByKey();
+    isOpen.value = true;
+    (document.activeElement as HTMLElement)?.blur();
+    return;
   }
 
-  if (!isOpen.value || editingThreadId.value) return
+  if (!isOpen.value || editingThreadId.value) return;
   // A menu opened over the list answers for its own keys
-  if ((e.target as Element).closest?.('[role="menu"]')) return
+  if ((e.target as Element).closest?.('[role="menu"]')) return;
 
-  const currentIdx = recentThreads.value.findIndex(t => t.id === props.currentThread?.id)
+  const currentIdx = recentThreads.value.findIndex((t) => t.id === props.currentThread?.id);
   // The arrows go on from the row whose button has the focus, and Enter presses that button
-  const focusedIdx = threadRowRefs.value.findIndex(row => row.contains(document.activeElement))
-  const from = focusedIdx >= 0 ? focusedIdx : selectedIndex.value
+  const focusedIdx = threadRowRefs.value.findIndex((row) => row.contains(document.activeElement));
+  const from = focusedIdx >= 0 ? focusedIdx : selectedIndex.value;
 
   switch (e.key) {
     case 'ArrowDown': {
-      e.preventDefault()
-      let next = from + 1
-      if (next === currentIdx) next++
-      if (next < recentThreads.value.length) highlight(next)
-      break
+      e.preventDefault();
+      let next = from + 1;
+      if (next === currentIdx) next++;
+      if (next < recentThreads.value.length) highlight(next);
+      break;
     }
     case 'ArrowUp': {
-      e.preventDefault()
-      let next = from <= 0 ? 0 : from - 1
-      if (next === currentIdx) next--
-      if (next >= 0) highlight(next)
-      break
+      e.preventDefault();
+      let next = from <= 0 ? 0 : from - 1;
+      if (next === currentIdx) next--;
+      if (next >= 0) highlight(next);
+      break;
     }
     case 'Enter':
       if (focusedIdx < 0 && selectedIndex.value >= 0) {
-        e.preventDefault()
-        handleSelectThread(recentThreads.value[selectedIndex.value]?.id)
+        e.preventDefault();
+        handleSelectThread(recentThreads.value[selectedIndex.value]?.id);
       }
-      break
+      break;
     case 'Escape':
-      e.preventDefault()
-      closeByKey()
-      break
+      e.preventDefault();
+      closeByKey();
+      break;
   }
-}
+};
 
 onMounted(() => {
-  document.addEventListener('click', handleClickOutside)
-  window.addEventListener('keydown', handleKeydown)
-})
+  document.addEventListener('click', handleClickOutside);
+  window.addEventListener('keydown', handleKeydown);
+});
 
 onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside)
-  window.removeEventListener('keydown', handleKeydown)
-})
+  document.removeEventListener('click', handleClickOutside);
+  window.removeEventListener('keydown', handleKeydown);
+});
 
 const emit = defineEmits<{
-  (e: 'view-thread', threadId: string): void
-  (e: 'open-thread-chat', threadId: string): void
-  (e: 'view-dashboard'): void
-  (e: 'toggle-inline-dashboard'): void
-  (e: 'toggle-thread-sidebar'): void
-  (e: 'toggle-inline-tabs'): void
-  (e: 'view-artifacts', threadId: string): void
-  (e: 'new-thread'): void
-  (e: 'new-thread-as-child', parentThreadId: string): void
-  (e: 'new-thread-in-project', directory: string): void
-  (e: 'new-thread-no-project'): void
-}>()
+  (e: 'view-thread', threadId: string): void;
+  (e: 'open-thread-chat', threadId: string): void;
+  (e: 'view-dashboard'): void;
+  (e: 'toggle-inline-dashboard'): void;
+  (e: 'toggle-thread-sidebar'): void;
+  (e: 'toggle-inline-tabs'): void;
+  (e: 'view-artifacts', threadId: string): void;
+  (e: 'new-thread'): void;
+  (e: 'new-thread-as-child', parentThreadId: string): void;
+  (e: 'new-thread-in-project', directory: string): void;
+  (e: 'new-thread-no-project'): void;
+}>();
 
 // Read projects from settings for the "New Thread in Project" submenu
-const { value: general } = useAppSettings()
-const storedProjects = computed(() => general.value?.projects ?? [])
-const projects = computed(() => storedProjects.value ?? [])
+const { value: general } = useAppSettings();
+const storedProjects = computed(() => general.value?.projects ?? []);
+const projects = computed(() => storedProjects.value ?? []);
 
-const dirName = (dir: string) => dir.split('/').filter(Boolean).pop() || dir
+const dirName = (dir: string) => dir.split('/').filter(Boolean).pop() || dir;
 
 // Rename helpers for recent threads list
 const startRename = (threadId: string, topic: string | undefined) => {
-  editingThreadId.value = threadId
-  editingName.value = topic || ''
+  editingThreadId.value = threadId;
+  editingName.value = topic || '';
   setTimeout(() => {
-    const input = renameInputRef.value?.[0]
-    input?.focus()
-    input?.select()
-  }, 50)
-}
+    const input = renameInputRef.value?.[0];
+    input?.focus();
+    input?.select();
+  }, 50);
+};
 
 const confirmRename = () => {
-  const threadId = editingThreadId.value
-  if (!threadId) return
-  const trimmed = editingName.value.trim()
+  const threadId = editingThreadId.value;
+  if (!threadId) return;
+  const trimmed = editingName.value.trim();
   if (trimmed) {
-    sendCatalog({ type: 'RENAME_THREAD', threadId, topic: trimmed })
+    sendCatalog({ type: 'RENAME_THREAD', threadId, topic: trimmed });
   }
-  editingThreadId.value = null
-}
+  editingThreadId.value = null;
+};
 
 const cancelRename = () => {
-  editingThreadId.value = null
-}
+  editingThreadId.value = null;
+};
 
 // Rename helpers for title bar
 const startTitleBarRename = () => {
-  if (!props.currentThread?.id) return
-  editingName.value = props.currentThread.topic || ''
-  editingTitleBar.value = true
+  if (!props.currentThread?.id) return;
+  editingName.value = props.currentThread.topic || '';
+  editingTitleBar.value = true;
   setTimeout(() => {
-    titleBarInputRef.value?.focus()
-    titleBarInputRef.value?.select()
-  }, 50)
-}
+    titleBarInputRef.value?.focus();
+    titleBarInputRef.value?.select();
+  }, 50);
+};
 
 const confirmTitleBarRename = () => {
-  if (!editingTitleBar.value) return
-  const threadId = props.currentThread?.id
-  if (!threadId) return
-  const trimmed = editingName.value.trim()
+  if (!editingTitleBar.value) return;
+  const threadId = props.currentThread?.id;
+  if (!threadId) return;
+  const trimmed = editingName.value.trim();
   if (trimmed) {
-    sendCatalog({ type: 'RENAME_THREAD', threadId, topic: trimmed })
+    sendCatalog({ type: 'RENAME_THREAD', threadId, topic: trimmed });
   }
-  editingTitleBar.value = false
-}
+  editingTitleBar.value = false;
+};
 
 const cancelTitleBarRename = () => {
-  editingTitleBar.value = false
-}
+  editingTitleBar.value = false;
+};
 
 /** Gives the title the focus once it is back in place of the field a key closed */
 async function focusTitle() {
-  await nextTick()
-  titleRef.value?.focus()
+  await nextTick();
+  titleRef.value?.focus();
 }
 
 const handleArchiveThread = (id: string | undefined) => {
-  if (!id) return
+  if (!id) return;
   if (catalog.value?.data.settings?.skipArchiveConfirm || confirm('Archive this thread? It will be hidden from all lists.')) {
-    sendCatalog({ type: 'ARCHIVE_THREAD', threadId: id })
+    sendCatalog({ type: 'ARCHIVE_THREAD', threadId: id });
   }
-}
+};
 
 const handleUnpinThread = (id: string | undefined) => {
-  if (!id) return
-  sendCatalog({ type: 'UNPIN_THREAD', threadId: id })
-}
+  if (!id) return;
+  sendCatalog({ type: 'UNPIN_THREAD', threadId: id });
+};
 
 const handlePinThread = (id: string | undefined) => {
-  if (!id) return
-  sendCatalog({ type: 'PIN_THREAD', threadId: id })
-}
+  if (!id) return;
+  sendCatalog({ type: 'PIN_THREAD', threadId: id });
+};
 
 const handleDeleteThread = (id: string | undefined) => {
-  if (!id) return
-  const thread = recentThreads.value.find(t => t.id === id)
-  const confirmed = confirm(`Permanently delete thread "${thread?.topic || 'Untitled'}"? This cannot be undone.`)
+  if (!id) return;
+  const thread = recentThreads.value.find((t) => t.id === id);
+  const confirmed = confirm(`Permanently delete thread "${thread?.topic || 'Untitled'}"? This cannot be undone.`);
   if (confirmed) {
-    sendCatalog({ type: 'DELETE_THREAD', threadId: id })
+    sendCatalog({ type: 'DELETE_THREAD', threadId: id });
   }
-}
+};
 
 const handleViewThread = (id: string | undefined) => {
-  if (!id) return
-  emit('view-thread', id)
-  isOpen.value = false
-}
+  if (!id) return;
+  emit('view-thread', id);
+  isOpen.value = false;
+};
 
 const handleViewArtifacts = (id: string | undefined) => {
-  if (!id) return
-  emit('view-artifacts', id)
-  isOpen.value = false
-}
+  if (!id) return;
+  emit('view-artifacts', id);
+  isOpen.value = false;
+};
 
 const handleTitleClick = (event: MouseEvent) => {
   if (event.metaKey || event.ctrlKey) {
-    handleToggleInlineTabs()
+    handleToggleInlineTabs();
   } else {
-    handleViewDashboard()
+    handleViewDashboard();
   }
-}
+};
 
 const handleViewDashboard = () => {
-  if (!props.currentThread?.id) return
-  emit('view-dashboard')
-  isOpen.value = false
-}
+  if (!props.currentThread?.id) return;
+  emit('view-dashboard');
+  isOpen.value = false;
+};
 
 const handleToggleInlineTabs = () => {
-  if (!props.currentThread?.id) return
-  emit('toggle-inline-tabs')
-}
+  if (!props.currentThread?.id) return;
+  emit('toggle-inline-tabs');
+};
 
 const handleToggleSidebar = () => {
-  if (editingTitleBar.value) confirmTitleBarRename()
-  if (!props.currentThread?.id) return
-  emit('toggle-thread-sidebar')
-}
+  if (editingTitleBar.value) confirmTitleBarRename();
+  if (!props.currentThread?.id) return;
+  emit('toggle-thread-sidebar');
+};
 
 const handleToggleInlineDashboard = () => {
-  if (editingTitleBar.value) confirmTitleBarRename()
-  if (!props.currentThread?.id) return
-  emit('toggle-inline-dashboard')
-}
+  if (editingTitleBar.value) confirmTitleBarRename();
+  if (!props.currentThread?.id) return;
+  emit('toggle-inline-dashboard');
+};
 
 const handleSelectThread = (id: string | undefined) => {
-  if (!id) return
-  emit('open-thread-chat', id)
-  isOpen.value = false
-}
+  if (!id) return;
+  emit('open-thread-chat', id);
+  isOpen.value = false;
+};
 
 const handleNewThread = () => {
-  emit('new-thread')
-  isOpen.value = false
-}
+  emit('new-thread');
+  isOpen.value = false;
+};
 
 const formatTime = (timestamp: Date | number | string) => {
   return new Date(timestamp).toLocaleTimeString([], {
     hour: '2-digit',
-    minute: '2-digit'
-  })
-}
+    minute: '2-digit',
+  });
+};
 </script>

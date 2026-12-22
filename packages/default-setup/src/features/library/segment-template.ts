@@ -10,7 +10,7 @@
 // that does, and the index editor imports this.
 
 /** Every `{{segment N}}` in an author's template, N being 1-based */
-const SEGMENT_PLACEHOLDER = /\{\{segment (\d+)\}\}/g
+const SEGMENT_PLACEHOLDER = /\{\{segment (\d+)\}\}/g;
 
 /**
  * `template` with each `{{segment N}}` replaced by `textFor(N)`, and by `unfilled` where that has none.
@@ -29,10 +29,6 @@ const SEGMENT_PLACEHOLDER = /\{\{segment (\d+)\}\}/g
  * wants nothing, since a leftover placeholder is noise an embedding encodes as readily as prose, and the editor
  * wants something its reader recognises as a gap.
  */
-export function fillSegments(
-  template: string,
-  textFor: (n: number) => string | undefined,
-  unfilled = ''
-): string {
-  return template.replace(SEGMENT_PLACEHOLDER, (_match, n: string) => textFor(Number(n)) ?? unfilled)
+export function fillSegments(template: string, textFor: (n: number) => string | undefined, unfilled = ''): string {
+  return template.replace(SEGMENT_PLACEHOLDER, (_match, n: string) => textFor(Number(n)) ?? unfilled);
 }

@@ -1,10 +1,7 @@
 <template>
   <div class="@container flex items-center justify-between px-4 py-3 border-b border-neutral-800">
     <div class="flex items-center gap-1.5">
-      <ModeTabs
-        :active-mode="activeMode"
-        @update:active-mode="$emit('update:activeMode', $event)"
-      />
+      <ModeTabs :active-mode="activeMode" @update:active-mode="$emit('update:activeMode', $event)" />
 
       <div class="w-px ml-1.5 h-5 bg-neutral-200 dark:bg-neutral-700"></div>
 
@@ -22,7 +19,7 @@
           'p-1.5 rounded transition-colors',
           isAiPromptOpen
             ? 'text-amber-400 bg-amber-500/15'
-            : 'text-neutral-500 hover:text-neutral-300 dark:text-neutral-400 dark:hover:text-neutral-200 hover:bg-neutral-800 dark:hover:bg-neutral-700'
+            : 'text-neutral-500 hover:text-neutral-300 dark:text-neutral-400 dark:hover:text-neutral-200 hover:bg-neutral-800 dark:hover:bg-neutral-700',
         ]"
         title="Generate query with AI"
       >
@@ -32,11 +29,7 @@
     </div>
 
     <div class="flex items-center gap-2">
-      <QueryEditorMessages
-        :error="error"
-        :success-message="successMessage"
-      />
-
+      <QueryEditorMessages :error="error" :success-message="successMessage" />
 
       <QueryEditorActions
         :is-loading="isLoading"

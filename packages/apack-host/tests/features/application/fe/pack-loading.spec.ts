@@ -59,7 +59,7 @@ describe('loading pack frontends from the loaded packs', () => {
 
   // Every pack's frontend is loaded the same way, the one the app ships included: nothing here reads which
   // kind of pack it is. Each connection needs fresh accepted bindings.
-  it("reaccepts every pack frontend on reconnect, whoever ships it", async () => {
+  it('reaccepts every pack frontend on reconnect, whoever ships it', async () => {
     loadedPacksQuery.mockResolvedValue([
       { id: 'default-setup', feEntry: 'runtime/fe.js' },
       { id: 'ext', feEntry: 'runtime/fe.js' },
@@ -78,13 +78,16 @@ describe('loading pack frontends from the loaded packs', () => {
 
     expect(loadPackFrontend).toHaveBeenCalledTimes(4);
     expect(unloadPackFrontend).not.toHaveBeenCalled();
-    expect(app.read()!.data.surfaceIds)
-      .toEqual(expect.arrayContaining(['default-setup/own', 'ext/own']));
+    expect(app.read()!.data.surfaceIds).toEqual(expect.arrayContaining(['default-setup/own', 'ext/own']));
   });
 
   it('loads a pack activated while a load is running, whose read predates it', async () => {
     let releaseFirstQuery: (packs: Array<{ id: string; feEntry?: string }>) => void = () => {};
-    loadedPacksQuery.mockReturnValueOnce(new Promise<Array<{ id: string; feEntry?: string }>>(resolve => { releaseFirstQuery = resolve; }));
+    loadedPacksQuery.mockReturnValueOnce(
+      new Promise<Array<{ id: string; feEntry?: string }>>((resolve) => {
+        releaseFirstQuery = resolve;
+      }),
+    );
 
     connect();
     app.send({ type: 'LOAD_PACK_FRONTENDS' });
@@ -93,7 +96,7 @@ describe('loading pack frontends from the loaded packs', () => {
       { id: 'ext', feEntry: 'runtime/fe.js' },
       { id: 'installed', feEntry: 'runtime/fe.js' },
     ]);
-    loadPackFrontend.mockImplementation(async pack => [surface(`${pack.id}-surface`)]);
+    loadPackFrontend.mockImplementation(async (pack) => [surface(`${pack.id}-surface`)]);
 
     releaseFirstQuery([{ id: 'ext', feEntry: 'runtime/fe.js' }]);
     await settle();
@@ -102,11 +105,15 @@ describe('loading pack frontends from the loaded packs', () => {
     expect(app.read()!.data.surfaceIds).toEqual(expect.arrayContaining(['ext-surface', 'installed-surface']));
   });
 
-  it("drops the result of a load for a pack unloaded while it was running", async () => {
+  it('drops the result of a load for a pack unloaded while it was running', async () => {
     loadedPacksQuery.mockResolvedValue([{ id: 'ext', feEntry: 'runtime/fe.js' }]);
     let releaseLoad: (surfaces: Surface[]) => void = () => {};
     loadPackFrontend.mockResolvedValue([surface('ext/own')]);
-    loadPackFrontend.mockReturnValueOnce(new Promise<Surface[]>(resolve => { releaseLoad = resolve; }));
+    loadPackFrontend.mockReturnValueOnce(
+      new Promise<Surface[]>((resolve) => {
+        releaseLoad = resolve;
+      }),
+    );
 
     connect();
     await settle();
@@ -191,7 +198,7 @@ describe('loading pack frontends from the loaded packs', () => {
     expect(warn).toHaveBeenCalledWith('[shell] Failed to read the loaded packs:', 'connection closed');
   });
 
-  it("reaccepts styles-only packs without announcing frontend readiness", async () => {
+  it('reaccepts styles-only packs without announcing frontend readiness', async () => {
     loadedPacksQuery.mockResolvedValue([{ id: 'styles-only', feStyles: 'runtime/fe.css' }]);
     loadPackFrontend.mockResolvedValue(null);
 
@@ -213,11 +220,14 @@ describe('loading pack frontends from the loaded packs', () => {
   });
 });
 
-
 it('discards a late result from the lost connection before accepting a fresh registration', async () => {
   loadedPacksQuery.mockResolvedValue([{ id: 'ext', feEntry: 'runtime/fe.js' }]);
   let release!: (surfaces: Surface[]) => void;
-  loadPackFrontend.mockReturnValueOnce(new Promise<Surface[]>(resolve => { release = resolve; }));
+  loadPackFrontend.mockReturnValueOnce(
+    new Promise<Surface[]>((resolve) => {
+      release = resolve;
+    }),
+  );
   loadPackFrontend.mockResolvedValue([surface('ext/new')]);
   connect();
   await settle();
@@ -233,7 +243,6 @@ it('discards a late result from the lost connection before accepting a fresh reg
   expect(app.readSurface('ext/stale')).toBeUndefined();
   expect(app.readSurface('ext/new')).toBeDefined();
   expect(packClientReady.mock.calls).toEqual([['ext', 'runtime']]);
-
 });
 
 it('preserves the selected actor through disconnect and replaces it after fresh acceptance', async () => {
@@ -257,7 +266,11 @@ it('preserves the selected actor through disconnect and replaces it after fresh 
 it('does not restart an interrupted loader while the connection remains down', async () => {
   loadedPacksQuery.mockResolvedValue([{ id: 'ext', feEntry: 'runtime/fe.js' }]);
   let release!: (surfaces: Surface[]) => void;
-  loadPackFrontend.mockReturnValueOnce(new Promise<Surface[]>(resolve => { release = resolve; }));
+  loadPackFrontend.mockReturnValueOnce(
+    new Promise<Surface[]>((resolve) => {
+      release = resolve;
+    }),
+  );
   connect();
   await settle();
   app.send({ type: 'LOAD_PACK_FRONTENDS' });
@@ -271,7 +284,6 @@ it('does not restart an interrupted loader while the connection remains down', a
   expect(app.read()!.data.packLoadRunning).toBe(false);
   expect(packClientReady).not.toHaveBeenCalled();
 });
-
 
 it('keeps the accepted frontend and selection when a reconnect read fails', async () => {
   loadedPacksQuery.mockResolvedValueOnce([{ id: 'ext', feEntry: 'runtime/fe.js' }]);
@@ -298,7 +310,11 @@ it('keeps accepted actors while preparing a replacement, and unloads them when i
   app.send({ type: 'SELECT_SURFACE', surface: 'ext/own' });
   const previousGen = app.read()!.data.surfaceGenerations['ext/own'];
   let refuse!: (error: Error) => void;
-  loadPackFrontend.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
+  loadPackFrontend.mockReturnValueOnce(
+    new Promise((_resolve, reject) => {
+      refuse = reject;
+    }),
+  );
   packClientReady.mockClear();
   dropConnection();
   connect();
@@ -359,10 +375,12 @@ it('reconciles removed surfaces when an accepted replacement has no frontend', a
   expect(unloadPackFrontend).not.toHaveBeenCalled();
 });
 
-
 it('publishes new surface definitions without duplicate actors or changing tab order and visibility', async () => {
-  loadedPacksQuery.mockResolvedValue([{ id: 'ext', feEntry: 'runtime/fe.js' }, { id: 'other', feEntry: 'runtime/fe.js' }]);
-  loadPackFrontend.mockImplementation(pack => Promise.resolve([surface(`${pack.id}/own`)]));
+  loadedPacksQuery.mockResolvedValue([
+    { id: 'ext', feEntry: 'runtime/fe.js' },
+    { id: 'other', feEntry: 'runtime/fe.js' },
+  ]);
+  loadPackFrontend.mockImplementation((pack) => Promise.resolve([surface(`${pack.id}/own`)]));
   connect();
   await settle();
   app.send({ type: 'SELECT_SURFACE', surface: 'ext/own' });
@@ -370,7 +388,7 @@ it('publishes new surface definitions without duplicate actors or changing tab o
   const previousGen = app.read()!.data.surfaceGenerations['ext/own'];
   const order = [...app.read()!.data.surfaceIds];
   const replacement = { ...surface('ext/own'), label: 'Updated' };
-  loadPackFrontend.mockImplementation(pack => Promise.resolve(pack.id === 'ext' ? [replacement] : [surface('other/own')]));
+  loadPackFrontend.mockImplementation((pack) => Promise.resolve(pack.id === 'ext' ? [replacement] : [surface('other/own')]));
   dropConnection();
   connect();
   await settle();
@@ -382,11 +400,13 @@ it('publishes new surface definitions without duplicate actors or changing tab o
   expect(unloadPackFrontend).not.toHaveBeenCalled();
 });
 
-
 it('refreshes only changed runtimes and leaves unrelated actors and selection intact', async () => {
-  const entries = [{ id: 'ext', registrationId: 'first' }, { id: 'other', registrationId: 'unchanged' }];
+  const entries = [
+    { id: 'ext', registrationId: 'first' },
+    { id: 'other', registrationId: 'unchanged' },
+  ];
   loadedPacksQuery.mockResolvedValue(entries);
-  loadPackFrontend.mockImplementation(pack => Promise.resolve([surface(`${pack.id}/own`)]));
+  loadPackFrontend.mockImplementation((pack) => Promise.resolve([surface(`${pack.id}/own`)]));
   connect();
   await settle();
   app.send({ type: 'SELECT_SURFACE', surface: 'other/own' });
@@ -414,7 +434,11 @@ it('loads a refused incumbent again in a run queued while the refusal was handle
   await settle();
   loadedPacksQuery.mockResolvedValue([{ id: 'ext', registrationId: 'second' }]);
   let refuse!: (error: Error) => void;
-  loadPackFrontend.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject; }));
+  loadPackFrontend.mockReturnValueOnce(
+    new Promise((_resolve, reject) => {
+      refuse = reject;
+    }),
+  );
   loadPackFrontend.mockResolvedValueOnce([surface('ext/own')]);
   fake.receive({ to: 'host/application', event: { type: 'PACK_RUNTIMES_UPDATED', runtimes: { ext: 'second' } } });
   await settle();
@@ -443,7 +467,10 @@ it('unloads the incumbent when a changed runtime is refused, and loads it on the
   await settle();
   expect(loadPackFrontend).toHaveBeenCalledTimes(3);
   expect(app.read()!.data.acceptedPackRuntimes).toEqual({ ext: 'second' });
-  expect(packClientReady.mock.calls).toEqual([['ext', 'first'], ['ext', 'second']]);
+  expect(packClientReady.mock.calls).toEqual([
+    ['ext', 'first'],
+    ['ext', 'second'],
+  ]);
 });
 
 it('uses runtime publication as a reconciliation hint and ignores unchanged revisions', async () => {
@@ -468,7 +495,11 @@ it('uses runtime publication as a reconciliation hint and ignores unchanged revi
 it('queues a newer runtime received during preparation and accepts the latest revision afterward', async () => {
   loadedPacksQuery.mockResolvedValue([{ id: 'ext', registrationId: 'first' }]);
   let release!: (surfaces: Surface[]) => void;
-  loadPackFrontend.mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
+  loadPackFrontend.mockReturnValueOnce(
+    new Promise((resolve) => {
+      release = resolve;
+    }),
+  );
   loadPackFrontend.mockResolvedValue([surface('ext/own')]);
   connect();
   await settle();
@@ -479,7 +510,10 @@ it('queues a newer runtime received during preparation and accepts the latest re
   await settle();
   expect(loadPackFrontend).toHaveBeenCalledTimes(2);
   expect(app.read()!.data.acceptedPackRuntimes).toEqual({ ext: 'second' });
-  expect(packClientReady.mock.calls).toEqual([['ext', 'first'], ['ext', 'second']]);
+  expect(packClientReady.mock.calls).toEqual([
+    ['ext', 'first'],
+    ['ext', 'second'],
+  ]);
 });
 
 it('does not unload a newly installed pack frontend when packs.catalog has not received its declaration yet, but does unload an explicitly disabled one', async () => {

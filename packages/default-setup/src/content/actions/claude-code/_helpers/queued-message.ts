@@ -20,11 +20,7 @@ export async function giveThreadBack(services: Services, claim: TurnClaim): Prom
 }
 
 /** Replay a previously-dequeued message by re-invoking the chat action. */
-export async function replayQueuedMessage(
-  services: Services,
-  threadId: EntityId,
-  queued: QueuedMessage,
-): Promise<void> {
+export async function replayQueuedMessage(services: Services, threadId: EntityId, queued: QueuedMessage): Promise<void> {
   const log = services.logger;
   log.debug('draining queued message', { threadId, textLen: queued.text?.length });
   if (queued.messageId) {

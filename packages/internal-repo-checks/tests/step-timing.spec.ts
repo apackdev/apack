@@ -8,8 +8,7 @@ import type { SchedulableStep } from '../../../scripts/lib/chain-schedule.ts';
 /** A step as the timing readers see it */
 type TimedStep = SchedulableStep & { readonly forceArgs?: readonly string[]; readonly timeout?: BudgetClass };
 
-const step = (name: string, dependsOn: string[] = [], extra: Partial<TimedStep> = {}): TimedStep =>
-  ({ name, dependsOn, ...extra });
+const step = (name: string, dependsOn: string[] = [], extra: Partial<TimedStep> = {}): TimedStep => ({ name, dependsOn, ...extra });
 
 describe('criticalPath', () => {
   it('is the longest path by seconds, not the longest by step count', () => {
@@ -62,8 +61,14 @@ describe('measurementsFrom', () => {
   });
 
   it('keeps every step of a clean run', () => {
-    const results = [{ step: 'a', ms: 1_000 }, { step: 'b', ms: 2_000 }];
-    expect([...measurementsFrom(results)]).toEqual([['a', 1_000], ['b', 2_000]]);
+    const results = [
+      { step: 'a', ms: 1_000 },
+      { step: 'b', ms: 2_000 },
+    ];
+    expect([...measurementsFrom(results)]).toEqual([
+      ['a', 1_000],
+      ['b', 2_000],
+    ]);
   });
 });
 
@@ -72,8 +77,9 @@ describe('willNotCache', () => {
   const passed = new Set(['a', 'b', 'e2e']);
 
   it('names a step that passed and is already stale again', () => {
-    expect(willNotCache(steps, passed, (s) => (s.name === 'b' ? 'its inputs changed since the last successful run' : null)))
-      .toEqual([{ name: 'b', reason: 'its inputs changed since the last successful run' }]);
+    expect(willNotCache(steps, passed, (s) => (s.name === 'b' ? 'its inputs changed since the last successful run' : null))).toEqual([
+      { name: 'b', reason: 'its inputs changed since the last successful run' },
+    ]);
   });
 
   it('says nothing when every step stayed fresh', () => {

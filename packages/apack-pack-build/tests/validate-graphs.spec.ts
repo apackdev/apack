@@ -29,16 +29,17 @@ function makePack(
   if (options.tsconfig !== false) {
     fs.writeFileSync(
       path.join(dir, 'tsconfig.json'),
-      options.tsconfig ?? JSON.stringify({
-        compilerOptions: {
-          target: 'ESNext',
-          module: 'ESNext',
-          moduleResolution: 'bundler',
-          strict: true,
-          noEmit: true,
-          allowImportingTsExtensions: true,
-        },
-      }),
+      options.tsconfig
+        ?? JSON.stringify({
+          compilerOptions: {
+            target: 'ESNext',
+            module: 'ESNext',
+            moduleResolution: 'bundler',
+            strict: true,
+            noEmit: true,
+            allowImportingTsExtensions: true,
+          },
+        }),
     );
   }
   if (options.packageJson) {
@@ -122,12 +123,14 @@ describe('validatePackGraphs', () => {
       },
     });
     expect(result.status).toBe('invalid');
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.defect',
-      severity: 'error',
-      packId: 'demo',
-      path: ['features', 'notes', 'surface', 'state'],
-    }));
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.defect',
+        severity: 'error',
+        packId: 'demo',
+        path: ['features', 'notes', 'surface', 'state'],
+      }),
+    );
     expect(result.diagnostics[0]?.message).toContain('orphan');
   });
 
@@ -184,12 +187,14 @@ describe('validatePackGraphs', () => {
       },
     });
     expect(result.status).toBe('invalid');
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.defect',
-      severity: 'error',
-      packId: 'demo',
-    }));
-    expect(result.diagnostics.some(d => d.message.includes('ask cycle'))).toBe(true);
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.defect',
+        severity: 'error',
+        packId: 'demo',
+      }),
+    );
+    expect(result.diagnostics.some((d) => d.message.includes('ask cycle'))).toBe(true);
   });
 
   it('checks broadcast from backend system to surface:<id> reachability', () => {
@@ -233,7 +238,9 @@ describe('validatePackGraphs', () => {
       },
     });
     expect(result.status).toBe('invalid');
-    expect(result.diagnostics.some(d => d.code === 'state-graph.defect' && d.message.includes("only handles event 'NOTIFIED'"))).toBe(true);
+    expect(result.diagnostics.some((d) => d.code === 'state-graph.defect' && d.message.includes("only handles event 'NOTIFIED'"))).toBe(
+      true,
+    );
   });
 
   it('resolves #exportName selectors for multiple named-shape states in one file with accurate manifest paths', () => {
@@ -266,16 +273,20 @@ describe('validatePackGraphs', () => {
       },
     });
     expect(result.status).toBe('invalid');
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.defect',
-      path: ['features', 'first', 'surface', 'state'],
-      message: expect.stringContaining('orphanA'),
-    }));
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.defect',
-      path: ['features', 'second', 'surface', 'state'],
-      message: expect.stringContaining('orphanB'),
-    }));
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.defect',
+        path: ['features', 'first', 'surface', 'state'],
+        message: expect.stringContaining('orphanA'),
+      }),
+    );
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.defect',
+        path: ['features', 'second', 'surface', 'state'],
+        message: expect.stringContaining('orphanB'),
+      }),
+    );
   });
 
   it('resolves aliased local exports, wrapped default exports, and cross-file re-exported feature entries', () => {
@@ -351,24 +362,29 @@ describe('validatePackGraphs', () => {
       },
     });
     expect(result.status).toBe('invalid');
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.defect',
-      path: ['features', 'first', 'surface', 'state'],
-      message: expect.stringContaining('deadA'),
-    }));
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.defect',
-      path: ['features', 'second', 'surface', 'state'],
-      message: expect.stringContaining('deadB'),
-    }));
-    expect(result.diagnostics.some(
-      d => d.code === 'state-graph.defect'
-        && d.message.includes('ask cycle')
-        && (
-          JSON.stringify(d.path) === JSON.stringify(['features', 'alpha', 'system', 'entry'])
-          || JSON.stringify(d.path) === JSON.stringify(['features', 'beta', 'system', 'entry'])
-        ),
-    )).toBe(true);
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.defect',
+        path: ['features', 'first', 'surface', 'state'],
+        message: expect.stringContaining('deadA'),
+      }),
+    );
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.defect',
+        path: ['features', 'second', 'surface', 'state'],
+        message: expect.stringContaining('deadB'),
+      }),
+    );
+    expect(
+      result.diagnostics.some(
+        (d) =>
+          d.code === 'state-graph.defect'
+          && d.message.includes('ask cycle')
+          && (JSON.stringify(d.path) === JSON.stringify(['features', 'alpha', 'system', 'entry'])
+            || JSON.stringify(d.path) === JSON.stringify(['features', 'beta', 'system', 'entry'])),
+      ),
+    ).toBe(true);
   });
 
   it('ignores type-only imports and exports when resolving same-named value exports and disambiguates same-line declarations', () => {
@@ -402,16 +418,20 @@ describe('validatePackGraphs', () => {
       },
     });
     expect(result.status).toBe('invalid');
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.defect',
-      path: ['features', 'notes', 'surface', 'state'],
-      message: expect.stringContaining('deadTypeCollision'),
-    }));
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.defect',
-      path: ['features', 'alpha', 'surface', 'state'],
-      message: expect.stringContaining('deadSecond'),
-    }));
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.defect',
+        path: ['features', 'notes', 'surface', 'state'],
+        message: expect.stringContaining('deadTypeCollision'),
+      }),
+    );
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.defect',
+        path: ['features', 'alpha', 'surface', 'state'],
+        message: expect.stringContaining('deadSecond'),
+      }),
+    );
   });
 
   it('surfaces structural advisories as warnings and discovers re-exported and #features/* child state defects', () => {
@@ -459,11 +479,15 @@ describe('validatePackGraphs', () => {
       },
     });
     expect(result.status).toBe('invalid');
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.advisory',
-      severity: 'warning',
-    }));
-    expect(result.diagnostics.some(d => d.code === 'state-graph.defect' && d.source?.startsWith('src/features/notes/fe/leaf.ts:'))).toBe(true);
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.advisory',
+        severity: 'warning',
+      }),
+    );
+    expect(result.diagnostics.some((d) => d.code === 'state-graph.defect' && d.source?.startsWith('src/features/notes/fe/leaf.ts:'))).toBe(
+      true,
+    );
   });
 
   it('keeps pack valid when only structural advisories are emitted', () => {
@@ -532,11 +556,13 @@ describe('validatePackGraphs', () => {
       },
     });
     expect(result.status).toBe('valid');
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.uncertain',
-      severity: 'warning',
-      path: ['features', 'notes', 'surface', 'state'],
-    }));
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.uncertain',
+        severity: 'warning',
+        path: ['features', 'notes', 'surface', 'state'],
+      }),
+    );
   });
 
   it('does not let a suppressed export steal another feature graph in a shared 2-export or 3-export file', () => {
@@ -595,17 +621,21 @@ describe('validatePackGraphs', () => {
       },
     });
     expect(twoResult.status).toBe('invalid');
-    expect(twoResult.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.uncertain',
-      severity: 'warning',
-      path: ['features', 'first', 'surface', 'state'],
-    }));
-    expect(twoResult.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.defect',
-      path: ['features', 'second', 'surface', 'state'],
-      message: expect.stringContaining('orphanB'),
-    }));
-    expect(twoResult.diagnostics.filter(d => d.message.includes("only handles event 'NOTIFIED'"))).toEqual([
+    expect(twoResult.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.uncertain',
+        severity: 'warning',
+        path: ['features', 'first', 'surface', 'state'],
+      }),
+    );
+    expect(twoResult.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.defect',
+        path: ['features', 'second', 'surface', 'state'],
+        message: expect.stringContaining('orphanB'),
+      }),
+    );
+    expect(twoResult.diagnostics.filter((d) => d.message.includes("only handles event 'NOTIFIED'"))).toEqual([
       expect.objectContaining({
         code: 'state-graph.defect',
         path: ['features', 'second', 'system', 'entry'],
@@ -621,20 +651,26 @@ describe('validatePackGraphs', () => {
       },
     });
     expect(threeResult.status).toBe('invalid');
-    expect(threeResult.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.uncertain',
-      path: ['features', 'one', 'surface', 'state'],
-    }));
-    expect(threeResult.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.defect',
-      path: ['features', 'two', 'surface', 'state'],
-      message: expect.stringContaining('orphan2'),
-    }));
-    expect(threeResult.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.defect',
-      path: ['features', 'three', 'surface', 'state'],
-      message: expect.stringContaining('orphan3'),
-    }));
+    expect(threeResult.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.uncertain',
+        path: ['features', 'one', 'surface', 'state'],
+      }),
+    );
+    expect(threeResult.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.defect',
+        path: ['features', 'two', 'surface', 'state'],
+        message: expect.stringContaining('orphan2'),
+      }),
+    );
+    expect(threeResult.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.defect',
+        path: ['features', 'three', 'surface', 'state'],
+        message: expect.stringContaining('orphan3'),
+      }),
+    );
   });
 
   it('does not bind a suppressed root or suppressed cross-file re-export to an unrelated local helper state', () => {
@@ -697,15 +733,19 @@ describe('validatePackGraphs', () => {
         },
       },
     });
-    expect(result.diagnostics.some(d => d.message.includes("only handles event 'NOTIFIED'"))).toBe(false);
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.uncertain',
-      path: ['features', 'notes', 'surface', 'state'],
-    }));
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.uncertain',
-      path: ['features', 'reexp', 'surface', 'state'],
-    }));
+    expect(result.diagnostics.some((d) => d.message.includes("only handles event 'NOTIFIED'"))).toBe(false);
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.uncertain',
+        path: ['features', 'notes', 'surface', 'state'],
+      }),
+    );
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.uncertain',
+        path: ['features', 'reexp', 'surface', 'state'],
+      }),
+    );
   });
 
   it('does not bind external re-exports, external imports, or local aliases to external targets onto a local helper state', () => {
@@ -792,7 +832,7 @@ describe('validatePackGraphs', () => {
         },
       },
     });
-    expect(result.diagnostics.some(d => d.message.includes("only handles event 'NOTIFIED'"))).toBe(false);
+    expect(result.diagnostics.some((d) => d.message.includes("only handles event 'NOTIFIED'"))).toBe(false);
   });
 
   it('does not misbind external namespace/member/factory or suppressed local factory exports onto a local helper state', () => {
@@ -866,11 +906,13 @@ describe('validatePackGraphs', () => {
         },
       },
     });
-    expect(result.diagnostics.some(d => d.message.includes("only handles event 'NOTIFIED'"))).toBe(false);
-    expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.uncertain',
-      path: ['features', 'suppressedFactory', 'surface', 'state'],
-    }));
+    expect(result.diagnostics.some((d) => d.message.includes("only handles event 'NOTIFIED'"))).toBe(false);
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.uncertain',
+        path: ['features', 'suppressedFactory', 'surface', 'state'],
+      }),
+    );
   });
 
   it('wires local namespace imports and local/cross-file factory exports into composeGraphs', () => {
@@ -932,7 +974,7 @@ describe('validatePackGraphs', () => {
       },
     });
     expect(result.status).toBe('invalid');
-    expect(result.diagnostics.some(d => d.code === 'state-graph.defect' && d.message.includes('ask cycle'))).toBe(true);
+    expect(result.diagnostics.some((d) => d.code === 'state-graph.defect' && d.message.includes('ask cycle'))).toBe(true);
   });
 
   it('marks state-graph skipped (incomplete) when #generated/state.ts is imported but absent on disk, and analyses it once present', () => {
@@ -966,10 +1008,12 @@ describe('validatePackGraphs', () => {
     fs.writeFileSync(path.join(root, 'src', '__generated__', 'state.ts'), `export { state } from '@apackdev/state';\n`);
     const withGenerated = validatePackGraphs(root, manifest);
     expect(withGenerated.status).toBe('invalid');
-    expect(withGenerated.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.defect',
-      severity: 'error',
-    }));
+    expect(withGenerated.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.defect',
+        severity: 'error',
+      }),
+    );
   });
 
   it('marks state-graph skipped when tsconfig.json is missing, and fails with state-graph.failed when malformed', () => {
@@ -998,10 +1042,12 @@ describe('validatePackGraphs', () => {
     fs.writeFileSync(path.join(missingTsconfig, 'tsconfig.json'), '{ invalid json');
     const failed = validatePackGraphs(missingTsconfig, manifest);
     expect(failed.status).toBe('invalid');
-    expect(failed.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'state-graph.failed',
-      severity: 'error',
-    }));
+    expect(failed.diagnostics).toContainEqual(
+      expect.objectContaining({
+        code: 'state-graph.failed',
+        severity: 'error',
+      }),
+    );
   });
 
   it('catches handler-discipline defects across extracted handler modules, shorthands, spreads, calls, and failed', () => {
@@ -1109,22 +1155,22 @@ describe('validatePackGraphs', () => {
     });
     expect(result.status).toBe('invalid');
     const extracted = result.diagnostics.filter(
-      d => d.code === 'state-graph.defect' && d.source?.startsWith('src/features/notes/be/handlers/extracted.ts:'),
+      (d) => d.code === 'state-graph.defect' && d.source?.startsWith('src/features/notes/be/handlers/extracted.ts:'),
     );
     expect(extracted.length).toBeGreaterThanOrEqual(10);
     for (const diag of extracted) {
       expect(diag.path).toEqual(['features', 'notes', 'system', 'entry']);
     }
-    const messages = extracted.map(d => d.message);
-    expect(messages.filter(m => m.includes('Date.now()')).length).toBeGreaterThanOrEqual(2);
-    expect(messages.some(m => m.includes('Date()'))).toBe(true);
-    expect(messages.some(m => m.includes('new Date()'))).toBe(true);
-    expect(messages.some(m => m.includes('transact() (tx())'))).toBe(true);
-    expect(messages.some(m => m.includes('getEars()?.transact()'))).toBe(true);
-    expect(messages.filter(m => m.includes('module-level tell()')).length).toBeGreaterThanOrEqual(2);
-    expect(messages.some(m => m.includes('module-level broadcast()'))).toBe(true);
-    expect(messages.some(m => m.includes('window.confirm()'))).toBe(true);
-    expect(result.diagnostics.some(d => d.code === 'state-graph.defect' && d.message.includes('UPDATE_STATE'))).toBe(true);
+    const messages = extracted.map((d) => d.message);
+    expect(messages.filter((m) => m.includes('Date.now()')).length).toBeGreaterThanOrEqual(2);
+    expect(messages.some((m) => m.includes('Date()'))).toBe(true);
+    expect(messages.some((m) => m.includes('new Date()'))).toBe(true);
+    expect(messages.some((m) => m.includes('transact() (tx())'))).toBe(true);
+    expect(messages.some((m) => m.includes('getEars()?.transact()'))).toBe(true);
+    expect(messages.filter((m) => m.includes('module-level tell()')).length).toBeGreaterThanOrEqual(2);
+    expect(messages.some((m) => m.includes('module-level broadcast()'))).toBe(true);
+    expect(messages.some((m) => m.includes('window.confirm()'))).toBe(true);
+    expect(result.diagnostics.some((d) => d.code === 'state-graph.defect' && d.message.includes('UPDATE_STATE'))).toBe(true);
   });
 
   it('allows handler-factory DI args, point-free async calls.work services, cyclic handler tables, and non-EARS transact()', () => {
@@ -1212,6 +1258,6 @@ describe('validatePackGraphs', () => {
       },
     });
     expect(result.status).toBe('valid');
-    expect(result.diagnostics.filter(d => d.code === 'state-graph.defect')).toEqual([]);
+    expect(result.diagnostics.filter((d) => d.code === 'state-graph.defect')).toEqual([]);
   });
 });

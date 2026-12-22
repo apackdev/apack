@@ -1,44 +1,39 @@
-import { surfaceStorage } from '@apackdev/sdk/fe'
-import { ref as featureRef } from '#generated/ref.ts'
+import { surfaceStorage } from '@apackdev/sdk/fe';
+import { ref as featureRef } from '#generated/ref.ts';
 
 /** This surface's window storage: the prefix is its ref, so these names are scoped to it. */
-const storage = surfaceStorage(featureRef('code'))
-import type { OpenFile, TerminalTab } from '../state.ts'
-import type { ActionTab } from '../features/actions/state.ts'
-import type { PromptTab } from '../features/prompts/state.ts'
+const storage = surfaceStorage(featureRef('code'));
+import type { OpenFile, TerminalTab } from '../state.ts';
+import type { ActionTab } from '../features/actions/state.ts';
+import type { PromptTab } from '../features/prompts/state.ts';
 
 // Simplified interface for persisted tabs
 export interface PersistedTab {
-  path: string
-  type: 'file' | 'terminal' | 'action' | 'prompt'
-  terminalId?: string
-  actionId?: string
-  promptId?: string
-  order: number // Track original position
-  isPinned?: boolean // Track pinned state
-  groupId?: string // Track group membership
-  isPreview?: boolean // Track preview state
+  path: string;
+  type: 'file' | 'terminal' | 'action' | 'prompt';
+  terminalId?: string;
+  actionId?: string;
+  promptId?: string;
+  order: number; // Track original position
+  isPinned?: boolean; // Track pinned state
+  groupId?: string; // Track group membership
+  isPreview?: boolean; // Track preview state
 }
 
-
 export interface PersistedTabState {
-  tabs: PersistedTab[]
-  activeFilePath: string | null
-  panelTerminalId: string | null
-  panelTerminalExpanded: boolean
+  tabs: PersistedTab[];
+  activeFilePath: string | null;
+  panelTerminalId: string | null;
+  panelTerminalExpanded: boolean;
 }
 
 function getTerminalTabIds(tabs: Array<Pick<PersistedTab, 'type' | 'terminalId'>>): Set<string> {
-  return new Set(
-    tabs
-      .filter(tab => tab.type === 'terminal' && typeof tab.terminalId === 'string')
-      .map(tab => tab.terminalId!)
-  )
+  return new Set(tabs.filter((tab) => tab.type === 'terminal' && typeof tab.terminalId === 'string').map((tab) => tab.terminalId!));
 }
 
 function sanitizePanelTerminalId(tabs: PersistedTab[], panelTerminalId: string | null): string | null {
-  if (!panelTerminalId) return null
-  return getTerminalTabIds(tabs).has(panelTerminalId) ? null : panelTerminalId
+  if (!panelTerminalId) return null;
+  return getTerminalTabIds(tabs).has(panelTerminalId) ? null : panelTerminalId;
 }
 
 /**
@@ -55,16 +50,16 @@ function sanitizePanelTerminalId(tabs: PersistedTab[], panelTerminalId: string |
  * that same persisted order, so the index is the right one to insert against.
  */
 function withUnarrived(live: PersistedTab[], stillExpected: ReadonlySet<string>): PersistedTab[] {
-  if (stillExpected.size === 0) return live
-  const kept = loadPersistedTabs().tabs
-    .filter(tab => stillExpected.has(tab.path))
-    .sort((left, right) => left.order - right.order)
-  if (kept.length === 0) return live
+  if (stillExpected.size === 0) return live;
+  const kept = loadPersistedTabs()
+    .tabs.filter((tab) => stillExpected.has(tab.path))
+    .sort((left, right) => left.order - right.order);
+  if (kept.length === 0) return live;
 
-  const merged = [...live]
-  for (const tab of kept) merged.splice(Math.min(tab.order, merged.length), 0, tab)
+  const merged = [...live];
+  for (const tab of kept) merged.splice(Math.min(tab.order, merged.length), 0, tab);
   // Renumbered over the merge, so no two rows claim one position for the next restore to place against
-  return merged.map((tab, order) => ({ ...tab, order }))
+  return merged.map((tab, order) => ({ ...tab, order }));
 }
 
 export function saveOpenTabs(
@@ -80,17 +75,17 @@ export function saveOpenTabs(
    * something and it has to survive a relaunch — so those arrive here with a partial list, and writing it as
    * given is how closing one tab in the seconds a restore takes emptied the whole stored layout.
    */
-  stillExpected: ReadonlySet<string> = new Set()
+  stillExpected: ReadonlySet<string> = new Set(),
 ): void {
   try {
     const tabs: PersistedTab[] = openFiles
-      .filter(tab => {
+      .filter((tab) => {
         // Skip diff tabs since we can't restore them
-        if ('isDiff' in tab && tab.isDiff) return false
-        return true
+        if ('isDiff' in tab && tab.isDiff) return false;
+        return true;
       })
       .map((tab, index) => {
-        const isPreview = 'isPreview' in tab ? tab.isPreview : undefined
+        const isPreview = 'isPreview' in tab ? tab.isPreview : undefined;
         if ('isTerminal' in tab && tab.isTerminal) {
           return {
             path: tab.path,
@@ -99,8 +94,8 @@ export function saveOpenTabs(
             order: index,
             isPinned: tab.isPinned,
             groupId: tab.groupId,
-            isPreview
-          }
+            isPreview,
+          };
         }
         if ('isAction' in tab && tab.isAction) {
           return {
@@ -110,8 +105,8 @@ export function saveOpenTabs(
             order: index,
             isPinned: tab.isPinned,
             groupId: tab.groupId,
-            isPreview
-          }
+            isPreview,
+          };
         }
         if ('isPrompt' in tab && tab.isPrompt) {
           return {
@@ -121,8 +116,8 @@ export function saveOpenTabs(
             order: index,
             isPinned: tab.isPinned,
             groupId: tab.groupId,
-            isPreview
-          }
+            isPreview,
+          };
         }
         return {
           path: tab.path,
@@ -130,92 +125,82 @@ export function saveOpenTabs(
           order: index,
           isPinned: tab.isPinned,
           groupId: tab.groupId,
-          isPreview
-        }
-      })
+          isPreview,
+        };
+      });
 
-    const kept = withUnarrived(tabs, stillExpected)
-    const sanitizedPanelTerminalId = sanitizePanelTerminalId(kept, panelTerminalId)
+    const kept = withUnarrived(tabs, stillExpected);
+    const sanitizedPanelTerminalId = sanitizePanelTerminalId(kept, panelTerminalId);
     const payload: PersistedTabState = {
       tabs: kept,
       activeFilePath,
       panelTerminalId: sanitizedPanelTerminalId,
       panelTerminalExpanded: sanitizedPanelTerminalId ? panelTerminalExpanded : false,
-    }
-    storage.set('open-tabs', JSON.stringify(payload))
+    };
+    storage.set('open-tabs', JSON.stringify(payload));
   } catch (error) {
-    console.error('Failed to save open tabs:', error)
+    console.error('Failed to save open tabs:', error);
   }
 }
 
 function isPersistedTab(tab: unknown): tab is PersistedTab {
-  if (typeof tab !== 'object' || tab === null) return false
-  const t = tab as PersistedTab
-  if (typeof t.path !== 'string') return false
-  if (t.type === 'file') return true
-  if (t.type === 'terminal') return typeof t.terminalId === 'string'
-  if (t.type === 'action') return typeof t.actionId === 'string'
-  if (t.type === 'prompt') return typeof t.promptId === 'string'
-  return false
+  if (typeof tab !== 'object' || tab === null) return false;
+  const t = tab as PersistedTab;
+  if (typeof t.path !== 'string') return false;
+  if (t.type === 'file') return true;
+  if (t.type === 'terminal') return typeof t.terminalId === 'string';
+  if (t.type === 'action') return typeof t.actionId === 'string';
+  if (t.type === 'prompt') return typeof t.promptId === 'string';
+  return false;
 }
 
 function normalizeTabs(rawTabs: unknown[]): PersistedTab[] {
-  const seen = new Set<string>()
-  const normalized: PersistedTab[] = []
+  const seen = new Set<string>();
+  const normalized: PersistedTab[] = [];
 
   for (const raw of rawTabs) {
-    if (!isPersistedTab(raw)) continue
-    if (seen.has(raw.path)) continue
-    seen.add(raw.path)
+    if (!isPersistedTab(raw)) continue;
+    if (seen.has(raw.path)) continue;
+    seen.add(raw.path);
     normalized.push({
       ...raw,
-      order: typeof raw.order === 'number' ? raw.order : normalized.length
-    })
+      order: typeof raw.order === 'number' ? raw.order : normalized.length,
+    });
   }
 
-  return normalized
+  return normalized;
 }
 
 export function loadPersistedTabs(): PersistedTabState {
   try {
-    const stored = storage.get('open-tabs')
-    if (!stored) return { tabs: [], activeFilePath: null, panelTerminalId: null, panelTerminalExpanded: false }
+    const stored = storage.get('open-tabs');
+    if (!stored) return { tabs: [], activeFilePath: null, panelTerminalId: null, panelTerminalExpanded: false };
 
-    const parsed = JSON.parse(stored)
+    const parsed = JSON.parse(stored);
 
     if (typeof parsed !== 'object' || parsed === null || !Array.isArray(parsed.tabs)) {
-      return { tabs: [], activeFilePath: null, panelTerminalId: null, panelTerminalExpanded: false }
+      return { tabs: [], activeFilePath: null, panelTerminalId: null, panelTerminalExpanded: false };
     }
 
-    const tabs = normalizeTabs(parsed.tabs)
-    const panelTerminalId = sanitizePanelTerminalId(
-      tabs,
-      typeof parsed.panelTerminalId === 'string' ? parsed.panelTerminalId : null
-    )
+    const tabs = normalizeTabs(parsed.tabs);
+    const panelTerminalId = sanitizePanelTerminalId(tabs, typeof parsed.panelTerminalId === 'string' ? parsed.panelTerminalId : null);
 
     return {
       tabs,
       activeFilePath: typeof parsed.activeFilePath === 'string' ? parsed.activeFilePath : null,
       panelTerminalId,
-      panelTerminalExpanded: panelTerminalId ? parsed.panelTerminalExpanded === true : false
-    }
+      panelTerminalExpanded: panelTerminalId ? parsed.panelTerminalExpanded === true : false,
+    };
   } catch (error) {
-    console.error('Failed to load persisted tabs:', error)
-    return { tabs: [], activeFilePath: null, panelTerminalId: null, panelTerminalExpanded: false }
+    console.error('Failed to load persisted tabs:', error);
+    return { tabs: [], activeFilePath: null, panelTerminalId: null, panelTerminalExpanded: false };
   }
 }
 
-export function prunePersistedTabsToOpenPaths(
-  state: PersistedTabState,
-  openPaths: Set<string>
-): PersistedTabState {
-  const tabs = state.tabs
-    .filter(tab => openPaths.has(tab.path))
-    .map((tab, index) => ({ ...tab, order: index }))
-  const activeFilePath = state.activeFilePath && openPaths.has(state.activeFilePath)
-    ? state.activeFilePath
-    : tabs[0]?.path ?? null
-  const panelTerminalId = sanitizePanelTerminalId(tabs, state.panelTerminalId)
+export function prunePersistedTabsToOpenPaths(state: PersistedTabState, openPaths: Set<string>): PersistedTabState {
+  const tabs = state.tabs.filter((tab) => openPaths.has(tab.path)).map((tab, index) => ({ ...tab, order: index }));
+  const activeFilePath = state.activeFilePath && openPaths.has(state.activeFilePath) ? state.activeFilePath : (tabs[0]?.path ?? null);
+  const panelTerminalId = sanitizePanelTerminalId(tabs, state.panelTerminalId);
 
   return {
     ...state,
@@ -223,12 +208,12 @@ export function prunePersistedTabsToOpenPaths(
     activeFilePath,
     panelTerminalId,
     panelTerminalExpanded: panelTerminalId ? state.panelTerminalExpanded : false,
-  }
+  };
 }
 
 // Sort tabs to put pinned tabs first, maintaining relative order within each group
 export function sortTabsByPinned<T extends { isPinned?: boolean }>(tabs: T[]): T[] {
-  const pinnedTabs = tabs.filter(tab => tab.isPinned)
-  const unpinnedTabs = tabs.filter(tab => !tab.isPinned)
-  return [...pinnedTabs, ...unpinnedTabs]
+  const pinnedTabs = tabs.filter((tab) => tab.isPinned);
+  const unpinnedTabs = tabs.filter((tab) => !tab.isPinned);
+  return [...pinnedTabs, ...unpinnedTabs];
 }

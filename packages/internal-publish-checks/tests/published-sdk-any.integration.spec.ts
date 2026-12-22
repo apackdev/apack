@@ -29,8 +29,7 @@ const SCANNED_PACKAGES = ['@apackdev/sdk'];
 
 /** Where those packages are installed, as real paths, for the first-party check */
 function packFacingRoots(consumerDir: string): string[] {
-  return PACK_FACING_PACKAGES
-    .map((name) => path.join(consumerDir, 'node_modules', ...name.split('/')))
+  return PACK_FACING_PACKAGES.map((name) => path.join(consumerDir, 'node_modules', ...name.split('/')))
     .filter((dir) => fs.existsSync(dir))
     .map((dir) => fs.realpathSync(dir));
 }
@@ -42,10 +41,17 @@ function exportsWithAny(packageName: string, packageDir: string, firstPartyRoots
     .filter(([key]) => !Object.hasOwn(APP_ONLY_EXPORTS, key === '.' ? packageName : `${packageName}/${key.slice(2)}`))
     .filter(([, target]) => typeof target === 'object' && target !== null && 'types' in target)
     .map(([key, target]) => [key, path.join(packageDir, (target as { types: string }).types)] as const);
-  const program = ts.createProgram(entries.map(([, file]) => file), {
-    strict: true, skipLibCheck: true, noEmit: true, types: ['node'],
-    module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
-  });
+  const program = ts.createProgram(
+    entries.map(([, file]) => file),
+    {
+      strict: true,
+      skipLibCheck: true,
+      noEmit: true,
+      types: ['node'],
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+    },
+  );
   const checker = program.getTypeChecker();
   const standardLibrary = (node: ts.Node) => program.isSourceFileDefaultLibrary(node.getSourceFile());
   const firstParty = (file: string) => firstPartyRoots.some((root) => fs.realpathSync(file).startsWith(root + path.sep));
@@ -53,9 +59,8 @@ function exportsWithAny(packageName: string, packageDir: string, firstPartyRoots
     const file = node.getSourceFile().fileName;
     return /\/node_modules\//.test(file) && !standardLibrary(node) && !firstParty(file);
   };
-  const typeArguments = (type: ts.Type) => (type.flags & ts.TypeFlags.Object && (type as ts.TypeReference).target
-    ? checker.getTypeArguments(type as ts.TypeReference)
-    : []);
+  const typeArguments = (type: ts.Type) =>
+    type.flags & ts.TypeFlags.Object && (type as ts.TypeReference).target ? checker.getTypeArguments(type as ts.TypeReference) : [];
 
   /** `<T = any>` (a caller who leaves T out gets any) or `<T extends …any…>` (any is what T accepts and reads as) */
   function typeParameterLeaks(parameter: ts.TypeParameter, seen: Set<ts.Type>, depth: number): boolean {
@@ -73,7 +78,7 @@ function exportsWithAny(packageName: string, packageDir: string, firstPartyRoots
     const declaration = type.symbol?.declarations?.[0];
     if ((alias && thirdParty(alias)) || (declaration && thirdParty(declaration))) return false;
     if ((alias && standardLibrary(alias)) || (declaration && standardLibrary(declaration))) {
-      const args = [...(alias && standardLibrary(alias) ? type.aliasTypeArguments ?? [] : []), ...typeArguments(type)];
+      const args = [...(alias && standardLibrary(alias) ? (type.aliasTypeArguments ?? []) : []), ...typeArguments(type)];
       return args.some((t) => containsAny(t, seen, depth + 1));
     }
     if (type.isUnionOrIntersection()) return type.types.some((t) => containsAny(t, seen, depth + 1));
@@ -101,7 +106,12 @@ function exportsWithAny(packageName: string, packageDir: string, firstPartyRoots
     if (checker.getIndexInfosOfType(type).some((info) => containsAny(info.type, seen, depth + 1))) return true;
     return type.getProperties().some((property) => {
       const member = property.valueDeclaration ?? property.declarations?.[0];
-      if (member && (thirdParty(member) || ts.getCombinedModifierFlags(member as ts.Declaration) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected))) return false;
+      if (
+        member
+        && (thirdParty(member)
+          || ts.getCombinedModifierFlags(member as ts.Declaration) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected))
+      )
+        return false;
       return containsAny(checker.getTypeOfSymbol(property), seen, depth + 1);
     });
   }
@@ -117,10 +127,12 @@ function exportsWithAny(packageName: string, packageDir: string, firstPartyRoots
       // A namespace with no value side has no type of its own, and the checker answers `any` for it
       if (!(target.flags & ts.SymbolFlags.ValueModule)) return;
     }
-    const type = target.flags & ts.SymbolFlags.Type && !(target.flags & ts.SymbolFlags.Value)
-      ? checker.getDeclaredTypeOfSymbol(target)
-      : checker.getTypeOfSymbolAtLocation(target, declaration);
-    const typeParameters = ts.getEffectiveTypeParameterDeclarations(declaration as ts.DeclarationWithTypeParameters)
+    const type =
+      target.flags & ts.SymbolFlags.Type && !(target.flags & ts.SymbolFlags.Value)
+        ? checker.getDeclaredTypeOfSymbol(target)
+        : checker.getTypeOfSymbolAtLocation(target, declaration);
+    const typeParameters = ts
+      .getEffectiveTypeParameterDeclarations(declaration as ts.DeclarationWithTypeParameters)
       .map((parameter) => checker.getTypeAtLocation(parameter) as ts.TypeParameter);
     if (containsAny(type, new Set(), 0) || typeParameters.some((p) => typeParameterLeaks(p, new Set(), 0))) found.push(label);
   }
@@ -170,9 +182,14 @@ describe('the any detector itself', () => {
   function scan(source: string): string[] {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'any-detector-'));
     fixtures.push(dir);
-    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({
-      name: '@fixture/leaky', version: '0.0.0', exports: { '.': { types: './index.d.ts', default: './index.js' } },
-    }));
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({
+        name: '@fixture/leaky',
+        version: '0.0.0',
+        exports: { '.': { types: './index.d.ts', default: './index.js' } },
+      }),
+    );
     fs.writeFileSync(path.join(dir, 'index.d.ts'), source);
     return exportsWithAny('@fixture/leaky', dir, [fs.realpathSync(dir)]);
   }
@@ -192,12 +209,16 @@ describe('the any detector itself', () => {
   });
 
   it('reports nothing for declarations that expose no any', () => {
-    expect(scan([
-      'export declare function fn<T extends { ok: string } = { ok: string }>(this: void, x: T): T;',
-      'export interface Shape { value: unknown; nested: { list: readonly string[] } }',
-      'export declare namespace NS { type Alias = string }',
-      'export type Cond<T> = T extends string ? number : boolean;',
-    ].join('\n'))).toEqual([]);
+    expect(
+      scan(
+        [
+          'export declare function fn<T extends { ok: string } = { ok: string }>(this: void, x: T): T;',
+          'export interface Shape { value: unknown; nested: { list: readonly string[] } }',
+          'export declare namespace NS { type Alias = string }',
+          'export type Cond<T> = T extends string ? number : boolean;',
+        ].join('\n'),
+      ),
+    ).toEqual([]);
   });
 
   // The namespace case is reported by the member that leaks, not by the namespace
@@ -205,7 +226,7 @@ describe('the any detector itself', () => {
     expect(scan('export declare namespace f { type Leak = any; }')).toEqual(['. f.Leak']);
   });
 
-  it('leaves a third-party type alone, since a library\'s any is its own business', () => {
+  it("leaves a third-party type alone, since a library's any is its own business", () => {
     // The dependency sits beside the package, not inside it: a node_modules *under* the scanned root
     // is still under it, and first-party is decided by path prefix
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'any-detector-third-'));
@@ -217,9 +238,14 @@ describe('the any detector itself', () => {
 
     const pkg = path.join(root, 'pkg');
     fs.mkdirSync(pkg, { recursive: true });
-    fs.writeFileSync(path.join(pkg, 'package.json'), JSON.stringify({
-      name: '@fixture/leaky', version: '0.0.0', exports: { '.': { types: './index.d.ts', default: './index.js' } },
-    }));
+    fs.writeFileSync(
+      path.join(pkg, 'package.json'),
+      JSON.stringify({
+        name: '@fixture/leaky',
+        version: '0.0.0',
+        exports: { '.': { types: './index.d.ts', default: './index.js' } },
+      }),
+    );
     fs.writeFileSync(path.join(pkg, 'index.d.ts'), "import type { Theirs } from 'other';\nexport declare const f: Theirs;\n");
     expect(exportsWithAny('@fixture/leaky', pkg, [fs.realpathSync(pkg)])).toEqual([]);
   });

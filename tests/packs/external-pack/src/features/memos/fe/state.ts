@@ -25,7 +25,7 @@ const memosState = state<{ data: MemosContext }, MemosEvents>()({
     }),
     MEMO_ADDED: (event, { data }) => ({
       data: {
-        memos: data.memos.some(m => m.id === event.memo.id) ? data.memos : [...data.memos, event.memo],
+        memos: data.memos.some((m) => m.id === event.memo.id) ? data.memos : [...data.memos, event.memo],
       },
     }),
     'MEMOS.ADD': (event, { tell }) => {

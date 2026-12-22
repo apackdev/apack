@@ -53,7 +53,18 @@ const everyApplied = () => applied.flat();
 
 it('derives everything on its first run, and only what changed after', async () => {
   const fresh: string[] = [];
-  testPacks.projections.push({ name: 'test/feature/fresh', projection: { ...projection, apply: (ids) => { fresh.push(...ids); }, reset: () => { resets += 10; } } });
+  testPacks.projections.push({
+    name: 'test/feature/fresh',
+    projection: {
+      ...projection,
+      apply: (ids) => {
+        fresh.push(...ids);
+      },
+      reset: () => {
+        resets += 10;
+      },
+    },
+  });
   const second = aCollection();
   expect(resets, 'a write applies its own, and leaves a first run to a catch-up').toBe(0);
   await catchUpTestProjections();
@@ -76,7 +87,10 @@ it('derives everything again a chunk per unit, and a write meanwhile applies its
   await passing;
   await catchUpTestProjections();
   expect(resets).toBe(1);
-  expect(applied.every((chunk) => chunk.length <= 500), 'no unit applies more than a chunk').toBe(true);
+  expect(
+    applied.every((chunk) => chunk.length <= 500),
+    'no unit applies more than a chunk',
+  ).toBe(true);
   expect(new Set(everyApplied()), 'every one, and the write made during it').toEqual(new Set(untypedQuery('Collection').ids()));
   expect(everyApplied().filter((id) => id === mine).length, 'by the write, and again by the pass').toBeGreaterThanOrEqual(2);
 });
@@ -94,7 +108,9 @@ it('applies, once through a pass, what changed during it: a destroy of one it ha
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(everyApplied(), 'already derived by the pass').toContain(earliest);
   const before = applied.length;
-  engine().admin.transactWithoutHook(() => { untypedWrite(earliest).destroy(); });
+  engine().admin.transactWithoutHook(() => {
+    untypedWrite(earliest).destroy();
+  });
   await passing;
   await catchUpTestProjections();
   expect(applied.slice(before).flat(), 'its destroy, after the pass').toContain(earliest);
@@ -124,7 +140,7 @@ it('reaches the end of a pass once when it writes the type it derives from, appl
   expect(writing, 'and nothing after').toEqual([]);
 });
 
-it('takes a chunk\'s unit for its own only once it commits, so a commit that takes its sequence after a refusal is applied', async () => {
+it("takes a chunk's unit for its own only once it commits, so a commit that takes its sequence after a refusal is applied", async () => {
   engine().admin.transactWithoutHook(() => {
     for (let i = 0; i < 1200; i++) untypedCreate('Collection', { name: `backlog ${i}` });
   });
@@ -132,11 +148,15 @@ it('takes a chunk\'s unit for its own only once it commits, so a commit that tak
   const original = admin.transactWithoutHook.bind(admin);
   let refuse = true;
   // The first chunk's unit refused as it commits, as a replacement elsewhere or a full disk would
-  admin.transactWithoutHook = <T>(fn: () => T): T => original(() => {
-    const value = fn();
-    if (refuse) { refuse = false; throw new Error('the commit was refused'); }
-    return value;
-  });
+  admin.transactWithoutHook = <T>(fn: () => T): T =>
+    original(() => {
+      const value = fn();
+      if (refuse) {
+        refuse = false;
+        throw new Error('the commit was refused');
+      }
+      return value;
+    });
   try {
     await catchUpTestProjections();
   } finally {
@@ -145,9 +165,11 @@ it('takes a chunk\'s unit for its own only once it commits, so a commit that tak
   applied.length = 0;
   // The next commit takes the sequence the refused unit would have had
   let later: EARS.EntityId | undefined;
-  original(() => { later = aCollection(); });
+  original(() => {
+    later = aCollection();
+  });
   await catchUpTestProjections();
-  expect(everyApplied(), 'applied, not taken for the projection\'s own').toContain(later);
+  expect(everyApplied(), "applied, not taken for the projection's own").toContain(later);
 });
 
 it('applies in the write what the write changed, and nothing for a write to anything else', () => {
@@ -189,7 +211,10 @@ it('catches up on a backlog in chunks, and a write behind one applies only its o
   applied.length = 0;
   await catchUpTestProjections();
   expect(resets).toBe(0);
-  expect(applied.every((chunk) => chunk.length <= 500), 'no unit applies more than a chunk').toBe(true);
+  expect(
+    applied.every((chunk) => chunk.length <= 500),
+    'no unit applies more than a chunk',
+  ).toBe(true);
   expect(new Set(everyApplied()).size).toBe(1201);
 });
 
@@ -206,11 +231,15 @@ it('derives everything again when its version changes', async () => {
 it('hears a relation at either end, and a destroy', async () => {
   const [a, b] = [aCollection(), aCollection()];
   applied.length = 0;
-  engine().admin.transactWithoutHook(() => { untypedWrite(a).link('parent_of' as EARS.RelKind, b); });
+  engine().admin.transactWithoutHook(() => {
+    untypedWrite(a).link('parent_of' as EARS.RelKind, b);
+  });
   await catchUpTestProjections();
   expect(everyApplied().sort()).toEqual([a, b].sort());
   applied.length = 0;
-  engine().admin.transactWithoutHook(() => { untypedWrite(b).destroy(); });
+  engine().admin.transactWithoutHook(() => {
+    untypedWrite(b).destroy();
+  });
   await catchUpTestProjections();
   expect(everyApplied()).toContain(b);
 });
@@ -219,7 +248,9 @@ it('keeps catching up the others when one fails, and its cursor where it was', a
   const other = { ...projection, apply: () => {} };
   testPacks.projections.push({ name: 'test/feature/other', projection: other });
   failing = true;
-  engine().admin.transactWithoutHook(() => { aCollection(); });
+  engine().admin.transactWithoutHook(() => {
+    aCollection();
+  });
   await expect(catchUpTestProjections()).resolves.toBeUndefined();
   failing = false;
   applied.length = 0;
@@ -309,7 +340,9 @@ it('bounds consecutive conflict retries, logs once on exhaustion, and lets other
     name: 'test/feature/other',
     projection: {
       from: ['Collection'],
-      apply(ids) { otherApplied.push(...ids); },
+      apply(ids) {
+        otherApplied.push(...ids);
+      },
     },
   });
   const item = aCollection();

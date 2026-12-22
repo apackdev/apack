@@ -1,12 +1,12 @@
 export function isJsonString(value: unknown): boolean {
   if (typeof value !== 'string') return false;
-  
+
   // Check if string starts with { or [ which indicates JSON
   const trimmed = value.trim();
   if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
     return false;
   }
-  
+
   try {
     JSON.parse(value);
     return true;
@@ -16,10 +16,7 @@ export function isJsonString(value: unknown): boolean {
 }
 
 export function isJsonObject(value: unknown): boolean {
-  return value !== null && 
-         typeof value === 'object' && 
-         !Array.isArray(value) &&
-         !(value instanceof Date);
+  return value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date);
 }
 
 export function isJsonArray(value: unknown): boolean {
@@ -39,7 +36,7 @@ export function formatJsonValue(value: unknown): string {
       return value;
     }
   }
-  
+
   if (isJsonObject(value) || isJsonArray(value)) {
     return JSON.stringify(value, null, 2);
   }

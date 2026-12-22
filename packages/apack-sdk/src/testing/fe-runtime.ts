@@ -31,7 +31,9 @@ const noFrontends: FePackRegistryView = {
  */
 const noStateSystem = new Proxy({} as System, {
   get: (_target, member) => {
-    throw new Error(`This test has no frontend state system (it reached for its ${String(member)}): start one with startShell() from @apackdev/testing/harness or pass stateSystem to startFeTestRuntime`);
+    throw new Error(
+      `This test has no frontend state system (it reached for its ${String(member)}): start one with startShell() from @apackdev/testing/harness or pass stateSystem to startFeTestRuntime`,
+    );
   },
 });
 
@@ -41,20 +43,28 @@ const noStateSystem = new Proxy({} as System, {
  */
 const noSettings = new Proxy({} as SettingsPort, {
   get: (_target, member) => {
-    throw new Error(`This test has no settings (it reached for their ${String(member)}): pass settings: fakeSettings({ … }) from @apackdev/sdk/testing to startFeTestRuntime`);
+    throw new Error(
+      `This test has no settings (it reached for their ${String(member)}): pass settings: fakeSettings({ … }) from @apackdev/sdk/testing to startFeTestRuntime`,
+    );
   },
 });
 
 const noSecrets = new Proxy({} as SecretsClient, {
-  get: (_target, member) => { throw new Error(`This test has no secrets client (it reached for ${String(member)}): pass secrets to startFeTestRuntime`); },
+  get: (_target, member) => {
+    throw new Error(`This test has no secrets client (it reached for ${String(member)}): pass secrets to startFeTestRuntime`);
+  },
 });
 
 const noClient = new Proxy({} as FeClient, {
-  get: (_target, member) => { throw new Error(`This test has no API client (it reached for ${String(member)}): pass client to startFeTestRuntime`); },
+  get: (_target, member) => {
+    throw new Error(`This test has no API client (it reached for ${String(member)}): pass client to startFeTestRuntime`);
+  },
 });
 
 const noCatalog = new Proxy({} as PackCatalogView, {
-  get: (_target, member) => { throw new Error(`This test has no declaration catalog (it reached for ${String(member)}): pass catalog to startFeTestRuntime`); },
+  get: (_target, member) => {
+    throw new Error(`This test has no declaration catalog (it reached for ${String(member)}): pass catalog to startFeTestRuntime`);
+  },
 });
 
 /** What a test overrides of the frontend host; everything else stands in as unusable, since a test that reaches it means the test is wrong */
@@ -64,12 +74,13 @@ export interface FeTestRuntimeOptions extends Partial<Omit<FeHostRuntime, 'clien
 }
 
 /** The client a test passed, with each member it didn't pass standing in as unusable */
-const partClient = (given: Partial<FeClient>): FeClient => new Proxy(given as FeClient, {
-  get: (target, member) => {
-    if (member in target) return target[member as keyof FeClient];
-    throw new Error(`This test's API client has no ${String(member)}: pass it in client to startFeTestRuntime`);
-  },
-});
+const partClient = (given: Partial<FeClient>): FeClient =>
+  new Proxy(given as FeClient, {
+    get: (target, member) => {
+      if (member in target) return target[member as keyof FeClient];
+      throw new Error(`This test's API client has no ${String(member)}: pass it in client to startFeTestRuntime`);
+    },
+  });
 
 /**
  * Binds a frontend host for this test file, and returns the function that forgets it again:

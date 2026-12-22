@@ -20,7 +20,9 @@ describe('what the plan would run', () => {
     const collected = await collectFor(run, REPO_ROOT);
 
     expect(collected, `nothing collected for ${target}, so the prediction would read as free`).not.toEqual([]);
-    expect(collected.every((spec) => spec.startsWith('packages/default-setup/')),
-      `collected from the wrong root: ${collected.join(', ')}`).toBe(true);
+    expect(
+      collected.every((spec) => spec.startsWith('packages/default-setup/')),
+      `collected from the wrong root: ${collected.join(', ')}`,
+    ).toBe(true);
   });
 });

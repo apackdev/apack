@@ -79,7 +79,9 @@ function buildNotesState(hooks: { onExit?: () => void } = {}) {
     },
     initial: 'list',
     run: ({ onExit }) => {
-      onExit(() => { hooks.onExit?.(); });
+      onExit(() => {
+        hooks.onExit?.();
+      });
     },
     loads: (load) => ({
       items: load('notes', 'LIST_NOTES', {
@@ -150,7 +152,9 @@ const boardForNet = forNet<{ systems: {}; surfaces: {}; views: {} }>((name) => r
 function buildBoardState(hooks: { onExit?: () => void } = {}) {
   return boardForNet<{ data: { startedCount: number; filter: string } }, BoardEvent, {}>()({
     data: { startedCount: 0, filter: '' },
-    run: ({ onExit }) => { onExit(() => hooks.onExit?.()); },
+    run: ({ onExit }) => {
+      onExit(() => hooks.onExit?.());
+    },
     on: {
       SURFACE_STARTED: (_ev, { data }) => ({ data: { startedCount: data.startedCount + 1 } }),
       SET_FILTER: (ev) => ({ data: { filter: ev.filter } }),
@@ -187,7 +191,9 @@ describe('frontend @apackdev/state shell system', () => {
     const fake = fakeShell({ surfaces: [notesSurface] });
     fake.client.watchView.mockImplementation((_req, observer) => {
       viewObservers.push(observer);
-      return () => { viewStops++; };
+      return () => {
+        viewStops++;
+      };
     });
     const shell = createShell(fake.options, { ownsLastActiveSurface: true }).start();
     activeShells.push(shell);
@@ -222,10 +228,12 @@ describe('frontend @apackdev/state shell system', () => {
 
     // 2. `tell` routes to client.send
     shell.sendToSurface(NOTES_REF, { type: 'SEND_PING', noteId: 'n1' });
-    expect(fake.client.send).toHaveBeenCalledWith(expect.objectContaining({
-      to: NOTES_REF,
-      event: { type: 'PING', noteId: 'n1' },
-    }));
+    expect(fake.client.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: NOTES_REF,
+        event: { type: 'PING', noteId: 'n1' },
+      }),
+    );
 
     // 3. `calls` imperative ask + refusal + cancellation
     shell.sendToSurface(NOTES_REF, { type: 'SAVE', id: 'n1', title: '' });
@@ -381,13 +389,21 @@ describe('frontend @apackdev/state shell system', () => {
     const makeNotesSurface = (): Surface => ({
       id: NOTES_REF,
       label: 'Notes',
-      state: buildNotesState({ onExit: () => { notesExits++; } }),
+      state: buildNotesState({
+        onExit: () => {
+          notesExits++;
+        },
+      }),
       canvas: {},
     });
     const boardSurface: Surface = {
       id: OTHER_REF,
       label: 'Board',
-      state: buildBoardState({ onExit: () => { boardExits++; } }),
+      state: buildBoardState({
+        onExit: () => {
+          boardExits++;
+        },
+      }),
       canvas: {},
     };
 
@@ -430,7 +446,11 @@ describe('frontend @apackdev/state shell system', () => {
 
   it('stops surface handles synchronously before packFrontends.unload while preserving last snapshot across Vue unmount', async () => {
     const order: string[] = [];
-    const notesState = buildNotesState({ onExit: () => { order.push('surface:exit'); } });
+    const notesState = buildNotesState({
+      onExit: () => {
+        order.push('surface:exit');
+      },
+    });
     const notesSurface: Surface = {
       id: NOTES_REF,
       label: 'Notes',
@@ -438,12 +458,14 @@ describe('frontend @apackdev/state shell system', () => {
       canvas: {},
     };
     const { fake, shell } = startFakeShell([emptySurface('host/packs'), notesSurface]);
-    fake.packFrontends.unload.mockImplementation(() => { order.push('packFrontends:unload'); });
+    fake.packFrontends.unload.mockImplementation(() => {
+      order.push('packFrontends:unload');
+    });
     await settle();
 
     // Direct `@apackdev/state/vue` binding — no custom `__v_isRef` wrapper needed.
-    const { provide: providePackState, useState: usePackState } = vueBinding<{ notes: typeof notesState }>(
-      (name) => resolveName(name, PACK_ID),
+    const { provide: providePackState, useState: usePackState } = vueBinding<{ notes: typeof notesState }>((name) =>
+      resolveName(name, PACK_ID),
     );
 
     const { createApp } = createRenderer<object, object>({
@@ -464,7 +486,11 @@ describe('frontend @apackdev/state shell system', () => {
     const ChildSurface = defineComponent({
       setup() {
         const { state: notes } = usePackState('notes');
-        watch(() => notes.value.data.selectedId, () => {}, { flush: 'sync' });
+        watch(
+          () => notes.value.data.selectedId,
+          () => {},
+          { flush: 'sync' },
+        );
         return () => {
           // Accessing .at and .data must never observe undefined even right after synchronous sys.stop()
           void notes.value.at;
@@ -589,11 +615,13 @@ describe('frontend @apackdev/state shell system', () => {
     await settle();
 
     expect(receivedDeliveries).toEqual([{ type: 'PING', receiver: targetRef }]);
-    expect(observed).toEqual(expect.arrayContaining([
-      { to: senderRef, type: 'TRIGGER' },
-      { to: HOST.application, type: 'OPEN_SURFACE' },
-      { to: targetRef, type: 'PING' },
-    ]));
+    expect(observed).toEqual(
+      expect.arrayContaining([
+        { to: senderRef, type: 'TRIGGER' },
+        { to: HOST.application, type: 'OPEN_SURFACE' },
+        { to: targetRef, type: 'PING' },
+      ]),
+    );
     sub.unsubscribe();
 
     // Unload and reload the pack: surfaceGenerations must monotonically increase (1 -> 2), never reset to 1
@@ -642,7 +670,12 @@ describe('frontend @apackdev/state shell system', () => {
     fake.client.receive({ to: HOST.application, event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {} } });
 
     let releaseExists!: (exists: boolean) => void;
-    fake.client.entityExists.mockImplementation(() => new Promise((resolve) => { releaseExists = resolve; }));
+    fake.client.entityExists.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          releaseExists = resolve;
+        }),
+    );
     shell.send({ type: 'OPEN_ENTITY', id: 'Note-123' });
     await settle();
 

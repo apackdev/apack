@@ -11,9 +11,11 @@ export type MapEntry = string | { source: string; default?: unknown };
  */
 export function expandRecord(map: Record<string, MapEntry> | undefined): FieldMapping[] | undefined {
   if (!map) return undefined;
-  return Object.entries(map).map(([target, entry]) => (typeof entry === 'string'
-    ? { target, source: entry }
-    : { target, source: entry.source, ...(entry.default === undefined ? {} : { default: entry.default }) }));
+  return Object.entries(map).map(([target, entry]) =>
+    typeof entry === 'string'
+      ? { target, source: entry }
+      : { target, source: entry.source, ...(entry.default === undefined ? {} : { default: entry.default }) },
+  );
 }
 
 /**
@@ -43,8 +45,8 @@ export function mapProblems(map: unknown, path: string): Array<{ path: string; m
     // The long form, which is what a `default` needs. Checked rather than cast: `expandRecord` would otherwise
     // put the whole object in `source`, and the runtime returns an unparseable source as a literal — so the
     // natural guess at this syntax used to produce a mapping whose value was the object the author wrote
-    if (typeof entry === 'object' && entry !== null && !Array.isArray(entry)
-      && typeof (entry as { source?: unknown }).source === 'string') continue;
+    if (typeof entry === 'object' && entry !== null && !Array.isArray(entry) && typeof (entry as { source?: unknown }).source === 'string')
+      continue;
     problems.push({
       path: `${path}.${key}`,
       message: 'a "map" entry must be a source string, or { source, default } to give a fallback',

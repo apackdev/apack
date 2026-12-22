@@ -28,8 +28,7 @@ function fixtureSources(entry: string, seen = new Set<string>()): string[] {
   const source = ts.createSourceFile(entry, fs.readFileSync(entry, 'utf-8'), ts.ScriptTarget.ESNext, true);
   const found = [entry];
   for (const statement of source.statements) {
-    const specifier = (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement))
-      ? statement.moduleSpecifier : undefined;
+    const specifier = ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement) ? statement.moduleSpecifier : undefined;
     if (specifier && ts.isStringLiteral(specifier) && specifier.text.startsWith('.')) {
       found.push(...fixtureSources(path.resolve(path.dirname(entry), specifier.text), seen));
     }
@@ -43,13 +42,17 @@ function envReads(files: readonly string[]): Map<string, string> {
   for (const file of files) {
     const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf-8'), ts.ScriptTarget.ESNext, true);
     const visit = (node: ts.Node): void => {
-      const isEnvRead = ts.isPropertyAccessExpression(node)
+      const isEnvRead =
+        ts.isPropertyAccessExpression(node)
         && ts.isPropertyAccessExpression(node.expression)
         && ts.isIdentifier(node.expression.expression)
         && node.expression.expression.text === 'process'
         && node.expression.name.text === 'env'
-        && !(ts.isBinaryExpression(node.parent) && node.parent.left === node
-          && node.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken);
+        && !(
+          ts.isBinaryExpression(node.parent)
+          && node.parent.left === node
+          && node.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken
+        );
       if (isEnvRead) reads.set((node as ts.PropertyAccessExpression).name.text, path.basename(file));
       ts.forEachChild(node, visit);
     };
@@ -75,20 +78,20 @@ const CALLS = [
   { app: { kind: 'source', root: '/repo' }, packDir: undefined },
   { app: { kind: 'packaged', executable: '/exe', version: '1.0.0-beta.0' }, packDir: '/pack' },
   { app: { kind: 'packaged', executable: '/exe', version: '1.0.0-beta.0' }, packDir: undefined },
-].flatMap((call) => [{ ...call, release: false }, { ...call, release: true }]);
+].flatMap((call) => [
+  { ...call, release: false },
+  { ...call, release: true },
+]);
 
 const SENTINEL = '__set-by-the-shell__';
 
 /** The calls in which a value the caller exported reaches the fixture unchanged. */
 function shellDecides(name: string): string[] {
-  return CALLS
-    .filter((call) => fixtureEnv(
-      call.app as Parameters<typeof fixtureEnv>[0],
-      call.packDir,
-      { [name]: SENTINEL },
-      { release: call.release },
-    )[name] === SENTINEL)
-    .map((call) => `${call.app.kind}${call.packDir ? '' : ', no manifest'}${call.release ? ', --release' : ''}`);
+  return CALLS.filter(
+    (call) =>
+      fixtureEnv(call.app as Parameters<typeof fixtureEnv>[0], call.packDir, { [name]: SENTINEL }, { release: call.release })[name]
+      === SENTINEL,
+  ).map((call) => `${call.app.kind}${call.packDir ? '' : ', no manifest'}${call.release ? ', --release' : ''}`);
 }
 
 describe('what the shell can decide about a pinned run', () => {
@@ -96,8 +99,10 @@ describe('what the shell can decide about a pinned run', () => {
   const reads = (): Map<string, string> => envReads(sources());
 
   it('found the fixture and what it reads, so the rule below is not looking at nothing', () => {
-    expect(sources().map((file) => path.basename(file)), 'the walk reached the entry and its imports')
-      .toEqual(expect.arrayContaining(['index.ts', 'launch-env.ts']));
+    expect(
+      sources().map((file) => path.basename(file)),
+      'the walk reached the entry and its imports',
+    ).toEqual(expect.arrayContaining(['index.ts', 'launch-env.ts']));
     expect([...reads().keys()].length, 'the fixture reads some environment').toBeGreaterThan(5);
   });
 
@@ -106,15 +111,17 @@ describe('what the shell can decide about a pinned run', () => {
       .filter(([name]) => !(name in PASSED_THROUGH))
       .map(([name, file]) => ({ name, file, calls: shellDecides(name) }))
       .filter((leak) => leak.calls.length > 0);
-    expect(leaks, 'each of these reaches the fixture from the caller\'s environment. Decide it in '
-      + 'fixtureEnv (set or delete it), or add it to PASSED_THROUGH with the reason a caller means to set '
-      + 'it — which it earns only if it cannot send the run at another app, pack or directory').toEqual([]);
+    expect(
+      leaks,
+      "each of these reaches the fixture from the caller's environment. Decide it in "
+        + 'fixtureEnv (set or delete it), or add it to PASSED_THROUGH with the reason a caller means to set '
+        + 'it — which it earns only if it cannot send the run at another app, pack or directory',
+    ).toEqual([]);
   });
 
   it('lists no pass-through that has stopped applying', () => {
     const stale = Object.keys(PASSED_THROUGH).filter((name) => !reads().has(name) || shellDecides(name).length === 0);
-    expect(stale, 'the fixture no longer reads these, or fixtureEnv now decides them; drop them from '
-      + 'PASSED_THROUGH').toEqual([]);
+    expect(stale, 'the fixture no longer reads these, or fixtureEnv now decides them; drop them from ' + 'PASSED_THROUGH').toEqual([]);
   });
 
   /**
@@ -126,14 +133,18 @@ describe('what the shell can decide about a pinned run', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-fixture-reach-'));
     try {
       fs.writeFileSync(path.join(dir, 'entry.ts'), "import './deep.ts';\n");
-      fs.writeFileSync(path.join(dir, 'deep.ts'),
+      fs.writeFileSync(
+        path.join(dir, 'deep.ts'),
         '// process.env.NAMED_IN_A_COMMENT, which this tree does constantly and is not a read\n'
-        + "process.env.WRITTEN_NOT_READ = 'x';\n"
-        + 'export const x = process.env.ADDED_BY_THIS_TEST;\n');
+          + "process.env.WRITTEN_NOT_READ = 'x';\n"
+          + 'export const x = process.env.ADDED_BY_THIS_TEST;\n',
+      );
       const found = envReads(fixtureSources(path.join(dir, 'entry.ts')));
-      expect([...found.keys()], 'the walk did not follow the import, the AST matcher missed the read, or '
-        + 'it counted a mention in a comment or a write the fixture makes itself')
-        .toEqual(['ADDED_BY_THIS_TEST']);
+      expect(
+        [...found.keys()],
+        'the walk did not follow the import, the AST matcher missed the read, or '
+          + 'it counted a mention in a comment or a write the fixture makes itself',
+      ).toEqual(['ADDED_BY_THIS_TEST']);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

@@ -34,11 +34,7 @@ import { answerUnavailable, deliverAs } from './delivery.ts';
 type StateEvent = { type: string; [key: string]: unknown };
 
 /** Internal bus events accepted via `INCOMING` messages addressed to `HOST.bus`. */
-const ALLOWED_INCOMING_BUS_EVENTS = new Set<string>([
-  'PACK_CHANGED',
-  'DATA_REPLACED',
-  'DATA_CHANGED_ELSEWHERE',
-]);
+const ALLOWED_INCOMING_BUS_EVENTS = new Set<string>(['PACK_CHANGED', 'DATA_REPLACED', 'DATA_CHANGED_ELSEWHERE']);
 
 interface DispatchAskOptions {
   readonly incomingEvent: object;
@@ -59,77 +55,71 @@ interface DispatchAskOptions {
  * (e.g. from `@apackdev/link`). Wires performance carrier, `deliverAs`, `_askSignal` / `_askEnded`,
  * progress, wire `origin` (`how`), and cancellation.
  */
-function dispatchStateAsk(
-  sys: System,
-  ref: string,
-  asked: string,
-  args: unknown,
-  options: DispatchAskOptions,
-): () => void {
+function dispatchStateAsk(sys: System, ref: string, asked: string, args: unknown, options: DispatchAskOptions): () => void {
   const { incomingEvent, kinds, sender, client, call, diagnostics, how } = options;
   const ask = { kinds, taken: false };
 
   return _withPerformanceCarrier(diagnostics, () =>
-    deliverAs({ to: ref, sender, client, ...(call !== undefined ? { call } : {}), ...(diagnostics ? { diagnostics } : {}) }, incomingEvent, () => {
-      const delivery = _currentDelivery();
-      if (delivery?.ask) delivery.ask.taken = true;
-      options.onEnter?.(delivery);
-      const signal = _askSignal(call, _clientOf(delivery));
-      if (signal.aborted) {
-        _askEnded(call);
-        options.onAborted?.();
-        return () => {};
-      }
-
-      let settled = false;
-      let cancel: (() => void) | undefined;
-      const abortActive = () => {
-        if (settled) return;
-        settled = true;
-        signal.removeEventListener('abort', abortActive);
-        _askEnded(call);
-        cancel?.();
-        options.onAborted?.();
-      };
-      const onProgress = (update: unknown, outHow?: PortSending) => {
-        if (!settled && !signal.aborted) options.onProgress(update, outHow);
-      };
-      const onDone = (outcome: PortOutcome, outHow?: PortSending) => {
-        if (settled) return;
-        settled = true;
-        signal.removeEventListener('abort', abortActive);
-        _askEnded(call);
+    deliverAs(
+      { to: ref, sender, client, ...(call !== undefined ? { call } : {}), ...(diagnostics ? { diagnostics } : {}) },
+      incomingEvent,
+      () => {
+        const delivery = _currentDelivery();
+        if (delivery?.ask) delivery.ask.taken = true;
+        options.onEnter?.(delivery);
+        const signal = _askSignal(call, _clientOf(delivery));
         if (signal.aborted) {
+          _askEnded(call);
           options.onAborted?.();
-          return;
+          return () => {};
         }
-        options.onDone(outcome, outHow);
-      };
 
-      cancel = sys.port.ask(ref, asked, args, onProgress, onDone, how);
-      if (!settled) {
-        if (signal.aborted) abortActive();
-        else signal.addEventListener('abort', abortActive, { once: true });
-      }
+        let settled = false;
+        let cancel: (() => void) | undefined;
+        const abortActive = () => {
+          if (settled) return;
+          settled = true;
+          signal.removeEventListener('abort', abortActive);
+          _askEnded(call);
+          cancel?.();
+          options.onAborted?.();
+        };
+        const onProgress = (update: unknown, outHow?: PortSending) => {
+          if (!settled && !signal.aborted) options.onProgress(update, outHow);
+        };
+        const onDone = (outcome: PortOutcome, outHow?: PortSending) => {
+          if (settled) return;
+          settled = true;
+          signal.removeEventListener('abort', abortActive);
+          _askEnded(call);
+          if (signal.aborted) {
+            options.onAborted?.();
+            return;
+          }
+          options.onDone(outcome, outHow);
+        };
 
-      return () => {
-        if (settled) return;
-        settled = true;
-        signal.removeEventListener('abort', abortActive);
-        _askEnded(call);
-        cancel?.();
-      };
-    }, ask),
+        cancel = sys.port.ask(ref, asked, args, onProgress, onDone, how);
+        if (!settled) {
+          if (signal.aborted) abortActive();
+          else signal.addEventListener('abort', abortActive, { once: true });
+        }
+
+        return () => {
+          if (settled) return;
+          settled = true;
+          signal.removeEventListener('abort', abortActive);
+          _askEnded(call);
+          cancel?.();
+        };
+      },
+      ask,
+    ),
   );
 }
 
 /** Dispatches an `INCOMING` bus message representing a declared ask and bridges replies/errors back onto the bus. */
-function dispatchIncomingAsk(
-  sys: System,
-  ref: string,
-  message: Message,
-  kinds: readonly string[],
-): void {
+function dispatchIncomingAsk(sys: System, ref: string, message: Message, kinds: readonly string[]): void {
   const { event: incoming, sender, client, call, diagnostics } = message;
   const { type: asked, [_CALL_KEY]: _ignoredCall, ...args } = incoming;
   carrySettingsRequest(incoming, args);
@@ -202,7 +192,10 @@ export function createRouter({ sys, registry, isRunning, onOutgoing, participant
 
   function notifyOutgoing(message: Message): void {
     if (_settleAsk(message)) return;
-    const { to: surfaceId, event: { type } } = message;
+    const {
+      to: surfaceId,
+      event: { type },
+    } = message;
     const sender = senderSuffix(message);
     const answering = message.answering !== undefined;
     const accepted = registry.getSurfaceEventValidationMap().get(surfaceId);
@@ -227,15 +220,19 @@ export function createRouter({ sys, registry, isRunning, onOutgoing, participant
         return;
       }
       if ((SURFACE_EVENT_TYPES as readonly string[]).includes(type)) return;
-      reportDrop(answering
-        ? `Dropped the answer "${type}"${sender} to "${surfaceId}", which no registered pack declares as a surface that receives events. Nothing holds an asker open, so this is most likely a race: the asking pack unloaded before the answer landed.`
-        : `Dropped "${type}" sent${sender} to "${surfaceId}", which no registered pack declares as a surface that receives events. Check the id, or give the surface's own pack a system that declares what it sends there.`);
+      reportDrop(
+        answering
+          ? `Dropped the answer "${type}"${sender} to "${surfaceId}", which no registered pack declares as a surface that receives events. Nothing holds an asker open, so this is most likely a race: the asking pack unloaded before the answer landed.`
+          : `Dropped "${type}" sent${sender} to "${surfaceId}", which no registered pack declares as a surface that receives events. Check the id, or give the surface's own pack a system that declares what it sends there.`,
+      );
       return;
     }
     if (!accepted.has(type)) {
-      reportDrop(answering
-        ? `Dropped the answer "${type}"${sender} to the "${surfaceId}" surface, which declares no such event. \`reply\` is typed against the answering system's outgoing events and cannot be checked against the asking surface's inbox, so this compiles: either the asking surface must declare "${type}" among what its pack's systems emit to it, or the answer has to be an event it already declares.`
-        : `Dropped "${type}" sent${sender} to the "${surfaceId}" surface, which declares no such event. A surface receives what its own pack's systems declare they emit: add it to that system's outgoing events, or send an event the surface handles.`);
+      reportDrop(
+        answering
+          ? `Dropped the answer "${type}"${sender} to the "${surfaceId}" surface, which declares no such event. \`reply\` is typed against the answering system's outgoing events and cannot be checked against the asking surface's inbox, so this compiles: either the asking surface must declare "${type}" among what its pack's systems emit to it, or the answer has to be an event it already declares.`
+          : `Dropped "${type}" sent${sender} to the "${surfaceId}" surface, which declares no such event. A surface receives what its own pack's systems declare they emit: add it to that system's outgoing events, or send an event the surface handles.`,
+      );
       return;
     }
     onOutgoing(message);
@@ -255,9 +252,11 @@ export function createRouter({ sys, registry, isRunning, onOutgoing, participant
       operation: 'tell',
       ...(answering ? { answering } : {}),
       severity: 'diagnostic',
-      error: new Error(answering
-        ? `Answered "${type}"${sender} to the "${to}" system, which declares no such event — it will be ignored. \`reply\` is typed against the answering side's outgoing events and cannot be checked against the asking system's incoming, so this compiles: either "${to}" must declare "${type}" among its contract's incoming events, or the answer has to be an event it already declares.`
-        : `Sent "${type}"${sender} to the "${to}" system, which declares no such event — it will be ignored. A system receives what its contract's incoming events declare: add it there, or send an event the system handles.`),
+      error: new Error(
+        answering
+          ? `Answered "${type}"${sender} to the "${to}" system, which declares no such event — it will be ignored. \`reply\` is typed against the answering side's outgoing events and cannot be checked against the asking system's incoming, so this compiles: either "${to}" must declare "${type}" among its contract's incoming events, or the answer has to be an event it already declares.`
+          : `Sent "${type}"${sender} to the "${to}" system, which declares no such event — it will be ignored. A system receives what its contract's incoming events declare: add it there, or send an event the system handles.`,
+      ),
     });
   }
 
@@ -277,7 +276,9 @@ export function createRouter({ sys, registry, isRunning, onOutgoing, participant
             source: 'bus',
             operation: 'tell',
             severity: 'diagnostic',
-            error: new Error(`Refused incoming event "${incoming.type}"${senderDesc} addressed to "${HOST.bus}": not an allowed bus event.`),
+            error: new Error(
+              `Refused incoming event "${incoming.type}"${senderDesc} addressed to "${HOST.bus}": not an allowed bus event.`,
+            ),
           });
         }
         return;
@@ -301,9 +302,10 @@ export function createRouter({ sys, registry, isRunning, onOutgoing, participant
         dispatchIncomingAsk(sys, to, message, kinds);
         return;
       }
-      const delivered = _CALL_KEY in incoming
-        ? Object.fromEntries(Object.entries(incoming).filter(([key]) => key !== _CALL_KEY)) as StateEvent
-        : incoming;
+      const delivered =
+        _CALL_KEY in incoming
+          ? (Object.fromEntries(Object.entries(incoming).filter(([key]) => key !== _CALL_KEY)) as StateEvent)
+          : incoming;
       if (delivered !== incoming) carrySettingsRequest(incoming, delivered);
       const origin = messageOrigin(message);
       deliverAs({ to, sender, client, call, diagnostics }, delivered, () => {

@@ -9,14 +9,20 @@ import { useSurfaceNavigation } from '@/views/layout/surface-navigation';
 const bindings = vi.hoisted(() => new Map<string, unknown>());
 const declaration = { label: 'Notes' };
 const revisions = { declarationRevision: 'd1', buildRevision: 'b1' };
-vi.mock('@/runtime/catalog', () => ({ windowCatalog: {
-  status: () => 'ready', subscribe: () => () => {},
-  surfaces: () => [{ featureRef: 'memos/notes', packId: 'memos', origin: 'installed', enabled: true, declaration, ...revisions }],
-} }));
+vi.mock('@/runtime/catalog', () => ({
+  windowCatalog: {
+    status: () => 'ready',
+    subscribe: () => () => {},
+    surfaces: () => [{ featureRef: 'memos/notes', packId: 'memos', origin: 'installed', enabled: true, declaration, ...revisions }],
+  },
+}));
 vi.mock('@/runtime/packs', () => ({ fePacks: { surfaceBindings: () => bindings } }));
 
 /** What the rail reads of the shell */
-const shell = state<{ data: { surfaceVisibility: Record<string, boolean>; acceptedPackRuntimes: Record<string, string> } }, { type: 'ACCEPTED'; packId: string }>()({
+const shell = state<
+  { data: { surfaceVisibility: Record<string, boolean>; acceptedPackRuntimes: Record<string, string> } },
+  { type: 'ACCEPTED'; packId: string }
+>()({
   data: { surfaceVisibility: {}, acceptedPackRuntimes: {} },
   on: { ACCEPTED: ({ packId }) => ({ data: { acceptedPackRuntimes: { [packId]: 'r1' } } }) },
 });
@@ -31,10 +37,27 @@ beforeEach(() => {
   sys = system({ side: 'window' });
   const started = sys.start(HOST.application, shell);
   accept = () => {
-    bindings.set('memos/notes', { packId: 'memos', registrationId: 'r1', declaration, binding: { id: 'memos/notes', icon: 'its icon' }, ...revisions });
+    bindings.set('memos/notes', {
+      packId: 'memos',
+      registrationId: 'r1',
+      declaration,
+      binding: { id: 'memos/notes', icon: 'its icon' },
+      ...revisions,
+    });
     sys.send(started, { type: 'ACCEPTED', packId: 'memos' });
   };
-  app = createApp(defineComponent({ setup: () => { items = useSurfaceNavigation(); return () => h('p', items.value.map(({ label }) => label)); } }));
+  app = createApp(
+    defineComponent({
+      setup: () => {
+        items = useSurfaceNavigation();
+        return () =>
+          h(
+            'p',
+            items.value.map(({ label }) => label),
+          );
+      },
+    }),
+  );
   provideHostState(app, sys);
   app.mount(document.createElement('div'));
 });

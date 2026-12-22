@@ -23,9 +23,10 @@ export function folderAt(directory: string): RepositoryFolder {
   return {
     directory,
     write: (name, content) => fs.writeFileSync(file(name), content),
-    remove: name => fs.rmSync(file(name)),
-    read: name => fs.existsSync(file(name)) ? fs.readFileSync(file(name), 'utf8') : undefined,
-    git: (...args) => execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: directory }),
+    remove: (name) => fs.rmSync(file(name)),
+    read: (name) => (fs.existsSync(file(name)) ? fs.readFileSync(file(name), 'utf8') : undefined),
+    git: (...args) =>
+      execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: directory }),
   };
 }
 
@@ -45,10 +46,13 @@ export async function repositoryFolder(): Promise<RepositoryFolder> {
 
 /** The thread's diff artifacts, oldest first */
 export const diffsOf = (threadId: EntityId): { id: EntityId; content: DiffArtifactContent }[] =>
-  query.ids(threadId).out(EARS.RelKind.HAS, EARS.Entity.Artifact).pick(['artifactType', 'content'] as const)
+  query
+    .ids(threadId)
+    .out(EARS.RelKind.HAS, EARS.Entity.Artifact)
+    .pick(['artifactType', 'content'] as const)
     .filter(({ artifactType }) => artifactType === 'diff')
     .map(({ id, content }) => ({ id: id as EntityId, content: content as DiffArtifactContent }));
 
 /** What each file's patch adds and takes away, by the file's path */
 export const linesOf = ({ files }: DiffArtifactContent) =>
-  Object.fromEntries(files.map(file => [file.path, file.patch.split('\n').filter(line => /^[+-](?![+-]{2})/.test(line))]));
+  Object.fromEntries(files.map((file) => [file.path, file.patch.split('\n').filter((line) => /^[+-](?![+-]{2})/.test(line))]));

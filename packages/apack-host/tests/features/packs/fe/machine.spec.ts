@@ -28,7 +28,9 @@ beforeEach(() => {
   shell.client.receive({ to: 'host/application', event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {} } });
 });
 
-afterEach(() => { app.stop(); });
+afterEach(() => {
+  app.stop();
+});
 
 /** What the `host/packs` system sent its surface */
 const receive = (event: Record<string, unknown>) => shell.client.receive({ to: 'host/packs', event: event as never });
@@ -57,9 +59,14 @@ it('keeps app default offers separate from installed rows and forwards explicit 
   expect(packsData().appPackSources).toEqual([source]);
   packsTab().send({ type: 'UI.RESTORE', packId: source.id, sourceRevision: source.sourceRevision });
   const restoreCall = shell.client.send.mock.calls.at(-1)?.[0] as { call?: string } | undefined;
-  expect(restoreCall).toMatchObject({ to: 'host/packs', event: {
-    type: 'RESTORE_PACK', packId: source.id, sourceRevision: source.sourceRevision,
-  } });
+  expect(restoreCall).toMatchObject({
+    to: 'host/packs',
+    event: {
+      type: 'RESTORE_PACK',
+      packId: source.id,
+      sourceRevision: source.sourceRevision,
+    },
+  });
   // Complete restore before issuing replace so the in-flight install guard lets the next operation through
   shell.client.receive({
     to: HOST.application,
@@ -68,9 +75,15 @@ it('keeps app default offers separate from installed rows and forwards explicit 
   });
   await settle();
   packsTab().send({ type: 'UI.REPLACE', packId: source.id, packSlug: '/fork', sourceKind: 'local' });
-  expect(shell.client.send.mock.calls.at(-1)?.[0]).toMatchObject({ to: 'host/packs', event: {
-    type: 'REPLACE_PACK', packId: source.id, packSlug: '/fork', sourceKind: 'local',
-  } });
+  expect(shell.client.send.mock.calls.at(-1)?.[0]).toMatchObject({
+    to: 'host/packs',
+    event: {
+      type: 'REPLACE_PACK',
+      packId: source.id,
+      packSlug: '/fork',
+      sourceKind: 'local',
+    },
+  });
 });
 
 it('ignores overlapping install/replace/restore and update/updateApp clicks without corrupting pending state', () => {
@@ -98,9 +111,14 @@ it('ignores overlapping install/replace/restore and update/updateApp clicks with
 it('forwards selected app revisions and keeps a failed update visible through list refresh', async () => {
   packsTab().send({ type: 'UI.UPDATE_APP', packId: 'default-pack', sourceRevision: 'a'.repeat(64) });
   const sent = shell.client.send.mock.calls.at(-1)?.[0] as { call?: string } | undefined;
-  expect(sent).toMatchObject({ to: 'host/packs', event: {
-    type: 'UPDATE_APP_PACK', packId: 'default-pack', sourceRevision: 'a'.repeat(64),
-  } });
+  expect(sent).toMatchObject({
+    to: 'host/packs',
+    event: {
+      type: 'UPDATE_APP_PACK',
+      packId: 'default-pack',
+      sourceRevision: 'a'.repeat(64),
+    },
+  });
   shell.client.receive({
     to: HOST.application,
     answering: sent?.call,

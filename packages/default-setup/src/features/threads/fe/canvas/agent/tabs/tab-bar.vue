@@ -10,7 +10,7 @@
       @dragover="handleDragOver"
       @drop="handleDrop"
       @dragleave="handleDragLeave"
-      @wheel.prevent="(e: WheelEvent) => (e.currentTarget as HTMLElement).scrollLeft += e.deltaY"
+      @wheel.prevent="(e: WheelEvent) => ((e.currentTarget as HTMLElement).scrollLeft += e.deltaY)"
     >
       <!-- Drop indicator for pinned -->
       <div
@@ -32,7 +32,9 @@
           :auto-edit="group.id === newlyCreatedGroupId"
           @toggle="sendTabBar({ type: 'TOGGLE_TAB_GROUP_COLLAPSE', groupId: group.id })"
           @rename="(name: string) => sendTabBar({ type: 'RENAME_TAB_GROUP', groupId: group.id, name })"
-          @change-color="(color: string) => sendTabBar({ type: 'CHANGE_TAB_GROUP_COLOR', groupId: group.id, color: color as TabGroupColor })"
+          @change-color="
+            (color: string) => sendTabBar({ type: 'CHANGE_TAB_GROUP_COLOR', groupId: group.id, color: color as TabGroupColor })
+          "
           @ungroup-all="sendTabBar({ type: 'UNGROUP_ALL_IN_GROUP', groupId: group.id })"
           @close-all="sendTabBar({ type: 'CLOSE_ALL_IN_GROUP', groupId: group.id })"
           @pin-group="sendTabBar({ type: 'PIN_TAB_GROUP', groupId: group.id })"
@@ -105,7 +107,7 @@
       @dragover="handleDragOver"
       @drop="handleDrop"
       @dragleave="handleDragLeave"
-      @wheel.prevent="(e: WheelEvent) => (e.currentTarget as HTMLElement).scrollLeft += e.deltaY"
+      @wheel.prevent="(e: WheelEvent) => ((e.currentTarget as HTMLElement).scrollLeft += e.deltaY)"
     >
       <!-- Drop indicator for main -->
       <div
@@ -127,7 +129,9 @@
           :auto-edit="group.id === newlyCreatedGroupId"
           @toggle="sendTabBar({ type: 'TOGGLE_TAB_GROUP_COLLAPSE', groupId: group.id })"
           @rename="(name: string) => sendTabBar({ type: 'RENAME_TAB_GROUP', groupId: group.id, name })"
-          @change-color="(color: string) => sendTabBar({ type: 'CHANGE_TAB_GROUP_COLOR', groupId: group.id, color: color as TabGroupColor })"
+          @change-color="
+            (color: string) => sendTabBar({ type: 'CHANGE_TAB_GROUP_COLOR', groupId: group.id, color: color as TabGroupColor })
+          "
           @ungroup-all="sendTabBar({ type: 'UNGROUP_ALL_IN_GROUP', groupId: group.id })"
           @close-all="sendTabBar({ type: 'CLOSE_ALL_IN_GROUP', groupId: group.id })"
           @pin-group="sendTabBar({ type: 'PIN_TAB_GROUP', groupId: group.id })"
@@ -223,22 +227,29 @@ const mainContainer = ref<HTMLElement | null>(null);
 const newlyCreatedGroupId = ref<string | null>(null);
 
 // Detect newly created groups by watching for new IDs
-watch(() => props.tabGroups, (newGroups, oldGroups) => {
-  if (!oldGroups) return;
-  const oldIds = new Set(oldGroups.map(g => g.id));
-  const added = newGroups.find(g => !oldIds.has(g.id));
-  if (added) {
-    newlyCreatedGroupId.value = added.id;
-  }
-});
+watch(
+  () => props.tabGroups,
+  (newGroups, oldGroups) => {
+    if (!oldGroups) return;
+    const oldIds = new Set(oldGroups.map((g) => g.id));
+    const added = newGroups.find((g) => !oldIds.has(g.id));
+    if (added) {
+      newlyCreatedGroupId.value = added.id;
+    }
+  },
+);
 
-watch(() => props.activeTabId, () => {
-  nextTick(() => {
-    const el = pinnedContainer.value?.querySelector(`[data-tab-id="${props.activeTabId}"]`)
-      || mainContainer.value?.querySelector(`[data-tab-id="${props.activeTabId}"]`);
-    el?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-  });
-});
+watch(
+  () => props.activeTabId,
+  () => {
+    nextTick(() => {
+      const el =
+        pinnedContainer.value?.querySelector(`[data-tab-id="${props.activeTabId}"]`)
+        || mainContainer.value?.querySelector(`[data-tab-id="${props.activeTabId}"]`);
+      el?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    });
+  },
+);
 
 const draggable = ({ id, pinned, groupId }: Tab): DraggableTab => ({ id, pinned, groupId });
 

@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  isEqual,
-  removeIn,
-  SettingsRefusedError,
-  settingsProblems,
-  setIn,
-} from '../../../src/features/settings/document.ts';
+import { isEqual, removeIn, SettingsRefusedError, settingsProblems, setIn } from '../../../src/features/settings/document.ts';
 
 const check = settingsProblems;
 
@@ -55,7 +49,13 @@ describe('isEqual', () => {
 
 describe('settingsProblems', () => {
   it('accepts only the three host-defined owners, with pack-local groups', () => {
-    expect(check({ app: {}, packs: { first: { assistant: { name: 'Ada' } }, second: { assistant: { name: 'Grace' } } }, features: { 'first/code': {} } })).toEqual([]);
+    expect(
+      check({
+        app: {},
+        packs: { first: { assistant: { name: 'Ada' } }, second: { assistant: { name: 'Grace' } } },
+        features: { 'first/code': {} },
+      }),
+    ).toEqual([]);
     expect(check({ general: {}, assistant: {} })).toHaveLength(2);
   });
 
@@ -67,9 +67,12 @@ describe('settingsProblems', () => {
     expect(check('not a document')).toEqual(['The settings must be a JSON object']);
   });
 
-  it.each([undefined, NaN, Infinity, 1n, new Date(), () => {}, Symbol('value')])('refuses non-JSON values %s before schema validation', value => {
-    expect(check({ packs: { first: { assistant: { value } } } }).join(' ')).toContain('JSON data');
-  });
+  it.each([undefined, NaN, Infinity, 1n, new Date(), () => {}, Symbol('value')])(
+    'refuses non-JSON values %s before schema validation',
+    (value) => {
+      expect(check({ packs: { first: { assistant: { value } } } }).join(' ')).toContain('JSON data');
+    },
+  );
 
   it('refuses cycles, sparse arrays and getters without invoking them', () => {
     const cycle: Record<string, unknown> = {};
@@ -78,7 +81,12 @@ describe('settingsProblems', () => {
     const sparse = [null, null];
     Reflect.deleteProperty(sparse, 0);
     expect(check({ app: { values: sparse } }).join(' ')).toContain('holes');
-    const accessor = Object.defineProperty({}, 'value', { enumerable: true, get() { throw new Error('must not execute'); } });
+    const accessor = Object.defineProperty({}, 'value', {
+      enumerable: true,
+      get() {
+        throw new Error('must not execute');
+      },
+    });
     expect(check({ app: accessor }).join(' ')).toContain('ordinary JSON data properties');
   });
 });

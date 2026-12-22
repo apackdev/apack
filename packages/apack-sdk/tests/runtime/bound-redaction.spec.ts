@@ -44,8 +44,11 @@ describe('what the bound app says is a secret', () => {
 
   it('leaves an app that declares none masking only the shapes it recognises', () => {
     bindHost({
-      transport: { rootEvents: testRootEvents }, ears: {} as never, packs: {} as never,
-      appVersion: '0.0.0-test', services: {} as never,
+      transport: { rootEvents: testRootEvents },
+      ears: {} as never,
+      packs: {} as never,
+      appVersion: '0.0.0-test',
+      services: {} as never,
     } as HostRuntime);
     expect(redactSecretText(`key ${KEY}`)).toContain(KEY);
     expect(redactSecretText('key sk-ant-api03-abcdefghij1234567890')).toContain('[redacted]');

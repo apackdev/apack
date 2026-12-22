@@ -20,12 +20,18 @@ export interface StepFrontendDeclaration {
 
 /** @internal Named frontend targets, shared by file validation and binding generation. */
 export function _stepFrontendTargets(frontend: StepFrontendDeclaration): [string, string, 'component' | 'script'][] {
-  const component = (field: string, target: ComponentTarget): [string, string, 'component'] =>
-    [field, typeof target === 'string' ? target : target.entry, 'component'];
+  const component = (field: string, target: ComponentTarget): [string, string, 'component'] => [
+    field,
+    typeof target === 'string' ? target : target.entry,
+    'component',
+  ];
   return [
     ...(typeof frontend.nodeConfig.icon === 'object' ? [component('nodeConfig.icon', frontend.nodeConfig.icon)] : []),
-    ...Object.entries(frontend.components ?? {}).flatMap(([name, target]) => target === undefined ? [] : [component(`components.${name}`, target)]),
-    ...(['getHeight', 'getPorts'] as const).flatMap(name => frontend.layout?.[name]
-      ? [[`layout.${name}`, frontend.layout[name], 'script'] as [string, string, 'script']] : []),
+    ...Object.entries(frontend.components ?? {}).flatMap(([name, target]) =>
+      target === undefined ? [] : [component(`components.${name}`, target)],
+    ),
+    ...(['getHeight', 'getPorts'] as const).flatMap((name) =>
+      frontend.layout?.[name] ? [[`layout.${name}`, frontend.layout[name], 'script'] as [string, string, 'script']] : [],
+    ),
   ];
 }

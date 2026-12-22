@@ -9,8 +9,8 @@ export function parsePeApiSets(bytes: Buffer): readonly PeApiSet[] {
   const invalid = () => new Error('Invalid Windows API-set namespace');
   let size = bytes.length;
   const range = (at: number, length: number) => {
-    if (!Number.isSafeInteger(at) || !Number.isSafeInteger(length) || at < 0 || length < 0
-      || at > size || length > size - at) throw invalid();
+    if (!Number.isSafeInteger(at) || !Number.isSafeInteger(length) || at < 0 || length < 0 || at > size || length > size - at)
+      throw invalid();
   };
   range(0, 28);
   if (bytes.readUInt32LE(0) !== 6) throw new Error('Unsupported Windows API-set namespace version');
@@ -23,22 +23,30 @@ export function parsePeApiSets(bytes: Buffer): readonly PeApiSet[] {
     if (value.includes('\0')) throw invalid();
     return value.toLowerCase();
   };
-  const count = bytes.readUInt32LE(12), start = bytes.readUInt32LE(16);
+  const count = bytes.readUInt32LE(12),
+    start = bytes.readUInt32LE(16);
   range(start, count * 24);
   const result: PeApiSet[] = [];
   const names = new Set<string>();
   for (let i = 0; i < count; i++) {
-    const at = start + i * 24, nameOffset = bytes.readUInt32LE(at + 4), nameLength = bytes.readUInt32LE(at + 8);
-    const hashedLength = bytes.readUInt32LE(at + 12), values = bytes.readUInt32LE(at + 16), count = bytes.readUInt32LE(at + 20);
+    const at = start + i * 24,
+      nameOffset = bytes.readUInt32LE(at + 4),
+      nameLength = bytes.readUInt32LE(at + 8);
+    const hashedLength = bytes.readUInt32LE(at + 12),
+      values = bytes.readUInt32LE(at + 16),
+      count = bytes.readUInt32LE(at + 20);
     if (!hashedLength || hashedLength > nameLength) throw invalid();
-    const name = string(nameOffset, nameLength), hashedName = string(nameOffset, hashedLength);
+    const name = string(nameOffset, nameLength),
+      hashedName = string(nameOffset, hashedLength);
     if (names.has(name)) throw invalid();
     names.add(name);
     range(values, count * 20);
     const hosts = Array.from({ length: count }, (_, index) => {
       const at = values + index * 20;
-      return { importer: string(bytes.readUInt32LE(at + 4), bytes.readUInt32LE(at + 8)),
-        library: string(bytes.readUInt32LE(at + 12), bytes.readUInt32LE(at + 16)) };
+      return {
+        importer: string(bytes.readUInt32LE(at + 4), bytes.readUInt32LE(at + 8)),
+        library: string(bytes.readUInt32LE(at + 12), bytes.readUInt32LE(at + 16)),
+      };
     });
     result.push({ name, hashedName, hosts });
   }
@@ -50,7 +58,7 @@ export function resolvePeApiSet(sets: readonly PeApiSet[], name: string, importe
   const normalized = name.toLowerCase().replace(/\.dll$/, '');
   if (!/^(api|ext)-/.test(normalized)) return;
   const hashed = normalized.slice(0, normalized.lastIndexOf('-'));
-  const entry = sets.find(entry => entry.hashedName === hashed);
+  const entry = sets.find((entry) => entry.hashedName === hashed);
   if (!entry) return;
-  return (entry.hosts.slice(1).find(host => host.importer === importer.toLowerCase()) ?? entry.hosts[0])?.library ?? '';
+  return (entry.hosts.slice(1).find((host) => host.importer === importer.toLowerCase()) ?? entry.hosts[0])?.library ?? '';
 }

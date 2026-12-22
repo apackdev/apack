@@ -7,8 +7,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { appendCappedLine, LOG_FILE_MAX_BYTES } from '../../src/logs.ts';
 
 let dir: string;
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'capped-log-')); });
-afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+beforeEach(() => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'capped-log-'));
+});
+afterEach(() => {
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 
 const size = (name: string) => fs.statSync(path.join(dir, name), { throwIfNoEntry: false })?.size ?? 0;
 
@@ -33,7 +37,7 @@ describe('appendCappedLine', () => {
     expect(size('main.jsonl.old')).toBeLessThanOrEqual(100);
   });
 
-  it('caps at electron-log\'s own limit by default', () => {
+  it("caps at electron-log's own limit by default", () => {
     expect(LOG_FILE_MAX_BYTES).toBe(10 * 1024 * 1024);
   });
 

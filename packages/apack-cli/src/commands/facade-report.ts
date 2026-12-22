@@ -11,8 +11,10 @@ import { findPackRoot, readValidManifest } from '../utils';
 import { resolveDeps } from './generate';
 
 export async function facadeReport(args: string[]): Promise<void> {
-  if (args.some(arg => !['--update', '--skip-generate', '--from-build'].includes(arg))
-    || (args.includes('--from-build') && args.some(arg => ['--update', '--skip-generate'].includes(arg)))) {
+  if (
+    args.some((arg) => !['--update', '--skip-generate', '--from-build'].includes(arg))
+    || (args.includes('--from-build') && args.some((arg) => ['--update', '--skip-generate'].includes(arg)))
+  ) {
     throw new Error('Usage: apack pack facade-report [--update] [--skip-generate] | --from-build');
   }
   const update = args.includes('--update');

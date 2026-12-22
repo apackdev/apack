@@ -127,9 +127,17 @@ function facetLocal(type: string, facet: string): string {
 }
 
 /** What one facet contributes to a step's literal: the imports it needs and the `name: expr` member */
-interface FacetEmission { imports: string[]; member: string }
+interface FacetEmission {
+  imports: string[];
+  member: string;
+}
 
-function stepBackend(context: GenerationContext, step: StepDeclaration, facet: 'build' | 'trigger', target: FacetTarget): FacetEmission | null {
+function stepBackend(
+  context: GenerationContext,
+  step: StepDeclaration,
+  facet: 'build' | 'trigger',
+  target: FacetTarget,
+): FacetEmission | null {
   const parts = _stepBackendParts(step.entry)[facet];
   if (!parts) return null;
   const imports: string[] = [];
@@ -162,7 +170,8 @@ export function frontendBindings(context: GenerationContext, prefix: string, own
     } else {
       const file = sourceFileOf(root, parsed.source, label);
       if (!file) throw new Error(`${label}: no module found at ${parsed.source}`);
-      if (!exportOf(context, file, parsed.exportName)?.value) throw new Error(`${label}: ${parsed.source} doesn't export ${parsed.exportName} as a value`);
+      if (!exportOf(context, file, parsed.exportName)?.value)
+        throw new Error(`${label}: ${parsed.source} doesn't export ${parsed.exportName} as a value`);
     }
     return parsed;
   }
@@ -170,8 +179,7 @@ export function frontendBindings(context: GenerationContext, prefix: string, own
     const { source, exportName } = reference(value, field ? `${owner}.${field}` : owner);
     const binding = `${prefix}_${nextBinding++}`;
     const from = dataLiteral(toImportPath(root, source));
-    imports.push(exportName === 'default' ? `import ${binding} from ${from};`
-      : `import { ${exportName} as ${binding} } from ${from};`);
+    imports.push(exportName === 'default' ? `import ${binding} from ${from};` : `import { ${exportName} as ${binding} } from ${from};`);
     return binding;
   }
   function component(value: ComponentTarget): string {
@@ -203,10 +211,18 @@ function stepFrontend(context: GenerationContext, step: StepDeclaration): FacetE
   for (const key of ['colorKey', 'handlePrefix'] as const) {
     if (declaration[key] !== undefined) parts.push(`${propertyKey(key, key)}: ${dataLiteral(declaration[key])}`);
   }
-  if (declaration.components !== undefined) parts.push(`components: { ${Object.entries(declaration.components)
-    .map(([key, value]) => `${propertyKey(key, key)}: ${binding.component(value)}`).join(', ')} }`);
-  if (declaration.layout !== undefined) parts.push(`layout: { ${Object.entries(declaration.layout)
-    .map(([key, value]) => `${propertyKey(key, key)}: ${typeof value === 'string' ? binding.callable(value) : dataLiteral(value)}`).join(', ')} }`);
+  if (declaration.components !== undefined)
+    parts.push(
+      `components: { ${Object.entries(declaration.components)
+        .map(([key, value]) => `${propertyKey(key, key)}: ${binding.component(value)}`)
+        .join(', ')} }`,
+    );
+  if (declaration.layout !== undefined)
+    parts.push(
+      `layout: { ${Object.entries(declaration.layout)
+        .map(([key, value]) => `${propertyKey(key, key)}: ${typeof value === 'string' ? binding.callable(value) : dataLiteral(value)}`)
+        .join(', ')} }`,
+    );
   return { imports: binding.imports, member: `fe: { ${parts.join(', ')} }` };
 }
 
@@ -214,7 +230,10 @@ function stepFrontend(context: GenerationContext, step: StepDeclaration): FacetE
  * How each facet is emitted. The table above says *which* target carries a facet; this says *how* it is
  * written, and is the one place a facet's emission lives. A facet absent from the entry emits nothing.
  */
-const FACET_EMITTERS: Record<StepFacetName, (context: GenerationContext, step: StepDeclaration, target: FacetTarget) => FacetEmission | null> = {
+const FACET_EMITTERS: Record<
+  StepFacetName,
+  (context: GenerationContext, step: StepDeclaration, target: FacetTarget) => FacetEmission | null
+> = {
   node: (_context, step) => ({ imports: [], member: `node: JSON.parse(${dataLiteral(JSON.stringify(step.entry.node))})` }),
   build: (context, step, target) => stepBackend(context, step, 'build', target),
   fe: (context, step) => stepFrontend(context, step),
@@ -276,8 +295,7 @@ export function migrationEntries(context: GenerationContext): { imports: string[
   const { manifest, root } = context;
   const imports: string[] = [];
   const lines = MIGRATION_LINES.flatMap((line) => {
-    const entries = Object.entries(manifest.migrations?.[line] ?? {})
-      .sort(([a], [b]) => compareVersions(a, b));
+    const entries = Object.entries(manifest.migrations?.[line] ?? {}).sort(([a], [b]) => compareVersions(a, b));
     if (entries.length === 0) return [];
     const items = entries.map(([version, target]) => {
       const label = `Migration "${line}/${version}"`;
@@ -362,7 +380,10 @@ export function viewEntries(context: GenerationContext): Array<{ featureId: stri
     if (!f.views) return [];
     const label = `Feature "${f.id}": views`;
     const { source, exportName, value } = valueExport(context, label, f.views);
-    if (value !== 'object') throw new Error(`${label}: "${exportName}" in ${source} must export the object defineViews returns (export const ${exportName} = defineViews({ … }))`);
+    if (value !== 'object')
+      throw new Error(
+        `${label}: "${exportName}" in ${source} must export the object defineViews returns (export const ${exportName} = defineViews({ … }))`,
+      );
     return [{ featureId: f.id, source, exportName }];
   });
 }

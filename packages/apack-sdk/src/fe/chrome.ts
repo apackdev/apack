@@ -21,9 +21,7 @@ export type BreadcrumbSpec<V extends SurfaceStateValue> =
   | ((state: V) => BreadcrumbItem | readonly BreadcrumbItem[] | undefined);
 
 /** Static or state-derived context menu declaration for a surface or one of its states. */
-export type MenuSpec<V extends SurfaceStateValue> =
-  | readonly ContextMenuItem[]
-  | ((state: V) => readonly ContextMenuItem[]);
+export type MenuSpec<V extends SurfaceStateValue> = readonly ContextMenuItem[] | ((state: V) => readonly ContextMenuItem[]);
 
 /** Breadcrumb and context menu declarations for one top-level state of a surface. */
 export interface SurfaceStateChrome<V extends SurfaceStateValue = SurfaceStateValue> {

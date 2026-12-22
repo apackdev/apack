@@ -36,20 +36,23 @@ exitOnEpipe();
  */
 packagesBuiltOrRefuse('npm run packages:build');
 
-const outcomes = await Promise.all(API_REPORT_PACKAGES.map(async (pkg) => {
-  const [command, ...args] = apiCheckCommand(pkg).split(' ');
-  const outcome = await boundedSpawn(command!, args, BUDGET_MS[API_CHECK_BUDGET].ms);
-  // One line as each finishes, so three concurrent compilers are not one silence
-  process.stdout.write(`  ${outcome.code === 0 ? 'ok  ' : 'FAIL'} ${pkg.padEnd(16)} ${(outcome.ms / 1000).toFixed(1)}s\n`);
-  return { pkg, outcome };
-}));
+const outcomes = await Promise.all(
+  API_REPORT_PACKAGES.map(async (pkg) => {
+    const [command, ...args] = apiCheckCommand(pkg).split(' ');
+    const outcome = await boundedSpawn(command!, args, BUDGET_MS[API_CHECK_BUDGET].ms);
+    // One line as each finishes, so three concurrent compilers are not one silence
+    process.stdout.write(`  ${outcome.code === 0 ? 'ok  ' : 'FAIL'} ${pkg.padEnd(16)} ${(outcome.ms / 1000).toFixed(1)}s\n`);
+    return { pkg, outcome };
+  }),
+);
 
 // In declared order rather than completion order: progress is what finished, reading wants the list as written
 const failed = outcomes.filter(({ outcome }) => outcome.code !== 0);
 for (const { pkg, outcome } of failed) {
-  const why = outcome.timedOut === true
-    ? whyKilled({ what: pkg, budget: API_CHECK_BUDGET, stalled: outcome.stalled })
-    : `${pkg} failed (exit ${outcome.code})`;
+  const why =
+    outcome.timedOut === true
+      ? whyKilled({ what: pkg, budget: API_CHECK_BUDGET, stalled: outcome.stalled })
+      : `${pkg} failed (exit ${outcome.code})`;
   process.stderr.write(`\n${'─'.repeat(72)}\n${why}\n${'─'.repeat(72)}\n${outcome.output}\n`);
 }
 
@@ -60,7 +63,10 @@ if (failed.length > 0) {
   // The one line each run ends on, rather than all of its output: three concurrent extractions buffer npm's
   // preamble and API Extractor's version banner per package, and what a reader wants is the count.
   for (const { outcome } of outcomes) {
-    const summary = outcome.output.split('\n').reverse().find((line) => /API reports (?:up to date|updated)$/.test(line));
+    const summary = outcome.output
+      .split('\n')
+      .reverse()
+      .find((line) => /API reports (?:up to date|updated)$/.test(line));
     if (summary !== undefined) process.stdout.write(`${summary.trim()}\n`);
   }
 }

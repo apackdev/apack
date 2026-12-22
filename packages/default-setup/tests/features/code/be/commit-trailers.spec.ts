@@ -79,10 +79,17 @@ it('tells the window the trailers of the message it names, and takes the one it 
   const read = app.ask('code', { type: 'commit.READ_TRAILERS', message }, asWindow);
   expect(await answered(read)).toEqual({
     message,
-    trailers: [{ key: 'Co-authored-by', value: 'A <a@example.com>' }, { key: 'Co-authored-by', value: 'B <b@example.com>' }],
+    trailers: [
+      { key: 'Co-authored-by', value: 'A <a@example.com>' },
+      { key: 'Co-authored-by', value: 'B <b@example.com>' },
+    ],
   });
 
-  const removed = app.ask('code', { type: 'commit.REMOVE_TRAILER', message, trailer: { key: 'Co-authored-by', value: 'A <a@example.com>' } }, asWindow);
+  const removed = app.ask(
+    'code',
+    { type: 'commit.REMOVE_TRAILER', message, trailer: { key: 'Co-authored-by', value: 'A <a@example.com>' } },
+    asWindow,
+  );
   expect(await answered(removed)).toEqual({
     message,
     without: 'feat: a thing\n\nCo-authored-by: B <b@example.com>',

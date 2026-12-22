@@ -20,10 +20,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, unknown>,
-  services: Services,
-) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId, requestId, originalInput, response } = params as {
     threadId: string;
     requestId: string;
@@ -39,10 +36,14 @@ export async function action(
   // pending question. Resume the session with the answer as prompt text.
   if (!handle) {
     persistClaudeState(services, threadId, { pendingControlRequest: undefined });
-    const answerText = typeof response === 'string' ? response
-      : Array.isArray(response) ? response.join(', ')
-      : typeof response === 'object' ? Object.values(response).join(', ')
-      : String(response ?? '');
+    const answerText =
+      typeof response === 'string'
+        ? response
+        : Array.isArray(response)
+          ? response.join(', ')
+          : typeof response === 'object'
+            ? Object.values(response).join(', ')
+            : String(response ?? '');
     await services.action.executeIfFound('Claude Code Chat', {
       threadId,
       text: answerText || 'continue',
@@ -58,9 +59,7 @@ export async function action(
     answers = response as Record<string, string>;
   } else {
     // Single question: wrap in a Record keyed by the question text
-    const answer = typeof response === 'string' ? response
-      : Array.isArray(response) ? response.join(', ')
-      : String(response ?? '');
+    const answer = typeof response === 'string' ? response : Array.isArray(response) ? response.join(', ') : String(response ?? '');
     const questions = Array.isArray(originalInput?.questions) ? originalInput.questions : [];
     const questionText = (questions[0] as { question?: string } | undefined)?.question ?? '';
     answers = { [questionText]: answer };

@@ -152,8 +152,7 @@ it.each([
 
     const asked = ctx.askedAbout();
     expect(asked, 'it asked about exactly one node').toHaveLength(1);
-    expect(ctx.read().data.selectedStepNode?.id, 'and selected the one it asked about')
-      .toBe(asked[0]);
+    expect(ctx.read().data.selectedStepNode?.id, 'and selected the one it asked about').toBe(asked[0]);
   } finally {
     ctx.cleanup();
   }

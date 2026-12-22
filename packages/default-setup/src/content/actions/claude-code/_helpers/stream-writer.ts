@@ -69,11 +69,7 @@ export interface StreamWriter {
   readonly text: string;
 }
 
-export function createStreamWriter(
-  services: Services,
-  messageId: EntityId,
-  opts: StreamWriterOptions = {},
-): StreamWriter {
+export function createStreamWriter(services: Services, messageId: EntityId, opts: StreamWriterOptions = {}): StreamWriter {
   const intervalMs = opts.intervalMs ?? 80;
   const durableMs = opts.durableMs ?? ROW_INTERVAL_MS;
   let buffer = '';
@@ -135,7 +131,9 @@ export function createStreamWriter(
   };
 
   return {
-    get text() { return buffer; },
+    get text() {
+      return buffer;
+    },
     push(text: string): void {
       if (!text) return;
       buffer += text;

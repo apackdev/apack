@@ -8,33 +8,58 @@ import { assertGeneratedCurrent } from '../../src/commands/generate-entries.ts';
 import { dependencyTypes } from '../../src/commands/generate.ts';
 
 let root: string | undefined;
-afterEach(() => { if (root) fs.rmSync(root, { recursive: true, force: true }); root = undefined; });
+afterEach(() => {
+  if (root) fs.rmSync(root, { recursive: true, force: true });
+  root = undefined;
+});
 
 it('invalidates generated metadata when external inherited path mappings change', async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-inherited-config-'));
   const parent = path.join(root, 'base.json');
-  const configure = (file: string) => fs.writeFileSync(parent, JSON.stringify({ compilerOptions: {
-    baseUrl: '.', paths: { 'external-contract': [file] } } }));
+  const configure = (file: string) =>
+    fs.writeFileSync(
+      parent,
+      JSON.stringify({
+        compilerOptions: {
+          baseUrl: '.',
+          paths: { 'external-contract': [file] },
+        },
+      }),
+    );
   configure('before.d.ts');
   const contract = (event: string) => `export type Contract = { incoming: { type: 'FETCH' }; outgoing: { type: '${event}' } };`;
   fs.writeFileSync(path.join(root, 'before.d.ts'), contract('BEFORE'));
   fs.writeFileSync(path.join(root, 'after.d.ts'), contract('AFTERX'));
-  const manifest = { id: 'config-consumer', name: 'Configuration Consumer', version: '1.0.0',
-    features: { view: { description: 'Inherited event contract.',
-      system: { entry: 'src/system.ts', contract: 'src/contract.ts#Contract' },
-      surface: { label: 'View', state: 'src/surface.ts' } } } };
+  const manifest = {
+    id: 'config-consumer',
+    name: 'Configuration Consumer',
+    version: '1.0.0',
+    features: {
+      view: {
+        description: 'Inherited event contract.',
+        system: { entry: 'src/system.ts', contract: 'src/contract.ts#Contract' },
+        surface: { label: 'View', state: 'src/surface.ts' },
+      },
+    },
+  };
   const config = JSON.parse(tsconfig);
   // TypeScript replaces paths as a whole; let this fixture inherit its parent's map.
   delete config.compilerOptions.paths;
-  const pack = preparePack(root, manifest.id, {
-    'apack.json': JSON.stringify(manifest), 'package.json': packageJson(manifest.id),
-    'tsconfig.json': JSON.stringify({ ...config, extends: '../base.json' }),
-    'src/contract.ts': "export type { Contract } from 'external-contract';",
-    'src/surface.ts': "import { state } from '@apackdev/state'; export default state()({});",
-    'src/system.ts': `import { state } from '@apackdev/state'; import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';
+  const pack = preparePack(
+    root,
+    manifest.id,
+    {
+      'apack.json': JSON.stringify(manifest),
+      'package.json': packageJson(manifest.id),
+      'tsconfig.json': JSON.stringify({ ...config, extends: '../base.json' }),
+      'src/contract.ts': "export type { Contract } from 'external-contract';",
+      'src/surface.ts': "import { state } from '@apackdev/state'; export default state()({});",
+      'src/system.ts': `import { state } from '@apackdev/state'; import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';
 import type { Contract } from './contract.ts';
 export default state<{}, IncomingOnlyEventsOf<Contract>>()({});`,
-  }, path.join(REPO_ROOT, 'node_modules'));
+    },
+    path.join(REPO_ROOT, 'node_modules'),
+  );
   const first = await callCli(pack, 'generate-entries');
   expect(first.code, first.output).toBe(0);
   const entry = path.join(pack, 'src/__generated__/pack-entry.ts');

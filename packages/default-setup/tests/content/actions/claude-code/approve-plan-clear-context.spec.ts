@@ -7,9 +7,13 @@ import { repository } from '#generated/repository.ts';
 import { action as approve } from '../../../../src/content/actions/claude-code/approve-plan-clear-context.ts';
 import { claudeState, claudeThread, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
 
-const planOn = (threadId: any) => repository.chatCommands.createArtifact({
-  artifactType: 'plan', title: 'The plan', content: { status: 'draft', notes: 'Rename the file' }, threadId,
-});
+const planOn = (threadId: any) =>
+  repository.chatCommands.createArtifact({
+    artifactType: 'plan',
+    title: 'The plan',
+    content: { status: 'draft', notes: 'Rename the file' },
+    threadId,
+  });
 
 it("implements the plan in the planning thread's folder, with its worktree setting and extra folders", async () => {
   featureSettings.forFeature('code').set({ path: ['baseDirectory'], value: '/the-code-panel' });
@@ -17,7 +21,7 @@ it("implements the plan in the planning thread's folder, with its worktree setti
   const threadId = claudeThread('/where-the-plan-was-made', { sessionId: 'session-1', useWorktree: true, additionalDirs: ['/shared'] });
   planOn(threadId);
 
-  const { newThreadId } = await approve({ threadId }, services) as { newThreadId: any };
+  const { newThreadId } = (await approve({ threadId }, services)) as { newThreadId: any };
 
   expect(claude.turns[0]!.options).toMatchObject({ cwd: '/where-the-plan-was-made', worktree: true, permissionMode: 'acceptEdits' });
   expect(claude.turns[0]!.options.addDir).toContain('/shared');

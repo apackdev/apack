@@ -51,7 +51,16 @@ export interface CodeSurfaceHarness {
 /** A terminal, with the fields a host reads */
 export const terminalInfo = (id: TerminalInfo['id'], fields: Partial<TerminalInfo> = {}): TerminalInfo => ({
   // The session a window draws it from, which every running terminal has; a case about one that ended passes none
-  id, session: `session-of-${id}`, title: 'zsh', pid: 4242, shell: '/bin/zsh', cwd: '/tmp', active: true, generation: 1, cols: 80, rows: 24,
+  id,
+  session: `session-of-${id}`,
+  title: 'zsh',
+  pid: 4242,
+  shell: '/bin/zsh',
+  cwd: '/tmp',
+  active: true,
+  generation: 1,
+  cols: 80,
+  rows: 24,
   // The host's number, as a session carries it; a case that cares about the bound passes its own
   submit: '\n',
   ...fields,
@@ -92,15 +101,18 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
     | { type: 'test.REWIND'; rewind: TerminalRewindView | null }
     | { type: 'test.BELLS'; bells: Record<string, 'flashing' | 'quiet'> };
 
-  const fakeTerminal = state<{
-    data: {
-      terminals: TerminalInfo[];
-      activity: Record<string, TerminalActivity>;
-      rewind: TerminalRewindView | null;
-      bells: Record<string, 'flashing' | 'quiet'>;
-      failures: Array<{ message: string }>;
-    };
-  }, FakeTerminalEvent>()({
+  const fakeTerminal = state<
+    {
+      data: {
+        terminals: TerminalInfo[];
+        activity: Record<string, TerminalActivity>;
+        rewind: TerminalRewindView | null;
+        bells: Record<string, 'flashing' | 'quiet'>;
+        failures: Array<{ message: string }>;
+      };
+    },
+    FakeTerminalEvent
+  >()({
     data: {
       terminals: options.terminals ?? [],
       activity: {},
@@ -132,18 +144,21 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
     | { type: 'OPEN_TERMINAL_IN_TAB'; terminalId: string }
     | { type: 'MOVE_TERMINAL_TO_PANEL'; path: string };
 
-  const fakeCode = state<{
-    data: {
-      panelTerminalId: string | null;
-      panelTerminalExpanded: boolean;
-      openFiles: OpenFile[];
-      settings: CodeSettings;
-    };
-    starts: {
-      terminal: typeof fakeTerminal;
-      explorer: typeof fakeExplorer;
-    };
-  }, FakeCodeEvent>()({
+  const fakeCode = state<
+    {
+      data: {
+        panelTerminalId: string | null;
+        panelTerminalExpanded: boolean;
+        openFiles: OpenFile[];
+        settings: CodeSettings;
+      };
+      starts: {
+        terminal: typeof fakeTerminal;
+        explorer: typeof fakeExplorer;
+      };
+    },
+    FakeCodeEvent
+  >()({
     data: {
       panelTerminalId: options.panelTerminalId ?? null,
       panelTerminalExpanded: options.panelTerminalExpanded ?? false,
@@ -172,9 +187,11 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
   const terminalHandle = sys.child(codeHandle, 'terminal');
 
   const stopRuntime = startFeTestRuntime({});
-  const settings = bindSettings(fakeSettings({
-    features: { [CODE_SURFACE]: { confirmTerminalClose: false, terminalScripts: [], ...options.settings } },
-  }));
+  const settings = bindSettings(
+    fakeSettings({
+      features: { [CODE_SURFACE]: { confirmTerminalClose: false, terminalScripts: [], ...options.settings } },
+    }),
+  );
   settings.activate();
 
   const root = document.createElement('div');
@@ -182,7 +199,11 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
   let app: App | undefined;
 
   // Three turns: the change, the watcher's own `await nextTick()`, and the render its attach causes
-  const settle = async () => { await nextTick(); await nextTick(); await nextTick(); };
+  const settle = async () => {
+    await nextTick();
+    await nextTick();
+    await nextTick();
+  };
 
   return {
     root,

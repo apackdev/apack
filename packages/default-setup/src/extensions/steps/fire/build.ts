@@ -1,15 +1,16 @@
-import type { StepCompileResult, StepCompileContext, StepValidationError, StepValidationContext, StepDecompileContext } from '@apackdev/sdk/steps';
+import type {
+  StepCompileResult,
+  StepCompileContext,
+  StepValidationError,
+  StepValidationContext,
+  StepDecompileContext,
+} from '@apackdev/sdk/steps';
 import { EARS } from '@apackdev/sdk';
 import { expandRecord, collapseRecord } from '@apackdev/sdk/steps';
 import type { FieldMapping, MapEntry } from '@apackdev/sdk/steps';
 import { validateFields } from '../create/build.ts';
 
-export function compile(
-  node: Record<string, unknown>,
-  nodeId: string,
-  ts: number,
-  _ctx: StepCompileContext,
-): StepCompileResult {
+export function compile(node: Record<string, unknown>, nodeId: string, ts: number, _ctx: StepCompileContext): StepCompileResult {
   return {
     entity: {
       id: nodeId,
@@ -28,11 +29,7 @@ export function compile(
   };
 }
 
-export function validate(
-  s: Record<string, unknown>,
-  path: string,
-  _ctx: StepValidationContext,
-): StepValidationError[] {
+export function validate(s: Record<string, unknown>, path: string, _ctx: StepValidationContext): StepValidationError[] {
   const errors: StepValidationError[] = [];
   if (!s.event || typeof s.event !== 'string') {
     errors.push({ path, message: 'Fire step must have an "event" string' });

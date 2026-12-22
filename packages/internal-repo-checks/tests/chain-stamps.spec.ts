@@ -41,15 +41,17 @@ const stampName = (step: string): string => `${step.replace(/[:/]/g, '-')}.json`
  * them. One reader for both, so the mutations exercise the gate rather than a copy of it — and the filter
  * stays the single account of what counts as a record.
  */
-const stampsIn = (dir: string): string[] => (fs.existsSync(dir)
-  ? fs.readdirSync(dir).filter((file) => file.endsWith('.json')).sort()
-  : []);
+const stampsIn = (dir: string): string[] =>
+  fs.existsSync(dir)
+    ? fs
+        .readdirSync(dir)
+        .filter((file) => file.endsWith('.json'))
+        .sort()
+    : [];
 const stamps = (): string[] => stampsIn(STAMP_DIR);
 
 /** The steps that promise to run every time, which a stamp is how the chain breaks */
-const uncachedSteps = (): string[] => CHAIN_STEPS
-  .filter((step) => step.neverCachedBecause !== undefined)
-  .map((step) => step.name);
+const uncachedSteps = (): string[] => CHAIN_STEPS.filter((step) => step.neverCachedBecause !== undefined).map((step) => step.name);
 
 /** The two kinds of record that should not be in a store, asked of its names */
 const stampedUncached = (records: readonly string[]): string[] =>
@@ -91,8 +93,11 @@ describe('the chain stamps exactly the steps it caches', () => {
     expect(CHAIN_STEPS.length, 'the table emptied, so this passes over nothing').toBeGreaterThan(25);
     const names = CHAIN_STEPS.map((step) => path.basename(stampFor(step.name)));
     const duplicated = names.filter((name, index) => names.indexOf(name) !== index);
-    expect([...new Set(duplicated)], 'two steps would write one stamp, so running either would mark the '
-      + 'other fresh — rename one so their names differ by more than a separator').toEqual([]);
+    expect(
+      [...new Set(duplicated)],
+      'two steps would write one stamp, so running either would mark the '
+        + 'other fresh — rename one so their names differ by more than a separator',
+    ).toEqual([]);
   });
 
   /**
@@ -103,15 +108,17 @@ describe('the chain stamps exactly the steps it caches', () => {
    */
   it('maps names differing only by a separator onto one file', () => {
     const collapsed = new Set(['a:b', 'a/b', 'a-b'].map((name) => path.basename(stampFor(name))));
-    expect(collapsed.size, 'the flattening has become injective, so the case above now guards nothing '
-      + 'reachable — say so there rather than leaving it reading as a gate').toBe(1);
+    expect(
+      collapsed.size,
+      'the flattening has become injective, so the case above now guards nothing '
+        + 'reachable — say so there rather than leaving it reading as a gate',
+    ).toBe(1);
   });
 
   it('holds no stamp for a step that declares it is never cached', (ctx) => {
     STORE.orSkip(ctx);
     population('uncached steps', uncachedSteps());
-    expect(stampedUncached(stamps()), 'these steps promise to run every time and a stamp is how the chain '
-      + 'skips one').toEqual([]);
+    expect(stampedUncached(stamps()), 'these steps promise to run every time and a stamp is how the chain ' + 'skips one').toEqual([]);
   });
 
   it('holds no stamp for a step that is not in the table', (ctx) => {
@@ -129,8 +136,12 @@ describe('the chain stamps exactly the steps it caches', () => {
  */
 describe('a store with the wrong records in it', () => {
   let dir: string;
-  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chain-stamps-')); });
-  afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chain-stamps-'));
+  });
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
 
   const plant = (...names: string[]): string[] => {
     for (const name of names) fs.writeFileSync(path.join(dir, name), '{}');
@@ -167,21 +178,29 @@ describe('a store with the wrong records in it', () => {
  * That `runningChain()` reads a held lock as held is that module's own question and its spec's.
  */
 describe('a check with no evidence to read', () => {
-  const absent = (holder: string | null) => evidenceOrRefuse({
-    what: 'stamp store at node_modules/.cache/apack-chain', from: 'npm run chain', found: 0, holder,
-  });
+  const absent = (holder: string | null) =>
+    evidenceOrRefuse({
+      what: 'stamp store at node_modules/.cache/apack-chain',
+      from: 'npm run chain',
+      found: 0,
+      holder,
+    });
   /** What a chain run `--only` a few steps leaves: some records, short of what a full run does */
-  const partial = (holder: string | null) => evidenceOrRefuse({
-    what: 'stamp store at node_modules/.cache/apack-chain', from: 'npm run chain', found: 4, atLeast: 10, holder,
-  });
+  const partial = (holder: string | null) =>
+    evidenceOrRefuse({
+      what: 'stamp store at node_modules/.cache/apack-chain',
+      from: 'npm run chain',
+      found: 4,
+      atLeast: 10,
+      holder,
+    });
 
   it('skips outside a chain run, naming what is missing and what produces it', () => {
     const notes: (string | undefined)[] = [];
 
     absent(null).orSkip({ skip: (note) => notes.push(note) });
 
-    expect(notes.length, 'it passed the case over in silence, which is the red test it replaced wearing '
-      + 'green').toBe(1);
+    expect(notes.length, 'it passed the case over in silence, which is the red test it replaced wearing ' + 'green').toBe(1);
     expect(notes[0], 'the remedy belongs in the note, not in whoever remembers it').toContain('npm run chain');
   });
 
@@ -190,32 +209,37 @@ describe('a check with no evidence to read', () => {
    * evidence — so no evidence there is a finding about the run, not about the contributor.
    */
   it('refuses inside one, since a skip there would be the chain passing over a check that read nothing', () => {
-    expect(() => absent('npm run chain --all (pid 123)'))
-      .toThrow(/Refused rather than skipped: npm run chain --all \(pid 123\) is running/);
+    expect(() => absent('npm run chain --all (pid 123)')).toThrow(
+      /Refused rather than skipped: npm run chain --all \(pid 123\) is running/,
+    );
   });
 
   /**
    * A worktree that ran part of the chain has a store, and the steps it left out are no defect of the
    * contributor's: read as evidence, they would be. So too few records are answered as none are.
    */
-  it('answers a partial run\'s few records as absence, saying how many there were of how many', () => {
+  it("answers a partial run's few records as absence, saying how many there were of how many", () => {
     const notes: (string | undefined)[] = [];
 
     partial(null).orSkip({ skip: (note) => notes.push(note) });
 
-    expect(notes, 'a partial run was read as evidence, so every step it left out reads as a defect')
-      .toEqual([expect.stringMatching(/found 4, fewer than the 10 a full `npm run chain` leaves/)]);
-    expect(() => partial('npm run chain --all (pid 123)'), 'inside the gate it must refuse, as for none')
-      .toThrow(/Refused rather than skipped/);
+    expect(notes, 'a partial run was read as evidence, so every step it left out reads as a defect').toEqual([
+      expect.stringMatching(/found 4, fewer than the 10 a full `npm run chain` leaves/),
+    ]);
+    expect(() => partial('npm run chain --all (pid 123)'), 'inside the gate it must refuse, as for none').toThrow(
+      /Refused rather than skipped/,
+    );
   });
 
   it('skips nothing when the evidence is there, the least a full run leaves included', () => {
     const skipped: string[] = [];
 
-    evidenceOrRefuse({ what: 'stamp store', from: 'npm run chain', found: 10, atLeast: 10, holder: null })
-      .orSkip({ skip: () => skipped.push('skipped') });
-    evidenceOrRefuse({ what: 'stamp store', from: 'npm run chain', found: 1, holder: null })
-      .orSkip({ skip: () => skipped.push('skipped') });
+    evidenceOrRefuse({ what: 'stamp store', from: 'npm run chain', found: 10, atLeast: 10, holder: null }).orSkip({
+      skip: () => skipped.push('skipped'),
+    });
+    evidenceOrRefuse({ what: 'stamp store', from: 'npm run chain', found: 1, holder: null }).orSkip({
+      skip: () => skipped.push('skipped'),
+    });
 
     expect(skipped, 'the evidence was there and the case was passed over anyway').toEqual([]);
   });

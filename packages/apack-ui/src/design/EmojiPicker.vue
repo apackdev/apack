@@ -3,10 +3,7 @@
     <slot :toggle="toggle" />
 
     <Transition name="picker">
-      <div
-        v-if="showPicker"
-        class="absolute z-50 mt-1 bg-neutral-800 border border-neutral-700 rounded-lg shadow-xl w-80"
-      >
+      <div v-if="showPicker" class="absolute z-50 mt-1 bg-neutral-800 border border-neutral-700 rounded-lg shadow-xl w-80">
         <!-- Search input -->
         <div class="p-2 pb-0">
           <input
@@ -53,7 +50,7 @@
             <div v-else class="py-4 text-xs text-neutral-500 text-center">No results</div>
           </template>
           <template v-else>
-            <div v-for="cat in categories" :key="cat.id" :ref="el => setCategoryRef(cat.id, el)">
+            <div v-for="cat in categories" :key="cat.id" :ref="(el) => setCategoryRef(cat.id, el)">
               <div class="text-[10px] font-medium text-neutral-500 uppercase tracking-wider px-0.5 py-1 sticky top-0 bg-neutral-800">
                 {{ cat.name }}
               </div>
@@ -89,32 +86,37 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
-import { usePopupKeys } from '../composables/usePopupKeys.ts'
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue';
+import { usePopupKeys } from '../composables/usePopupKeys.ts';
 
 interface Props {
-  modelValue?: string | null
+  modelValue?: string | null;
 }
 
 withDefaults(defineProps<Props>(), {
   modelValue: null,
-})
+});
 
 const emit = defineEmits<{
-  'update:modelValue': [value: string | null]
-}>()
+  'update:modelValue': [value: string | null];
+}>();
 
-const showPicker = ref(false)
-usePopupKeys({ isOpen: () => showPicker.value, close: () => { showPicker.value = false } })
-const searchQuery = ref('')
-const searchInput = ref<HTMLInputElement>()
-const gridContainer = ref<HTMLElement>()
-const activeCategory = ref('docs')
-const categoryRefs = new Map<string, Element>()
+const showPicker = ref(false);
+usePopupKeys({
+  isOpen: () => showPicker.value,
+  close: () => {
+    showPicker.value = false;
+  },
+});
+const searchQuery = ref('');
+const searchInput = ref<HTMLInputElement>();
+const gridContainer = ref<HTMLElement>();
+const activeCategory = ref('docs');
+const categoryRefs = new Map<string, Element>();
 
 function setCategoryRef(id: string, el: unknown) {
-  if (el instanceof Element) categoryRefs.set(id, el)
-  else categoryRefs.delete(id)
+  if (el instanceof Element) categoryRefs.set(id, el);
+  else categoryRefs.delete(id);
 }
 
 // Rows of eight, as the picker lays them out
@@ -379,7 +381,7 @@ const categories = [
       '🇷🇼', '🇧🇮', '🇩🇯', '🇪🇷', '🇸🇴', '🇬🇦', '🇬🇶', '🇱🇸',
     ],
   },
-]
+];
 
 // Keyword map for search
 const emojiKeywords: Record<string, string> = {
@@ -1727,91 +1729,91 @@ const emojiKeywords: Record<string, string> = {
   '🔷': 'large blue diamond shape',
   '🔸': 'small orange diamond shape',
   '⭕': 'circle red hollow ring',
-}
+};
 
-const allEmojis = computed(() => [...new Set(categories.flatMap(c => c.emojis))])
+const allEmojis = computed(() => [...new Set(categories.flatMap((c) => c.emojis))]);
 
 const filteredEmojis = computed(() => {
-  const q = searchQuery.value.toLowerCase().trim()
-  if (!q) return allEmojis.value
-  return allEmojis.value.filter(emoji => {
-    const keywords = emojiKeywords[emoji]
-    if (!keywords) return false
-    return keywords.split(' ').some(kw => kw.startsWith(q)) || keywords.includes(q)
-  })
-})
+  const q = searchQuery.value.toLowerCase().trim();
+  if (!q) return allEmojis.value;
+  return allEmojis.value.filter((emoji) => {
+    const keywords = emojiKeywords[emoji];
+    if (!keywords) return false;
+    return keywords.split(' ').some((kw) => kw.startsWith(q)) || keywords.includes(q);
+  });
+});
 
 function toggle() {
-  showPicker.value = !showPicker.value
+  showPicker.value = !showPicker.value;
   if (showPicker.value) {
-    searchQuery.value = ''
-    activeCategory.value = categories[0].id
+    searchQuery.value = '';
+    activeCategory.value = categories[0].id;
     nextTick(() => {
-      searchInput.value?.focus()
-      gridContainer.value?.scrollTo(0, 0)
-    })
+      searchInput.value?.focus();
+      gridContainer.value?.scrollTo(0, 0);
+    });
   }
 }
 
 function selectEmoji(emoji: string) {
-  emit('update:modelValue', emoji)
-  showPicker.value = false
+  emit('update:modelValue', emoji);
+  showPicker.value = false;
 }
 
 function clearEmoji() {
-  emit('update:modelValue', null)
-  showPicker.value = false
+  emit('update:modelValue', null);
+  showPicker.value = false;
 }
 
 function scrollToCategory(categoryId: string) {
-  const el = categoryRefs.get(categoryId)
+  const el = categoryRefs.get(categoryId);
   if (el && gridContainer.value) {
-    const containerRect = gridContainer.value.getBoundingClientRect()
-    const elRect = el.getBoundingClientRect()
+    const containerRect = gridContainer.value.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
     gridContainer.value.scrollTo({
       top: gridContainer.value.scrollTop + (elRect.top - containerRect.top),
       behavior: 'smooth',
-    })
-    activeCategory.value = categoryId
+    });
+    activeCategory.value = categoryId;
   }
 }
 
 function handleScroll() {
-  if (!gridContainer.value || searchQuery.value) return
-  const containerTop = gridContainer.value.getBoundingClientRect().top
-  let closest = categories[0].id
+  if (!gridContainer.value || searchQuery.value) return;
+  const containerTop = gridContainer.value.getBoundingClientRect().top;
+  let closest = categories[0].id;
   for (const cat of categories) {
-    const el = categoryRefs.get(cat.id)
+    const el = categoryRefs.get(cat.id);
     if (el) {
-      const elTop = el.getBoundingClientRect().top
+      const elTop = el.getBoundingClientRect().top;
       if (elTop <= containerTop + 10) {
-        closest = cat.id
+        closest = cat.id;
       }
     }
   }
-  activeCategory.value = closest
+  activeCategory.value = closest;
 }
 
 watch(searchQuery, () => {
   if (searchQuery.value && gridContainer.value) {
-    gridContainer.value.scrollTop = 0
+    gridContainer.value.scrollTop = 0;
   }
-})
+});
 
 function handleClickOutside(event: MouseEvent) {
-  const target = event.target as HTMLElement
+  const target = event.target as HTMLElement;
   if (!target.closest('.emoji-picker')) {
-    showPicker.value = false
+    showPicker.value = false;
   }
 }
 
 onMounted(() => {
-  document.addEventListener('click', handleClickOutside)
-})
+  document.addEventListener('click', handleClickOutside);
+});
 
 onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside)
-})
+  document.removeEventListener('click', handleClickOutside);
+});
 </script>
 
 <style scoped>

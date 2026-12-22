@@ -30,7 +30,9 @@ export function _isBackendHostBound(): boolean {
 /** @internal The bound backend host's service-free port; throws, naming bindHost, when none is bound. */
 export function _boundBackendHost(): BackendHostPort {
   if (!bound) {
-    throw new Error('No host is bound: the app binds one at boot with bindHost(runtime) from @apackdev/sdk/runtime, and unit tests with startTestRuntime() from @apackdev/sdk/testing');
+    throw new Error(
+      'No host is bound: the app binds one at boot with bindHost(runtime) from @apackdev/sdk/runtime, and unit tests with startTestRuntime() from @apackdev/sdk/testing',
+    );
   }
   return bound;
 }

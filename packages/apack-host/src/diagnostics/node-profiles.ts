@@ -5,10 +5,16 @@ import { createPerformanceProfiles } from './profiles.ts';
 export function createNodeProfiles() {
   const session = new Session();
   session.connect();
-  try { return createPerformanceProfiles({
-    post: (method, parameters) => new Promise((resolve, reject) => {
-      session.post(method, parameters, (error, result) => error ? reject(error) : resolve(result));
-    }),
-    close: () => session.disconnect(),
-  }); } catch (error) { session.disconnect(); throw error; }
+  try {
+    return createPerformanceProfiles({
+      post: (method, parameters) =>
+        new Promise((resolve, reject) => {
+          session.post(method, parameters, (error, result) => (error ? reject(error) : resolve(result)));
+        }),
+      close: () => session.disconnect(),
+    });
+  } catch (error) {
+    session.disconnect();
+    throw error;
+  }
 }

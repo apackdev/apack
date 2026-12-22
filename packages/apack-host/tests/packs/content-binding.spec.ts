@@ -7,22 +7,43 @@ import { startTestRuntime, resetTestData } from '@apackdev/sdk/testing';
 import { contentBindingProblem } from '../../src/packs/declaration-binding.ts';
 
 const manifest = ManifestSchema.parse({
-  id: 'content-pack', name: 'Content', version: '1.0.0', data: { entities: { ContentThing: {} } },
-  features: { notes: { description: 'Feature declaration fixture.',
-    designation: 'notes', system: { entry: 'system.ts' }, surface: { label: 'Fixture', state: 'surface.ts' },
-    services: { notes: 'notes.ts#notes' }, repositories: { contentQueries: 'queries.ts#queries' },
-    settings: { schema: { type: 'object' }, defaults: { count: 0 } },
-  } },
+  id: 'content-pack',
+  name: 'Content',
+  version: '1.0.0',
+  data: { entities: { ContentThing: {} } },
+  features: {
+    notes: {
+      description: 'Feature declaration fixture.',
+      designation: 'notes',
+      system: { entry: 'system.ts' },
+      surface: { label: 'Fixture', state: 'surface.ts' },
+      services: { notes: 'notes.ts#notes' },
+      repositories: { contentQueries: 'queries.ts#queries' },
+      settings: { schema: { type: 'object' }, defaults: { count: 0 } },
+    },
+  },
   content: { writers: { ContentThing: 'writer.ts#writer' }, sources: { things: { applier: 'things.ts' } } },
 });
 const declarationRevision = _declarationRevision(manifest);
-const origin = { id: manifest.id, name: manifest.name, version: manifest.version, manifest,
-  declarationRevision, dir: '/source/content-pack' };
+const origin = {
+  id: manifest.id,
+  name: manifest.name,
+  version: manifest.version,
+  manifest,
+  declarationRevision,
+  dir: '/source/content-pack',
+};
 const queries = { count: () => 42 };
 const writer = { find: () => undefined };
-const runtime: ContentRuntime = { id: manifest.id, declarationRevision,
-  entities: _packEntityTypes(manifest)!, relKinds: {}, roles: {}, repositories: { contentQueries: queries },
-  contentWriters: { ContentThing: writer } };
+const runtime: ContentRuntime = {
+  id: manifest.id,
+  declarationRevision,
+  entities: _packEntityTypes(manifest)!,
+  relKinds: {},
+  roles: {},
+  repositories: { contentQueries: queries },
+  contentWriters: { ContentThing: writer },
+};
 
 let registry: ReturnType<typeof createNativePackTestRegistry>;
 beforeEach(() => {
@@ -72,7 +93,9 @@ it.each([
 it('accepts a declared source applier instance and removes it with the content binding', () => {
   class ThingsApplier {
     key = 'things';
-    apply() { return { created: 0, updated: 0, skipped: 0 }; }
+    apply() {
+      return { created: 0, updated: 0, skipped: 0 };
+    }
   }
   const applier = new ThingsApplier();
   registry.registerContentRuntime(runtime, origin, [applier]);
@@ -83,7 +106,13 @@ it('accepts a declared source applier instance and removes it with the content b
 
 it('refuses an undeclared or duplicate applier before registering content', () => {
   const apply = () => ({ created: 0, updated: 0, skipped: 0 });
-  for (const appliers of [[{ key: 'ghost', apply }], [{ key: 'things', apply }, { key: 'things', apply }]]) {
+  for (const appliers of [
+    [{ key: 'ghost', apply }],
+    [
+      { key: 'things', apply },
+      { key: 'things', apply },
+    ],
+  ]) {
     expect(() => registry.registerContentRuntime(runtime, origin, appliers)).toThrow('runtime appliers');
     expect(registry.getPackRegistration(manifest.id)).toBeNull();
     expect(registry.repository('contentQueries')).toBeUndefined();

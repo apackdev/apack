@@ -10,7 +10,7 @@
       :default-edge-options="{
         type: 'generic',
         style: { strokeWidth: 2 },
-        markerEnd: MarkerType.Arrow
+        markerEnd: MarkerType.Arrow,
       }"
       :default-viewport="{ x: 0, y: 0, zoom: 1 }"
       :connect-on-click="false"
@@ -94,7 +94,9 @@
       :aria-label="props.selectedFlowLabel ? `Edit ${props.selectedFlowLabel}` : 'Edit Flow'"
       @click="$emit('overlay-click')"
     >
-      <span class="pointer-events-none flex items-center gap-2.5 px-5 py-2.5 rounded-lg bg-neutral-800/80 border border-neutral-600/40 shadow-xl shadow-black/30 group-hover:bg-neutral-700/80 group-hover:border-neutral-500/50 group-hover:scale-105 transition-all duration-200">
+      <span
+        class="pointer-events-none flex items-center gap-2.5 px-5 py-2.5 rounded-lg bg-neutral-800/80 border border-neutral-600/40 shadow-xl shadow-black/30 group-hover:bg-neutral-700/80 group-hover:border-neutral-500/50 group-hover:scale-105 transition-all duration-200"
+      >
         <Pencil :size="15" class="text-neutral-400 group-hover:text-neutral-200 transition-colors" />
         <span class="text-sm font-medium text-neutral-200 group-hover:text-white transition-colors">
           {{ props.selectedFlowLabel || 'Edit Flow' }}
@@ -105,99 +107,106 @@
 </template>
 
 <script setup lang="ts">
-import { watch, computed, provide } from 'vue'
-import {
-  VueFlow,
-  ConnectionLineType,
-  MarkerType,
-  useVueFlow,
-} from '@vue-flow/core'
-import type { Connection, NodeChange, EdgeChange, NodeMouseEvent, Node as VueFlowNode, Edge, EdgeMouseEvent, EdgeUpdateEvent, GraphEdge, GraphNode } from '@vue-flow/core'
-import { Background } from '@vue-flow/background'
+import { watch, computed, provide } from 'vue';
+import { VueFlow, ConnectionLineType, MarkerType, useVueFlow } from '@vue-flow/core';
+import type {
+  Connection,
+  NodeChange,
+  EdgeChange,
+  NodeMouseEvent,
+  Node as VueFlowNode,
+  Edge,
+  EdgeMouseEvent,
+  EdgeUpdateEvent,
+  GraphEdge,
+  GraphNode,
+} from '@vue-flow/core';
+import { Background } from '@vue-flow/background';
 // import { MiniMap } from '@vue-flow/minimap'
-import { Maximize, Pencil } from 'lucide-vue-next'
+import { Maximize, Pencil } from 'lucide-vue-next';
 
-import GenericEdge from '../edges/GenericEdge.vue'
-import AddHandle from '../nodes/AddHandle.vue'
-import { useNodeTypes } from '../nodes/index.ts'
-import { useNodeViewport } from '../useNodeViewport.ts'
+import GenericEdge from '../edges/GenericEdge.vue';
+import AddHandle from '../nodes/AddHandle.vue';
+import { useNodeTypes } from '../nodes/index.ts';
+import { useNodeViewport } from '../useNodeViewport.ts';
 
-import type { LayoutDirection } from '#features/flows/fe/canvas/layout-utils.ts'
-import { useNodeStyles } from '@apackdev/ui/components/node-styles'
+import type { LayoutDirection } from '#features/flows/fe/canvas/layout-utils.ts';
+import { useNodeStyles } from '@apackdev/ui/components/node-styles';
 
-const { isTriggerNode } = useNodeStyles()
+const { isTriggerNode } = useNodeStyles();
 
-provide('BaseNodeAddHandle', AddHandle)
+provide('BaseNodeAddHandle', AddHandle);
 
 interface Props {
-  nodes: VueFlowNode[]
-  edges: Edge[]
-  selectedFlowId?: string | null
-  selectedFlowLabel?: string
-  selectedNodeId?: string
-  editingNodeId?: string
-  showOverlay?: boolean
+  nodes: VueFlowNode[];
+  edges: Edge[];
+  selectedFlowId?: string | null;
+  selectedFlowLabel?: string;
+  selectedNodeId?: string;
+  editingNodeId?: string;
+  showOverlay?: boolean;
   // Handle selection for click-to-connect
-  selectedHandle?: { nodeId: string; handleId?: string }
+  selectedHandle?: { nodeId: string; handleId?: string };
 }
 
-const props = defineProps<Props>()
-const nodeTypes = useNodeTypes()
-const { findNode } = useVueFlow()
-const { centerNodeInView } = useNodeViewport()
+const props = defineProps<Props>();
+const nodeTypes = useNodeTypes();
+const { findNode } = useVueFlow();
+const { centerNodeInView } = useNodeViewport();
 
 // Build a set of connected source handles: "nodeId" or "nodeId:handleId"
 const connectedHandles = computed(() => {
-  const connected = new Set<string>()
+  const connected = new Set<string>();
   for (const edge of props.edges) {
     if (edge.sourceHandle) {
-      connected.add(`${edge.source}:${edge.sourceHandle}`)
+      connected.add(`${edge.source}:${edge.sourceHandle}`);
     } else {
-      connected.add(edge.source)
+      connected.add(edge.source);
     }
   }
-  return connected
-})
+  return connected;
+});
 
 const emit = defineEmits<{
-  'node-click': [event: Pick<NodeMouseEvent, 'node'>]
-  'node-double-click': [event: Pick<NodeMouseEvent, 'node'>]
-  'connect': [params: Connection]
-  'drop': [event: DragEvent]
-  'go-back': []
-  'action-layout': [direction?: LayoutDirection]
-  'overlay-click': []
-  'nodes-initialized': []
-  'node-drag-stop': [event: NodeMouseEvent]
-  'nodes-remove': [nodes: { id: string }[]]
-  'selection-change': [changes: { id: string; selected: boolean }[]]
-  'edges-remove': [edges: { id: string }[]]
-  'edge-update': [event: EdgeUpdateEvent]
-  'edge-update-end': [event: EdgeMouseEvent]
-  'create-connected': [nodeType: string, sourceNodeId: string, sourceHandle?: string]
-  'handle-select': [nodeId: string, handleId?: string]
-  'handle-deselect': []
-  'edge-select': [nodeId: string, handleId?: string]
-  'remove-handle': [nodeId: string, handleId?: string]
-}>()
+  'node-click': [event: Pick<NodeMouseEvent, 'node'>];
+  'node-double-click': [event: Pick<NodeMouseEvent, 'node'>];
+  'connect': [params: Connection];
+  'drop': [event: DragEvent];
+  'go-back': [];
+  'action-layout': [direction?: LayoutDirection];
+  'overlay-click': [];
+  'nodes-initialized': [];
+  'node-drag-stop': [event: NodeMouseEvent];
+  'nodes-remove': [nodes: { id: string }[]];
+  'selection-change': [changes: { id: string; selected: boolean }[]];
+  'edges-remove': [edges: { id: string }[]];
+  'edge-update': [event: EdgeUpdateEvent];
+  'edge-update-end': [event: EdgeMouseEvent];
+  'create-connected': [nodeType: string, sourceNodeId: string, sourceHandle?: string];
+  'handle-select': [nodeId: string, handleId?: string];
+  'handle-deselect': [];
+  'edge-select': [nodeId: string, handleId?: string];
+  'remove-handle': [nodeId: string, handleId?: string];
+}>();
 
 // Watch for editing node changes and center the node
-let previousEditingId: string | undefined = undefined
-watch(() => props.editingNodeId, async (newEditingId) => {
-  if (newEditingId && newEditingId !== previousEditingId) {
-    // Small delay to ensure node is rendered and dimensions are available
-    setTimeout(async () => {
-      await centerNodeInView(newEditingId)
-    }, 100)
-  }
-  previousEditingId = newEditingId
-})
+let previousEditingId: string | undefined = undefined;
+watch(
+  () => props.editingNodeId,
+  async (newEditingId) => {
+    if (newEditingId && newEditingId !== previousEditingId) {
+      // Small delay to ensure node is rendered and dimensions are available
+      setTimeout(async () => {
+        await centerNodeInView(newEditingId);
+      }, 100);
+    }
+    previousEditingId = newEditingId;
+  },
+);
 
 function handleNodesChange(changes: NodeChange[]) {
   // Filter for remove changes
-  const removedNodes = changes
-    .filter(change => change.type === 'remove')
-    .map(change => ({ id: change.id }));
+  const removedNodes = changes.filter((change) => change.type === 'remove').map((change) => ({ id: change.id }));
 
   if (removedNodes.length > 0) {
     emit('nodes-remove', removedNodes);
@@ -205,8 +214,8 @@ function handleNodesChange(changes: NodeChange[]) {
 
   // Handle selection changes
   const selectionChanges = changes
-    .filter(change => change.type === 'select')
-    .map(change => ({ id: change.id, selected: change.selected }));
+    .filter((change) => change.type === 'select')
+    .map((change) => ({ id: change.id, selected: change.selected }));
 
   if (selectionChanges.length > 0) {
     emit('selection-change', selectionChanges);
@@ -215,9 +224,7 @@ function handleNodesChange(changes: NodeChange[]) {
 
 function handleEdgesChange(changes: EdgeChange[]) {
   // Filter for remove changes
-  const removedEdges = changes
-    .filter(change => change.type === 'remove')
-    .map(change => ({ id: change.id }));
+  const removedEdges = changes.filter((change) => change.type === 'remove').map((change) => ({ id: change.id }));
 
   if (removedEdges.length > 0) {
     emit('edges-remove', removedEdges);
@@ -225,34 +232,34 @@ function handleEdgesChange(changes: EdgeChange[]) {
 }
 
 async function handleNodeClick(event: NodeMouseEvent) {
-  const target = event.event.target as HTMLElement
+  const target = event.event.target as HTMLElement;
   if (target.closest('[data-action="open-form"]')) {
-    emit('node-double-click', event) // Icon click opens form like double-click
+    emit('node-double-click', event); // Icon click opens form like double-click
   } else {
-    emit('node-click', event)
+    emit('node-click', event);
   }
 }
 
 async function handleNodeDoubleClick(event: NodeMouseEvent) {
-  emit('node-double-click', event)
+  emit('node-double-click', event);
 }
 
 // A node with the keyboard focus: Space does what a click on it does, Enter what a double click does
 function handleNodeKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Enter' && event.key !== ' ') return
-  const focused = event.target as HTMLElement
-  const node = focused.classList.contains('vue-flow__node') && focused.dataset.id && findNode(focused.dataset.id)
-  if (!node) return
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const focused = event.target as HTMLElement;
+  const node = focused.classList.contains('vue-flow__node') && focused.dataset.id && findNode(focused.dataset.id);
+  if (!node) return;
 
-  event.preventDefault()
-  if (event.key === 'Enter') emit('node-double-click', { node })
-  else emit('node-click', { node })
+  event.preventDefault();
+  if (event.key === 'Enter') emit('node-double-click', { node });
+  else emit('node-click', { node });
 }
 
 function handlePaneClick() {
   // Deselect handle when clicking on canvas background
   if (props.selectedHandle) {
-    emit('handle-deselect')
+    emit('handle-deselect');
   }
 }
 
@@ -263,12 +270,12 @@ function handleEdgeUpdateStart() {
 
 function handleEdgeUpdate(event: EdgeUpdateEvent) {
   // Edge update event is fired when edge is successfully reconnected
-  emit('edge-update', event)
+  emit('edge-update', event);
 }
 
 function handleEdgeUpdateEnd(event: EdgeMouseEvent) {
   // Edge update end - Vue Flow handles cleanup
-  emit('edge-update-end', event)
+  emit('edge-update-end', event);
 }
 
 // Validates drag-to-connect only (connect-on-click is disabled; click-to-connect uses the surface state).
@@ -277,10 +284,10 @@ function handleEdgeUpdateEnd(event: EdgeMouseEvent) {
 // as duplicates. Duplicate prevention is handled in surface state handlers instead.
 function isValidConnection(
   connection: Connection,
-  elements: { edges: GraphEdge[]; nodes: GraphNode[]; sourceNode: GraphNode; targetNode: GraphNode }
+  elements: { edges: GraphEdge[]; nodes: GraphNode[]; sourceNode: GraphNode; targetNode: GraphNode },
 ): boolean {
-  if (connection.source === connection.target) return false
-  if (isTriggerNode(elements.targetNode?.data?.nodeType)) return false
-  return true
+  if (connection.source === connection.target) return false;
+  if (isTriggerNode(elements.targetNode?.data?.nodeType)) return false;
+  return true;
 }
 </script>

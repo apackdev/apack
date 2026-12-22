@@ -3,4 +3,4 @@ export const NOTE_TYPE_TO_REFERENCE_TYPE: Record<string, string> = {
   document: 'note',
   task: 'task',
   tasklist: 'tasklist',
-}
+};

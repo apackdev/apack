@@ -20,8 +20,16 @@ const ACCEPT_CPU_MS = 30_000;
 import { COMPILER_NODE_OPTIONS_ENV, compilerStartupArguments } from './compiler-startup-options.ts';
 
 const HANDOFF = 'apack.compiler.worker';
-interface ThreadHandoff { pid: number; channel: string; report: string; environment: Record<string, string> }
-interface ThreadReport { observations?: CompilerInputObservations[]; error?: string }
+interface ThreadHandoff {
+  pid: number;
+  channel: string;
+  report: string;
+  environment: Record<string, string>;
+}
+interface ThreadReport {
+  observations?: CompilerInputObservations[];
+  error?: string;
+}
 
 /** Private transport only; completed observations join the build's common input record. */
 export function compilerThreadHandoff(): ThreadHandoff | undefined {
@@ -41,19 +49,30 @@ export function ownCompilerThreads(bootstrap: string, workspace: string, environ
       let workerOptions = options;
       let startupEnvironment = environment;
       if (options.execArgv !== undefined) {
-        const source = options.env === SHARE_ENV ? process.env : options.env ?? process.env;
+        const source = options.env === SHARE_ENV ? process.env : (options.env ?? process.env);
         const userOptions = source.NODE_OPTIONS === undefined ? '' : String(source.NODE_OPTIONS);
         const flags = parseNodeOptions(userOptions);
         // NODE_OPTIONS requires run before execArgv requires, so ownership must start in both places.
-        if (options.env === SHARE_ENV && flags.some(flag => /^--(?:require|import|(?:experimental-)?loader)(?:=|$)|^-r/.test(flag))) {
-          throw new Error('Compiler workers with SHARE_ENV and explicit execArgv cannot run NODE_OPTIONS preloads; inherit execArgv or use a private environment');
+        if (options.env === SHARE_ENV && flags.some((flag) => /^--(?:require|import|(?:experimental-)?loader)(?:=|$)|^-r/.test(flag))) {
+          throw new Error(
+            'Compiler workers with SHARE_ENV and explicit execArgv cannot run NODE_OPTIONS preloads; inherit execArgv or use a private environment',
+          );
         }
-        workerOptions = { ...options, execArgv: compilerStartupArguments(bootstrap, options.execArgv),
-          ...(options.env === SHARE_ENV ? {} : { env: { ...source,
-            NODE_OPTIONS: formatNodeOptions(compilerStartupArguments(bootstrap, flags)) } }) };
+        workerOptions = {
+          ...options,
+          execArgv: compilerStartupArguments(bootstrap, options.execArgv),
+          ...(options.env === SHARE_ENV
+            ? {}
+            : { env: { ...source, NODE_OPTIONS: formatNodeOptions(compilerStartupArguments(bootstrap, flags)) } }),
+        };
         startupEnvironment = { ...environment, [COMPILER_NODE_OPTIONS_ENV]: userOptions };
       }
-      const handoff: ThreadHandoff = { pid: process.pid, channel: randomUUID(), report: path.join(workspace, `thread-${randomUUID()}.json`), environment: startupEnvironment };
+      const handoff: ThreadHandoff = {
+        pid: process.pid,
+        channel: randomUUID(),
+        report: path.join(workspace, `thread-${randomUUID()}.json`),
+        environment: startupEnvironment,
+      };
       const channel = new BroadcastChannel(handoff.channel);
       channel.unref();
       let worker: InstanceType<typeof NativeWorker>;
@@ -69,32 +88,54 @@ export function ownCompilerThreads(bootstrap: string, workspace: string, environ
       }
       const terminate = worker.terminate.bind(worker);
       const { promise: ready, resolve: readyResolve } = Promise.withResolvers<void>();
-      let report: ThreadReport | undefined, exited = false, sequence = 0;
+      let report: ThreadReport | undefined,
+        exited = false,
+        sequence = 0;
       let stopping: Promise<number> | undefined;
-      const pending = new Map<number, { accepted(): void; resolve(value: CompilerInputObservations[]): void; reject(error: Error): void }>();
+      const pending = new Map<
+        number,
+        { accepted(): void; resolve(value: CompilerInputObservations[]): void; reject(error: Error): void }
+      >();
       const result = (value: ThreadReport): CompilerInputObservations[] => {
         if (value.error) throw new Error(`Compiler worker inputs could not be collected: ${value.error}`);
         if (!value.observations) throw new Error('Compiler worker exited without its input observations');
         return value.observations;
       };
-      channel.onmessage = event => {
+      channel.onmessage = (event) => {
         const { data } = event as { data: ThreadReport & { id: number; ready?: boolean; collecting?: boolean } };
-        if (data.ready) { readyResolve(); return; }
+        if (data.ready) {
+          readyResolve();
+          return;
+        }
         const request = pending.get(data.id);
         if (!request) return;
-        if (data.collecting) { request.accepted(); return; }
+        if (data.collecting) {
+          request.accepted();
+          return;
+        }
         pending.delete(data.id);
-        try { request.resolve(result(data)); } catch (error) { request.reject(error as Error); }
+        try {
+          request.resolve(result(data));
+        } catch (error) {
+          request.reject(error as Error);
+        }
       };
       worker.once('exit', () => {
         exited = true;
         withoutCompilerFileReads(() => {
-          try { report = JSON.parse(fs.readFileSync(handoff.report, 'utf8')); }
-          catch (error) { report = { error: `Worker exited without a readable input report: ${String(error)}` }; }
+          try {
+            report = JSON.parse(fs.readFileSync(handoff.report, 'utf8'));
+          } catch (error) {
+            report = { error: `Worker exited without a readable input report: ${String(error)}` };
+          }
         });
         readyResolve();
         for (const request of pending.values()) {
-          try { request.resolve(result(report!)); } catch (error) { request.reject(error as Error); }
+          try {
+            request.resolve(result(report!));
+          } catch (error) {
+            request.reject(error as Error);
+          }
         }
         pending.clear();
         channel.close();
@@ -112,30 +153,48 @@ export function ownCompilerThreads(bootstrap: string, workspace: string, environ
             // Its own CPU, since a thread shares its process's pid.
             const { promise: acceptance, resolve: accepted } = Promise.withResolvers<void>();
             if (finish) {
-              answerWhileWorking(acceptance, { work: threadWork(worker), what: 'Compiler worker', ceilingMs: ACCEPT_CPU_MS }).catch((cause: unknown) => {
-                if (!pending.delete(id)) return;
-                reject(new Error('Compiler worker did not accept input collection before termination; refusing publication', { cause }));
-              });
+              answerWhileWorking(acceptance, { work: threadWork(worker), what: 'Compiler worker', ceilingMs: ACCEPT_CPU_MS }).catch(
+                (cause: unknown) => {
+                  if (!pending.delete(id)) return;
+                  reject(new Error('Compiler worker did not accept input collection before termination; refusing publication', { cause }));
+                },
+              );
             }
             pending.set(id, {
               accepted,
-              resolve: value => { accepted(); resolve(value); },
-              reject: error => { accepted(); reject(error); },
+              resolve: (value) => {
+                accepted();
+                resolve(value);
+              },
+              reject: (error) => {
+                accepted();
+                reject(error);
+              },
             });
             channel.postMessage({ id, finish });
           });
-        } finally { if (!exited) channel.unref(); }
+        } finally {
+          if (!exited) channel.unref();
+        }
       };
       let finished: Promise<CompilerInputObservations[]> | undefined;
-      const collect = (finish: boolean): Promise<CompilerInputObservations[]> => finish
-        ? finished ??= (async () => {
-          try { return await request(true); }
-          finally { await (stopping ??= terminate()); }
-        })() : request(false);
+      const collect = (finish: boolean): Promise<CompilerInputObservations[]> =>
+        finish
+          ? (finished ??= (async () => {
+              try {
+                return await request(true);
+              } finally {
+                await (stopping ??= terminate());
+              }
+            })())
+          : request(false);
       worker.terminate = () => {
         const collected = collect(true);
         // Keep native exit-status semantics; the build owner retains collection refusals.
-        return collected.then(() => stopping!, () => stopping!);
+        return collected.then(
+          () => stopping!,
+          () => stopping!,
+        );
       };
       workers.push({ collect });
       return worker;
@@ -144,7 +203,7 @@ export function ownCompilerThreads(bootstrap: string, workspace: string, environ
   syncBuiltinESMExports();
   return async (finish: boolean): Promise<CompilerInputObservations[]> => {
     if (finish) closing = true;
-    return (await Promise.all(workers.map(worker => worker.collect(finish)))).flat();
+    return (await Promise.all(workers.map((worker) => worker.collect(finish)))).flat();
   };
 }
 
@@ -157,21 +216,26 @@ export function serveCompilerThread(
   const channel = new BroadcastChannel(handoff.channel);
   channel.unref();
   let finished: Promise<ThreadReport> | undefined;
-  const finalize = () => finished ??= (async () => {
-    let report: ThreadReport;
-    try { report = { observations: await finish() }; }
-    catch (error) { report = { error: errorMessage(error) }; }
-    // Exit and broadcast delivery have no shared ordering. The owner reads this on native exit.
-    withoutCompilerFileReads(() => fs.writeFileSync(handoff.report, JSON.stringify(report)));
-    return report;
-  })();
-  channel.onmessage = async event => {
+  const finalize = () =>
+    (finished ??= (async () => {
+      let report: ThreadReport;
+      try {
+        report = { observations: await finish() };
+      } catch (error) {
+        report = { error: errorMessage(error) };
+      }
+      // Exit and broadcast delivery have no shared ordering. The owner reads this on native exit.
+      withoutCompilerFileReads(() => fs.writeFileSync(handoff.report, JSON.stringify(report)));
+      return report;
+    })());
+  channel.onmessage = async (event) => {
     const { data } = event as { data: { id: number; finish: boolean } };
     try {
       if (data.finish) channel.postMessage({ id: data.id, collecting: true });
       channel.postMessage({ id: data.id, ...(data.finish ? await finalize() : { observations: await snapshot() }) });
+    } catch (error) {
+      channel.postMessage({ id: data.id, error: String(error) });
     }
-    catch (error) { channel.postMessage({ id: data.id, error: String(error) }); }
   };
   process.once('beforeExit', () => {
     channel.ref();

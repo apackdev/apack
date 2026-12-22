@@ -14,7 +14,7 @@ const fixture = createFrontendResourceFixture();
 const { consumer } = fixture;
 let inputWorkspace: string | undefined;
 
-it.each(['unchanged', 'edited'] as const)('uses one input view across frontend compiler paths with %s originals', async mode => {
+it.each(['unchanged', 'edited'] as const)('uses one input view across frontend compiler paths with %s originals', async (mode) => {
   const { pack, helper } = consumer();
   const require = createRequire(import.meta.url);
   const vite = createRequire(require.resolve('vite/package.json'));
@@ -48,7 +48,9 @@ it.each(['unchanged', 'edited'] as const)('uses one input view across frontend c
   fs.writeFileSync(helper, `export const marker = 'DEPENDENCY_CAPTURED';`);
   const outputDir = path.join(pack, 'dist/runtime');
   // Tailwind's Jiti instance retains this cache path across files in the same worker, so the run removes it
-  const workspace = inputWorkspace ??= fs.realpathSync(fs.mkdtempSync(path.join(process.env.APACK_TEST_RUN_DIRECTORY ?? os.tmpdir(), 'apack-frontend-inputs-')));
+  const workspace = (inputWorkspace ??= fs.realpathSync(
+    fs.mkdtempSync(path.join(process.env.APACK_TEST_RUN_DIRECTORY ?? os.tmpdir(), 'apack-frontend-inputs-')),
+  ));
   fs.mkdirSync(outputDir, { recursive: true });
   fs.mkdirSync(path.join(workspace, 'tmp'), { recursive: true });
   vi.stubEnv('APACK_BUILD_INPUTS_DIRECTORY', workspace);
@@ -61,7 +63,7 @@ it.each(['unchanged', 'edited'] as const)('uses one input view across frontend c
     }
     const result = await bundlePackFE({ packDir: pack, outputDir, entryPoint: path.join(pack, 'src/frontend-entry.ts'), compilation });
     expect(result.success, result.error).toBe(true);
-    const output = ['.js', '.css', '.svg'].map(extension => readFrontendOutput(pack, extension)).join('\n');
+    const output = ['.js', '.css', '.svg'].map((extension) => readFrontendOutput(pack, extension)).join('\n');
     for (const marker of ['SOURCE', 'STYLE', 'SVG', 'LAZY', 'WORKER', 'GLOB', 'SASS']) {
       expect(output, marker).toContain(`${marker}_CAPTURED`);
       expect(output, marker).not.toContain(`${marker}_LIVE`);
@@ -73,7 +75,9 @@ it.each(['unchanged', 'edited'] as const)('uses one input view across frontend c
     expect(output).not.toContain('apack-inputs-');
     if (mode === 'unchanged') expect(() => compilation.assertCurrent()).not.toThrow();
     else expect(() => compilation.assertCurrent()).toThrow('Compiler or installed package inputs changed');
-  } finally { compilation.dispose(); }
+  } finally {
+    compilation.dispose();
+  }
 });
 
 it('copies public assets from the accepted input view instead of changed live files', async () => {
@@ -88,14 +92,22 @@ it('copies public assets from the accepted input view instead of changed live fi
     fs.writeFileSync(asset, 'LIVE');
     const outputDir = path.join(pack, 'dist/runtime');
     const outputs = createBuildOutputs(outputDir);
-    const result = await bundlePackFE({ packDir: pack, outputDir, entryPoint: path.join(pack, 'src/canvas.vue'), compilation, recordOutput: outputs.record });
+    const result = await bundlePackFE({
+      packDir: pack,
+      outputDir,
+      entryPoint: path.join(pack, 'src/canvas.vue'),
+      compilation,
+      recordOutput: outputs.record,
+    });
     expect(() => outputs.assertCurrent()).not.toThrow();
     expect(result.success, result.error).toBe(true);
     expect(fs.readFileSync(path.join(outputDir, 'proof.txt'), 'utf8')).toBe('CAPTURED');
     if (process.platform !== 'win32') expect(fs.statSync(path.join(outputDir, 'proof.txt')).mode & 0o777).toBe(0o666);
     expect(fs.readFileSync(path.join(outputDir, 'fe.js'), 'utf8')).not.toContain('public placeholder');
     expect(() => compilation.assertCurrent()).toThrow('Compiler or installed package inputs changed');
-  } finally { compilation.dispose(); }
+  } finally {
+    compilation.dispose();
+  }
 });
 
 it('rebuilds Vue styles after only an external stylesheet changes', { meta: cpuBudget(2 * 60_000 + 20_000) }, async () => {
@@ -115,32 +127,37 @@ it('rebuilds Vue styles after only an external stylesheet changes', { meta: cpuB
   expect(fs.readFileSync(css, 'utf8')).not.toContain('#123456');
 });
 
-it.each(['css-import', 'css-url', 'template'] as const)('compiles changed external %s resources with unchanged authored sources', async kind => {
-  const { pack } = consumer();
-  const resource = path.join(fixture.root, kind === 'css-import' ? 'theme.css' : 'image.svg');
-  const before = kind === 'css-import' ? '.theme { color: #123456; }'
-    : '<svg xmlns="http://www.w3.org/2000/svg"><text>BEFORE</text></svg>';
-  const after = kind === 'css-import' ? '.theme { color: #654321; }'
-    : '<svg xmlns="http://www.w3.org/2000/svg"><text>AFTERX</text></svg>';
-  fs.writeFileSync(resource, before);
-  const canvas = path.join(pack, 'src/canvas.vue');
-  if (kind === 'template') fs.writeFileSync(canvas, '<template><img src="../../image.svg?no-inline" /></template>');
-  else {
-    const stylesheet = path.join(fixture.root, 'outside.css');
-    fs.writeFileSync(stylesheet, kind === 'css-import' ? '@import "./theme.css";'
-      : '.image { background: url("./image.svg?no-inline"); }');
-    fs.appendFileSync(canvas, '<style src="../../outside.css"></style>');
-  }
-  const compile = async () => {
-    const outputDir = path.join(pack, 'dist/runtime');
-    fs.rmSync(outputDir, { recursive: true, force: true });
-    const result = await bundlePackFE({ packDir: pack, outputDir, entryPoint: canvas });
-    expect(result.success, result.error).toBe(true);
-  };
-  await compile();
-  expect(readFrontendOutput(pack, kind === 'css-import' ? '.css' : '.svg')).toContain(kind === 'css-import' ? '#123456' : 'BEFORE');
-  fs.writeFileSync(resource, after);
-  await compile();
-  expect(readFrontendOutput(pack, kind === 'css-import' ? '.css' : '.svg')).toContain(kind === 'css-import' ? '#654321' : 'AFTERX');
-  expect(readFrontendOutput(pack, kind === 'css-import' ? '.css' : '.svg')).not.toContain(kind === 'css-import' ? '#123456' : 'BEFORE');
-});
+it.each(['css-import', 'css-url', 'template'] as const)(
+  'compiles changed external %s resources with unchanged authored sources',
+  async (kind) => {
+    const { pack } = consumer();
+    const resource = path.join(fixture.root, kind === 'css-import' ? 'theme.css' : 'image.svg');
+    const before =
+      kind === 'css-import' ? '.theme { color: #123456; }' : '<svg xmlns="http://www.w3.org/2000/svg"><text>BEFORE</text></svg>';
+    const after =
+      kind === 'css-import' ? '.theme { color: #654321; }' : '<svg xmlns="http://www.w3.org/2000/svg"><text>AFTERX</text></svg>';
+    fs.writeFileSync(resource, before);
+    const canvas = path.join(pack, 'src/canvas.vue');
+    if (kind === 'template') fs.writeFileSync(canvas, '<template><img src="../../image.svg?no-inline" /></template>');
+    else {
+      const stylesheet = path.join(fixture.root, 'outside.css');
+      fs.writeFileSync(
+        stylesheet,
+        kind === 'css-import' ? '@import "./theme.css";' : '.image { background: url("./image.svg?no-inline"); }',
+      );
+      fs.appendFileSync(canvas, '<style src="../../outside.css"></style>');
+    }
+    const compile = async () => {
+      const outputDir = path.join(pack, 'dist/runtime');
+      fs.rmSync(outputDir, { recursive: true, force: true });
+      const result = await bundlePackFE({ packDir: pack, outputDir, entryPoint: canvas });
+      expect(result.success, result.error).toBe(true);
+    };
+    await compile();
+    expect(readFrontendOutput(pack, kind === 'css-import' ? '.css' : '.svg')).toContain(kind === 'css-import' ? '#123456' : 'BEFORE');
+    fs.writeFileSync(resource, after);
+    await compile();
+    expect(readFrontendOutput(pack, kind === 'css-import' ? '.css' : '.svg')).toContain(kind === 'css-import' ? '#654321' : 'AFTERX');
+    expect(readFrontendOutput(pack, kind === 'css-import' ? '.css' : '.svg')).not.toContain(kind === 'css-import' ? '#123456' : 'BEFORE');
+  },
+);

@@ -38,7 +38,11 @@ export function parseContextMarkdown(md: string): ContextUsageData | null {
     categories.push({ name, tokens: parseTokenCount(m[2]), percentage: parseFloat(m[3]) });
   }
 
-  const memoryFiles = parseDetailSection(md, 'Memory Files').map(([type, path, tokens]) => ({ type, path, tokens: parseTokenCount(tokens) }));
+  const memoryFiles = parseDetailSection(md, 'Memory Files').map(([type, path, tokens]) => ({
+    type,
+    path,
+    tokens: parseTokenCount(tokens),
+  }));
   const skills = parseDetailSection(md, 'Skills').map(([name, source, tokens]) => ({ name, source, tokens: parseTokenCount(tokens) }));
 
   return {

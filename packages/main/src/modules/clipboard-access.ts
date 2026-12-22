@@ -2,7 +2,7 @@
 // write, and a window puts it there. The write is the main process's and not the window's, because the browser refuses
 // a document's own clipboard write while the document has no focus, and a program's write arrives when the person is
 // usually somewhere else. The text is untrusted whatever asked for it, so its size is the one rule decided here.
-import {clipboard, type IpcMain} from 'electron';
+import { clipboard, type IpcMain } from 'electron';
 
 /** The most text one write may hold. Larger text is refused rather than cut, since a cut text is a different text. */
 export const MAX_CLIPBOARD_TEXT = 8 * 1024 * 1024;

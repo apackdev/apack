@@ -30,13 +30,23 @@ export function getStepDeclaration(type: string): StepCatalogEntry | undefined {
 /** Eligibility for new work; active runtime lookups retain their separate retirement lifetime. */
 export function getStepBinding(type: string): StepBackendBinding | undefined {
   // Chosen among the owners that may run: a disabled pack declaring the same type must not hide the enabled one
-  const owner = selectCatalogDeclaration(type, _boundBackendHost().packs.stepDeclarations()
-    .filter(entry => entry.origin === 'source' ? entry.enabled !== false : entry.enabled === true));
+  const owner = selectCatalogDeclaration(
+    type,
+    _boundBackendHost()
+      .packs.stepDeclarations()
+      .filter((entry) => (entry.origin === 'source' ? entry.enabled !== false : entry.enabled === true)),
+  );
   if (!owner) return undefined;
   const accepted = _boundBackendHost().packs.stepBindings().get(type);
-  if (!accepted || !accepted.registrationId || accepted.packId !== owner.packId || accepted.binding.type !== type
+  if (
+    !accepted
+    || !accepted.registrationId
+    || accepted.packId !== owner.packId
+    || accepted.binding.type !== type
     || declarationJson(owner.declaration) !== declarationJson(accepted.declaration)
-    || owner.buildRevision !== accepted.buildRevision) return undefined;
+    || owner.buildRevision !== accepted.buildRevision
+  )
+    return undefined;
   if (owner.origin === 'native') return accepted.declarationRevision === undefined ? accepted : undefined;
   return owner.declarationRevision && owner.declarationRevision === accepted.declarationRevision ? accepted : undefined;
 }

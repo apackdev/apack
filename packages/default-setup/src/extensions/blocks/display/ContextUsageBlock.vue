@@ -27,11 +27,7 @@
     <div class="px-4 pb-4 pt-1">
       <p class="text-[10px] uppercase tracking-wide text-neutral-500 mb-2.5">Breakdown</p>
       <div class="space-y-2.5">
-        <div
-          v-for="cat in visibleCategories"
-          :key="cat.name"
-          class="space-y-1"
-        >
+        <div v-for="cat in visibleCategories" :key="cat.name" class="space-y-1">
           <div class="flex items-baseline justify-between">
             <div class="flex items-center gap-2">
               <span class="w-2 h-2 rounded-sm shrink-0" :class="getCategoryColor(cat.name)" />
@@ -55,7 +51,9 @@
 
     <!-- Memory Files -->
     <details v-if="data.memoryFiles?.length" class="border-t border-neutral-800 group">
-      <summary class="px-4 py-2.5 text-[10px] uppercase tracking-wide text-neutral-500 cursor-pointer select-none hover:text-neutral-400 flex items-center gap-1.5">
+      <summary
+        class="px-4 py-2.5 text-[10px] uppercase tracking-wide text-neutral-500 cursor-pointer select-none hover:text-neutral-400 flex items-center gap-1.5"
+      >
         <ChevronRight :size="14" class="transition-transform group-open:rotate-90 shrink-0" />
         Memory Files
         <span class="text-neutral-600 ml-auto tabular-nums normal-case tracking-normal">{{ data.memoryFiles.length }}</span>
@@ -71,7 +69,9 @@
 
     <!-- Skills -->
     <details v-if="data.skills?.length" class="border-t border-neutral-800 group">
-      <summary class="px-4 py-2.5 text-[10px] uppercase tracking-wide text-neutral-500 cursor-pointer select-none hover:text-neutral-400 flex items-center gap-1.5">
+      <summary
+        class="px-4 py-2.5 text-[10px] uppercase tracking-wide text-neutral-500 cursor-pointer select-none hover:text-neutral-400 flex items-center gap-1.5"
+      >
         <ChevronRight :size="14" class="transition-transform group-open:rotate-90 shrink-0" />
         Skills
         <span class="text-neutral-600 ml-auto tabular-nums normal-case tracking-normal">{{ data.skills.length }}</span>
@@ -87,37 +87,35 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { ChevronRight } from 'lucide-vue-next'
+import { computed } from 'vue';
+import { ChevronRight } from 'lucide-vue-next';
 
 interface ContextCategory {
-  name: string
-  tokens: number
-  percentage: number
+  name: string;
+  tokens: number;
+  percentage: number;
 }
 
 interface ContextUsageData {
-  model: string
-  totalTokens: number
-  maxTokens: number
-  percentage: number
-  categories: ContextCategory[]
-  memoryFiles?: Array<{ type: string; path: string; tokens: number }>
-  skills?: Array<{ name: string; source: string; tokens: number }>
+  model: string;
+  totalTokens: number;
+  maxTokens: number;
+  percentage: number;
+  categories: ContextCategory[];
+  memoryFiles?: Array<{ type: string; path: string; tokens: number }>;
+  skills?: Array<{ name: string; source: string; tokens: number }>;
 }
 
-const props = defineProps<{ data: ContextUsageData }>()
+const props = defineProps<{ data: ContextUsageData }>();
 
-const visibleCategories = computed(() =>
-  props.data.categories.filter(c => c.name !== 'Free space' && c.name !== 'Autocompact buffer')
-)
+const visibleCategories = computed(() => props.data.categories.filter((c) => c.name !== 'Free space' && c.name !== 'Autocompact buffer'));
 
 const usageColor = computed(() => {
-  const p = props.data.percentage
-  if (p >= 90) return 'text-red-400'
-  if (p >= 75) return 'text-yellow-400'
-  return 'text-neutral-200'
-})
+  const p = props.data.percentage;
+  if (p >= 90) return 'text-red-400';
+  if (p >= 75) return 'text-yellow-400';
+  return 'text-neutral-200';
+});
 
 const CATEGORY_COLORS: Record<string, string> = {
   'System prompt': 'bg-neutral-500',
@@ -127,27 +125,27 @@ const CATEGORY_COLORS: Record<string, string> = {
   'Skills': 'bg-yellow-500',
   'Messages': 'bg-purple-500',
   'Custom Agents': 'bg-emerald-500',
-}
+};
 
 function getCategoryColor(name: string): string {
-  return CATEGORY_COLORS[name] ?? 'bg-neutral-500'
+  return CATEGORY_COLORS[name] ?? 'bg-neutral-500';
 }
 
 function barWidth(pct: number): string {
-  if (pct <= 0) return '0%'
-  return `${Math.max(pct, 0.5)}%`
+  if (pct <= 0) return '0%';
+  return `${Math.max(pct, 0.5)}%`;
 }
 
 function fmt(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`
-  return String(n)
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+  return String(n);
 }
 
 function shortenPath(path: string): string {
-  if (!path) return ''
-  const segments = path.split('/').filter(Boolean)
-  if (segments.length <= 3) return path
-  return `…/${segments.slice(-3).join('/')}`
+  if (!path) return '';
+  const segments = path.split('/').filter(Boolean);
+  if (segments.length <= 3) return path;
+  return `…/${segments.slice(-3).join('/')}`;
 }
 </script>

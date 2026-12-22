@@ -12,13 +12,17 @@ import { boundedSpawn } from '../../../scripts/lib/bounded-spawn.ts';
 
 /** Signal delivery precedes kernel reaping; require disappearance rather than a single immediate probe. */
 async function expectGone(pid: number): Promise<void> {
-  await expect.poll(() => {
-    try { process.kill(pid, 0); return false; }
-    catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ESRCH') return true;
-      throw error;
-    }
-  }).toBe(true);
+  await expect
+    .poll(() => {
+      try {
+        process.kill(pid, 0);
+        return false;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ESRCH') return true;
+        throw error;
+      }
+    })
+    .toBe(true);
 }
 
 /**
@@ -42,8 +46,11 @@ describe('stopping a bounded spawn', () => {
     const script = path.join(dir, 'parent.mjs');
     const helper = pathToFileURL(path.join(REPO_ROOT, 'scripts/lib/bounded-spawn.ts')).href;
     const childCode = `process.on('SIGTERM', () => {}); console.log(process.pid); setInterval(() => {}, 1000)`;
-    fs.writeFileSync(script, `import { boundedSpawn } from ${JSON.stringify(helper)};
-await boundedSpawn(process.execPath, ['-e', ${JSON.stringify(childCode)}], 30000, {stream: true});`);
+    fs.writeFileSync(
+      script,
+      `import { boundedSpawn } from ${JSON.stringify(helper)};
+await boundedSpawn(process.execPath, ['-e', ${JSON.stringify(childCode)}], 30000, {stream: true});`,
+    );
     const parent = spawn(process.execPath, [script], { cwd: REPO_ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
     let grandchild = 0;
     try {
@@ -57,7 +64,13 @@ await boundedSpawn(process.execPath, ['-e', ${JSON.stringify(childCode)}], 30000
       await expectGone(grandchild);
     } finally {
       parent.kill('SIGKILL');
-      if (grandchild) { try { process.kill(grandchild, 'SIGKILL'); } catch { /* exited */ } }
+      if (grandchild) {
+        try {
+          process.kill(grandchild, 'SIGKILL');
+        } catch {
+          /* exited */
+        }
+      }
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
@@ -65,9 +78,15 @@ await boundedSpawn(process.execPath, ['-e', ${JSON.stringify(childCode)}], 30000
   it('kills the whole group, not the process it started', async () => {
     const pidFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bounded-spawn-')), 'grandchild.pid');
     const stop = new AbortController();
-    const running = boundedSpawn('sh',
-      ['-c', `${process.execPath} -e 'require("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(()=>{},1000)' & wait`],
-      30_000, { signal: stop.signal });
+    const running = boundedSpawn(
+      'sh',
+      [
+        '-c',
+        `${process.execPath} -e 'require("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(()=>{},1000)' & wait`,
+      ],
+      30_000,
+      { signal: stop.signal },
+    );
 
     let grandchild = 0;
     try {
@@ -90,16 +109,23 @@ await boundedSpawn(process.execPath, ['-e', ${JSON.stringify(childCode)}], 30000
   // vitest that died with its workers alive. It passed only because something kills what it left
   it('fails a command that exited 0 and left a process running, says which, and kills it', async () => {
     const pidFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bounded-spawn-')), 'grandchild.pid');
-    const result = await boundedSpawn('sh',
-      ['-c', `${process.execPath} -e 'require("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(()=>{},1000)' >/dev/null 2>&1 &
-while [ ! -s ${JSON.stringify(pidFile)} ]; do sleep 0.05; done`],
-      30_000);
+    const result = await boundedSpawn(
+      'sh',
+      [
+        '-c',
+        `${process.execPath} -e 'require("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(()=>{},1000)' >/dev/null 2>&1 &
+while [ ! -s ${JSON.stringify(pidFile)} ]; do sleep 0.05; done`,
+      ],
+      30_000,
+    );
     const grandchild = Number(fs.readFileSync(pidFile, 'utf-8'));
     expect(grandchild, 'nothing is proven if the grandchild never started').toBeGreaterThan(0);
 
     expect(result.code).toBe(1);
-    expect(result.left?.map(left => left.pid)).toEqual([grandchild]);
-    expect(result.output).toMatch(new RegExp(`it exited and left a process running, which was then killed:\\n {2}pid ${grandchild}: .*setInterval`));
+    expect(result.left?.map((left) => left.pid)).toEqual([grandchild]);
+    expect(result.output).toMatch(
+      new RegExp(`it exited and left a process running, which was then killed:\\n {2}pid ${grandchild}: .*setInterval`),
+    );
     await expectGone(grandchild);
   });
 
@@ -115,15 +141,20 @@ while [ ! -s ${JSON.stringify(pidFile)} ]; do sleep 0.05; done`],
   // which a busy machine takes seconds over, and a process with an end of its own can be gone before the last one
   it('keeps the code of a command that failed by itself, and still says what it left', async () => {
     const pidFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bounded-spawn-')), 'grandchild.pid');
-    const result = await boundedSpawn('sh',
-      ['-c', `${process.execPath} -e 'require("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(()=>{},1000)' >/dev/null 2>&1 &
-while [ ! -s ${JSON.stringify(pidFile)} ]; do sleep 0.05; done; exit 3`],
-      30_000);
+    const result = await boundedSpawn(
+      'sh',
+      [
+        '-c',
+        `${process.execPath} -e 'require("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(()=>{},1000)' >/dev/null 2>&1 &
+while [ ! -s ${JSON.stringify(pidFile)} ]; do sleep 0.05; done; exit 3`,
+      ],
+      30_000,
+    );
     const grandchild = Number(fs.readFileSync(pidFile, 'utf-8'));
     expect(grandchild, 'nothing is proven if the grandchild never started').toBeGreaterThan(0);
 
     expect(result.code).toBe(3);
-    expect(result.left?.map(left => left.pid)).toEqual([grandchild]);
+    expect(result.left?.map((left) => left.pid)).toEqual([grandchild]);
     await expectGone(grandchild);
   });
 });
@@ -154,7 +185,9 @@ describe('a bounded spawn that stops making progress', () => {
     // The process it started, asleep on an event or queued for the CPU to run a tick rather than waiting on a disk, and
     // what it was running. Which of the two it is depends on the load: on a busy machine a tick waits its turn often
     // enough that the listing finds it runnable about half the time
-    expect(result.output).toMatch(/Its process tree when it was found doing nothing[^\n]*\n {2}pid \d+ \(parent \d+\) [SR]\S*, \S+ CPU in \S+[^\n]*the-one-that-waits/);
+    expect(result.output).toMatch(
+      /Its process tree when it was found doing nothing[^\n]*\n {2}pid \d+ \(parent \d+\) [SR]\S*, \S+ CPU in \S+[^\n]*the-one-that-waits/,
+    );
   });
 
   it('counts output as progress for a tree that is only waiting', async () => {
@@ -193,7 +226,11 @@ console.log(spawn(process.execPath, ['-e', 'for (;;) {}'], { detached: true, std
       // Outside the group the kill reaches, so ended here, by the pid it was started with
       const descendant = Number((result?.output ?? '').split('\n')[0]);
       if (descendant > 0) {
-        try { process.kill(descendant, 'SIGKILL'); } catch { /* exited */ }
+        try {
+          process.kill(descendant, 'SIGKILL');
+        } catch {
+          /* exited */
+        }
         await expectGone(descendant);
       }
     }
@@ -233,7 +270,7 @@ console.log(spawn(process.execPath, ['-e', 'for (;;) {}'], { detached: true, std
       expect(result).toMatchObject({ code: 124, timedOut: true });
       expect(result.stalled).toBeUndefined();
       expect(result.cpuMs).toBeGreaterThanOrEqual(LOOSE_CEILING_FACTOR * budget);
-      expect(result.output).toContain(`spent its ${LOOSE_CEILING_FACTOR * budget / 1000}s CPU budget`);
+      expect(result.output).toContain(`spent its ${(LOOSE_CEILING_FACTOR * budget) / 1000}s CPU budget`);
     } finally {
       delete process.env.APACK_CEILING;
     }

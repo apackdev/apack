@@ -41,7 +41,7 @@ const importsRepoTooling = (file: string): boolean => {
   return relativeSpecifiers(abs).some((specifier) => {
     const target = path.resolve(path.dirname(abs), specifier);
     // Manual scenarios use their own harness; unit checks of that harness belong to this workspace.
-    return target.startsWith(REPO_SCRIPTS) || target.startsWith(PERFORMANCE_HARNESS) && !abs.startsWith(PERFORMANCE_HARNESS);
+    return target.startsWith(REPO_SCRIPTS) || (target.startsWith(PERFORMANCE_HARNESS) && !abs.startsWith(PERFORMANCE_HARNESS));
   });
 };
 
@@ -72,70 +72,89 @@ const OWN_PACKAGE = 'packages/internal-repo-checks/';
  * something a check can decide about itself.
  */
 const LAYOUT_CHECKS: Record<string, string> = {
-  'tests/doc-links.spec.ts': 'that a relative link between the repo\'s documents resolves — a property of '
+  'tests/doc-links.spec.ts':
+    "that a relative link between the repo's documents resolves — a property of "
     + 'the doc tree, read from git, with no scripts/ module behind it either',
-  'tests/workflow-tests.spec.ts': 'that every vitest project and spec file a workflow names exists — a property of '
+  'tests/workflow-tests.spec.ts':
+    'that every vitest project and spec file a workflow names exists — a property of '
     + 'the workflows against the root vitest configs and the tree, with no scripts/ module behind it',
-  'tests/pack-test-config.spec.ts': 'that every pack\'s vitest config calls definePackTestConfig rather than '
+  'tests/pack-test-config.spec.ts':
+    "that every pack's vitest config calls definePackTestConfig rather than "
     + 'restating it — a property of the packs in the tree, read from git and the manifests',
-  'tests/playwright-config.spec.ts': 'that every Playwright config in the tree calls the helper for its '
+  'tests/playwright-config.spec.ts':
+    'that every Playwright config in the tree calls the helper for its '
     + 'kind of run rather than restating its settings — the same property as the row above for the other '
-    + 'runner, read from git, over the repo\'s own config as well as the packs\'',
-  'tests/lint-scope.spec.ts': 'what the root lint command excludes from packages/ — a property of the '
-    + 'script at the tree\'s root and the templates it names, with no scripts/ module behind it',
-  'tests/lint-type-aware.spec.ts': 'that the root .oxlintrc.type-aware.json config loads oxlint-tsgolint '
+    + "runner, read from git, over the repo's own config as well as the packs'",
+  'tests/lint-scope.spec.ts':
+    'what the root lint command excludes from packages/ — a property of the '
+    + "script at the tree's root and the templates it names, with no scripts/ module behind it",
+  'tests/lint-type-aware.spec.ts':
+    'that the root .oxlintrc.type-aware.json config loads oxlint-tsgolint '
     + 'and catches type-aware promise bugs — a property of the root lint config, with no scripts/ module behind it',
-  'tests/clock-boundary.spec.ts': 'that SDK and host domain services, repositories, and database helpers use '
+  'tests/clock-boundary.spec.ts':
+    'that SDK and host domain services, repositories, and database helpers use '
     + 'engine.now() / injected Clock rather than bare Date.now()/setTimeout()/setInterval() — a cross-package '
     + 'invariant spanning @apackdev/sdk and @apackdev/host, with no scripts/ module behind it',
-  'tests/identity-guard.spec.ts': 'that only @apackdev/sdk/env decides the app\'s environment and data '
+  'tests/identity-guard.spec.ts':
+    "that only @apackdev/sdk/env decides the app's environment and data "
     + 'paths — a property of every tracked file, read from git, with no scripts/ module behind it. It is '
     + 'here because its subject is the repo: a suite whose project does not declare the repo is not re-run '
     + 'when the thing it checks moves, which is how it missed one for two chain runs',
-  'tests/dev-pack-hmr.integration.spec.ts': 'that the dev server serves **every** workspace pack\'s '
+  'tests/dev-pack-hmr.integration.spec.ts':
+    "that the dev server serves **every** workspace pack's "
     + 'frontend from source, so a component edit patches rather than reloads — a property quantified over '
-    + 'the packs in the tree, which no one workspace owns: it reads the renderer\'s config, @apackdev/host\'s '
+    + "the packs in the tree, which no one workspace owns: it reads the renderer's config, @apackdev/host's "
     + 'discovery and a pack under tests/packs, and would be a suite declaring none of the others wherever '
     + 'else it sat',
-  'tests/surface-vocabulary.spec.ts': 'that the frontend actor is named a surface and `surface` is left to '
+  'tests/surface-vocabulary.spec.ts':
+    'that the frontend actor is named a surface and `surface` is left to '
     + 'ProseMirror and bundler plugins — a property of every tracked file, read from git, with no scripts/ module '
     + 'behind it. Here for the same reason as identity-guard: a suite whose project does not declare the repo '
     + 'is not re-run when the thing it checks moves',
-  'tests/electron-launch.spec.ts': 'that only @apackdev/testing starts an app under test through Playwright\'s '
-    + '_electron — a property of every tracked file, the repo\'s specs and its packs\' alike, read from git, with no '
-    + 'scripts/ module behind it. Here for the same reason as e2e-door: @apackdev/testing\'s suite would not be '
+  'tests/electron-launch.spec.ts':
+    "that only @apackdev/testing starts an app under test through Playwright's "
+    + "_electron — a property of every tracked file, the repo's specs and its packs' alike, read from git, with no "
+    + "scripts/ module behind it. Here for the same reason as e2e-door: @apackdev/testing's suite would not be "
     + 're-run when a spec elsewhere starts launching',
-  'tests/e2e-door.spec.ts': 'that only the fixture calls the renderer\'s E2E door to the backend systems — a '
-    + 'property of every tracked file, the repo\'s specs and its packs\' alike, read from git, with no scripts/ '
-    + 'module behind it. Here for the same reason as identity-guard: the renderer\'s or @apackdev/testing\'s '
+  'tests/e2e-door.spec.ts':
+    "that only the fixture calls the renderer's E2E door to the backend systems — a "
+    + "property of every tracked file, the repo's specs and its packs' alike, read from git, with no scripts/ "
+    + "module behind it. Here for the same reason as identity-guard: the renderer's or @apackdev/testing's "
     + 'suite would not be re-run when a spec elsewhere starts calling the door',
-  'tests/projection-ownership.spec.ts': 'that only createHostRuntime installs projections in production — a '
+  'tests/projection-ownership.spec.ts':
+    'that only createHostRuntime installs projections in production — a '
     + 'property of every tracked file across the repo, read from git, enforcing single-consumer cursor ownership '
     + '(elmdb v3 §14) with no scripts/ module behind it',
-  'tests/repo-files.spec.ts': 'what "the files this repo has" means for the checks above — the working tree '
+  'tests/repo-files.spec.ts':
+    'what "the files this repo has" means for the checks above — the working tree '
     + 'rather than the index, which is a property of the repo read from git, and the one the six populations '
     + 'here are built from',
 };
 
-const specs = (): string[] =>
-  repoFiles().filter((file) => IS_SPEC.test(file));
+const specs = (): string[] => repoFiles().filter((file) => IS_SPEC.test(file));
 
-describe('a package spec about the repo\'s tooling lives in @app/internal-repo-checks', () => {
+describe("a package spec about the repo's tooling lives in @app/internal-repo-checks", () => {
   it('has none anywhere else', () => {
-    const elsewhere = specs().filter((file) => !file.startsWith(OWN_PACKAGE)).filter(importsRepoTooling);
-    expect(elsewhere, 'move these to packages/internal-repo-checks/tests: npm run spec routes a change under scripts/ '
-      + 'to this package alone, so a spec importing one from anywhere else will not run when what it covers '
-      + 'changes').toEqual([]);
+    const elsewhere = specs()
+      .filter((file) => !file.startsWith(OWN_PACKAGE))
+      .filter(importsRepoTooling);
+    expect(
+      elsewhere,
+      'move these to packages/internal-repo-checks/tests: npm run spec routes a change under scripts/ '
+        + 'to this package alone, so a spec importing one from anywhere else will not run when what it covers '
+        + 'changes',
+    ).toEqual([]);
   });
 
   // The converse, so the package stays what it says it is. A spec that lands here and checks something else
   // makes "the repo checks" a name for wherever a spec was inconvenient, which is what it replaced.
   it('holds nothing else', () => {
-    const here = specs().filter((file) => file.startsWith(OWN_PACKAGE)
-      && !(file.slice(OWN_PACKAGE.length) in LAYOUT_CHECKS));
-    expect(here.filter((file) => !namesRepoTooling(file)),
-      'this package is for specs whose subject is a repo script or the repo\'s own layout; these are '
-      + 'neither — move them, or add them to LAYOUT_CHECKS with what repo-wide property they check').toEqual([]);
+    const here = specs().filter((file) => file.startsWith(OWN_PACKAGE) && !(file.slice(OWN_PACKAGE.length) in LAYOUT_CHECKS));
+    expect(
+      here.filter((file) => !namesRepoTooling(file)),
+      "this package is for specs whose subject is a repo script or the repo's own layout; these are "
+        + 'neither — move them, or add them to LAYOUT_CHECKS with what repo-wide property they check',
+    ).toEqual([]);
   });
 
   // The list is only honest while each entry is still here and still needs the exemption
@@ -144,7 +163,6 @@ describe('a package spec about the repo\'s tooling lives in @app/internal-repo-c
       const file = `${OWN_PACKAGE}${rel}`;
       return !fs.existsSync(path.join(REPO_ROOT, file)) || namesRepoTooling(file);
     });
-    expect(stale, 'these are gone, or now name a repo script and need no exemption; drop them from '
-      + 'LAYOUT_CHECKS').toEqual([]);
+    expect(stale, 'these are gone, or now name a repo script and need no exemption; drop them from ' + 'LAYOUT_CHECKS').toEqual([]);
   });
 });

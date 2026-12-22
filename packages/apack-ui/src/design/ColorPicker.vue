@@ -53,63 +53,71 @@ const COLOR_NAMES: Record<string, string> = {
   '#06B6D4': 'Cyan',
   '#0EA5E9': 'Sky',
   '#78716C': 'Stone',
-}
+};
 
-export const DEFAULT_COLORS = Object.keys(COLOR_NAMES)
+export const DEFAULT_COLORS = Object.keys(COLOR_NAMES);
 </script>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount } from 'vue'
-import { X } from 'lucide-vue-next'
-import { usePopupKeys } from '../composables/usePopupKeys.ts'
+import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { X } from 'lucide-vue-next';
+import { usePopupKeys } from '../composables/usePopupKeys.ts';
 
-withDefaults(defineProps<{
-  modelValue?: string | null
-  colors?: string[]
-  allowClear?: boolean
-  triggerClass?: string
-  title?: string
-}>(), {
-  modelValue: null,
-  colors: () => DEFAULT_COLORS,
-  allowClear: false,
-  triggerClass: 'w-8 h-8',
-  title: 'Change color',
-})
+withDefaults(
+  defineProps<{
+    modelValue?: string | null;
+    colors?: string[];
+    allowClear?: boolean;
+    triggerClass?: string;
+    title?: string;
+  }>(),
+  {
+    modelValue: null,
+    colors: () => DEFAULT_COLORS,
+    allowClear: false,
+    triggerClass: 'w-8 h-8',
+    title: 'Change color',
+  },
+);
 
 const emit = defineEmits<{
-  'update:modelValue': [value: string | null]
-  change: [value: string | null]
-}>()
+  'update:modelValue': [value: string | null];
+  change: [value: string | null];
+}>();
 
-const rootRef = ref<HTMLElement | null>(null)
-const open = ref(false)
-usePopupKeys({ isOpen: () => open.value, close: () => { open.value = false } })
+const rootRef = ref<HTMLElement | null>(null);
+const open = ref(false);
+usePopupKeys({
+  isOpen: () => open.value,
+  close: () => {
+    open.value = false;
+  },
+});
 
 function select(c: string) {
-  emit('update:modelValue', c)
-  emit('change', c)
-  open.value = false
+  emit('update:modelValue', c);
+  emit('change', c);
+  open.value = false;
 }
 
 function clear() {
-  emit('update:modelValue', null)
-  emit('change', null)
-  open.value = false
+  emit('update:modelValue', null);
+  emit('change', null);
+  open.value = false;
 }
 
 function onDocMousedown(e: MouseEvent) {
-  if (!open.value) return
-  const root = rootRef.value
-  if (!root) return
-  if (!root.contains(e.target as Node)) open.value = false
+  if (!open.value) return;
+  const root = rootRef.value;
+  if (!root) return;
+  if (!root.contains(e.target as Node)) open.value = false;
 }
 
 onMounted(() => {
-  document.addEventListener('mousedown', onDocMousedown)
-})
+  document.addEventListener('mousedown', onDocMousedown);
+});
 
 onBeforeUnmount(() => {
-  document.removeEventListener('mousedown', onDocMousedown)
-})
+  document.removeEventListener('mousedown', onDocMousedown);
+});
 </script>

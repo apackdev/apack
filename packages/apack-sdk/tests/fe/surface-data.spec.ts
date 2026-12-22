@@ -90,7 +90,7 @@ describe('surface-data helpers on @apackdev/state System', () => {
   it('rejects a bare name that is not a feature ref', () => {
     sys = system({ side: 'window' });
     stopRuntime = startFeTestRuntime({ stateSystem: sys });
-    expect(() => _surfaceRunning('counter')).toThrow('doesn\'t name a surface');
+    expect(() => _surfaceRunning('counter')).toThrow("doesn't name a surface");
   });
 
   it('refuses _useSurfaceData outside a reactive scope', () => {

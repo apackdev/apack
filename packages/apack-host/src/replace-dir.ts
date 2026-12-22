@@ -94,10 +94,16 @@ export function replaceDir(staged: string, dest: string, accept?: (previous?: st
       try {
         // A previous tree is still uncommitted. Recovery must never mistake cleanup litter for one.
         fs.renameSync(previous, retired);
-        try { fs.rmSync(retired, { recursive: true, force: true }); } catch { /* committed litter */ }
+        try {
+          fs.rmSync(retired, { recursive: true, force: true });
+        } catch {
+          /* committed litter */
+        }
       } catch (error) {
         // Acceptance may have committed runtime bindings; do not undo it for a cleanup failure.
-        process.emitWarning(new Error(`Replacement accepted, but its recovery marker could not be committed: ${previous}`, { cause: error }));
+        process.emitWarning(
+          new Error(`Replacement accepted, but its recovery marker could not be committed: ${previous}`, { cause: error }),
+        );
       }
     }
   } catch (err) {

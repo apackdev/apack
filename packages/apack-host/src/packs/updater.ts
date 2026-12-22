@@ -48,30 +48,29 @@ export async function findLatestRelease(
   const [owner, repo] = ownerRepo.split('/');
   if (!owner || !repo) return null;
 
-  const releases = await (await githubFetch(`https://api.github.com/repos/${owner}/${repo}/releases?per_page=100`)).json() as GitHubRelease[];
+  const releases = (await (
+    await githubFetch(`https://api.github.com/repos/${owner}/${repo}/releases?per_page=100`)
+  ).json()) as GitHubRelease[];
   const installed = options.installedVersion ? semver.valid(options.installedVersion) : null;
   const candidates = releases
-    .filter(r => !r.draft)
-    .map(r => ({ release: r, tag: r.tag_name, version: semver.clean(r.tag_name.replace(/^v/, '')) }))
+    .filter((r) => !r.draft)
+    .map((r) => ({ release: r, tag: r.tag_name, version: semver.clean(r.tag_name.replace(/^v/, '')) }))
     .filter((r): r is { release: GitHubRelease; tag: string; version: string } => r.version !== null)
     // A release is a prerelease if its tag says so OR GitHub is flagged as one: a maintainer can
     // tag `1.2.0` and mark the release pre-release, and going by the tag alone offers it as stable
-    .filter(r => options.includePrerelease || (semver.prerelease(r.version) === null && !r.release.prerelease))
-    .filter(r => !installed || semver.gt(r.version, installed))
+    .filter((r) => options.includePrerelease || (semver.prerelease(r.version) === null && !r.release.prerelease))
+    .filter((r) => !installed || semver.gt(r.version, installed))
     .sort((a, b) => semver.rcompare(a.version, b.version));
   if (!options.hostVersion) return candidates[0] ? { version: candidates[0].version, tag: candidates[0].tag } : null;
 
   /** The release's hostVersion range, or why it couldn't be read */
   const hostRange = async (release: GitHubRelease): Promise<{ range?: string; unread?: string }> => {
-    const asset = release.assets?.find(a => a.name.endsWith('.integrity.json'));
-    const sources = [
-      ...(asset ? [() => fetchReleaseAsset(asset)] : []),
-      () => fetchRepoFile(owner, repo, release.tag_name, 'apack.json'),
-    ];
+    const asset = release.assets?.find((a) => a.name.endsWith('.integrity.json'));
+    const sources = [...(asset ? [() => fetchReleaseAsset(asset)] : []), () => fetchRepoFile(owner, repo, release.tag_name, 'apack.json')];
     let unread = 'no manifest to read it from';
     for (const source of sources) {
       try {
-        const { hostVersion } = await (await source()).json() as { hostVersion?: unknown };
+        const { hostVersion } = (await (await source()).json()) as { hostVersion?: unknown };
         return { range: typeof hostVersion === 'string' ? hostVersion : undefined };
       } catch (err) {
         unread = errorMessage(err);
@@ -102,7 +101,7 @@ function updateChannelIncludesPrereleases(): boolean {
  * saying why there's nothing to offer). Nothing is cached: the Packs view runs this when asked.
  */
 export async function checkForUpdates(options: { hostVersion?: string } = {}): Promise<UpdateCheckResult[]> {
-  const updatable = installedPacks().filter(p => p.record.updatesWith !== 'app' && p.record.installedFrom && p.record.enabled);
+  const updatable = installedPacks().filter((p) => p.record.updatesWith !== 'app' && p.record.installedFrom && p.record.enabled);
 
   if (updatable.length === 0) return [];
 
@@ -126,9 +125,8 @@ export async function checkForUpdates(options: { hostVersion?: string } = {}): P
     const unverified = latestVersion ? latest!.hostVersionUnverified : undefined;
     if (unverified) logger.warn(`${entry.id} v${latestVersion}: couldn't read its hostVersion (${unverified}); installing it checks again`);
     // Nothing newer to offer, with a newer release out there: say the releases need a newer apack
-    const noneCompatible = !latest && options.hostVersion
-      ? `No release of ${entry.installedFrom} supports this apack (${options.hostVersion})`
-      : undefined;
+    const noneCompatible =
+      !latest && options.hostVersion ? `No release of ${entry.installedFrom} supports this apack (${options.hostVersion})` : undefined;
     updatedEntries.set(entry.id, {
       availableVersion: latestVersion,
       availableTag: latestVersion ? latest!.tag : undefined,
@@ -153,7 +151,13 @@ export async function checkForUpdates(options: { hostVersion?: string } = {}): P
 
 export function getAvailableUpdates(): UpdateCheckResult[] {
   return installedPacks()
-    .filter(({ manifest, record }) => record.updatesWith !== 'app' && record.availableVersion && record.installedFrom && isNewer(record.availableVersion, manifest.version))
+    .filter(
+      ({ manifest, record }) =>
+        record.updatesWith !== 'app'
+        && record.availableVersion
+        && record.installedFrom
+        && isNewer(record.availableVersion, manifest.version),
+    )
     .map(({ manifest, record }) => ({
       packId: record.id,
       currentVersion: manifest.version,

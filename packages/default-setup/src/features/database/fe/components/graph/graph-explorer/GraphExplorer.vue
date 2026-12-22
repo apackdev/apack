@@ -20,29 +20,21 @@
       @fit-view="handleFitView"
       @toggle-fullscreen="toggleFullscreen"
     />
-    
+
     <!-- Graph Container -->
     <div class="relative flex-1 overflow-hidden">
-      <div 
-        ref="graphContainer" 
-        class="absolute inset-0 bg-neutral-800 dark:bg-gray-800"
-        :class="{ 'cursor-grabbing': isDragging }"
-      />
-      
+      <div ref="graphContainer" class="absolute inset-0 bg-neutral-800 dark:bg-gray-800" :class="{ 'cursor-grabbing': isDragging }" />
+
       <!-- Empty State -->
       <EmptyState v-if="!hasData && !isLoading" />
-      
+
       <!-- Loading State -->
       <LoadingState v-if="isLoading" />
-      
+
       <!-- Selected Node Info Panel -->
-      <NodeInfoPanel 
-        v-if="selectedNode"
-        :node="selectedNode"
-        @close="selectedNode = null"
-      />
+      <NodeInfoPanel v-if="selectedNode" :node="selectedNode" @close="selectedNode = null" />
     </div>
-    
+
     <!-- Legend -->
     <GraphLegend :colors="ENTITY_COLORS" />
   </div>
@@ -74,7 +66,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  readonly: false
+  readonly: false,
 });
 
 // State Management
@@ -100,29 +92,24 @@ const nodeCount = computed(() => queryGraph.value.nodes.length);
 const edgeCount = computed(() => queryGraph.value.edges.length);
 
 // Composables
-const { 
-  initializeGraph, 
-  updateGraphData, 
-  destroyGraph 
-} = useGraphInstance(graphContainer, graphInstance);
+const { initializeGraph, updateGraphData, destroyGraph } = useGraphInstance(graphContainer, graphInstance);
 
-const {
-  handleNodeClick,
-  handleCanvasClick,
-  handleZoomChange,
-  handleDragStart,
-  handleDragEnd
-} = useGraphInteractions(graphInstance, selectedNode, zoomLevel, isDragging);
+const { handleNodeClick, handleCanvasClick, handleZoomChange, handleDragStart, handleDragEnd } = useGraphInteractions(
+  graphInstance,
+  selectedNode,
+  zoomLevel,
+  isDragging,
+);
 
 // Graph Operations
 async function setupGraph() {
   if (!hasData.value || !graphContainer.value) return;
-  
+
   isLoading.value = true;
-  
+
   try {
     const data = transformQueryData();
-    
+
     const graph = await initializeGraph({
       data,
       layout: { type: currentLayout.value },
@@ -131,9 +118,9 @@ async function setupGraph() {
       onCanvasClick: handleCanvasClick,
       onZoomChange: handleZoomChange,
       onDragStart: handleDragStart,
-      onDragEnd: handleDragEnd
+      onDragEnd: handleDragEnd,
     });
-    
+
     if (graph) {
       graphInstance.value = graph;
       await graph.fitView();
@@ -151,11 +138,11 @@ function transformQueryData(): GraphData {
     data: {
       type: node.type,
       label: extractLabel(node.id),
-      ...node
-    }
+      ...node,
+    },
   }));
-  
-  const nodeIdSet = new Set(nodes.map(n => n.id));
+
+  const nodeIdSet = new Set(nodes.map((n) => n.id));
   const edges: EdgeData[] = queryGraph.value.edges
     .filter((edge) => nodeIdSet.has(edge.source) && nodeIdSet.has(edge.target))
     .map((edge, index) => ({
@@ -164,10 +151,10 @@ function transformQueryData(): GraphData {
       target: edge.target,
       data: {
         type: edge.type,
-        ...edge
-      }
+        ...edge,
+      },
     }));
-  
+
   return { nodes, edges };
 }
 
@@ -179,9 +166,9 @@ function extractLabel(id: string): string {
 // Event Handlers
 async function handleLayoutChange(newLayout: string) {
   if (!graphInstance.value) return;
-  
+
   currentLayout.value = newLayout;
-  
+
   try {
     await graphInstance.value.layout({ type: newLayout });
     await graphInstance.value.fitView();
@@ -247,24 +234,28 @@ function handleKeyboard(e: KeyboardEvent) {
 }
 
 // Watchers
-watch(() => database.value.data.queryResult, async () => {
-  if (!hasData.value) {
-    await destroyGraph();
-    return;
-  }
-  
-  if (!graphInstance.value) {
-    await setupGraph();
-  } else {
-    const data = transformQueryData();
-    await updateGraphData(data);
-  }
-}, { deep: true, immediate: true });
+watch(
+  () => database.value.data.queryResult,
+  async () => {
+    if (!hasData.value) {
+      await destroyGraph();
+      return;
+    }
+
+    if (!graphInstance.value) {
+      await setupGraph();
+    } else {
+      const data = transformQueryData();
+      await updateGraphData(data);
+    }
+  },
+  { deep: true, immediate: true },
+);
 
 // Lifecycle
 onMounted(() => {
   document.addEventListener('keydown', handleKeyboard);
-  
+
   // Listen for fullscreen changes
   document.addEventListener('fullscreenchange', handleFullscreenChange);
 });
@@ -289,6 +280,4 @@ onUnmounted(() => {
   right: 0;
   z-index: 50;
 }
-
-
-</style> 
+</style>

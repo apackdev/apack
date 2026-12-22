@@ -75,7 +75,9 @@ it("opens a popout on an external pack's surface once that pack's frontend adds 
 
   expect(popout.read()!.data.activeSurfaceId).toBe('default-setup/threads');
   // The main window opens on the surface last open there, never on one a popout showed
-  const recorded = mutate.mock.calls.filter(([message]) => (message as { event: { type: string } }).event.type === 'SET_LAST_ACTIVE_SURFACE');
+  const recorded = mutate.mock.calls.filter(
+    ([message]) => (message as { event: { type: string } }).event.type === 'SET_LAST_ACTIVE_SURFACE',
+  );
   expect(recorded).toEqual([]);
   popout.stop();
 });
@@ -83,24 +85,43 @@ it("opens a popout on an external pack's surface once that pack's frontend adds 
 it("shows the tabs the host's state says to", () => {
   connect({ surfaceVisibility: { 'default-setup/threads': false } });
 
-  expect(surfaceNavigationItems(shell.options.catalog, shell.options.packs.surfaceBindings(), context().surfaceVisibility).filter(surface => surface.visible).map((p) => p.id)).toEqual(['default-setup/notes']);
+  expect(
+    surfaceNavigationItems(shell.options.catalog, shell.options.packs.surfaceBindings(), context().surfaceVisibility)
+      .filter((surface) => surface.visible)
+      .map((p) => p.id),
+  ).toEqual(['default-setup/notes']);
 });
 
 it('hides a tab at once, and sends the host the choice to record', () => {
   app.send({ type: 'SET_SURFACE_VISIBILITY', surface: 'default-setup/threads', visible: false });
 
-  expect(surfaceNavigationItems(shell.options.catalog, shell.options.packs.surfaceBindings(), context().surfaceVisibility).filter(surface => surface.visible).map((p) => p.id)).toEqual(['default-setup/notes']);
-  expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ to: 'host/application', event: { type: 'SET_SURFACE_VISIBILITY', surface: 'default-setup/threads', visible: false } }));
+  expect(
+    surfaceNavigationItems(shell.options.catalog, shell.options.packs.surfaceBindings(), context().surfaceVisibility)
+      .filter((surface) => surface.visible)
+      .map((p) => p.id),
+  ).toEqual(['default-setup/notes']);
+  expect(mutate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      to: 'host/application',
+      event: { type: 'SET_SURFACE_VISIBILITY', surface: 'default-setup/threads', visible: false },
+    }),
+  );
 });
 
 it('sends the host the surface opened, to open on next time', () => {
   app.send({ type: 'SELECT_SURFACE', surface: 'default-setup/threads' });
 
-  expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ to: 'host/application', event: { type: 'SET_LAST_ACTIVE_SURFACE', surface: 'default-setup/threads' } }));
+  expect(mutate).toHaveBeenCalledWith(
+    expect.objectContaining({ to: 'host/application', event: { type: 'SET_LAST_ACTIVE_SURFACE', surface: 'default-setup/threads' } }),
+  );
 });
 
 // A pack's frontend loads after the window starts, and its surfaces join before the app's own (the Packs tab)
 it("keeps the host's surfaces after every pack's, each group in its order", () => {
-  expect(withHostLast([notes.id, 'host/packs', threads.id, 'memo-pack/memos']))
-    .toEqual(['default-setup/notes', 'default-setup/threads', 'memo-pack/memos', 'host/packs']);
+  expect(withHostLast([notes.id, 'host/packs', threads.id, 'memo-pack/memos'])).toEqual([
+    'default-setup/notes',
+    'default-setup/threads',
+    'memo-pack/memos',
+    'host/packs',
+  ]);
 });

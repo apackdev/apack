@@ -3,7 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { assertNativeCompilerObservations, createCompilerFileView } from '@apackdev/host/build/compiler-inputs';
-import { BUILD_INPUTS_DIRECTORY_ENV, createCompilerReadTree, removeCompilerReadTree, type CompilerReadTree } from '../../src/build/compiler-read-tree.ts';
+import {
+  BUILD_INPUTS_DIRECTORY_ENV,
+  createCompilerReadTree,
+  removeCompilerReadTree,
+  type CompilerReadTree,
+} from '../../src/build/compiler-read-tree.ts';
 import { compilerReadMapping } from '../../bin/compiler-source-hooks.mjs';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 
@@ -37,7 +42,7 @@ it('replays retained copy integrity after the source disappears and refuses writ
 });
 
 /** A standalone tree's process may die before disposing it; the next standalone tree removes it */
-it('removes standalone trees whose process has exited and keeps a live process\'s', async () => {
+it("removes standalone trees whose process has exited and keeps a live process's", async () => {
   const parent = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-standalone-trees-')));
   roots.push(parent);
   const exited = (await execFileWhileWorking(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'])).stdout;
@@ -65,9 +70,14 @@ it('lets the parent remove an abandoned read-only workspace without following fo
   const file = path.join(foreign, 'source.ts');
   fs.writeFileSync(file, 'export const untouched = true;');
   vi.stubEnv(BUILD_INPUTS_DIRECTORY_ENV, workspace);
-  const tree = createCompilerReadTree({
-    files: [{ file, bytes: fs.readFileSync(file), mode: 0o644 }], locations: [], links: [],
-  }, []);
+  const tree = createCompilerReadTree(
+    {
+      files: [{ file, bytes: fs.readFileSync(file), mode: 0o644 }],
+      locations: [],
+      links: [],
+    },
+    [],
+  );
   trees.push(tree);
   expect(path.dirname(tree.directory)).toBe(workspace);
   const link = path.join(workspace, 'foreign');
@@ -100,8 +110,10 @@ it('closes a worker frame while retaining its bytes until the parent removes the
 it('preserves owned file/directory links, dangling links and executable bits after originals disappear', () => {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-read-tree-source-')));
   roots.push(root);
-  const pack = path.join(root, 'pack'), shared = path.join(root, 'shared');
-  fs.mkdirSync(pack); fs.mkdirSync(shared);
+  const pack = path.join(root, 'pack'),
+    shared = path.join(root, 'shared');
+  fs.mkdirSync(pack);
+  fs.mkdirSync(shared);
   const file = path.join(shared, 'value.ts');
   fs.writeFileSync(file, 'export const value = 7;');
   fs.chmodSync(file, 0o755);
@@ -137,16 +149,24 @@ it('preserves owned file/directory links, dangling links and executable bits aft
 it('refuses conflicting captured/source origins and removes the incomplete tree', () => {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-read-tree-conflict-')));
   roots.push(root);
-  const source = path.join(root, 'source'), captured = path.join(root, 'captured');
+  const source = path.join(root, 'source'),
+    captured = path.join(root, 'captured');
   const mkdtemp = fs.mkdtempSync;
   let directory = '';
-  vi.spyOn(fs, 'mkdtempSync').mockImplementation(prefix => directory = mkdtemp(prefix));
-  expect(() => createCompilerReadTree({
-    files: [
-      { file: path.join(source, 'a.ts'), bytes: Buffer.from('original'), mode: 0o644 },
-      { file: path.join(captured, 'a.ts'), bytes: Buffer.from('different'), mode: 0o644 },
-    ], locations: [], links: [],
-  }, [{ source, captured }])).toThrow('Conflicting captured input');
+  vi.spyOn(fs, 'mkdtempSync').mockImplementation((prefix) => (directory = mkdtemp(prefix)));
+  expect(() =>
+    createCompilerReadTree(
+      {
+        files: [
+          { file: path.join(source, 'a.ts'), bytes: Buffer.from('original'), mode: 0o644 },
+          { file: path.join(captured, 'a.ts'), bytes: Buffer.from('different'), mode: 0o644 },
+        ],
+        locations: [],
+        links: [],
+      },
+      [{ source, captured }],
+    ),
+  ).toThrow('Conflicting captured input');
   expect(directory).not.toBe('');
   expect(fs.existsSync(directory)).toBe(false);
 });

@@ -48,7 +48,8 @@
         </button>
         <p class="text-xs text-neutral-600">
           <slot name="hint">
-            A source starting with <code class="text-neutral-400">$.</code> is read from the flow when the step runs; any other is a value (JSON when it parses).
+            A source starting with <code class="text-neutral-400">$.</code> is read from the flow when the step runs; any other is a value
+            (JSON when it parses).
           </slot>
           A fallback is used when the source resolves to nothing, and reads the same way.
         </p>
@@ -59,37 +60,50 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-import { Plus, X } from 'lucide-vue-next'
-import TipSection from '@apackdev/ui/components/TipSection'
-import type { FieldMapping } from '@apackdev/sdk/steps'
-import { withDefault, writtenDefault } from './field-default.ts'
+import { computed, useId } from 'vue';
+import { Plus, X } from 'lucide-vue-next';
+import TipSection from '@apackdev/ui/components/TipSection';
+import type { FieldMapping } from '@apackdev/sdk/steps';
+import { withDefault, writtenDefault } from './field-default.ts';
 
-const labelId = useId()
+const labelId = useId();
 
 // One editor for every step that maps fields. The transform step had a second copy of it, which is how the two
 // came to word the same hint differently; what actually differs between them is the wording, so that is props.
-const props = withDefaults(defineProps<{
-  modelValue?: FieldMapping[]
-  label?: string
-  itemName?: string
-  sourcePlaceholder?: string
-}>(), {
-  modelValue: undefined,
-  label: 'Fields',
-  itemName: 'field',
-  sourcePlaceholder: '$.lastStep.result.text or a value',
-})
+const props = withDefaults(
+  defineProps<{
+    modelValue?: FieldMapping[];
+    label?: string;
+    itemName?: string;
+    sourcePlaceholder?: string;
+  }>(),
+  {
+    modelValue: undefined,
+    label: 'Fields',
+    itemName: 'field',
+    sourcePlaceholder: '$.lastStep.result.text or a value',
+  },
+);
 
-const emit = defineEmits<{ 'update:modelValue': [mappings: FieldMapping[]] }>()
+const emit = defineEmits<{ 'update:modelValue': [mappings: FieldMapping[]] }>();
 
-const mappings = computed(() => props.modelValue ?? [])
+const mappings = computed(() => props.modelValue ?? []);
 
-const add = () => emit('update:modelValue', [...mappings.value, { target: '', source: '' }])
-const remove = (index: number) => emit('update:modelValue', mappings.value.filter((_, i) => i !== index))
+const add = () => emit('update:modelValue', [...mappings.value, { target: '', source: '' }]);
+const remove = (index: number) =>
+  emit(
+    'update:modelValue',
+    mappings.value.filter((_, i) => i !== index),
+  );
 const change = (index: number, patch: Partial<FieldMapping>) =>
-  emit('update:modelValue', mappings.value.map((mapping, i) => (i === index ? { ...mapping, ...patch } : mapping)))
+  emit(
+    'update:modelValue',
+    mappings.value.map((mapping, i) => (i === index ? { ...mapping, ...patch } : mapping)),
+  );
 
 const changeDefault = (index: number, typed: string) =>
-  emit('update:modelValue', mappings.value.map((mapping, i) => (i === index ? withDefault(mapping, typed) : mapping)))
+  emit(
+    'update:modelValue',
+    mappings.value.map((mapping, i) => (i === index ? withDefault(mapping, typed) : mapping)),
+  );
 </script>

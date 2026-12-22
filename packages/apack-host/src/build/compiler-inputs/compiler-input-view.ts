@@ -6,10 +6,13 @@ import { compilerSourcePath, type CompilerPathMapping } from './compiler-paths.t
 import { createCompilerInputObservations, hashCompilerInputObservations } from './compiler-observations.ts';
 
 /** Native startup and compilation share authored/dependency bytes and their namespace history. */
-export function createPackCompilerInputView(root: string, options: {
-  paths?: readonly CompilerPathMapping[];
-  observe?: BuildInputObserver;
-} = {}) {
+export function createPackCompilerInputView(
+  root: string,
+  options: {
+    paths?: readonly CompilerPathMapping[];
+    observe?: BuildInputObserver;
+  } = {},
+) {
   const authoredFiles = Object.freeze(packInputFiles(root));
   const view = createCompilerFileView(root, { ...options, authoredFiles });
   try {
@@ -21,8 +24,12 @@ export function createPackCompilerInputView(root: string, options: {
     const packageEntries = new Map<string, readonly string[]>();
     readPackageInputs([{ id: 'pack', directory: root, development: true }], {
       dependencyContents: 'resolution',
-      observe: (file, kind) => { view.captureDataLocation(file, kind); },
-      onFile: (file, bytes) => { view.captureFile(file.source, bytes); },
+      observe: (file, kind) => {
+        view.captureDataLocation(file, kind);
+      },
+      onFile: (file, bytes) => {
+        view.captureFile(file.source, bytes);
+      },
       onDirectory(directory, names) {
         packageEntries.set(directory, Object.freeze([...names]));
       },
@@ -30,7 +37,7 @@ export function createPackCompilerInputView(root: string, options: {
     const assertCurrent = () => {
       view.assertCurrent();
       for (const [directory, names] of packageEntries) {
-        if (JSON.stringify(readPackageDirectoryEntries(directory).map(entry => entry.name)) !== JSON.stringify(names)) {
+        if (JSON.stringify(readPackageDirectoryEntries(directory).map((entry) => entry.name)) !== JSON.stringify(names)) {
           throw new Error(`Declared npm package membership changed: ${directory}`);
         }
       }
@@ -50,7 +57,10 @@ export function createPackCompilerInputView(root: string, options: {
       return createCompilerInputObservations(observed.root, [observed, packageObservations.snapshot()]).snapshot();
     };
     return { ...view, authoredFiles, assertCurrent, observations, hash: () => hashCompilerInputObservations(observations()) };
-  } catch (error) { view.dispose(); throw error; }
+  } catch (error) {
+    view.dispose();
+    throw error;
+  }
 }
 
 export type PackCompilerInputView = ReturnType<typeof createPackCompilerInputView>;

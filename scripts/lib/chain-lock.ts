@@ -22,24 +22,24 @@ import { STAMP_DIR } from './chain-stamps.ts';
  */
 export const CHAIN_LOCK = path.join(STAMP_DIR, 'chain.lock');
 
-
 /** Thrown when another run holds the lock: a refusal, which is why `chain.ts` prints it rather than rethrowing */
 export class ChainLockHeld extends Error {
   readonly holder: string;
   constructor(holder: string, waited: boolean, file: string = CHAIN_LOCK) {
     const where = path.relative(process.cwd(), file);
-    super(`another chain run holds ${where}:\n  ${holder}\n\n`
-      + 'Two runs share this checkout\'s stamps, so each would cache results the other took against a\n'
-      + `different tree. ${waited ? 'It stopped working while it held the lock, so it looks stuck.' : 'Wait for it to finish, or pass --wait to queue behind it.'}\n`
-      + 'If you need both at once, give one of them its own checkout: `git worktree add`.\n'
-      + `If no chain is running, delete ${where} and try again.`);
+    super(
+      `another chain run holds ${where}:\n  ${holder}\n\n`
+        + "Two runs share this checkout's stamps, so each would cache results the other took against a\n"
+        + `different tree. ${waited ? 'It stopped working while it held the lock, so it looks stuck.' : 'Wait for it to finish, or pass --wait to queue behind it.'}\n`
+        + 'If you need both at once, give one of them its own checkout: `git worktree add`.\n'
+        + `If no chain is running, delete ${where} and try again.`,
+    );
     this.holder = holder;
   }
 }
 
 /** What the holder was doing, for the message the next arrival reads: its own command, flags and all */
-export const chainInvocation = (argv: readonly string[] = process.argv.slice(2)): string =>
-  ['npm run chain', ...argv].join(' ');
+export const chainInvocation = (argv: readonly string[] = process.argv.slice(2)): string => ['npm run chain', ...argv].join(' ');
 
 /**
  * Whether a chain run is in progress in this checkout, described, or `null` when none is — the second thing
@@ -68,25 +68,32 @@ export const runningChain = (file: string = CHAIN_LOCK): string | null => findLo
  * file lives, what the refusal says, and that waiting is opt-in (`--wait`) because two chain runs sharing one
  * checkout's stamps is a thing to be told about rather than queued for by default.
  */
-export async function holdChainLock(
-  { what, wait = false, onWait, file = CHAIN_LOCK, now, pause, idleMs, readWork }: {
-    what: string;
-    wait?: boolean;
-    /** How long the holding chain may do no work before a waiter gives up, injected by the spec */
-    idleMs?: number;
-    readWork?: (pid: number) => Promise<ReadonlyMap<number, number> | undefined>;
-    onWait?: (holder: string) => void;
-    /**
-     * Which lock, defaulting to the one the chain takes — as `withBuildLock` and `runningPackageBuild` take
-     * theirs. The spec passes its own: this one's spec runs *inside* the chain (`internal-repo-checks`), so a case
-     * taking `CHAIN_LOCK` would be refused by the run that is running it.
-     */
-    file?: string;
-    /** Injected by the spec, so the bound is reached without waiting out a real one */
-    now?: () => number;
-    pause?: (ms: number) => Promise<void>;
-  },
-): Promise<ExclusiveLock> {
+export async function holdChainLock({
+  what,
+  wait = false,
+  onWait,
+  file = CHAIN_LOCK,
+  now,
+  pause,
+  idleMs,
+  readWork,
+}: {
+  what: string;
+  wait?: boolean;
+  /** How long the holding chain may do no work before a waiter gives up, injected by the spec */
+  idleMs?: number;
+  readWork?: (pid: number) => Promise<ReadonlyMap<number, number> | undefined>;
+  onWait?: (holder: string) => void;
+  /**
+   * Which lock, defaulting to the one the chain takes — as `withBuildLock` and `runningPackageBuild` take
+   * theirs. The spec passes its own: this one's spec runs *inside* the chain (`internal-repo-checks`), so a case
+   * taking `CHAIN_LOCK` would be refused by the run that is running it.
+   */
+  file?: string;
+  /** Injected by the spec, so the bound is reached without waiting out a real one */
+  now?: () => number;
+  pause?: (ms: number) => Promise<void>;
+}): Promise<ExclusiveLock> {
   return holdExclusiveLockWaiting({
     file,
     what,

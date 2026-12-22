@@ -5,11 +5,11 @@
 // it has to be a value JSON can hold: a BigInt becomes its digits and a loop is cut where it closes. Neither may fail the
 // result — a step's row is the only record of what it returned.
 
-const MAX_STRING_LENGTH = 10240;  // 10KB for string values
-const MAX_OBJECT_SIZE = 51200;    // 50KB for serialized objects
-const MAX_ARRAY_ITEMS = 100;      // Array items kept
-const MAX_OBJECT_KEYS = 20;       // Keys kept of an object over MAX_OBJECT_SIZE
-const MAX_DEPTH = 10;             // Object nesting kept
+const MAX_STRING_LENGTH = 10240; // 10KB for string values
+const MAX_OBJECT_SIZE = 51200; // 50KB for serialized objects
+const MAX_ARRAY_ITEMS = 100; // Array items kept
+const MAX_OBJECT_KEYS = 20; // Keys kept of an object over MAX_OBJECT_SIZE
+const MAX_DEPTH = 10; // Object nesting kept
 
 /** Where a loop closes, cut in place so the rest of the value survives it */
 const CIRCULAR = '[Circular]';

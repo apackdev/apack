@@ -9,7 +9,10 @@ vi.mock('node:child_process', () => ({ spawn }));
 vi.mock('../../src/build/compiler-process-group.ts', () => ({ stopCompilerProcessGroup: stopGroup }));
 
 // A tree that spends a second of CPU every reading: what a command spinning towards its ceiling reads as
-const spinning = () => { let cpu = 0; return async () => new Map([[12345, cpu += 1_000]]); };
+const spinning = () => {
+  let cpu = 0;
+  return async () => new Map([[12345, (cpu += 1_000)]]);
+};
 
 let child: EventEmitter & { pid: number; stdout: PassThrough; stderr: PassThrough; kill: ReturnType<typeof vi.fn> };
 beforeEach(() => {
@@ -19,7 +22,11 @@ beforeEach(() => {
   spawn.mockReturnValue(child as unknown as ChildProcess);
   stopGroup.mockResolvedValue(undefined);
 });
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.clearAllMocks(); });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
 
 describe('process-tree command ownership', () => {
   it('keeps a real command refusal distinct from a timeout and waits for close', async () => {
@@ -27,7 +34,9 @@ describe('process-tree command ownership', () => {
     child.stdout.write('checking\n');
     child.stderr.write('invalid manifest\n');
     let settled = false;
-    void run.then(() => { settled = true; });
+    void run.then(() => {
+      settled = true;
+    });
     child.emit('exit', 1);
     await Promise.resolve();
     expect(settled).toBe(false);
@@ -59,7 +68,7 @@ describe('process-tree command ownership', () => {
 
     child.kill.mockClear();
     let cpu = 0;
-    const busy = runCommand('node', ['slow'], '/pack', { readTree: async () => new Map([[12345, cpu += 4_000]]) });
+    const busy = runCommand('node', ['slow'], '/pack', { readTree: async () => new Map([[12345, (cpu += 4_000)]]) });
     // Past the old clock ceiling of 900s, at five seconds of CPU a reading: slow on the clock, inside its CPU
     await vi.advanceTimersByTimeAsync(1_000_000);
     expect(child.kill).not.toHaveBeenCalled();
@@ -85,10 +94,16 @@ describe('process-tree command ownership', () => {
 
   it.skipIf(process.platform === 'win32')('awaits descendant retirement after the direct child closes', async () => {
     let retire!: () => void;
-    stopGroup.mockReturnValueOnce(new Promise<void>(resolve => { retire = resolve; }));
+    stopGroup.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        retire = resolve;
+      }),
+    );
     const run = runCommand('node', [], '/pack');
     let settled = false;
-    void run.then(() => { settled = true; });
+    void run.then(() => {
+      settled = true;
+    });
     child.emit('close', 0);
     await vi.advanceTimersByTimeAsync(0);
     expect(stopGroup).toHaveBeenCalledWith(child.pid);

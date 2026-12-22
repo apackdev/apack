@@ -25,10 +25,7 @@ const APPROVAL_MODES = ['user', 'auto_review'] as const satisfies CodexThreadSta
 const SANDBOX_MODES = ['read-only', 'workspace-write', 'danger-full-access'] as const satisfies CodexThreadState['sandbox'][];
 const WEB_SEARCH_MODES = ['live', 'cached', 'disabled'] as const satisfies CodexThreadState['webSearch'][];
 
-export async function action(
-  params: Record<string, unknown>,
-  services: Services,
-) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId, networkAccess, ...asked } = params as {
     threadId: string;
     approvalMode?: string;
@@ -38,9 +35,9 @@ export async function action(
   };
   if (!threadId) return { success: false, reason: 'missing threadId' };
 
-  const approvalMode = APPROVAL_MODES.find(mode => mode === asked.approvalMode);
-  const sandbox = SANDBOX_MODES.find(mode => mode === asked.sandbox);
-  const webSearch = WEB_SEARCH_MODES.find(mode => mode === asked.webSearch);
+  const approvalMode = APPROVAL_MODES.find((mode) => mode === asked.approvalMode);
+  const sandbox = SANDBOX_MODES.find((mode) => mode === asked.sandbox);
+  const webSearch = WEB_SEARCH_MODES.find((mode) => mode === asked.webSearch);
   if (asked.approvalMode && !approvalMode) return { success: false, reason: 'invalid approvalMode' };
   if (asked.sandbox && !sandbox) return { success: false, reason: 'invalid sandbox' };
 
@@ -65,7 +62,9 @@ export async function action(
     if (pending && pending.method !== 'plan/approval') {
       try {
         services.codex.respondToApproval(pending.requestId, 'acceptForSession');
-      } catch { /* app-server may be gone */ }
+      } catch {
+        /* app-server may be gone */
+      }
 
       const asideText = `✓ Approved — ${pending.summary || 'tool request'}`;
       services.chat.updateMessageState(pending.approvalMessageId as EntityId, {
@@ -90,13 +89,17 @@ export async function action(
   if (networkAccess !== undefined) {
     try {
       await codex.writeConfigValue({ keyPath: 'sandbox_workspace_write.network_access', value: networkAccess, mergeStrategy: 'replace' });
-    } catch { /* app-server may not be ready */ }
+    } catch {
+      /* app-server may not be ready */
+    }
   }
   if (webSearch) {
     try {
       const value = webSearch === 'cached' ? null : webSearch;
       await codex.writeConfigValue({ keyPath: 'web_search', value, mergeStrategy: 'replace' });
-    } catch { /* app-server may not be ready */ }
+    } catch {
+      /* app-server may not be ready */
+    }
   }
 
   return { success: true };

@@ -15,9 +15,19 @@ export interface HelpArticle extends HelpDocument {
   packName: string;
 }
 
-export interface HelpProblem { packId: string; message: string }
-export interface HelpCatalog { articles: HelpArticle[]; problems: HelpProblem[] }
-export interface HelpTarget { packId?: string; articleId?: string; featureId?: string }
+export interface HelpProblem {
+  packId: string;
+  message: string;
+}
+export interface HelpCatalog {
+  articles: HelpArticle[];
+  problems: HelpProblem[];
+}
+export interface HelpTarget {
+  packId?: string;
+  articleId?: string;
+  featureId?: string;
+}
 
 export function getPackHelp(): HelpCatalog {
   return _boundBackendHost().packs.help();

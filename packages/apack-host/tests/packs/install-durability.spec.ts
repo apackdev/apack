@@ -15,7 +15,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * that must follow a synced state ran while something under the packs dir was still unsynced.
  */
 const disk = vi.hoisted(() => ({
-  recording: false, packsDir: '', unsynced: new Set<string>(), descriptors: new Map<number, string>(), outOfOrder: [] as string[],
+  recording: false,
+  packsDir: '',
+  unsynced: new Set<string>(),
+  descriptors: new Map<number, string>(),
+  outOfOrder: [] as string[],
   /** Unsynced directories whose only unsynced change is a rename made in them */
   renamedOnly: new Set<string>(),
 }));
@@ -27,15 +31,26 @@ const recordingFs = vi.hoisted(() => async (importOriginal: () => Promise<typeof
   const at = (file: fs.PathLike) => resolve(String(file));
   const mark = (...files: string[]) => {
     if (!disk.recording) return;
-    for (const file of files) { disk.unsynced.add(file); disk.renamedOnly.delete(file); }
+    for (const file of files) {
+      disk.unsynced.add(file);
+      disk.renamedOnly.delete(file);
+    }
   };
   const markRenamed = (...dirs: string[]) => {
     if (!disk.recording) return;
-    for (const dir of dirs) if (!disk.unsynced.has(dir)) { disk.unsynced.add(dir); disk.renamedOnly.add(dir); }
+    for (const dir of dirs)
+      if (!disk.unsynced.has(dir)) {
+        disk.unsynced.add(dir);
+        disk.renamedOnly.add(dir);
+      }
   };
   const under = (root: string, file: string) => file === root || file.startsWith(root + sep);
   const forget = (root: string) => {
-    for (const file of disk.unsynced) if (under(root, file)) { disk.unsynced.delete(file); disk.renamedOnly.delete(file); }
+    for (const file of disk.unsynced)
+      if (under(root, file)) {
+        disk.unsynced.delete(file);
+        disk.renamedOnly.delete(file);
+      }
   };
   /**
    * The two moments recovery depends on: a pack's own directory moving, and a file in the packs dir (what
@@ -44,8 +59,14 @@ const recordingFs = vi.hoisted(() => async (importOriginal: () => Promise<typeof
    */
   const requireSynced = (step: string, { renamesMayPend = false } = {}) => {
     if (!disk.recording || !disk.packsDir) return;
-    const pending = [...disk.unsynced].filter(file => under(disk.packsDir, file) && !(renamesMayPend && disk.renamedOnly.has(file)));
-    if (pending.length) disk.outOfOrder.push(`${step} while unsynced: ${pending.map(file => file.slice(disk.packsDir.length) || '.').sort().join(', ')}`);
+    const pending = [...disk.unsynced].filter((file) => under(disk.packsDir, file) && !(renamesMayPend && disk.renamedOnly.has(file)));
+    if (pending.length)
+      disk.outOfOrder.push(
+        `${step} while unsynced: ${pending
+          .map((file) => file.slice(disk.packsDir.length) || '.')
+          .sort()
+          .join(', ')}`,
+      );
   };
   const isPackDir = (file: string) => dirname(file) === disk.packsDir && !file.slice(dirname(file).length + 1).startsWith('.');
   const isPacksDirFile = (file: string) => dirname(file) === disk.packsDir && actual.existsSync(file) && actual.lstatSync(file).isFile();
@@ -73,9 +94,15 @@ const recordingFs = vi.hoisted(() => async (importOriginal: () => Promise<typeof
     fsyncSync: (fd: number) => {
       actual.fsyncSync(fd);
       const file = disk.descriptors.get(fd);
-      if (file) { disk.unsynced.delete(file); disk.renamedOnly.delete(file); }
+      if (file) {
+        disk.unsynced.delete(file);
+        disk.renamedOnly.delete(file);
+      }
     },
-    closeSync: (fd: number) => { disk.descriptors.delete(fd); actual.closeSync(fd); },
+    closeSync: (fd: number) => {
+      disk.descriptors.delete(fd);
+      actual.closeSync(fd);
+    },
     writeFileSync: ((file: fs.PathOrFileDescriptor, ...rest: unknown[]) => {
       (actual.writeFileSync as (...args: unknown[]) => void)(file, ...rest);
       if (typeof file !== 'number') mark(at(file as fs.PathLike), dirname(at(file as fs.PathLike)));
@@ -88,7 +115,8 @@ const recordingFs = vi.hoisted(() => async (importOriginal: () => Promise<typeof
     renameSync: (from: fs.PathLike, to: fs.PathLike) => {
       // The first rename of a placement may be followed by its second before either is synced; what may not be
       // pending is anything written
-      if (isPackDir(at(from)) || isPackDir(at(to))) requireSynced(`renamed ${path.basename(String(from))} to ${path.basename(String(to))}`, { renamesMayPend: true });
+      if (isPackDir(at(from)) || isPackDir(at(to)))
+        requireSynced(`renamed ${path.basename(String(from))} to ${path.basename(String(to))}`, { renamesMayPend: true });
       actual.renameSync(from, to);
       // A snapshot: the loop adds the moved paths to the set it reads
       for (const file of Array.from(disk.unsynced)) {
@@ -103,7 +131,11 @@ const recordingFs = vi.hoisted(() => async (importOriginal: () => Promise<typeof
     mkdirSync: ((dir: fs.PathLike, options?: fs.MakeDirectoryOptions) => {
       const first = actual.mkdirSync(dir, options);
       const created = options?.recursive ? first : at(dir);
-      if (created) for (let d = at(dir); ; d = dirname(d)) { mark(d, dirname(d)); if (d === created || d === dirname(d)) break; }
+      if (created)
+        for (let d = at(dir); ; d = dirname(d)) {
+          mark(d, dirname(d));
+          if (d === created || d === dirname(d)) break;
+        }
       return first;
     }) as typeof fs.mkdirSync,
     mkdtempSync: ((prefix: string, options?: unknown) => {
@@ -182,11 +214,16 @@ async function unsyncedAfter(operation: () => unknown): Promise<string[]> {
   disk.outOfOrder.length = 0;
   disk.packsDir = packsDir();
   disk.recording = true;
-  try { await operation(); }
-  finally { disk.recording = false; }
+  try {
+    await operation();
+  } finally {
+    disk.recording = false;
+  }
   expect(disk.outOfOrder).toEqual([]);
   const dataDir = _appDirOf(root);
-  return [...disk.unsynced].filter(file => file === dataDir || file.startsWith(dataDir + path.sep)).map(file => path.relative(dataDir, file));
+  return [...disk.unsynced]
+    .filter((file) => file === dataDir || file.startsWith(dataDir + path.sep))
+    .map((file) => path.relative(dataDir, file));
 }
 
 describe('what the packs system answers for is on disk first', () => {

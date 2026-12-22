@@ -24,7 +24,7 @@ export const meta: ActionMeta = {
 
 export async function action(params: { artifactId: EntityId; overwrite?: string[] }, services: Services) {
   const { artifactId, overwrite } = params;
-  const content = artifactId ? services.artifact.contentOf(artifactId) as DiffArtifactContent | undefined : undefined;
+  const content = artifactId ? (services.artifact.contentOf(artifactId) as DiffArtifactContent | undefined) : undefined;
   const turn = content?.turn;
   if (!content || !turn) return { success: false, reason: 'not the diff of a turn' };
 
@@ -32,10 +32,10 @@ export async function action(params: { artifactId: EntityId; overwrite?: string[
     services.artifact.update(artifactId, {
       content: { ...content, turn: { ...turn, takenBack: undefined, changedSince: undefined, notTakenBack: undefined, ...outcome } },
     });
-  const paths = turn.changes.map(change => change.path);
+  const paths = turn.changes.map((change) => change.path);
   try {
     const changedSince = await changedSinceTurn(services, turn, paths);
-    if (changedSince.some(path => !overwrite?.includes(path))) {
+    if (changedSince.some((path) => !overwrite?.includes(path))) {
       record({ changedSince });
       return { success: false, changedSince };
     }
@@ -56,6 +56,6 @@ export async function action(params: { artifactId: EntityId; overwrite?: string[
 async function changedSinceTurn(services: Services, turn: AgentTurnChanges, paths: string[]): Promise<string[]> {
   if (!turn.ended) return paths;
   const changes = await services.cli.git.changedSince(turn.ended.checkpoint, { cwd: turn.directory, paths });
-  const changed = new Set([...changes.map(change => change.path), ...turn.ended.notKept]);
-  return paths.filter(path => changed.has(path));
+  const changed = new Set([...changes.map((change) => change.path), ...turn.ended.notKept]);
+  return paths.filter((path) => changed.has(path));
 }

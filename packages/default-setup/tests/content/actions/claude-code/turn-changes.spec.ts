@@ -53,7 +53,7 @@ describe('the text of a turn', () => {
       'notes.txt': ["+the turn's"],
       'old.txt': ['-mine too'],
     });
-    expect(content.files.map(file => file.changeType)).toEqual(['deleted', 'modified', 'added', 'modified', 'deleted']);
+    expect(content.files.map((file) => file.changeType)).toEqual(['deleted', 'modified', 'added', 'modified', 'deleted']);
     expect(content.summary).toBe('5 files, +3 -2');
   });
 
@@ -70,7 +70,10 @@ describe('the text of a turn', () => {
 
     const { content } = onlyDiffOf(threadId);
     expect(linesOf(content)).toEqual({ 'b.txt': ['-committed', "+the turn's"] });
-    expect(content.turn!.changes).toEqual([{ path: 'a.txt', change: 'modified' }, { path: 'b.txt', change: 'modified' }]);
+    expect(content.turn!.changes).toEqual([
+      { path: 'a.txt', change: 'modified' },
+      { path: 'b.txt', change: 'modified' },
+    ]);
   });
 
   it('can be missing altogether, and the turn is still listed to be taken back', async () => {
@@ -92,8 +95,11 @@ describe('the text of a turn', () => {
 });
 
 /** The CLI asks to use a tool, and waits for the answer */
-const asks = (tool: string, requestId = 'r1') =>
-  ({ type: 'control_request', request_id: requestId, request: { subtype: 'can_use_tool', tool_name: tool, input: {} } });
+const asks = (tool: string, requestId = 'r1') => ({
+  type: 'control_request',
+  request_id: requestId,
+  request: { subtype: 'can_use_tool', tool_name: tool, input: {} },
+});
 
 /** A turn waiting for the user to allow it a tool, having changed `a.txt` */
 async function parkedTurn(claude: Claude, state: Record<string, unknown> = {}) {
@@ -139,7 +145,7 @@ describe('a turn the user stops', () => {
     folder.write('b.txt', "the next turn's\n");
     claude.turns[1]!.finish();
     await seenTo(claude, 2);
-    expect(diffsOf(threadId).map(diff => linesOf(diff.content))).toEqual([
+    expect(diffsOf(threadId).map((diff) => linesOf(diff.content))).toEqual([
       { 'a.txt': ['-committed', "+the turn's"] },
       { 'b.txt': ['-committed', "+the next turn's"] },
     ]);

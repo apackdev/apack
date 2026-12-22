@@ -21,9 +21,13 @@ afterAll(() => {
 
 describe('log capture', () => {
   it('prints each log event once, and emits one event per entry', () => {
-    const printed = (['log', 'debug', 'warn', 'error'] as const).map((method) => vi.spyOn(originalConsole, method).mockImplementation(() => {}));
+    const printed = (['log', 'debug', 'warn', 'error'] as const).map((method) =>
+      vi.spyOn(originalConsole, method).mockImplementation(() => {}),
+    );
     const logged: Array<{ level: string; message: string; source?: string }> = [];
-    const stop = rootEvents.onLog((event) => { logged.push(event); });
+    const stop = rootEvents.onLog((event) => {
+      logged.push(event);
+    });
     initializeLogCapture();
     try {
       createLogger('spec').info('from the logger', { id: 1 });
@@ -37,8 +41,12 @@ describe('log capture', () => {
     const [log, debug, warn, error] = printed.map((spy) => spy.mock.calls);
     vi.restoreAllMocks();
 
-    expect({ log: log.length, warn: warn.length, error: error.length, debug: debug.length })
-      .toEqual({ log: 2, warn: 1, error: 1, debug: 0 });
+    expect({ log: log.length, warn: warn.length, error: error.length, debug: debug.length }).toEqual({
+      log: 2,
+      warn: 1,
+      error: 1,
+      debug: 0,
+    });
     expect(logged.map(({ level, message, source }) => ({ level, message, source }))).toEqual([
       { level: 'info', message: 'from the logger', source: 'spec' },
       { level: 'warn', message: 'from the console 2', source: undefined },

@@ -60,8 +60,7 @@ const installedVersion = (bundler: string): string | undefined => {
   if (versions.has(bundler)) return versions.get(bundler);
   let version: string | undefined;
   try {
-    const manifest = createRequire(path.join(REPO_ROOT, 'packages', 'apack-cli', 'package.json'))
-      .resolve(`${bundler}/package.json`);
+    const manifest = createRequire(path.join(REPO_ROOT, 'packages', 'apack-cli', 'package.json')).resolve(`${bundler}/package.json`);
     version = (JSON.parse(fs.readFileSync(manifest, 'utf-8')) as { version: string }).version;
   } catch {
     version = undefined;
@@ -81,16 +80,18 @@ const PACK_HOMES = ['packages', 'tests/packs'];
  * clone is in and the state a check has to report rather than pass over.
  */
 export function packsWithReads(): string[] {
-  return PACK_HOMES
-    .flatMap((home) => {
-      const dir = path.join(REPO_ROOT, home);
-      if (!fs.existsSync(dir)) return [];
-      return fs.readdirSync(dir, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => path.join(home, entry.name));
-    })
-    .filter((packDir) => fs.existsSync(path.join(REPO_ROOT, packDir, 'apack.json'))
-      && fs.existsSync(path.join(REPO_ROOT, packDir, PACK_READS_FILE)))
+  return PACK_HOMES.flatMap((home) => {
+    const dir = path.join(REPO_ROOT, home);
+    if (!fs.existsSync(dir)) return [];
+    return fs
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => path.join(home, entry.name));
+  })
+    .filter(
+      (packDir) =>
+        fs.existsSync(path.join(REPO_ROOT, packDir, 'apack.json')) && fs.existsSync(path.join(REPO_ROOT, packDir, PACK_READS_FILE)),
+    )
     .sort();
 }
 

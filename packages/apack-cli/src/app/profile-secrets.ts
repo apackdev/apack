@@ -100,7 +100,7 @@ export function copySecretsInto(profile: OpenedProfile, env: AppEnv): SecretCopy
   if (dataKey === undefined) {
     throw new Error(
       `--with-secrets could not read the data key for ${from}. Its values stay encrypted without it, so there `
-      + 'is nothing useful to copy. Open Settings → Secrets in the app once to re-establish it.',
+        + 'is nothing useful to copy. Open Settings → Secrets in the app once to re-establish it.',
     );
   }
 

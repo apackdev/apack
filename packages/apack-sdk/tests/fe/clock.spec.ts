@@ -29,7 +29,9 @@ describe('hostClock and onHostDispose', () => {
       clock,
       onDispose: (listener) => {
         listeners.add(listener);
-        return () => { listeners.delete(listener); };
+        return () => {
+          listeners.delete(listener);
+        };
       },
     });
 

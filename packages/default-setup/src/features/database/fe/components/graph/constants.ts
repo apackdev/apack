@@ -1,5 +1,4 @@
-export const exampleQuery =
-`// Example queries - modify and run to explore the database
+export const exampleQuery = `// Example queries - modify and run to explore the database
 
 // Query all threads with their data
 return query(EARS.Entity.Thread).pick(['id', 'topic', 'status', 'timestamp']).limit(10);
@@ -7,16 +6,16 @@ return query(EARS.Entity.Thread).pick(['id', 'topic', 'status', 'timestamp']).li
 // Or try these examples:
 // return query(EARS.Entity.Note).where('archived', false).pickAll();
 // return query.all().has('label').pick(['id', 'label']).limit(20);
-// return query(EARS.Entity.Tag).pick(['id', 'name', 'color']).orderBy('name');`
+// return query(EARS.Entity.Tag).pick(['id', 'name', 'color']).orderBy('name');`;
 
 export const entityQueryTemplate = (value: string) =>
-  `// Query all ${value} entities\nreturn query(EARS.Entity.${value}).pickAll().limit(20);`
+  `// Query all ${value} entities\nreturn query(EARS.Entity.${value}).pickAll().limit(20);`;
 
 export const attributeQueryTemplate = (value: string) =>
-  `// Query entities with ${value} attribute\nreturn query.all().has('${value}').pick(['id', '${value}']).limit(20);`
+  `// Query entities with ${value} attribute\nreturn query.all().has('${value}').pick(['id', '${value}']).limit(20);`;
 
 export const relationQueryTemplate = (value: string) =>
-`// Query entities with ${value} relations
+  `// Query entities with ${value} relations
 // This returns the source entities that have the specified relation type
 const sources = [];
 const allIds = query.all().ids();
@@ -32,9 +31,7 @@ for (const sourceId of allIds) {
   }
 }
 
-return sources.slice(0, 20);`
-
-
+return sources.slice(0, 20);`;
 
 export const ENTITY_COLORS: Record<string, string> = {
   Agent: '#3B82F6',
@@ -48,26 +45,26 @@ export const ENTITY_COLORS: Record<string, string> = {
 } as const;
 
 export const AVAILABLE_LAYOUTS = [
-  { 
-    type: 'd3-force', 
-    name: 'Force', 
-    description: 'Force-directed layout for organic network visualization' 
+  {
+    type: 'd3-force',
+    name: 'Force',
+    description: 'Force-directed layout for organic network visualization',
   },
-  { 
-    type: 'circular', 
-    name: 'Circular', 
-    description: 'Circular layout for showing all nodes equally' 
+  {
+    type: 'circular',
+    name: 'Circular',
+    description: 'Circular layout for showing all nodes equally',
   },
-  { 
-    type: 'grid', 
-    name: 'Grid', 
-    description: 'Grid layout for organized structure' 
+  {
+    type: 'grid',
+    name: 'Grid',
+    description: 'Grid layout for organized structure',
   },
-  { 
-    type: 'radial', 
-    name: 'Radial', 
-    description: 'Radial layout for hierarchical visualization' 
-  }
+  {
+    type: 'radial',
+    name: 'Radial',
+    description: 'Radial layout for hierarchical visualization',
+  },
 ];
 
 export const GRAPH_LIMITS = {
@@ -93,4 +90,4 @@ export const GRAPH_STYLES = {
     labelColor: '#6B7280',
     arrowSize: 8,
   },
-} as const; 
+} as const;

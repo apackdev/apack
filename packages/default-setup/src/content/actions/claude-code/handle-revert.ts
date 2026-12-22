@@ -29,10 +29,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: Record<string, unknown>,
-  services: Services,
-) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId, messageId } = params as {
     threadId: string;
     messageId: string;
@@ -68,9 +65,7 @@ export async function action(
   if (state?.sessionId) {
     const threadData = services.repository.chatQueries.threadData(threadId as EntityId);
     const messages = threadData?.messages ?? [];
-    const lastAssistant = messages.findLast(
-      m => m.sender === 'assistant' && m.context?.cliUuid,
-    );
+    const lastAssistant = messages.findLast((m) => m.sender === 'assistant' && m.context?.cliUuid);
     cliUuid = lastAssistant?.context?.cliUuid as string | undefined;
 
     // Validate the cliUuid exists in the current session's JSONL.
@@ -82,22 +77,24 @@ export async function action(
     if (cliUuid && state.sessionId) {
       let uuidValid = false;
       try {
-        const transcript = await services.cli.claudeCode.viewSession(
-          state.sessionId,
-          { cwd: state.cwd },
-        ) as Array<Record<string, unknown>>;
-        uuidValid = transcript.some(
-          e => e.type === 'assistant' && e.uuid === cliUuid,
-        );
+        const transcript = (await services.cli.claudeCode.viewSession(state.sessionId, { cwd: state.cwd })) as Array<
+          Record<string, unknown>
+        >;
+        uuidValid = transcript.some((e) => e.type === 'assistant' && e.uuid === cliUuid);
       } catch (err) {
         log.warn('[revert] could not validate cliUuid against session JSONL', {
-          threadId, sessionId: state.sessionId, cliUuid, err: (err as Error)?.message,
+          threadId,
+          sessionId: state.sessionId,
+          cliUuid,
+          err: (err as Error)?.message,
         });
         // Validation failed — treat as invalid to avoid a worse error later.
       }
       if (!uuidValid) {
         log.info('[revert] cliUuid not found in current session (likely post-compaction) — starting fresh', {
-          threadId, cliUuid, sessionId: state.sessionId,
+          threadId,
+          cliUuid,
+          sessionId: state.sessionId,
         });
         cliUuid = undefined;
       }
@@ -105,14 +102,20 @@ export async function action(
   }
 
   // ── 3. Set revert flag ────────────────────────────────────────────
-  persistClaudeState(services, threadId, (cliUuid ? { revertTo: { cliUuid }, forkFrom: undefined } : {
-      // No CLI UUID found (reverting to first message, no prior assistant,
-      // or stale UUID from a compacted session). Clear sessionId and any
-      // stale one-shot flags so the next turn starts fresh.
-      sessionId: undefined,
-      forkFrom: undefined,
-      revertTo: undefined,
-    }));
+  persistClaudeState(
+    services,
+    threadId,
+    cliUuid
+      ? { revertTo: { cliUuid }, forkFrom: undefined }
+      : {
+          // No CLI UUID found (reverting to first message, no prior assistant,
+          // or stale UUID from a compacted session). Clear sessionId and any
+          // stale one-shot flags so the next turn starts fresh.
+          sessionId: undefined,
+          forkFrom: undefined,
+          revertTo: undefined,
+        },
+  );
 
   // Flip the session artifact to idle.
   updateChatState(services, threadId as EntityId, 'idle');

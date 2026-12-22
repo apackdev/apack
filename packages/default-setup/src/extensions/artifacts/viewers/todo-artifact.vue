@@ -26,27 +26,20 @@
         </div>
         <span
           v-else-if="status === 'approved' || status === 'rejected'"
-          :class="[
-            'text-xs px-2 py-0.5 rounded',
-            status === 'approved' 
-              ? 'bg-green-500/10 text-green-400' 
-              : 'bg-red-500/10 text-red-400'
-          ]"
+          :class="['text-xs px-2 py-0.5 rounded', status === 'approved' ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400']"
         >
           {{ status === 'approved' ? 'Approved' : 'Rejected' }}
         </span>
       </div>
-      
+
       <!-- Todo Tasks -->
       <div class="space-y-0">
-        <div 
-          v-for="task in tasks" 
+        <div
+          v-for="task in tasks"
           :key="task.id"
           :class="[
             'flex items-center gap-3 px-3 py-2.5 border-t border-neutral-700/30 transition-colors',
-            task.completed 
-              ? 'bg-neutral-900/20' 
-              : 'hover:bg-neutral-900/30'
+            task.completed ? 'bg-neutral-900/20' : 'hover:bg-neutral-900/30',
           ]"
         >
           <!-- Checkbox -->
@@ -58,18 +51,12 @@
               disabled
               :class="[
                 'w-4 h-4 rounded   transition-all cursor-not-allowed',
-                task.completed 
-                  ? 'bg-blue-500/20 border-blue-500/40'
-                  : 'bg-neutral-800 border-neutral-700'
+                task.completed ? 'bg-blue-500/20 border-blue-500/40' : 'bg-neutral-800 border-neutral-700',
               ]"
             />
-            <Check 
-              v-if="task.completed"
-              :size="10" 
-              class="absolute text-blue-400 pointer-events-none"
-            />
+            <Check v-if="task.completed" :size="10" class="absolute text-blue-400 pointer-events-none" />
           </div>
-          
+
           <!-- Task Content -->
           <div class="flex-1 min-w-0">
             <input
@@ -81,15 +68,7 @@
               aria-label="Task description"
               @input="updateTaskDescription(task.id, $event)"
             />
-            <p 
-              v-else
-              :class="[
-                'text-sm',
-                task.completed 
-                  ? 'text-neutral-500 line-through' 
-                  : 'text-neutral-300'
-              ]"
-            >
+            <p v-else :class="['text-sm', task.completed ? 'text-neutral-500 line-through' : 'text-neutral-300']">
               {{ task.description }}
             </p>
           </div>
@@ -100,8 +79,8 @@
 </template>
 
 <script setup lang="ts">
-import { tell } from '#generated/events.ts'
-import { useState } from '#generated/state-fe.ts'
+import { tell } from '#generated/events.ts';
+import { useState } from '#generated/state-fe.ts';
 import { ref, computed, watch } from 'vue';
 import { ListTodo, Check } from 'lucide-vue-next';
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
@@ -137,15 +116,19 @@ const status = computed(() => props.artifact.content?.status ?? 'pending');
 /** The tasks, which the user may reword while the list is pending — local until a decision sends them */
 const tasks = ref<TodoTask[]>(props.artifact.content?.tasks ?? []);
 
-watch(() => props.artifact.content?.tasks, (next) => {
-  if (next) tasks.value = next;
-}, { deep: true });
+watch(
+  () => props.artifact.content?.tasks,
+  (next) => {
+    if (next) tasks.value = next;
+  },
+  { deep: true },
+);
 
 const isEditable = computed(() => status.value === 'pending');
 
 function updateTaskDescription(taskId: string, event: Event) {
   const target = event.target as HTMLInputElement;
-  const task = tasks.value.find(t => t.id === taskId);
+  const task = tasks.value.find((t) => t.id === taskId);
   if (task) {
     task.description = target.value;
   }
@@ -183,7 +166,7 @@ function handleReject() {
 
 <style scoped>
 /* Custom checkbox styling */
-input[type="checkbox"]:disabled {
+input[type='checkbox']:disabled {
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;

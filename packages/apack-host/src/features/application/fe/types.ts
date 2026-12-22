@@ -112,9 +112,9 @@ export interface ShellContext {
   };
   activeSurfaceId: string;
   /**
-    * The surface ref a pack claims as the app's default, or `null` until one has. Every pack's frontend loads
-    * after this window is up, so `null` is the state the app starts in rather than a failure.
-    */
+   * The surface ref a pack claims as the app's default, or `null` until one has. Every pack's frontend loads
+   * after this window is up, so `null` is the state the app starts in rather than a failure.
+   */
   defaultSurfaceId: string | null;
   /**
    * Whether to open the default surface as soon as a pack claims one. True for a window that started with no
@@ -185,7 +185,16 @@ export type ShellEvent =
   | { type: 'OPEN_SURFACE'; surface: string; events: SurfaceEvent[]; entityToken?: string }
   | ({ type: 'SEND_TO_SURFACE'; surface: string; events: SurfaceEvent[]; answering?: string; call?: string } & RequestSender)
   /** Hands an opened surface its events, once the shell has selected it */
-  | { type: 'DELIVER_SURFACE_EVENTS'; diagnostics?: PerformanceCarrier; surface: string; events: SurfaceEvent[]; asker?: RequestSender['asker']; answering?: string; call?: string; entityToken?: string }
+  | {
+      type: 'DELIVER_SURFACE_EVENTS';
+      diagnostics?: PerformanceCarrier;
+      surface: string;
+      events: SurfaceEvent[];
+      asker?: RequestSender['asker'];
+      answering?: string;
+      call?: string;
+      entityToken?: string;
+    }
   | { type: 'DEFAULT_TOGGLE'; area: 'canvas' }
   | { type: 'TRAIL_CLICK'; target: string; info?: unknown }
   | { type: 'DELIVER_ENTITY'; surface: string; event: OpenEntity }
@@ -211,7 +220,18 @@ export type ShellEvent =
   | { type: 'OPEN_SURFACE_FROM_APP'; surface: string; events?: SurfaceEvent[] }
   | { type: 'SET_SURFACE_VISIBILITY'; surface: string; visible: boolean }
   | { type: 'CLOSE_DEV_LETTER' }
-  | { type: 'SYSTEM_ERROR'; errorId?: string; title?: string; message: string; source?: string; operation?: string; entityId?: string; severity?: 'diagnostic' | 'error' | 'fatal'; stack?: string; timestamp?: number }
+  | {
+      type: 'SYSTEM_ERROR';
+      errorId?: string;
+      title?: string;
+      message: string;
+      source?: string;
+      operation?: string;
+      entityId?: string;
+      severity?: 'diagnostic' | 'error' | 'fatal';
+      stack?: string;
+      timestamp?: number;
+    }
   | { type: 'BACKEND_ERROR'; error: ShellFailure }
   | { type: 'BUS_SUBSCRIBED' }
   | { type: 'BUS_CONNECTION_LOST' }

@@ -23,7 +23,10 @@ it('does not count a zombie or a dead task as running', () => {
 it('scans /proc for live members, skipping entries that are not processes or that vanish mid-scan', () => {
   const proc = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-proc-'));
   try {
-    const write = (entry: string, content: string) => { fs.mkdirSync(path.join(proc, entry)); fs.writeFileSync(path.join(proc, entry, 'stat'), content); };
+    const write = (entry: string, content: string) => {
+      fs.mkdirSync(path.join(proc, entry));
+      fs.writeFileSync(path.join(proc, entry, 'stat'), content);
+    };
     write('100', stat(100, 'node', 'S', 7));
     write('101', stat(101, 'esbuild', 'Z', 42));
     fs.mkdirSync(path.join(proc, '102'));
@@ -31,5 +34,7 @@ it('scans /proc for live members, skipping entries that are not processes or tha
     expect(linuxGroupRunning(42, proc)).toBe(false);
     write('104', stat(104, 'esbuild', 'S', 42));
     expect(linuxGroupRunning(42, proc)).toBe(true);
-  } finally { fs.rmSync(proc, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(proc, { recursive: true, force: true });
+  }
 });

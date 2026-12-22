@@ -91,8 +91,9 @@ export interface OwnModuleSpecifier {
  * file that does not exist is a resolution error the bundler reports with more context than this could.
  */
 export function ownModuleProblems(packDir: string, found: Iterable<OwnModuleSpecifier>): string[] {
-  return ownModuleFindings(packDir, found)
-    .map(({ file, line, specifier, named }) => `${file}:${line}: '${specifier}' names no file — write '${named}'`);
+  return ownModuleFindings(packDir, found).map(
+    ({ file, line, specifier, named }) => `${file}:${line}: '${specifier}' names no file — write '${named}'`,
+  );
 }
 
 /** One specifier that names no file, and the file it should have named */
@@ -139,7 +140,8 @@ const TRAILING_EXTENSION = new RegExp(`(${MODULE_EXTENSIONS.join('|')})$`.replac
 export function mappedPathFor(packDir: string, imports: Record<string, string>, specifier: string): string | undefined {
   const exact = imports[specifier];
   if (exact !== undefined) return path.resolve(packDir, exact);
-  const wildcards = Object.entries(imports).filter(([pattern, target]) => pattern.endsWith('/*') && target.endsWith('/*'))
+  const wildcards = Object.entries(imports)
+    .filter(([pattern, target]) => pattern.endsWith('/*') && target.endsWith('/*'))
     .sort(([a], [b]) => b.length - a.length);
   for (const [pattern, target] of wildcards) {
     const prefix = pattern.slice(0, -1);

@@ -34,8 +34,6 @@ import { describeRefusal, describeTree, processWork, watchWork } from '../../pac
 import { IDLE_MS, ceilingSetting, watchdogEnabled } from './step-budgets.ts';
 import { describeLeft, leftRunning, type GroupProcess } from './left-running.ts';
 
-
-
 export interface BoundedResult {
   readonly code: number;
   readonly output: string;
@@ -78,7 +76,11 @@ function reapOnExit(): void {
   reaperInstalled = true;
   const reap = (signal: NodeJS.Signals) => {
     for (const pid of liveGroups) {
-      try { process.kill(-pid, signal); } catch { /* already gone */ }
+      try {
+        process.kill(-pid, signal);
+      } catch {
+        /* already gone */
+      }
     }
   };
   // 'exit' is synchronous-only, which process.kill is. It covers a normal end and an uncaught throw.
@@ -93,7 +95,11 @@ function reapOnExit(): void {
       const groups = [...liveGroups];
       const kill = () => {
         for (const pid of groups) {
-          try { process.kill(-pid, 'SIGKILL'); } catch { /* already gone */ }
+          try {
+            process.kill(-pid, 'SIGKILL');
+          } catch {
+            /* already gone */
+          }
         }
       };
       process.once('exit', kill);
@@ -135,10 +141,15 @@ export interface BoundedOptions {
   readonly idleMs?: number | false;
 }
 
-export function boundedSpawn(command: string, args: readonly string[], budgetMs: number, options: BoundedOptions = {}): Promise<BoundedResult> {
+export function boundedSpawn(
+  command: string,
+  args: readonly string[],
+  budgetMs: number,
+  options: BoundedOptions = {},
+): Promise<BoundedResult> {
   const { cwd = process.cwd(), stream = false, env = process.env, signal } = options;
   // Windows has no process groups or `ps`, so there the budget is the only bound
-  const idleMs = process.platform === 'win32' || !watchdogEnabled() ? false : options.idleMs ?? IDLE_MS;
+  const idleMs = process.platform === 'win32' || !watchdogEnabled() ? false : (options.idleMs ?? IDLE_MS);
   const started = Date.now();
   reapOnExit();
   if (stopping || signal?.aborted === true) {
@@ -147,7 +158,10 @@ export function boundedSpawn(command: string, args: readonly string[], budgetMs:
   return new Promise((resolve) => {
     // Its own process group, so one kill reaches the whole tree rather than orphaning it
     const child = spawn(command, [...args], {
-      cwd, env, detached: true, shell: options.shell,
+      cwd,
+      env,
+      detached: true,
+      shell: options.shell,
       stdio: stream ? ['ignore', 'inherit', 'inherit'] : ['ignore', 'pipe', 'pipe'],
     });
     if (child.pid !== undefined) liveGroups.add(child.pid);
@@ -163,20 +177,25 @@ export function boundedSpawn(command: string, args: readonly string[], budgetMs:
       if (child.pid === undefined) return;
       // Negative pid is the group. It throws once the group is gone, which is the normal case on the
       // SIGKILL that follows, so a failure here is nothing to report.
-      try { process.kill(-child.pid, signal); } catch { /* already gone */ }
+      try {
+        process.kill(-child.pid, signal);
+      } catch {
+        /* already gone */
+      }
     };
 
     let closed: number | null = null;
-    const done = () => resolve({
-      code: timedOut ? 124 : left ? closed || 1 : closed ?? 1,
-      output,
-      ms: Date.now() - started,
-      ...(watch !== undefined ? { cpuMs: watch.spentMs() } : {}),
-      ...(timedOut ? { timedOut } : {}),
-      ...(stalled ? { stalled } : {}),
-      ...(aborted ? { aborted } : {}),
-      ...(left ? { left } : {}),
-    });
+    const done = () =>
+      resolve({
+        code: timedOut ? 124 : left ? closed || 1 : (closed ?? 1),
+        output,
+        ms: Date.now() - started,
+        ...(watch !== undefined ? { cpuMs: watch.spentMs() } : {}),
+        ...(timedOut ? { timedOut } : {}),
+        ...(stalled ? { stalled } : {}),
+        ...(aborted ? { aborted } : {}),
+        ...(left ? { left } : {}),
+      });
 
     /**
      * One ending for every way a run is cut short, because they need the same two kills.
@@ -192,7 +211,10 @@ export function boundedSpawn(command: string, args: readonly string[], budgetMs:
       clearTimeout(budget);
       watch?.stop();
       killGroup('SIGTERM');
-      setTimeout(() => { killGroup('SIGKILL'); done(); }, GRACE_MS);
+      setTimeout(() => {
+        killGroup('SIGKILL');
+        done();
+      }, GRACE_MS);
     };
 
     const say = (why: string) => {
@@ -203,31 +225,61 @@ export function boundedSpawn(command: string, args: readonly string[], budgetMs:
     // A tree the watchdog reads is bounded by its progress and the CPU it spends (`watchWork`), and only a tree it
     // cannot read by the clock. `APACK_CEILING=loose` loosens the ceiling, for a VM whose CPU over-reads work
     ceilingSetting();
-    const watch = idleMs === false || child.pid === undefined ? undefined : watchWork({
-      work: processWork(child.pid), idleMs, watchesOutput: true, ceilingMs: budgetMs, fallbackMs: budgetMs,
-      onRefused: (refusal) => {
-        stalled = refusal.kind === 'stalled' ? true : undefined;
-        say(`\n[bounded] ${refusal.kind === 'stalled'
-          ? `no CPU or output from its process tree for ${idleMs / 1000}s${refusal.held === undefined ? ''
-            : `, after ${Math.round(refusal.held.ms / 1000)}s of waiting on storage that was allowed for (${refusal.held.by})`}: stalled`
-          : describeRefusal(refusal)}, so its process group was killed\n`);
-        timedOut = true;
-        // What each process was doing is read before any of them is ended: a stall is no CPU and no output, which
-        // a disk that is not answering and an event that never came both are (`describeTree`)
-        if (refusal.kind !== 'stalled' || child.pid === undefined) return terminate();
-        void describeTree(child.pid).then((tree) => { if (tree !== undefined) say(tree); }).finally(terminate);
-      },
-    });
-    const budget = watch !== undefined ? undefined : setTimeout(() => {
-      say(`\n[bounded] ran past its ${budgetMs / 1000}s budget on the clock, its CPU unreadable: its process group was killed\n`);
-      timedOut = true;
-      terminate();
-    }, budgetMs);
+    const watch =
+      idleMs === false || child.pid === undefined
+        ? undefined
+        : watchWork({
+            work: processWork(child.pid),
+            idleMs,
+            watchesOutput: true,
+            ceilingMs: budgetMs,
+            fallbackMs: budgetMs,
+            onRefused: (refusal) => {
+              stalled = refusal.kind === 'stalled' ? true : undefined;
+              say(
+                `\n[bounded] ${
+                  refusal.kind === 'stalled'
+                    ? `no CPU or output from its process tree for ${idleMs / 1000}s${
+                        refusal.held === undefined
+                          ? ''
+                          : `, after ${Math.round(refusal.held.ms / 1000)}s of waiting on storage that was allowed for (${refusal.held.by})`
+                      }: stalled`
+                    : describeRefusal(refusal)
+                }, so its process group was killed\n`,
+              );
+              timedOut = true;
+              // What each process was doing is read before any of them is ended: a stall is no CPU and no output, which
+              // a disk that is not answering and an event that never came both are (`describeTree`)
+              if (refusal.kind !== 'stalled' || child.pid === undefined) return terminate();
+              void describeTree(child.pid)
+                .then((tree) => {
+                  if (tree !== undefined) say(tree);
+                })
+                .finally(terminate);
+            },
+          });
+    const budget =
+      watch !== undefined
+        ? undefined
+        : setTimeout(() => {
+            say(`\n[bounded] ran past its ${budgetMs / 1000}s budget on the clock, its CPU unreadable: its process group was killed\n`);
+            timedOut = true;
+            terminate();
+          }, budgetMs);
     budget?.unref();
-    child.stdout?.on('data', (d: Buffer) => { output += d.toString(); watch?.output(); });
-    child.stderr?.on('data', (d: Buffer) => { output += d.toString(); watch?.output(); });
+    child.stdout?.on('data', (d: Buffer) => {
+      output += d.toString();
+      watch?.output();
+    });
+    child.stderr?.on('data', (d: Buffer) => {
+      output += d.toString();
+      watch?.output();
+    });
 
-    const abort = () => { aborted = true; terminate(); };
+    const abort = () => {
+      aborted = true;
+      terminate();
+    };
     signal?.addEventListener('abort', abort, { once: true });
 
     child.on('error', (error) => {
@@ -256,7 +308,10 @@ export function boundedSpawn(command: string, args: readonly string[], budgetMs:
       watch?.stop();
       // A reading: what a slow disk cost the run, which nothing was failed for and which is why it took as long
       const heldMs = watch?.heldMs() ?? 0;
-      if (heldMs >= 1_000) say(`\n[bounded] its process tree was found waiting on storage for ${Math.round(heldMs / 1000)}s in all, which was not counted as a stall\n`);
+      if (heldMs >= 1_000)
+        say(
+          `\n[bounded] its process tree was found waiting on storage for ${Math.round(heldMs / 1000)}s in all, which was not counted as a stall\n`,
+        );
       signal?.removeEventListener('abort', abort);
       closed ??= code;
       // A command that left nothing holding its pipes closes before the look for what it left is done

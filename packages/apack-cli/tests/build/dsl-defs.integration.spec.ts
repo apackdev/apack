@@ -17,13 +17,22 @@ beforeEach(() => {
   // The pack resolves @apackdev/* as an installed pack does
   fs.mkdirSync(path.join(dir, 'node_modules', '@apackdev'), { recursive: true });
   fs.symlinkSync(path.resolve(__dirname, '..', '..', '..', 'apack-sdk'), path.join(dir, 'node_modules', '@apackdev', 'sdk'));
-  write('tsconfig.json', JSON.stringify({
-    compilerOptions: {
-      target: 'ES2022', module: 'esnext', moduleResolution: 'bundler', strict: true, skipLibCheck: true, noEmit: true,
-      customConditions: ['@apackdev/source'], allowImportingTsExtensions: true,
-    },
-    include: ['src/**/*.ts'],
-  }));
+  write(
+    'tsconfig.json',
+    JSON.stringify({
+      compilerOptions: {
+        target: 'ES2022',
+        module: 'esnext',
+        moduleResolution: 'bundler',
+        strict: true,
+        skipLibCheck: true,
+        noEmit: true,
+        customConditions: ['@apackdev/source'],
+        allowImportingTsExtensions: true,
+      },
+      include: ['src/**/*.ts'],
+    }),
+  );
 });
 
 afterEach(() => {
@@ -36,7 +45,12 @@ function write(rel: string, content: string): void {
 }
 
 function manifest(entry: Record<string, unknown>): PackManifest {
-  return { id: 'defs-pack', name: 'Defs Pack', version: '1.0.0', extensions: { dsl: { console: { entry: 'src/defs/console.ts', targets: ['monaco'], ...entry } } } } as PackManifest;
+  return {
+    id: 'defs-pack',
+    name: 'Defs Pack',
+    version: '1.0.0',
+    extensions: { dsl: { console: { entry: 'src/defs/console.ts', targets: ['monaco'], ...entry } } },
+  } as PackManifest;
 }
 
 const defs = () => fs.readFileSync(path.join(dir, '.apack', 'build', monacoDefsFile('console')), 'utf-8');
@@ -44,10 +58,10 @@ const defs = () => fs.readFileSync(path.join(dir, '.apack', 'build', monacoDefsF
 describe('bundleDslDefs', () => {
   it("inlines the pack's own modules and the SDK, and wraps them as the editor's module", async () => {
     write('src/local.ts', 'export interface Row { id: string }\n');
-    write('src/defs/console.ts', [
-      "export type { Row } from '../local.ts';",
-      "export type { ArtifactItem } from '@apackdev/sdk/artifacts';",
-    ].join('\n'));
+    write(
+      'src/defs/console.ts',
+      ["export type { Row } from '../local.ts';", "export type { ArtifactItem } from '@apackdev/sdk/artifacts';"].join('\n'),
+    );
 
     write('dist/defs/monaco/console-defs.d.ts', 'accepted published definitions');
     const outputs = createBuildOutputs(path.join(dir, '.apack', 'build'));
@@ -86,16 +100,20 @@ describe('bundleDslDefs', () => {
 
   it('writes nothing for an entry no editor targets', async () => {
     write('src/defs/console.ts', 'export interface Row { id: string }\n');
-    const result = await bundleDslDefs(dir, path.join(dir, '.apack', 'build'), { ...manifest({}), extensions: { dsl: { console: { entry: 'src/defs/console.ts', targets: [] } } } } as PackManifest);
+    const result = await bundleDslDefs(dir, path.join(dir, '.apack', 'build'), {
+      ...manifest({}),
+      extensions: { dsl: { console: { entry: 'src/defs/console.ts', targets: [] } } },
+    } as PackManifest);
     expect(result).toEqual({ success: true, files: [] });
     expect(fs.existsSync(path.join(dir, '.apack', 'build', monacoDefsFile('console')))).toBe(false);
   });
 });
 
 describe('withoutRenameSuffixes', () => {
-  it("drops a suffix rollup added for a name only a global takes", () => {
-    expect(withoutRenameSuffixes('interface Node$1 { id: string }\ndeclare const root: Node$1;\nexport { Node$1 as Node };\n'))
-      .toBe('interface Node { id: string }\ndeclare const root: Node;\nexport { Node as Node };\n');
+  it('drops a suffix rollup added for a name only a global takes', () => {
+    expect(withoutRenameSuffixes('interface Node$1 { id: string }\ndeclare const root: Node$1;\nexport { Node$1 as Node };\n')).toBe(
+      'interface Node { id: string }\ndeclare const root: Node;\nexport { Node as Node };\n',
+    );
   });
 
   it('keeps the suffixes of a name two declarations share, so they stay apart', () => {

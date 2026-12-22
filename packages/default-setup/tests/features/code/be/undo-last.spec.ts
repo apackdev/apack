@@ -19,7 +19,9 @@ afterEach(async () => {
 });
 
 const git = async (cwd: string, ...args: string[]) =>
-  String((await execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd })).stdout).trim();
+  String(
+    (await execFileWhileWorking('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd })).stdout,
+  ).trim();
 const asWindow = { client: 'c-main' };
 
 /** The code system over a repository with one commit, an identity for the next, and `a.txt` edited and staged */

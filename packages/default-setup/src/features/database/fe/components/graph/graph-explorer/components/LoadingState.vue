@@ -24,6 +24,6 @@ interface Props {
 
 withDefaults(defineProps<Props>(), {
   title: 'Loading Graph',
-  description: 'Please wait while we prepare your visualization'
+  description: 'Please wait while we prepare your visualization',
 });
-</script> 
+</script>

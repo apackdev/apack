@@ -35,19 +35,31 @@ function midTurn() {
   let seen: Record<string, any> | undefined;
   const turns = createTurnSlots<{ abort(): void }>((handle) => handle.abort());
   const aborted: string[] = [];
-  turns.storeHandle(turns.claimTurn(THREAD)!, { abort: () => { aborted.push('turn-1'); } });
+  turns.storeHandle(turns.claimTurn(THREAD)!, {
+    abort: () => {
+      aborted.push('turn-1');
+    },
+  });
 
   const services = {
     repository: {
       threadQueries: { byId: (id: string) => (id === THREAD ? thread : undefined) },
-      threadCommands: { update: (_id: string, patch: Record<string, unknown>) => { thread = { ...thread, ...patch }; } },
+      threadCommands: {
+        update: (_id: string, patch: Record<string, unknown>) => {
+          thread = { ...thread, ...patch };
+        },
+      },
     },
     chat: {
-      updateMessageState: (id: string, updates: Record<string, unknown>) => { messages.push({ id, updates }); },
+      updateMessageState: (id: string, updates: Record<string, unknown>) => {
+        messages.push({ id, updates });
+      },
     },
     codex: {
       ...turns,
-      unregisterConsumer: () => { seen = { ...getCodexState(services, THREAD), hasTurn: turns.hasTurn(THREAD) }; },
+      unregisterConsumer: () => {
+        seen = { ...getCodexState(services, THREAD), hasTurn: turns.hasTurn(THREAD) };
+      },
     },
   } as unknown as Services;
 

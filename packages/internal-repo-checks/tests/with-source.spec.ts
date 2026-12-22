@@ -12,11 +12,15 @@ const WITH_SOURCE = path.join(REPO_ROOT, 'scripts', 'with-source.mjs');
 const PRINT_NODE_OPTIONS = ['node', '-p', 'process.env.NODE_OPTIONS'];
 
 /** The wrapper's exit code, and what it printed, whichever way it exited */
-async function run(args: string[], nodeOptions?: string, extraEnv: NodeJS.ProcessEnv = {}): Promise<{ code: unknown; stdout: string; stderr: string }> {
+async function run(
+  args: string[],
+  nodeOptions?: string,
+  extraEnv: NodeJS.ProcessEnv = {},
+): Promise<{ code: unknown; stdout: string; stderr: string }> {
   const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, ...extraEnv };
   if (nodeOptions !== undefined) env.NODE_OPTIONS = nodeOptions;
   try {
-    return { code: 0, ...await execFileWhileWorking(process.execPath, [WITH_SOURCE, ...args], { cwd: REPO_ROOT, env }) };
+    return { code: 0, ...(await execFileWhileWorking(process.execPath, [WITH_SOURCE, ...args], { cwd: REPO_ROOT, env })) };
   } catch (error) {
     const { code, stdout, stderr } = error as { code: unknown; stdout: string; stderr: string };
     return { code, stdout, stderr };
@@ -25,8 +29,9 @@ async function run(args: string[], nodeOptions?: string, extraEnv: NodeJS.Proces
 
 describe('with-source', () => {
   it("appends the condition to the caller's NODE_OPTIONS", async () => {
-    expect((await run(PRINT_NODE_OPTIONS, '--max-old-space-size=4096')).stdout.trim())
-      .toBe('--max-old-space-size=4096 --conditions=@apackdev/source');
+    expect((await run(PRINT_NODE_OPTIONS, '--max-old-space-size=4096')).stdout.trim()).toBe(
+      '--max-old-space-size=4096 --conditions=@apackdev/source',
+    );
     expect((await run(PRINT_NODE_OPTIONS)).stdout.trim()).toBe('--conditions=@apackdev/source');
   });
 
@@ -50,7 +55,9 @@ describe('with-source', () => {
       const result = await run(['node', WITH_SOURCE, 'node', '-p', 'globalThis.preloadProbe'], '--require=' + JSON.stringify(preload));
       expect(result.code, result.stderr).toBe(0);
       expect(result.stdout.trim()).toBe('PRELOADED');
-    } finally { fs.rmSync(directory, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('adds the condition once when nested', async () => {
@@ -86,8 +93,12 @@ describe('with-source', () => {
     let err = '';
     child.stdout.setEncoding('utf-8');
     child.stderr.setEncoding('utf-8');
-    child.stdout.on('data', (chunk: string) => { out += chunk; });
-    child.stderr.on('data', (chunk: string) => { err += chunk; });
+    child.stdout.on('data', (chunk: string) => {
+      out += chunk;
+    });
+    child.stderr.on('data', (chunk: string) => {
+      err += chunk;
+    });
     // Subscribed before the command is signalled, so nothing it prints afterwards is missed
     const finished = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve, reject) => {
       child.on('error', reject);
@@ -105,11 +116,13 @@ describe('with-source', () => {
       'the wrapped command to print ready',
     );
     send(child);
-    return { ...await finished, out, err };
+    return { ...(await finished), out, err };
   }
 
   /** A terminal's Ctrl+C: SIGINT to the whole foreground group, which the wrapper and its command share */
-  const groupCtrlC = (child: ChildProcess) => { process.kill(-(child.pid as number), 'SIGINT'); };
+  const groupCtrlC = (child: ChildProcess) => {
+    process.kill(-(child.pid as number), 'SIGINT');
+  };
 
   /**
    * Each of these lets its last write drain instead of calling `process.exit` on the line after
@@ -136,8 +149,10 @@ describe('with-source', () => {
 
     // `sigints=2` is the failure this guards: the wrapper re-sending a signal the group already delivered
     expect(out, `stderr: ${err}`).toContain('sigints=1');
-    expect({ code, signal }, 'the command chose its own exit, so neither it nor the wrapper died by signal')
-      .toEqual({ code: 0, signal: null });
+    expect({ code, signal }, 'the command chose its own exit, so neither it nor the wrapper died by signal').toEqual({
+      code: 0,
+      signal: null,
+    });
   });
 
   it.skipIf(process.platform === 'win32')('exits the way a signalled command did', async () => {
@@ -152,7 +167,9 @@ describe('with-source', () => {
    * the two paths apart — absorbing SIGTERM the way SIGINT is absorbed would leave the command running.
    */
   it.skipIf(process.platform === 'win32')('forwards a SIGTERM aimed at the wrapper alone to the command', async () => {
-    const { out, err, code } = await signalled(READY_THEN_REPORT_SIGTERM, (child) => { child.kill('SIGTERM'); });
+    const { out, err, code } = await signalled(READY_THEN_REPORT_SIGTERM, (child) => {
+      child.kill('SIGTERM');
+    });
 
     expect(out, `stderr: ${err}`).toContain('sigterm');
     expect(code).toBe(0);

@@ -27,10 +27,14 @@ function appendAppEventLog(event: LogEvent) {
   if (!logDir) return;
   const timestamp = new Date().toISOString();
   const startupId = process.env.APACK_STARTUP_ID;
-  const line = encodeJsonSafely(
-    { timestamp, startupId, ...event },
-    (reason) => ({ timestamp, startupId, level: event.level, source: event.source, message: event.message, unserialisable: reason }),
-  );
+  const line = encodeJsonSafely({ timestamp, startupId, ...event }, (reason) => ({
+    timestamp,
+    startupId,
+    level: event.level,
+    source: event.source,
+    message: event.message,
+    unserialisable: reason,
+  }));
   appendCappedLine(logDir, 'app-events.log', `${line}\n`);
 }
 

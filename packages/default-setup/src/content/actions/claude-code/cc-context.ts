@@ -21,10 +21,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: CommandParams,
-  services: Services,
-) {
+export async function action(params: CommandParams, services: Services) {
   const { threadId } = params;
 
   let result: CommandReply;
@@ -48,10 +45,7 @@ export async function action(
 
 // ── Handler ─────────────────────────────────────────────────────────
 
-async function handleContext(
-  services: Services,
-  threadId?: EntityId,
-): Promise<CommandReply> {
+async function handleContext(services: Services, threadId?: EntityId): Promise<CommandReply> {
   if (!threadId) return { text: 'No active thread — run a Claude Code turn first.' };
 
   const ccState = getClaudeState(services, threadId);

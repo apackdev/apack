@@ -26,7 +26,9 @@ async function createServices(viewSessionResult: unknown[] | Error = [], sendBlo
   mockService<Services, 'chat'>('chat', { updateMessageState: vi.fn(), sendBlockMessage });
   const updateChatState = vi.fn();
   mockService<Services, 'threads'>('threads', { updateChatState });
-  mockService<Services, 'artifact'>('artifact', { findOrCreateByType: vi.fn(() => ({ artifactId: 'Artifact-art-1' as EARS.EntityId, created: true })) });
+  mockService<Services, 'artifact'>('artifact', {
+    findOrCreateByType: vi.fn(() => ({ artifactId: 'Artifact-art-1' as EARS.EntityId, created: true })),
+  });
   const warn = vi.fn();
   mockService<Services, 'logger'>('logger', { debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() });
   return { threadId, messageId: assistant.id, updateChatState, warn };
@@ -34,9 +36,7 @@ async function createServices(viewSessionResult: unknown[] | Error = [], sendBlo
 
 describe('CC: Handle Revert', () => {
   it('reverts with valid cliUuid when viewSession confirms it', async () => {
-    const { threadId, messageId, updateChatState } = await createServices([
-      { type: 'assistant', uuid: 'uuid-1' },
-    ]);
+    const { threadId, messageId, updateChatState } = await createServices([{ type: 'assistant', uuid: 'uuid-1' }]);
 
     const result = await handleRevert({ threadId, messageId }, services);
 

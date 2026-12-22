@@ -4,14 +4,39 @@ import type { NoteSummary } from '#generated/types.ts';
 import NoteTreeItem from '#features/notes/fe/components/NoteTreeItem.vue';
 import { button, mount, press, unmountAll } from '../../../_support/page.ts';
 
-beforeEach(() => { startFeTestRuntime(); });
-afterEach(() => { unmountAll(); stopFeTestRuntime(); });
+beforeEach(() => {
+  startFeTestRuntime();
+});
+afterEach(() => {
+  unmountAll();
+  stopFeTestRuntime();
+});
 
 const note = (id: string, title: string, over: Partial<NoteSummary> = {}) =>
-  ({ id: `Note-${id}`, title, icon: null, noteType: 'document', parentId: null, displayOrder: 0, completed: false, favorite: false, hideCompletedChildren: false, ...over }) as NoteSummary;
+  ({
+    id: `Note-${id}`,
+    title,
+    icon: null,
+    noteType: 'document',
+    parentId: null,
+    displayOrder: 0,
+    completed: false,
+    favorite: false,
+    hideCompletedChildren: false,
+    ...over,
+  }) as NoteSummary;
 
 async function draw(notes: NoteSummary[], on: Record<string, unknown>, taskMode = false) {
-  await mount(NoteTreeItem, { note: notes[0], allNotes: notes, currentNoteId: null, expandedNodeIds: [], depth: 0, getItemClass: () => '', taskMode, ...on });
+  await mount(NoteTreeItem, {
+    note: notes[0],
+    allNotes: notes,
+    currentNoteId: null,
+    expandedNodeIds: [],
+    depth: 0,
+    getItemClass: () => '',
+    taskMode,
+    ...on,
+  });
 }
 
 it('a note is selected, added to the selection and opened from its title', async () => {
@@ -32,8 +57,11 @@ it('a note is selected, added to the selection and opened from its title', async
 
 it('its other buttons do their own work and leave the selection alone', async () => {
   const [select, expand, complete] = [vi.fn(), vi.fn(), vi.fn()];
-  await draw([note('1', 'Ship', { noteType: 'task' }), note('2', 'Test', { noteType: 'task', parentId: 'Note-1' as never })],
-    { onSelect: select, onToggleExpand: expand, onToggleComplete: complete }, true);
+  await draw(
+    [note('1', 'Ship', { noteType: 'task' }), note('2', 'Test', { noteType: 'task', parentId: 'Note-1' as never })],
+    { onSelect: select, onToggleExpand: expand, onToggleComplete: complete },
+    true,
+  );
 
   button('Notes in Ship').focus();
   await press('Enter');

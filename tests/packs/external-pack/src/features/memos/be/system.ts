@@ -6,9 +6,7 @@ import type { HostLifecycleEvents, StateMatchesContract } from '@apackdev/sdk/fr
 import { repository } from '#generated/repository.ts';
 import { addMemoNote } from './memo-notes.ts';
 
-type MemosEvent =
-  | IncomingOnlyEventsOf<Contract>
-  | Extract<HostLifecycleEvents, { type: 'SEND_STATE' }>;
+type MemosEvent = IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'SEND_STATE' }>;
 
 export const memosSystem = state<{}, MemosEvent>()({
   on: {

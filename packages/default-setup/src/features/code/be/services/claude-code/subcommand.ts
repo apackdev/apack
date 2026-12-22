@@ -12,42 +12,32 @@
  * (long-lived children, custom stdin, etc.).
  */
 
-import { execOnce, type ExecOnceOptions } from './runner.ts'
-import { ClaudeProtocolError } from './errors.ts'
+import { execOnce, type ExecOnceOptions } from './runner.ts';
+import { ClaudeProtocolError } from './errors.ts';
 
 export interface SubcommandOptions extends ExecOnceOptions {
   /** Prepend these args before everything else (e.g. `['--debug']`). */
-  prefix?: readonly string[]
+  prefix?: readonly string[];
 }
 
 /** Run a subcommand, return trimmed stdout. */
-export async function run(
-  args: readonly string[],
-  opts: SubcommandOptions = {},
-): Promise<string> {
-  const full = opts.prefix ? [...opts.prefix, ...args] : args
-  const { stdout } = await execOnce(full, opts)
-  return stdout.trim()
+export async function run(args: readonly string[], opts: SubcommandOptions = {}): Promise<string> {
+  const full = opts.prefix ? [...opts.prefix, ...args] : args;
+  const { stdout } = await execOnce(full, opts);
+  return stdout.trim();
 }
 
 /** Run a subcommand and `JSON.parse` its stdout. Throws on parse failure. */
-export async function runJson<T = unknown>(
-  args: readonly string[],
-  opts: SubcommandOptions = {},
-): Promise<T> {
-  const raw = await run(args, opts)
+export async function runJson<T = unknown>(args: readonly string[], opts: SubcommandOptions = {}): Promise<T> {
+  const raw = await run(args, opts);
   try {
-    return JSON.parse(raw) as T
+    return JSON.parse(raw) as T;
   } catch (err) {
-    throw new ClaudeProtocolError(
-      `expected JSON from \`claude ${args.join(' ')}\``,
-      raw,
-      err,
-    )
+    throw new ClaudeProtocolError(`expected JSON from \`claude ${args.join(' ')}\``, raw, err);
   }
 }
 
 /** Convert a `--scope <scope>` option into argv. */
 export function scopeArg(scope?: 'user' | 'project' | 'local'): string[] {
-  return scope ? ['--scope', scope] : []
+  return scope ? ['--scope', scope] : [];
 }

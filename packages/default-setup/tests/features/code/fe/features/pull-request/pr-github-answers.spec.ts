@@ -36,7 +36,21 @@ const listSnap = (h: Harness) => h.child('list') as { at: string; data: PRList }
 const sendList = (h: Harness, event: PRListEvent) => h.sys.send(h.childHandle('list') as never, event);
 
 const pr = (number: number, extra: Partial<GhPullRequest> = {}) =>
-  ({ number, baseRefName: 'main', headRefName: 'feature', headRefOid: `sha-${number}`, isCrossRepository: false, headInRemote: true, openFromSameHead: [], state: 'MERGED', isDraft: false, updatedAt: 't', body: 'shown', rawBody: 'written', ...extra }) as unknown as GhPullRequest;
+  ({
+    number,
+    baseRefName: 'main',
+    headRefName: 'feature',
+    headRefOid: `sha-${number}`,
+    isCrossRepository: false,
+    headInRemote: true,
+    openFromSameHead: [],
+    state: 'MERGED',
+    isDraft: false,
+    updatedAt: 't',
+    body: 'shown',
+    rawBody: 'written',
+    ...extra,
+  }) as unknown as GhPullRequest;
 
 const asked = (h: Harness, type: string) => h.asksOf(type).map((ask) => ask.event);
 const answer = (h: Harness, type: string, value: unknown) => h.latestAsk(type).answer(value);

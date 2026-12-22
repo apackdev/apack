@@ -28,22 +28,35 @@ const Editor = defineComponent({
   },
   setup(props) {
     const text = useSurfaceDraft(props.surface as FeatureRef, 'text', props.initial);
-    return () => h('input', { value: text.value, onInput: (e: Event) => { text.value = (e.target as HTMLInputElement).value; } });
+    return () =>
+      h('input', {
+        value: text.value,
+        onInput: (e: Event) => {
+          text.value = (e.target as HTMLInputElement).value;
+        },
+      });
   },
 });
 
 function mount(surface: FeatureRef, initial = 'initial') {
   const element = document.createElement('div');
   const generation = ref(0);
-  const app = createApp(defineComponent({
-    setup: () => () => h(Editor, { key: generation.value, surface, initial }),
-  }));
+  const app = createApp(
+    defineComponent({
+      setup: () => () => h(Editor, { key: generation.value, surface, initial }),
+    }),
+  );
   app.mount(element);
   const input = () => element.querySelector('input')!;
   return {
     value: () => input().value,
-    type(value: string) { input().value = value; input().dispatchEvent(new Event('input')); },
-    remount: () => { generation.value += 1; },
+    type(value: string) {
+      input().value = value;
+      input().dispatchEvent(new Event('input'));
+    },
+    remount: () => {
+      generation.value += 1;
+    },
     unmount: () => app.unmount(),
   };
 }

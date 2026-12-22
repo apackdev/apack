@@ -1,39 +1,39 @@
-import { onMounted, shallowRef, watch } from 'vue'
-import { announce, announcementRegion } from './announce.ts'
+import { onMounted, shallowRef, watch } from 'vue';
+import { announce, announcementRegion } from './announce.ts';
 
-export type MoveKey = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'
+export type MoveKey = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
 
 export interface MoveKeysOptions<Id> {
   /** What each arrow held with Alt does to an item. It answers false when the item has nowhere to go that way */
-  moves: Partial<Record<MoveKey, (id: Id) => boolean | void>>
+  moves: Partial<Record<MoveKey, (id: Id) => boolean | void>>;
   /** Where an item is, in the words that say it: "2 of 5". It is read again whenever what it reads changes */
-  placeOf: (id: Id) => string | undefined
-  nameOf: (id: Id) => string
+  placeOf: (id: Id) => string | undefined;
+  nameOf: (id: Id) => string;
   /** An item's own control, which gets the focus when moving the item drew it anew */
-  controlOf?: (id: Id) => HTMLElement | null | undefined
+  controlOf?: (id: Id) => HTMLElement | null | undefined;
 }
 
 const isTypedIn = (target: EventTarget | null) =>
-  target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]') !== null
+  target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]') !== null;
 
 /** The place of an item in its list, as it is said */
 export const placeIn = <Id>(list: readonly Id[], id: Id): string | undefined => {
-  const index = list.indexOf(id)
-  return index === -1 ? undefined : `${index + 1} of ${list.length}`
-}
+  const index = list.indexOf(id);
+  return index === -1 ? undefined : `${index + 1} of ${list.length}`;
+};
 
 /** The index `by` steps from an item's own, or undefined past either end */
 export const stepIn = <Id>(list: readonly Id[], id: Id, by: number): number | undefined => {
-  const from = list.indexOf(id)
-  const to = from + by
-  return from === -1 || to < 0 || to >= list.length ? undefined : to
-}
+  const from = list.indexOf(id);
+  const to = from + by;
+  return from === -1 || to < 0 || to >= list.length ? undefined : to;
+};
 
 /** A list with the item at `from` at `to` instead */
 export function moved<Item>(list: readonly Item[], from: number, to: number): Item[] {
-  const items = [...list]
-  items.splice(to, 0, ...items.splice(from, 1))
-  return items
+  const items = [...list];
+  items.splice(to, 0, ...items.splice(from, 1));
+  return items;
 }
 
 /**
@@ -44,44 +44,50 @@ export function moved<Item>(list: readonly Item[], from: number, to: number): It
  * shows when the answer comes, and one that is refused says nothing.
  */
 export function useMoveKeys<Id extends string | number>({ moves, placeOf, nameOf, controlOf }: MoveKeysOptions<Id>) {
-  const moving = shallowRef<{ id: Id; from: string | undefined; focused: Element | null; control: HTMLElement | null | undefined }>()
+  const moving = shallowRef<{ id: Id; from: string | undefined; focused: Element | null; control: HTMLElement | null | undefined }>();
 
-  const say = (id: Id) => announce([nameOf(id), placeOf(id)].filter(Boolean).join(', '))
+  const say = (id: Id) => announce([nameOf(id), placeOf(id)].filter(Boolean).join(', '));
 
   function onMoveKey(event: KeyboardEvent, id: Id) {
-    const move = moves[event.key as MoveKey]
-    if (!move || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isTypedIn(event.target)) return
-    event.preventDefault()
-    event.stopPropagation()
+    const move = moves[event.key as MoveKey];
+    if (!move || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isTypedIn(event.target)) return;
+    event.preventDefault();
+    event.stopPropagation();
     // A key held down waits for the item to be where the last one put it
-    if (event.repeat && moving.value) return
-    const from = placeOf(id)
-    const focused = document.activeElement
-    const control = controlOf?.(id)
-    if (move(id) === false) say(id)
-    else moving.value = { id, from, focused, control }
+    if (event.repeat && moving.value) return;
+    const from = placeOf(id);
+    const focused = document.activeElement;
+    const control = controlOf?.(id);
+    if (move(id) === false) say(id);
+    else moving.value = { id, from, focused, control };
   }
 
-  watch(() => moving.value && placeOf(moving.value.id), (place) => {
-    if (!moving.value || place === undefined || place === moving.value.from) return
-    const { id, focused, control } = moving.value
-    moving.value = undefined
-    const drawn = controlOf?.(id)
-    const isRedrawn = Boolean(drawn) && drawn !== control
-    // Moving an element in the page takes the focus from it, and a transition may keep the one an item was drawn as,
-    // focus and all, until it has played. Anywhere else the focus is by now, the user took it there
-    const active = document.activeElement
-    if (active === document.body || (isRedrawn && active === focused)) {
-      const target = isRedrawn || !focused?.isConnected ? drawn : focused
-      if (target instanceof HTMLElement) target.focus()
-    }
-    say(id)
-  }, { flush: 'post' })
+  watch(
+    () => moving.value && placeOf(moving.value.id),
+    (place) => {
+      if (!moving.value || place === undefined || place === moving.value.from) return;
+      const { id, focused, control } = moving.value;
+      moving.value = undefined;
+      const drawn = controlOf?.(id);
+      const isRedrawn = Boolean(drawn) && drawn !== control;
+      // Moving an element in the page takes the focus from it, and a transition may keep the one an item was drawn as,
+      // focus and all, until it has played. Anywhere else the focus is by now, the user took it there
+      const active = document.activeElement;
+      if (active === document.body || (isRedrawn && active === focused)) {
+        const target = isRedrawn || !focused?.isConnected ? drawn : focused;
+        if (target instanceof HTMLElement) target.focus();
+      }
+      say(id);
+    },
+    { flush: 'post' },
+  );
 
-  onMounted(announcementRegion)
+  onMounted(announcementRegion);
 
   /** For `aria-keyshortcuts` on the control the keys work from */
-  const shortcuts = Object.keys(moves).map((key) => `Alt+${key}`).join(' ')
+  const shortcuts = Object.keys(moves)
+    .map((key) => `Alt+${key}`)
+    .join(' ');
 
-  return { onMoveKey, shortcuts }
+  return { onMoveKey, shortcuts };
 }

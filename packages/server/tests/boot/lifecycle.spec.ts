@@ -30,7 +30,10 @@ function fakeMessagePort() {
     port,
     posted,
     isClosed: () => closed,
-    emitClose: () => { closed = true; emitter.emit('close'); },
+    emitClose: () => {
+      closed = true;
+      emitter.emit('close');
+    },
   };
 }
 
@@ -39,16 +42,17 @@ function fakeEnv(options: { withParentPort?: boolean; connected?: boolean } = {}
   const portEmitter = new EventEmitter();
   const posted: unknown[] = [];
 
-  const parentPort: UtilityParentPort | undefined = options.withParentPort === false
-    ? undefined
-    : {
-        on(event, listener) {
-          portEmitter.on(event, listener);
-        },
-        postMessage(message) {
-          posted.push(message);
-        },
-      };
+  const parentPort: UtilityParentPort | undefined =
+    options.withParentPort === false
+      ? undefined
+      : {
+          on(event, listener) {
+            portEmitter.on(event, listener);
+          },
+          postMessage(message) {
+            posted.push(message);
+          },
+        };
 
   const proc: LifecycleProcess = {
     on(event, listener) {
@@ -118,10 +122,7 @@ describe('boot lifecycle bridge', () => {
     const bridge = createLifecycleBridge(withPort.proc);
     bridge.notifyServerReady();
     bridge.notifyServerReady('/tmp/apack-501/api-abcdef0123456789.sock');
-    expect(withPort.posted).toEqual([
-      { type: 'ready' },
-      { type: 'ready', socket: '/tmp/apack-501/api-abcdef0123456789.sock' },
-    ]);
+    expect(withPort.posted).toEqual([{ type: 'ready' }, { type: 'ready', socket: '/tmp/apack-501/api-abcdef0123456789.sock' }]);
 
     const withoutPort = fakeEnv({ withParentPort: false });
     expect(() => createLifecycleBridge(withoutPort.proc).notifyServerReady('/tmp/a.sock')).not.toThrow();

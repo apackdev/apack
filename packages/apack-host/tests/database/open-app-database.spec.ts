@@ -16,8 +16,17 @@ import { dataDirWithPacks, removeTempDirs, schemaContext, tempDir, untypedCreate
 import { _appDirOf } from '@apackdev/sdk/env';
 
 function writeSnapshot(file: string, manifest: PackManifest): void {
-  fs.writeFileSync(file, JSON.stringify({ format: PACK_SNAPSHOT_FORMAT,
-    declarationRevision: _declarationRevision(manifest), manifest, types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      format: PACK_SNAPSHOT_FORMAT,
+      declarationRevision: _declarationRevision(manifest),
+      manifest,
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
 }
 
 afterEach(removeTempDirs);
@@ -41,11 +50,7 @@ describe('readInstalledSchema', () => {
     // A relation is no entity type
     expect(types.has('Relation')).toBe(false);
     expect(schema.relKinds.MENTIONS).toBe('mentions');
-    expect(schema.packs).toEqual([
-      { id: 'bookmarks' },
-      { id: 'core' },
-      { id: 'listed' },
-    ]);
+    expect(schema.packs).toEqual([{ id: 'bookmarks' }, { id: 'core' }, { id: 'listed' }]);
   });
 
   // It used to throw, which is wrong for a tool whose job is looking at a data dir something is already wrong
@@ -53,7 +58,7 @@ describe('readInstalledSchema', () => {
   // row is still reachable by id — what is lost is naming a pack's entity type in a query.
   // A data dir with nothing installed knows the app's own types and no pack's, which is the truth about it
   // rather than an incomplete reading of it — every pack that is there has its manifest there
-  it('knows only the app\'s own types for a data dir with no packs installed', () => {
+  it("knows only the app's own types for a data dir with no packs installed", () => {
     const dir = tempDir('host-database-');
     const schema = readInstalledSchema(schemaContext(dir));
     expect(schema.packs).toEqual([]);
@@ -143,7 +148,9 @@ describe('openAppDatabase', () => {
   it('refuses a writable open of a database that holds no schema, and allows a read', async () => {
     const dir = tempDir('host-database-');
     openDatabase({ path: _appDataPaths(dir).lmdb }).close();
-    await expect(openAppDatabase({ env: 'test', userDataDir: dir, ...quiet })).rejects.toThrow(/holds no schema yet: start apack on it once/);
+    await expect(openAppDatabase({ env: 'test', userDataDir: dir, ...quiet })).rejects.toThrow(
+      /holds no schema yet: start apack on it once/,
+    );
     const db = await openAppDatabase({ env: 'test', userDataDir: dir, readOnly: true, ...quiet });
     db.close();
   });
@@ -169,7 +176,10 @@ describe('openAppDatabase', () => {
     const dir = dataDirWithPacks();
     await writeData(dir, () => {
       untypedCreate('Note', { id: id('Note-2') }).set('title', 'other');
-      untypedCreate('Note', { id: id('Note-1') }).set('title', 'kept').grant('pinned').link('mentions', id('Note-2'));
+      untypedCreate('Note', { id: id('Note-1') })
+        .set('title', 'kept')
+        .grant('pinned')
+        .link('mentions', id('Note-2'));
     });
 
     const db = await openAppDatabase({ env: 'test', userDataDir: dir, ...quiet });
@@ -196,7 +206,9 @@ describe('openAppDatabase', () => {
 
   it('refuses writes when read-only, and leaves the files as they were', async () => {
     const dir = dataDirWithPacks();
-    await writeData(dir, () => { untypedCreate('Note', { id: id('Note-1') }).set('title', 'kept'); });
+    await writeData(dir, () => {
+      untypedCreate('Note', { id: id('Note-1') }).set('title', 'kept');
+    });
     const db = await openAppDatabase({ env: 'test', userDataDir: dir, readOnly: true, ...quiet });
     expect(() => db.ears.write(id('Note-1')).set('title', 'changed')).toThrow(/open read-only/);
     db.close();
@@ -207,7 +219,9 @@ describe('openAppDatabase', () => {
 
   it('puts back the engine that was installed before, however it ends', async () => {
     const dir = dataDirWithPacks();
-    await writeData(dir, () => { untypedCreate('Note', { id: id('Note-1') }).set('title', 'kept'); });
+    await writeData(dir, () => {
+      untypedCreate('Note', { id: id('Note-1') }).set('title', 'kept');
+    });
     // A process that already has an engine: the app, or a test file that started a runtime
     const outer = _createTestEngine({ entityTypes: ['Note'] });
     _bindEars(outer);

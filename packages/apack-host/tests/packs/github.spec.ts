@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DOWNLOAD_TIMEOUT_MS, GitHubRequestError, fetchReleaseAsset, fetchRepoFile, githubFetch, githubToken } from '../../src/packs/github.ts';
+import {
+  DOWNLOAD_TIMEOUT_MS,
+  GitHubRequestError,
+  fetchReleaseAsset,
+  fetchRepoFile,
+  githubFetch,
+  githubToken,
+} from '../../src/packs/github.ts';
 
 /**
  * Every GitHub request a pack install or update check makes goes through `githubFetch`, and what it
@@ -121,7 +128,11 @@ describe('githubFetch', () => {
     });
 
     it('reports a network error as a generic failure, keeping the cause in the message', async () => {
-      const err = await fail(vi.fn(async () => { throw new Error('ECONNREFUSED'); }));
+      const err = await fail(
+        vi.fn(async () => {
+          throw new Error('ECONNREFUSED');
+        }),
+      );
       expect(err.reason).toBe('failed');
       expect(err.message).toContain('ECONNREFUSED');
     });

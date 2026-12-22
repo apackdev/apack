@@ -9,7 +9,6 @@ import * as path from 'node:path';
 import { _appDirOf } from '@apackdev/sdk/env';
 import { findLockHolder, holdExclusiveLock } from '../exclusive-lock.ts';
 
-
 const lockFile = (userDataDir: string) => path.join(_appDirOf(userDataDir), 'db-write.lock');
 
 /**
@@ -22,8 +21,7 @@ export function findDatabaseWriter(userDataDir: string): string | null {
 }
 
 /** Where the lock is, and that removing it is the way out when no tool is really running */
-const clearHint = (userDataDir: string) =>
-  `If no tool is running, delete ${lockFile(userDataDir)} and try again.`;
+const clearHint = (userDataDir: string) => `If no tool is running, delete ${lockFile(userDataDir)} and try again.`;
 
 /** A lock a tool holds; `release()` and `[Symbol.dispose]()` are safe to call more than once */
 export interface DatabaseWriteLock extends Disposable {
@@ -50,8 +48,7 @@ export function assertNoDatabaseWriter(userDataDir: string): void {
   const held = findDatabaseWriter(userDataDir);
   if (held) {
     throw new Error(
-      `The database in ${userDataDir} is being changed by ${held}. Wait for it to finish, then try again. `
-      + clearHint(userDataDir),
+      `The database in ${userDataDir} is being changed by ${held}. Wait for it to finish, then try again. ` + clearHint(userDataDir),
     );
   }
 }

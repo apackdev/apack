@@ -1,7 +1,7 @@
-import type { ThreadsSettings } from '#generated/types.ts'
+import type { ThreadsSettings } from '#generated/types.ts';
 
-type ChatState = string
-type ChatStateOverride = { id: string; expiresAt: number }
+type ChatState = string;
+type ChatStateOverride = { id: string; expiresAt: number };
 
 export function getThreadStateConfig(
   threadId: string,
@@ -9,11 +9,9 @@ export function getThreadStateConfig(
   chatStateOverrides: Record<string, ChatStateOverride>,
   settings: ThreadsSettings | null,
 ) {
-  const override = chatStateOverrides[threadId]
-  const activeStateId = (override && override.expiresAt > Date.now())
-    ? override.id
-    : (chatStates[threadId] || 'idle')
-  return settings?.chatStates?.find(c => c.id === activeStateId)
+  const override = chatStateOverrides[threadId];
+  const activeStateId = override && override.expiresAt > Date.now() ? override.id : chatStates[threadId] || 'idle';
+  return settings?.chatStates?.find((c) => c.id === activeStateId);
 }
 
 export function getThreadDotColor(
@@ -22,7 +20,7 @@ export function getThreadDotColor(
   chatStateOverrides: Record<string, ChatStateOverride>,
   settings: ThreadsSettings | null,
 ): string | undefined {
-  return getThreadStateConfig(threadId, chatStates, chatStateOverrides, settings)?.color
+  return getThreadStateConfig(threadId, chatStates, chatStateOverrides, settings)?.color;
 }
 
 export function isThreadBusy(
@@ -31,5 +29,5 @@ export function isThreadBusy(
   chatStateOverrides: Record<string, ChatStateOverride>,
   settings: ThreadsSettings | null,
 ): boolean {
-  return getThreadStateConfig(threadId, chatStates, chatStateOverrides, settings)?.busy ?? false
+  return getThreadStateConfig(threadId, chatStates, chatStateOverrides, settings)?.busy ?? false;
 }

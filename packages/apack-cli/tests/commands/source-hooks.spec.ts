@@ -35,7 +35,8 @@ async function resolveWithHooks(dir: string): Promise<string> {
     "process.stdout.write(import.meta.resolve('@apackdev/sdk'));",
   ].join('\n');
   const { stdout: url } = await execFileWhileWorking(process.execPath, ['--input-type=module', '-e', script], {
-    cwd: dir, env: { PATH: process.env.PATH },
+    cwd: dir,
+    env: { PATH: process.env.PATH },
   });
   return path.relative(root, new URL(url).pathname);
 }
@@ -90,6 +91,8 @@ describe('CLI source hooks', () => {
   });
 
   it('leave an installed package inside the checkout on its dist', async () => {
-    expect(await resolveWithHooks(path.join(checkout, 'tests', 'installed-pack'))).toBe('checkout/tests/installed-pack/node_modules/@apackdev/sdk/dist/index.js');
+    expect(await resolveWithHooks(path.join(checkout, 'tests', 'installed-pack'))).toBe(
+      'checkout/tests/installed-pack/node_modules/@apackdev/sdk/dist/index.js',
+    );
   });
 });

@@ -42,7 +42,9 @@ export function resolveName(name: string, packId?: string): FeatureRef {
   if (!name.includes('/') && !packId) throw new Error(`"${name}" names no pack's feature: write "<packId>/${name}"`);
   const ref = name.includes('/') ? name : `${packId}/${name}`;
   if (!splitRef(ref)) {
-    throw new Error(`"${ref}" isn't a feature's ref: a feature is "<packId>/<featureId>", a pack id lowercase letters, digits and hyphens, and a feature id letters and digits`);
+    throw new Error(
+      `"${ref}" isn't a feature's ref: a feature is "<packId>/<featureId>", a pack id lowercase letters, digits and hyphens, and a feature id letters and digits`,
+    );
   }
   return ref as FeatureRef;
 }
@@ -64,7 +66,11 @@ export interface RefLookup {
  * the message names them by (`surface`, `system`, `feature with settings`). Names the form to write, the ref it would
  * be, the one of `registered` it probably meant, and what there is.
  */
-export function refProblem(kind: string, name: string, { registered: refs, packId, among = 'registered', form }: RefLookup): string | undefined {
+export function refProblem(
+  kind: string,
+  name: string,
+  { registered: refs, packId, among = 'registered', form }: RefLookup,
+): string | undefined {
   let ref: string | undefined;
   try {
     ref = packId || splitRef(name) ? resolveName(name, packId) : undefined;

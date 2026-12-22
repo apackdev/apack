@@ -23,19 +23,14 @@ function roleLabel(role: string): string {
   return 'User';
 }
 
-export function buildTranscript(
-  messages: TranscriptMessage[],
-  options?: BuildTranscriptOptions,
-): { transcript: string; omitted: number } {
+export function buildTranscript(messages: TranscriptMessage[], options?: BuildTranscriptOptions): { transcript: string; omitted: number } {
   const maxMessages = options?.maxMessages ?? DEFAULT_MAX_MESSAGES;
   const maxChars = options?.maxChars ?? DEFAULT_MAX_CHARS;
 
   const selected = messages.slice(-maxMessages);
   const omitted = messages.length - selected.length;
 
-  const transcript = selected
-    .map(m => `${roleLabel(m.role)}:\n${clampText(m.text, maxChars)}`)
-    .join('\n\n');
+  const transcript = selected.map((m) => `${roleLabel(m.role)}:\n${clampText(m.text, maxChars)}`).join('\n\n');
 
   return { transcript, omitted };
 }

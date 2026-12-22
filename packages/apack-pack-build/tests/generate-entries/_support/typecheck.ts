@@ -65,7 +65,8 @@ export function typecheck(files: Record<string, string>, names: string[], noUnus
     types: [],
   };
   const program = ts.createProgram({ rootNames: names.map((name) => path.join(root, name)), options, host: sharedHost(options) });
-  return ts.getPreEmitDiagnostics(program)
+  return ts
+    .getPreEmitDiagnostics(program)
     .filter((d) => d.file?.fileName.startsWith(root))
     .map((d) => `${path.relative(root, d.file!.fileName)}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
 }

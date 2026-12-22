@@ -26,5 +26,4 @@ describe("the pack's boot hooks", () => {
     settingsApp.stop();
     expect(journal.isOpen).toBe(false);
   });
-
 });

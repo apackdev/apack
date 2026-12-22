@@ -13,16 +13,26 @@ it.each([
   'import.meta.glob("../../pages/**/*.js", { eager: true })',
   'import.meta.glob("#pages/**/*.js", { eager: true })',
   'name => import(`../../pages/nested/${name}.js`)',
-])('delivers a page appearing in and leaving an initially empty external glob: %s', async expression => {
+])('delivers a page appearing in and leaving an initially empty external glob: %s', async (expression) => {
   const { pack, entryPoint, page } = externalGlobConsumer(fixture, expression);
   let onChange = () => {};
-  const nextChange = () => new Promise<void>(resolve => { onChange = resolve; });
+  const nextChange = () =>
+    new Promise<void>((resolve) => {
+      onChange = resolve;
+    });
   const failures: Error[] = [];
-  const watcher = createFrontendWatcher(pack, undefined, () => onChange(), error => { failures.push(error); });
+  const watcher = createFrontendWatcher(
+    pack,
+    undefined,
+    () => onChange(),
+    (error) => {
+      failures.push(error);
+    },
+  );
   const compile = () => {
     const outputDir = path.join(pack, 'dist/runtime');
     fs.rmSync(outputDir, { recursive: true, force: true });
-    return bundlePackFE({ packDir: pack, entryPoint, outputDir, onInputs: inputs => watcher.observe(inputs).then(() => {}) });
+    return bundlePackFE({ packDir: pack, entryPoint, outputDir, onInputs: (inputs) => watcher.observe(inputs).then(() => {}) });
   };
   try {
     const first = await compile();
@@ -39,5 +49,8 @@ it.each([
     const removed = nextChange();
     fs.unlinkSync(page);
     await removed;
-  } finally { await watcher.close(); expect(failures).toEqual([]); }
+  } finally {
+    await watcher.close();
+    expect(failures).toEqual([]);
+  }
 });

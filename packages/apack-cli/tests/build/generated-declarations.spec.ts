@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { generatedDeclarationProblems } from '../../src/build/generated-declarations.ts';
 
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach(root => fs.rmSync(root, { recursive: true, force: true })));
+afterEach(() => roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 
 function entries(backend: string, frontend?: string) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-declaration-entries-'));
@@ -27,7 +27,10 @@ describe('generated declaration publication', () => {
   });
 
   it('refuses stale frontend data even when the backend is current', () => {
-    const root = entries("export const registration = { declarationRevision: 'current' };", "export default { declarationRevision: 'old' };");
+    const root = entries(
+      "export const registration = { declarationRevision: 'current' };",
+      "export default { declarationRevision: 'old' };",
+    );
     expect(generatedDeclarationProblems(root, 'current', true)).toEqual([expect.stringContaining('pack-entry-fe.ts')]);
   });
 

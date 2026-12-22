@@ -27,11 +27,7 @@
         >
           <Square class="w-3 h-3 text-neutral-400 fill-neutral-400" :class="{ 'opacity-30': !panelTerminalId }" />
         </button>
-        <button
-          @click="createTerminal"
-          class="p-1 hover:bg-neutral-700 rounded transition-colors"
-          title="New Terminal"
-        >
+        <button @click="createTerminal" class="p-1 hover:bg-neutral-700 rounded transition-colors" title="New Terminal">
           <Plus class="w-3.5 h-3.5 text-neutral-400" />
         </button>
         <DropdownMenuRoot>
@@ -41,7 +37,10 @@
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuPortal>
-            <DropdownMenuContent class="min-w-[160px] bg-neutral-900 border border-neutral-700 rounded-md shadow-lg py-1 z-50" :side-offset="5">
+            <DropdownMenuContent
+              class="min-w-[160px] bg-neutral-900 border border-neutral-700 rounded-md shadow-lg py-1 z-50"
+              :side-offset="5"
+            >
               <DropdownMenuItem
                 v-for="target in terminalTargets"
                 :key="target.id"
@@ -117,9 +116,7 @@
             </ContextMenuContent>
           </ContextMenuPortal>
         </TrackedContextMenuRoot>
-        <div v-else class="flex items-center justify-center h-full text-xs text-neutral-500">
-          No terminal selected
-        </div>
+        <div v-else class="flex items-center justify-center h-full text-xs text-neutral-500"> No terminal selected </div>
       </div>
 
       <!-- Resize handle between terminal and list -->
@@ -143,7 +140,11 @@
       </div>
 
       <!-- Terminal list (right sidebar) -->
-      <div v-if="terminals.length > 0" class="flex-shrink-0 border-l border-neutral-800 overflow-y-auto" :style="{ width: `${listWidth}px` }">
+      <div
+        v-if="terminals.length > 0"
+        class="flex-shrink-0 border-l border-neutral-800 overflow-y-auto"
+        :style="{ width: `${listWidth}px` }"
+      >
         <ContextMenuRoot v-for="terminal in terminals" :key="terminal.id">
           <ContextMenuTrigger as-child>
             <!-- A click anywhere on the row shows the terminal, as pressing its name does -->
@@ -157,7 +158,7 @@
                   ? 'text-neutral-600 cursor-default'
                   : panelTerminalId === terminal.id
                     ? 'bg-neutral-800 text-neutral-200 cursor-pointer'
-                    : 'text-neutral-400 hover:bg-neutral-800/50 cursor-pointer'
+                    : 'text-neutral-400 hover:bg-neutral-800/50 cursor-pointer',
               ]"
               :title="getShellName(terminal.shell) + ' — ' + getTerminalDisplayName(terminal) + (isInTab(terminal.id) ? ' (in tab)' : '')"
             >
@@ -175,21 +176,29 @@
                   class="w-full px-1 text-xs bg-transparent border border-primary-500 rounded text-neutral-200 focus:outline-none"
                 />
               </div>
-              <span v-else-if="isInTab(terminal.id)" class="flex-1 min-w-0 truncate">{{ getTerminalDisplayName(terminal) }}<span class="sr-only"> (in tab)</span></span>
+              <span v-else-if="isInTab(terminal.id)" class="flex-1 min-w-0 truncate"
+                >{{ getTerminalDisplayName(terminal) }}<span class="sr-only"> (in tab)</span></span
+              >
               <button
                 v-else
                 type="button"
                 class="flex-1 min-w-0 truncate text-left"
                 :aria-current="panelTerminalId === terminal.id || undefined"
                 @click.stop="selectTerminal(terminal.id)"
-              >{{ getTerminalDisplayName(terminal) }}</button>
+                >{{ getTerminalDisplayName(terminal) }}</button
+              >
               <span
                 v-if="terminal.target"
                 class="flex-shrink-0 rounded bg-neutral-700/60 px-1 text-[10px] text-neutral-300"
                 :title="`Runs on ${terminal.target.label}`"
                 data-terminal-on
-              >{{ terminal.target.label }}</span>
-              <TerminalActivityBadge :activity="terminalState?.data.activity[terminal.id]" :kept="terminal.kept === true" :status="statusToShow(terminal.statuses)" />
+                >{{ terminal.target.label }}</span
+              >
+              <TerminalActivityBadge
+                :activity="terminalState?.data.activity[terminal.id]"
+                :kept="terminal.kept === true"
+                :status="statusToShow(terminal.statuses)"
+              />
               <!-- **A terminal whose shell died is kept so its last output can be read**, which only works
                    if the list says so: drawn like a live one, it invites typing that goes nowhere and gives
                    no reason for the screen having stopped. -->
@@ -197,7 +206,8 @@
                 v-if="terminal.exited"
                 class="flex-shrink-0 text-[10px] uppercase tracking-wide text-amber-500/80"
                 :title="exitedTitle(terminal)"
-              >{{ !terminal.exited.unreached ? 'exited' : terminal.target ? 'not connected' : 'not started' }}</span>
+                >{{ !terminal.exited.unreached ? 'exited' : terminal.target ? 'not connected' : 'not started' }}</span
+              >
               <button
                 v-if="renamingTerminalId !== terminal.id"
                 type="button"
@@ -248,20 +258,33 @@
       </div>
     </div>
 
-    <ContextMenuPopup
-      :show="showMenu"
-      :pos="menuPos"
-      :items="sectionMenuItems"
-      @close="showMenu = false"
-    />
+    <ContextMenuPopup :show="showMenu" :pos="menuPos" :items="sectionMenuItems" @close="showMenu = false" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { useSettings } from '#generated/settings-fe.ts'
-import { useState } from '#generated/state-fe.ts'
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import { ChevronRight, ChevronDown, Plus, X, Edit, Trash2, PanelTop, PanelBottom, Terminal as TerminalIcon, Ellipsis, Square, Copy, ClipboardPaste, TextSelect, Eraser, RotateCcw, Server } from 'lucide-vue-next'
+import { useSettings } from '#generated/settings-fe.ts';
+import { useState } from '#generated/state-fe.ts';
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
+import {
+  ChevronRight,
+  ChevronDown,
+  Plus,
+  X,
+  Edit,
+  Trash2,
+  PanelTop,
+  PanelBottom,
+  Terminal as TerminalIcon,
+  Ellipsis,
+  Square,
+  Copy,
+  ClipboardPaste,
+  TextSelect,
+  Eraser,
+  RotateCcw,
+  Server,
+} from 'lucide-vue-next';
 import {
   ContextMenuRoot,
   ContextMenuTrigger,
@@ -274,79 +297,81 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuPortal,
-} from 'reka-ui'
-import TrackedContextMenuRoot from '@apackdev/ui/design/TrackedContextMenuRoot'
-import { MENU_ITEM_CLASS, MENU_ITEM_DANGER_CLASS, MENU_CONTENT_CLASS, MENU_SEPARATOR_CLASS } from '#features/code/fe/features/explorer/constants.ts'
-import type { TerminalInfo } from './state.ts'
-import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts'
-import { terminalNameFor } from '#features/code/fe/utils/terminal-name.ts'
-import { useTerminalActions } from '#features/code/fe/composables/useTerminalActions.ts'
-import RunScriptPopover from './RunScriptPopover.vue'
-import TerminalActivityBadge from './TerminalActivityBadge.vue'
-import { statusToShow } from './status.ts'
-import { useStatusSeen } from './useStatusSeen.ts'
-import TerminalMenuExtras from './TerminalMenuExtras.vue'
-import TerminalRewind from './TerminalRewind.vue'
-import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup'
-import { useSectionVisibilityMenu } from '#features/code/fe/composables/useSectionVisibilityMenu.ts'
-import type { TerminalScript } from '#generated/types.ts'
-import type { TerminalAttachment } from '#features/code/fe/utils/terminal-pool.ts'
+} from 'reka-ui';
+import TrackedContextMenuRoot from '@apackdev/ui/design/TrackedContextMenuRoot';
+import {
+  MENU_ITEM_CLASS,
+  MENU_ITEM_DANGER_CLASS,
+  MENU_CONTENT_CLASS,
+  MENU_SEPARATOR_CLASS,
+} from '#features/code/fe/features/explorer/constants.ts';
+import type { TerminalInfo } from './state.ts';
+import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
+import { terminalNameFor } from '#features/code/fe/utils/terminal-name.ts';
+import { useTerminalActions } from '#features/code/fe/composables/useTerminalActions.ts';
+import RunScriptPopover from './RunScriptPopover.vue';
+import TerminalActivityBadge from './TerminalActivityBadge.vue';
+import { statusToShow } from './status.ts';
+import { useStatusSeen } from './useStatusSeen.ts';
+import TerminalMenuExtras from './TerminalMenuExtras.vue';
+import TerminalRewind from './TerminalRewind.vue';
+import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup';
+import { useSectionVisibilityMenu } from '#features/code/fe/composables/useSectionVisibilityMenu.ts';
+import type { TerminalScript } from '#generated/types.ts';
+import type { TerminalAttachment } from '#features/code/fe/utils/terminal-pool.ts';
 
-withDefaults(defineProps<{ height?: number }>(), { height: 256 })
+withDefaults(defineProps<{ height?: number }>(), { height: 256 });
 
 // State selectors
-const { state: code, send: sendCode, child } = useState('code')
-const { state: terminalState, send } = useState(() => child('terminal'))
-const { send: sendExplorer } = useState(() => child('explorer'))
-const panelTerminalId = computed(() => code.value.data.panelTerminalId)
-useStatusSeen(() => panelTerminalId.value ?? undefined)
-const terminals = computed(() => terminalState.value?.data.terminals ?? [])
+const { state: code, send: sendCode, child } = useState('code');
+const { state: terminalState, send } = useState(() => child('terminal'));
+const { send: sendExplorer } = useState(() => child('explorer'));
+const panelTerminalId = computed(() => code.value.data.panelTerminalId);
+useStatusSeen(() => panelTerminalId.value ?? undefined);
+const terminals = computed(() => terminalState.value?.data.terminals ?? []);
 
+const featureSettings = useSettings('code');
+const storedCodeSettings = featureSettings.value;
+const confirmTerminalClose = computed(() => storedCodeSettings.value?.confirmTerminalClose ?? true);
+const closeTerminalOnTabClose = computed(() => storedCodeSettings.value?.closeTerminalOnTabClose ?? true);
+const terminalScripts = computed(() => (storedCodeSettings.value?.terminalScripts ?? []) as TerminalScript[]);
+const terminalTargets = computed(() => storedCodeSettings.value?.terminalTargets ?? []);
 
-const featureSettings = useSettings('code')
-const storedCodeSettings = featureSettings.value
-const confirmTerminalClose = computed(() => storedCodeSettings.value?.confirmTerminalClose ?? true)
-const closeTerminalOnTabClose = computed(() => storedCodeSettings.value?.closeTerminalOnTabClose ?? true)
-const terminalScripts = computed(() => (storedCodeSettings.value?.terminalScripts ?? []) as TerminalScript[])
-const terminalTargets = computed(() => storedCodeSettings.value?.terminalTargets ?? [])
-
-const { getTerminalDisplayName, } = useTerminalActions(send, confirmTerminalClose, closeTerminalOnTabClose)
+const { getTerminalDisplayName } = useTerminalActions(send, confirmTerminalClose, closeTerminalOnTabClose);
 
 // Section visibility context menu
-const codeSettings = computed(() => code.value.data.settings)
-const { showMenu, menuPos, sectionMenuItems, onSectionContextMenu } = useSectionVisibilityMenu(codeSettings)
+const codeSettings = computed(() => code.value.data.settings);
+const { showMenu, menuPos, sectionMenuItems, onSectionContextMenu } = useSectionVisibilityMenu(codeSettings);
 
 // Derived
-const activeTerminalInfo = computed(() =>
-  terminals.value.find((t: TerminalInfo) => t.id === panelTerminalId.value)
-)
-const isInTab = (terminalId: string) =>
-  code.value.data.openFiles.some((f) => f.path === `terminal:${terminalId}` && 'isTerminal' in f)
-const getShellName = (shell?: string) => shell?.split('/').pop() ?? 'terminal'
+const activeTerminalInfo = computed(() => terminals.value.find((t: TerminalInfo) => t.id === panelTerminalId.value));
+const isInTab = (terminalId: string) => code.value.data.openFiles.some((f) => f.path === `terminal:${terminalId}` && 'isTerminal' in f);
+const getShellName = (shell?: string) => shell?.split('/').pop() ?? 'terminal';
 
 // Local state
-const isExpanded = computed(() => code.value.data.panelTerminalExpanded)
-const container = ref<HTMLElement>()
-const listWidth = ref(125)
-const MIN_LIST_WIDTH = 80
-const MAX_LIST_WIDTH = 300
+const isExpanded = computed(() => code.value.data.panelTerminalExpanded);
+const container = ref<HTMLElement>();
+const listWidth = ref(125);
+const MIN_LIST_WIDTH = 80;
+const MAX_LIST_WIDTH = 300;
 
 // Terminal rendering. **The whole of this host's reach into the terminal is its attachment**: the pool owns
 // the emulator, its listeners and its size observer, so nothing here holds an emulator type.
-const hasSelection = ref(false)
-let attachment: TerminalAttachment | null = null
+const hasSelection = ref(false);
+let attachment: TerminalAttachment | null = null;
 
 /** Set by `selectTerminal`, read by the attach it causes: whether this attach is a user's request (F15) */
-let focusOnAttach = false
+let focusOnAttach = false;
 
 /** What a terminal whose shell has gone says when you hover it */
-const exitedTitle = (terminal: TerminalInfo) => terminal.exited?.unreached
-  ? terminal.target
-    ? `Not connected to ${terminal.target.label}. Restart the terminal to connect`
-    : 'Its shell could not be started. Restart the terminal to try again'
-  : terminal.exited?.code == null
-  ? 'The shell ended without a status (a signal)'
-  : `The shell ended with status ${terminal.exited.code}`
+const exitedTitle = (terminal: TerminalInfo) =>
+  terminal.exited?.unreached
+    ? terminal.target
+      ? `Not connected to ${terminal.target.label}. Restart the terminal to connect`
+      : 'Its shell could not be started. Restart the terminal to try again'
+    : terminal.exited?.code == null
+      ? 'The shell ended without a status (a signal)'
+      : `The shell ended with status ${terminal.exited.code}`;
 
 /**
  * Which attach is the current one.
@@ -357,54 +382,56 @@ const exitedTitle = (terminal: TerminalInfo) => terminal.exited?.unreached
  * module load happened to finish last. A detach bumps it too, so an attach whose host has gone draws
  * nothing.
  */
-let attaching = 0
+let attaching = 0;
 
 const attachTerminal = (terminalId: string) => {
-  const generation = ++attaching
-  const info = terminals.value.find((t: TerminalInfo) => t.id === terminalId)
+  const generation = ++attaching;
+  const info = terminals.value.find((t: TerminalInfo) => t.id === terminalId);
   if (!container.value || !info) {
     // **The request dies with the attach it was made for.** `selectTerminal` arms the flag because the
     // selection is what attaches, a tick later — and in that tick the panel can collapse, the host can be
     // replaced, or this terminal can leave the list, any of which lands here. A flag left armed is spent by
     // whatever attaches next — a re-open, a remount, a reconnect-driven list — stealing focus from whatever
     // the user is typing in, which is the defect it exists to prevent (F15).
-    focusOnAttach = false
-    return
+    focusOnAttach = false;
+    return;
   }
 
   // What is typed goes from the view to its session; this host never carries a key
-  void Promise.resolve(terminalPool.ensure(info)).then(entry => {
+  void Promise.resolve(terminalPool.ensure(info)).then((entry) => {
     // Superseded, closed while it was opening, or the panel has gone: the request to focus dies with the
     // attach it was made for, exactly as it does for the cases above.
     if (!entry || generation !== attaching || !container.value) {
-      if (generation === attaching) focusOnAttach = false
-      return
+      if (generation === attaching) focusOnAttach = false;
+      return;
     }
 
     attachment = terminalPool.attach(terminalId, container.value, {
       onResize: ({ cols, rows, cellWidth, cellHeight }) => {
-        send({ type: 'terminal.RESIZE', terminalId, cols, rows, cellWidth, cellHeight })
+        send({ type: 'terminal.RESIZE', terminalId, cols, rows, cellWidth, cellHeight });
       },
-      onSelectionChange: has => { hasSelection.value = has },
+      onSelectionChange: (has) => {
+        hasSelection.value = has;
+      },
       // A path a program printed opens as the file it names, where the explorer opens every other
       onOpenPath: (path, at) => {
-      sendExplorer({ type: 'explorer.OPEN_FILE', path })
-      // Shown at the line the program named, once the file is the one showing
-      if (at) sendCode({ type: 'REVEAL_LINE', filePath: path, line: at.line, column: at.column })
-    },
-    })
-    send({ type: 'terminal.SEEN', terminalId })
+        sendExplorer({ type: 'explorer.OPEN_FILE', path });
+        // Shown at the line the program named, once the file is the one showing
+        if (at) sendCode({ type: 'REVEAL_LINE', filePath: path, line: at.line, column: at.column });
+      },
+    });
+    send({ type: 'terminal.SEEN', terminalId });
 
     // **Focused only when the user asked for this terminal** (F15). An attach happens on mount too — a
     // panel re-open, an actor replacement, a reconnect — none of which is a request, and taking focus from
     // what they were typing in is the defect. `selectTerminal` is the request, and sets the flag this
     // reads.
     if (focusOnAttach) {
-      focusOnAttach = false
-      attachment?.focus()
+      focusOnAttach = false;
+      attachment?.focus();
     }
-  })
-}
+  });
+};
 
 /**
  * Lets go of whatever this host is drawing.
@@ -417,45 +444,50 @@ const attachTerminal = (terminalId: string) => {
  */
 const detachTerminal = ({ handingOver = false } = {}) => {
   // An attach still awaiting its module load is no longer current, so it will draw nothing
-  attaching += 1
+  attaching += 1;
   // Releasing is also how a host another has taken over from detaches nothing (F1)
-  const letGo = attachment?.release() ?? false
+  const letGo = attachment?.release() ?? false;
   // **The backend holds the grid to the smallest fit of the windows showing it**, so a window that has
   // stopped showing one has to say so or it goes on holding that terminal small for every other window.
   // Only when this host is what let go: during a remount the new host has already attached, and this would
   // drop the fit it just recorded.
-  if (letGo && attachment) send({ type: 'terminal.DETACHED', terminalId: attachment.terminalId })
-  attachment = null
-  hasSelection.value = false
+  if (letGo && attachment) send({ type: 'terminal.DETACHED', terminalId: attachment.terminalId });
+  attachment = null;
+  hasSelection.value = false;
   // Letting go ends any outstanding request to focus, for the same reason the guard above does: the attach
   // it was armed for is not going to happen, and the next one is somebody else's
-  if (!handingOver) focusOnAttach = false
-}
+  if (!handingOver) focusOnAttach = false;
+};
 
 // Context menu actions
-const copySelection = () => { void attachment?.copy() }
+const copySelection = () => {
+  void attachment?.copy();
+};
 
 const pasteClipboard = () => {
   // **Through the emulator, not as input** (F12). This host sent the text as a keystroke, so a pasted
   // newline ran the command and no application ever saw the bracketed-paste markers it had asked for.
-  void navigator.clipboard.readText().then(text => {
-    if (text) attachment?.paste(text)
-  }).catch(() => {})
-}
+  void navigator.clipboard
+    .readText()
+    .then((text) => {
+      if (text) attachment?.paste(text);
+    })
+    .catch(() => {});
+};
 
-const selectAll = () => attachment?.selectAll()
+const selectAll = () => attachment?.selectAll();
 
-const clearTerminal = () => attachment?.clear()
+const clearTerminal = () => attachment?.clear();
 
 /** The person is looking at the panel's terminal, so what was waiting for them to has been seen */
 const seenPanelTerminal = () => {
-  if (panelTerminalId.value) send({ type: 'terminal.SEEN', terminalId: panelTerminalId.value })
-}
+  if (panelTerminalId.value) send({ type: 'terminal.SEEN', terminalId: panelTerminalId.value });
+};
 
 const killPanelTerminal = () => {
-  if (!panelTerminalId.value) return
-  send({ type: 'terminal.CLOSE', terminalId: panelTerminalId.value })
-}
+  if (!panelTerminalId.value) return;
+  send({ type: 'terminal.CLOSE', terminalId: panelTerminalId.value });
+};
 
 /**
  * **Restart in place — T6.** Closing and creating produced a terminal with a *different id*, so everything
@@ -464,68 +496,68 @@ const killPanelTerminal = () => {
  * terminal and starts a new generation under it, so there is nothing here to carry across.
  */
 const restartPanelTerminal = () => {
-  if (!panelTerminalId.value) return
-  send({ type: 'terminal.RESTART', terminalId: panelTerminalId.value })
-}
+  if (!panelTerminalId.value) return;
+  send({ type: 'terminal.RESTART', terminalId: panelTerminalId.value });
+};
 
 // Actions
 const stopTerminal = () => {
-  if (!panelTerminalId.value) return
-  send({ type: 'terminal.INPUT', terminalId: panelTerminalId.value, data: '\x03' })
-}
+  if (!panelTerminalId.value) return;
+  send({ type: 'terminal.INPUT', terminalId: panelTerminalId.value, data: '\x03' });
+};
 
 const createTerminal = () => {
-  send({ type: 'terminal.CREATE' })
+  send({ type: 'terminal.CREATE' });
   if (!isExpanded.value) {
-    sendCode({ type: 'TOGGLE_PANEL_TERMINAL' })
+    sendCode({ type: 'TOGGLE_PANEL_TERMINAL' });
   }
-}
+};
 
 /** A terminal somewhere other than this machine: on one of the targets the settings name */
 const createTerminalOn = (target: string) => {
-  send({ type: 'terminal.CREATE', on: target })
+  send({ type: 'terminal.CREATE', on: target });
   if (!isExpanded.value) {
-    sendCode({ type: 'TOGGLE_PANEL_TERMINAL' })
+    sendCode({ type: 'TOGGLE_PANEL_TERMINAL' });
   }
-}
+};
 
 const runScript = (script: TerminalScript) => {
-  const hasPanel = panelTerminalId.value && terminals.value.some((t: TerminalInfo) => t.id === panelTerminalId.value)
+  const hasPanel = panelTerminalId.value && terminals.value.some((t: TerminalInfo) => t.id === panelTerminalId.value);
   if (hasPanel) {
     // Reuse existing panel terminal
     // Ended the way this shell ends a line (X6), which the descriptor carries because a window cannot know
-    const submit = terminals.value.find((t: TerminalInfo) => t.id === panelTerminalId.value)?.submit ?? '\n'
-    send({ type: 'terminal.INPUT', terminalId: panelTerminalId.value!, data: script.command + submit })
+    const submit = terminals.value.find((t: TerminalInfo) => t.id === panelTerminalId.value)?.submit ?? '\n';
+    send({ type: 'terminal.INPUT', terminalId: panelTerminalId.value!, data: script.command + submit });
   } else {
     // No panel terminal — create a new one
-    send({ type: 'terminal.CREATE', title: script.label, command: script.command })
+    send({ type: 'terminal.CREATE', title: script.label, command: script.command });
   }
   if (!isExpanded.value) {
-    sendCode({ type: 'TOGGLE_PANEL_TERMINAL' })
+    sendCode({ type: 'TOGGLE_PANEL_TERMINAL' });
   }
-}
+};
 
 const runScriptInNewTerminal = (script: TerminalScript) => {
-  send({ type: 'terminal.CREATE', title: script.label, command: script.command })
+  send({ type: 'terminal.CREATE', title: script.label, command: script.command });
   if (!isExpanded.value) {
-    sendCode({ type: 'TOGGLE_PANEL_TERMINAL' })
+    sendCode({ type: 'TOGGLE_PANEL_TERMINAL' });
   }
-}
+};
 
 const updateScripts = (scripts: TerminalScript[]) => {
-  featureSettings.set({ path: ['terminalScripts'], value: scripts })
-}
+  featureSettings.set({ path: ['terminalScripts'], value: scripts });
+};
 
 const killAllTerminals = () => {
-  if (terminals.value.length === 0) return
-  if (confirmTerminalClose.value && !confirm(`Kill all ${terminals.value.length} terminals?`)) return
+  if (terminals.value.length === 0) return;
+  if (confirmTerminalClose.value && !confirm(`Kill all ${terminals.value.length} terminals?`)) return;
   // The copy is the point: `terminals` is a selector over the actor's state and `send` is synchronous, so
   // closing one shortens the array being iterated.
   // oxlint-disable-next-line unicorn/no-useless-spread
   for (const terminal of [...terminals.value]) {
-    send({ type: 'terminal.CLOSE', terminalId: terminal.id })
+    send({ type: 'terminal.CLOSE', terminalId: terminal.id });
   }
-}
+};
 
 const selectTerminal = (terminalId: string) => {
   // **Already drawn here, so the click is answered now** rather than armed for an attach that will not
@@ -534,62 +566,62 @@ const selectTerminal = (terminalId: string) => {
   // replacement, a reconnect — which is the F15 defect the flag exists to prevent. Arming it only where an
   // attach is certain is what keeps the request from outliving the turn it was made in.
   if (attachment?.terminalId === terminalId) {
-    attachment.focus()
-    return
+    attachment.focus();
+    return;
   }
   // The selection is what attaches, a tick later, so the request is recorded rather than acted on here
-  focusOnAttach = true
-  sendCode({ type: 'SELECT_PANEL_TERMINAL', terminalId })
-}
+  focusOnAttach = true;
+  sendCode({ type: 'SELECT_PANEL_TERMINAL', terminalId });
+};
 
 const openInTab = (terminalId: string) => {
-  sendCode({ type: 'OPEN_TERMINAL_IN_TAB', terminalId })
-}
+  sendCode({ type: 'OPEN_TERMINAL_IN_TAB', terminalId });
+};
 
 const moveToPanel = (terminalId: string) => {
-  sendCode({ type: 'MOVE_TERMINAL_TO_PANEL', path: `terminal:${terminalId}` })
-}
+  sendCode({ type: 'MOVE_TERMINAL_TO_PANEL', path: `terminal:${terminalId}` });
+};
 
 const handleCloseTerminal = (terminal: TerminalInfo) => {
   if (confirmTerminalClose.value) {
-    const displayName = getTerminalDisplayName(terminal)
-    if (!confirm(`Close terminal "${displayName}"?`)) return
+    const displayName = getTerminalDisplayName(terminal);
+    if (!confirm(`Close terminal "${displayName}"?`)) return;
   }
-  send({ type: 'terminal.CLOSE', terminalId: terminal.id })
-}
+  send({ type: 'terminal.CLOSE', terminalId: terminal.id });
+};
 
 // List resize
 const startListResize = (e: MouseEvent) => {
-  const startX = e.clientX
-  const startWidth = listWidth.value
+  const startX = e.clientX;
+  const startWidth = listWidth.value;
 
-  let rafPending = false
+  let rafPending = false;
   const onMouseMove = (e: MouseEvent) => {
-    const delta = startX - e.clientX // dragging left = wider list
-    listWidth.value = Math.max(MIN_LIST_WIDTH, Math.min(MAX_LIST_WIDTH, startWidth + delta))
+    const delta = startX - e.clientX; // dragging left = wider list
+    listWidth.value = Math.max(MIN_LIST_WIDTH, Math.min(MAX_LIST_WIDTH, startWidth + delta));
     if (!rafPending) {
-      rafPending = true
+      rafPending = true;
       requestAnimationFrame(() => {
         // Driven frame by frame while the divider is dragged; the size observer would catch up a layout
         // pass behind, which is visible on a drag and nowhere else
-        attachment?.refit()
-        rafPending = false
-      })
+        attachment?.refit();
+        rafPending = false;
+      });
     }
-  }
+  };
 
   const onMouseUp = () => {
-    document.removeEventListener('mousemove', onMouseMove)
-    document.removeEventListener('mouseup', onMouseUp)
-    document.body.style.cursor = ''
-    document.body.style.userSelect = ''
-  }
+    document.removeEventListener('mousemove', onMouseMove);
+    document.removeEventListener('mouseup', onMouseUp);
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+  };
 
-  document.addEventListener('mousemove', onMouseMove)
-  document.addEventListener('mouseup', onMouseUp)
-  document.body.style.cursor = 'col-resize'
-  document.body.style.userSelect = 'none'
-}
+  document.addEventListener('mousemove', onMouseMove);
+  document.addEventListener('mouseup', onMouseUp);
+  document.body.style.cursor = 'col-resize';
+  document.body.style.userSelect = 'none';
+};
 
 /** The arrow keys move the divider as a drag does: to the left is a wider list */
 const resizeListByKey = (event: KeyboardEvent) => {
@@ -598,105 +630,104 @@ const resizeListByKey = (event: KeyboardEvent) => {
     ArrowRight: listWidth.value - 16,
     Home: MIN_LIST_WIDTH,
     End: MAX_LIST_WIDTH,
-  }[event.key]
-  if (width === undefined) return
-  event.preventDefault()
-  listWidth.value = Math.max(MIN_LIST_WIDTH, Math.min(MAX_LIST_WIDTH, width))
-}
+  }[event.key];
+  if (width === undefined) return;
+  event.preventDefault();
+  listWidth.value = Math.max(MIN_LIST_WIDTH, Math.min(MAX_LIST_WIDTH, width));
+};
 
 // Rename
-const renamingTerminalId = ref<string | null>(null)
-const renameValue = ref('')
-const renameInput = ref<HTMLInputElement[]>([])
+const renamingTerminalId = ref<string | null>(null);
+const renameValue = ref('');
+const renameInput = ref<HTMLInputElement[]>([]);
 
 const startRename = (terminal: TerminalInfo) => {
-  renamingTerminalId.value = terminal.id
-  renameValue.value = terminal.customTitle || terminalNameFor(terminal.cwd) || terminal.title
-}
+  renamingTerminalId.value = terminal.id;
+  renameValue.value = terminal.customTitle || terminalNameFor(terminal.cwd) || terminal.title;
+};
 
 // Focus the rename input when it appears + click-outside to dismiss
 watch(renamingTerminalId, async (id) => {
   if (id) {
     // Wait for Vue to render the input, then focus
-    await nextTick()
+    await nextTick();
     // May need a second tick for the v-for array ref to populate
-    await nextTick()
-    const input = renameInput.value?.[0]
-    input?.focus()
-    input?.select()
-    document.addEventListener('mousedown', onDocumentClick, true)
+    await nextTick();
+    const input = renameInput.value?.[0];
+    input?.focus();
+    input?.select();
+    document.addEventListener('mousedown', onDocumentClick, true);
   } else {
-    document.removeEventListener('mousedown', onDocumentClick, true)
+    document.removeEventListener('mousedown', onDocumentClick, true);
   }
-})
+});
 
 const onDocumentClick = (e: MouseEvent) => {
-  if (!renamingTerminalId.value) return
-  const input = renameInput.value?.[0]
+  if (!renamingTerminalId.value) return;
+  const input = renameInput.value?.[0];
   if (input && !input.contains(e.target as Node)) {
-    finishRename()
+    finishRename();
   }
-}
+};
 
 const finishRename = () => {
   if (renamingTerminalId.value && renameValue.value.trim()) {
     send({
       type: 'terminal.RENAME',
       terminalId: renamingTerminalId.value,
-      customTitle: renameValue.value.trim()
-    })
+      customTitle: renameValue.value.trim(),
+    });
   }
-  cancelRename()
-}
+  cancelRename();
+};
 
 const cancelRename = () => {
-  renamingTerminalId.value = null
-  renameValue.value = ''
-}
+  renamingTerminalId.value = null;
+  renameValue.value = '';
+};
 
 /** Ends the rename from the keyboard, which goes on from the terminal's row */
 const endRenameByKey = async (event: KeyboardEvent, end: () => void) => {
-  const row = (event.target as HTMLElement).closest('[data-terminal-row]')
-  end()
-  await nextTick()
-  row?.querySelector('button')?.focus()
-}
+  const row = (event.target as HTMLElement).closest('[data-terminal-row]');
+  end();
+  await nextTick();
+  row?.querySelector('button')?.focus();
+};
 
 // Attach on mount if values are already available (e.g. after inspection panel re-open,
 // where the watcher below won't fire because all values are already stable).
 onMounted(() => {
-  const expanded = isExpanded.value
-  const termId = panelTerminalId.value
-  const info = activeTerminalInfo.value
+  const expanded = isExpanded.value;
+  const termId = panelTerminalId.value;
+  const info = activeTerminalInfo.value;
   if (expanded && termId && info && !attachment) {
-    attachTerminal(termId)
+    attachTerminal(termId);
   }
-})
+});
 
 // Watch expand/collapse, panelTerminalId, and activeTerminalInfo (for when terminals list arrives after expand)
 watch([isExpanded, panelTerminalId, activeTerminalInfo], async ([expanded, termId, info]) => {
   if (expanded && termId && info) {
     // Detach old terminal if switching, handing the pending focus request to the attach below
     if (attachment && attachment.terminalId !== termId) {
-      detachTerminal({ handingOver: true })
+      detachTerminal({ handingOver: true });
     }
     // Only attach if not already attached to this terminal — the attachment names the one it holds
     if (attachment?.terminalId !== termId) {
-      await nextTick()
-      attachTerminal(termId)
+      await nextTick();
+      attachTerminal(termId);
     }
   } else {
     // **Anything else means there is nothing to draw**, the panel collapsed, no terminal selected, *and* a
     // terminal that is gone from the list while still selected — which is the case this used to miss (T7):
     // `expanded` and `termId` were both truthy, so neither branch ran and this host held an attachment to a
     // session that no longer exists.
-    detachTerminal()
+    detachTerminal();
   }
-})
+});
 
 onBeforeUnmount(() => {
-  detachTerminal()
-  document.removeEventListener('mousedown', onDocumentClick, true)
-})
+  detachTerminal();
+  document.removeEventListener('mousedown', onDocumentClick, true);
+});
 </script>
-

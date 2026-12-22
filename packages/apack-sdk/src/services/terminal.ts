@@ -71,7 +71,11 @@ export type TerminalEvent =
   | { readonly kind: 'clipboard'; readonly text: string }
   | { readonly kind: 'notification'; readonly title: string; readonly body: string }
   /** How far along the program says it is. `percent` is `null` where it gave none */
-  | { readonly kind: 'progress'; readonly state: 'none' | 'running' | 'error' | 'indeterminate' | 'paused'; readonly percent: number | null }
+  | {
+      readonly kind: 'progress';
+      readonly state: 'none' | 'running' | 'error' | 'indeterminate' | 'paused';
+      readonly percent: number | null;
+    }
   /** The shell is about to run a command, with the line it read where it said */
   | { readonly kind: 'commandStarted'; readonly command: string | null }
   /** What was running ended, and how as far as anything said. Never `running` */

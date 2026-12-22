@@ -17,25 +17,47 @@ function fakeApi(options: { refuse?: (message: Sent) => string | undefined } = {
   const finishListeners = new Set<(reason: string) => void>();
   let failure: string | null = null;
   const api: ApiClient = {
-    claim: async (ref) => { order.push('claim'); claimed.push(ref); },
+    claim: async (ref) => {
+      order.push('claim');
+      claimed.push(ref);
+    },
     send: async (message) => {
       const refused = options.refuse?.(message);
       if (refused) throw new Error(refused);
       sent.push(message);
     },
-    sendSettings: async () => { throw new Error('not used by the connection'); },
+    sendSettings: async () => {
+      throw new Error('not used by the connection');
+    },
     loadedPacks: async () => [],
     openPackSettings: async () => 'access',
     reloadPack: async () => {},
-    onMessage: (listener) => { order.push('listen'); listeners.add(listener); return () => listeners.delete(listener); },
-    onFinished: (listener) => { finishListeners.add(listener); return () => finishListeners.delete(listener); },
-    get failure() { return failure; },
+    onMessage: (listener) => {
+      order.push('listen');
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    onFinished: (listener) => {
+      finishListeners.add(listener);
+      return () => finishListeners.delete(listener);
+    },
+    get failure() {
+      return failure;
+    },
     close: async () => {},
   };
   return {
-    api, sent, claimed, order,
-    deliver: (message: BusMessage) => { for (const listener of listeners) listener(message); },
-    finish: (reason: string) => { failure = reason; for (const listener of finishListeners) listener(reason); },
+    api,
+    sent,
+    claimed,
+    order,
+    deliver: (message: BusMessage) => {
+      for (const listener of listeners) listener(message);
+    },
+    finish: (reason: string) => {
+      failure = reason;
+      for (const listener of finishListeners) listener(reason);
+    },
     /** Waits still listening for the connection to end; each wait holds one until it settles */
     waiting: () => finishListeners.size,
   };
@@ -43,7 +65,9 @@ function fakeApi(options: { refuse?: (message: Sent) => string | undefined } = {
 
 const resolve = (name: string) => (name.includes('/') ? name : `e2e-fixture/${name}`);
 /** Lets a send the connection awaited reach the fake before a case answers it */
-const flush = async () => { for (let index = 0; index < 4; index++) await Promise.resolve(); };
+const flush = async () => {
+  for (let index = 0; index < 4; index++) await Promise.resolve();
+};
 
 it('claims its own name, listening first so nothing addressed to it arrives unheard', async () => {
   const fake = fakeApi();
@@ -78,8 +102,9 @@ describe('ask', () => {
   it('rejects with the refusal of a send the API refuses, and stops waiting for its answer', async () => {
     const fake = fakeApi({ refuse: () => 'sending UPDATE_SETTINGS to host/settings: Settings access is unavailable (FORBIDDEN)' });
     const connection = await withClaim(fake.api, { resolve });
-    await expect(connection.ask('host/settings', { type: 'UPDATE_SETTINGS' }, { settingsCredential: 'stale' }))
-      .rejects.toThrow('Settings access is unavailable');
+    await expect(connection.ask('host/settings', { type: 'UPDATE_SETTINGS' }, { settingsCredential: 'stale' })).rejects.toThrow(
+      'Settings access is unavailable',
+    );
     expect(fake.waiting()).toBe(0);
   });
 

@@ -23,13 +23,13 @@ export interface PackValidation {
 
 /** A validation issue's path as a diagnostic's: a JSON document has no symbol keys, so one would be named by its description */
 export function diagnosticPath(path: readonly PropertyKey[]): (string | number)[] {
-  return path.map(key => typeof key === 'symbol' ? String(key.description) : key);
+  return path.map((key) => (typeof key === 'symbol' ? String(key.description) : key));
 }
 
 /** An error takes precedence over incompleteness; warnings alone do not invalidate a pack. */
 export function packValidation(diagnostics: PackDiagnostic[] = [], skippedChecks: SkippedPackCheck[] = []): PackValidation {
   return {
-    status: diagnostics.some(issue => issue.severity === 'error') ? 'invalid' : skippedChecks.length ? 'incomplete' : 'valid',
+    status: diagnostics.some((issue) => issue.severity === 'error') ? 'invalid' : skippedChecks.length ? 'incomplete' : 'valid',
     diagnostics,
     skippedChecks,
   };

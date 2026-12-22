@@ -82,13 +82,17 @@ function formatRendererArg(arg: unknown): string {
 }
 
 function appendStructuredLog(fileName: string, level: string, args: unknown[]): void {
-  appendCappedLine(logDir(), fileName, JSON.stringify({
-    timestamp: new Date().toISOString(),
-    startupId: process.env.APACK_STARTUP_ID,
-    level,
-    message: args.map(formatRendererArg).join(' '),
-    args,
-  }) + '\n');
+  appendCappedLine(
+    logDir(),
+    fileName,
+    JSON.stringify({
+      timestamp: new Date().toISOString(),
+      startupId: process.env.APACK_STARTUP_ID,
+      level,
+      message: args.map(formatRendererArg).join(' '),
+      args,
+    }) + '\n',
+  );
 }
 
 /** Where the app's log files go, electron-log's own included */

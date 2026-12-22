@@ -12,13 +12,32 @@ export type PromptsSettings = import('#generated/settings.ts').SettingsOf<'promp
  * reaches every window through the views.
  */
 export type PromptAsks = {
-  CREATE_PROMPT: { args: { label: string; inputs: Record<string, TemplateInput>; templateFn: string; outputSchema?: unknown; description?: string; category?: string } }
-  UPDATE_PROMPT: { args: { promptId: string; label?: string; inputs?: Record<string, TemplateInput>; templateFn?: string; outputSchema?: unknown; description?: string; category?: string } }
-  DELETE_PROMPT: { args: { promptId: string } }
+  CREATE_PROMPT: {
+    args: {
+      label: string;
+      inputs: Record<string, TemplateInput>;
+      templateFn: string;
+      outputSchema?: unknown;
+      description?: string;
+      category?: string;
+    };
+  };
+  UPDATE_PROMPT: {
+    args: {
+      promptId: string;
+      label?: string;
+      inputs?: Record<string, TemplateInput>;
+      templateFn?: string;
+      outputSchema?: unknown;
+      description?: string;
+      category?: string;
+    };
+  };
+  DELETE_PROMPT: { args: { promptId: string } };
   /** Imported with what could not be, unless nothing could, which fails */
-  IMPORT_PROMPTS: { args: { prompts: unknown }; answer: { count: number; errors?: string[] }; refuses: { invalid: {} } }
-  EXPORT_PROMPTS: { args: { directory: string }; answer: { filePath: string; promptCount: number } }
-}
+  IMPORT_PROMPTS: { args: { prompts: unknown }; answer: { count: number; errors?: string[] }; refuses: { invalid: {} } };
+  EXPORT_PROMPTS: { args: { directory: string }; answer: { filePath: string; promptCount: number } };
+};
 
 /** The prompts system sends no window anything of its own: the prompts are its views, and each ask is answered */
-export type OutgoingPromptEvents = never
+export type OutgoingPromptEvents = never;

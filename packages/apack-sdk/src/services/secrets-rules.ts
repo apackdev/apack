@@ -16,7 +16,9 @@ function find<T extends SecretMetadata>(secrets: readonly T[], id: string): T {
 function checkLabel(secrets: readonly SecretMetadata[], provider: SecretProvider, label: string, exceptId?: string): string {
   const trimmed = label.trim();
   if (!trimmed) throw new Error('A key needs a label');
-  const taken = secrets.some((secret) => secret.id !== exceptId && secret.provider === provider && secret.label.toLowerCase() === trimmed.toLowerCase());
+  const taken = secrets.some(
+    (secret) => secret.id !== exceptId && secret.provider === provider && secret.label.toLowerCase() === trimmed.toLowerCase(),
+  );
   if (taken) throw new Error(`${_secretProviderLabel(provider)} already has a key labelled "${trimmed}"`);
   return trimmed;
 }
@@ -33,17 +35,21 @@ export const _secretRules = {
   /** Selects a key, and unselects its provider's others, in one change */
   select<T extends SecretMetadata>(secrets: readonly T[], id: string, now: number): T[] {
     const { provider } = find(secrets, id);
-    return secrets.map((secret) => secret.provider !== provider
-      ? secret
-      : secret.id === id
-        ? { ...secret, selected: true, ...(!secret.selected && { updatedAt: now }) }
-        : secret.selected ? { ...secret, selected: false, updatedAt: now } : secret);
+    return secrets.map((secret) =>
+      secret.provider !== provider
+        ? secret
+        : secret.id === id
+          ? { ...secret, selected: true, ...(!secret.selected && { updatedAt: now }) }
+          : secret.selected
+            ? { ...secret, selected: false, updatedAt: now }
+            : secret,
+    );
   },
 
   rename<T extends SecretMetadata>(secrets: readonly T[], id: string, label: string, now: number): T[] {
     const secret = find(secrets, id);
     const next = checkLabel(secrets, secret.provider, label, id);
-    return secrets.map((candidate) => candidate.id === id ? { ...candidate, label: next, updatedAt: now } : candidate);
+    return secrets.map((candidate) => (candidate.id === id ? { ...candidate, label: next, updatedAt: now } : candidate));
   },
 
   /** Removes a key; removing the selected key leaves its provider with none selected */
@@ -58,11 +64,18 @@ export const _secretRules = {
     const label = _secretProviderLabel(provider);
     if (keys.length === 0) throw new Error(`No ${label} key: add one in Settings → Secrets`);
     const selected = keys.find((secret) => secret.selected);
-    if (!selected) throw new Error(`No ${label} key selected (${keys.map((secret) => secret.label).join(', ')}): choose one in Settings → Secrets`);
+    if (!selected)
+      throw new Error(`No ${label} key selected (${keys.map((secret) => secret.label).join(', ')}): choose one in Settings → Secrets`);
     return selected;
   },
 };
 
 /** @internal A key's metadata, copied out of a store's record */
-export const _toSecretMetadata = ({ id, provider, label, selected, createdAt, updatedAt }: SecretMetadata): SecretMetadata =>
-  ({ id, provider, label, selected, createdAt, ...(updatedAt !== undefined && { updatedAt }) });
+export const _toSecretMetadata = ({ id, provider, label, selected, createdAt, updatedAt }: SecretMetadata): SecretMetadata => ({
+  id,
+  provider,
+  label,
+  selected,
+  createdAt,
+  ...(updatedAt !== undefined && { updatedAt }),
+});

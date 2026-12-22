@@ -26,10 +26,13 @@ const codeOf = (userCode: string) => ({ userCode, verificationUri: 'https://gith
 
 /** The account form, over a sign-in GitHub has given `userCode` for */
 async function account(userCode: string) {
-  const fakeGithub = state<{
-    data: { account: null; code: ReturnType<typeof codeOf>; failure: null };
-    states: { signingIn: {} };
-  }, FakeGithubEvent>()({
+  const fakeGithub = state<
+    {
+      data: { account: null; code: ReturnType<typeof codeOf>; failure: null };
+      states: { signingIn: {} };
+    },
+    FakeGithubEvent
+  >()({
     initial: 'signingIn',
     data: { account: null, code: codeOf(userCode), failure: null },
     states: { signingIn: {} },
@@ -47,7 +50,10 @@ async function account(userCode: string) {
   const githubHandle = sys.child(codeHandle, 'github');
   sendGithub = (ev) => sys!.send(githubHandle, ev);
 
-  (window as { electronAPI?: unknown }).electronAPI = { clipboard: { writeText: vi.fn(async () => true) }, shell: { openExternal: vi.fn() } };
+  (window as { electronAPI?: unknown }).electronAPI = {
+    clipboard: { writeText: vi.fn(async () => true) },
+    shell: { openExternal: vi.fn() },
+  };
 
   app = createApp({ render: () => h(GitHubAccount) });
   providePackState(app, sys);

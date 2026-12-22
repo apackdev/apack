@@ -23,7 +23,9 @@ const { fePacks } = await import('@/runtime/packs');
 
 const registration = {
   id: 'memo-pack',
-  features: { memos: { surface: { label: 'Memos', icon: {}, state: state<Record<string, never>, never>()({}), canvas: {} }, default: true as const } },
+  features: {
+    memos: { surface: { label: 'Memos', icon: {}, state: state<Record<string, never>, never>()({}), canvas: {} }, default: true as const },
+  },
 };
 fePacks.registerPackFE({ kind: 'native', declaration: nativeFrontendDeclarationFixture(registration) }, registration);
 

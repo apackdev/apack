@@ -80,7 +80,8 @@ export function parseDocumentSections(body: string): ContentSection[] {
         break;
       }
       case 'list': {
-        const items = part.text.split('\n')
+        const items = part.text
+          .split('\n')
           .filter((l) => l.startsWith('- '))
           .map((l) => l.slice(2));
         if (items.length) sections.push({ type: 'list', items });

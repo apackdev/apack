@@ -5,12 +5,20 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { KEPT_RUNS } from '../../../scripts/lib/spec-durations.ts';
 import {
-  readStepSeconds, recordStepDurations, stepDurationsFile, UNREAD_STEP_SECONDS, withRecordedSeconds,
+  readStepSeconds,
+  recordStepDurations,
+  stepDurationsFile,
+  UNREAD_STEP_SECONDS,
+  withRecordedSeconds,
 } from '../../../scripts/lib/step-durations.ts';
 
 let root: string;
-beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-step-durations-')); });
-afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-step-durations-'));
+});
+afterEach(() => {
+  fs.rmSync(root, { recursive: true, force: true });
+});
 
 describe('the step-duration window', () => {
   it('reads nothing where no run has recorded', () => {
@@ -18,9 +26,21 @@ describe('the step-duration window', () => {
   });
 
   it('answers the median of each step across the runs that measured it', () => {
-    recordStepDurations(root, new Map([['typecheck:sdk', 4_000], ['test:smoke', 20_000]]));
+    recordStepDurations(
+      root,
+      new Map([
+        ['typecheck:sdk', 4_000],
+        ['test:smoke', 20_000],
+      ]),
+    );
     recordStepDurations(root, new Map([['typecheck:sdk', 6_000]]));
-    recordStepDurations(root, new Map([['typecheck:sdk', 30_000], ['test:smoke', 10_000]]));
+    recordStepDurations(
+      root,
+      new Map([
+        ['typecheck:sdk', 30_000],
+        ['test:smoke', 10_000],
+      ]),
+    );
 
     const seconds = readStepSeconds(root);
     expect(seconds.get('typecheck:sdk'), 'one slow run does not move a median of three').toBe(6);
@@ -50,7 +70,10 @@ describe('the step-duration window', () => {
 describe('withRecordedSeconds', () => {
   it('costs a step with no reading at the neutral figure, and names it', () => {
     const { steps, unread } = withRecordedSeconds(
-      [{ name: 'read', dependsOn: [] }, { name: 'unread', dependsOn: [] }],
+      [
+        { name: 'read', dependsOn: [] },
+        { name: 'unread', dependsOn: [] },
+      ],
       new Map([['read', 3]]),
     );
     expect(steps.map((step) => step.seconds)).toEqual([3, UNREAD_STEP_SECONDS]);

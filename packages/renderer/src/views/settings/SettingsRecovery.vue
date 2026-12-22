@@ -9,32 +9,45 @@ const confirmReset = ref<'selected' | 'all'>();
 const busy = ref(false);
 const repaired = computed(() => props.recovery.problems.length === 0);
 const problems = ref<readonly string[]>([]);
-const groups = computed(() => [...new Map(props.recovery.problems.flatMap(problem => problem.target
-  ? [[JSON.stringify(settingsTargetPath(problem.target)), problem.target] as const] : [])).entries()]);
-const canResetGroups = computed(() => props.recovery.problems.every(problem => problem.target));
-watch(() => props.recovery, () => {
-  selected.value = groups.value.map(([key]) => key);
-  confirmReset.value = undefined;
-}, { immediate: true });
+const groups = computed(() => [
+  ...new Map(
+    props.recovery.problems.flatMap((problem) =>
+      problem.target ? [[JSON.stringify(settingsTargetPath(problem.target)), problem.target] as const] : [],
+    ),
+  ).entries(),
+]);
+const canResetGroups = computed(() => props.recovery.problems.every((problem) => problem.target));
+watch(
+  () => props.recovery,
+  () => {
+    selected.value = groups.value.map(([key]) => key);
+    confirmReset.value = undefined;
+  },
+  { immediate: true },
+);
 
 async function reset() {
   if (!confirmReset.value || busy.value) return;
-  const reset: 'all' | SettingsTarget[] = confirmReset.value === 'all' ? 'all'
-    : groups.value.filter(([key]) => selected.value.includes(key)).map(([, target]) => toRaw(target));
+  const reset: 'all' | SettingsTarget[] =
+    confirmReset.value === 'all' ? 'all' : groups.value.filter(([key]) => selected.value.includes(key)).map(([, target]) => toRaw(target));
   busy.value = true;
   problems.value = [];
   try {
     const result = await windowSettings.recover({ version: { ...props.recovery.version }, reset });
     if (result.status === 'refused') problems.value = result.problems;
-  } finally { busy.value = false; confirmReset.value = undefined; }
+  } finally {
+    busy.value = false;
+    confirmReset.value = undefined;
+  }
 }
 async function restart() {
   try {
     const relaunch = window.electronAPI?.apiStatus.relaunch;
     if (!relaunch) throw new Error('Close and reopen apack to finish recovery.');
     await relaunch();
+  } catch (error) {
+    problems.value = [String(error)];
   }
-  catch (error) { problems.value = [String(error)]; }
 }
 </script>
 
@@ -53,12 +66,19 @@ async function restart() {
         <fieldset v-if="canResetGroups" :disabled="busy">
           <legend class="mb-2">Groups to reset</legend>
           <label v-for="[key, target] in groups" :key="key" class="block">
-            <input v-model="selected" type="checkbox" :value="key"> {{ settingsTargetPath(target).join('/') }}
+            <input v-model="selected" type="checkbox" :value="key" /> {{ settingsTargetPath(target).join('/') }}
           </label>
         </fieldset>
         <p v-else>The document structure is invalid. Recovery requires resetting all preferences.</p>
         <div v-if="confirmReset" class="space-y-3" role="alert">
-          <p>{{ confirmReset === 'all' ? 'Reset all preferences, including saved preferences for unavailable packs?' : 'Reset all preferences in the selected groups? Other groups will be kept.' }} This cannot be undone.</p>
+          <p
+            >{{
+              confirmReset === 'all'
+                ? 'Reset all preferences, including saved preferences for unavailable packs?'
+                : 'Reset all preferences in the selected groups? Other groups will be kept.'
+            }}
+            This cannot be undone.</p
+          >
           <button :disabled="busy" @click="reset">{{ busy ? 'Resetting…' : 'Confirm reset' }}</button>
           <button :disabled="busy" @click="confirmReset = undefined">Cancel</button>
         </div>

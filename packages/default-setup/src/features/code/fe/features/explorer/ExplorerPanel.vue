@@ -1,10 +1,7 @@
 <template>
   <div class="@container flex flex-col h-full">
     <!-- Header -->
-    <CodePanelHeader
-      :icon="FolderOpen"
-      title="Explorer"
-    >
+    <CodePanelHeader :icon="FolderOpen" title="Explorer">
       <template #actions>
         <button
           v-if="baseDirectory"
@@ -25,7 +22,6 @@
           <RefreshCw :size="16" />
         </button>
       </template>
-
     </CodePanelHeader>
 
     <!-- Delete Confirmation Dialog -->
@@ -80,12 +76,7 @@
         @keydown="handleKeydown"
         tabindex="0"
       >
-        <ExplorerTreeItem
-          v-for="file in rootFiles"
-          :key="file.path"
-          :file="file"
-          :depth="0"
-        />
+        <ExplorerTreeItem v-for="file in rootFiles" :key="file.path" :file="file" :depth="0" />
       </div>
     </template>
 
@@ -95,85 +86,91 @@
 </template>
 
 <script setup lang="ts">
-import { useSettings } from '#generated/settings-fe.ts'
-import { useState } from '#generated/state-fe.ts'
-import { ref, computed, provide, nextTick, watch } from 'vue'
-import Dialog from '@apackdev/ui/design/dialog'
-import { announce } from '@apackdev/ui/composables/announce'
-import ExplorerTreeItem from '#features/code/fe/features/explorer/ExplorerTreeItem.vue'
-import CodePanelHeader from '#features/code/fe/features/CodePanelHeader.vue'
-import NoDirectoryState from '#features/code/fe/features/NoDirectoryState.vue'
-import EmptyState from '#features/code/fe/features/EmptyState.vue'
-import { FolderOpen, FolderPlus, RefreshCw, AlertCircle, X } from 'lucide-vue-next'
-import { useExplorerSelection } from './composables/useExplorerSelection.ts'
-import { useExplorerDragDrop } from './composables/useExplorerDragDrop.ts'
-import { treeItemId } from './tree-item-id.ts'
-import type { FileInfo } from './state.ts'
+import { useSettings } from '#generated/settings-fe.ts';
+import { useState } from '#generated/state-fe.ts';
+import { ref, computed, provide, nextTick, watch } from 'vue';
+import Dialog from '@apackdev/ui/design/dialog';
+import { announce } from '@apackdev/ui/composables/announce';
+import ExplorerTreeItem from '#features/code/fe/features/explorer/ExplorerTreeItem.vue';
+import CodePanelHeader from '#features/code/fe/features/CodePanelHeader.vue';
+import NoDirectoryState from '#features/code/fe/features/NoDirectoryState.vue';
+import EmptyState from '#features/code/fe/features/EmptyState.vue';
+import { FolderOpen, FolderPlus, RefreshCw, AlertCircle, X } from 'lucide-vue-next';
+import { useExplorerSelection } from './composables/useExplorerSelection.ts';
+import { useExplorerDragDrop } from './composables/useExplorerDragDrop.ts';
+import { treeItemId } from './tree-item-id.ts';
+import type { FileInfo } from './state.ts';
 
 // State selectors
-const { state: code, send: sendCode, child } = useState('code')
-const { state: explorer, send } = useState(() => child('explorer'))
-const { send: sendTerminal } = useState(() => child('terminal'))
-const baseDirectory = computed(() => code.value.data.baseDirectory)
-const rootFiles = computed(() => explorer.value?.data.rootFiles ?? [])
-const expandedDirs = computed(() => explorer.value?.data.expandedDirs ?? {})
-const dirContents = computed(() => explorer.value?.data.dirContents ?? {})
-const selectedPaths = computed(() => explorer.value?.data.selectedPaths ?? [])
+const { state: code, send: sendCode, child } = useState('code');
+const { state: explorer, send } = useState(() => child('explorer'));
+const { send: sendTerminal } = useState(() => child('terminal'));
+const baseDirectory = computed(() => code.value.data.baseDirectory);
+const rootFiles = computed(() => explorer.value?.data.rootFiles ?? []);
+const expandedDirs = computed(() => explorer.value?.data.expandedDirs ?? {});
+const dirContents = computed(() => explorer.value?.data.dirContents ?? {});
+const selectedPaths = computed(() => explorer.value?.data.selectedPaths ?? []);
 /** An item the keys went to without selecting it, until the selection is another */
-const besideSelection = ref<string | null>(null)
-watch(selectedPaths, () => { besideSelection.value = null }, { flush: 'sync' })
+const besideSelection = ref<string | null>(null);
+watch(
+  selectedPaths,
+  () => {
+    besideSelection.value = null;
+  },
+  { flush: 'sync' },
+);
 /** The item the keys are on: the one selected last, or one they went to without selecting it */
-const currentPath = computed(() => besideSelection.value ?? selectedPaths.value.at(-1))
+const currentPath = computed(() => besideSelection.value ?? selectedPaths.value.at(-1));
 
 /** A file or folder the tree has read, whether or not it is showing */
 const findFile = (path: string): FileInfo | undefined =>
-  [rootFiles.value, ...Object.values(dirContents.value)].flat().find(file => file.path === path)
+  [rootFiles.value, ...Object.values(dirContents.value)].flat().find((file) => file.path === path);
 
 // Error dismissal
-const dismissedError = ref<string | null>(null)
-const showError = computed(() => !!code.value.data.error && code.value.data.error !== dismissedError.value)
+const dismissedError = ref<string | null>(null);
+const showError = computed(() => !!code.value.data.error && code.value.data.error !== dismissedError.value);
 
 // Delete functionality
-const showDeleteDialog = ref(false)
-const fileToDelete = ref<FileInfo | null>(null)
+const showDeleteDialog = ref(false);
+const fileToDelete = ref<FileInfo | null>(null);
 
 // Local ref for inline rename — set when creating a folder, consumed by the tree item on mount
-const pendingRenamePath = ref<string | null>(null)
+const pendingRenamePath = ref<string | null>(null);
 
 // Rename trigger — set by Enter key, consumed by the matching tree item
-const renameTriggerPath = ref<string | null>(null)
+const renameTriggerPath = ref<string | null>(null);
 
 // Container ref for restoring focus after rename
-const treeContainerRef = ref<HTMLElement | null>(null)
+const treeContainerRef = ref<HTMLElement | null>(null);
 
 // Build flattened visible paths for shift-range selection
 function getFlattenedVisiblePaths(): string[] {
-  const paths: string[] = []
+  const paths: string[] = [];
   function walk(files: readonly FileInfo[]) {
     for (const file of files) {
-      paths.push(file.path)
+      paths.push(file.path);
       if (file.type === 'directory' && Boolean(expandedDirs.value[file.path])) {
-        const children = dirContents.value[file.path] || []
-        walk(children)
+        const children = dirContents.value[file.path] || [];
+        walk(children);
       }
     }
   }
-  walk(rootFiles.value)
-  return paths
+  walk(rootFiles.value);
+  return paths;
 }
 
 // Selection composable
 const { selectItem, selectOnly, selectTo, clearSelection, toggleSelectAll } = useExplorerSelection({
   selectedPaths,
   onSelect: (paths: string[]) => {
-    send({ type: 'explorer.SELECT_ITEMS', paths })
+    send({ type: 'explorer.SELECT_ITEMS', paths });
     // One selected alone is said as the item the tree is on
-    if (paths.length !== 1) announce(`${paths.length} selected`)
-  }
-})
+    if (paths.length !== 1) announce(`${paths.length} selected`);
+  },
+});
 
 function moveItems(sourcePaths: string[], targetDir: string) {
-  send({ type: 'explorer.MOVE_ITEMS', sourcePaths, targetDir })
+  send({ type: 'explorer.MOVE_ITEMS', sourcePaths, targetDir });
 }
 
 // Drag-drop composable
@@ -188,282 +185,280 @@ const {
   handleDragEnd,
   selectedFor,
   getItemDragClass,
-  getDropIndicatorStyle
+  getDropIndicatorStyle,
 } = useExplorerDragDrop({
   selectedPaths,
   onMove: moveItems,
   onCopyFiles: (sourcePaths, targetDir) => {
-    send({ type: 'explorer.COPY_FILES', sourcePaths, targetDir })
-  }
-})
+    send({ type: 'explorer.COPY_FILES', sourcePaths, targetDir });
+  },
+});
 
 // Provide callbacks to tree items via inject
 provide('explorer-select-item', (path: string, event: MouseEvent) => {
-  const flatPaths = getFlattenedVisiblePaths()
-  selectItem(path, flatPaths, event)
-})
+  const flatPaths = getFlattenedVisiblePaths();
+  selectItem(path, flatPaths, event);
+});
 provide('explorer-expand-dir', (path: string) => {
-  send({ type: 'explorer.EXPAND_DIRECTORY', path })
-})
+  send({ type: 'explorer.EXPAND_DIRECTORY', path });
+});
 provide('explorer-collapse-dir', (path: string) => {
-  send({ type: 'explorer.COLLAPSE_DIRECTORY', path })
-})
+  send({ type: 'explorer.COLLAPSE_DIRECTORY', path });
+});
 provide('explorer-open-file', (path: string, editorMode?: 'richText' | 'plainText') => {
-  send({ type: 'explorer.OPEN_FILE', path, editorMode })
-})
+  send({ type: 'explorer.OPEN_FILE', path, editorMode });
+});
 
-const codeSettings = useSettings('code')
-const storedCodeSettings = codeSettings.value
-const mdEditorDefault = computed(() => storedCodeSettings.value?.mdEditorDefault ?? false)
-provide('explorer-md-editor-default', () => mdEditorDefault.value)
+const codeSettings = useSettings('code');
+const storedCodeSettings = codeSettings.value;
+const mdEditorDefault = computed(() => storedCodeSettings.value?.mdEditorDefault ?? false);
+provide('explorer-md-editor-default', () => mdEditorDefault.value);
 
 provide('explorer-rename', (oldPath: string, newName: string) => {
-  const pathParts = oldPath.split('/')
-  pathParts[pathParts.length - 1] = newName
-  const newPath = pathParts.join('/')
-  send({ type: 'explorer.RENAME_FILE', oldPath, newPath })
-})
+  const pathParts = oldPath.split('/');
+  pathParts[pathParts.length - 1] = newName;
+  const newPath = pathParts.join('/');
+  send({ type: 'explorer.RENAME_FILE', oldPath, newPath });
+});
 provide('explorer-delete', (file: FileInfo) => {
-  fileToDelete.value = file
-  showDeleteDialog.value = true
-})
+  fileToDelete.value = file;
+  showDeleteDialog.value = true;
+});
 provide('explorer-open-terminal', (path: string) => {
-  sendTerminal({ type: 'terminal.CREATE', cwd: path, target: 'tab' })
-})
+  sendTerminal({ type: 'terminal.CREATE', cwd: path, target: 'tab' });
+});
 provide('explorer-search-in-folder', (path: string) => {
-  sendCode({ type: 'SEARCH_IN_FOLDER', folder: path })
-})
+  sendCode({ type: 'SEARCH_IN_FOLDER', folder: path });
+});
 provide('explorer-promote-preview', (path: string) => {
-  sendCode({ type: 'PROMOTE_PREVIEW_TAB', path })
-})
-provide('explorer-selected-paths', () => selectedPaths.value)
-provide('explorer-current-path', () => currentPath.value)
-provide('explorer-selected-for', selectedFor)
-provide('explorer-move-items', moveItems)
-provide('explorer-expanded-dirs', () => expandedDirs.value)
-provide('explorer-dir-contents', () => dirContents.value)
-provide('explorer-loading-dirs', () => explorer.value?.data.loadingDirs ?? {})
-provide('explorer-base-directory', () => baseDirectory.value || '')
+  sendCode({ type: 'PROMOTE_PREVIEW_TAB', path });
+});
+provide('explorer-selected-paths', () => selectedPaths.value);
+provide('explorer-current-path', () => currentPath.value);
+provide('explorer-selected-for', selectedFor);
+provide('explorer-move-items', moveItems);
+provide('explorer-expanded-dirs', () => expandedDirs.value);
+provide('explorer-dir-contents', () => dirContents.value);
+provide('explorer-loading-dirs', () => explorer.value?.data.loadingDirs ?? {});
+provide('explorer-base-directory', () => baseDirectory.value || '');
 provide('explorer-check-auto-rename', (itemPath: string): boolean => {
   if (pendingRenamePath.value === itemPath) {
-    pendingRenamePath.value = null
-    return true
+    pendingRenamePath.value = null;
+    return true;
   }
-  return false
-})
+  return false;
+});
 provide('explorer-rename-trigger', {
   get: () => renameTriggerPath.value,
-  clear: () => { renameTriggerPath.value = null }
-})
-provide('explorer-reveal-path', () => explorer.value?.data.revealPath ?? null)
+  clear: () => {
+    renameTriggerPath.value = null;
+  },
+});
+provide('explorer-reveal-path', () => explorer.value?.data.revealPath ?? null);
 provide('explorer-clear-reveal', () => {
-  send({ type: 'explorer.CLEAR_REVEAL' })
-})
+  send({ type: 'explorer.CLEAR_REVEAL' });
+});
 
 provide('explorer-restore-focus', () => {
-  nextTick(() => treeContainerRef.value?.focus())
-})
+  nextTick(() => treeContainerRef.value?.focus());
+});
 
 // Drag-drop provides
-provide('explorer-drag-start', (e: DragEvent, path: string) => handleDragStart(e, path))
-provide('explorer-drag-over', (e: DragEvent, path: string, isDirectory: boolean) => handleDragOver(e, path, isDirectory))
-provide('explorer-drag-leave', (e: DragEvent) => handleDragLeave(e))
-provide('explorer-drop', (e: DragEvent, path: string, isDirectory: boolean) => handleDrop(e, path, isDirectory))
-provide('explorer-drag-end', () => handleDragEnd())
-provide('explorer-get-drag-class', (path: string) => getItemDragClass(path))
-provide('explorer-get-drop-indicator', (path: string) => getDropIndicatorStyle(path))
+provide('explorer-drag-start', (e: DragEvent, path: string) => handleDragStart(e, path));
+provide('explorer-drag-over', (e: DragEvent, path: string, isDirectory: boolean) => handleDragOver(e, path, isDirectory));
+provide('explorer-drag-leave', (e: DragEvent) => handleDragLeave(e));
+provide('explorer-drop', (e: DragEvent, path: string, isDirectory: boolean) => handleDrop(e, path, isDirectory));
+provide('explorer-drag-end', () => handleDragEnd());
+provide('explorer-get-drag-class', (path: string) => getItemDragClass(path));
+provide('explorer-get-drop-indicator', (path: string) => getDropIndicatorStyle(path));
 
 const createFolderIn = (targetDir: string) => {
-  const existingFiles = targetDir === baseDirectory.value
-    ? rootFiles.value
-    : (dirContents.value[targetDir] || [])
-  const existingNames = new Set(existingFiles.map(f => f.name))
+  const existingFiles = targetDir === baseDirectory.value ? rootFiles.value : dirContents.value[targetDir] || [];
+  const existingNames = new Set(existingFiles.map((f) => f.name));
 
-  let folderName = 'New Folder'
+  let folderName = 'New Folder';
   if (existingNames.has(folderName)) {
-    let counter = 2
-    while (existingNames.has(`New Folder (${counter})`)) counter++
-    folderName = `New Folder (${counter})`
+    let counter = 2;
+    while (existingNames.has(`New Folder (${counter})`)) counter++;
+    folderName = `New Folder (${counter})`;
   }
 
-  const newPath = `${targetDir}/${folderName}`
-  pendingRenamePath.value = newPath
-  send({ type: 'explorer.EXPAND_DIRECTORY', path: targetDir })
-  send({ type: 'explorer.CREATE_DIRECTORY', path: newPath })
-}
+  const newPath = `${targetDir}/${folderName}`;
+  pendingRenamePath.value = newPath;
+  send({ type: 'explorer.EXPAND_DIRECTORY', path: targetDir });
+  send({ type: 'explorer.CREATE_DIRECTORY', path: newPath });
+};
 
-provide('explorer-create-folder-in', createFolderIn)
+provide('explorer-create-folder-in', createFolderIn);
 
 // Event handlers
 const confirmDelete = (file: FileInfo) => {
-  fileToDelete.value = file
-  showDeleteDialog.value = true
-}
+  fileToDelete.value = file;
+  showDeleteDialog.value = true;
+};
 
 const handleDelete = () => {
   if (fileToDelete.value) {
-    send({ type: 'explorer.DELETE_FILE', path: fileToDelete.value.path })
-    showDeleteDialog.value = false
-    fileToDelete.value = null
+    send({ type: 'explorer.DELETE_FILE', path: fileToDelete.value.path });
+    showDeleteDialog.value = false;
+    fileToDelete.value = null;
   }
-}
+};
 
 const cancelDelete = () => {
-  showDeleteDialog.value = false
-  fileToDelete.value = null
-}
+  showDeleteDialog.value = false;
+  fileToDelete.value = null;
+};
 
 const handleCreateNewFolder = () => {
   // Determine target directory: first selected directory, or baseDirectory
-  let targetDir = baseDirectory.value
+  let targetDir = baseDirectory.value;
   for (const path of selectedPaths.value) {
     if (findFile(path)?.type === 'directory') {
-      targetDir = path
-      break
+      targetDir = path;
+      break;
     }
   }
 
-  if (!targetDir) return
-  createFolderIn(targetDir)
-}
+  if (!targetDir) return;
+  createFolderIn(targetDir);
+};
 
 const handleEmptySpaceClick = (e: MouseEvent) => {
   // Only clear if clicking on the empty space, not on a tree item
-  const target = e.target as HTMLElement
+  const target = e.target as HTMLElement;
   if (!target.closest('[data-explorer-item]')) {
-    clearSelection()
+    clearSelection();
   }
-}
+};
 
 const onEmptySpaceDragOver = (e: DragEvent) => {
   if (isDragging.value) {
-    e.dataTransfer!.dropEffect = isExternalFileDrag.value ? 'copy' : 'move'
+    e.dataTransfer!.dropEffect = isExternalFileDrag.value ? 'copy' : 'move';
   } else if (e.dataTransfer?.types.includes('Files')) {
     // Accept external file drags even when not yet tracked as dragging
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'copy'
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
   }
-}
+};
 
 const onEmptySpaceDrop = (e: DragEvent) => {
-  const target = e.target as HTMLElement
+  const target = e.target as HTMLElement;
   if (!target.closest('[data-explorer-item]') && baseDirectory.value) {
     // For external file drags that weren't tracked via tree item dragover
     if (!isDragging.value && e.dataTransfer?.types.includes('Files')) {
-      e.preventDefault()
-      e.stopPropagation()
-      const getPath = window.electronAPI?.fileUtils?.getPathForFile
+      e.preventDefault();
+      e.stopPropagation();
+      const getPath = window.electronAPI?.fileUtils?.getPathForFile;
       if (getPath && e.dataTransfer.files.length > 0) {
-        const paths: string[] = []
+        const paths: string[] = [];
         for (const file of e.dataTransfer.files) {
-          const filePath: string = getPath(file)
-          if (filePath) paths.push(filePath)
+          const filePath: string = getPath(file);
+          if (filePath) paths.push(filePath);
         }
         if (paths.length > 0) {
-          send({ type: 'explorer.COPY_FILES', sourcePaths: paths, targetDir: baseDirectory.value })
+          send({ type: 'explorer.COPY_FILES', sourcePaths: paths, targetDir: baseDirectory.value });
         }
       }
-      return
+      return;
     }
-    handleDropOnEmptySpace(e, baseDirectory.value)
+    handleDropOnEmptySpace(e, baseDirectory.value);
   }
-}
+};
 
 const handleKeydown = (e: KeyboardEvent) => {
   // Don't intercept keyboard events when an input (e.g. rename) is focused
-  if (e.target instanceof HTMLInputElement) return
+  if (e.target instanceof HTMLInputElement) return;
 
   // Ctrl+A select all
   if ((e.metaKey || e.ctrlKey) && e.key === 'a') {
-    e.preventDefault()
-    const allPaths = getFlattenedVisiblePaths()
-    toggleSelectAll(allPaths)
-    return
+    e.preventDefault();
+    const allPaths = getFlattenedVisiblePaths();
+    toggleSelectAll(allPaths);
+    return;
   }
 
   // Delete/Backspace to delete selected
   if ((e.key === 'Delete' || e.key === 'Backspace') && selectedPaths.value.length > 0) {
-    e.preventDefault()
+    e.preventDefault();
     // Delete first selected item (show confirmation)
-    const file = findFile(selectedPaths.value[0])
+    const file = findFile(selectedPaths.value[0]);
     if (file) {
-      confirmDelete(file)
+      confirmDelete(file);
     }
-    return
+    return;
   }
 
   // With Cmd or Ctrl, Enter selects the item the keys are on beside the others or takes it out, as a click does
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && currentPath.value) {
-    e.preventDefault()
-    const path = currentPath.value
-    selectItem(path, getFlattenedVisiblePaths(), e)
-    besideSelection.value = path
-    return
+    e.preventDefault();
+    const path = currentPath.value;
+    selectItem(path, getFlattenedVisiblePaths(), e);
+    besideSelection.value = path;
+    return;
   }
 
   // Enter to rename selected item
   if (e.key === 'Enter' && selectedPaths.value.length === 1 && currentPath.value === selectedPaths.value[0]) {
-    e.preventDefault()
-    renameTriggerPath.value = selectedPaths.value[0]
-    return
+    e.preventDefault();
+    renameTriggerPath.value = selectedPaths.value[0];
+    return;
   }
 
   // Space opens a file in a preview tab, which pressing it again keeps, as a click and a double click do;
   // it expands or collapses a folder. On a folder's own arrow it presses that
   if (e.key === ' ' && currentPath.value && !(e.target instanceof HTMLButtonElement)) {
-    e.preventDefault()
-    const path = currentPath.value
+    e.preventDefault();
+    const path = currentPath.value;
     if (findFile(path)?.type === 'directory') {
-      send({ type: expandedDirs.value[path] ? 'explorer.COLLAPSE_DIRECTORY' : 'explorer.EXPAND_DIRECTORY', path })
+      send({ type: expandedDirs.value[path] ? 'explorer.COLLAPSE_DIRECTORY' : 'explorer.EXPAND_DIRECTORY', path });
     } else {
-      sendCode({ type: 'PROMOTE_PREVIEW_TAB', path })
-      send({ type: 'explorer.OPEN_FILE', path })
+      sendCode({ type: 'PROMOTE_PREVIEW_TAB', path });
+      send({ type: 'explorer.OPEN_FILE', path });
     }
-    return
+    return;
   }
 
   // Escape to clear selection
   if (e.key === 'Escape' && selectedPaths.value.length > 0) {
-    e.preventDefault()
-    clearSelection()
-    return
+    e.preventDefault();
+    clearSelection();
+    return;
   }
 
   // ArrowRight to expand, ArrowLeft to collapse
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-    e.preventDefault()
-    const selected = currentPath.value
-    if (selected == null || findFile(selected)?.type !== 'directory') return
+    e.preventDefault();
+    const selected = currentPath.value;
+    if (selected == null || findFile(selected)?.type !== 'directory') return;
 
     if (e.key === 'ArrowRight' && !expandedDirs.value[selected]) {
-      send({ type: 'explorer.EXPAND_DIRECTORY', path: selected })
+      send({ type: 'explorer.EXPAND_DIRECTORY', path: selected });
     } else if (e.key === 'ArrowLeft' && Boolean(expandedDirs.value[selected])) {
-      send({ type: 'explorer.COLLAPSE_DIRECTORY', path: selected })
+      send({ type: 'explorer.COLLAPSE_DIRECTORY', path: selected });
     }
-    return
+    return;
   }
 
   // Arrow keys to navigate: with Shift the selection grows and shrinks to where they go, with Cmd or Ctrl it stays
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    e.preventDefault()
-    const paths = getFlattenedVisiblePaths()
-    if (paths.length === 0) return
+    e.preventDefault();
+    const paths = getFlattenedVisiblePaths();
+    if (paths.length === 0) return;
 
-    const currentIndex = currentPath.value != null
-      ? paths.indexOf(currentPath.value)
-      : -1
+    const currentIndex = currentPath.value != null ? paths.indexOf(currentPath.value) : -1;
 
-    let nextIndex: number
+    let nextIndex: number;
     if (e.key === 'ArrowDown') {
-      nextIndex = currentIndex === -1 ? 0 : Math.min(currentIndex + 1, paths.length - 1)
+      nextIndex = currentIndex === -1 ? 0 : Math.min(currentIndex + 1, paths.length - 1);
     } else {
-      nextIndex = currentIndex === -1 ? paths.length - 1 : Math.max(currentIndex - 1, 0)
+      nextIndex = currentIndex === -1 ? paths.length - 1 : Math.max(currentIndex - 1, 0);
     }
 
-    if (e.shiftKey) selectTo(paths[nextIndex], paths)
-    else if (e.metaKey || e.ctrlKey) besideSelection.value = paths[nextIndex]
-    else selectOnly(paths[nextIndex])
-    document.getElementById(treeItemId(paths[nextIndex]))?.scrollIntoView({ block: 'nearest' })
+    if (e.shiftKey) selectTo(paths[nextIndex], paths);
+    else if (e.metaKey || e.ctrlKey) besideSelection.value = paths[nextIndex];
+    else selectOnly(paths[nextIndex]);
+    document.getElementById(treeItemId(paths[nextIndex]))?.scrollIntoView({ block: 'nearest' });
   }
-}
+};
 </script>

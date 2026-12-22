@@ -147,7 +147,10 @@ function compiled(at: CheckoutPaths, pkg: string, ...extraInputs: string[]): Bui
     // and it rebuilds three packages when `discover.ts` changes, which none of them reads.
     // `chain-inputs.spec.ts` walks the build script's imports and names anything undeclared — apart from
     // `NOT_A_BUILD_INPUT` below — so the guard is the maintenance a directory was standing in for.
-    inputs: [...sharedInputs(at), repoFile('scripts', 'lib', 'published-imports.ts'), repoFile('scripts', 'build-package.ts'),
+    inputs: [
+      ...sharedInputs(at),
+      repoFile('scripts', 'lib', 'published-imports.ts'),
+      repoFile('scripts', 'build-package.ts'),
       pkgFile('apack-host', 'src', 'build', 'published-manifest.ts'),
       pkgFile('apack-host', 'src', 'build', 'specifiers.ts'),
       pkgFile('apack-host', 'src', 'build', 'source-resolution.ts'),
@@ -161,11 +164,15 @@ function compiled(at: CheckoutPaths, pkg: string, ...extraInputs: string[]): Bui
       // How the built tree is published: assembled under `.temp/` and renamed over `dist`, so it decides where
       // the output lands rather than merely whether the build runs — which is what `NOT_A_BUILD_INPUT` is for,
       // and why this is declared instead
-      pkgFile('apack-host', 'src', 'replace-dir.ts'), ...extraInputs,
+      pkgFile('apack-host', 'src', 'replace-dir.ts'),
+      ...extraInputs,
       pkgFile(pkg, 'src'),
-      pkgFile(pkg, 'package.json'), pkgFile(pkg, 'tsconfig.json'), pkgFile(pkg, 'tsconfig.package.json'),
+      pkgFile(pkg, 'package.json'),
+      pkgFile(pkg, 'tsconfig.json'),
+      pkgFile(pkg, 'tsconfig.package.json'),
       // npm publishes a package's root LICENSE whatever its `files` say, so the staged tree copies it
-      pkgFile(pkg, 'LICENSE')],
+      pkgFile(pkg, 'LICENSE'),
+    ],
     outputs: [pkgFile(pkg, 'dist'), pkgFile(pkg, PUBLISH_TREE)],
   };
 }
@@ -180,11 +187,16 @@ function compiled(at: CheckoutPaths, pkg: string, ...extraInputs: string[]): Bui
  */
 const INLINED_FROM = {
   '@apackdev/sdk': ({ pkgFile }) => [pkgFile('apack-sdk', 'src'), pkgFile('apack-sdk', 'package.json')],
-  '@apackdev/state': ({ repoFile }) => [repoFile('node_modules', '@apackdev', 'state', 'dist'),
-    repoFile('node_modules', '@apackdev', 'state', 'package.json')],
-  '@elmdb/ears': ({ repoFile }) => [repoFile('node_modules', '@elmdb', 'ears', 'dist'),
-    repoFile('node_modules', '@elmdb', 'ears', 'package.json')],
-} satisfies Record<(typeof SHARED_INSTANCE_PACKAGES)[number], (at: CheckoutPaths) => string[]> & Record<string, (at: CheckoutPaths) => string[]>;
+  '@apackdev/state': ({ repoFile }) => [
+    repoFile('node_modules', '@apackdev', 'state', 'dist'),
+    repoFile('node_modules', '@apackdev', 'state', 'package.json'),
+  ],
+  '@elmdb/ears': ({ repoFile }) => [
+    repoFile('node_modules', '@elmdb', 'ears', 'dist'),
+    repoFile('node_modules', '@elmdb', 'ears', 'package.json'),
+  ],
+} satisfies Record<(typeof SHARED_INSTANCE_PACKAGES)[number], (at: CheckoutPaths) => string[]>
+  & Record<string, (at: CheckoutPaths) => string[]>;
 
 /**
  * A package esbuild bundles into `dist/package/`, inlining @apackdev/host, the shared-instance packages and what they
@@ -200,18 +212,31 @@ const INLINED_FROM = {
 function bundled(at: CheckoutPaths, pkg: string, ...copiedPaths: string[]): BuildUnit {
   const { repoFile, pkgFile } = at;
   return {
-    inputs: [...sharedInputs(at), repoFile('scripts', 'bundle-package.ts'),
-      repoFile('scripts', 'lib', 'published-imports.ts'), repoFile('scripts', 'lib', 'external-packages.mjs'), ...copiedPaths.map(file => pkgFile(pkg, file)),
+    inputs: [
+      ...sharedInputs(at),
+      repoFile('scripts', 'bundle-package.ts'),
+      repoFile('scripts', 'lib', 'published-imports.ts'),
+      repoFile('scripts', 'lib', 'external-packages.mjs'),
+      ...copiedPaths.map((file) => pkgFile(pkg, file)),
       // The repository's license, which the bundle copies into the published package
       repoFile('LICENSE'),
-      pkgFile(pkg, 'src'), pkgFile(pkg, 'package.json'), pkgFile(pkg, 'tsconfig.json'),
-      pkgFile('apack-host', 'src'), pkgFile('apack-host', 'package.json'),
-      pkgFile('apack-pack-format', 'src'), pkgFile('apack-pack-format', 'package.json'),
-      pkgFile('apack-pack-build', 'src'), pkgFile('apack-pack-build', 'package.json'),
-      ...Object.values(INLINED_FROM).flatMap((inlined) => inlined(at))],
-    outputs: [pkgFile(pkg, 'dist', 'package', 'package.json'), pkgFile(pkg, 'dist', 'package', 'dist'),
+      pkgFile(pkg, 'src'),
+      pkgFile(pkg, 'package.json'),
+      pkgFile(pkg, 'tsconfig.json'),
+      pkgFile('apack-host', 'src'),
+      pkgFile('apack-host', 'package.json'),
+      pkgFile('apack-pack-format', 'src'),
+      pkgFile('apack-pack-format', 'package.json'),
+      pkgFile('apack-pack-build', 'src'),
+      pkgFile('apack-pack-build', 'package.json'),
+      ...Object.values(INLINED_FROM).flatMap((inlined) => inlined(at)),
+    ],
+    outputs: [
+      pkgFile(pkg, 'dist', 'package', 'package.json'),
+      pkgFile(pkg, 'dist', 'package', 'dist'),
       pkgFile(pkg, 'dist', 'package', 'LICENSE'),
-      ...copiedPaths.map(file => pkgFile(pkg, 'dist', 'package', file))],
+      ...copiedPaths.map((file) => pkgFile(pkg, 'dist', 'package', file)),
+    ],
   };
 }
 
@@ -220,8 +245,13 @@ export function buildUnitsIn(root: string): Record<string, BuildUnit> {
   const at = checkoutPaths(root);
   return {
     '@apackdev/sdk': compiled(at, 'apack-sdk'),
-    '@apackdev/ui': compiled(at, 'apack-ui', at.pkgFile('apack-ui', 'tsdown.config.ts'), at.repoFile('scripts', 'build-ui-package.ts'),
-      at.pkgFile('apack-ui', 'scripts', 'exports.ts')),
+    '@apackdev/ui': compiled(
+      at,
+      'apack-ui',
+      at.pkgFile('apack-ui', 'tsdown.config.ts'),
+      at.repoFile('scripts', 'build-ui-package.ts'),
+      at.pkgFile('apack-ui', 'scripts', 'exports.ts'),
+    ),
     '@apackdev/testing': bundled(at, 'apack-testing'),
     '@apackdev/cli': (() => {
       const unit = bundled(at, 'apack-cli', 'bin', 'templates');
@@ -278,16 +308,17 @@ export function buildScriptFor(workspace: string, root = REPO_ROOT): string {
  */
 export const NOT_A_BUILD_INPUT: Record<string, string> = {
   'scripts/ensure-packages-built.ts': 'the command over the freshness rule; it cannot change what "built" means',
-  'packages/apack-host/src/build/packages-built.ts': 'the freshness rule and the stamp protocol itself; '
+  'packages/apack-host/src/build/packages-built.ts':
+    'the freshness rule and the stamp protocol itself; '
     + 'the bundles that inline it watch it as ordinary source, and a build that cannot embed it has no verdict '
     + 'that depends on it',
-  'packages/apack-host/src/exclusive-lock.ts': 'the lock the build takes so two of them do not interleave; '
-    + 'it decides when a build may start, never what one writes',
-  'packages/apack-host/src/process-liveness.ts': 'whether the process named by a lock is still there, which '
-    + 'is the lock above asking its one question',
+  'packages/apack-host/src/exclusive-lock.ts':
+    'the lock the build takes so two of them do not interleave; ' + 'it decides when a build may start, never what one writes',
+  'packages/apack-host/src/process-liveness.ts':
+    'whether the process named by a lock is still there, which ' + 'is the lock above asking its one question',
   // Still the SDK's own source: a listed file is no input of any other unit, and an ordinary one of its own package
-  'packages/apack-sdk/src/progress.ts': 'how long a wait on the lock lasts — its holder\'s progress — which decides '
-    + 'when a build may start, never what one writes',
+  'packages/apack-sdk/src/progress.ts':
+    "how long a wait on the lock lasts — its holder's progress — which decides " + 'when a build may start, never what one writes',
 };
 
 /**
@@ -494,8 +525,7 @@ export const readTree: TreeReader = {
 };
 
 /** A file's content digest, with one word for "not there" so a digest map distinguishes it from empty */
-const digestOf = (contents: Buffer | null): string =>
-  contents === null ? ABSENT : cryptoHash('sha256', contents, 'hex');
+const digestOf = (contents: Buffer | null): string => (contents === null ? ABSENT : cryptoHash('sha256', contents, 'hex'));
 
 /**
  * A content fingerprint of `inputs`: every file's repo-relative path and its bytes, sorted.
@@ -625,8 +655,7 @@ export const excludedBySuffix = (suffixes: readonly string[] | undefined, file: 
  * above walks the inputs and filters with this, where taking a real fingerprint of all twelve chain steps
  * to answer it cost 1.5s and pushed its own spec into the other cost half.
  */
-export const skipsFingerprint = (file: string): boolean =>
-  !GUIDES_A_CHECK_READS.has(file) && isProse(file);
+export const skipsFingerprint = (file: string): boolean => !GUIDES_A_CHECK_READS.has(file) && isProse(file);
 
 export function fingerprintInputs(
   inputs: readonly string[],
@@ -637,9 +666,8 @@ export function fingerprintInputs(
 ): string {
   const hash = createHash('sha256');
   const excluded = exclude.map(repoRelative);
-  const isExcluded = (file: string): boolean => skipsFingerprint(file)
-    || excludedBySuffix(excludeSuffixes, file)
-    || excluded.some((out) => covers(out, file));
+  const isExcluded = (file: string): boolean =>
+    skipsFingerprint(file) || excludedBySuffix(excludeSuffixes, file) || excluded.some((out) => covers(out, file));
   for (const file of [...new Set(inputs.flatMap((target) => tree.listInputs(target)))].sort().filter((f) => !isExcluded(f))) {
     // A hash over each file's digest rather than over its bytes — the same thing Bazel and Buck2 build an
     // action key from, and the reason a file declared by several units is read and hashed once rather than
@@ -659,22 +687,24 @@ export function fingerprintInputs(
  * contents alone would read the new set against the old stamp and call it fresh.
  */
 export function fingerprintUnit(unit: BuildUnit, collect?: (file: string, digest: string) => void, tree?: TreeReader): string {
-  return createHash('sha256')
-    .update(declaredPaths(unit).join('\0'))
-    .update('\0')
-    // The command, where the unit has one. Hashed with the paths rather than with the bytes: it is a
-    // property of the unit, not a file under it, and a unit that gains one must invalidate itself.
-    .update(unit.command ?? '')
-    .update('\0')
-    // A unit's own output is never its own input, however broadly its inputs are declared. Two steps
-    // declare a whole tree and then write into it — `build:default-setup` writes `src/__generated__` under the `src`
-    // it reads, and the fixture-pack check writes each pack's `dist` under the `tests/packs` it reads —
-    // which makes them self-invalidating the moment their build stops being byte-identical. Both were
-    // surviving on the builds happening to be deterministic, and the pack build is already known not to be
-    // (two lines of `Omit<…>` union ordering). Excluding self-output here means declaring `outputs`
-    // honestly is the whole fix, rather than every such step needing its inputs hand-narrowed.
-    .update(fingerprintInputs(unit.inputs, [...unit.outputs, ...(unit.excludes ?? [])], collect, tree, unit.excludeSuffixes))
-    .digest('hex');
+  return (
+    createHash('sha256')
+      .update(declaredPaths(unit).join('\0'))
+      .update('\0')
+      // The command, where the unit has one. Hashed with the paths rather than with the bytes: it is a
+      // property of the unit, not a file under it, and a unit that gains one must invalidate itself.
+      .update(unit.command ?? '')
+      .update('\0')
+      // A unit's own output is never its own input, however broadly its inputs are declared. Two steps
+      // declare a whole tree and then write into it — `build:default-setup` writes `src/__generated__` under the `src`
+      // it reads, and the fixture-pack check writes each pack's `dist` under the `tests/packs` it reads —
+      // which makes them self-invalidating the moment their build stops being byte-identical. Both were
+      // surviving on the builds happening to be deterministic, and the pack build is already known not to be
+      // (two lines of `Omit<…>` union ordering). Excluding self-output here means declaring `outputs`
+      // honestly is the whole fix, rather than every such step needing its inputs hand-narrowed.
+      .update(fingerprintInputs(unit.inputs, [...unit.outputs, ...(unit.excludes ?? [])], collect, tree, unit.excludeSuffixes))
+      .digest('hex')
+  );
 }
 
 /**
@@ -690,14 +720,20 @@ export const declaredPaths = (unit: BuildUnit): string[] =>
 /** A unit's fingerprint and the per-file digests it is composed of, from one walk */
 export function fingerprintWithDigests(unit: BuildUnit, tree?: TreeReader): { fingerprint: string; files: Record<string, string> } {
   const files: Record<string, string> = {};
-  const fingerprint = fingerprintUnit(unit, (file, digest) => { files[file] = digest; }, tree);
+  const fingerprint = fingerprintUnit(
+    unit,
+    (file, digest) => {
+      files[file] = digest;
+    },
+    tree,
+  );
   return { fingerprint, files };
 }
 
 /** Capture exact output membership and bytes separately from the inputs that produced them. */
 export function outputDigests(unit: BuildUnit, tree: TreeReader = readTree): Record<string, string> {
   const files: Record<string, string> = {};
-  for (const file of [...new Set(unit.outputs.flatMap(target => tree.listOutputs(target)))].sort()) {
+  for (const file of [...new Set(unit.outputs.flatMap((target) => tree.listOutputs(target)))].sort()) {
     const digest = tree.digest(file);
     if (digest === ABSENT) throw new Error(`Build output disappeared while recording it: ${file}`);
     files[file] = digest;
@@ -724,16 +760,26 @@ export interface InputChanges {
  * bytes it already had appears in none of these, which is the whole point — mtime says it was written and the
  * cache does not care, and reading one as the other is what sent a diagnosis after the wrong file.
  */
-export function changedInputs(unit: BuildUnit, recorded: { files: Record<string, string>; declared: readonly string[] }, tree?: TreeReader): InputChanges {
+export function changedInputs(
+  unit: BuildUnit,
+  recorded: { files: Record<string, string>; declared: readonly string[] },
+  tree?: TreeReader,
+): InputChanges {
   const now = fingerprintWithDigests(unit, tree).files;
   const declared = new Set(recorded.declared);
   const wasDeclared = declaredPaths(unit);
   return {
     gained: wasDeclared.filter((declaredPath) => !declared.has(declaredPath)),
     lost: recorded.declared.filter((declaredPath) => !wasDeclared.includes(declaredPath)),
-    changed: Object.keys(now).filter((file) => recorded.files[file] !== undefined && recorded.files[file] !== now[file]).sort(),
-    added: Object.keys(now).filter((file) => recorded.files[file] === undefined).sort(),
-    removed: Object.keys(recorded.files).filter((file) => now[file] === undefined).sort(),
+    changed: Object.keys(now)
+      .filter((file) => recorded.files[file] !== undefined && recorded.files[file] !== now[file])
+      .sort(),
+    added: Object.keys(now)
+      .filter((file) => recorded.files[file] === undefined)
+      .sort(),
+    removed: Object.keys(recorded.files)
+      .filter((file) => now[file] === undefined)
+      .sort(),
   };
 }
 
@@ -757,9 +803,11 @@ export function firstChange(changes: InputChanges): string {
     const rest = changes.gained.length + changes.lost.length - 1;
     return `${gained === undefined ? `lost ${lost!}` : `gained ${gained}`}${rest > 0 ? ` (and ${rest} more)` : ''}`;
   }
-  const [first] = [...changes.changed.map((file) => ({ file, how: 'changed' })),
+  const [first] = [
+    ...changes.changed.map((file) => ({ file, how: 'changed' })),
     ...changes.added.map((file) => ({ file, how: 'added' })),
-    ...changes.removed.map((file) => ({ file, how: 'removed' }))];
+    ...changes.removed.map((file) => ({ file, how: 'removed' })),
+  ];
   if (first === undefined) return '';
   const rest = changes.changed.length + changes.added.length + changes.removed.length - 1;
   return `${first.how} ${first.file}${rest > 0 ? ` (and ${rest} more)` : ''}`;
@@ -826,7 +874,9 @@ export interface DiffableStamp {
 }
 
 const isDigestMap = (value: unknown): value is Record<string, string> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+  typeof value === 'object'
+  && value !== null
+  && !Array.isArray(value)
   && Object.values(value).every((digest) => typeof digest === 'string');
 
 const isPathList = (value: unknown): value is readonly string[] =>
@@ -860,14 +910,22 @@ const recordedTime = (value: unknown): string | undefined => (typeof value === '
  * format (0, this is 1) — changed src/a.ts`. The wording sits after a name — a workspace, a project — which is
  * why none of it starts with a subject.
  */
-export function diffableStamp(record: StampRecord | undefined):
-  | { readonly stamp: DiffableStamp; readonly undiffable?: undefined }
-  | { readonly stamp?: undefined; readonly undiffable: string } {
+export function diffableStamp(
+  record: StampRecord | undefined,
+): { readonly stamp: DiffableStamp; readonly undiffable?: undefined } | { readonly stamp?: undefined; readonly undiffable: string } {
   if (typeof record?.fingerprint !== 'string') return { undiffable: 'has not run yet' };
   const { declared, files } = record;
   if (declared === undefined || files === undefined) return { undiffable: 'its last run recorded no per-file digests' };
   if (!isPathList(declared) || !isDigestMap(files)) return { undiffable: 'its record of what it read is in a shape this cannot read' };
-  return { stamp: { fingerprint: record.fingerprint, declared, files, takenAt: recordedTime(record.takenAt), builtAt: recordedTime(record.builtAt) } };
+  return {
+    stamp: {
+      fingerprint: record.fingerprint,
+      declared,
+      files,
+      takenAt: recordedTime(record.takenAt),
+      builtAt: recordedTime(record.builtAt),
+    },
+  };
 }
 
 /**
@@ -879,14 +937,16 @@ export function unitStaleReason(unit: BuildUnit, stamp: string, tree?: TreeReade
   const missing = unit.outputs.filter((output) => !fs.existsSync(output)).map(repoRelative);
   if (missing.length > 0) return `not built (no ${missing.join(', ')})`;
   const record = stampRecord(stamp) ?? {};
-  if (!diffableStamp(record).stamp || !isDigestMap(record.outputFiles)
-    || !Object.values(record.outputFiles).every(value => /^[a-f0-9]{64}$/.test(value))) {
+  if (
+    !diffableStamp(record).stamp
+    || !isDigestMap(record.outputFiles)
+    || !Object.values(record.outputFiles).every((value) => /^[a-f0-9]{64}$/.test(value))
+  ) {
     return 'no stamp — no valid successful input/output record';
   }
   try {
     if (record.fingerprint !== fingerprintUnit(unit, undefined, tree)) return INPUTS_CHANGED;
-    return isDeepStrictEqual(record.outputFiles, outputDigests(unit, tree))
-      ? null : 'its outputs changed since the last successful run';
+    return isDeepStrictEqual(record.outputFiles, outputDigests(unit, tree)) ? null : 'its outputs changed since the last successful run';
   } catch (err) {
     return `its inputs or outputs could not be read (${(err as Error).message})`;
   }
@@ -1040,7 +1100,11 @@ export const staleMessage = (stale: readonly StaleUnit[]): string =>
   // suffix rather than a line of its own
   stale.map(({ workspace, reason, moved }) => `  ${workspace}: ${reason}${moved === undefined ? '' : ` — ${moved}`}`).join('\n');
 
-interface LockHolder { pid: number; label: string; startedAt: string }
+interface LockHolder {
+  pid: number;
+  label: string;
+  startedAt: string;
+}
 
 /**
  * Whether the build that took the lock is still running: its pid exists, and it started in this boot.
@@ -1077,7 +1141,7 @@ export function runningPackageBuild(file = LOCK_FILE): { pid: number; label: str
  * `null` is a lock file whose contents this version cannot read — it says the lock was there and no more.
  */
 const describeHolder = (holder: LockHolder | null): string =>
-  (holder === null ? 'an unreadable lock file' : `pid ${holder.pid} (${holder.label}, started ${holder.startedAt})`);
+  holder === null ? 'an unreadable lock file' : `pid ${holder.pid} (${holder.label}, started ${holder.startedAt})`;
 
 /**
  * Who rebuilt the packages under a run that had already built them, as `PackagesWentStale` names them.
@@ -1104,8 +1168,10 @@ export function packageWriter(waitedFor: string | undefined, file = LOCK_FILE): 
     return `${waitedFor} held the build lock during this run and released it, so its rebuild is what moved them`;
   }
   if (!fs.existsSync(file)) {
-    return 'nothing took the build lock, so this was a writer that does not — an editor, a tool outside the '
-      + 'lock, or another session in this checkout';
+    return (
+      'nothing took the build lock, so this was a writer that does not — an editor, a tool outside the '
+      + 'lock, or another session in this checkout'
+    );
   }
   const holder = readLock(file);
   const running = holder !== null && holderIsRunning(holder);
@@ -1126,8 +1192,12 @@ function sleepSync(ms: number): void {
 /** What a holder's process tree has spent, per process: the wait's one reading of whether it works */
 type ReadTreeCpu = (pid: number) => ReadonlyMap<number, number> | undefined;
 
-function waitWhileHolderWorks(holder: () => number | undefined, idleMs: number, pollMs = LOCK_POLL_MS,
-  readTreeCpu: ReadTreeCpu = readTreeCpuMsSync): 'released' | string {
+function waitWhileHolderWorks(
+  holder: () => number | undefined,
+  idleMs: number,
+  pollMs = LOCK_POLL_MS,
+  readTreeCpu: ReadTreeCpu = readTreeCpuMsSync,
+): 'released' | string {
   let watching: { pid: number; tracker: ReturnType<typeof createStallTracker>; readAt: number } | undefined;
   for (let pid = holder(); pid !== undefined; pid = holder()) {
     const now = Date.now();
@@ -1160,9 +1230,15 @@ export interface PackageBuildWait {
  * schedule: it returns as soon as the holder is gone, and a holder that outlives it leaves the caller to
  * report staleness as before, which is the pre-existing behaviour rather than a hang.
  */
-export function waitForPackageBuild({ idleMs = HOLDER_IDLE_MS, pollMs = LOCK_POLL_MS, file = LOCK_FILE, readTreeCpu }:
-{
-  idleMs?: number; pollMs?: number; file?: string;
+export function waitForPackageBuild({
+  idleMs = HOLDER_IDLE_MS,
+  pollMs = LOCK_POLL_MS,
+  file = LOCK_FILE,
+  readTreeCpu,
+}: {
+  idleMs?: number;
+  pollMs?: number;
+  file?: string;
   /**
    * Stands in for reading the holder's process tree, for a spec about which holder is followed: whether a real
    * process gets the CPU to read as working is a question of the machine's load, which that spec is not about
@@ -1279,7 +1355,12 @@ export interface StampedBuildOptions extends BuildLockOptions {
   readonly lock?: string;
 }
 
-export async function withBuildLock<T>(label: string, run: () => T | Promise<T>, file = LOCK_FILE, options: BuildLockOptions = {}): Promise<T> {
+export async function withBuildLock<T>(
+  label: string,
+  run: () => T | Promise<T>,
+  file = LOCK_FILE,
+  options: BuildLockOptions = {},
+): Promise<T> {
   const intent = options.intent ?? intentFromEnv();
   const idleMs = options.idleMs ?? HOLDER_IDLE_MS;
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -1315,7 +1396,7 @@ export async function withBuildLock<T>(label: string, run: () => T | Promise<T>,
     let waited: string | undefined;
     // Counted separately from the loop: a `freshness` fix goes round it many times without taking anything
     // over, and taking over twice is what means the lock is not being released rather than merely held.
-    for (let takeovers = 0; ; ) {
+    for (let takeovers = 0; ;) {
       try {
         fs.linkSync(pending, file);
         break;
@@ -1331,7 +1412,10 @@ export async function withBuildLock<T>(label: string, run: () => T | Promise<T>,
             return now !== null && now.pid === holder.pid && holderIsRunning(now) ? now.pid : undefined;
           }, idleMs);
           // Released: the next holder, if one took it meanwhile, is waited for the same way
-          if (waited === 'released') { waited = undefined; continue; }
+          if (waited === 'released') {
+            waited = undefined;
+            continue;
+          }
         }
         if (takeovers > 0 || holder === null || live) {
           const who = describeHolder(holder);
@@ -1366,15 +1450,20 @@ export async function stampedBuild(
 ): Promise<void> {
   const { lock, ...lockOptions } = options;
   const intent = options.intent ?? intentFromEnv();
-  await withBuildLock(label, async () => {
-    // A `freshness` fix that waited for the lock asks again now it holds it: the build it waited for was
-    // very likely building this same unit, and rebuilding what is already fresh is the duplicate work the
-    // wait exists to avoid. A `command` builds regardless — it was asked for a build, not for freshness.
-    if (intent === 'freshness' && unitStaleReason(unit, stamp) === null) return;
-    // Every `build:package` script stages its tree and renames it into place (`replaceDir`), so its stamp
-    // stays readable for the length of the build
-    await stampedRun(label, unit, stamp, build, { atomic: true });
-  }, lock, { ...lockOptions, intent });
+  await withBuildLock(
+    label,
+    async () => {
+      // A `freshness` fix that waited for the lock asks again now it holds it: the build it waited for was
+      // very likely building this same unit, and rebuilding what is already fresh is the duplicate work the
+      // wait exists to avoid. A `command` builds regardless — it was asked for a build, not for freshness.
+      if (intent === 'freshness' && unitStaleReason(unit, stamp) === null) return;
+      // Every `build:package` script stages its tree and renames it into place (`replaceDir`), so its stamp
+      // stays readable for the length of the build
+      await stampedRun(label, unit, stamp, build, { atomic: true });
+    },
+    lock,
+    { ...lockOptions, intent },
+  );
 }
 
 /**
@@ -1414,18 +1503,29 @@ export async function stampedRunAll(
   { atomic = false }: { atomic?: boolean } = {},
 ): Promise<void> {
   const takenAt = new Date().toISOString();
-  const taken = units.map(({ label, unit, stamp }) => ({ label, unit, stamp, declared: declaredPaths(unit), ...fingerprintWithDigests(unit) }));
-  const drop = () => { for (const { stamp } of taken) fs.rmSync(stamp, { force: true }); };
+  const taken = units.map(({ label, unit, stamp }) => ({
+    label,
+    unit,
+    stamp,
+    declared: declaredPaths(unit),
+    ...fingerprintWithDigests(unit),
+  }));
+  const drop = () => {
+    for (const { stamp } of taken) fs.rmSync(stamp, { force: true });
+  };
   // Atomic writers may retain the prior record during publication. Output evidence makes a
   // partial replacement stale even if inputs are unchanged and the process never reaches catch.
   if (!atomic) drop();
   try {
     await run();
-    const completed = taken.map(record => ({ ...record, outputFiles: outputDigests(record.unit) }));
+    const completed = taken.map((record) => ({ ...record, outputFiles: outputDigests(record.unit) }));
     const builtAt = new Date().toISOString();
     for (const { label, stamp, fingerprint, declared, files, outputFiles } of completed) {
       fs.mkdirSync(path.dirname(stamp), { recursive: true });
-      fs.writeFileSync(stamp, `${JSON.stringify({ workspace: label, fingerprint, takenAt, builtAt, declared, files, outputFiles }, null, 2)}\n`);
+      fs.writeFileSync(
+        stamp,
+        `${JSON.stringify({ workspace: label, fingerprint, takenAt, builtAt, declared, files, outputFiles }, null, 2)}\n`,
+      );
     }
   } catch (err) {
     drop();
@@ -1470,9 +1570,11 @@ export class PackagesWentStale extends Error {
   readonly stale: readonly StaleUnit[];
   readonly writer: string;
   constructor(stale: readonly StaleUnit[], writer: string) {
-    super(`the published packages went stale during a run that had already built them:\n${staleMessage(stale)}\n`
-      + `Who rebuilt them: ${writer}.\n`
-      + 'Nothing was rebuilt here, because that would race the writer.');
+    super(
+      `the published packages went stale during a run that had already built them:\n${staleMessage(stale)}\n`
+        + `Who rebuilt them: ${writer}.\n`
+        + 'Nothing was rebuilt here, because that would race the writer.',
+    );
     this.stale = stale;
     this.writer = writer;
   }
@@ -1503,8 +1605,12 @@ function buildOnePackage(workspace: string): void {
   // npm is a shell script on Windows, which execFile cannot spawn without one
   const windows = process.platform === 'win32';
   try {
-    execFileSync(windows ? 'npm.cmd' : 'npm', ['run', 'build:package', '-w', workspace],
-      { cwd: REPO_ROOT, stdio: 'inherit', shell: windows, env: { ...process.env, [BUILD_INTENT_ENV]: 'freshness' } });
+    execFileSync(windows ? 'npm.cmd' : 'npm', ['run', 'build:package', '-w', workspace], {
+      cwd: REPO_ROOT,
+      stdio: 'inherit',
+      shell: windows,
+      env: { ...process.env, [BUILD_INTENT_ENV]: 'freshness' },
+    });
   } catch (err) {
     const status = (err as { status?: number }).status;
     throw new PackagesBuildFailed(typeof status === 'number' && status !== 0 ? status : 1, workspace);
@@ -1548,7 +1654,9 @@ export function ensurePackagesBuilt({
   },
   stale: staleUnits = stalePackageUnits,
   build = buildOnePackage,
-  report = (message: string) => { fs.writeSync(2, message); },
+  report = (message: string) => {
+    fs.writeSync(2, message);
+  },
 }: EnsurePackagesOptions = {}): void {
   // Another process may be building them right now — two test suites started together each run this as
   // their pretest. Wait for that build rather than reading the stamps it is rewriting and starting a

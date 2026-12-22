@@ -17,8 +17,8 @@ export function findSourceModule(root: string, target: string, extensions: reado
     throw new Error(`${label}: module must be pack-root-relative and stay within the pack`);
   }
   const file = [normalized, `${normalized}.ts`, `${normalized}/index.ts`]
-    .map(candidate => resolve(root, candidate))
-    .find(candidate => extensions.includes(extname(candidate)) && existsSync(candidate) && statSync(candidate).isFile());
+    .map((candidate) => resolve(root, candidate))
+    .find((candidate) => extensions.includes(extname(candidate)) && existsSync(candidate) && statSync(candidate).isFile());
   if (!file) return undefined;
   if (outside(realpathSync(file))) throw new Error(`${label}: module must stay within the pack`);
   return file;

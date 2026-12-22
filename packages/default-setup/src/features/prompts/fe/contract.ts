@@ -7,9 +7,9 @@
 // What the surface publishes is what the user is doing: which prompt is open, how far down the list they've read, the
 // form they're filling. The machine follows the feature's views (`be/views.ts`) directly via `follows`, keeping the
 // fetched rows in internal machine data rather than exposing copies on the public contract.
-import type { SurfaceInbox } from '@apackdev/sdk/fe'
-import type { TemplateInput } from '@apackdev/sdk'
-import type { EARS } from '#generated/ears.ts'
+import type { SurfaceInbox } from '@apackdev/sdk/fe';
+import type { TemplateInput } from '@apackdev/sdk';
+import type { EARS } from '#generated/ears.ts';
 
 export interface PromptsContext {
   /** The prompt open in the detail view */
@@ -44,10 +44,10 @@ export type PromptsInboxEvent =
   | { type: 'PROMPT.UPDATE_LABEL'; promptId: string; label: string }
   | { type: 'PROMPT.DELETE'; promptId: EARS.EntityId }
   | { type: 'PROMPT.CREATE_INLINE'; label: string; templateFn: string; inputs: Record<string, TemplateInput> }
-  | { type: 'PROMPT.SELECT'; promptId: EARS.EntityId }
+  | { type: 'PROMPT.SELECT'; promptId: EARS.EntityId };
 
 export type Contract = {
-  opens: 'Prompt'
-  state: PromptsContext
-  inbox: SurfaceInbox<{ pack: PromptsInboxEvent }>
-}
+  opens: 'Prompt';
+  state: PromptsContext;
+  inbox: SurfaceInbox<{ pack: PromptsInboxEvent }>;
+};

@@ -12,7 +12,11 @@ import type { EmbeddingModelId } from '../services/models.ts';
 
 /** Development conventions a pack may allow; runtime contract checks remain mandatory. */
 export const ALLOWABLE_PACK_CHECKS = [
-  'cross-feature-imports', 'untyped-sends', 'raw-transport', 'backend-console', 'repository-casts',
+  'cross-feature-imports',
+  'untyped-sends',
+  'raw-transport',
+  'backend-console',
+  'repository-casts',
 ] as const;
 export type AllowablePackCheck = (typeof ALLOWABLE_PACK_CHECKS)[number];
 
@@ -47,11 +51,11 @@ export const DECLARED_COMMANDS_KEY = 'declared-commands';
  * installed layout each derived the answer separately, and a reserved key is invisible to all three
  * unless they share one.
  */
-export function declaredContentKeys(manifest: { content?: { sources?: Record<string, unknown> }; extensions?: { commands?: unknown } }): string[] {
-  return [
-    ...Object.keys(manifest.content?.sources ?? {}),
-    ...(manifest.extensions?.commands ? [DECLARED_COMMANDS_KEY] : []),
-  ];
+export function declaredContentKeys(manifest: {
+  content?: { sources?: Record<string, unknown> };
+  extensions?: { commands?: unknown };
+}): string[] {
+  return [...Object.keys(manifest.content?.sources ?? {}), ...(manifest.extensions?.commands ? [DECLARED_COMMANDS_KEY] : [])];
 }
 
 /**

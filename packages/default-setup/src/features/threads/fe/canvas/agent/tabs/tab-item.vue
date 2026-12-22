@@ -14,7 +14,7 @@
             : groupId
               ? 'text-neutral-400 hover:text-neutral-200 hover:brightness-110'
               : 'bg-neutral-900 text-neutral-400 hover:bg-neutral-850 hover:text-neutral-200',
-          isDragging && 'opacity-50'
+          isDragging && 'opacity-50',
         ]"
         :style="groupColorStyle"
         :title="tab.label"
@@ -29,17 +29,16 @@
         <!-- Dot / Close button swap container -->
         <span class="relative group/close flex items-center justify-center w-[22px] h-[22px] mr-1 shrink-0">
           <!-- State dot (default, hides on hover and while the button over it has the focus) -->
-          <span class="transition-opacity relative inline-block w-1.5 h-1.5" :class="{ 'group-hover:opacity-0 group-has-[:focus-visible]/close:opacity-0': !isPinned }">
+          <span
+            class="transition-opacity relative inline-block w-1.5 h-1.5"
+            :class="{ 'group-hover:opacity-0 group-has-[:focus-visible]/close:opacity-0': !isPinned }"
+          >
             <span
               class="block w-full h-full rounded-full transition-colors"
               :class="isThreadBusy(tab.id) ? 'mosaic-dot' : ''"
               :style="!isThreadBusy(tab.id) ? { backgroundColor: getThreadDotColor(tab.id) || '#525252' } : undefined"
             />
-            <span
-              v-if="isThreadBusy(tab.id)"
-              class="absolute inset-0 rounded-full scale-[2]"
-              :class="'mosaic-glow'"
-            />
+            <span v-if="isThreadBusy(tab.id)" class="absolute inset-0 rounded-full scale-[2]" :class="'mosaic-glow'" />
           </span>
           <!-- Close X (hidden, shows on hover) -->
           <button
@@ -73,13 +72,14 @@
           :aria-keyshortcuts="shortcuts"
           :aria-current="isActive || undefined"
           @click.stop="$emit('select')"
-        >{{ tab.label }}</button>
+          >{{ tab.label }}</button
+        >
         <button
           type="button"
           class="shrink-0 ml-1.5 cursor-pointer transition-opacity"
-          :class="isPinned
-            ? 'text-blue-400 hover:text-blue-300'
-            : 'text-neutral-500 hover:text-neutral-300 opacity-0 group-hover:opacity-100'"
+          :class="
+            isPinned ? 'text-blue-400 hover:text-blue-300' : 'text-neutral-500 hover:text-neutral-300 opacity-0 group-hover:opacity-100'
+          "
           :aria-label="`${isPinned ? 'Unpin' : 'Pin'} ${tab.label}`"
           @click.stop="isPinned ? $emit('unpin-thread') : $emit('pin-thread')"
         >
@@ -122,10 +122,7 @@
 <script setup lang="ts">
 import { ref, computed, nextTick } from 'vue';
 import { X, SquarePen, Pin } from 'lucide-vue-next';
-import {
-  ContextMenuRoot, ContextMenuTrigger, ContextMenuItem,
-  ContextMenuSeparator,
-} from 'reka-ui';
+import { ContextMenuRoot, ContextMenuTrigger, ContextMenuItem, ContextMenuSeparator } from 'reka-ui';
 import ThreadContextMenu from '#features/threads/fe/canvas/components/thread-context-menu.vue';
 import type { Tab } from '#generated/types.ts';
 import type { TabGroup } from '@apackdev/sdk/fe';
@@ -165,10 +162,8 @@ function getThreadStateConfig(threadId: string) {
   const data = catalog.value?.data;
   if (!data) return undefined;
   const override = data.chatStateOverrides[threadId];
-  const activeStateId = (override && override.expiresAt > Date.now())
-    ? override.id
-    : (data.chatStates[threadId] || 'idle');
-  return data.settings?.chatStates?.find(c => c.id === activeStateId);
+  const activeStateId = override && override.expiresAt > Date.now() ? override.id : data.chatStates[threadId] || 'idle';
+  return data.settings?.chatStates?.find((c) => c.id === activeStateId);
 }
 
 function getThreadDotColor(threadId: string): string | undefined {
@@ -180,51 +175,51 @@ function isThreadBusy(threadId: string): boolean {
 }
 
 const groupColorStyle = computed(() => {
-  if (!props.groupId) return {}
-  const group = props.tabGroups.find(g => g.id === props.groupId)
-  if (!group) return {}
+  if (!props.groupId) return {};
+  const group = props.tabGroups.find((g) => g.id === props.groupId);
+  if (!group) return {};
   return {
     borderTop: props.isActive ? `2px solid var(--color-${group.color})` : 'none',
     borderBottom: `2px solid var(--color-${group.color})`,
     backgroundColor: props.isActive
       ? `color-mix(in srgb, var(--color-${group.color}) 20%, rgb(28, 28, 30))`
-      : `color-mix(in srgb, var(--color-${group.color}) 10%, transparent)`
-  }
-})
+      : `color-mix(in srgb, var(--color-${group.color}) 10%, transparent)`,
+  };
+});
 
-const isRenaming = ref(false)
-const renamingName = ref('')
-const renameInput = ref<HTMLInputElement | null>(null)
-const nameButton = ref<HTMLButtonElement | null>(null)
+const isRenaming = ref(false);
+const renamingName = ref('');
+const renameInput = ref<HTMLInputElement | null>(null);
+const nameButton = ref<HTMLButtonElement | null>(null);
 
 function handleRename() {
-  isRenaming.value = true
-  renamingName.value = props.tab.label || ''
+  isRenaming.value = true;
+  renamingName.value = props.tab.label || '';
   setTimeout(() => {
-    renameInput.value?.focus()
-    renameInput.value?.select()
-  })
+    renameInput.value?.focus();
+    renameInput.value?.select();
+  });
 }
 
 function confirmRename() {
-  if (!isRenaming.value) return
-  const trimmed = renamingName.value.trim()
+  if (!isRenaming.value) return;
+  const trimmed = renamingName.value.trim();
   if (trimmed) {
     sendCatalog({ type: 'RENAME_THREAD', threadId: props.tab.id, topic: trimmed });
   }
-  isRenaming.value = false
-  renamingName.value = ''
+  isRenaming.value = false;
+  renamingName.value = '';
 }
 
 function cancelRename() {
-  isRenaming.value = false
-  renamingName.value = ''
+  isRenaming.value = false;
+  renamingName.value = '';
 }
 
 /** Ends the rename from the keyboard, which goes on from the tab's name */
 async function endByKey(end: () => void) {
-  end()
-  await nextTick()
-  nameButton.value?.focus()
+  end();
+  await nextTick();
+  nameButton.value?.focus();
 }
 </script>

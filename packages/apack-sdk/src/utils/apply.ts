@@ -9,12 +9,22 @@ import type { ApplyRecord, ContentSelection, ImportMode, ImportResult } from './
 
 export { applyRecord } from './apply-types.ts';
 export type {
-  AppliedItem, ApplyContext, ApplyRecord, ApplyResult, ContentApplier, ContentOffer, ContentSelection, ImportMode, ImportResult,
+  AppliedItem,
+  ApplyContext,
+  ApplyRecord,
+  ApplyResult,
+  ContentApplier,
+  ContentOffer,
+  ContentSelection,
+  ImportMode,
+  ImportResult,
 } from './apply-types.ts';
 
 /** The content keys a registered pack has appliers for (its registration's `appliers`): the only keys an import of its content can touch */
 export function registeredContentKeys(packId: string): string[] {
-  return boundHost().packs.appliers(packId).map((applier) => applier.key);
+  return boundHost()
+    .packs.appliers(packId)
+    .map((applier) => applier.key);
 }
 
 /** The index compilePack writes next to a pack's compiled content */
@@ -24,7 +34,13 @@ export const CONTENT_INDEX_FILE = 'content.json';
 export function _readContentIndex(compiledDir: string): ContentIndex {
   const indexFile = path.join(compiledDir, CONTENT_INDEX_FILE);
   const raw = JSON.parse(fs.readFileSync(indexFile, 'utf8')) as unknown;
-  if (!isPlainObject(raw) || raw.version !== 1 || typeof raw.packId !== 'string' || !PACK_ID_PATTERN.test(raw.packId) || !Array.isArray(raw.entries)) {
+  if (
+    !isPlainObject(raw)
+    || raw.version !== 1
+    || typeof raw.packId !== 'string'
+    || !PACK_ID_PATTERN.test(raw.packId)
+    || !Array.isArray(raw.entries)
+  ) {
     throw new Error(`Invalid ${CONTENT_INDEX_FILE}: expected version 1, valid packId, and entries array`);
   }
   const seenKeys = new Set<string>();
@@ -61,7 +77,10 @@ export function _readContentIndex(compiledDir: string): ContentIndex {
       if (item.description !== undefined && typeof item.description !== 'string') {
         throw new Error(`Invalid ${CONTENT_INDEX_FILE}: entry "${entry.key}" item "${item.key}" has invalid description`);
       }
-      if (item.childCount !== undefined && (typeof item.childCount !== 'number' || !Number.isSafeInteger(item.childCount) || item.childCount < 0)) {
+      if (
+        item.childCount !== undefined
+        && (typeof item.childCount !== 'number' || !Number.isSafeInteger(item.childCount) || item.childCount < 0)
+      ) {
         throw new Error(`Invalid ${CONTENT_INDEX_FILE}: entry "${entry.key}" item "${item.key}" has invalid childCount`);
       }
       items.push({
@@ -110,7 +129,9 @@ export function importCompiledContent(options: {
    * nothing of anyone's.
    */
   if (options.force && (options.applied?.before.size ?? 0) > 0) {
-    throw new Error('force overwrites the user\'s edits and so belongs to an import; an apply reads what it last wrote and must not pass it');
+    throw new Error(
+      "force overwrites the user's edits and so belongs to an import; an apply reads what it last wrote and must not pass it",
+    );
   }
 
   // A flow is refused when an action or prompt it names isn't stored, so flows come after what they name, wherever the
@@ -155,5 +176,5 @@ export function selectsAll(inc: ContentSelection | undefined): boolean {
 export function filterBySelection<T>(items: T[], getKey: (item: T) => string, inc: ContentSelection | undefined): T[] {
   if (selectsAll(inc)) return items;
   const set = inc as ReadonlySet<string>;
-  return items.filter(item => set.has(getKey(item)));
+  return items.filter((item) => set.has(getKey(item)));
 }

@@ -54,7 +54,17 @@ export interface HostRuntimeOptions {
   clock?: EarsClock;
 }
 
-export function createHostRuntime({ transport, appVersion, database, runHistory, engine: rawEngine, packs, countCalls, performance, clock }: HostRuntimeOptions): HostRuntime & {
+export function createHostRuntime({
+  transport,
+  appVersion,
+  database,
+  runHistory,
+  engine: rawEngine,
+  packs,
+  countCalls,
+  performance,
+  clock,
+}: HostRuntimeOptions): HostRuntime & {
   /** Brings the engine's projections up to what changed since each last read: at boot, once the packs have started */
   catchUpProjections(): Promise<void>;
   /**
@@ -81,11 +91,16 @@ export function createHostRuntime({ transport, appVersion, database, runHistory,
     },
   });
   const settings = createSettingsService(settingsStore);
-  packs.catalog.setSettingsAdmission(candidate => compileSettingsCatalog(candidate).validate(settings.getOverrides()));
+  packs.catalog.setSettingsAdmission((candidate) => compileSettingsCatalog(candidate).validate(settings.getOverrides()));
   const runHistoryService = createRunHistory(runHistory.engine);
   // The service replaces the data; naming what the app is told about it belongs here, with the wiring
-  const { replacedElsewhere, ...appData } = createAppData({ database, engine, history: { service: runHistoryService, database: runHistory.database, engine: runHistory.engine },
-    registry: packs, settings, projections,
+  const { replacedElsewhere, ...appData } = createAppData({
+    database,
+    engine,
+    history: { service: runHistoryService, database: runHistory.database, engine: runHistory.engine },
+    registry: packs,
+    settings,
+    projections,
     onReplaced: () => transport.rootEvents.emitIncoming({ to: HOST.bus, event: { type: 'DATA_REPLACED' } }),
   });
   let cancelRefresh: (() => void) | undefined;

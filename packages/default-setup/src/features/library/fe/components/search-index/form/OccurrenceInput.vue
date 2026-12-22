@@ -6,17 +6,15 @@
       type="text"
       placeholder="all"
       class="w-24 px-2 py-1 bg-neutral-800/50 border border-neutral-700/50 rounded-md text-sm text-neutral-100 outline-none focus:border-neutral-600 placeholder-neutral-500"
-      :class="[
-        !isValid && 'border-red-400 focus:border-red-500'
-      ]"
+      :class="[!isValid && 'border-red-400 focus:border-red-500']"
       @input="handleInput"
       @blur="handleBlur"
       @focus="handleFocus"
       @keydown.escape="showDropdown = false"
     />
-    
+
     <!-- Dropdown with hints -->
-    <div 
+    <div
       v-if="showDropdown"
       role="presentation"
       @mouseenter="keepDropdownOpen = true"
@@ -37,7 +35,7 @@
           <code class="text-primary-500 font-mono ml-3">{{ option.value }}</code>
         </button>
       </div>
-      
+
       <!-- Examples -->
       <div class="p-2">
         <p class="text-xs text-neutral-500 mb-1">Other examples:</p>
@@ -51,80 +49,77 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-
+import { ref, watch } from 'vue';
 
 const props = defineProps<{
-  modelValue: string
+  modelValue: string;
   /** The input's id, for the label beside it to name it by */
-  inputId: string
-}>()
+  inputId: string;
+}>();
 
 const emit = defineEmits<{
-  'update:modelValue': [value: string]
-}>()
+  'update:modelValue': [value: string];
+}>();
 
-const localValue = ref(props.modelValue)
-const isValid = ref(true)
-const showDropdown = ref(false)
-const keepDropdownOpen = ref(false)
-const root = ref<HTMLElement | null>(null)
+const localValue = ref(props.modelValue);
+const isValid = ref(true);
+const showDropdown = ref(false);
+const keepDropdownOpen = ref(false);
+const root = ref<HTMLElement | null>(null);
 
 const quickOptions = [
   { value: 'first', label: 'First occurrence' },
   { value: 'last', label: 'Last occurrence' },
   { value: 'all', label: 'All occurrences' },
-]
+];
 
-watch(() => props.modelValue, (newValue) => {
-  localValue.value = newValue
-})
+watch(
+  () => props.modelValue,
+  (newValue) => {
+    localValue.value = newValue;
+  },
+);
 
 function handleInput() {
-  emit('update:modelValue', localValue.value)
-  validateOccurrence()
+  emit('update:modelValue', localValue.value);
+  validateOccurrence();
 }
 
 function validateOccurrence(): boolean {
-  const value = localValue.value.trim()
-  
+  const value = localValue.value.trim();
+
   // Valid patterns: "first", "last", "all", number, or range (N-X)
-  const validPatterns = [
-    /^(first|last|all)$/i,
-    /^\d+$/,
-    /^\d+-\d+$/
-  ]
-  
-  isValid.value = validPatterns.some(pattern => pattern.test(value))
-  return isValid.value
+  const validPatterns = [/^(first|last|all)$/i, /^\d+$/, /^\d+-\d+$/];
+
+  isValid.value = validPatterns.some((pattern) => pattern.test(value));
+  return isValid.value;
 }
 
-
 function handleFocus() {
-  showDropdown.value = true
+  showDropdown.value = true;
 }
 
 function handleBlur() {
   setTimeout(() => {
     // The hints stay while the pointer or the focus is in them
     if (!keepDropdownOpen.value && !root.value?.contains(document.activeElement)) {
-      showDropdown.value = false
+      showDropdown.value = false;
     }
-  }, 200)
-  
+  }, 200);
+
   if (!localValue.value.trim()) {
-    localValue.value = 'all'
-    emit('update:modelValue', localValue.value)
+    localValue.value = 'all';
+    emit('update:modelValue', localValue.value);
   }
-  validateOccurrence()
+  validateOccurrence();
 }
 
 function selectOption(value: string) {
-  localValue.value = value
-  emit('update:modelValue', value)
-  showDropdown.value = false
-  keepDropdownOpen.value = false
-  validateOccurrence()
+  localValue.value = value;
+  emit('update:modelValue', value);
+  showDropdown.value = false;
+  keepDropdownOpen.value = false;
+  validateOccurrence();
 }
 
 // Export the parser for use in other components

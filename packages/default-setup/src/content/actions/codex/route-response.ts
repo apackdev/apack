@@ -33,7 +33,9 @@ export async function action(params: Record<string, unknown>, services: Services
     // Plan feedback — user submitted text input instead of clicking approve/deny
     if (state.pendingApproval.method === 'plan/approval' && typeof response === 'string' && response.trim()) {
       return {
-        success: true, threadId, response,
+        success: true,
+        threadId,
+        response,
         planFeedback: true,
         feedbackText: response.trim(),
       };

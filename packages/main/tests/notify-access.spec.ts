@@ -1,19 +1,27 @@
 // What a terminal's bell may show as a system notification: text of a bounded length, and nothing else. The notification
 // is the main process's, so the test reads what was shown rather than whether a call was made.
-import {beforeEach, describe, expect, it} from 'vitest';
-import {ipcMain, notifications, resetElectronStub} from './electron-stub.ts';
-import {MAX_NOTIFICATION_BODY, MAX_NOTIFICATION_TAG, MAX_NOTIFICATION_TITLE, TAG_MEMORY_MS, notificationProblem, registerNotifyHandler, showNotification} from '../src/modules/notify-access.ts';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ipcMain, notifications, resetElectronStub } from './electron-stub.ts';
+import {
+  MAX_NOTIFICATION_BODY,
+  MAX_NOTIFICATION_TAG,
+  MAX_NOTIFICATION_TITLE,
+  TAG_MEMORY_MS,
+  notificationProblem,
+  registerNotifyHandler,
+  showNotification,
+} from '../src/modules/notify-access.ts';
 
 beforeEach(() => resetElectronStub());
 
 describe('what a bell may show as a system notification', () => {
   it('shows a title and body that are text, and says it did', () => {
     expect(showNotification('Terminal', 'Rang the bell')).toBe(true);
-    expect(notifications.shown).toEqual([{title: 'Terminal', body: 'Rang the bell'}]);
+    expect(notifications.shown).toEqual([{ title: 'Terminal', body: 'Rang the bell' }]);
   });
 
   it('refuses a title that is not text, and shows nothing', () => {
-    for (const title of [undefined, null, 42, {text: 'x'}, ['x']]) {
+    for (const title of [undefined, null, 42, { text: 'x' }, ['x']]) {
       expect(showNotification(title, 'body'), String(title)).toBe(false);
     }
     expect(notifications.shown).toEqual([]);
@@ -39,7 +47,7 @@ describe('what a bell may show as a system notification', () => {
   it('shows a title of exactly the most it holds', () => {
     const full = 'x'.repeat(MAX_NOTIFICATION_TITLE);
     expect(showNotification(full, '')).toBe(true);
-    expect(notifications.shown).toEqual([{title: full, body: ''}]);
+    expect(notifications.shown).toEqual([{ title: full, body: '' }]);
   });
 
   it('shows nothing where the system cannot show a notification', () => {
@@ -54,7 +62,7 @@ describe('what a bell may show as a system notification', () => {
     expect(listener, 'the channel is registered').toBeDefined();
     expect(listener({}, 'Terminal', 'Rang the bell')).toBe(true);
     expect(listener({}, 'Terminal', 7)).toBe(false);
-    expect(notifications.shown).toEqual([{title: 'Terminal', body: 'Rang the bell'}]);
+    expect(notifications.shown).toEqual([{ title: 'Terminal', body: 'Rang the bell' }]);
   });
 
   it('refuses a tag that is not text, or longer than the title may be', () => {
@@ -79,15 +87,15 @@ describe('what a bell may show as a system notification', () => {
     it('shows the same tag asked from two windows as one notification', () => {
       expect(askAt(0, 'Terminal', 'Rang the bell', 't-1#1')).toBe(true);
       expect(askAt(400, 'Terminal', 'Rang the bell', 't-1#1')).toBe(false);
-      expect(notifications.shown).toEqual([{title: 'Terminal', body: 'Rang the bell'}]);
+      expect(notifications.shown).toEqual([{ title: 'Terminal', body: 'Rang the bell' }]);
     });
 
     it('shows two different tags with the same title and body, both', () => {
       expect(askAt(0, 'Terminal', 'Rang the bell', 't-1#1')).toBe(true);
       expect(askAt(400, 'Terminal', 'Rang the bell', 't-1#2')).toBe(true);
       expect(notifications.shown).toEqual([
-        {title: 'Terminal', body: 'Rang the bell'},
-        {title: 'Terminal', body: 'Rang the bell'},
+        { title: 'Terminal', body: 'Rang the bell' },
+        { title: 'Terminal', body: 'Rang the bell' },
       ]);
     });
 

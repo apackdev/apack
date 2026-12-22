@@ -50,9 +50,8 @@ function entries(): [string, string][] {
   return reportEntries(pkg as { exports?: Record<string, unknown> }).map((key) => {
     const target = (pkg.exports as Record<string, Record<string, unknown>>)[key];
     const source = target['@apackdev/source'] as string | undefined;
-    const rel = source !== undefined
-      ? source.replace(/^\.\/src\//, '')
-      : (target.types as string).replace(new RegExp(`^\\./${bundled}/dist/`), '');
+    const rel =
+      source !== undefined ? source.replace(/^\.\/src\//, '') : (target.types as string).replace(new RegExp(`^\\./${bundled}/dist/`), '');
     const declaration = rel.endsWith('.vue') ? `${rel}.d.ts` : rel.replace(/\.(ts|d\.ts)$/, '.d.ts');
     return [key, path.join(typesDir, declaration)];
   });
@@ -132,9 +131,12 @@ const prepared = all.map(([key, declaration]) => {
  * changing what sharing a compiler state means — is that the step declares `package-lock.json`, so a bumped
  * `@microsoft/api-extractor` invalidates it and every report is taken again and compared.
  */
-const compilerState = prepared.length === 0 ? undefined : CompilerState.create(prepared[0].config, {
-  additionalEntryPoints: all.slice(1).map(([, declaration]) => declaration),
-});
+const compilerState =
+  prepared.length === 0
+    ? undefined
+    : CompilerState.create(prepared[0].config, {
+        additionalEntryPoints: all.slice(1).map(([, declaration]) => declaration),
+      });
 
 for (const { key, config } of prepared) {
   const result = Extractor.invoke(config, {
@@ -145,7 +147,9 @@ for (const { key, config } of prepared) {
   if (result.apiReportChanged) changed++;
   if (!result.succeeded) {
     failed++;
-    console.error(`${pkg.name}${key.slice(1)}: ${result.errorCount} error(s), ${result.warningCount} warning(s)${result.apiReportChanged ? ', report changed' : ''}`);
+    console.error(
+      `${pkg.name}${key.slice(1)}: ${result.errorCount} error(s), ${result.warningCount} warning(s)${result.apiReportChanged ? ', report changed' : ''}`,
+    );
   }
 }
 
@@ -169,13 +173,16 @@ function componentEntries(): ComponentEntry[] {
 // componentContracts builds a TypeScript program, which is the slow part of this script. A package
 // with no component entries (@apackdev/sdk) has nothing for it to report, so don't.
 const components = componentEntries();
-const contracts = components.length === 0 ? [] : componentContracts({
-  packageName: pkg.name,
-  projectDir: pkgDir,
-  typesDir,
-  tsconfigPath: path.join(pkgDir, 'tsconfig.api-extractor.json'),
-  components,
-});
+const contracts =
+  components.length === 0
+    ? []
+    : componentContracts({
+        packageName: pkg.name,
+        projectDir: pkgDir,
+        typesDir,
+        tsconfigPath: path.join(pkgDir, 'tsconfig.api-extractor.json'),
+        components,
+      });
 
 for (const [key, contract] of contracts) {
   const file = reportName(key).replace(/\.api\.md$/, '.component.md');
@@ -184,20 +191,26 @@ for (const [key, contract] of contracts) {
   if (current === contract) continue;
   changed++;
   if (local) fs.writeFileSync(path.join(reportFolder, file), contract);
-  else { failed++; console.error(`etc/${file} is out of date; run api:update`); }
+  else {
+    failed++;
+    console.error(`etc/${file} is out of date; run api:update`);
+  }
 }
 
 // Reports for exports that no longer exist
 for (const file of fs.readdirSync(reportFolder).filter((f) => /\.(api|component)\.md$/.test(f) && !expected.has(f))) {
   changed++;
   if (local) fs.rmSync(path.join(reportFolder, file));
-  else { failed++; console.error(`etc/${file} has no matching export; run with --local to remove it`); }
+  else {
+    failed++;
+    console.error(`etc/${file} has no matching export; run with --local to remove it`);
+  }
 }
 
 if (failed > 0) process.exit(1);
 // How many reports the run *changed*, not how many it looked at — the one question its reader has: a doc
 // edit that reaches the declarations but no report is a routine reason to run this, and has to read
 // differently from a signature having changed.
-console.log(local
-  ? `${pkg.name}: ${changed} of ${expected.size} API reports updated`
-  : `${pkg.name}: ${expected.size} API reports up to date`);
+console.log(
+  local ? `${pkg.name}: ${changed} of ${expected.size} API reports updated` : `${pkg.name}: ${expected.size} API reports up to date`,
+);

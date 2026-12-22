@@ -115,8 +115,7 @@ export function createToolActivityWriter(
    * starts or finishes. Storing a derived label is what made every event a write of this row.
    */
   type BlockProps = Omit<ToolActivityBlockProps, 'entries' | 'label'>
-    & Partial<Pick<ToolActivityBlockProps, 'entries'>>
-    & { blockId?: EntityId };
+    & Partial<Pick<ToolActivityBlockProps, 'entries'>> & { blockId?: EntityId };
 
   const buildBlockProps = (): BlockProps => ({
     state,
@@ -125,9 +124,7 @@ export function createToolActivityWriter(
     ...(artifactRef && { artifactRef }),
     // Only once they have been folded in, and without `details`, which the block keeps under its own
     // attribute and a read of the message must not carry
-    ...(foldedIn && blockId
-      ? { entries: entries.map(({ details: _details, ...rest }) => rest), blockId }
-      : {}),
+    ...(foldedIn && blockId ? { entries: entries.map(({ details: _details, ...rest }) => rest), blockId } : {}),
   });
 
   const writeNow = (): void => {
@@ -177,20 +174,29 @@ export function createToolActivityWriter(
     if (!blockId) return;
     // The block is growing again, so it goes back to being written the way a growing block is — and that
     // writes every entry, this one among them
-    if (foldedIn) { unfold(); return; }
+    if (foldedIn) {
+      unfold();
+      return;
+    }
     const row = services.chat.updateMessageToolEntry(blockId, { ...entry }, rows.get(entry.id));
     if (row) rows.set(entry.id, row);
   };
 
   return {
-    get entries() { return entries; },
-    get hasEntries() { return entries.length > 0; },
-    get startedAt() { return startedAt; },
+    get entries() {
+      return entries;
+    },
+    get hasEntries() {
+      return entries.length > 0;
+    },
+    get startedAt() {
+      return startedAt;
+    },
 
     append(entry: ToolActivityEntry): void {
       // De-dup by id — Claude CLI occasionally re-emits the same tool_use
       // inside a replayed `assistant` line after a permission pause.
-      if (entries.some(e => e.id === entry.id)) return;
+      if (entries.some((e) => e.id === entry.id)) return;
       entries.push(entry);
       writeEntry(entry);
       // Only to bring the row into being: an entry cannot hang off a block that is not there yet. Once it
@@ -199,7 +205,7 @@ export function createToolActivityWriter(
     },
 
     update(id: string, patch: Partial<ToolActivityEntry>): void {
-      const idx = entries.findIndex(e => e.id === id);
+      const idx = entries.findIndex((e) => e.id === id);
       if (idx === -1) return;
       entries[idx] = { ...entries[idx], ...patch, details: { ...entries[idx].details, ...patch.details } };
       writeEntry(entries[idx]);
@@ -244,7 +250,10 @@ export function createToolActivityWriter(
       // permission flow) are preserved intentionally — they're meaningful
       // terminal states and must NOT be overwritten by this finaliser.
       for (const e of entries) {
-        if (e.status === 'running') { e.status = 'ok'; writeEntry(e); }
+        if (e.status === 'running') {
+          e.status = 'ok';
+          writeEntry(e);
+        }
       }
       writeNow();
       // The block has stopped growing, so its entries fold back into it: they made this turn's writes cheap

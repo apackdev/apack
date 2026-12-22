@@ -1,5 +1,7 @@
 /** One way work can fail that its caller is expected to act on, told apart by `kind` */
-export interface OutcomeFailure { readonly kind: string }
+export interface OutcomeFailure {
+  readonly kind: string;
+}
 
 /**
  * How work ended, as a value: what it produced, or the one failure it ended with.

@@ -50,7 +50,11 @@ export async function prepareDevPackInstall(
   const drainPendingDisposers = () => {
     for (const event of pendingEvents.splice(0)) {
       if (typeof event.afterStop === 'function') {
-        try { (event.afterStop as () => void)(); } catch { /* best-effort cleanup */ }
+        try {
+          (event.afterStop as () => void)();
+        } catch {
+          /* best-effort cleanup */
+        }
       }
     }
   };
@@ -59,17 +63,19 @@ export async function prepareDevPackInstall(
   try {
     const result = await installPackFromLocal(packRoot, packsDir, {
       installedPacksFile,
-      onUnconfirmed: error => { unconfirmed = error; },
+      onUnconfirmed: (error) => {
+        unconfirmed = error;
+      },
       hostVersion: getAppVersion(),
       packFormat: PACK_SNAPSHOT_FORMAT,
-      beforePlace: manifest => {
+      beforePlace: (manifest) => {
         if (manifest.id === HOST_PACK_ID) throw new Error('The host is not an installable pack');
         registry.catalog.assertPackSettings(manifest);
         const claim = registry.claimPackOperation(manifest.id);
         if (!claim) throw new DevPackBusyError(manifest.id);
         claims.use(claim);
       },
-      accept: candidate => {
+      accept: (candidate) => {
         if (readPackRecord(candidate.id).enabled) {
           hadPrevious = registry.getPackRegistration(candidate.id) !== null;
           start = acceptInstalledPack(registry, candidate.id, deferredBus);
@@ -86,7 +92,10 @@ export async function prepareDevPackInstall(
         for (const event of pendingEvents.splice(0)) backendActor.send(event);
         if (start) {
           if (!start()) {
-            return devPackCommitOutcome(unconfirmed, `Installed ${result.id}, but ${registry.loadProblem(result.id) ?? 'it failed to start'}`);
+            return devPackCommitOutcome(
+              unconfirmed,
+              `Installed ${result.id}, but ${registry.loadProblem(result.id) ?? 'it failed to start'}`,
+            );
           }
         } else {
           registry.refreshCatalog(packsDir);

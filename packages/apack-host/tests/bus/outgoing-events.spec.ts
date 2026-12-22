@@ -40,7 +40,9 @@ async function send(message: Message): Promise<void> {
 
 beforeEach(async () => {
   outgoing.length = 0;
-  stopOutgoing = testRootEvents.onOutgoing((event) => { outgoing.push(event); });
+  stopOutgoing = testRootEvents.onOutgoing((event) => {
+    outgoing.push(event);
+  });
   registry.registerPack({ id: 'memo-pack', features: memoFeatures });
   registry.registerPack(hostRegistration());
   bus = createAppBus(registry).start();
@@ -86,16 +88,16 @@ describe('a dropped answer', () => {
     const [error] = takeSystemErrors();
 
     expect(error?.answering).toBe(true);
-    expect(error?.operation, 'the verb this path is, which readers filter on for direction')
-      .toBe('broadcast');
+    expect(error?.operation, 'the verb this path is, which readers filter on for direction').toBe('broadcast');
   });
 
   it('says why a reply can be undeclared at all, rather than giving address advice', async () => {
     await answer('NOT_DECLARED');
     const [error] = takeSystemErrors();
     expect(error?.message).toContain('Dropped the answer "NOT_DECLARED"');
-    expect(error?.message, 'the asker cannot type-check an answer, which is the actionable part')
-      .toContain('cannot be checked against the asking surface\'s inbox');
+    expect(error?.message, 'the asker cannot type-check an answer, which is the actionable part').toContain(
+      "cannot be checked against the asking surface's inbox",
+    );
     expect(error?.message, 'a reply names no id, so there is none to check').not.toContain('Check the id');
   });
 
@@ -111,7 +113,7 @@ describe('a dropped answer', () => {
     const [error] = takeSystemErrors();
     expect(error?.operation).toBe('broadcast');
     expect(error?.answering, 'absent rather than false, as on the envelope').toBeUndefined();
-    expect(error?.message).toContain('add it to that system\'s outgoing events');
+    expect(error?.message).toContain("add it to that system's outgoing events");
   });
 
   /**
@@ -221,7 +223,7 @@ describe('an event a system sends to a surface', () => {
     expect(error?.message).toContain('no registered pack declares');
   });
 
-  it("delivers to a host surface, whose types the host declares and no pack widens", async () => {
+  it('delivers to a host surface, whose types the host declares and no pack widens', async () => {
     await send({ to: 'host/application', event: { type: 'APPLICATION_HOTKEYS', hotkeys: {} } });
     expect(delivered().map(({ event }) => event.type)).toContain('APPLICATION_HOTKEYS');
     expect(takeSystemErrors()).toEqual([]);
@@ -260,7 +262,9 @@ describe('a drop whose report produces another droppable send', () => {
   it('reports the pair once and settles, rather than feeding itself', async () => {
     // Stands in for default-setup's logs system: every log event becomes a send to the logs surface,
     // which no pack here declares, so each send is dropped and reporting it logs again.
-    const stopRelay = onLog(() => { bus.send({ type: 'OUTGOING', message: { to: 'default-setup/logs', event: { type: 'LOG_ADDED' } } }); });
+    const stopRelay = onLog(() => {
+      bus.send({ type: 'OUTGOING', message: { to: 'default-setup/logs', event: { type: 'LOG_ADDED' } } });
+    });
     try {
       await send({ to: 'default-setup/logs', event: { type: 'LOG_ADDED' } });
       for (let i = 0; i < 5; i++) await flush();

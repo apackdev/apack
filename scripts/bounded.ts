@@ -46,11 +46,13 @@ if (!command || className === undefined) {
   if (timedOut) {
     // Its own line on stderr: the command's own output ended mid-sentence, so say why. This path has a class
     // and an argv and no step record, so it reports no recorded cost.
-    process.stderr.write(`\n${whyKilled({
-      what: `${command} ${args.join(' ')}`,
-      budget: className as BudgetClass,
-      stalled,
-    })}\n`);
+    process.stderr.write(
+      `\n${whyKilled({
+        what: `${command} ${args.join(' ')}`,
+        budget: className as BudgetClass,
+        stalled,
+      })}\n`,
+    );
   }
   // Not process.exit(): it would drop whatever the child's inherited stdio has still to flush
   process.exitCode = code;

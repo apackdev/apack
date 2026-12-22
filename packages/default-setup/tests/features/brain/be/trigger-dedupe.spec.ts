@@ -6,8 +6,20 @@ import { EARS } from '#generated/ears.ts';
 describe('brain trigger dedupe', () => {
   it('skips duplicate compiled trigger tracks with the same trackKey', () => {
     const nodes: FlowTriggerNode[] = [
-      { id: 'Node-a' as EARS.EntityId, triggerType: 'listener', eventType: 'user.message', label: 'Claude Code', trackKey: 'Claude Code:track:1' },
-      { id: 'Node-b' as EARS.EntityId, triggerType: 'listener', eventType: 'user.message', label: 'Claude Code', trackKey: 'Claude Code:track:1' },
+      {
+        id: 'Node-a' as EARS.EntityId,
+        triggerType: 'listener',
+        eventType: 'user.message',
+        label: 'Claude Code',
+        trackKey: 'Claude Code:track:1',
+      },
+      {
+        id: 'Node-b' as EARS.EntityId,
+        triggerType: 'listener',
+        eventType: 'user.message',
+        label: 'Claude Code',
+        trackKey: 'Claude Code:track:1',
+      },
       { id: 'Node-c' as EARS.EntityId, triggerType: 'listener', eventType: 'user.message', label: 'Codex', trackKey: 'Codex:track:1' },
     ];
 
@@ -17,7 +29,7 @@ describe('brain trigger dedupe', () => {
       eventType: 'user.message',
     });
 
-    expect(deduped.nodes.map(node => node.id)).toEqual(['Node-a', 'Node-c']);
+    expect(deduped.nodes.map((node) => node.id)).toEqual(['Node-a', 'Node-c']);
     expect(deduped.warnings).toEqual([
       expect.objectContaining({
         kind: 'duplicate-track-key',
@@ -42,7 +54,7 @@ describe('brain trigger dedupe', () => {
       eventType: 'user.message',
     });
 
-    expect(deduped.nodes.map(node => node.id)).toEqual(['Node-a', 'Node-b']);
+    expect(deduped.nodes.map((node) => node.id)).toEqual(['Node-a', 'Node-b']);
     expect(deduped.warnings).toEqual([]);
   });
 
@@ -58,7 +70,7 @@ describe('brain trigger dedupe', () => {
       eventType: 'user.message',
     });
 
-    expect(deduped.nodes.map(node => node.id)).toEqual(['Node-a', 'Node-b']);
+    expect(deduped.nodes.map((node) => node.id)).toEqual(['Node-a', 'Node-b']);
     expect(deduped.warnings).toEqual([]);
   });
 });

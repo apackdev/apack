@@ -18,9 +18,10 @@ const memos = state<{}, { type: 'PING' }>()({ on: { PING: () => {} } });
 let bus: BackendBus;
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const reported = () => takeSystemErrors()
-  .filter((error) => error.operation === 'tell')
-  .map((error) => error.message);
+const reported = () =>
+  takeSystemErrors()
+    .filter((error) => error.operation === 'tell')
+    .map((error) => error.message);
 
 beforeEach(async () => {
   registry.registerPack({ id: 'memo-pack', features: { memos: { system: { machine: memos, receives: ['PING'] } } } });
@@ -36,7 +37,9 @@ afterEach(() => {
   takeSystemErrors();
 });
 
-const send = (message: Message) => { bus.send({ type: 'INCOMING', message }); };
+const send = (message: Message) => {
+  bus.send({ type: 'INCOMING', message });
+};
 
 describe('a send to a system that declares no such event', () => {
   it('is reported, naming the system and the type', async () => {
@@ -52,7 +55,7 @@ describe('a send to a system that declares no such event', () => {
     send({ to: MEMOS, event: { type: 'NOT_DECLARED' } });
     await flush();
 
-    expect(reported()[0]).toContain("add it there, or send an event the system handles");
+    expect(reported()[0]).toContain('add it there, or send an event the system handles');
   });
 
   it('names who sent it when the send said', async () => {
@@ -121,7 +124,9 @@ describe('what it leaves alone', () => {
             machine: state<{}, { type: 'PING' } | { type: 'NOT_DECLARED' }>()({
               on: {
                 PING: () => {},
-                NOT_DECLARED: (event) => { seen.push(event.type); },
+                NOT_DECLARED: (event) => {
+                  seen.push(event.type);
+                },
               },
             }),
             receives: ['PING'],
@@ -143,10 +148,12 @@ describe('what it leaves alone', () => {
 });
 
 describe('an answer to a system that declares no such event', () => {
-  const answer = (type: string) => { send({ to: MEMOS, event: { type }, answering: 'c-asked' }); };
+  const answer = (type: string) => {
+    send({ to: MEMOS, event: { type }, answering: 'c-asked' });
+  };
   const answers = () => reported();
 
-  it('is marked as an answer, and still reported as this function\'s own', async () => {
+  it("is marked as an answer, and still reported as this function's own", async () => {
     answer('NOT_DECLARED');
     await flush();
 
@@ -161,8 +168,9 @@ describe('an answer to a system that declares no such event', () => {
 
     const [message] = answers();
     expect(message).toContain('Answered "NOT_DECLARED"');
-    expect(message, "the asking side's incoming is what reply cannot be checked against")
-      .toContain("cannot be checked against the asking system's incoming");
+    expect(message, "the asking side's incoming is what reply cannot be checked against").toContain(
+      "cannot be checked against the asking system's incoming",
+    );
   });
 
   it('reports a send and an answer of the same type separately', async () => {

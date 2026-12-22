@@ -26,19 +26,14 @@
             type="text"
             class="flex-1 min-w-0 px-2.5 py-1.5 text-sm border rounded-md bg-neutral-900/60 border-neutral-700 text-neutral-100 placeholder-neutral-600 focus:outline-none focus:border-blue-500/70"
             placeholder="Enter directory path"
-          aria-label="Directory path"
+            aria-label="Directory path"
             @keydown.enter="confirmRelink"
             @keydown.escape="relinkPath = ''"
           />
           <Button @click="browseRelinkPath" variant="transparent" size="sm">Browse</Button>
         </div>
         <div class="flex items-center justify-end gap-3">
-          <button
-            @click="emit('remove')"
-            class="text-xs text-neutral-500 hover:text-red-400 transition-colors"
-          >
-            Remove link
-          </button>
+          <button @click="emit('remove')" class="text-xs text-neutral-500 hover:text-red-400 transition-colors"> Remove link </button>
           <Button @click="confirmRelink" variant="primary" size="sm" :disabled="!relinkPath.trim()">Re-link</Button>
         </div>
       </div>
@@ -47,29 +42,29 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { Link2Off } from 'lucide-vue-next'
-import Button from '@apackdev/ui/design/button'
+import { ref } from 'vue';
+import { Link2Off } from 'lucide-vue-next';
+import Button from '@apackdev/ui/design/button';
 
 const props = defineProps<{
-  lastKnownPath: string | null
-  collectionId: string | null
-}>()
+  lastKnownPath: string | null;
+  collectionId: string | null;
+}>();
 
 const emit = defineEmits<{
-  relink: [{ collectionId: string; newPath: string }]
-  remove: []
-}>()
+  relink: [{ collectionId: string; newPath: string }];
+  remove: [];
+}>();
 
-const relinkPath = ref('')
+const relinkPath = ref('');
 
 async function browseRelinkPath() {
-  if (!window.electronAPI?.fileUtils.selectDirectory) return
+  if (!window.electronAPI?.fileUtils.selectDirectory) return;
   try {
-    const dir = await window.electronAPI.fileUtils.selectDirectory()
+    const dir = await window.electronAPI.fileUtils.selectDirectory();
     if (dir) {
-      relinkPath.value = dir
-      confirmRelink()
+      relinkPath.value = dir;
+      confirmRelink();
     }
   } catch {
     // User cancelled
@@ -77,9 +72,9 @@ async function browseRelinkPath() {
 }
 
 function confirmRelink() {
-  const path = relinkPath.value.trim()
-  if (!path || !props.collectionId) return
-  emit('relink', { collectionId: props.collectionId, newPath: path })
-  relinkPath.value = ''
+  const path = relinkPath.value.trim();
+  if (!path || !props.collectionId) return;
+  emit('relink', { collectionId: props.collectionId, newPath: path });
+  relinkPath.value = '';
 }
 </script>

@@ -37,7 +37,12 @@ it('leaves nothing busy and no write outstanding when the surface starts over an
   // The new folder's status is shown: no write of the folder before is waited on
   await h.latestAsk('commit.GET_GIT_STATUS').answer({
     files: [{ path: 'b.txt', status: 'modified' as const, staged: false }],
-    truncated: false, branch: 'main', hasUpstream: true, commitsAhead: 0, commitsBehind: 0, watching: true,
+    truncated: false,
+    branch: 'main',
+    hasUpstream: true,
+    commitsAhead: 0,
+    commitsBehind: 0,
+    watching: true,
   });
   expect(h.open().data.gitStatus.map((file) => file.path)).toEqual(['b.txt']);
 });
@@ -52,7 +57,9 @@ it('takes only the answer to the latest ask for an open diff', async () => {
   expect(older!.stopped, 'the ask before it is stopped, so its answer is never taken').toBe(true);
   await newer!.answer(diff('newer'));
 
-  expect(h.reportsOf('REFRESH_DIFF_TAB').map((r) => (r as unknown as { diff: { modifiedContent: string } }).diff.modifiedContent)).toEqual(['newer']);
+  expect(h.reportsOf('REFRESH_DIFF_TAB').map((r) => (r as unknown as { diff: { modifiedContent: string } }).diff.modifiedContent)).toEqual([
+    'newer',
+  ]);
   expect(h.reportsOf('OPEN_DIFF_TAB')).toEqual([]);
 });
 
@@ -106,7 +113,10 @@ it("asks for a file's history again as that file's when the history moves, and s
   h.send({ type: 'commit.SHOWN' });
   h.sendHistory({ type: 'SHOW_FILE_HISTORY', path: 'a.txt' });
 
-  h.send({ type: 'commit.REPOSITORY_CHANGED', changed: { status: false, diffs: false, history: true, stashes: false, refs: false, worktrees: false } });
+  h.send({
+    type: 'commit.REPOSITORY_CHANGED',
+    changed: { status: false, diffs: false, history: true, stashes: false, refs: false, worktrees: false },
+  });
 
   expect(h.latestAsk('commit.LOG_LIST').event).toEqual({ type: 'commit.LOG_LIST', path: 'a.txt' });
   const commit = { hash: 'abc', parents: [], subject: 'edit a', authorName: 'A', authorEmail: 'a@x', date: '2026-11-14', refs: [] };

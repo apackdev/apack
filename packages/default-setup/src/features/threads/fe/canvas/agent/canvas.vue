@@ -3,7 +3,11 @@
     <template v-if="!inline">
       <ThreadsHeader />
       <!-- Tab Bar -->
-      <div v-if="tabBar" class="flex items-center border-b border-neutral-800 bg-neutral-900 overflow-hidden" data-onboarding-id="agent-thread-tabs">
+      <div
+        v-if="tabBar"
+        class="flex items-center border-b border-neutral-800 bg-neutral-900 overflow-hidden"
+        data-onboarding-id="agent-thread-tabs"
+      >
         <TabBar :tabs="tabBar.data.tabs" :activeTabId="tabBar.data.activeTabId" :tabGroups="tabBar.data.tabGroups" />
       </div>
     </template>
@@ -34,5 +38,5 @@ defineProps<{
 const { child } = useState('threads');
 const { state: tabBar, send: sendTabBar } = useState(() => child('tabBar'));
 
-const currentTab = computed(() => tabBar.value?.data.tabs.find(tab => tab.id === tabBar.value?.data.activeTabId));
+const currentTab = computed(() => tabBar.value?.data.tabs.find((tab) => tab.id === tabBar.value?.data.activeTabId));
 </script>

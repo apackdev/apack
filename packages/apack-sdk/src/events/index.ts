@@ -9,15 +9,57 @@ import { randomId } from '../utils/random-id.ts';
 import type { ApplicationHotkeys } from '../types/index.ts';
 import { eventTypes } from './event-types.ts';
 import { _currentDelivery, type _Delivery } from './delivery.ts';
-import { ASK_ANSWER_TYPES, ASK_CANCELLED, isAskAnswer, _unavailable, type AskProgressed, type ProgressPayload, type AskAnswered, type AskFailed, type AskFailure, type AskOutcome, type AskPayload, type NormalizeAsks, type SystemAskMap } from './ask.ts';
+import {
+  ASK_ANSWER_TYPES,
+  ASK_CANCELLED,
+  isAskAnswer,
+  _unavailable,
+  type AskProgressed,
+  type ProgressPayload,
+  type AskAnswered,
+  type AskFailed,
+  type AskFailure,
+  type AskOutcome,
+  type AskPayload,
+  type NormalizeAsks,
+  type SystemAskMap,
+} from './ask.ts';
 import type { ContractIncoming, ContractOutgoing, SystemEvents } from '../framework/define-system.ts';
 
 export { eventTypes, type TypeOfEvent } from './event-types.ts';
 export {
-  ASK_ANSWER_TYPES, ASK_CANCELLED, AskError, isAskAnswer, _answered, _askFailureOf, _failedAnswer, _progressed, _refuse, _unavailable,
-  type AnswerPayload, type AskAnswered, type AskDeclaration, type AskEventOf, type AskEventsOf, type AskFailed,
-  type AskFailure, type AskName, type AskOutcome, type AskPayload, type ContractAsks, type DeclaredFailureKind,
-  type DeclaredFailures, type NormalizeAsk, type NormalizeAsks, type RefuseOf, type StandardFailureKind, type SystemAskMap, type AskProgressed, type AsksEvents, type ProgressEventOf, type ProgressPayload,
+  ASK_ANSWER_TYPES,
+  ASK_CANCELLED,
+  AskError,
+  isAskAnswer,
+  _answered,
+  _askFailureOf,
+  _failedAnswer,
+  _progressed,
+  _refuse,
+  _unavailable,
+  type AnswerPayload,
+  type AskAnswered,
+  type AskDeclaration,
+  type AskEventOf,
+  type AskEventsOf,
+  type AskFailed,
+  type AskFailure,
+  type AskName,
+  type AskOutcome,
+  type AskPayload,
+  type ContractAsks,
+  type DeclaredFailureKind,
+  type DeclaredFailures,
+  type NormalizeAsk,
+  type NormalizeAsks,
+  type RefuseOf,
+  type StandardFailureKind,
+  type SystemAskMap,
+  type AskProgressed,
+  type AsksEvents,
+  type ProgressEventOf,
+  type ProgressPayload,
 } from './ask.ts';
 export { _currentDelivery, _runDelivery, type _Delivery, type _Asker, type _AskDelivery } from './delivery.ts';
 
@@ -210,10 +252,8 @@ export const _callOf = (event: { [key: string]: unknown }): string | undefined =
  * no ask in flight, so the obvious spelling admits an answer nobody asked for — and no ask in flight is the
  * resting state.
  */
-export const answersCall = (
-  event: { [key: string]: unknown },
-  outstanding: string | null | undefined,
-): boolean => outstanding != null && _callOf(event) === outstanding;
+export const answersCall = (event: { [key: string]: unknown }, outstanding: string | null | undefined): boolean =>
+  outstanding != null && _callOf(event) === outstanding;
 
 /**
  * `pending` with `value` recorded under `call`, for a correlation holding several asks at once.
@@ -222,8 +262,7 @@ export const answersCall = (
  * arrives. Keyed by the call, because a domain id identifies the row and not the ask: an answer naming a
  * row says nothing about which ask for it, nor which window asked. Immutable, so it composes with `assign`.
  */
-export const recordCall = <T>(pending: Record<string, T>, call: string, value: T): Record<string, T> =>
-  ({ ...pending, [call]: value });
+export const recordCall = <T>(pending: Record<string, T>, call: string, value: T): Record<string, T> => ({ ...pending, [call]: value });
 
 /**
  * What this event's ask recorded, and `pending` without it: read and remove in one step.
@@ -301,7 +340,11 @@ export type OpenEntity = { type: 'OPEN_ENTITY'; id: import('@elmdb/ears').EARS.E
  * changing, an entity to open, and the two answers an ask gets, which come back to whoever asked whichever system
  * it asked.
  */
-export const SURFACE_EVENT_TYPES = eventTypes<FeatureSettingsUpdated | OpenEntity | AskAnswered | AskFailed | AskProgressed>()('FEATURE_SETTINGS_UPDATED', 'OPEN_ENTITY', ...ASK_ANSWER_TYPES);
+export const SURFACE_EVENT_TYPES = eventTypes<FeatureSettingsUpdated | OpenEntity | AskAnswered | AskFailed | AskProgressed>()(
+  'FEATURE_SETTINGS_UPDATED',
+  'OPEN_ENTITY',
+  ...ASK_ANSWER_TYPES,
+);
 
 /** `M` keyed `<PackId>/<key>`: a pack's features by their refs */
 export type Qualified<PackId extends string, M> = { [K in keyof M & string as `${PackId}/${K}`]: M[K] };
@@ -311,7 +354,7 @@ export type Qualified<PackId extends string, M> = { [K in keyof M & string as `$
  * other packs), every other feature by ref
  */
 export type WithOwnNames<PackId extends string, M> = {
-  [K in keyof M & string as K extends `${PackId}/${infer FeatureId}` ? FeatureId : K]: M[K]
+  [K in keyof M & string as K extends `${PackId}/${infer FeatureId}` ? FeatureId : K]: M[K];
 };
 
 /** A system's name → the events that system receives. Each pack's `#generated/events` defines its `PackSystemEvents`. */
@@ -321,7 +364,9 @@ export type SystemEventMap = { [system: string]: { type: string } };
 type IsUnion<T, U = T> = T extends unknown ? ([U] extends [T] ? false : true) : false;
 
 /** `Event` for one target and one event type; otherwise nothing is sendable, but `type` stays for completions */
-type OneSend<Unions extends boolean, Type, Event> = true extends Unions ? { type: Type; 'send one event type to one target': never } : Event;
+type OneSend<Unions extends boolean, Type, Event> = true extends Unions
+  ? { type: Type; 'send one event type to one target': never }
+  : Event;
 
 /** The members of `E` whose `type` (a literal, a union or a template literal) accepts `Type` */
 type EventsOfType<E, Type> = E extends { type: infer T } ? (Type extends T ? E : never) : never;
@@ -362,9 +407,7 @@ export type OutgoingEventsOf<C> = ContractOutgoing<C>;
  * surface's inbox with it, as it builds a system's with `OutgoingEventsOf`. A contract with no `inbox` publishes
  * state only and receives nothing but its own system's events.
  */
-export type SurfaceInboxOf<C> = C extends { inbox: infer Audiences }
-  ? Extract<Audiences[keyof Audiences], { type: string }>
-  : never;
+export type SurfaceInboxOf<C> = C extends { inbox: infer Audiences } ? Extract<Audiences[keyof Audiences], { type: string }> : never;
 
 /**
  * The half of a surface's inbox a *dependent pack* may send: its `public` audience alone. The `pack` audience is
@@ -374,9 +417,7 @@ export type SurfaceInboxOf<C> = C extends { inbox: infer Audiences }
  * Generated code builds `PackSurfaceEvents` with this and `OwnSurfaceEvents` with `SurfaceInboxOf`, which is the
  * whole of the split: one contract, two readers.
  */
-export type PublicSurfaceInboxOf<C> = C extends { inbox: { public: infer Events } }
-  ? Extract<Events, { type: string }>
-  : never;
+export type PublicSurfaceInboxOf<C> = C extends { inbox: { public: infer Events } } ? Extract<Events, { type: string }> : never;
 
 /**
  * Events the host app's own surfaces receive from packs. The host declares them here, as a pack's surface declares
@@ -439,7 +480,14 @@ export const HOST_SYSTEM_EVENT_TYPES = {
  * read the host's surfaces from. A pack's own surfaces get this generated from their systems' specs.
  */
 export const HOST_SURFACE_EVENT_TYPES = {
-  'host/application': eventTypes<HostSurfaceEvents['host/application']>()('CLIENT_CONNECTED', 'APPLICATION_HOTKEYS', 'SURFACE_VISIBILITY_UPDATED', 'COMMANDS_UPDATED', 'ONBOARDING_COMPLETE', 'OPEN_SURFACE'),
+  'host/application': eventTypes<HostSurfaceEvents['host/application']>()(
+    'CLIENT_CONNECTED',
+    'APPLICATION_HOTKEYS',
+    'SURFACE_VISIBILITY_UPDATED',
+    'COMMANDS_UPDATED',
+    'ONBOARDING_COMPLETE',
+    'OPEN_SURFACE',
+  ),
   'host/settings': eventTypes<HostSurfaceEvents['host/settings']>()('CLI_TEST_RESULT', 'HELP.OPEN'),
 } satisfies Record<keyof HostSurfaceEvents, readonly string[]>;
 
@@ -451,7 +499,10 @@ function sendIncoming(message: Message): void {
   message = _performanceEnvelope(message);
   if (_isFeHostBound()) boundFeHost().client.send(message);
   else if (_isBackendHostBound()) _boundBackendHost().transport.rootEvents.emitIncoming(message);
-  else throw new Error('No host is bound to send events through: call bindHost(runtime) (backend) or bindFeHost(runtime) (frontend) from @apackdev/sdk/runtime first');
+  else
+    throw new Error(
+      'No host is bound to send events through: call bindHost(runtime) (backend) or bindFeHost(runtime) (frontend) from @apackdev/sdk/runtime first',
+    );
 }
 
 /**
@@ -471,26 +522,29 @@ function deliverInWindow(message: Message): void {
   const ref = message.to;
   if (!splitRef(ref)) throw new Error(`"${ref}" doesn't name a surface: a surface is named "<packId>/<featureId>"`);
   const { from, via, sender, answering, call, diagnostics } = message;
-  boundFeHost().stateSystem.send({ ref: 'host/application' }, {
-    type: 'SEND_TO_SURFACE',
-    ...(diagnostics && { diagnostics }),
-    surface: ref,
-    events: [message.event],
-    ...(from ? { from } : {}),
-    ...(via ? { via } : {}),
-    // Forwarded by name, like every other field here — which is why this door is the one place a new envelope
-    // field is lost quietly rather than loudly, and why `shell-envelope-parity.spec.ts` holds the two shapes
-    // to each other the way `bus-message-parity.spec.ts` does for the wire
-    ...(call ? { call } : {}),
-    // Whether a person is waiting on this, which decides how the shell reports a surface that isn't there: a
-    // command someone gave is worth a toast, an answer to a question is not. It rides on the envelope, so this
-    // door and the renderer's wire send read one field rather than each being told separately
-    ...(answering ? { answering } : {}),
-    // The window's counterpart of the bus's `askerOf`: each door turns the envelope's `sender` into the channel
-    // it arrived on, because that door is the only place the channel is known. This one stays inside the window,
-    // so a surface answering it answers an actor beside it rather than something over the bus.
-    ...(sender ? { asker: { kind: 'window', ref: sender } as const } : {}),
-  });
+  boundFeHost().stateSystem.send(
+    { ref: 'host/application' },
+    {
+      type: 'SEND_TO_SURFACE',
+      ...(diagnostics && { diagnostics }),
+      surface: ref,
+      events: [message.event],
+      ...(from ? { from } : {}),
+      ...(via ? { via } : {}),
+      // Forwarded by name, like every other field here — which is why this door is the one place a new envelope
+      // field is lost quietly rather than loudly, and why `shell-envelope-parity.spec.ts` holds the two shapes
+      // to each other the way `bus-message-parity.spec.ts` does for the wire
+      ...(call ? { call } : {}),
+      // Whether a person is waiting on this, which decides how the shell reports a surface that isn't there: a
+      // command someone gave is worth a toast, an answer to a question is not. It rides on the envelope, so this
+      // door and the renderer's wire send read one field rather than each being told separately
+      ...(answering ? { answering } : {}),
+      // The window's counterpart of the bus's `askerOf`: each door turns the envelope's `sender` into the channel
+      // it arrived on, because that door is the only place the channel is known. This one stays inside the window,
+      // so a surface answering it answers an actor beside it rather than something over the bus.
+      ...(sender ? { asker: { kind: 'window', ref: sender } as const } : {}),
+    },
+  );
 }
 
 /** What binds a set of sends: how a name becomes a ref, and the pack making them. */
@@ -539,15 +593,21 @@ export function createSends({ resolve = (name: string) => name, from, via }: Sen
       // The two sends share a signature, so the compiler can't tell a caller it picked the wrong one: say which it
       // is. Reaching for the other from here is the likely mistake, not a missing bindHost.
       if (!_isBackendHostBound() && _isFeHostBound()) {
-        throw new Error(`broadcast("${name}") is the backend's, over the bus to every window. In the renderer, send to this window's surface with sendToSurface from #generated/events`);
+        throw new Error(
+          `broadcast("${name}") is the backend's, over the bus to every window. In the renderer, send to this window's surface with sendToSurface from #generated/events`,
+        );
       }
-      _boundBackendHost().transport.rootEvents.emitSurfaceSend(_performanceEnvelope({ to: resolve(name), event, call: newCall(), ...labels, ...answerAddress() }));
+      _boundBackendHost().transport.rootEvents.emitSurfaceSend(
+        _performanceEnvelope({ to: resolve(name), event, call: newCall(), ...labels, ...answerAddress() }),
+      );
     },
 
     sendToSurface(name: string, event: { type: string; [key: string]: unknown }): void {
       // The two sends share a signature, so the compiler can't tell a caller it picked the wrong one: say which it is.
       if (!_isFeHostBound() && _isBackendHostBound()) {
-        throw new Error(`sendToSurface("${name}") is the renderer's, to this window's surface. On the backend, send over the bus with broadcast from #generated/events`);
+        throw new Error(
+          `sendToSurface("${name}") is the renderer's, to this window's surface. On the backend, send over the bus with broadcast from #generated/events`,
+        );
       }
       deliverInWindow({ to: resolve(name), event, call: newCall(), ...labels, ...answerAddress() });
     },
@@ -575,9 +635,13 @@ export function createSends({ resolve = (name: string) => name, from, via }: Sen
       // widening from one window to all of them that this verb exists to prevent. The type says `string`,
       // so reaching this takes a cast or untyped code; it is a gate on the one wrong value, not on a shape.
       if (!client) {
-        throw new Error(`sendToWindow("${name}") was given no connection to send to. A handler is handed the one it is serving as \`client\`, which is absent when the message came from another system or from nothing — to reach every window showing that surface, use broadcast.`);
+        throw new Error(
+          `sendToWindow("${name}") was given no connection to send to. A handler is handed the one it is serving as \`client\`, which is absent when the message came from another system or from nothing — to reach every window showing that surface, use broadcast.`,
+        );
       }
-      _boundBackendHost().transport.rootEvents.emitSurfaceSend(_performanceEnvelope({ to: resolve(name), event, call: newCall(), ...labels, ...answerAddress(), client }));
+      _boundBackendHost().transport.rootEvents.emitSurfaceSend(
+        _performanceEnvelope({ to: resolve(name), event, call: newCall(), ...labels, ...answerAddress(), client }),
+      );
     },
 
     /**
@@ -652,7 +716,10 @@ function askVia(
   const asked = event.type;
   const signal = options?.signal;
   return new Promise<UntypedAskOutcome>((resolve, reject) => {
-    if (signal?.aborted) { reject(signal.reason); return; }
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
     const sendClient = feClient ?? (_isFeHostBound() ? boundFeHost().client : undefined);
     const abort = () => {
       pendingAsks.delete(call);
@@ -663,15 +730,24 @@ function askVia(
       else sendIncoming(cancel);
     };
     pendingAsks.set(call, {
-      settle: (outcome) => { pendingAsks.delete(call); signal?.removeEventListener('abort', abort); resolve(outcome); },
+      settle: (outcome) => {
+        pendingAsks.delete(call);
+        signal?.removeEventListener('abort', abort);
+        resolve(outcome);
+      },
       ...(options?.heard === undefined ? {} : { heard: options.heard as (update: unknown) => void }),
     });
     signal?.addEventListener('abort', abort, { once: true });
-    const sender = _currentDelivery()?.receiver ?? (sendClient !== undefined || client !== undefined ? ASK_RETURN_ADDRESS.window : ASK_RETURN_ADDRESS.backend);
+    const sender =
+      _currentDelivery()?.receiver
+      ?? (sendClient !== undefined || client !== undefined ? ASK_RETURN_ADDRESS.window : ASK_RETURN_ADDRESS.backend);
     const message = _performanceEnvelope({ to, event, call, ...labels, sender, ...(client === undefined ? {} : { client }) });
     // A send the API refuses is an ask nothing will answer: no system of that name runs. Answered here as the bus
     // answers one that runs and takes nothing, so the asker has its answer either way
-    if (sendClient) sendClient.send(message, () => _settleAsk({ answering: call, event: _unavailable(asked, `No "${to}" system is running to answer "${asked}"`) }));
+    if (sendClient)
+      sendClient.send(message, () =>
+        _settleAsk({ answering: call, event: _unavailable(asked, `No "${to}" system is running to answer "${asked}"`) }),
+      );
     else sendIncoming(message);
   });
 }
@@ -693,7 +769,12 @@ export function _askOverClient(
  * @internal Asks as a window on connection `client` would, for the pack test harness, which stands in for one: no
  * process but the API's sets a connection, and the harness is that process for a test.
  */
-export function _askOnConnection(client: string, to: string, event: { type: string; [key: string]: unknown }, options?: AskOptions): Promise<UntypedAskOutcome> {
+export function _askOnConnection(
+  client: string,
+  to: string,
+  event: { type: string; [key: string]: unknown },
+  options?: AskOptions,
+): Promise<UntypedAskOutcome> {
   return askVia(to, event, {}, options, client);
 }
 
@@ -732,7 +813,9 @@ export function _askSignal(call: string | undefined, client: string | undefined)
 }
 
 /** @internal Forgets an ask this process has finished answering */
-export const _askEnded = (call: string | undefined): void => { if (call !== undefined) runningAsks.delete(call); };
+export const _askEnded = (call: string | undefined): void => {
+  if (call !== undefined) runningAsks.delete(call);
+};
 
 /**
  * @internal Stops the ask `message` cancels, and says whether it was a cancel: `true` means the message goes no
@@ -773,7 +856,7 @@ export function _connectionSignal(client: string | undefined): AbortSignal {
     controllers = made;
   }
   let controller = controllers.get(client);
-  if (controller === undefined) controllers.set(client, controller = new AbortController());
+  if (controller === undefined) controllers.set(client, (controller = new AbortController()));
   return controller.signal;
 }
 
@@ -893,16 +976,38 @@ export function _replyTo(delivery: _Delivery | undefined): Reply | undefined {
     // Its own call as well as the one it answers: a reply is a message, so it mints like every other send and
     // can itself be answered — which is the pattern this channel already supports. `answering` names another
     // message's call; `call` names this one.
-    const message = _performanceEnvelope({ to: asker.ref, event, sender: receiver, call: newCall(), ...(call === undefined ? {} : { answering: call }) });
+    const message = _performanceEnvelope({
+      to: asker.ref,
+      event,
+      sender: receiver,
+      call: newCall(),
+      ...(call === undefined ? {} : { answering: call }),
+    });
     if (_isFeHostBound()) {
-      if (asker.kind === 'window') { deliverInWindow(message); return; }
-      if (asker.kind === 'bus') { boundFeHost().client.send(message); return; }
-      throw new Error(`Can't answer "${asker.ref}" on connection "${asker.client}" from a window: a window reaches the backend and the surfaces beside it, not another window's connection. Nothing in this window builds a connection asker, so the delivery was constructed wrongly rather than answered wrongly — the handler that called reply is not at fault.`);
+      if (asker.kind === 'window') {
+        deliverInWindow(message);
+        return;
+      }
+      if (asker.kind === 'bus') {
+        boundFeHost().client.send(message);
+        return;
+      }
+      throw new Error(
+        `Can't answer "${asker.ref}" on connection "${asker.client}" from a window: a window reaches the backend and the surfaces beside it, not another window's connection. Nothing in this window builds a connection asker, so the delivery was constructed wrongly rather than answered wrongly — the handler that called reply is not at fault.`,
+      );
     }
     const { rootEvents } = _boundBackendHost().transport;
-    if (asker.kind === 'connection') { rootEvents.emitSurfaceSend({ ...message, client: asker.client }); return; }
-    if (asker.kind === 'bus') { rootEvents.emitIncoming(message); return; }
-    throw new Error(`Can't answer the "${asker.ref}" surface in its own window from the backend: there is no window-local bus here, so a backend send to a surface either reaches every window (broadcast) or one connection (sendToWindow). Nothing on the backend builds a window asker, so the delivery was constructed wrongly rather than answered wrongly — the handler that called reply is not at fault.`);
+    if (asker.kind === 'connection') {
+      rootEvents.emitSurfaceSend({ ...message, client: asker.client });
+      return;
+    }
+    if (asker.kind === 'bus') {
+      rootEvents.emitIncoming(message);
+      return;
+    }
+    throw new Error(
+      `Can't answer the "${asker.ref}" surface in its own window from the backend: there is no window-local bus here, so a backend send to a surface either reaches every window (broadcast) or one connection (sendToWindow). Nothing on the backend builds a window asker, so the delivery was constructed wrongly rather than answered wrongly — the handler that called reply is not at fault.`,
+    );
   };
 }
 
@@ -940,12 +1045,15 @@ export function untypedTell(to: SystemTarget, event: { type: string; [key: strin
   return unboundSends.tell(to, event, options);
 }
 
-
 /**
  * Asks a system one of its declared asks, by ref or by the role it plays, and answers with how it ended. Untyped:
  * packs use the `ask` from their `#generated/events`, which checks the ask and types its answer.
  */
-export function untypedAsk(to: SystemTarget, event: { type: string; [key: string]: unknown }, options?: AskOptions): Promise<UntypedAskOutcome> {
+export function untypedAsk(
+  to: SystemTarget,
+  event: { type: string; [key: string]: unknown },
+  options?: AskOptions,
+): Promise<UntypedAskOutcome> {
   return unboundSends.ask(to, event, options);
 }
 
@@ -980,7 +1088,8 @@ export function onIncoming(callback: (message: Message) => void): () => void {
 export type TypedSendToSurface<M extends SurfaceEvents> = (<P extends keyof M & string>(
   surface: P,
   event: OneSend<IsUnion<P>, M[P]['type'], M[P]>,
-) => void) & ((surface: FeatureRef, event: FeatureSettingsUpdated) => void);
+) => void)
+  & ((surface: FeatureRef, event: FeatureSettingsUpdated) => void);
 
 /**
  * `sendToWindow` typed against a surface event map, with the connection it addresses in front.
@@ -995,7 +1104,8 @@ export type TypedSendToWindow<M extends SurfaceEvents> = (<P extends keyof M & s
   client: string,
   surface: P,
   event: OneSend<IsUnion<P>, M[P]['type'], M[P]>,
-) => void) & ((client: string, surface: FeatureRef, event: FeatureSettingsUpdated) => void);
+) => void)
+  & ((client: string, surface: FeatureRef, event: FeatureSettingsUpdated) => void);
 
 /**
  * `tell` typed against a system event map; `type` picks the event, so a missing field names it. A role
@@ -1006,7 +1116,9 @@ export type TypedTell<S extends SystemEventMap> = (<Id extends keyof S & string,
   system: Id,
   event: OneSend<IsUnion<Id> | IsUnion<Type>, Type, { type: Type } & WithoutType<EventsOfType<S[Id], Type>>>,
   options?: CallOptions,
-) => string) & ((target: { role: string }, event: { type: string; [key: string]: unknown }, options?: CallOptions) => string) & ((system: FeatureRef, event: SystemEvents, options?: CallOptions) => string);
+) => string)
+  & ((target: { role: string }, event: { type: string; [key: string]: unknown }, options?: CallOptions) => string)
+  & ((system: FeatureRef, event: SystemEvents, options?: CallOptions) => string);
 
 /**
  * `ask` typed against a system ask map: the ask's fields are checked against its declaration, and the answer and
@@ -1017,7 +1129,8 @@ export type TypedAsk<A extends SystemAskMap> = (<Id extends keyof A & string, K 
   system: Id,
   event: { type: K } & AskPayload<A[Id][K]>,
   options?: AskOptions<ProgressPayload<A[Id][K]>>,
-) => Promise<AskOutcome<A[Id][K]>>) & ((target: { role: string }, event: { type: string; [key: string]: unknown }, options?: AskOptions) => Promise<UntypedAskOutcome>);
+) => Promise<AskOutcome<A[Id][K]>>)
+  & ((target: { role: string }, event: { type: string; [key: string]: unknown }, options?: AskOptions) => Promise<UntypedAskOutcome>);
 
 /** A pack's typed sends */
 export interface TypedEvents<P extends SurfaceEvents, S extends SystemEventMap, A extends SystemAskMap = {}> {
@@ -1037,6 +1150,8 @@ export interface TypedEvents<P extends SurfaceEvents, S extends SystemEventMap, 
  * feature, the host's included, as `<packId>/<featureId>` (`@apackdev/sdk/ids`). The types reject a name nothing declares, and the app reports a
  * send it has no receiver for.
  */
-export function defineEvents<P extends SurfaceEvents, S extends SystemEventMap, A extends SystemAskMap = {}>(packId: string): TypedEvents<P, S, A> {
+export function defineEvents<P extends SurfaceEvents, S extends SystemEventMap, A extends SystemAskMap = {}>(
+  packId: string,
+): TypedEvents<P, S, A> {
   return createSends({ resolve: (name) => resolveName(name, packId), from: packId }) as unknown as TypedEvents<P, S, A>;
 }

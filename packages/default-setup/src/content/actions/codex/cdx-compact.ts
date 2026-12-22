@@ -19,10 +19,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: CommandParams,
-  services: Services,
-) {
+export async function action(params: CommandParams, services: Services) {
   const { threadId } = params;
 
   if (!threadId) {
@@ -30,8 +27,9 @@ export async function action(
   }
 
   try {
-    const result = await services.action.executeIfFound('CDX: Handle Summarize', { threadId }) as
-      { success?: boolean; error?: string; reason?: string } | undefined;
+    const result = (await services.action.executeIfFound('CDX: Handle Summarize', { threadId })) as
+      | { success?: boolean; error?: string; reason?: string }
+      | undefined;
     if (!result?.success) {
       return {
         success: false,

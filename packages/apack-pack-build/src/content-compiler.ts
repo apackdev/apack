@@ -4,7 +4,14 @@ import type { PackConfig, CompilePackOptions, CompilePackResult, PackModuleLoade
 import type { StepDefinition } from '@apackdev/sdk/steps';
 import type { PackContentPreviewItem } from '@apackdev/sdk/framework';
 import type { ValidationError, ValidationResult } from '@apackdev/sdk/build';
-import { CONTENT_INDEX_FILE, contentFile, parseContentIndex, type ContentIndex, type ContentIndexEntry, type ContentReference } from '@apackdev/pack-format';
+import {
+  CONTENT_INDEX_FILE,
+  contentFile,
+  parseContentIndex,
+  type ContentIndex,
+  type ContentIndexEntry,
+  type ContentReference,
+} from '@apackdev/pack-format';
 import { importPackModule } from './module-loader.ts';
 import { EARS } from '@apackdev/sdk/types';
 import { COMMANDS_DOCUMENT_TYPE } from '@apackdev/sdk/commands';
@@ -13,8 +20,15 @@ import { buildPackConfigFromManifest } from './manifest-bridge.ts';
 import { compileMarkdownTree } from './content/markdown-tree.ts';
 import { missingSourceMessage } from './content/resolve.ts';
 import {
-  checkRecordEntities, compileBuiltinFormat, countRecords, formatEntities, itemLabel, withContentHashes,
-  type ContentCompileContext, type ContentCompilerModule, type ContentItem,
+  checkRecordEntities,
+  compileBuiltinFormat,
+  countRecords,
+  formatEntities,
+  itemLabel,
+  withContentHashes,
+  type ContentCompileContext,
+  type ContentCompilerModule,
+  type ContentItem,
 } from './content/items.ts';
 
 export type { ContentIndex, ContentIndexEntry, ValidationError, ValidationResult };
@@ -136,7 +150,7 @@ export async function compilePack(options: CompilePackOptions): Promise<CompileP
   const log = options.log ?? console.log;
   const packConfig = await loadPackConfig(options);
 
-  const definitions = options.definitions ?? await packConfig.loadDefinitions?.(importModule);
+  const definitions = options.definitions ?? (await packConfig.loadDefinitions?.(importModule));
 
   log(`Compiling pack: ${packConfig.name}`);
   fs.mkdirSync(outputDir, { recursive: true });
@@ -158,16 +172,24 @@ export async function compilePack(options: CompilePackOptions): Promise<CompileP
      * this is, so a rename would orphan the document and write a second one beside it.
      */
     if (source.kind === 'declared') {
-      const records = [{
-        entity: EARS.Entity.Document,
-        name: source.documentName,
-        documentType: COMMANDS_DOCUMENT_TYPE,
-        content: [{ type: 'field', fields: source.commands.map(({ name, placeholder }) => ({ key: name, value: placeholder })) }],
-      }];
+      const records = [
+        {
+          entity: EARS.Entity.Document,
+          name: source.documentName,
+          documentType: COMMANDS_DOCUMENT_TYPE,
+          content: [{ type: 'field', fields: source.commands.map(({ name, placeholder }) => ({ key: name, value: placeholder })) }],
+        },
+      ];
       compiled.push({
         key,
         output: { records },
-        index: { key, written: true, identity: ['name'], count: source.commands.length, items: source.commands.map(({ name, placeholder }) => ({ key: name, description: placeholder })) },
+        index: {
+          key,
+          written: true,
+          identity: ['name'],
+          count: source.commands.length,
+          items: source.commands.map(({ name, placeholder }) => ({ key: name, description: placeholder })),
+        },
       });
       continue;
     }
@@ -198,24 +220,34 @@ export async function compilePack(options: CompilePackOptions): Promise<CompileP
     let records: ContentItem[];
     if (source.compiler) {
       if (!source.compiler.module) {
-        throw new Error(`Content "${key}": format "${source.formatRef}" compiles with a module, but its pack's build dir wasn't resolved (build the dependency first)`);
+        throw new Error(
+          `Content "${key}": format "${source.formatRef}" compiles with a module, but its pack's build dir wasn't resolved (build the dependency first)`,
+        );
       }
       if (!fs.existsSync(source.compiler.module)) {
         const dependency = source.formatRef.includes(':') ? source.formatRef.split(':')[0] : undefined;
-        throw new Error(dependency
-          ? `Content "${key}": format "${source.formatRef}" compiles with ${dependency}'s content compilers, but ${source.compiler.module} doesn't exist: build ${dependency} first (apack pack build)`
-          : `Content "${key}": compiler module ${source.compiler.module} doesn't exist`);
+        throw new Error(
+          dependency
+            ? `Content "${key}": format "${source.formatRef}" compiles with ${dependency}'s content compilers, but ${source.compiler.module} doesn't exist: build ${dependency} first (apack pack build)`
+            : `Content "${key}": compiler module ${source.compiler.module} doesn't exist`,
+        );
       }
       const mod = await importModule(source.compiler.module);
       const compile = mod[source.compiler.exportName];
       if (typeof compile !== 'function') {
-        throw new Error(`Content "${key}": format "${source.formatRef}" has no compiler export "${source.compiler.exportName}" in ${source.compiler.module}`);
+        throw new Error(
+          `Content "${key}": format "${source.formatRef}" has no compiler export "${source.compiler.exportName}" in ${source.compiler.module}`,
+        );
       }
       const context: ContentCompileContext = { key, path: sourcePath, packDir, format, compileMarkdownTree };
       const output: unknown = await (compile as ContentCompilerModule)(context);
       const problems = recordShapeProblems(output, 'output');
       if (problems.length > 0) {
-        errors.push(...problems.map((problem) => `${key}: compiler "${source.formatRef}" (${source.compiler!.module}) returned bad records: ${problem}`));
+        errors.push(
+          ...problems.map(
+            (problem) => `${key}: compiler "${source.formatRef}" (${source.compiler!.module}) returned bad records: ${problem}`,
+          ),
+        );
         continue;
       }
       records = withContentHashes(output as ContentItem[]);
@@ -234,11 +266,13 @@ export async function compilePack(options: CompilePackOptions): Promise<CompileP
         written,
         ...(format.identity && { identity: format.identity }),
         count: countRecords(records),
-        items: !written ? [] : records.map((record) => ({
-          key: itemLabel(record, format.identity),
-          ...(typeof record.description === 'string' && { description: record.description }),
-          ...(record.children && { childCount: record.children.length }),
-        })),
+        items: !written
+          ? []
+          : records.map((record) => ({
+              key: itemLabel(record, format.identity),
+              ...(typeof record.description === 'string' && { description: record.description }),
+              ...(record.children && { childCount: record.children.length }),
+            })),
       },
     });
   }
@@ -257,7 +291,7 @@ export async function compilePack(options: CompilePackOptions): Promise<CompileP
     if (result && !result.valid) {
       throw new Error(`${key} validation errors:\n${result.errors.map((e) => `  ${e.path}: ${e.message}`).join('\n')}`);
     }
-    if (compiler.references) compiled.find(entry => entry.key === key)!.index.references = compiler.references(data, context);
+    if (compiler.references) compiled.find((entry) => entry.key === key)!.index.references = compiler.references(data, context);
   }
 
   const index: ContentIndex = { version: 1, packId: packConfig.name, entries: compiled.map(({ index }) => index) };

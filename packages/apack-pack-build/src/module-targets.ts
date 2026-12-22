@@ -1,6 +1,13 @@
 import {
-  MIGRATION_LINES, _packEntities, _parseModulePath, _parseModuleReference,
-  _referenceTargets, _stepBackendParts, _stepFrontendTargets, _surfaceTargets, type PackManifest,
+  MIGRATION_LINES,
+  _packEntities,
+  _parseModulePath,
+  _parseModuleReference,
+  _referenceTargets,
+  _stepBackendParts,
+  _stepFrontendTargets,
+  _surfaceTargets,
+  type PackManifest,
 } from '@apackdev/sdk/framework';
 import { packFeatures } from '@apackdev/pack-format';
 
@@ -16,13 +23,24 @@ interface ModuleTarget {
 /** Authored module targets, derived from declarations; no source discovery or executable imports. */
 export function _packModuleTargets(manifest: Partial<PackManifest>): ModuleTarget[] {
   const targets: ModuleTarget[] = [];
-  const add = (path: string[], target: string | undefined, kind: ModuleTarget['kind'] = 'script', reference: ModuleTarget['reference'] = 'named', label = path.join('.'), conventionalExport = reference === 'module' && kind !== 'types' ? 'default' : undefined) => {
+  const add = (
+    path: string[],
+    target: string | undefined,
+    kind: ModuleTarget['kind'] = 'script',
+    reference: ModuleTarget['reference'] = 'named',
+    label = path.join('.'),
+    conventionalExport = reference === 'module' && kind !== 'types' ? 'default' : undefined,
+  ) => {
     if (target !== undefined) targets.push({ path, target, kind, reference, label, conventionalExport });
   };
   for (const feature of packFeatures(manifest)) {
     const prefix = ['features', feature.id];
-    const field = (name: string, target: string | undefined, kind: ModuleTarget['kind'] = 'script', reference: ModuleTarget['reference'] = 'named') =>
-      add([...prefix, ...name.split('.')], target, kind, reference, `Feature "${feature.id}": ${name}`);
+    const field = (
+      name: string,
+      target: string | undefined,
+      kind: ModuleTarget['kind'] = 'script',
+      reference: ModuleTarget['reference'] = 'named',
+    ) => add([...prefix, ...name.split('.')], target, kind, reference, `Feature "${feature.id}": ${name}`);
     field('settings.form', feature.settings?.form, 'component', 'module');
     for (const [name, target] of feature.references ? _referenceTargets(feature.references) : []) {
       const icon = name.endsWith('.icon');
@@ -36,7 +54,12 @@ export function _packModuleTargets(manifest: Partial<PackManifest>): ModuleTarge
     field('views', feature.views);
     field('projections', feature.projections);
     for (const [name, target] of feature.surface ? _surfaceTargets(feature.surface) : []) {
-      field(`surface.${name}`, target, name === 'state' || name === 'chrome' || name === 'fallbackPanel.isShown' ? 'script' : 'component', name === 'fallbackPanel.isShown' ? 'named' : 'default');
+      field(
+        `surface.${name}`,
+        target,
+        name === 'state' || name === 'chrome' || name === 'fallbackPanel.isShown' ? 'script' : 'component',
+        name === 'fallbackPanel.isShown' ? 'named' : 'default',
+      );
     }
     field('types', feature.types, 'types', 'module');
   }
@@ -54,8 +77,14 @@ export function _packModuleTargets(manifest: Partial<PackManifest>): ModuleTarge
     }
     add([...prefix, 'runtime', 'handler'], entry.runtime?.handler);
     add([...prefix, 'types'], entry.types, 'types', 'module', `Step "${name}": types`);
-    if (entry.dsl?.helpers !== undefined) targets.push({ path: [...prefix, 'dsl', 'helpers'], target: entry.dsl.helpers,
-      kind: 'script', reference: 'module', label: `Step "${name}": dsl.helpers` });
+    if (entry.dsl?.helpers !== undefined)
+      targets.push({
+        path: [...prefix, 'dsl', 'helpers'],
+        target: entry.dsl.helpers,
+        kind: 'script',
+        reference: 'module',
+        label: `Step "${name}": dsl.helpers`,
+      });
     for (const [field, target, kind] of entry.fe ? _stepFrontendTargets(entry.fe) : []) {
       add([...prefix, 'fe', ...field.split('.')], target, kind, kind === 'component' ? 'default' : 'named');
     }
@@ -64,29 +93,35 @@ export function _packModuleTargets(manifest: Partial<PackManifest>): ModuleTarge
     add(['extensions', 'blocks', name, 'be'], entry.be);
     add(['extensions', 'blocks', name, 'fe'], entry.fe, 'component', 'module');
   }
-  for (const [name, entry] of Object.entries(manifest.extensions?.artifacts ?? {})) add(['extensions', 'artifacts', name, 'fe'], entry.fe, 'component', 'module');
-  for (const [name, entry] of Object.entries(manifest.extensions?.dsl ?? {})) add(['extensions', 'dsl', name, 'entry'], entry.entry, 'types', 'module');
+  for (const [name, entry] of Object.entries(manifest.extensions?.artifacts ?? {}))
+    add(['extensions', 'artifacts', name, 'fe'], entry.fe, 'component', 'module');
+  for (const [name, entry] of Object.entries(manifest.extensions?.dsl ?? {}))
+    add(['extensions', 'dsl', name, 'entry'], entry.entry, 'types', 'module');
   for (const [id, contribution] of Object.entries(manifest.extensions?.textEditor ?? {})) {
     const prefix = ['extensions', 'textEditor', id];
     for (const [name, target] of Object.entries(contribution.extensions ?? {})) add([...prefix, 'extensions', name], target);
     for (const [name, target] of Object.entries(contribution.popups ?? {})) add([...prefix, 'popups', name], target, 'component', 'module');
     add([...prefix, 'isSuggestionActive'], contribution.isSuggestionActive);
   }
-  for (const [name, target] of Object.entries(manifest.extensions?.appExtensions ?? {})) add(['extensions', 'appExtensions', name], target, 'component', 'module');
+  for (const [name, target] of Object.entries(manifest.extensions?.appExtensions ?? {}))
+    add(['extensions', 'appExtensions', name], target, 'component', 'module');
   for (const [name, target] of Object.entries(manifest.lifecycle ?? {})) add(['lifecycle', name], target);
   for (const line of MIGRATION_LINES) {
     for (const [version, entry] of Object.entries(manifest.migrations?.[line] ?? {})) add(['migrations', line, version, 'up'], entry.up);
   }
   for (const [name, target] of Object.entries(manifest.content?.writers ?? {})) add(['content', 'writers', name], target);
-  for (const [name, entry] of Object.entries(manifest.content?.formats ?? {})) add(['content', 'formats', name, 'compiler'], entry.compiler, 'script', 'module');
+  for (const [name, entry] of Object.entries(manifest.content?.formats ?? {}))
+    add(['content', 'formats', name, 'compiler'], entry.compiler, 'script', 'module');
   for (const [name, entry] of Object.entries(manifest.content?.sources ?? {})) {
-    if (typeof entry !== 'string') add(['content', 'sources', name, 'applier'], entry.applier, 'script', 'module', `content.sources.${name}.applier`, 'apply');
+    if (typeof entry !== 'string')
+      add(['content', 'sources', name, 'applier'], entry.applier, 'script', 'module', `content.sources.${name}.applier`, 'apply');
   }
   return targets;
 }
 
 /** Resolve syntax according to the declaration's purpose, before looking for its file. */
 export function _moduleTargetSource(entry: ModuleTarget): string {
-  return entry.reference === 'module' ? _parseModulePath(entry.target, entry.label)
+  return entry.reference === 'module'
+    ? _parseModulePath(entry.target, entry.label)
     : _parseModuleReference(entry.target, entry.label, entry.reference === 'default' ? 'default' : undefined).source;
 }

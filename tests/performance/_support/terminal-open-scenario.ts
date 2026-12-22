@@ -55,66 +55,94 @@ export async function terminalOpenScenario({ app, appPage, electronApp }: Parame
     for (const entry of schedule) {
       const { mode } = entry;
       await run.begin(entry);
-      const result = await appPage.evaluate(async ({ mode, fixtureId }) => {
-        const win = window as unknown as PerformanceWindow;
-        const recording = win.__performance;
-        const code = () => win.applicationState.readSurface('default-setup/code').data;
-        await recording.start(mode);
+      const result = await appPage.evaluate(
+        async ({ mode, fixtureId }) => {
+          const win = window as unknown as PerformanceWindow;
+          const recording = win.__performance;
+          const code = () => win.applicationState.readSurface('default-setup/code').data;
+          await recording.start(mode);
 
-        const before = code().panelTerminalId ?? null;
-        const started = performance.now();
-        const action = recording.begin('app.terminal.open', { 'app.scenario': 'terminal-open', 'app.fixture': fixtureId })!;
-        let completed = false;
-        let durationMs: number | undefined;
-        let failure: string | undefined;
-        let opened: string | null = null;
-        const work: Record<string, number> = {};
-        try {
-          await win.__waitForPerformanceView({
-            awaitsDelivery: false,
-            accept: () => false,
-            check: () => {
-              const context = code();
-              const panelTerminalId = context.panelTerminalId ?? null;
-              if (!panelTerminalId || panelTerminalId === before) return false;
-              if (context.panelTerminalExpanded !== true) throw Error('terminal-not-shown');
-              const terminal = document.querySelector('[data-apack-terminal]');
-              if (!terminal || terminal.getClientRects().length === 0) return false;
-              work.terminalElements = document.querySelectorAll('[data-apack-terminal]').length;
-              work.renderCanvases = terminal.querySelectorAll('canvas').length;
-              // The renderer is attached once it has put its canvas in. A sized element alone is the one
-              // the pool made, which exists before the emulator has drawn into it
-              if (work.renderCanvases === 0) return false;
-              const ready = action.within(() => recording.begin('app.view.ready', {
-                'app.generation': 'feed', 'app.delivery': 0, 'app.commit': 0, 'app.result_count': work.renderCanvases,
-              }));
-              ready?.end();
-              durationMs = performance.now() - started;
-              opened = panelTerminalId;
-              completed = true;
-              return true;
-            },
-            dispatch: () => { action.within(() => {
-              win.applicationState.send({ type: 'SEND_TO_SURFACE', surface: 'default-setup/code', events: [{ type: 'terminal.CREATE' }] }); }); },
-            errors: ['terminal-not-shown'],
-          });
-        } catch (error) { failure = error instanceof Error && error.message === 'terminal-not-shown' ? 'terminal-not-shown' : 'missing-view-ready'; }
-        finally { action.end(completed ? 'ok' : 'error'); }
-        const reports = await recording.stop();
-        return { completed, durationMs, reports, failure, work, opened };
-      }, { mode, fixtureId: fixture.identity.generator });
+          const before = code().panelTerminalId ?? null;
+          const started = performance.now();
+          const action = recording.begin('app.terminal.open', { 'app.scenario': 'terminal-open', 'app.fixture': fixtureId })!;
+          let completed = false;
+          let durationMs: number | undefined;
+          let failure: string | undefined;
+          let opened: string | null = null;
+          const work: Record<string, number> = {};
+          try {
+            await win.__waitForPerformanceView({
+              awaitsDelivery: false,
+              accept: () => false,
+              check: () => {
+                const context = code();
+                const panelTerminalId = context.panelTerminalId ?? null;
+                if (!panelTerminalId || panelTerminalId === before) return false;
+                if (context.panelTerminalExpanded !== true) throw Error('terminal-not-shown');
+                const terminal = document.querySelector('[data-apack-terminal]');
+                if (!terminal || terminal.getClientRects().length === 0) return false;
+                work.terminalElements = document.querySelectorAll('[data-apack-terminal]').length;
+                work.renderCanvases = terminal.querySelectorAll('canvas').length;
+                // The renderer is attached once it has put its canvas in. A sized element alone is the one
+                // the pool made, which exists before the emulator has drawn into it
+                if (work.renderCanvases === 0) return false;
+                const ready = action.within(() =>
+                  recording.begin('app.view.ready', {
+                    'app.generation': 'feed',
+                    'app.delivery': 0,
+                    'app.commit': 0,
+                    'app.result_count': work.renderCanvases,
+                  }),
+                );
+                ready?.end();
+                durationMs = performance.now() - started;
+                opened = panelTerminalId;
+                completed = true;
+                return true;
+              },
+              dispatch: () => {
+                action.within(() => {
+                  win.applicationState.send({
+                    type: 'SEND_TO_SURFACE',
+                    surface: 'default-setup/code',
+                    events: [{ type: 'terminal.CREATE' }],
+                  });
+                });
+              },
+              errors: ['terminal-not-shown'],
+            });
+          } catch (error) {
+            failure = error instanceof Error && error.message === 'terminal-not-shown' ? 'terminal-not-shown' : 'missing-view-ready';
+          } finally {
+            action.end(completed ? 'ok' : 'error');
+          }
+          const reports = await recording.stop();
+          return { completed, durationMs, reports, failure, work, opened };
+        },
+        { mode, fixtureId: fixture.identity.generator },
+      );
 
       await run.append(entry, result);
 
       // Outside the measured interval: the next trial measures a fresh open, not an Nth one
       if (result.opened) {
-        await appPage.evaluate(terminalId => {
+        await appPage.evaluate((terminalId) => {
           const win = window as unknown as PerformanceWindow;
-          win.applicationState.send({ type: 'SEND_TO_SURFACE', surface: 'default-setup/code', events: [{ type: 'terminal.CLOSE', terminalId }] });
+          win.applicationState.send({
+            type: 'SEND_TO_SURFACE',
+            surface: 'default-setup/code',
+            events: [{ type: 'terminal.CLOSE', terminalId }],
+          });
         }, result.opened);
-        await appPage.waitForFunction(terminalId =>
-          ((window as unknown as PerformanceWindow).applicationState.readSurface('default-setup/code').data.panelTerminalId ?? null) !== terminalId, result.opened);
+        await appPage.waitForFunction(
+          (terminalId) =>
+            ((window as unknown as PerformanceWindow).applicationState.readSurface('default-setup/code').data.panelTerminalId ?? null)
+            !== terminalId,
+          result.opened,
+        );
       }
     }
-  } finally { run.close(); }
+  } finally {
+    run.close();
+  }
 }

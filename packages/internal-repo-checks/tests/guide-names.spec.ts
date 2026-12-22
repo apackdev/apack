@@ -19,10 +19,16 @@ import { repoFiles } from './_support/repo-files.ts';
  * a guide can still describe a function that has changed what it does.
  */
 
-interface Guide { readonly file: string; readonly text: string }
+interface Guide {
+  readonly file: string;
+  readonly text: string;
+}
 
 /** One name or path a guide quotes that is not there */
-interface Dead { readonly name: string; readonly at: string }
+interface Dead {
+  readonly name: string;
+  readonly at: string;
+}
 
 /**
  * Names and paths a guide quotes that are not this repo's to have, each with whose it is. An entry no guide uses, or
@@ -69,9 +75,7 @@ const WORD = /[A-Za-z_$][\w$]*/g;
 
 /** camelCase, PascalCase of two humps or more, or UPPER_SNAKE: the shapes prose does not write by accident */
 const isCodeName = (word: string): boolean =>
-  /^_*[a-z][a-z0-9]*[A-Z]\w*$/.test(word)
-  || /^_*[A-Z]\w*[a-z0-9][A-Z]\w*$/.test(word)
-  || /^_*[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(word);
+  /^_*[a-z][a-z0-9]*[A-Z]\w*$/.test(word) || /^_*[A-Z]\w*[a-z0-9][A-Z]\w*$/.test(word) || /^_*[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(word);
 
 const blank = (text: string): string => text.replace(/[^\n]/g, ' ');
 const FENCE = /^[ \t]*(```+|~~~+)[^\n]*\n[\s\S]*?^[ \t]*\1[ \t]*$/gm;
@@ -82,37 +86,50 @@ const FENCE = /^[ \t]*(```+|~~~+)[^\n]*\n[\s\S]*?^[ \t]*\1[ \t]*$/gm;
  */
 function codeSpans(text: string): { code: string; line: number }[] {
   const prose = text.replace(FENCE, blank).replace(/\[(`[^`\]]*`|[^`\]])*\]\(https?:[^)]*\)/g, blank);
-  return [...prose.matchAll(/(?<!`)`((?:(?!\n\s*\n)[^`])+)`(?!`)/g)]
-    .map((match) => ({ code: match[1]!, line: prose.slice(0, match.index).split('\n').length }));
+  return [...prose.matchAll(/(?<!`)`((?:(?!\n\s*\n)[^`])+)`(?!`)/g)].map((match) => ({
+    code: match[1]!,
+    line: prose.slice(0, match.index).split('\n').length,
+  }));
 }
 
 /** `<name>Queries` and `trial-<n>.json` stand for many names, and so are none */
 const withoutPlaceholders = (code: string): string => code.replace(/[\w./-]*<[a-z][\w -]*>[\w./-]*/g, ' ');
 
 /** The path-shaped tokens of a span, without a `:line` or an `#export` after them */
-const pathsIn = (code: string): string[] => withoutPlaceholders(code)
-  .split(/[\s'"(),;=|]+/)
-  .map((token) => token.replace(/#[\w$.]*$/, '').replace(/:\d+(-\d+)?$/, '').replace(/^\.\//, ''))
-  .filter((token) => /^[\w.][\w.@-]*(\/[\w.@-]+)*\/?$/.test(token))
-  // `.ts` and `.spec.ts` alone are endings
-  .filter((token) => token.includes('/') || (CODE_FILE.test(token) && !token.startsWith('.')))
-  .map((token) => token.replace(/\/$/, ''));
+const pathsIn = (code: string): string[] =>
+  withoutPlaceholders(code)
+    .split(/[\s'"(),;=|]+/)
+    .map((token) =>
+      token
+        .replace(/#[\w$.]*$/, '')
+        .replace(/:\d+(-\d+)?$/, '')
+        .replace(/^\.\//, ''),
+    )
+    .filter((token) => /^[\w.][\w.@-]*(\/[\w.@-]+)*\/?$/.test(token))
+    // `.ts` and `.spec.ts` alone are endings
+    .filter((token) => token.includes('/') || (CODE_FILE.test(token) && !token.startsWith('.')))
+    .map((token) => token.replace(/\/$/, ''));
 
 function deadNames(guide: Guide, known: ReadonlySet<string>): Dead[] {
   return codeSpans(guide.text).flatMap(({ code, line }) => {
     const paths = new Set(pathsIn(code));
-    const names = withoutPlaceholders(code)
-      // An absolute path is some machine's, to the end of its span since one may hold spaces; a repo path is `deadPaths`'
-      .replace(/(^|\s)(~?\/[\w.-]+\/|[A-Z]:\\)[\s\S]*/, ' ')
-      .replace(/[\w.@/-]+/g, (token) => (paths.has(token.replace(/^\.\//, '')) ? ' ' : token))
-      .match(WORD) ?? [];
-    return [...new Set(names)].filter((name) => isCodeName(name) && !known.has(name))
+    const names =
+      withoutPlaceholders(code)
+        // An absolute path is some machine's, to the end of its span since one may hold spaces; a repo path is `deadPaths`'
+        .replace(/(^|\s)(~?\/[\w.-]+\/|[A-Z]:\\)[\s\S]*/, ' ')
+        .replace(/[\w.@/-]+/g, (token) => (paths.has(token.replace(/^\.\//, '')) ? ' ' : token))
+        .match(WORD) ?? [];
+    return [...new Set(names)]
+      .filter((name) => isCodeName(name) && !known.has(name))
       .map((name) => ({ name, at: `${guide.file}:${line}` }));
   });
 }
 
 /** The tree a path is looked up in: every file and directory by each tail of its path (`fe/state.ts`), and the root's directories */
-interface Tree { readonly tails: ReadonlySet<string>; readonly top: ReadonlySet<string> }
+interface Tree {
+  readonly tails: ReadonlySet<string>;
+  readonly top: ReadonlySet<string>;
+}
 
 function treeOf(files: readonly string[]): Tree {
   const tails = new Set<string>();
@@ -137,15 +154,19 @@ function treeOf(files: readonly string[]): Tree {
  * `runtime/fe.js`.
  */
 function deadPaths(guide: Guide, tree: Tree, written: (file: string) => boolean): Dead[] {
-  return codeSpans(guide.text).flatMap(({ code, line }) => pathsIn(code)
-    .filter((target) => (FOR_PACK_AUTHORS.test(guide.file)
-      ? ONLY_THIS_REPO.test(target)
-      : CODE_FILE.test(target) || (target.includes('/') && tree.top.has(target.split('/')[0]!))))
-    .filter((target) => {
-      const tail = target.replace(/^(\.\.\/)+/, '');
-      return !WRITTEN.test(target) && !written(target) && !['', '.ts', '/index.ts'].some((rest) => tree.tails.has(tail + rest));
-    })
-    .map((name) => ({ name, at: `${guide.file}:${line}` })));
+  return codeSpans(guide.text).flatMap(({ code, line }) =>
+    pathsIn(code)
+      .filter((target) =>
+        FOR_PACK_AUTHORS.test(guide.file)
+          ? ONLY_THIS_REPO.test(target)
+          : CODE_FILE.test(target) || (target.includes('/') && tree.top.has(target.split('/')[0]!)),
+      )
+      .filter((target) => {
+        const tail = target.replace(/^(\.\.\/)+/, '');
+        return !WRITTEN.test(target) && !written(target) && !['', '.ts', '/index.ts'].some((rest) => tree.tails.has(tail + rest));
+      })
+      .map((name) => ({ name, at: `${guide.file}:${line}` })),
+  );
 }
 
 const read = (file: string): string => fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8');
@@ -163,20 +184,34 @@ function withoutComments(text: string, file: string): string {
 const wordsOf = (text: string): readonly string[] => text.match(WORD) ?? [];
 
 /** The declarations and code of our other repositories' packages, as npm installed them */
-const installedSources = (): string[] => Object.values(REPOSITORIES)
-  .flatMap(({ packages }) => Object.keys(packages))
-  .flatMap((name) => {
-    const dir = path.join(REPO_ROOT, 'node_modules', name);
-    return population(`${name}'s installed files`, fs.readdirSync(dir, { recursive: true, encoding: 'utf-8' })
-      .filter((file) => /\.(d\.ts|d\.mts|js|mjs)$/.test(file) && !file.includes('node_modules')))
-      .map((file) => path.join('node_modules', name, file));
-  });
+const installedSources = (): string[] =>
+  Object.values(REPOSITORIES)
+    .flatMap(({ packages }) => Object.keys(packages))
+    .flatMap((name) => {
+      const dir = path.join(REPO_ROOT, 'node_modules', name);
+      return population(
+        `${name}'s installed files`,
+        fs
+          .readdirSync(dir, { recursive: true, encoding: 'utf-8' })
+          .filter((file) => /\.(d\.ts|d\.mts|js|mjs)$/.test(file) && !file.includes('node_modules')),
+      ).map((file) => path.join('node_modules', name, file));
+    });
 
 /** Everything the two rules look a quoted name up in, read once */
 function repo(): { guides: readonly Guide[]; known: ReadonlySet<string>; tree: Tree; written: (file: string) => boolean } {
   const files = repoFiles();
-  const sources = population('source files', files.filter((file) => SOURCE.test(file) && !NOT_EVIDENCE.has(file)
-    && file !== 'package-lock.json' && !file.startsWith('docs/') && !file.includes('/__golden__/')), { atLeast: 1000 });
+  const sources = population(
+    'source files',
+    files.filter(
+      (file) =>
+        SOURCE.test(file)
+        && !NOT_EVIDENCE.has(file)
+        && file !== 'package-lock.json'
+        && !file.startsWith('docs/')
+        && !file.includes('/__golden__/'),
+    ),
+    { atLeast: 1000 },
+  );
   const known = new Set<string>();
   const literals = new Set<string>();
   for (const file of [...sources, ...installedSources()]) {
@@ -207,22 +242,37 @@ describe('a live guide names only what is there', () => {
   const paths = guides.flatMap((guide) => deadPaths(guide, tree, written));
 
   it('quotes no code name the source does not hold', () => {
-    population('code names quoted', guides.flatMap(({ text }) => codeSpans(text)
-      .flatMap(({ code }) => wordsOf(code).filter(isCodeName))), { atLeast: 1000 });
-    expect(listed(names), 'the guide describes something that is gone: find what the sentence is about in the code and '
-      + "write what is true now. A name that is another program's goes in NOT_OURS, saying whose").toEqual([]);
+    population(
+      'code names quoted',
+      guides.flatMap(({ text }) => codeSpans(text).flatMap(({ code }) => wordsOf(code).filter(isCodeName))),
+      { atLeast: 1000 },
+    );
+    expect(
+      listed(names),
+      'the guide describes something that is gone: find what the sentence is about in the code and '
+        + "write what is true now. A name that is another program's goes in NOT_OURS, saying whose",
+    ).toEqual([]);
   });
 
   it('quotes no path that does not exist', () => {
-    population('paths quoted', guides.flatMap(({ text }) => codeSpans(text).flatMap(({ code }) => pathsIn(code))), { atLeast: 500 });
-    expect(listed(paths), "the file moved or went: name where the thing is now. Another repository's file is a link to "
-      + 'it there, and a path that stands for many is written with a placeholder (`src/<module>.ts`)').toEqual([]);
+    population(
+      'paths quoted',
+      guides.flatMap(({ text }) => codeSpans(text).flatMap(({ code }) => pathsIn(code))),
+      { atLeast: 500 },
+    );
+    expect(
+      listed(paths),
+      "the file moved or went: name where the thing is now. Another repository's file is a link to "
+        + 'it there, and a path that stands for many is written with a placeholder (`src/<module>.ts`)',
+    ).toEqual([]);
   });
 
   it('excuses nothing that needs no excuse', () => {
     const used = new Set([...names, ...paths].map(({ name }) => name));
-    expect(Object.keys(NOT_OURS).filter((name) => !used.has(name)), 'drop these from NOT_OURS: no guide quotes them, or the '
-      + 'source has them now').toEqual([]);
+    expect(
+      Object.keys(NOT_OURS).filter((name) => !used.has(name)),
+      'drop these from NOT_OURS: no guide quotes them, or the ' + 'source has them now',
+    ).toEqual([]);
   });
 });
 
@@ -230,8 +280,11 @@ describe('the rules on made-up guides', () => {
   const guide = (text: string, file = 'packages/apack-host/CLAUDE.md'): Guide => ({ file, text });
   const known = new Set(['createBus', 'PackRegistry', 'RELOAD_PACK']);
   const tree = treeOf([
-    'packages/apack-host/src/bus/bus.ts', 'packages/apack-host/src/build/discover.ts',
-    'packages/apack-host/CLAUDE.md', 'docs/public-facing/features.md', 'scripts/chain.ts',
+    'packages/apack-host/src/bus/bus.ts',
+    'packages/apack-host/src/build/discover.ts',
+    'packages/apack-host/CLAUDE.md',
+    'docs/public-facing/features.md',
+    'scripts/chain.ts',
   ]);
   const namesIn = (text: string): string[] => deadNames(guide(text), known).map(({ name, at }) => `${at} ${name}`);
   const pathsOf = (text: string, file?: string): string[] =>
@@ -239,14 +292,17 @@ describe('the rules on made-up guides', () => {
 
   it('report a name of each shape, with its line', () => {
     expect(namesIn('`createBus`\n`createBusMachine()` and `PackBusMachine`\n`STOP_PACK`, `_busMachine`')).toEqual([
-      'packages/apack-host/CLAUDE.md:2 createBusMachine', 'packages/apack-host/CLAUDE.md:2 PackBusMachine',
-      'packages/apack-host/CLAUDE.md:3 STOP_PACK', 'packages/apack-host/CLAUDE.md:3 _busMachine',
+      'packages/apack-host/CLAUDE.md:2 createBusMachine',
+      'packages/apack-host/CLAUDE.md:2 PackBusMachine',
+      'packages/apack-host/CLAUDE.md:3 STOP_PACK',
+      'packages/apack-host/CLAUDE.md:3 _busMachine',
     ]);
   });
 
   it('report a name inside a longer span, and one in a span that wraps', () => {
-    expect(namesIn('`createBus({ registry: packRegistry })`, `RELOAD_PACK {\n  packVersion }`')
-      .map((found) => found.split(' ')[1])).toEqual(['packRegistry', 'packVersion']);
+    expect(
+      namesIn('`createBus({ registry: packRegistry })`, `RELOAD_PACK {\n  packVersion }`').map((found) => found.split(' ')[1]),
+    ).toEqual(['packRegistry', 'packVersion']);
   });
 
   it('leave prose, plain words, examples, placeholders and links to another repository alone', () => {
@@ -258,24 +314,39 @@ describe('the rules on made-up guides', () => {
   });
 
   it('report a path from the root, one from the package, and a file name nothing ends in', () => {
-    expect(pathsOf('`packages/apack-host/src/bus/machine.ts`, `scripts/gone.ts --all`, `docs/gone.md`'))
-      .toEqual(['packages/apack-host/src/bus/machine.ts', 'scripts/gone.ts', 'docs/gone.md']);
+    expect(pathsOf('`packages/apack-host/src/bus/machine.ts`, `scripts/gone.ts --all`, `docs/gone.md`')).toEqual([
+      'packages/apack-host/src/bus/machine.ts',
+      'scripts/gone.ts',
+      'docs/gone.md',
+    ]);
     expect(pathsOf('`machine.ts`, `bus/machine.ts:12`')).toEqual(['machine.ts', 'bus/machine.ts']);
   });
 
   it('find a path however the guide spells it', () => {
-    expect(pathsOf('`packages/apack-host/src/bus/bus.ts:3-9`, `src/bus/`, `bus/bus.ts#createBus`, `bus.ts`, `./build/discover`')).toEqual([]);
-    expect(pathsOf('`fe.js`, `../../scripts/chain.ts`, `.spec.ts`, `dist/runtime/fe.js`, `packages/apack-host/dist/gone.js`, `and/or`, `scripts/<name>.ts`')).toEqual([]);
+    expect(pathsOf('`packages/apack-host/src/bus/bus.ts:3-9`, `src/bus/`, `bus/bus.ts#createBus`, `bus.ts`, `./build/discover`')).toEqual(
+      [],
+    );
+    expect(
+      pathsOf(
+        '`fe.js`, `../../scripts/chain.ts`, `.spec.ts`, `dist/runtime/fe.js`, `packages/apack-host/dist/gone.js`, `and/or`, `scripts/<name>.ts`',
+      ),
+    ).toEqual([]);
   });
 
   it('count no name a comment alone still spells, and lose no code to a glob or a URL', () => {
     const code = (text: string, file = 'src/bus.ts'): readonly string[] => wordsOf(withoutComments(text, file)).filter(isCodeName);
     expect(code('/** Was `goneName` */\nconst keptName = 1; // goneToo\n')).toEqual(['keptName']);
-    expect(code("glob('src/**/*.ts', keptName); /* goneName */ fetch('https://keptHost', keptToo)")).toEqual(['keptName', 'keptHost', 'keptToo']);
+    expect(code("glob('src/**/*.ts', keptName); /* goneName */ fetch('https://keptHost', keptToo)")).toEqual([
+      'keptName',
+      'keptHost',
+      'keptToo',
+    ]);
     expect(code('# goneName\nrun: keptName\n', 'ci.yml')).toEqual(['keptName']);
   });
 
   it("take only this repo's directories as its own in a guide for pack authors", () => {
-    expect(pathsOf('`src/features/notes/be/system.ts`, `packages/gone/src`', 'docs/public-facing/features.md')).toEqual(['packages/gone/src']);
+    expect(pathsOf('`src/features/notes/be/system.ts`, `packages/gone/src`', 'docs/public-facing/features.md')).toEqual([
+      'packages/gone/src',
+    ]);
   });
 });

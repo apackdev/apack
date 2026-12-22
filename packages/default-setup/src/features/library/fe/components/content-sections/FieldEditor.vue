@@ -1,10 +1,6 @@
 <template>
   <div class="space-y-3">
-    <div
-      v-for="(field, index) in fields"
-      :key="index"
-      class="flex items-center gap-2"
-    >
+    <div v-for="(field, index) in fields" :key="index" class="flex items-center gap-2">
       <Autocomplete
         :model-value="field.key"
         @update:model-value="(value) => updateField(index, 'key', value)"
@@ -43,20 +39,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { X, Plus } from 'lucide-vue-next'
-import Autocomplete from '@apackdev/ui/design/Autocomplete'
-import type { FieldContent } from '#features/library/be/types.ts'
+import { computed } from 'vue';
+import { X, Plus } from 'lucide-vue-next';
+import Autocomplete from '@apackdev/ui/design/Autocomplete';
+import type { FieldContent } from '#features/library/be/types.ts';
 
 const props = defineProps<{
-  content: FieldContent
-}>()
+  content: FieldContent;
+}>();
 
 const emit = defineEmits<{
-  update: [fields: Array<{ key: string; value: string }>]
-}>()
+  update: [fields: Array<{ key: string; value: string }>];
+}>();
 
-const fields = computed(() => props.content.fields)
+const fields = computed(() => props.content.fields);
 
 const commonKeys = [
   'action',
@@ -72,49 +68,49 @@ const commonKeys = [
   'message',
   'data',
   'config',
-]
+];
 
 const updateField = (index: number, field: 'key' | 'value', value: string) => {
-  const newFields = [...fields.value]
-  newFields[index] = { ...newFields[index], [field]: value }
-  emit('update', newFields)
-}
+  const newFields = [...fields.value];
+  newFields[index] = { ...newFields[index], [field]: value };
+  emit('update', newFields);
+};
 
 const addField = () => {
-  emit('update', [...fields.value, { key: '', value: '' }])
-}
+  emit('update', [...fields.value, { key: '', value: '' }]);
+};
 
 const removeField = (index: number) => {
-  const newFields = fields.value.filter((_, i) => i !== index)
-  emit('update', newFields)
-}
+  const newFields = fields.value.filter((_, i) => i !== index);
+  emit('update', newFields);
+};
 
 const handleKeyEnter = (index: number) => {
   // Move focus to value input
   setTimeout(() => {
-    const valueInputs = document.querySelectorAll<HTMLInputElement>('.field-editor-value')
+    const valueInputs = document.querySelectorAll<HTMLInputElement>('.field-editor-value');
     if (valueInputs[index]) {
-      valueInputs[index].focus()
+      valueInputs[index].focus();
     }
-  }, 0)
-}
+  }, 0);
+};
 
 const handleValueEnter = (index: number) => {
   // Only add new field if current one has content
-  const field = fields.value[index]
+  const field = fields.value[index];
   if (field.key.trim() || field.value.trim()) {
-    const newFields = [...fields.value]
+    const newFields = [...fields.value];
     // Insert new empty field after current one
-    newFields.splice(index + 1, 0, { key: '', value: '' })
-    emit('update', newFields)
-    
+    newFields.splice(index + 1, 0, { key: '', value: '' });
+    emit('update', newFields);
+
     // Focus the new key input after Vue updates the DOM
     setTimeout(() => {
-      const keyInputs = document.querySelectorAll<HTMLInputElement>('.field-editor-key')
+      const keyInputs = document.querySelectorAll<HTMLInputElement>('.field-editor-key');
       if (keyInputs[index + 1]) {
-        keyInputs[index + 1].focus()
+        keyInputs[index + 1].focus();
       }
-    }, 0)
+    }, 0);
   }
-}
+};
 </script>

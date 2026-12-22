@@ -26,7 +26,9 @@ export interface WorktreeRef {
 /** Every worktree holding a branch, from `git worktree list`. A detached one is left out: it owns no ref */
 export function worktreeRefs(repoRoot: string): WorktreeRef[] {
   const listing = execFileSync('git', ['worktree', 'list', '--porcelain'], {
-    cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    cwd: repoRoot,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
   });
   const refs: WorktreeRef[] = [];
   let worktree: string | undefined;
@@ -58,9 +60,7 @@ export function refsClaimedTwice(entries: readonly WorktreeRef[]): SharedRef[] {
     if (held) held.push(entry.worktree);
     else holders.set(entry.ref, [entry.worktree]);
   }
-  return [...holders]
-    .filter(([, worktrees]) => worktrees.length > 1)
-    .map(([ref, worktrees]) => ({ ref, worktrees }));
+  return [...holders].filter(([, worktrees]) => worktrees.length > 1).map(([ref, worktrees]) => ({ ref, worktrees }));
 }
 
 /** What to tell whoever is holding one ref twice: which ref, which worktrees, and how to end it */
@@ -68,7 +68,7 @@ export function sharedRefProblem(shared: readonly SharedRef[]): string | undefin
   if (shared.length === 0) return undefined;
   const lines = shared.map(({ ref, worktrees }) => `  ${ref} is checked out in ${worktrees.length}: ${worktrees.join(', ')}`);
   return [
-    'Two worktrees share a ref, so a commit or reset in one moves the other\'s HEAD without touching its tree:',
+    "Two worktrees share a ref, so a commit or reset in one moves the other's HEAD without touching its tree:",
     ...lines,
     'Detach all but one (`git checkout --detach` in it), or give it a branch of its own.',
   ].join('\n');

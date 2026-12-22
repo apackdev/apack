@@ -25,10 +25,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(
-  params: { threadId: EntityId; mode: PermissionMode },
-  services: Services,
-) {
+export async function action(params: { threadId: EntityId; mode: PermissionMode }, services: Services) {
   const { threadId, mode } = params;
   if (!threadId || !mode) return { success: false, reason: 'missing threadId or mode' };
 

@@ -17,9 +17,11 @@ afterEach(() => vi.restoreAllMocks());
 it('retains full module paths from the bounded OS query', () => {
   expect(library.length).toBeGreaterThan(130);
   expect(readPeLoaderMetadata('C:\\Windows\\System32', 123)).toEqual(metadata);
-  expect(query).toHaveBeenCalledWith('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+  expect(query).toHaveBeenCalledWith(
+    'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
     ['-NoProfile', '-NonInteractive', '-File', expect.stringMatching(/\\bin\\compiler-pe-process\.ps1$/)],
-    expect.objectContaining({ input: JSON.stringify({ pid: 123, environment: false }), timeout: PE_HELPER_TIMEOUT_MS, windowsHide: true }));
+    expect.objectContaining({ input: JSON.stringify({ pid: 123, environment: false }), timeout: PE_HELPER_TIMEOUT_MS, windowsHide: true }),
+  );
 });
 
 it('refuses module paths that identify a directory instead of a complete image filename', () => {
@@ -28,7 +30,9 @@ it('refuses module paths that identify a directory instead of a complete image f
 });
 
 it('does not expose subprocess output through a metadata refusal', () => {
-  query.mockImplementation(() => { throw Object.assign(new Error('command failed with private stdout'), { stdout: 'private stdout', code: 'EPERM' }); });
+  query.mockImplementation(() => {
+    throw Object.assign(new Error('command failed with private stdout'), { stdout: 'private stdout', code: 'EPERM' });
+  });
   expect(() => readPeLoaderMetadata('C:\\Windows\\System32')).toThrow('Cannot read Windows compiler loader policy: EPERM');
 });
 

@@ -24,10 +24,7 @@ interface TranscriptEntry {
   message?: { role?: unknown };
 }
 
-export async function backfillUserCliUuids(
-  services: Services,
-  threadId: EntityId,
-): Promise<number> {
+export async function backfillUserCliUuids(services: Services, threadId: EntityId): Promise<number> {
   const log = services.logger;
   const state = getClaudeState(services, threadId);
   if (!state?.sessionId) return 0;
@@ -41,7 +38,7 @@ export async function backfillUserCliUuids(
 
   let transcript: TranscriptEntry[];
   try {
-    transcript = await services.cli.claudeCode.viewSession(state.sessionId, { cwd }) as TranscriptEntry[];
+    transcript = (await services.cli.claudeCode.viewSession(state.sessionId, { cwd })) as TranscriptEntry[];
   } catch (err) {
     log.warn('backfill: could not read session JSONL', {
       sessionId: state.sessionId,
@@ -67,7 +64,7 @@ export async function backfillUserCliUuids(
   // multi-revert threads (e.g. a forked S2 JSONL mispairing against S1
   // messages).
   const thread = services.repository.chatQueries.threadData(threadId);
-  const threadUserMsgs = (thread?.messages ?? []).filter(m => m.sender === 'user');
+  const threadUserMsgs = (thread?.messages ?? []).filter((m) => m.sender === 'user');
 
   let written = 0;
   const limit = Math.min(jsonlUserUuids.length, threadUserMsgs.length);

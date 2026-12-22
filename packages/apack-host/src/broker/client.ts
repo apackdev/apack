@@ -331,7 +331,11 @@ export type BrokerSessionEvent =
   | { readonly kind: 'bell' }
   | { readonly kind: 'clipboard'; readonly text: string }
   | { readonly kind: 'notification'; readonly title: string; readonly body: string }
-  | { readonly kind: 'progress'; readonly state: 'none' | 'running' | 'error' | 'indeterminate' | 'paused'; readonly percent: number | null }
+  | {
+      readonly kind: 'progress';
+      readonly state: 'none' | 'running' | 'error' | 'indeterminate' | 'paused';
+      readonly percent: number | null;
+    }
   | { readonly kind: 'commandStarted'; readonly command: string | null }
   | { readonly kind: 'commandFinished'; readonly outcome: CommandOutcome }
   | { readonly kind: 'cwdChanged'; readonly cwd: string }
@@ -343,16 +347,26 @@ export type BrokerSessionEvent =
  */
 function sessionEvent(event: Event): BrokerSessionEvent | undefined {
   switch (event.kind) {
-    case 'title': return { kind: 'title', title: event.title };
-    case 'bell': return { kind: 'bell' };
-    case 'clipboard': return { kind: 'clipboard', text: event.text };
-    case 'notification': return { kind: 'notification', title: event.title, body: event.body };
-    case 'progress': return { kind: 'progress', state: event.state, percent: event.percent };
-    case 'command_started': return { kind: 'commandStarted', command: event.command };
-    case 'command_finished': return { kind: 'commandFinished', outcome: event.outcome };
-    case 'cwd_changed': return { kind: 'cwdChanged', cwd: event.cwd };
-    case 'program_status': return { kind: 'programStatus', statuses: event.statuses.map(statusRecord) };
-    default: return undefined;
+    case 'title':
+      return { kind: 'title', title: event.title };
+    case 'bell':
+      return { kind: 'bell' };
+    case 'clipboard':
+      return { kind: 'clipboard', text: event.text };
+    case 'notification':
+      return { kind: 'notification', title: event.title, body: event.body };
+    case 'progress':
+      return { kind: 'progress', state: event.state, percent: event.percent };
+    case 'command_started':
+      return { kind: 'commandStarted', command: event.command };
+    case 'command_finished':
+      return { kind: 'commandFinished', outcome: event.outcome };
+    case 'cwd_changed':
+      return { kind: 'cwdChanged', cwd: event.cwd };
+    case 'program_status':
+      return { kind: 'programStatus', statuses: event.statuses.map(statusRecord) };
+    default:
+      return undefined;
   }
 }
 
@@ -552,7 +566,7 @@ function proveOwnBroker(greeting: Event, options: BrokerOptions, challenge: stri
   throw new BrokerError(
     'HANDSHAKE',
     `what answered at ${options.socket} could not prove it is this app's terminal broker: another account may be `
-    + 'holding its address, or a broker started without this app\'s key is still running there',
+      + "holding its address, or a broker started without this app's key is still running there",
   );
 }
 
@@ -620,7 +634,9 @@ async function reach(options: BrokerOptions): Promise<net.Socket> {
 
   let pending = starting.get(options.socket);
   if (!pending) {
-    pending = ensureListening({ ...options, binary }).finally(() => { starting.delete(options.socket); });
+    pending = ensureListening({ ...options, binary }).finally(() => {
+      starting.delete(options.socket);
+    });
     starting.set(options.socket, pending);
   }
   await pending;
@@ -653,17 +669,20 @@ async function reach(options: BrokerOptions): Promise<net.Socket> {
  * An exit that arrived while held is not re-registered — the session is over, and `frames` has already
  * forgotten it.
  */
-function heldFeed(
-  listeners: Map<string, BrokerSessionListeners>,
-  id: string,
-  holder: BrokerSessionListeners,
-): () => void {
+function heldFeed(listeners: Map<string, BrokerSessionListeners>, id: string, holder: BrokerSessionListeners): () => void {
   const queued: Array<() => void> = [];
   let ended = false;
   const held: BrokerSessionListeners = {
-    onOutput: (text) => { queued.push(() => holder.onOutput?.(text)); },
-    onEvent: (event) => { queued.push(() => holder.onEvent?.(event)); },
-    onExit: (code, signal) => { ended = true; queued.push(() => holder.onExit(code, signal)); },
+    onOutput: (text) => {
+      queued.push(() => holder.onOutput?.(text));
+    },
+    onEvent: (event) => {
+      queued.push(() => holder.onEvent?.(event));
+    },
+    onExit: (code, signal) => {
+      ended = true;
+      queued.push(() => holder.onExit(code, signal));
+    },
   };
   listeners.set(id, held);
   return () => {
@@ -725,7 +744,10 @@ async function ensureListening(options: StartableBroker): Promise<void> {
     // The winner may be the second to arrive, in which case another process has already started one
     const started = await connect(options.socket, options.startMs).catch(() => undefined);
     // The probe is not the caller's socket — each caller connects for itself once this resolves
-    if (started) { started.destroy(); return; }
+    if (started) {
+      started.destroy();
+      return;
+    }
     await start(options);
   } finally {
     lock.release();
@@ -743,7 +765,7 @@ async function start(options: StartableBroker): Promise<void> {
     detached: true,
   });
   const stderr: string[] = [];
-  process_.stderr?.on('data', chunk => {
+  process_.stderr?.on('data', (chunk) => {
     stderr.push(String(chunk));
     // Bounded, because this is read whenever the broker ends rather than only while it is starting, and a
     // broker that writes to stderr for an hour must not be kept in memory for the sake of its first line
@@ -820,7 +842,7 @@ function unrefPipe(stream: unknown): void {
 function greetingWithin(connection: Connection, startMs = BROKER_START_MS): Promise<Event> {
   let deadline: NodeJS.Timeout | undefined;
   return Promise.race([
-    connection.next(event => event.kind === 'hello'),
+    connection.next((event) => event.kind === 'hello'),
     new Promise<never>((_, refuse) => {
       deadline = setTimeout(
         () => refuse(new Error(`the broker accepted a connection and did not answer the greeting within ${startMs}ms`)),
@@ -828,7 +850,9 @@ function greetingWithin(connection: Connection, startMs = BROKER_START_MS): Prom
       );
       deadline.unref();
     }),
-  ]).finally(() => { clearTimeout(deadline); });
+  ]).finally(() => {
+    clearTimeout(deadline);
+  });
 }
 
 /**
@@ -862,21 +886,30 @@ export async function holdBrokerSessions(options: BrokerOptions): Promise<{ clos
   }
   if (greeting.kind !== 'hello' || greeting.protocol !== PROTOCOL_VERSION) {
     greeted.destroy();
-    throw new BrokerError('HANDSHAKE', `the broker speaks protocol ${greeting.kind === 'hello' ? greeting.protocol : '(none)'}; this app speaks ${PROTOCOL_VERSION}`);
+    throw new BrokerError(
+      'HANDSHAKE',
+      `the broker speaks protocol ${greeting.kind === 'hello' ? greeting.protocol : '(none)'}; this app speaks ${PROTOCOL_VERSION}`,
+    );
   }
   socket.resume();
   socket.on('error', () => {});
   // **The hold must not keep its process alive.** It is a backstop on the app's lifetime, not a reason for
   // the app to have one: a referenced socket would stop Node exiting when everything else had finished.
   socket.unref();
-  return { close: () => { socket.destroy(); } };
+  return {
+    close: () => {
+      socket.destroy();
+    },
+  };
 }
 
 export async function startBroker(options: BrokerOptions): Promise<Broker> {
   const socket = await reach(options);
   const listeners = new Map<string, BrokerSessionListeners>();
   const gone = new Set<() => void>();
-  const connection = frames(socket, listeners, () => { for (const listener of gone) listener(); });
+  const connection = frames(socket, listeners, () => {
+    for (const listener of gone) listener();
+  });
 
   const challenge = challengeFor(options);
   connection.send({ kind: 'hello', protocol: PROTOCOL_VERSION, role: 'client', challenge });
@@ -902,111 +935,123 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
    * to hold it: a copy per route is two places for a request kind to be forgotten.
    */
   const sessionHandle = (id: string, pid: number | null, started: { recorded: boolean; restored: boolean } | null): BrokerSession => ({
-      id,
-      pid,
-      recorded: started?.recorded ?? null,
-      restored: started?.restored ?? false,
-      async write(text) { connection.send({ kind: 'write', session: id, text }); },
-      async resize(cols_, rows_, cell) {
-        connection.send({
-          kind: 'resize', session: id, cols: cols_, rows: rows_,
-          // Whole pixels, and zero for "not measured": the broker keeps the last cell it was given
-          cell_width: Math.max(0, Math.round(cell?.width ?? 0)),
-          cell_height: Math.max(0, Math.round(cell?.height ?? 0)),
-        });
-      },
-      async pause() { connection.send({ kind: 'pause', session: id }); },
-      async resume() { connection.send({ kind: 'resume', session: id }); },
-      async owns(pid) {
-        connection.send({ kind: 'owns', session: id, pid });
-        // **Keyed by the pid as well as the session**, because a session can have more than one of these
-        // outstanding: the frames carry no call, and an answer taken for another pid's is a claim admitted
-        // or refused wrongly
-        const answer = await connection.next(
-          event => event.kind === 'owns' && event.session === id && event.pid === pid,
-          { session: id },
-        );
-        if (answer.kind !== 'owns') throw new BrokerError('PTY', 'the broker answered no ownership');
-        return answer.owned;
-      },
-      async signal(signal, scope) { connection.send({ kind: 'signal', session: id, signal, scope }); },
-      async screen(history = 0) {
-        connection.send({ kind: 'screen', session: id, history });
-        // Keyed by the session, because two of these can be outstanding and an answer must not be taken
-        // for the other one's — the broker answers per request and the frames carry no call of their own
-        const answer = await connection.next(event => event.kind === 'screen' && event.session === id, { session: id });
-        if (answer.kind !== 'screen') throw new BrokerError('PTY', 'the broker answered no screen');
-        return {
-          lines: answer.lines,
-          wrapped: answer.wrapped,
-          cursorRow: answer.cursor_row,
-          cursorColumn: answer.cursor_column,
-          altScreen: answer.alt_screen,
-        };
-      },
-      async facts() {
-        connection.send({ kind: 'facts', session: id });
-        const answer = await connection.next(event => event.kind === 'facts' && event.session === id, { session: id });
-        if (answer.kind !== 'facts') throw new BrokerError('PTY', 'the broker answered no facts');
-        return {
-          cwd: answer.cwd,
-          command: answer.command,
-          running: answer.running,
-          outcome: answer.outcome,
-          finished: answer.finished,
-          vouched: answer.vouched,
-          refused: answer.refused,
-          foreground: answer.foreground ?? null,
-          statuses: answer.statuses.map(statusRecord),
-        };
-      },
-      async search(text, history = 0) {
-        connection.send({ kind: 'search', session: id, text, history });
-        const answer = await connection.next(event => event.kind === 'search' && event.session === id, { session: id });
-        if (answer.kind !== 'search') throw new BrokerError('PTY', 'the broker answered no search');
-        return answer.matches;
-      },
-      async wait(until, timeoutMs) {
-        connection.send({
-          kind: 'wait',
-          session: id,
-          until: until.kind === 'status' ? { kind: 'status', states: [...until.states] } : until,
-          timeout_ms: timeoutMs,
-        });
-        // **The deadline is the broker's**, so this waits for its answer rather than racing a timer of its
-        // own: two deadlines would disagree, and the one that matters is the one holding the waiter
-        const answer = await connection.next(event => event.kind === 'waited' && event.session === id, { session: id });
-        if (answer.kind !== 'waited') throw new BrokerError('PTY', 'the broker answered no wait');
-        return answer.outcome;
-      },
-      async commands() {
-        connection.send({ kind: 'commands', session: id });
-        const answer = await connection.next(event => event.kind === 'commands' && event.session === id, { session: id });
-        if (answer.kind !== 'commands') throw new BrokerError('PTY', 'the broker answered no commands');
-        return answer.commands.map(one => ({
-          id: one.id,
-          command: one.command,
-          cwd: one.cwd,
-          startedMs: one.started_ms,
-          finishedMs: one.finished_ms,
-          outcome: one.outcome,
-        }));
-      },
-      async commandOutput(command) {
-        connection.send({ kind: 'command_output', session: id, command });
-        const answer = await connection.next(
-          event => event.kind === 'command_output' && event.session === id && event.command === command,
-          { session: id },
-        );
-        if (answer.kind !== 'command_output') throw new BrokerError('PTY', 'the broker answered no output');
-        return answer.text;
-      },
-      async keep(kept) {
-        connection.send({ kind: 'keep', session: id, kept });
-        await connection.next(event => event.kind === 'kept' && event.session === id, { session: id });
-      },
-      async setCursorDefaults(style, blink) { connection.send({ kind: 'set_cursor_defaults', session: id, style, blink }); },
-      async kill() { connection.send({ kind: 'kill', session: id }); },
+    id,
+    pid,
+    recorded: started?.recorded ?? null,
+    restored: started?.restored ?? false,
+    async write(text) {
+      connection.send({ kind: 'write', session: id, text });
+    },
+    async resize(cols_, rows_, cell) {
+      connection.send({
+        kind: 'resize',
+        session: id,
+        cols: cols_,
+        rows: rows_,
+        // Whole pixels, and zero for "not measured": the broker keeps the last cell it was given
+        cell_width: Math.max(0, Math.round(cell?.width ?? 0)),
+        cell_height: Math.max(0, Math.round(cell?.height ?? 0)),
+      });
+    },
+    async pause() {
+      connection.send({ kind: 'pause', session: id });
+    },
+    async resume() {
+      connection.send({ kind: 'resume', session: id });
+    },
+    async owns(pid) {
+      connection.send({ kind: 'owns', session: id, pid });
+      // **Keyed by the pid as well as the session**, because a session can have more than one of these
+      // outstanding: the frames carry no call, and an answer taken for another pid's is a claim admitted
+      // or refused wrongly
+      const answer = await connection.next((event) => event.kind === 'owns' && event.session === id && event.pid === pid, { session: id });
+      if (answer.kind !== 'owns') throw new BrokerError('PTY', 'the broker answered no ownership');
+      return answer.owned;
+    },
+    async signal(signal, scope) {
+      connection.send({ kind: 'signal', session: id, signal, scope });
+    },
+    async screen(history = 0) {
+      connection.send({ kind: 'screen', session: id, history });
+      // Keyed by the session, because two of these can be outstanding and an answer must not be taken
+      // for the other one's — the broker answers per request and the frames carry no call of their own
+      const answer = await connection.next((event) => event.kind === 'screen' && event.session === id, { session: id });
+      if (answer.kind !== 'screen') throw new BrokerError('PTY', 'the broker answered no screen');
+      return {
+        lines: answer.lines,
+        wrapped: answer.wrapped,
+        cursorRow: answer.cursor_row,
+        cursorColumn: answer.cursor_column,
+        altScreen: answer.alt_screen,
+      };
+    },
+    async facts() {
+      connection.send({ kind: 'facts', session: id });
+      const answer = await connection.next((event) => event.kind === 'facts' && event.session === id, { session: id });
+      if (answer.kind !== 'facts') throw new BrokerError('PTY', 'the broker answered no facts');
+      return {
+        cwd: answer.cwd,
+        command: answer.command,
+        running: answer.running,
+        outcome: answer.outcome,
+        finished: answer.finished,
+        vouched: answer.vouched,
+        refused: answer.refused,
+        foreground: answer.foreground ?? null,
+        statuses: answer.statuses.map(statusRecord),
+      };
+    },
+    async search(text, history = 0) {
+      connection.send({ kind: 'search', session: id, text, history });
+      const answer = await connection.next((event) => event.kind === 'search' && event.session === id, { session: id });
+      if (answer.kind !== 'search') throw new BrokerError('PTY', 'the broker answered no search');
+      return answer.matches;
+    },
+    async wait(until, timeoutMs) {
+      connection.send({
+        kind: 'wait',
+        session: id,
+        until: until.kind === 'status' ? { kind: 'status', states: [...until.states] } : until,
+        timeout_ms: timeoutMs,
+      });
+      // **The deadline is the broker's**, so this waits for its answer rather than racing a timer of its
+      // own: two deadlines would disagree, and the one that matters is the one holding the waiter
+      const answer = await connection.next((event) => event.kind === 'waited' && event.session === id, { session: id });
+      if (answer.kind !== 'waited') throw new BrokerError('PTY', 'the broker answered no wait');
+      return answer.outcome;
+    },
+    async commands() {
+      connection.send({ kind: 'commands', session: id });
+      const answer = await connection.next((event) => event.kind === 'commands' && event.session === id, { session: id });
+      if (answer.kind !== 'commands') throw new BrokerError('PTY', 'the broker answered no commands');
+      return answer.commands.map((one) => ({
+        id: one.id,
+        command: one.command,
+        cwd: one.cwd,
+        startedMs: one.started_ms,
+        finishedMs: one.finished_ms,
+        outcome: one.outcome,
+      }));
+    },
+    async commandOutput(command) {
+      connection.send({ kind: 'command_output', session: id, command });
+      const answer = await connection.next(
+        (event) => event.kind === 'command_output' && event.session === id && event.command === command,
+        { session: id },
+      );
+      if (answer.kind !== 'command_output') throw new BrokerError('PTY', 'the broker answered no output');
+      return answer.text;
+    },
+    async keep(kept) {
+      connection.send({ kind: 'keep', session: id, kept });
+      await connection.next((event) => event.kind === 'kept' && event.session === id, { session: id });
+    },
+    async setCursorDefaults(style, blink) {
+      connection.send({ kind: 'set_cursor_defaults', session: id, style, blink });
+    },
+    async kill() {
+      connection.send({ kind: 'kill', session: id });
+    },
   });
 
   return {
@@ -1017,9 +1062,9 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
         cols,
         rows,
         shell: shell ?? null,
-        args: [...args ?? []],
+        args: [...(args ?? [])],
         env: Object.entries(env ?? {}),
-        unset: [...unset ?? []],
+        unset: [...(unset ?? [])],
         cwd: cwd ?? null,
         colors: colors ?? null,
         // A holder that reads the bytes is sent them; one that does not has a session that sends none
@@ -1033,10 +1078,11 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
       // Registered as the frame is read, so an `exited` in the same read is not lost; delivered once this
       // call's caller is holding the session (`heldFeed`)
       let release: (() => void) | undefined;
-      const spawned = await connection.next(
-        event => event.kind === 'spawned',
-        { onMatch: event => { if (event.kind === 'spawned') release = heldFeed(listeners, event.session, sessionListeners); } },
-      );
+      const spawned = await connection.next((event) => event.kind === 'spawned', {
+        onMatch: (event) => {
+          if (event.kind === 'spawned') release = heldFeed(listeners, event.session, sessionListeners);
+        },
+      });
       if (spawned.kind !== 'spawned') throw new BrokerError('PTY', 'the broker answered no session');
       const handle = sessionHandle(spawned.session, spawned.pid, { recorded: spawned.recorded, restored: spawned.restored });
       if (release) setImmediate(release);
@@ -1060,10 +1106,12 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
     async adopt(id, sessionListeners) {
       connection.send({ kind: 'facts', session: id });
       let release: (() => void) | undefined;
-      const answer = await connection.next(
-        event => event.kind === 'facts' && event.session === id,
-        { session: id, onMatch: () => { release = heldFeed(listeners, id, sessionListeners); } },
-      );
+      const answer = await connection.next((event) => event.kind === 'facts' && event.session === id, {
+        session: id,
+        onMatch: () => {
+          release = heldFeed(listeners, id, sessionListeners);
+        },
+      });
       if (answer.kind !== 'facts') throw new BrokerError('PTY', 'the broker answered no facts');
       // **No pid, because the broker does not answer one for a session it did not just spawn.** It is a
       // diagnostic the window uses to tell one shell from the next, and an adopted session *is* the shell
@@ -1084,17 +1132,25 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
      */
     async sessions() {
       connection.send({ kind: 'sessions' });
-      const answer = await connection.next(event => event.kind === 'sessions');
+      const answer = await connection.next((event) => event.kind === 'sessions');
       if (answer.kind !== 'sessions') throw new BrokerError('PTY', 'the broker answered no sessions');
-      return answer.sessions.map(one => ({
-        id: one.session, pid: one.pid, cols: one.cols, rows: one.rows, kept: one.kept, recorded: one.recorded,
-        title: one.title, cwd: one.cwd, command: one.command, running: one.running,
+      return answer.sessions.map((one) => ({
+        id: one.session,
+        pid: one.pid,
+        cols: one.cols,
+        rows: one.rows,
+        kept: one.kept,
+        recorded: one.recorded,
+        title: one.title,
+        cwd: one.cwd,
+        command: one.command,
+        running: one.running,
         statuses: one.statuses.map(statusRecord),
       }));
     },
     async rewind(recording, size) {
       connection.send({ kind: 'rewind', recording, cols: size.cols, rows: size.rows });
-      const answer = await connection.next(event => event.kind === 'rewound');
+      const answer = await connection.next((event) => event.kind === 'rewound');
       if (answer.kind !== 'rewound') throw new BrokerError('PTY', 'the broker opened no recording');
       const id = answer.session;
       return {
@@ -1103,23 +1159,30 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
         last: answer.last,
         async seek(at) {
           connection.send({ kind: 'seek', session: id, at: Math.max(0, Math.round(at)) });
-          const sought = await connection.next(event => event.kind === 'sought' && event.session === id, { session: id });
+          const sought = await connection.next((event) => event.kind === 'sought' && event.session === id, { session: id });
           return sought.kind === 'sought' ? sought.at : at;
         },
         async resize(cols_, rows_, cell) {
           connection.send({
-            kind: 'resize', session: id, cols: cols_, rows: rows_,
+            kind: 'resize',
+            session: id,
+            cols: cols_,
+            rows: rows_,
             cell_width: Math.max(0, Math.round(cell?.width ?? 0)),
             cell_height: Math.max(0, Math.round(cell?.height ?? 0)),
           });
         },
-        async close() { connection.send({ kind: 'kill', session: id }); },
+        async close() {
+          connection.send({ kind: 'kill', session: id });
+        },
       };
     },
     async close() {
       connection.leave();
     },
-    onGone(listener) { gone.add(listener); },
+    onGone(listener) {
+      gone.add(listener);
+    },
   };
 }
 
@@ -1152,27 +1215,32 @@ function ready(process_: ChildProcess, stderr: string[], startMs = BROKER_START_
     // mode, which is a referenced handle that outlives this promise: left open it keeps the process alive
     // after everything else has finished, which is what made the deliberate `socket.unref()` in
     // `holdBrokerSessions` buy nothing in whichever process won the start.
-    const settle = (run: () => void) => { clearTimeout(deadline); lines.close(); run(); };
+    const settle = (run: () => void) => {
+      clearTimeout(deadline);
+      lines.close();
+      run();
+    };
     const fail = (why: string) => settle(() => reject(new Error(said(why))));
     // The reader re-emits whatever its input raises on its own `error`, as `frames` explains, and one with
     // no listener throws out of the event loop rather than refusing this start
-    lines.on('error', error => fail(`the broker's output could not be read (${error.message})`));
+    lines.on('error', (error) => fail(`the broker's output could not be read (${error.message})`));
     // What a broker that will not listen says before it exits, which is why it will not
     let refused: string | undefined;
-    lines.once('line', line => {
+    lines.once('line', (line) => {
       if (line.startsWith('listening ')) settle(resolve);
       else if (line.startsWith('failed ')) refused = line.slice('failed '.length);
       else fail(`the broker's first line was ${JSON.stringify(line)} rather than its socket`);
     });
-    process_.once('error', error => fail(`the broker could not be started (${error.message})`));
+    process_.once('error', (error) => fail(`the broker could not be started (${error.message})`));
     // `close` and not `exit`: it comes once the broker's output has been read to its end, so what it said
     // of why it would not listen has arrived by then
-    process_.once('close', code => {
+    process_.once('close', (code) => {
       // **Another broker holds the socket, so there is one to connect to.** A broker holds a lock beside
       // its socket for its life and a second one exits rather than taking the address — which is the
       // answer this start wanted, reached by whoever got there first
       if (code === BROKER_HELD_EXIT) settle(resolve);
-      else fail(refused === undefined ? `the broker exited with ${code} before it was listening` : `the broker could not listen: ${refused}`);
+      else
+        fail(refused === undefined ? `the broker exited with ${code} before it was listening` : `the broker could not listen: ${refused}`);
     });
   });
 }
@@ -1187,8 +1255,14 @@ function connect(path: string, startMs = BROKER_START_MS): Promise<net.Socket> {
       reject(new Error(`no answer from the broker at ${path} within ${startMs}ms`));
     }, startMs);
     deadline.unref();
-    socket.once('connect', () => { clearTimeout(deadline); resolve(socket); });
-    socket.once('error', error => { clearTimeout(deadline); reject(error); });
+    socket.once('connect', () => {
+      clearTimeout(deadline);
+      resolve(socket);
+    });
+    socket.once('error', (error) => {
+      clearTimeout(deadline);
+      reject(error);
+    });
   });
 }
 
@@ -1199,7 +1273,13 @@ function connect(path: string, startMs = BROKER_START_MS): Promise<net.Socket> {
  */
 function frames(socket: net.Socket, listeners: Map<string, BrokerSessionListeners>, onGone?: () => void): Connection {
   let leaving = false;
-  const waiting: Array<{ accept: (event: Event) => boolean; settle: (event: Event) => void; refuse: (error: Error) => void; session?: string; onMatch?: (event: Event) => void }> = [];
+  const waiting: Array<{
+    accept: (event: Event) => boolean;
+    settle: (event: Event) => void;
+    refuse: (error: Error) => void;
+    session?: string;
+    onMatch?: (event: Event) => void;
+  }> = [];
   const lines = createInterface({ input: socket });
   // An abandoned socket still raises `error` — an `ECONNRESET` from a broker that hung up on a refused
   // handshake is the case — and an unhandled one on a `net.Socket` ends the process. What a connection does
@@ -1211,10 +1291,14 @@ function frames(socket: net.Socket, listeners: Map<string, BrokerSessionListener
   // `EPIPE` there, and that throws out of the event loop instead of ending this connection through `close`
   lines.on('error', () => {});
 
-  lines.on('line', line => {
+  lines.on('line', (line) => {
     if (line.trim() === '') return;
     let event: Event;
-    try { event = JSON.parse(line) as Event; } catch { return; }
+    try {
+      event = JSON.parse(line) as Event;
+    } catch {
+      return;
+    }
 
     if (event.kind === 'output') {
       listeners.get(event.session)?.onOutput?.(event.text);
@@ -1246,9 +1330,10 @@ function frames(socket: net.Socket, listeners: Map<string, BrokerSessionListener
       // that named none either. Taking the head instead rejected whoever was there: with a `screen` in
       // flight and a `spawn` refused, the screen's caller was told the spawn's failure and the `open` it
       // was really about waited for an answer that had already been consumed.
-      const index = event.session == null
-        ? waiting.findIndex(one => one.session === undefined)
-        : waiting.findIndex(one => one.session === event.session);
+      const index =
+        event.session == null
+          ? waiting.findIndex((one) => one.session === undefined)
+          : waiting.findIndex((one) => one.session === event.session);
       if (index >= 0) waiting.splice(index, 1)[0]!.refuse(error);
       else if (event.code !== 'NO_SUCH_SESSION') {
         logger.warn(`the broker refused ${event.code}, which no call was waiting for`, { session: event.session, message: event.message });
@@ -1270,7 +1355,7 @@ function frames(socket: net.Socket, listeners: Map<string, BrokerSessionListener
       }
       return;
     }
-    const index = waiting.findIndex(one => one.accept(event));
+    const index = waiting.findIndex((one) => one.accept(event));
     if (index >= 0) {
       const matched = waiting.splice(index, 1)[0]!;
       // Synchronously, so a frame later in this same read finds whatever the match set up
@@ -1302,7 +1387,9 @@ function frames(socket: net.Socket, listeners: Map<string, BrokerSessionListener
   });
 
   return {
-    send(request) { socket.write(`${JSON.stringify(request)}\n`); },
+    send(request) {
+      socket.write(`${JSON.stringify(request)}\n`);
+    },
     next(accept, options) {
       return new Promise<Event>((settle, refuse) => {
         waiting.push({ accept, settle, refuse, session: options?.session, onMatch: options?.onMatch });
