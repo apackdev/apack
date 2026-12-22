@@ -70,8 +70,8 @@ export function exportThreads(outputDir: string): { filePath: string; threadCoun
 
     // Query artifacts
     const artifacts = repository.chatQueries.threadArtifacts(thread.id)
-    const exportedArtifacts: ExportedArtifact[] = artifacts.map((a: any) => ({
-      id: a.id as string,
+    const exportedArtifacts: ExportedArtifact[] = artifacts.map((a) => ({
+      id: a.id,
       artifactType: a.type,
       title: a.title,
       content: a.content,

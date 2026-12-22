@@ -319,7 +319,7 @@ const stateConfig = computed(() => {
   const threadId = currentThread.value?.id ?? ''
   const override = overrides.value?.[threadId]
   const activeId = (override && override.expiresAt > Date.now()) ? override.id : content.value.chatState
-  return configs?.find((c: any) => c.id === activeId)
+  return configs?.find((c) => c.id === activeId)
 })
 
 const recentTools = computed(() => content.value.recentTools ?? [])

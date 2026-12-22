@@ -28,7 +28,7 @@ export interface ExportedArtifact {
   id: string
   artifactType: ArtifactType
   title?: string
-  content: any
+  content: unknown
 }
 
 export interface ExportedThread {

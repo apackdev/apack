@@ -16,7 +16,7 @@ import { untypedQuery } from '@apackdev/sdk/ears';
 import { restoreJsonMediaRefs } from '@apackdev/sdk/utils'
 import { repository } from '#generated/repository.ts';
 import type { ExportedThreadsData } from './export-types.ts'
-import { ThreadRelations, type ThreadRelation } from './types.ts'
+import { ThreadRelations, type ThreadEntity, type ThreadRelation } from './types.ts'
 
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
@@ -61,8 +61,8 @@ export function importThreads(importDir: string): ImportResult {
 
   // Get valid statuses and tags from settings
   const threadsSettings = featureSettings.forFeature('threads').get()
-  const validStatuses = new Set(threadsSettings?.statuses?.map((s: any) => s.label) || [])
-  const validTags = new Set(threadsSettings?.tags?.map((t: any) => t.name) || [])
+  const validStatuses = new Set(threadsSettings?.statuses?.map((s) => s.label) || [])
+  const validTags = new Set(threadsSettings?.tags?.map((t) => t.name) || [])
   const fallbackStatus = threadsSettings?.statuses?.[0]?.label || 'Backlog'
 
   const shortCodeMap = new Map<string, EARS.EntityId>()
@@ -106,7 +106,7 @@ export function importThreads(importDir: string): ImportResult {
 
       // Update optional fields
       if (thread.sideTopics?.length || thread.pinned) {
-        const updates: Record<string, any> = {}
+        const updates: Partial<Pick<ThreadEntity, 'sideTopics' | 'pinned'>> = {}
         if (thread.sideTopics?.length) updates.sideTopics = thread.sideTopics
         if (thread.pinned) updates.pinned = thread.pinned
         write(newThreadId).setMany(updates)

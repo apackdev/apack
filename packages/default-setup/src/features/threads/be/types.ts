@@ -4,13 +4,14 @@ type Simplify<T> = { [K in keyof T]: T[K] } & {};
 import type { PermissionMode } from "#features/code/be/services/claude-code/types.ts";
 
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
+import type { ButtonGroupResponse } from '@apackdev/sdk/blocks';
 
 // Block-based interaction system (composable architecture)
 export type BlockType = string;
 
 export interface BlockConfig {
   type: string;
-  props: Record<string, any>;
+  props: Record<string, unknown>;
 }
 
 /**
@@ -49,7 +50,7 @@ export interface StoredBlock extends BlockConfig {
  */
 export interface BlockEntity {
   type: string;
-  props: Record<string, any>;
+  props: Record<string, unknown>;
 }
 
 /**
@@ -232,7 +233,11 @@ export type BlockResponse =
   /** Multi-select choice emits a raw string array (of choice ids). */
   | string[]
   /** A folder or file picker shown with toggles: InteractionContainer `handleSubmitFrom`, naming the block answered. */
-  | { path: string | string[]; toggles: Record<string, boolean>; _source?: string };
+  | { path: string | string[]; toggles: Record<string, boolean>; _source?: string }
+  /** A button of a button group, and the state it was in when pressed: ButtonGroupInput `handleButtonPress`. */
+  | ButtonGroupResponse
+  /** Several questions answered in turn: QuestionInput, each answer by its question. */
+  | { [question: string]: string };
 
 export interface MessageEntity extends BaseEntity {
   entityType: EARS.Entity.Message;
@@ -342,8 +347,8 @@ export interface ArtifactEntity extends BaseEntity {
   color?: string;
   entityType: EARS.Entity.Artifact;
   title?: string;
-  // biome-ignore lint/suspicious/noExplicitAny: Content can be various types
-  content: string | any;
+  /** What its viewer draws, in the shape its `artifactType` names */
+  content: unknown;
   artifactType: ArtifactType;
 }
 
@@ -481,7 +486,7 @@ export interface Tab {
 export type ArtifactType = string;
 
 // ─── Claude Code artifact content shapes ─────────────────────────────────────
-// Documentation types — `ArtifactEntity.content` is `any` at the storage
+// Documentation types — `ArtifactEntity.content` is `unknown` at the storage
 // layer, these shapes just describe the expected payload for each artifact
 // so renderers can be written against a known structure.
 
@@ -658,12 +663,12 @@ export interface MessageSearchResult {
 export type IncomingThreadsEvents =
   | { type: 'VIEW_THREAD'; threadId: string }
   | { type: 'PAUSE_TURN'; threadId: string }
-  | { type: 'INTERACTIVE_MSG_RESPONSE'; messageId: string; threadId: string; response: any }
+  | { type: 'INTERACTIVE_MSG_RESPONSE'; messageId: string; threadId: string; response: BlockResponse }
   | { type: 'REVERT_THREAD'; messageId: string; threadId: string; restoreFiles?: boolean; userCliUuid?: string }
   | { type: 'SUMMARIZE_THREAD'; messageId: string; threadId: string }
   | { type: 'TOGGLE_COMPACTED'; markerId: string; compacted: boolean }
   | { type: 'DELETE_MESSAGE'; messageId: string }
-  | { type: 'FORWARD_BRAIN_EVENT'; eventType: string; payload?: any }
+  | { type: 'FORWARD_BRAIN_EVENT'; eventType: string; payload?: unknown }
   | { type: 'CLIENT_CONNECTED' }
   | { type: 'THREAD_DELETED'; threadId: string }
 
@@ -683,7 +688,7 @@ export type MessageSent = { threadId: EARS.EntityId; started: boolean };
 export type ThreadsAsks = {
   CREATE_THREAD: { args: { topic: string; tags?: string[]; instructions: string; linkedThreads?: { id: string; relation: ThreadLinkRelation }[]; parentThreadId?: string }; answer: { id: EARS.EntityId } };
   UPDATE_THREAD_STATUS: { args: { threadId: string; status: string } };
-  UPDATE_THREAD_FIELD: { args: { threadId: string; key: string; value: any } };
+  UPDATE_THREAD_FIELD: { args: { threadId: string; key: string; value: unknown } };
   DELETE_THREAD: { args: { threadId: string } };
   SET_THREAD_PARENT: { args: { childIds: string[]; parentId: string } };
   EXPORT_THREADS: { args: { directory: string }; answer: { filePath: string; threadCount: number } };

@@ -16,6 +16,21 @@ it('clears a field given null, and writes the rest of the update', () => {
   expect(() => repository.threadCommands.update(id, { forcedMode: null })).not.toThrow()
 })
 
+it('copies a cancelled message into a fork as cancelled, being one the agent was never sent', () => {
+  const source = thread()
+  const target = thread()
+  const say = (text: string) => repository.chatCommands.addMessage({ threadId: source, text, sender: 'user' }).id
+  say('sent')
+  repository.chatCommands.updateMessageState({ messageId: say('withdrawn'), updates: { status: 'cancelled' } })
+  const last = say('sent after it')
+
+  repository.chatCommands.copyMessagesUpTo({ sourceThreadId: source, targetThreadId: target, upToMessageId: last })
+
+  expect(repository.threadQueries.messages(target).map(({ text, status }) => [text, status])).toEqual([
+    ['sent', undefined], ['withdrawn', 'cancelled'], ['sent after it', undefined],
+  ])
+})
+
 /**
  * **Two blocks of a type, and only one holds the button.**
  *
@@ -38,12 +53,12 @@ it('toggles the button in the block that holds it, not the first of its type', (
     ],
   })
 
-  repository.chatCommands.updateMessageBlockResponse({ messageId: id, response: { buttonId: 'right' } })
+  repository.chatCommands.updateMessageBlockResponse({ messageId: id, response: { buttonId: 'right', state: 'off' } })
 
   const blocks = repository.chatQueries.blocksOf(id)
   expect(blocks).toHaveLength(2)
-  expect(blocks[0]!.props.buttons[0]).toMatchObject({ id: 'left', state: 'off' })
-  expect(blocks[1]!.props.buttons[0]).toMatchObject({ id: 'right', state: 'on' })
+  expect(blocks[0]!.props.buttons).toMatchObject([{ id: 'left', state: 'off' }])
+  expect(blocks[1]!.props.buttons).toMatchObject([{ id: 'right', state: 'on' }])
 })
 
 /**
@@ -118,7 +133,7 @@ it('gives a copied block its own row and keeps its entries\' details', () => {
 
   // What a copier reads, which is what a fork and an export both write somewhere else
   const copied = repository.chatQueries.blocksForCopy(messageId)
-  expect(copied[0]!.props.entries[0].details, 'the details travel with the entry').toEqual({ output: 'the whole file' })
+  expect(copied[0]!.props.entries, 'the details travel with the entry').toMatchObject([{ details: { output: 'the whole file' } }])
 
   const target = thread()
   const { id: forked } = repository.chatCommands.addMessage({
@@ -130,6 +145,6 @@ it('gives a copied block its own row and keeps its entries\' details', () => {
   const props = repository.chatQueries.messageById(forked)?.blocks?.[0]?.props
   expect(props?.blockId, 'which is the row the copy names').toBe(newBlock)
   // Held under the block's own attribute, as the app holds them — not left in the props a read carries
-  expect(props?.entries?.[0]).not.toHaveProperty('details')
+  expect((props?.entries as unknown[])[0]).not.toHaveProperty('details')
   expect(repository.chatQueries.entryDetails(newBlock)).toEqual({ 'tool-1': { output: 'the whole file' } })
 })

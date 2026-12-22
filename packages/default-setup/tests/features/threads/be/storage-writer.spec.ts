@@ -45,7 +45,7 @@ it.each([10, 50, 100])('keeps %i tools in order through a permission pause and a
     expect(entries).toEqual(tools.map((tool, i) => ({
       ...tool, status: state === 'streaming' && i > 0 ? 'running' : 'ok',
     })))
-    expect(repository.chatQueries.entryDetails(blockId)).toEqual(Object.fromEntries(
+    expect(repository.chatQueries.entryDetails(blockId as EARS.EntityId)).toEqual(Object.fromEntries(
       tools.map((tool, i) => [tool.id, { input: input(tool.summary), ...(i === 0 && { output }) }]),
     ))
   }

@@ -109,7 +109,7 @@ export function createThinkingWriter(
     } else {
       const block = buildBlock();
       if (block) {
-        blockId = services.chat.updateMessageBlock(messageId, block, blockId);
+        blockId = services.chat.updateMessageBlock(messageId, { type: block.type, props: { ...block.props } }, blockId);
         rowUpTo = buffer.length;
       }
     }

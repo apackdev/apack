@@ -372,7 +372,7 @@ const stateConfig = computed(() => {
   const threadId = currentThreadId.value ?? '';
   const override = overrides.value?.[threadId];
   const activeId = (override && override.expiresAt > Date.now()) ? override.id : content.value.chatState;
-  return configs?.find((c: any) => c.id === activeId);
+  return configs?.find((c) => c.id === activeId);
 });
 
 const truncatedSessionId = computed(() => {

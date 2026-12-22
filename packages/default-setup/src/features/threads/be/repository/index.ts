@@ -7,7 +7,7 @@ import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/repositories
 import { wouldCreateCycle } from '@apackdev/sdk/ears';
 import { createLogger } from '@apackdev/sdk/logger';
 import type {
-  ThreadEntity, MessageEntity, ArtifactEntity, BlockConfig, StoredBlock, MessageReferences, ToolActivityEntry,
+  ThreadEntity, MessageEntity, ArtifactEntity, BlockConfig, BlockResponse, StoredBlock, MessageReferences, ToolActivityEntry,
   ThreadCreateData,
   ThreadExtendedData,
   ThreadExtended,
@@ -16,6 +16,7 @@ import type {
 } from '../types.ts';
 import { ThreadRelations } from '../types.ts';
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
+import type { ButtonConfig } from '@apackdev/sdk/blocks';
 
 /**
  * Threads Repository
@@ -209,12 +210,13 @@ export const threadCommands = {
     instructions?: string;
     status?: string; // Dynamic status from settings
     tags?: string[];  // Tag names from settings
-    linkedThreads?: any[];
+    linkedThreads?: ReadonlyArray<{ relation: ThreadLinkRelation; id: EARS.EntityId }>;
     lastMessageTimestamp?: number;
     lastVisitedTimestamp?: number;
     forcedMode?: ThreadEntity['forcedMode'] | null;
     context?: ThreadEntity['context'];  // Free-form per-feature state (ThreadContext)
     archived?: boolean;
+    pinned?: boolean;
     chatState?: string;
   }): void => {
     if (!threadQueries.byId(id)) {
@@ -449,7 +451,7 @@ function childrenOfMessages(messageIds: readonly EARS.EntityId[]): Map<EARS.Enti
     const row = rows.get(edge.target);
     if (!row) continue;
     const held = blocks.get(edge.source) ?? [];
-    held.push({ id: edge.target, type: row.type as string, props: assembled(parts, edge.target, (row.props ?? {}) as Record<string, any>) });
+    held.push({ id: edge.target, type: row.type as string, props: assembled(parts, edge.target, (row.props ?? {}) as BlockConfig['props']) });
     blocks.set(edge.source, held);
   }
   return blocks;
@@ -462,9 +464,9 @@ function childrenOfMessages(messageIds: readonly EARS.EntityId[]): Map<EARS.Enti
  * holds and costing a constant. Asking per id made reading a message with forty tool entries 45 crossings
  * where it is now the same handful as a message with none (`tests/features/threads/be/query-work.spec.ts`).
  */
-function rowsByIdOf<const F extends readonly string[]>(ids: readonly EARS.EntityId[], fields: F): Map<EARS.EntityId, Record<string, any>> {
+function rowsByIdOf<const F extends readonly string[]>(ids: readonly EARS.EntityId[], fields: F): Map<EARS.EntityId, Record<string, unknown>> {
   if (ids.length === 0) return new Map();
-  const rows = query.ids(ids).pick(fields as never) as unknown as Array<Record<string, any>> | null;
+  const rows = query.ids(ids).pick(fields as never) as unknown as Array<Record<string, unknown>> | null;
   return new Map((rows ?? []).map((row) => [row.id as EARS.EntityId, row]));
 }
 
@@ -568,7 +570,7 @@ function childrenOf(blockIds: readonly EARS.EntityId[]): BlockChildren {
  * part and they are genuinely different — text spliced by offset, entries ordered by their edge — so a
  * generic part mechanism invented for two cases would be machinery standing in for a decision.
  */
-function assembled(parts: BlockChildren, blockId: EARS.EntityId, props: Record<string, any>): Record<string, any> {
+function assembled(parts: BlockChildren, blockId: EARS.EntityId, props: BlockConfig['props']): BlockConfig['props'] {
   let held = props;
 
   const segments = parts.segments.get(blockId) ?? [];
@@ -604,7 +606,7 @@ const entriesOf = (blockId: EARS.EntityId) => childrenOf([blockId]).entries.get(
 function compactBlockText(blockId: EARS.EntityId): void {
   const parts = childrenOf([blockId]);
   if ((parts.segments.get(blockId) ?? []).length === 0) return;
-  const props = (query.ids(blockId).pickOne(['props'] as const)?.props ?? {}) as Record<string, any>;
+  const props = (query.ids(blockId).pickOne(['props'] as const)?.props ?? {}) as BlockConfig['props'];
   write(blockId).set('props', assembled(parts, blockId, props));
   const segments = parts.segments.get(blockId) ?? [];
   for (const segment of segments) {
@@ -627,7 +629,7 @@ function compactBlockText(blockId: EARS.EntityId): void {
  * The inverse of what `blocksForCopy` does, so one shape travels between databases: the entries carry their
  * own details in an export file or a fork, and a stored block keeps them under `entryDetails`.
  */
-function detailsWithin(props: Record<string, any>): { props: Record<string, any>; byEntry: Record<string, ToolActivityEntry['details']> } | undefined {
+function detailsWithin(props: BlockConfig['props']): { props: BlockConfig['props']; byEntry: Record<string, ToolActivityEntry['details']> } | undefined {
   const entries = props.entries as Array<{ id: string; details?: ToolActivityEntry['details'] }> | undefined;
   if (!Array.isArray(entries) || !entries.some((entry) => entry?.details)) return undefined;
   const byEntry: Record<string, ToolActivityEntry['details']> = {};
@@ -782,7 +784,7 @@ function messageOf(messageId: EARS.EntityId): MessageEntity | null {
 /** A row's fields with its children folded in: the blocks it holds and the text appended since its prefix */
 function assembledMessage(
   row: Partial<MessageEntity>,
-  blocks: BlockConfig[],
+  blocks: StoredBlock[],
   segments: ReadonlyArray<{ id: EARS.EntityId; at: number; text: string }>,
 ): MessageEntity {
   const text = segments.reduce(
@@ -1082,7 +1084,7 @@ export const chatCommands = {
     autoHide?: boolean;
     asUser?: boolean;
     asideContext?: string;
-    blockResponse?: any;
+    blockResponse?: BlockResponse;
     responseTimestamp?: number;
     asideText?: string;
     compacted?: boolean;
@@ -1299,7 +1301,7 @@ export const chatCommands = {
     const entries = parts.entries.get(blockId) ?? [];
     if (segments.length === 0 && entries.length === 0) return;
 
-    const props = (query.ids(blockId).pickOne(['props'] as const)?.props ?? {}) as Record<string, any>;
+    const props = (query.ids(blockId).pickOne(['props'] as const)?.props ?? {}) as BlockConfig['props'];
     write(blockId).set('props', assembled(parts, blockId, props));
     for (const segment of segments) {
       write(blockId).unlink(EARS.RelKind.HAS_TEXT, segment.id);
@@ -1376,7 +1378,7 @@ export const chatCommands = {
 
   updateMessageBlockResponse: (params: {
     messageId: EARS.EntityId;
-    response: any;
+    response: BlockResponse;
   }): {
     messageId: EARS.EntityId;
     responseTimestamp: number;
@@ -1401,13 +1403,14 @@ export const chatCommands = {
     // With their ids, because a message may hold two blocks of a type and only one holds this button
     const storedRows = blocksOf(messageId);
 
-    if (storedRows.length > 0 && response.buttonId) {
+    const pressed = typeof response === 'object' && 'buttonId' in response ? response.buttonId : undefined;
+    if (storedRows.length > 0 && pressed) {
       const written: EARS.EntityId[] = [];
       const newRows = storedRows.map((held) => {
         if (held.type !== 'button-group') return held;
         let holdsIt = false;
-        const buttons = held.props.buttons.map((button: any) => {
-          if (button.toggleStates && button.id === response.buttonId) {
+        const buttons = ((held.props.buttons ?? []) as ButtonConfig[]).map((button) => {
+          if (button.toggleStates && button.id === pressed) {
             holdsIt = true;
             return { ...button, state: button.state === 'on' ? 'off' : 'on' };
           }
@@ -1506,7 +1509,7 @@ export const chatCommands = {
     // Link marker to eligible messages and set compacted flag
     const compactedMessageIds: EARS.EntityId[] = [];
     for (const msg of eligible) {
-      const msgId = (msg as any).id as EARS.EntityId;
+      const msgId = msg.id as EARS.EntityId;
       write(markerId).link(EARS.RelKind.COMPACTS, msgId);
       write(msgId).set('compacted', true);
       compactedMessageIds.push(msgId);
@@ -1542,26 +1545,27 @@ export const chatCommands = {
     if (!sourceData) return;
     const sourceMessages = sourceData.messages || [];
 
-    const copyableKeys = ['blocks', 'forkable', 'references', 'isCommand', 'command', 'autoHide', 'asUser', 'asideText', 'asideContext', 'blockResponse', 'responseTimestamp', 'status', 'context', 'compacted'] as const;
+    const copyableKeys = ['blocks', 'forkable', 'references', 'isCommand', 'command', 'autoHide', 'asUser', 'asideText', 'asideContext', 'blockResponse', 'responseTimestamp', 'context', 'compacted'] as const;
 
     let found = false;
 
     for (const msg of sourceMessages) {
-      const optional: Record<string, any> = {};
       // A null is no value of these fields' shapes: a row older code wrote with one is copied without it
-      for (const key of copyableKeys) {
-        if (msg[key] != null) optional[key] = msg[key];
-      }
+      const optional: Partial<Pick<MessageEntity, typeof copyableKeys[number]>> = Object.fromEntries(
+        copyableKeys.flatMap((key) => (msg[key] != null ? [[key, msg[key]]] : [])),
+      );
       // The blocks a copier wants, not the ones a reader got: `threadData` left each tool entry's details
       // out, and a fork that copied those blocks dropped them
       if (optional.blocks) optional.blocks = chatQueries.blocksForCopy(msg.id as EARS.EntityId);
 
-      chatCommands.addMessage({
+      const { id: copy } = chatCommands.addMessage({
         threadId: targetThreadId,
         text: msg.text || '',
-        sender: (msg.sender as 'user' | 'assistant' | 'system') || 'user',
+        sender: msg.sender || 'user',
         ...optional,
       });
+      // The agent was never sent a cancelled message, which the copy says too
+      if (msg.status === 'cancelled') write(copy).set('status', msg.status);
 
       if (msg.id === upToMessageId) {
         found = true;
@@ -1610,7 +1614,7 @@ export const chatCommands = {
   createArtifact: (params: {
     artifactType: ArtifactType;
     title: string;
-    content: any;
+    content: unknown;
     threadId?: EARS.EntityId;
     color?: string;
   }): { artifactId: EARS.EntityId } => {

@@ -197,7 +197,7 @@ export function sendApprovalBlock(options: {
  */
 export function updateMessageBlockResponse(
   messageId: EARS.EntityId,
-  response: any
+  response: BlockResponse
 ): void {
   transact(() => {
     repository.chatCommands.updateMessageBlockResponse({
@@ -483,6 +483,11 @@ export function visitThread(threadId: EARS.EntityId, options: { restore?: boolea
 
 // ─── Reference resolution ─────────────────────────────────────────────────
 
+/** An image attached to a message as the CLI takes it: its name in words, then its bytes */
+export type ImageBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } };
+
 /**
  * Resolve all message reference types (images, files, notes, threads,
  * library docs/folders) into prompt-ready content for the Claude Code CLI.
@@ -494,11 +499,11 @@ export function visitThread(threadId: EARS.EntityId, options: { restore?: boolea
  */
 export async function resolveReferences(
   references: MessageReferences | undefined,
-): Promise<{ textPrefix: string; imageBlocks: any[]; addDirs: string[] }> {
+): Promise<{ textPrefix: string; imageBlocks: ImageBlock[]; addDirs: string[] }> {
   if (!references) return { textPrefix: '', imageBlocks: [], addDirs: [] };
 
   const parts: string[] = [];
-  const imageBlocks: any[] = [];
+  const imageBlocks: ImageBlock[] = [];
   const addDirs: string[] = [];
 
   // ─── Files ──────────────────────────────────────────────────────────
@@ -663,11 +668,8 @@ export function generateAsideText(message: MessageEntity, response: BlockRespons
 
     case 'project-select':
     case 'file-picker': {
-      const filePath = typeof response === 'string'
-        ? response
-        : typeof response === 'object' && response !== null && 'path' in response
-          ? (typeof (response as any).path === 'string' ? (response as any).path : (response as any).path?.[0])
-          : Array.isArray(response) ? response[0] : null;
+      const picked = typeof response === 'object' && !Array.isArray(response) && 'path' in response ? response.path : response;
+      const filePath = typeof picked === 'string' ? picked : Array.isArray(picked) ? picked[0] : null;
       if (filePath) {
         return `Selected: ${truncate(String(filePath), 50)}${context}`;
       }
