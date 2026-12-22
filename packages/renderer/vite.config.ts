@@ -248,7 +248,6 @@ export default defineConfig(({ command }) => ({
       'reka-ui',
       '@vue-flow/core',
       '@vue-flow/background',
-      '@vue-flow/controls',
       'elkjs/lib/elk.bundled.js',
       '@tiptap/core',
       '@tiptap/vue-3',

@@ -30,7 +30,6 @@
         />
       </template>
       <Background variant="dots" />
-      <Controls />
       
       <!-- Back button (top left) -->
       <div v-if="canGoBack" class="absolute z-10 top-4 left-4">
@@ -87,7 +86,6 @@ import {
   useVueFlow,
 } from '@vue-flow/core';
 import { Background } from '@vue-flow/background';
-import { Controls } from '@vue-flow/controls';
 import type { RunTree } from '@apackdev/sdk/steps';
 import BaseNode from '@apackdev/ui/components/BaseNode';
 import { Maximize } from 'lucide-vue-next';

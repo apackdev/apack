@@ -39,7 +39,7 @@
               @click="$emit('select', action.id)"
             >
               <td class="px-6 py-1.5 whitespace-nowrap">
-                <span class="text-sm font-medium text-neutral-100">{{ action.label }}</span>
+                <button type="button" class="text-sm font-medium text-neutral-100" @click.stop="$emit('select', action.id)">{{ action.label }}</button>
               </td>
               <td class="px-6 py-1.5 min-w-[200px]">
                 <span class="text-sm text-neutral-400 line-clamp-1" :title="action.description">

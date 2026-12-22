@@ -54,7 +54,6 @@
         <GenericEdge v-bind="edgeProps" />
       </template>
       <Background variant="dots" />
-      <Controls />
       <!-- <MiniMap
         :maskColor="'#26262650'"
         :maskStrokeColor="'transparent'"
@@ -115,7 +114,6 @@ import {
 } from '@vue-flow/core'
 import type { Connection, NodeMouseEvent, Node as VueFlowNode, Edge, EdgeMouseEvent, EdgeUpdateEvent, GraphEdge, GraphNode } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
-import { Controls } from '@vue-flow/controls'
 // import { MiniMap } from '@vue-flow/minimap'
 import { Maximize, Pencil } from 'lucide-vue-next'
 

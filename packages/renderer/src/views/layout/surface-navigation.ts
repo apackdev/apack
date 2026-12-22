@@ -10,6 +10,8 @@ export function useSurfaceNavigation() {
   const { state: shell } = useHostState('application');
   return computed(() => {
     void revision.value;
+    // `fePacks` is no reactive source; the shell records each pack's frontend as it accepts one
+    void shell.value.data.acceptedPackRuntimes;
     return surfaceNavigationItems(windowCatalog, fePacks.surfaceBindings(), shell.value.data.surfaceVisibility);
   });
 }
