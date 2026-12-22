@@ -947,17 +947,17 @@ type _IsAny<T> = 0 extends (1 & T) ? true : false;
 type _StrictEquals<A, B> =
   (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 type _DeepNormalize<T> =
-  _IsAny<T> extends true ? any
+  _IsAny<T> extends true ? T
   : T extends (...args: never[]) => unknown ? T
   : T extends object ? { [K in keyof T]: _DeepNormalize<T[K]> }
   : T;
 type _DeepRequired<T> =
-  _IsAny<T> extends true ? any
+  _IsAny<T> extends true ? T
   : T extends (...args: never[]) => unknown ? T
   : T extends object ? { [K in keyof T]-?: _DeepRequired<T[K]> }
   : T;
 type _DeepReadonly<T> =
-  _IsAny<T> extends true ? any
+  _IsAny<T> extends true ? T
   : T extends (...args: never[]) => unknown ? T
   : T extends object ? { readonly [K in keyof T]: _DeepReadonly<T[K]> }
   : T;
