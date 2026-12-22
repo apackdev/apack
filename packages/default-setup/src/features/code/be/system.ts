@@ -57,7 +57,7 @@ const cliLogger = createLogger('code');
  * Resolves the initial base directory on system startup.
  * Priority chain: defaultBaseDirectory > baseDirectory > first workspace project > null
  */
-function resolveInitialDirectory(codeSettings: CodeSettings | undefined, projects: any[]): string | null {
+function resolveInitialDirectory(codeSettings: CodeSettings | undefined, projects: AppSettings['projects']): string | null {
   // User's explicit default takes priority
   if (codeSettings?.defaultBaseDirectory) {
     return codeSettings.defaultBaseDirectory;
@@ -162,14 +162,19 @@ type DelegatedAskName = keyof DelegatedCodeAsks & string;
 
 const ASK_ENDS = new Set<string>(['failed', 'abandoned', 'unavailable', 'disconnected']);
 
+/**
+ * A child's answer, or its refusal made again as this system's own. `refuse` takes only the kinds its ask declares, and
+ * the child answers the same declaration (`Contract`), so what it refused with is one of them.
+ */
 function unwrapChildOutcome<T>(
   outcome: Outcome<T, { readonly kind: string; readonly message: string; readonly [key: string]: unknown }>,
-  refuse: (...args: any[]) => Error,
+  refuse: (...args: never) => Error,
 ): T {
   if (outcome.ok) return outcome.value;
   const { kind, message, ...details } = outcome.failure;
   if (ASK_ENDS.has(kind)) throw new Error(message);
-  throw Object.keys(details).length > 0 ? refuse(kind, message, details) : refuse(kind, message);
+  const refuseAgain = refuse as (kind: string, message: string, details?: object) => Error;
+  throw Object.keys(details).length > 0 ? refuseAgain(kind, message, details) : refuseAgain(kind, message);
 }
 
 type DelegatedAskHandlers = {

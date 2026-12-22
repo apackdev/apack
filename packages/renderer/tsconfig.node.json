@@ -10,6 +10,12 @@
   ],
   "compilerOptions": {
     "noUnusedLocals": true,
+    // As the root tsconfig.base.json has them: this config extends another preset
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noUncheckedSideEffectImports": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
     // Workspace @apackdev/* packages resolve to source (see their package.json exports)
     "customConditions": ["@apackdev/source"],
     // Their relative imports name .ts sources
