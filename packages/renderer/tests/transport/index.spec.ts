@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { memoryPair } from '@apackdev/link';
 import { muxTransport } from '@apackdev/host/transport/mux';
-import type { _BackendPortTransport } from '@apackdev/sdk/fe';
+import type { _ApiStatusEvent, _BackendPortTransport } from '@apackdev/sdk/fe';
 import { createWindowTransport } from '../../src/transport/index.ts';
 
 function createFakeBridge(initialStatus: {
@@ -10,7 +10,7 @@ function createFakeBridge(initialStatus: {
   restartAttempts: number;
 } = { running: false, restartAttempts: 0 }) {
   let connectCb: ((raw: _BackendPortTransport, info: { generation: number }) => void) | undefined;
-  let statusCb: ((event: { type: string; error?: string; attempt?: number; maxAttempts?: number; reloaded?: boolean; restarting?: boolean; message?: string; source?: string }) => void) | undefined;
+  let statusCb: ((event: _ApiStatusEvent) => void) | undefined;
   const bridge = {
     backendPort: {
       connect(cb: (raw: _BackendPortTransport, info: { generation: number }) => void) {
@@ -26,8 +26,8 @@ function createFakeBridge(initialStatus: {
         rendererLogPath: '',
         appEventsLogPath: '',
       })),
-      onEvent(cb: (event: { type: string; error?: string; attempt?: number; maxAttempts?: number; reloaded?: boolean }) => void) {
-        statusCb = cb as typeof statusCb;
+      onEvent(cb: (event: _ApiStatusEvent) => void) {
+        statusCb = cb;
         return () => {};
       },
     },
@@ -38,7 +38,7 @@ function createFakeBridge(initialStatus: {
     connectCb!(clientRaw as unknown as _BackendPortTransport, { generation });
     return { clientRaw, serverRaw, serverMux };
   };
-  const emitStatus = (event: Parameters<NonNullable<typeof statusCb>>[0]) => {
+  const emitStatus = (event: _ApiStatusEvent) => {
     statusCb?.(event);
   };
   return { bridge, deliverPort, emitStatus };

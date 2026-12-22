@@ -30,7 +30,8 @@ export async function action(
   }
 
   try {
-    const result = await services.action.executeIfFound('CDX: Handle Summarize', { threadId });
+    const result = await services.action.executeIfFound('CDX: Handle Summarize', { threadId }) as
+      { success?: boolean; error?: string; reason?: string } | undefined;
     if (!result?.success) {
       return {
         success: false,
