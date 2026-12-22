@@ -4,7 +4,7 @@ import { createHash, randomUUID, hash as cryptoHash } from 'node:crypto';
 import envPaths from 'env-paths';
 import { holdExclusiveLock, holdExclusiveLockWaiting } from '@apackdev/host/exclusive-lock';
 import { lockIsHeld } from '@apackdev/host/process-liveness';
-import { readPackageInputs, readPackageInputsAsync } from '@apackdev/host/build/package-inputs';
+import { createPackageDigestCache, readPackageInputs, readPackageInputsAsync, type PackageDigestCache } from '@apackdev/host/build/package-inputs';
 import { cliPackageDirectory } from './tool-identity.ts';
 import { compilerRuntimeFileSystem as fs, readCompilerRuntimeInputs } from './compiler-runtime.ts';
 
@@ -73,8 +73,9 @@ export const compilerStoreRoot = (env: NodeJS.ProcessEnv = process.env): string 
   env.APACK_COMPILER_STORE ?? path.join(envPaths('apack-cli', { suffix: '' }).cache, 'compilers');
 
 /**
- * Where a pack watcher keeps the digests of the package trees it signs, between watchers: in the store, so every
- * watcher on the machine starts with them (`APACK_PACKAGE_DIGESTS` overrides it alone).
+ * Where the digests of package trees are kept between processes: those a pack watcher signs, and the compiler's own,
+ * which every build identifies twice, as installed and as captured. In the store, so every build and watcher on the
+ * machine starts with them (`APACK_PACKAGE_DIGESTS` overrides it alone).
  */
 export const packageDigestsFile = (env: NodeJS.ProcessEnv = process.env): string =>
   env.APACK_PACKAGE_DIGESTS ?? path.join(compilerStoreRoot(env), 'package-digests.json');
@@ -192,7 +193,7 @@ function capturedPathIn(entry: string, source: string): string {
  * captured runtime and esbuild bytes, no aliasing — or `undefined` when the entry is absent or does not match.
  * Both a new capture and a reuse go through this, so a reused entry is held to exactly what a new one is.
  */
-async function installationAt(entry: string, sources: CompilerSources, signal?: AbortSignal): Promise<CompilerInstallation | undefined> {
+async function installationAt(entry: string, sources: CompilerSources, digests: PackageDigestCache, signal?: AbortSignal): Promise<CompilerInstallation | undefined> {
   const { directory, inputs, runtime, executable, executableId } = sources;
   const capturedPath = (source: string) => capturedPathIn(entry, source);
   const inputsFile = path.join(entry, 'compiler-inputs.json');
@@ -201,7 +202,7 @@ async function installationAt(entry: string, sources: CompilerSources, signal?: 
   catch { return undefined; }
   const root = capturedPath(inputs.nodes[inputs.roots[0]!.node]!.directory);
   if (!fs.existsSync(root)) return undefined;
-  const verified = await readPackageInputsAsync([{ id: 'compiler', directory: root, contents: true }], { signal });
+  const verified = await readPackageInputsAsync([{ id: 'compiler', directory: root, contents: true }], { digests, signal });
   if (verified.hash !== inputs.hash || verified.nodes.some(node => !node.directory.startsWith(`${entry}${path.sep}`))) return undefined;
   const capturedExecutable = capturedPath(runtime.executable);
   if (!fs.lstatSync(capturedExecutable, { throwIfNoEntry: false })?.isFile()
@@ -380,7 +381,8 @@ const CAPTURE_ATTEMPTS = 3;
 
 async function captureOnce(directory: string, options: CompilerInstallationOptions): Promise<CompilerInstallation> {
   directory = fs.realpathSync.native(directory);
-  const inputs = await readPackageInputsAsync([{ id: 'compiler', directory, contents: true }], { signal: options.signal });
+  const digests = createPackageDigestCache({ file: packageDigestsFile(options.env) });
+  const inputs = await readPackageInputsAsync([{ id: 'compiler', directory, contents: true }], { digests, signal: options.signal });
   options.signal?.throwIfAborted();
   const runtime = readCompilerRuntimeInputs(process.execPath, !!process.versions.electron);
   const executable = readEsbuildOverride(options);
@@ -395,7 +397,7 @@ async function captureOnce(directory: string, options: CompilerInstallationOptio
   const release = useCompilerStoreEntry(entry);
   const previous = capturing.get(key) ?? Promise.resolve();
   const current = previous.catch(() => undefined).then(async () => {
-    const existing = await installationAt(entry, sources, options.signal);
+    const existing = await installationAt(entry, sources, digests, options.signal);
     if (existing) return existing;
     let captured = false;
     const lock = await holdExclusiveLockWaiting({
@@ -403,11 +405,11 @@ async function captureOnce(directory: string, options: CompilerInstallationOptio
       refuse: (holder) => new Error(`Another process is capturing this compiler installation (${holder})`),
     });
     try {
-      const reused = await installationAt(entry, sources, options.signal);
+      const reused = await installationAt(entry, sources, digests, options.signal);
       if (reused) return reused;
       if (fs.existsSync(entry)) await removeCompilerStoreDirectory(entry);
       await captureInto(entry, sources, options);
-      const installation = await installationAt(entry, sources, options.signal);
+      const installation = await installationAt(entry, sources, digests, options.signal);
       if (!installation) {
         await removeCompilerStoreDirectory(entry);
         throw new Error('Captured compiler installation differs from its inputs');
@@ -423,6 +425,7 @@ async function captureOnce(directory: string, options: CompilerInstallationOptio
   capturing.set(key, current);
   try {
     const installation = await current;
+    digests.save();
     let released = false;
     return { ...installation, dispose: async () => { if (!released) { released = true; release(); } } };
   } catch (error) { release(); throw error; }

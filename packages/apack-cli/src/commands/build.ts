@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import { compilePack, buildPackConfigFromManifest, PACK_TYPES_FACADE, GENERATED_ENTITY_DESTINATIONS_FILE, GENERATED_EVENT_CONTRACTS_FILE, entitiesWithoutShapes, WORKERS_DIR, compileHelp, type CompilePackOptions, type PackConfig, type ContentDependency } from '@apackdev/pack-build';
 import { PACK_SNAPSHOT_FORMAT, CONTENT_COMPILERS_FILE, _buildProvenance, parseSnapshot, _declarationRevision, type PackSnapshot, type PackTypeManifest } from '@apackdev/pack-format';
 import { findFEEntry, bundlePackFE } from '../build/fe-bundler';
-import { apackScope, dslInputsHash, typesInputsHash, readPhaseCache, reuseProblem, takeForward, writeStamps, type PhaseStamp } from '../build/phase-cache';
+import { apackScope, buildInputsHash, dslInputsHash, typesInputsHash, readPhaseCache, reuseProblem, takeForward, writeStamps, type PhaseStamp } from '../build/phase-cache';
 import { refusePackRuleViolations } from '../build/pack-rules.ts';
 import { bundlePackRuntime, bundlePackContentCompilers, bundlePackContentRuntime, bundlePackStepBuild, bundlePackWorkers, CONTENT_RUNTIME_FILE } from '../build/be-bundler';
 import { buildReads, type BuildPhase } from '../build/build-reads';
@@ -85,20 +85,22 @@ interface Bundle {
   written: () => string[];
 }
 
-async function buildIntoStaging(args: string[], root: string) {
+/** What a build is told that changes its output, which `--force` doesn't */
+const outputOptions = (args: readonly string[]): string[] => [...new Set(args)].filter(arg => arg !== '--force').sort();
+
+async function buildIntoStaging(args: string[], root: string): Promise<PackBuildCandidate> {
   // The installer rejects an invalid manifest; don't build (or let CI publish) one
   const inputs = packInputHashes(root);
   const manifest = readValidManifest(root);
 
   // What the last build left reusable, and what this one leaves for the next
-  const { stamps, inputs: cachedInputs, integrity: cachedIntegrity } = readPhaseCache(root);
+  const { stamps, inputs: cachedInputs, integrity: cachedIntegrity } = args.includes('--force') ? { stamps: {} } : readPhaseCache(root);
   const nextStamps: Record<string, PhaseStamp> = {};
 
   // `outputDir` is where every phase below writes; `distDir` is what it becomes, once they have all succeeded
   const distDir = path.join(root, 'dist');
   const outputDir = buildStagingDir(root);
   fs.rmSync(outputDir, { recursive: true, force: true, maxRetries: 5 });
-  fs.mkdirSync(outputDir, { recursive: true });
 
   // Dependencies' step build code, so this pack's flows validate against real step definitions,
   // and their manifests and build dirs, so entries naming their content formats compile with them
@@ -117,6 +119,24 @@ async function buildIntoStaging(args: string[], root: string) {
   const resolvedDependencies = dependencyTypes(dependencyFiles);
   const { depSnapshots } = resolvedDependencies;
   using compilation = captureCompilationInputs(root);
+  // What each bundling phase read, for the chain step that builds this pack to be checked against. The
+  // phases with no bundler to ask — codegen, the content compilation, feature settings, the pack rules — are
+  // absent from the record rather than guessed at
+  const reads = buildReads(root, compilation.sourcePath);
+  if (args.includes('--skip-generate')) assertGeneratedCurrent(root, manifest, resolvedDependencies, compilation);
+  else await generateEntries([], root, resolvedDependencies, compilation);
+
+  const options = outputOptions(args);
+  const buildHash = buildInputsHash(root, options, reads !== undefined, dependencyFiles, compilation);
+  // A watcher subscribes to what this build's frontend bundler reports reading, so its builds always run
+  if (process.env[BUILD_INPUTS_IPC_ENV] !== '1' && reuseProblem(stamps.build, distDir, buildHash) === null && (!reads || reads.recorded())) {
+    for (const notice of stamps.build!.notices ?? []) console.warn(notice);
+    return { inputs, revision: readPackBuild(distDir).revision, unchanged: true };
+  }
+  const notices: string[] = [];
+  const warn = (notice: string) => { notices.push(notice); console.warn(notice); };
+
+  fs.mkdirSync(outputDir, { recursive: true });
   const outputs = createBuildOutputs(outputDir);
   await using modules = createCompilerModuleLoader(compilation);
   const reusePhase = (name: string) => {
@@ -126,12 +146,6 @@ async function buildIntoStaging(args: string[], root: string) {
     takeForward(distDir, outputDir, stamp.files, { hashes: cachedIntegrity.files, recordOutput: outputs.record });
     nextStamps[name] = stamp;
   };
-  // What each bundling phase read, for the chain step that builds this pack to be checked against. The
-  // phases with no bundler to ask — codegen, the content compilation, feature settings, the pack rules — are
-  // absent from the record rather than guessed at
-  const reads = buildReads(root, compilation.sourcePath);
-  if (args.includes('--skip-generate')) assertGeneratedCurrent(root, manifest, resolvedDependencies, compilation);
-  else await generateEntries([], root, resolvedDependencies, compilation);
   compilation.captureGenerated();
 
   // Every rule a pack is held to, reported together: an author fixes them in one pass rather than one build
@@ -227,7 +241,7 @@ async function buildIntoStaging(args: string[], root: string) {
     // says so once — its own chain step, and CI. A pack with no report has nothing to be stale against
     if (fs.existsSync(facadeReportFile(root))) {
       const report = compareFacadeReport(root, facadeReportText(packTypes.content, root, manifest.id));
-      if (report.problem) console.warn(`\nWarning: ${report.problem}`);
+      if (report.problem) warn(`\nWarning: ${report.problem}`);
     }
   } else if (packTypes.success) {
     // Dependents would read these types as `any` or fail to compile against them
@@ -286,8 +300,9 @@ async function buildIntoStaging(args: string[], root: string) {
     const snapshotBytes = JSON.stringify(snapshot, null, 2);
     fs.writeFileSync(snapshotPath, snapshotBytes);
     outputs.record(snapshotPath, snapshotBytes);
+    nextStamps.build = { hash: buildHash, files: [PACK_LAYOUT.snapshot], ...(notices.length > 0 && { notices }) };
     writeStamps(outputDir, nextStamps, outputs.record);
-    const inputBytes = writePackBuildInputs(outputDir, await compilation.finish(args));
+    const inputBytes = writePackBuildInputs(outputDir, await compilation.finish(options));
     outputs.record(path.join(outputDir, PACK_BUILD_INPUTS_FILE), inputBytes);
     outputs.assertCurrent();
     sealPackBuild(outputDir, manifest, snapshot.sdkVersion);
@@ -304,12 +319,7 @@ async function buildIntoStaging(args: string[], root: string) {
       if (count > 0) console.log(`  ${type}: ${count}`);
     }
 
-    if (result.warnings.length > 0) {
-      console.log(`\nWarnings:`);
-      for (const w of result.warnings) {
-        console.log(`  ! ${w}`);
-      }
-    }
+    if (result.warnings.length > 0) warn(['\nWarnings:', ...result.warnings.map(warning => `  ! ${warning}`)].join('\n'));
   }
 
   // Informational: nothing is rejected, but these entities' fields read as unknown values

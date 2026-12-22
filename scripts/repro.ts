@@ -31,11 +31,10 @@ import { compare, KNOWN_IRREPRODUCIBLE, partition, reproPaths, snapshot } from '
 /**
  * One full build of everything the comparison covers.
  *
- * `generate-entries --force` is here rather than left to `apack pack build`, and that is the point of the
- * function: `apack pack build` calls `generateEntries([])` with no `--force`, which skips on a matching
- * `.apack/generate-entries.json`. Without this line the second round would re-hash codegen output it never regenerated and
- * report it identical — half the population passing for having been looked at, which is the failure this
- * whole check exists to catch. `repro.spec.ts` asserts the flag is still here.
+ * Both halves of the pack's build are forced, and that is the point of the function. `generate-entries` skips on a
+ * matching `.apack/generate-entries.json`, and `apack pack build` keeps a `dist` whose inputs have not moved. Without the
+ * flags the second round would re-hash output it never made again and report it identical, which is the failure this
+ * whole check exists to catch. `repro.spec.ts` asserts both are still here.
  */
 function buildEverything(round: number): void {
   const run = (command: string, args: string[]): void => {
@@ -44,7 +43,7 @@ function buildEverything(round: number): void {
   };
   run('npm', ['run', 'packages:build']);
   run('npm', ['run', 'generate:entries', '-w', '@app/default-setup', '--', '--force']);
-  run('npm', ['run', 'build', '-w', '@app/default-setup']);
+  run('npm', ['run', 'build', '-w', '@app/default-setup', '--', '--force']);
   // Last, because all four of its legs read `packages/default-setup/src/__generated__`. Run before the pack
   // build and the api throws `No built-in packs found` while the renderer fails quietly, filtering its
   // eligible packs to none and emitting an empty pack-loader map.

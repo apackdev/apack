@@ -9,6 +9,8 @@ export interface PackBuildCandidate {
   /** The authored files the build started from, by content hash (`packInputHashes`) */
   readonly inputs: Readonly<Record<string, string>>;
   readonly revision: string;
+  /** Nothing the last build read had changed, so `dist` is this build's output and nothing was staged */
+  readonly unchanged?: true;
 }
 
 /** Keep candidates on the same filesystem as dist; the build lock lives outside this cleared tree. */
@@ -34,10 +36,17 @@ export function packInputsProblem(root: string, inputs: PackBuildCandidate['inpu
 export function publishPackBuild(root: string, candidate: PackBuildCandidate): void {
   const problem = packInputsProblem(root, candidate.inputs, 'before publication');
   if (problem) throw new Error(problem);
+  const dist = path.join(root, 'dist');
+  const output = `${path.relative(process.cwd(), dist)}/`;
+  if (candidate.unchanged) {
+    if (readPackBuild(dist).revision !== candidate.revision) throw new Error('The build changed while its inputs were checked; build again');
+    console.log(`\nOutput: ${output} is up to date (use --force to build it again)`);
+    return;
+  }
   const staged = buildStagingDir(root);
   if (readPackBuild(staged).revision !== candidate.revision) throw new Error('Build candidate changed before publication');
-  replaceDir(staged, path.join(root, 'dist'));
-  console.log(`\nOutput: ${path.relative(process.cwd(), path.join(root, 'dist'))}/`);
+  replaceDir(staged, dist);
+  console.log(`\nOutput: ${output}`);
 }
 
 const MESSAGE = 'apack:build-candidate';
@@ -47,10 +56,11 @@ export function readPackBuildCandidate(message: unknown): PackBuildCandidate | u
   if (value.type !== MESSAGE) return;
   const hash = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
   const inputs = value.inputs;
-  if (!hash(value.revision) || !inputs || typeof inputs !== 'object' || Array.isArray(inputs) || !Object.values(inputs).every(hash)) {
+  if (!hash(value.revision) || !inputs || typeof inputs !== 'object' || Array.isArray(inputs) || !Object.values(inputs).every(hash)
+    || (value.unchanged !== undefined && value.unchanged !== true)) {
     throw new Error('Build worker reported an invalid candidate');
   }
-  return { inputs: inputs as Record<string, string>, revision: value.revision };
+  return { inputs: inputs as Record<string, string>, revision: value.revision, ...(value.unchanged && { unchanged: true }) };
 }
 
 export async function reportPackBuildCandidate(candidate: PackBuildCandidate): Promise<void> {

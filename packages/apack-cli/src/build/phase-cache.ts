@@ -1,5 +1,5 @@
 /**
- * Content-keyed reuse of facade types and DSL definitions.
+ * Content-keyed reuse of facade types and DSL definitions, and of a whole build none of whose inputs moved.
  *
  * Keys cover authored pack files, generated entries, the phase's additional inputs and tools.
  * Diagnostic build-read records do not define this scope: additions must invalidate reuse even when
@@ -30,6 +30,8 @@ export interface PhaseStamp {
    * belongs to the recorded phase rather than a fixed inventory.
    */
   readonly files: readonly string[];
+  /** What a whole build warned about, said again by a build that finds nothing to do */
+  readonly notices?: readonly string[];
 }
 
 export type PhaseStamps = Readonly<Record<string, PhaseStamp>>;
@@ -89,6 +91,16 @@ export function filesUnder(dir: string, base = dir, out: string[] = []): string[
     else out.push(path.relative(base, full));
   }
   return out;
+}
+
+/**
+ * Everything a build with these `options` is made of besides the data files it read, which `readPhaseCache` compares
+ * itself. A build under this hash would write what `dist` already holds. `recordsReads` is part of it because a build
+ * told not to record its reads leaves another build's record behind, which would then describe the wrong one.
+ */
+export function buildInputsHash(root: string, options: readonly string[], recordsReads: boolean,
+  dependencies: ReadonlyMap<string, ResolvedDepFiles>, compilation: CompilationInputs): string {
+  return phaseInputsHash(root, { bundler: 'build.ts', scope: JSON.stringify([options, recordsReads]), dependencies, compilation });
 }
 
 /** Copies a phase's recorded output from `dist` into the staged tree, at the same relative paths */

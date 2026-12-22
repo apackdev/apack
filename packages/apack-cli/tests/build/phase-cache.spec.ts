@@ -6,7 +6,7 @@ import { createBuildOutputs } from '../../src/build/build-outputs.ts';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apackScope, dslInputsHash, filesUnder, reuseProblem, takeForward, typesInputsHash, readPhaseCache, writeStamps } from '../../src/build/phase-cache';
+import { apackScope, buildInputsHash, dslInputsHash, filesUnder, reuseProblem, takeForward, typesInputsHash, readPhaseCache, writeStamps } from '../../src/build/phase-cache';
 import { readDependencyBuild, sealPackBuild, PACK_LAYOUT } from '@apackdev/host/packs';
 import { createPackCompilerInputView } from '@apackdev/host/build/compiler-inputs';
 import { writePackBuildInputs } from '@apackdev/host/build/pack-build-inputs';
@@ -201,6 +201,20 @@ describe('phase identities and dependencies', () => {
     const before = dslInputsHash(root, '', new Map(), compilation);
     fs.writeFileSync(path.join(root, 'apack.json'), '{"id":"p","dsl":{}}');
     expect(dslInputsHash(root, '', new Map(), compilation)).not.toBe(before);
+  });
+
+  it("a whole build's hash moves with each thing it is made of", () => {
+    const root = pack();
+    const hash = (options: string[] = [], recordsReads = true, dependencies = new Map<string, never>() as Parameters<typeof buildInputsHash>[3], tools = compilation) =>
+      buildInputsHash(root, options, recordsReads, dependencies, tools);
+    const before = hash();
+    expect(hash()).toBe(before);
+    const others = [hash(['--release']), hash(['--skip-fe']), hash([], false), hash([], true, dependency('1.0.0')), hash([], true, dependency('1.0.1')),
+      hash([], true, undefined, { ...compilation, hash: 'another-compiler' }), typesInputsHash(root, new Map(), compilation)];
+    fs.mkdirSync(path.join(root, 'src/__generated__'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'src/__generated__/pack-entry.ts'), 'new entry');
+    others.push(hash());
+    expect(new Set([before, ...others]).size).toBe(others.length + 1);
   });
 
   it('gives each cached phase a distinct hash', () => {

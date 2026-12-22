@@ -102,6 +102,8 @@ export interface BuildReads {
    * with a phase missing is the state this exists to prevent.
    */
   carry(phase: BuildPhase): boolean;
+  /** Whether a record is on disk, which is what a build that ran nothing leaves in place */
+  recorded(): boolean;
   /**
    * Write candidate diagnostics after validation. A placement failure can leave them ahead of dist;
    * they never authorize output reuse or fail the build themselves.
@@ -190,6 +192,7 @@ export function buildReads(packDir: string, sourcePath?: (file: string) => strin
       }
       return true;
     },
+    recorded: () => Object.keys(priorRecord()?.phases ?? {}).length > 0,
     write() {
       // **Never fails the build.** The record is diagnostic: a build that produced its dist, its snapshot
       // and its bundles has succeeded, and a record it could not write says "no evidence", which is a

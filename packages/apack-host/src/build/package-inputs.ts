@@ -63,8 +63,8 @@ interface PackageInputOptions {
   /** The exact filtered membership used during the package walk. */
   readonly onDirectory?: (directory: string, names: readonly string[]) => void;
   /**
-   * Digests a previous read took, for a caller that reads the same trees again and again: a file nothing has
-   * touched since is not read. The hash is the one a read without it returns. Unused beside `onFile`, which is
+   * Digests a previous read took, for a caller that asks the identity of the same trees again and again: a file
+   * nothing has touched since is not read. The hash is the one a read without it returns. Unused beside `onFile`, which is
    * owed the bytes.
    */
   readonly digests?: PackageDigestCache;
@@ -114,7 +114,8 @@ function readStoredDigests(file: string): Record<string, StoredDigest> {
  * the later keeping what the earlier wrote for every file it did not itself see to be as its digest says. A digest nothing has asked for in
  * `KEPT_DAYS` leaves it.
  *
- * A build takes its own bytes and never reads this.
+ * A build answers for its compiler's packages from it, where only their identity is asked. What it compiles it reads
+ * itself (`onFile`).
  */
 export function createPackageDigestCache(options: { now?: () => number; elapsed?: () => number; file?: string } = {}): PackageDigestCache {
   const { now = Date.now, elapsed = () => performance.now(), file: store } = options;

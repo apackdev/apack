@@ -130,11 +130,16 @@ see [Manifest Reference — Dependencies](manifest.md#dependencies).
 
 ### Building
 
-#### `apack pack build [--skip-generate] [--skip-fe] [--release]`
+#### `apack pack build [--skip-generate] [--skip-fe] [--release] [--force]`
 
 A build writes a verified pack layout into a staging directory, then replaces `dist/` only after
 all phases succeed. A failed build preserves the previous complete `dist/`. See
 [pack builds](pack-builds.md) for the build, archive, installed and native layouts.
+
+A build that finds everything as the last one left it keeps that `dist/`, says it is up to date and repeats the
+warnings it gave. Everything is the pack's files, its dependencies' builds, the compiler and the packages it reads, the
+environment and the flags; the last build's output is checked against its receipt too, so a damaged `dist/` is built
+again. `--force` builds from nothing, reusing no phase of the last build. `--watch` builds on every change as before.
 
 The build:
 

@@ -32,13 +32,14 @@ export const COMMANDS = {
       'generate-entries': { usage: '[--force]', takes: { flags: ['--force'] }, description: 'Generate manifest entry files', load: async () => (await import('./commands/generate-entries')).generateEntries },
       'fetch-deps': { takes: {}, description: 'Fetch dependency type manifests', load: async () => (await import('./commands/fetch-deps')).fetchDeps },
       'build': {
-        usage: '[--watch | [--skip-generate] [--skip-fe] [--release]]', description: 'Build the pack into dist/',
-        takes: { flags: ['--watch', '--skip-generate', '--skip-fe', '--release'] },
+        usage: '[--watch | [--skip-generate] [--skip-fe] [--release] [--force]]', description: 'Build the pack into dist/',
+        takes: { flags: ['--watch', '--skip-generate', '--skip-fe', '--release', '--force'] },
         options: [
           ['--watch', 'Build again on every source change, until stopped; takes no other option'],
           ['--skip-generate', 'Use src/__generated__/ as it is, refusing it when it is out of date'],
           ['--skip-fe', 'Leave out the frontend bundle; refused for a pack that declares any frontend'],
           ['--release', 'Minify, as apack pack release builds'],
+          ['--force', 'Build everything, reusing nothing from the last build'],
         ],
         load: async () => (await import('./commands/build')).buildCommand,
       },
