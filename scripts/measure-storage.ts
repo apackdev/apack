@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -15,9 +15,30 @@ const root = path.resolve(import.meta.dirname, '..');
 const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const json = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 
+/** Search only the trees the pack loads. A nested install can shadow a pin anywhere inside
+ * a published dist (including a generated chunk), even with no entry in either lockfile. */
+function workerSearchPaths(directory: string, names: string[]) {
+  const modules = path.join(directory, 'node_modules');
+  const paths = new Set<string>();
+  for (const tree of [
+    'scripts', 'packages/default-setup/src', 'packages/default-setup/tests',
+    'packages/apack-sdk/dist', 'packages/apack-testing/dist', ...names.map(name => `node_modules/${name}`),
+  ]) {
+    const cwd = path.join(directory, tree);
+    // Include intermediate workspace and scope directories up to the verified hoist.
+    for (const dir of createRequire(path.join(cwd, 'index.js')).resolve.paths('elmdb') ?? []) {
+      if (dir === modules) break;
+      paths.add(dir);
+    }
+    for (const nested of globSync('**/node_modules', { cwd, exclude: ['**/node_modules/*'] })) {
+      paths.add(path.join(cwd, nested));
+    }
+  }
+  return paths;
+}
+
 /** Compare npm's actual installation with both the released assets and this checkout's lock. */
 export function installedReleases(directory: string) {
-  if (process.env.NAPI_RS_NATIVE_LIBRARY_PATH) throw new Error('Unset the native library override for a comparable run.');
   const installed = json(path.join(directory, 'node_modules/.package-lock.json')).packages;
   const locked = json(path.join(directory, 'package-lock.json')).packages;
   const bindings = Object.keys(installed).filter(key => key.startsWith('node_modules/@elmdb/binding-'))
@@ -34,17 +55,10 @@ export function installedReleases(directory: string) {
   }
   verifyReleases({ dependencies, platform: process.platform, arch: process.arch });
   const problems = verifyHoistedOverrides(directory, dependencies);
-  // A package can also resolve an intermediate install above its workspace, or inside
-  // a scoped dependency. Ask Node for the search order up to the checked hoist.
-  const modules = path.join(directory, 'node_modules');
-  const parents = ['packages', 'node_modules/@elmdb/ears/dist', 'node_modules/elmdb', 'node_modules/@apackdev/state'];
-  for (const parent of parents) {
-    const from = createRequire(path.join(directory, parent, 'index.js'));
-    for (const dir of from.resolve.paths('elmdb') ?? []) {
-      if (dir === modules) break;
-      for (const name of Object.keys(dependencies)) {
-        if (existsSync(path.join(dir, name))) problems.push(`${name} shadowed in ${dir}`);
-      }
+  const names = Object.keys(dependencies);
+  for (const dir of workerSearchPaths(directory, names)) {
+    for (const name of names) {
+      if (existsSync(path.join(dir, name))) problems.push(`${name} shadowed in ${dir}`);
     }
   }
   if (problems.length) throw new Error(problems.join('\n'));
@@ -65,11 +79,14 @@ export async function measureStorage(argv: string[]) {
   const at = new Date().toISOString();
   const out = path.resolve(values.out ?? path.join(root, '.apack', 'storage', at.replaceAll(':', '-') + '.json'));
   if (existsSync(out)) throw new Error(`Refusing to overwrite ${out}`);
+  if (process.env.NAPI_RS_NATIVE_LIBRARY_PATH) throw new Error('Unset the native library override for a comparable run.');
   const dependencies = installedReleases(root);
-  // The native loader prefers a local .node file. Check which module it actually loaded.
+  // Resolve from EARS' database entry and check which binding loaded. The native loader
+  // prefers a local .node file over the platform package.
   const load = createRequire(import.meta.url);
+  const database = createRequire(load.resolve('@elmdb/ears/database'));
   const binding = Object.keys(dependencies).find(name => name.startsWith('@elmdb/binding-'))!;
-  if (load('elmdb') !== load.cache[load.resolve(binding)]?.exports) {
+  if (database('elmdb') !== load.cache[load.resolve(binding)]?.exports) {
     throw new Error(`elmdb did not load the installed ${binding}`);
   }
   const revision = git('rev-parse', 'HEAD');

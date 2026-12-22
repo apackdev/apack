@@ -1,6 +1,12 @@
 import { boundEars, type EarsEngine } from '@apackdev/sdk/ears'
-import { testCalls } from '@apackdev/sdk/testing'
+import { setTestWriteUnitEnforcement, testCalls } from '@apackdev/sdk/testing'
 import { TestRunner } from 'vitest'
+
+/** Allow direct fixture seeding, then require production write units for the measured writer. */
+export function enforceWriterUnits() {
+  const previous = setTestWriteUnitEnforcement(true)
+  return { [Symbol.dispose]() { setTestWriteUnitEnforcement(previous) } }
+}
 
 /** One operation on a fresh fixture. Vitest carries the counts to the storage reporter with the test verdict. */
 export function recordStorageWork(name: string, counts: Readonly<Record<string, number>>): void {

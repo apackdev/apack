@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, it } from 'vitest';
@@ -60,6 +61,16 @@ it('compares exact counts in registry order and shows raw and normalized observa
   ]);
 });
 
+it.each(['direct.live-60', 'direct.folded-60'])('limits %s to a 24,000-byte read response', name => {
+  const report = fixture();
+  report.work[name].readCalls = 1;
+  report.readResponseBytes[name] = 24_000;
+  validateReport(report);
+  expect(readBudgets(report)).toEqual([]);
+  report.readResponseBytes[name]++;
+  expect(readBudgets(report)).toEqual([`${name}: 24001 read response bytes exceed 24000`]);
+});
+
 it('refuses partial, duplicate and unknown measurements and missing or unsupported bytes', () => {
   const all = samples();
   expect(() => storageWork(all.slice(1))).toThrow('Missing storage workload');
@@ -97,7 +108,15 @@ it('shows different environments and pins between reports and refuses mixed rele
   }
 });
 
-it('checks the installed tree even when both lockfiles still agree', ({ onTestFinished }) => {
+it.for([
+  ['packages/sdk/index.js', 'elmdb'],
+  ['packages/index.js', 'elmdb'],
+  ['node_modules/@elmdb/index.js', 'elmdb'],
+  ['node_modules/@elmdb/ears/dist/lmdb/database.js', 'elmdb'],
+  ['packages/apack-sdk/dist/testing/index.js', '@elmdb/ears'],
+  ['packages/apack-testing/dist/package/dist/harness.js', '@apackdev/state'],
+  ['packages/default-setup/src/features/brain/be/system.ts', '@apackdev/state'],
+])('refuses a shadow beside %s even when both lockfiles agree on %s', ([importer, name], { onTestFinished }) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storage-install-'));
   onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
   const { dependencies } = fixture();
@@ -110,13 +129,17 @@ it('checks the installed tree even when both lockfiles still agree', ({ onTestFi
   for (const file of ['package-lock.json', 'node_modules/.package-lock.json']) {
     fs.writeFileSync(path.join(dir, file), JSON.stringify({ packages }));
   }
+  // A dependency's private copy is outside the worker's search path.
+  fs.mkdirSync(path.join(dir, 'packages/apack-testing/dist/package/dist/node_modules/other/node_modules/elmdb'), { recursive: true });
   expect(installedReleases(dir)).toEqual(dependencies);
-  for (const shadow of ['packages/sdk/node_modules', 'packages/node_modules', 'node_modules/@elmdb/node_modules']) {
-    const nested = path.join(dir, shadow, 'elmdb');
-    fs.mkdirSync(nested, { recursive: true });
-    expect(() => installedReleases(dir)).toThrow('elmdb');
-    fs.rmdirSync(nested);
-  }
+  const from = path.join(dir, importer);
+  const nested = path.join(path.dirname(from), 'node_modules', name);
+  fs.mkdirSync(nested, { recursive: true });
+  fs.writeFileSync(path.join(nested, 'package.json'), JSON.stringify({ name, main: 'index.js' }));
+  const entry = path.join(nested, 'index.js');
+  fs.writeFileSync(entry, '');
+  expect(createRequire(from).resolve(name)).toBe(fs.realpathSync(entry));
+  expect(() => installedReleases(dir)).toThrow(name);
 });
 
 it('rejects invalid CLI inputs before running Vitest or creating the output', async ({ onTestFinished }) => {
@@ -126,12 +149,16 @@ it('rejects invalid CLI inputs before running Vitest or creating the output', as
   const out = path.join(dir, 'after.json');
   const run = (file: string) => measureStorage(['--against', file, '--out', out]);
   const cli = path.resolve(import.meta.dirname, '../../../scripts/measure-storage.ts');
+  await expect(execFileWhileWorking(process.execPath, [cli, '--out', out], {
+    env: { ...process.env, NAPI_RS_NATIVE_LIBRARY_PATH: path.join(dir, 'custom.node') },
+  })).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('Unset the native library override') });
   await expect(execFileWhileWorking(process.execPath, [cli, '--against=', '--out', out]))
     .rejects.toMatchObject({ code: 1, stderr: expect.stringContaining('--against requires a path') });
   await expect(measureStorage(['--out', '  '])).rejects.toThrow('--out requires a path');
   const report = fixture();
   for (const [change, reason] of [
-    [{ version: 1 }, 'versions differ'], [{ instrument: 'unsupported' }, 'instruments differ'],
+    [{ version: 1 }, 'versions differ'], [{ version: 2 }, 'versions differ'],
+    [{ instrument: 'unsupported' }, 'instruments differ'],
     [{ revision: '' }, 'revision'], [{ dirty: undefined }, 'metadata'], [{ arch: null }, 'arch'],
     [{ readResponseBytes: {} }, 'readResponseBytes'], [{ dependencies: {} }, 'binding'],
   ] as const) {

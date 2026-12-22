@@ -4,7 +4,7 @@ import { repository } from '#generated/repository.ts'
 import { services } from '#generated/services.ts'
 import { createStreamWriter } from '../../../../src/content/actions/claude-code/_helpers/stream-writer.ts'
 import { createToolActivityWriter } from '../../../../src/content/actions/claude-code/_helpers/tool-activity-writer.ts'
-import { measureStorage, recordStorageWork } from '../../../storage-work.ts'
+import { enforceWriterUnits, measureStorage, recordStorageWork } from '../../../storage-work.ts'
 
 function reply() {
   const threadId = repository.threadCommands.create({ topic: 'Writer', instructions: '' }).id
@@ -23,6 +23,7 @@ function checkWork(name: string, work: Work, budget: Budget) {
 
 it.each([10, 50, 100])('keeps %i tools in order through a permission pause and a late result', (size) => {
   const id = reply()
+  using _units = enforceWriterUnits()
   const writer = createToolActivityWriter(services, id)
   const tools = Array.from({ length: size }, (_, i) => ({ id: `tool-${i}`, tool: 'Read', summary: `file-${i}.ts` }))
   const input = (path: string) => ({ path, context: 'x'.repeat(1024) })
@@ -74,6 +75,7 @@ it.each([10, 50, 100])('keeps %i tools in order through a permission pause and a
 
 it('folds the 32nd append and makes the last segment searchable at finalisation', ({ onTestFinished }) => {
   const id = reply()
+  using _units = enforceWriterUnits()
   vi.useFakeTimers()
   onTestFinished(() => { vi.useRealTimers() })
   const writer = createStreamWriter(services, id, { durableMs: 1, intervalMs: 1 })
@@ -104,6 +106,7 @@ it('folds the 32nd append and makes the last segment searchable at finalisation'
     expect(segments()).toHaveLength(i % 32)
   }
   expect(repository.chatQueries.searchMessages('finalword')).toEqual([])
+  const completedAt = Date.now()
   const final = measure(() => writer.finalize())
   checkWork('text.finalise', final, { readCalls: 6, readOps: 9, units: 1, writeOps: 3 })
   recordStorageWork('text.finalise', final)
@@ -112,6 +115,6 @@ it('folds the 32nd append and makes the last segment searchable at finalisation'
   recordStorageWork('text.turn', turn)
   expect(segments()).toEqual([])
   expect(query.ids(id).outEdges(EARS.RelKind.HAS_MESSAGE_TEXT, EARS.Entity.MessageText)).toEqual([])
-  expect(query.ids(id).pickOne(['text'] as const)?.text).toBe(expected)
+  expect(query.ids(id).pickOne(['text', 'responseTimestamp'] as const)).toMatchObject({ text: expected, responseTimestamp: completedAt })
   expect(repository.chatQueries.searchMessages('finalword')).toMatchObject([{ messageId: id, sender: 'assistant' }])
 })

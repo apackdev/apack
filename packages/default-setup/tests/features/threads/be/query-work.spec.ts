@@ -12,17 +12,17 @@ import type { MessageEntity, NoteSummary } from '#generated/types.ts'
 
 const SIZES = [1, 2] as const
 const PAGE_SIZE = 50
-
-const say = (threadId: EARS.EntityId, text: string, sender: 'user' | 'assistant' | 'marker' = 'user') =>
-  repository.chatCommands.addMessage({ threadId, text, sender, skipRelink: true }).id as EARS.EntityId
+const TOOL_OUTPUT_BYTES = 4096
+const toolOutput = (path: string) => path.padEnd(TOOL_OUTPUT_BYTES, 'x')
 
 function seedMessage(threadId: EARS.EntityId, text: string, sender: 'user' | 'assistant' | 'marker', status?: 'queued') {
-  const id = say(threadId, text, sender)
+  const { id, timestamp } = repository.chatCommands.addMessage({ threadId, text, sender, skipRelink: true })
   if (status) repository.chatCommands.updateMessageState({ messageId: id, updates: { status } })
-  return { id, text, sender, status }
+  return { id, text, sender, status, timestamp }
 }
 
-const messageFields = ({ id, text, sender, status }: Partial<MessageEntity>) => ({ id, text, sender, status })
+const say = (threadId: EARS.EntityId, text: string) => seedMessage(threadId, text, 'user').id
+const messageFields = ({ id, text, sender, status, timestamp }: Partial<MessageEntity>) => ({ id, text, sender, status, timestamp })
 
 /** The visible IDs come from the writes, independent of both the page query and the transcript reader. */
 function expectedPage(messages: ReturnType<typeof seedMessage>[], limit = PAGE_SIZE) {
@@ -50,14 +50,16 @@ function populate(size: number) {
     const messages = Array.from({ length: 300 * size }, (_, m) => {
       const text = m % 10 === 0 ? `the deploy ${m} went out` : `message ${m}`
       const message = seedMessage(big, text, m % 2 || m % 20 === 10 ? 'assistant' : 'user')
-      write(message.id).set('timestamp', now - (300 * size - m) * 3_600_000)
+      message.timestamp = now - (300 * size - m) * 3_600_000
+      write(message.id).set('timestamp', message.timestamp)
       return message
     })
     for (let k = 0; k < 5; k++) messages.push(seedMessage(big, 'deploy summary', 'marker'))
     for (let q = 1; q <= 3; q++) messages.push(seedMessage(big, `queued ${q}`, 'user', 'queued'))
     const other = threads[1]!
     const recent = seedMessage(other.id, 'the deploy 999 went out', 'assistant')
-    write(recent.id).set('timestamp', now - 3_600_000)
+    recent.timestamp = now - 3_600_000
+    write(recent.id).set('timestamp', recent.timestamp)
     for (const { id } of threads.slice(2)) say(id, 'hello')
     repository.threadCommands.setParent(threads[1]!.id, [threads[2]!.id])
     repository.threadCommands.update(threads.at(-1)!.id, { archived: true })
@@ -108,17 +110,25 @@ function measuredPage(id: EARS.EntityId, messages: ReturnType<typeof seedMessage
 }
 
 /** A message with `tools` tool entries on its activity block, as a streamed turn leaves one */
-function withToolActivity(threadId: EARS.EntityId, tools: number) {
+function withToolActivity(threadId: EARS.EntityId, tools: number, ordinal = 0) {
   const { id } = repository.chatCommands.addMessage({
     threadId, text: 'working', sender: 'assistant', skipRelink: true,
     blocks: [{ type: 'tool-activity', props: { state: 'done' } }],
   })
   const blockId = query.ids(id).outEdges(EARS.RelKind.HAS_BLOCK, EARS.Entity.Block)[0]!.target
-  const entries = Array.from({ length: tools }, (_, tool) => ({
-    id: `tool-${tool}`, tool: 'Read', summary: `file-${tool}.ts`, status: 'ok' as const,
-  }))
-  for (const entry of entries) repository.chatCommands.writeToolEntry({ blockId, entry })
-  const props = { state: 'done', ...(tools > 0 && { entries }) }
+  // The same external tool ID may occur in different blocks. Make an incorrect join visible.
+  const entries = Array.from({ length: tools }, (_, tool) => {
+    const summary = `message-${ordinal}/file-${tool}.ts`
+    return {
+      id: `tool-${tool}`, tool: 'Read', summary, status: 'ok' as const,
+      outputSummary: `${toolOutput(summary).slice(0, 117)}…`,
+    }
+  })
+  for (const entry of entries) {
+    const output = toolOutput(entry.summary)
+    repository.chatCommands.writeToolEntry({ blockId, entry: { ...entry, details: { output } } })
+  }
+  const props = { state: 'done', ...(tools > 0 && { blockId, entries }) }
   return { id, text: 'working', sender: 'assistant', blocks: [{ id: blockId, type: 'tool-activity', props }] }
 }
 
@@ -168,8 +178,8 @@ describe('what reading one message costs as its blocks grow', () => {
   it('reads a thread of messages in the same crossings however many it holds', async () => {
     const small = repository.threadCommands.create({ topic: 'Ten', instructions: '' }).id as EARS.EntityId
     const large = repository.threadCommands.create({ topic: 'Forty', instructions: '' }).id as EARS.EntityId
-    const smallMessages = Array.from({ length: 10 }, () => withToolActivity(small, 2))
-    const largeMessages = Array.from({ length: 40 }, () => withToolActivity(large, 2))
+    const smallMessages = Array.from({ length: 10 }, (_, i) => withToolActivity(small, 2, i))
+    const largeMessages = Array.from({ length: 40 }, (_, i) => withToolActivity(large, 2, i))
     await startApp({ systems: ['threads'] })
 
     const ten = counted(() => repository.threadQueries.messages(small))
@@ -179,33 +189,38 @@ describe('what reading one message costs as its blocks grow', () => {
     recordStorageWork('direct.blocks-40', forty.work)
     expect(ten.answer).toMatchObject(smallMessages)
     expect(forty.answer).toMatchObject(largeMessages)
+    expect(repository.chatQueries.threadData(small)?.messages).toMatchObject(smallMessages)
+    expect(repository.chatQueries.threadData(large)?.messages).toMatchObject(largeMessages)
     expect(forty.reads, `the crossings grew with the messages: ${ten.reads} then ${forty.reads}`).toBe(ten.reads)
     // Six for ten messages and six for forty, measured: one edge walk, one batched read of the rows, and
     // the two pairs `childrenOf` makes for every block of every message at once
     expect(forty.reads).toBeLessThan(10)
   })
 
-  /**
-   * And a finished turn's block is one row again, so the children cost nothing once it is over.
-   *
-   * They exist to make a turn's writes cost what they write. After it, a read assembles them and the thread
-   * keeps them for ever — forty rows a message, for a message nobody will write again.
-   */
-  it('reads a compacted block without its children', async () => {
-    const threadId = repository.threadCommands.create({ topic: 'Turn', instructions: '' }).id as EARS.EntityId
-    const message = withToolActivity(threadId, 40)
+  it('reads only summaries before and after folding 60 tool outputs into a block', async () => {
+    const threadId = repository.threadCommands.create({ topic: 'Turn', instructions: '' }).id
+    const message = withToolActivity(threadId, 60)
     const blockId = message.blocks[0]!.id
+    const entries = message.blocks[0]!.props.entries!
+    const details = Object.fromEntries(entries.map(e => [e.id, { output: toolOutput(e.summary) }]))
     await startApp({ systems: ['threads'] })
 
-    const before = counted(() => repository.chatQueries.messageById(message.id))
+    // A small display value can hide a large database read. Charge the message alone, then
+    // verify independently that the full output remains available to the hover.
+    const read = (name: string) => {
+      const result = counted(() => repository.chatQueries.messageById(message.id))
+      recordStorageWork(name, result.work)
+      // Even without the report's tighter budget, the ordinary suite must catch a full detail read.
+      expect(result.work.readResponseBytes, name).toBeLessThan(entries.length * TOOL_OUTPUT_BYTES)
+      expect(result.answer).toMatchObject(message)
+      expect(result.answer?.blocks?.[0]?.props.entries).toEqual(entries)
+      expect(repository.chatQueries.entryDetails(blockId)).toEqual(details)
+      return result.reads
+    }
+    const live = read('direct.live-60')
     repository.chatCommands.compactMessageBlock({ blockId })
-    const after = counted(() => repository.chatQueries.messageById(message.id))
-
-    // The same answer, from fewer rows: the entries are the block's own now
-    expect(before.answer).toMatchObject(message)
-    expect(after.answer).toMatchObject(message)
     expect(query.ids(blockId).outEdges(EARS.RelKind.HAS_ENTRY, EARS.Entity.ToolEntry)).toEqual([])
-    expect(after.reads).toBeLessThan(before.reads)
+    expect(read('direct.folded-60')).toBeLessThan(live)
   })
 })
 
@@ -226,7 +241,7 @@ describe('what a view costs as the data grows', () => {
       const search = counted(() => repository.chatQueries.searchMessages('deploy'))
       const deploys = messages.filter(m => m.sender !== 'marker' && m.text.includes('deploy'))
       const hit = (m: typeof recent, threadId: EARS.EntityId, topic: string) => ({
-        messageId: m.id, threadId, topic, sender: m.sender,
+        messageId: m.id, threadId, topic, sender: m.sender, timestamp: m.timestamp,
         snippet: m.text, marks: [[4, 10]], clippedStart: false, clippedEnd: false,
       })
       expect(search.answer).toMatchObject([

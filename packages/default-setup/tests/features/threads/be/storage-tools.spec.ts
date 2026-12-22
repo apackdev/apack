@@ -3,7 +3,7 @@ import { boundEars, type EarsEngine } from '@apackdev/sdk/ears'
 import { chatService } from '#features/threads/be/services/chat.ts'
 import { EARS, query } from '#generated/ears.ts'
 import { repository } from '#generated/repository.ts'
-import { measureStorage, recordStorageWork, withQueryResults } from '../../../storage-work.ts'
+import { enforceWriterUnits, measureStorage, recordStorageWork, withQueryResults } from '../../../storage-work.ts'
 
 // Count earlier entries that came back, including pickOne for an update by known ID.
 function measure(entryRows: ReadonlySet<EARS.EntityId>, run: () => void) {
@@ -36,6 +36,7 @@ it.each([10, 50, 100])('appends %i distinct tools and patches one in place', (si
   }))
   const entryRows = new Set<EARS.EntityId>()
   const input = (path: string) => ({ path, context: 'x'.repeat(1024) })
+  using _units = enforceWriterUnits()
   const append = measure(entryRows, () => {
     for (const entry of entries) {
       const row = chatService.updateMessageToolEntry(blockId, { ...entry, details: { input: input(entry.summary) } })

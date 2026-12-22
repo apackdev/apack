@@ -1,7 +1,7 @@
 import { releaseOf, releaseUrl } from './external-packages.mjs';
 
 /** The fixtures can survive an engine switch. A change in available observations starts a separate series. */
-export const STORAGE_WORK_VERSION = 2;
+export const STORAGE_WORK_VERSION = 3;
 export const STORAGE_INSTRUMENT = 'ears-v1';
 export type StorageWork = Record<string, Record<string, number>>;
 export interface StorageReport {
@@ -41,6 +41,8 @@ for (const size of [1, 2]) {
 for (const size of [0, 3, 4, 55]) cases.set(`direct.queue-${size}`, { counts: page, maxBytes: size <= 3 ? 3072 : 8192 });
 for (const size of [0, 5, 40]) cases.set(`direct.message-tools-${size}`, { counts: common });
 for (const size of [10, 40]) cases.set(`direct.blocks-${size}`, { counts: common });
+// Only a hover needs the separate 60 × 4 KiB payload. The message reads short summaries.
+for (const phase of ['live', 'folded']) cases.set(`direct.${phase}-60`, { counts: common, maxBytes: 60 * 400, tools: 60 });
 for (const name of ['open', 'second-window', 'load-more', 'append-text']) cases.set(`chat.${name}`, { counts: chat });
 for (const n of [10, 50, 100]) {
   cases.set(`tools.append-${n}`, { counts: tools, maxBytes: 1024 * n + 440 * n * (n - 1) / 2, tools: n });

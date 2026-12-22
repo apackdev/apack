@@ -14,14 +14,16 @@ specs in sequence against local test databases. It needs no live profile. The ou
 
 ## Reading a report
 
-The [registry](../../scripts/lib/storage-work.ts) defines the 58 version 2 workloads, exact counters
-and read response budgets. `--against` prints every changed count and differences in revision,
+The [registry](../../scripts/lib/storage-work.ts) defines 60 workloads in fixture version 3.
+A complete report contains 310 exact counters and 59 read response byte totals. `--against` prints every changed count and differences in revision,
 dirty status, Node, platform, architecture and installed releases. It shows both sets of raw bytes
 for every measured read workload. For block-wide tool operations it also prints bytes per tool.
 If that figure grows with the number of tools, one update can still do more than linear work.
 
 - `work` contains deterministic counts. `readCalls` counts EARS read calls and `readOps` the operations
-  they carried. `units` counts transactions and `writeOps` includes unit and standalone writes.
+  they carried. `units` counts outer write units that EARS reports with at least one write,
+  including aborted units. Nested scopes and read-only transactions add no units. `writeOps`
+  includes unit and standalone writes.
   Counts are compared exactly. A change calls for review. The fixtures enforce their own correctness
   and work limits.
 - `readResponseBytes` sums encoded read responses reported by the connection observer during each
@@ -36,24 +38,34 @@ If that figure grows with the number of tools, one update can still do more than
   series. Reuse the semantic fixtures. Compare only equivalent observations.
 - Runs may use different released revisions. Within a run, elmdb, EARS and the platform binding
   must share a release. The runner checks npm’s installed lock against the checkout lock, checks
-  hoisting and verifies which native binding loaded. Use the released State package, with no local
-  links or native override. Manual edits inside installed packages can still invalidate a comparison.
+  hoisting and checks for shadow installs along Node's lookup paths in the measured pack, SDK,
+  harness and release trees. It resolves elmdb from EARS’ database entry and verifies the native
+  binding that loads there. Use the released State package and unset `NAPI_RS_NATIVE_LIBRARY_PATH`.
+  The preflight does not trace arbitrary worker imports or detect every manual edit in installed code.
 
 Revise the fixture version when the caller, data, expected behavior or unit changes. Recollect the
-baseline on both revisions using the same fixtures. Older version 1 reports cannot be compared
-with version 2.
+baseline on both revisions using the same fixtures. Version 3 adds populated tool details and output previews.
+The runner rejects version 1 and 2 reports. This fixture version is independent of the database
+release. The instrument is still `ears-v1`.
 
 ## What each workload measures
 
 | Workload | Operation and fixture | How to read it |
 | --- | --- | --- |
-| [direct](../../packages/default-setup/tests/features/threads/be/query-work.spec.ts) | 40 threads, 300 regular messages in the main thread, 60 notes, then double all three. Both sizes add five markers and three queued messages. Read the page, list, searches, both transcripts, message, tab and startup. Also read one message with 0/5/40 tools and 10/40 messages with two tools each. | Expected order, content, parents, hits and visible IDs come from fixture writes. Two readers sharing one implementation must each match those expectations. |
+| [direct](../../packages/default-setup/tests/features/threads/be/query-work.spec.ts) | 40 threads, 300 regular messages in the main thread, 60 notes, then double all three. Both sizes add five markers and three queued messages. Read the page, list, searches, both transcripts, message, tab and startup. Also read one message with 0/5/40 tools and 10/40 messages with two tools each. | Check both transcripts, individual messages and search hits against the writes, including timestamps. Tool IDs repeat across messages. The summary and `props.blockId` identify the owning block in each transcript. |
+| [direct.live-60 and direct.folded-60](../../packages/default-setup/tests/features/threads/be/query-work.spec.ts) | Read one message before and after compaction with 60 tools, each with a preview and a distinct 4 KiB output. | Measure `messageById` alone. Require the same summaries, fewer calls after compaction and no remaining child links. Verify full hover details separately in each phase. |
 | [direct.queue](../../packages/default-setup/tests/features/threads/be/query-work.spec.ts) | Page 50 of 120 nonqueued messages plus 0/3/4/55 queued. | `messageRows` counts rows returned before slicing, including repeated windows. `selectedFields` counts requested field slots across those rows. Only status is projected. `overfetch` is rows minus `visibleIds`. Four queued items force a second window on this release. |
 | [chat](../../packages/default-setup/tests/features/threads/be/storage-chat.spec.ts) | Open 50 messages plus three queued, add a second subscriber, expand the first to 100 and append text. Wait for both consumers and all watches. | `views` and `subscriptions` are live totals. Other counts are phase deltas. `pageRuns` and `messageRuns` count evaluations, `watchReads` counts reads in watches and `deliveries` counts updates to subscribers. |
 | [tools](../../packages/default-setup/tests/features/threads/be/storage-tools.spec.ts) | Append 10/50/100 tools with a 1 KiB input field. Patch one by row ID. | `priorBatches` counts terminal answers containing earlier entries. `priorEntryIds` counts their actual rows, including a single-row lookup. `priorFieldJsonBytes` measures UTF-8 JSON of returned fields excluding row ID. `entryEdges` counts returned `HAS_ENTRY` edges. |
 | [writer](../../packages/default-setup/tests/features/threads/be/storage-writer.spec.ts) | Update an open block, pause for permission, repeat a tool, resume with a new result and finalize again at each tool count. | Compare open with resume. Verify order, retained input, latest output, detail visibility and row cleanup outside the meter. The resume ceiling reflects today’s quadratic reconstruction. Tighten it when that path changes. |
-| [text](../../packages/default-setup/tests/features/threads/be/storage-writer.spec.ts) | Drive 33 flushes of the streaming writer on a controlled clock, then finalize. | Check appends 31/32/33, final searchable text and segment cleanup. `text.turn` includes all appends and finalization. Check the peak and total separately. |
+| [text](../../packages/default-setup/tests/features/threads/be/storage-writer.spec.ts) | Drive 33 flushes of the streaming writer on a controlled clock, then finalize. | Check appends 31/32/33, final searchable text, completion time and segment cleanup. `text.turn` includes all appends and finalization. Check the peak and total separately. |
 | [history](../../packages/default-setup/tests/features/brain/be/storage-history.spec.ts) | Start and stop a Brain flow. Compare `starts` with `startsInsideAppUnit`. A second test checks rollback. | A calibrated `afterCommit` detects an active app unit at service entry. Test the eventual history database owner separately. |
+
+Run `npm run measure:storage` to enforce the 24,000-byte ceiling on each 60-tool message read.
+The ordinary suite also rejects a read as large as all 60 outputs combined. A small serialized
+message alone cannot show whether the database returned the large fields. After seeding, the
+chat append, tool updates and stream writers run with production write-unit enforcement. The
+fixture restores the previous setting even if a test fails. A cheaper operation must still be legal.
 
 The [test adapter](../../packages/default-setup/tests/storage-work.ts) observes `pick`, `pickAll`,
 `pickOne` and `outEdges` at execution on the test engine, including derived builders. It restores

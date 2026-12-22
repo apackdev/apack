@@ -7,7 +7,7 @@ import { repository } from '#generated/repository.ts'
 import type { ChatPage, MessageEntity } from '#generated/types.ts'
 import { chatService } from '#features/threads/be/services/chat.ts'
 import { MESSAGE_PAGE_SIZE } from '#features/threads/fe/state/shared.ts'
-import { recordStorageWork, startStorage } from '../../../storage-work.ts'
+import { enforceWriterUnits, recordStorageWork, startStorage } from '../../../storage-work.ts'
 
 function seedChat() {
   return transact(() => {
@@ -122,6 +122,7 @@ it('shares a page across windows, loads only older messages and follows one stre
     expect(work).toMatchObject({ units: 0, writeOps: 0 })
   }
 
+  using _units = enforceWriterUnits()
   const reply = history.at(-1)!
   const suffix = ' continued'
   const appended = await measure(async () => {
