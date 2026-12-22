@@ -31,8 +31,7 @@ export async function action(_params: Record<string, any>, services: Services) {
     const needsRepair =
       cdx.chatState === 'working' ||
       cdx.pendingApproval !== undefined ||
-      cdx.queuedMessage !== undefined ||
-      cdx.stopRequested !== undefined;
+      cdx.queuedMessage !== undefined;
 
     if (!needsRepair) continue;
 
@@ -41,7 +40,6 @@ export async function action(_params: Record<string, any>, services: Services) {
       chatState: 'idle',
       pendingApproval: undefined,
       queuedMessage: undefined,
-      stopRequested: undefined,
     };
 
     const updates: Record<string, any> = {

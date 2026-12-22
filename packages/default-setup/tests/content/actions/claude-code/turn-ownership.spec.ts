@@ -6,6 +6,7 @@ import { services, type Services } from '#generated/services.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { action as compact } from '../../../../src/content/actions/claude-code/cc-compact.ts';
 import { action as pauseTurn } from '../../../../src/content/actions/claude-code/pause-turn.ts';
+import { action as reconcile } from '../../../../src/content/actions/claude-code/reconcile-state.ts';
 import { claudeState, claudeThread, messageOf, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
 
 it('keeps a message sent while a turn is being started until that turn is over', async () => {
@@ -87,6 +88,22 @@ it('stops a compaction the user stops', async () => {
   expect(claude.turns[0]!.killed).toBe(true);
   expect(await compacting).toMatchObject({ text: 'Compaction stopped.' });
   expect(claudeState(threadId)).toMatchObject({ sessionId: 'session-1', chatState: 'idle' });
+});
+
+it('stops a compaction on a thread whose last turn ended with the app', async () => {
+  const claude = standInClaude();
+  const threadId = claudeThread('/work', { sessionId: 'session-1', turnStage: 'running' });
+  await reconcile({}, services);
+  const compacting = compact({ command: 'cc-compact', threadId }, services);
+  await vi.waitFor(() => expect(claude.turns).toHaveLength(1));
+  await Promise.resolve();
+
+  await pauseTurn({ threadId }, services);
+
+  expect(await compacting).toMatchObject({ text: 'Compaction stopped.' });
+  expect((await sendToClaude(threadId, 'and then this')).result).toMatchObject({ streaming: true });
+  claude.turns[1]!.finish();
+  await vi.waitFor(() => expect(claude.completed()).toHaveLength(1));
 });
 
 it('gives the thread back when a turn could not be started', async () => {
