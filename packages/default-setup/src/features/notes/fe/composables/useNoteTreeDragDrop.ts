@@ -1,7 +1,6 @@
 import { ref, computed, type Ref } from 'vue'
 import type { NoteSummary } from '#generated/types.ts'
-
-type DropPosition = 'before' | 'after' | 'on'
+import { indexBeside, mayMove, type DropPosition } from './note-moves.ts'
 
 interface DropTarget {
   noteId: string
@@ -56,15 +55,6 @@ export function useNoteTreeDragDrop({
     return [noteId]
   }
 
-  function isDescendant(noteId: string, ancestorId: string): boolean {
-    const children = notes.value.filter(n => n.parentId === ancestorId)
-    for (const child of children) {
-      if (child.id === noteId) return true
-      if (isDescendant(noteId, child.id)) return true
-    }
-    return false
-  }
-
   function getCurrentParentId(noteId: string): string | null {
     const note = notes.value.find(n => n.id === noteId)
     return note?.parentId ?? null
@@ -75,70 +65,11 @@ export function useNoteTreeDragDrop({
     return notes.value.some(n => n.parentId === noteId)
   }
 
-  function hasDraggedTask(): boolean {
-    return draggedNoteIds.value.some(id => {
-      const note = notes.value.find(n => n.id === id)
-      return note?.noteType === 'task'
-    })
-  }
-
   function isValidDrop(targetId: string | null, position: DropPosition): boolean {
-    if (!draggedNoteIds.value.length) return false
-
-    if (position === 'before' || position === 'after') {
-      // Reorder mode: only single-item
-      if (draggedNoteIds.value.length > 1) return false
-      const draggedId = draggedNoteIds.value[0]
-
-      // Can't drop on self
-      if (targetId === draggedId) return false
-
-      // Can't drop on own descendant
-      if (targetId && isDescendant(targetId, draggedId)) return false
-
-      // Block if target is completed
-      if (targetId) {
-        const target = notes.value.find(n => n.id === targetId)
-        if (target?.completed) return false
-      }
-
-      // Tasks can only be reordered within task/tasklist containers
-      if (hasDraggedTask() && targetId) {
-        const target = notes.value.find(n => n.id === targetId)
-        // Check that the target's parent is a valid task container
-        // (dropping before/after places the item at the target's parent level)
-        if (target?.parentId) {
-          const parent = notes.value.find(n => n.id === target.parentId)
-          if (parent?.noteType !== 'task' && parent?.noteType !== 'tasklist') {
-            return false
-          }
-        } else {
-          // Target is at root level — tasks can't go to root
-          return false
-        }
-      }
-
-      return true
-    }
-
-    // 'on' mode — reparent
-    if (targetId && draggedNoteIds.value.includes(targetId)) return false
-    if (targetId) {
-      for (const id of draggedNoteIds.value) {
-        if (isDescendant(targetId, id)) return false
-      }
-    }
-
-    // Tasks can only be dropped on tasks or tasklists
-    if (hasDraggedTask()) {
-      if (!targetId) return false
-      const target = notes.value.find(n => n.id === targetId)
-      if (target?.noteType !== 'task' && target?.noteType !== 'tasklist') {
-        return false
-      }
-    }
-
-    return true
+    const dragged = draggedNoteIds.value
+    // Several notes only go into another; one can go beside it too
+    if (!dragged.length || (position !== 'on' && dragged.length > 1)) return false
+    return dragged.every(id => mayMove(notes.value, id, targetId, position))
   }
 
   function handleDragStart(e: DragEvent, noteId: string) {
@@ -370,31 +301,9 @@ export function useNoteTreeDragDrop({
         return
       }
 
-      const targetNote = notes.value.find(n => n.id === targetId)
-      if (!targetNote) {
-        handleDragEnd()
-        return
-      }
-
-      const parentId = targetNote.parentId
-      const siblings = notes.value
-        .filter(n => (n.parentId ?? null) === (parentId ?? null))
-        .sort((a, b) => a.displayOrder - b.displayOrder)
-
-      const targetIndex = siblings.findIndex(s => s.id === targetId)
-      let newIndex = position === 'before' ? targetIndex : targetIndex + 1
-
-      // Adjust if dragged note is in same parent and before the target
       const draggedId = draggedNoteIds.value[0]
-      const draggedNote = notes.value.find(n => n.id === draggedId)
-      if (draggedNote && (draggedNote.parentId ?? null) === (parentId ?? null)) {
-        const draggedIndex = siblings.findIndex(s => s.id === draggedId)
-        if (draggedIndex < newIndex) {
-          newIndex -= 1
-        }
-      }
-
-      onReorder(draggedId, parentId, newIndex)
+      const { parentId, index } = indexBeside(notes.value, draggedId, targetId, position)
+      onReorder(draggedId, parentId, index)
     }
 
     handleDragEnd()

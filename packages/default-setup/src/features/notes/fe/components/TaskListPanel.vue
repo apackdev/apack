@@ -68,6 +68,7 @@
 
     <!-- Task list -->
     <div
+      ref="listRef"
       role="presentation"
       class="flex-1 overflow-y-auto py-1"
       @dragover.prevent="handleRootDragOver"
@@ -85,10 +86,11 @@
         :depth="0"
         :get-item-class="getItemClass"
         :task-mode="true"
-
+        :move-shortcuts="moveShortcuts"
         :drop-indicator-note-id="dropIndicator?.noteId ?? null"
         :drop-indicator-position="dropIndicator?.position ?? null"
         :show-collapse-icon="showCollapseIcon"
+        @move-key="onMoveKey"
         @select="(id: string) => $emit('select-task', id)"
         @toggle-expand="(nodeId: string) => $emit('toggle-expand', nodeId)"
         @delete="(id: string) => $emit('delete-task', id)"
@@ -120,10 +122,11 @@
           :get-item-class="getItemClass"
           :task-mode="true"
           :muted="true"
-
+          :move-shortcuts="moveShortcuts"
           :drop-indicator-note-id="dropIndicator?.noteId ?? null"
           :drop-indicator-position="dropIndicator?.position ?? null"
           :show-collapse-icon="showCollapseIcon"
+          @move-key="onMoveKey"
           @select="(id: string) => $emit('select-task', id)"
           @toggle-expand="(nodeId: string) => $emit('toggle-expand', nodeId)"
           @delete="(id: string) => $emit('delete-task', id)"
@@ -163,6 +166,7 @@ import {
 } from 'reka-ui'
 import NoteTreeItem from './NoteTreeItem.vue'
 import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup'
+import { useNoteMoveKeys } from '../composables/useNoteMoveKeys.ts'
 import { useNoteTreeDragDrop } from '../composables/useNoteTreeDragDrop.ts'
 import { useContextMenu, type MenuItem } from '@apackdev/ui/composables/useContextMenu'
 import { useTrackedMenuOpen } from '@apackdev/sdk/fe'
@@ -208,6 +212,17 @@ const { handleDragStart, handleDragOver, handleDragLeave, handleDrop, handleDrag
     onMove: (noteIds, newParentId) => emit('move-task', noteIds, newParentId),
     onReorder: (noteId, newParentId, newIndex) => emit('reorder-task', noteId, newParentId, newIndex),
   })
+
+const listRef = ref<HTMLElement | null>(null)
+const { onMoveKey, shortcuts: moveShortcuts } = useNoteMoveKeys({
+  notes: computed(() => props.allNotes),
+  rootId: computed(() => props.currentNoteId),
+  tree: listRef,
+  onReorder: (noteId, newParentId, newIndex) => emit('reorder-task', noteId, newParentId, newIndex),
+  onReveal: (noteId) => {
+    if (!props.expandedNodeIds.includes(noteId)) emit('toggle-expand', noteId)
+  },
+})
 
 const dropdownOpen = ref(false)
 useTrackedMenuOpen(dropdownOpen)

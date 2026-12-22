@@ -9,7 +9,7 @@
     <!-- Node row. A click anywhere on it selects the note, as pressing its title does -->
     <div
       role="presentation"
-      data-note-tree-item
+      :data-note-tree-item="note.id"
       class="mx-1 relative flex items-center gap-1 px-2 py-2 rounded-md cursor-pointer text-sm transition-colors group"
       :class="[
         note.id === currentNoteId
@@ -18,10 +18,11 @@
         ownItemClass,
       ]"
       :style="{ paddingLeft: `${depth * INDENT_PX + BASE_PADDING_PX}px` }"
-      :draggable="!(taskMode && (note.completed || muted) && depth === 0)"
+      :draggable="isMovable"
       @click="handleClick"
       @dblclick="$emit('open', note.id)"
       @contextmenu="handleContextMenu"
+      @keydown="isMovable && $emit('move-key', $event, note.id)"
       @dragstart="$emit('drag-start', $event, note.id)"
       @dragover="$emit('drag-over', $event, note.id)"
       @dragleave="$emit('drag-leave', $event)"
@@ -82,6 +83,8 @@
       <button
         ref="titleButton"
         type="button"
+        data-note-title
+        :aria-keyshortcuts="isMovable ? moveShortcuts : undefined"
         class="truncate flex-1 ml-0.5 text-left"
         :class="note.completed ? 'line-through' : ''"
         :aria-current="note.id === currentNoteId || undefined"
@@ -227,6 +230,8 @@
         :drop-indicator-note-id="dropIndicatorNoteId"
         :drop-indicator-position="dropIndicatorPosition"
         :show-collapse-icon="showCollapseIcon"
+        :move-shortcuts="moveShortcuts"
+        @move-key="(e: KeyboardEvent, id: string) => $emit('move-key', e, id)"
         @select="$emit('select', $event)"
         @toggle-expand="$emit('toggle-expand', $event)"
         @create="$emit('create', $event)"
@@ -282,12 +287,15 @@ const props = withDefaults(defineProps<{
   dropIndicatorNoteId?: string | null
   dropIndicatorPosition?: 'before' | 'after' | null
   showCollapseIcon?: boolean
+  /** The keys that move the note, where it is drawn in its own place */
+  moveShortcuts?: string
 }>(), {
   taskMode: false,
   muted: false,
   dropIndicatorNoteId: null,
   dropIndicatorPosition: null,
   showCollapseIcon: false,
+  moveShortcuts: undefined,
 })
 
 const emit = defineEmits<{
@@ -297,6 +305,7 @@ const emit = defineEmits<{
   (e: 'delete', noteId: string): void
   (e: 'update-icon', noteId: string, icon: string | null): void
   (e: 'toggle-select', noteId: string): void
+  (e: 'move-key', event: KeyboardEvent, noteId: string): void
   (e: 'drag-start', event: DragEvent, noteId: string): void
   (e: 'drag-over', event: DragEvent, noteId: string): void
   (e: 'drag-leave', event: DragEvent): void
@@ -329,6 +338,9 @@ function handleTitleArrowDown(e: KeyboardEvent) {
 }
 
 const title = computed(() => props.note.title || 'Untitled')
+
+// A completed task stays where the list of completed ones shows it
+const isMovable = computed(() => !(props.taskMode && (props.note.completed || props.muted) && props.depth === 0))
 
 const isTaskRelated = computed(() => props.note.noteType === 'tasklist' || props.note.noteType === 'task')
 

@@ -237,6 +237,7 @@
 
       <!-- Tree -->
       <div
+        ref="treeRef"
         role="presentation"
         class="p-3 px-2"
         @click="handleOutsideClick"
@@ -258,6 +259,8 @@
           :drop-indicator-note-id="dropIndicator?.noteId ?? null"
           :drop-indicator-position="dropIndicator?.position ?? null"
           :show-collapse-icon="showCollapseIcon"
+          :move-shortcuts="moveShortcuts"
+          @move-key="onMoveKey"
           @select="handleSelectNote"
           @toggle-expand="handleToggleExpand"
           @create="handleCreateNote"
@@ -295,6 +298,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from 'reka-ui'
+import { useNoteMoveKeys } from './composables/useNoteMoveKeys.ts'
 import { useNoteTreeDragDrop } from './composables/useNoteTreeDragDrop.ts'
 import type { MenuItem } from '@apackdev/ui/composables/useContextMenu'
 import { useTrackedMenuOpen } from '@apackdev/sdk/fe'
@@ -369,6 +373,21 @@ function handleToggleFavorite(noteId: string) {
   send({ type: 'NOTE.TOGGLE_FAVORITE', noteId })
 }
 
+function reorder(noteId: string, newParentId: string | null, newIndex: number) {
+  send({ type: 'NOTE.REORDER', noteId, newParentId, newIndex })
+}
+
+const treeRef = ref<HTMLElement | null>(null)
+const { onMoveKey, shortcuts: moveShortcuts } = useNoteMoveKeys({
+  notes,
+  rootId: ref(null),
+  tree: treeRef,
+  onReorder: reorder,
+  onReveal: (noteId) => {
+    if (!expandedNodeIds.value.includes(noteId)) handleToggleExpand(noteId)
+  },
+})
+
 const {
   handleDragStart,
   handleDragOver,
@@ -386,9 +405,7 @@ const {
   onMove: (noteIds, newParentId) => {
     send({ type: 'NOTE.MOVE', noteIds, newParentId })
   },
-  onReorder: (noteId, newParentId, newIndex) => {
-    send({ type: 'NOTE.REORDER', noteId, newParentId, newIndex })
-  },
+  onReorder: reorder,
   onFileDrop: (files, parentId, index) => {
     for (const [i, file] of files.entries()) {
       send({ type: 'NOTE.CREATE', title: file.title, content: file.content, parentId: parentId ?? undefined, displayOrder: index + i })
