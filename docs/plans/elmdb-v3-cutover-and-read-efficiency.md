@@ -117,12 +117,13 @@ only through their update commands. No unchecked shape casts or silent drops at 
 
 ## Commit, projection and view correctness
 
-1. **Check the receipt against the profile.** At the outer receipt, `seq ?? readSeq` identifies
-   what the operation depends on. A fulfilled `admin.waitDurable` can say `lost`. Check its state
-   and the [profile generation](#recovery-and-migration) before acknowledging success. A later
-   sequence cannot validate an earlier dataset. On replacement invalidate reads and cursors,
-   surface failures and reopen or adopt only after coordinated recovery. Never replay user
-   effects as part of a transaction retry.
+1. **Confirm durability before releasing output.** Use the outer receipt's `seq ?? readSeq`,
+   including for reads of another writer's unsynced data. Require proof of durability for that
+   dependency and the same [profile generation](#recovery-and-migration). A fulfilled
+   `admin.waitDurable` can report `lost`. A rejected wait leaves durability unconfirmed. Never
+   advance a watermark across epochs by sequence comparison alone. On replacement invalidate
+   reads and cursors, surface failures and reopen or adopt only after coordinated recovery.
+   Never replay user effects as part of a transaction retry.
 2. **One cursor owner per projection.** Replace the [checkpoint loop](../../packages/apack-sdk/src/runtime/projections.ts)
    with named cursors. Read the opaque token in the same unit that applies idempotent derived writes
    and advances it. Preserve the entire `changed.next` continuation, including within a commit.
@@ -172,8 +173,26 @@ repeat the critical paths through generated apack code. Keep the two State contr
   status `passed` for this harness. Cover commit monotonicity, handler rollback, durability monotonicity,
   publication order, both crash windows and tail loss. Reject missing and skipped cases.
   The helper uses the [package runtime](https://github.com/spankyed/apack-state/blob/c4afc2314cd62442bdea2a26650cdde9eb1bb5a2/package/index.ts)
-  backed by core. Separately run the two-process, replacement and loss scenarios in `checks/package`
-  against both core and reference. Keep the runtime rollout separate from the elmdb pin.
+  backed by core. Keep the runtime rollout separate from the elmdb pin.
+
+**Guard the next dependent write.** Redesigned State can start another step before a loss
+notification arrives. Track the unsynced dependencies of its in-memory state, including reads.
+Test [`transactWithReceipt(fn, { holds: seq })`](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/src/db/txn.rs#L307-L319)
+on the outer writable step. A nonzero sequence acquires the writer before the callback and
+checks that history still contains that commit. Durability and profile checks still apply.
+Use one sequence only if it covers the full dependency chain. Otherwise confirm outstanding
+dependencies before proceeding. [Nested and read-only units reject the option](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-node/src/options.rs#L66-L69).
+Measure writer wait and hold time against lazy acquisition, including steps that write nothing.
+
+Supplement the simulated cases in `checks/package` with **two processes** sharing a real v3
+store. Run against both core and reference. Race external writes, replacement and recovery
+with the next step. After [loss of an unsynced commit](https://github.com/spankyed/apack-state/blob/c4afc2314cd62442bdea2a26650cdde9eb1bb5a2/package/testing.ts#L1317-L1340),
+attempt a dependent write and queue more inputs before State receives the notification.
+Require `DURABILITY_LOST` before the callback and return `lost` from that step with the proven
+durable prefix. If retention is uncertain, stop with `unknown` and leave pending answers
+unconfirmed. In both cases require closure, no dependent or queued writes, and no successful
+reply or peer output from discarded steps. Verify the surviving rows again after reopen.
+Repeat with a retained commit across an epoch change and prove the guarded write succeeds.
 
 ## Recovery and migration
 
@@ -191,13 +210,23 @@ rules. Close this gap on today's dependencies.
 - Copy into a fresh sibling, finish the files, write the actual inventory, re-open and validate it,
   then publish exclusively. Restore the exact inspected copy. State the consistency boundary of a
   live backup. Require quiescence across app, history and media to promise a common point in time.
-- **Refuse restore on a busy profile.** Under a cross-process profile fence, stop admission and
-  reject restore before any mutation if runs are active. Leave live work running. Record the exact
-  replacement set. Today [acceptance](../../packages/apack-host/src/services/app-data.ts) calls
-  `stopActive()` unconditionally. Assert it runs only on newly imported history. Test successful
-  import and failure at the next acceptance step for every combination of history and media.
-  Verify the run tree, app rows and media after reopen. Acceptance, rollback and startup recovery
-  must leave omitted components untouched.
+- **Make a busy refusal actionable.** The [default Brain](../../packages/default-setup/src/content/flows/root-flow.ts)
+  normally stays active through `keepAlive()`. Under a cross-process profile fence, block new
+  runs and check live ownership. Refuse before mutation if busy or ownership is uncertain.
+  Release the fence and leave work running. Show the active runs and offer a separate
+  [Kill Brain](../../packages/default-setup/src/features/brain/fe/settings.vue) action. Wait for
+  the Brain to stop and pending calls to drain. Require an explicit retry that checks again
+  under the fence. Test refusal, successful retry and a restart racing that retry. Separately
+  crash the owner and prove stale `active` rows alone cannot block restore once exclusive
+  ownership is established.
+- **Replace only the recorded components.** [Host acceptance](../../packages/apack-host/src/services/app-data.ts)
+  currently calls `stopActive()` unconditionally. Limit it to imported history.
+  [`apack db import --force`](../../packages/apack-cli/src/commands/db/destructive.ts) must
+  still refuse a running app. Skip opening omitted history because a [writable open](../../packages/apack-host/src/database/open.ts)
+  can create it or move it aside. For both entry points test all combinations of history and
+  media, success and failure immediately after history handling. Verify app rows, run trees
+  and files after reopen. Omitted components must remain unchanged or absent through
+  acceptance, rollback and startup recovery.
 - **Fence requests across profile changes.** The [replacing handle adopts its new epoch](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-hardwood/src/store.rs#L802-L809).
   Stamp work at admission with a shared profile generation kept outside the replaced data. Before
   reset, replacement and each rollback, close admission, drain or fail outstanding work and advance
@@ -205,11 +234,15 @@ rules. Close this gap on today's dependencies.
   delivering results. Delay queued commands, async completions, history frames and replies across
   each boundary on the same handle and a second stale handle. Require no stale mutation or
   delivery, including after adoption.
-- Persist an operation record and rollback material before the first replacement. Recover interrupted
-  operations on startup before admitting callers. Preserve the old profile until migrations, required
-  projections, application probes and durability all succeed. A failed or uncertain rollback must
-  retain both copies and the failure reason. Inject termination after each replacement and during
-  rollback, full disk, bad media, missing components, failed migrations and a second process.
+- Persist an operation record and rollback material before the first replacement. Keep both
+  through host acceptance, including migrations, required projections, application probes and
+  durability. If CLI import defers acceptance to the next launch, report it as pending and
+  require all writers to honor that record. Recover or roll back pending operations before
+  normal writable opens, [startup `stopActive()` and pruning](../../packages/apack-host/src/services/run-history.ts)
+  or admission. Check omitted components before testing ordinary startup cleanup separately.
+  A failed or uncertain rollback must retain both copies and the failure reason. Inject
+  termination after each replacement and during rollback, full disk, bad media, missing
+  components, failed migrations and a second process.
 - Use the v3 [administration API](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/src/engine.ts#L105-L144) for
   `backupAsync`, `replaceWith` and health checks. Close through the handle owner. Centralize directory handling in the
   [layout owner](../../packages/apack-host/src/database/layout.ts). Remove `data.mdb` and `lock.mdb`
@@ -281,7 +314,7 @@ contracts are available. Do not land local dependency overrides or a partially c
 
 | Stage and owner | Deliverable | Exit condition |
 | --- | --- | --- |
-| 0 · apack tooling, this PR | Current-pin semantic fixtures, work reports and this plan | A harmless chain preserves counts. Full tool rows, a fourfold page limit and reversed transcripts must fail. Compare two clean runs and check the normal suites. Record upstream native results separately. |
+| 0 · apack tooling, this PR | Current-pin semantic fixtures, work reports and this plan | A harmless chain preserves counts. Reject full tool rows, message reads that fetch folded details, tools from another block, writes outside transactions, wrong or missing timestamps, a fourfold page limit and reversed transcripts. Compare two clean runs and check the normal suites. Record upstream native results separately. |
 | 1 · host and CLI, current pins | Shared inventory, safer publication, then interruptible restore and recovery | Start with history-only backups and wrong-kind media as failing tests. Prove round trips, omitted component isolation, rejection of stale work and fault recovery. |
 | 2 · default pack, current pins | Owned deletion, queue correctness, indexed tool writes, pause and resume, text folding in focused changes | Reproduce the cancellation failure first. Pass generated ordering and lifecycle cases. Compare work reports and enforce the improved bounds. |
 | 3 · apack and elmdb, feasibility | Two-store Brain experiment, read and watch boundaries, parallel edges, membership, batch reads and bounded rebuilds | Prove each with a real consumer. Unresolved cases block the port and need minimal upstream reproducers. Measure the history owner against the current service before committing to it. |
