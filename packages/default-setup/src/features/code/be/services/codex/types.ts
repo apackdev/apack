@@ -4,7 +4,7 @@
  * The app-server uses JSON-RPC 2.0 (jsonrpc field omitted on wire)
  * over JSONL on stdin/stdout. Three message types on the wire:
  * 1. Responses to our requests (id, result/error, no method)
- * 2. Server-initiated requests (id AND method) — approval requests
+ * 2. Server-initiated requests (id AND method) — approvals and questions
  * 3. Notifications (method, no id) — streaming events
  */
 
@@ -211,6 +211,8 @@ interface CodexNotifications {
   'guardianWarning': { message: string };
   /** Sent as each of the model's answers is in, `last` being what that one used */
   'thread/tokenUsage/updated': { tokenUsage: { total: CodexTokenUsage; last: CodexTokenUsage } };
+  /** One of its requests waits for no answer any more: it had one, or the turn that asked it was stopped or is over */
+  'serverRequest/resolved': { requestId: number };
   /** With `willRetry` the app server tries again by itself and the turn goes on; otherwise the turn is over */
   'error': { error: { message: string }; willRetry?: boolean };
 }
@@ -243,6 +245,35 @@ const APPROVALS: Record<keyof CodexApprovals, true> = {
 /** Whether a request of the app server's is one the user approves or declines */
 export const asksForApproval = (method: string): method is keyof CodexApprovals => Object.hasOwn(APPROVALS, method);
 
+/**
+ * Something Codex asks the user before it goes on: its model's own questions, in Plan mode, and whether an MCP server's
+ * tool may run, which it asks the same way
+ */
+export interface CodexQuestion {
+  id: string;
+  /** What it is about, in a word or two */
+  header: string;
+  question: string;
+  /** The user may answer in their own words instead of with an option */
+  isOther: boolean;
+  /** The answer is not to be shown or kept */
+  isSecret: boolean;
+  /** None where the answer is the user's own words */
+  options: { label: string; description: string }[] | null;
+}
+
+export interface CodexQuestionsRequest {
+  method: 'item/tool/requestUserInput';
+  id: number;
+  params: { itemId: string; questions: CodexQuestion[] };
+}
+
+/** The answers to a request's questions, by the question's id. One with none says the user gave none */
+export type CodexAnswers = Record<string, { answers: string[] }>;
+
+/** Whether a request of the app server's is one the user answers questions for */
+export const asksQuestions = (method: string): method is CodexQuestionsRequest['method'] => method === 'item/tool/requestUserInput';
+
 // ─── Consumer handlers (per-thread notification routing) ────────────────────
 
 export interface ConsumerHandlers {
@@ -250,6 +281,8 @@ export interface ConsumerHandlers {
   onNotification(notification: CodexNotification): void;
   /** Called when it asks the user to approve something. The answer is sent separately, by `respondToApproval`. */
   onApproval(request: CodexApprovalRequest): void;
+  /** Called when it asks the user questions. The answers are sent separately, by `answerQuestions`. */
+  onQuestions(request: CodexQuestionsRequest): void;
   /** Called when the app-server process exits unexpectedly. Consumer should clean up thread state. */
   onCrash?(error: string): void;
   /**

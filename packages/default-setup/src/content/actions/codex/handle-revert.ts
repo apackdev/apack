@@ -59,7 +59,7 @@ export async function action(params: Record<string, unknown>, services: Services
     persistCodexState(services, threadId, {
       threadId: result.thread?.id ?? codexThreadId,
       turnId: undefined,
-      pendingApproval: undefined,
+      pendingRequests: undefined,
     });
     updateChatState(services, threadId as EntityId, 'idle');
     return { success: true, rolledBack: true, numTurns };
@@ -75,7 +75,7 @@ export async function action(params: Record<string, unknown>, services: Services
       persistCodexState(services, threadId, {
         threadId: undefined,
         turnId: undefined,
-        pendingApproval: undefined,
+        pendingRequests: undefined,
         sessionError: undefined,
       });
       updateChatState(services, threadId as EntityId, 'idle');

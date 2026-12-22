@@ -3,13 +3,14 @@
  *
  * The app-server routes a thread's notifications to the consumer registered for it, so where Claude's consumer owns a
  * loop this one is handlers: what each notification means is its helpers' (`turn-message.ts`, `tool-tracking.ts`,
- * `approval-requests.ts`), and how the turn ends is here, once, whichever of them ends it.
+ * `user-requests.ts`), and how the turn ends is here, once, whichever of them ends it.
  */
 
 import type {
   CodexApprovalRequest,
   CodexItem,
   CodexNotification,
+  CodexQuestionsRequest,
   CodexTokenUsage,
   ConsumerHandlers,
 } from '#features/code/be/services/codex/types.ts';
@@ -17,9 +18,17 @@ import type { MessageWriters, TurnContext } from './turn-types.ts';
 import { changesOfTurn } from '../../_helpers/turn-changes.ts';
 import { createTurnMessage } from './turn-message.ts';
 import { createToolTracking } from './tool-tracking.ts';
-import { askAboutPlan, askForApproval } from './approval-requests.ts';
+import { askAboutPlan, askForApproval, askQuestions } from './user-requests.ts';
 import { giveThreadBack } from './queued-message.ts';
-import { persistCodexState, getCodexState, requestTurnInterrupt, updateChatState, withdrawApproval } from './thread-context.ts';
+import {
+  getCodexState,
+  goOnWithTurn,
+  persistCodexState,
+  requestTurnInterrupt,
+  updateChatState,
+  withdrawRequest,
+  withdrawRequests,
+} from './thread-context.ts';
 
 /** The handlers to register with the app-server for a turn */
 export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters): { handlers: Required<ConsumerHandlers> } {
@@ -81,6 +90,9 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
         return;
       case 'thread/tokenUsage/updated':
         onTokensUsed(params.tokenUsage);
+        return;
+      case 'serverRequest/resolved':
+        onRequestResolved(params.requestId);
         return;
       case 'error':
         // The app server is trying again by itself, as it does when its connection to the model drops
@@ -146,6 +158,23 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
     askForApproval(ctx, request, tools.filesOf(request.params.itemId));
   };
 
+  const onQuestions = (request: CodexQuestionsRequest): void => {
+    log.info('[codex consumer] questions', { requestId: request.id, threadId, count: request.params.questions.length });
+    message.pauseForUser();
+    askQuestions(ctx, request);
+  };
+
+  /** The app server waits for no answer to it any more. One the user answered is off the thread by then */
+  function onRequestResolved(requestId: number): void {
+    if (!stillCurrent()) return;
+    const dropped = getCodexState(services, threadId)?.pendingRequests?.find(
+      (request) => request.kind !== 'plan' && request.requestId === requestId,
+    );
+    if (!dropped) return;
+    withdrawRequest(services, threadId, dropped);
+    goOnWithTurn(services, threadId);
+  }
+
   const onCrash = (error: string): void => {
     log.error('[codex consumer] app-server crashed', { threadId, error });
     failed = true;
@@ -167,7 +196,7 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
     message.finalise(hadErrors() ? 'error' : 'done');
     if (!stillCurrent()) return;
     // A turn that ends while it asks for something, as its app server dying does, no longer waits for the answer
-    withdrawApproval(services, threadId);
+    withdrawRequests(services, threadId);
 
     // Compaction: create marker with summary text (hides all prior messages)
     if (ctx.isCompaction && said && !hadErrors() && !stopped()) services.chat.createMarkerMessage({ threadId, text: said });
@@ -221,5 +250,5 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
   // turn and unregisters, so `turn/completed` never arrives and nothing else would finalise: the message
   // would be left with a stale tail and no `responseTimestamp`. A turn that ends through a notification
   // finishes there and this does nothing
-  return { handlers: { onNotification, onApproval, onCrash, onUnregistered: () => finish() } };
+  return { handlers: { onNotification, onApproval, onQuestions, onCrash, onUnregistered: () => finish() } };
 }

@@ -5,7 +5,7 @@ import type { EntityId } from '#generated/services.ts';
 import { repository } from '#generated/repository.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import type { CodexApprovalRequest, CodexFileChange, CodexItem } from '#features/code/be/services/codex/types.ts';
-import { codexState, codexThread, sendToCodex, standInCodex, type TurnStatus } from '../../_support/stand-in-codex.ts';
+import { codexQuestion, codexState, codexThread, sendToCodex, standInCodex, type TurnStatus } from '../../_support/stand-in-codex.ts';
 
 const messages = (threadId: EntityId) => repository.chatQueries.threadData(threadId)!.messages! as any[];
 const reply = (threadId: EntityId) => messages(threadId).find((message) => message.context?.agent === 'Codex');
@@ -235,14 +235,14 @@ describe('a permission', () => {
 
     codex.ask(method, 7, { itemId: 'tool-1', ...params });
 
-    const pending = codexState(threadId).pendingApproval;
-    expect(pending).toMatchObject({ requestId: 7, method, summary });
-    expect(messages(threadId).find((message) => message.id === pending.approvalMessageId)).toMatchObject({
+    const [pending] = codexState(threadId).pendingRequests;
+    expect(pending).toMatchObject({ kind: 'approval', requestId: 7, summary });
+    expect(messages(threadId).find((message) => message.id === pending.messageId)).toMatchObject({
       text,
       blocks: [{ type: 'approval' }],
     });
     expect(codex.approvals).toEqual([]);
-    expect(codex.brainEvents.at(-1)).toEqual({ eventType: 'cdx.stream.paused', payload: { threadId, method, requestId: 7 } });
+    expect(codex.brainEvents.at(-1)).toEqual({ eventType: 'cdx.stream.paused', payload: { threadId, kind: 'approval' } });
     await over(codex);
   });
 
@@ -253,7 +253,7 @@ describe('a permission', () => {
     codex.ask('item/commandExecution/requestApproval', 7, { itemId: 'tool-1', command: 'ls' });
 
     expect(codex.approvals).toEqual([{ requestId: 7, decision: 'acceptForSession' }]);
-    expect(codexState(threadId).pendingApproval).toBeUndefined();
+    expect(codexState(threadId).pendingRequests).toBeUndefined();
     // Answered already, so there is nothing left on it to press
     expect(messages(threadId).find((message) => block(message, 'approval'))).toMatchObject({
       responseTimestamp: expect.any(Number),
@@ -282,6 +282,81 @@ describe('a permission', () => {
   });
 });
 
+describe('a question', () => {
+  it('is put to the user with its options, and with room for their own words where it takes them', async () => {
+    const codex = standInCodex();
+    const threadId = await turnOn(codex);
+    const questions = [
+      codexQuestion('store', ['SQLite', 'Postgres']),
+      codexQuestion('tool', ['Allow', 'Cancel'], { isOther: false }),
+      codexQuestion('name', [], { isOther: false }),
+    ];
+
+    codex.askQuestions(0, questions);
+
+    const [pending] = codexState(threadId).pendingRequests;
+    expect(pending).toMatchObject({ kind: 'questions', requestId: 0, questions });
+    const asked = messages(threadId).find((message) => message.id === pending.messageId);
+    expect(asked).toMatchObject({ text: 'The store, The tool, The name', autoHide: true });
+    expect(block(asked, 'question').props.questions).toEqual([
+      {
+        question: 'Which store?',
+        header: 'The store',
+        options: [
+          { id: 'SQLite', label: 'SQLite', description: 'Take SQLite' },
+          { id: 'Postgres', label: 'Postgres', description: 'Take Postgres' },
+        ],
+        allowCustom: true,
+      },
+      expect.objectContaining({ question: 'Which tool?', allowCustom: false }),
+      // Asked without options, it can only be answered in words
+      { question: 'Which name?', header: 'The name', options: [], allowCustom: true },
+    ]);
+    expect(codex.answered).toEqual([]);
+    expect(codex.brainEvents.at(-1)).toEqual({ eventType: 'cdx.stream.paused', payload: { threadId, kind: 'questions' } });
+    await over(codex);
+  });
+
+  it.each<[string, ReturnType<typeof codexQuestion>[], string[]]>([
+    [
+      'an answer to be kept secret, which a chat keeps',
+      [codexQuestion('store', ['SQLite']), codexQuestion('password', [], { isSecret: true })],
+      ["Codex asked for something to be kept secret (The store, The password), which a chat can't do, so it was not given an answer."],
+    ],
+    ['nothing', [], []],
+  ])('is not put to the user where it asks for %s, and the turn goes on without the answer', async (_, questions, said) => {
+    const codex = standInCodex();
+    const threadId = await turnOn(codex);
+
+    codex.askQuestions(3, questions);
+
+    expect(codex.answered).toEqual([{ requestId: 3, answers: {} }]);
+    expect(codexState(threadId).pendingRequests).toBeUndefined();
+    expect(messages(threadId).filter((message) => block(message, 'question'))).toEqual([]);
+    expect(messages(threadId).flatMap(({ sender, text }) => (sender === 'system' && text.includes('secret') ? [text] : []))).toEqual(said);
+    await over(codex);
+  });
+
+  it('is taken back when the app server waits for its answer no more, and another it still waits for is not', async () => {
+    const codex = standInCodex();
+    const threadId = await turnOn(codex);
+    codex.askQuestions(0, [codexQuestion('store', ['SQLite'])]);
+    codex.askQuestions(1, [codexQuestion('name')]);
+    const [first, second] = codexState(threadId).pendingRequests;
+
+    codex.say('serverRequest/resolved', { requestId: 0 });
+
+    expect(codexState(threadId)).toMatchObject({ pendingRequests: [second], chatState: 'paused' });
+    expect(messages(threadId).find((message) => message.id === first.messageId)).toMatchObject({
+      blockResponse: { cancelled: true },
+      asideText: 'Cancelled — The store',
+    });
+    codex.say('serverRequest/resolved', { requestId: 1 });
+    expect(codexState(threadId).chatState).toBe('working');
+    await over(codex);
+  });
+});
+
 describe('a plan', () => {
   it('is put to the user once the planning turn is over, with the thread free for their answer', async () => {
     const codex = standInCodex();
@@ -290,9 +365,9 @@ describe('a plan', () => {
 
     codex.complete('turn-1');
 
-    const pending = codexState(threadId).pendingApproval;
-    expect(pending).toMatchObject({ requestId: -1, method: 'plan/approval' });
-    expect(messages(threadId).find((message) => message.id === pending.approvalMessageId).blocks[0]).toMatchObject({
+    const [pending] = codexState(threadId).pendingRequests;
+    expect(pending).toMatchObject({ kind: 'plan' });
+    expect(messages(threadId).find((message) => message.id === pending.messageId).blocks[0]).toMatchObject({
       type: 'markdown',
       props: { content: '# The plan' },
     });
@@ -309,8 +384,8 @@ describe('a plan', () => {
 
     codex.complete('turn-1');
 
-    const pending = codexState(threadId).pendingApproval;
-    expect(messages(threadId).find((message) => message.id === pending.approvalMessageId).blocks[0]).toMatchObject({
+    const [pending] = codexState(threadId).pendingRequests;
+    expect(messages(threadId).find((message) => message.id === pending.messageId).blocks[0]).toMatchObject({
       props: { content: '# The whole plan' },
     });
   });
@@ -323,7 +398,7 @@ describe('a plan', () => {
 
     await over(codex);
 
-    expect(codexState(threadId).pendingApproval).toBeUndefined();
+    expect(codexState(threadId).pendingRequests).toBeUndefined();
     await vi.waitFor(() => expect(codex.started).toHaveLength(2));
     expect(codex.started[1]!.text).toContain('make it shorter');
     turns.endTurn(threadId);

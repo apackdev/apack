@@ -3,8 +3,8 @@
  *
  * A thread's turn is this process's (`turn-slots.ts`), and runs in an app server
  * that is its child — after a restart no thread has one, and what a row says of
- * the turn it had is stale: an approval nothing is waiting for, a message that
- * would never be sent. A thread that has a turn is left alone: the flow also
+ * the turn it had is stale: a question nothing waits for the answer to, a message
+ * that would never be sent. A thread that has a turn is left alone: the flow also
  * starts again without a restart.
  *
  * Runs on flow entry before CDX: Start Server.
@@ -12,7 +12,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services } from '#generated/services.ts';
-import type { CodexThreadState } from './_helpers/thread-context.ts';
+import { withdrawRequests, type CodexThreadState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Reconcile State',
@@ -29,14 +29,15 @@ export async function action(_params: Record<string, unknown>, services: Service
     const cdx = thread.context?.codex as CodexThreadState | undefined;
     if (!cdx || services.codex.hasTurn(thread.id)) continue;
 
-    const needsRepair = cdx.chatState === 'working' || cdx.pendingApproval !== undefined || cdx.queuedMessage !== undefined;
+    const needsRepair = cdx.chatState === 'working' || cdx.pendingRequests !== undefined || cdx.queuedMessage !== undefined;
 
     if (!needsRepair) continue;
+    withdrawRequests(services, thread.id);
 
     const nextCdx = {
       ...cdx,
       chatState: 'idle',
-      pendingApproval: undefined,
+      pendingRequests: undefined,
       queuedMessage: undefined,
     };
 

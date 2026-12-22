@@ -279,7 +279,7 @@ interface CodexThreadState {
   toolCallCount?: number;
   recentTools?: Array<{ name: string; summary?: string; at: number }>;
   sessionError?: string;
-  pendingApproval?: { method?: string; summary?: string; reason?: string };
+  pendingRequests?: { kind: 'approval' | 'questions' | 'plan' }[];
   additionalDirs?: string[];
 }
 
@@ -374,7 +374,8 @@ const sandboxOptions: Array<{
 const approvalMode = computed<ApprovalMode>(() => content.value.approvalMode ?? 'user');
 
 const approvalDescription = computed(() => {
-  if (content.value.pendingApproval) return 'Waiting for approval';
+  const waitingFor = content.value.pendingRequests;
+  if (waitingFor?.length) return waitingFor.every(({ kind }) => kind === 'questions') ? 'Waiting for your answer' : 'Waiting for approval';
   return approvalOptions.find((o) => o.value === approvalMode.value)?.description ?? '';
 });
 

@@ -1,8 +1,8 @@
-/** CDX: Refine Plan — clears pending plan approval and starts a new plan turn with user feedback. */
+/** CDX: Refine Plan — starts another planning turn with what the user would have changed about the plan. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
-import { getCodexState, persistCodexState, updateChatState } from './_helpers/thread-context.ts';
+import { requestOn, settleRequest, updateChatState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Refine Plan',
@@ -10,27 +10,20 @@ export const meta: ActionMeta = {
   category: 'codex',
   input: {
     threadId: { type: 'string', required: true },
+    messageId: { type: 'string', required: true },
     feedbackText: { type: 'string', required: true },
   },
 };
 
 export async function action(params: Record<string, unknown>, services: Services) {
-  const { threadId, feedbackText } = params as { threadId: string; feedbackText: string };
-  if (!threadId || !feedbackText?.trim()) return { success: false, reason: 'missing threadId or feedbackText' };
-
-  const state = getCodexState(services, threadId);
-  const pending = state?.pendingApproval;
-
-  // Mark old approval block as responded
-  if (pending?.approvalMessageId) {
-    services.chat.updateMessageState(pending.approvalMessageId as EntityId, {
-      responseTimestamp: Date.now(),
-      blockResponse: { feedback: feedbackText },
-    });
+  const { threadId, messageId, feedbackText } = params as { threadId: string; messageId: string; feedbackText: string };
+  if (!threadId || !messageId || !feedbackText?.trim()) {
+    return { success: false, reason: 'missing threadId, messageId or feedbackText' };
   }
 
-  // Clear pending approval
-  persistCodexState(services, threadId, { pendingApproval: undefined });
+  const pending = requestOn(services, threadId, messageId);
+  if (pending?.kind !== 'plan') return { success: false, reason: 'no pending plan' };
+  settleRequest(services, threadId, pending);
   updateChatState(services, threadId as EntityId, 'working');
 
   // Start a new plan turn with feedback — stays in plan mode for refinement

@@ -65,7 +65,9 @@ describe('a turn the user stops', () => {
     const codex = standInCodex();
     const { folder, threadId } = await parkedTurn(codex);
 
-    await stop({ threadId }, services);
+    const [{ messageId }] = codexState(threadId).pendingRequests;
+
+    await stop({ threadId, messageId }, services);
 
     expect(codex.approvals).toEqual([{ requestId: 0, decision: told }]);
     expect(answers(threadId)).toEqual([answer]);
@@ -128,7 +130,7 @@ describe('a turn whose app server dies', () => {
 
     expect(codex.completed()[0]).toMatchObject({ hadErrors: true });
     expect(answers(threadId)).toEqual([{ cancelled: true }]);
-    expect(codexState(threadId)).not.toHaveProperty('pendingApproval');
+    expect(codexState(threadId)).not.toHaveProperty('pendingRequests');
     const [diff] = diffsOf(threadId);
     expect(linesOf(diff!.content)).toEqual({ 'a.txt': ['-committed', "+the turn's"] });
     expect(await takeBackTurn({ artifactId: diff!.id }, services)).toEqual({ success: true });

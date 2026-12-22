@@ -208,7 +208,7 @@ async function handleResume(args: string[], services: Services, threadId?: Entit
     sandbox: 'workspace-write',
     startedAt: Date.now(),
     chatState: 'idle',
-    pendingApproval: undefined,
+    pendingRequests: undefined,
     queuedMessage: undefined,
     turnId: undefined,
   });

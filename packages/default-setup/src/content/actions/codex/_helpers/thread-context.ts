@@ -1,7 +1,8 @@
 /** Helpers for reading/writing `thread.context.codex`. */
 
 import type { Services, EntityId } from '#generated/services.ts';
-import type { MessageReferences } from '#features/threads/be/types.ts';
+import type { BlockResponse, MessageReferences } from '#features/threads/be/types.ts';
+import type { CodexQuestion } from '#features/code/be/services/codex/types.ts';
 
 export type ChatState = 'idle' | 'working' | 'paused' | 'error' | 'success';
 
@@ -13,18 +14,19 @@ export interface QueuedMessage {
   references?: MessageReferences;
 }
 
-export interface PendingApproval {
-  /** JSON-RPC request ID from the app-server — needed for respondToApproval. */
-  requestId: number;
-  /** The approval method (item/commandExecution/requestApproval or item/fileChange/requestApproval). */
-  method: string;
-  /** The messageId of the approval block shown to the user. */
-  approvalMessageId: string;
-  /** Human-readable summary (command line or file path). */
-  summary?: string;
-  /** Reason from the server. */
-  reason?: string;
-}
+/** What a turn asked the user and waits to hear, on the message that asks it */
+export type PendingRequest = {
+  messageId: string;
+  /** What it is about, in short: the command, the files, the questions' headers */
+  summary: string;
+} & (
+  | /** To run a command or change files: the app server waits for the decision on its `requestId` */
+    { kind: 'approval'; requestId: number }
+  /** What it wants to know: the app server waits for the answers to its `requestId` */
+  | { kind: 'questions'; requestId: number; questions: CodexQuestion[] }
+  /** Whether to carry out the plan the turn ended with, which nothing waits for on the app server */
+  | { kind: 'plan' }
+);
 
 export interface CodexThreadState {
   /** Codex app-server thread ID — for resume. */
@@ -52,7 +54,8 @@ export interface CodexThreadState {
   /** Set by backend forkThread; cleared by CDX: Handle Fork after state is ready. */
   forkPending?: boolean;
   queuedMessage?: QueuedMessage;
-  pendingApproval?: PendingApproval;
+  /** All it waits for the user on: the tools it runs side by side each ask for themselves */
+  pendingRequests?: PendingRequest[];
   pendingDirectorySelect?: {
     pickerMessageId: string;
     text: string;
@@ -139,36 +142,99 @@ function cancelQueuedMessage(services: Services, threadId: string): void {
   }
 }
 
-/** Takes back what the user is being asked on the thread, if anything is: it has nothing left to answer */
-export function withdrawApproval(services: Services, threadId: string): void {
-  const pending = getCodexState(services, threadId)?.pendingApproval;
-  if (!pending) return;
-  persistCodexState(services, threadId, { pendingApproval: undefined });
-  services.chat.updateMessageState(pending.approvalMessageId as EntityId, {
+// ─── What the thread waits for the user on ──────────────────────────────────
+
+const pendingRequests = (services: Services, threadId: string) => getCodexState(services, threadId)?.pendingRequests ?? [];
+
+/** What a message of the thread asks the user, while it still waits for the answer */
+export function requestOn(services: Services, threadId: string, messageId: string): PendingRequest | undefined {
+  return pendingRequests(services, threadId).find((request) => request.messageId === messageId);
+}
+
+export function keepRequest(services: Services, threadId: string, request: PendingRequest): void {
+  persistCodexState(services, threadId, { pendingRequests: [...pendingRequests(services, threadId), request] });
+}
+
+/**
+ * Takes a request off the thread: there is nothing left to answer on it. Its message holds the user's own answer from
+ * when they gave it, and says `how` it ended where that was not in their words
+ */
+export function settleRequest(
+  services: Services,
+  threadId: string,
+  { messageId, summary }: PendingRequest,
+  how?: { ended: string; blockResponse: BlockResponse },
+): void {
+  const left = pendingRequests(services, threadId).filter((request) => request.messageId !== messageId);
+  persistCodexState(services, threadId, { pendingRequests: left.length > 0 ? left : undefined });
+  if (!how) return;
+  services.chat.updateMessageState(messageId as EntityId, {
     responseTimestamp: Date.now(),
-    blockResponse: { cancelled: true },
-    asideText: `Cancelled — ${pending.summary || 'tool request'}`,
+    blockResponse: how.blockResponse,
+    asideText: `${how.ended} — ${summary}`,
   });
 }
+
+/** Takes back a request nobody waits for the answer to any more */
+export function withdrawRequest(services: Services, threadId: string, request: PendingRequest): void {
+  settleRequest(services, threadId, request, { ended: 'Cancelled', blockResponse: { cancelled: true } });
+}
+
+/** Takes back all the user is being asked on the thread */
+export function withdrawRequests(services: Services, threadId: string): void {
+  for (const request of pendingRequests(services, threadId)) withdrawRequest(services, threadId, request);
+}
+
+/** The turn goes on with the answer it had, unless it waits for another */
+export function goOnWithTurn(services: Services, threadId: string): void {
+  updateChatState(services, threadId as EntityId, pendingRequests(services, threadId).length > 0 ? 'paused' : 'working');
+}
+
+/** Allows a tool for the session without the user, and says so on the message that asks */
+export function allowForSession(services: Services, threadId: string, request: Extract<PendingRequest, { kind: 'approval' }>): void {
+  try {
+    services.codex.respondToApproval(request.requestId, 'acceptForSession');
+  } catch {
+    // The app server is gone, and what it asked with it
+    withdrawRequest(services, threadId, request);
+    return;
+  }
+  settleRequest(services, threadId, request, {
+    ended: '✓ Approved',
+    blockResponse: { approved: true, decision: 'acceptForSession' },
+  });
+}
+
+/** Allows every tool waiting to be allowed, for a thread whose requests are reviewed for the user from now on */
+export function allowPendingTools(services: Services, threadId: string): void {
+  const tools = pendingRequests(services, threadId).filter((request) => request.kind === 'approval');
+  if (tools.length === 0) return;
+  for (const request of tools) allowForSession(services, threadId, request);
+  goOnWithTurn(services, threadId);
+}
+
+// ─── Ending a turn ──────────────────────────────────────────────────────────
 
 /**
  * Stop the thread's turn for the user, leaving it the thread, and its stream consumer, until turn/completed arrives: two
  * turns are never under way in one Codex thread, and what the turn changed is read before another can change more. One
  * still being started has no id to interrupt it by, and is stopped as it starts. False when the thread has no turn.
- * Shared by pause-turn, deny-tool and the message that replaces a turn parked on an approval.
+ * Shared by pause-turn, deny-tool and the message that replaces a turn waiting for an answer.
  */
 export function requestTurnInterrupt(services: Services, threadId: string): boolean {
   const prior = getCodexState(services, threadId);
   if (!prior || !services.codex.hasTurn(threadId)) return false;
 
-  if (prior.pendingApproval) {
+  for (const request of prior.pendingRequests ?? []) {
+    // Questions are dropped with the turn that asks them, where an answer with nothing in it would have it go on
+    if (request.kind !== 'approval') continue;
     try {
-      services.codex.respondToApproval(prior.pendingApproval.requestId, 'cancel');
+      services.codex.respondToApproval(request.requestId, 'cancel');
     } catch {
       /* the app server is gone, and what it asked with it */
     }
-    withdrawApproval(services, threadId);
   }
+  withdrawRequests(services, threadId);
   // It has already ended, where this is refused
   if (prior.threadId && prior.turnId) services.codex.interruptTurn(prior.threadId, prior.turnId).catch(() => {});
   cancelQueuedMessage(services, threadId);
@@ -178,7 +244,7 @@ export function requestTurnInterrupt(services: Services, threadId: string): bool
 
 /**
  * End the thread's turn, starting or running, and give its thread back at once, with what it changed left unread:
- * unregisters its consumer, invalidates a pending approval block, and clears all mid-turn flags.
+ * unregisters its consumer, takes back what the user is being asked, and clears all mid-turn flags.
  */
 export function killTurn(services: Services, threadId: string): void {
   const codexThreadId = getCodexState(services, threadId)?.threadId;
@@ -189,7 +255,7 @@ export function killTurn(services: Services, threadId: string): void {
   services.codex.endTurn(threadId);
 
   cancelQueuedMessage(services, threadId);
-  withdrawApproval(services, threadId);
+  withdrawRequests(services, threadId);
   persistCodexState(services, threadId, { turnId: undefined, stopRequested: undefined });
 
   // Unregister consumer so stale notifications don't route

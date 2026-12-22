@@ -1053,6 +1053,11 @@ interface CodexAccountStatus {
     requiresOpenaiAuth?: boolean;
 }
 
+/** The answers to a request's questions, by the question's id. One with none says the user gave none */
+type CodexAnswers = Record<string, {
+    answers: string[];
+}>;
+
 type CodexApprovalRequest = {
     [Method in keyof CodexApprovals]: {
         method: Method;
@@ -1237,6 +1242,10 @@ interface CodexNotifications {
             last: CodexTokenUsage;
         };
     };
+    /** One of its requests waits for no answer any more: it had one, or the turn that asked it was stopped or is over */
+    'serverRequest/resolved': {
+        requestId: number;
+    };
     /** With `willRetry` the app server tries again by itself and the turn goes on; otherwise the turn is over */
     'error': {
         error: {
@@ -1249,6 +1258,35 @@ interface CodexNotifications {
 interface CodexPage<T> {
     data: T[];
     nextCursor?: string | null;
+}
+
+/**
+ * Something Codex asks the user before it goes on: its model's own questions, in Plan mode, and whether an MCP server's
+ * tool may run, which it asks the same way
+ */
+interface CodexQuestion {
+    id: string;
+    /** What it is about, in a word or two */
+    header: string;
+    question: string;
+    /** The user may answer in their own words instead of with an option */
+    isOther: boolean;
+    /** The answer is not to be shown or kept */
+    isSecret: boolean;
+    /** None where the answer is the user's own words */
+    options: {
+        label: string;
+        description: string;
+    }[] | null;
+}
+
+interface CodexQuestionsRequest {
+    method: 'item/tool/requestUserInput';
+    id: number;
+    params: {
+        itemId: string;
+        questions: CodexQuestion[];
+    };
 }
 
 /** A line of a session file; one that is not JSON reads as `__parse_error`, holding the line as `raw` */
@@ -1978,6 +2016,8 @@ interface ConsumerHandlers {
     onNotification(notification: CodexNotification): void;
     /** Called when it asks the user to approve something. The answer is sent separately, by `respondToApproval`. */
     onApproval(request: CodexApprovalRequest): void;
+    /** Called when it asks the user questions. The answers are sent separately, by `answerQuestions`. */
+    onQuestions(request: CodexQuestionsRequest): void;
     /** Called when the app-server process exits unexpectedly. Consumer should clean up thread state. */
     onCrash?(error: string): void;
     /**
@@ -5705,7 +5745,7 @@ interface SegmentRule {
  * The app-server uses JSON-RPC 2.0 (jsonrpc field omitted on wire)
  * over JSONL on stdin/stdout. Three message types on the wire:
  * 1. Responses to our requests (id, result/error, no method)
- * 2. Server-initiated requests (id AND method) — approval requests
+ * 2. Server-initiated requests (id AND method) — approvals and questions
  * 3. Notifications (method, no id) — streaming events
  */
 type ServerStatus = 'error' | 'ready' | 'starting' | 'stopped';
@@ -7497,6 +7537,7 @@ declare const featureServices: {
         }>;
         interruptTurn: (threadId: string, turnId: string) => Promise<void>;
         respondToApproval: (requestId: number, decision: ApprovalDecision) => void;
+        answerQuestions: (requestId: number, answers: CodexAnswers) => void;
         registerConsumer: (codexThreadId: string, handlers: ConsumerHandlers) => void;
         unregisterConsumer: (codexThreadId: string) => void;
         claimTurn: (threadId: string) => TurnClaim | undefined;

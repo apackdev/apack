@@ -75,9 +75,9 @@ export async function action(params: Record<string, unknown>, services: Services
   if (prior?.forkPending) return queue();
 
   // ─── One turn at a time ─────────────────────────────────────────────
-  // A turn parked on an approval gives way to a new message, which is the turn
+  // A turn waiting for an answer gives way to a new message, which is the turn
   // that follows once it is over. A plan waiting for its approval has no turn
-  if (prior?.pendingApproval && !requestTurnInterrupt(services, threadId)) killTurn(services, threadId);
+  if (prior?.pendingRequests?.length && !requestTurnInterrupt(services, threadId)) killTurn(services, threadId);
 
   // The thread is this turn's from here, before anything of it is started, to
   // its end. A message sent while another turn has it waits.
