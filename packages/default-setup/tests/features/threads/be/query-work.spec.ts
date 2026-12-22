@@ -167,34 +167,43 @@ describe('what reading one message costs as its blocks grow', () => {
     expect(none).toBeLessThanOrEqual(few)
   })
 
-  /**
-   * **A thread's messages cost the same however many there are.**
-   *
-   * This is the read the one reader made batched, and the direction that would regress silently: four
-   * field lists became one, and the one assembles children, so asking per message would have made reading
-   * a thread linear in its messages and linear again in their blocks. Asserted as the property — ten
-   * messages and forty cost the same — rather than as a figure.
-   */
   it('reads a thread of messages in the same crossings however many it holds', async () => {
-    const small = repository.threadCommands.create({ topic: 'Ten', instructions: '' }).id as EARS.EntityId
-    const large = repository.threadCommands.create({ topic: 'Forty', instructions: '' }).id as EARS.EntityId
-    const smallMessages = Array.from({ length: 10 }, (_, i) => withToolActivity(small, 2, i))
-    const largeMessages = Array.from({ length: 40 }, (_, i) => withToolActivity(large, 2, i))
+    const seed = (size: number) => {
+      const { id } = repository.threadCommands.create({ topic: `Thread of ${size}`, instructions: '' })
+      const expected = Array.from({ length: size }, (_, i) => withToolActivity(id, 2, i))
+      return { id, expected }
+    }
+    const small = seed(10)
+    const large = seed(40)
     await startApp({ systems: ['threads'] })
 
-    const ten = counted(() => repository.threadQueries.messages(small))
-    const forty = counted(() => repository.threadQueries.messages(large))
+    // Measure both callers on populated blocks. An aggregate that fetches each block again
+    // returns the same messages and looks cheap on the plain transcript fixture.
+    const read = ({ id, expected }: ReturnType<typeof seed>) => {
+      const transcript = counted(() => repository.threadQueries.messages(id))
+      const aggregate = counted(() => repository.chatQueries.threadData(id)?.messages)
+      for (const [kind, result] of [['blocks', transcript], ['data-blocks', aggregate]] as const) {
+        const name = `direct.${kind}-${expected.length}`
+        recordStorageWork(name, result.work)
+        expect(result.answer, name).toMatchObject(expected)
+        for (const [index, message] of expected.entries()) {
+          const props = result.answer?.[index]?.blocks?.[0]?.props
+          expect(props, name).not.toHaveProperty('entryDetails')
+          expect(props?.entries, name).toEqual(message.blocks[0]!.props.entries)
+        }
+        // A reader can fetch and discard details. Even one full output per message is too much.
+        expect(result.work.readResponseBytes, name).toBeLessThan(expected.length * TOOL_OUTPUT_BYTES)
+      }
+      return { transcript: transcript.reads, aggregate: aggregate.reads }
+    }
 
-    recordStorageWork('direct.blocks-10', ten.work)
-    recordStorageWork('direct.blocks-40', forty.work)
-    expect(ten.answer).toMatchObject(smallMessages)
-    expect(forty.answer).toMatchObject(largeMessages)
-    expect(repository.chatQueries.threadData(small)?.messages).toMatchObject(smallMessages)
-    expect(repository.chatQueries.threadData(large)?.messages).toMatchObject(largeMessages)
-    expect(forty.reads, `the crossings grew with the messages: ${ten.reads} then ${forty.reads}`).toBe(ten.reads)
-    // Six for ten messages and six for forty, measured: one edge walk, one batched read of the rows, and
-    // the two pairs `childrenOf` makes for every block of every message at once
-    expect(forty.reads).toBeLessThan(10)
+    const ten = read(small)
+    const forty = read(large)
+    // Seven reads for the transcript, plus the thread header and artifacts for the aggregate.
+    expect(ten.transcript).toBeLessThanOrEqual(7)
+    expect(ten.aggregate).toBeLessThanOrEqual(9)
+    expect(forty.transcript).toBeLessThanOrEqual(ten.transcript)
+    expect(forty.aggregate).toBeLessThanOrEqual(ten.aggregate)
   })
 
   it('reads only summaries before and after folding 60 tool outputs into a block', async () => {

@@ -61,14 +61,23 @@ it('compares exact counts in registry order and shows raw and normalized observa
   ]);
 });
 
-it.each(['direct.live-60', 'direct.folded-60'])('limits %s to a 24,000-byte read response', name => {
+it.each([
+  ['direct.live-60', 24_000], ['direct.folded-60', 24_000],
+  ['direct.blocks-10', 16_000], ['direct.blocks-40', 64_000],
+  ['direct.data-blocks-10', 16_000], ['direct.data-blocks-40', 64_000],
+] as const)('limits %s to a %i-byte read response', (name, ceiling) => {
   const report = fixture();
+  expect(report.work).toHaveProperty([name]);
   report.work[name].readCalls = 1;
-  report.readResponseBytes[name] = 24_000;
+  report.readResponseBytes[name] = ceiling;
   validateReport(report);
   expect(readBudgets(report)).toEqual([]);
   report.readResponseBytes[name]++;
-  expect(readBudgets(report)).toEqual([`${name}: 24001 read response bytes exceed 24000`]);
+  expect(readBudgets(report)).toEqual([`${name}: ${ceiling + 1} read response bytes exceed ${ceiling}`]);
+});
+
+it('rejects fixture version 3 even when the comparison has all current counters', () => {
+  expect(() => validateReport({ ...fixture(), version: 3 })).toThrow('versions differ');
 });
 
 it('refuses partial, duplicate and unknown measurements and missing or unsupported bytes', () => {

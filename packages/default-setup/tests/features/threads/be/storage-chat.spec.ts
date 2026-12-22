@@ -143,3 +143,23 @@ it('shares a page across windows, loads only older messages and follows one stre
   expect(appended.work.watchReads).toBeLessThanOrEqual(4)
   recordStorageWork('chat.append-text', appended.work)
 })
+
+it('keeps the chat header on both readers and follows a state-only change', async () => {
+  const thread = { topic: 'Active', forcedMode: 'Custom', instructions: 'Check the build', pinned: true }
+  const created = repository.threadCommands.create(thread)
+  const threadId = created.id
+  const context = { claudeCode: { sessionId: 'active-session' } }
+  repository.threadCommands.update(threadId, { context, chatState: 'working' })
+  const message = repository.chatCommands.addMessage({ threadId, sender: 'user', text: 'Start' })
+  const app = await startApp({ systems: ['threads'] })
+  const page = app.watchView<ChatPage | null>('threads', 'chat', { threadId, limit: MESSAGE_PAGE_SIZE })
+
+  const check = async (chatState: string) => {
+    const header = { ...thread, ...created, context, chatState }
+    expect(await page.next()).toMatchObject({ ok: true, value: { ...header, messageIds: [message.id] } })
+    expect(repository.chatQueries.threadData(threadId)).toMatchObject({ ...header, messages: [{ id: message.id }] })
+  }
+  await check('working')
+  transact(() => repository.threadCommands.update(threadId, { chatState: 'paused' }))
+  await check('paused')
+})
