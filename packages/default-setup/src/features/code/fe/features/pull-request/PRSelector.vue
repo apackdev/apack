@@ -1,5 +1,5 @@
 <template>
-  <div ref="dropdownContainer" class="relative flex-1 min-w-0" role="presentation" @keydown.esc="closeDropdown">
+  <div ref="dropdownContainer" class="relative flex-1 min-w-0" role="presentation" @keydown.esc="escapeDropdown">
     <button
       ref="opener"
       type="button"
@@ -128,6 +128,11 @@ const closeDropdown = () => {
   if (!isDropdownOpen.value) return
   isDropdownOpen.value = false
   opener.value?.focus()
+}
+
+const escapeDropdown = (event: KeyboardEvent) => {
+  if (isDropdownOpen.value) event.preventDefault()
+  closeDropdown()
 }
 
 const selectPR = (number: number) => {

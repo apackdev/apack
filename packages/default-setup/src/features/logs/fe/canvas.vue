@@ -352,14 +352,17 @@
         class="fixed inset-0 z-50"
       >
         <div
-          role="presentation"
+          ref="sourceMenu"
+          role="menu"
+          tabindex="-1"
+          :aria-label="contextMenu.source"
           class="absolute bg-neutral-800 border border-neutral-700 rounded-md p-1 min-w-[220px] shadow-xl"
           :style="{ top: `${contextMenu.y}px`, left: `${contextMenu.x}px` }"
           @click.stop
         >
           <button
-            ref="excludeButton"
             type="button"
+            role="menuitem"
             @click="() => excludeSource(contextMenu.source)"
             class="w-full flex items-center gap-2 px-3 py-2 text-sm rounded text-neutral-50 hover:bg-neutral-700 transition-colors text-left"
             :disabled="logsMachine.data.settings.excludedSources.includes(contextMenu.source)"
@@ -380,10 +383,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, reactive, watch, nextTick, onMounted, onUnmounted } from 'vue';
+import { computed, ref, reactive, watch, onMounted, onUnmounted } from 'vue';
 import { Search, ChevronRight, AlertCircle, Info, AlertTriangle, Bug, FileWarning, Terminal, X, Trash, Radio, Copy, Check } from 'lucide-vue-next';
 import type { LogEntry } from './state.ts';
 import DataRenderer from '@apackdev/ui/components/DataRenderer';
+import { usePopupKeys } from '@apackdev/ui/composables/usePopupKeys';
 import { untypedOpenSurface } from '@apackdev/sdk/fe'
 import { resolveName } from '@apackdev/sdk/ids'
 import { useState } from '#generated/state-fe.ts'
@@ -395,16 +399,7 @@ import { ref as featureRef } from '#generated/ref.ts'
 import { parseSearchTerm, searchLog, highlightSearchTerm } from './search.ts';
 
 
-// Add escape key handler for context menu
-const handleEscape = (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && contextMenu.visible) {
-    closeContextMenu();
-  }
-};
-
 onMounted(() => {
-  document.addEventListener('keydown', handleEscape);
-
   observer = new IntersectionObserver((entries) => {
     if (entries[0]?.isIntersecting && hasMore.value) {
       displayLimit.value += BATCH_SIZE;
@@ -417,7 +412,6 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  document.removeEventListener('keydown', handleEscape);
   observer?.disconnect();
 });
 
@@ -436,9 +430,8 @@ const contextMenu = reactive({
   y: 0,
   source: ''
 });
-const excludeButton = ref<HTMLButtonElement | null>(null);
-// The source whose menu was opened from the keyboard, which gets the focus back when the menu closes
-let openedFrom: HTMLElement | null = null;
+const sourceMenu = ref<HTMLElement | null>(null);
+usePopupKeys({ isOpen: () => contextMenu.visible, close: () => closeContextMenu(), menu: () => sourceMenu.value });
 
 const { state: logsMachine, send } = useState('logs')
 
@@ -664,18 +657,13 @@ const openContextMenu = (atX: number, atY: number, source: string) => {
 };
 
 // The menu a right click on a source opens, under that source
-const openContextMenuFromKey = async (event: KeyboardEvent, source: string) => {
-  openedFrom = event.currentTarget as HTMLElement;
-  const { left, bottom } = openedFrom.getBoundingClientRect();
+const openContextMenuFromKey = (event: KeyboardEvent, source: string) => {
+  const { left, bottom } = (event.currentTarget as HTMLElement).getBoundingClientRect();
   openContextMenu(left, bottom, source);
-  await nextTick();
-  excludeButton.value?.focus();
 };
 
 const closeContextMenu = () => {
   contextMenu.visible = false;
-  openedFrom?.focus();
-  openedFrom = null;
 };
 
 const toggleShowAppEvents = () => {

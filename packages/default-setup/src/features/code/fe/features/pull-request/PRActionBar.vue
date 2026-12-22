@@ -2,7 +2,7 @@
   <!-- Open PR actions -->
   <div v-if="pr && pr.state === 'OPEN'" class="flex items-center gap-1.5 px-3 py-2 border-t border-neutral-800 bg-neutral-800/30">
     <!-- Merge -->
-    <div ref="mergeContainer" class="relative" role="presentation" @keydown.esc="closeMergeOptions">
+    <div ref="mergeContainer" class="relative" role="presentation" @keydown.esc="escapeMergeOptions">
       <div class="flex">
         <HoverCardRoot :open-delay="300" :close-delay="100">
           <HoverCardTrigger as-child>
@@ -234,6 +234,11 @@ const closeMergeOptions = () => {
   if (!showMergeOptions.value) return
   showMergeOptions.value = false
   mergeOptionsButton.value?.focus()
+}
+
+const escapeMergeOptions = (event: KeyboardEvent) => {
+  if (showMergeOptions.value) event.preventDefault()
+  closeMergeOptions()
 }
 
 useClickOutside(mergeContainer, () => {

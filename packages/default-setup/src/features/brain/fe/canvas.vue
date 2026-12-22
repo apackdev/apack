@@ -189,7 +189,8 @@ const handleCanvasClick = () => {
 
 // Keyboard shortcuts
 const handleKeydown = (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && brain.value.data.selectedStepNode) {
+  if (e.key === 'Escape' && !e.defaultPrevented && brain.value.data.selectedStepNode) {
+    e.preventDefault();
     handleCloseDetails();
   }
 };

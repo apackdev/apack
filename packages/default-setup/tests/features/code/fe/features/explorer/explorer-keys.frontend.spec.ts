@@ -48,6 +48,13 @@ it('says which item the arrows are on, and opens a file with Space', async () =>
   expect(h.asksOf('explorer.READ_FILE').map((ask) => ask.event.path)).toEqual(['/work/a.ts'])
 })
 
+it('clears the selection on Escape, and leaves Escape to the rest of the window when nothing is selected', async () => {
+  await press('ArrowDown')
+  expect(await press('Escape')).toBe(true)
+  expect(document.querySelector('[role="treeitem"][aria-selected="true"]')).toBeNull()
+  expect(await press('Escape')).toBe(false)
+})
+
 it('unfolds and folds a folder with Space', async () => {
   const unfolded = () => document.getElementById(tree().getAttribute('aria-activedescendant')!)?.closest('[aria-expanded]')?.getAttribute('aria-expanded')
   await press('ArrowDown')

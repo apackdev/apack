@@ -331,7 +331,18 @@ it("reaches what can be done with a branch from the branch box: Tab on the branc
 
   await press('Tab');
   expect(document.activeElement).toBe(byTestId('merge-branch'));
-  await press('Escape');
+  expect(await press('Escape'), 'used here, so nothing else in the window acts on it').toBe(true);
   expect(document.activeElement).toBe(box);
   expect(box.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('closes the stash actions on Escape, and leaves Escape to the rest of the window when they are closed', async () => {
+  await panel({ files: [staged] });
+  const more = document.querySelector<HTMLElement>('[title="More actions"]')!;
+  more.focus();
+  await press('Enter');
+  expect(more.getAttribute('aria-expanded')).toBe('true');
+  expect(await press('Escape')).toBe(true);
+  expect(more.getAttribute('aria-expanded')).toBe('false');
+  expect(await press('Escape')).toBe(false);
 });

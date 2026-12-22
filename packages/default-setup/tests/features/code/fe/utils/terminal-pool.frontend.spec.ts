@@ -368,6 +368,17 @@ describe('what a host is told', () => {
   })
 })
 
+it('takes Escape as no to a paste that would run, and keeps it from the rest of the window', async () => {
+  const info = terminal()
+  terminalPool.ensure(info)
+  const mountedIn = host()
+  terminalPool.attach(info.id, mountedIn)
+  const answered = lastView().options.confirmPaste!('one\ntwo')
+  const cancel = mountedIn.querySelector('[data-terminal-paste-answer="cancel"]')!
+  const left = cancel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  expect([await answered, left]).toEqual([false, false])
+})
+
 describe('finding text in a terminal', () => {
   const bar = (within: HTMLElement) => within.querySelector<HTMLElement>('[data-terminal-find]')
   const typeInto = (input: HTMLInputElement, text: string) => {
@@ -375,7 +386,7 @@ describe('finding text in a terminal', () => {
     input.dispatchEvent(new Event('input'))
   }
   const press = (target: HTMLElement, key: string, init: KeyboardEventInit = {}) =>
-    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...init }))
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }))
 
   it('asks the session, says which match of how many, and steps through them', async () => {
     const info = terminal()
@@ -489,9 +500,10 @@ describe('finding text in a terminal', () => {
     const view = lastView()
     attachment.find()
     typeInto(bar(mountedIn)!.querySelector('input')!, 'x')
-    press(bar(mountedIn)!.querySelector('input')!, 'Escape')
+    const left = press(bar(mountedIn)!.querySelector('input')!, 'Escape')
 
     expect(bar(mountedIn)).toBeNull()
+    expect(left, 'used here, so nothing else in the window acts on it').toBe(false)
     expect(view.searches.at(-1), 'the matches of a search nobody is looking at stayed marked').toBe('')
     expect(view.focused).toBe(1)
     // Asked for again, there is one bar and not two

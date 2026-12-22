@@ -190,7 +190,7 @@
           tabindex="-1"
           aria-label="Branches"
           @focusout="hideBranchDropdown"
-          @keydown.escape="leaveBranchDropdown"
+          @keydown.escape.prevent="leaveBranchDropdown"
           class="absolute left-0 right-8 z-10 mt-1 top-full bg-neutral-900 border border-neutral-700 rounded shadow-lg max-h-48 overflow-y-auto"
         >
           <div
@@ -480,7 +480,7 @@
       <div class="space-y-2">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-1">
-            <div class="relative -ml-1" role="presentation" @focusout="hideStashMenu" @keydown.escape="closeStashMenu">
+            <div class="relative -ml-1" role="presentation" @focusout="hideStashMenu" @keydown.escape="escapeStashMenu">
               <button
                 ref="stashMenuButton"
                 type="button"
@@ -1634,6 +1634,11 @@ const closeStashMenu = () => {
   if (!showStashMenu.value) return
   showStashMenu.value = false
   stashMenuButton.value?.focus()
+}
+
+const escapeStashMenu = (event: KeyboardEvent) => {
+  if (showStashMenu.value) event.preventDefault()
+  closeStashMenu()
 }
 
 const stashAll = () => {

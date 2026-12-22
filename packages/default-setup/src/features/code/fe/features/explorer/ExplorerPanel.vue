@@ -402,8 +402,10 @@ const handleKeydown = (e: KeyboardEvent) => {
   }
 
   // Escape to clear selection
-  if (e.key === 'Escape') {
+  if (e.key === 'Escape' && selectedPaths.value.length > 0) {
+    e.preventDefault()
     clearSelection()
+    return
   }
 
   // ArrowRight to expand, ArrowLeft to collapse

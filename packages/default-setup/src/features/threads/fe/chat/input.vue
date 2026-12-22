@@ -162,7 +162,7 @@
             <!-- Pause button (only while busy) -->
             <Button
               v-if="isBusy"
-              title="Pause agent work"
+              title="Pause agent work (Escape, or Escape twice from the message)"
               type="button"
               variant="secondary"
               class="px-2 @lg:px-4"
@@ -197,6 +197,7 @@ import ImageThumbnail from './ImageThumbnail.vue'
 import StatusLine from './StatusLine.vue'
 import { useSpeechRecognition } from './composables/useSpeechRecognition.ts'
 import { DOUBLE_ESC_MS } from '@apackdev/ui/components/tiptap/composables/createEditorKeyboard'
+import { useFreeEscape } from './composables/useFreeEscape.ts'
 import { useAttachments } from './composables/useAttachments.ts'
 import { imagePaste } from '#extensions/tiptap/image-paste.ts'
 import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag'
@@ -476,17 +477,11 @@ const handleVoiceKeydown = (e: KeyboardEvent) => {
 const handleVoiceKeyup = () => {
   if (isListening.value) stopSpeech()
 }
-// Global ESC handling (works regardless of which element has focus):
+// Escape pressed outside any text, with nothing open to close. In the chat's own text the editor answers for it
 //   1. pause available (streaming) → single ESC pauses
 //   2. empty input, double-ESC → open revert menu
 let lastGlobalEscTime = 0
-const handleGlobalEsc = (e: KeyboardEvent) => {
-  if (e.key !== 'Escape') return
-  // Skip if focus is inside the ProseMirror editor — the editor's own handler covers that case
-  if ((e.target as HTMLElement)?.closest?.('.ProseMirror')) return
-  // Skip if the revert menu is already open
-  if (revertMenuOpen.value) return
-
+useFreeEscape(() => {
   // Single ESC pauses when streaming
   if (props.isBusy) {
     lastGlobalEscTime = 0
@@ -503,17 +498,15 @@ const handleGlobalEsc = (e: KeyboardEvent) => {
   } else {
     lastGlobalEscTime = now
   }
-}
+})
 
 onMounted(() => {
   window.addEventListener('keydown', handleVoiceKeydown)
   window.addEventListener('keyup', handleVoiceKeyup)
-  document.addEventListener('keydown', handleGlobalEsc)
 })
 onUnmounted(() => {
   window.removeEventListener('keydown', handleVoiceKeydown)
   window.removeEventListener('keyup', handleVoiceKeyup)
-  document.removeEventListener('keydown', handleGlobalEsc)
 })
 
 const leftButtons = computed<ActionButton[]>(() => {

@@ -582,8 +582,10 @@ class TerminalPool {
     bar.addEventListener('keydown', (event) => {
       // Typed here, not at the program under the bar
       event.stopPropagation()
-      if (event.key === 'Escape') close()
-      else if (event.key === 'Enter') step(event.shiftKey ? -1 : 1)
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        close()
+      } else if (event.key === 'Enter') step(event.shiftKey ? -1 : 1)
     })
     // Whether the needle's letters must match in their own case; off, either case matches
     const caseToggle = button('Aa', 'Match case', () => {
@@ -645,7 +647,9 @@ class TerminalPool {
       }
       asking.append(title, pasting, button('Paste anyway', true), button('Cancel', false))
       asking.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') answer(false)
+        if (event.key !== 'Escape') return
+        event.preventDefault()
+        answer(false)
       })
       entry.wrapper.appendChild(asking)
       ;(asking.lastElementChild as HTMLButtonElement).focus()
