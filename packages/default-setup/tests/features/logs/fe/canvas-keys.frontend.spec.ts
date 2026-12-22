@@ -5,7 +5,7 @@ import { bindSettings } from '#generated/settings-fe.ts';
 import { provide as providePackState } from '#generated/state-fe.ts';
 import logsState from '#features/logs/fe/state.ts';
 import LogsCanvas from '#features/logs/fe/canvas.vue';
-import { button, mount, press, unmountAll } from '../../../_support/page.ts';
+import { button, focused, mount, press, pressMenuKey, unmountAll } from '../../../_support/page.ts';
 
 let sys: ReturnType<typeof system>;
 let settings: { dispose(): void };
@@ -52,4 +52,14 @@ it('opens the menu of a log\'s source, and gives the focus back when it closes',
   await press('Escape');
   expect(document.body.textContent).not.toContain('Exclude \'brain\'');
   expect(document.activeElement).toBe(source);
+});
+
+it('opens that menu with the menu key as well', async () => {
+  button('brain').focus();
+
+  await pressMenuKey();
+  expect(focused()).toBe('Exclude \'brain\'');
+
+  await press('Escape');
+  expect(focused()).toBe('brain');
 });
