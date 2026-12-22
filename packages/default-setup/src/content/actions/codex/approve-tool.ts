@@ -29,8 +29,7 @@ export async function action(params: Record<string, unknown>, services: Services
   const pending = state?.pendingApproval;
   if (!pending) return { success: false, reason: 'no pending approval' };
 
-  // Extract decision from response flags or params
-  const decision = given.decision || response?.decision || response?.flags?.decision || 'accept';
+  const decision = given.decision || response?.decision || 'accept';
 
   // Mark approval block as responded
   const asideText = `✓ Approved — ${pending.summary || 'tool request'}`;

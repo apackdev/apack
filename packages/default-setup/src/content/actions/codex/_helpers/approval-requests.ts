@@ -9,10 +9,9 @@ import type { ApprovalDecision, CodexApprovalRequest } from '#features/code/be/s
 import type { TurnContext } from './turn-types.ts';
 import { getCodexState, persistCodexState, type CodexThreadState } from './thread-context.ts';
 
-/** What the user pressed: an approval block's option carries its decision among its flags */
+/** What the user pressed: an approval block answers with its option's own flags */
 export interface ApprovalResponse {
   decision?: ApprovalDecision;
-  flags?: { decision?: ApprovalDecision };
 }
 
 const DECISIONS = [

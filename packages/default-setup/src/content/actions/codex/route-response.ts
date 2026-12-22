@@ -39,7 +39,7 @@ export async function action(params: Record<string, unknown>, services: Services
       };
     }
 
-    const decision = typeof response === 'string' ? response : response?.decision || response?.flags?.decision;
+    const decision = typeof response === 'string' ? response : response?.decision;
     const denied = decision === 'decline' || decision === 'cancel';
 
     return {

@@ -109,8 +109,10 @@ import { ref, computed, useId } from 'vue'
 import { CheckCircle, XCircle } from 'lucide-vue-next'
 import type { BlockResponse } from '#features/threads/be/types.ts'
 
+type ApprovalAnswer = Extract<BlockResponse, { approved: boolean }>
+
 /** What the pressed option adds to the answer. `approved` and `decision` say whether it allows what is asked */
-type ApprovalFlags = Record<string, unknown>
+type ApprovalFlags = Partial<ApprovalAnswer>
 
 interface ApprovalOption {
   label: string
@@ -134,7 +136,7 @@ interface Props {
 
 interface Emits {
   (e: 'update:modelValue', value: string): void
-  (e: 'submit', response: ApprovalFlags & { approved: boolean; reason?: string }): void
+  (e: 'submit', response: ApprovalAnswer): void
 }
 
 const props = withDefaults(defineProps<Props>(), {

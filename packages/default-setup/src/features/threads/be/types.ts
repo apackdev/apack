@@ -224,8 +224,8 @@ export interface MessageReferences {
  * the union, because every emit matches one of its arms.
  */
 export type BlockResponse =
-  /** Approval buttons: ApprovalButtons `handleApprove`/`handleDeny`, and `handleOption`, whose options may name a `decision`. */
-  | { approved: boolean; reason?: string; decision?: string }
+  /** Approval buttons: ApprovalButtons `handleApprove`/`handleDeny`, and `handleOption`, whose options add what they mean. */
+  | { approved: boolean; reason?: string; decision?: string; autoAccept?: boolean; clearContext?: boolean }
   /** Cancel path: InteractionContainer `handleCancel`. */
   | { cancelled: true }
   /** Text input (single or multiline) and single-select choice emit a raw string. */
