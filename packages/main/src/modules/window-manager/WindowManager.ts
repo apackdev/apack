@@ -57,6 +57,7 @@ class WindowManager implements AppModule {
     // Set up window control handlers
     this.setupWindowControls();
     this.setupRendererLogHandlers();
+    this.logLostChildProcesses(app);
     
     // Update splash screen status while waiting for API server
     if (this.#splashScreen) {
@@ -204,7 +205,7 @@ class WindowManager implements AppModule {
       if (!window) return null;
 
       const type = options?.type || 'file';
-      const properties: any[] = [];
+      const properties: NonNullable<Electron.OpenDialogOptions['properties']> = [];
 
       if (type === 'directory') {
         properties.push('openDirectory');
@@ -339,6 +340,19 @@ class WindowManager implements AppModule {
     });
   }
 
+  /**
+   * Logs a process a page draws or loads through that died: the GPU's, the network service's. Electron says so of the
+   * app, never of one window; a window's own process is its `render-process-gone`.
+   */
+  private logLostChildProcesses(app: Electron.App): void {
+    app.on('child-process-gone', (_event, details) => {
+      logRendererFatal('child process gone', {
+        source: 'app.child-process-gone',
+        details,
+      });
+    });
+  }
+
   private attachRendererDiagnostics(browserWindow: BrowserWindow): void {
     const wc = browserWindow.webContents;
     const windowId = browserWindow.id;
@@ -357,14 +371,6 @@ class WindowManager implements AppModule {
     wc.on('render-process-gone', (_event, details) => {
       logRendererFatal('render process gone', {
         source: 'webContents.render-process-gone',
-        windowId,
-        details,
-      });
-    });
-
-    (wc as any).on('child-process-gone', (_event: Electron.Event, details: unknown) => {
-      logRendererFatal('renderer child process gone', {
-        source: 'webContents.child-process-gone',
         windowId,
         details,
       });
