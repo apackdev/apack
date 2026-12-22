@@ -50,7 +50,7 @@ jobs:
       - name: Native metadata and admission checks
         if: ${{ !inputs.test_name }}
         run: >-
-          node node_modules/vitest/vitest.mjs run --project @apackdev/cli
+          node node_modules/vitest/vitest.mjs run --project '@apackdev/cli:*'
           packages/apack-cli/tests/build/compiler-elf-libraries.spec.ts
           packages/apack-cli/tests/build/compiler-elf-cache.spec.ts
           packages/apack-cli/tests/build/compiler-elf-environment.spec.ts

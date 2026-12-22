@@ -68,13 +68,12 @@ jobs:
           NODE_OPTIONS: --conditions=@apackdev/source
           APACK_TEST_NAME: ${{ inputs.test_name }}
         run: >-
-          node node_modules/vitest/vitest.mjs run --project @apackdev/cli
+          node node_modules/vitest/vitest.mjs run --project '@apackdev/cli:*'
           packages/apack-cli/tests/build/compilation-inputs.spec.ts
           packages/apack-cli/tests/build/compiler-watch.spec.ts
           packages/apack-cli/tests/build/compiler-module-path.spec.ts
           packages/apack-cli/tests/build/watch-retry.spec.ts
           packages/apack-cli/tests/build/frontend-watch-errors.spec.ts
-          packages/apack-cli/tests/build/frontend-watch.spec.ts
           packages/apack-cli/tests/commands/dev-cancellation.spec.ts
           --testNamePattern "$APACK_TEST_NAME"
           --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/apack-compiler-input-tests.json"
@@ -137,7 +136,7 @@ jobs:
         env:
           NODE_OPTIONS: --conditions=@apackdev/source
         run: >-
-          node node_modules/vitest/vitest.mjs run --project @apackdev/cli
+          node node_modules/vitest/vitest.mjs run --project '@apackdev/cli:*'
           packages/apack-cli/tests/build/compiler-runtime.spec.ts
           packages/apack-cli/tests/build/compiler-native-libraries.spec.ts
           packages/apack-cli/tests/build/compiler-read-tree.spec.ts
@@ -162,6 +161,7 @@ jobs:
           packages/apack-cli/tests/build/compiler-native-libraries.native.spec.ts
           packages/apack-cli/tests/build/compiler-native-launch.native.spec.ts
           packages/apack-cli/tests/build/input-subscriptions.native.spec.ts
+          ${{ inputs.test_name && 'packages/apack-cli/tests/build/frontend-watch.native.spec.ts' || '' }}
           --testNamePattern "$APACK_TEST_NAME"
           --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/apack-native-tests.json"
           --bail=1 --maxWorkers=1 --no-file-parallelism

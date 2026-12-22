@@ -61,12 +61,11 @@ jobs:
           NODE_OPTIONS: --conditions=@apackdev/source
           APACK_TEST_NAME: ${{ inputs.test_name }}
         run: >-
-          node node_modules/vitest/vitest.mjs run --project @apackdev/cli --project @apackdev/host
+          node node_modules/vitest/vitest.mjs run --project '@apackdev/cli:*' --project '@apackdev/host:*'
           packages/apack-cli/tests/build/compilation-inputs.spec.ts
           packages/apack-cli/tests/build/compiler-module-path.spec.ts
           packages/apack-cli/tests/build/watch-retry.spec.ts
           packages/apack-cli/tests/build/frontend-watch-errors.spec.ts
-          packages/apack-cli/tests/build/frontend-watch.spec.ts
           packages/apack-cli/tests/commands/dev-cancellation.spec.ts
           packages/apack-cli/tests/build/compiler-watch.spec.ts
           packages/apack-host/tests/build/compiler-paths.windows.spec.ts
@@ -82,6 +81,7 @@ jobs:
         run: >-
           node node_modules/vitest/vitest.mjs run --config vitest.native.config.ts --project @apackdev/cli
           packages/apack-cli/tests/build/compiler-pe-libraries.native.spec.ts
+          ${{ inputs.test_name && 'packages/apack-cli/tests/build/frontend-watch.native.spec.ts' || '' }}
           --testNamePattern "$env:APACK_TEST_NAME"
           --reporter=default --reporter=json --outputFile="$env:RUNNER_TEMP/apack-compiler-native-tests.json"
           --bail=1 --maxWorkers=1 --no-file-parallelism
@@ -109,7 +109,7 @@ jobs:
         env:
           NODE_OPTIONS: --conditions=@apackdev/source
         run: >-
-          node node_modules/vitest/vitest.mjs run --project @apackdev/cli --project @apackdev/host --project @apackdev/ui
+          node node_modules/vitest/vitest.mjs run --project '@apackdev/cli:*' --project '@apackdev/host:*' --project @apackdev/ui
           packages/apack-host/tests/build/published-manifest.spec.ts
           packages/apack-host/tests/build/compiler-inputs.spec.ts
           packages/apack-host/tests/build/compiler-paths.windows.spec.ts
