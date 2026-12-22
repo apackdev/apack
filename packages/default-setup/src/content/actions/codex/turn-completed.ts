@@ -22,7 +22,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(params: Record<string, any>, services: Services) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId, usage, hadErrors, stopped, mutatedPaths, toolCallCount, recentTools, turn } = params as {
     threadId: string;
     usage?: { input: number; output: number; reasoning?: number };
@@ -64,7 +64,7 @@ export async function action(params: Record<string, any>, services: Services) {
     const turnDelta = Math.max(0, currTotalSum - prevTotalSum);
     const newUsed = (goal.tokensUsed ?? 0) + turnDelta;
 
-    const goalPatch: Record<string, any> = { tokensUsed: newUsed };
+    const goalPatch: Partial<typeof goal> = { tokensUsed: newUsed };
 
     if (goal.tokenBudget && newUsed >= goal.tokenBudget) {
       goalPatch.status = 'budget_limited';

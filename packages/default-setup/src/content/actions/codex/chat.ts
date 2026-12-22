@@ -20,6 +20,7 @@ import { giveThreadBack } from './_helpers/queued-message.ts';
 import { buildSessionBootstrapPrompt } from '../_helpers/session-bootstrap.ts';
 import { startOfTurn } from '../_helpers/turn-changes.ts';
 import { threadFolder } from '../_helpers/working-folder.ts';
+import type { MessageReferences } from '#features/threads/be/types.ts';
 import type { TurnClaim } from '#features/code/be/services/claude-code/turn-slots.ts';
 import {
   renderContinuationPrompt, renderBudgetLimitPrompt, renderObjectiveUpdatedPrompt,
@@ -49,21 +50,21 @@ interface ChatParams {
   phase?: string;
   model?: string;
   messageId?: string;
-  references?: any;
+  references?: MessageReferences;
   cwdOverride?: string;
   forceDirectoryPicker?: boolean;
 }
 
-export async function action(params: Record<string, any>, services: Services) {
-  const { threadId, text, phase, messageId: userMessageId, references } = params as ChatParams;
+export async function action(params: Record<string, unknown>, services: Services) {
+  const { threadId, text, phase, messageId: userMessageId, references, mode } = params as unknown as ChatParams;
   if (!threadId || !text?.trim()) return { success: false, error: 'threadId and text are required' };
 
   const prior = getCodexState(services, threadId);
 
   /** Keeps the message until the thread is free, and says so on it */
   const queue = () => {
-    enqueueMessage(services, threadId, { text, mode: params.mode as string, phase, messageId: userMessageId, references });
-    if (userMessageId) services.chat.updateMessageState(userMessageId as any, { status: 'queued' } as any);
+    enqueueMessage(services, threadId, { text, mode, phase, messageId: userMessageId, references });
+    if (userMessageId) services.chat.updateMessageState(userMessageId as EntityId, { status: 'queued' });
     return { success: true, queued: true };
   };
 
@@ -82,7 +83,7 @@ export async function action(params: Record<string, any>, services: Services) {
 
   let streaming = false;
   try {
-    const result = await startTurn(params, services, claim);
+    const result = await startTurn(params as unknown as ChatParams, services, claim);
     streaming = 'streaming' in result;
     return result;
   } finally {
@@ -93,8 +94,8 @@ export async function action(params: Record<string, any>, services: Services) {
 }
 
 /** Starts the turn on a thread it holds: the app server's, and the consumer its notifications are handed to */
-async function startTurn(params: Record<string, any>, services: Services, claim: TurnClaim) {
-  const { threadId, text, phase, model, messageId: userMessageId, references, cwdOverride, forceDirectoryPicker } = params as ChatParams;
+async function startTurn(params: ChatParams, services: Services, claim: TurnClaim) {
+  const { threadId, text, phase, model, messageId: userMessageId, references, mode, cwdOverride, forceDirectoryPicker } = params;
   const log = services.logger;
   const prior = getCodexState(services, threadId);
   const codexThreadId = prior?.threadId;
@@ -102,7 +103,7 @@ async function startTurn(params: Record<string, any>, services: Services, claim:
   const approvalMode = prior?.approvalMode ?? 'user';
   const sandbox = prior?.sandbox ?? 'workspace-write';
 
-  if (userMessageId) services.chat.updateMessageState(userMessageId as any, { forkable: false } as any);
+  if (userMessageId) services.chat.updateMessageState(userMessageId as EntityId, { forkable: false });
 
   // ─── CWD check ──────────────────────────────────────────────────────
   if (forceDirectoryPicker || !threadFolder(services, prior, cwdOverride)) {
@@ -117,14 +118,14 @@ async function startTurn(params: Record<string, any>, services: Services, claim:
       forkable: false, autoHide: true, asUser: true, asideContext: 'Project',
     });
     persistCodexState(services, threadId, {
-      pendingDirectorySelect: { pickerMessageId: picker.messageId as string, text, mode: params.mode, phase, model: effectiveModel, messageId: userMessageId, references },
+      pendingDirectorySelect: { pickerMessageId: picker.messageId as string, text, mode, phase, model: effectiveModel, messageId: userMessageId, references },
     });
     return { success: true, awaitingDirectory: true };
   }
 
   // ─── Placeholder message + writers ──────────────────────────────────
   const currentMessageId = services.chat.sendBlockMessage({ threadId, text: 'Thinking…', blocks: [], forkable: false }).messageId;
-  services.chat.updateMessageState(currentMessageId as any, { context: { agent: 'Codex' } } as any);
+  services.chat.updateMessageState(currentMessageId, { context: { agent: 'Codex' } });
   const thinking = createThinkingWriter(services, currentMessageId);
   const writer = createStreamWriter(services, currentMessageId);
   const toolActivity = createToolActivityWriter(services, currentMessageId, {});
@@ -135,7 +136,7 @@ async function startTurn(params: Record<string, any>, services: Services, claim:
   });
   updateChatState(services, threadId, 'working');
 
-  const codex = services.codex as any;
+  const { codex } = services;
   let activeThreadId: string | undefined;
   /** What the app server runs the thread on, which a collaboration mode has to name */
   let running: { model?: string; reasoningEffort?: string | null } = {};
@@ -144,7 +145,7 @@ async function startTurn(params: Record<string, any>, services: Services, claim:
   const endedWhileStarting = () => {
     log.debug('[codex] the turn was ended while it was starting', { threadId });
     toolActivity.finalise('done');
-    services.chat.updateMessageState(currentMessageId as any, { responseTimestamp: Date.now(), forkable: false } as any);
+    services.chat.updateMessageState(currentMessageId, { responseTimestamp: Date.now(), forkable: false });
     return { success: false, error: 'the turn was ended while it was starting', messageId: currentMessageId };
   };
 
@@ -166,9 +167,9 @@ async function startTurn(params: Record<string, any>, services: Services, claim:
         });
         activeThreadId = result.threadId;
         running = result;
-      } catch (resumeErr: any) {
+      } catch (resumeErr) {
         // Session expired/deleted/corrupted — fall back to a fresh thread
-        log.warn('[codex] resume failed, starting fresh thread', { codexThreadId, error: resumeErr?.message });
+        log.warn('[codex] resume failed, starting fresh thread', { codexThreadId, error: (resumeErr as Error)?.message });
         const result = await codex.startThread({
           cwd: sessionCwd || prior?.cwd,
           model: effectiveModel,
@@ -191,7 +192,8 @@ async function startTurn(params: Record<string, any>, services: Services, claim:
       persistCodexState(services, threadId, { threadId: activeThreadId, cwd: result.cwd || sessionCwd, approvalMode, sandbox });
     }
 
-    if (!activeThreadId) {
+    const startedOn = activeThreadId;
+    if (!startedOn) {
       throw new Error('Codex did not return a thread id from startThread/resumeThread');
     }
 
@@ -235,14 +237,14 @@ async function startTurn(params: Record<string, any>, services: Services, claim:
 
     // Create stream consumer + register, before the turn whose notifications it is for
     const { handlers } = createStreamConsumer(
-      { services, threadId, claim, turnStart, codexThreadId: activeThreadId, text, phase },
-      { writer, toolActivity, thinking, messageId: currentMessageId as EntityId },
+      { services, threadId, claim, turnStart, codexThreadId: startedOn, text, phase },
+      { writer, toolActivity, thinking, messageId: currentMessageId },
     );
-    codex.registerConsumer(activeThreadId, handlers);
+    codex.registerConsumer(startedOn, handlers);
 
     // Start turn
     const turnResult = await codex.startTurn({
-      threadId: activeThreadId,
+      threadId: startedOn,
       input: [{ type: 'text', text: turnText }],
       ...(sessionCwd && { cwd: sessionCwd }),
       ...(effectiveModel && { model: effectiveModel }),
@@ -254,15 +256,15 @@ async function startTurn(params: Record<string, any>, services: Services, claim:
     // instead; its message is the consumer's from its registration on
     const turnId = turnResult.turnId;
     if (collaborationMode) persistCodexState(services, threadId, { collaborationMode: collaborationMode.mode });
-    const abort = () => codex.interruptTurn(activeThreadId, turnId);
-    if (!services.codex.storeHandle(claim, { codexThreadId: activeThreadId, turnId, abort })) return { success: true, streaming: true };
+    const abort = () => codex.interruptTurn(startedOn, turnId);
+    if (!services.codex.storeHandle(claim, { codexThreadId: startedOn, turnId, abort })) return { success: true, streaming: true };
     persistCodexState(services, threadId, { turnId });
 
     return { success: true, streaming: true };
-  } catch (err: any) {
-    const message = err?.message || 'Codex query failed to start';
+  } catch (err) {
+    const message = (err as Error)?.message || 'Codex query failed to start';
     if (!services.codex.holdsTurn(claim)) return endedWhileStarting();
-    log.error('[codex] chat failed', { message, stack: err?.stack });
+    log.error('[codex] chat failed', { message, stack: (err as Error)?.stack });
     // The writers first: unregistering releases the consumer, whose own finalise would otherwise claim the
     // stream writer's last word with its empty buffer and leave this message with no error on it
     toolActivity.finalise('error');

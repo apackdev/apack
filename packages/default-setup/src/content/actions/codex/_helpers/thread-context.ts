@@ -1,6 +1,7 @@
 /** Helpers for reading/writing `thread.context.codex`. */
 
 import type { Services, EntityId } from '#generated/services.ts';
+import type { MessageReferences } from '#features/threads/be/types.ts';
 
 export type ChatState = 'idle' | 'working' | 'paused' | 'error' | 'success';
 
@@ -9,7 +10,7 @@ export interface QueuedMessage {
   mode?: string;
   phase?: string;
   messageId?: string;
-  references?: any;
+  references?: MessageReferences;
 }
 
 export interface PendingApproval {
@@ -59,7 +60,7 @@ export interface CodexThreadState {
     phase?: string;
     model?: string;
     messageId?: string;
-    references?: any;
+    references?: MessageReferences;
   };
   additionalDirs?: string[];
   forceDirectoryPicker?: boolean;
@@ -76,22 +77,22 @@ export interface CodexThreadState {
 const CODEX_TAG = 'codex';
 
 export function getCodexState(services: Services, threadId: string): CodexThreadState | undefined {
-  const thread = services.repository.threadQueries.byId(threadId as any) as any;
+  const thread = services.repository.threadQueries.byId(threadId as EntityId);
   return thread?.context?.codex as CodexThreadState | undefined;
 }
 
 export function persistCodexState(services: Services, threadId: string, state: CodexThreadState): void {
-  const thread = services.repository.threadQueries.byId(threadId as any) as any;
+  const thread = services.repository.threadQueries.byId(threadId as EntityId);
   if (!thread) return;
 
-  const existing = (thread.context?.codex || {}) as CodexThreadState;
+  const existing = (thread.context?.codex ?? {}) as CodexThreadState;
   const nextContext = { ...thread.context, codex: { ...existing, ...state } };
 
-  const existingTags: string[] = Array.isArray(thread.tags) ? thread.tags : [];
+  const existingTags = thread.tags ?? [];
   const tagAdded = !existingTags.includes(CODEX_TAG);
   const nextTags = tagAdded ? [...existingTags, CODEX_TAG] : existingTags;
 
-  services.repository.threadCommands.update(threadId as any, { context: nextContext, tags: nextTags });
+  services.repository.threadCommands.update(threadId as EntityId, { context: nextContext, tags: nextTags });
 }
 
 export function updateCodexState(
@@ -100,7 +101,7 @@ export function updateCodexState(
 ): boolean {
   const state = getCodexState(services, threadId as string);
   if (!state) return false;
-  persistCodexState(services, threadId as string, (typeof patch === 'function' ? patch(state) : patch) as any);
+  persistCodexState(services, threadId as string, typeof patch === 'function' ? patch(state) : patch);
   return true;
 }
 
@@ -117,7 +118,7 @@ export function enqueueMessage(services: Services, threadId: string, msg: Queued
   const prior = getCodexState(services, threadId);
   const prevMessageId = prior?.queuedMessage?.messageId;
   if (prevMessageId && prevMessageId !== msg.messageId) {
-    services.chat.updateMessageState(prevMessageId as any, { status: 'cancelled' } as any);
+    services.chat.updateMessageState(prevMessageId as EntityId, { status: 'cancelled' });
   }
   persistCodexState(services, threadId, { queuedMessage: msg });
 }

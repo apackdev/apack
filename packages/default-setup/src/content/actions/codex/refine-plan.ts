@@ -14,7 +14,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(params: Record<string, any>, services: Services) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId, feedbackText } = params as { threadId: string; feedbackText: string };
   if (!threadId || !feedbackText?.trim()) return { success: false, reason: 'missing threadId or feedbackText' };
 
@@ -26,7 +26,7 @@ export async function action(params: Record<string, any>, services: Services) {
     services.chat.updateMessageState(pending.approvalMessageId as EntityId, {
       responseTimestamp: Date.now(),
       blockResponse: { feedback: feedbackText },
-    } as any);
+    });
   }
 
   // Clear pending approval

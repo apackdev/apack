@@ -31,7 +31,7 @@ export async function action(params: HandleForkParams, services: Services) {
     if (newThreadId) {
       persistCodexState(services, newThreadId, { forkPending: undefined });
       const queued = dequeueMessage(services, newThreadId);
-      if (queued) await replayQueuedMessage(services, newThreadId, queued, services.logger);
+      if (queued) await replayQueuedMessage(services, newThreadId, queued);
     }
     return { success: false, reason: 'missing sourceThreadId or newThreadId' };
   }
@@ -41,7 +41,7 @@ export async function action(params: HandleForkParams, services: Services) {
   if (!sourceState?.threadId) {
     persistCodexState(services, newThreadId, { forkPending: undefined });
     const queued = dequeueMessage(services, newThreadId);
-    if (queued) await replayQueuedMessage(services, newThreadId, queued, log);
+    if (queued) await replayQueuedMessage(services, newThreadId, queued);
     return { success: true, copied: false, reason: 'no codex thread' };
   }
 
@@ -80,7 +80,7 @@ export async function action(params: HandleForkParams, services: Services) {
     updateChatState(services, newThreadId, 'idle');
 
     const queued = dequeueMessage(services, newThreadId);
-    if (queued) await replayQueuedMessage(services, newThreadId, queued, log);
+    if (queued) await replayQueuedMessage(services, newThreadId, queued);
 
     return { success: true, copied: true, codexThreadId: forkedCodexThreadId, rollbackTurns };
   } catch (error) {
@@ -93,7 +93,7 @@ export async function action(params: HandleForkParams, services: Services) {
       forkable: false,
     });
     const queued = dequeueMessage(services, newThreadId);
-    if (queued) await replayQueuedMessage(services, newThreadId, queued, log);
+    if (queued) await replayQueuedMessage(services, newThreadId, queued);
     return { success: false, error: messageOf(error) };
   }
 }

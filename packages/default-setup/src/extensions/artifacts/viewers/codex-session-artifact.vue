@@ -117,7 +117,7 @@
 
         <details v-if="content.totalTokens" class="pt-2 mt-2 border-t border-neutral-800 text-neutral-500 ml-1">
           <summary class="text-[10px] uppercase tracking-wide cursor-pointer select-none hover:text-neutral-400 [&::marker]:mr-1">
-            &nbsp;Context
+            &nbsp;Tokens
             <span class="float-right text-xs tabular-nums normal-case tracking-normal text-neutral-400">{{ tokenSummary }}</span>
           </summary>
           <div class="mt-2 px-3 space-y-2">
@@ -327,9 +327,10 @@ const recentTools = computed(() => content.value.recentTools ?? [])
 const truncatedThreadId = computed(() => truncateId(content.value.threadId))
 const truncatedTurnId = computed(() => truncateId(content.value.turnId))
 
+/** What the thread has used in all. The reasoning is part of the output, so it is shown and not added */
 const tokenTotal = computed(() => {
   const tokens = content.value.totalTokens
-  return (tokens?.input ?? 0) + (tokens?.output ?? 0) + (tokens?.reasoning ?? 0)
+  return (tokens?.input ?? 0) + (tokens?.output ?? 0)
 })
 
 const tokenSummary = computed(() => tokenTotal.value > 0 ? fmt(tokenTotal.value) : '-')

@@ -5,7 +5,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
-import { getCodexState, persistCodexState, updateChatState } from './_helpers/thread-context.ts';
+import { getCodexState, persistCodexState, updateChatState, type CodexThreadState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Update Session Settings',
@@ -20,15 +20,16 @@ export const meta: ActionMeta = {
   },
 };
 
-const APPROVAL_MODES = new Set(['user', 'auto_review']);
-const SANDBOX_MODES = new Set(['read-only', 'workspace-write', 'danger-full-access']);
-const WEB_SEARCH_MODES = new Set(['live', 'cached', 'disabled']);
+/** What each setting may be, of what a caller asks for by name */
+const APPROVAL_MODES = ['user', 'auto_review'] as const satisfies CodexThreadState['approvalMode'][];
+const SANDBOX_MODES = ['read-only', 'workspace-write', 'danger-full-access'] as const satisfies CodexThreadState['sandbox'][];
+const WEB_SEARCH_MODES = ['live', 'cached', 'disabled'] as const satisfies CodexThreadState['webSearch'][];
 
 export async function action(
-  params: Record<string, any>,
+  params: Record<string, unknown>,
   services: Services,
 ) {
-  const { threadId, approvalMode, sandbox, networkAccess, webSearch } = params as {
+  const { threadId, networkAccess, ...asked } = params as {
     threadId: string;
     approvalMode?: string;
     sandbox?: string;
@@ -37,23 +38,21 @@ export async function action(
   };
   if (!threadId) return { success: false, reason: 'missing threadId' };
 
-  const patch: Record<string, any> = {};
+  const approvalMode = APPROVAL_MODES.find(mode => mode === asked.approvalMode);
+  const sandbox = SANDBOX_MODES.find(mode => mode === asked.sandbox);
+  const webSearch = WEB_SEARCH_MODES.find(mode => mode === asked.webSearch);
+  if (asked.approvalMode && !approvalMode) return { success: false, reason: 'invalid approvalMode' };
+  if (asked.sandbox && !sandbox) return { success: false, reason: 'invalid sandbox' };
+
+  const patch: CodexThreadState = {};
   let resumed = false;
-  if (approvalMode) {
-    if (!APPROVAL_MODES.has(approvalMode)) return { success: false, reason: 'invalid approvalMode' };
-    patch.approvalMode = approvalMode;
-  }
-  if (sandbox) {
-    if (!SANDBOX_MODES.has(sandbox)) return { success: false, reason: 'invalid sandbox' };
-    patch.sandbox = sandbox;
-  }
+  if (approvalMode) patch.approvalMode = approvalMode;
+  if (sandbox) patch.sandbox = sandbox;
   if (networkAccess !== undefined) {
     patch.networkAccess = !!networkAccess;
   }
-  if (webSearch) {
-    if (!WEB_SEARCH_MODES.has(webSearch)) return { success: false, reason: 'invalid webSearch' };
-    patch.webSearch = webSearch;
-  }
+  if (asked.webSearch && !webSearch) return { success: false, reason: 'invalid webSearch' };
+  if (webSearch) patch.webSearch = webSearch;
   if (Object.keys(patch).length === 0) return { success: false, reason: 'nothing to update' };
 
   // Auto-approve pending tool requests when switching to auto_review
@@ -65,7 +64,7 @@ export async function action(
     // JSON-RPC request IDs can be 0, so check the method instead of truthiness.
     if (pending && pending.method !== 'plan/approval') {
       try {
-        await (services.codex as any).respondToApproval(pending.requestId, 'acceptForSession');
+        services.codex.respondToApproval(pending.requestId, 'acceptForSession');
       } catch { /* app-server may be gone */ }
 
       const asideText = `✓ Approved — ${pending.summary || 'tool request'}`;
@@ -73,21 +72,21 @@ export async function action(
         responseTimestamp: Date.now(),
         blockResponse: { approved: true, decision: 'acceptForSession' },
         asideText,
-      } as any);
+      });
 
       patch.pendingApproval = undefined;
       resumed = true;
     }
   }
 
-  persistCodexState(services, threadId, patch as any);
+  persistCodexState(services, threadId, patch);
 
   if (resumed) {
     updateChatState(services, threadId as EntityId, 'working');
   }
 
   // Apply config-level settings via app-server
-  const codex = services.codex as any;
+  const { codex } = services;
   if (networkAccess !== undefined) {
     try {
       await codex.writeConfigValue({ keyPath: 'sandbox_workspace_write.network_access', value: networkAccess, mergeStrategy: 'replace' });

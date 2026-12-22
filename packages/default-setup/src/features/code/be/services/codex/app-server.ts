@@ -15,6 +15,7 @@ import { createLogger } from '@apackdev/sdk/logger'
 import { answerWhileWorking, processWork } from '@apackdev/sdk/progress'
 import { resolveForService } from '../../utils/resolve-cli.ts'
 import { buildCodexEnv } from './runner.ts'
+import { asksForApproval } from './types.ts'
 import type {
   ServerStatus,
   ThreadRunning,
@@ -37,9 +38,14 @@ import type {
   CodexAccountStatus,
   CodexSkills,
   CodexMcpServer,
+  CodexApprovalRequest,
+  CodexNotification,
 } from './types.ts'
 
 const logger = createLogger('codex-app-server')
+
+/** JSON-RPC's code for a request its receiver does not know */
+const METHOD_NOT_FOUND = -32601
 
 // ─── Request correlation ────────────────────────────────────────────────────
 
@@ -107,8 +113,12 @@ export class CodexAppServer {
     this._status = 'starting'
     this._error = undefined
 
-    const cliPath = await resolveForService('codex')
+    await this.launch(await resolveForService('codex'))
+  }
 
+  /** Starts the app server of the `codex` at `cliPath`, and waits for it to answer */
+  async launch(cliPath: string): Promise<void> {
+    this._status = 'starting'
     logger.info('Starting codex app-server', { cliPath })
 
     this.process = launchAppServer(cliPath)
@@ -465,12 +475,18 @@ export class CodexAppServer {
       return
     }
 
-    // Case 2: Server-initiated request (has id AND method) — approvals
+    // Case 2: Server-initiated request (has id AND method)
     if (msg.id != null && msg.method) {
       const threadId = msg.params?.threadId
+      // One for something this app does not offer, which the app server goes on without once it is told so
+      if (!asksForApproval(msg.method)) {
+        logger.warn('The app server asked for something the app does not answer', { threadId, method: msg.method })
+        this._write({ id: msg.id, error: { code: METHOD_NOT_FOUND, message: `apack does not answer ${msg.method}` } })
+        return
+      }
       const consumer = threadId ? this.consumers.get(threadId) : undefined
       if (consumer) {
-        consumer.onApproval(msg.method, msg.id, msg.params)
+        consumer.onApproval({ method: msg.method, id: msg.id, params: msg.params } as CodexApprovalRequest)
       } else {
         // No consumer registered — auto-decline to unblock the server
         logger.warn('No consumer for approval request, declining', { threadId, method: msg.method })
@@ -484,7 +500,8 @@ export class CodexAppServer {
       const threadId = msg.params?.threadId
       const consumer = threadId ? this.consumers.get(threadId) : undefined
       if (consumer) {
-        consumer.onNotification(msg.method, msg.params)
+        // Of a method the type does not name too, which no consumer reads
+        consumer.onNotification({ method: msg.method, params: msg.params } as CodexNotification)
       }
       // Silently drop notifications with no consumer (e.g. thread/closed after cleanup)
       return

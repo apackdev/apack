@@ -152,13 +152,82 @@ export interface CodexMcpServer {
   authStatus?: string | { status?: string }
 }
 
+// ─── What the app server says of a running turn ─────────────────────────────
+// The notifications and requests a turn is read from, by method, with the fields this pack reads of each. The app
+// server sends others, which nothing here reads: its protocol is `codex-rs/app-server-protocol` in openai/codex.
+
+/** Where one of a turn's tools is */
+export type CodexItemStatus = 'inProgress' | 'completed' | 'failed' | 'declined'
+
+/** A file a turn changed: a moved one is an update of where it was, naming where it went */
+export interface CodexFileChange {
+  path: string
+  kind: { type: 'add' } | { type: 'delete' } | { type: 'update'; move_path?: string | null }
+}
+
+/** Something a turn says or does */
+export type CodexItem =
+  | { type: 'agentMessage'; id: string; text: string }
+  | { type: 'plan'; id: string; text: string }
+  | { type: 'commandExecution'; id: string; command: string; cwd: string; status: CodexItemStatus; aggregatedOutput?: string | null; exitCode?: number | null }
+  | { type: 'fileChange'; id: string; changes: CodexFileChange[]; status: CodexItemStatus }
+  | { type: 'mcpToolCall'; id: string; server: string; tool: string; arguments?: unknown; status: CodexItemStatus; error?: { message: string } | null }
+
+/** What the thread has used since it began, every turn of it: `outputTokens` counts the reasoning too */
+export interface CodexTokenUsage {
+  inputTokens: number
+  outputTokens: number
+  reasoningOutputTokens: number
+}
+
+interface CodexNotifications {
+  'turn/started': { turn: { id: string } }
+  'turn/completed': { turn: { id: string; status: 'completed' | 'interrupted' | 'failed'; error?: { message: string } | null } }
+  'item/started': { item: CodexItem }
+  'item/completed': { item: CodexItem }
+  'item/agentMessage/delta': { itemId: string; delta: string }
+  /** A preview: the plan is what the item holds once it is completed, which its deltas need not add up to */
+  'item/plan/delta': { itemId: string; delta: string }
+  'item/reasoning/summaryPartAdded': { itemId: string; summaryIndex: number }
+  'item/reasoning/summaryTextDelta': { itemId: string; delta: string }
+  'item/reasoning/textDelta': { itemId: string; delta: string }
+  'item/autoApprovalReview/completed': { review: { status: string } }
+  'guardianWarning': { message: string }
+  'thread/tokenUsage/updated': { tokenUsage: { total: CodexTokenUsage } }
+  /** With `willRetry` the app server tries again by itself and the turn goes on; otherwise the turn is over */
+  'error': { error: { message: string }; willRetry?: boolean }
+}
+
+export type CodexNotification = {
+  [Method in keyof CodexNotifications]: { method: Method; params: CodexNotifications[Method] }
+}[keyof CodexNotifications]
+
+interface CodexApprovals {
+  /** With no command, it is for the network access of one already running */
+  'item/commandExecution/requestApproval': { itemId: string; command?: string | null; reason?: string | null; networkApprovalContext?: { host: string } | null }
+  /** What it would change is the item's, which was started before this asks */
+  'item/fileChange/requestApproval': { itemId: string; reason?: string | null; grantRoot?: string | null }
+}
+
+export type CodexApprovalRequest = {
+  [Method in keyof CodexApprovals]: { method: Method; id: number; params: CodexApprovals[Method] }
+}[keyof CodexApprovals]
+
+const APPROVALS: Record<keyof CodexApprovals, true> = {
+  'item/commandExecution/requestApproval': true,
+  'item/fileChange/requestApproval': true,
+}
+
+/** Whether a request of the app server's is one the user approves or declines */
+export const asksForApproval = (method: string): method is keyof CodexApprovals => Object.hasOwn(APPROVALS, method)
+
 // ─── Consumer handlers (per-thread notification routing) ────────────────────
 
 export interface ConsumerHandlers {
-  /** Called for streaming notifications (item/started, item/completed, item/agentMessage/delta, turn/completed, etc.) */
-  onNotification(method: string, params: any): void
-  /** Called for server-initiated approval requests. Response sent separately via respondToApproval. */
-  onApproval(method: string, requestId: number, params: any): void
+  /** Called for what the app server says of the thread's turn */
+  onNotification(notification: CodexNotification): void
+  /** Called when it asks the user to approve something. The answer is sent separately, by `respondToApproval`. */
+  onApproval(request: CodexApprovalRequest): void
   /** Called when the app-server process exits unexpectedly. Consumer should clean up thread state. */
   onCrash?(error: string): void
   /**

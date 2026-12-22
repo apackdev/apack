@@ -13,7 +13,7 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(params: Record<string, any>, services: Services) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId } = params as { threadId: string };
   if (!threadId) return { success: false, reason: 'missing threadId' };
 

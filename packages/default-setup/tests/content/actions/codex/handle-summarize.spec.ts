@@ -5,6 +5,7 @@ import { repository } from '#generated/repository.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import { action as pauseTurn } from '../../../../src/content/actions/codex/pause-turn.ts';
 import { action as summarize } from '../../../../src/content/actions/codex/handle-summarize.ts';
+import { killTurn } from '../../../../src/content/actions/codex/_helpers/thread-context.ts';
 import { codexThread, sendToCodex, standInCodex } from '../_support/stand-in-codex.ts';
 
 const messages = (threadId: any) => repository.chatQueries.threadData(threadId)!.messages! as any[];
@@ -24,6 +25,31 @@ it('sends what waited for the summary once it is there', async () => {
   expect(codex.started[0]!.text).toContain('and then this');
   expect(summaries(threadId)).toEqual(['The summary']);
   turns.endTurn(threadId);
+});
+
+it('says it is done when the app server says nothing of what it kept, and hides nothing', async () => {
+  const codex = standInCodex();
+  const threadId = codexThread({ threadId: 'codex-1' });
+  await summarize({ threadId }, services);
+
+  codex.complete('turn-1');
+
+  await vi.waitFor(() => expect(codex.completed()).toHaveLength(1));
+  expect(messages(threadId).map(message => message.text)).toEqual(['Codex compacted the conversation up to here.']);
+  expect(summaries(threadId)).toEqual([]);
+});
+
+it.each([
+  ['the user stops it', async (codex: ReturnType<typeof standInCodex>) => { codex.complete('turn-1', 'interrupted'); }],
+  ['the thread is taken from it', async (_: ReturnType<typeof standInCodex>, threadId: string) => { killTurn(services, threadId); }],
+])('says nothing was compacted when %s', async (_, end) => {
+  const codex = standInCodex();
+  const threadId = codexThread({ threadId: 'codex-1' });
+  await summarize({ threadId }, services);
+
+  await end(codex, threadId);
+
+  await vi.waitFor(() => expect(messages(threadId).map(message => message.text)).toEqual(['Nothing was compacted.']));
 });
 
 it('hides nothing when the user stops it, whatever of the summary was there', async () => {

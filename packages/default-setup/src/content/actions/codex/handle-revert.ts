@@ -15,8 +15,8 @@ export const meta: ActionMeta = {
   },
 };
 
-function isCodexThreadNotFound(error: any): boolean {
-  const message = String(error?.message || error || '').toLowerCase();
+function isCodexThreadNotFound(error: unknown): boolean {
+  const message = String((error as Error)?.message || error || '').toLowerCase();
   return message.includes('thread not found')
     || message.includes('thread_not_found')
     || /not found.*thread/.test(message);
@@ -30,15 +30,15 @@ function sendRollbackFailureMessage(services: Services, threadId: string, messag
       blocks: [],
       forkable: false,
     });
-  } catch (notifyError: any) {
+  } catch (notifyError) {
     services.logger.warn('[codex] failed to notify rollback failure', {
       threadId,
-      error: notifyError?.message,
+      error: (notifyError as Error)?.message,
     });
   }
 }
 
-export async function action(params: Record<string, any>, services: Services) {
+export async function action(params: Record<string, unknown>, services: Services) {
   const { threadId, deletedUserMessageCount } = params as {
     threadId: string;
     messageId?: string;
@@ -57,7 +57,7 @@ export async function action(params: Record<string, any>, services: Services) {
   }
 
   try {
-    const result = await (services.codex as any).rollbackThread({ threadId: codexThreadId, numTurns });
+    const result = await services.codex.rollbackThread({ threadId: codexThreadId, numTurns });
     persistCodexState(services, threadId, {
       threadId: result.thread?.id ?? codexThreadId,
       turnId: undefined,
@@ -65,13 +65,14 @@ export async function action(params: Record<string, any>, services: Services) {
     });
     updateChatState(services, threadId as EntityId, 'idle');
     return { success: true, rolledBack: true, numTurns };
-  } catch (error: any) {
+  } catch (error) {
+    const failure = (error as Error)?.message;
     if (isCodexThreadNotFound(error)) {
       services.logger.warn('[codex] rollback skipped; codex thread was not found', {
         threadId,
         codexThreadId,
         numTurns,
-        error: error?.message,
+        error: failure,
       });
       persistCodexState(services, threadId, {
         threadId: undefined,
@@ -89,9 +90,9 @@ export async function action(params: Record<string, any>, services: Services) {
       };
     }
 
-    services.logger.warn('[codex] rollback failed', { threadId, codexThreadId, numTurns, error: error?.message });
+    services.logger.warn('[codex] rollback failed', { threadId, codexThreadId, numTurns, error: failure });
     updateChatState(services, threadId as EntityId, 'error');
-    sendRollbackFailureMessage(services, threadId, error?.message || 'unknown error');
-    return { success: false, error: error?.message, numTurns };
+    sendRollbackFailureMessage(services, threadId, failure || 'unknown error');
+    return { success: false, error: failure, numTurns };
   }
 }

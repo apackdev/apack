@@ -5,8 +5,15 @@
  */
 
 import type { Services, EntityId } from '#generated/services.ts';
+import type { ApprovalDecision, CodexApprovalRequest } from '#features/code/be/services/codex/types.ts';
 import type { TurnContext } from './turn-types.ts';
 import { getCodexState, persistCodexState, type CodexThreadState } from './thread-context.ts';
+
+/** What the user pressed: an approval block's option carries its decision among its flags */
+export interface ApprovalResponse {
+  decision?: ApprovalDecision;
+  flags?: { decision?: ApprovalDecision };
+}
 
 const DECISIONS = [
   { label: 'Allow', variant: 'primary', flags: { decision: 'accept' } },
@@ -14,10 +21,14 @@ const DECISIONS = [
   { label: 'Deny', variant: 'danger', flags: { decision: 'decline' } },
 ];
 
-/** Puts a request of the app server's to the user, or allows it on a thread whose requests are reviewed for them */
-export function askForApproval({ services, threadId }: TurnContext, method: string, requestId: number, params: any): void {
-  const reason = params.reason || '';
-  const { text, summary } = describeRequest(method, params);
+/**
+ * Puts a request of the app server's to the user, or allows it on a thread whose requests are reviewed for them.
+ * `files` are what the item it is about would change, which the request itself does not name
+ */
+export function askForApproval({ services, threadId }: TurnContext, request: CodexApprovalRequest, files: string[]): void {
+  const { method, id: requestId } = request;
+  const reason = request.params.reason || '';
+  const { text, summary } = describeRequest(request, files);
   const { messageId } = services.chat.sendBlockMessage({
     threadId,
     text: reason ? `${text}\n\n**Reason:** ${reason}` : text,
@@ -95,20 +106,14 @@ function waitForApproval(
 }
 
 /** What a request is for, as the user is asked it and in short */
-function describeRequest(method: string, params: any): { text: string; summary: string } {
+function describeRequest({ method, params }: CodexApprovalRequest, files: string[]): { text: string; summary: string } {
   if (method === 'item/commandExecution/requestApproval') {
-    return { text: `Codex wants to run: \`${params.command || '?'}\``, summary: params.command || '' };
+    const host = params.networkApprovalContext?.host;
+    if (host) return { text: `Codex wants to connect to: \`${host}\``, summary: host };
+    if (params.command) return { text: `Codex wants to run: \`${params.command}\``, summary: params.command };
+    return { text: 'Codex wants to run a command', summary: 'Command' };
   }
-  const files = requestedFiles(params);
-  if (files.length === 0) return { text: 'Codex wants to modify files', summary: 'File changes' };
-  return { text: `Codex wants to modify: ${files.map(file => `\`${file}\``).join(', ')}`, summary: files.join(', ') };
-}
-
-/** The files a request to change some names, in whichever way it lists them */
-function requestedFiles(params: any): string[] {
-  const listed = [params.changes, params.files].find(Array.isArray) as unknown[] | undefined;
-  if (!listed) return typeof params.path === 'string' ? [params.path] : [];
-  return listed
-    .map(file => (typeof file === 'string' ? file : (file as { path?: unknown } | null)?.path))
-    .filter((file): file is string => typeof file === 'string');
+  const named = files.length > 0 ? `: ${files.map(file => `\`${file}\``).join(', ')}` : ' files';
+  const root = params.grantRoot ? `, and anything else under \`${params.grantRoot}\`` : '';
+  return { text: `Codex wants to modify${named}${root}`, summary: files.join(', ') || 'File changes' };
 }

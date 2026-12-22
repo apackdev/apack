@@ -2,6 +2,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services } from '#generated/services.ts';
+import type { ApprovalResponse } from './_helpers/approval-requests.ts';
 import { getCodexState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
@@ -15,8 +16,8 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(params: Record<string, any>, services: Services) {
-  const { threadId, response } = params as { messageId: string; threadId: string; response: any };
+export async function action(params: Record<string, unknown>, services: Services) {
+  const { threadId, response } = params as { messageId: string; threadId: string; response?: string | ApprovalResponse };
   if (!threadId) return { success: false, reason: 'missing threadId' };
 
   const state = getCodexState(services, threadId);
@@ -38,9 +39,7 @@ export async function action(params: Record<string, any>, services: Services) {
       };
     }
 
-    const decision = response?.decision
-      || response?.flags?.decision
-      || (typeof response === 'string' ? response : undefined);
+    const decision = typeof response === 'string' ? response : response?.decision || response?.flags?.decision;
     const denied = decision === 'decline' || decision === 'cancel';
 
     return {

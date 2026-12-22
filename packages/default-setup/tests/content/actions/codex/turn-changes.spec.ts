@@ -8,7 +8,7 @@ import { action as denyTool } from '../../../../src/content/actions/codex/deny-t
 import { action as pauseTurn } from '../../../../src/content/actions/codex/pause-turn.ts';
 import { action as turnCompleted } from '../../../../src/content/actions/codex/turn-completed.ts';
 import { action as takeBackTurn } from '../../../../src/content/actions/git/take-back-turn.ts';
-import { codexState, codexThread, sendToCodex, standInCodex } from '../_support/stand-in-codex.ts';
+import { codexState, codexThread, sendToCodex, standInCodex, type TurnStatus } from '../_support/stand-in-codex.ts';
 import { diffsOf, linesOf, repositoryFolder } from '../_support/repository-folder.ts';
 
 type Codex = ReturnType<typeof standInCodex>;
@@ -46,7 +46,7 @@ async function parkedTurn(codex: Codex, state: Record<string, unknown> = {}) {
   codex.begin('turn-1');
   folder.write('a.txt', "the turn's\n");
   // The app server numbers what it asks from 0
-  codex.ask('item/commandExecution/requestApproval', 0, { command: 'npm test' });
+  codex.ask('item/commandExecution/requestApproval', 0, { itemId: 'tool-1', command: 'npm test' });
   return { folder, threadId };
 }
 
@@ -101,7 +101,7 @@ describe('a turn the user stops', () => {
     expect(codex.completed()[1]!.stopped, 'and was not stopped itself').toBeFalsy();
   });
 
-  it.each([
+  it.each<[string, TurnStatus]>([
     ['as the app server stops it', 'interrupted'],
     ['though it was over before the app server could stop it', 'completed'],
   ])('is not gone on with %s, whatever the thread is working toward', async (_, status) => {
