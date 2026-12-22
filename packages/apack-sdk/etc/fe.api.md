@@ -249,7 +249,7 @@ export function getDslDeclaration(type: string): DslCatalogEntry | undefined;
 export function getDslDeclarations(): readonly DslCatalogEntry[];
 
 // @public (undocumented)
-export function getNextAvailableColor(tabGroups: TabGroup[], isPinned?: boolean): TabGroupColor;
+export function getNextAvailableColor(tabGroups: readonly TabGroup[], isPinned?: boolean): TabGroupColor;
 
 // @public
 export function getStepBinding(type: string): StepFrontendBinding | undefined;
@@ -631,7 +631,7 @@ export { safeEvents as feSafeEvents }
 export { safeEvents }
 
 // @public (undocumented)
-export function saveTabGroups(storage: SurfaceStorage, name: string, groups: TabGroup[]): void;
+export function saveTabGroups(storage: SurfaceStorage, name: string, groups: readonly TabGroup[]): void;
 
 // @public
 export interface SecretsClient {

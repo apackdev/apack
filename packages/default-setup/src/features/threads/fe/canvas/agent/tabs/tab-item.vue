@@ -109,7 +109,7 @@ import {
 } from 'reka-ui';
 import ThreadContextMenu from '#features/threads/fe/canvas/components/thread-context-menu.vue';
 import type { Tab } from '#generated/types.ts';
-import type { ThreadTabGroup } from './types.ts';
+import type { TabGroup } from '@apackdev/sdk/fe';
 import { useState } from '#generated/state-fe.ts';
 
 const props = defineProps<{
@@ -117,7 +117,7 @@ const props = defineProps<{
   isActive: boolean;
   isPinned: boolean;
   groupId?: string;
-  tabGroups: readonly ThreadTabGroup[];
+  tabGroups: readonly TabGroup[];
   isDragging?: boolean;
 }>();
 

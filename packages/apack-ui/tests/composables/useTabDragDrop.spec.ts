@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ref } from 'vue'
-import { tabContext, useTabDragDrop, type DraggableTab, type DropGroup } from '../../src/composables/useTabDragDrop.ts'
+import { arrangeTabs, tabContext, useTabDragDrop, type DraggableTab, type DropGroup } from '../../src/composables/useTabDragDrop.ts'
 
 const TAB_WIDTH = 100
 
@@ -64,6 +64,28 @@ function bar(tabs: DraggableTab[], groups: DropGroup[] = []) {
 
 const tab = (id: string, rest: Partial<DraggableTab> = {}): DraggableTab => ({ id, ...rest })
 const group = (id: string, rest: Partial<DropGroup> = {}): DropGroup => ({ id, color: 'green', isCollapsed: false, ...rest })
+
+describe('the rows of a bar', () => {
+  const rowsOf = (tabs: DraggableTab[], groups: (DropGroup & { order: number })[]) => {
+    const { pinned, main } = arrangeTabs(tabs, groups, (each) => each)
+    const plain = (row: typeof main) => [row.groups.map((g) => [g.group.id, g.tabs.map((t) => t.id)]), row.tabs.map((t) => t.id)]
+    return { pinned: plain(pinned), main: plain(main) }
+  }
+
+  it('draw each row\'s groups in order, an empty one included, and then the tabs on their own', () => {
+    expect(rowsOf(
+      [tab('a'), tab('g2', { groupId: 'g' }), tab('p', { pinned: true }), tab('g1', { groupId: 'g' }), tab('h1', { groupId: 'h', pinned: true })],
+      [{ ...group('empty'), order: 2 }, { ...group('h', { isPinned: true }), order: 1 }, { ...group('g'), order: 0 }],
+    )).toEqual({ pinned: [[['h', ['h1']]], ['p']], main: [[['g', ['g2', 'g1']], ['empty', []]], ['a']] })
+  })
+
+  it('draw every tab once, whatever its group and its pin say', () => {
+    const groups = [{ ...group('g'), order: 0 }, { ...group('h', { isPinned: true }), order: 1 }]
+    const tabs = [undefined, 'g', 'h', 'gone'].flatMap((groupId) => [true, false].map((pinned) => tab(`${groupId}-${pinned}`, { groupId, pinned })))
+    const drawn = Object.values(rowsOf(tabs, groups)).flat(Infinity)
+    for (const { id } of tabs) expect(drawn.filter((each) => each === id), id).toHaveLength(1)
+  })
+})
 
 /** Picks `id` up, holds it at `x` of `row` and lets go */
 function carry(b: ReturnType<typeof bar>, id: string, row: 'pinned' | 'main', x: number) {

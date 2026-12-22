@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, nextTick } from 'vue'
 import { ChevronRight, Palette, FolderOpen, Trash2, Pin } from 'lucide-vue-next'
-import type { TabGroupColor } from './types.ts'
+import type { TabGroupColor } from '@apackdev/sdk/fe'
 
 const props = defineProps<{
   name: string

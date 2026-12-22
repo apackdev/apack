@@ -111,7 +111,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
 } from 'reka-ui'
-import type { TabGroupColor } from './types.ts'
+import type { TabGroupColor } from '@apackdev/sdk/fe'
 import GroupMenuItems from './group-menu-items.vue'
 
 const props = defineProps<{

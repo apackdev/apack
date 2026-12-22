@@ -8,6 +8,14 @@ import { ComputedRef } from 'vue';
 import { Ref } from 'vue';
 
 // @public
+export function arrangeTabs<T, G extends Pick<DropGroup, 'id' | 'isPinned'> & {
+    order: number;
+}>(tabs: readonly T[], groups: readonly G[], draggable: (tab: T) => DraggableTab): {
+    pinned: TabRow<T, G>;
+    main: TabRow<T, G>;
+};
+
+// @public
 export interface DraggableTab {
     // (undocumented)
     groupId?: string;
@@ -37,6 +45,17 @@ export type TabContext = 'pinned' | 'ungrouped' | (string & {});
 
 // @public
 export function tabContext(tab: DraggableTab, groups: readonly Pick<DropGroup, 'id' | 'isPinned'>[]): TabContext;
+
+// @public
+export interface TabRow<T, G> {
+    // (undocumented)
+    groups: {
+        group: G;
+        tabs: T[];
+    }[];
+    // (undocumented)
+    tabs: T[];
+}
 
 // @public
 export function useTabDragDrop(options: UseTabDragDropOptions): {

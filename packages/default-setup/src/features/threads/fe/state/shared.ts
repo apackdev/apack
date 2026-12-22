@@ -1,5 +1,5 @@
 import type { Read } from '@apackdev/state';
-import { surfaceStorage, type HotkeysMap } from '@apackdev/sdk/fe';
+import { loadTabGroups, saveTabGroups, surfaceStorage, type HotkeysMap, type TabGroup } from '@apackdev/sdk/fe';
 import { ref as featureRef } from '#generated/ref.ts';
 import type {
   AgentMode as AgentModeConfig,
@@ -62,6 +62,9 @@ export function getInitialView(): 'list' | 'kanban' | 'dashboard' {
   } catch {}
   return 'list';
 }
+
+export const saveGroups = (groups: readonly TabGroup[]): void => saveTabGroups(storage, 'tab-groups', groups);
+export const loadGroups = (): TabGroup[] => loadTabGroups(storage, 'tab-groups');
 
 export function persistListView() { try { storage.set('view-preference', 'list'); } catch {} }
 export function persistKanbanView() { try { storage.set('view-preference', 'kanban'); } catch {} }

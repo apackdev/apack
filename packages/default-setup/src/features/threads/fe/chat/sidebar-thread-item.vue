@@ -31,7 +31,7 @@ import { Pin } from 'lucide-vue-next'
 import { ContextMenuRoot, ContextMenuTrigger } from 'reka-ui'
 import ThreadContextMenu from '#features/threads/fe/canvas/components/thread-context-menu.vue'
 import type { ThreadListItem } from '#features/threads/fe/state.ts'
-import type { ThreadTabGroup } from '#features/threads/fe/canvas/agent/tabs/types.ts'
+import type { TabGroup } from '@apackdev/sdk/fe'
 
 defineProps<{
   thread: ThreadListItem
@@ -40,7 +40,7 @@ defineProps<{
   dotColor: string | undefined
   isBusy: boolean
   groupId: string | undefined
-  tabGroups: readonly ThreadTabGroup[]
+  tabGroups: readonly TabGroup[]
 }>()
 
 const emit = defineEmits<{

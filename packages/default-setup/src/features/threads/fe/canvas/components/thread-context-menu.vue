@@ -96,14 +96,14 @@ import {
   ContextMenuItem, ContextMenuSeparator,
   ContextMenuSub, ContextMenuSubTrigger, ContextMenuSubContent,
 } from 'reka-ui';
-import type { ThreadTabGroup } from '#features/threads/fe/canvas/agent/tabs/types.ts';
+import type { TabGroup } from '@apackdev/sdk/fe';
 
 const props = defineProps<{
   isPinned: boolean;
   isArchived: boolean;
   copyText: string;
   groupId?: string;
-  tabGroups?: readonly ThreadTabGroup[];
+  tabGroups?: readonly TabGroup[];
 }>();
 
 defineEmits<{

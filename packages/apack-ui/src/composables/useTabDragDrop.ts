@@ -50,6 +50,28 @@ export function tabContext(tab: DraggableTab, groups: readonly Pick<DropGroup, '
   return pinned ? 'pinned' : 'ungrouped'
 }
 
+/** One row of a bar: its groups in order, each with its tabs, then the tabs on their own */
+export interface TabRow<T, G> {
+  groups: { group: G; tabs: T[] }[]
+  tabs: T[]
+}
+
+/** A bar's two rows, with every tab once: where `tabContext` says it shows */
+export function arrangeTabs<T, G extends Pick<DropGroup, 'id' | 'isPinned'> & { order: number }>(
+  tabs: readonly T[],
+  groups: readonly G[],
+  draggable: (tab: T) => DraggableTab,
+): { pinned: TabRow<T, G>; main: TabRow<T, G> } {
+  const tabsIn = (context: TabContext) => tabs.filter((tab) => tabContext(draggable(tab), groups) === context)
+  const row = (isPinned: boolean): TabRow<T, G> => ({
+    groups: groups.filter((group) => (group.isPinned ?? false) === isPinned)
+      .sort((a, b) => a.order - b.order)
+      .map((group) => ({ group, tabs: tabsIn(group.id) })),
+    tabs: tabsIn(isPinned ? 'pinned' : 'ungrouped'),
+  })
+  return { pinned: row(true), main: row(false) }
+}
+
 /** Where a drop would land: beside the tab at `index` of `context`, or nowhere while `index` is null */
 interface DropPosition {
   index: number | null
