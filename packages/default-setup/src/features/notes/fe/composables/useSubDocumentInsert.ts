@@ -33,7 +33,7 @@ export function useSubDocumentInsert(
         })
         .run()
 
-      const content = (editor.storage as any).markdown.getMarkdown()
+      const content = editor.storage.markdown.getMarkdown()
       send({ type: 'NOTE.UPDATE_CONTENT', noteId, content })
 
       send({ type: 'NOTE.SELECT', noteId: newChild.id })

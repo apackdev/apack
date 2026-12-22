@@ -478,7 +478,7 @@ const documentBlockItem: BlockItem[] = [
   {
     label: 'Document',
     icon: FileText,
-    command: (editor: any) => {
+    command: (editor) => {
       const noteId = editingNote.value?.id
       if (!noteId) return
       const cursorPos = editor.state.selection.from
@@ -611,7 +611,7 @@ watch(
     if (!editor || !notesMachine.value.data.currentNote) return
 
     // Collect all needed changes first (positions are from the current document)
-    const changes: { pos: number; attrs: Record<string, any> }[] = []
+    const changes: { pos: number; attrs: Record<string, unknown> }[] = []
     editor.state.doc.descendants((node, pos) => {
       if (node.type.name === 'subDocumentLink' && node.attrs.noteId) {
         const child = allNotes.find(n => n.id === node.attrs.noteId)
