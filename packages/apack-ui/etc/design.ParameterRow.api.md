@@ -4,6 +4,7 @@
 
 ```ts
 
+import type { ActionParameter } from '@apackdev/sdk';
 import { ComponentOptionsMixin } from 'vue';
 import { ComponentProvideOptions } from 'vue';
 import { DefineComponent } from 'vue';

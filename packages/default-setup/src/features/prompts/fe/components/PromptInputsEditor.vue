@@ -54,7 +54,7 @@ function toggleExpanded(key: string) {
   }
 }
 
-function updateInput(key: string, field: keyof TemplateInput, value: any) {
+function updateInput<Field extends keyof TemplateInput>(key: string, field: Field, value: TemplateInput[Field]) {
   const updatedInputs = { ...props.inputs };
   updatedInputs[key] = {
     ...updatedInputs[key],

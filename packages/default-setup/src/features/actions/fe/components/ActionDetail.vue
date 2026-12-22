@@ -135,7 +135,7 @@ const props = defineProps<{
     category?: string;
     input: Record<string, ActionParameter>;
     actionFn: string;
-    output?: any;
+    output?: unknown;
   };
   categories: Category[];
 }>();
@@ -146,7 +146,7 @@ const emit = defineEmits<{
   'update-category': [value: string];
   'update-parameters': [value: Record<string, ActionParameter>];
   'update-action': [value: string];
-  'update-output': [value: any];
+  'update-output': [value: unknown];
   save: [];
   back: [];
 }>();

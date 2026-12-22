@@ -128,7 +128,7 @@ const props = defineProps<{
     category?: string;
     inputs: Record<string, TemplateInput>;
     templateFn: string;
-    outputSchema?: any;
+    outputSchema?: unknown;
   };
   categories: Category[];
 }>();
@@ -139,7 +139,7 @@ const emit = defineEmits<{
   'update-category': [value: string];
   'update-inputs': [value: Record<string, TemplateInput>];
   'update-template': [value: string];
-  'update-output-schema': [value: any];
+  'update-output-schema': [value: unknown];
   save: [];
   back: [];
 }>();

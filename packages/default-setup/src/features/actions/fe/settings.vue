@@ -263,7 +263,7 @@ const selectAndImportActions = async () => {
     const content = await window.electronAPI?.fileUtils.readFile(filePath)
     if (!content) return
 
-    let actions: any
+    let actions: unknown
     try {
       actions = JSON.parse(content)
     } catch {

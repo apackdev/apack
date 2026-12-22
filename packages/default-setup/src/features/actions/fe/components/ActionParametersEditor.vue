@@ -11,7 +11,7 @@
         :description="entry.param.description"
         :expanded="expandedParams.has(entry.key)"
         @update:key="updateParameterKey(entry.key, $event)"
-        @update:type="updateParameter(entry.key, { ...entry.param, type: $event as any })"
+        @update:type="updateParameter(entry.key, { ...entry.param, type: $event })"
         @update:required="updateParameter(entry.key, { ...entry.param, required: $event })"
         @update:description="updateParameter(entry.key, { ...entry.param, description: $event })"
         @update:expanded="toggleExpanded(entry.key)"

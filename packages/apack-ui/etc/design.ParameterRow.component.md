@@ -11,10 +11,10 @@ props {
   onUpdate:expanded?: ((value: boolean) => any) | undefined;
   onUpdate:key?: ((value: string) => any) | undefined;
   onUpdate:required?: ((value: boolean) => any) | undefined;
-  onUpdate:type?: ((value: string) => any) | undefined;
+  onUpdate:type?: ((value: "string" | "number" | "boolean" | "object" | "array" | "any") => any) | undefined;
   paramKey: string;
   required: boolean;
-  type: string;
+  type: "any" | "array" | "boolean" | "number" | "object" | "string";
 }
 emits {
   (event: "remove") => void;
@@ -22,7 +22,7 @@ emits {
   (event: "update:expanded", value: boolean) => void;
   (event: "update:key", value: string) => void;
   (event: "update:required", value: boolean) => void;
-  (event: "update:type", value: string) => void;
+  (event: "update:type", value: "string" | "number" | "boolean" | "object" | "array" | "any") => void;
 }
 slots {
 }

@@ -99,7 +99,7 @@ function handleUpdateTemplate(templateFn: string) {
   send({ type: 'FORM.UPDATE_TEMPLATE', templateFn });
 }
 
-function handleUpdateOutputSchema(outputSchema: any) {
+function handleUpdateOutputSchema(outputSchema: unknown) {
   send({ type: 'FORM.UPDATE_OUTPUT_SCHEMA', outputSchema });
 }
 

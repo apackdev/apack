@@ -92,7 +92,7 @@ function handleUpdateAction(actionFn: string) {
   send({ type: 'FORM.UPDATE_ACTION', actionFn });
 }
 
-function handleUpdateOutput(output: any) {
+function handleUpdateOutput(output: unknown) {
   send({ type: 'FORM.UPDATE_OUTPUT', output });
 }
 

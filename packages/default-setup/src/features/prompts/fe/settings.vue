@@ -263,7 +263,7 @@ const selectAndImportPrompts = async () => {
     const content = await window.electronAPI?.fileUtils.readFile(filePath)
     if (!content) return
 
-    let prompts: any
+    let prompts: unknown
     try {
       prompts = JSON.parse(content)
     } catch {
