@@ -87,43 +87,39 @@ import { computed, useId } from 'vue'
 import type { NodeEntity } from '#generated/types.ts'
 import BaseForm from '@apackdev/ui/components/BaseForm'
 import TipSection from '@apackdev/ui/components/TipSection'
+import type { FireNode } from './types.ts'
 
 const props = defineProps<{
   node: NodeEntity
 }>()
 
 const emit = defineEmits<{
-  'update-node': [updates: Record<string, any>]
+  'update-node': [updates: Partial<FireNode>]
   'close': []
 }>()
 
 const formId = useId()
 
-// Type assertion for fire node properties
-const nodeData = computed(() => props.node as any)
+const nodeData = computed(() => props.node as FireNode)
 
 // Scope options
-const scopeOptions = [
+const scopeOptions: { value: NonNullable<FireNode['scope']>; label: string }[] = [
   { value: 'local', label: 'Local' },
   { value: 'global', label: 'Global' }
 ]
 
 
 // Field mappings
-const fieldMappings = computed(() => {
-  const mappings = (props.node as any).fieldMappings
-  if (!mappings) return []
-  return Array.isArray(mappings) ? mappings : [mappings]
-})
+const fieldMappings = computed(() => nodeData.value.fieldMappings ?? [])
 
 // Payload mapping helpers
 const getPayloadMapping = (): string => {
-  const mapping = fieldMappings.value.find((m: any) => m.target === 'payload')
+  const mapping = fieldMappings.value.find(m => m.target === 'payload')
   return mapping?.source || ''
 }
 
 const updatePayloadMapping = (source: string) => {
-  const currentMappings = fieldMappings.value.filter((m: any) => m.target !== 'payload')
+  const currentMappings = fieldMappings.value.filter(m => m.target !== 'payload')
 
   if (source.trim()) {
     currentMappings.push({ target: 'payload', source })
@@ -133,7 +129,7 @@ const updatePayloadMapping = (source: string) => {
 }
 
 // Scope change handler
-const handleScopeChange = (scope: string) => {
+const handleScopeChange = (scope: FireNode['scope']) => {
   emit('update-node', { scope })
 }
 </script>

@@ -217,6 +217,7 @@ import { withDefault, writtenDefault } from '../create/field-default.ts'
 import SimpleMonacoEditor from '@apackdev/ui/components/SimpleMonacoEditor'
 import type { NodeEntity } from '#generated/types.ts'
 import type { FormResources } from '../form-props.ts'
+import type { ActionNode } from './types.ts'
 import type { ActionEntity } from '@apackdev/sdk'
 
 const props = defineProps<{
@@ -225,11 +226,13 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  'update-node': [updates: Record<string, any>]
+  'update-node': [updates: Partial<ActionNode>]
   'close': []
 }>()
 
 const formId = useId()
+
+const nodeData = computed(() => props.node as ActionNode)
 
 // UI state only
 const actionQuery = ref('')
@@ -238,7 +241,7 @@ const isActionDropdownOpen = ref(false)
 const { startsWith } = useFilter({ sensitivity: 'base' })
 
 // Mode
-const isCodeMode = computed(() => (props.node as any).mode === 'code')
+const isCodeMode = computed(() => nodeData.value.mode === 'code')
 
 const toggleMode = () => {
   const newMode = isCodeMode.value ? 'template' : 'code'
@@ -266,17 +269,13 @@ const updateActionFn = (code: string) => {
 
 // Get selected action from actions list
 const selectedAction = computed(() => {
-  const actionId = (props.node as any).actionId
+  const actionId = nodeData.value.actionId
   if (!actionId || !props.resources?.actions) return null
   return props.resources.actions.find(a => a.id === actionId) || null
 })
 
 // Field mappings
-const fieldMappings = computed(() => {
-  const mappings = (props.node as any).fieldMappings
-  if (!mappings) return []
-  return Array.isArray(mappings) ? mappings : [mappings]
-})
+const fieldMappings = computed(() => nodeData.value.fieldMappings ?? [])
 
 // Computed filtered lists
 const filteredActions = computed(() => {
@@ -307,13 +306,13 @@ const actionInputKeys = computed(() =>
 
 // Field mapping helpers
 const getFieldMapping = (target: string): string => {
-  const mapping = fieldMappings.value.find((m: any) => m.target === target)
+  const mapping = fieldMappings.value.find(m => m.target === target)
   return mapping?.source || ''
 }
 
 const updateFieldMapping = (target: string, source: string) => {
-  const existing = fieldMappings.value.find((m: any) => m.target === target)
-  const currentMappings = fieldMappings.value.filter((m: any) => m.target !== target)
+  const existing = fieldMappings.value.find(m => m.target === target)
+  const currentMappings = fieldMappings.value.filter(m => m.target !== target)
 
   // The fallback survives an edit to the source: they are two boxes for one mapping, and rebuilding the row
   // from the source alone dropped whatever was typed in the other
@@ -323,14 +322,14 @@ const updateFieldMapping = (target: string, source: string) => {
 }
 
 const getFieldDefault = (target: string): string =>
-  writtenDefault(fieldMappings.value.find((m: any) => m.target === target)?.default)
+  writtenDefault(fieldMappings.value.find(m => m.target === target)?.default)
 
 /** A fallback with no source maps nothing, so the row is dropped rather than stored without one */
 const updateFieldDefault = (target: string, typed: string) => {
-  const existing = fieldMappings.value.find((m: any) => m.target === target)
+  const existing = fieldMappings.value.find(m => m.target === target)
   if (!existing) return
   emit('update-node', {
-    fieldMappings: fieldMappings.value.map((m: any) => (m.target === target ? withDefault(m, typed) : m)),
+    fieldMappings: fieldMappings.value.map(m => (m.target === target ? withDefault(m, typed) : m)),
   })
 }
 

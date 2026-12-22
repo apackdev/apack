@@ -73,20 +73,21 @@
 import { computed, useId } from 'vue'
 import type { NodeEntity } from '#generated/types.ts'
 import BaseForm from '@apackdev/ui/components/BaseForm'
+import type { ListenerNode } from './types.ts'
 
 const props = defineProps<{
   node: NodeEntity
 }>()
 
 const emit = defineEmits<{
-  'update-node': [updates: Record<string, any>]
+  'update-node': [updates: Partial<ListenerNode>]
   'close': []
 }>()
 
 const formId = useId()
-const nodeData = computed(() => props.node as any)
+const nodeData = computed(() => props.node as ListenerNode)
 
-const scopeOptions = [
+const scopeOptions: { value: ListenerNode['scope']; label: string }[] = [
   { value: 'global', label: 'Global' },
   { value: 'local', label: 'Local' },
   { value: 'entry', label: 'Entry' }
@@ -96,8 +97,8 @@ const hasDebounce = computed(() =>
   nodeData.value.debounceMs !== undefined && nodeData.value.debounceMs !== null && nodeData.value.debounceMs !== 0
 )
 
-const handleScopeChange = (scope: string) => {
-  const updates: Record<string, any> = { scope }
+const handleScopeChange = (scope: ListenerNode['scope']) => {
+  const updates: Partial<ListenerNode> = { scope }
 
   if (scope === 'entry') {
     updates.eventType = 'flow.entry'
@@ -115,7 +116,7 @@ const handleDebounceToggle = (event: Event) => {
   }
 }
 
-const handleUpdate = (updates: Record<string, any>) => {
+const handleUpdate = (updates: Partial<ListenerNode>) => {
   if (nodeData.value.scope === 'entry' && updates.eventType !== undefined) {
     updates.eventType = 'flow.entry'
   }

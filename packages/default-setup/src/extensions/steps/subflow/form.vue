@@ -144,6 +144,7 @@ import BaseForm from '@apackdev/ui/components/BaseForm'
 import TipSection from '@apackdev/ui/components/TipSection'
 import type { NodeEntity } from '#generated/types.ts'
 import type { FormResources } from '../form-props.ts'
+import type { FlowNode } from './types.ts'
 import { sendToSurface } from '#generated/events.ts'
 import type { FlowEntity } from '@apackdev/sdk'
 
@@ -153,11 +154,13 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  'update-node': [updates: Record<string, any>]
+  'update-node': [updates: Partial<FlowNode>]
   'close': []
 }>()
 
 const formId = useId()
+
+const nodeData = computed(() => props.node as FlowNode)
 
 // UI state only
 const flowQuery = ref('')
@@ -168,20 +171,15 @@ const { startsWith } = useFilter({ sensitivity: 'base' })
 
 // Get selected flow from flows list
 const selectedFlow = computed(() => {
-  const flowRef = (props.node as any).flowRef
+  const flowRef = nodeData.value.flowRef
   if (!flowRef || !props.resources?.flows) return null
   return props.resources.flows.find(f => f.id === flowRef) || null
 })
 
 // Entry payload (field mapping for entry parameter)
-const entryPayload = computed(() => {
-  const mappings = (props.node as any).fieldMappings
-  if (!mappings) return ''
-  const entryMapping = Array.isArray(mappings) 
-    ? mappings.find((m: any) => m.target === 'payload')
-    : (mappings.target === 'payload' ? mappings : null)
-  return entryMapping?.source || ''
-})
+const entryPayload = computed(() =>
+  nodeData.value.fieldMappings?.find(m => m.target === 'payload')?.source || ''
+)
 
 // Computed filtered lists
 const filteredFlows = computed(() => {

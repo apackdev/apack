@@ -217,7 +217,7 @@ import type { SwitchNode, Condition, Predicate } from '#extensions/steps/switch/
 import type { BinaryOperator } from '@apackdev/sdk/utils'
 
 // Type guard and accessor for object predicates (vs function predicates)
-function getPredicateObject(predicate?: Predicate): { key: string; operator: BinaryOperator; value?: any } | undefined {
+function getPredicateObject(predicate?: Predicate): { key: string; operator: BinaryOperator; value?: unknown } | undefined {
   if (!predicate || typeof predicate === 'function') return undefined
   return predicate
 }
@@ -247,7 +247,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  'update-node': [updates: Record<string, any>]
+  'update-node': [updates: Partial<SwitchNode>]
   'reindex-branches': [data: { type: 'inserted' | 'removed'; index: number }]
   'close': []
 }>()
@@ -366,7 +366,7 @@ function updatePredicate(index: number, field: 'key' | 'operator' | 'value', val
     const currentPredicate = cond.predicate && typeof cond.predicate !== 'function'
       ? cond.predicate
       : { key: '', operator: 'equals' as BinaryOperator }
-    let parsedValue: any = value
+    let parsedValue: string | number | boolean = value
     if (field === 'value' && !value.startsWith('$.')) {
       if (value === 'true') parsedValue = true
       else if (value === 'false') parsedValue = false

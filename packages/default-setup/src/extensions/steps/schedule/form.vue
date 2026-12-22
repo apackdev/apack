@@ -223,6 +223,7 @@ import { computed, ref, useId, watch } from 'vue'
 import type { NodeEntity } from '#generated/types.ts'
 import BaseForm from '@apackdev/ui/components/BaseForm'
 import { validateCronExpression } from '@apackdev/sdk/cron'
+import type { ScheduleNode } from './types.ts'
 
 type Frequency = 'every_second' | 'every_minute' | 'hourly' | 'daily' | 'weekly' | 'monthly'
 
@@ -231,12 +232,12 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  'update-node': [updates: Record<string, any>]
+  'update-node': [updates: Partial<ScheduleNode>]
   'close': []
 }>()
 
 const formId = useId()
-const nodeData = computed(() => props.node as any)
+const nodeData = computed(() => props.node as ScheduleNode)
 
 const SECOND_PRESETS = [1, 5, 10, 15, 30] as const
 

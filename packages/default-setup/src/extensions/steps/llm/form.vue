@@ -238,6 +238,7 @@ import TipSection from '@apackdev/ui/components/TipSection'
 import { withDefault, writtenDefault } from '../create/field-default.ts'
 import type { NodeEntity } from '#generated/types.ts'
 import type { FormResources } from '../form-props.ts'
+import type { LLMNode } from './types.ts'
 import { parseModelId, providerLabels, type ModelCatalogEntry, type ModelId, type ProviderName } from '@apackdev/sdk/models'
 import type { PromptEntity } from '@apackdev/sdk'
 
@@ -247,14 +248,13 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  'update-node': [updates: Record<string, any>]
+  'update-node': [updates: Partial<LLMNode>]
   'close': []
 }>()
 
 const formId = useId()
 
-// Type assertion for llm node properties
-const nodeData = computed(() => props.node as any)
+const nodeData = computed(() => props.node as LLMNode)
 
 // UI state
 const promptQuery = ref('')
@@ -280,11 +280,7 @@ const selectedPrompt = computed(() => {
 })
 
 // Field mappings
-const fieldMappings = computed(() => {
-  const mappings = nodeData.value.fieldMappings
-  if (!mappings) return []
-  return Array.isArray(mappings) ? mappings : [mappings]
-})
+const fieldMappings = computed(() => nodeData.value.fieldMappings ?? [])
 
 const noPrompts = computed(() => !props.resources?.prompts?.length)
 
@@ -332,13 +328,13 @@ const formatContextWindow = (tokens: number) => {
 
 // Field mapping helpers
 const getFieldMapping = (target: string): string => {
-  const mapping = fieldMappings.value.find((m: any) => m.target === target)
+  const mapping = fieldMappings.value.find(m => m.target === target)
   return mapping?.source || ''
 }
 
 const updateFieldMapping = (target: string, source: string) => {
-  const existing = fieldMappings.value.find((m: any) => m.target === target)
-  const currentMappings = fieldMappings.value.filter((m: any) => m.target !== target)
+  const existing = fieldMappings.value.find(m => m.target === target)
+  const currentMappings = fieldMappings.value.filter(m => m.target !== target)
 
   // The fallback survives an edit to the source: they are two boxes for one mapping, and rebuilding the row
   // from the source alone dropped whatever was typed in the other
@@ -348,14 +344,14 @@ const updateFieldMapping = (target: string, source: string) => {
 }
 
 const getFieldDefault = (target: string): string =>
-  writtenDefault(fieldMappings.value.find((m: any) => m.target === target)?.default)
+  writtenDefault(fieldMappings.value.find(m => m.target === target)?.default)
 
 /** A fallback with no source maps nothing, so the row is dropped rather than stored without one */
 const updateFieldDefault = (target: string, typed: string) => {
-  const existing = fieldMappings.value.find((m: any) => m.target === target)
+  const existing = fieldMappings.value.find(m => m.target === target)
   if (!existing) return
   emit('update-node', {
-    fieldMappings: fieldMappings.value.map((m: any) => (m.target === target ? withDefault(m, typed) : m)),
+    fieldMappings: fieldMappings.value.map(m => (m.target === target ? withDefault(m, typed) : m)),
   })
 }
 
