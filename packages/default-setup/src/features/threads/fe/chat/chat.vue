@@ -225,7 +225,7 @@ watchPostEffect(() => {
 })
 const isOnboarding = shell.isOnboarding;
 const allMessages = computed(() => (activeChat.value?.data.currentThread?.messages || []) as MessageEntity[]);
-const visibleMessages = computed(() => allMessages.value.filter(m => !(m as any).compacted));
+const visibleMessages = computed(() => allMessages.value.filter(m => !m.compacted));
 const messagesById = computed(() => new Map<string, MessageEntity>(visibleMessages.value.map(message => [message.id, message])));
 const chatMessageIds = computed(() => (activeChat.value && within(activeChat.value, 'open') ? activeChat.value.data.chatMessageIds : []));
 const messagesReady = computed(() => !messagePagination.value.isLoading && allMessages.value.length >= chatMessageIds.value.length);
@@ -370,7 +370,7 @@ function handleUnqueue(messageId: string) {
   }
 }
 
-function handleResend(messageId: string, text: string, references?: any) {
+function handleResend(messageId: string, text: string, references?: MessageReferences) {
   sendChat({ type: 'DISMISS_MESSAGE', messageId })
   handleSendMessage(text, references)
 }
@@ -534,13 +534,14 @@ function prefillInput(msg: MessageEntity | undefined) {
 function doRevert(messageId: string) {
   if (!currentThread.value?.id) return
   const msg = allMessages.value.find(m => m.id === messageId)
+  const cliUuid = msg?.context?.cliUuid
   sendChat({
     type: 'REVERT_THREAD',
     messageId,
     threadId: currentThread.value.id,
     ...(pendingRestoreFiles && {
       restoreFiles: true,
-      userCliUuid: (msg as any)?.context?.cliUuid || undefined,
+      userCliUuid: typeof cliUuid === 'string' ? cliUuid : undefined,
     }),
   })
   pendingRestoreFiles = false
@@ -585,7 +586,7 @@ function showFocusedMessage(messages: MessageEntity[]): boolean {
     return true
   }
   const message = messages.find(m => m.id === focused)
-  if (!message || !(message as any).compacted) return true
+  if (!message || !message.compacted) return true
   sendChat({ type: 'FOCUSED_MESSAGE_SHOWN' })
   return false
 }

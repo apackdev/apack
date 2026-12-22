@@ -219,7 +219,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { formatMessageTime } from './message-time.ts'
-import type { MessageEntity } from '#generated/types.ts'
+import type { MessageEntity, MessageReferences } from '#generated/types.ts'
 import { Undo2, GitFork, Copy, FileCode2, ChevronsUpDown, ChevronDown, ChevronUp, X, RotateCcw } from 'lucide-vue-next'
 import InteractionContainer from './interactions/InteractionContainer.vue'
 import FileBlock from './FileBlock.vue'
@@ -240,7 +240,7 @@ interface ChatMessageEmits {
   (e: 'fork', messageId: string): void
   (e: 'open-lightbox', imageSrc: string): void
   (e: 'unqueue', messageId: string): void
-  (e: 'resend', messageId: string, text: string, references?: any): void
+  (e: 'resend', messageId: string, text: string, references?: MessageReferences): void
   (e: 'toggle-compacted', markerId: string, compacted: boolean): void
 }
 
@@ -273,7 +273,7 @@ const isCommand = computed(() => props.message.isCommand ?? false)
 const canFork = computed(() => {
   if (props.message.forkable === false) return false
   if (!props.isClaudeCodeThread || props.message.sender !== 'assistant') return true
-  return typeof (props.message.context as any)?.cliUuid === 'string'
+  return typeof props.message.context?.cliUuid === 'string'
 })
 
 // Long user message truncation
@@ -322,10 +322,10 @@ const asideContext = computed(() => {
 // other block types (approval, choice, etc.) render below text.
 const ABOVE_TEXT_BLOCKS = new Set(['tool-activity', 'thinking'])
 const toolActivityBlocks = computed(() =>
-  (props.message.blocks ?? []).filter((b: any) => ABOVE_TEXT_BLOCKS.has(b.type))
+  (props.message.blocks ?? []).filter(b => ABOVE_TEXT_BLOCKS.has(b.type))
 )
 const otherBlocks = computed(() =>
-  (props.message.blocks ?? []).filter((b: any) => !ABOVE_TEXT_BLOCKS.has(b.type))
+  (props.message.blocks ?? []).filter(b => !ABOVE_TEXT_BLOCKS.has(b.type))
 )
 
 const copyMessageText = async () => {

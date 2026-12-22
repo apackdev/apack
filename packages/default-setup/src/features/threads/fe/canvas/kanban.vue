@@ -217,44 +217,20 @@ const { onMoveKey, shortcuts } = useMoveKeys<string>({
   controlOf: (id) => board.value?.children[columnOf(id)]?.querySelector<HTMLElement>(`[data-card="${CSS.escape(id)}"] [data-card-name]`),
 })
 
-async function dropItem<T extends KanbanList | WorkItem>(moving: MovingItem<T>) {
-  const targetTable = 'listId' in moving.payload ? items : lists
+/** Puts a dropped card where it was let go, and gives its thread the status of the column it is in. Dropped anywhere else, it goes back */
+function dropItem({ payload, destination }: MovingItem<WorkItem>) {
+  const list = lists.value.find(({ id }) => id === destination?.identifier)
+  if (!list) return
 
-  // no drop target => revert
-  if (!moving.destination) return
+  destination?.listItems?.forEach((item, index) => {
+    item.index = index
+    item.listId = list.id
+  })
+  items.value.sort((a, b) => a.index - b.index)
 
-  // Re‑index destination items and update listId (for cards)
-  if (moving.destination.listItems) {
-    moving.destination.listItems.forEach((itm, idx) => {
-      (itm as any).index = idx
-      if ('listId' in itm) (itm as WorkItem).listId = moving.destination!.identifier as symbol
-    })
-  }
-
-  // Keep table array sorted by index
-  targetTable.value.sort((a: any, b: any) => a.index - b.index)
-
-  // If we're moving a work item, update its status
-  if ('listId' in moving.payload && moving.destination) {
-    const workItem = moving.payload as WorkItem
-    const destinationListId = moving.destination.identifier as symbol
-
-    // Find the status for the destination list
-    const destinationList = lists.value.find(list => list.id === destinationListId)
-    if (destinationList) {
-      const newStatus = destinationList.name
-
-      // Skip the next watcher rebuild — vue-arrange already has the correct state
-      droppingItem = true
-
-      // Send status update event
-      sendCatalog({
-        type: 'UPDATE_THREAD_STATUS',
-        id: workItem.id,
-        status: newStatus,
-      })
-    }
-  }
+  // Skip the next watcher rebuild — vue-arrange already has the correct state
+  droppingItem = true
+  sendCatalog({ type: 'UPDATE_THREAD_STATUS', id: payload.id, status: list.name })
 }
 </script>
 

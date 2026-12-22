@@ -111,10 +111,10 @@ const visibleMessages = computed<MessageRow[]>(() => {
   let seenAssistantWithCliUuid = false
   for (let i = 0; i < all.length; i++) {
     const m = all[i]
-    if (m.sender === 'assistant' && (m as any).context?.cliUuid) {
+    if (m.sender === 'assistant' && m.context?.cliUuid) {
       seenAssistantWithCliUuid = true
     }
-    if (!m.id || m.sender !== 'user' || (m as any).status === 'cancelled') continue
+    if (!m.id || m.sender !== 'user' || m.status === 'cancelled') continue
     rows.push({
       id: m.id,
       text: m.text ?? '',
@@ -122,7 +122,7 @@ const visibleMessages = computed<MessageRow[]>(() => {
       // messages into currentThread.messages doesn't include `createdAt`,
       // so the very first row of a thread only has `timestamp`. Both
       // fields hold the message's creation epoch ms, so either renders.
-      createdAt: (m as any).createdAt ?? (m as any).timestamp,
+      createdAt: m.createdAt ?? m.timestamp,
       canSummarize: seenAssistantWithCliUuid,
     })
   }

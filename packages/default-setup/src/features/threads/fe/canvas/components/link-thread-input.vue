@@ -170,7 +170,7 @@ import type { BaseThreadData } from './base-thread-row.vue'
 const props = defineProps<{
   lite?: boolean
   modelValue: ThreadLinkItem[]
-  availableThreads: Omit<ThreadLinkItem, 'relation'>[]
+  availableThreads: Array<Omit<ThreadLinkItem, 'relation'> & Pick<BaseThreadData, 'tags'>>
   availableTags?: readonly ThreadTagOption[]
   settings?: ThreadsSettings | null
   /** Why the last save of these links was refused, shown under them */
@@ -217,7 +217,7 @@ const enrichedItem = (item: ThreadLinkItem): BaseThreadData => {
     topic: item.topic,
     shortCode: item.shortCode,
     status: item.status,
-    tags: (fullThread as any)?.tags || [],
+    tags: fullThread?.tags ?? [],
   }
 }
 

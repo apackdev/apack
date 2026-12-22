@@ -298,7 +298,7 @@ function openRevertMenu() {
   // revert to — the popup itself hides in that case, but this avoids the
   // teleport churn.
   const hasUserMsgs = (props.currentThread?.messages ?? []).some(
-    (m) => m.sender === 'user' && (m as any).status !== 'cancelled',
+    (m) => m.sender === 'user' && m.status !== 'cancelled',
   )
   if (!hasUserMsgs) return
   revertMenuOpen.value = true
@@ -638,7 +638,7 @@ const handleSubmit = async () => {
   if (props.disabled) return
   const editor = tiptapRef.value?.editor
   if (!editor) return
-  const md = ((editor.storage as any).markdown.getMarkdown() as string)
+  const md = editor.storage.markdown.getMarkdown()
     .replace(/(\n&nbsp;)+$/, '')  // strip trailing empty-line placeholders from EmptyLinePreserver
     .trim()
   const textContent = editor.state.doc.textContent.trim()
