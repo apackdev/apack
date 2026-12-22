@@ -37,7 +37,7 @@ export function standInCodex({ compact = async () => {}, respondToApproval }: {
     status: 'ready',
     registerConsumer: (_: string, handlers: Consumer) => { consumer = handlers; },
     unregisterConsumer: () => { const released = consumer; consumer = undefined; released?.onUnregistered(); },
-    startThread: async () => { await gate; return { threadId: 'codex-1', cwd: '/work', model: 'a-model' }; },
+    startThread: async ({ cwd }: { cwd?: string }) => { await gate; return { threadId: 'codex-1', cwd, model: 'a-model' }; },
     resumeThread: async () => { await gate; return { threadId: 'codex-1', model: 'a-model' }; },
     startTurn: async ({ input }: { input: { text: string }[] }) => {
       const turnId = `turn-${started.push({ text: input[0]!.text })}`;

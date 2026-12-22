@@ -12,7 +12,7 @@ import { createTurnMessage } from './turn-message.ts';
 import { createToolTracking } from './tool-tracking.ts';
 import { askAboutPlan, askForApproval } from './approval-requests.ts';
 import { giveThreadBack } from './queued-message.ts';
-import { persistCodexState, getCodexState, requestTurnInterrupt, updateChatState } from './thread-context.ts';
+import { persistCodexState, getCodexState, requestTurnInterrupt, updateChatState, withdrawApproval } from './thread-context.ts';
 
 interface ConsumerHandlers {
   onNotification(method: string, params: any): void;
@@ -32,13 +32,15 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
   let usage: { input: number; output: number; reasoning?: number } | undefined;
   /** Something other than a tool went wrong */
   let failed = false;
-  /** The user stopped the turn, which is no error whatever had failed in it */
+  /** The app server says the turn was stopped */
   let interrupted = false;
   let finished = false;
 
-  const hadErrors = () => !interrupted && (failed || tools.failed);
   // True while the thread is still this turn's — prevents stale consumers from corrupting state
   const stillCurrent = () => services.codex.holdsTurn(claim);
+  /** The user stopped the turn, which is no error whatever had failed in it */
+  const stopped = () => interrupted || (stillCurrent() && getCodexState(services, threadId as string)?.stopRequested === true);
+  const hadErrors = () => !stopped() && (failed || tools.failed);
 
   const onNotification = (method: string, params: any): void => {
     switch (method) {
@@ -112,7 +114,7 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
 
     // A message already waiting for the turn is what the user wants next, plan and all, and there is nothing to ask
     const awaited = !!getCodexState(services, threadId as string)?.queuedMessage;
-    const asksAboutPlan = ctx.phase === 'plan' && !!planText.trim() && !hadErrors() && !awaited && !interrupted;
+    const asksAboutPlan = ctx.phase === 'plan' && !!planText.trim() && !hadErrors() && !awaited && !stopped();
     finish(asksAboutPlan ? planText.trim() : undefined);
   }
 
@@ -139,9 +141,11 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
 
     message.finalise(hadErrors() ? 'error' : 'done');
     if (!stillCurrent()) return;
+    // A turn that ends while it asks for something, as its app server dying does, no longer waits for the answer
+    withdrawApproval(services, threadId as string);
 
     // Compaction: create marker with summary text (hides all prior messages)
-    if (ctx.isCompaction && message.text.trim() && !hadErrors()) {
+    if (ctx.isCompaction && message.text.trim() && !hadErrors() && !stopped()) {
       services.chat.createMarkerMessage({ threadId, text: message.text.trim() });
     }
 
@@ -163,13 +167,13 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
     const turn = await changesOfTurn(services, ctx.turnStart);
     if (!stillCurrent()) return;
 
-    persistCodexState(services, threadId as string, { turnId: undefined });
+    const outcome = { hadErrors: hadErrors(), ...(stopped() && { stopped: true }) };
     void giveThreadBack(services, claim);
 
     services.emitter.tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT',
       eventType: 'cdx.stream.completed',
       payload: {
-        threadId, text: ctx.text, usage, hadErrors: hadErrors(),
+        threadId, text: ctx.text, usage, ...outcome,
         mutatedPaths: tools.mutatedPaths, toolCallCount: tools.callCount,
         recentTools: tools.recentTools,
         turn,

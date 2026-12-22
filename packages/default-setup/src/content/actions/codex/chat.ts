@@ -13,7 +13,7 @@ import { createToolActivityWriter } from '../claude-code/_helpers/tool-activity-
 import { createThinkingWriter } from '../claude-code/_helpers/thinking-writer.ts';
 import {
   getCodexState, persistCodexState, enqueueMessage,
-  killTurn, ensureSessionMarker, updateChatState,
+  killTurn, requestTurnInterrupt, ensureSessionMarker, updateChatState,
 } from './_helpers/thread-context.ts';
 import { createStreamConsumer } from './_helpers/stream-consumer.ts';
 import { giveThreadBack } from './_helpers/queued-message.ts';
@@ -71,8 +71,9 @@ export async function action(params: Record<string, any>, services: Services) {
   if (prior?.forkPending) return queue();
 
   // ─── One turn at a time ─────────────────────────────────────────────
-  // A turn parked on an approval gives way to a new message
-  if (prior?.pendingApproval) killTurn(services, threadId);
+  // A turn parked on an approval gives way to a new message, which is the turn
+  // that follows once it is over. A plan waiting for its approval has no turn
+  if (prior?.pendingApproval && !requestTurnInterrupt(services, threadId)) killTurn(services, threadId);
 
   // The thread is this turn's from here, before anything of it is started, to
   // its end. A message sent while another turn has it waits.

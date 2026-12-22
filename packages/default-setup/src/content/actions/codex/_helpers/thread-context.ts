@@ -30,7 +30,7 @@ export interface CodexThreadState {
   threadId?: string;
   /** Active turn ID — for interrupt. */
   turnId?: string;
-  /** The user stopped a turn that is still being started: it is stopped as soon as there is something to stop */
+  /** The user stopped the turn, which has the thread until the app server says it is over: it ends as stopped, not as failed */
   stopRequested?: boolean;
   lastTurnAt?: number;
   cwd?: string;
@@ -129,80 +129,65 @@ export function dequeueMessage(services: Services, threadId: string): QueuedMess
   return msg;
 }
 
+/** Takes the message waiting for the thread's turn off it, and says on it that it won't be sent */
+function cancelQueuedMessage(services: Services, threadId: string): void {
+  const queued = dequeueMessage(services, threadId);
+  if (queued?.messageId) {
+    services.chat.updateMessageState(queued.messageId as EntityId, { status: 'cancelled' });
+  }
+}
+
+/** Takes back what the user is being asked on the thread, if anything is: it has nothing left to answer */
+export function withdrawApproval(services: Services, threadId: string): void {
+  const pending = getCodexState(services, threadId)?.pendingApproval;
+  if (!pending) return;
+  persistCodexState(services, threadId, { pendingApproval: undefined });
+  services.chat.updateMessageState(pending.approvalMessageId as EntityId, {
+    responseTimestamp: Date.now(),
+    blockResponse: { cancelled: true },
+    asideText: `Cancelled — ${pending.summary || 'tool request'}`,
+  });
+}
+
 /**
- * Request interruption while leaving the turn its thread, and its stream consumer, until turn/completed arrives: two
- * turns are never under way in one Codex thread. One still being started has no id to interrupt it by, and is stopped
- * as it starts. False when the thread has no turn.
+ * Stop the thread's turn for the user, leaving it the thread, and its stream consumer, until turn/completed arrives: two
+ * turns are never under way in one Codex thread, and what the turn changed is read before another can change more. One
+ * still being started has no id to interrupt it by, and is stopped as it starts. False when the thread has no turn.
+ * Shared by pause-turn, deny-tool and the message that replaces a turn parked on an approval.
  */
 export function requestTurnInterrupt(services: Services, threadId: string): boolean {
   const prior = getCodexState(services, threadId);
   if (!prior || !services.codex.hasTurn(threadId)) return false;
 
-  try {
-    if (prior.pendingApproval?.requestId) {
-      try { (services.codex as any).respondToApproval(prior.pendingApproval.requestId, 'cancel'); } catch { /* best effort */ }
-    }
-    if (prior.pendingApproval?.approvalMessageId) {
-      services.chat.updateMessageState(prior.pendingApproval.approvalMessageId as any, {
-        responseTimestamp: Date.now(),
-        blockResponse: { cancelled: true },
-        asideText: `Cancelled — ${prior.pendingApproval.summary || 'tool request'}`,
-      } as any);
-    }
-    if (prior.threadId && prior.turnId) (services.codex as any).interruptTurn(prior.threadId, prior.turnId)?.catch?.(() => {});
-
-    // Cancel queued message so finalize() doesn't replay it after the interrupt
-    const queued = dequeueMessage(services, threadId);
-    if (queued?.messageId) {
-      services.chat.updateMessageState(queued.messageId as any, { status: 'cancelled' } as any);
-    }
-
-    persistCodexState(services, threadId, {
-      pendingApproval: undefined,
-      chatState: 'idle',
-      ...(!prior.turnId && { stopRequested: true }),
-    });
-    return true;
-  } catch (error: any) {
-    services.logger.warn('[codex] failed to interrupt turn', { threadId, error: error?.message });
-    return false;
+  if (prior.pendingApproval) {
+    try { services.codex.respondToApproval(prior.pendingApproval.requestId, 'cancel'); } catch { /* the app server is gone, and what it asked with it */ }
+    withdrawApproval(services, threadId);
   }
+  // It has already ended, where this is refused
+  if (prior.threadId && prior.turnId) services.codex.interruptTurn(prior.threadId, prior.turnId).catch(() => {});
+  cancelQueuedMessage(services, threadId);
+  persistCodexState(services, threadId, { chatState: 'idle', stopRequested: true });
+  return true;
 }
 
 /**
- * End the thread's turn, starting or running, unregister its consumer,
- * invalidate pending approval blocks, and clear all mid-turn flags.
+ * End the thread's turn, starting or running, and give its thread back at once, with what it changed left unread:
+ * unregisters its consumer, invalidates a pending approval block, and clears all mid-turn flags.
  */
 export function killTurn(services: Services, threadId: string): void {
-  const prior = getCodexState(services, threadId);
+  const codexThreadId = getCodexState(services, threadId)?.threadId;
 
   // **Before the unregister**, which releases the consumer: its release runs the consumer's own finalise, which
   // completes the turn and starts the queued message if the thread is still its own. Ended first, it finalises its
   // writers and nothing else. Ending it interrupts the turn on the app server
   services.codex.endTurn(threadId);
 
-  // Invalidate queued message
-  const queued = dequeueMessage(services, threadId);
-  if (queued?.messageId) {
-    services.chat.updateMessageState(queued.messageId as any, { status: 'cancelled' } as any);
-  }
-
-  persistCodexState(services, threadId, {
-    turnId: undefined,
-    pendingApproval: undefined,
-  });
+  cancelQueuedMessage(services, threadId);
+  withdrawApproval(services, threadId);
+  persistCodexState(services, threadId, { turnId: undefined, stopRequested: undefined });
 
   // Unregister consumer so stale notifications don't route
-  if (prior?.threadId) {
-    try { (services.codex as any).unregisterConsumer(prior.threadId); } catch { /* ok */ }
-  }
-
-  // Invalidate pending approval block
-  if (prior?.pendingApproval?.approvalMessageId) {
-    services.chat.updateMessageState(prior.pendingApproval.approvalMessageId as any, {
-      responseTimestamp: Date.now(),
-      blockResponse: { cancelled: true },
-      asideText: `Cancelled — ${prior.pendingApproval?.summary || 'tool request'}`,
-    } as any);
+  if (codexThreadId) {
+    try { services.codex.unregisterConsumer(codexThreadId); } catch { /* ok */ }
   }
 }

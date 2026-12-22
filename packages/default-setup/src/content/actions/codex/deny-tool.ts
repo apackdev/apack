@@ -2,7 +2,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
-import { getCodexState, killTurn, updateChatState, persistCodexState } from './_helpers/thread-context.ts';
+import { getCodexState, killTurn, requestTurnInterrupt, updateChatState, persistCodexState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Deny Tool',
@@ -17,34 +17,27 @@ export async function action(params: Record<string, any>, services: Services) {
   const { threadId } = params as { threadId: string };
   if (!threadId) return { success: false, reason: 'missing threadId' };
 
-  const state = getCodexState(services, threadId);
-  const pending = state?.pendingApproval;
+  const pending = getCodexState(services, threadId)?.pendingApproval;
   if (!pending) return { success: false, reason: 'no pending approval' };
 
-  // Mark approval block as responded
-  const asideText = `✗ Denied — ${pending.summary || 'tool request'}`;
+  // Mark approval block as responded. It has its answer, so stopping the turn has nothing of it to withdraw
+  persistCodexState(services, threadId, { pendingApproval: undefined });
   services.chat.updateMessageState(pending.approvalMessageId as EntityId, {
     responseTimestamp: Date.now(),
     blockResponse: { approved: false, decision: 'decline' },
-    asideText,
-  } as any);
+    asideText: `✗ Denied — ${pending.summary || 'tool request'}`,
+  });
 
-  // Plan approval denial — no active turn to kill, just clean up
-  if (pending.method === 'plan/approval') {
-    persistCodexState(services, threadId, { pendingApproval: undefined });
-    updateChatState(services, threadId as EntityId, 'idle');
-    return { success: true };
+  // A plan waits for its approval with no turn. A tool's request is declined on the app server, and the turn stopped
+  if (pending.method !== 'plan/approval') {
+    try {
+      services.codex.respondToApproval(pending.requestId, 'decline');
+    } catch (error) {
+      services.logger.warn('[codex] failed to send decline — app-server may have crashed', { error: (error as Error)?.message });
+    }
+    if (!requestTurnInterrupt(services, threadId)) killTurn(services, threadId);
   }
 
-  // Tool approval — send decline to app-server and kill the turn
-  try {
-    (services.codex as any).respondToApproval(pending.requestId, 'decline');
-  } catch (err: any) {
-    services.logger.warn('[codex] failed to send decline — app-server may have crashed', { error: err?.message });
-  }
-
-  killTurn(services, threadId);
   updateChatState(services, threadId as EntityId, 'idle');
-
   return { success: true };
 }

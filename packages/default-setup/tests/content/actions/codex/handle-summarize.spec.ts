@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { services } from '#generated/services.ts';
 import { repository } from '#generated/repository.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
+import { action as pauseTurn } from '../../../../src/content/actions/codex/pause-turn.ts';
 import { action as summarize } from '../../../../src/content/actions/codex/handle-summarize.ts';
 import { codexThread, sendToCodex, standInCodex } from '../_support/stand-in-codex.ts';
 
@@ -23,6 +24,20 @@ it('sends what waited for the summary once it is there', async () => {
   expect(codex.started[0]!.text).toContain('and then this');
   expect(summaries(threadId)).toEqual(['The summary']);
   turns.endTurn(threadId);
+});
+
+it('hides nothing when the user stops it, whatever of the summary was there', async () => {
+  const codex = standInCodex();
+  const threadId = codexThread({ threadId: 'codex-1' });
+  await summarize({ threadId }, services);
+  codex.begin('turn-1');
+  codex.say('item/agentMessage/delta', { itemId: 'said-1', delta: 'Half of the sum' });
+
+  await pauseTurn({ threadId }, services);
+  codex.complete('turn-1', 'interrupted');
+
+  await vi.waitFor(() => expect(codex.completed()).toHaveLength(1));
+  expect(summaries(threadId)).toEqual([]);
 });
 
 it('hides nothing when it could not be started, says so, and sends what waited', async () => {

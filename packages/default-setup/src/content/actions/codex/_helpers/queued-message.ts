@@ -2,7 +2,7 @@
 
 import type { Services, EntityId } from '#generated/services.ts';
 import type { TurnClaim } from '#features/code/be/services/claude-code/turn-slots.ts';
-import { dequeueMessage, updateChatState } from './thread-context.ts';
+import { dequeueMessage, persistCodexState, updateChatState } from './thread-context.ts';
 
 /**
  * Gives the thread back at the end of its turn, and starts the message that waited for it, if there is one. Does
@@ -12,6 +12,7 @@ export async function giveThreadBack(services: Services, claim: TurnClaim): Prom
   if (!services.codex.holdsTurn(claim)) return;
   const threadId = claim.threadId as EntityId;
   services.codex.releaseTurn(claim);
+  persistCodexState(services, threadId, { turnId: undefined, stopRequested: undefined });
   await sendWaitingMessage(services, threadId);
 }
 

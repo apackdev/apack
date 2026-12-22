@@ -17,15 +17,17 @@ export const meta: ActionMeta = {
     recentTools: { type: 'array', required: false },
     mutatedPaths: { type: 'array', required: false },
     hadErrors: { type: 'boolean', required: false },
+    stopped: { type: 'boolean', description: 'Whether the user stopped the turn', required: false },
     turn: { type: 'object', description: 'What the turn changed, and the copies it can be taken back from', required: false },
   },
 };
 
 export async function action(params: Record<string, any>, services: Services) {
-  const { threadId, usage, hadErrors, mutatedPaths, toolCallCount, recentTools, turn } = params as {
+  const { threadId, usage, hadErrors, stopped, mutatedPaths, toolCallCount, recentTools, turn } = params as {
     threadId: string;
     usage?: { input: number; output: number; reasoning?: number };
     hadErrors?: boolean;
+    stopped?: boolean;
     mutatedPaths?: string[];
     toolCallCount?: number;
     recentTools?: Array<{ name: string; summary?: string; at: number }>;
@@ -78,16 +80,18 @@ export async function action(params: Record<string, any>, services: Services) {
   // The message that waited for this turn may have started the thread's next one, whose state this is not to write over
   const running = services.codex.hasTurn(threadId);
   if (!running && cdxState?.chatState !== 'error') {
-    const wasPaused = cdxState?.chatState === 'idle';
-    updateChatState(services, threadId as EntityId, !hadErrors && !wasPaused ? 'success' : 'idle');
+    // A turn the user stopped didn't complete, so it is no success either
+    updateChatState(services, threadId as EntityId, !hadErrors && !stopped ? 'success' : 'idle');
   }
 
   const artifactId = await createTurnDiff(services, { threadId: threadId as EntityId, turn, mutatedPaths, cwd: cdxState?.cwd });
 
+  // Stopping a turn stops the loop toward the goal too, until the user says something more
   const shouldContinueGoal = !!(
     cdxState?.goal?.status === 'active' &&
     !running &&
-    !hadErrors
+    !hadErrors &&
+    !stopped
   );
 
   return { success: true, hadErrors: !!hadErrors, artifactId, shouldContinueGoal };
