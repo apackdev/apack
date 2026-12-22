@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import ts from 'typescript';
 import * as esbuild from 'esbuild';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 const DISALLOWED_GLOBALS = new Set([
   'require', 'process', '__dirname', '__filename', 'Buffer', 'global',
@@ -76,6 +77,10 @@ function formatMessage(message: esbuild.Message): string {
   return loc ? `${message.text} (${loc.file}:${loc.line}:${loc.column})` : message.text;
 }
 
+/** What `esbuild.build` rejects with when a source doesn't build: the messages it would have printed */
+const isBuildFailure = (error: unknown): error is esbuild.BuildFailure =>
+  error instanceof Error && 'errors' in error && Array.isArray(error.errors) && 'warnings' in error && Array.isArray(error.warnings);
+
 export async function bundleFile(filePath: string): Promise<BundleResult> {
   try {
     const result = await esbuild.build({
@@ -102,12 +107,13 @@ export async function bundleFile(filePath: string): Promise<BundleResult> {
     }
 
     return { bundledJs: result.outputFiles[0].text, errors, warnings };
-  } catch (e: any) {
-    const errors: string[] = Array.isArray(e?.errors) && e.errors.length > 0
-      ? e.errors.map(formatMessage)
-      : [e?.message || String(e)];
-    const warnings: string[] = Array.isArray(e?.warnings) ? e.warnings.map(formatMessage) : [];
-    return { bundledJs: '', errors, warnings };
+  } catch (error) {
+    if (!isBuildFailure(error)) return { bundledJs: '', errors: [errorMessage(error)], warnings: [] };
+    return {
+      bundledJs: '',
+      errors: error.errors.length > 0 ? error.errors.map(formatMessage) : [error.message],
+      warnings: error.warnings.map(formatMessage),
+    };
   }
 }
 
@@ -182,7 +188,7 @@ function exportedName(jsSource: string, exportName: string): string | undefined 
   return undefined;
 }
 
-function extractMeta(jsSource: string, metaName: string | undefined): Record<string, any> | null {
+function extractMeta(jsSource: string, metaName: string | undefined): Record<string, unknown> | null {
   const sourceFile = ts.createSourceFile('temp.js', jsSource, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
 
   for (const statement of sourceFile.statements) {
@@ -427,13 +433,13 @@ async function compileSourceFile(
   const rawFnBody = inlinedHelpers ? `${inlinedHelpers}\n\n${body}` : body;
   const fnBody = stripServicesParam(rawFnBody);
 
-  const compiled: Record<string, any> = {
+  const compiled: Record<string, unknown> = {
     label: meta.label,
-    ...(meta.description && { description: meta.description }),
-    ...(meta.category && { category: meta.category }),
+    ...(!!meta.description && { description: meta.description }),
+    ...(!!meta.category && { category: meta.category }),
     [config.fields.metaInput]: meta[config.fields.metaInput] || {},
     [config.fields.fnBody]: fnBody,
-    ...(meta[config.fields.output] && { [config.fields.output]: meta[config.fields.output] }),
+    ...(!!meta[config.fields.output] && { [config.fields.output]: meta[config.fields.output] }),
   };
 
   const contentHash = crypto.createHash('sha256')
