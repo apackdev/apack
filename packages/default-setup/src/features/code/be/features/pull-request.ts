@@ -1,6 +1,7 @@
 import { answered, given } from '@apackdev/state';
 import type { NormalizeAsks } from '@apackdev/sdk/events';
 import { createLogger } from '@apackdev/sdk/logger';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { services } from '#generated/services.ts';
 import { state } from '#generated/state.ts';
 import type { PRDetails, PullRequestAsks } from '../contract.ts';
@@ -154,7 +155,7 @@ async function baseRemoteOf(repo: AppGitRepository, remotes: { baseRemote?: stri
 }
 
 /** Git's words for a fetch of a branch the remote does not have */
-const notOnRemote = (error: any): boolean => /couldn't find remote ref/i.test(error?.message ?? '');
+const notOnRemote = (error: unknown): boolean => /couldn't find remote ref/i.test(errorMessage(error));
 
 /** Fetches `branch` from `remote`, saying of a branch the remote does not have which side it is */
 async function fetchSide(repo: AppGitRepository, branch: string, remote: string, side: 'base' | 'head'): Promise<string> {

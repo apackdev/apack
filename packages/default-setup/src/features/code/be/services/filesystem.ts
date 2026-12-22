@@ -28,8 +28,19 @@ const IMAGE_MIME_TYPES: Record<string, string> = {
   bmp: 'image/bmp',
 }
 
-/** A value of ripgrep's JSON: its text, or where that is not UTF-8 its bytes, read with what cannot be read replaced */
-const ripgrepText = (value: { text?: string; bytes?: string }): string =>
+/** A value of ripgrep's JSON: its text, or where that is not UTF-8 its bytes */
+interface RipgrepValue {
+  text?: string
+  bytes?: string
+}
+
+/** What `rg --json` writes a line of: a line that matched, with where in it, among what it says of files and of itself */
+type RipgrepMessage =
+  | { type: 'match'; data: { path: RipgrepValue; lines: RipgrepValue; line_number: number; submatches: Array<{ start: number; end: number }> } }
+  | { type: 'begin' | 'context' | 'end' | 'summary' }
+
+/** A value's text, with what cannot be read of its bytes replaced */
+const ripgrepText = (value: RipgrepValue): string =>
   value.text ?? Buffer.from(value.bytes ?? '', 'base64').toString('utf-8')
 
 /** Whether two paths are one spelled two ways, on a disk that tells neither case nor how an accent is written apart */
@@ -107,17 +118,18 @@ export class FileSystemRepository {
         path: validPath,
         files,
       }
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException
+      if (code === 'ENOENT') {
         throw this.createError('NOT_FOUND', 'Directory not found', dirPath)
       }
-      if (error.code === 'EACCES') {
+      if (code === 'EACCES') {
         throw this.createError('PERMISSION_DENIED', 'Permission denied', dirPath)
       }
-      if (error.code === 'INVALID_PATH') {
+      if (code === 'INVALID_PATH') {
         throw error
       }
-      throw this.createError('IO_ERROR', error.message, dirPath)
+      throw this.createError('IO_ERROR', message, dirPath)
     }
   }
 
@@ -169,20 +181,21 @@ export class FileSystemRepository {
         size: stats.size,
         ...(isBinary && { isBinary: true }),
       }
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException
+      if (code === 'ENOENT') {
         throw this.createError('NOT_FOUND', 'File not found', filePath)
       }
-      if (error.code === 'EACCES') {
+      if (code === 'EACCES') {
         throw this.createError('PERMISSION_DENIED', 'Permission denied', filePath)
       }
-      if (error.code === 'EISDIR') {
+      if (code === 'EISDIR') {
         throw this.createError('IO_ERROR', 'Path is a directory, not a file', filePath)
       }
-      if (error.code === 'FILE_TOO_LARGE' || error.code === 'INVALID_PATH' || error.code === 'IO_ERROR') {
+      if (code === 'FILE_TOO_LARGE' || code === 'INVALID_PATH' || code === 'IO_ERROR') {
         throw error
       }
-      throw this.createError('IO_ERROR', error.message, filePath)
+      throw this.createError('IO_ERROR', message, filePath)
     }
   }
 
@@ -191,14 +204,15 @@ export class FileSystemRepository {
       const validPath = this.validatePath(filePath)
       await fs.mkdir(path.dirname(validPath), { recursive: true })
       await fs.writeFile(validPath, content, 'utf-8')
-    } catch (error: any) {
-      if (error.code === 'EACCES') {
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException
+      if (code === 'EACCES') {
         throw this.createError('PERMISSION_DENIED', 'Permission denied', filePath)
       }
-      if (error.code === 'INVALID_PATH') {
+      if (code === 'INVALID_PATH') {
         throw error
       }
-      throw this.createError('IO_ERROR', error.message, filePath)
+      throw this.createError('IO_ERROR', message, filePath)
     }
   }
 
@@ -206,14 +220,15 @@ export class FileSystemRepository {
     try {
       const validPath = this.validatePath(dirPath)
       await fs.mkdir(validPath, { recursive: true })
-    } catch (error: any) {
-      if (error.code === 'EACCES') {
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException
+      if (code === 'EACCES') {
         throw this.createError('PERMISSION_DENIED', 'Permission denied', dirPath)
       }
-      if (error.code === 'INVALID_PATH') {
+      if (code === 'INVALID_PATH') {
         throw error
       }
-      throw this.createError('IO_ERROR', error.message, dirPath)
+      throw this.createError('IO_ERROR', message, dirPath)
     }
   }
 
@@ -227,17 +242,18 @@ export class FileSystemRepository {
       } else {
         await fs.unlink(validPath)
       }
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException
+      if (code === 'ENOENT') {
         throw this.createError('NOT_FOUND', 'File not found', filePath)
       }
-      if (error.code === 'EACCES') {
+      if (code === 'EACCES') {
         throw this.createError('PERMISSION_DENIED', 'Permission denied', filePath)
       }
-      if (error.code === 'INVALID_PATH') {
+      if (code === 'INVALID_PATH') {
         throw error
       }
-      throw this.createError('IO_ERROR', error.message, filePath)
+      throw this.createError('IO_ERROR', message, filePath)
     }
   }
 
@@ -260,17 +276,18 @@ export class FileSystemRepository {
       const validNewPath = this.validatePath(newPath)
       await this.refuseTaken(validOldPath, validNewPath)
       await fs.rename(validOldPath, validNewPath)
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException
+      if (code === 'ENOENT') {
         throw this.createError('NOT_FOUND', 'File not found', oldPath)
       }
-      if (error.code === 'EACCES') {
+      if (code === 'EACCES') {
         throw this.createError('PERMISSION_DENIED', 'Permission denied', oldPath)
       }
-      if (error.code === 'INVALID_PATH' || error.code === 'IO_ERROR') {
+      if (code === 'INVALID_PATH' || code === 'IO_ERROR') {
         throw error
       }
-      throw this.createError('IO_ERROR', error.message, oldPath)
+      throw this.createError('IO_ERROR', message, oldPath)
     }
   }
 
@@ -307,17 +324,18 @@ export class FileSystemRepository {
       await this.refuseTaken(validSource, destPath)
       await fs.rename(validSource, destPath)
       return destPath
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException
+      if (code === 'ENOENT') {
         throw this.createError('NOT_FOUND', 'File not found', sourcePath)
       }
-      if (error.code === 'EACCES') {
+      if (code === 'EACCES') {
         throw this.createError('PERMISSION_DENIED', 'Permission denied', sourcePath)
       }
-      if (error.code === 'INVALID_PATH' || error.code === 'IO_ERROR') {
+      if (code === 'INVALID_PATH' || code === 'IO_ERROR') {
         throw error
       }
-      throw this.createError('IO_ERROR', error.message, sourcePath)
+      throw this.createError('IO_ERROR', message, sourcePath)
     }
   }
 
@@ -343,17 +361,18 @@ export class FileSystemRepository {
 
       await fs.copyFile(sourcePath, destPath)
       return destPath
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException
+      if (code === 'ENOENT') {
         throw this.createError('NOT_FOUND', 'File not found', sourcePath)
       }
-      if (error.code === 'EACCES') {
+      if (code === 'EACCES') {
         throw this.createError('PERMISSION_DENIED', 'Permission denied', sourcePath)
       }
-      if (error.code === 'INVALID_PATH') {
+      if (code === 'INVALID_PATH') {
         throw error
       }
-      throw this.createError('IO_ERROR', error.message, sourcePath)
+      throw this.createError('IO_ERROR', message, sourcePath)
     }
   }
 
@@ -371,17 +390,18 @@ export class FileSystemRepository {
         modifiedAt: stats.mtime,
         extension: stats.isFile() ? path.extname(name).slice(1) : undefined,
       }
-    } catch (error: any) {
-      if (error.code === 'ENOENT') {
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException
+      if (code === 'ENOENT') {
         throw this.createError('NOT_FOUND', 'File not found', filePath)
       }
-      if (error.code === 'EACCES') {
+      if (code === 'EACCES') {
         throw this.createError('PERMISSION_DENIED', 'Permission denied', filePath)
       }
-      if (error.code === 'INVALID_PATH') {
+      if (code === 'INVALID_PATH') {
         throw error
       }
-      throw this.createError('IO_ERROR', error.message, filePath)
+      throw this.createError('IO_ERROR', message, filePath)
     }
   }
 
@@ -449,13 +469,13 @@ export class FileSystemRepository {
         const read = (async () => {
           for await (const line of decodeNdjson(rg.stdout)) {
             if (!line.ok) continue
-            const json = line.value as { type?: string; data?: any }
-            if (json.type !== 'match') continue
+            const message = line.value as RipgrepMessage
+            if (message.type !== 'match') continue
 
-            const filePath = ripgrepText(json.data.path)
-            const lineNum = json.data.line_number
-            const lineText = ripgrepText(json.data.lines).trimEnd()
-            const match = json.data.submatches[0]
+            const filePath = ripgrepText(message.data.path)
+            const lineNum = message.data.line_number
+            const lineText = ripgrepText(message.data.lines).trimEnd()
+            const match = message.data.submatches[0]
 
             if (!currentResult || currentResult.path !== filePath) {
               if (currentResult) {
@@ -524,11 +544,12 @@ export class FileSystemRepository {
           }
         })
       })
-    } catch (error: any) {
-      if (error.code === 'SEARCH_ERROR' || signal?.aborted) {
+    } catch (error) {
+      const { code, message } = error as NodeJS.ErrnoException
+      if (code === 'SEARCH_ERROR' || signal?.aborted) {
         throw error
       }
-      throw this.createError('SEARCH_ERROR', error.message)
+      throw this.createError('SEARCH_ERROR', message)
     }
   }
 
@@ -627,7 +648,7 @@ export class FileSystemRepository {
           }
         }
       } catch (error) {
-        if ((error as any).code !== 'EACCES') {
+        if ((error as NodeJS.ErrnoException).code !== 'EACCES') {
           logger.error(`Error reading directory ${dir}`, { error })
         }
       }

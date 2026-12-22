@@ -122,16 +122,8 @@ export const terminalCommands = {
       return
     }
 
-    const updates: any = {
-      cwd
-    }
-
     // Update title if provided (when no customTitle is set)
-    if (title) {
-      updates.title = title
-    }
-
-    write(id).setMany(updates)
+    write(id).setMany({ cwd, ...(title && { title }) })
   },
   
   

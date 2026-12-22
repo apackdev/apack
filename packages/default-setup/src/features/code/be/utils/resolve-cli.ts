@@ -3,6 +3,7 @@ import { featureSettings } from '#generated/settings.ts';
 // surface's settings (`cliPaths`), known install locations, then PATH.
 
 import { execFileWhileWorking } from '@apackdev/sdk/progress'
+import { errorMessage } from '@apackdev/sdk/utils/pure'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
@@ -175,8 +176,8 @@ export async function testCli(
     const resolved = await resolveCliPath(cli, storedPath)
     await execFileWhileWorking(resolved, ['--version'], { timeout: 10000 })
     return { success: true, resolvedPath: resolved }
-  } catch (err: any) {
-    return { success: false, error: err.message || 'Command failed' }
+  } catch (error) {
+    return { success: false, error: errorMessage(error) || 'Command failed' }
   }
 }
 
