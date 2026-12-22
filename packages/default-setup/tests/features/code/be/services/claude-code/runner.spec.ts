@@ -1,6 +1,6 @@
 /**
- * Tests for the child-env scrubber used by `execOnce` and `spawnStream`, and for how
- * `execOnce` reports each way its child can fail.
+ * Tests for the child-env scrubber used by `execOnce` and `spawnStream`, how
+ * `execOnce` reports each way its child can fail, and how a stream's child is ended.
  *
  * The scrub prevents an `ANTHROPIC_API_KEY` in the API server's environment
  * (loaded from `.env` via `process.loadEnvFile()`) from leaking into the Claude CLI subprocess,
@@ -9,7 +9,7 @@
  */
 
 import { ClaudeExitError, ClaudeTimeoutError } from '#features/code/be/services/claude-code/errors.ts'
-import { buildChildEnv, execOnce } from '#features/code/be/services/claude-code/runner.ts'
+import { buildChildEnv, execOnce, spawnStream } from '#features/code/be/services/claude-code/runner.ts'
 
 describe('buildChildEnv', () => {
   const originalKey = process.env.ANTHROPIC_API_KEY
@@ -98,5 +98,29 @@ describe('execOnce', () => {
     const reason = new Error('the user closed the panel')
     stopping.abort(reason)
     await expect(run).rejects.toMatchObject({ code: 'ABORTED', cause: reason })
+  })
+})
+
+describe('spawnStream', () => {
+  /** A child that says it is up, then does `onTerm` when told to end, and otherwise lives on */
+  async function running(onTerm: string, killGraceMs?: number) {
+    const stream = await spawnStream(
+      ['-e', `process.on('SIGTERM', () => { ${onTerm} }); setInterval(() => {}, 1000); console.log('{"type":"up"}')`],
+      { cliPath: process.execPath, cwd: process.cwd(), killGraceMs },
+    )
+    for await (const _line of stream.lines) break
+    return stream
+  }
+
+  it('lets a child told to end do it in its own way', async () => {
+    const stream = await running('process.exit(3)')
+    stream.kill()
+    expect(await stream.done()).toMatchObject({ exitCode: 3, signal: null })
+  })
+
+  it('kills a child that takes no notice of being told to end, so its turn gives the thread back', async () => {
+    const stream = await running('', 50)
+    stream.kill()
+    expect(await stream.done()).toMatchObject({ signal: 'SIGKILL' })
   })
 })

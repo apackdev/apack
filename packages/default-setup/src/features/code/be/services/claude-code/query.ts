@@ -273,7 +273,7 @@ export async function query(opts: QueryOptions): Promise<QueryHandle> {
       }
 
       if (!exited) {
-        stream.kill('SIGTERM')
+        stream.kill()
         return
       }
       await exit
@@ -282,7 +282,7 @@ export async function query(opts: QueryOptions): Promise<QueryHandle> {
     },
 
     kill(): void {
-      stream.kill('SIGTERM')
+      stream.kill()
     },
   }
 }

@@ -720,7 +720,7 @@ const CLOCK_BY_DESIGN: Record<string, string> = {
   'packages/default-setup/src/features/code/be/services/github-api.ts': "a request to GitHub's API: network, which no CPU reading describes",
   'packages/default-setup/src/features/code/be/services/github.ts': "a request to GitHub's sign-in or API: network, which no CPU reading describes",
   'packages/default-setup/src/features/code/be/services/claude-code/runner.ts':
-    "a one-shot claude subcommand waits on the model's API, during which the child is idle by design",
+    "a one-shot claude subcommand waits on the model's API, during which the child is idle by design, and a kill's grace",
   'packages/default-setup/src/features/code/be/services/codex/runner.ts':
     "a one-shot codex task waits on the model's API, during which the child is idle by design",
   'packages/default-setup/src/features/code/be/services/codex/app-server.ts':

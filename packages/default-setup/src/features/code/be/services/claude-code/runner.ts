@@ -80,7 +80,12 @@ export interface SpawnStreamOptions {
   env?: NodeJS.ProcessEnv
   signal?: AbortSignal
   cliPath?: string
+  /** Milliseconds a child told to end has to do it before it is killed. */
+  killGraceMs?: number
 }
+
+/** Long enough for the CLI to write its session down, which it does as it ends */
+const KILL_GRACE_MS = 10_000
 
 /** Handle returned by `spawnStream`. Close when done. */
 export interface StreamHandle {
@@ -93,8 +98,8 @@ export interface StreamHandle {
   endInput(): void
   /** Wait for the child to exit. Resolves with the exit code. */
   done(): Promise<{ exitCode: number; signal: NodeJS.Signals | null; stderr: string }>
-  /** Forcefully kill the child. */
-  kill(signal?: NodeJS.Signals): void
+  /** Tell the child to end, and kill it when it has not in `killGraceMs`. */
+  kill(): void
 }
 
 // ─── Env scrubbing ───────────────────────────────────────────────────────────
@@ -211,7 +216,7 @@ export async function execOnce(
  *
  * The caller drives the lifecycle: write stdin turns, iterate `lines`, then
  * call `endInput()` and `await done()`. If `signal` aborts, the child is
- * SIGTERM'd and `done()` rejects with `ClaudeAbortError`.
+ * killed as `kill()` does it, and `done()` answers with the signal it ended by.
  */
 export async function spawnStream(
   args: readonly string[],
@@ -265,15 +270,25 @@ export async function spawnStream(
     },
   )
 
-  // Honour external abort by SIGTERM'ing the child. The exit handler above
+  // A turn has its thread until its process is gone, so a process that takes no notice of being told to end is
+  // ended for it
+  let grace: NodeJS.Timeout | undefined
+  const kill = (): void => {
+    if (child.exitCode !== null || child.signalCode !== null) return
+    child.kill('SIGTERM')
+    grace ??= setTimeout(() => {
+      logger.warn('the CLI did not end when told to, killing it', { pid: child.pid })
+      child.kill('SIGKILL')
+    }, opts.killGraceMs ?? KILL_GRACE_MS).unref()
+  }
+  child.once('exit', () => clearTimeout(grace))
+
+  // Honour external abort by ending the child. The exit handler above
   // turns that into a normal resolve with a non-zero exit code; callers of
   // `done()` can classify it themselves.
   if (opts.signal) {
-    if (opts.signal.aborted) {
-      child.kill('SIGTERM')
-    } else {
-      opts.signal.addEventListener('abort', () => child.kill('SIGTERM'), { once: true })
-    }
+    if (opts.signal.aborted) kill()
+    else opts.signal.addEventListener('abort', kill, { once: true })
   }
 
   return {
@@ -293,9 +308,7 @@ export async function spawnStream(
     done(): Promise<{ exitCode: number; signal: NodeJS.Signals | null; stderr: string }> {
       return exitPromise
     },
-    kill(signal: NodeJS.Signals = 'SIGTERM'): void {
-      child.kill(signal)
-    },
+    kill,
   }
 }
 
