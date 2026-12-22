@@ -74,7 +74,7 @@ export interface UserStreamLine extends UuidLine {
   type: 'user'
   message: {
     role: 'user'
-    content: string | any[]
+    content: string | unknown[]
     [key: string]: unknown
   }
   parent_tool_use_id?: string | null
@@ -85,7 +85,7 @@ export const UserStreamLineSchema: z.ZodType<UserStreamLine> = withUuid.extend({
   type: z.literal('user'),
   message: z.object({
     role: z.literal('user'),
-    content: z.union([z.string(), z.array(z.any())]),
+    content: z.union([z.string(), z.array(z.unknown())]),
   }).passthrough(),
   parent_tool_use_id: z.string().nullable().optional(),
   isReplay: z.boolean().optional(),
@@ -97,7 +97,7 @@ export interface AssistantStreamLine extends UuidLine {
   type: 'assistant'
   message: {
     role: 'assistant'
-    content: any[]
+    content: unknown[]
     [key: string]: unknown
   }
   parent_tool_use_id?: string | null
@@ -111,7 +111,7 @@ export const AssistantStreamLineSchema: z.ZodType<AssistantStreamLine> = withUui
   type: z.literal('assistant'),
   message: z.object({
     role: z.literal('assistant'),
-    content: z.array(z.any()),
+    content: z.array(z.unknown()),
   }).passthrough(),
   parent_tool_use_id: z.string().nullable().optional(),
   error: z.object({
@@ -209,7 +209,7 @@ export interface ResultLine extends UuidLine {
   stop_reason?: string | null
   total_cost_usd?: number
   usage?: Record<string, unknown>
-  modelUsage?: Record<string, any>
+  modelUsage?: Record<string, unknown>
   permission_denials?: Array<Record<string, unknown>>
   structured_output?: unknown
   errors?: string[]
@@ -225,7 +225,7 @@ export const ResultLineSchema: z.ZodType<ResultLine> = withUuid.extend({
   stop_reason: z.string().nullable().optional(),
   total_cost_usd: z.number().optional(),
   usage: z.object({}).passthrough().optional(),
-  modelUsage: z.record(z.string(), z.any()).optional(),
+  modelUsage: z.record(z.string(), z.unknown()).optional(),
   permission_denials: z.array(z.object({}).passthrough()).optional(),
   structured_output: z.unknown().optional(),
   errors: z.array(z.string()).optional(),

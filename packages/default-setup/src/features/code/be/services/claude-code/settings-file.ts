@@ -9,7 +9,12 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { configDir } from './sessions.ts'
 
-export type ClaudeSettings = Record<string, any>
+/** What the file holds: the settings this app reads, by the types the CLI gives them, and whatever else the user keeps there */
+export interface ClaudeSettings {
+  model?: string
+  permissions?: { additionalDirectories?: string[]; [key: string]: unknown }
+  [key: string]: unknown
+}
 
 const settingsFile = () => path.join(configDir(), 'settings.json')
 
@@ -35,7 +40,7 @@ export async function readSettings(): Promise<ClaudeSettings> {
   if (settings === null || typeof settings !== 'object' || Array.isArray(settings)) {
     throw new Error(`${file} does not hold a JSON object, so nothing was changed in it`)
   }
-  return settings
+  return settings as ClaudeSettings
 }
 
 /** Replaces the settings with these, through a link to where the file really is, keeping who may read it */

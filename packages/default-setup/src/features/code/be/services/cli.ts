@@ -12,7 +12,7 @@ import { codexExec } from './codex/runner.ts'
 import type { CodexExecOptions, CodexExecResult } from './codex/runner.ts'
 import { testCli, isCliName } from '../utils/resolve-cli.ts'
 import { configDir } from './claude-code/sessions.ts'
-import { readSettings, writeSettings } from './claude-code/settings-file.ts'
+import { readSettings, writeSettings, type ClaudeSettings } from './claude-code/settings-file.ts'
 import fs from 'fs'
 import path from 'path'
 import os from 'os'
@@ -102,9 +102,9 @@ export interface CliServiceType {
      */
     exec(args: readonly string[], opts?: Omit<ExecOnceOptions, 'cwd'> & { cwd?: string }): Promise<ExecOnceResult>
     /** The CLI's user-scope settings.json (~/.claude/settings.json): none when there is no file, refused when it can't be read as settings */
-    readSettings(): Promise<Record<string, any>>
+    readSettings(): Promise<ClaudeSettings>
     /** Replaces the CLI's user-scope settings.json with these, whole */
-    writeSettings(settings: Record<string, any>): Promise<void>
+    writeSettings(settings: ClaudeSettings): Promise<void>
     /** List skill files from user (~/.claude/skills/) and project (.claude/skills/) dirs. */
     listSkills(): Promise<Array<{ name: string; scope: string; path: string }>>
     /** List memory/CLAUDE.md files from known locations. */

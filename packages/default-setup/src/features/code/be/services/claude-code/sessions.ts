@@ -83,8 +83,11 @@ export interface SessionInfo {
   lastMessageAt?: Date
 }
 
+/** A line of a session's transcript: what this app reads of one, and whatever else the CLI wrote on it */
 export interface SessionTranscriptEntry {
   type?: string
+  uuid?: string
+  message?: { role?: string; content?: unknown; [key: string]: unknown }
   [key: string]: unknown
 }
 
