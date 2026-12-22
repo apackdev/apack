@@ -23,7 +23,12 @@ vi.mock('vue-arrange', () => ({
   ArrangeableList: defineComponent({
     inheritAttrs: false,
     props: ['list'],
-    setup(props, { slots }) { return () => h('div', (props.list as AppProject[]).map(item => slots.default?.({ item }))); },
+    setup(props, { slots }) {
+      // A row is its object's, as vue-arrange has it when it is given no key
+      const keys = new WeakMap<AppProject, symbol>();
+      const keyOf = (item: AppProject) => keys.get(item) ?? keys.set(item, Symbol()).get(item)!;
+      return () => h('div', (props.list as AppProject[]).map(item => h('div', { key: keyOf(item) }, slots.default?.({ item }))));
+    },
   }),
 }));
 
@@ -110,4 +115,36 @@ it('retains an unsaved draft and its original comparison when another window cha
   expect(el.querySelector<HTMLInputElement>('input[placeholder="Project name"]')?.value).toBe('Edited');
   vi.advanceTimersByTime(500);
   expect(saves.mock.calls[0][0]).toMatchObject({ value: [{ name: 'Edited' }], condition: { runId: 'project-run', expected: { exists: true, value: original } } });
+});
+
+it('moves a project with Alt and an arrow, saves it once, and leaves the focus where it is when the save comes back', async () => {
+  vi.useFakeTimers();
+  const project = (name: string) => ({ name, directories: [`/${name}`], color: 'blue' });
+  await render([]);
+  app?.unmount();
+  const settings = shallowRef([project('One'), project('Two'), project('Three')]);
+  const saves = vi.fn();
+  const el = document.body.appendChild(document.createElement('div'));
+  app = createApp(defineComponent({ setup: () => () => h(Projects, { settings: settings.value, 'onUpdate-setting': saves }) }));
+  app.mount(el);
+  const names = () => [...el.querySelectorAll<HTMLInputElement>('input[placeholder="Project name"]')].map((input) => input.value);
+  const alt = async (key: string) => {
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true }));
+    await nextTick();
+  };
+  el.querySelector<HTMLElement>('[aria-label="Move Three"]')!.focus();
+
+  await alt('ArrowUp');
+  await alt('ArrowUp');
+  expect(names()).toEqual(['Three', 'One', 'Two']);
+  expect(document.querySelector('[role="status"]')?.textContent).toBe('Three, 1 of 3');
+
+  vi.advanceTimersByTime(500);
+  expect(saves).toHaveBeenCalledOnce();
+  const saved = (saves.mock.calls[0][0] as SettingUpdate).value as AppProject[];
+  expect(saved.map((each) => each.name)).toEqual(['Three', 'One', 'Two']);
+  settings.value = JSON.parse(JSON.stringify(saved));
+  await nextTick();
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Move Three');
+  el.remove();
 });

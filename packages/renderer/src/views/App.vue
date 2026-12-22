@@ -4,9 +4,11 @@ import SettingsRecovery from './settings/SettingsRecovery.vue';
 import { useSettingsRecovery } from '@/runtime/settings';
 import SurfacePopoutApp from './SurfacePopoutApp.vue';
 import { useHostState } from '@apackdev/host/fe';
+import { useGestureKeys } from '@apackdev/ui/composables/useGestureKeys';
 import { computed, onScopeDispose, shallowRef } from 'vue';
 import { fePacks } from '@/runtime/packs';
 
+useGestureKeys();
 const recovery = useSettingsRecovery();
 /**
  * Re-read, never read once: this window mounts before any pack's frontend has loaded — `main.ts` registers

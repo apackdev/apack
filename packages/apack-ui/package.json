@@ -349,6 +349,11 @@
       "types": "./dist/design/ParameterRow.d.ts",
       "default": "./dist/design/ParameterRow.js"
     },
+    "./design/ReorderHandle": {
+      "@apackdev/source": "./src/design/ReorderHandle.ts",
+      "types": "./dist/design/ReorderHandle.d.ts",
+      "default": "./dist/design/ReorderHandle.js"
+    },
     "./design/ScrollToBottomFob": {
       "@apackdev/source": "./src/design/ScrollToBottomFob.ts",
       "types": "./dist/design/ScrollToBottomFob.d.ts",

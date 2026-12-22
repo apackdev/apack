@@ -19,14 +19,13 @@
       >
         <!-- Project Header -->
         <div class="flex items-center gap-2 px-3 py-2 border-b border-neutral-700/30">
-          <span
-            data-handle
-            class="flex-shrink-0 cursor-grab text-neutral-600 hover:text-neutral-400 pointer-events-auto"
-            title="Drag to reorder"
-            @click.stop
-          >
-            <GripVertical :size="14" class="pointer-events-none" />
-          </span>
+          <ReorderHandle
+            :name="project.name"
+            :index="projects.indexOf(project)"
+            :count="projects.length"
+            :size="14"
+            @move="moveProject"
+          />
           <ColorPicker
             v-model="project.color"
             trigger-class="w-5 h-5 flex-shrink-0"
@@ -116,8 +115,10 @@
 
 <script setup lang="ts">
 import { onScopeDispose, ref, watch } from 'vue'
-import { Plus, X, GripVertical } from 'lucide-vue-next'
+import { Plus, X } from 'lucide-vue-next'
 import { ArrangeableList, type MovingItem } from 'vue-arrange'
+import { moved } from '@apackdev/ui/composables/useMoveKeys'
+import ReorderHandle from '@apackdev/ui/design/ReorderHandle'
 import ColorPicker, { DEFAULT_COLORS } from '@apackdev/ui/design/ColorPicker'
 import { useWindowSettingsSnapshot } from '@/runtime/settings'
 import type { SettingUpdate } from '@apackdev/sdk/fe'
@@ -153,18 +154,26 @@ const arrangeableOptions = {
 
 watch(() => [props.settings, snapshot.value?.runId] as const, ([value, nextRun]) => {
   const incoming = copyProjects(value)
+  const shown = JSON.stringify(projects.value)
+  const isSaved = shown === JSON.stringify(incoming)
   // Preserve unsaved edits; their comparison still names the original value and backend run.
-  if (JSON.stringify(projects.value) === JSON.stringify(original) || JSON.stringify(projects.value) === JSON.stringify(incoming)) {
-    projects.value = incoming
-    original = copyProjects(incoming)
-    runId = nextRun
-  }
+  if (!isSaved && shown !== JSON.stringify(original)) return
+  // Other objects are drawn as other rows, which take the focus from the one being edited
+  if (!isSaved) projects.value = incoming
+  original = copyProjects(incoming)
+  runId = nextRun
 }, { deep: true })
 
 function reorderProject(moving: MovingItem<AppProject>) {
   if (!moving.destination?.listItems) return
   projects.value = [...moving.destination.listItems]
   save()
+}
+
+/** Saved once the keys rest, since a save names the value it replaces and the one before it may still be on its way */
+function moveProject(from: number, to: number) {
+  projects.value = moved(projects.value, from, to)
+  debouncedSave()
 }
 
 // Debounce helper

@@ -29,6 +29,13 @@ export const stepIn = <Id>(list: readonly Id[], id: Id, by: number): number | un
   return from === -1 || to < 0 || to >= list.length ? undefined : to
 }
 
+/** A list with the item at `from` at `to` instead */
+export function moved<Item>(list: readonly Item[], from: number, to: number): Item[] {
+  const items = [...list]
+  items.splice(to, 0, ...items.splice(from, 1))
+  return items
+}
+
 /**
  * Keys that move an item where the mouse drags it: Alt with an arrow, for the item the focus is in. `onMoveKey` hears a
  * key anywhere in the item, and leaves alone one typed in a field, where Alt with an arrow moves the cursor.

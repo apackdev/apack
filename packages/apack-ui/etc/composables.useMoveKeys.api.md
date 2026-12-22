@@ -4,6 +4,9 @@
 
 ```ts
 
+// @public
+export function moved<Item>(list: readonly Item[], from: number, to: number): Item[];
+
 // @public (undocumented)
 export type MoveKey = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
 
