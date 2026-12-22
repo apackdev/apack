@@ -8,6 +8,8 @@ import { expect, it } from 'vitest';
 import { ManifestSchema } from '@apackdev/pack-format';
 import { addCommand } from '../../src/commands/add/command.ts';
 import { addDocument } from '../../src/commands/add/document.ts';
+import { addAction } from '../../src/commands/add/action.ts';
+import { addPrompt } from '../../src/commands/add/prompt.ts';
 
 function pack(manifest: Record<string, unknown>): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'add-command-'));
@@ -136,4 +138,28 @@ it('explains the section convention when given no body', async () => {
   await addDocument(['notes'], root);
 
   expect(read(root, 'src/content/documents/notes.md')).toContain('A `<!-- section:<type> -->` marker starts a section');
+});
+
+// A scaffolded file only compiles when a source names its directory, and only `init` declares any up front
+it.each([
+  ['prompts', addPrompt, 'src/content/prompts/greet.ts'],
+  ['actions', addAction, 'src/content/actions/memo-pack/greet.ts'],
+])("declares the pack's %s source with the first file under it", async (key, scaffold, file) => {
+  const root = pack({});
+
+  await scaffold(['greet'], root);
+
+  const manifest = manifestOf(root);
+  expect(manifest.content.sources).toEqual({ [key]: `src/content/${key}` });
+  expect(ManifestSchema.safeParse(manifest).success).toBe(true);
+  expect(read(root, file)).toContain("label: 'Greet'");
+});
+
+it('writes a prompt where the declared source keeps them', async () => {
+  const root = pack({ content: { sources: { prompts: { path: 'src/content/templates', onUserEdit: 'offer' } } } });
+
+  await addPrompt(['greet'], root);
+
+  expect(manifestOf(root).content.sources).toEqual({ prompts: { path: 'src/content/templates', onUserEdit: 'offer' } });
+  expect(read(root, 'src/content/templates/greet.ts')).toContain("label: 'Greet'");
 });

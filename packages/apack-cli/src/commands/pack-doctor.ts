@@ -6,7 +6,6 @@ import { describeDependency } from '../build/dependency-inspection.ts';
 
 /** Read-only source health, using the same declarations and static export checks as pack validate. */
 export async function doctor(args: string[]) {
-  if (args.some(arg => arg !== '--json')) throw new Error('Usage: apack pack doctor [--json]');
   const root = findPackRoot(process.cwd());
   const report = await validatePack(root);
   if (args.includes('--json')) {

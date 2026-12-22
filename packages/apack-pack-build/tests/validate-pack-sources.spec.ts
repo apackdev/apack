@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { validatePackSources } from '../src/validate.ts';
+import { validateManifest, validatePackSources } from '../src/validate.ts';
 import type { PackManifest } from '@apackdev/pack-format';
 
 const dirs: string[] = [];
@@ -206,6 +206,21 @@ describe('pack settings forms', () => {
       extensions: { settings: { preferences: { schema: { type: 'object' }, defaults: {} } } },
     })).toEqual({ status: 'valid', diagnostics: [], skippedChecks: [] });
   });
+
+  it("reports each content source and dataset whose path nothing is at, and none for an empty folder", () => {
+    const root = pack(['src/terms.json']);
+    fs.mkdirSync(path.join(root, 'src/memos'));
+    const content = (memos: string, actions: string, terms: string): Partial<PackManifest> => ({ id: 'demo', content: {
+      formats: { memos: { format: 'markdown-tree', entity: 'Memo' }, terms: { format: 'json' } },
+      sources: { memos: { path: memos, format: 'memos' }, actions }, datasets: { terms: { path: terms, format: 'terms' } },
+    } });
+    expect(validatePackSources(root, content('src/memos', 'src/memos', 'src/terms.json')).status).toBe('valid');
+    expect(validatePackSources(root, content('src/moved', 'src/gone', 'src/terms.yml')).diagnostics).toEqual([
+      ['sources', 'memos', 'src/moved'], ['sources', 'actions', 'src/gone'], ['datasets', 'terms', 'src/terms.yml'],
+    ].map(([section, key, source]) => ({ code: 'content.missing-source', severity: 'error', packId: 'demo', path: ['content', section, key],
+      source, message: `Content "${key}": source path does not exist: ${source}` })));
+  });
+
   it('checks each build.workers entry exists and stays in the pack', () => {
     const root = pack(['src/worker.ts']);
     expect(validatePackSources(root, { build: { workers: { indexer: 'src/worker.ts' } } }).status).not.toBe('invalid');
@@ -219,3 +234,11 @@ describe('pack settings forms', () => {
 function messagesOf(result: { diagnostics: { message: string }[] }): string[] {
   return result.diagnostics.map(issue => issue.message);
 }
+
+it('says where a broken apack.json stops being JSON', () => {
+  const root = pack([]);
+  fs.writeFileSync(path.join(root, 'apack.json'), '{\n  "id": "demo",\n  oops\n}');
+  expect(validateManifest(path.join(root, 'apack.json')).diagnostics).toEqual([
+    expect.objectContaining({ code: 'manifest.json', message: expect.stringMatching(/^apack\.json is not valid JSON: .*line 3 column 3/) }),
+  ]);
+});

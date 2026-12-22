@@ -133,6 +133,9 @@ function isGlobalReference(node: ts.Identifier): boolean {
        ts.isClassDeclaration(parent) || ts.isClassExpression(parent) ||
        ts.isBindingElement(parent)) && parent.name === node) return false;
 
+  // const { process: own } = value — a key, not the global
+  if (ts.isBindingElement(parent) && parent.propertyName === node) return false;
+
   return true;
 }
 
@@ -164,13 +167,28 @@ function validateBundledOutput(bundledJs: string, filePath: string): string[] {
 
 // --- TS AST Extraction ---
 
-function extractMeta(jsSource: string): Record<string, any> | null {
+/**
+ * The bundle's top-level name for what the source file exports as `exportName`, from the export statement esbuild
+ * ends a bundle with. The two differ when an inlined module declares that name too: esbuild keeps one and renames
+ * the other (`export { action2 as action }`).
+ */
+function exportedName(jsSource: string, exportName: string): string | undefined {
+  const sourceFile = ts.createSourceFile('temp.js', jsSource, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
+  for (const statement of sourceFile.statements) {
+    if (!ts.isExportDeclaration(statement) || !statement.exportClause || !ts.isNamedExports(statement.exportClause)) continue;
+    const exported = statement.exportClause.elements.find(({ name }) => name.text === exportName);
+    if (exported) return (exported.propertyName ?? exported.name).text;
+  }
+  return undefined;
+}
+
+function extractMeta(jsSource: string, metaName: string | undefined): Record<string, any> | null {
   const sourceFile = ts.createSourceFile('temp.js', jsSource, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
 
   for (const statement of sourceFile.statements) {
     if (ts.isVariableStatement(statement)) {
       for (const decl of statement.declarationList.declarations) {
-        if (ts.isIdentifier(decl.name) && decl.name.text === 'meta' && decl.initializer) {
+        if (ts.isIdentifier(decl.name) && decl.name.text === metaName && decl.initializer) {
           if (ts.isObjectLiteralExpression(decl.initializer)) {
             const objectText = jsSource.substring(decl.initializer.pos, decl.initializer.end).trim();
             try {
@@ -187,7 +205,7 @@ function extractMeta(jsSource: string): Record<string, any> | null {
   return null;
 }
 
-function extractFunctionBody(jsSource: string, functionName: string, isAsync: boolean): string | null {
+function extractFunctionBody(jsSource: string, functionName: string | undefined, isAsync: boolean): string | null {
   const sourceFile = ts.createSourceFile('temp.js', jsSource, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
 
   for (const statement of sourceFile.statements) {
@@ -216,18 +234,32 @@ function extractFunctionBody(jsSource: string, functionName: string, isAsync: bo
   return null;
 }
 
-function extractInlinedHelpers(jsSource: string, functionName: string): string {
+/** Whether anything in the bundle uses a top-level name, apart from declaring and exporting it */
+function isReferenced(sourceFile: ts.SourceFile, name: string): boolean {
+  const refersToIt = (node: ts.Node): boolean => {
+    if (ts.isExportDeclaration(node)) return false;
+    if (ts.isIdentifier(node) && node.text === name && isGlobalReference(node)) return true;
+    return ts.forEachChild(node, refersToIt) ?? false;
+  };
+  return refersToIt(sourceFile);
+}
+
+/**
+ * The bundle's other top-level statements. The function is among them when something calls it, itself included: its
+ * body runs as the compiled entry's own, so the name exists only as a helper.
+ */
+function extractInlinedHelpers(jsSource: string, functionName: string, metaName: string): string {
   const sourceFile = ts.createSourceFile('temp.js', jsSource, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
   const helpers: string[] = [];
 
   for (const statement of sourceFile.statements) {
     if (ts.isVariableStatement(statement)) {
       const hasMeta = statement.declarationList.declarations.some(
-        d => ts.isIdentifier(d.name) && d.name.text === 'meta'
+        d => ts.isIdentifier(d.name) && d.name.text === metaName
       );
       if (hasMeta) continue;
     }
-    if (ts.isFunctionDeclaration(statement) && statement.name?.text === functionName) continue;
+    if (ts.isFunctionDeclaration(statement) && statement.name?.text === functionName && !isReferenced(sourceFile, functionName)) continue;
     if (ts.isExportDeclaration(statement)) continue;
 
     const text = jsSource.substring(statement.getStart(), statement.getEnd()).trim();
@@ -379,17 +411,19 @@ async function compileSourceFile(
 
   warnings.push(...validateBundledOutput(bundledJs, relativePath));
 
-  const meta = extractMeta(bundledJs);
-  if (!meta) {
+  const metaName = exportedName(bundledJs, 'meta');
+  const meta = extractMeta(bundledJs, metaName);
+  if (!metaName || !meta) {
     return { entry: null, errors: [prefix('could not extract meta object')], warnings };
   }
 
-  const body = extractFunctionBody(bundledJs, config.functionName, config.isAsync);
-  if (body === null) {
+  const functionName = exportedName(bundledJs, config.functionName);
+  const body = extractFunctionBody(bundledJs, functionName, config.isAsync);
+  if (!functionName || body === null) {
     return { entry: null, errors: [prefix(`could not extract ${config.functionName} function body`)], warnings };
   }
 
-  const inlinedHelpers = extractInlinedHelpers(bundledJs, config.functionName);
+  const inlinedHelpers = extractInlinedHelpers(bundledJs, functionName, metaName);
   const rawFnBody = inlinedHelpers ? `${inlinedHelpers}\n\n${body}` : body;
   const fnBody = stripServicesParam(rawFnBody);
 
@@ -416,10 +450,6 @@ export async function compileSourceDir(
   sourceDir: string,
   config: Omit<CompileConfig, 'sourceDir' | 'outputFile'>,
 ): Promise<CompileResult> {
-  if (!fs.existsSync(sourceDir)) {
-    return { entries: [], warnings: [], errors: [] };
-  }
-
   const { sourceFiles } = scanSourceFiles(sourceDir);
   const allWarnings: string[] = [];
   const allErrors: string[] = [];

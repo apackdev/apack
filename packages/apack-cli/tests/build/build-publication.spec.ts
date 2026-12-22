@@ -4,8 +4,8 @@ import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { PACK_LAYOUT, readPackBuild, sealPackBuild } from '@apackdev/host/packs';
-import { packInputsHash } from '@apackdev/host/build/pack-inputs';
-import { buildStagingDir, publishPackBuild } from '../../src/build/build-publication.ts';
+import { packInputHashes } from '@apackdev/host/build/pack-inputs';
+import { buildStagingDir, publishPackBuild, readPackBuildCandidate } from '../../src/build/build-publication.ts';
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }); });
@@ -24,7 +24,7 @@ function fixture() {
   sealPackBuild(staged, manifest);
   fs.mkdirSync(path.join(root, 'dist'));
   fs.writeFileSync(path.join(root, 'dist/incumbent'), 'ACCEPTED');
-  return { root, staged, manifest, candidate: { inputHash: packInputsHash(root), revision: readPackBuild(staged).revision } };
+  return { root, staged, manifest, candidate: { inputs: packInputHashes(root), revision: readPackBuild(staged).revision } };
 }
 
 it('publishes the exact sealed candidate', () => {
@@ -41,6 +41,17 @@ it.each(['source', 'output', 'resealed output'] as const)('retains the incumbent
     fs.writeFileSync(path.join(staged, PACK_LAYOUT.runtimeEntry), 'module.exports = { changed: true };');
     if (changed === 'resealed output') sealPackBuild(staged, manifest);
   }
-  expect(() => publishPackBuild(root, candidate)).toThrow();
+  expect(() => publishPackBuild(root, candidate)).toThrow(changed === 'source' ? 'Pack inputs changed before publication: new-input.json.' : undefined);
   expect(fs.readFileSync(path.join(root, 'dist/incumbent'), 'utf8')).toBe('ACCEPTED');
+});
+
+it('takes a candidate from its worker as it was sent, and refuses a malformed one', () => {
+  const { root, candidate } = fixture();
+  const message = { type: 'apack:build-candidate', ...candidate };
+  expect(readPackBuildCandidate(JSON.parse(JSON.stringify(message)))).toEqual(candidate);
+  expect(readPackBuildCandidate({ type: 'another' })).toBeUndefined();
+  for (const inputs of [undefined, [], { 'apack.json': 'not a hash' }]) {
+    expect(() => readPackBuildCandidate({ ...message, inputs })).toThrow('Build worker reported an invalid candidate');
+  }
+  expect(() => publishPackBuild(root, { ...candidate, inputs: {} })).toThrow('Pack inputs changed before publication: apack.json.');
 });

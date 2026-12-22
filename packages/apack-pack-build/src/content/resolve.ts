@@ -46,6 +46,9 @@ export type ResolvedContentSource =
     applier?: string;
   };
 
+/** Why a source or dataset can't compile when nothing is at its path */
+export const missingSourceMessage = (key: string, sourcePath: string) => `Content "${key}": source path does not exist: ${sourcePath}`;
+
 const FORMAT_REF = /^(?:([a-z][a-z0-9-]*):)?([a-z][a-z0-9-]*)$/;
 
 /**

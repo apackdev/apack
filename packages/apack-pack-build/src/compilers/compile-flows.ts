@@ -10,10 +10,6 @@ export async function loadFlowsFromDir(flowsDir: string, importModule: PackModul
   rootFlowName: string | null;
   loaded: number;
 }> {
-  if (!fs.existsSync(flowsDir)) {
-    return { merged: {}, rootFlowName: null, loaded: 0 };
-  }
-
   const tsFiles = fs.readdirSync(flowsDir)
     .filter(f => f.endsWith('.ts') && !f.endsWith('.example.ts') && !f.startsWith('_'))
     .sort();

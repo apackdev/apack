@@ -63,3 +63,16 @@ it('compiles folders into collections holding their documents, with sections par
     }],
   }]);
 });
+
+it('leaves the frontmatter out of a document with nothing under it', async () => {
+  const dir = source([]);
+  fs.writeFileSync(path.join(dir, 'empty.md'), '---\nname: Empty\ntags: [draft]\n---\n');
+  fs.writeFileSync(path.join(dir, 'plain.md'), 'No frontmatter\n');
+
+  const { records } = await documentsCompiler.compile(dir, compile);
+
+  expect(records).toMatchObject([
+    { name: 'Empty', tags: ['draft'], content: [{ type: 'markdown', text: '' }] },
+    { name: 'plain', content: [{ type: 'markdown', text: 'No frontmatter\n' }] },
+  ]);
+});

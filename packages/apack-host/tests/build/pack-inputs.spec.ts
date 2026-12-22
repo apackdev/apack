@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { packInputFiles, packInputsHash, packInputWatchTargets } from '../../src/build/pack-inputs.ts';
+import { changedPackInputs, packInputFiles, packInputHashes, packInputsHash, packInputWatchTargets } from '../../src/build/pack-inputs.ts';
 
 const roots: string[] = [];
 function pack(file: string, content: string): string {
@@ -43,9 +43,10 @@ describe('pack input identity', () => {
     const left = [
       '.DS_Store', 'Thumbs.db', 'desktop.ini', '4913', '.eslintcache', '._a.ts', '.a.ts.swp', '.a.ts.swo', 'a.ts~',
       '.#a.ts', '#a.ts#', 'tsconfig.tsbuildinfo', 'npm-debug.log', 'npm-debug.log.1', '.nfs0000a1',
+      'yarn-debug.log', 'yarn-error.log', 'pnpm-debug.log', '.pnpm-debug.log', 'lerna-debug.log',
     ];
     for (const directory of ['', 'src']) for (const name of left) fs.writeFileSync(path.join(root, directory, name), 'left');
-    for (const directory of ['.hg', '.svn', '.jj', '.turbo', 'src/.vite']) {
+    for (const directory of ['.hg', '.svn', '.jj', '.turbo', '.idea', '.vs', 'src/.vite']) {
       fs.mkdirSync(path.join(root, directory), { recursive: true });
       fs.writeFileSync(path.join(root, directory, 'entry.ts'), 'left');
     }
@@ -70,7 +71,7 @@ describe('pack input identity', () => {
 
   it('keeps authored files whose names only resemble what a tool leaves', () => {
     const root = pack('entry.ts', 'source');
-    const authored = ['swap.ts', 'notes.swpx', 'a~b.ts', '#readme.md', 'tsbuildinfo.ts', '.nfsrc.json5', 'log.npm-debug.ts', 'x._y.ts'];
+    const authored = ['swap.ts', 'notes.swpx', 'a~b.ts', '#readme.md', 'tsbuildinfo.ts', '.nfsrc.json5', 'log.npm-debug.ts', 'x._y.ts', 'dev.log', '.vscode', 'yarn-debug.ts'];
     for (const name of authored) fs.writeFileSync(path.join(root, name), 'authored');
 
     expect(packInputFiles(root)).toEqual(['entry.ts', ...authored].sort());
@@ -119,6 +120,20 @@ describe('pack input identity', () => {
   });
 });
 
+it('names each authored file added, removed or rewritten since it was read', () => {
+  const root = pack('kept.ts', 'source');
+  for (const name of ['removed.ts', 'rewritten.ts']) fs.writeFileSync(path.join(root, name), 'before');
+  const before = packInputHashes(root);
+  expect(changedPackInputs(root, before)).toEqual([]);
+
+  fs.rmSync(path.join(root, 'removed.ts'));
+  fs.writeFileSync(path.join(root, 'rewritten.ts'), 'after!');
+  // Names an object already answers to, which must not read as files that were there
+  for (const name of ['dev.log', 'constructor', '__proto__']) fs.writeFileSync(path.join(root, name), 'added');
+  fs.writeFileSync(path.join(root, '.DS_Store'), 'left');
+
+  expect(changedPackInputs(root, before)).toEqual(['__proto__', 'constructor', 'dev.log', 'removed.ts', 'rewritten.ts']);
+});
 
 it('derives linked-directory and atomic-file replacement watches from authored inputs', () => {
   const root = pack('entry.ts', 'source');

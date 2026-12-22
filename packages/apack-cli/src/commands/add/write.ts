@@ -23,10 +23,11 @@ export function toLabel(name: string): string {
   return name.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
 }
 
+/** Each hyphen has a word on both sides: the casings above are made from those words, so an empty one has none */
 export function validateName(name: string, entity: string): void {
   if (!name) throw new Error(`${entity} name is required`);
-  if (!/^[a-z][a-z0-9-]*$/.test(name)) {
-    throw new Error(`${entity} name must be lowercase alphanumeric with hyphens (e.g. "my-${entity}")`);
+  if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name)) {
+    throw new Error(`${entity} name must be lowercase alphanumeric with single hyphens between words (e.g. "my-${entity.toLowerCase()}")`);
   }
 }
 
@@ -46,13 +47,14 @@ export function logCreated(root: string, files: string[]): void {
   }
 }
 
+/** The value of `--flag value` or `--flag=value` */
 export function parseFlag(args: string[], flag: string): string | undefined {
-  const idx = args.indexOf(flag);
-  if (idx === -1 || idx + 1 >= args.length) return undefined;
-  return args[idx + 1];
+  const idx = args.findIndex((arg) => arg === flag || arg.startsWith(`${flag}=`));
+  if (idx === -1) return undefined;
+  return args[idx] === flag ? args[idx + 1] : args[idx].slice(flag.length + 1);
 }
 
 export function hasFlag(args: string[], flag: string): boolean {
-  return args.includes(flag);
+  return args.some((arg) => arg === flag || arg.startsWith(`${flag}=`));
 }
 

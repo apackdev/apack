@@ -6,6 +6,16 @@ export type BuildInputKind = 'file' | 'directory' | 'entries';
 export type BuildInputObserver = (file: string, kind: BuildInputKind) => void;
 
 /**
+ * Whether `name` is a file macOS or Windows writes into a folder shown in a file browser. Looking at a folder is
+ * enough to leave one, so none says anything about the folder's contents: not what an author wrote, nor what a build
+ * or an installed pack holds.
+ */
+export function isSystemFile(name: string): boolean {
+  return name === '.DS_Store' || name === 'Thumbs.db' || name === 'desktop.ini'
+    || name.startsWith('._'); // macOS, beside each file on a volume that cannot hold its metadata
+}
+
+/**
  * Names that are never an authored input, wherever in the pack they sit. Each is something a tool writes into a
  * folder without the pack having been touched, so counting it would make a build stale for having been looked at
  * and a watcher rebuild for a file nobody wrote.
@@ -14,10 +24,10 @@ const NEVER_AUTHORED = new Set([
   // Version control's own folders
   '.git', '.hg', '.svn', '.jj',
   'node_modules',
-  // What macOS and Windows write into a folder shown in a file browser
-  '.DS_Store', 'Thumbs.db', 'desktop.ini',
   // Vim's test of whether it can write beside the file being saved
   '4913',
+  // JetBrains' and Visual Studio's state for the folder, rewritten while it is open
+  '.idea', '.vs',
   // Tool caches
   '.eslintcache', '.turbo', '.vite',
 ]);
@@ -27,13 +37,12 @@ const NEVER_AUTHORED = new Set([
  * saved, and caches named after what they cache. Each is matched against one name, never a path.
  */
 const NEVER_AUTHORED_PATTERNS: readonly RegExp[] = [
-  /^\._/, // macOS, beside each file on a volume that cannot hold its metadata
   /\.sw[op]$/, // Vim's swap files
   /~$/, // an editor's backup of the file before a save
   /^\.#/, // Emacs, while a file has unsaved changes
   /^#.*#$/, // Emacs autosave
   /\.tsbuildinfo$/, // TypeScript's incremental build
-  /^npm-debug\.log/,
+  /^\.?(?:npm|yarn|pnpm|lerna)-(?:debug|error)\.log/, // a package manager's report of a failure
   /^\.nfs[0-9a-f]+$/i, // a file deleted while open, on a network volume
 ];
 
@@ -43,7 +52,7 @@ const NEVER_AUTHORED_PATTERNS: readonly RegExp[] = [
  */
 const BUILT_AT_ROOT = new Set(['dist', '.apack', 'coverage', 'test-results', 'playwright-report']);
 
-const neverAuthored = (name: string) => NEVER_AUTHORED.has(name) || NEVER_AUTHORED_PATTERNS.some(pattern => pattern.test(name));
+const neverAuthored = (name: string) => isSystemFile(name) || NEVER_AUTHORED.has(name) || NEVER_AUTHORED_PATTERNS.some(pattern => pattern.test(name));
 
 /** Whether a pack-relative path belongs to authored inputs, shared by builds and watchers. */
 export function isPackInputPath(relative: string, generated = false): boolean {
@@ -105,4 +114,17 @@ export function packInputsHash(root: string, options?: { generated?: boolean; mo
     hash.update(content);
   }
   return hash.digest('hex');
+}
+
+/** Each authored file with its content's hash, for `changedPackInputs` to compare a later reading with */
+export function packInputHashes(root: string): Record<string, string> {
+  return Object.fromEntries(packInputFiles(root)
+    .map(file => [file, createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest('hex')]));
+}
+
+/** The authored files added, removed or rewritten since `before` was read */
+export function changedPackInputs(root: string, before: Readonly<Record<string, string>>): string[] {
+  const now = packInputHashes(root);
+  const hashIn = (hashes: Readonly<Record<string, string>>, file: string) => Object.hasOwn(hashes, file) ? hashes[file] : undefined;
+  return [...new Set([...Object.keys(before), ...Object.keys(now)])].filter(file => hashIn(before, file) !== hashIn(now, file)).sort();
 }

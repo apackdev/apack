@@ -25,6 +25,7 @@ import { readSession } from '@apackdev/host/dev-session';
 import { findRunningApp } from '@apackdev/host/database';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { cliDirs, type CliDirs } from '../app/pack-host';
+import { refuseUndeclaredArgs } from '../command-args.ts';
 import {
   REGENERABLE_DIRS, chromiumLockHeld, dirBytes, dataDirInUse, profileNameProblem, listProfiles, mintProfile, openProfile,
   chromiumHolding, endAppHolding, removeProfile, renameProfile, size, trimDataDir, type ListedProfile,
@@ -333,21 +334,35 @@ export function pidHolding(dir: string): number | undefined {
   return findRunningApp({ userDataDir: dir })?.pid ?? chromiumHolding(dir);
 }
 
+/** What the listing (no subcommand) and each subcommand take, the names they act on aside */
+const TAKES: Record<string, readonly string[]> = {
+  '': ['--sizes', '--all', '--json'], new: [], rename: [], rm: ['--leaked'], trim: [], stop: ['--all'],
+};
+
+/**
+ * What the arguments ask for. An option a subcommand doesn't take is refused rather than ignored: these close apps
+ * and remove directories, so `stop <name> --all` read as either half would act on what the other didn't mean.
+ */
+export function profilesRequest(args: string[]): { subcommand: string | undefined; rest: string[]; flags: string[] } {
+  const [subcommand, ...rest] = args.filter((arg) => !arg.startsWith('-'));
+  const flags = args.filter((arg) => arg.startsWith('-'));
+  const takes = Object.hasOwn(TAKES, subcommand ?? '') ? TAKES[subcommand ?? ''] : undefined;
+  if (!takes) throw new Error(`Unknown subcommand "${subcommand}". See apack profiles --help.`);
+  if (flags.includes('--json') && subcommand !== undefined) throw new Error('--json is supported only for profile listings.');
+  refuseUndeclaredArgs(flags, { flags: takes }, ['apack profiles', subcommand].filter(Boolean).join(' '));
+  if (flags.filter(flag => flag === '--json').length > 1) throw new Error('Specify --json once.');
+  if (subcommand === 'stop' && flags.includes('--all') && rest.length > 0) {
+    throw new Error(`apack profiles stop takes names or --all, not both. Drop --all to close the app on ${rest.join(', ')}.`);
+  }
+  return { subcommand, rest, flags };
+}
+
 export async function profiles(args: string[]): Promise<void> {
   if (args.includes('--help') || args.includes('-h')) {
     console.log(HELP);
     return;
   }
-  const [subcommand, ...rest] = args.filter((arg) => !arg.startsWith('--'));
-  const flags = args.filter((arg) => arg.startsWith('--'));
-  // Rejected rather than ignored, for `clean`'s reason: this command removes directories, and a mistyped
-  // flag that fell through used to take the pack's build output with it
-  const known = ['--sizes', '--all', '--leaked', '--json'];
-  const unknown = flags.filter((flag) => !known.includes(flag));
-  if (unknown.length > 0) throw new Error(`Unknown option${unknown.length === 1 ? '' : 's'} ${unknown.join(', ')}. See apack profiles --help.`);
-
-  if (flags.filter(flag => flag === '--json').length > 1) throw new Error('Specify --json once.');
-  if (flags.includes('--json') && subcommand !== undefined) throw new Error('--json is supported only for profile listings.');
+  const { subcommand, rest, flags } = profilesRequest(args);
   const dirs = cliDirs();
   switch (subcommand) {
     case undefined:
@@ -387,7 +402,5 @@ export async function profiles(args: string[]): Promise<void> {
       await stop(dirs, rest, all);
       return;
     }
-    default:
-      throw new Error(`Unknown subcommand "${subcommand}". See apack profiles --help.`);
   }
 }

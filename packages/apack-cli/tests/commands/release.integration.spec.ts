@@ -1,9 +1,10 @@
 import { _declarationRevision } from '@apackdev/pack-format';
+import { hash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultRunner, nextReleaseVersion, preflight, publishRelease, releaseStateReport, runRelease, type Runner } from '../../src/commands/release';
+import { defaultRunner, executableFor, nextReleaseVersion, preflight, publishRelease, releaseStateReport, runRelease, type Runner } from '../../src/commands/release';
 import { readPackIntegrity, sealPackBuild } from '@apackdev/host/packs';
 import { runPackBuild } from '../../src/build/build-process.ts';
 import { createPackCompilerInputView } from '@apackdev/host/build/compiler-inputs';
@@ -201,10 +202,20 @@ describe('preflight', () => {
 });
 
 describe('publishRelease', () => {
-  function mockOctokit() {
-    const createRelease = vi.fn(async () => ({ data: { id: 42 } }));
-    const uploadReleaseAsset = vi.fn(async () => ({ data: {} }));
-    return { octokit: { rest: { repos: { createRelease, uploadReleaseAsset } } } as any, createRelease, uploadReleaseAsset };
+  interface Asset { id: number; name: string; state: string; size: number; digest: string | null }
+  /** GitHub, holding a release for the tag with `assets` when given any */
+  function mockOctokit(assets?: Asset[]) {
+    const createRelease = vi.fn(async () => ({ data: { id: 42, assets: [] } }));
+    const uploadReleaseAsset = vi.fn(async (_asset: { release_id: number; name: string; data: unknown }) => ({ data: {} }));
+    const deleteReleaseAsset = vi.fn(async (_asset: { asset_id: number }) => ({ data: {} }));
+    const getReleaseByTag = vi.fn(async () => {
+      if (!assets) throw Object.assign(new Error('Not Found'), { status: 404 });
+      return { data: { id: 41, assets } };
+    });
+    return {
+      octokit: { rest: { repos: { createRelease, uploadReleaseAsset, deleteReleaseAsset, getReleaseByTag } } } as any,
+      createRelease, uploadReleaseAsset, deleteReleaseAsset, getReleaseByTag,
+    };
   }
 
   it('creates a prerelease for beta versions and uploads the archive and checksum', async () => {
@@ -221,6 +232,65 @@ describe('publishRelease', () => {
     // The update check reads hostVersion from this asset
     const info = JSON.parse(String((uploadReleaseAsset.mock.calls[2] as any[])[0].data));
     expect(info).toMatchObject({ id: 'demo-pack', version: '1.3.0-beta.2', hostVersion: expect.any(String) });
+  });
+
+  describe('when the tag already has its release', () => {
+    const NAMES = ['demo-pack-1.0.0.tgz', 'demo-pack-1.0.0.tgz.sha256', 'demo-pack-1.0.0.tgz.integrity.json'];
+    /** What GitHub reports for a file it holds in full */
+    const uploaded = (releaseDir: string, name: string, id = 1): Asset => {
+      const file = path.join(releaseDir, name);
+      return { id, name, state: 'uploaded', size: fs.statSync(file).size, digest: `sha256:${hash('sha256', fs.readFileSync(file), 'hex')}` };
+    };
+    async function packed() {
+      const root = builtPack('1.0.0');
+      const releaseDir = path.join(tmp, 'release');
+      await buildPackArchive(root, releaseDir);
+      const publish = (octokit: any) => publishRelease(root, releaseDir, { octokit, env: { GITHUB_REPOSITORY: 'acme/demo-pack' }, run: fakeGit({}) });
+      return { releaseDir, publish };
+    }
+
+    it('uploads only what a publish that failed part-way left out', async () => {
+      const { releaseDir, publish } = await packed();
+      const github = mockOctokit([uploaded(releaseDir, NAMES[0]!)]);
+
+      await publish(github.octokit);
+
+      expect(github.createRelease).not.toHaveBeenCalled();
+      expect(github.uploadReleaseAsset.mock.calls.map(([asset]) => [asset.release_id, asset.name])).toEqual([[41, NAMES[1]], [41, NAMES[2]]]);
+    });
+
+    // GitHub keeps the name of an upload that stopped mid-way, and refuses another of that name
+    it('replaces an upload that never finished', async () => {
+      const { publish } = await packed();
+      const github = mockOctokit([{ id: 7, name: NAMES[0]!, state: 'starter', size: 0, digest: null }]);
+
+      await publish(github.octokit);
+
+      expect(github.deleteReleaseAsset).toHaveBeenCalledWith(expect.objectContaining({ asset_id: 7 }));
+      expect(github.uploadReleaseAsset.mock.calls.map(([asset]) => asset.name)).toEqual(NAMES);
+    });
+
+    // The missing checksum would be this archive's, beside the other archive
+    it.each([
+      ['by its digest', (asset: Asset) => ({ ...asset, digest: `sha256:${'0'.repeat(64)}` })],
+      ['by its size where GitHub gives no digest', (asset: Asset) => ({ ...asset, digest: null, size: asset.size + 1 })],
+    ])('refuses to complete a release holding a different archive, told %s', async (_how, changed) => {
+      const { releaseDir, publish } = await packed();
+      const github = mockOctokit([changed(uploaded(releaseDir, NAMES[0]!))]);
+
+      await expect(publish(github.octokit)).rejects.toThrow(/v1\.0\.0 already has a different demo-pack-1\.0\.0\.tgz/);
+      expect(github.uploadReleaseAsset).not.toHaveBeenCalled();
+      expect(github.deleteReleaseAsset).not.toHaveBeenCalled();
+    });
+
+    it('creates nothing when GitHub could not say whether there is one', async () => {
+      const { publish } = await packed();
+      const github = mockOctokit();
+      github.getReleaseByTag.mockRejectedValue(Object.assign(new Error('Bad credentials'), { status: 401 }));
+
+      await expect(publish(github.octokit)).rejects.toThrow('Bad credentials');
+      expect(github.createRelease).not.toHaveBeenCalled();
+    });
   });
 
   it('refuses to publish an archive that fails verification', async () => {
@@ -301,6 +371,14 @@ describe('defaultRunner', () => {
     }
 
     expect((thrown as { status?: number }).status).toBe(3);
+  });
+
+  // npm and npx are batch files there, which can't be started by their bare name or without a shell
+  it('starts npm and npx through a shell on Windows, and git and everything elsewhere directly', () => {
+    expect(executableFor('npm', 'win32')).toEqual({ file: 'npm.cmd', shell: true });
+    expect(executableFor('npx', 'win32')).toEqual({ file: 'npx.cmd', shell: true });
+    expect(executableFor('git', 'win32')).toEqual({ file: 'git', shell: false });
+    expect(executableFor('npm', 'darwin')).toEqual({ file: 'npm', shell: false });
   });
 
   it('returns trimmed stdout when the command succeeds', () => {

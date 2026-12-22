@@ -83,7 +83,6 @@ export function compileBuiltinFormat(key: string, format: ContentFormatConfig, s
     return withContentHashes(markdownRecords(items, format, entity));
   }
   if (format.format === 'json') {
-    if (!fs.existsSync(sourcePath)) return [];
     const data = JSON.parse(fs.readFileSync(sourcePath, 'utf-8')) as unknown;
     const records = Array.isArray(data) ? data : (data as { records?: unknown }).records;
     if (!Array.isArray(records)) throw new Error(`Content "${key}": ${path.basename(sourcePath)} must hold an array of items`);

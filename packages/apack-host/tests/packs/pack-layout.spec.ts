@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { crc32, gzipSync } from 'node:zlib';
+import * as tar from 'tar';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PACK_LAYOUT, PACK_LAYOUT_VERSION,
@@ -18,7 +20,7 @@ import {
   stagePack,
   verifyPack,
 } from '../../src/packs/layout.ts';
-import { installPack, installPackFromGitHub, installPackFromLocal, installPackFromUrl, uninstallPack } from '../../src/packs/installer.ts';
+import { installPack, installPackFromGitHub, installPackFromLocal, installPackFromUrl, uninstallPack, zipCommand } from '../../src/packs/installer.ts';
 import { readInstalledPacks, writeInstalledPacks } from '../../src/packs/installed.ts';
 import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
@@ -483,6 +485,125 @@ describe('bundle archives', () => {
     stagePack(builtPack(), stage);
     const { file } = await createPackArchive(stage, path.join(tmp, 'out'));
     await expect(extractPackArchive(file, path.join(tmp, 'extract'), '0'.repeat(64))).rejects.toThrow(/Checksum mismatch/);
+  });
+});
+
+describe('what an archive may unpack', () => {
+  interface Entry { path: string; type?: tar.Header['type']; linkpath?: string; body?: string }
+  /** A .tgz written header by header, since tar's own `create` can't be asked for most of these */
+  function archiveOf(...entries: Entry[]): string {
+    const blocks = entries.flatMap(({ path: name, type = 'File', linkpath, body = '' }) => {
+      const header = new tar.Header({ path: name, type, linkpath, size: body.length, mode: 0o644, mtime: new Date(0) });
+      const head = Buffer.alloc(512);
+      header.encode(head);
+      const content = Buffer.alloc(Math.ceil(body.length / 512) * 512);
+      content.write(body);
+      return [head, content];
+    });
+    const file = path.join(tmp, 'crafted.tgz');
+    fs.writeFileSync(file, gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)])));
+    return file;
+  }
+  /** A zip of stored entries, each with its Unix mode, which is what makes one a link */
+  function zipOf(...entries: Array<{ path: string; body: string; mode: number }>): Buffer {
+    const locals: Buffer[] = [], directory: Buffer[] = [];
+    for (const { path: name, body, mode } of entries) {
+      // Version needed 10, no flags, stored, no date, then checksum, both sizes and the name's length
+      const shared = Buffer.alloc(26);
+      shared.writeUInt16LE(10, 0);
+      shared.writeUInt32LE(crc32(body), 10);
+      shared.writeUInt32LE(body.length, 14);
+      shared.writeUInt32LE(body.length, 18);
+      shared.writeUInt16LE(name.length, 22);
+      const rest = Buffer.alloc(14);
+      rest.writeUInt32LE((mode << 16) >>> 0, 6);
+      rest.writeUInt32LE(Buffer.concat(locals).length, 10);
+      directory.push(Buffer.from('PK\x01\x02'), Buffer.from([30, 3]), shared, rest, Buffer.from(name));
+      locals.push(Buffer.from('PK\x03\x04'), shared, Buffer.from(name + body));
+    }
+    const end = Buffer.alloc(22);
+    end.write('PK\x05\x06');
+    end.writeUInt16LE(entries.length, 8);
+    end.writeUInt16LE(entries.length, 10);
+    end.writeUInt32LE(Buffer.concat(directory).length, 12);
+    end.writeUInt32LE(Buffer.concat(locals).length, 16);
+    return Buffer.concat([...locals, ...directory, end]);
+  }
+  const pack: Entry[] = [{ path: 'demo/', type: 'Directory' }, { path: 'demo/apack.json', body: '{}' }];
+
+  it.each<[string, Entry, string]>([
+    ['a symbolic link', { path: 'demo/link', type: 'SymbolicLink', linkpath: '/etc' }, 'demo/link (SymbolicLink)'],
+    ['a hard link', { path: 'demo/link', type: 'Link', linkpath: 'demo/apack.json' }, 'demo/link (Link)'],
+    ['a device', { path: 'demo/dev', type: 'CharacterDevice' }, 'demo/dev (CharacterDevice)'],
+    ['a pipe', { path: 'demo/pipe', type: 'FIFO' }, 'demo/pipe (FIFO)'],
+    ['a path above the destination', { path: 'demo/../../escaped', body: 'x' }, 'demo/../../escaped'],
+    ['an absolute path', { path: '/tmp/apack-escaped', body: 'x' }, '/tmp/apack-escaped'],
+    ['a path on another Windows drive', { path: 'c:/escaped', body: 'x' }, 'c:/escaped'],
+  ])('refuses %s, writing nothing', async (_what, entry, named) => {
+    const destination = path.join(tmp, 'extract/into');
+
+    await expect(extractPackArchive(archiveOf(...pack, entry), destination)).rejects.toThrow(`Pack archive crafted.tgz holds what a pack can't: ${named}`);
+
+    expect(fs.existsSync(destination)).toBe(false);
+    expect(fs.existsSync(path.join(tmp, 'escaped'))).toBe(false);
+  });
+
+  it('unpacks regular files and folders, a name with dots in it included', async () => {
+    const extracted = await extractPackArchive(archiveOf(...pack, { path: 'demo/a..b', body: 'x' }), path.join(tmp, 'extract'));
+    expect(fs.readdirSync(extracted).sort()).toEqual(['a..b', 'apack.json']);
+  });
+
+  // unzip strips what leaves the destination itself, but makes links
+  it('refuses a zip holding a link', async () => {
+    const file = path.join(tmp, 'crafted.zip');
+    fs.writeFileSync(file, zipOf({ path: 'demo/apack.json', body: '{}', mode: 0o100644 }, { path: 'demo/link', body: '/etc', mode: 0o120777 }));
+    await expect(installPackFromLocal(file, path.join(tmp, 'packs'))).rejects.toThrow('Pack contains a symbolic link: demo/link');
+  });
+
+  it("unpacks a zip on Windows with the system's own tar, which has no unzip", () => {
+    expect(zipCommand('C:\\pack.zip', 'C:\\out', 'win32', { SystemRoot: 'D:\\Windows' }))
+      .toEqual(['D:\\Windows\\System32\\tar.exe', ['-xf', 'C:\\pack.zip', '-C', 'C:\\out']]);
+    expect(zipCommand('/pack.zip', '/out', 'linux', {})).toEqual(['unzip', ['-o', '/pack.zip', '-d', '/out']]);
+  });
+});
+
+describe('what a file browser leaves in an installed pack', () => {
+  const LEFT = ['.DS_Store', 'runtime/.DS_Store', 'Thumbs.db', 'desktop.ini', 'runtime/._index.cjs'];
+  async function installed(): Promise<string> {
+    const { dir } = await installPackFromLocal(builtPack(), path.join(tmp, 'packs'));
+    return dir;
+  }
+
+  it('is no part of the build: the pack still verifies, unchanged', async () => {
+    const dir = await installed();
+    const { revision } = readPackBuild(dir);
+    for (const file of LEFT) fs.writeFileSync(path.join(dir, file), 'left');
+    expect(readPackBuild(dir).revision).toBe(revision);
+  });
+
+  it('is never served, not even from a receipt that lists it', async () => {
+    const dir = await installed();
+    fs.writeFileSync(path.join(dir, '.DS_Store'), 'left');
+    expect(() => readPackAsset(dir, 'demo-pack', packBuildRevision(readPackIntegrity(dir)), '.DS_Store')).toThrow('does not declare asset');
+
+    expect(packFileHashes(dir)).not.toHaveProperty(['.DS_Store']);
+    const listed = readPackIntegrity(dir);
+    listed.files['.DS_Store'] = sha256File(path.join(dir, '.DS_Store'));
+    fs.writeFileSync(path.join(dir, 'integrity.json'), JSON.stringify(listed));
+    expect(() => verifyPack(dir)).toThrow('missing .DS_Store');
+    expect(() => readPackAsset(dir, 'demo-pack', packBuildRevision(listed), '.DS_Store')).toThrow('does not declare asset');
+  });
+
+  it.each(['notes.txt', '.DS_Store.js', 'runtime/.hidden', '.apack.json.swp'])('excuses nothing else: %s is refused', async (file) => {
+    const dir = await installed();
+    fs.writeFileSync(path.join(dir, file), 'left');
+    expect(() => verifyPack(dir)).toThrow(`unexpected ${file}`);
+  });
+
+  it('is a file: a link of such a name is refused as any other', async () => {
+    const dir = await installed();
+    fs.symlinkSync('/etc/hosts', path.join(dir, '.DS_Store'));
+    expect(() => verifyPack(dir)).toThrow('Pack contains a symbolic link: .DS_Store');
   });
 });
 

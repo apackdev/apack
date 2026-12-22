@@ -32,6 +32,29 @@ it.each(['actions', 'prompts', 'flows', 'documents', 'commands'])('refuses a dec
   expect(fs.existsSync(path.join(out, CONTENT_INDEX_FILE))).toBe(false);
 });
 
+// Content with no items is how a pack removes what it wrote, so a path nothing is at can't compile to that
+it.each([
+  ['markdown-tree', { format: 'markdown-tree', entity: 'Memo' }],
+  ['json', { format: 'json', entity: 'Memo' }],
+  ['compiler', { compiler: 'compile.mjs', entity: 'Memo' }],
+])('refuses a source of a %s format that is missing instead of indexing nothing', async (_kind, format) => {
+  write('compile.mjs', 'export default () => [];');
+  await expect(compile({ memos: format }, { memos: { path: 'content/moved', format: 'memos' } }))
+    .rejects.toThrow(`Content "memos": source path does not exist: ${path.join(root, 'content/moved')}`);
+  expect(fs.existsSync(path.join(out, CONTENT_INDEX_FILE))).toBe(false);
+});
+
+it('refuses a dataset that is missing', async () => {
+  await expect(compileDatasets({ glossary: { format: 'json' } }, { glossary: { path: 'content/glossary.json', format: 'glossary' } }))
+    .rejects.toThrow('Content "glossary": source path does not exist');
+});
+
+it('compiles a folder with nothing in it to no items', async () => {
+  for (const dir of ['content/memos', 'content/actions']) fs.mkdirSync(path.join(root, dir), { recursive: true });
+  expect((await compile({ memos: { format: 'markdown-tree', entity: 'Memo' } }, { memos: { path: 'content/memos', format: 'memos' }, actions: 'content/actions' })).counts)
+    .toEqual({ memos: 0, actions: 0 });
+});
+
 /** Compiles a pack whose apack.json has these content.formats and content.sources, as apack pack build does */
 async function compile(
   formats: Record<string, unknown>,
@@ -329,5 +352,44 @@ describe('contentHash is content-addressed', () => {
 
   it('changes when an inlined helper changes, since the hash covers the bundle', async () => {
     expect(await hashOf(ACTION, HELPER.replace('toUpperCase', 'toLowerCase'))).not.toBe(await hashOf());
+  });
+});
+
+/** What the app does with a compiled body: the function's body alone, run under its fixed parameter names */
+const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (...args: string[]) => (...args: unknown[]) => Promise<unknown>;
+
+describe('a body that calls what another content file exports under the same name', () => {
+  const bodies = async (key: 'actions' | 'prompts', field: string) => {
+    await compile({}, { [key]: `content/${key}` });
+    return Object.fromEntries((read(`${key}.content.json`).records as Array<Record<string, string>>).map((record) => [record.label, record[field]]));
+  };
+
+  it("compiles each action to its own body, with the action it calls inlined", async () => {
+    write('content/actions/inner.ts', `export const meta = { label: 'Inner' };
+export async function action(params, services) { return services.shout(params.text); }`);
+    write('content/actions/outer.ts', `import { action as inner, meta as innerMeta } from './inner';
+export const meta = { label: 'Outer' };
+export async function action(params, services) { return [innerMeta.label, await inner({ text: params.name }, services)]; }`);
+    const { Inner, Outer } = await bodies('actions', 'actionFn');
+    const services = { shout: (text: string) => text.toUpperCase() };
+
+    expect(await new AsyncFunction('params', 'services', Outer)({ name: 'ada' }, services)).toEqual(['Inner', 'ADA']);
+    expect(await new AsyncFunction('params', 'services', Inner)({ text: 'bob' }, services)).toBe('BOB');
+  });
+
+  it('keeps an action that calls itself callable', async () => {
+    write('content/actions/count.ts', `export const meta = { label: 'Count' };
+export async function action(params, services) { return params.n === 0 ? services.done : action({ n: params.n - 1 }, services); }`);
+    const { Count } = await bodies('actions', 'actionFn');
+    expect(await new AsyncFunction('params', 'services', Count)({ n: 3 }, { done: 'done' })).toBe('done');
+  });
+
+  it('compiles each prompt to its own template', async () => {
+    write('content/prompts/inner.ts', `export const meta = { label: 'Inner' };\nexport function template(params) { return 'inner ' + params.x; }`);
+    write('content/prompts/outer.ts', `import { template as inner } from './inner';
+export const meta = { label: 'Outer' };
+export function template(params) { return 'outer ' + inner(params); }`);
+    const { Outer } = await bodies('prompts', 'templateFn');
+    expect(new Function('params', Outer)({ x: 1 })).toBe('outer inner 1');
   });
 });

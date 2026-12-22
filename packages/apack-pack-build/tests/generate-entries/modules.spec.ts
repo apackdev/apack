@@ -495,6 +495,21 @@ describe('generated flow helpers', () => {
     expect(files['src/__generated__/deps/base-pack.flow-helpers.js']).toContain('// base-pack module');
     expect(files['src/__generated__/deps/base-pack.flow-helpers.d.ts']).toContain('// base-pack types');
   });
+
+  // An explicit re-export wins over the `export *` a custom helpers module arrives through, so one of the same name
+  // would hand this pack's flows the dependency's helper
+  it("keeps a step's custom helpers, whatever a dependency calls its own", async () => {
+    write('src/steps/pour/build.ts', "export const compile = () => ({ entity: {}, relations: [] });\nexport const validate = () => [];\nexport const getLabel = () => '';\n");
+    write('src/steps/pour/helpers.ts', "export function pour() { return { type: 'pour' }; }\nexport * from './more';\n");
+    write('src/steps/pour/more.ts', "const branch = () => ({ type: 'pour' });\nexport { branch };\n");
+    const files = await generate(
+      { steps: { pour: { node: { label: 'Pour' }, build: { compile: 'src/steps/pour/build.ts#compile', validate: 'src/steps/pour/build.ts#validate', getLabel: 'src/steps/pour/build.ts#getLabel' }, dsl: { helpers: 'src/steps/pour/helpers.ts' } } } },
+      { 'base-pack': { ...dependency({}), flowHelpers: helpers(['branch', 'pour', 'schedule'], 'base-pack') } },
+    );
+
+    expect(files['src/__generated__/flow-helpers.ts']).toContain("export * from '../steps/pour/helpers.ts';");
+    expect(files['src/__generated__/flow-helpers.ts']).toContain("export { schedule } from './deps/base-pack.flow-helpers.js';");
+  });
 });
 
 /**

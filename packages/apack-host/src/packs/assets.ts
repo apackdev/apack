@@ -2,6 +2,7 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { PACK_LAYOUT, PACK_LAYOUT_VERSION, type PackIntegrity } from '@apackdev/pack-format';
+import { isSystemFile } from '../build/pack-inputs.ts';
 
 function sha256(content: string | Buffer): string {
   return crypto.hash('sha256', content, 'hex');
@@ -23,7 +24,7 @@ export function readPackAsset(dir: string, packId: string, revision: string, fil
     || !Number.isFinite(integrity.formatVersion) || integrity.formatVersion !== PACK_LAYOUT_VERSION
     || !integrity.files || typeof integrity.files !== 'object' || Array.isArray(integrity.files)
     || packBuildRevision(integrity) !== revision) throw new Error(`Pack "${packId}" build changed; reload its frontend`);
-  const expected = Object.hasOwn(integrity.files, file) ? integrity.files[file] : undefined;
+  const expected = Object.hasOwn(integrity.files, file) && !isSystemFile(path.posix.basename(file)) ? integrity.files[file] : undefined;
   if (!expected || !/^[a-f0-9]{64}$/.test(expected)) throw new Error(`Pack "${packId}" does not declare asset "${file}"`);
   const root = fs.realpathSync(dir);
   const target = path.join(root, file);
@@ -48,6 +49,7 @@ export function sha256File(filePath: string): string {
   return sha256(fs.readFileSync(filePath));
 }
 
+/** The files a pack directory holds, leaving out what the system wrote there: a receipt never lists one, nor is one served */
 export function listPackFiles(dir: string, base = dir, rejectLinks = false): string[] {
   const out: string[] = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -57,7 +59,7 @@ export function listPackFiles(dir: string, base = dir, rejectLinks = false): str
       continue;
     }
     if (entry.isDirectory()) out.push(...listPackFiles(full, base, rejectLinks));
-    else {
+    else if (!entry.isFile() || !isSystemFile(entry.name)) {
       if (rejectLinks && !entry.isFile()) throw new Error(`Pack contains a nonregular file: ${path.relative(base, full)}`);
       out.push(path.relative(base, full).split(path.sep).join('/'));
     }

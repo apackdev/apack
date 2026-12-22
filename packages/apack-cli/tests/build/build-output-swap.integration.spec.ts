@@ -95,7 +95,7 @@ describe('a build that fails', () => {
       'src/compiler.ts': "import { writeFileSync } from 'node:fs'; writeFileSync(new URL('../changed.json', import.meta.url), '{}'); export default function compile() { return []; }",
       'src/data.ts': 'export default [];',
     } });
-    await expect(build(['--skip-fe'], root)).rejects.toThrow('Pack inputs changed during the build');
+    await expect(build(['--skip-fe'], root)).rejects.toThrow('Pack inputs changed during the build: changed.json.');
     expect(fs.existsSync(path.join(root, 'changed.json'))).toBe(true);
     expect(list(dir)).toEqual([...PREVIOUS].sort());
     expect(fs.existsSync(buildStagingDir(root))).toBe(false);

@@ -30,10 +30,10 @@ export function parseMarkdownFile(text: string, file = '<markdown>'): { frontmat
 /**
  * Reads a directory of markdown into a tree: each `.md` file is a leaf, each subdirectory a branch
  * (its `options.branch` file supplying the branch's frontmatter and body). Entries are sorted by
- * name; the `options.media` directory is skipped. A missing directory reads as empty.
+ * name; the `options.media` directory is skipped. A missing directory throws: read as empty, it would compile
+ * to no records, which is how a pack removes the rows it wrote.
  */
 export function compileMarkdownTree(dir: string, options: MarkdownTreeOptions = {}): MarkdownItem[] {
-  if (!fs.existsSync(dir)) return [];
   return walk(dir, '', { branch: options.branch, recursive: options.recursive ?? true, media: options.media });
 }
 

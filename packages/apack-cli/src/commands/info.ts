@@ -48,7 +48,6 @@ export async function inspectPack(root: string) {
 }
 
 export async function info(args: string[]) {
-  if (args.some(arg => arg !== '--json')) throw new Error('Usage: apack pack info [--json]');
   const report = await inspectPack(findPackRoot(process.cwd()));
   if (args.includes('--json')) { console.log(JSON.stringify(report)); return; }
   console.log(`Pack: ${report.id} (${report.name})\nVersion: ${report.version}\nHost: ${report.hostVersion ?? 'unrestricted'}\nRoot: ${report.root}`);

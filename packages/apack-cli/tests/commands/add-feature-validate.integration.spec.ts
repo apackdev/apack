@@ -225,6 +225,7 @@ describe('apack pack validate', () => {
     });
 
     it("reports a format a dependency doesn't have", async () => {
+      fs.mkdirSync(path.join(pack, 'src/content/memos'), { recursive: true });
       editManifest((manifest) => {
         manifest.dependencies = { 'default-setup': `file:${DEFAULT_SETUP}` };
         manifest.content = { ...manifest.content, sources: { ...manifest.content?.sources, memos: { path: 'src/content/memos', format: 'default-setup:nope' } } };

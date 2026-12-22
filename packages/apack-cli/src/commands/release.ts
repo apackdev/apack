@@ -1,4 +1,5 @@
 import { writeManifest } from '../manifest-writer.ts';
+import { hash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -11,6 +12,7 @@ import { resolveDeps } from './generate';
 import { runPackBuild } from '../build/build-process.ts';
 import { withBuildSignals } from '../build/build-signals.ts';
 import { buildPackArchive } from './archive';
+import { parseFlag } from './add/write';
 import { packArchiveName, readPackIntegrity, verifyPack, extractPackArchive } from '@apackdev/host/packs';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
@@ -29,10 +31,12 @@ release   Preflight, bump the version (beta cycle: 1.2.3 → 1.2.4-beta.0 → -b
 
 publish   Create the GitHub release for the pack in <dir> (default .apack/release)
           and upload <id>-<version>.tgz, .sha256 and .integrity.json. Used by the release workflow.
+          Run again after a failure, it uploads what the release is missing.
           Needs GITHUB_TOKEN (or GH_TOKEN) and GITHUB_REPOSITORY or an origin remote.
 `.trim();
 
-export type BumpType = 'patch' | 'minor' | 'major';
+const BUMP_TYPES = ['patch', 'minor', 'major'] as const;
+export type BumpType = (typeof BUMP_TYPES)[number];
 
 /** Same version cycle as the apack app release (build/release/release.sh). */
 export function nextReleaseVersion(current: string, bump: BumpType, beta: boolean): string {
@@ -108,6 +112,15 @@ export function releaseStateReport(version: string, state: ReleaseState): string
 }
 
 /**
+ * How `cmd` is started. npm and npx are batch files on Windows, which only a shell runs; what they are given here is
+ * literal, so there is nothing for the shell to read differently.
+ */
+export function executableFor(cmd: string, platform: NodeJS.Platform = process.platform): { file: string; shell: boolean } {
+  const batch = platform === 'win32' && (cmd === 'npm' || cmd === 'npx');
+  return { file: batch ? `${cmd}.cmd` : cmd, shell: batch };
+}
+
+/**
  * Runs a command, capturing its output — git's, which callers read, and the checks' in `verify`.
  *
  * A failure is rethrown with that output in its message. execFileSync's own message is
@@ -119,8 +132,9 @@ export function releaseStateReport(version: string, state: ReleaseState): string
  * still can.
  */
 export const defaultRunner: Runner = (cmd, args, cwd) => {
+  const { file, shell } = executableFor(cmd);
   try {
-    return execFileSync(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
+    return execFileSync(file, args, { cwd, shell, stdio: ['ignore', 'pipe', 'pipe'] }).toString().trim();
   } catch (err) {
     const { stdout, stderr } = err as { stdout?: Buffer; stderr?: Buffer };
     const output = [stdout?.toString(), stderr?.toString()].filter(Boolean).join('\n').trim();
@@ -272,7 +286,29 @@ export interface PublishOptions {
   octokit?: Pick<Octokit, 'rest'>;
 }
 
-/** Create the GitHub release for a packed archive and upload it + its checksum. */
+type GitHubRelease = Awaited<ReturnType<Octokit['rest']['repos']['getReleaseByTag']>>['data'];
+/** With the digest GitHub reports for an asset, which Octokit's types don't declare */
+type GitHubAsset = GitHubRelease['assets'][number] & { digest?: string | null };
+
+/** The release GitHub has for `tag`, if any */
+async function findRelease(octokit: Pick<Octokit, 'rest'>, repository: { owner: string; repo: string }, tag: string): Promise<GitHubRelease | undefined> {
+  try {
+    return (await octokit.rest.repos.getReleaseByTag({ ...repository, tag })).data;
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return undefined;
+    throw error;
+  }
+}
+
+/** Whether GitHub holds `bytes` as `asset`: by digest, or by size for an asset it reports none for */
+function holds(asset: GitHubAsset, bytes: Buffer): boolean {
+  return asset.digest ? asset.digest === `sha256:${hash('sha256', bytes, 'hex')}` : asset.size === bytes.length;
+}
+
+/**
+ * Create the GitHub release for a packed archive and upload it, its checksum and its integrity.json. A release the tag
+ * already has is completed: a publish that failed part-way left one, and the tag can't have a second.
+ */
 export async function publishRelease(root: string, releaseDir: string, options: PublishOptions = {}): Promise<{ tag: string; prerelease: boolean }> {
   const env = options.env ?? process.env;
   const run = options.run ?? defaultRunner;
@@ -312,7 +348,20 @@ export async function publishRelease(root: string, releaseDir: string, options: 
   if (!token && !options.octokit) throw new Error('GITHUB_TOKEN (or GH_TOKEN) is required to publish');
   const octokit = options.octokit ?? new Octokit({ auth: token, userAgent: 'apack-cli' });
 
-  const { data: release } = await octokit.rest.repos.createRelease({
+  const files = [archive, checksumFile, infoFile].map((file) => ({ name: path.basename(file), bytes: fs.readFileSync(file) }));
+  const existing = await findRelease(octokit, { owner, repo }, tag);
+  // GitHub keeps the name of an upload that stopped mid-way, so what isn't `uploaded` has to go before its file can
+  const uploaded = existing?.assets.filter((asset) => asset.state === 'uploaded') ?? [];
+  const unfinished = existing?.assets.filter((asset) => asset.state !== 'uploaded') ?? [];
+  // All of them before anything is written: three files of one archive are a release, of two they verify against nothing
+  for (const { name, bytes } of files) {
+    const asset = uploaded.find((candidate) => candidate.name === name);
+    if (asset && !holds(asset, bytes)) {
+      throw new Error(`The release ${owner}/${repo}@${tag} already has a different ${name}. Publish the archive it was made from, or delete that release on GitHub to publish this one.`);
+    }
+  }
+
+  const { data: release } = existing ? { data: existing } : await octokit.rest.repos.createRelease({
     owner,
     repo,
     tag_name: tag,
@@ -320,14 +369,18 @@ export async function publishRelease(root: string, releaseDir: string, options: 
     prerelease,
     generate_release_notes: true,
   });
-  for (const file of [archive, checksumFile, infoFile]) {
-    const contentType = file.endsWith('.tgz') ? 'application/gzip' : file.endsWith('.json') ? 'application/json' : 'text/plain';
+  for (const { name, bytes } of files) {
+    if (uploaded.some((asset) => asset.name === name)) continue;
+    for (const asset of unfinished.filter((candidate) => candidate.name === name)) {
+      await octokit.rest.repos.deleteReleaseAsset({ owner, repo, asset_id: asset.id });
+    }
+    const contentType = name.endsWith('.tgz') ? 'application/gzip' : name.endsWith('.json') ? 'application/json' : 'text/plain';
     await octokit.rest.repos.uploadReleaseAsset({
       owner,
       repo,
       release_id: release.id,
-      name: path.basename(file),
-      data: fs.readFileSync(file) as unknown as string,
+      name,
+      data: bytes as unknown as string,
       headers: { 'content-type': contentType },
     });
   }
@@ -425,27 +478,36 @@ export async function runRelease(root: string, options: ReleaseOptions): Promise
   }
 }
 
+/** The options of cutting a release, which publishing one doesn't take */
+const CUT_FLAGS = ['--beta', '--local', '--skip-tests', '--skip-e2e'] as const;
+
+/** What the arguments ask for: publishing the pack in `dir`, or cutting a release. The command tree refuses unknown ones */
+export function releaseRequest(args: string[]): { publish: true; dir?: string; dryRun: boolean } | ({ publish: false } & ReleaseOptions) {
+  const dir = parseFlag(args, '--dir');
+  const [word = 'patch'] = args.filter((arg, at) => !arg.startsWith('-') && args[at - 1] !== '--dir');
+  const [beta, local, skipTests, skipE2e] = CUT_FLAGS.map((flag) => args.includes(flag));
+  const dryRun = args.includes('--dry-run');
+  if (word === 'publish') {
+    const misplaced = CUT_FLAGS.filter((flag) => args.includes(flag));
+    if (misplaced.length > 0) throw new Error(`apack pack release publish takes only --dir and --dry-run, not ${misplaced.join(', ')}.`);
+    return { publish: true, dir, dryRun };
+  }
+  const bump = BUMP_TYPES.find((type) => type === word);
+  if (!bump) throw new Error(`Unknown release "${word}": use ${BUMP_TYPES.join(', ')} or publish.`);
+  if (dir !== undefined) throw new Error('--dir belongs to apack pack release publish.');
+  return { publish: false, bump, dryRun, beta, local, skipTests, skipE2e };
+}
+
 export async function release(args: string[]) {
   if (args.includes('--help') || args.includes('-h')) {
     console.log(HELP);
     return;
   }
+  const request = releaseRequest(args);
   const root = findPackRoot(process.cwd());
-
-  if (args[0] === 'publish') {
-    const dirIdx = args.indexOf('--dir');
-    const dir = dirIdx >= 0 && args[dirIdx + 1] ? path.resolve(args[dirIdx + 1]) : path.join(root, '.apack', 'release');
-    await publishRelease(root, dir, { dryRun: args.includes('--dry-run') });
+  if (request.publish) {
+    await publishRelease(root, request.dir ? path.resolve(request.dir) : path.join(root, '.apack', 'release'), { dryRun: request.dryRun });
     return;
   }
-
-  const bump = (['patch', 'minor', 'major'] as const).find(b => args.includes(b)) ?? 'patch';
-  await runRelease(root, {
-    bump,
-    beta: args.includes('--beta'),
-    dryRun: args.includes('--dry-run'),
-    local: args.includes('--local'),
-    skipTests: args.includes('--skip-tests'),
-    skipE2e: args.includes('--skip-e2e'),
-  });
+  await runRelease(root, request);
 }

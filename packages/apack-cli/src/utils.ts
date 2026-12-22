@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { createRequire } from 'node:module';
 import { parseManifest, type PackManifest } from '@apackdev/pack-format';
 import { settingsDeclarationDiagnostics } from '@apackdev/host/packs';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { cliDirs } from './app/pack-host';
 import { resolveStoredProfile } from './app/profiles';
 import { APP_ENVS, parseAppEnv, resolveAppEnvironment, type AppEnv, type AppChannel } from '@apackdev/sdk/env';
@@ -76,7 +77,13 @@ export function findPackRoot(from: string): string {
 }
 
 export function readManifest(root: string): PackManifest {
-  return JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8'));
+  const text = fs.readFileSync(path.join(root, 'apack.json'), 'utf-8');
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    // The parser says where it stopped, by line and column or by quoting the text there
+    throw new Error(`apack.json is not valid JSON: ${errorMessage(error)}`);
+  }
 }
 
 /** The pack's manifest, or an error listing why the installer would reject it */

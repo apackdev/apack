@@ -9,10 +9,10 @@ import { findFEEntry, bundlePackFE } from '../build/fe-bundler';
 import { apackScope, dslInputsHash, typesInputsHash, readPhaseCache, reuseProblem, takeForward, writeStamps, type PhaseStamp } from '../build/phase-cache';
 import { refusePackRuleViolations } from '../build/pack-rules.ts';
 import { bundlePackRuntime, bundlePackContentCompilers, bundlePackContentRuntime, bundlePackStepBuild, bundlePackWorkers, CONTENT_RUNTIME_FILE } from '../build/be-bundler';
-import { buildReads } from '../build/build-reads';
+import { buildReads, type BuildPhase } from '../build/build-reads';
 import { BUILD_INPUTS_IPC_ENV, reportBuildWatchInputs } from '../build/build-watch-inputs.ts';
 import { generatedDeclarationProblems } from '../build/generated-declarations.ts';
-import { packInputsHash } from '@apackdev/host/build/pack-inputs';
+import { packInputHashes } from '@apackdev/host/build/pack-inputs';
 import { captureCompilationInputs } from '../build/compilation-inputs.ts';
 import { runPackBuild } from '../build/build-process.ts';
 import { withBuildSignals } from '../build/build-signals.ts';
@@ -22,7 +22,7 @@ import { facadeProblems } from '../build/facade-gate';
 import { compareFacadeReport, facadeReportFile, facadeReportText } from '../build/facade-report';
 import { bundlePackFlowHelpers } from '../build/flow-helpers-bundler';
 import { PACK_LAYOUT, sealPackBuild, readPackBuild, settingsDeclarationDiagnostics } from '@apackdev/host/packs';
-import { buildStagingDir, publishPackBuild, type PackBuildCandidate } from '../build/build-publication.ts';
+import { buildStagingDir, packInputsProblem, publishPackBuild, type PackBuildCandidate } from '../build/build-publication.ts';
 import { withCompilerFileReads } from '@apackdev/host/build/compiler-inputs';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { createCompilerModuleLoader } from '../build/compiler-modules.ts';
@@ -36,8 +36,6 @@ import { findPackRoot, readValidManifest, sdkVersion } from '../utils';
  * Development startup and watched builds use the same runner without recursive command dispatch.
  */
 export async function buildCommand(args: string[]): Promise<void> {
-  const unknown = args.filter(arg => !['--watch', '--skip-generate', '--skip-fe', '--release'].includes(arg));
-  if (unknown.length) throw new Error(`Unknown build option: ${unknown.join(', ')}. Use apack pack build --help.`);
   const root = findPackRoot(process.cwd());
   if (args.includes('--watch')) {
     if (args.length !== 1) throw new Error('--watch cannot be combined with other build flags');
@@ -78,9 +76,18 @@ export async function preparePackBuild(args: string[], root: string): Promise<Pa
   }
 }
 
+/** One of the build's bundles: whether this pack has one, what makes it, and the lines that report it */
+interface Bundle {
+  /** As a failure names it */
+  name: string;
+  needed: boolean;
+  run: () => Promise<{ success: boolean; error?: string }>;
+  written: () => string[];
+}
+
 async function buildIntoStaging(args: string[], root: string) {
   // The installer rejects an invalid manifest; don't build (or let CI publish) one
-  const inputsHash = packInputsHash(root);
+  const inputs = packInputHashes(root);
   const manifest = readValidManifest(root);
 
   // What the last build left reusable, and what this one leaves for the next
@@ -133,6 +140,8 @@ async function buildIntoStaging(args: string[], root: string) {
 
   const release = args.includes('--release');
   console.log(`Building pack: ${manifest.name} v${manifest.version}${release ? ' (release)' : ''}`);
+  /** What every bundler of the pack's own code is told, with the phase its reads are recorded under */
+  const bundling = (phase: BuildPhase) => ({ release, compilation, recordOutput: outputs.record, recordReads: reads?.forPhase(phase) });
 
   let packConfig: PackConfig | null = null;
 
@@ -171,7 +180,7 @@ async function buildIntoStaging(args: string[], root: string) {
   );
   const contentCompilersBundled = Object.keys(contentCompilers).length > 0;
   if (contentCompilersBundled) {
-    const bundled = await bundlePackContentCompilers(root, outputDir, contentCompilers, { release, compilation, recordOutput: outputs.record, recordReads: reads?.forPhase('contentCompilers') });
+    const bundled = await bundlePackContentCompilers(root, outputDir, contentCompilers, bundling('contentCompilers'));
     if (!bundled.success) throw new Error(`Content compiler bundle failed: ${bundled.error}`);
   }
 
@@ -260,7 +269,8 @@ async function buildIntoStaging(args: string[], root: string) {
     // compilation.finish() below re-checks the captured inputs before anything is published.
     try { assertGeneratedStampCurrent(root, manifest, resolvedDependencies, compilation); }
     catch (error) { failures.push(errorMessage(error)); }
-    if (packInputsHash(root) !== inputsHash) failures.push('Pack inputs changed during the build; retry before publishing');
+    const inputsProblem = packInputsProblem(root, inputs, 'during the build');
+    if (inputsProblem) failures.push(inputsProblem);
     failures.push(...generatedDeclarationProblems(root, snapshot.declarationRevision, !args.includes('--skip-fe')));
     const validation = parseSnapshot(snapshot);
     failures.push(...validation.diagnostics.map(issue => issue.message));
@@ -285,7 +295,7 @@ async function buildIntoStaging(args: string[], root: string) {
     reads?.write();
     // Cleanup can fail too; finish it before replacing the accepted build.
     compilation.dispose();
-    return { inputHash: inputsHash, revision: readPackBuild(outputDir).revision };
+    return { inputs, revision: readPackBuild(outputDir).revision };
   };
 
   console.log(`\nBuild output:`);
@@ -306,24 +316,6 @@ async function buildIntoStaging(args: string[], root: string) {
   const unshaped = entitiesWithoutShapes(manifest);
   if (unshaped.length > 0) {
     console.log(`\nNote: ${unshaped.length} ${unshaped.length === 1 ? 'entity has' : 'entities have'} no shape declared, so ${unshaped.length === 1 ? 'its' : 'their'} fields read as unknown values: ${unshaped.join(', ')}`);
-  }
-
-  // ── Step build facets (for dependents' flow validation) ─────────────
-  if (Object.keys(manifest.extensions?.steps ?? {}).length > 0) {
-    const stepBuild = await bundlePackStepBuild(root, outputDir, { release, compilation, recordOutput: outputs.record, recordReads: reads?.forPhase('stepBuild') });
-    if (stepBuild.success) {
-      console.log(`  step build: dist/${PACK_LAYOUT.stepsBuild}`);
-    } else {
-      fail(`Step build bundle failed: ${stepBuild.error}`);
-    }
-  }
-
-  // ── Content runtime (for dependents' unit tests) ─────────────────────────
-  const contentRuntime = await bundlePackContentRuntime(root, outputDir, { release, compilation, recordOutput: outputs.record, recordReads: reads?.forPhase('contentRuntime') });
-  if (contentRuntime.success) {
-    console.log(`  content runtime: dist/${PACK_LAYOUT.buildDir}/${CONTENT_RUNTIME_FILE}`);
-  } else {
-    fail(`Content runtime bundle failed: ${contentRuntime.error}`);
   }
 
   if (contentCompilersBundled) console.log(`  content compilers: dist/${PACK_LAYOUT.buildDir}/${CONTENT_COMPILERS_FILE}`);
@@ -352,39 +344,55 @@ async function buildIntoStaging(args: string[], root: string) {
     }
   }
 
-  // ── Backend runtime ──────────────────────────────────────────────────
-  const runtimeResult = await bundlePackRuntime(root, outputDir, { release, compilation, recordOutput: outputs.record, recordReads: reads?.forPhase('runtime') });
-  if (runtimeResult.success) {
-    console.log(`  runtime: dist/${PACK_LAYOUT.runtimeEntry}`);
-  } else {
-    fail(`Runtime bundle failed: ${runtimeResult.error}`);
-  }
-
-  // ── Worker entries ───────────────────────────────────────────────────
+  // The bundles nothing later in the build reads. A failed one is collected with the rest, so one build names them all
+  const { steps = {} } = manifest.extensions ?? {};
   const workers = manifest.build?.workers ?? {};
-  if (Object.keys(workers).length > 0) {
-    const workersResult = await bundlePackWorkers(root, outputDir, workers, { release, compilation, recordOutput: outputs.record, recordReads: reads?.forPhase('workers') });
-    if (workersResult.success) {
-      for (const name of Object.keys(workers)) console.log(`  worker: dist/${PACK_LAYOUT.runtimeDir}/${WORKERS_DIR}/${name}.cjs`);
-    } else {
-      fail(`Worker bundle failed: ${workersResult.error}`);
-    }
-  }
-
-  // ── FE bundling ──────────────────────────────────────────────────────
   const feEntry = args.includes('--skip-fe') ? null : findFEEntry(root);
-  if (feEntry) {
-    const feOutputDir = path.join(outputDir, PACK_LAYOUT.runtimeDir);
-    const feResult = await bundlePackFE({ packDir: root, outputDir: feOutputDir, entryPoint: feEntry, release, compilation, recordOutput: outputs.record,
-      recordReads: reads?.forPhase('fe'), onInputs: process.env[BUILD_INPUTS_IPC_ENV] === '1' ? reportBuildWatchInputs : undefined });
-    if (feResult.success) {
-      console.log(`  fe: dist/${PACK_LAYOUT.feEntry}`);
-      if (fs.existsSync(path.join(outputDir, PACK_LAYOUT.feStyles))) {
-        console.log(`  fe styles: dist/${PACK_LAYOUT.feStyles}`);
-      }
-    } else {
-      fail(`FE bundle failed: ${feResult.error}`);
-    }
+  const bundles: Bundle[] = [
+    {
+      // For dependents' flow validation
+      name: 'Step build',
+      needed: Object.keys(steps).length > 0,
+      run: () => bundlePackStepBuild(root, outputDir, bundling('stepBuild')),
+      written: () => [`step build: dist/${PACK_LAYOUT.stepsBuild}`],
+    },
+    {
+      // For dependents' unit tests
+      name: 'Content runtime',
+      needed: true,
+      run: () => bundlePackContentRuntime(root, outputDir, bundling('contentRuntime')),
+      written: () => [`content runtime: dist/${PACK_LAYOUT.buildDir}/${CONTENT_RUNTIME_FILE}`],
+    },
+    {
+      name: 'Runtime',
+      needed: true,
+      run: () => bundlePackRuntime(root, outputDir, bundling('runtime')),
+      written: () => [`runtime: dist/${PACK_LAYOUT.runtimeEntry}`],
+    },
+    {
+      name: 'Worker',
+      needed: Object.keys(workers).length > 0,
+      run: () => bundlePackWorkers(root, outputDir, workers, bundling('workers')),
+      written: () => Object.keys(workers).map(name => `worker: dist/${PACK_LAYOUT.runtimeDir}/${WORKERS_DIR}/${name}.cjs`),
+    },
+    {
+      name: 'FE',
+      needed: feEntry !== null,
+      run: () => bundlePackFE({
+        packDir: root, outputDir: path.join(outputDir, PACK_LAYOUT.runtimeDir), entryPoint: feEntry!, ...bundling('fe'),
+        onInputs: process.env[BUILD_INPUTS_IPC_ENV] === '1' ? reportBuildWatchInputs : undefined,
+      }),
+      written: () => [
+        `fe: dist/${PACK_LAYOUT.feEntry}`,
+        ...(fs.existsSync(path.join(outputDir, PACK_LAYOUT.feStyles)) ? [`fe styles: dist/${PACK_LAYOUT.feStyles}`] : []),
+      ],
+    },
+  ];
+  for (const { name, needed, run, written } of bundles) {
+    if (!needed) continue;
+    const bundled = await run();
+    if (bundled.success) for (const line of written()) console.log(`  ${line}`);
+    else fail(`${name} bundle failed: ${bundled.error}`);
   }
 
   return await finish();

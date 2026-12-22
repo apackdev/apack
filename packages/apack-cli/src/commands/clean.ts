@@ -14,7 +14,6 @@ export async function clean(args: string[]) {
     console.log(HELP);
     return;
   }
-  if (args.length) throw new Error('Usage: apack pack clean. Downloaded builds are apack cache clean.');
 
   const root = findPackRoot(process.cwd());
 

@@ -5,19 +5,11 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { PackManifest } from '@apackdev/pack-format';
-import { writeManifest } from '../../manifest-writer.ts';
-import { addContentSource } from './manifest';
+import { contentSourceDir } from './manifest';
 import { logCreated, validateName } from './write';
 
 /** The SDK content keys that compile a directory of markdown documents */
 export type DocumentKey = 'documents' | 'commands';
-
-/** Where the pack's source for `key` keeps its files, when it declares one */
-function declaredPath(manifest: PackManifest, key: DocumentKey): string | undefined {
-  const entry = manifest.content?.sources?.[key];
-  if (entry === undefined) return undefined;
-  return typeof entry === 'string' ? entry : entry.path ?? `src/content/${key}`;
-}
 
 /**
  * Writes `body` as a document under the `key` source, declaring the source when the pack has none, and
@@ -32,18 +24,9 @@ export function writeContentDocument(
   key: DocumentKey,
   options: { name: string; folder?: string; body: string },
 ): { wrote: boolean; filePath: string } {
-  const existing = declaredPath(manifest, key);
   if (options.folder) validateName(options.folder, 'Folder');
-  const sourcePath = existing ?? `src/content/${key}`;
-  const filePath = path.join(root, sourcePath, ...(options.folder ? [options.folder] : []), `${options.name}.md`);
-
-  // The source first, as every scaffold declares what it writes: a document no entry compiles is content
-  // the apply never reaches
-  const declared = existing === undefined;
-  if (declared) {
-    addContentSource(manifest, key, sourcePath);
-    writeManifest(root, manifest);
-  }
+  const { dir, declared } = contentSourceDir(root, manifest, key);
+  const filePath = path.join(root, dir, ...(options.folder ? [options.folder] : []), `${options.name}.md`);
 
   // Silent about a document that is already there: what to do with one is the caller's — a document is
   // finished and a command is a line that joins its field section

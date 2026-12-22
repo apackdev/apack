@@ -9,7 +9,7 @@ import * as checkout from '../../src/build/checkout-packages.ts';
 import { readPackDevServerInputs } from '../../src/build/fe-bundler.ts';
 import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { PACK_LAYOUT, readPackBuild, sealPackBuild } from '@apackdev/host/packs';
-import { packInputsHash } from '@apackdev/host/build/pack-inputs';
+import { packInputHashes } from '@apackdev/host/build/pack-inputs';
 import { createPackBuilder, type PackBuilder } from '../../src/build/build-process.ts';
 import { cpuBudget } from '@apackdev/testing/vitest';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
@@ -51,7 +51,7 @@ function fixture({ frontendInputCheckIdleMs }: { frontendInputCheckIdleMs?: numb
     format: PACK_SNAPSHOT_FORMAT, declarationRevision: _declarationRevision(manifest),
     types: { entities: {}, relKinds: {}, roles: {} }, entityDestinations: {}, facades: {} }));
   sealPackBuild(candidate, manifest);
-  const handoff = { type: 'apack:build-candidate', inputHash: packInputsHash(pack), revision: readPackBuild(candidate).revision };
+  const handoff = { type: 'apack:build-candidate', inputs: packInputHashes(pack), revision: readPackBuild(candidate).revision };
   fs.writeFileSync(path.join(compiler, 'package.json'), '{"name":"fixture-compiler","type":"module"}');
   fs.writeFileSync(path.join(compiler, 'label.txt'), 'first');
   fs.writeFileSync(path.join(compiler, 'bin/apack.mjs'), `
@@ -94,7 +94,7 @@ function fixture({ frontendInputCheckIdleMs }: { frontendInputCheckIdleMs?: numb
         }
       };
       writable('.apack/build');
-      process.send({...${JSON.stringify(handoff)}, inputHash:fs.existsSync('.apack/fixture-input-hash') ? fs.readFileSync('.apack/fixture-input-hash','utf8') : ${JSON.stringify(handoff.inputHash)}}, () => process.disconnect());
+      process.send({...${JSON.stringify(handoff)}, inputs:fs.existsSync('.apack/fixture-inputs.json') ? JSON.parse(fs.readFileSync('.apack/fixture-inputs.json','utf8')) : ${JSON.stringify(handoff.inputs)}}, () => process.disconnect());
     }
     fs.writeFileSync('.apack/built.json', JSON.stringify({pid:process.pid, bin:import.meta.url, label:fs.readFileSync(new URL('../label.txt',import.meta.url),'utf8')}));
   `);
@@ -214,13 +214,13 @@ it('replaces a server for pack configuration changes while reusing unchanged sou
     addresses.push(address);
   });
   const first = report();
-  fs.writeFileSync(path.join(pack, '.apack/fixture-input-hash'), packInputsHash(pack));
+  fs.writeFileSync(path.join(pack, '.apack/fixture-inputs.json'), JSON.stringify(packInputHashes(pack)));
   await builder.build();
   expect(report().bin).toBe(first.bin);
   expect(addresses).toHaveLength(1);
   fs.writeFileSync(path.join(pack, 'package.json'), '{"type":"module"}');
   await expect(builder.serveFrontend(() => {})).rejects.toThrow('configuration changed');
-  fs.writeFileSync(path.join(pack, '.apack/fixture-input-hash'), packInputsHash(pack));
+  fs.writeFileSync(path.join(pack, '.apack/fixture-inputs.json'), JSON.stringify(packInputHashes(pack)));
   fs.writeFileSync(path.join(pack, '.apack/frontend-refuse'), '');
   await expect(builder.build()).rejects.toThrow('Pack frontend exited before readiness');
   expect(addresses).toHaveLength(1);
@@ -248,7 +248,7 @@ it('replaces frontend metadata generations while retaining their verified compil
   const addresses: { pid: number }[] = [];
   await builder.serveFrontend(address => { if (address) addresses.push(address); });
   const first = report();
-  fs.writeFileSync(path.join(pack, '.apack/fixture-input-hash'), packInputsHash(pack));
+  fs.writeFileSync(path.join(pack, '.apack/fixture-inputs.json'), JSON.stringify(packInputHashes(pack)));
   const ui = path.join(pack, '.apack/ui-one');
   fs.mkdirSync(ui, { recursive: true });
   const lookup = path.join(pack, 'node_modules/@apackdev/ui');
@@ -284,7 +284,7 @@ it('replaces the frontend for environment changes without recopying the compiler
   await builder.build();
   fs.mkdirSync(path.join(pack, 'src'));
   fs.writeFileSync(path.join(pack, 'src/pack-entry-fe.ts'), 'export {};');
-  fs.writeFileSync(path.join(pack, '.apack/fixture-input-hash'), packInputsHash(pack));
+  fs.writeFileSync(path.join(pack, '.apack/fixture-inputs.json'), JSON.stringify(packInputHashes(pack)));
   const addresses: { pid: number }[] = [];
   await builder.serveFrontend(address => { if (address) addresses.push(address); });
   vi.stubEnv('VITE_APACK_BUILDER_TEST', 'changed');

@@ -25,7 +25,6 @@ function sampleTest(surfaceId: string | undefined): string {
 }
 
 export async function initTests(_args: string[]): Promise<void> {
-  if (_args.length) throw new Error('Usage: apack pack init-tests');
   const cwd = findPackRoot(process.cwd());
   const manifestPath = path.join(cwd, 'apack.json');
 

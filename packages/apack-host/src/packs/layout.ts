@@ -337,11 +337,30 @@ export function assertChecksum(file: string, expected: string): void {
   }
 }
 
+/** What a pack archive's entries may be: `createPackArchive` writes nothing else, and a link or device reaches outside the pack */
+const ARCHIVE_ENTRY_TYPES: ReadonlySet<string> = new Set(['File', 'OldFile', 'ContiguousFile', 'Directory', 'GNUDumpDir']);
+
+/** Whether an entry's path would be written outside the directory it is unpacked into, on any platform */
+function leavesDestination(entryPath: string): boolean {
+  return /^(?:[\\/]|[a-z]:)/i.test(entryPath) || entryPath.split(/[\\/]/).includes('..');
+}
+
+/** Refuse an archive holding anything but regular files and folders inside it, before any of it is written */
+async function assertArchiveEntries(archive: string): Promise<void> {
+  const refused: string[] = [];
+  await tar.list({ file: archive, strict: true, onReadEntry: ({ path: entryPath, type }) => {
+    if (!ARCHIVE_ENTRY_TYPES.has(type)) refused.push(`${entryPath} (${type})`);
+    else if (leavesDestination(entryPath)) refused.push(entryPath);
+  } });
+  if (refused.length > 0) throw new Error(`Pack archive ${path.basename(archive)} holds what a pack can't: ${refused.join(', ')}`);
+}
+
 /** Extract a pack archive into destDir/<id>/ and return that directory. */
 export async function extractPackArchive(archive: string, destDir: string, expectedSha256?: string): Promise<string> {
   if (expectedSha256) assertChecksum(archive, expectedSha256);
+  await assertArchiveEntries(archive);
   fs.mkdirSync(destDir, { recursive: true });
-  await tar.extract({ file: archive, cwd: destDir });
+  await tar.extract({ file: archive, cwd: destDir, strict: true });
   const dirs = fs.readdirSync(destDir, { withFileTypes: true }).filter(e => e.isDirectory());
   if (dirs.length !== 1) throw new Error(`Pack archive ${path.basename(archive)} must contain exactly one top-level directory`);
   return path.join(destDir, dirs[0].name);

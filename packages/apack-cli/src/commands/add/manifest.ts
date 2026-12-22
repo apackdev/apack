@@ -1,4 +1,5 @@
 import { hasOwn } from '@apackdev/sdk/utils/pure';
+import { writeManifest } from '../../manifest-writer.ts';
 import type { PackManifest, PackFeatureEntry, StepEntry, MigrationLine, PackMigrationDeclaration } from '@apackdev/pack-format';
 
 export { readManifest } from '../../utils';
@@ -65,6 +66,20 @@ export function addContentSource(manifest: PackManifest, key: string, entry: str
   const sources = content.sources ?? (content.sources = {});
   if (hasOwn(sources, key)) throw new Error(`Content source "${key}" already exists in manifest`);
   sources[key] = entry;
+}
+
+/**
+ * The directory the pack keeps the source of an SDK content key in, declaring `src/content/<key>` in the manifest
+ * when it has none: a file no source names is content that never compiles.
+ */
+export function contentSourceDir(root: string, manifest: PackManifest, key: string): { dir: string; declared: boolean } {
+  const entry = manifest.content?.sources?.[key];
+  const existing = typeof entry === 'string' ? entry : entry?.path;
+  if (existing !== undefined) return { dir: existing, declared: false };
+  const dir = `src/content/${key}`;
+  addContentSource(manifest, key, dir);
+  writeManifest(root, manifest);
+  return { dir, declared: true };
 }
 
 /** Adds a pack-level service: `target` is "path#exportName" of the service object */

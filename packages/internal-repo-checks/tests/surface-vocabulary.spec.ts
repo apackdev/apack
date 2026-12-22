@@ -96,7 +96,7 @@ const MANIFEST_KEY = /"plugin":/;
  *
  * Scanned with `concept-event`'s excuse, that group holding the other generated spelling
  * (`__PLUGIN_ID__`, the scaffold placeholder). Its subject is the one line that emits it,
- * `surfaceBinding` in `apack-sdk/src/build/generate-entries.ts` — the generated output itself is
+ * `surfaceBinding` in `apack-pack-build/src/generate/output.ts` — the generated output itself is
  * outside the population, so without the scan this pattern would guard nothing.
  */
 const GENERATED_PREFIX = /__plugin_/;

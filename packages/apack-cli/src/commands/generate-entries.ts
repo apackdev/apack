@@ -90,7 +90,6 @@ export async function generateEntries(
   dependencies?: ResolvedDeps,
   compilation?: CompilationInputs,
 ) {
-  if (_args.some(arg => arg !== '--force')) throw new Error('Usage: apack pack generate-entries [--force]');
   const root = packRoot ?? findPackRoot(process.cwd());
   const outDir = path.join(root, 'src/__generated__');
   const hashPath = path.join(root, STAMP_FILE);
