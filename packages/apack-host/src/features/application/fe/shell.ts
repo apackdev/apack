@@ -8,6 +8,7 @@ import {
   type Clock,
   type Defect,
   type Handle,
+  type Shape,
   type State,
   type System,
   type Value,
@@ -406,7 +407,7 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
           surfaces.push(surface);
         }
         for (const surface of surfaces) {
-          sys.start(surface.id, surface.state as State<any, any, any, never>);
+          sys.start(surface.id, surface.state as State<Shape, SurfaceEvent, Asks>);
         }
         sendInternalToShell({
           type: '_COMMIT_PACK_FRONTEND',
@@ -480,7 +481,7 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
         return surface;
       });
       for (const surface of orderedSurfaces) {
-        sys.start(surface.id, surface.state as State<any, any, any, never>);
+        sys.start(surface.id, surface.state as State<Shape, SurfaceEvent, Asks>);
         deliverSurfaceNow(surface.id, { type: 'SURFACE_STARTED', ownsAppLayout: ownsLastActiveSurface });
       }
       deliverSurfaceNow(initialActiveSurfaceId, { type: 'SURFACE_ACTIVATED' });

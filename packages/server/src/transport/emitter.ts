@@ -39,10 +39,6 @@ function appendAppEventLog(event: LogEvent) {
  * own cases: one about telling the holders needs a bus of its own, not the app's.
  */
 export class RootEventEmitter extends EventEmitter implements RootEvents {
-  override emit<_K>(eventName: string | symbol, ...args: any[]): boolean {
-    return super.emit(eventName, ...args);
-  }
-
   // Log-specific events
   emitLog(event: LogEvent) {
     appendAppEventLog(event);

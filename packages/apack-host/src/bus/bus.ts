@@ -3,12 +3,14 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   system,
+  type Asks,
   type Clock,
   type Defect,
   type Handle,
   type Port,
   type PortOutcome,
   type PortSending,
+  type Shape,
   type State,
   type StepLog,
   type System,
@@ -90,7 +92,7 @@ export interface StateSystemValue {
 /** Handle to one running backend system inside a `BackendBus`. */
 export interface RunningSystemRef {
   readonly ref: string;
-  readonly handle: Handle<unknown, any, any>;
+  readonly handle: Handle<unknown, never, Asks>;
   /** Current committed `@apackdev/state` value (`{ at?, data, pending? }`). */
   read(): StateSystemValue | undefined;
   /** Sends an event directly to this running system through the bus's `@apackdev/state` kernel. */
@@ -353,7 +355,7 @@ export function createBus(options: BusOptions): BackendBus {
     return sys.read(entry.handle) as StateSystemValue | undefined;
   }
 
-  function makeRunningRef(id: string, handle: Handle<unknown, any, any>): RunningSystemRef {
+  function makeRunningRef(id: string, handle: Handle<unknown, never, Asks>): RunningSystemRef {
     return {
       ref: id,
       handle,
@@ -381,7 +383,7 @@ export function createBus(options: BusOptions): BackendBus {
       if (!isState(entry)) {
         throw new Error(`Backend system "${id}" must be an @apackdev/state State definition.`);
       }
-      const handle = sys.start(id, entry as State<any, any, any, never>);
+      const handle = sys.start(id, entry as State<Shape, StateEvent, Asks>);
       handles.set(id, makeRunningRef(id, handle));
     }
     return spawned;
