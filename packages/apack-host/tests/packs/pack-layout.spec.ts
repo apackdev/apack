@@ -553,11 +553,27 @@ describe('what an archive may unpack', () => {
     expect(fs.readdirSync(extracted).sort()).toEqual(['a..b', 'apack.json']);
   });
 
-  // unzip strips what leaves the destination itself, but makes links
-  it('refuses a zip holding a link', async () => {
+  const zippedPack = { path: 'demo/apack.json', body: '{}', mode: 0o100644 };
+
+  it.each<[string, { path: string; body: string; mode: number }, string]>([
+    ['a link', { path: 'demo/link', body: '/etc', mode: 0o120777 }, 'demo/link (SymbolicLink)'],
+    ['a pipe', { path: 'demo/pipe', body: '', mode: 0o010644 }, 'demo/pipe (FIFO)'],
+    ['a path above the destination', { path: 'demo/../../escaped', body: 'x', mode: 0o100644 }, 'demo/../../escaped'],
+    ['an absolute path', { path: '/tmp/apack-escaped', body: 'x', mode: 0o100644 }, '/tmp/apack-escaped'],
+  ])('refuses a zip holding %s', async (_what, entry, named) => {
     const file = path.join(tmp, 'crafted.zip');
-    fs.writeFileSync(file, zipOf({ path: 'demo/apack.json', body: '{}', mode: 0o100644 }, { path: 'demo/link', body: '/etc', mode: 0o120777 }));
-    await expect(installPackFromLocal(file, path.join(tmp, 'packs'))).rejects.toThrow('Pack contains a symbolic link: demo/link');
+    fs.writeFileSync(file, zipOf(zippedPack, entry));
+    await expect(installPackFromLocal(file, path.join(tmp, 'packs'))).rejects.toThrow(`Pack archive crafted.zip holds what a pack can't: ${named}`);
+  });
+
+  it.each<[string, () => Buffer]>([
+    ['is cut short', () => zipOf(zippedPack).subarray(0, -10)],
+    ['lists more than it holds', () => { const zip = zipOf(zippedPack); zip.writeUInt16LE(2, zip.length - 12); return zip; }],
+    ['is empty', () => Buffer.alloc(0)],
+  ])('refuses a zip that %s', async (_what, bytes) => {
+    const file = path.join(tmp, 'crafted.zip');
+    fs.writeFileSync(file, bytes());
+    await expect(installPackFromLocal(file, path.join(tmp, 'packs'))).rejects.toThrow("crafted.zip isn't a zip file apack can read");
   });
 
   it("unpacks a zip on Windows with the system's own tar, which has no unzip", () => {

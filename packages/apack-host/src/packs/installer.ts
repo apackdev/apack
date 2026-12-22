@@ -20,6 +20,7 @@ export { isHostCompatible } from '@apackdev/pack-format';
 import {
   PACK_LAYOUT,
   assertChecksum,
+  assertZipEntries,
   extractPackArchive,
   hasBuiltPackSections,
   isPackLayout,
@@ -105,9 +106,10 @@ export function zipCommand(zipPath: string, destDir: string, platform: NodeJS.Pl
   return [path.win32.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', zipPath, '-C', destDir]];
 }
 
-/** Both unpackers refuse a path that leaves `destDir`; a link they make, so those are refused here */
 function extractZip(zipPath: string, destDir: string): void {
+  assertZipEntries(zipPath);
   execFileSync(...zipCommand(zipPath, destDir), { stdio: 'pipe' });
+  // An unpacker may read the zip differently, so what it wrote is checked for links too
   listPackFiles(destDir, destDir, true);
 }
 

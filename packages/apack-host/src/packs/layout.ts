@@ -345,14 +345,56 @@ function leavesDestination(entryPath: string): boolean {
   return /^(?:[\\/]|[a-z]:)/i.test(entryPath) || entryPath.split(/[\\/]/).includes('..');
 }
 
+/** An archive's entry, with its type named when it is one a pack can't hold */
+interface ArchiveEntry { path: string; refusedType?: string }
+
 /** Refuse an archive holding anything but regular files and folders inside it, before any of it is written */
-async function assertArchiveEntries(archive: string): Promise<void> {
-  const refused: string[] = [];
-  await tar.list({ file: archive, strict: true, onReadEntry: ({ path: entryPath, type }) => {
-    if (!ARCHIVE_ENTRY_TYPES.has(type)) refused.push(`${entryPath} (${type})`);
-    else if (leavesDestination(entryPath)) refused.push(entryPath);
-  } });
+function assertEntries(archive: string, entries: readonly ArchiveEntry[]): void {
+  const refused = entries.flatMap(({ path: entryPath, refusedType }) =>
+    refusedType ? [`${entryPath} (${refusedType})`] : leavesDestination(entryPath) ? [entryPath] : []);
   if (refused.length > 0) throw new Error(`Pack archive ${path.basename(archive)} holds what a pack can't: ${refused.join(', ')}`);
+}
+
+async function assertArchiveEntries(archive: string): Promise<void> {
+  const entries: ArchiveEntry[] = [];
+  await tar.list({ file: archive, strict: true, onReadEntry: ({ path: entryPath, type }) => {
+    entries.push({ path: entryPath, refusedType: ARCHIVE_ENTRY_TYPES.has(type) ? undefined : type });
+  } });
+  assertEntries(archive, entries);
+}
+
+/** The file types a Unix mode names (`S_IFMT`) that a pack can't hold, in tar's words for them */
+const REFUSED_FILE_TYPES: Readonly<Record<number, string>> = {
+  0o120000: 'SymbolicLink', 0o020000: 'CharacterDevice', 0o060000: 'BlockDevice', 0o010000: 'FIFO', 0o140000: 'Socket',
+};
+
+/**
+ * A zip's entries, from the directory at its end: what each is called, and what its Unix mode says it is, which is how
+ * a zip holds a link. Read here rather than asked of the system's unpacker, since each one treats a link its own way.
+ */
+function readZipEntries(archive: string): ArchiveEntry[] {
+  const zip = fs.readFileSync(archive);
+  const unreadable = () => new Error(`${path.basename(archive)} isn't a zip file apack can read`);
+  // The end record is 22 bytes and a comment of up to 65535, which it gives the length of
+  const earliest = Math.max(0, zip.length - 22 - 0xffff);
+  let end = zip.length - 22;
+  while (end >= earliest && !(zip.readUInt32LE(end) === 0x06054b50 && end + 22 + zip.readUInt16LE(end + 20) === zip.length)) end--;
+  if (end < earliest) throw unreadable();
+  const count = zip.readUInt16LE(end + 10);
+  let at = zip.readUInt32LE(end + 16);
+  return Array.from({ length: count }, () => {
+    if (at + 46 > end || zip.readUInt32LE(at) !== 0x02014b50) throw unreadable();
+    const [name, extra, comment] = [28, 30, 32].map(field => zip.readUInt16LE(at + field));
+    const mode = zip.readUInt16LE(at + 40);
+    const entryPath = zip.toString('utf-8', at + 46, at + 46 + name);
+    at += 46 + name + extra + comment;
+    return { path: entryPath, refusedType: REFUSED_FILE_TYPES[mode & 0o170000] };
+  });
+}
+
+/** Refuse a zip holding anything but regular files and folders inside it, before any of it is written */
+export function assertZipEntries(archive: string): void {
+  assertEntries(archive, readZipEntries(archive));
 }
 
 /** Extract a pack archive into destDir/<id>/ and return that directory. */
