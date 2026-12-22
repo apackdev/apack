@@ -169,7 +169,7 @@
                 v-if="terminal.exited"
                 class="flex-shrink-0 text-[10px] uppercase tracking-wide text-amber-500/80"
                 :title="exitedTitle(terminal)"
-              >{{ terminal.exited.unreached ? 'not connected' : 'exited' }}</span>
+              >{{ !terminal.exited.unreached ? 'exited' : terminal.target ? 'not connected' : 'not started' }}</span>
               <button
                 v-if="renamingTerminalId !== terminal.id"
                 @click.stop="handleCloseTerminal(terminal)"
@@ -312,7 +312,9 @@ let focusOnAttach = false
 
 /** What a terminal whose shell has gone says when you hover it */
 const exitedTitle = (terminal: TerminalInfo) => terminal.exited?.unreached
-  ? `Not connected to ${terminal.target?.label ?? 'its target'}. Restart the terminal to connect`
+  ? terminal.target
+    ? `Not connected to ${terminal.target.label}. Restart the terminal to connect`
+    : 'Its shell could not be started. Restart the terminal to try again'
   : terminal.exited?.code == null
   ? 'The shell ended without a status (a signal)'
   : `The shell ended with status ${terminal.exited.code}`

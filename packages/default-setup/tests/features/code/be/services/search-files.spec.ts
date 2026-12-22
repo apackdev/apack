@@ -22,4 +22,32 @@ describe('searchFiles', () => {
     expect(new Set(streamed).size).toBe(FILES)
     expect(results.filter(result => result.matches.length !== 1 || result.matches[0].lineText !== text)).toEqual([])
   })
+
+  it('finds a line that is not UTF-8, with what cannot be read of it replaced', async () => {
+    fs.writeFileSync(path.join(dir, 'latin1.txt'), Buffer.from('caf\xe9 needle\n', 'latin1'))
+    fs.writeFileSync(path.join(dir, 'plain.txt'), 'needle\n')
+
+    const results = await new FileSystemRepository(dir).searchFiles({ query: 'needle', path: dir })
+
+    expect(results.map(result => [path.basename(result.path), result.matches[0].lineText]).sort()).toEqual([
+      ['latin1.txt', 'caf\ufffd needle'],
+      ['plain.txt', 'needle'],
+    ])
+  })
+
+  it('rejects, and leaves nothing unhandled, when what is told of each match throws', async () => {
+    fs.writeFileSync(path.join(dir, 'a.txt'), 'needle\n')
+
+    const search = new FileSystemRepository(dir).searchFiles({ query: 'needle', path: dir }, () => { throw new Error('the window has gone') })
+
+    await expect(search).rejects.toThrow('the window has gone')
+  })
+
+  it('looks for text that begins with a dash', async () => {
+    fs.writeFileSync(path.join(dir, 'a.txt'), 'run it with --flag\n')
+
+    const results = await new FileSystemRepository(dir).searchFiles({ query: '--flag', path: dir })
+
+    expect(results.map(result => result.matches[0].lineText)).toEqual(['run it with --flag'])
+  })
 })

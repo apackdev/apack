@@ -254,6 +254,11 @@
       "types": "./dist/composables/useInfiniteScroll.d.ts",
       "default": "./dist/composables/useInfiniteScroll.js"
     },
+    "./composables/useTabDragDrop": {
+      "@apackdev/source": "./src/composables/useTabDragDrop.ts",
+      "types": "./dist/composables/useTabDragDrop.d.ts",
+      "default": "./dist/composables/useTabDragDrop.js"
+    },
     "./design/Autocomplete": {
       "@apackdev/source": "./src/design/Autocomplete.ts",
       "types": "./dist/design/Autocomplete.d.ts",

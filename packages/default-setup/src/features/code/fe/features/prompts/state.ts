@@ -7,7 +7,9 @@ type CodeAsks = PackNet['systems']['code']['asks'];
 
 export type CodePromptsReport =
   | { type: 'CODE_PROMPTS_SHOW_TAB'; tab: PromptTab }
-  | { type: 'CODE_PROMPTS_PROMPT_SAVED'; prompt: PromptEntity };
+  /** `content` is what was saved, which the tab may have moved on from */
+  | { type: 'CODE_PROMPTS_PROMPT_SAVED'; prompt: PromptEntity; content: string }
+  | { type: 'CODE_PROMPTS_SAVE_FAILED'; promptId: string; message: string };
 
 export type CodePromptsEvent =
   | { type: 'codePrompts.OPEN_PROMPT'; promptId: string }
@@ -52,9 +54,9 @@ export const promptsState = state<CodePromptsShape, CodePromptsEvent>()({
       },
     }),
     save: many('code', 'codePrompts.SAVE_PROMPT', {
-      done: (outcome, { report }) => {
-        if (!outcome.ok) return;
-        report({ type: 'CODE_PROMPTS_PROMPT_SAVED', prompt: outcome.value });
+      done: (outcome, { input: { promptId, templateFn }, report }) => {
+        if (outcome.ok) report({ type: 'CODE_PROMPTS_PROMPT_SAVED', prompt: outcome.value, content: templateFn });
+        else report({ type: 'CODE_PROMPTS_SAVE_FAILED', promptId, message: outcome.failure.message });
       },
     }),
   }),

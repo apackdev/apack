@@ -1,7 +1,9 @@
 // The pull request's forms keep what was typed until GitHub has taken it: a refused save or comment leaves
-// the text where it was, and only the answer to that form's own write lets go of it.
-import { afterEach, describe, expect, it, vi } from 'vitest'
+// the text where it was, and only the answer to that form's own write lets go of it. A form that is drawn again, by a
+// refresh or a reconnect, has what was typed into it, for the pull request it was typed on.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, defineComponent, h, nextTick, reactive, type App } from 'vue'
+import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing'
 import type { GhPullRequest, GhPRComment, GhReviewThread } from '#generated/types.ts'
 import type { WriteAnswer } from '#features/code/fe/features/pull-request/state.ts'
 
@@ -23,11 +25,18 @@ const { default: PRActionBar } = await import('#features/code/fe/features/pull-r
 const { default: PRSelector } = await import('#features/code/fe/features/pull-request/PRSelector.vue')
 
 let app: App | undefined
-afterEach(() => { app?.unmount(); app = undefined; document.body.replaceChildren() })
+beforeEach(() => { startFeTestRuntime() })
+afterEach(() => { app?.unmount(); app = undefined; stopFeTestRuntime(); document.body.replaceChildren() })
 
 const mount = (component: unknown, props: Record<string, unknown>) => {
   app = createApp({ render: () => h(component as never, props) })
   app.mount(document.body.appendChild(document.createElement('div')))
+}
+/** Draws a form again with what it was given, as a refresh or a reconnect does */
+const remount = (component: unknown, props: Record<string, unknown>) => {
+  app!.unmount()
+  document.body.replaceChildren()
+  mount(component, props)
 }
 
 const typeInto = async (area: HTMLTextAreaElement, text: string) => {
@@ -39,6 +48,7 @@ const button = (label: string) =>
   [...document.querySelectorAll('button')].find(b => b.textContent?.trim() === label || b.title === label)!
 const areas = () => [...document.querySelectorAll('textarea')]
 
+const urlOf = (number: number) => `https://github.com/o/r/pull/${number}`
 const comment = (id: number, body: string) =>
   ({ id: `IC_${id}`, url: `https://github.com/o/r/pull/1#issuecomment-${id}`, body, author: { login: 'me' }, createdAt: '', viewerDidAuthor: true }) as GhPRComment
 
@@ -49,11 +59,13 @@ describe('a comment form', () => {
       reviewThreads: [] as GhReviewThread[],
       tab: 'discussion' as const,
       prNumber: 1,
+      prUrl: urlOf(1),
       isOpen: true,
       isSubmitting: false,
       answered: null as WriteAnswer | null,
       'onCreate-comment': vi.fn(),
       'onEdit-comment': vi.fn(),
+      'onReply-thread': vi.fn(),
     })
     mount(PRComments, props)
     return props
@@ -97,18 +109,96 @@ describe('a comment form', () => {
     await nextTick()
     expect(button('Save')).toBeUndefined()
   })
+
+  it('has what was typed into it when it is drawn again', async () => {
+    const props = comments()
+    await typeInto(areas()[0]!, 'a new one')
+    button('Edit').click()
+    await nextTick()
+    await typeInto(areas()[0]!, 'an old one, changed')
+
+    remount(PRComments, props)
+
+    expect(areas().map(area => area.value)).toEqual(['an old one, changed', 'a new one'])
+  })
+
+  it('has the reply and the review comment being written when it is drawn again', async () => {
+    const props = comments()
+    props.tab = 'reviews' as never
+    props.reviewThreads = [{
+      id: 'T1', path: 'a.ts', isResolved: false,
+      comments: [{ id: 'RC1', databaseId: 11, body: 'why?', author: { login: 'me' }, createdAt: '', viewerDidAuthor: true }],
+    } as unknown as GhReviewThread]
+    await nextTick()
+    document.querySelector<HTMLElement>('[title="a.ts"]')!.click()
+    await nextTick()
+    button('Edit').click()
+    await nextTick()
+    await typeInto(areas()[0]!, 'why not?')
+    button('Reply').click()
+    await nextTick()
+    await typeInto(areas()[1]!, 'because')
+
+    remount(PRComments, props)
+
+    expect(areas().map(area => area.value)).toEqual(['why not?', 'because'])
+  })
+
+  it('is empty for another pull request, and has its text back for the one it was typed on', async () => {
+    const props = comments()
+    await typeInto(areas()[0]!, 'about the first')
+
+    Object.assign(props, { prNumber: 9, prUrl: urlOf(9), comments: [] })
+    await nextTick()
+    expect(areas()[0]!.value).toBe('')
+
+    Object.assign(props, { prNumber: 1, prUrl: urlOf(1) })
+    await nextTick()
+    expect(areas()[0]!.value).toBe('about the first')
+  })
+
+  it('lets go of a comment GitHub took while the form was not drawn, and of none it has yet to answer', async () => {
+    const props = comments()
+    props.answered = { write: 'create-comment', target: 1, ok: true }
+    await nextTick()
+    await typeInto(areas()[0]!, 'hello')
+    button('Comment').click()
+
+    props.isSubmitting = true
+    remount(PRComments, props)
+    expect(areas()[0]!.value, 'the answer there is was to an earlier comment').toBe('hello')
+
+    app!.unmount()
+    props.isSubmitting = false
+    props.answered = { write: 'create-comment', target: 1, ok: true }
+    mount(PRComments, props)
+    await nextTick()
+    expect(areas()[0]!.value).toBe('')
+  })
+
+  it('keeps a comment typed on since the one GitHub took was sent', async () => {
+    const props = comments()
+    await typeInto(areas()[0]!, 'hello')
+    button('Comment').click()
+    await typeInto(areas()[0]!, 'hello again')
+
+    props.answered = { write: 'create-comment', target: 1, ok: true }
+    await nextTick()
+
+    expect(areas()[0]!.value).toBe('hello again')
+  })
 })
 
 describe("the pull request's edit form", () => {
   const pr = (number: number) => ({
     number, title: `PR ${number}`, body: 'body', baseRefName: 'main', headRefName: `feature-${number}`,
-    state: 'OPEN', isDraft: false, author: { login: 'me' }, createdAt: '', url: '',
+    state: 'OPEN', isDraft: false, author: { login: 'me' }, createdAt: '', url: urlOf(number),
   }) as unknown as GhPullRequest
 
   const info = () => {
     const props = reactive({
       pr: pr(3), comments: [] as GhPRComment[], branches: ['main'], isLoading: false, isUpdating: false,
-      answered: null as WriteAnswer | null, onSave: vi.fn(),
+      answered: null as WriteAnswer | null, onSave: vi.fn(), 'onStart-editing': vi.fn(),
     })
     mount(PRInfo, props)
     return props
@@ -146,6 +236,48 @@ describe("the pull request's edit form", () => {
     await nextTick()
     expect(titleInput()).toBeNull()
   })
+
+  it('has what was typed into it when it is drawn again, for the pull request it was typed on', async () => {
+    const props = info()
+    button('Edit PR').click()
+    await nextTick()
+    titleInput()!.value = 'new title'
+    titleInput()!.dispatchEvent(new Event('input'))
+    await typeInto(areas()[0]!, 'new body')
+
+    remount(PRInfo, props)
+    expect(titleInput()?.value).toBe('new title')
+    expect(areas()[0]!.value).toBe('new body')
+    expect(props['onStart-editing'], 'which is when the branches it offers are read').toHaveBeenCalledTimes(2)
+
+    props.pr = pr(9)
+    await nextTick()
+    expect(titleInput()).toBeNull()
+    props.pr = pr(3)
+    await nextTick()
+    expect(titleInput()?.value).toBe('new title')
+
+    button('Cancel').click()
+    await nextTick()
+    remount(PRInfo, props)
+    expect(titleInput(), 'an edit cancelled is over').toBeNull()
+  })
+
+  it('is left when GitHub took the save while it was not drawn', async () => {
+    const props = info()
+    button('Edit PR').click()
+    await nextTick()
+    titleInput()!.value = 'new title'
+    titleInput()!.dispatchEvent(new Event('input'))
+    button('Save').click()
+
+    app!.unmount()
+    props.answered = { write: 'update-pr', target: 3, ok: true }
+    mount(PRInfo, props)
+    await nextTick()
+
+    expect(titleInput()).toBeNull()
+  })
 })
 
 describe('an edit', () => {
@@ -155,7 +287,7 @@ describe('an edit', () => {
   it("of a comment starts from the comment as written, not from its images' signed addresses", async () => {
     mount(PRComments, {
       comments: [{ ...comment(2, `![shot](${signed})`), rawBody: `![shot](${written})` }],
-      reviewThreads: [], tab: 'discussion', prNumber: 1, isOpen: true, isSubmitting: false, answered: null,
+      reviewThreads: [], tab: 'discussion', prNumber: 1, prUrl: urlOf(1), isOpen: true, isSubmitting: false, answered: null,
     })
     button('Edit').click()
     await nextTick()

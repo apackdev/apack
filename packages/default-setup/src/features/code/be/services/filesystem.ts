@@ -5,6 +5,9 @@ import { rgPath } from '@vscode/ripgrep'
 import type { FileInfo, DirectoryContent, FileContent, CodeSystemError, SearchOptions, SearchResult, QuickOpenResult } from '../types.ts'
 import { createLogger } from '@apackdev/sdk/logger'
 import { decodeNdjson } from './claude-code/ndjson.ts'
+import { openGitRepository } from './app-git-repository.ts'
+import { agentChildEnvironment } from './shell-environment.ts'
+import { resolveGitPath } from '../utils/resolve-cli.ts'
 
 const logger = createLogger('filesystem')
 
@@ -24,6 +27,14 @@ const IMAGE_MIME_TYPES: Record<string, string> = {
   tif: 'image/tiff',
   bmp: 'image/bmp',
 }
+
+/** A value of ripgrep's JSON: its text, or where that is not UTF-8 its bytes, read with what cannot be read replaced */
+const ripgrepText = (value: { text?: string; bytes?: string }): string =>
+  value.text ?? Buffer.from(value.bytes ?? '', 'base64').toString('utf-8')
+
+/** Whether two paths are one spelled two ways, on a disk that tells neither case nor how an accent is written apart */
+const sameSpelling = (one: string, other: string): boolean =>
+  one.normalize('NFC').toLowerCase() === other.normalize('NFC').toLowerCase()
 
 export class FileSystemRepository {
   private projectRoot: string
@@ -70,13 +81,15 @@ export class FileSystemRepository {
               type: 'directory' as const,
             }
           } else {
-            const stats = await fs.stat(fullPath)
+            // A link that leads nowhere has only itself to be read, and an entry that went since has nothing: one
+            // entry that cannot be read is no reason to list none
+            const stats = await fs.stat(fullPath).catch(() => fs.lstat(fullPath)).catch(() => undefined)
             return {
               name: entry.name,
               path: fullPath,
               type: 'file' as const,
-              size: stats.size,
-              modifiedAt: stats.mtime,
+              size: stats?.size,
+              modifiedAt: stats?.mtime,
               extension: path.extname(entry.name).slice(1),
             }
           }
@@ -228,10 +241,24 @@ export class FileSystemRepository {
     }
   }
 
+  /**
+   * Refuses when something already has the name `source` is about to take, which `fs.rename` would write over.
+   * `source` itself is not something else: where the disk does not tell names apart by case, a file's own name in
+   * another case finds that file.
+   */
+  private async refuseTaken(source: string, target: string): Promise<void> {
+    const there = await fs.lstat(target).catch(() => undefined)
+    if (!there) return
+    const moving = await fs.lstat(source)
+    if (sameSpelling(source, target) && there.dev === moving.dev && there.ino === moving.ino) return
+    throw this.createError('IO_ERROR', `${target} already exists`, target)
+  }
+
   async renameFile(oldPath: string, newPath: string): Promise<void> {
     try {
       const validOldPath = this.validatePath(oldPath)
       const validNewPath = this.validatePath(newPath)
+      await this.refuseTaken(validOldPath, validNewPath)
       await fs.rename(validOldPath, validNewPath)
     } catch (error: any) {
       if (error.code === 'ENOENT') {
@@ -240,10 +267,25 @@ export class FileSystemRepository {
       if (error.code === 'EACCES') {
         throw this.createError('PERMISSION_DENIED', 'Permission denied', oldPath)
       }
-      if (error.code === 'INVALID_PATH') {
+      if (error.code === 'INVALID_PATH' || error.code === 'IO_ERROR') {
         throw error
       }
       throw this.createError('IO_ERROR', error.message, oldPath)
+    }
+  }
+
+  /**
+   * Refuses a move of several files into one folder when any would land on a name that is taken, another of them
+   * included: asked before the first is moved, so a move that is refused has moved nothing.
+   */
+  async refuseTakenMoves(sourcePaths: readonly string[], targetDir: string): Promise<void> {
+    const landing = new Set<string>()
+    for (const sourcePath of sourcePaths) {
+      const source = this.validatePath(sourcePath)
+      const target = path.join(this.validatePath(targetDir), path.basename(source))
+      if (landing.has(target)) throw this.createError('IO_ERROR', `More than one of these would be ${target}`, target)
+      landing.add(target)
+      await this.refuseTaken(source, target)
     }
   }
 
@@ -262,6 +304,7 @@ export class FileSystemRepository {
       }
 
       await fs.mkdir(validTarget, { recursive: true })
+      await this.refuseTaken(validSource, destPath)
       await fs.rename(validSource, destPath)
       return destPath
     } catch (error: any) {
@@ -356,12 +399,9 @@ export class FileSystemRepository {
       // Build ripgrep command arguments
       const args: string[] = []
       
-      // Add search pattern
-      if (options.useRegex) {
-        args.push('-e', options.query)
-      } else {
-        args.push('-F', options.query)
-      }
+      // Add search pattern, named as one (`-e`) so text that begins with a dash is not read as an option
+      if (!options.useRegex) args.push('-F')
+      args.push('-e', options.query)
       
       // Add options
       if (!options.caseSensitive) args.push('-i')
@@ -412,9 +452,9 @@ export class FileSystemRepository {
             const json = line.value as { type?: string; data?: any }
             if (json.type !== 'match') continue
 
-            const filePath = json.data.path.text
+            const filePath = ripgrepText(json.data.path)
             const lineNum = json.data.line_number
-            const lineText = json.data.lines.text.trimEnd()
+            const lineText = ripgrepText(json.data.lines).trimEnd()
             const match = json.data.submatches[0]
 
             if (!currentResult || currentResult.path !== filePath) {
@@ -441,6 +481,8 @@ export class FileSystemRepository {
             })
           }
         })()
+        // What it failed with is answered when ripgrep has gone, which is later, and never where the search was stopped
+        read.catch(() => {})
 
         rg.stderr.on('data', (data) => {
           errorOutput += data.toString()
@@ -499,23 +541,33 @@ export class FileSystemRepository {
       const files = await this.getFilesViaGit(validPath)
       if (files.length > 0) return files
     } catch {
-      // Not a git repo or git not available — fall back
+      // Not a git repo, git not available, or a repository that is not trusted — fall back
     }
 
     return this.getFilesViaWalk(validPath)
   }
 
-  private getFilesViaGit(rootPath: string): Promise<QuickOpenResult[]> {
+  /**
+   * The files git lists under a folder, what it ignores left out. Rejects in a repository that would have git run a
+   * program of its own choosing and that the user has not trusted, as the commit panel refuses it. Its hooks are not
+   * asked about, since listing files runs none.
+   */
+  private async getFilesViaGit(rootPath: string): Promise<QuickOpenResult[]> {
+    const repository = openGitRepository(rootPath)
+    const { trusted, asks } = await repository.readTrust().finally(() => repository.close())
+    if (!trusted && asks.some(ask => ask.kind !== 'hook')) throw new Error(`${rootPath} is in a repository that is not trusted`)
+
     return new Promise((resolve, reject) => {
       execFile(
-        'git',
-        ['ls-files', '--cached', '--others', '--exclude-standard'],
-        { cwd: rootPath, maxBuffer: 10 * 1024 * 1024 },
+        resolveGitPath(),
+        // Ended with NUL rather than a line, which is what keeps git from quoting a name that is not ASCII
+        ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
+        { cwd: rootPath, maxBuffer: 10 * 1024 * 1024, env: { ...agentChildEnvironment(process.env), GIT_OPTIONAL_LOCKS: '0' } },
         (error, stdout) => {
           if (error) return reject(error)
 
           const results: QuickOpenResult[] = stdout
-            .split('\n')
+            .split('\0')
             .filter(Boolean)
             .map(relativePath => ({
               path: path.join(rootPath, relativePath),

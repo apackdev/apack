@@ -45,6 +45,7 @@
       @delete-group="deleteGroup"
       @toggle-group-collapse="toggleGroupCollapse"
       @add-tab-to-group="addTabToGroup"
+      @add-tab-to-group-at="addTabToGroupAt"
       @remove-tab-from-group="removeTabFromGroup"
       @ungroup-all="ungroupAll"
       @close-all-in-group="closeAllInGroup"
@@ -65,7 +66,7 @@
       <div class="flex items-center gap-4">
         <span v-if="activeFile" class="flex items-center gap-2 text-neutral-400">
           <component :is="getStatusIcon(activeFile)" class="w-3 h-3" />
-          {{ getStatusText(activeFile) }}
+          {{ tabName(activeFile) }}
         </span>
         <span v-if="activeFile && !isTerminal(activeFile) && activeFile.pendingSaveConflict && (!activeFile.isDiff || isActiveEditableDiff)" class="text-orange-400">
           External changes detected
@@ -118,6 +119,40 @@
         </button>
       </template>
     </Dialog>
+    <Dialog
+      :model-value="Boolean(editedClose)"
+      title="Save changes before closing?"
+      :description="editedCloseDescription"
+      @update:model-value="(open: boolean) => { if (!open) cancelCloseEdited() }"
+      @cancel="cancelCloseEdited"
+    >
+      <p v-if="editedClose?.failure" role="alert" class="text-sm text-red-400">{{ editedClose.failure }}</p>
+      <template #actions>
+        <button
+          type="button"
+          class="px-4 py-2 text-sm font-medium text-neutral-300 bg-transparent border border-neutral-600 rounded-lg hover:bg-neutral-800 hover:border-neutral-500 transition-colors"
+          @click="cancelCloseEdited"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="px-4 py-2 text-sm font-medium text-white bg-red-600 border border-red-600 rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50"
+          :disabled="isSavingToClose"
+          @click="send({ type: 'DISCARD_CLOSE_EDITED' })"
+        >
+          Don't save
+        </button>
+        <button
+          type="button"
+          class="px-4 py-2 text-sm font-medium text-white bg-blue-600 border border-blue-600 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+          :disabled="isSavingToClose"
+          @click="send({ type: 'SAVE_CLOSE_EDITED' })"
+        >
+          {{ isSavingToClose ? 'Saving…' : 'Save' }}
+        </button>
+      </template>
+    </Dialog>
     <ToastNotification ref="toast" />
   </div>
 </template>
@@ -128,7 +163,7 @@ import Dialog from '@apackdev/ui/design/dialog'
 import ToastNotification from '@apackdev/ui/design/ToastNotification'
 
 import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag'
-import { type OpenFile, setEditorSelectionGetter, isEditableDiff } from '../state.ts'
+import { type OpenFile, setEditorSelectionGetter, isEditableDiff, tabName } from '../state.ts'
 import { GitCompare, FileCode, Terminal } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchPostEffect } from 'vue'
 import FileEditor from '#features/code/fe/canvas/FileEditor.vue'
@@ -216,6 +251,18 @@ const activeFile = computed(() =>
 const isActiveEditableDiff = computed(() =>
   !!activeFile.value && isEditableDiff(activeFile.value as OpenFile)
 )
+
+// A close that would drop text nobody saved, waiting to be told what to do with it
+const editedClose = computed(() => code.value.data.pendingEditedClose)
+const isSavingToClose = computed(() => (editedClose.value?.saving.length ?? 0) > 0)
+const editedCloseDescription = computed(() => {
+  const edited = editedClose.value?.edited ?? []
+  const names = code.value.data.openFiles.filter(file => edited.includes(file.path)).map(tabName)
+  return names.length === 1
+    ? `"${names[0]}" has changes that are not saved. They are lost if you don't save them.`
+    : `${names.length} tabs have changes that are not saved: ${names.join(', ')}. They are lost if you don't save them.`
+})
+const cancelCloseEdited = () => send({ type: 'CANCEL_CLOSE_EDITED' })
 
 // External file drop
 const binaryExtensions = new Set([
@@ -340,20 +387,10 @@ const handleReorder = (fromIndex: number, toIndex: number) =>
 const saveFile = () => send({ type: 'SAVE_ACTIVE_FILE' })
 
 const loadExternalChanges = () => {
-  if (activeFile.value && activeFile.value.pendingSaveConflict) {
-    // Send event to explorer state machine
-    sendExplorer({
-      type: 'explorer.OPEN_FILE',
-      path: activeFile.value.path
-    })
-  }
+  if (activeFile.value?.pendingSaveConflict) send({ type: 'LOAD_EXTERNAL_CHANGES' })
 }
 
 // Helper functions
-const getFileName = (path: string) => {
-  return path.split('/').pop() || path
-}
-
 const isTerminal = (file: any): boolean => {
   return 'isTerminal' in file && file.isTerminal === true
 }
@@ -372,22 +409,6 @@ const getStatusIcon = (file: any) => {
   if (isAction(file)) return FileCode // Actions use same icon as files
   if (isPrompt(file)) return FileCode // Prompts use same icon as files
   return FileCode
-}
-
-const getStatusText = (file: any) => {
-  if (isTerminal(file)) {
-    return file.terminalInfo.title
-  }
-  if (file.isDiff && file.gitFile) {
-    return getFileName(file.gitFile.path)
-  }
-  if (isAction(file)) {
-    return file.actionEntity.label
-  }
-  if (isPrompt(file)) {
-    return file.promptEntity.label
-  }
-  return getFileName(file.path)
 }
 
 const revealInExplorer = (path: string) => {
@@ -439,6 +460,10 @@ const toggleGroupCollapse = (groupId: string) => {
 
 const addTabToGroup = (path: string, groupId: string) => {
   send({ type: 'ADD_TAB_TO_GROUP', path, groupId })
+}
+
+const addTabToGroupAt = (path: string, groupId: string, targetPath: string, side: 'left' | 'right') => {
+  send({ type: 'ADD_TAB_TO_GROUP_AT', path, groupId, targetPath, side })
 }
 
 const removeTabFromGroup = (path: string) => {

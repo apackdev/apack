@@ -12,7 +12,7 @@
     >
       <!-- Drop indicator for pinned -->
       <div
-        v-if="dropPosition && isPinnedContext(dropPosition.context) && dropPosition.index !== null && draggedTab"
+        v-if="isPinnedContext(dropPosition.context) && dropPosition.index !== null && draggedTab"
         class="absolute top-0 bottom-0 w-0.5 pointer-events-none z-50 transition-opacity bg-blue-500"
         :style="getDropIndicatorStyle()"
       ></div>
@@ -48,7 +48,7 @@
               <div
                 class="relative flex items-center min-h-[2.5rem] border-r tab-item group border-neutral-800"
                 :class="[
-                  draggedTab?.path === tab.path ? 'opacity-50' : ''
+                  draggedTab?.id === tab.path ? 'opacity-50' : ''
                 ]"
                 :style="{
                   borderTop: activeTabPath === tab.path ? `2px solid var(--color-${group.color})` : 'none',
@@ -57,10 +57,10 @@
                     ? `color-mix(in srgb, var(--color-${group.color}) 20%, rgb(28, 28, 30))`
                     : `color-mix(in srgb, var(--color-${group.color}) 10%, transparent)`
                 }"
-                :data-path="tab.path"
+                :data-tab-id="tab.path"
                 :data-group-id="group.id"
                 draggable="true"
-                @dragstart="handleDragStart(tab, $event)"
+                @dragstart="handleDragStart(draggable(tab), $event)"
                 @dragend="handleDragEnd"
                 @dblclick="tab.isPreview && $emit('promote-preview', tab.path)"
               >
@@ -123,15 +123,15 @@
             class="relative flex items-center min-h-[2.5rem] border-r tab-item group border-neutral-800"
             :class="[
               activeTabPath === tab.path ? 'bg-neutral-850' : 'bg-neutral-900 hover:bg-neutral-800',
-              draggedTab?.path === tab.path ? 'opacity-50' : ''
+              draggedTab?.id === tab.path ? 'opacity-50' : ''
             ]"
             :style="{
               borderTop: activeTabPath === tab.path ? '2px solid rgb(59, 130, 246)' : 'none'
             }"
-            :data-path="tab.path"
+            :data-tab-id="tab.path"
             :data-context="'pinned'"
             draggable="true"
-            @dragstart="handleDragStart(tab, $event)"
+            @dragstart="handleDragStart(draggable(tab), $event)"
             @dragend="handleDragEnd"
             @dblclick="tab.isPreview && $emit('promote-preview', tab.path)"
           >
@@ -196,7 +196,7 @@
     >
       <!-- Drop indicator for main -->
       <div
-        v-if="dropPosition && !isPinnedContext(dropPosition.context) && dropPosition.index !== null && draggedTab"
+        v-if="!isPinnedContext(dropPosition.context) && dropPosition.index !== null && draggedTab"
         class="absolute top-0 bottom-0 w-0.5 pointer-events-none z-50 transition-opacity"
         :style="getDropIndicatorStyle()"
       ></div>
@@ -232,7 +232,7 @@
             <div
               class="relative flex items-center min-h-[2.5rem] border-r tab-item group border-neutral-800"
               :class="[
-                draggedTab?.path === tab.path ? 'opacity-50' : ''
+                draggedTab?.id === tab.path ? 'opacity-50' : ''
               ]"
               :style="{
                 borderTop: activeTabPath === tab.path ? `2px solid var(--color-${group.color})` : 'none',
@@ -241,10 +241,10 @@
                   ? `color-mix(in srgb, var(--color-${group.color}) 20%, rgb(28, 28, 30))`
                   : `color-mix(in srgb, var(--color-${group.color}) 10%, transparent)`
               }"
-              :data-path="tab.path"
+              :data-tab-id="tab.path"
               :data-group-id="group.id"
               draggable="true"
-              @dragstart="handleDragStart(tab, $event)"
+              @dragstart="handleDragStart(draggable(tab), $event)"
               @dragend="handleDragEnd"
               @dblclick="tab.isPreview && $emit('promote-preview', tab.path)"
             >
@@ -297,15 +297,15 @@
           class="relative flex items-center min-h-[2.5rem] border-r tab-item group border-neutral-800"
           :class="[
             activeTabPath === tab.path ? 'bg-neutral-850' : 'bg-neutral-900 hover:bg-neutral-800',
-            draggedTab?.path === tab.path ? 'opacity-50' : ''
+            draggedTab?.id === tab.path ? 'opacity-50' : ''
           ]"
           :style="{
             borderTop: activeTabPath === tab.path ? '2px solid rgb(59, 130, 246)' : 'none'
           }"
-          :data-path="tab.path"
+          :data-tab-id="tab.path"
           :data-context="'ungrouped'"
           draggable="true"
-          @dragstart="handleDragStart(tab, $event)"
+          @dragstart="handleDragStart(draggable(tab), $event)"
           @dragend="handleDragEnd"
           @dblclick="tab.isPreview && $emit('promote-preview', tab.path)"
         >
@@ -379,7 +379,7 @@ import { getFileIcon } from '../utils/file-icons.ts'
 import GroupLabel from '../components/GroupLabel.vue'
 import TabContextMenu from '../components/TabContextMenu.vue'
 import TerminalTabBadge from '../features/terminal/TerminalTabBadge.vue'
-import { useTabDragDrop } from '../composables/useTabDragDrop.ts'
+import { useTabDragDrop, type DraggableTab } from '@apackdev/ui/composables/useTabDragDrop'
 import {
   ContextMenuRoot,
   ContextMenuTrigger,
@@ -410,6 +410,7 @@ const emit = defineEmits<{
   'delete-group': [groupId: string]
   'toggle-group-collapse': [groupId: string]
   'add-tab-to-group': [tabPath: string, groupId: string]
+  'add-tab-to-group-at': [path: string, groupId: string, targetPath: string, side: 'left' | 'right']
   'remove-tab-from-group': [path: string]
   'ungroup-all': [groupId: string]
   'close-all-in-group': [groupId: string]
@@ -447,14 +448,6 @@ const getTabsForGroup = (groupId: string) => {
   return pinnedGroup?.tabs || []
 }
 
-// Helper to check if context is in pinned row (individual pinned or pinned group)
-const isPinnedContext = (context: string) => {
-  if (context === 'pinned') return true
-  // Check if context is a pinned group ID
-  const group = props.tabGroups.find(g => g.id === context)
-  return group?.isPinned || false
-}
-
 // Container refs
 const pinnedContainer = ref<HTMLElement | null>(null)
 const mainContainer = ref<HTMLElement | null>(null)
@@ -462,117 +455,44 @@ const mainContainer = ref<HTMLElement | null>(null)
 // Auto-scroll to active tab when it changes
 watch(() => props.activeTabPath, (path) => {
   if (!path) return
-  const selector = `[data-path="${CSS.escape(path)}"]`
+  const selector = `[data-tab-id="${CSS.escape(path)}"]`
   const el = pinnedContainer.value?.querySelector(selector) ?? mainContainer.value?.querySelector(selector)
   el?.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' })
 }, { flush: 'post' })
 
 // Drag and drop
+const draggable = (tab: OpenFile | TerminalTab | ActionTab | PromptTab): DraggableTab =>
+  ({ id: tab.path, pinned: tab.isPinned, groupId: tab.groupId })
+
 const {
   draggedTab,
   dropPosition,
+  dragOverGroupId,
+  isPinnedContext,
   handleDragStart,
   handleDragOver,
   handleDrop,
   handleDragEnd,
   handleDragLeave,
+  handleGroupDragOver,
+  handleGroupDragLeave,
+  handleGroupDrop,
   getDropIndicatorStyle
 } = useTabDragDrop({
-  tabs: computed(() => props.tabs),
-  pinnedTabs,
-  ungroupedTabs,
-  getTabsForGroup,
+  tabs: computed(() => props.tabs.map(draggable)),
   tabGroups: computed(() => props.tabGroups),
   pinnedContainer,
   mainContainer,
-  onPinTab: (path: string) => emit('pin-tab', path),
-  onUnpinTab: (path: string) => emit('unpin-tab', path),
-  onPinTabAt: (path: string, targetPath: string, side: 'left' | 'right') => emit('pin-tab-at', path, targetPath, side),
-  onUnpinTabAt: (path: string, targetPath: string, side: 'left' | 'right') => emit('unpin-tab-at', path, targetPath, side),
-  onAddToGroup: (path: string, groupId: string) => emit('add-tab-to-group', path, groupId),
-  onRemoveFromGroup: (path: string) => emit('remove-tab-from-group', path),
-  onReorder: (fromIndex: number, toIndex: number) => emit('reorder', fromIndex, toIndex)
+  onPinTab: (path) => emit('pin-tab', path),
+  onUnpinTab: (path) => emit('unpin-tab', path),
+  onPinTabAt: (path, targetPath, side) => emit('pin-tab-at', path, targetPath, side),
+  onUnpinTabAt: (path, targetPath, side) => emit('unpin-tab-at', path, targetPath, side),
+  onAddToGroup: (path, groupId) => emit('add-tab-to-group', path, groupId),
+  onAddToGroupAt: (path, groupId, targetPath, side) => emit('add-tab-to-group-at', path, groupId, targetPath, side),
+  onRemoveFromGroup: (path) => emit('remove-tab-from-group', path),
+  onReorder: (fromIndex, toIndex) => emit('reorder', fromIndex, toIndex),
+  onExpandGroup: (groupId) => emit('toggle-group-collapse', groupId)
 })
-
-// Track which group is being dragged over
-const dragOverGroupId = ref<string | null>(null)
-
-// Group drag-over handling for auto-expand
-const handleGroupDragOver = (event: DragEvent, groupId: string) => {
-  const group = props.tabGroups.find(g => g.id === groupId)
-
-  // Set drag over state for visual feedback
-  dragOverGroupId.value = groupId
-
-  // Only handle collapsed groups - let normal logic handle expanded groups
-  if (!group || !group.isCollapsed) {
-    event.preventDefault()
-    event.stopPropagation()
-    return
-  }
-
-  // Now we know it's collapsed - prevent default and stop propagation
-  event.preventDefault()
-  event.stopPropagation()
-
-  // Expand immediately (no timer)
-  emit('toggle-group-collapse', groupId)
-}
-
-const handleGroupDragLeave = (event: DragEvent, groupId: string) => {
-  // Check if we're truly leaving the group label
-  const relatedTarget = event.relatedTarget as HTMLElement
-  if (relatedTarget && relatedTarget.closest('.group-label')?.getAttribute('data-group-id') === groupId) {
-    return
-  }
-
-  if (dragOverGroupId.value === groupId) {
-    dragOverGroupId.value = null
-  }
-}
-
-// Group drop handling
-const handleGroupDrop = (event: DragEvent, groupId: string) => {
-  if (!draggedTab.value) return
-
-  event.preventDefault()
-  event.stopPropagation()
-
-  const sourceTab = props.tabs.find(t => t.path === draggedTab.value!.path)
-  if (!sourceTab) return
-
-  // Get source context
-  const sourceContext = sourceTab.isPinned && sourceTab.groupId
-    ? sourceTab.groupId
-    : sourceTab.isPinned
-      ? 'pinned'
-      : sourceTab.groupId || 'ungrouped'
-
-  // Add tab to this group
-  if (sourceContext !== groupId) {
-    // Moving from different context - handle context change
-    if (sourceContext === 'pinned') {
-      // From individual pinned
-      emit('unpin-tab', sourceTab.path)
-      emit('add-tab-to-group', sourceTab.path, groupId)
-    } else if (sourceTab.isPinned) {
-      // From pinned group - unpin and change groups
-      emit('unpin-tab', sourceTab.path)
-      emit('add-tab-to-group', sourceTab.path, groupId)
-    } else {
-      // From ungrouped or different group
-      if (sourceContext !== 'ungrouped') {
-        emit('remove-tab-from-group', sourceTab.path)
-      }
-      emit('add-tab-to-group', sourceTab.path, groupId)
-    }
-  }
-
-  // Reset drag state
-  draggedTab.value = null
-  dropPosition.value = { index: null, side: 'left', context: 'pinned' }
-  dragOverGroupId.value = null
-}
 
 // Terminal tab rename
 const renamingTabPath = ref<string | null>(null)

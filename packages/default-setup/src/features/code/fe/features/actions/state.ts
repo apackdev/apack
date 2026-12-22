@@ -7,7 +7,9 @@ type CodeAsks = PackNet['systems']['code']['asks'];
 
 export type CodeActionsReport =
   | { type: 'CODE_ACTIONS_SHOW_TAB'; tab: ActionTab }
-  | { type: 'CODE_ACTIONS_ACTION_SAVED'; action: ActionEntity };
+  /** `content` is what was saved, which the tab may have moved on from */
+  | { type: 'CODE_ACTIONS_ACTION_SAVED'; action: ActionEntity; content: string }
+  | { type: 'CODE_ACTIONS_SAVE_FAILED'; actionId: string; message: string };
 
 export type CodeActionsEvent =
   | { type: 'codeActions.OPEN_ACTION'; actionId: string }
@@ -52,9 +54,9 @@ export const actionsState = state<CodeActionsShape, CodeActionsEvent>()({
       },
     }),
     save: many('code', 'codeActions.SAVE_ACTION', {
-      done: (outcome, { report }) => {
-        if (!outcome.ok) return;
-        report({ type: 'CODE_ACTIONS_ACTION_SAVED', action: outcome.value });
+      done: (outcome, { input: { actionId, actionFn }, report }) => {
+        if (outcome.ok) report({ type: 'CODE_ACTIONS_ACTION_SAVED', action: outcome.value, content: actionFn });
+        else report({ type: 'CODE_ACTIONS_SAVE_FAILED', actionId, message: outcome.failure.message });
       },
     }),
   }),

@@ -20,6 +20,7 @@
       @delete-group="(groupId) => $emit('delete-group', groupId)"
       @toggle-group-collapse="(groupId) => $emit('toggle-group-collapse', groupId)"
       @add-tab-to-group="(tabPath, groupId) => $emit('add-tab-to-group', tabPath, groupId)"
+      @add-tab-to-group-at="(path, groupId, targetPath, side) => $emit('add-tab-to-group-at', path, groupId, targetPath, side)"
       @remove-tab-from-group="(path) => $emit('remove-tab-from-group', path)"
       @ungroup-all="(groupId) => $emit('ungroup-all', groupId)"
       @close-all-in-group="(groupId) => $emit('close-all-in-group', groupId)"
@@ -229,6 +230,7 @@ const emit = defineEmits<{
   'delete-group': [groupId: string]
   'toggle-group-collapse': [groupId: string]
   'add-tab-to-group': [tabPath: string, groupId: string]
+  'add-tab-to-group-at': [path: string, groupId: string, targetPath: string, side: 'left' | 'right']
   'remove-tab-from-group': [path: string]
   'ungroup-all': [groupId: string]
   'close-all-in-group': [groupId: string]

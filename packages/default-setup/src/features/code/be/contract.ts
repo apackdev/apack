@@ -31,14 +31,19 @@ type FileFailure = { file: Omit<CodeSystemError, 'message'> }
 /** What a window asks the explorer, answered by the code system's explorer child (`explorerSystem`) over its folder */
 export type ExplorerAsks = {
   'explorer.LIST_FILES': { args: { path: string }; answer: DirectoryContent; refuses: FileFailure }
-  /** A file's content for an editor, which is watched from then on until the editor closes it (`explorer.CLOSE_FILE`) */
-  'explorer.READ_FILE': { args: { path: string }; answer: FileContent; refuses: FileFailure }
-  'explorer.WRITE_FILE': { args: { path: string; content: string }; answer: { path: string }; refuses: FileFailure }
+  /**
+   * A file's content for an editor, which is watched from then on until the editor closes it (`explorer.CLOSE_FILE`).
+   * With `checkoutOf`, `path` is as git names it: from the top of the checkout that folder is in
+   */
+  'explorer.READ_FILE': { args: { path: string; checkoutOf?: string }; answer: FileContent; refuses: FileFailure }
+  /** Answers with where the file is. With `checkoutOf`, as `explorer.READ_FILE` takes it, the file has to be there */
+  'explorer.WRITE_FILE': { args: { path: string; content: string; checkoutOf?: string }; answer: { path: string }; refuses: FileFailure }
   'explorer.DELETE_FILE': { args: { path: string }; answer: { path: string }; refuses: FileFailure }
   'explorer.RENAME_FILE': { args: { oldPath: string; newPath: string }; answer: { oldPath: string; newPath: string }; refuses: FileFailure }
   'explorer.CREATE_DIRECTORY': { args: { path: string }; answer: { path: string }; refuses: FileFailure }
   /** Every file under a folder, for quick open */
   'explorer.QUICK_OPEN_SEARCH': { args: { baseDirectory: string }; answer: QuickOpenResult[]; refuses: FileFailure }
+  /** Moves all of them or refuses; `movedPaths` is where each of the answer's `sourcePaths` is now, which leaves out what moved with its folder */
   'explorer.MOVE_FILES': { args: { sourcePaths: string[]; targetDir: string }; answer: { sourcePaths: string[]; targetDir: string; movedPaths: string[] }; refuses: FileFailure }
   'explorer.COPY_FILES': { args: { sourcePaths: string[]; targetDir: string }; answer: { targetDir: string; copiedPaths: string[] }; refuses: FileFailure }
 }

@@ -877,6 +877,20 @@ type CodeContext = {
         path: string;
         name: string;
     } | null;
+    /**
+     * A close waiting to be told what to do with text nobody has saved, of one tab or of every tab in a group. `edited`
+     * are the tabs with such text, `saving` those being saved so the close can go on, and `failure` why one was not
+     */
+    pendingEditedClose: {
+        closing: {
+            path: string;
+        } | {
+            groupId: string;
+        };
+        edited: string[];
+        saving: string[];
+        failure?: string;
+    } | null;
     panelNavHistory: NavHistory<PanelType>;
 };
 
@@ -2333,18 +2347,24 @@ type ExplorerAsks = {
         answer: DirectoryContent;
         refuses: FileFailure;
     };
-    /** A file's content for an editor, which is watched from then on until the editor closes it (`explorer.CLOSE_FILE`) */
+    /**
+     * A file's content for an editor, which is watched from then on until the editor closes it (`explorer.CLOSE_FILE`).
+     * With `checkoutOf`, `path` is as git names it: from the top of the checkout that folder is in
+     */
     'explorer.READ_FILE': {
         args: {
             path: string;
+            checkoutOf?: string;
         };
         answer: FileContent;
         refuses: FileFailure;
     };
+    /** Answers with where the file is. With `checkoutOf`, as `explorer.READ_FILE` takes it, the file has to be there */
     'explorer.WRITE_FILE': {
         args: {
             path: string;
             content: string;
+            checkoutOf?: string;
         };
         answer: {
             path: string;
@@ -2388,6 +2408,7 @@ type ExplorerAsks = {
         answer: QuickOpenResult$1[];
         refuses: FileFailure;
     };
+    /** Moves all of them or refuses; `movedPaths` is where each of the answer's `sourcePaths` is now, which leaves out what moved with its folder */
     'explorer.MOVE_FILES': {
         args: {
             sourcePaths: string[];
@@ -3816,6 +3837,8 @@ interface OpenFile {
     isDiff?: boolean;
     gitDiff?: GitDiff;
     gitFile?: GitStatusFile;
+    /** For a diff, the folder it was opened over: `gitFile`'s path is from the top of the checkout that folder is in */
+    checkoutOf?: string;
     externallyModified?: boolean;
     externalModificationTime?: Date;
     pendingSaveConflict?: boolean;
@@ -5749,8 +5772,9 @@ interface TerminalInfo {
     /**
      * The terminal has no shell and was kept. Absent while one is running.
      *
-     * `unreached` is a terminal on a target this run has not connected to: there may be a shell there still,
-     * and starting the terminal again is what finds out.
+     * `unreached` is a terminal this run has no shell for yet: one on a target it has not connected to, where there
+     * may be a shell still, or one whose shell could not be started when the terminals were restored. Starting the
+     * terminal again is what finds out.
      */
     exited?: {
         code: number | null;

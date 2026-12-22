@@ -244,7 +244,7 @@ describe('an open diff read again', () => {
   const opened = async () => {
     const { diffTab } = await import('#features/code/fe/utils/diff-tabs.ts');
     const h = started();
-    h.send({ type: 'ADD_TAB', tab: diffTab(unstaged('first edit\n')) });
+    h.send({ type: 'ADD_TAB', tab: diffTab(unstaged('first edit\n'), dataOf(h).baseDirectory) });
     return h;
   };
 

@@ -387,8 +387,9 @@ export interface TerminalInfo {
   /**
    * The terminal has no shell and was kept. Absent while one is running.
    *
-   * `unreached` is a terminal on a target this run has not connected to: there may be a shell there still,
-   * and starting the terminal again is what finds out.
+   * `unreached` is a terminal this run has no shell for yet: one on a target it has not connected to, where there
+   * may be a shell still, or one whose shell could not be started when the terminals were restored. Starting the
+   * terminal again is what finds out.
    */
   exited?: { code: number | null; unreached?: true }
   /**

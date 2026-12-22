@@ -52,6 +52,38 @@ it('asks for one commit at a time, and for another once the first is answered', 
   expect(h.root().data.commitMessage).toBe('');
 });
 
+it('keeps what was typed for the next commit while this one ran', async () => {
+  const h = open();
+  const trailer = { key: 'Signed-off-by', value: 'B' };
+  h.send({ type: 'commit.UPDATE_MESSAGE', message: 'Fix it\n' });
+  h.sendComposer({ type: 'COMMIT', message: h.root().data.commitMessage });
+  h.send({ type: 'commit.UPDATE_MESSAGE', message: 'Next\n\nSigned-off-by: B' });
+  await h.latestAsk('commit.READ_TRAILERS').answer({ message: 'Next\n\nSigned-off-by: B', trailers: [trailer] });
+
+  await h.latestAsk('commit.COMMIT').answer({ message: 'Fix it' });
+
+  expect(h.root().data.commitMessage).toBe('Next\n\nSigned-off-by: B');
+  expect(h.composer().data.trailers, 'and what it ends with is still shown').toEqual([trailer]);
+
+  h.sendComposer({ type: 'AMEND', message: 'Next\n\nSigned-off-by: B' });
+  h.send({ type: 'commit.UPDATE_MESSAGE', message: 'And another' });
+  await h.latestAsk('commit.AMEND').answer({});
+  expect(h.root().data.commitMessage).toBe('And another');
+});
+
+it('clears the message an amend took, and keeps one typed since an amend that took none', async () => {
+  const h = open();
+  h.send({ type: 'commit.UPDATE_MESSAGE', message: 'Say it better\n' });
+  h.sendComposer({ type: 'AMEND', message: 'Say it better' });
+  await h.latestAsk('commit.AMEND').answer({});
+  expect(h.root().data.commitMessage).toBe('');
+
+  h.sendComposer({ type: 'AMEND' });
+  h.send({ type: 'commit.UPDATE_MESSAGE', message: 'Next' });
+  await h.latestAsk('commit.AMEND').answer({});
+  expect(h.root().data.commitMessage).toBe('Next');
+});
+
 it('holds an amend as a commit until it is answered, by its amend or by the question it needs', async () => {
   const h = open();
   h.sendComposer({ type: 'AMEND' });

@@ -44,7 +44,7 @@
           <!-- Actions for own comments (hide for pending/optimistic comments) -->
           <template v-if="comment.viewerDidAuthor && getCommentDatabaseId(comment)">
             <button
-              v-if="editingCommentId !== comment.id"
+              v-if="draft.edit?.id !== comment.id"
               @click="startEditComment(comment)"
               class="opacity-0 group-hover:opacity-100 p-0.5 rounded text-neutral-500 hover:text-neutral-300 transition-all"
               title="Edit"
@@ -61,12 +61,12 @@
           </template>
         </div>
         <!-- Edit mode -->
-        <div v-if="editingCommentId === comment.id" class="p-2 space-y-2">
+        <div v-if="draft.edit?.id === comment.id" class="p-2 space-y-2">
           <div class="rounded bg-neutral-800 border border-neutral-700 p-2 min-h-[60px] max-h-[150px] overflow-y-auto">
             <TiptapEditor
               mode="editor"
-              :modelValue="editCommentBody"
-              @update:modelValue="editCommentBody = $event"
+              :modelValue="draft.edit.body"
+              @update:modelValue="draft.edit.body = $event"
               editorClass="pr-comment-editor"
             />
           </div>
@@ -80,7 +80,7 @@
               <span>Save</span>
             </button>
             <button
-              @click="editingCommentId = null"
+              @click="draft.edit = null"
               class="px-2 py-0.5 text-xs rounded text-neutral-400 hover:bg-neutral-700 transition-colors"
             >Cancel</button>
           </div>
@@ -96,15 +96,15 @@
         <div class="px-3 py-1.5 pb-8 min-h-[32px] max-h-[120px] overflow-y-auto">
           <TiptapEditor
             mode="editor"
-            :modelValue="newCommentBody"
-            @update:modelValue="newCommentBody = $event"
+            :modelValue="draft.newComment"
+            @update:modelValue="draft.newComment = $event"
             placeholder="Write a comment..."
             editorClass="pr-comment-editor"
           />
         </div>
         <button
           @click="submitNewComment"
-          :disabled="!newCommentBody.trim() || isSubmitting"
+          :disabled="!draft.newComment.trim() || isSubmitting"
           class="absolute bottom-1.5 right-1.5 flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-blue-600 text-white hover:bg-blue-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Loader2 v-if="isSubmitting" :size="10" class="animate-spin" />
@@ -174,8 +174,8 @@
               <span class="text-xs text-neutral-600 flex-1">{{ formatDate(comment.createdAt) }}</span>
               <template v-if="comment.viewerDidAuthor && comment.databaseId > 0">
                 <button
-                  v-if="editingReviewCommentId !== comment.id"
-                  @click="startEditReviewComment(comment)"
+                  v-if="draft.reviewEdit?.id !== comment.id"
+                  @click="startEditReviewComment(thread, comment)"
                   class="opacity-0 group-hover:opacity-100 p-0.5 rounded text-neutral-500 hover:text-neutral-300 transition-all"
                   title="Edit"
                 >
@@ -191,12 +191,12 @@
               </template>
             </div>
             <!-- Edit mode -->
-            <div v-if="editingReviewCommentId === comment.id" class="space-y-2">
+            <div v-if="draft.reviewEdit?.id === comment.id" class="space-y-2">
               <div class="rounded bg-neutral-800 border border-neutral-700 p-2 min-h-[60px] max-h-[150px] overflow-y-auto">
                 <TiptapEditor
                   mode="editor"
-                  :modelValue="editReviewCommentBody"
-                  @update:modelValue="editReviewCommentBody = $event"
+                  :modelValue="draft.reviewEdit.body"
+                  @update:modelValue="draft.reviewEdit.body = $event"
                   editorClass="pr-comment-editor"
                 />
               </div>
@@ -210,7 +210,7 @@
                   <span>Save</span>
                 </button>
                 <button
-                  @click="editingReviewCommentId = null"
+                  @click="draft.reviewEdit = null"
                   class="px-2 py-0.5 text-xs rounded text-neutral-400 hover:bg-neutral-700 transition-colors"
                 >Cancel</button>
               </div>
@@ -220,24 +220,24 @@
           </div>
 
           <!-- Reply form (above action row) -->
-          <div v-if="replyingThreadId === thread.id" class="relative border-t border-neutral-800 rounded bg-neutral-800/40 overflow-hidden">
+          <div v-if="draft.reply?.threadId === thread.id" class="relative border-t border-neutral-800 rounded bg-neutral-800/40 overflow-hidden">
             <div class="px-3 py-1.5 pb-8 min-h-[32px] max-h-[100px] overflow-y-auto">
               <TiptapEditor
                 mode="editor"
-                :modelValue="replyBody"
-                @update:modelValue="replyBody = $event"
+                :modelValue="draft.reply.body"
+                @update:modelValue="draft.reply.body = $event"
                 placeholder="Reply..."
                 editorClass="pr-comment-editor"
               />
             </div>
             <div class="absolute bottom-1.5 right-1.5 flex items-center gap-1">
               <button
-                @click="replyingThreadId = null"
+                @click="draft.reply = null"
                 class="px-2 py-1 text-xs rounded text-neutral-400 hover:bg-neutral-700 transition-colors"
               >Cancel</button>
               <button
                 @click="submitReply(thread)"
-                :disabled="!replyBody.trim() || isSubmitting"
+                :disabled="!draft.reply.body.trim() || isSubmitting"
                 class="flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded bg-blue-600 text-white hover:bg-blue-500 transition-colors disabled:opacity-50"
               >
                 <Loader2 v-if="isSubmitting" :size="10" class="animate-spin" />
@@ -280,12 +280,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   MessageSquare, Code, Pencil, Trash2, Send, Loader2,
   ChevronRight, Reply, CheckCircle
 } from 'lucide-vue-next'
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor'
+import { useSurfaceDraft } from '@apackdev/sdk/fe'
+import { ref as featureRef } from '#generated/ref.ts'
 import type { GhPRComment, GhReviewThread, GhReviewComment } from '#generated/types.ts'
 import { getCommentDatabaseId } from './comment-id.ts'
 import type { WriteAnswer } from './state.ts'
@@ -295,6 +297,8 @@ const props = defineProps<{
   reviewThreads: readonly GhReviewThread[]
   tab: 'discussion' | 'reviews'
   prNumber: number
+  /** What tells this pull request from one of the same number in another repository */
+  prUrl: string
   isOpen: boolean
   isSubmitting: boolean
   /** How the last write a form waits on was answered: each form lets go of its text on its own success only */
@@ -313,25 +317,32 @@ const emit = defineEmits<{
   'delete-review-comment': [commentId: number]
 }>()
 
-// New comment
-const newCommentBody = ref('')
-
-const awaitingNewComment = ref(false)
-
-function submitNewComment() {
-  if (!newCommentBody.value.trim()) return
-  emit('create-comment', newCommentBody.value)
-  awaitingNewComment.value = true
+/** What the user has typed on a pull request and GitHub has not taken */
+interface CommentDrafts {
+  newComment: string
+  edit: { id: string; body: string } | null
+  reviewEdit: { threadId: string; id: string; body: string } | null
+  reply: { threadId: string; body: string } | null
+  /** The last write each form sent that GitHub has not taken: what it is a write to, and the text it carried */
+  sent: Partial<Record<WriteAnswer['write'], { target: number; body: string }>>
 }
 
-// Edit comment
-const editingCommentId = ref<string | null>(null)
-const editCommentBody = ref('')
+// Kept per pull request, out of reach of the refresh and the reconnect that draw these forms again
+const draft = computed(() =>
+  useSurfaceDraft<CommentDrafts>(featureRef('code'), `pr.comments:${props.prUrl}`, {
+    newComment: '', edit: null, reviewEdit: null, reply: null, sent: {},
+  }).value)
+
+function submitNewComment() {
+  const body = draft.value.newComment
+  if (!body.trim()) return
+  emit('create-comment', body)
+  draft.value.sent['create-comment'] = { target: props.prNumber, body }
+}
 
 function startEditComment(comment: GhPRComment) {
-  editingCommentId.value = comment.id
   // The comment as written: what is shown has its images at signed addresses that expire
-  editCommentBody.value = comment.rawBody ?? comment.body
+  draft.value.edit = { id: comment.id, body: comment.rawBody ?? comment.body }
 }
 
 function confirmDeleteComment(comment: GhPRComment) {
@@ -343,31 +354,31 @@ function confirmDeleteComment(comment: GhPRComment) {
 
 function saveEditComment(comment: GhPRComment) {
   const id = getCommentDatabaseId(comment)
-  if (!id) return
-  emit('edit-comment', id, editCommentBody.value)
+  const body = draft.value.edit?.body
+  if (!id || body === undefined) return
+  emit('edit-comment', id, body)
+  draft.value.sent['edit-comment'] = { target: id, body }
 }
 
 // Review thread state
 const resolvingThreadId = ref<string | null>(null)
-const expandedThreads = ref(new Set<string>())
+const expandedThreads = ref(new Set(
+  [draft.value.reply, draft.value.reviewEdit].flatMap(writing => writing ? [writing.threadId] : []),
+))
 
 watch(() => props.reviewThreads, () => {
   resolvingThreadId.value = null
 })
-const replyingThreadId = ref<string | null>(null)
-const replyBody = ref('')
-/** The comment a sent reply answers, while GitHub has not taken it */
-const replyingTo = ref<number | null>(null)
-const editingReviewCommentId = ref<string | null>(null)
-const editReviewCommentBody = ref('')
 
-function startEditReviewComment(comment: GhReviewComment) {
-  editingReviewCommentId.value = comment.id
-  editReviewCommentBody.value = comment.body
+function startEditReviewComment(thread: GhReviewThread, comment: GhReviewComment) {
+  draft.value.reviewEdit = { threadId: thread.id, id: comment.id, body: comment.body }
 }
 
 function saveEditReviewComment(comment: GhReviewComment) {
-  emit('edit-review-comment', comment.databaseId, editReviewCommentBody.value)
+  const body = draft.value.reviewEdit?.body
+  if (body === undefined) return
+  emit('edit-review-comment', comment.databaseId, body)
+  draft.value.sent['edit-review-comment'] = { target: comment.databaseId, body }
 }
 
 function confirmDeleteReviewComment(comment: GhReviewComment) {
@@ -385,42 +396,35 @@ function toggleThread(threadId: string) {
 }
 
 function startReply(threadId: string) {
-  replyingThreadId.value = threadId
-  replyBody.value = ''
+  draft.value.reply = { threadId, body: '' }
 }
 
 function submitReply(thread: GhReviewThread) {
-  if (!replyBody.value.trim() || !thread.comments.length) return
+  const body = draft.value.reply?.body
+  if (!body?.trim() || !thread.comments.length) return
   // Reply to the last comment in the thread
   const lastComment = thread.comments[thread.comments.length - 1]
-  emit('reply-thread', props.prNumber, lastComment.databaseId, replyBody.value)
-  replyingTo.value = lastComment.databaseId
+  emit('reply-thread', props.prNumber, lastComment.databaseId, body)
+  draft.value.sent.reply = { target: lastComment.databaseId, body }
 }
 
-/** The id an edit form is open on, as GitHub numbers it */
-const editingCommentDatabaseId = (): number | null => {
-  const comment = props.comments.find(c => c.id === editingCommentId.value)
-  return comment ? getCommentDatabaseId(comment) : null
+/**
+ * Each form lets go of its text once GitHub has taken it: not when a write is refused, and not of text typed since,
+ * or in a form opened on another comment meanwhile
+ */
+function letGoOfTaken(answer: WriteAnswer | null | undefined) {
+  const held = draft.value
+  const sent = answer && held.sent[answer.write]
+  if (!answer?.ok || sent?.target !== answer.target) return
+  delete held.sent[answer.write]
+  if (answer.write === 'create-comment' && held.newComment === sent.body) held.newComment = ''
+  if (answer.write === 'edit-comment' && held.edit?.body === sent.body) held.edit = null
+  if (answer.write === 'edit-review-comment' && held.reviewEdit?.body === sent.body) held.reviewEdit = null
+  if (answer.write === 'reply' && held.reply?.body === sent.body) held.reply = null
 }
-const editingReviewCommentDatabaseId = (): number | null =>
-  props.reviewThreads.flatMap(t => t.comments).find(c => c.id === editingReviewCommentId.value)?.databaseId ?? null
-
-// Each form keeps what was typed until GitHub has taken it, so a refused write loses nothing
-watch(() => props.answered, (answer) => {
-  if (!answer) return
-  if (answer.write === 'create-comment' && awaitingNewComment.value && answer.target === props.prNumber) {
-    awaitingNewComment.value = false
-    if (answer.ok) newCommentBody.value = ''
-  }
-  if (!answer.ok) return
-  if (answer.write === 'edit-comment' && answer.target === editingCommentDatabaseId()) editingCommentId.value = null
-  if (answer.write === 'edit-review-comment' && answer.target === editingReviewCommentDatabaseId()) editingReviewCommentId.value = null
-  if (answer.write === 'reply' && answer.target === replyingTo.value) {
-    replyingThreadId.value = null
-    replyBody.value = ''
-    replyingTo.value = null
-  }
-})
+watch(() => props.answered, letGoOfTaken)
+// One answered while the forms were not drawn. While a write is still out, the last answer is to one before it
+if (!props.isSubmitting) letGoOfTaken(props.answered)
 
 function handleResolveToggle(thread: GhReviewThread) {
   resolvingThreadId.value = thread.id

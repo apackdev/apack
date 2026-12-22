@@ -87,13 +87,6 @@ export function pushTabViewHistory(history: readonly string[], path: string): st
   return updated.length > MAX_TAB_VIEW_HISTORY ? updated.slice(-MAX_TAB_VIEW_HISTORY) : updated
 }
 
-/**
- * Replaces an old path with a new path in tab view history (e.g. after rename)
- */
-export function renameInTabViewHistory(history: string[], oldPath: string, newPath: string): string[] {
-  return history.map(p => p === oldPath ? newPath : p)
-}
-
 function findMostRecentTab(history: string[], openPaths: Set<string>): string | undefined {
   for (let i = history.length - 1; i >= 0; i--) {
     if (openPaths.has(history[i])) return history[i]

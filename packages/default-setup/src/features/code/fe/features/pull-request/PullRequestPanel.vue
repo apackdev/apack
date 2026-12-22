@@ -191,6 +191,7 @@
               :reviewThreads="selectedState.data.reviewThreads"
               :tab="openPr.data.commentTab"
               :prNumber="selectedState.data.selectedPR.number"
+              :prUrl="selectedState.data.selectedPR.url"
               :isOpen="selectedState.data.selectedPR.state === 'OPEN'"
               :isSubmitting="isSubmittingComment"
               :answered="selectedState.data.lastWriteAnswer"
@@ -277,9 +278,10 @@ import { within } from '@apackdev/state'
 import { computed, ref, watch } from 'vue'
 import type { PRBranchCheckout } from '#generated/types.ts'
 import ToastNotification from '@apackdev/ui/design/ToastNotification'
-import { useShell } from '@apackdev/sdk/fe'
+import { useShell, useSurfaceDraft } from '@apackdev/sdk/fe'
+import { ref as featureRef } from '#generated/ref.ts'
 import { useState } from '#generated/state-fe.ts'
-import { branchDeletable, refKey } from '#features/code/fe/features/pull-request/state.ts'
+import { branchDeletable, refKey, type CreateDraft } from '#features/code/fe/features/pull-request/state.ts'
 import {
   AlertCircle, AlertTriangle, GitBranch, GitPullRequest, RefreshCw,
   Loader2, ArrowLeft, X
@@ -463,8 +465,18 @@ const handleSelectPRFromDropdown = (number: number) => {
   send({ type: 'pr.SELECT_PR_BY_NUMBER', number })
 }
 
+/**
+ * What was typed of the pull request for a branch, kept where neither looking at its files nor a reconnect loses it.
+ * A field left as the commits filled it in is not held, so it is filled in again from the commits there are by then
+ */
+const createDraftOf = (branch: string | null) =>
+  useSurfaceDraft<CreateDraft>(featureRef('code'), `pr.create:${code.value.data.baseDirectory}:${branch ?? ''}`, {})
+watch(() => selectedState.value?.data.lastWriteAnswer, (answer) => {
+  if (answer?.write === 'create-pr') createDraftOf(selectedPR.value!.headRefName).value = {}
+}, { immediate: true })
+
 const handleCreatePR = () => {
-  send({ type: 'pr.NEW_PR' })
+  send({ type: 'pr.NEW_PR', draft: { ...createDraftOf(gitBranch.value).value } })
   // Ensure branches are loaded for the base branch select
   sendRemotes({ type: 'GET_ALL_BRANCHES' })
 }
@@ -486,6 +498,8 @@ const handleBackToBranch = () => {
 
 const handleUpdateField = (field: string, value: any) => {
   send({ type: 'pr.UPDATE_CREATE_FIELD', field, value })
+  const draft = createDraftOf(gitBranch.value)
+  draft.value = { ...draft.value, [field]: value }
 }
 
 const handleSubmitCreate = () => {
