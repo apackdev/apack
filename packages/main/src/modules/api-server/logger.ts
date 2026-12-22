@@ -52,17 +52,17 @@ export function initializeMainLogCapture(): void {
   };
 }
 
-export function logInfo(...args: any[]): void {
+export function logInfo(...args: unknown[]): void {
   appendStructuredLog('main.jsonl', 'info', args);
   log.info(...args);
 }
 
-export function logError(...args: any[]): void {
+export function logError(...args: unknown[]): void {
   appendStructuredLog('main.jsonl', 'error', args);
   log.error(...args);
 }
 
-export function logWarn(...args: any[]): void {
+export function logWarn(...args: unknown[]): void {
   appendStructuredLog('main.jsonl', 'warn', args);
   log.warn(...args);
 }

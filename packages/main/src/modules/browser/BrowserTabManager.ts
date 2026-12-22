@@ -59,7 +59,7 @@ export class BrowserTabManager {
     });
   }
 
-  #sendToRenderer(channel: string, ...args: any[]): void {
+  #sendToRenderer(channel: string, ...args: unknown[]): void {
     if (!this.#mainWindow.isDestroyed()) {
       this.#mainWindow.webContents.send(channel, ...args);
     }
