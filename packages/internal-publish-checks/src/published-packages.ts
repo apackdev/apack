@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, type ExecException } from 'node:child_process';
 import { promisify } from 'node:util';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -159,7 +159,8 @@ export async function compileConsumer(
   try {
     const { stdout } = await execFileAsync(process.execPath, [TSC_VERSIONS[tsc], '-p', dir]);
     return { code: 0, output: stdout };
-  } catch (err: any) {
-    return { code: err.code ?? 1, output: `${err.stdout ?? ''}${err.stderr ?? ''}` };
+  } catch (error) {
+    const { code, stdout, stderr } = error as ExecException;
+    return { code: code ?? 1, output: `${stdout ?? ''}${stderr ?? ''}` };
   }
 }
