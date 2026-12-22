@@ -1,5 +1,4 @@
 import { given, type Each, type Read } from '@apackdev/state';
-import { untypedQuery } from '@apackdev/sdk/ears';
 import { services as appServices, servicesForAction as ownServicesForAction } from '#generated/services.ts';
 import { repository } from '#generated/repository.ts';
 import { state } from '#generated/state.ts';
@@ -9,10 +8,11 @@ import { stepRegistry, type ExecutionContext, type RunNodeId, type RunTree, type
 import { createLogger, reportError } from '@apackdev/sdk/logger';
 import { isPersistentTriggerFlow, shouldCompleteFlow } from './flow-completion.ts';
 import { armDelayFor, nextScheduleAt } from './services/scheduler.ts';
-import { dedupeTriggerNodes, type FlowTriggerNode, type TriggerDedupeWarning } from './trigger-dedupe.ts';
+import { dedupeTriggerNodes, type TriggerDedupeWarning } from './trigger-dedupe.ts';
+import { triggerNodesOf } from './trigger-nodes.ts';
 import { brainLogger } from './utils/brain-inspect.ts';
 import { stepState, type StepReport, type StepSpec } from './step-system.ts';
-import type { BrainFlowSpec, BrainInternalEvents, OutgoingBrainEvents } from './types.ts';
+import type { BrainFlowSpec, BrainInternalEvents, FlowTriggerNode, OutgoingBrainEvents } from './types.ts';
 
 export type FlowReport = BrainInternalEvents;
 
@@ -65,24 +65,11 @@ export function loadFlowTriggers(
   flowId: EARS.EntityId,
   flowRunNodeId: RunNodeId,
 ): { nodes: FlowTriggerNode[]; hasPersistentTriggers: boolean } {
-  const rawTriggerNodes: FlowTriggerNode[] = [];
-  for (const def of stepRegistry.triggers()) {
-    const fields = ['id', 'nodeType', 'label', 'trackKey', ...(def.trigger?.queryFields || [])] as const;
-    // Untyped: each trigger names its own fields, which only some step node types have
-    const triggerNodes = untypedQuery.ids(flowId)
-      .out(EARS.RelKind.CONTAINS, [EARS.Entity.Node]).pick(fields)
-      .filter((n: any) => n.nodeType === def.type);
-    for (const n of triggerNodes as any[]) {
-      rawTriggerNodes.push({
-        id: n.id,
-        label: n.label,
-        eventType: `${def.type}.${n.id}`,
-        triggerType: def.type,
-        trackKey: n.trackKey,
-        ...n,
-      });
-    }
-  }
+  const rawTriggerNodes: FlowTriggerNode[] = triggerNodesOf(flowId).map(({ def, node }) => ({
+    eventType: `${def.type}.${node.id}`,
+    triggerType: def.type,
+    ...node,
+  }));
   const dedupedTriggers = dedupeTriggerNodes(rawTriggerNodes, { flowId, flowRunNodeId });
   logTriggerDedupeWarnings(dedupedTriggers.warnings);
   return {
@@ -620,7 +607,7 @@ export const flowState = state<FlowShape, FlowEvent>()({
         for (const sn of data.spec.eventNodes) {
           const triggerFacet = stepRegistry.getTrigger(sn.triggerType);
           if (!triggerFacet?.register) continue;
-          const hasSteps = repository.brainQueries.eventAllSteps(sn.id as EARS.EntityId).length > 0;
+          const hasSteps = repository.brainQueries.eventAllSteps(sn.id).length > 0;
           if (!hasSteps) continue;
           const runDisposer = (fn: () => void) => {
             try {
@@ -629,7 +616,7 @@ export const flowState = state<FlowShape, FlowEvent>()({
               brainLogger.error(`Trigger disposer failed for ${sn.triggerType} (${sn.id})`, { error });
             }
           };
-          const disposer = triggerFacet.register(sn as any, {
+          const disposer = triggerFacet.register(sn, {
             flowRunNodeId,
             tell: (target, event) => {
               if (target.role !== 'brain') {

@@ -10,7 +10,7 @@ const brainLogger = createLogger('brain', { debug: true });
 interface ActionNodeConfig {
   mode?: 'template' | 'code';
   actionFn?: string;
-  params?: Record<string, any>;
+  params?: Record<string, unknown>;
   fieldMappings?: FieldMapping[];
 }
 
@@ -18,7 +18,7 @@ type ActionNode = NodeEntity & ActionNodeConfig;
 
 export async function handler(input: StepInput, node: unknown, ctx: ExecutionContext, actor: unknown) {
   const n = node as ActionNode;
-  const a = actor as { send: (event: any) => void };
+  const a = actor as { send: (event: unknown) => void };
   const nodeData = input.settings;
 
   let actionId: string | undefined;
@@ -32,7 +32,7 @@ export async function handler(input: StepInput, node: unknown, ctx: ExecutionCon
     });
 
     if (n.mode === 'code' && n.actionFn) {
-      const params: Record<string, any> = {
+      const params: Record<string, unknown> = {
         event: ctx.event,
         steps: ctx.steps,
         lastStep: ctx.lastStep,
@@ -68,7 +68,7 @@ export async function handler(input: StepInput, node: unknown, ctx: ExecutionCon
       input: Object.keys(action.input || {}),
     });
 
-    const params: Record<string, any> = input.params;
+    const params: Record<string, unknown> = input.params;
 
     brainLogger.debug(`Executing action with resolved params:`, params);
 
@@ -98,7 +98,7 @@ export async function handler(input: StepInput, node: unknown, ctx: ExecutionCon
         nodeId: n.id,
         nodeLabel: n.label,
         nodeType: n.nodeType,
-        actionId: actionId as any,
+        actionId: actionId as EARS.EntityId | undefined,
         actionLabel,
         eventType: ctx.event?.type,
       },

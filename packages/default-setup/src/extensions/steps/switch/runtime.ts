@@ -6,7 +6,7 @@ import { extractValueByPath } from '@apackdev/sdk/utils';
 
 const brainLogger = createLogger('brain', { debug: true });
 
-function resolveValue(key: string, context: ExecutionContext): any {
+function resolveValue(key: string, context: ExecutionContext): unknown {
   if (!key) return undefined;
 
   if (key.startsWith('$.')) {
@@ -14,13 +14,13 @@ function resolveValue(key: string, context: ExecutionContext): any {
   }
 
   if (context.lastStep?.result && typeof context.lastStep.result === 'object') {
-    return (context.lastStep.result as Record<string, any>)[key];
+    return (context.lastStep.result as Record<string, unknown>)[key];
   }
 
   return undefined;
 }
 
-function isEmpty(value: any): boolean {
+function isEmpty(value: unknown): boolean {
   if (value === null || value === undefined) return true;
   if (typeof value === 'string') return value.length === 0;
   if (Array.isArray(value)) return value.length === 0;
@@ -28,7 +28,7 @@ function isEmpty(value: any): boolean {
   return false;
 }
 
-function evaluateOperator(operator: BinaryOperator, actual: any, expected: any): boolean {
+function evaluateOperator(operator: BinaryOperator, actual: unknown, expected: unknown): boolean {
   switch (operator) {
     case Op.EQUALS:
       return actual == expected;
@@ -122,7 +122,7 @@ function evaluateCodePredicate(condition: Condition, context: ExecutionContext):
       ? condition.predicate
       : null;
 
-    let params: Record<string, any>;
+    let params: Record<string, unknown>;
     if (predObj?.key) {
       params = { value: resolveValue(predObj.key, context) };
     } else {
@@ -168,7 +168,7 @@ function evaluateConditions(conditions: Condition[], context: ExecutionContext):
 
 export async function handler(input: StepInput, node: unknown, ctx: ExecutionContext, actor: unknown) {
   const n = node as SwitchNode;
-  const a = actor as { send: (event: any) => void };
+  const a = actor as { send: (event: unknown) => void };
 
   try {
     const conditions = n.conditions || [];

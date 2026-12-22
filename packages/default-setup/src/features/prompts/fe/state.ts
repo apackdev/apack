@@ -25,7 +25,7 @@ type UIEvent =
   | { type: 'FORM.UPDATE_DESCRIPTION'; description: string }
   | { type: 'FORM.UPDATE_INPUTS'; inputs: Record<string, TemplateInput> }
   | { type: 'FORM.UPDATE_TEMPLATE'; templateFn: string }
-  | { type: 'FORM.UPDATE_OUTPUT_SCHEMA'; outputSchema: any }
+  | { type: 'FORM.UPDATE_OUTPUT_SCHEMA'; outputSchema: unknown }
   | { type: 'VIEW_LIST' }
   | { type: 'TOGGLE_INPUTS_SECTION'; show: boolean }
   | { type: 'TOGGLE_OUTPUT_SECTION'; show: boolean }

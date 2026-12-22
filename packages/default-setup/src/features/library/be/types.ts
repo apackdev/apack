@@ -1,6 +1,7 @@
 export type * from './export-types.ts';
 import type { EARS } from '#generated/ears.ts'
 import type { ContentSection, DocumentShortCode } from '@apackdev/sdk';
+import type { SearchIndex } from './search-index/types/search-index.ts';
 
 /**
  * The document model is the SDK's (`@apackdev/sdk`): the app reads documents, so the entities, their
@@ -91,7 +92,7 @@ export interface FolderContents {
   currentPath: string[]
   currentFolderId: EARS.EntityId | null
   breadcrumbs: BreadcrumbItem[]
-  searchIndices?: any[] // Will be properly typed on frontend via schema
+  searchIndices?: SearchIndex[]
   isBroken?: boolean
   lastKnownPath?: string
 }

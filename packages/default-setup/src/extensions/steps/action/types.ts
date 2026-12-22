@@ -6,7 +6,7 @@ import type { FieldMapping, MapEntry } from '@apackdev/sdk/steps';
 interface DSLActionCommon extends DSLNodeBase {
   type: 'action';
   map?: Record<string, MapEntry>;
-  params?: Record<string, any>;
+  params?: Record<string, unknown>;
 }
 
 /**
@@ -37,6 +37,6 @@ export interface ActionNode extends NodeBase {
   mode?: 'template' | 'code';
   actionId?: string;
   actionFn?: string;
-  params?: Record<string, any>;
+  params?: Record<string, unknown>;
   fieldMappings?: FieldMapping[];
 }

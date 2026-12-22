@@ -118,7 +118,7 @@ function folderShown(context: Read<LibraryData>, data: Read<FolderContents>): Pa
 
   const isBroken = data.isBroken ?? false;
   const lastKnownPath = data.lastKnownPath ?? null;
-  const hasSymlinkedItems = items.some(item => (item as any).isSymlinked);
+  const hasSymlinkedItems = items.some(item => item.isSymlinked);
   const isInSymlinkContext = isBroken || hasSymlinkedItems || (folderId?.startsWith('symlink:') ?? false);
 
   let currentSymlinkRootId: string | null = null;
@@ -129,9 +129,9 @@ function folderShown(context: Read<LibraryData>, data: Read<FolderContents>): Pa
 
   let symlinkBasePath: string | null = null;
   if (isInSymlinkContext && items.length > 0) {
-    const symlinkItem = items.find(i => (i as any).isSymlinked);
+    const symlinkItem = items.find(item => item.isSymlinked);
     if (symlinkItem) {
-      const fullPath = (symlinkItem as any).symlinkPath || (symlinkItem as any).filePath;
+      const fullPath = symlinkItem.type === 'folder' ? symlinkItem.symlinkPath : symlinkItem.filePath;
       if (fullPath && symlinkItem.name) {
         const parsed = parseSymlinkId(symlinkItem.id);
         if (parsed) {

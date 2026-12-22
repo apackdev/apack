@@ -7,7 +7,7 @@ import { untypedQuery } from '@apackdev/sdk/ears';
 
 import { restoreJsonMediaRefs, restoreMarkdownMediaRefs } from '@apackdev/sdk/utils'
 import { toDisplayName } from '@apackdev/sdk/utils'
-import type { ExportedNote } from '#features/notes/be/export-types.ts';
+import type { ExportedNote, ExportedNotes } from '#features/notes/be/export-types.ts';
 import type { NoteEntity } from '#features/notes/be/types.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
@@ -35,7 +35,7 @@ function applyNoteUpdates(
   noteId: string,
   opts: { favorite?: boolean; hideCompletedChildren?: boolean; content?: string },
 ): void {
-  const updates: Record<string, any> = {}
+  const updates: Record<string, unknown> = {}
   if (opts.favorite) updates.favorite = true
   if (opts.hideCompletedChildren) updates.hideCompletedChildren = true
   if (opts.content !== undefined) updates.content = opts.content
@@ -68,7 +68,7 @@ function importNotesJson(jsonPath: string): ImportResult {
   const importDir = path.dirname(jsonPath)
   const hasMedia = fs.existsSync(path.join(importDir, 'media'))
 
-  let parsed: any
+  let parsed: Partial<ExportedNotes> | null
   try {
     parsed = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'))
   } catch {
@@ -81,7 +81,7 @@ function importNotesJson(jsonPath: string): ImportResult {
     return result
   }
 
-  importNoteNodes(parsed.notes as ExportedNote[], undefined, result, importDir, hasMedia)
+  importNoteNodes(parsed.notes, undefined, result, importDir, hasMedia)
   return result
 }
 

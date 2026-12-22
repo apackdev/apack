@@ -2,7 +2,20 @@ import type { StepCompileResult, StepValidationError, StepValidationContext, Ste
 import { BinaryOperator, BinaryOperator as Op } from '@apackdev/sdk/utils';
 import { EARS } from '@apackdev/sdk';
 
-function parseExpressionToPredicate(expr: string): { key: string; operator: BinaryOperator; value?: any } | undefined {
+/** What an expression compares with: a path into the run's context as written, a boolean, a number, or text, quoted or not */
+function parseOperand(text: string): string | number | boolean {
+  if (text.startsWith('$.')) return text;
+  if (text === 'true') return true;
+  if (text === 'false') return false;
+  if (text !== '' && !isNaN(Number(text))) return Number(text);
+  const quoted = (text.startsWith("'") && text.endsWith("'")) || (text.startsWith('"') && text.endsWith('"'));
+  return quoted ? text.slice(1, -1) : text;
+}
+
+/** A switch step as its flow declares it, once `validate` has passed it */
+type Branch = { if: string; steps: { label?: string; type?: string }[] };
+
+function parseExpressionToPredicate(expr: string): { key: string; operator: BinaryOperator; value?: unknown } | undefined {
   if (!expr || expr.trim() === '') return undefined;
   const trimmed = expr.trim();
 
@@ -37,18 +50,7 @@ function parseExpressionToPredicate(expr: string): { key: string; operator: Bina
         return { key: key.trim(), operator: mappedOperator };
       }
 
-      let parsedValue: any = value.trim();
-      if (!parsedValue.startsWith('$.')) {
-        if (parsedValue === 'true') parsedValue = true;
-        else if (parsedValue === 'false') parsedValue = false;
-        else if (!isNaN(Number(parsedValue)) && parsedValue !== '') parsedValue = Number(parsedValue);
-        else if ((parsedValue.startsWith("'") && parsedValue.endsWith("'")) ||
-                 (parsedValue.startsWith('"') && parsedValue.endsWith('"'))) {
-          parsedValue = parsedValue.slice(1, -1);
-        }
-      }
-
-      return { key: key.trim(), operator: mappedOperator, value: parsedValue };
+      return { key: key.trim(), operator: mappedOperator, value: parseOperand(value.trim()) };
     }
   }
 
@@ -56,13 +58,13 @@ function parseExpressionToPredicate(expr: string): { key: string; operator: Bina
 }
 
 export function compile(node: Record<string, unknown>, nodeId: string, ts: number, _ctx: StepCompileContext): StepCompileResult {
-  const conditions = (node.conditions as any[]).map((c: any, ci: number) => ({
-    predicate: parseExpressionToPredicate(c.if),
-    label: c.steps?.length > 0 ? (c.steps[0].label || c.steps[0].type || `branch-${ci}`) : `branch-${ci}`,
+  const conditions = (node.conditions as Branch[]).map(({ if: expression, steps }, ci) => ({
+    predicate: parseExpressionToPredicate(expression),
+    label: steps?.[0]?.label || steps?.[0]?.type || `branch-${ci}`,
   }));
 
-  if (Array.isArray(node.else) && (node.else as any[]).length > 0) {
-    const elseSteps = node.else as any[];
+  const elseSteps = node.else as Branch['steps'] | undefined;
+  if (Array.isArray(elseSteps) && elseSteps.length > 0) {
     conditions.push({
       predicate: undefined,
       label: elseSteps[0].label || elseSteps[0].type || `else`,
@@ -90,11 +92,11 @@ export function validate(s: Record<string, unknown>, path: string, _ctx: StepVal
     errors.push({ path, message: 'Switch step must have a "conditions" array' });
     return errors;
   }
-  if ((s.conditions as any[]).length === 0) {
+  const conditions = s.conditions as Record<string, unknown>[];
+  if (conditions.length === 0) {
     errors.push({ path: `${path}.conditions`, message: 'Switch must have at least one condition' });
   }
-  for (let i = 0; i < (s.conditions as any[]).length; i++) {
-    const cond = (s.conditions as any[])[i] as Record<string, unknown>;
+  for (const [i, cond] of conditions.entries()) {
     const condPath = `${path}.conditions[${i}]`;
     if (!cond.if || typeof cond.if !== 'string') {
       errors.push({ path: condPath, message: 'Condition must have an "if" expression string' });
@@ -165,14 +167,9 @@ export function decompile(node: Record<string, unknown>, ctx: StepDecompileConte
 
 export function branches(node: Record<string, unknown>): StepBranch[] {
   const result: StepBranch[] = [];
-  const conditions = (node.conditions as any[]) ?? [];
-  for (let i = 0; i < conditions.length; i++) {
-    if (Array.isArray(conditions[i].steps)) {
-      result.push({ key: `c${i}`, steps: conditions[i].steps });
-    }
+  for (const [i, { steps }] of ((node.conditions as StepBranch[] | undefined) ?? []).entries()) {
+    if (Array.isArray(steps)) result.push({ key: `c${i}`, steps });
   }
-  if (Array.isArray(node.else) && (node.else as any[]).length > 0) {
-    result.push({ key: 'else', steps: node.else as any[] });
-  }
+  if (Array.isArray(node.else) && node.else.length > 0) result.push({ key: 'else', steps: node.else });
   return result;
 }

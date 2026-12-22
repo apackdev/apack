@@ -1,13 +1,13 @@
 import { ref, type Ref, type ShallowRef } from 'vue';
-import { Graph } from '@antv/g6';
-import type { GraphData, GraphOptions } from '@antv/g6';
+import { CommonEvent, Graph, GraphEvent } from '@antv/g6';
+import type { EdgeData, GraphData, GraphOptions, IElementEvent, NodeData } from '@antv/g6';
 import { ENTITY_COLORS } from '../../constants.ts';
 
 interface GraphConfig {
   data: GraphData;
-  layout?: any;
-  behaviors?: string[] | any[];
-  onNodeClick?: (event: any) => void;
+  layout?: GraphOptions['layout'];
+  behaviors?: GraphOptions['behaviors'];
+  onNodeClick?: (event: IElementEvent) => void;
   onCanvasClick?: () => void;
   onZoomChange?: (zoom: number) => void;
   onDragStart?: () => void;
@@ -66,11 +66,11 @@ export function useGraphInstance(
         node: {
           style: {
             size: 32,
-            fill: (d: any) => ENTITY_COLORS[d.data?.type] || '#6B7280',
+            fill: (d: NodeData) => ENTITY_COLORS[d.data?.type as string] || '#6B7280',
             stroke: '#fff',
             lineWidth: 2,
             label: true,
-            labelText: (d: any) => d.data?.label || d.id,
+            labelText: (d: NodeData) => (d.data?.label as string | undefined) || d.id,
             labelFontSize: 11,
             labelOffsetY: 20,
             cursor: 'pointer',
@@ -81,7 +81,7 @@ export function useGraphInstance(
             stroke: '#E5E7EB',
             lineWidth: 1.5,
             label: true,
-            labelText: (d: any) => d.data?.type || '',
+            labelText: (d: EdgeData) => (d.data?.type as string | undefined) || '',
             labelFontSize: 10,
             labelFill: '#6B7280',
             labelBackground: true,
@@ -114,17 +114,15 @@ export function useGraphInstance(
       }
       
       if (config.onZoomChange) {
-        graph.on('viewportchange', ({ transform }: any) => {
-          config.onZoomChange?.(transform.zoom || 1);
-        });
+        graph.on(GraphEvent.AFTER_TRANSFORM, () => config.onZoomChange?.(graph.getZoom()));
       }
       
       if (config.onDragStart) {
-        graph.on('drag:start', config.onDragStart);
+        graph.on(CommonEvent.DRAG_START, config.onDragStart);
       }
       
       if (config.onDragEnd) {
-        graph.on('drag:end', config.onDragEnd);
+        graph.on(CommonEvent.DRAG_END, config.onDragEnd);
       }
       
       // Set up resize observer

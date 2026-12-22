@@ -18,7 +18,11 @@ import { restoreJsonMediaRefs, restoreMarkdownMediaRefs, toDisplayName } from '@
 import { parseDocumentSections } from '@apackdev/sdk/content'
 import { parseFrontmatter } from './utils.ts'
 import type { ContentSection } from '#features/library/be/types.ts';
+import type { ExportedCollection, ExportedDocument, ExportedItem, ExportedSymlink } from './export-types.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
+
+/** An item as an import finds it: what the export wrote, or a file edited since, so any field may be missing */
+type Imported<Item extends ExportedItem> = Pick<Item, 'type'> & Partial<Item>
 
 interface ImportResult {
   created: number
@@ -50,7 +54,7 @@ export function importLibrary(importDir: string): ImportResult {
 function importLibraryJson(importDir: string, jsonPath: string): ImportResult {
   const result: ImportResult = { created: 0, skipped: 0, mediaRestored: 0, errors: [] }
 
-  let parsed: any
+  let parsed: unknown
   try {
     parsed = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'))
   } catch {
@@ -58,7 +62,7 @@ function importLibraryJson(importDir: string, jsonPath: string): ImportResult {
     return result
   }
 
-  const items = Array.isArray(parsed) ? parsed : parsed?.items
+  const items = Array.isArray(parsed) ? parsed : (parsed as { items?: unknown } | null)?.items
   if (!Array.isArray(items)) {
     result.errors.push('Invalid import data: expected an array of items')
     return result
@@ -70,15 +74,15 @@ function importLibraryJson(importDir: string, jsonPath: string): ImportResult {
 }
 
 function processItems(
-  items: any[],
+  items: unknown[],
   parentId: EARS.EntityId | undefined,
   result: ImportResult,
   importDir: string,
   hasMedia: boolean,
 ): void {
   for (let i = 0; i < items.length; i++) {
-    const item = items[i]
-    if (!item || !item.type) {
+    const item = items[i] as Imported<ExportedSymlink> | Imported<ExportedCollection> | Imported<ExportedDocument> | null | undefined
+    if (!item?.type) {
       result.errors.push(`Item at index ${i} is missing a "type" field`)
       result.skipped++
       continue
@@ -95,13 +99,13 @@ function processItems(
         importDocument(item, parentId, result, i, importDir, hasMedia)
         break
       default:
-        result.errors.push(`Item at index ${i} has unknown type "${item.type}"`)
+        result.errors.push(`Item at index ${i} has unknown type "${(item as { type: unknown }).type}"`)
         result.skipped++
     }
   }
 }
 
-function importSymlink(item: any, parentId: EARS.EntityId | undefined, result: ImportResult, index: number): void {
+function importSymlink(item: Imported<ExportedSymlink>, parentId: EARS.EntityId | undefined, result: ImportResult, index: number): void {
   if (!item.name || !item.symlinkPath) {
     result.errors.push(`Symlink at index ${index} is missing required fields (name, symlinkPath)`)
     result.skipped++
@@ -135,7 +139,7 @@ function importSymlink(item: any, parentId: EARS.EntityId | undefined, result: I
 }
 
 function importCollection(
-  item: any,
+  item: Imported<ExportedCollection>,
   parentId: EARS.EntityId | undefined,
   result: ImportResult,
   index: number,
@@ -174,7 +178,7 @@ function importCollection(
 }
 
 function importDocument(
-  item: any,
+  item: Imported<ExportedDocument>,
   parentId: EARS.EntityId | undefined,
   result: ImportResult,
   index: number,

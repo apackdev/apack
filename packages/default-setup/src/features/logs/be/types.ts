@@ -6,7 +6,7 @@ export interface LogEntry {
   level: LogLevel;
   message: string;
   source?: string;
-  meta?: Record<string, any>;
+  meta?: Record<string, unknown>;
   stack?: string;
 }
 

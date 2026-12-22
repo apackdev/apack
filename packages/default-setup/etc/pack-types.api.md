@@ -14,7 +14,7 @@ import { ContractAsks, HostSurfaceEvents, HostSystemEvents, IncomingEventsOf, Ou
 import { HotkeysMap, NavHistory, SurfaceInbox, SurfaceStateOf, TabGroup } from '@apackdev/sdk/fe';
 import { ModelCatalogEntry, ModelId } from '@apackdev/sdk/models';
 import * as _apackdev_sdk_repositories from '@apackdev/sdk/repositories';
-import { FlowEdge } from '@apackdev/sdk/repositories';
+import { FlowEdge, FlowNodeInput } from '@apackdev/sdk/repositories';
 import { HostServices, ProgramStatusRecord } from '@apackdev/sdk/services';
 import { ExecutionContext, FieldMapping, RunNode, RunNodeId, RunStatus, RunTree, StepInput, StepRuntimeError } from '@apackdev/sdk/steps';
 import { BinaryOperator } from '@apackdev/sdk/utils';
@@ -27,9 +27,9 @@ type ActionAsks = {
     CREATE_ACTION: {
         args: {
             label: string;
-            input: Record<string, any>;
+            input: Record<string, ActionParameter>;
             actionFn: string;
-            output?: any;
+            output?: unknown;
             description?: string;
             category?: string;
         };
@@ -38,9 +38,9 @@ type ActionAsks = {
         args: {
             actionId: string;
             label?: string;
-            input?: Record<string, any>;
+            input?: Record<string, ActionParameter>;
             actionFn?: string;
-            output?: any;
+            output?: unknown;
             description?: string;
             category?: string;
         };
@@ -53,7 +53,7 @@ type ActionAsks = {
     /** Imported with what could not be, unless nothing could, which fails */
     IMPORT_ACTIONS: {
         args: {
-            actions: any;
+            actions: unknown;
         };
         answer: {
             count: number;
@@ -79,7 +79,7 @@ interface ActionNode extends NodeBase {
     mode?: 'code' | 'template';
     actionId?: string;
     actionFn?: string;
-    params?: Record<string, any>;
+    params?: Record<string, unknown>;
     fieldMappings?: FieldMapping[];
 }
 
@@ -152,7 +152,7 @@ interface ActionsContext {
         category?: string;
         input: Record<string, ActionParameter>;
         actionFn: string;
-        output?: any;
+        output?: unknown;
         parametersExpanded?: boolean;
         outputExpanded?: boolean;
         metadataExpanded?: boolean;
@@ -165,7 +165,7 @@ type ActionsInboxEvent = {
 } | {
     type: 'ACTION.UPDATE_INPUT';
     actionId: string;
-    input: Record<string, any>;
+    input: Record<string, ActionParameter>;
 } | {
     type: 'ACTION.UPDATE_LABEL';
     actionId: string;
@@ -177,7 +177,7 @@ type ActionsInboxEvent = {
     type: 'ACTION.CREATE_INLINE';
     label: string;
     actionFn: string;
-    input: Record<string, any>;
+    input: Record<string, ActionParameter>;
 } | {
     type: 'ACTION.SELECT';
     actionId: EARS.EntityId;
@@ -460,13 +460,13 @@ interface BrainContext {
     brainIsPaused: boolean;
     latestRuntimeError?: StepRuntimeError;
     runtimeErrors: StepRuntimeError[];
-    settings?: any;
+    settings?: unknown;
 }
 
 interface BrainContext$1 {
     eventQueue: Array<{
         eventType: string;
-        payload?: any;
+        payload?: unknown;
         targetFlowId?: string;
     }>;
     /** Why the brain last failed to start, while it stays stopped for that reason: part of each client's startup data */
@@ -493,7 +493,7 @@ interface BrainFlowSpec {
     readonly isFinalStep: boolean;
     readonly entryData?: Record<string, unknown>;
     readonly entrySteps: Pick<ExecutionContext, 'lastStep' | 'steps'>;
-    readonly eventNodes: readonly BrainTriggerNode[];
+    readonly eventNodes: readonly FlowTriggerNode[];
     readonly hasPersistentTriggers: boolean;
     readonly startPaused: boolean;
 }
@@ -520,16 +520,6 @@ type BrainInternalEvents = {
 type BrainStateEvent = Extract<OutgoingBrainEvents, {
     type: 'BRAIN_STATE';
 }>;
-
-interface BrainTriggerNode {
-    id?: string;
-    label?: string;
-    eventType?: string;
-    triggerType: string;
-    scope?: string;
-    cronExpression?: string;
-    trackKey?: string;
-}
 
 /** How a local branch stands against the branch it follows */
 interface BranchStandingOf {
@@ -680,6 +670,20 @@ type ChatStart = {
     /** The threads feature's settings now; each change after reaches the surface as \`FEATURE_SETTINGS_UPDATED\` */
     settings: ThreadsSettings;
 };
+
+interface ChunkInfo {
+    sourceDocId: EARS.EntityId;
+    segmentIndex: number;
+    itemIndex?: number;
+    chunkType: 'full' | 'segment-item';
+    chunkKey: string;
+}
+
+interface ChunkMetadata {
+    shortCode: string;
+    name: string;
+    indexedAt: number;
+}
 
 interface CliServiceType {
     git: {
@@ -1992,7 +1996,7 @@ type DatabaseAsks = {
 interface DatabaseContext {
     schema: DatabaseSchemaInfo;
     currentQuery: string;
-    queryResult: any;
+    queryResult: unknown;
     error: string | null;
     executionTime: number | null;
     selectedSchemaItem: {
@@ -2476,6 +2480,18 @@ interface FlowRunNodeData {
     }>;
 }
 
+/** A trigger node as its flow registers it: what every trigger has, and the fields its own type is read with */
+type FlowTriggerNode = {
+    id: EARS.EntityId;
+    label?: string;
+    eventType: string;
+    triggerType: string;
+    scope?: string;
+    cronExpression?: string;
+    trackKey?: string;
+    [field: string]: unknown;
+};
+
 /**
  * What a window asks the flows system, each answered once: the editor applies its own edits at once and holds the
  * flow's view behind its unanswered writes, so every write is an ask. A create answers with what it made, for the
@@ -2508,7 +2524,7 @@ type FlowsAsks = {
         args: {
             flowId: string;
             tempId: string;
-            nodeData: any;
+            nodeData: FlowNodeInput;
         };
         answer: {
             tempId: string;
@@ -2520,7 +2536,7 @@ type FlowsAsks = {
         args: {
             flowId: string;
             nodeId: string;
-            nodeData: any;
+            nodeData: FlowNodeInput;
         };
     };
     DELETE_NODE: {
@@ -2580,7 +2596,7 @@ type FlowsAsks = {
     /** Answered with the flows it made; refused, with every reference it could not resolve, when one does not */
     IMPORT_DSL: {
         args: {
-            dsl: any;
+            dsl: unknown;
         };
         answer: {
             flowIds: EARS.EntityId[];
@@ -2678,7 +2694,7 @@ interface FolderContents {
     currentPath: string[];
     currentFolderId: EARS.EntityId | null;
     breadcrumbs: BreadcrumbItem[];
-    searchIndices?: any[];
+    searchIndices?: SearchIndex[];
     isBroken?: boolean;
     lastKnownPath?: string;
 }
@@ -2975,12 +2991,12 @@ type IncomingBrainEvents = {
 } | {
     type: 'HANDLE_BRAIN_EVENT';
     eventType: string;
-    payload?: any;
+    payload?: unknown;
     targetFlowId?: string;
 } | {
     type: 'TRIGGER_BRAIN_EVENT';
     eventType: string;
-    payload?: any;
+    payload?: unknown;
     targetFlowId?: string;
 };
 
@@ -3115,6 +3131,15 @@ type IncomingThreadsEvents = {
     type: 'THREAD_DELETED';
     threadId: string;
 };
+
+interface IndexSearchResult {
+    documentId: EARS.EntityId;
+    /** Similarity to the query, from 0 to 1, higher first */
+    score: number;
+    text: string;
+    metadata: ChunkMetadata;
+    chunkInfo?: ChunkInfo;
+}
 
 /** `keep_alive` — NDJSON heartbeat, silently ignored by readers. */
 interface KeepAliveLine {
@@ -3322,7 +3347,7 @@ interface LibraryContext {
     testingIndexId?: string;
     testingIndex?: SearchIndex;
     testQuery: string;
-    testResults: any[];
+    testResults: IndexSearchResult[];
     isSearching: boolean;
     isInSymlinkContext: boolean;
     currentSymlinkRootId: string | null;
@@ -3425,7 +3450,7 @@ interface LogEntry {
     level: LogLevel;
     message: string;
     source?: string;
-    meta?: Record<string, any>;
+    meta?: Record<string, unknown>;
     stack?: string;
 }
 
@@ -3584,11 +3609,6 @@ interface MessageTextEntity {
 interface ModelCatalog {
     models: ModelCatalogEntry[];
 }
-
-type NodeCreateInput = Partial<NodeEntity> & {
-    actionId?: string;
-    promptTemplateId?: string;
-};
 
 /** Discriminated union (on `nodeType`) of this pack's step node entities. */
 type NodeEntity = ActionNode | LLMNode | FireNode | FlowNode | QueryNode | CreateNode | UpdateNode | TransformNode | KeepAliveNode | KillNode | SwitchNode | ScheduleNode | ListenerNode;
@@ -4487,8 +4507,8 @@ type PermissionMode = 'acceptEdits' | 'auto' | 'bypassPermissions' | 'default' |
 type Predicate = {
     key: string;
     operator: BinaryOperator;
-    value?: any;
-} | ((context: any) => boolean);
+    value?: unknown;
+} | ((context: unknown) => boolean);
 
 /** The commands whose progress the window that asked for one is told: a push, a pull, a checkout, a submodule update */
 type ProgressDuring = 'checkout' | 'pull' | 'push' | 'submodule';
@@ -4501,9 +4521,9 @@ type PromptAsks = {
     CREATE_PROMPT: {
         args: {
             label: string;
-            inputs: Record<string, any>;
+            inputs: Record<string, TemplateInput>;
             templateFn: string;
-            outputSchema?: any;
+            outputSchema?: unknown;
             description?: string;
             category?: string;
         };
@@ -4512,9 +4532,9 @@ type PromptAsks = {
         args: {
             promptId: string;
             label?: string;
-            inputs?: Record<string, any>;
+            inputs?: Record<string, TemplateInput>;
             templateFn?: string;
-            outputSchema?: any;
+            outputSchema?: unknown;
             description?: string;
             category?: string;
         };
@@ -4527,7 +4547,7 @@ type PromptAsks = {
     /** Imported with what could not be, unless nothing could, which fails */
     IMPORT_PROMPTS: {
         args: {
-            prompts: any;
+            prompts: unknown;
         };
         answer: {
             count: number;
@@ -4561,7 +4581,7 @@ declare class PromptService {
      * @param label - The prompt label
      * @param templateParams - Parameters to pass to the template
      */
-    usePrompt(label: string, templateParams: Record<string, any>): string | undefined;
+    usePrompt(label: string, templateParams: Record<string, unknown>): string | undefined;
 }
 
 interface PromptTab {
@@ -4624,7 +4644,7 @@ interface PromptsContext {
         category?: string;
         inputs: Record<string, TemplateInput>;
         templateFn: string;
-        outputSchema?: any;
+        outputSchema?: unknown;
         inputsExpanded?: boolean;
         outputExpanded?: boolean;
         metadataExpanded?: boolean;
@@ -4635,7 +4655,7 @@ interface PromptsContext {
 type PromptsInboxEvent = {
     type: 'PROMPT.UPDATE_INPUTS';
     promptId: string;
-    inputs: Record<string, any>;
+    inputs: Record<string, TemplateInput>;
 } | {
     type: 'PROMPT.UPDATE_LABEL';
     promptId: string;
@@ -4647,7 +4667,7 @@ type PromptsInboxEvent = {
     type: 'PROMPT.CREATE_INLINE';
     label: string;
     templateFn: string;
-    inputs: Record<string, any>;
+    inputs: Record<string, TemplateInput>;
 } | {
     type: 'PROMPT.SELECT';
     promptId: EARS.EntityId;
@@ -5129,7 +5149,7 @@ declare const REPOSITORY_PARTS: readonly ["status", "diffs", "history", "stashes
 
 /** What a query or a transaction answers with: its result, and how long it took */
 type Ran = {
-    result: any;
+    result: unknown;
     executionTime: number;
 };
 
@@ -7160,7 +7180,7 @@ declare const flowsCommands: {
         relId: _apackdev_sdk.EARS.RelationId;
     };
     readonly updateFlowLabel: (flowId: _apackdev_sdk.EARS.EntityId, label: string) => void;
-    readonly updateNode: (nodeId: _apackdev_sdk.EARS.EntityId, updates: _apackdev_sdk_repositories.FlowNodeInput) => void;
+    readonly updateNode: (nodeId: _apackdev_sdk.EARS.EntityId, updates: FlowNodeInput) => void;
     readonly deleteNode: (nodeId: _apackdev_sdk.EARS.EntityId) => void;
     readonly deleteEdge: (edgeId: _apackdev_sdk.EARS.RelationId) => void;
     readonly updateEdge: (edgeId: _apackdev_sdk.EARS.RelationId, next: {
@@ -7183,7 +7203,7 @@ declare const flowsCommands: {
         flow: FlowEntity;
         entryNode: NodeEntity;
     };
-    readonly createNode: (flowId: EARS.EntityId, nodeData: NodeCreateInput) => NodeEntity;
+    readonly createNode: (flowId: EARS.EntityId, nodeData: FlowNodeInput) => NodeEntity;
 };
 
 declare const flowsQueries: {

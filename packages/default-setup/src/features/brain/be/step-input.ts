@@ -2,6 +2,7 @@ import type { NodeEntity } from '#generated/types.ts';
 import type { FieldMapping, SourceResolver } from './types.ts';
 import { brainLogger } from './utils/brain-inspect.ts';
 import type { ExecutionContext } from '@apackdev/sdk/steps';
+import { extractValueByPath } from '@apackdev/sdk/utils';
 
 /*─────────────────────────────────────────────────────────────
  * Field Mapping Utilities
@@ -10,7 +11,7 @@ import type { ExecutionContext } from '@apackdev/sdk/steps';
 function extractValue(
   context: ExecutionContext,
   source: SourceResolver
-): any {
+): unknown {
   if (typeof source === 'function') {
     try {
       return source(context);
@@ -34,34 +35,11 @@ function extractValue(
   return source;
 }
 
-export function extractValueByPath(source: any, path: string): any {
-  if (!path || path === '$') return source;
-  const cleanPath = path.startsWith('$.') ? path.slice(2) : path;
-  const segments = cleanPath.split('.');
-
-  let current = source;
-  for (const segment of segments) {
-    if (current == null) return undefined;
-
-    // steps[id=RunNode-123] / steps[label=Process User Message]
-    const selector = segment.match(/^(\w+)\[(\w+)=([^\]]+)\]$/);
-    if (selector) {
-      const [, arrayName, field, value] = selector;
-      const arr = current[arrayName];
-      if (!Array.isArray(arr)) return undefined;
-      current = arr.find((item: any) => item?.[field] === value);
-    } else {
-      current = current[segment];
-    }
-  }
-  return current;
-}
-
 function mapTemplateFields(
   mappings: FieldMapping[],
   context: ExecutionContext
-): Record<string, any> {
-  const result: Record<string, any> = {};
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
 
   brainLogger.debug('Applying field mappings:', {
     eventType: context.event.type,
@@ -114,8 +92,8 @@ const COMMON_ATTRIBUTES_TO_EXCLUDE = new Set([
   // A step's own settings (actionId, model, eventType, ...) stay: they are what it runs on
 ]);
 
-function extractAttributes(node: NodeEntity): Record<string, any> {
-  const attributes: Record<string, any> = {};
+function extractAttributes(node: NodeEntity): Record<string, unknown> {
+  const attributes: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(node)) {
     if (COMMON_ATTRIBUTES_TO_EXCLUDE.has(key)) continue;
@@ -128,10 +106,13 @@ function extractAttributes(node: NodeEntity): Record<string, any> {
 // Node types that support fieldMappings
 // const MAPPING_NODE_TYPES = new Set<NodeKind>(['llm', 'action', 'flow']);
 
+/** A node with what the steps that map their input add to it: their mappings, and the params they are mapped over */
+type MappedNode = NodeEntity & { fieldMappings?: FieldMapping[] | FieldMapping; params?: Record<string, unknown> };
+
 function applyFieldMappingsIfSupported(
-  node: NodeEntity & { fieldMappings?: FieldMapping[] | FieldMapping },
+  node: MappedNode,
   context: ExecutionContext
-): Record<string, any> | undefined {
+): Record<string, unknown> | undefined {
   // if (!MAPPING_NODE_TYPES.has(node.nodeType)) return undefined;
 
   const fm = node.fieldMappings;
@@ -161,9 +142,9 @@ export function prepareStepInput(
   node: NodeEntity,
   executionContext: ExecutionContext
 ): { settings: Record<string, unknown>; params: Record<string, unknown> } {
-  const mappedParams = applyFieldMappingsIfSupported(node as any, executionContext);
+  const mappedParams = applyFieldMappingsIfSupported(node as MappedNode, executionContext);
   return {
     settings: { ...extractAttributes(node), ...mappedParams },
-    params: { ...(node as any).params, ...mappedParams },
+    params: { ...(node as MappedNode).params, ...mappedParams },
   };
 }

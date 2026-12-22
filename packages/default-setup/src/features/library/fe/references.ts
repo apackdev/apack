@@ -8,14 +8,14 @@ export const useItems = () => {
   return computed((): ReferenceItem[] => {
     const index = view.data ?? { documents: [], folders: [] }
 
-    const docItems: ReferenceItem[] = index.documents.map((d: any) => ({
+    const docItems: ReferenceItem[] = index.documents.map((d) => ({
       id: d.id,
       shortCode: d.shortCode || d.id,
       label: d.name || d.shortCode || d.id,
       type: 'document' as const,
     }))
 
-    const folderItems: ReferenceItem[] = index.folders.map((f: any) => ({
+    const folderItems: ReferenceItem[] = index.folders.map((f) => ({
       id: f.id,
       shortCode: f.id,
       label: f.name || f.id,

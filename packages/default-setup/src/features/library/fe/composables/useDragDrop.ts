@@ -40,7 +40,7 @@ export function useDragDrop({
     const sourceIsRegular = draggedItems.value.some(id => !id.startsWith('symlink:'))
     const targetIsSymlink = targetId?.startsWith('symlink:') ?? false
     const targetItem = targetId ? items.value.find(i => i.id === targetId) : null
-    const targetIsSymlinkRoot = targetItem?.type === 'folder' && (targetItem as any).isSymlink
+    const targetIsSymlinkRoot = targetItem?.type === 'folder' && targetItem.isSymlink
 
     if ((sourceIsSymlink && !targetIsSymlink && !targetIsSymlinkRoot) ||
         (sourceIsRegular && (targetIsSymlink || targetIsSymlinkRoot))) {

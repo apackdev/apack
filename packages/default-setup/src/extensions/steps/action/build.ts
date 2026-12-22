@@ -83,6 +83,6 @@ export function decompile(node: Record<string, unknown>, ctx: StepDecompileConte
   if (node.final) dsl.final = true;
   const map = collapseRecord(node.fieldMappings as FieldMapping[] | undefined);
   if (map) dsl.map = map;
-  if (node.params && Object.keys(node.params as any).length > 0) dsl.params = node.params;
+  if (node.params && Object.keys(node.params).length > 0) dsl.params = node.params;
   return dsl;
 }

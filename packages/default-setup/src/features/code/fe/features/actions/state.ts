@@ -1,4 +1,4 @@
-import type { ActionEntity, EARS } from '@apackdev/sdk';
+import type { ActionEntity, ActionParameter, EARS } from '@apackdev/sdk';
 import { state, type PackNet } from '#generated/state.ts';
 import type { ActionTab } from '../../contract.ts';
 export type { ActionTab } from '../../contract.ts';
@@ -21,10 +21,10 @@ export type CodeActionsEvent =
    * so a send it makes carries no `Message.sender` and the actions surface has no address to answer a refusal or
    * an error to. A send made from this machine carries the code surface's ref.
    */
-  | { type: 'codeActions.UPDATE_INPUT'; actionId: string; input: Record<string, unknown> }
+  | { type: 'codeActions.UPDATE_INPUT'; actionId: string; input: Record<string, ActionParameter> }
   | { type: 'codeActions.UPDATE_LABEL'; actionId: string; label: string }
   | { type: 'codeActions.DELETE'; actionId: EARS.EntityId }
-  | { type: 'codeActions.CREATE_INLINE'; label: string; actionFn: string; input: Record<string, unknown> };
+  | { type: 'codeActions.CREATE_INLINE'; label: string; actionFn: string; input: Record<string, ActionParameter> };
 
 type CodeActionsShape = {
   reports: CodeActionsReport;

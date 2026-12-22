@@ -63,7 +63,7 @@ export function getLabel(step: Record<string, unknown>, index: number): string {
 export function decompile(node: Record<string, unknown>, ctx: StepDecompileContext): Record<string, unknown> {
   const promptLabel = node.promptTemplateId
     ? ctx.promptMap.get(node.promptTemplateId as string) || node.promptTemplateId
-    : (node as any).prompt || node.label || 'Unknown Prompt';
+    : node.prompt || node.label || 'Unknown Prompt';
   const dsl: Record<string, unknown> = { type: 'llm', prompt: promptLabel };
   if (node.label && node.label !== promptLabel) dsl.label = node.label;
   if (node.description) dsl.description = node.description;

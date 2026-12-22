@@ -105,18 +105,20 @@ export type IncomingBrainEvents =
   | { type: 'RESTART_BRAIN' }
   | { type: 'PAUSE_BRAIN' }
   | { type: 'RESUME_BRAIN' }
-  | { type: 'HANDLE_BRAIN_EVENT'; eventType: string; payload?: any; targetFlowId?: string }
-  | { type: 'TRIGGER_BRAIN_EVENT'; eventType: string; payload?: any; targetFlowId?: string }
+  | { type: 'HANDLE_BRAIN_EVENT'; eventType: string; payload?: unknown; targetFlowId?: string }
+  | { type: 'TRIGGER_BRAIN_EVENT'; eventType: string; payload?: unknown; targetFlowId?: string }
 
-export interface BrainTriggerNode {
-  id?: string;
+/** A trigger node as its flow registers it: what every trigger has, and the fields its own type is read with */
+export type FlowTriggerNode = {
+  id: EARS.EntityId;
   label?: string;
-  eventType?: string;
+  eventType: string;
   triggerType: string;
   scope?: string;
   cronExpression?: string;
   trackKey?: string;
-}
+  [field: string]: unknown;
+};
 
 export interface BrainFlowSpec {
   readonly flowRunNodeId: RunNodeId;
@@ -130,7 +132,7 @@ export interface BrainFlowSpec {
   readonly isFinalStep: boolean;
   readonly entryData?: Record<string, unknown>;
   readonly entrySteps: Pick<ExecutionContext, 'steps' | 'lastStep'>;
-  readonly eventNodes: readonly BrainTriggerNode[];
+  readonly eventNodes: readonly FlowTriggerNode[];
   readonly hasPersistentTriggers: boolean;
   readonly startPaused: boolean;
 }
@@ -198,7 +200,7 @@ export type OutgoingBrainEvents =
   | { type: 'BRAIN_RESUMED' }
 
 export interface BrainContext {
-  eventQueue: Array<{ eventType: string; payload?: any; targetFlowId?: string }>;
+  eventQueue: Array<{ eventType: string; payload?: unknown; targetFlowId?: string }>;
   /** Why the brain last failed to start, while it stays stopped for that reason: part of each client's startup data */
   startError?: Error;
   /** Whether the start error was reported (a toast in every open window): once per failed start */

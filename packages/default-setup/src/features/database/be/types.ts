@@ -34,7 +34,7 @@ export interface DatabaseSchemaInfo {
 export type DatabaseSettings = import('#generated/settings.ts').SettingsOf<'database'>;
 
 /** What a query or a transaction answers with: its result, and how long it took */
-type Ran = { result: any; executionTime: number }
+type Ran = { result: unknown; executionTime: number }
 
 /**
  * What a window asks the database feature, each answered once. A query or a transaction is answered with its result

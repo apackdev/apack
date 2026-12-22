@@ -34,7 +34,7 @@ export const actionsSystem = state<
 
       const renames = toMap(categoryChanges.renames);
       // Categories use 'name' property as identifier
-      const removed = toIdentifierSet(categoryChanges.removed, (item: any) => item.name);
+      const removed = toIdentifierSet(categoryChanges.removed, (item: { name: string }) => item.name);
 
       if (!renames.size && !removed.size) return;
 

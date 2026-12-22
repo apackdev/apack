@@ -53,7 +53,7 @@ import { ref, computed, watch, onMounted, onUnmounted, shallowRef } from 'vue';
 import { Graph } from '@antv/g6';
 import type { GraphData, NodeData, EdgeData } from '@antv/g6';
 import { useGraphInstance } from './composables/useGraphInstance.ts';
-import { useGraphInteractions } from './composables/useGraphInteractions.ts';
+import { useGraphInteractions, type SelectedNode } from './composables/useGraphInteractions.ts';
 import { ENTITY_COLORS, AVAILABLE_LAYOUTS } from '../constants.ts';
 import EmptyState from './components/EmptyState.vue';
 import LoadingState from './components/LoadingState.vue';
@@ -61,6 +61,12 @@ import NodeInfoPanel from './components/NodeInfoPanel.vue';
 import GraphLegend from './components/GraphLegend.vue';
 import GraphToolbar from './components/GraphToolbar.vue';
 import { useState } from '#generated/state-fe.ts';
+
+/** A query's result drawn as a graph: the entities it found, and the relations between them */
+interface QueryGraph {
+  nodes: { id: string; type?: string; [field: string]: unknown }[];
+  edges: { source: string; target: string; type?: string; [field: string]: unknown }[];
+}
 
 // Props & Emits
 interface Props {
@@ -77,7 +83,7 @@ const { state: database } = useState('database');
 // Component State
 const graphContainer = ref<HTMLElement>();
 const graphInstance = shallowRef<Graph | null>(null);
-const selectedNode = ref<NodeData | null>(null);
+const selectedNode = ref<SelectedNode | null>(null);
 const isFullscreen = ref(false);
 const currentLayout = ref('d3-force');
 const zoomLevel = ref(1);
@@ -85,9 +91,13 @@ const isLoading = ref(false);
 const isDragging = ref(false);
 
 // Computed Properties
-const hasData = computed(() => database.value.data.queryResult.nodes.length > 0);
-const nodeCount = computed(() => database.value.data.queryResult.nodes.length);
-const edgeCount = computed(() => database.value.data.queryResult.edges.length);
+const queryGraph = computed((): QueryGraph => {
+  const result = database.value.data.queryResult as Partial<QueryGraph> | null;
+  return { nodes: result?.nodes ?? [], edges: result?.edges ?? [] };
+});
+const hasData = computed(() => queryGraph.value.nodes.length > 0);
+const nodeCount = computed(() => queryGraph.value.nodes.length);
+const edgeCount = computed(() => queryGraph.value.edges.length);
 
 // Composables
 const { 
@@ -136,7 +146,7 @@ async function setupGraph() {
 }
 
 function transformQueryData(): GraphData {
-  const nodes: NodeData[] = database.value.data.queryResult.nodes.map((node: any) => ({
+  const nodes: NodeData[] = queryGraph.value.nodes.map((node) => ({
     id: node.id,
     data: {
       type: node.type,
@@ -146,9 +156,9 @@ function transformQueryData(): GraphData {
   }));
   
   const nodeIdSet = new Set(nodes.map(n => n.id));
-  const edges: EdgeData[] = database.value.data.queryResult.edges
-    .filter((edge: any) => nodeIdSet.has(edge.source) && nodeIdSet.has(edge.target))
-    .map((edge: any, index: number) => ({
+  const edges: EdgeData[] = queryGraph.value.edges
+    .filter((edge) => nodeIdSet.has(edge.source) && nodeIdSet.has(edge.target))
+    .map((edge, index) => ({
       id: `edge-${index}`,
       source: edge.source,
       target: edge.target,

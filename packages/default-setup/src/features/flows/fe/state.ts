@@ -36,11 +36,11 @@ const randId = () => Math.random().toString(36).slice(2, 8);
  *  Trigger nodes (listener, schedule) are exempt — they support unlimited parallel exits. */
 function isHandleOccupied(
   edges: readonly Read<EdgeEntity>[],
-  nodes: readonly any[],
+  nodes: readonly Read<NodeEntity>[],
   sourceNodeId: string,
   sourceHandle?: string,
 ): boolean {
-  const sourceNode = nodes.find((n: any) => n.id === sourceNodeId);
+  const sourceNode = nodes.find(n => n.id === sourceNodeId);
   if (isTriggerNode(sourceNode?.nodeType)) return false;
 
   return edges.some(e => {
@@ -93,7 +93,7 @@ const HANDLE_OCCUPIED_ERROR = 'This step already has an outbound connection';
  * that gets stored the same — they read different facets once, and the drawn node carried defaults the
  * stored one did not.
  */
-function applyNodeTypeDefaults(nodeData: Record<string, any>): void {
+function applyNodeTypeDefaults(nodeData: NodeEntity): void {
   const defaults = getStepDeclaration(nodeData.nodeType)?.declaration.node.defaults;
   if (defaults) Object.assign(nodeData, structuredClone(defaults));
 }
@@ -126,7 +126,7 @@ type UIEvent =
   | { type: 'NAVIGATE_BACK' }
   | { type: 'NAVIGATE_FORWARD' }
   // DSL Import events
-  | { type: 'DSL.IMPORT'; dsl: any; flowNames: string[] }
+  | { type: 'DSL.IMPORT'; dsl: unknown; flowNames: string[] }
   | { type: 'DSL.RESET_STATUS' }
   // DSL Export events
   | { type: 'DSL.EXPORT'; directory: string; flowId?: string }
@@ -1208,7 +1208,7 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
             newPosition = belowAllPos;
           }
 
-          const tempNodeData: any = { id: tempId, nodeType: event.nodeType, label, flowId: data.selectedFlowId, configuration: {} };
+          const tempNodeData = { id: tempId, nodeType: event.nodeType, label, flowId: data.selectedFlowId, configuration: {} } as unknown as NodeEntity;
           applyNodeTypeDefaults(tempNodeData);
 
           if (autoEdge && data.selectedNodeId) {
@@ -1242,13 +1242,13 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
           const nodeConfig = getNodeConfig(event.nodeType);
           const defaultLabel = nodeConfig?.defaultLabel || nodeConfig?.label || `New ${event.nodeType}`;
 
-          const newNode: any = {
+          const newNode = {
             id: tempId,
             nodeType: event.nodeType,
             label: defaultLabel,
             flowId: data.selectedFlowId,
             configuration: {},
-          };
+          } as unknown as NodeEntity;
           applyNodeTypeDefaults(newNode);
 
           const { newNode: nodeOffset } = LAYOUT_CONFIG;

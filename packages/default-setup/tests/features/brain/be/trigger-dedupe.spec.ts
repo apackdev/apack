@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { dedupeMatchingTriggerNodes, type FlowTriggerNode } from '#features/brain/be/trigger-dedupe.ts';
+import { dedupeMatchingTriggerNodes } from '#features/brain/be/trigger-dedupe.ts';
+import type { FlowTriggerNode } from '#features/brain/be/types.ts';
 import { EARS } from '#generated/ears.ts';
 
 describe('brain trigger dedupe', () => {
