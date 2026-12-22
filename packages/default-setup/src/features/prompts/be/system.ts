@@ -32,7 +32,7 @@ export const promptsSystem = state<
 
       const renames = toMap(categoryChanges.renames);
       // Categories use 'name' property as identifier
-      const removed = toIdentifierSet(categoryChanges.removed, (item: { name: string }) => item.name);
+      const removed = toIdentifierSet(categoryChanges.removed, (item) => String(item.name));
 
       if (!renames.size && !removed.size) return;
 

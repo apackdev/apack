@@ -197,7 +197,7 @@ export const librarySystem = state<
 
       const renames = toMap(tagChanges.renames);
       // Tags use 'name' property as identifier
-      const removed = toIdentifierSet(tagChanges.removed, (item: { name: string }) => item.name);
+      const removed = toIdentifierSet(tagChanges.removed, (item) => String(item.name));
 
       if (!renames.size && !removed.size) return;
 

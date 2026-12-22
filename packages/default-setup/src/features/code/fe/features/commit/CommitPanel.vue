@@ -1057,7 +1057,7 @@ import { within } from '@apackdev/state'
 import { useShell } from '@apackdev/sdk/fe'
 import { useState } from '#generated/state-fe.ts'
 import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts'
-import type { CommitTrailer, ConflictKind, OperationMove, ProgressDuring } from '#features/code/be/types.ts'
+import type { CommitTrailer, ConflictKind, OperationMove, ProgressDuring, RepositoryOperation } from '#features/code/be/types.ts'
 import { Folder, GitBranch, GitBranchPlus, GitCommit, GitFork, GitMerge, RefreshCw, Plus, Minus, RotateCcw, ChevronDown, ChevronRight, CheckCircle, Check, X, Sparkles, Loader2, ArrowDownToLine, ArrowUpFromLine, MoreVertical, Trash2, Copy, Search, FolderSync, Lock, FileText, GitPullRequestArrow, Pencil, Tag, Upload, Archive } from 'lucide-vue-next'
 import { ContextMenuItem } from 'reka-ui'
 import { MENU_ITEM_CLASS, MENU_ITEM_DANGER_CLASS } from '#features/code/fe/features/explorer/constants.ts'
@@ -1500,17 +1500,17 @@ const CONFLICT_LABELS: Record<ConflictKind, string> = {
 const conflictLabel = (file: GitStatusFile) => file.conflict ? `In conflict: ${CONFLICT_LABELS[file.conflict]}` : 'In conflict'
 
 /** What git is in the middle of, as the panel names it */
-const operationTitle = computed(() => {
-  const current = openCommit.value?.data.operation
-  if (!current) return ''
-  const branch = openCommit.value?.data.gitBranch
+const describeOperation = (current: RepositoryOperation, branch: string | null | undefined): string => {
   switch (current.kind) {
     case 'merge': return `Merging ${current.subject}${branch && branch !== 'HEAD' ? ` into ${branch}` : ''}`
     case 'rebase': return `Rebasing ${current.branch ?? 'commits'} onto ${current.subject}${current.step ? ` (commit ${current.step} of ${current.steps})` : ''}`
     case 'cherry-pick': return `Cherry-picking ${current.subject}`
     case 'revert': return `Reverting ${current.subject}`
   }
-  return ''
+}
+const operationTitle = computed(() => {
+  const current = openCommit.value?.data.operation
+  return current ? describeOperation(current, openCommit.value?.data.gitBranch) : ''
 })
 const operationHint = computed(() => {
   const count = mergeConflictFiles.value.length

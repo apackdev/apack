@@ -57,7 +57,7 @@ export function useResultAnalysis(queryResult: Ref<unknown>): ResultAnalysis {
   const tableData = computed(() => {
     if (!Array.isArray(queryResult.value) || isArrayOfPrimitives.value) return [];
     
-    return queryResult.value.map((item: unknown) => {
+    return queryResult.value.map((item: Record<string, unknown> | null | undefined) => {
       const row: Record<string, unknown> = {};
       tableHeaders.value.forEach(header => {
         row[header] = item?.[header] ?? null;

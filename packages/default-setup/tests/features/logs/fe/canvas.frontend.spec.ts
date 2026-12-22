@@ -11,7 +11,8 @@ import LogsCanvas from '#features/logs/fe/canvas.vue';
 
 let app: App | undefined;
 let sys: ReturnType<typeof system>;
-let logs: ReturnType<typeof sys.start>;
+const startLogs = () => sys.start('default-setup/logs', logsState);
+let logs: ReturnType<typeof startLogs>;
 let settings: { dispose(): void };
 /** The end of what is drawn coming into view, as scrolling down to it brings it */
 let reachEnd: () => void;
@@ -33,7 +34,7 @@ beforeEach(async () => {
   bound.activate();
   settings = bound;
   sys = system({ side: 'window' });
-  logs = sys.start('default-setup/logs', logsState);
+  logs = startLogs();
   for (let number = 0; number < 350; number++) sys.send(logs, { type: 'LOG_ADDED', log: entry(number, number % 2 ? 'info' : 'warn') } as never);
 
   app = createApp({ render: () => h(LogsCanvas) });

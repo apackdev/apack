@@ -10,10 +10,13 @@
     "lib": ["ES2024", "ESNext.Collection", "ESNext.Iterator", "ESNext.Promise", "ESNext.Error", "ESNext.Disposable", "DOM", "DOM.Iterable"],
     "module": "esnext",
     "moduleResolution": "bundler",
-    "strict": false,
-    // zod's z.infer degrades to all-optional without this, and boolean-literal
-    // discriminants stop narrowing. Both are load-bearing here.
-    "strictNullChecks": true,
+    // What the root tsconfig.base.json holds the other packages to, written out: a pack's config extends nothing here
+    "strict": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noUncheckedSideEffectImports": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "noEmit": true,

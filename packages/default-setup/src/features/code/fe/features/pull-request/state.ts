@@ -764,7 +764,7 @@ const handleBranchPRResult = (
   };
 };
 
-export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent>()({
+export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent | PRAuthReport | PRListReport>()({
   data: {
     baseDirectory: '',
     isPanelShown: false,

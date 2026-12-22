@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { state, system, type Clock, type System } from '@apackdev/state';
+import { state, system, type Clock, type Read, type System } from '@apackdev/state';
 import { commitSystem, type CommitReport, type Event as CommitEvent } from '../../../../src/features/code/be/features/commit.ts';
+import type { NormalizeAsks } from '@apackdev/sdk/events';
+import type { CommitAsks } from '../../../../src/features/code/be/contract.ts';
 import { registerRepository, unregisterRepository, type AppGitRepository } from '../../../../src/features/code/be/services/app-git-repository.ts';
 import type { RepositoryChange, RepositoryHandle } from '../../../../src/features/code/be/types.ts';
+
+type Asks = NormalizeAsks<CommitAsks>;
 
 const systems: System[] = [];
 const handles: RepositoryHandle[] = [];
@@ -98,7 +102,7 @@ function startCommit(options: { baseDirectory: string | null; gitRepository?: Ap
 
   return {
     send: (event: CommitEvent) => sys.send(commit, event),
-    ask: sys.ask.bind(sys, commit),
+    ask: <Name extends keyof Asks & string>(name: Name, args: Read<Asks[Name]['args']>) => sys.ask(commit, name, args),
     stop: () => sys.stop(),
     announced,
     reported,
