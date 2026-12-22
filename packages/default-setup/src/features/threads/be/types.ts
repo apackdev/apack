@@ -545,8 +545,8 @@ export interface AgentTurnChanges {
   checkpoint: string;
   changes: { path: string; change: 'added' | 'modified' | 'deleted' }[];
   /**
-   * The copy of those files as the turn left them, which tells whether anything was done to them since, and the ones
-   * too large to be copied; absent when it could not be taken
+   * The copy of those files as the turn left them, which its diff is read to and which tells whether anything was done
+   * to them since, and the ones too large to be copied; absent when it could not be taken
    */
   ended?: { checkpoint: string; notKept: string[] };
 }

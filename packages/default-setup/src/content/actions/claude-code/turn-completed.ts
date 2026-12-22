@@ -13,7 +13,7 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
 import { getClaudeState, updateClaudeState, updateChatState, endGoal } from './_helpers/thread-context.ts';
-import { parseUnifiedDiff } from './_helpers/parse-diff.ts';
+import { createTurnDiff } from './_helpers/turn-diff.ts';
 import type { AgentTurnChanges } from '#features/threads/be/types.ts';
 
 export const meta: ActionMeta = {
@@ -173,30 +173,7 @@ export async function action(
   }
 
   // ─── Diff artifact ────────────────────────────────────────────────
-  let artifactId: string | undefined;
-  try {
-    // Every file the turn changed, whatever wrote it. Without a copy to read that against, the files the agent's
-    // own tools wrote
-    const paths = turn ? turn.changes.map(change => change.path) : Array.isArray(mutatedPaths) ? mutatedPaths : [];
-    if (paths.length > 0) {
-      log.debug('collecting diff for mutated files', { paths });
-      const unified = await services.cli.git.readDiff(paths, { cwd: turn?.directory ?? ccState?.cwd });
-      const parsed = parseUnifiedDiff(unified);
-      if (parsed.files.length > 0 || (turn?.changes.length ?? 0) > 0) {
-        const diffTitle = deriveDiffTitle(parsed.files.length > 0 ? parsed.files : paths.map(path => ({ path })));
-        const result = services.artifact.create({
-          artifactType: 'diff',
-          title: diffTitle,
-          content: { ...parsed, ...(turn && { turn }) },
-          threadId: threadId as EntityId,
-        });
-        artifactId = result.artifactId;
-        log.debug('diff artifact created', { artifactId, fileCount: parsed.files.length });
-      }
-    }
-  } catch (diffErr: any) {
-    log.warn('diff artifact assembly failed', { message: diffErr?.message });
-  }
+  const artifactId = await createTurnDiff(services, { threadId: threadId as EntityId, turn, mutatedPaths, cwd: ccState?.cwd });
 
   return {
     success: true,
@@ -206,23 +183,4 @@ export async function action(
     durationMs,
     artifactId,
   };
-}
-
-// ─── Helpers ──────────────────────────────────────────────────────────
-
-function deriveDiffTitle(files: { path: string }[]): string {
-  if (files.length === 0) return '[Diff] No changes';
-  const basenames = files.map(f => f.path.split('/').pop() ?? f.path);
-  const prefix = `[Diff][${files.length}] `;
-  const joined = basenames.join(', ');
-  if (prefix.length + joined.length <= 80) return prefix + joined;
-  let result = '';
-  for (let i = 0; i < basenames.length; i++) {
-    const next = result ? result + ', ' + basenames[i] : basenames[i];
-    if (prefix.length + next.length + 1 > 80) {
-      return prefix + result + '…';
-    }
-    result = next;
-  }
-  return prefix + result;
 }

@@ -3,7 +3,7 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
 import { getCodexState, persistCodexState, updateCodexState, updateChatState } from './_helpers/thread-context.ts';
-import { parseUnifiedDiff } from '../claude-code/_helpers/parse-diff.ts';
+import { createTurnDiff } from '../claude-code/_helpers/turn-diff.ts';
 import type { AgentTurnChanges } from '#features/threads/be/types.ts';
 
 export const meta: ActionMeta = {
@@ -82,26 +82,7 @@ export async function action(params: Record<string, any>, services: Services) {
     updateChatState(services, threadId as EntityId, !hadErrors && !wasPaused ? 'success' : 'idle');
   }
 
-  // Diff artifact
-  let artifactId: string | undefined;
-  // Every file the turn changed, whatever wrote it. Without a copy to read that against, the files the agent's own
-  // tools wrote
-  const paths = turn ? turn.changes.map(change => change.path) : Array.isArray(mutatedPaths) ? mutatedPaths : [];
-  if (paths.length > 0) {
-    try {
-      const parsed = parseUnifiedDiff(await services.cli.git.readDiff(paths, { cwd: turn?.directory ?? cdxState?.cwd }));
-      if (parsed.files.length > 0 || (turn?.changes.length ?? 0) > 0) {
-        const named = parsed.files.length > 0 ? parsed.files.map(f => f.path) : paths;
-        const basenames = named.map(f => f.split('/').pop() ?? f);
-        const prefix = `[Diff][${named.length}] `;
-        let title = prefix + basenames.join(', ');
-        if (title.length > 80) title = prefix + basenames.slice(0, 3).join(', ') + '…';
-        artifactId = services.artifact.create({ artifactType: 'diff', title, content: { ...parsed, ...(turn && { turn }) }, threadId: threadId as EntityId }).artifactId;
-      }
-    } catch (e: any) {
-      services.logger.warn('[codex] diff failed', { message: e?.message });
-    }
-  }
+  const artifactId = await createTurnDiff(services, { threadId: threadId as EntityId, turn, mutatedPaths, cwd: cdxState?.cwd });
 
   const shouldContinueGoal = !!(
     cdxState?.goal?.status === 'active' &&
