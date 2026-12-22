@@ -25,6 +25,8 @@ async function over(codex: ReturnType<typeof standInCodex>, status?: TurnStatus,
   return codex.completed()[0]!;
 }
 
+const tokens = (inputTokens: number, outputTokens: number, reasoningOutputTokens: number) => ({ inputTokens, outputTokens, reasoningOutputTokens });
+
 const command = (id: string, ended: Partial<Extract<CodexItem, { type: 'commandExecution' }>> = {}) =>
   ({ type: 'commandExecution', id, command: 'ls', cwd: '/work', status: 'inProgress', ...ended }) as const;
 
@@ -49,7 +51,8 @@ describe('the reply', () => {
     codex.say('item/completed', { item: { type: 'agentMessage', id: 'said-1', text: 'First.' } });
     codex.say('item/agentMessage/delta', { itemId: 'said-2', delta: 'Second.' });
     codex.say('item/completed', { item: { type: 'agentMessage', id: 'said-2', text: 'Second.' } });
-    codex.say('thread/tokenUsage/updated', { tokenUsage: { total: { inputTokens: 10, outputTokens: 5, reasoningOutputTokens: 2 } } });
+    codex.say('thread/tokenUsage/updated', { tokenUsage: { total: tokens(1010, 105, 40), last: tokens(6, 3, 1) } });
+    codex.say('thread/tokenUsage/updated', { tokenUsage: { total: tokens(1014, 107, 41), last: tokens(4, 2, 1) } });
 
     const completed = await over(codex);
 
@@ -62,7 +65,7 @@ describe('the reply', () => {
     ] });
     expect(completed).toMatchObject({
       threadId, text: 'a question', hadErrors: false, toolCallCount: 3,
-      mutatedPaths: ['a.txt', 'b.txt', 'c.txt', 'd.txt'], usage: { input: 10, output: 5, reasoning: 2 },
+      mutatedPaths: ['a.txt', 'b.txt', 'c.txt', 'd.txt'], usage: { input: 1014, output: 107, reasoning: 41 }, tokensBefore: 1106,
     });
     expect(completed.recentTools).toMatchObject([{ name: 'command' }, { name: 'file_change' }, { name: 'docs/find' }]);
   });

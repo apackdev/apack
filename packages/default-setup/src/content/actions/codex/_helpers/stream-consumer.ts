@@ -6,7 +6,7 @@
  * `approval-requests.ts`), and how the turn ends is here, once, whichever of them ends it.
  */
 
-import type { CodexApprovalRequest, CodexItem, CodexNotification, ConsumerHandlers } from '#features/code/be/services/codex/types.ts';
+import type { CodexApprovalRequest, CodexItem, CodexNotification, CodexTokenUsage, ConsumerHandlers } from '#features/code/be/services/codex/types.ts';
 import type { MessageWriters, TurnContext } from './turn-types.ts';
 import { changesOfTurn } from '../../_helpers/turn-changes.ts';
 import { createTurnMessage } from './turn-message.ts';
@@ -23,7 +23,9 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
   const tools = createToolTracking(message);
 
   let planText = '';
+  /** What the thread has used since it began, and what it had before this turn */
   let usage: { input: number; output: number; reasoning?: number } | undefined;
+  let tokensBefore: number | undefined;
   /** Something other than a tool went wrong */
   let failed = false;
   /** The app server says the turn was stopped */
@@ -72,11 +74,7 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
         onTurnCompleted(params.turn.status, params.turn.error?.message);
         return;
       case 'thread/tokenUsage/updated':
-        usage = {
-          input: params.tokenUsage.total.inputTokens,
-          output: params.tokenUsage.total.outputTokens,
-          reasoning: params.tokenUsage.total.reasoningOutputTokens,
-        };
+        onTokensUsed(params.tokenUsage);
         return;
       case 'error':
         // The app server is trying again by itself, as it does when its connection to the model drops
@@ -89,6 +87,11 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
         return;
     }
   };
+
+  function onTokensUsed({ total, last }: { total: CodexTokenUsage; last: CodexTokenUsage }): void {
+    tokensBefore ??= total.inputTokens + total.outputTokens - last.inputTokens - last.outputTokens;
+    usage = { input: total.inputTokens, output: total.outputTokens, reasoning: total.reasoningOutputTokens };
+  }
 
   /** The turn went wrong, which its message says */
   function fail(reason: string | undefined): void {
@@ -187,7 +190,7 @@ export function createStreamConsumer(ctx: TurnContext, writers: MessageWriters):
     services.emitter.tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT',
       eventType: 'cdx.stream.completed',
       payload: {
-        threadId, text: ctx.text, usage, ...outcome,
+        threadId, text: ctx.text, usage, tokensBefore, ...outcome,
         mutatedPaths: tools.mutatedPaths, toolCallCount: tools.callCount,
         recentTools: tools.recentTools,
         turn,

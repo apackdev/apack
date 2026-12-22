@@ -173,7 +173,7 @@ export type CodexItem =
   | { type: 'fileChange'; id: string; changes: CodexFileChange[]; status: CodexItemStatus }
   | { type: 'mcpToolCall'; id: string; server: string; tool: string; arguments?: unknown; status: CodexItemStatus; error?: { message: string } | null }
 
-/** What the thread has used since it began, every turn of it: `outputTokens` counts the reasoning too */
+/** What was used, by an answer of the model's or by the thread since it began: `outputTokens` counts the reasoning too */
 export interface CodexTokenUsage {
   inputTokens: number
   outputTokens: number
@@ -193,7 +193,8 @@ interface CodexNotifications {
   'item/reasoning/textDelta': { itemId: string; delta: string }
   'item/autoApprovalReview/completed': { review: { status: string } }
   'guardianWarning': { message: string }
-  'thread/tokenUsage/updated': { tokenUsage: { total: CodexTokenUsage } }
+  /** Sent as each of the model's answers is in, `last` being what that one used */
+  'thread/tokenUsage/updated': { tokenUsage: { total: CodexTokenUsage; last: CodexTokenUsage } }
   /** With `willRetry` the app server tries again by itself and the turn goes on; otherwise the turn is over */
   'error': { error: { message: string }; willRetry?: boolean }
 }

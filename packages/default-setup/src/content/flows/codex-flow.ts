@@ -129,6 +129,7 @@ export default {
           map: {
             threadId: "$.event.data.payload.threadId",
             usage: "$.event.data.payload.usage",
+            tokensBefore: "$.event.data.payload.tokensBefore",
             toolCallCount: "$.event.data.payload.toolCallCount",
             recentTools: "$.event.data.payload.recentTools",
             mutatedPaths: "$.event.data.payload.mutatedPaths",

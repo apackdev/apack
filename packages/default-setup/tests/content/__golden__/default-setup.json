@@ -1128,6 +1128,12 @@
           },
           "usage": {
             "type": "object",
+            "description": "What the thread has used since it began",
+            "required": false
+          },
+          "tokensBefore": {
+            "type": "number",
+            "description": "What the thread had used before the turn",
             "required": false
           },
           "toolCallCount": {

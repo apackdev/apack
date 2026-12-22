@@ -12,7 +12,8 @@ export const meta: ActionMeta = {
   category: 'codex',
   input: {
     threadId: { type: 'string', required: true },
-    usage: { type: 'object', required: false },
+    usage: { type: 'object', description: 'What the thread has used since it began', required: false },
+    tokensBefore: { type: 'number', description: 'What the thread had used before the turn', required: false },
     toolCallCount: { type: 'number', required: false },
     recentTools: { type: 'array', required: false },
     mutatedPaths: { type: 'array', required: false },
@@ -23,9 +24,10 @@ export const meta: ActionMeta = {
 };
 
 export async function action(params: Record<string, unknown>, services: Services) {
-  const { threadId, usage, hadErrors, stopped, mutatedPaths, toolCallCount, recentTools, turn } = params as {
+  const { threadId, usage, tokensBefore, hadErrors, stopped, mutatedPaths, toolCallCount, recentTools, turn } = params as {
     threadId: string;
     usage?: { input: number; output: number; reasoning?: number };
+    tokensBefore?: number;
     hadErrors?: boolean;
     stopped?: boolean;
     mutatedPaths?: string[];
@@ -39,9 +41,11 @@ export async function action(params: Record<string, unknown>, services: Services
   // The turn may have changed files with no file event for each: the code surface reads the repository again
   services.emitter.tell('default-setup/code', { type: 'CHECK_FOR_EXTERNAL_CHANGES' });
 
-  // Snapshot previous state for goal token delta calculation
+  // What the thread had used when a turn of it was last counted. One begun elsewhere had none counted here, and what it
+  // used there is no part of what this turn did for its goal
   const prevState = getCodexState(services, threadId);
-  const prevTotalSum = (prevState?.totalTokens?.input ?? 0) + (prevState?.totalTokens?.output ?? 0);
+  const counted = (prevState?.totalTokens?.input ?? 0) + (prevState?.totalTokens?.output ?? 0);
+  const prevTotalSum = counted || (tokensBefore ?? 0);
 
   updateCodexState(services, threadId as EntityId, (prev) => ({
     turns: (prev.turns ?? 0) + 1,

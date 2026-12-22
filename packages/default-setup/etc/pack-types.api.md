@@ -1228,9 +1228,11 @@ interface CodexNotifications {
     'guardianWarning': {
         message: string;
     };
+    /** Sent as each of the model's answers is in, `last` being what that one used */
     'thread/tokenUsage/updated': {
         tokenUsage: {
             total: CodexTokenUsage;
+            last: CodexTokenUsage;
         };
     };
     /** With `willRetry` the app server tries again by itself and the turn goes on; otherwise the turn is over */
@@ -1296,7 +1298,7 @@ interface CodexThreadPage extends CodexPage<CodexThread> {
     backwardsCursor?: string | null;
 }
 
-/** What the thread has used since it began, every turn of it: `outputTokens` counts the reasoning too */
+/** What was used, by an answer of the model's or by the thread since it began: `outputTokens` counts the reasoning too */
 interface CodexTokenUsage {
     inputTokens: number;
     outputTokens: number;
