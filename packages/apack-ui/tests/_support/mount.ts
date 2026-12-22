@@ -17,8 +17,18 @@ export function unmountAll(): void {
   document.body.replaceChildren()
 }
 
+/**
+ * Lets the clock move on. Vue ignores an event as old as the listener that hears it, which a key pressed in the
+ * millisecond a component was drawn in is.
+ */
+async function nextMillisecond(): Promise<void> {
+  const now = Date.now()
+  while (Date.now() === now) await nextTick()
+}
+
 /** Presses a key on whatever has the focus, and answers whether the browser would still act on it */
 export async function press(key: string): Promise<boolean> {
+  await nextMillisecond()
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
   const target = document.activeElement ?? document.body
   target.dispatchEvent(event)

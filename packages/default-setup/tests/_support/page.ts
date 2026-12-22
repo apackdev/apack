@@ -18,8 +18,18 @@ export function unmountAll(): void {
   document.body.replaceChildren();
 }
 
+/**
+ * Lets the clock move on. Vue ignores an event as old as the listener that hears it, which a key pressed in the
+ * millisecond a component was drawn in is.
+ */
+async function nextMillisecond(): Promise<void> {
+  const now = Date.now();
+  while (Date.now() === now) await nextTick();
+}
+
 /** Presses a key on whatever has the focus. jsdom presses no button on Enter or Space, as a browser does. */
 export async function press(key: string, modifiers: KeyboardEventInit = {}): Promise<void> {
+  await nextMillisecond();
   const target = document.activeElement ?? document.body;
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers });
   target.dispatchEvent(event);
