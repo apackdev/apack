@@ -81,6 +81,7 @@
 import { ref, computed, watch } from 'vue'
 import { Check } from 'lucide-vue-next'
 import ActionButtons from '../display/ActionButtons.vue'
+import type { BlockResponse } from '#features/threads/be/types.ts'
 
 interface Props {
   modelValue?: string
@@ -94,7 +95,7 @@ interface Props {
   pattern?: RegExp
   customValidator?: (value: string) => string | null  // Returns error message or null
   disabled?: boolean
-  response?: any
+  response?: BlockResponse | null
   displayText?: string
   suggestions?: string[]
 }
@@ -134,22 +135,12 @@ watch(inputValue, (newValue) => {
   }
 })
 
-// Response display text. TextInput's `emit('submit', value)` always
-// passes a plain string (see handleSubmit / selectSuggestion below),
-// and InteractionContainer's handleCancel emits `{ cancelled: true }`
-// as the sole object-shaped sentinel. The old `.value ?? JSON.stringify`
-// fallback was dead code from a stale assumption — no block in this
-// folder has ever emitted a `{ value }` shape. Anything object-shaped
-// that isn't the cancellation sentinel is unexpected garbage; show a
-// JSON dump so it's debuggable rather than silently eaten.
+// This block submits its text, and the container `{ cancelled: true }` when it is skipped. Any other answer is another
+// block's, shown as it is rather than hidden
 const responseText = computed(() => {
-  const r = props.response
-  if (r == null) return ''
-  if (typeof r === 'object') {
-    if ((r as { cancelled?: unknown }).cancelled === true) return 'Skipped'
-    return JSON.stringify(r)
-  }
-  return String(r)
+  const { response } = props
+  if (!response || typeof response === 'string') return response ?? ''
+  return 'cancelled' in response ? 'Skipped' : JSON.stringify(response)
 })
 
 const errorMessage = computed(() => {

@@ -17,7 +17,7 @@
 <script setup lang="ts">
 import { ExternalLink, FileText, MessageSquare, Settings, Link as LinkIcon } from 'lucide-vue-next'
 import type { Component } from 'vue'
-import { untypedOpenSurface } from '@apackdev/sdk/fe'
+import { untypedOpenSurface, type SurfaceEvent } from '@apackdev/sdk/fe'
 
 export type SupportedLinkIcon =
   | 'external-link'
@@ -26,13 +26,21 @@ export type SupportedLinkIcon =
   | 'settings'
   | 'link'
 
+/** Opens `data.url` outside the app */
+interface ExternalLink {
+  target: 'external'
+  data: { url: string }
+}
+
+/** Opens the surface whose ref is `target`, and hands it `data` */
+interface SurfaceLink {
+  target: string
+  data?: SurfaceEvent
+}
+
 export interface Link {
   label: string
-  event: {
-    /** `external` opens `data.url` outside the app; anything else is the ref of the surface to open, handed `data` */
-    target: 'external' | string
-    data: any
-  }
+  event: ExternalLink | SurfaceLink
   icon?: SupportedLinkIcon
 }
 
@@ -42,13 +50,14 @@ interface Props {
 
 defineProps<Props>()
 
-const handleLinkClick = (link: Link) => {
-  const { target, data } = link.event
-  if (target === 'external') {
-    window.open(data.url, '_blank')
+const opensOutside = (event: Link['event']): event is ExternalLink => event.target === 'external'
+
+const handleLinkClick = ({ event }: Link) => {
+  if (opensOutside(event)) {
+    window.open(event.data.url, '_blank')
   } else {
     // A link's target is data, so it's checked when the link opens: a registered surface's `<packId>/<featureId>`
-    untypedOpenSurface(target, data)
+    untypedOpenSurface(event.target, event.data)
   }
 }
 

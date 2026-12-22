@@ -52,6 +52,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Check, ChevronRight } from 'lucide-vue-next'
+import type { BlockResponse } from '#features/threads/be/types.ts'
 
 interface Project {
   name: string
@@ -62,7 +63,7 @@ interface Project {
 interface Props {
   projects: Project[]
   disabled?: boolean
-  response?: any
+  response?: BlockResponse | null
   displayText?: string
 }
 
@@ -77,8 +78,9 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<Emits>()
 
 const selectedDir = computed(() => {
-  if (!props.response) return ''
-  return typeof props.response === 'string' ? props.response : props.response?.path ?? ''
+  const { response } = props
+  if (!response || typeof response === 'string') return response ?? ''
+  return 'path' in response && typeof response.path === 'string' ? response.path : ''
 })
 
 const selectedProject = computed(() => {

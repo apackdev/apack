@@ -107,11 +107,15 @@
 <script setup lang="ts">
 import { ref, computed, useId } from 'vue'
 import { CheckCircle, XCircle } from 'lucide-vue-next'
+import type { BlockResponse } from '#features/threads/be/types.ts'
+
+/** What the pressed option adds to the answer. `approved` and `decision` say whether it allows what is asked */
+type ApprovalFlags = Record<string, unknown>
 
 interface ApprovalOption {
   label: string
   variant: 'primary' | 'secondary' | 'danger' | 'neutral'
-  flags?: Record<string, any>
+  flags?: ApprovalFlags
 }
 
 interface Props {
@@ -123,14 +127,14 @@ interface Props {
   denyLabel?: string
   modelValue?: string
   disabled?: boolean
-  response?: any
+  response?: BlockResponse | null
   autoAcceptOption?: boolean
   options?: ApprovalOption[]
 }
 
 interface Emits {
   (e: 'update:modelValue', value: string): void
-  (e: 'submit', response: { approved: boolean; reason?: string; [key: string]: any }): void
+  (e: 'submit', response: ApprovalFlags & { approved: boolean; reason?: string }): void
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -150,32 +154,28 @@ const reasonId = useId()
 const reason = ref(props.modelValue)
 const autoAcceptChecked = ref(false)
 
-const isApprovedResponse = (response: any): boolean => {
-  if (response?.approved !== undefined) return !!response.approved
-  if (response === true) return true
-  return response?.decision === 'accept' || response?.decision === 'acceptForSession'
-}
+const answer = computed(() => {
+  const { response } = props
+  return response && typeof response === 'object' && 'approved' in response ? response : null
+})
 
 // Response display handling
 const approvalClasses = computed(() => {
-  const approved = isApprovedResponse(props.response)
-  return approved
+  return answer.value?.approved
     ? 'bg-green-900/20 border-green-600/30 text-green-200'
     : 'bg-red-900/20 border-red-600/30 text-red-200'
 })
 
 const approvalIcon = computed(() => {
-  const approved = isApprovedResponse(props.response)
-  return approved ? CheckCircle : XCircle
+  return answer.value?.approved ? CheckCircle : XCircle
 })
 
 const approvalText = computed(() => {
-  const approved = isApprovedResponse(props.response)
-  return approved ? 'Approved' : 'Denied'
+  return answer.value?.approved ? 'Approved' : 'Denied'
 })
 
 const reasonText = computed(() => {
-  return props.response?.reason || ''
+  return answer.value?.reason || ''
 })
 
 const isDisabled = computed(() => {
@@ -195,17 +195,16 @@ const variantClass = (variant: string) => {
 const handleOption = (opt: ApprovalOption) => {
   if (isDisabled.value) return
   const trimmedReason = reason.value.trim()
-  const flags = opt.flags ?? {}
-  emit('submit', { approved: flags.approved !== false, reason: trimmedReason || undefined, ...flags })
+  const { approved, decision } = opt.flags ?? {}
+  const denies = approved === false || decision === 'decline' || decision === 'cancel'
+  emit('submit', { ...opt.flags, approved: !denies, reason: trimmedReason || undefined })
 }
 
 const handleApprove = () => {
   if (isDisabled.value) return
   const trimmedReason = reason.value.trim()
   emit('update:modelValue', trimmedReason)
-  const response: Record<string, any> = { approved: true, reason: trimmedReason || undefined }
-  if (autoAcceptChecked.value) response.autoAccept = true
-  emit('submit', response as any)
+  emit('submit', { approved: true, reason: trimmedReason || undefined, ...(autoAcceptChecked.value && { autoAccept: true }) })
 }
 
 const handleDeny = () => {

@@ -47,6 +47,7 @@
 
 <script setup lang="ts">
 import { reactive, watch, computed } from 'vue'
+import type { BlockResponse } from '#features/threads/be/types.ts'
 
 interface ToggleConfig {
   id: string
@@ -58,7 +59,7 @@ interface ToggleConfig {
 interface Props {
   toggles: ToggleConfig[]
   disabled?: boolean
-  response?: any
+  response?: BlockResponse | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -73,7 +74,7 @@ watch(() => props.toggles, (t) => {
 
 const responseToggles = computed(() => {
   const r = props.response
-  return r && typeof r === 'object' && !Array.isArray(r) && r.toggles ? r.toggles : null
+  return r && typeof r === 'object' && 'toggles' in r && typeof r.toggles === 'object' ? r.toggles : null
 })
 
 const labelFor = (id: string) => props.toggles.find(t => t.id === id)?.label ?? id

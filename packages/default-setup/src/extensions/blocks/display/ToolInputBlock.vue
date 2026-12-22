@@ -12,8 +12,8 @@
         <UnifiedMonacoEditor
           v-if="visible"
           model-value=""
-          :diff-original="input?.old_string || ''"
-          :diff-modified="input?.new_string || ''"
+          :diff-original="field('old_string')"
+          :diff-modified="field('new_string')"
           :file-path="filePath || undefined"
           mode="diff"
           preset="readonly"
@@ -66,7 +66,7 @@ import UnifiedMonacoEditor from '@apackdev/ui/components/UnifiedMonacoEditor'
 
 const props = withDefaults(defineProps<{
   toolName: string
-  input?: Record<string, any>
+  input?: Record<string, unknown>
 }>(), {
   input: () => ({}),
 })
@@ -96,9 +96,13 @@ onBeforeUnmount(() => {
   observer = null
 })
 
-const filePath = computed(() =>
-  props.input?.file_path || props.input?.path || null
-)
+/** What the tool was given as `name`, where that is text */
+const field = (name: string) => {
+  const value = props.input?.[name]
+  return typeof value === 'string' ? value : ''
+}
+
+const filePath = computed(() => field('file_path') || field('path') || null)
 
 const fileName = computed(() => {
   if (!filePath.value) return ''
@@ -123,7 +127,7 @@ const diffOptions = {
 
 const MAX_CONTENT_LENGTH = 2000
 const truncatedContent = computed(() => {
-  const content = props.input?.content || props.input?.file_text || ''
+  const content = field('content') || field('file_text')
   if (content.length > MAX_CONTENT_LENGTH) {
     return content.slice(0, MAX_CONTENT_LENGTH) + '\n… (truncated)'
   }
@@ -136,8 +140,8 @@ const formattedJson = computed(() => JSON.stringify(props.input, null, 2))
 
 const placeholderText = computed(() => {
   const text = props.toolName === 'Edit'
-    ? (props.input?.new_string || props.input?.old_string || '')
-    : (props.input?.content || props.input?.file_text || '')
+    ? field('new_string') || field('old_string')
+    : field('content') || field('file_text')
   // Show first ~10 lines as a lightweight preview
   return text.split('\n').slice(0, 10).join('\n')
 })

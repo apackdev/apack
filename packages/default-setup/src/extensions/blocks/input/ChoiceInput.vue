@@ -113,6 +113,7 @@
 import { ref, computed } from 'vue'
 import { Check } from 'lucide-vue-next'
 import ActionButtons from '../display/ActionButtons.vue'
+import type { BlockResponse } from '#features/threads/be/types.ts'
 
 interface Choice {
   id: string
@@ -128,7 +129,7 @@ interface Props {
   skipOption?: { id: string; label: string }
   modelValue?: string | string[]
   disabled?: boolean
-  response?: any
+  response?: BlockResponse | null
   displayText?: string
 }
 
@@ -149,13 +150,11 @@ const emit = defineEmits<Emits>()
 
 // Response display handling
 const choiceText = computed(() => {
-  if (!props.response) return ''
-  if (typeof props.response === 'object' && !Array.isArray(props.response)) {
-    if (props.response.cancelled) return 'Skipped'
-    return props.response.value ?? JSON.stringify(props.response)
-  }
-  if (Array.isArray(props.response)) return props.response.join(', ')
-  return String(props.response)
+  const { response } = props
+  if (!response) return ''
+  if (typeof response === 'string') return response
+  if (Array.isArray(response)) return response.join(', ')
+  return 'cancelled' in response ? 'Skipped' : JSON.stringify(response)
 })
 
 // Initialize from modelValue

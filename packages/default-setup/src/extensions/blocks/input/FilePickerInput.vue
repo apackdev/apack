@@ -67,13 +67,14 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { FolderOpen, File, Folder, X, Check, Loader2 } from 'lucide-vue-next'
+import type { BlockResponse } from '#features/threads/be/types.ts'
 
 interface Props {
   fileType?: 'file' | 'directory' | 'both'
   allowMultiple?: boolean
   modelValue?: string | string[]
   disabled?: boolean
-  response?: any
+  response?: BlockResponse | null
   displayText?: string
 }
 
@@ -100,8 +101,8 @@ const fileList = computed(() => {
   if (!r) return []
   if (typeof r === 'string') return [r]
   if (Array.isArray(r)) return r
-  if (r.path) return Array.isArray(r.path) ? r.path : [r.path]
-  return []
+  if (!('path' in r)) return []
+  return Array.isArray(r.path) ? r.path : [r.path]
 })
 
 // Initialize from modelValue

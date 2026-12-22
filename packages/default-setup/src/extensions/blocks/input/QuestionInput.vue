@@ -127,6 +127,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { Check } from 'lucide-vue-next'
+import type { BlockResponse } from '#features/threads/be/types.ts'
 
 interface Question {
   question: string
@@ -139,7 +140,7 @@ interface Question {
 const props = defineProps<{
   questions: Question[]
   disabled?: boolean
-  response?: any
+  response?: BlockResponse | null
 }>()
 
 const emit = defineEmits<{
@@ -161,13 +162,10 @@ const canSubmit = computed(() =>
 )
 
 const responseDisplay = computed(() => {
-  if (!props.response) return ''
-  if (typeof props.response === 'object' && !Array.isArray(props.response)) {
-    if (props.response.cancelled) return 'Skipped'
-    const entries = Object.values(props.response)
-    return entries.length > 1 ? entries.join(', ') : String(entries[0] ?? '')
-  }
-  return String(props.response)
+  const { response } = props
+  if (!response) return ''
+  if (typeof response === 'string') return response
+  return 'cancelled' in response ? 'Skipped' : Object.values(response).join(', ')
 })
 
 function isSelected(id: string) { return selectedIds.value.includes(id) }

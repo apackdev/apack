@@ -4,7 +4,7 @@
       <component
         v-if="getBlockComponent(block.type)"
         :is="getBlockComponent(block.type)"
-        :ref="(el: any) => captureRef(block.type, el)"
+        :ref="(el: unknown) => captureRef(block.type, el)"
         v-bind="blockBindings(block)"
         @submit="getSubmitHandler(block.type)($event)"
         @cancel="handleCancel"
@@ -17,6 +17,7 @@
 import { getBlockBinding, useBlockDeclarations } from '@apackdev/sdk/fe'
 
 import type { BlockConfig } from '#generated/types.ts'
+import type { BlockResponse } from '#features/threads/be/types.ts'
 import { ref, computed } from 'vue'
 import { useState } from '#generated/state-fe.ts'
 
@@ -24,7 +25,7 @@ interface Props {
   blocks: BlockConfig[]
   messageId: string
   isDisabled?: boolean
-  response?: any
+  response?: BlockResponse
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -51,21 +52,32 @@ const blockBindings = (block: BlockConfig) => {
 }
 
 // ─── Toggles ref (cross-block state) ────────────────────────────────
-const togglesRef = ref<{ values?: Record<string, any> } | null>(null)
-const captureRef = (type: string, el: any) => {
-  if (type === 'toggles') togglesRef.value = el
+/** What a toggles block exposes: where each of its toggles stands */
+interface Toggles {
+  values: Record<string, boolean>
+}
+const isToggles = (el: unknown): el is Toggles => typeof el === 'object' && el !== null && 'values' in el
+
+const togglesRef = ref<Toggles | null>(null)
+const captureRef = (type: string, el: unknown) => {
+  if (type === 'toggles') togglesRef.value = isToggles(el) ? el : null
 }
 
 // ─── Per-block response routing ─────────────────────────────────────
+/** The blocks an answer of this shape may be from, the likeliest first, unless it names its own */
+const mayHaveAnswered = (response: BlockResponse): string[] => {
+  if (typeof response === 'string') return ['project-select', 'text', 'choice', 'question', 'file-picker']
+  if (Array.isArray(response)) return ['choice', 'file-picker']
+  if ('_source' in response && response._source) return [response._source]
+  if ('path' in response) return ['file-picker']
+  if ('approved' in response) return ['approval']
+  if ('cancelled' in response) return ['text', 'choice', 'question', 'approval']
+  return []
+}
+
 const respondedBlockType = computed(() => {
-  const r = props.response
-  if (!r) return null
-  if (typeof r === 'object' && r._source) return r._source
-  if (typeof r === 'string') return 'project-select'
-  if (r.path) return 'file-picker'
-  if (r.approved !== undefined || r.cancelled) return 'approval'
-  if (Array.isArray(r)) return 'choice'
-  return null
+  if (!props.response) return undefined
+  return mayHaveAnswered(props.response).find(type => props.blocks.some(block => block.type === type))
 })
 
 const responseForBlock = (blockType: string) => {
@@ -75,7 +87,7 @@ const responseForBlock = (blockType: string) => {
 }
 
 // ─── Event handlers ─────────────────────────────────────────────────
-const handleBlockResponse = (response: any) => {
+const handleBlockResponse = (response: BlockResponse) => {
   sendChat({
     type: 'RESPOND_TO_BLOCK_INTERACTION',
     messageId: props.messageId,
@@ -83,16 +95,17 @@ const handleBlockResponse = (response: any) => {
   })
 }
 
-const handleSubmitFrom = (blockType: string) => (response: any) => {
+const handleSubmitFrom = (blockType: string) => (response: BlockResponse) => {
   const toggles = togglesRef.value?.values
-  if (toggles && Object.keys(toggles).length > 0) {
+  const isPath = typeof response === 'string' || Array.isArray(response)
+  if (isPath && toggles && Object.keys(toggles).length > 0) {
     handleBlockResponse({ path: response, toggles: { ...toggles }, _source: blockType })
   } else {
     handleBlockResponse(response)
   }
 }
 
-const submitHandlerCache = new Map<string, (r: any) => void>()
+const submitHandlerCache = new Map<string, (r: BlockResponse) => void>()
 const getSubmitHandler = (type: string) => {
   if (!submitHandlerCache.has(type)) {
     submitHandlerCache.set(type, handleSubmitFrom(type))
