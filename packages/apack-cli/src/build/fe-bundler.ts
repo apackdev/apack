@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import type { Config as TailwindConfig } from 'tailwindcss';
 import type { InlineConfig, Plugin as VitePlugin } from 'vite';
 import { getSharedFeDeps, unresolvedSubpathPackages, getSdkFeModules, getUiFeModules, sharedFeModules, sharedInstancePackage } from '@apackdev/host/build/shared-deps';
 import type { RecordReads } from './build-reads';
@@ -468,7 +469,7 @@ export function findFEEntry(packDir: string): string | null {
  * failing the build over — it is the behaviour every such pack already had — so it degrades to the
  * warning below and the pack can still ship.
  */
-async function uiTailwindPresets(packDir: string): Promise<unknown[]> {
+async function uiTailwindPresets(packDir: string): Promise<Partial<TailwindConfig>[]> {
   const require = createRequire(path.join(packDir, 'package.json'));
   let resolved: string;
   try {
@@ -477,12 +478,15 @@ async function uiTailwindPresets(packDir: string): Promise<unknown[]> {
     console.warn("! FE bundle: this @apackdev/ui has no tailwind-preset export, so @apackdev/ui's own theme (primary-*) gets no CSS. Upgrade @apackdev/ui, or define those colours in this pack's tailwind config.");
     return [];
   }
-  const mod = await import(pathToFileURL(resolved).href) as { uiTailwindPreset?: unknown; default?: unknown };
+  const mod = await import(pathToFileURL(resolved).href) as { uiTailwindPreset?: Partial<TailwindConfig>; default?: Partial<TailwindConfig> };
   const preset = mod.uiTailwindPreset ?? mod.default;
   return preset ? [preset] : [];
 }
 
-async function tailwindPostcssPlugins(packDir: string, compilation?: CompilationInputs): Promise<any[]> {
+/** A PostCSS plugin as Vite's `css.postcss.plugins` takes one */
+type PostcssPlugin = NonNullable<Exclude<NonNullable<NonNullable<InlineConfig['css']>['postcss']>, string>['plugins']>[number];
+
+async function tailwindPostcssPlugins(packDir: string, compilation?: CompilationInputs): Promise<PostcssPlugin[]> {
   const packTwConfig = [path.join(packDir, 'tailwind.config.ts'), path.join(packDir, 'tailwind.config.js')]
     .find((f) => fs.existsSync(f));
   const bundleUi = bundlesUi(packDir);
@@ -493,11 +497,11 @@ async function tailwindPostcssPlugins(packDir: string, compilation?: Compilation
       ? 'This pack sets build.bundleUi, so it bundles @apackdev/ui, whose components are Tailwind classes'
       : undefined;
 
-  let tailwindcss: (config: unknown) => unknown;
-  let autoprefixer: () => unknown;
+  let tailwindcss: typeof import('tailwindcss');
+  let autoprefixer: typeof import('autoprefixer');
   try {
-    tailwindcss = (await import('tailwindcss')).default as unknown as (config: unknown) => unknown;
-    autoprefixer = (await import('autoprefixer')).default as unknown as () => unknown;
+    tailwindcss = (await import('tailwindcss')).default;
+    autoprefixer = (await import('autoprefixer')).default;
   } catch (err) {
     const reason = `Tailwind CSS couldn't be loaded: ${errorMessage(err)}`;
     if (needsTailwind) {
@@ -512,7 +516,7 @@ async function tailwindPostcssPlugins(packDir: string, compilation?: Compilation
   // only in a Tailwind config, so without its preset those classes match nothing and Tailwind emits
   // no CSS for them — the component renders with its accent silently missing.
   const uiPresets = bundleUi ? await uiTailwindPresets(packDir) : [];
-  let twConfig: unknown = {
+  let twConfig: string | TailwindConfig = {
     content: [path.join(packDir, 'src/**/*.{vue,js,ts,jsx,tsx}'), ...uiContent],
     ...(uiPresets.length > 0 && { presets: uiPresets }),
   };
@@ -522,9 +526,9 @@ async function tailwindPostcssPlugins(packDir: string, compilation?: Compilation
     twConfig = packTwConfig;
     if (uiContent.length > 0) {
       const loadConfig = (await import('tailwindcss/loadConfig.js')).default;
-      let config: { content?: unknown };
+      let config: TailwindConfig;
       try {
-        config = loadConfig(packTwConfig) as { content?: unknown };
+        config = loadConfig(packTwConfig);
       } catch (err) {
         throw new Error(`${path.basename(packTwConfig)} couldn't be loaded, and build.bundleUi needs @apackdev/ui's files added to its \`content\`: ${errorMessage(err)}`);
       }
@@ -535,7 +539,7 @@ async function tailwindPostcssPlugins(packDir: string, compilation?: Compilation
         );
       }
       // The pack's own presets stay first, so it can still override the theme it inherits
-      const presets = Array.isArray((config as { presets?: unknown[] }).presets) ? (config as { presets: unknown[] }).presets : [];
+      const presets = Array.isArray(config.presets) ? config.presets : [];
       twConfig = {
         ...config,
         content: { ...content, files: [...content.files, ...uiContent] },
@@ -559,7 +563,7 @@ async function bundleFrontend(options: BundleFEOptions): Promise<{ success: bool
   const vite = await import('vite');
   const vue = (await import('@vitejs/plugin-vue')).default;
 
-  let postcssPlugins: any[];
+  let postcssPlugins: PostcssPlugin[];
   try {
     postcssPlugins = await tailwindPostcssPlugins(packDir, compilation);
   } catch (err) {
