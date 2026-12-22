@@ -52,7 +52,7 @@ PR 1 (Pin @apackdev/link & @apackdev/state + adopt setup/Matches/cancel/arms/out
 Parallel sibling-repo PRs (independent of #677):
   - PR S1 (apack-link P2: dispose, drain, initialBytes, Sending symmetry)
   - PR S2 (apack-state: archive completed P1/P2 planned docs; P3 on demand)
-  - PR S3 (elmdb v3 / hardwood swap + store-elmdb conflict checks + projections cursor(name))
+  - PR S3 (elmdb v3 feasibility, store conflict checks and coordinated release)
 ```
 
 ---
@@ -271,5 +271,5 @@ Parallel sibling-repo PRs (independent of #677):
 |---|---|---|---|
 | **PR S1** | `spankyed/apack-link` | P2 ergonomics: `[Symbol.dispose]()`, `Link.drain()`, `stream(duplex, { initialBytes })`, `Sending` symmetry | No |
 | **PR S2** | `spankyed/apack-state` | Archive/mark shipped the 4 completed P1/P2 docs in `docs/planned/` (`state-invariants`, `local-work-streaming-and-policies`, `wire-correlation-ids`, `whole-app-graph-verification`); P3 (`drain(handle)`, flight recorder, `run` combinators) stays on-demand | No |
-| **PR S3a** | `spankyed/elmdb` + `hardwood` | Review/merge `elmdb` `#297–#308` on `feat/elmdb-v3` (confirm `#298` links `apack-state/docs/deferred/step-replay-on-write-conflict.md` and closes §14 as `cursor(name)`), land the 6 `hardwood` door additions | No |
-| **PR S3b** | `spankyed/apack-state` + `spankyed/apack` | Once `elmdb` v3 lands: implement `scan` + `otherProcess` in `apack-state/checks/store-elmdb.mts` and run `write-conflict-check.mts` on both stores; update `monorepo` `projections.ts` to `cursor(name)` / `Tx::reads_from()` and pin `elmdb` v3 via `npm run deps:pin` | No |
+| **PR S3a** | `spankyed/elmdb` + `hardwood` | Verify the [v3 candidate](https://github.com/spankyed/elmdb/pull/299) against the [consumer proofs](elmdb-v3-cutover-and-read-efficiency.md#execution-order), including transaction isolation, batch reads, watches, cursor advancement and recovery. Resolve gaps and publish matching packages. | No |
+| **PR S3b** | `spankyed/apack-state` + `spankyed/apack` | In State implement `scan` and `otherProcess`, then run the store and conflict checks on both stores. In apack follow the [cutover plan](elmdb-v3-cutover-and-read-efficiency.md) for the history owner, projections, generated pack, recovery and one coordinated release pin. | No |

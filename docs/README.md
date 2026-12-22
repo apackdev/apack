@@ -37,7 +37,9 @@ For this host's shared external OrbStack data location, safe relocation and veri
 [Docker storage guide](references/guides/docker-storage.md).
 
 For recording contracts and the maintained diagnosis/comparison workflow, see
-[application performance recording](references/application-performance.md).
+[application performance recording](references/application-performance.md). For repeatable backend
+counts, see [storage measurements](references/storage-measurements.md) and the
+[elmdb cutover plan](plans/elmdb-v3-cutover-and-read-efficiency.md).
 
 A terminal's process is owned by a Rust broker outside the app, pinned as a sibling checkout: see
 [the terminal broker](references/broker.md).
