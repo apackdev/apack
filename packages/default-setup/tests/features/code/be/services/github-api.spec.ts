@@ -335,6 +335,12 @@ it('says why GitHub refused, as the panel acts on it', async () => {
   expect(await reasonOf((await refused({ status: 405, body: { message: 'Pull Request is not mergeable' } })).gh.mergePR(7))).toBe('failed');
 });
 
+it('takes a refusal that says nothing, its JSON body `null`, as the status it came with', async () => {
+  const { gh } = await api({ graphql: [['pullRequest(', { status: 401, body: null }]] });
+
+  expect(await reasonOf(gh.getPRDetails(7))).toBe('signed-out');
+});
+
 it('replaces each image a user attached with the signed address GitHub redirects it to', async () => {
   const standIn = await startGitHubApiStandIn({});
   stops.push(standIn.close);

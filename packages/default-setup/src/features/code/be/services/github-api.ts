@@ -158,12 +158,12 @@ interface OfRepository<Fields> {
 /** What an ask of a pull request's fields answers; `null` for a number the repository has none of */
 type OfPullRequest<Fields> = OfRepository<{ pullRequest: Fields | null }>
 
-/** What GraphQL answers: the data an ask selects, or why there is none */
-interface GraphqlAnswer<Data> {
-  data?: Data
+/** What GraphQL answers: the data an ask selects, or why there is none, which can be a body of `null` */
+type GraphqlAnswer<Data> = {
+  data?: Data | null
   errors?: Array<{ type?: string; message: string }>
   message?: string
-}
+} | null
 
 /** What is read of a REST answer: the number of the pull request it made, or why it was refused */
 interface RestAnswer {
@@ -350,8 +350,8 @@ export function createGitHubApi({ endpoints, token, repo, head = repo, pause = p
       body: JSON.stringify({ query, variables: { owner: repo.owner, name: repo.name, ...variables } }),
     })
     const parsed = await response.json().catch(() => ({})) as GraphqlAnswer<Data>
-    if (!response.ok) throw refusal(response.status, response, parsed.message ?? response.statusText)
-    const errors = parsed.errors ?? []
+    if (!response.ok) throw refusal(response.status, response, String(parsed?.message ?? response.statusText))
+    const errors = parsed?.errors ?? []
     if (errors.length > 0) {
       const said = errors.map(error => error.message).join('; ')
       if (errors.some(error => error.type === 'RATE_LIMITED')) throw rateLimited(response)
@@ -359,7 +359,7 @@ export function createGitHubApi({ endpoints, token, repo, head = repo, pause = p
       if (errors.some(error => error.type === 'FORBIDDEN' || error.type === 'INSUFFICIENT_SCOPES')) throw refusal(403, response, said)
       throw new GitHubApiError('failed', `GitHub refused it: ${said}`)
     }
-    return parsed.data
+    return parsed?.data ?? undefined
   }
 
   /** A pull request, answering `Node`: what `fields` selects of it */
