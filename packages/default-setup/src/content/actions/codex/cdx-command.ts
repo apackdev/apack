@@ -4,7 +4,8 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { EntityId, Services } from '#generated/services.ts';
-import { getCodexState, persistCodexState, updateChatState } from './_helpers/thread-context.ts';
+import { getCodexState, persistCodexState, updateChatState, type CodexThreadState } from './_helpers/thread-context.ts';
+import { threadFolder } from '../_helpers/working-folder.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Run Command',
@@ -73,13 +74,13 @@ async function ensureServer(services: Services): Promise<any> {
 }
 
 function effectiveCwd(services: Services, threadId?: string): string | undefined {
-  const state = threadId ? getCodexState(services, threadId) : undefined;
-  const codeSettings = services.settings.get({ kind: 'feature', featureRef: 'default-setup/code' }) as any;
-  return state?.cwdOverride
-    || state?.cwd
-    || codeSettings?.defaultBaseDirectory
-    || codeSettings?.baseDirectory
-    || undefined;
+  return threadFolder(services, threadId ? getCodexState(services, threadId) : undefined);
+}
+
+/** What a thread is doing, in a word */
+function stateOf(services: Services, threadId: string | undefined, state: CodexThreadState | undefined): string {
+  if (state?.pendingApproval) return 'paused';
+  return threadId && services.codex.hasTurn(threadId) ? 'running' : state?.chatState || 'idle';
 }
 
 function getPath(obj: any, path: string): any {
@@ -126,7 +127,7 @@ async function handleStatus(
     `Thread: ${state?.threadId || '(none)'}`,
     `CWD: ${state?.cwd || effectiveCwd(services, threadId) || '(unset)'}`,
     `Model: ${state?.model || '(default)'}`,
-    `State: ${state?.isRunning ? 'running' : state?.pendingApproval ? 'paused' : state?.chatState || 'idle'}`,
+    `State: ${stateOf(services, threadId, state)}`,
   ];
   if (state?.goal) {
     lines.push(`Goal: ${state.goal.objective} (${state.goal.status})`);
@@ -219,7 +220,7 @@ async function handleContext(
     `Turns: ${state.turns ?? 0}`,
     `CWD: ${state.cwd || '(unset)'}`,
     `Model: ${state.model || '(default)'}`,
-    `State: ${state.isRunning ? 'running' : state.pendingApproval ? 'paused' : state.chatState || 'idle'}`,
+    `State: ${stateOf(services, threadId, state)}`,
   ];
   if (tokens) {
     lines.push(`Tokens: input ${tokens.input ?? 0}, output ${tokens.output ?? 0}, reasoning ${tokens.reasoning ?? 0}`);
@@ -312,6 +313,7 @@ async function handleBypass(
   const enabling = current !== 'auto_review';
   const mode = enabling ? 'auto_review' : 'user';
   const patch: Record<string, any> = { approvalMode: mode };
+  let resumed = false;
 
   // Auto-approve pending tool requests when enabling auto_review
   if (enabling) {
@@ -329,13 +331,13 @@ async function handleBypass(
       } as any);
 
       patch.pendingApproval = undefined;
-      patch.isRunning = true;
+      resumed = true;
     }
   }
 
   persistCodexState(services, threadId, patch as any);
 
-  if (patch.isRunning) {
+  if (resumed) {
     updateChatState(services, threadId as EntityId, 'working');
   }
 

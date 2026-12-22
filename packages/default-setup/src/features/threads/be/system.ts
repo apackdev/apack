@@ -22,8 +22,8 @@ const logger = createLogger('threads');
 
 /** Synchronously stop any live Claude or Codex turn running for `threadId` before mutating/deleting its rows. */
 function stopActiveThreadTurns(threadId: string): void {
-  try { services.cli?.claudeCode?.endHandle?.(threadId); } catch { /* already gone */ }
-  try { services.codex?.endHandle?.(threadId); } catch { /* already gone */ }
+  try { services.cli?.claudeCode?.endTurn?.(threadId); } catch { /* already gone */ }
+  try { services.codex?.endTurn?.(threadId); } catch { /* already gone */ }
 }
 
 function reportThreadOperationError(

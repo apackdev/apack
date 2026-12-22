@@ -57,8 +57,6 @@ export interface PendingControlRequest {
 
 export interface ClaudeCodeThreadState {
   sessionId?: string;
-  /** The copy of the working tree taken as the running turn started, which its diff is read against */
-  turnCheckpoint?: string;
   /** History of previous sessionIds (oldest first), populated when compaction/fork/revert replaces the active session. */
   previousSessionIds?: string[];
   lastTurnAt?: number;
@@ -94,10 +92,6 @@ export interface ClaudeCodeThreadState {
   contextUsage?: any;
 
   // ─── Ephemeral coordination state ──────────────────────────────────
-  /** True while a chat action invocation is actively running on this thread. */
-  isRunning?: boolean;
-  /** True while a non-streaming command (e.g. CC: Compact) owns chatState. Prevents Turn Completed from overwriting it with 'success'. */
-  commandActive?: boolean;
   /** Message waiting to be processed after the current turn ends. */
   queuedMessage?: QueuedMessage;
   /**
@@ -153,8 +147,6 @@ export interface ClaudeCodeThreadState {
   revertTo?: { cliUuid: string };
   /** Additional working directories added via /cc-add-dir. Passed as --add-dir on every query. */
   additionalDirs?: string[];
-  /** Pre-set CWD from "new thread in project" menu. Consumed on first message, then cleared. */
-  cwdOverride?: string;
   /** When true, force the directory picker on first message regardless of global defaultBaseDirectory. */
   forceDirectoryPicker?: boolean;
   /** Active goal-loop state. Set by CC: Goal, cleared on met/failed/clear. */
@@ -337,14 +329,10 @@ export function endGoal(
   }
 }
 
-// ─── Concurrency helpers ─────────────────────────────────────────────────────
-// Used by chat.ts to serialize turns on the same thread. State is persisted to
-// thread.context.claudeCode so it survives across compiled-action scopes.
-
-/** Mark whether a chat action is currently running on this thread. */
-export function setRunning(services: Services, threadId: string, running: boolean): void {
-  persistClaudeState(services, threadId, { isRunning: running });
-}
+// ─── Turns ───────────────────────────────────────────────────────────────────
+// Whether a thread has a turn is the CLI service's to say (`services.cli.claudeCode.hasTurn`): a turn holds its
+// thread from before its process starts until its last word is written. What is here is the message that waits for
+// one, and ending one.
 
 /**
  * Queue a message for processing after the current turn ends. Last write
@@ -373,46 +361,32 @@ export function dequeueMessage(services: Services, threadId: string): QueuedMess
 }
 
 /**
- * Kill the CLI handle, invalidate any pending interactive block, resolve
- * plan drafts, and clear all mid-turn flags. Shared by pause-turn, deny-tool,
- * and the stale-turn cleanup in chat.ts.
+ * Withdraws what a turn is asking the user once its process is gone and no answer can reach it: the block is greyed
+ * out, and a plan waiting for approval is rejected.
+ */
+export function withdrawControlRequest(services: Services, threadId: string): void {
+  const pending = getClaudeState(services, threadId)?.pendingControlRequest;
+  if (!pending) return;
+  services.logger.info('withdrawing the pending control request', {
+    threadId, toolName: pending.toolName, approvalMessageId: pending.approvalMessageId,
+  });
+  if (pending.toolName === 'ExitPlanMode') resolvePlanDraft(services, threadId as EntityId, 'rejected');
+  services.chat.updateMessageState(pending.approvalMessageId as any, {
+    responseTimestamp: Date.now(),
+    blockResponse: { cancelled: true },
+  } as any);
+  persistClaudeState(services, threadId, { pendingControlRequest: undefined });
+}
+
+/**
+ * End the thread's turn, starting or running, withdraw what it is asking,
+ * and clear all mid-turn flags. Shared by pause-turn, deny-tool, revert,
+ * summarize and the message that replaces a turn parked on a prompt.
  */
 export function killTurn(services: Services, threadId: string): void {
-  const log = services.logger;
-  const prior = getClaudeState(services, threadId);
-
-  log.info('[killTurn] entered', {
-    threadId,
-    hasPrior: !!prior,
-    isRunning: prior?.isRunning ?? null,
-    pendingToolName: prior?.pendingControlRequest?.toolName ?? null,
-    approvalMessageId: prior?.pendingControlRequest?.approvalMessageId ?? null,
-  });
-
-  // Kill CLI subprocess.
-  const handle = (services.cli as any).claudeCode.getHandle(threadId);
-  if (handle) {
-    try { handle.kill(); } catch { /* already gone */ }
-    (services.cli as any).claudeCode.clearHandle(threadId);
-  }
-
-  // Reject plan draft if killed during ExitPlanMode approval.
-  if (prior?.pendingControlRequest?.toolName === 'ExitPlanMode') {
-    log.info('[killTurn] rejecting plan draft for ExitPlanMode', { threadId });
-    resolvePlanDraft(services, threadId as EntityId, 'rejected');
-  }
-
-  // Invalidate the stale interactive block so it's greyed out in the UI.
-  if (prior?.pendingControlRequest) {
-    log.info('[killTurn] invalidating approval block', {
-      threadId,
-      approvalMessageId: prior.pendingControlRequest.approvalMessageId,
-    });
-    services.chat.updateMessageState(prior.pendingControlRequest.approvalMessageId as any, {
-      responseTimestamp: Date.now(),
-      blockResponse: { cancelled: true },
-    } as any);
-  }
+  services.logger.info('ending the turn', { threadId, hasTurn: services.cli.claudeCode.hasTurn(threadId) });
+  services.cli.claudeCode.endTurn(threadId);
+  withdrawControlRequest(services, threadId);
 
   // Invalidate queued message so the user knows to resend.
   const queued = dequeueMessage(services, threadId);
@@ -422,10 +396,8 @@ export function killTurn(services: Services, threadId: string): void {
 
   // Clear all mid-turn flags.
   persistClaudeState(services, threadId, {
-    pendingControlRequest: undefined,
     pendingDirectorySelect: undefined,
     autoAcceptEdits: undefined,
-    isRunning: false,
   });
 }
 

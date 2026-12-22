@@ -174,7 +174,7 @@ function applyChatPage(
     } else {
       const modeConfig = data.modes.find(m => m.name === forcedMode);
       const phase = modeConfig?.phases?.length
-        ? (forcedMode in data.phaseByModeName ? data.phaseByModeName[forcedMode] : modeConfig.phases[0].name)
+        ? (forcedMode in data.phaseByModeName ? data.phaseByModeName[forcedMode] : modeConfig.phases[0].id)
         : undefined;
       modePatch = { openedThreadId: null, mode: forcedMode, phase: phase ?? '' };
     }
@@ -492,7 +492,7 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
         extracted.chatSettings,
         extracted.modes,
         visibleModes[0]?.name ?? data.mode,
-        visibleModes[0]?.phases?.[0]?.name,
+        visibleModes[0]?.phases?.[0]?.id,
       );
       return {
         data: {
@@ -540,7 +540,7 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
       const modeConfig = data.modes.find(m => m.name === newMode);
       const updatedPhaseByModeName = { ...data.phaseByModeName, [data.mode]: data.phase };
       const newPhase = modeConfig?.phases?.length
-        ? (newMode in updatedPhaseByModeName ? updatedPhaseByModeName[newMode] : modeConfig.phases[0].name)
+        ? (newMode in updatedPhaseByModeName ? updatedPhaseByModeName[newMode] : modeConfig.phases[0].id)
         : undefined;
       return { data: { mode: newMode, phase: newPhase ?? '', phaseByModeName: updatedPhaseByModeName } };
     },

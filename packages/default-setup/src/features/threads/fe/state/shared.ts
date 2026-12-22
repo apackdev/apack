@@ -116,13 +116,13 @@ export function resolveDefaultModePhase(
 
   const hasPhases = !!modeConfig?.phases?.length;
   const preferredPhase = settings?.defaultPhase
-    ? modeConfig?.phases?.find(p => p.name === settings.defaultPhase)
+    ? modeConfig?.phases?.find(p => p.id === settings.defaultPhase)
     : undefined;
   const fallbackPhaseConfig = fallbackPhase
-    ? modeConfig?.phases?.find(p => p.name === fallbackPhase)
+    ? modeConfig?.phases?.find(p => p.id === fallbackPhase)
     : undefined;
   const phase = hasPhases
-    ? (preferredPhase?.name ?? fallbackPhaseConfig?.name ?? modeConfig!.phases![0].name)
+    ? (preferredPhase?.id ?? fallbackPhaseConfig?.id ?? modeConfig!.phases![0].id)
     : fallbackPhase;
 
   return { mode, phase };

@@ -9,6 +9,7 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services } from '#generated/services.ts';
 import { getClaudeState, persistClaudeState, updateChatState } from './_helpers/thread-context.ts';
+import { threadFolder } from '../_helpers/working-folder.ts';
 import { DONT_BYPASS } from './_helpers/auto-approve.ts';
 
 export const meta: ActionMeta = {
@@ -114,12 +115,7 @@ async function handleSessions(
   // Resolve effective cwd from thread context so sessions are scoped to the
   // correct project directory (e.g. thread created via "+ new thread" menu).
   const prior = threadId ? getClaudeState(services, threadId) : undefined;
-  const codeSettings = services.settings.get({ kind: 'feature', featureRef: 'default-setup/code' }) as any;
-  const effectiveCwd = prior?.cwdOverride
-    || prior?.cwd
-    || codeSettings?.defaultBaseDirectory
-    || codeSettings?.baseDirectory
-    || undefined;
+  const effectiveCwd = threadFolder(services, prior);
   const cwdOpts = effectiveCwd ? { cwd: effectiveCwd } : undefined;
 
   const [sessionId] = args;
@@ -325,6 +321,7 @@ async function handleBypass(
   const enabling = current !== 'bypassPermissions';
   const mode = enabling ? 'bypassPermissions' : 'default';
   const updates: Record<string, unknown> = { permissionMode: mode };
+  let resumed = false;
 
   // Auto-approve pending control request when enabling bypass
   if (enabling) {
@@ -341,14 +338,14 @@ async function handleBypass(
           blockResponse: { approved: true },
         } as any);
         updates.pendingControlRequest = undefined;
-        updates.isRunning = true;
+        resumed = true;
       }
     }
   }
 
   persistClaudeState(services, threadId, updates as any);
 
-  if (updates.isRunning) {
+  if (resumed) {
     updateChatState(services, threadId as any, 'working');
   }
 

@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockService, startApp, type FlowRun, type TestApp } from '@apackdev/testing/harness'
 import type { Services } from '#generated/services.ts'
+import * as turns from '#features/code/be/services/codex/handle-store.ts'
 import { actionLabel, writeDefaultFlows } from '../../../_support/flows.ts'
 
 const actions = (run: FlowRun) => run.steps.map(actionLabel).filter(Boolean)
@@ -11,7 +12,7 @@ const step = (run: FlowRun, action: string) => run.steps.find((s) => actionLabel
 let app: TestApp
 beforeEach(async () => {
   writeDefaultFlows()
-  mockService<Services, 'codex'>('codex', { status: 'ready', getHandle: vi.fn(), respondToApproval: vi.fn(), start: vi.fn() })
+  mockService<Services, 'codex'>('codex', { ...turns, status: 'ready', respondToApproval: vi.fn(), start: vi.fn() })
   mockService<Services, 'chat'>('chat', { updateMessageState: vi.fn(), sendBlockMessage: vi.fn() })
   mockService<Services, 'threads'>('threads', { updateChatState: vi.fn() })
   app = await startApp({ systems: ['brain'] })

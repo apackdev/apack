@@ -1,0 +1,73 @@
+// A Codex thread runs one turn at a time too, from its message being taken to the app server saying the turn is over
+import { expect, it, vi } from 'vitest';
+import { services } from '#generated/services.ts';
+import * as turns from '#features/code/be/services/codex/handle-store.ts';
+import { action as pauseTurn } from '../../../../src/content/actions/codex/pause-turn.ts';
+import { codexThread, sendToCodex, standInCodex } from '../_support/stand-in-codex.ts';
+
+it('keeps a message sent while a turn is being started until that turn is over', async () => {
+  const codex = standInCodex();
+  const threadId = codexThread();
+  codex.hold();
+  const first = sendToCodex(threadId, 'first');
+
+  expect(await sendToCodex(threadId, 'second')).toEqual({ success: true, queued: true });
+  codex.launch();
+  await first;
+  expect(codex.started).toHaveLength(1);
+
+  codex.begin('turn-1');
+  codex.complete('turn-1');
+  await vi.waitFor(() => expect(codex.started).toHaveLength(2));
+  expect(codex.started[1]!.text).toContain('second');
+  codex.complete('turn-2');
+  await vi.waitFor(() => expect(turns.hasTurn(threadId)).toBe(false));
+});
+
+it('keeps a message sent after a stop until the app server has stopped the turn', async () => {
+  const codex = standInCodex();
+  const threadId = codexThread();
+  await sendToCodex(threadId, 'first');
+  codex.begin('turn-1');
+  await pauseTurn({ threadId }, services);
+  expect(codex.interrupted).toEqual(['turn-1']);
+
+  expect(await sendToCodex(threadId, 'second')).toEqual({ success: true, queued: true });
+  codex.complete('turn-1', 'interrupted');
+
+  await vi.waitFor(() => expect(codex.started).toHaveLength(2));
+  codex.complete('turn-2');
+  await vi.waitFor(() => expect(turns.hasTurn(threadId)).toBe(false));
+});
+
+it('starts nothing for a turn stopped while it was being started', async () => {
+  const codex = standInCodex();
+  const threadId = codexThread();
+  codex.hold();
+  const first = sendToCodex(threadId, 'first');
+
+  await pauseTurn({ threadId }, services);
+  codex.launch();
+  await first;
+
+  expect(codex.started).toEqual([]);
+  expect(turns.hasTurn(threadId)).toBe(false);
+});
+
+it('stops a turn the user stopped before the app server said it had started', async () => {
+  const codex = standInCodex();
+  const threadId = codexThread();
+  codex.holdTurn();
+  const first = sendToCodex(threadId, 'first');
+  await vi.waitFor(() => expect(codex.started).toHaveLength(1));
+  await pauseTurn({ threadId }, services);
+  expect(codex.interrupted, 'it has no id to be stopped by yet').toEqual([]);
+
+  codex.begin('turn-1');
+
+  expect(codex.interrupted).toEqual(['turn-1']);
+  codex.launch();
+  await first;
+  codex.complete('turn-1', 'interrupted');
+  await vi.waitFor(() => expect(turns.hasTurn(threadId)).toBe(false));
+});

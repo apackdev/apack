@@ -3,20 +3,20 @@ import { mockService } from '@apackdev/testing/harness';
 import { services, type Services } from '#generated/services.ts';
 import { repository } from '#generated/repository.ts';
 import { action as handleRevert } from '../../../../src/content/actions/claude-code/handle-revert.ts';
+import * as turns from '#features/code/be/services/claude-code/handle-store.ts';
 import type { EARS } from '@apackdev/sdk';
 
 // The action runs on the harness's services: a real thread and messages in the in-memory database,
 // with the CLI and the chat, threads, settings and artifact services it drives mocked
 async function createServices(viewSessionResult: unknown[] | Error = [], sendBlockMessage = vi.fn()) {
   const { id: threadId } = repository.threadCommands.create({ topic: 'Revert', instructions: '', tags: ['claude-code'] });
-  repository.threadCommands.update(threadId, { context: { claudeCode: { sessionId: 'session-1', cwd: '/project', isRunning: true } } });
+  repository.threadCommands.update(threadId, { context: { claudeCode: { sessionId: 'session-1', cwd: '/project' } } });
   repository.chatCommands.addMessage({ threadId, sender: 'user', text: 'hello' });
   const assistant = repository.chatCommands.addMessage({ threadId, sender: 'assistant', text: 'hi', context: { cliUuid: 'uuid-1' } });
 
   mockService<Services, 'cli'>('cli', {
     claudeCode: {
-      getHandle: vi.fn(() => undefined),
-      clearHandle: vi.fn(),
+      ...turns,
       viewSession: vi.fn(async () => {
         if (viewSessionResult instanceof Error) throw viewSessionResult;
         return viewSessionResult;

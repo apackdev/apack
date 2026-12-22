@@ -222,7 +222,7 @@
               <option
                 v-for="phase in defaultModePhases"
                 :key="phase.id"
-                :value="phase.name"
+                :value="phase.id"
               >
                 {{ phase.name }}
               </option>
@@ -872,7 +872,7 @@ const saveDefaultPhase = () => {
 const onDefaultModeChange = () => {
   // Clear phase if it doesn't belong to the newly-selected mode
   const phases = defaultModePhases.value
-  if (defaultPhase.value && !phases.some(p => p.name === defaultPhase.value)) {
+  if (defaultPhase.value && !phases.some(p => p.id === defaultPhase.value)) {
     defaultPhase.value = ''
     saveDefaultPhase()
   }

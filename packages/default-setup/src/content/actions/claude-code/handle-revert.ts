@@ -47,7 +47,7 @@ export async function action(
     threadId,
     messageId,
     sessionId: state?.sessionId ?? 'NONE',
-    isRunning: state?.isRunning ?? false,
+    hasTurn: services.cli.claudeCode.hasTurn(threadId),
     hasForkFrom: !!state?.forkFrom,
     hasRevertTo: !!state?.revertTo,
   });

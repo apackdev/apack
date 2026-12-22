@@ -4,8 +4,8 @@
  *
  * Triggered by the `cc.stream.completed` brain event emitted from the
  * stream consumer (both success and error paths). The consumer handles
- * ordering-critical state (writer finalize, toolActivity finalise,
- * clearHandle, setRunning) synchronously before emitting the event.
+ * ordering-critical state (writer finalize, toolActivity finalise, what the
+ * turn changed, giving the thread back) before emitting the event.
  * This action handles the async-safe work: UI updates and artifact creation.
  * Queue drain stays in the consumer (ordering-critical).
  */
@@ -14,7 +14,7 @@ import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
 import { getClaudeState, updateClaudeState, updateChatState, endGoal } from './_helpers/thread-context.ts';
 import { parseUnifiedDiff } from './_helpers/parse-diff.ts';
-import { turnChanges } from '../_helpers/turn-changes.ts';
+import type { AgentTurnChanges } from '#features/threads/be/types.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Turn Completed',
@@ -31,6 +31,7 @@ export const meta: ActionMeta = {
     hadErrors: { type: 'boolean', description: 'Whether errors occurred', required: false },
     error: { type: 'string', description: 'Error message if failed', required: false },
     userText: { type: 'string', description: 'Original user message', required: false },
+    turn: { type: 'object', description: 'What the turn changed, and the copies it can be taken back from', required: false },
   },
 };
 
@@ -45,6 +46,7 @@ export async function action(
     hadErrors,
     error: errorMsg,
     mutatedPaths,
+    turn,
   } = params as {
     threadId: string;
     sessionId?: string;
@@ -56,6 +58,7 @@ export async function action(
     hadErrors?: boolean;
     error?: string;
     userText?: string;
+    turn?: AgentTurnChanges;
   };
 
   const log = services.logger;
@@ -75,21 +78,20 @@ export async function action(
     lastTurnAt: Date.now(),
   }));
 
-  // A queued-message replay re-enters chat.ts BEFORE this action fires
+  // The message that waited for this turn is sent BEFORE this action fires
   // (stream-consumer awaits `replayQueuedMessage` before emitting
-  // cc.stream.completed). That replay already set isRunning=true and
-  // chatState='working' synchronously, so an unconditional 'idle' write
-  // here would overwrite 'working' and leave the chat panel looking
-  // stuck in idle for the entire replayed turn — until a permission
-  // prompt or its own turn-completed fires. When a follow-up turn is
-  // in flight, skip the idle transition AND the success flash;
-  // the replayed turn's own turn-completed will handle both.
+  // cc.stream.completed), so the thread may have its next turn already, with
+  // chatState='working'. An unconditional 'idle' write here would overwrite
+  // that and leave the chat panel looking stuck in idle for the entire
+  // replayed turn — until a permission prompt or its own turn-completed
+  // fires. When the thread has a turn, skip the idle transition AND the
+  // success flash; that turn's own turn-completed will handle both.
   const ccState = getClaudeState(services, threadId);
-  const running = ccState?.isRunning === true;
+  const running = services.cli.claudeCode.hasTurn(threadId);
 
   // ─── Goal loop (checked before chatState transition to avoid success flash) ──
   const goalState = ccState?.goal;
-  if (goalState?.status === 'active' && !running && !ccState?.commandActive) {
+  if (goalState?.status === 'active' && !running) {
     const MAX_GOAL_ITERATIONS = 20;
 
     // Check if model signaled goal met in the most recent assistant message
@@ -148,7 +150,7 @@ export async function action(
     }
   }
 
-  if (!running && !ccState?.commandActive) {
+  if (!running) {
     // Don't overwrite a persistent 'error' state (e.g. session-not-found) —
     // markSessionBroken already set it and the user needs to see it.
     const currentChatState = ccState?.chatState;
@@ -173,13 +175,12 @@ export async function action(
   // ─── Diff artifact ────────────────────────────────────────────────
   let artifactId: string | undefined;
   try {
-    // What the turn changed, read against the copy taken as it started: every file, whatever wrote it. Without a
-    // copy, the files the agent's own tools wrote
-    const turn = await turnChanges(services, ccState?.turnCheckpoint);
+    // Every file the turn changed, whatever wrote it. Without a copy to read that against, the files the agent's
+    // own tools wrote
     const paths = turn ? turn.changes.map(change => change.path) : Array.isArray(mutatedPaths) ? mutatedPaths : [];
     if (paths.length > 0) {
       log.debug('collecting diff for mutated files', { paths });
-      const unified = await services.cli.git.readDiff(paths);
+      const unified = await services.cli.git.readDiff(paths, { cwd: turn?.directory ?? ccState?.cwd });
       const parsed = parseUnifiedDiff(unified);
       if (parsed.files.length > 0 || (turn?.changes.length ?? 0) > 0) {
         const diffTitle = deriveDiffTitle(parsed.files.length > 0 ? parsed.files : paths.map(path => ({ path })));

@@ -37,6 +37,7 @@ export async function action(params: Record<string, any>, services: Services) {
     threadId, text: pendingDirectorySelect.text, mode: pendingDirectorySelect.mode || 'codex',
     phase: pendingDirectorySelect.phase,
     model: pendingDirectorySelect.model, messageId: pendingDirectorySelect.messageId, references: pendingDirectorySelect.references,
+    cwdOverride: selectedDir,
   });
 
   return { success: true, directory: selectedDir };

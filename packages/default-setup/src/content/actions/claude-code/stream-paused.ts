@@ -4,8 +4,8 @@
  * requires user interaction (tool approval, AskUserQuestion, ExitPlanMode).
  *
  * Triggered by the `cc.stream.paused` brain event emitted from the stream
- * consumer. The consumer handles the ordering-critical state (pendingControlRequest,
- * setRunning) synchronously before emitting the event.
+ * consumer. The consumer handles the ordering-critical state (pendingControlRequest)
+ * synchronously before emitting the event.
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';

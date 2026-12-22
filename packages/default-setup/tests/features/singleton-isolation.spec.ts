@@ -25,13 +25,15 @@ import { threadsSystem } from '#features/threads/be/system.ts';
 import { brainSystem } from '#features/brain/be/system.ts';
 import { MAX_ARM_DELAY_MS } from '#features/brain/be/services/scheduler.ts';
 import {
+  claimTurn as claimClaudeTurn,
   endAllTurns as endAllClaudeTurns,
-  getHandle as getClaudeHandle,
+  hasTurn as hasClaudeTurn,
   storeHandle as storeClaudeHandle,
 } from '#features/code/be/services/claude-code/handle-store.ts';
 import {
+  claimTurn as claimCodexTurn,
   forgetAllTurns as forgetAllCodexTurns,
-  getHandle as getCodexHandle,
+  hasTurn as hasCodexTurn,
   storeHandle as storeCodexHandle,
 } from '#features/code/be/services/codex/handle-store.ts';
 import type { TerminalInfo } from '#features/code/be/types.ts';
@@ -401,15 +403,15 @@ describe('PR 10 singleton isolation: threads explicit handle teardown', () => {
       const { id: tDelete } = repository.threadCommands.create({ topic: 'delete-me', instructions: '', tags: [], linkedThreads: [] });
       const killDelete = vi.fn(() => { order.push(`claude:kill:${tDelete}`); });
       const abortDelete = vi.fn(async () => { order.push(`codex:abort:${tDelete}`); });
-      storeClaudeHandle(tDelete, { kill: killDelete } as never);
-      storeCodexHandle(tDelete, { codexThreadId: 'cx-1', turnId: 'turn-1', abort: abortDelete } as never);
+      storeClaudeHandle(claimClaudeTurn(tDelete)!, { kill: killDelete } as never);
+      storeCodexHandle(claimCodexTurn(tDelete)!, { codexThreadId: 'cx-1', turnId: 'turn-1', abort: abortDelete } as never);
 
       const delOutcome = await live.sys.ask(handle, 'DELETE_THREAD', { threadId: tDelete });
       expect(delOutcome.ok).toBe(true);
       expect(killDelete).toHaveBeenCalledTimes(1);
       expect(abortDelete).toHaveBeenCalledTimes(1);
-      expect(getClaudeHandle(tDelete)).toBeUndefined();
-      expect(getCodexHandle(tDelete)).toBeUndefined();
+      expect(hasClaudeTurn(tDelete)).toBe(false);
+      expect(hasCodexTurn(tDelete)).toBe(false);
       expect(order).toEqual([`claude:kill:${tDelete}`, `codex:abort:${tDelete}`, `db:delete:${tDelete}`]);
 
       // 2. REVERT_THREAD
@@ -422,8 +424,8 @@ describe('PR 10 singleton isolation: threads explicit handle teardown', () => {
       });
       const killRevert = vi.fn(() => { order.push(`claude:kill:${tRevert}`); });
       const abortRevert = vi.fn(async () => { order.push(`codex:abort:${tRevert}`); });
-      storeClaudeHandle(tRevert, { kill: killRevert } as never);
-      storeCodexHandle(tRevert, { codexThreadId: 'cx-2', turnId: 'turn-2', abort: abortRevert } as never);
+      storeClaudeHandle(claimClaudeTurn(tRevert)!, { kill: killRevert } as never);
+      storeCodexHandle(claimCodexTurn(tRevert)!, { codexThreadId: 'cx-2', turnId: 'turn-2', abort: abortRevert } as never);
 
       live.sys.send(handle, { type: 'REVERT_THREAD', threadId: tRevert, messageId: msgRevert });
       expect(killRevert).toHaveBeenCalledTimes(1);
@@ -440,8 +442,8 @@ describe('PR 10 singleton isolation: threads explicit handle teardown', () => {
       });
       const killSummarize = vi.fn(() => { order.push(`claude:kill:${tSummarize}`); });
       const abortSummarize = vi.fn(async () => { order.push(`codex:abort:${tSummarize}`); });
-      storeClaudeHandle(tSummarize, { kill: killSummarize } as never);
-      storeCodexHandle(tSummarize, { codexThreadId: 'cx-3', turnId: 'turn-3', abort: abortSummarize } as never);
+      storeClaudeHandle(claimClaudeTurn(tSummarize)!, { kill: killSummarize } as never);
+      storeCodexHandle(claimCodexTurn(tSummarize)!, { codexThreadId: 'cx-3', turnId: 'turn-3', abort: abortSummarize } as never);
 
       live.sys.send(handle, { type: 'SUMMARIZE_THREAD', threadId: tSummarize, messageId: msgSummarize });
       expect(killSummarize).toHaveBeenCalledTimes(1);

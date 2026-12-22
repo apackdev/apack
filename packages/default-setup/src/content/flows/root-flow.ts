@@ -31,8 +31,8 @@ export default {
           action("Take Back Turn", {
             label: "take back turn",
             map: {
-              checkpoint: "$.event.data.payload.checkpoint",
               artifactId: "$.event.data.payload.artifactId",
+              overwrite: "$.event.data.payload.overwrite",
             },
           }),
         ]],

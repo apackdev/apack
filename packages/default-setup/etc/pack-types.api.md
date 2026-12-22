@@ -686,10 +686,12 @@ interface ChunkMetadata {
 }
 
 interface CliServiceType {
+    /** The folder work that names none runs in: the one last opened in the code panel, then the default one; nothing when neither is set */
+    workingFolder(): string | undefined;
     git: {
         commit(message: string): Promise<void>;
         readStatus(): Promise<GitStatusFile[]>;
-        readCurrentBranch(): Promise<string>;
+        readCurrentBranch(opts?: GitFolderOptions): Promise<string>;
         getWorkingDir(): string;
         /**
          * Return the unified diff for the working copy vs HEAD. Pass a list of
@@ -697,21 +699,33 @@ interface CliServiceType {
          * the Claude Code chat action to assemble a `diff` artifact after file-
          * mutating tool calls (Write/Edit/NotebookEdit).
          */
-        readDiff(paths?: string[]): Promise<string>;
-        /** A copy of the working tree, kept outside the repository: its id, for `changedSince` and `restoreCheckpoint` */
-        checkpoint(): Promise<string>;
-        /** What differs now from a copy, each file with whether it was added, modified or deleted since */
-        changedSince(id: string): Promise<{
+        readDiff(paths?: string[], opts?: GitFolderOptions): Promise<string>;
+        /**
+         * A copy of the working tree, or of the files `paths` names, kept outside the repository: its id, for
+         * `changedSince` and `restoreCheckpoint`, and the files too large to be kept, which it can say nothing of
+         */
+        checkpoint(opts?: GitFolderOptions & {
+            paths?: string[];
+        }): Promise<{
+            id: string;
+            notKept: string[];
+        }>;
+        /** What differs now from a copy, each file with whether it was added, modified or deleted since; of `paths` alone when given */
+        changedSince(id: string, opts?: GitFolderOptions & {
+            paths?: string[];
+        }): Promise<{
             path: string;
             change: 'added' | 'deleted' | 'modified';
         }[]>;
-        /** Puts the working tree back as a copy has it, removing what was made since */
-        restoreCheckpoint(id: string): Promise<void>;
+        /** Puts the working tree back as a copy has it, removing what was made since; `paths` alone when given */
+        restoreCheckpoint(id: string, opts?: GitFolderOptions & {
+            paths?: string[];
+        }): Promise<void>;
     };
     /** The pull requests of the repository the working directory's remote names on GitHub, with the app's sign-in */
     github: {
         /** `null` where there is none, and where GitHub could not be asked */
-        findPRForBranch(branch?: string): Promise<GhPullRequest | null>;
+        findPRForBranch(branch?: string, opts?: GitFolderOptions): Promise<GhPullRequest | null>;
         getPRDetails(number: number, repo?: {
             owner: string;
             name: string;
@@ -762,14 +776,23 @@ interface CliServiceType {
             offset?: number;
         }): Promise<SessionTranscriptEntry[]>;
         getWorkingDir(): string;
-        /** Store a live query handle so other actions can write control_responses. */
-        storeHandle(key: string, handle: QueryHandle): void;
-        /** Retrieve a stored query handle by key (typically threadId). */
-        getHandle(key: string): QueryHandle | undefined;
-        /** Clear a stored handle (call on query end to avoid leaking references). */
-        clearHandle(key: string): void;
-        /** Kill and clear an active handle for `key` (used on thread delete/revert/summarize). */
-        endHandle(key: string): void;
+        /** Takes a thread for a new turn, before anything of it is started; nothing when it has one, starting or running */
+        claimTurn(threadId: string): TurnClaim | undefined;
+        /** Whether a thread has a turn, starting or running */
+        hasTurn(threadId: string): boolean;
+        /** Whether a turn is still its thread's: false once it was released, or ended by someone else */
+        holdsTurn(claim: TurnClaim): boolean;
+        /**
+         * Keeps a turn's query handle, so other actions can write control_responses. False when the turn was ended while
+         * it was starting, and the handle with it.
+         */
+        storeHandle(claim: TurnClaim, handle: QueryHandle): boolean;
+        /** The query handle of a thread's turn; nothing while the turn is starting, or when there is none */
+        getHandle(threadId: string): QueryHandle | undefined;
+        /** Gives a turn's thread back, the turn being over */
+        releaseTurn(claim: TurnClaim): void;
+        /** Ends a thread's turn, starting or running, and gives the thread back (pause, revert, summarize, thread delete) */
+        endTurn(threadId: string): void;
         /**
          * Low-level one-shot CLI invocation. Used by `CC: Handle Revert` to run
          * `claude --resume <sid> --rewind-files <uuid>` for file-rewind on revert.
@@ -778,9 +801,9 @@ interface CliServiceType {
         exec(args: readonly string[], opts?: Omit<ExecOnceOptions, 'cwd'> & {
             cwd?: string;
         }): Promise<ExecOnceResult>;
-        /** Read the CLI's user-scope settings.json (~/.claude/settings.json). */
+        /** The CLI's user-scope settings.json (~/.claude/settings.json): none when there is no file, refused when it can't be read as settings */
         readSettings(): Promise<Record<string, any>>;
-        /** Write the CLI's user-scope settings.json (~/.claude/settings.json). */
+        /** Replaces the CLI's user-scope settings.json with these, whole */
         writeSettings(settings: Record<string, any>): Promise<void>;
         /** List skill files from user (~/.claude/skills/) and project (.claude/skills/) dirs. */
         listSkills(): Promise<Array<{
@@ -2873,6 +2896,11 @@ type GitFails = {
  * ask may be refused with one (`git`)
  */
 type GitFailure = Omit<CommitFailure, 'message'>;
+
+/** Where a git operation runs: `cwd` names the folder whose repository it is for, and defaults to `workingFolder()` */
+interface GitFolderOptions {
+    cwd?: string;
+}
 
 interface GitHubAccount {
     login: string;
@@ -5939,6 +5967,13 @@ interface ThreadRollbackParams {
     numTurns: number;
 }
 
+/** What the app server runs a thread on, as it says when the thread is started or resumed */
+interface ThreadRunning {
+    threadId: string;
+    model: string;
+    reasoningEffort: string | null;
+}
+
 /**
  * The fields a thread declares, which apack.json names as Thread's shape. Its short code is not one of them: the
  * engine numbers it from the prefix Thread's entry declares, and the generated facade adds it to the row
@@ -6206,6 +6241,22 @@ interface TrustRequest {
     asks: TrustAsk[];
 }
 
+/**
+ * Which threads have an agent turn, for one agent: the one answer to "is a turn running here?".
+ *
+ * A turn holds its thread's slot from before anything of it exists (its folder is still being read, its process still
+ * being started) to when its last word is written, so whoever asks in between is told there is one. The slots are this
+ * process's memory, as the processes behind them are its children: after a restart no thread has a turn, whatever its
+ * row still says.
+ *
+ * A slot is held by its claim rather than by its thread's id, so a turn that was ended, and whose thread has another
+ * by now, can tell that it is no longer the one (`holdsTurn`) and leaves the thread alone.
+ */
+/** A turn's hold on its thread, from `claimTurn` until the turn releases it or is ended */
+interface TurnClaim {
+    readonly threadId: string;
+}
+
 interface TurnStartParams {
     threadId: string;
     input: Array<{
@@ -6214,10 +6265,11 @@ interface TurnStartParams {
     }>;
     cwd?: string;
     collaborationMode?: {
-        mode: 'code' | 'custom' | 'default' | 'execute' | 'pair_programming' | 'plan';
+        mode: 'default' | 'plan';
         settings: {
-            model?: string;
-            developer_instructions?: string | null;
+            model: string;
+            reasoning_effort: string | null;
+            developer_instructions: string | null;
         };
     };
     approvalsReviewer?: 'auto_review' | 'user';
@@ -7000,8 +7052,6 @@ declare const chatQueries: {
     readonly messageById: (messageId: EARS.EntityId) => MessageEntity | null;
 };
 
-declare function clearHandle(key: string): void;
-
 /**
  * Folds a block's children into it, so a finished block is one row again.
  *
@@ -7063,9 +7113,6 @@ declare const databaseViews: {
     readonly schema: () => DatabaseSchemaInfo;
 };
 
-/** Aborts and forgets any active Codex turn for `key` (typically a threadId). */
-declare function endHandle(key: string): void;
-
 declare const featureServices: {
     chat: {
         sendBlockMessage: typeof sendBlockMessage;
@@ -7102,14 +7149,10 @@ declare const featureServices: {
         start: () => Promise<void>;
         stop: () => Promise<void>;
         readonly status: ServerStatus;
-        startThread: (params: ThreadStartParams) => Promise<{
-            threadId: string;
-            model: string;
+        startThread: (params: ThreadStartParams) => Promise<ThreadRunning & {
             cwd: string;
         }>;
-        resumeThread: (threadId: string, params?: Partial<ThreadStartParams>) => Promise<{
-            threadId: string;
-        }>;
+        resumeThread: (threadId: string, params?: Partial<ThreadStartParams>) => Promise<ThreadRunning>;
         readThread: (threadId: string, params?: ThreadReadParams) => Promise<{
             thread: any;
         }>;
@@ -7151,10 +7194,13 @@ declare const featureServices: {
         respondToApproval: (requestId: number, decision: ApprovalDecision) => void;
         registerConsumer: (codexThreadId: string, handlers: ConsumerHandlers) => void;
         unregisterConsumer: (codexThreadId: string) => void;
-        storeHandle: typeof storeHandle;
-        getHandle: typeof getHandle;
-        clearHandle: typeof clearHandle;
-        endHandle: typeof endHandle;
+        claimTurn: (threadId: string) => TurnClaim | undefined;
+        hasTurn: (threadId: string) => boolean;
+        holdsTurn: (claim: TurnClaim) => boolean;
+        storeHandle: (claim: TurnClaim, handle: CodexTurnHandle) => boolean;
+        getHandle: (threadId: string) => CodexTurnHandle | undefined;
+        releaseTurn: (claim: TurnClaim) => void;
+        endTurn: (threadId: string) => void;
         listAllSessions: typeof listAll;
         viewSessionByFile: typeof viewByFile;
     };
@@ -7242,8 +7288,6 @@ declare const flowsQueries: {
     /** A flow's nodes and edges, or `null` for a flow that doesn't exist */
     readonly graph: (flowId: EARS.EntityId) => FlowExtendedData | null;
 };
-
-declare function getHandle(key: string): CodexTurnHandle | undefined;
 
 declare const gitHandle: unique symbol;
 
@@ -7547,8 +7591,6 @@ declare function sendSystemMessage(options: {
 declare function showThread(threadId: EARS.EntityId, options?: {
     restore?: boolean;
 }): void;
-
-declare function storeHandle(key: string, handle: CodexTurnHandle): void;
 
 /**
  * Sends the next characters of a growing **block** to the windows showing that message.

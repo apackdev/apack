@@ -67,7 +67,8 @@ class CodexCliNotFoundError extends Error {
 
 // ─── Env ─────────────────────────────────────────────────────────────────────
 
-function buildCodexEnv(override?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+/** The environment every Codex process is started with, the one-shot commands' and the app server's */
+export function buildCodexEnv(override?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   // **The app's identity is stripped before anything else is decided** (`agentChildEnvironment`). This child
   // is the widest case there is: its own tools spawn whatever the model asks for, in this environment
   const env: NodeJS.ProcessEnv = { ...agentChildEnvironment(process.env), ...override }

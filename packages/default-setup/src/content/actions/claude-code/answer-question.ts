@@ -5,7 +5,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
-import { persistClaudeState, setRunning, updateChatState } from './_helpers/thread-context.ts';
+import { persistClaudeState, updateChatState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Answer Question',
@@ -69,7 +69,6 @@ export async function action(
   handle.respond(requestId, { behavior: 'allow', updatedInput });
 
   persistClaudeState(services, threadId, { pendingControlRequest: undefined });
-  setRunning(services, threadId, true);
   updateChatState(services, threadId as EntityId, 'working');
 
   return { success: true };

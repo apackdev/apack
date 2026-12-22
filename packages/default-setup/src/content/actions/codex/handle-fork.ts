@@ -3,7 +3,7 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
 import { ensureSessionMarker, getCodexState, persistCodexState, dequeueMessage, updateChatState } from './_helpers/thread-context.ts';
-import { replayQueuedMessage } from './_helpers/stream-consumer.ts';
+import { replayQueuedMessage } from './_helpers/queued-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Handle Fork',
@@ -69,12 +69,10 @@ export async function action(params: Record<string, any>, services: Services) {
       turns: sourceState.turns,
       totalTokens: sourceState.totalTokens,
       chatState: 'idle',
-      isRunning: false,
       forkPending: undefined,
       pendingApproval: undefined,
       queuedMessage: undefined,
       turnId: undefined,
-      activeMessageId: undefined,
     });
     updateChatState(services, newThreadId as EntityId, 'idle');
 

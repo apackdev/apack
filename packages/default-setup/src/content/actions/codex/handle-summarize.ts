@@ -6,6 +6,7 @@ import { createStreamWriter } from '../claude-code/_helpers/stream-writer.ts';
 import { createToolActivityWriter } from '../claude-code/_helpers/tool-activity-writer.ts';
 import { createThinkingWriter } from '../claude-code/_helpers/thinking-writer.ts';
 import { createStreamConsumer } from './_helpers/stream-consumer.ts';
+import { sendWaitingMessage } from './_helpers/queued-message.ts';
 import { getCodexState, persistCodexState, updateChatState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
@@ -44,6 +45,18 @@ export async function action(params: Record<string, any>, services: Services) {
     return { success: false, reason: 'no codex thread', revert };
   }
 
+  // Compacting is a turn of the thread's: a message sent meanwhile waits for it, and pausing ends it
+  const claim = services.codex.claimTurn(threadId);
+  if (!claim) {
+    services.chat.sendBlockMessage({
+      threadId: threadId as EntityId,
+      text: '⚠️ Nothing was summarized — a turn is already running.',
+      blocks: [],
+      forkable: false,
+    });
+    return { success: false, reason: 'a turn is running', revert };
+  }
+
   const currentMessageId = services.chat.sendBlockMessage({
     threadId: threadId as EntityId,
     text: 'Compacting…',
@@ -58,27 +71,27 @@ export async function action(params: Record<string, any>, services: Services) {
   const writer = createStreamWriter(services, currentMessageId);
   const toolActivity = createToolActivityWriter(services, currentMessageId, {});
 
-  persistCodexState(services, threadId, {
-    activeMessageId: currentMessageId as string,
-    isRunning: true,
-  });
+  persistCodexState(services, threadId, { turnId: undefined, stopRequested: undefined });
   updateChatState(services, threadId as EntityId, 'working');
 
   try {
     const { handlers } = createStreamConsumer(
-      { services, threadId: threadId as EntityId, codexThreadId: state.threadId, text: '/compact', isCompaction: true },
+      { services, threadId: threadId as EntityId, claim, codexThreadId: state.threadId, text: '/compact', isCompaction: true },
       { writer, toolActivity, thinking, messageId: currentMessageId },
     );
     (services.codex as any).registerConsumer(state.threadId, handlers);
     await (services.codex as any).compactThread(state.threadId);
     return { success: true, revert, compacting: true };
   } catch (error: any) {
+    if (!services.codex.holdsTurn(claim)) return { success: false, reason: 'the turn was ended', revert };
     // The writer first: unregistering releases the consumer, whose own finalise would otherwise claim its
-    // last word with an empty buffer and leave this message with no error on it
+    // last word with an empty buffer and leave this message with no error on it. The thread too, or the consumer
+    // completes the turn, and takes the error for the summary that hides every message before it
     writer.finalize(`⚠️ Codex summarize failed — ${error?.message || 'unknown error'}.`);
+    services.codex.releaseTurn(claim);
     try { (services.codex as any).unregisterConsumer(state.threadId); } catch { /* ok */ }
-    persistCodexState(services, threadId, { activeMessageId: undefined, isRunning: false });
     updateChatState(services, threadId as EntityId, 'error');
+    await sendWaitingMessage(services, threadId as EntityId);
     return { success: false, error: error?.message, revert };
   }
 }

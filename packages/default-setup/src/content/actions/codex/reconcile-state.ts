@@ -1,10 +1,11 @@
 /**
  * CDX: Reconcile State — clears stale codex run-state left over from a previous process.
  *
- * The app-server session lives in a child process — after a restart it has no
- * knowledge of previous threads, so any `context.codex.isRunning === true` is
- * stale. Without this, the concurrency guard in chat.ts re-enqueues every new
- * message and the queue never drains.
+ * A thread's turn is this process's (`turn-slots.ts`), and runs in an app server
+ * that is its child — after a restart no thread has one, and what a row says of
+ * the turn it had is stale: an approval nothing is waiting for, a message that
+ * would never be sent. A thread that has a turn is left alone: the flow also
+ * starts again without a restart.
  *
  * Runs on flow entry before CDX: Start Server.
  */
@@ -25,10 +26,9 @@ export async function action(_params: Record<string, any>, services: Services) {
 
   for (const thread of threads) {
     const cdx = thread.context?.codex;
-    if (!cdx) continue;
+    if (!cdx || services.codex.hasTurn(thread.id)) continue;
 
     const needsRepair =
-      cdx.isRunning === true ||
       cdx.chatState === 'working' ||
       cdx.pendingApproval !== undefined ||
       cdx.queuedMessage !== undefined;
@@ -37,7 +37,6 @@ export async function action(_params: Record<string, any>, services: Services) {
 
     const nextCdx = {
       ...cdx,
-      isRunning: false,
       chatState: 'idle',
       pendingApproval: undefined,
       queuedMessage: undefined,

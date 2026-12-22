@@ -8,6 +8,7 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services } from '#generated/services.ts';
 import { getClaudeState, persistClaudeState, ensureSessionMarker, updateChatState } from './_helpers/thread-context.ts';
+import { threadFolder } from '../_helpers/working-folder.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Session Ops',
@@ -143,13 +144,7 @@ async function handleResume(
   // project directory (e.g. when the thread was created via "+ new thread"
   // on a specific project in the sidebar).
   const prior = threadId ? getClaudeState(services, threadId) : undefined;
-  const codeSettings = services.settings.get({ kind: 'feature', featureRef: 'default-setup/code' }) as any;
-  const effectiveCwd = cwdOverride
-    || prior?.cwdOverride
-    || prior?.cwd
-    || codeSettings?.defaultBaseDirectory
-    || codeSettings?.baseDirectory
-    || undefined;
+  const effectiveCwd = threadFolder(services, prior, cwdOverride);
   const cwdOpts = effectiveCwd ? { cwd: effectiveCwd } : undefined;
 
   // No args: show session picker

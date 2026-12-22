@@ -6,20 +6,29 @@ import type { GitStatusFile, GhPullRequest, GhPRComment, GhReviewThread } from '
 import { claudeCode } from './claude-code/index.ts'
 import type { QueryOptions, QueryHandle, AuthStatus, SessionInfo, SessionListOptions, SessionTranscriptEntry, SessionViewOptions } from './claude-code/index.ts'
 import type { ExecOnceOptions, ExecOnceResult } from './claude-code/runner.ts'
-import { storeHandle, getHandle, clearHandle, endHandle } from './claude-code/handle-store.ts'
+import { claimTurn, hasTurn, holdsTurn, storeHandle, getHandle, releaseTurn, endTurn } from './claude-code/handle-store.ts'
+import type { TurnClaim } from './claude-code/turn-slots.ts'
 import { codexExec } from './codex/runner.ts'
 import type { CodexExecOptions, CodexExecResult } from './codex/runner.ts'
 import { testCli, isCliName } from '../utils/resolve-cli.ts'
 import { configDir } from './claude-code/sessions.ts'
+import { readSettings, writeSettings } from './claude-code/settings-file.ts'
 import fs from 'fs'
 import path from 'path'
 import os from 'os'
 
+/** Where a git operation runs: `cwd` names the folder whose repository it is for, and defaults to `workingFolder()` */
+export interface GitFolderOptions {
+  cwd?: string
+}
+
 export interface CliServiceType {
+  /** The folder work that names none runs in: the one last opened in the code panel, then the default one; nothing when neither is set */
+  workingFolder(): string | undefined
   git: {
     commit(message: string): Promise<void>
     readStatus(): Promise<GitStatusFile[]>
-    readCurrentBranch(): Promise<string>
+    readCurrentBranch(opts?: GitFolderOptions): Promise<string>
     getWorkingDir(): string
     /**
      * Return the unified diff for the working copy vs HEAD. Pass a list of
@@ -27,18 +36,21 @@ export interface CliServiceType {
      * the Claude Code chat action to assemble a `diff` artifact after file-
      * mutating tool calls (Write/Edit/NotebookEdit).
      */
-    readDiff(paths?: string[]): Promise<string>
-    /** A copy of the working tree, kept outside the repository: its id, for `changedSince` and `restoreCheckpoint` */
-    checkpoint(): Promise<string>
-    /** What differs now from a copy, each file with whether it was added, modified or deleted since */
-    changedSince(id: string): Promise<{ path: string; change: 'added' | 'modified' | 'deleted' }[]>
-    /** Puts the working tree back as a copy has it, removing what was made since */
-    restoreCheckpoint(id: string): Promise<void>
+    readDiff(paths?: string[], opts?: GitFolderOptions): Promise<string>
+    /**
+     * A copy of the working tree, or of the files `paths` names, kept outside the repository: its id, for
+     * `changedSince` and `restoreCheckpoint`, and the files too large to be kept, which it can say nothing of
+     */
+    checkpoint(opts?: GitFolderOptions & { paths?: string[] }): Promise<{ id: string; notKept: string[] }>
+    /** What differs now from a copy, each file with whether it was added, modified or deleted since; of `paths` alone when given */
+    changedSince(id: string, opts?: GitFolderOptions & { paths?: string[] }): Promise<{ path: string; change: 'added' | 'modified' | 'deleted' }[]>
+    /** Puts the working tree back as a copy has it, removing what was made since; `paths` alone when given */
+    restoreCheckpoint(id: string, opts?: GitFolderOptions & { paths?: string[] }): Promise<void>
   }
   /** The pull requests of the repository the working directory's remote names on GitHub, with the app's sign-in */
   github: {
     /** `null` where there is none, and where GitHub could not be asked */
-    findPRForBranch(branch?: string): Promise<GhPullRequest | null>
+    findPRForBranch(branch?: string, opts?: GitFolderOptions): Promise<GhPullRequest | null>
     getPRDetails(number: number, repo?: { owner: string; name: string }): Promise<GhPullRequest & { comments: GhPRComment[] }>
     getReviewThreads(number: number, repo?: { owner: string; name: string }): Promise<GhReviewThread[]>
   }
@@ -66,23 +78,32 @@ export interface CliServiceType {
     /** Parse a JSONL file directly by path (bypasses cwd→bucket lookup). */
     viewSessionByFile(filePath: string, opts?: { limit?: number; offset?: number }): Promise<SessionTranscriptEntry[]>
     getWorkingDir(): string
-    /** Store a live query handle so other actions can write control_responses. */
-    storeHandle(key: string, handle: QueryHandle): void
-    /** Retrieve a stored query handle by key (typically threadId). */
-    getHandle(key: string): QueryHandle | undefined
-    /** Clear a stored handle (call on query end to avoid leaking references). */
-    clearHandle(key: string): void
-    /** Kill and clear an active handle for `key` (used on thread delete/revert/summarize). */
-    endHandle(key: string): void
+    /** Takes a thread for a new turn, before anything of it is started; nothing when it has one, starting or running */
+    claimTurn(threadId: string): TurnClaim | undefined
+    /** Whether a thread has a turn, starting or running */
+    hasTurn(threadId: string): boolean
+    /** Whether a turn is still its thread's: false once it was released, or ended by someone else */
+    holdsTurn(claim: TurnClaim): boolean
+    /**
+     * Keeps a turn's query handle, so other actions can write control_responses. False when the turn was ended while
+     * it was starting, and the handle with it.
+     */
+    storeHandle(claim: TurnClaim, handle: QueryHandle): boolean
+    /** The query handle of a thread's turn; nothing while the turn is starting, or when there is none */
+    getHandle(threadId: string): QueryHandle | undefined
+    /** Gives a turn's thread back, the turn being over */
+    releaseTurn(claim: TurnClaim): void
+    /** Ends a thread's turn, starting or running, and gives the thread back (pause, revert, summarize, thread delete) */
+    endTurn(threadId: string): void
     /**
      * Low-level one-shot CLI invocation. Used by `CC: Handle Revert` to run
      * `claude --resume <sid> --rewind-files <uuid>` for file-rewind on revert.
      * `cwd` defaults to the configured project directory.
      */
     exec(args: readonly string[], opts?: Omit<ExecOnceOptions, 'cwd'> & { cwd?: string }): Promise<ExecOnceResult>
-    /** Read the CLI's user-scope settings.json (~/.claude/settings.json). */
+    /** The CLI's user-scope settings.json (~/.claude/settings.json): none when there is no file, refused when it can't be read as settings */
     readSettings(): Promise<Record<string, any>>
-    /** Write the CLI's user-scope settings.json (~/.claude/settings.json). */
+    /** Replaces the CLI's user-scope settings.json with these, whole */
     writeSettings(settings: Record<string, any>): Promise<void>
     /** List skill files from user (~/.claude/skills/) and project (.claude/skills/) dirs. */
     listSkills(): Promise<Array<{ name: string; scope: string; path: string }>>
@@ -104,23 +125,29 @@ export interface CliServiceType {
 }
 
 function createCliService(): CliServiceType {
+  function workingFolder(): string | undefined {
+    const { baseDirectory, defaultBaseDirectory } = featureSettings.forFeature('code').get() ?? {}
+    const folder = baseDirectory || defaultBaseDirectory
+    return folder ? fromHome(folder) : undefined
+  }
+
   function resolveCwd(): string {
-    const codeSettings = featureSettings.forFeature('code').get()
-    let cwd = codeSettings?.defaultBaseDirectory || codeSettings?.baseDirectory || null
+    const cwd = workingFolder()
     if (!cwd) {
       throw new Error('No project directory configured. Open a directory in the Code panel first.')
-    }
-    if (cwd.startsWith('~/')) {
-      cwd = path.join(os.homedir(), cwd.slice(2))
-    } else if (cwd === '~') {
-      cwd = os.homedir()
     }
     return cwd
   }
 
+  /** A folder as a path, `~` standing for the user's own */
+  function fromHome(folder: string): string {
+    if (folder === '~') return os.homedir()
+    return folder.startsWith('~/') ? path.join(os.homedir(), folder.slice(2)) : folder
+  }
+
   /** Opens a repository for one operation and closes it on exit so no lingering git reader leaks across calls or directory changes. */
-  async function withGitRepo<T>(run: (repo: AppGitRepository) => Promise<T>): Promise<T> {
-    const repo = openGitRepository(resolveCwd())
+  async function withGitRepo<T>(run: (repo: AppGitRepository) => Promise<T>, folder?: string): Promise<T> {
+    const repo = openGitRepository(folder === undefined ? resolveCwd() : fromHome(folder))
     try {
       return await run(repo)
     } finally {
@@ -129,6 +156,7 @@ function createCliService(): CliServiceType {
   }
 
   return {
+    workingFolder,
     testCli(provider: string) {
       if (!isCliName(provider)) {
         return Promise.resolve({ success: false as const, error: `Unknown CLI provider: ${provider}` });
@@ -143,32 +171,32 @@ function createCliService(): CliServiceType {
       async readStatus(): Promise<GitStatusFile[]> {
         return withGitRepo((repo) => repo.readStatus())
       },
-      async readCurrentBranch(): Promise<string> {
-        return withGitRepo((repo) => repo.readCurrentBranch())
+      async readCurrentBranch(opts): Promise<string> {
+        return withGitRepo((repo) => repo.readCurrentBranch(), opts?.cwd)
       },
       getWorkingDir(): string {
         return resolveCwd()
       },
-      async readDiff(paths?: string[]): Promise<string> {
-        return withGitRepo((repo) => (!paths || paths.length === 0 ? repo.readDiff() : repo.readDiffs(paths)))
+      async readDiff(paths?: string[], opts?: GitFolderOptions): Promise<string> {
+        return withGitRepo((repo) => (!paths || paths.length === 0 ? repo.readDiff() : repo.readDiffs(paths)), opts?.cwd)
       },
-      async checkpoint(): Promise<string> {
-        return withGitRepo(async (repo) => (await repo.checkpoint()).id)
+      async checkpoint(opts) {
+        return withGitRepo((repo) => repo.checkpoint(opts?.paths), opts?.cwd)
       },
-      async changedSince(id: string) {
-        return withGitRepo((repo) => repo.changedSince(id))
+      async changedSince(id, opts) {
+        return withGitRepo((repo) => repo.changedSince(id, opts?.paths), opts?.cwd)
       },
-      async restoreCheckpoint(id: string): Promise<void> {
-        await withGitRepo((repo) => repo.restoreCheckpoint(id))
+      async restoreCheckpoint(id, opts): Promise<void> {
+        await withGitRepo((repo) => repo.restoreCheckpoint(id, opts?.paths), opts?.cwd)
       },
     },
     github: {
-      async findPRForBranch(branch?: string): Promise<GhPullRequest | null> {
+      async findPRForBranch(branch?: string, opts?: GitFolderOptions): Promise<GhPullRequest | null> {
         try {
           const { api, branchName } = await withGitRepo(async (repository) => ({
             branchName: branch || await repository.readCurrentBranch(),
             api: await gitHubApiFor(repository),
-          }))
+          }), opts?.cwd)
           return await api.findPRForBranch(branchName)
         } catch {
           return null
@@ -219,34 +247,19 @@ function createCliService(): CliServiceType {
       getWorkingDir() {
         return resolveCwd()
       },
+      claimTurn,
+      hasTurn,
+      holdsTurn,
       storeHandle,
       getHandle,
-      clearHandle,
-      endHandle,
+      releaseTurn,
+      endTurn,
       exec(args, opts) {
         const cwd = opts?.cwd ?? resolveCwd()
         return claudeCode.exec(args, { ...opts, cwd })
       },
-      async readSettings() {
-        const settingsPath = path.join(configDir(), 'settings.json')
-        try {
-          const raw = await fs.promises.readFile(settingsPath, 'utf-8')
-          return JSON.parse(raw)
-        } catch {
-          return {}
-        }
-      },
-      async writeSettings(settings) {
-        const settingsPath = path.join(configDir(), 'settings.json')
-        try {
-          await fs.promises.writeFile(settingsPath, JSON.stringify(settings, null, 2))
-        } catch (err: any) {
-          if (err?.code === 'ENOENT') {
-            throw new Error('Claude Code config directory not found (~/.claude/). Is Claude Code installed?')
-          }
-          throw err
-        }
-      },
+      readSettings,
+      writeSettings,
       async listSkills() {
         const results: Array<{ name: string; scope: string; path: string }> = []
         const dirs = [

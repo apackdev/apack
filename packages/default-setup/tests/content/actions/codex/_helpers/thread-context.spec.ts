@@ -2,12 +2,13 @@
 //
 // **Unregistering a consumer runs it.** `onUnregistered` is the codex consumer's release, so
 // `unregisterConsumer` synchronously runs its `finalize` — which finalises the turn's writers, and then,
-// if it still owns the thread, clears the handle, dequeues whatever is queued and replays it as a new
+// if the thread is still its turn's, gives it back, dequeues whatever is queued and replays it as a new
 // turn. Everything `killTurn` does around that call is therefore ordered against it, and the ordering is
 // the subject here: the release has to find a thread that is no longer mid-turn, so that it finalises the
 // writers and stops.
 import { describe, expect, it } from 'vitest';
 import type { Services } from '#generated/services.ts';
+import { createTurnSlots } from '#features/code/be/services/claude-code/turn-slots.ts';
 import { getCodexState, killTurn } from '../../../../../src/content/actions/codex/_helpers/thread-context.ts';
 
 const THREAD = 'thread-one';
@@ -26,14 +27,15 @@ function midTurn() {
       codex: {
         threadId: 'codex-thread-1',
         turnId: 'turn-1',
-        activeMessageId: 'message-1',
-        isRunning: true,
         queuedMessage: { messageId: 'message-2', text: 'the next thing' },
       },
     },
   };
   const messages: Array<{ id: string; updates: Record<string, unknown> }> = [];
   let seen: Record<string, any> | undefined;
+  const turns = createTurnSlots<{ abort(): void }>((handle) => handle.abort());
+  const aborted: string[] = [];
+  turns.storeHandle(turns.claimTurn(THREAD)!, { abort: () => { aborted.push('turn-1'); } });
 
   const services = {
     repository: {
@@ -44,31 +46,29 @@ function midTurn() {
       updateMessageState: (id: string, updates: Record<string, unknown>) => { messages.push({ id, updates }); },
     },
     codex: {
-      interruptTurn: () => undefined,
-      unregisterConsumer: () => { seen = getCodexState(services, THREAD) as Record<string, any>; },
-      getHandle: () => undefined,
-      clearHandle: () => {},
+      ...turns,
+      unregisterConsumer: () => { seen = { ...getCodexState(services, THREAD), hasTurn: turns.hasTurn(THREAD) }; },
     },
   } as unknown as Services;
 
-  return { services, messages, released: () => seen };
+  return { services, messages, aborted, released: () => seen };
 }
 
 describe('killing a codex turn', () => {
   /**
-   * **The flags go before the release, or the consumer still owns the thread.** `finalize` decides with
-   * `stillCurrent()` — `activeMessageId === its own message` — so a release that arrives while the flags
-   * stand runs the whole completion path: it clears the handle, dequeues the waiting message and starts a
-   * turn for it, and then this kill's own writes land on top and tear that turn's state back out.
+   * **The turn is ended before the release, or the consumer still has the thread.** `finalize` decides with
+   * `holdsTurn`, so a release that arrives while the turn stands runs the whole completion path: it gives the
+   * thread back, dequeues the waiting message and starts a turn for it, and then this kill's own writes land
+   * on top and tear that turn's state back out.
    */
-  it('has cleared the mid-turn flags before it releases the consumer', () => {
-    const { services, released } = midTurn();
+  it('has ended the turn before it releases the consumer', () => {
+    const { services, released, aborted } = midTurn();
 
     killTurn(services, THREAD);
 
     expect(released(), 'the consumer was released').toBeDefined();
-    expect(released()?.activeMessageId, 'so `stillCurrent()` is already false').toBeUndefined();
-    expect(released()?.isRunning).toBe(false);
+    expect(released()?.hasTurn, 'so `holdsTurn` is already false').toBe(false);
+    expect(aborted, 'and interrupted on the app server').toEqual(['turn-1']);
     expect(released()?.turnId).toBeUndefined();
   });
 

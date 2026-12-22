@@ -11,7 +11,7 @@ import { entry, on, keepAlive, action, branch } from '#generated/flow-helpers.ts
  * action. See `src/extensions/steps/switch/runtime.ts`
  * for the runtime semantics of "no condition matched, no else".
  *
- * The `phase` sub-value (`Plan` / `Edit` / `review`) is passed through so
+ * The `phase` sub-value (the phase's id, `plan` / `edit`) is passed through so
  * the chat action can prefix a phase-aware system prompt hint.
  */
 export default {
@@ -173,6 +173,7 @@ export default {
             mutatedFileCount: "$.event.data.payload.mutatedFileCount",
             mutatedPaths: "$.event.data.payload.mutatedPaths",
             hadErrors: "$.event.data.payload.hadErrors",
+            turn: "$.event.data.payload.turn",
             error: "$.event.data.payload.error",
             userText: "$.event.data.payload.userText",
             contextUsage: "$.event.data.payload.contextUsage",

@@ -1,15 +1,11 @@
 /**
  * CC: Reconcile State — clears stale Claude Code run-state left over from a previous process.
  *
- * CLI query handles live in a module-level Map (handle-store.ts) — i.e.
- * process-memory only — so after the BE restarts, every thread whose
- * `context.claudeCode.isRunning === true` is stale by definition.
- *
- * Without this:
- *   - chat.ts keeps queueing every new user message against the phantom
- *     "running" turn and the queue never drains.
- *   - The FE initialises chatStates from the thread entity, so the chat panel
- *     shows "working" indefinitely after a crash mid-turn.
+ * A thread's turn is this process's (`turn-slots.ts`), so after the BE restarts
+ * none has one, and what a row says of the turn it had is stale: a message
+ * waiting for it would never be sent, and the FE, which initialises chatStates
+ * from the thread entity, would show the chat "working" indefinitely. A thread
+ * that has a turn is left alone: the flow also starts again without a restart.
  *
  * Runs on flow entry before keepAlive.
  */
@@ -30,11 +26,11 @@ export async function action(_params: Record<string, any>, services: Services) {
   let artifactsFixed = 0;
 
   for (const thread of threads) {
+    if (services.cli.claudeCode.hasTurn(thread.id)) continue;
     const cc = thread.context?.claudeCode;
     const isPaused = thread.chatState === 'paused';
 
     const needsContextRepair = cc && (
-      cc.isRunning === true ||
       cc.autoAcceptEdits !== undefined ||
       cc.queuedMessage !== undefined ||
       (!isPaused && cc.pendingControlRequest !== undefined)
@@ -48,7 +44,6 @@ export async function action(_params: Record<string, any>, services: Services) {
     if (needsContextRepair) {
       const nextCc = {
         ...cc,
-        isRunning: false,
         autoAcceptEdits: undefined,
         queuedMessage: undefined,
         ...(!isPaused && { pendingControlRequest: undefined }),

@@ -133,6 +133,7 @@ export default {
             recentTools: "$.event.data.payload.recentTools",
             mutatedPaths: "$.event.data.payload.mutatedPaths",
             hadErrors: "$.event.data.payload.hadErrors",
+            turn: "$.event.data.payload.turn",
           },
         }),
         branch([

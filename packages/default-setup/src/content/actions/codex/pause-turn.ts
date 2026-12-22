@@ -2,7 +2,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
-import { getCodexState, requestTurnInterrupt, updateChatState } from './_helpers/thread-context.ts';
+import { getCodexState, killTurn, requestTurnInterrupt, updateChatState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Pause Turn',
@@ -16,9 +16,10 @@ export async function action(params: Record<string, any>, services: Services) {
   if (!threadId) return { success: false, reason: 'missing threadId' };
 
   const prior = getCodexState(services, threadId);
-  if (!prior?.isRunning && !prior?.pendingApproval) return { success: true, noop: true };
+  if (!services.codex.hasTurn(threadId) && !prior?.pendingApproval) return { success: true, noop: true };
 
-  requestTurnInterrupt(services, threadId);
+  // With no turn, what there is to stop is a plan waiting for its approval
+  if (!requestTurnInterrupt(services, threadId)) killTurn(services, threadId);
   updateChatState(services, threadId as EntityId, 'idle');
   return { success: true };
 }

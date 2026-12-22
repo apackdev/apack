@@ -85,9 +85,9 @@
             <DropdownMenuItem
               v-for="phase in currentModePhases"
               :key="phase.id"
-              @select="handlePhaseSelect(phase.name)"
+              @select="handlePhaseSelect(phase.id)"
               class="relative flex items-center justify-between px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
-              :class="{ 'bg-neutral-800/50': currentPhase === phase.name }"
+              :class="{ 'bg-neutral-800/50': currentPhase === phase.id }"
               :style="{ backgroundColor: phase.color ? `${phase.color}33` : undefined }"
             >
               <span class="flex items-center gap-2">
@@ -145,6 +145,7 @@ import { useContextMenu, type MenuItem } from '@apackdev/ui/composables/useConte
 const props = defineProps<{
   modes: readonly AgentMode[]
   currentMode: string
+  /** The phase's id */
   currentPhase?: string
   /** Forced mode name for special threads. */
   forcedMode?: string
@@ -166,7 +167,7 @@ const isPhaseOpen = ref(false)
 const visibleModes = computed(() => props.modes.filter(m => !m.hidden))
 
 const isCurrentMode = (mode: AgentMode) => props.currentMode === mode.name
-const isCurrentPhase = (phase: NonNullable<AgentMode['phases']>[number]) => props.currentPhase === phase.name
+const isCurrentPhase = (phase: NonNullable<AgentMode['phases']>[number]) => props.currentPhase === phase.id
 
 const currentModeData = computed(() => {
   return props.modes.find(m => m.name === props.currentMode)
@@ -185,12 +186,12 @@ const currentModeName = computed(() => {
 })
 
 const currentPhaseName = computed(() => {
-  const phase = currentModePhases.value.find(p => p.name === props.currentPhase)
+  const phase = currentModePhases.value.find(p => p.id === props.currentPhase)
   return phase?.name || 'Select phase'
 })
 
 const currentPhaseColor = computed(() => {
-  const phase = currentModePhases.value.find(p => p.name === props.currentPhase)
+  const phase = currentModePhases.value.find(p => p.id === props.currentPhase)
   return phase?.color
 })
 
@@ -225,8 +226,8 @@ const handleModeSelect = (modeName: string) => {
   isModeOpen.value = false
 }
 
-const handlePhaseSelect = (phaseName: string) => {
-  emit('phase-change', phaseName)
+const handlePhaseSelect = (phaseId: string) => {
+  emit('phase-change', phaseId)
   isPhaseOpen.value = false
 }
 
@@ -246,7 +247,7 @@ const contextMenuItems = computed<MenuItem[]>(() =>
         action: () => {
           emit('set-default-mode', mode.name)
           if (mode.phases?.length) {
-            emit('set-default-phase', mode.phases[0].name)
+            emit('set-default-phase', mode.phases[0].id)
           }
         },
       }

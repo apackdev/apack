@@ -289,7 +289,7 @@
         "defaults": {
           "chat": {
             "defaultMode": "Claude Code",
-            "defaultPhase": "Plan",
+            "defaultPhase": "plan",
             "modes": [
               {
                 "id": "birth",

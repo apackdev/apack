@@ -25,6 +25,13 @@ export interface ThreadStartParams {
   approvalsReviewer?: 'user' | 'auto_review'
 }
 
+/** What the app server runs a thread on, as it says when the thread is started or resumed */
+export interface ThreadRunning {
+  threadId: string
+  model: string
+  reasoningEffort: string | null
+}
+
 export interface ThreadReadParams {
   includeTurns?: boolean
 }
@@ -69,8 +76,8 @@ export interface TurnStartParams {
   input: Array<{ type: 'text'; text: string }>
   cwd?: string
   collaborationMode?: {
-    mode: 'plan' | 'code' | 'execute' | 'default' | 'custom' | 'pair_programming'
-    settings: { model?: string; developer_instructions?: string | null }
+    mode: 'plan' | 'default'
+    settings: { model: string; reasoning_effort: string | null; developer_instructions: string | null }
   }
   approvalsReviewer?: 'user' | 'auto_review'
   model?: string

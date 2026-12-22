@@ -602,9 +602,9 @@ const cyclePhase = () => {
   if (props.disabled) return
   const phases = visibleModes.value.find(m => m.name === props.currentMode)?.phases ?? []
   if (!phases.length) return
-  const currentIndex = phases.findIndex(p => p.name === props.currentPhase)
+  const currentIndex = phases.findIndex(p => p.id === props.currentPhase)
   const nextPhase = phases[(currentIndex + 1) % phases.length]
-  emit('phase-change', nextPhase.name)
+  emit('phase-change', nextPhase.id)
 }
 
 const handleModeChange = (newMode: string) => {

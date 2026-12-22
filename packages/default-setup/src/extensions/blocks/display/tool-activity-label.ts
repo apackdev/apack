@@ -93,7 +93,7 @@ export function computeLabel(
   state: 'streaming' | 'done' | 'error',
   phase?: string,
 ): string {
-  const streamingLabel = phase === 'Plan' ? 'Planning' : 'Working'
+  const streamingLabel = phase === 'plan' ? 'Planning' : 'Working'
   if (entries.length === 0) {
     return state === 'streaming' ? streamingLabel : 'No activity'
   }

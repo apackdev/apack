@@ -530,6 +530,20 @@ export interface ClaudeSessionArtifactContent {
   };
 }
 
+/** What an agent's turn changed, and what taking it back needs */
+export interface AgentTurnChanges {
+  /** The folder the turn worked in: the copies are of its repository, and the paths are that repository's */
+  directory: string;
+  /** The copy of the working tree taken as the turn started */
+  checkpoint: string;
+  changes: { path: string; change: 'added' | 'modified' | 'deleted' }[];
+  /**
+   * The copy of those files as the turn left them, which tells whether anything was done to them since, and the ones
+   * too large to be copied; absent when it could not be taken
+   */
+  ended?: { checkpoint: string; notKept: string[] };
+}
+
 export interface DiffArtifactContent {
   files: Array<{
     path: string;
@@ -541,14 +555,14 @@ export interface DiffArtifactContent {
   }>;
   /** Aggregate summary e.g. "12 files, +420 -87". */
   summary: string;
-  /**
-   * For an agent's turn, what it changed against the copy of the working tree taken as it started, which taking
-   * it back restores (`Take Back Turn`); `takenBack` once it has been
-   */
-  turn?: {
-    checkpoint: string;
-    changes: { path: string; change: 'added' | 'modified' | 'deleted' }[];
+  /** For an agent's turn, what it changed, and what came of asking to take it back (`Take Back Turn`) */
+  turn?: AgentTurnChanges & {
+    /** The files are as they were before the turn */
     takenBack?: boolean;
+    /** Nothing was put back yet: these files were changed again since the turn, and the user is asked about them */
+    changedSince?: string[];
+    /** Why the turn could not be taken back */
+    notTakenBack?: string;
   };
 }
 
