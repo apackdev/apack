@@ -1,10 +1,9 @@
 /// <reference types="vite/client" />
 
-// Pack FE code imports single-file components. The pack's `typecheck` script is
-// plain `tsc`, which cannot read .vue files, so they resolve to a generic
-// component here. Checking *inside* the SFCs needs vue-tsc and is not wired up.
+// Pack FE code imports single-file components. The pack's `typecheck` is vue-tsc, which reads each one's own
+// types; to a plain TypeScript, which cannot read .vue files, one is a component whose props it does not know.
 declare module '*.vue' {
   import type { DefineComponent } from 'vue';
-  const component: DefineComponent<Record<string, unknown>, Record<string, unknown>, any>;
+  const component: DefineComponent<Record<string, unknown>, Record<string, unknown>, unknown>;
   export default component;
 }
