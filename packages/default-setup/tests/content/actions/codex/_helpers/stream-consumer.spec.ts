@@ -112,6 +112,22 @@ describe('a permission', () => {
 
     expect(codex.approvals).toEqual([{ requestId: 7, decision: 'acceptForSession' }]);
     expect(codexState(threadId).pendingApproval).toBeUndefined();
+    // Answered already, so there is nothing left on it to press
+    expect(messages(threadId).find(message => block(message, 'approval'))).toMatchObject({
+      responseTimestamp: expect.any(Number), blockResponse: { approved: true, decision: 'acceptForSession' }, asideText: '✓ Approved — ls',
+    });
+    await over(codex);
+  });
+
+  it('is withdrawn when the app server is gone before it could be given', async () => {
+    const codex = standInCodex({ respondToApproval: () => { throw new Error('App-server stdin not writable'); } });
+    const threadId = await turnOn(codex, { approvalMode: 'auto_review' });
+
+    codex.ask('item/commandExecution/requestApproval', 7, { command: 'ls' });
+
+    expect(messages(threadId).find(message => block(message, 'approval'))).toMatchObject({
+      responseTimestamp: expect.any(Number), blockResponse: { cancelled: true }, asideText: 'Cancelled — ls',
+    });
     await over(codex);
   });
 });

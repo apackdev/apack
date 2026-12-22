@@ -17,9 +17,13 @@ interface Consumer {
 /**
  * Stands the Codex app server in for the current test: `started` is each turn asked of it, and `say`, `ask` and `crash`
  * are what it then says of the thread. `hold` makes it slow to open a thread and
- * `holdTurn` to start a turn, until `launch()`; `compact` is what asking it to compact a thread does
+ * `holdTurn` to start a turn, until `launch()`; `compact` is what asking it to compact a thread does, and
+ * `respondToApproval` what answering one of its requests does
  */
-export function standInCodex({ compact = async () => {} }: { compact?: () => Promise<void> } = {}) {
+export function standInCodex({ compact = async () => {}, respondToApproval }: {
+  compact?: () => Promise<void>;
+  respondToApproval?: (requestId: number, decision: string) => void;
+} = {}) {
   const started: { text: string }[] = [];
   const interrupted: string[] = [];
   const approvals: { requestId: number; decision: string }[] = [];
@@ -41,7 +45,7 @@ export function standInCodex({ compact = async () => {} }: { compact?: () => Pro
       return { turnId };
     },
     compactThread: compact,
-    respondToApproval: (requestId: number, decision: string) => { approvals.push({ requestId, decision }); },
+    respondToApproval: respondToApproval ?? ((requestId: number, decision: string) => { approvals.push({ requestId, decision }); }),
     interruptTurn: async (_: string, turnId: string) => { interrupted.push(turnId); },
   } as never);
   mockService<Services, 'action'>('action', {

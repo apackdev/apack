@@ -4,6 +4,7 @@
  * `pendingApproval` kept on the thread.
  */
 
+import type { Services, EntityId } from '#generated/services.ts';
 import type { TurnContext } from './turn-types.ts';
 import { getCodexState, persistCodexState, type CodexThreadState } from './thread-context.ts';
 
@@ -17,7 +18,7 @@ const DECISIONS = [
 export function askForApproval({ services, threadId }: TurnContext, method: string, requestId: number, params: any): void {
   const reason = params.reason || '';
   const { text, summary } = describeRequest(method, params);
-  const message = {
+  const { messageId } = services.chat.sendBlockMessage({
     threadId,
     text: reason ? `${text}\n\n**Reason:** ${reason}` : text,
     blocks: [{ type: 'approval', props: { content: reason, options: DECISIONS } }],
@@ -25,23 +26,32 @@ export function askForApproval({ services, threadId }: TurnContext, method: stri
     autoHide: true,
     asUser: true,
     asideContext: summary,
-  };
+  });
 
   if (getCodexState(services, threadId as string)?.approvalMode === 'auto_review') {
-    try {
-      services.codex.respondToApproval(requestId, 'acceptForSession');
-    } catch { /* app-server may be gone */ }
-    const asideText = `✓ Approved — ${summary || 'tool request'}`;
-    services.chat.sendBlockMessage({
-      ...message,
-      asideText,
-      state: { responseTimestamp: Date.now(), blockResponse: { approved: true, decision: 'acceptForSession' }, asideText },
-    } as any);
+    allowForSession(services, messageId, requestId, summary || 'tool request');
     return;
   }
-
-  const { messageId } = services.chat.sendBlockMessage(message as any);
   waitForApproval({ services, threadId }, { requestId, method, approvalMessageId: messageId as string, summary, reason });
+}
+
+/** Allows a request without the user, and says so on the message that shows it: it has nothing left to answer */
+function allowForSession(services: Services, messageId: EntityId, requestId: number, asked: string): void {
+  try {
+    services.codex.respondToApproval(requestId, 'acceptForSession');
+    services.chat.updateMessageState(messageId, {
+      responseTimestamp: Date.now(),
+      blockResponse: { approved: true, decision: 'acceptForSession' },
+      asideText: `✓ Approved — ${asked}`,
+    });
+  } catch {
+    // The app server is gone, and what it asked with it
+    services.chat.updateMessageState(messageId, {
+      responseTimestamp: Date.now(),
+      blockResponse: { cancelled: true },
+      asideText: `Cancelled — ${asked}`,
+    });
+  }
 }
 
 /** Puts the plan of a planning turn to the user, who may approve it or say what to change */
