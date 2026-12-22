@@ -799,7 +799,7 @@ export interface PackFlowHelpers {
 export type PackLifecycleConfig = PackLifecycleDeclaration;
 
 // @public
-export type PackLifecycleDeclaration = Partial<Record<typeof LIFECYCLE_HOOK_NAMES[number], string>>;
+export type PackLifecycleDeclaration = Partial<Record<(typeof LIFECYCLE_HOOK_NAMES)[number], string>>;
 
 // @public
 export interface PackLifecycleHooks {

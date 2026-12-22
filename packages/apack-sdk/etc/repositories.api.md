@@ -199,7 +199,7 @@ export const RepositoryErrorCode: {
 };
 
 // @public (undocumented)
-export type RepositoryErrorCode = typeof RepositoryErrorCode[keyof typeof RepositoryErrorCode];
+export type RepositoryErrorCode = (typeof RepositoryErrorCode)[keyof typeof RepositoryErrorCode];
 
 // (No @packageDocumentation comment for this package)
 

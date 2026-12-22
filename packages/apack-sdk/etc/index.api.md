@@ -141,7 +141,7 @@ export namespace EARS {
     // (undocumented)
     export type AttrKind = EARS_2.AttrKind;
     // (undocumented)
-    export type Entity = typeof EARS.Entity[keyof typeof EARS.Entity] | (string & {});
+    export type Entity = (typeof EARS.Entity)[keyof typeof EARS.Entity] | (string & {});
     // (undocumented)
     export type EntityId<E extends string = string> = EARS_2.EntityId<E>;
     // (undocumented)

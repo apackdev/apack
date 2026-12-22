@@ -6266,7 +6266,7 @@ interface ThreadReadParams {
     includeTurns?: boolean;
 }
 
-type ThreadRelation = typeof ThreadRelations[number];
+type ThreadRelation = (typeof ThreadRelations)[number];
 
 /** The kinds a thread links to another thread with */
 declare const ThreadRelations: readonly ["parent_of", "blocks", "duplicates"];
