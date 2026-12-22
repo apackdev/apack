@@ -34,14 +34,17 @@ even while the first unit is lazy. A second handle, a savepoint or a batch canno
 An after-commit queue would lose the evidence of failures. An app outbox has the same rollback problem.
 
 **First integration experiment.** Give history an independent owner on a dedicated thread with its
-own writable handle. Preserve the synchronous service contract with one bounded request and reply
-per operation. The owner must be able to answer without calling back into the app, acquiring an app
+own writable handle. Preserve the synchronous service contract. Bound the queue and individual
+transport frames in both directions. Assemble large replies such as `tree` or unpaged `findRuns`
+in chunks from one snapshot. Exercise a tree larger than the transport frame with a concurrent
+writer and check every descendant. The owner must answer without calling back into the app, acquiring an app
 lock or waiting for its event loop. Serialize starts, tree reads, finish and stop there. Keep ID
 allocation, root resolution and parent lookup together. Return only after the history operation has
 the same visibility it has today. Immediate visibility and durability are separate guarantees.
 
-Use bounded queues and payloads, explicit worker error and termination paths and the repository's
-progress watchdog. An owner death or lost response must unblock the caller with an attributed failure.
+Supervise progress from an independent, responsive context. The synchronous caller cannot process
+its own timer or worker-exit callbacks while blocked. Prove the supervisor can wake it on failure.
+An owner death or lost response must unblock the caller with an attributed failure.
 Never blindly replay an ambiguous append. Measure writer hold time, UI responsiveness, cold start,
 steady-state node throughput and shutdown. An unbounded synchronous wait, a deadlock or material
 regression stops the port. The alternative to test is moving the execution boundary outside the
@@ -50,7 +53,8 @@ requires a separate product decision.
 
 Prove this on two **real v3 databases**, including a counterexample with same-thread writes. Exercise
 parent and child in the same step, reads before return, failed savepoint and failed outer step,
-late finish, unknown parent, kill, worker death during a call, restart, failed writes and closing
+late finish, unknown parent, postorder stop notifications, kill, worker death during a call,
+startup cleanup and pruning, failed writes and closing
 with requests in flight. Check the tree and app data after reopen. Read-only CLI access, backup and
 restore must coordinate with this owner too.
 
@@ -135,10 +139,16 @@ only through their update commands. No unchecked shape casts or silent drops at 
    suppression, local and external commits, disconnection, reopening and replacement with zero watches.
 
 Run the [upstream consumer contracts](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/tests/apack-contract.spec.ts) and
-repeat the critical paths through generated apack code. Keep the redesigned State adapter a separate
-change in `apack-state`. Implement `scan` and `otherProcess` there, run `checkStore` and
-`write-conflict-check.mts` for both stores and both kernels as applicable. Include a conflicting
-second writer, replacement, loss and a held receipt. Do not couple the State runtime rollout to this pin.
+repeat the critical paths through generated apack code. Keep the two State contracts separate.
+
+- For apack's **pinned State**, port the [old test adapter](https://github.com/spankyed/apack-state/blob/67142686384d6bf6163aee5ecabe3394f742f1f1/checks/store-elmdb.mts)
+  on a disposable branch. Replace its `begin()` bridge, add `scan` and `otherProcess` and parameterize
+  the [memory-only conflict harness](https://github.com/spankyed/apack-state/blob/67142686384d6bf6163aee5ecabe3394f742f1f1/checks/write-conflict-check.mts)
+  to run against memory and real v3. Include present keys, absent keys, range inserts and an unrelated write.
+- For **redesigned State**, build its own Store adapter separately. Run
+  [`checkStore`](https://github.com/spankyed/apack-state/blob/c4afc2314cd62442bdea2a26650cdde9eb1bb5a2/package/testing.ts#L381)
+  and port the scenarios into `checks/package` for both kernels. Include replacement, loss and a held
+  receipt. The old harness no longer exists there. Do not couple that runtime rollout to the elmdb pin.
 
 ## Recovery and migration
 
