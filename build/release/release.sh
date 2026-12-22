@@ -83,10 +83,11 @@ fi
 echo -e "${GREEN}✓${NC} On ${RELEASE_BRANCH}, at origin's commit"
 echo ""
 
-# Step 2: Run typecheck
-echo -e "${BLUE}[2/5]${NC} Running type checks..."
+# Step 2: Run typecheck, and ask whether a package the app ships has a known advisory
+echo -e "${BLUE}[2/5]${NC} Running type checks and checking for advisories..."
 npm run typecheck
-echo -e "${GREEN}✓${NC} Type checks passed"
+npm run check:advisories
+echo -e "${GREEN}✓${NC} Type checks passed, and no package has an open advisory"
 echo ""
 
 # Step 3: Bump version
@@ -171,11 +172,17 @@ fi
 # Build changelog entry from conventional commits
 CHANGELOG_ENTRY="## ${TAG_NAME} ($(date +%Y-%m-%d))"$'\n'
 
-# Group commits by type
-FEATURES=$(git log "$RANGE" --oneline --grep="^feat" --format="- %s" 2>/dev/null | sed 's/^- feat[:(]/- /' | sed 's/^- )/- /')
-FIXES=$(git log "$RANGE" --oneline --grep="^fix" --format="- %s" 2>/dev/null | sed 's/^- fix[:(]/- /' | sed 's/^- )/- /')
-REFACTORS=$(git log "$RANGE" --oneline --grep="^refactor" --format="- %s" 2>/dev/null | sed 's/^- refactor[:(]/- /' | sed 's/^- )/- /')
-OTHER=$(git log "$RANGE" --oneline --format="%s" 2>/dev/null | grep -v "^feat" | grep -v "^fix" | grep -v "^refactor" | grep -v "^chore(release)" | sed 's/^/- /')
+# The entries of one commit type: `fix: a thing` as "- a thing", `fix(browser): a thing` as "- browser: a thing"
+entries_of() {
+  sed -nE -e "s/^$1!?: */- /p" -e t -e "s/^$1\(([^)]*)\)!?: */- \1: /p"
+}
+
+# Group commits by type, by their subjects alone: a body may hold a line that begins as a subject would
+SUBJECTS=$(git log "$RANGE" --format="%s" 2>/dev/null)
+FEATURES=$(printf '%s\n' "$SUBJECTS" | entries_of feat)
+FIXES=$(printf '%s\n' "$SUBJECTS" | entries_of fix)
+REFACTORS=$(printf '%s\n' "$SUBJECTS" | entries_of refactor)
+OTHER=$(printf '%s\n' "$SUBJECTS" | sed -nE -e '/^(feat|fix|refactor)(\([^)]*\))?!?:/d' -e '/^chore\(release\)/d' -e 's/^(.+)/- \1/p')
 
 if [ -n "$FEATURES" ]; then
   CHANGELOG_ENTRY+=$'\n'"### Features"$'\n'"$FEATURES"$'\n'

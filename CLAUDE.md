@@ -475,6 +475,8 @@ npm run measure -- "<cmd>"       # The work a command does (instructions, CPU) o
                                  # takes the machine lock and waits for a quiet box, for a question about time
                                  #   --runs N  --against "<B>"  --trials N  --latency  --busy N  --idle PERCENT  --force
 npm run measure:loop -- "<cmd>"  # How long each process went without turning its event loop, against birpc's 60s
+npm run check:advisories         # Known security advisories in the pinned packages, asked of npm (exit 1 found, 3 no
+                                 # answer). A release refuses on either; not a chain step (scripts/check-advisories.ts)
 npm run check:idle               # Is this machine quiet enough to time a latency on (exit 1 below IDLE_FLOOR)
 npm run stress -- [--runs N] [--busy K] [cmd]  # Run a command N times under K busy cores; exit 1 if any run
                                  # failed. Default: the host unit pool, --all

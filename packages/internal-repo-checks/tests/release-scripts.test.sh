@@ -49,7 +49,7 @@ cat > package.json <<'JSON'
 {
   "name": "scratch",
   "version": "0.4.0",
-  "scripts": { "typecheck": "true", "done": "echo '\u2705'" }
+  "scripts": { "typecheck": "true", "check:advisories": "test ! -f ../advisory", "done": "echo '\u2705'" }
 }
 JSON
 cat > package-lock.json <<'JSON'
@@ -123,6 +123,36 @@ expect "  before anything is committed" "$PRISTINE" "$(untouched)"
 expect "a dry run succeeds" "0" "$(release --dry-run)"
 expect "  and names the tags it would push" "  - Tag: v0.4.1   - Tag: v0.4.1-beta.0 " "$(grep -o '  - Tag: v[^ ]*' "$SCRATCH/last.log" | tr '\n' ' ')"
 expect "  and leaves the checkout as it was" "$PRISTINE" "$(untouched)"
+
+touch "$SCRATCH/advisory"
+expect "a release with an open advisory is refused" "1" "$(release)"
+expect "  and leaves the checkout as it was" "$PRISTINE" "$(untouched)"
+rm "$SCRATCH/advisory"
+
+# --- What the changelog calls each commit
+
+git commit --quiet --allow-empty -m "fix(browser): keep the tab (again)"
+git commit --quiet --allow-empty -m "fix: a plain one"
+git commit --quiet --allow-empty -m "feat(ui)!: a new look"
+git commit --quiet --allow-empty -m "refactor(a/b): move it"
+git commit --quiet --allow-empty -m "Fixed by hand" -m "fix: this line is the body's"
+git push --quiet origin master
+START="$(git rev-parse HEAD)"
+PRISTINE="$START tags[] dirty[] 0.4.0"
+# Rejected at the push, so nothing is released; the entry is read from the release commit origin turned away
+touch "$ORIGIN/reject-master"
+cat > "$SCRATCH/pre-push" <<'HOOK'
+#!/usr/bin/env bash
+git show HEAD:CHANGELOG.md | sed -n '/^## v0.4.1/,/^## v0.4.0/p' | grep -E '^(###|-)' > "$SCRATCH_ENTRY"
+HOOK
+chmod +x "$SCRATCH/pre-push"
+cp "$SCRATCH/pre-push" .git/hooks/pre-push
+export SCRATCH_ENTRY="$SCRATCH/entry"
+expect "a release turned away by origin still wrote its entry" "1" "$(release)"
+rm .git/hooks/pre-push "$ORIGIN/reject-master"
+expect "  a scope leads its entry, a commit type doesn't, and a body is not a subject" \
+  "### Features|- ui: a new look|- a scratch app|### Fixes|- a plain one|- browser: keep the tab (again)|- landed meanwhile|### Refactors|- a/b: move it|### Other|- Fixed by hand|" \
+  "$(tr '\n' '|' < "$SCRATCH/entry")"
 
 # --- The push is all or nothing
 
