@@ -64,6 +64,22 @@ export function useSelection(
     }
   }
 
+  /** Selects one item, which a range then starts from */
+  function selectOnly(id: string) {
+    emit('SELECT_ITEMS', { itemIds: [id] })
+    lastSelectedItemId.value = id
+    shiftAnchorId.value = id
+  }
+
+  /** Selects from where the selection started to this item, which comes last, as the one the keys go on from */
+  function selectTo(id: string, sortedItems: LibraryItem[]) {
+    const ids: string[] = sortedItems.map(item => item.id)
+    const from = shiftAnchorId.value === null ? -1 : ids.indexOf(shiftAnchorId.value)
+    const to = ids.indexOf(id)
+    if (from === -1) return selectOnly(id)
+    emit('SELECT_ITEMS', { itemIds: from <= to ? ids.slice(from, to + 1) : ids.slice(to, from + 1).reverse() })
+  }
+
   function toggleSelectAll() {
     if (allItemsSelected.value) {
       emit('SELECT_ITEMS', { itemIds: [] })
@@ -82,6 +98,8 @@ export function useSelection(
     lastSelectedItemId,
     allItemsSelected,
     selectItem,
+    selectOnly,
+    selectTo,
     toggleSelectAll,
     clearSelection
   }

@@ -224,6 +224,14 @@ function onKeydown(e: KeyboardEvent) {
   const hasSuggestions = props.suggestions.length > 0;
 
   switch (e.key) {
+    // In a tab of its own, as the middle button opens it; Enter alone opens it in this one
+    case 'Enter':
+      if (e.metaKey || e.ctrlKey) {
+        e.preventDefault();
+        openInNewTab(e.target as HTMLInputElement);
+      }
+      break;
+
     case 'ArrowDown':
       if (hasSuggestions) {
         e.preventDefault();
@@ -280,8 +288,11 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 function onMiddleClick(e: MouseEvent) {
-  if (e.button !== 1) return;
-  const value = (e.target as HTMLInputElement).value.trim();
+  if (e.button === 1) openInNewTab(e.target as HTMLInputElement);
+}
+
+function openInNewTab(input: HTMLInputElement) {
+  const value = input.value.trim();
   if (value) {
     emit('open-in-new-tab', value);
   }

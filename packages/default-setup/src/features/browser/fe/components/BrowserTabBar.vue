@@ -1,5 +1,5 @@
 <template>
-  <div class="flex items-center gap-0.5 px-2 py-1.5 bg-neutral-950 border-b border-neutral-800 overflow-x-auto min-h-[36px]">
+  <div ref="bar" class="flex items-center gap-0.5 px-2 py-1.5 bg-neutral-950 border-b border-neutral-800 overflow-x-auto min-h-[36px]">
     <template v-for="item in sortedItems" :key="item.type === 'group' ? `g-${item.group.id}` : `t-${item.tab.id}`">
       <!-- Group label -->
       <BrowserGroupLabel
@@ -21,6 +21,7 @@
             <!-- A click anywhere on the tab selects it, as pressing its title does -->
             <div
               role="presentation"
+              :data-tab-id="item.tab.id"
               class="flex items-center gap-1.5 px-3 py-1 rounded-md text-xs max-w-[200px] min-w-[80px] cursor-pointer transition-colors group"
               :class="item.tab.id === activeTabId
                 ? 'bg-neutral-800 text-neutral-100'
@@ -28,6 +29,7 @@
               :style="item.tab.groupId ? { borderBottom: `2px solid var(--color-${getGroupColor(item.tab.groupId)})` } : {}"
               @click="$emit('select', item.tab.id)"
               @mousedown.middle.prevent="$emit('close', item.tab.id)"
+              @keydown="onTabKey($event, String(item.tab.id))"
             >
               <button
                 type="button"
@@ -48,7 +50,9 @@
               <div v-else class="w-3.5 h-3.5 flex-shrink-0 rounded-sm bg-neutral-700" />
               <button
                 type="button"
+                data-tab-name
                 class="truncate flex-1 text-left"
+                :aria-keyshortcuts="tabShortcuts"
                 :aria-current="item.tab.id === activeTabId ? 'page' : undefined"
                 @click.stop="$emit('select', item.tab.id)"
               >
@@ -143,7 +147,8 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, computed, watch } from 'vue';
+import { reactive, computed, ref, toRef, watch } from 'vue';
+import { useTabKeys } from '@apackdev/ui/composables/useTabKeys';
 import { Copy, VolumeX, Volume2, X, XCircle, FolderPlus, FolderMinus, Plus, ChevronRight } from 'lucide-vue-next';
 import {
   ContextMenuRoot, ContextMenuTrigger, ContextMenuContent, ContextMenuItem,
@@ -164,7 +169,7 @@ const props = defineProps<{
   tabGroups: readonly TabGroup[];
 }>();
 
-defineEmits<{
+const emit = defineEmits<{
   select: [tabId: number];
   close: [tabId: number];
   create: [];
@@ -233,6 +238,16 @@ const sortedItems = computed((): SortedItem[] => {
   }
 
   return items;
+});
+
+const bar = ref<HTMLElement | null>(null);
+// The tabs have the order they were opened in, so the keys only close one
+const { onTabKey, tabShortcuts } = useTabKeys({
+  tabs: computed(() => props.tabs.map((tab) => ({ id: String(tab.id), groupId: tab.groupId }))),
+  tabGroups: toRef(props, 'tabGroups'),
+  bar,
+  nameOf: (tabId) => props.tabs.find((tab) => String(tab.id) === tabId)?.title || 'New Tab',
+  onClose: (tabId) => emit('close', Number(tabId)),
 });
 
 function getGroupColor(groupId: string): string {

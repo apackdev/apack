@@ -302,6 +302,7 @@ import {
   ContextMenuSeparator,
 } from 'reka-ui'
 import Button from '@apackdev/ui/design/button'
+import { announce } from '@apackdev/ui/composables/announce'
 import ConfirmDialog from './ConfirmDialog.vue'
 import BrokenSymlinkView from './BrokenSymlinkView.vue'
 import TableHeader from './TableHeader.vue'
@@ -359,14 +360,21 @@ const emit = defineEmits<{
 // Composables
 const containerRef = ref<HTMLElement | null>(null)
 const { editingItemId, editingName, startEditingItem, confirmEdit, cancelEdit } = useInlineEdit(emit)
-const { selectItem: selectItemBase, toggleSelectAll, clearSelection } = useSelection(
+const { selectItem: selectItemBase, selectOnly, selectTo, toggleSelectAll, clearSelection } = useSelection(
   () => props.items,
   () => props.selectedItems,
   emit
 )
 
+// One selected alone is said by its own name, which says it is pressed
+watch(() => props.selectedItems.length, (count, before) => {
+  if (count > 1 || before > 1) announce(`${count} selected`)
+})
+
 const {
   draggedOverId,
+  isValidDrop,
+  isValidOut,
   handleDragStart,
   handleDragOver,
   handleDragEnter,
@@ -434,6 +442,18 @@ provide('tree-drag-enter', (e: DragEvent, item: LibraryItem) => handleDragEnter(
 provide('tree-drag-leave', (e: DragEvent) => handleDragLeave(e))
 provide('tree-drop', (e: DragEvent, item: LibraryItem) => handleDrop(e, item, undefined, props.currentFolderId))
 provide('tree-drag-end', () => handleDragEnd())
+/** Where a row's menu moves the selection, as dropping it does: into its folder, and out to the one this list is of */
+provide('tree-moves', (item: LibraryItem) => {
+  const itemIds = props.selectedItems
+  const here = props.breadcrumbs.at(-1)?.name ?? 'Home'
+  const inside = props.expandedFolderChildren[item.id] ?? []
+  const areInside = itemIds.every(id => inside.some(child => child.id === id))
+  return [
+    ...(item.type === 'folder' && !areInside && isValidDrop(itemIds, item.id) ? [{ label: `Move ${itemIds.length} Selected to ${item.name}`, targetFolderId: item.id }] : []),
+    ...(itemIds.includes(item.id) && isValidOut(itemIds) ? [{ label: `Move ${itemIds.length} Selected to ${here}`, targetFolderId: props.currentFolderId }] : []),
+  ]
+})
+provide('tree-move-selected', (targetFolderId: string | null) => emit('MOVE_ITEMS', { itemIds: props.selectedItems, targetFolderId }))
 provide('tree-get-item-class', (item: LibraryItem) => getItemClass(item))
 provide('tree-sort-items', sortItems)
 provide('tree-get-dragged-over-id', () => draggedOverId.value)
@@ -731,8 +751,10 @@ function handleKeyDown(event: KeyboardEvent) {
 
   const hasSelection = props.selectedItems.length > 0
   const isModified = event.metaKey || event.ctrlKey
-  // Enter renames the selected item, but on any button other than that item's name it presses the button
-  const enterPresses = target.closest('button, a') !== null && target.dataset.itemName !== props.selectedItems[0]
+  // Enter renames the selected item, but on any button other than that item's name it presses the button, and with a
+  // modifier held it selects as a click with it does
+  const enterPresses = isModified || event.shiftKey
+    || (target.closest('button, a') !== null && target.dataset.itemName !== props.selectedItems[0])
 
   if (isModified && event.key === 'a') {
     event.preventDefault()
@@ -773,10 +795,9 @@ function handleKeyDown(event: KeyboardEvent) {
     const items = flattenedTreeItems.value
     if (items.length === 0) return
 
-    const lastSelectedId = props.selectedItems[props.selectedItems.length - 1]
-    const currentIndex = lastSelectedId != null
-      ? items.findIndex(i => i.id === lastSelectedId)
-      : -1
+    // From the name with the focus, which Tab can have taken off the selection, or the item selected last
+    const currentId = target.dataset.itemName ?? props.selectedItems.at(-1)
+    const currentIndex = items.findIndex(i => i.id === currentId)
 
     let nextIndex: number
     if (event.key === 'ArrowDown') {
@@ -786,7 +807,8 @@ function handleKeyDown(event: KeyboardEvent) {
     }
 
     const { id } = items[nextIndex]
-    emit('SELECT_ITEMS', { itemIds: [id] })
+    if (event.shiftKey) selectTo(id, items)
+    else selectOnly(id)
     // The focus goes with the selection, so the item selected is the one a screen reader says
     const names = containerRef.value?.querySelectorAll<HTMLElement>('[data-item-name]') ?? []
     Array.from(names).find(name => name.dataset.itemName === id)?.focus()

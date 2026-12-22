@@ -92,6 +92,15 @@
 
               <!-- Entity ID with proper truncation -->
               <span class="text-neutral-400 font-mono truncate">{{ node.id }}</span>
+              <!-- What a double click on the row does -->
+              <button
+                v-if="node.stepNodeType === 'flow'"
+                type="button"
+                class="flex-shrink-0 text-blue-400 hover:underline"
+                @click="handleDoubleClick"
+              >
+                Open flow
+              </button>
             </div>
 
             <!-- Right side: Timing (wraps when needed) -->

@@ -30,16 +30,16 @@ export function useDragDrop({
     return [draggedId]
   }
 
-  // Check if drop is valid
-  const isValidDrop = (targetId: string | null): boolean => {
-    if (!draggedItems.value.length) return false
-    if (targetId && draggedItems.value.includes(targetId)) return false
+  /** Whether these items can go into this folder */
+  const isValidDrop = (ids: readonly string[], targetId: string): boolean => {
+    if (!ids.length) return false
+    if (ids.includes(targetId)) return false
 
     // Can't move between symlink and non-symlink contexts
-    const sourceIsSymlink = draggedItems.value.some(id => id.startsWith('symlink:'))
-    const sourceIsRegular = draggedItems.value.some(id => !id.startsWith('symlink:'))
-    const targetIsSymlink = targetId?.startsWith('symlink:') ?? false
-    const targetItem = targetId ? items.value.find(i => i.id === targetId) : null
+    const sourceIsSymlink = ids.some(id => id.startsWith('symlink:'))
+    const sourceIsRegular = ids.some(id => !id.startsWith('symlink:'))
+    const targetIsSymlink = targetId.startsWith('symlink:')
+    const targetItem = items.value.find(i => i.id === targetId)
     const targetIsSymlinkRoot = targetItem?.type === 'folder' && targetItem.isSymlink
 
     if ((sourceIsSymlink && !targetIsSymlink && !targetIsSymlinkRoot) ||
@@ -49,6 +49,11 @@ export function useDragDrop({
 
     return true
   }
+
+  /** Whether these items can come out of the folders open in the list, into the one the list is of */
+  const isValidOut = (ids: readonly string[]): boolean =>
+    (isInSymlinkContext.value || !ids.some(id => id.startsWith('symlink:')))
+    && ids.some(id => !items.value.some(item => item.id === id))
 
   // Find the nearest folder row to clientY
   const findNearestFolder = (clientY: number): string | null => {
@@ -120,7 +125,7 @@ export function useDragDrop({
     const nearestFolderId = findNearestFolder(e.clientY)
 
     // Validate cross-context before showing highlight
-    if (nearestFolderId && !isValidDrop(nearestFolderId)) {
+    if (nearestFolderId && !isValidDrop(draggedItems.value, nearestFolderId)) {
       if (draggedOverId.value !== null) {
         draggedOverId.value = null
       }
@@ -155,19 +160,12 @@ export function useDragDrop({
 
     const targetFolderId = draggedOverId.value
 
-    if (targetFolderId && isValidDrop(targetFolderId)) {
+    if (targetFolderId && isValidDrop(draggedItems.value, targetFolderId)) {
       onMove(draggedItems.value, targetFolderId)
     } else if (!targetFolderId && _targetItem === null) {
       // Drop on empty space — move to current folder (for cross-folder drops)
       const fallback = _currentFolderId !== undefined ? _currentFolderId : currentFolderId.value
-      if (draggedItems.value.some(id => id.startsWith('symlink:')) && !isInSymlinkContext.value) {
-        handleDragEnd()
-        return
-      }
-      const isCrossFolder = draggedItems.value.some(id => !items.value.some(item => item.id === id))
-      if (isCrossFolder) {
-        onMove(draggedItems.value, fallback)
-      }
+      if (isValidOut(draggedItems.value)) onMove(draggedItems.value, fallback)
     }
 
     handleDragEnd()
@@ -199,6 +197,8 @@ export function useDragDrop({
     isDragging,
     draggedItems,
     draggedOverId,
+    isValidDrop,
+    isValidOut,
     handleDragStart,
     handleDragOver,
     handleDragEnter,

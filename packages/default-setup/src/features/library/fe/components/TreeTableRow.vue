@@ -101,6 +101,14 @@
           <Copy class="w-4 h-4" /> Copy Id
         </ContextMenuItem>
         <ContextMenuItem
+          v-for="{ label, targetFolderId } in movesFor(item)"
+          :key="label"
+          @select="moveSelected(targetFolderId)"
+          class="flex items-center gap-2 px-3 py-1.5 text-sm text-neutral-200 rounded cursor-pointer hover:bg-neutral-700 outline-none"
+        >
+          <CornerDownRight class="w-4 h-4" /> {{ label }}
+        </ContextMenuItem>
+        <ContextMenuItem
           v-if="isSymlinkedItem && item.type === 'folder'"
           @select="refreshFolder(item.id)"
           class="flex items-center gap-2 px-3 py-1.5 text-sm text-neutral-200 rounded cursor-pointer hover:bg-neutral-700 outline-none"
@@ -189,7 +197,7 @@
 
 <script setup lang="ts">
 import { computed, inject, ref, reactive } from 'vue'
-import { ChevronRight, Folder, FileText, Edit2, Trash2, Link2, Link2Off, Unlink, RefreshCw, Copy, FolderOpen } from 'lucide-vue-next'
+import { ChevronRight, CornerDownRight, Folder, FileText, Edit2, Trash2, Link2, Link2Off, Unlink, RefreshCw, Copy, FolderOpen } from 'lucide-vue-next'
 import Button from '@apackdev/ui/design/button'
 import {
   ContextMenuRoot, ContextMenuTrigger, ContextMenuContent,
@@ -233,6 +241,8 @@ const dragEnd = inject<() => void>('tree-drag-end')!
 const getItemClass = inject<(item: LibraryItem) => string>('tree-get-item-class')!
 const sortItems = inject<(items: LibraryItem[]) => LibraryItem[]>('tree-sort-items')!
 
+const movesFor = inject<(item: LibraryItem) => { label: string; targetFolderId: string | null }[]>('tree-moves')!
+const moveSelected = inject<(targetFolderId: string | null) => void>('tree-move-selected')!
 const relinkSymlink = inject<(collectionId: string, newPath: string) => void>('tree-relink-symlink')!
 
 const contextMenuOpen = ref(false)
