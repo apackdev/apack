@@ -72,7 +72,7 @@
       <div v-if="currentQ.allowCustom !== false" class="space-y-2">
         <div class="text-xs text-neutral-400">Or enter custom response:</div>
         <textarea
-          v-model="customInput"
+          v-model="draft.custom"
           rows="1"
           :disabled="disabled"
           placeholder="Type your response..."
@@ -87,7 +87,7 @@
       <div class="flex items-center gap-2">
         <button
           v-if="isWizard && currentStep > 0"
-          @click="prevStep"
+          @click="currentStep--"
           :disabled="disabled"
           :class="[
             'px-3 py-1.5 text-sm rounded-md transition-colors',
@@ -151,14 +151,16 @@ const emit = defineEmits<{
 
 const isWizard = computed(() => props.questions.length > 1);
 const currentStep = ref(0);
-const answers = ref<Record<string, string>>({});
-const selectedIds = ref<string[]>([]);
-const customInput = ref('');
+/** What is chosen and written for each question, which stays as the user goes back and forth between them */
+const drafts = ref(props.questions.map(() => ({ selected: [] as string[], custom: '' })));
 
-const currentQ = computed(() => props.questions[currentStep.value] ?? props.questions[0]);
+const currentQ = computed(() => props.questions[currentStep.value]!);
+const draft = computed(() => drafts.value[currentStep.value]!);
 const isLastStep = computed(() => currentStep.value >= props.questions.length - 1);
 
-const canSubmit = computed(() => selectedIds.value.length > 0 || customInput.value.trim().length > 0);
+/** The answer so far: the user's own words over an option, and empty with neither */
+const answerTo = (step: number) => drafts.value[step]!.custom.trim() || drafts.value[step]!.selected.join(', ');
+const canSubmit = computed(() => answerTo(currentStep.value).length > 0);
 
 const responseDisplay = computed(() => {
   const { response } = props;
@@ -168,45 +170,25 @@ const responseDisplay = computed(() => {
 });
 
 function isSelected(id: string) {
-  return selectedIds.value.includes(id);
+  return draft.value.selected.includes(id);
 }
 
 function toggleChoice(id: string) {
-  if (currentQ.value.multiSelect) {
-    const i = selectedIds.value.indexOf(id);
-    if (i > -1) selectedIds.value.splice(i, 1);
-    else selectedIds.value.push(id);
-  } else {
-    if (selectedIds.value[0] === id) {
-      selectedIds.value = [];
-    } else {
-      selectedIds.value = [id];
-      // Auto-advance for single-select (unless wizard needs explicit Next)
-      if (!isWizard.value) handleNext();
-    }
+  const { selected } = draft.value;
+  if (isSelected(id)) {
+    draft.value.selected = selected.filter((chosen) => chosen !== id);
+    return;
   }
-}
-
-function getCurrentAnswer(): string {
-  if (customInput.value.trim()) return customInput.value.trim();
-  if (currentQ.value.multiSelect) return selectedIds.value.join(', ');
-  return selectedIds.value[0] || '';
+  draft.value.selected = currentQ.value.multiSelect ? [...selected, id] : [id];
+  // An option is the whole answer to a question on its own that takes one
+  if (!currentQ.value.multiSelect && !isWizard.value) handleNext();
 }
 
 function handleNext() {
   if (!canSubmit.value) return;
-
-  if (isWizard.value && !isLastStep.value) {
-    answers.value[currentQ.value.question] = getCurrentAnswer();
-    currentStep.value++;
-    selectedIds.value = [];
-    customInput.value = '';
-  } else if (isWizard.value) {
-    answers.value[currentQ.value.question] = getCurrentAnswer();
-    emit('submit', { ...answers.value });
-  } else {
-    emit('submit', getCurrentAnswer());
-  }
+  if (!isLastStep.value) currentStep.value++;
+  else if (isWizard.value) emit('submit', Object.fromEntries(props.questions.map(({ question }, step) => [question, answerTo(step)])));
+  else emit('submit', answerTo(0));
 }
 
 function onCustomKeydown(e: KeyboardEvent) {
@@ -220,14 +202,5 @@ function autoResize(e: Event) {
   const el = e.target as HTMLTextAreaElement;
   el.style.height = 'auto';
   el.style.height = el.scrollHeight + 'px';
-}
-
-function prevStep() {
-  if (currentStep.value > 0) {
-    currentStep.value--;
-    const prev = answers.value[currentQ.value.question];
-    selectedIds.value = prev ? [prev] : [];
-    customInput.value = '';
-  }
 }
 </script>
