@@ -20,6 +20,18 @@ Recheck these contracts against the release commit. A green library test covers 
 | The JS call report can enforce page, snapshot and primary-fetch budgets | The [v3 observer](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/src/query.ts#L1410-L1438) reports logical operations. Zero byte fields do not show that a read was free. Only an isolated [instrumented native build](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-hardwood/src/op_counts.rs) can establish these engine counts. |
 | A full message page costs one range scan and zero primary reads | [The upstream fixture](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/tests/read_counts.rs#L1433-L1499) distinguishes narrow previews from eager bodies across five types. Assert zero primary fetches only for a proven covered projection. Keep full text and large details out of that promise. |
 
+Keep the [application fixtures](../references/storage-measurements.md) and their independent expected
+answers across the switch. Calibrate each backend separately. Count returned rows and fields before
+slicing, overfetch and visible results. Mark unsupported metrics unavailable. Compare only equivalent
+units with positive and zero-work controls. Keep raw byte readings and growth bounds separate from
+exact counts. A missing measurement cannot satisfy a budget.
+
+For native budgets, add a test binding exposing `op-counts` to the actual apack queries. The draft
+[Node binding](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-node/Cargo.toml#L14-L16)
+doesn't expose them. Isolate each operation because counters are process-wide. Record snapshots,
+actor hops, gets by tree, scans, rows and page copies separately. Keep this build out of release
+measurements and use uninstrumented app recordings for latency.
+
 ## Transaction ownership
 
 ### Keep the execution log independent
@@ -105,38 +117,47 @@ only through their update commands. No unchecked shape casts or silent drops at 
 
 ## Commit, projection and view correctness
 
-1. **Keep reads, writes and durability distinct.** At the outer receipt, `seq ?? readSeq` identifies
+1. **Check the receipt against the profile.** At the outer receipt, `seq ?? readSeq` identifies
    what the operation depends on. A fulfilled `admin.waitDurable` can say `lost`. Check its state
-   before acknowledging success. A replacement fences the old handle and invalidates pending
-   cursors and reads. A later numeric sequence cannot validate an earlier dataset. Stop admitting
-   stale writes, surface the failure and re-open or adopt only after coordinated recovery. Never
-   replay user effects as part of a transaction retry.
+   and the [profile generation](#recovery-and-migration) before acknowledging success. A later
+   sequence cannot validate an earlier dataset. On replacement invalidate reads and cursors,
+   surface failures and reopen or adopt only after coordinated recovery. Never replay user
+   effects as part of a transaction retry.
 2. **One cursor owner per projection.** Replace the [checkpoint loop](../../packages/apack-sdk/src/runtime/projections.ts)
    with named cursors. Read the opaque token in the same unit that applies idempotent derived writes
    and advances it. Preserve the entire `changed.next` continuation, including within a commit.
-   On conflicts re-read and recompute the bounded unit. Cap retries and expose a failed catch-up.
-   Distinguish a hook's local delta from durable feed progress across hook rounds. Use `thisCommit`
-   only if all earlier changes through that commit are accounted for.
+   On conflict reread and recompute the bounded unit. A hook's local delta cannot establish feed
+   progress. Advance to `thisCommit` only after accounting for every change through the last hook
+   round. Skip unchanged writes so replay of a projection's own output converges even after restart.
 3. **A gap requires an authoritative scan.** [Replacement drops feed history](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-hardwood/src/replace.rs#L447-L455).
    A [feed page](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-hardwood/src/feed.rs#L270-L322) can be empty and done with
-   `complete: false`. Replaying from zero can leave derived data empty. On a gap, reset or version
-   mismatch, establish a start watermark before scanning, then enumerate source rows in stable key
-   order, including relevant trash. Reconcile removed rows too. Persist the generation, last scanned
-   key and start position with each chunk's writes. Keep the feed pinned there. Resume after a crash,
-   replay the tail, and publish only the complete generation. Restart on a new gap or replacement.
-4. **Prove the watermark.** A lazy unit can read snapshot S and acquire the writer at S+1 after
-   an unrelated insert. Cursor compare-and-set protects the cursor, not an unread key range.
-   Record the original lower bound or acquire the writer before establishing it. Use `readsFrom`
-   only with a proof that the scan covers that boundary. Test an insert behind the scan key,
-   updates and deletion ahead, pruning, competing workers, partial commits, self-writes,
-   version change, crash after each chunk and repeated hook rounds. Compare against a fresh full
-   rebuild. Require a checked result for migration and restore. Logging and resolving is insufficient.
+   `complete: false`. On a gap, reset or version mismatch, build a separate generation from source
+   rows in stable key order, including relevant trash. Reconcile removals. Pin the cursor at the
+   original snapshot before scanning. A lazy unit can upgrade from S to S+1 after an insert outside
+   its tracked ranges. Use `readsFrom` only if the scan covers that boundary. Persist generation,
+   version, last scanned key and start position with each chunk. Resume only on the same dataset
+   and version. Discard an incomplete generation on a new gap or replacement.
+4. **Bound catch-up.** Replay from the start position, checking `complete` on every page.
+   [A cursor can survive a gap](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/tests/feed_maintenance.rs#L161-L213).
+   Cap conflict retries, replay work and restarts across the operation, including crash recovery.
+   On exhaustion, fence source writers across processes and scan afresh without depending on feed
+   retention, or fail explicitly with the previous generation intact. For either rebuild, fence
+   writers through final reconciliation and atomically publish the generation and cursor at the
+   proven boundary. Require checked success for migrations and restore.
+
+   Force retention loss with `unsafeTestFeedCapSegments: 1` and rebuild writes alone, then with concurrent
+   source writes. Include changes to the projection's own input types, repeated hook rounds, inserts
+   behind the scan key, edits and deletes ahead, competing workers, partial commits, version changes
+   and crashes after each chunk. Compare with a fresh full rebuild at handoff. Race a write on each
+   side of publication and prove the first incremental pass misses nothing.
 5. **Views keep their own error and recovery state.** The [view host](../../packages/apack-host/src/views/index.ts)
    currently continues on either outcome of `caughtUp()`. In v3, preserve attribution to the view,
    read sequence and available causes. Deliver domain failures as typed results where appropriate.
    Keep engine failures separate so snapshot expiry can retry and terminal failures reject the barrier.
    Test two simultaneous views, failure and recovery of one, unsubscribe during read, equal-result
    suppression, local and external commits, disconnection, reopening and replacement with zero watches.
+
+### State store conformance
 
 Run the [upstream consumer contracts](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/tests/apack-contract.spec.ts) and
 repeat the critical paths through generated apack code. Keep the two State contracts separate.
@@ -145,10 +166,14 @@ repeat the critical paths through generated apack code. Keep the two State contr
   on a disposable branch. Replace its `begin()` bridge, add `scan` and `otherProcess` and parameterize
   the [memory-only conflict harness](https://github.com/spankyed/apack-state/blob/67142686384d6bf6163aee5ecabe3394f742f1f1/checks/write-conflict-check.mts)
   to run against memory and real v3. Include present keys, absent keys, range inserts and an unrelated write.
-- For **redesigned State**, build its own Store adapter separately. Run
-  [`checkStore`](https://github.com/spankyed/apack-state/blob/c4afc2314cd62442bdea2a26650cdde9eb1bb5a2/package/testing.ts#L381)
-  and port the scenarios into `checks/package` for both kernels. Include replacement, loss and a held
-  receipt. The old harness no longer exists there. Do not couple that runtime rollout to the elmdb pin.
+- For **redesigned State**, supply the watermark adapter to [`checkStore`](https://github.com/spankyed/apack-state/blob/c4afc2314cd62442bdea2a26650cdde9eb1bb5a2/package/testing.ts#L306-L381)
+  with `crash`, `crashBetweenHandlers`, `loseTail`, `sync` and `drain`. Hold a receipt short of durability
+  and drain pending notifications without flushing that tail. Require all seven results by name with
+  status `passed` for this harness. Cover commit monotonicity, handler rollback, durability monotonicity,
+  publication order, both crash windows and tail loss. Reject missing and skipped cases.
+  The helper uses the [package runtime](https://github.com/spankyed/apack-state/blob/c4afc2314cd62442bdea2a26650cdde9eb1bb5a2/package/index.ts)
+  backed by core. Separately run the two-process, replacement and loss scenarios in `checks/package`
+  against both core and reference. Keep the runtime rollout separate from the elmdb pin.
 
 ## Recovery and migration
 
@@ -166,7 +191,20 @@ rules. Close this gap on today's dependencies.
 - Copy into a fresh sibling, finish the files, write the actual inventory, re-open and validate it,
   then publish exclusively. Restore the exact inspected copy. State the consistency boundary of a
   live backup. Require quiescence across app, history and media to promise a common point in time.
-  Keep the profile writer fence for profile operations. Engine locks only cover their own store.
+- **Refuse restore on a busy profile.** Under a cross-process profile fence, stop admission and
+  reject restore before any mutation if runs are active. Leave live work running. Record the exact
+  replacement set. Today [acceptance](../../packages/apack-host/src/services/app-data.ts) calls
+  `stopActive()` unconditionally. Assert it runs only on newly imported history. Test successful
+  import and failure at the next acceptance step for every combination of history and media.
+  Verify the run tree, app rows and media after reopen. Acceptance, rollback and startup recovery
+  must leave omitted components untouched.
+- **Fence requests across profile changes.** The [replacing handle adopts its new epoch](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-hardwood/src/store.rs#L802-L809).
+  Stamp work at admission with a shared profile generation kept outside the replaced data. Before
+  reset, replacement and each rollback, close admission, drain or fail outstanding work and advance
+  the generation even when restoring the original data. Check it under the fence before writing or
+  delivering results. Delay queued commands, async completions, history frames and replies across
+  each boundary on the same handle and a second stale handle. Require no stale mutation or
+  delivery, including after adoption.
 - Persist an operation record and rollback material before the first replacement. Recover interrupted
   operations on startup before admitting callers. Preserve the old profile until migrations, required
   projections, application probes and durability all succeed. A failed or uncertain rollback must
@@ -190,19 +228,33 @@ copy. After new writes, reconcile them first. No dual reader or in-place convers
 
 ## Which work should shrink
 
-- **Ownership and appends.** Give one thread command responsibility for owned message text, blocks,
+- **Ownership.** Give one thread command responsibility for owned message text, blocks,
   block text and tool entries. Use it for dismiss, undo and thread removal, with explicit trash,
-  restore and destroy behavior. Check that siblings survive and no children are orphaned. For
-  [tool writes](../../packages/default-setup/src/features/threads/be/repository/index.ts), use
-  a unique lookup by block and external entry ID plus a transactional next position per block.
-  A cached row ID is a hint. Validate ownership and handle retries, rollback and reload. Patch in
-  place without allocating a position. Target zero scans of previous entries on append and bounded
-  work per lookup. Verify distinct IDs, retries, updates, large details and concurrent writers.
-- **Page membership.** Treat existing order as the oracle. A timestamp cannot represent queue
-  relinking, ties or imported order. Choose one owner for parent, stable position and tie-breaker.
-  Test queue and unqueue, markers, forks, edits, delete/restore, pagination during writes and import.
-  Compare a generated sequence with today's order after each command. Preserve every queued ID and
-  never repeat an older page. A stable cursor should fetch work proportional to the next page.
+  restore and destroy behavior. Check that siblings survive and no children are orphaned.
+- **Tool writes.** Index each block and external tool ID pair uniquely. Allocate a position from
+  the block's sequence in the insert transaction. In the [writer](../../packages/default-setup/src/content/actions/claude-code/_helpers/tool-activity-writer.ts)
+  map each ID to its slot and row. Validate cached ownership after retries, rollback and reload.
+  Patch in place. Require bounded lookups and zero scans of earlier entries on append, duplicate
+  delivery and patch. Make a [permission pause](../../packages/default-setup/src/content/actions/claude-code/_helpers/stream-consumer.ts)
+  distinct from completion. Stop showing activity but retain rows and the map through resume. Fold
+  once at completion. If a terminal block must reopen, reconstruct it once in one bulk transaction.
+  Check concurrent writers, order, denied and error states, retained input and latest output on
+  hover, large details absent from message reads and idempotent finalization.
+- **Text folding.** Reuse the segments already read by [the append command](../../packages/default-setup/src/features/threads/be/repository/index.ts)
+  and measure bulk cleanup before changing the threshold. Keep the single-append watch case.
+  Measure appends 31, 32 and 33, finalization and the whole turn. Budget the worst update separately
+  from total work. Check exact text, searchability after folding and no leftover segments or links.
+- **Page membership.** Model the full relation from command inputs. Queueing moves a message to
+  the end. Cancellation preserves its position. Preserve relation order, including timestamp ties
+  and imported order, within each group. Return the last `limit` nonqueued messages followed by
+  **all** queued messages. Set `hasMore` exactly when the nonqueued count exceeds `limit`.
+  At limits 1 and 50, queue `limit + 5` messages then cancel all but the first. Today's suffix
+  scan misses that queued ID.
+  Require transcript and page to agree with the model after every generated command,
+  including requeue, unqueue, relinking, markers, forks, edits, delete/restore and import.
+  Index queued membership separately with one owner for parent, position and tie-breaker. Keep
+  work proportional to the page plus queue at fixed limits as history grows. Test 0, 3, 4 and
+  more than a page queued. Use a stable cursor and check for repeats during concurrent pagination.
 - **Hydration and rendering.** Keep ordered IDs and keyed content. Avoid walking the whole ID list
   on each arrival. Try batched first fill only with a race test between initial read and live follow.
   Retain shared subscriptions and local updates on streaming. Measure cold and warm open, second
@@ -229,11 +281,11 @@ contracts are available. Do not land local dependency overrides or a partially c
 
 | Stage and owner | Deliverable | Exit condition |
 | --- | --- | --- |
-| 0 · apack tooling, this PR | Current-pin semantic fixtures, work reports and this plan | Repeat the same clean build twice, compare counts and check the normal suites. Record upstream native results separately. |
-| 1 · host and CLI, current pins | Shared inventory, safer publication, then interruptible restore and recovery | Round trips and fault injection above. Start with history-only and wrong-kind media as failing tests. |
-| 2 · default pack, current pins | Owned deletion and indexed tool writes in focused changes | Compare work reports, enforce the improved bounds and pass the ordering and lifecycle cases. |
-| 3 · apack and elmdb, feasibility | Two-store Brain experiment, read and watch boundaries, parallel edges, membership, batch reads and cursor interleavings | Each has a passing real consumer or a minimal upstream reproducer. An unresolved requirement blocks the port. Measure the history owner against the current service before committing to it. |
-| 4 · SDK, pack build and host | Integrated v3 schema, generated surface, transactions, views, projections and lifecycle | Stage 3 proved. Run pack and external fixture contracts and verify the offline converter on a disposable profile. Keep a separate State store review. |
+| 0 · apack tooling, this PR | Current-pin semantic fixtures, work reports and this plan | A harmless chain preserves counts. Full tool rows, a fourfold page limit and reversed transcripts must fail. Compare two clean runs and check the normal suites. Record upstream native results separately. |
+| 1 · host and CLI, current pins | Shared inventory, safer publication, then interruptible restore and recovery | Start with history-only backups and wrong-kind media as failing tests. Prove round trips, omitted component isolation, rejection of stale work and fault recovery. |
+| 2 · default pack, current pins | Owned deletion, queue correctness, indexed tool writes, pause and resume, text folding in focused changes | Reproduce the cancellation failure first. Pass generated ordering and lifecycle cases. Compare work reports and enforce the improved bounds. |
+| 3 · apack and elmdb, feasibility | Two-store Brain experiment, read and watch boundaries, parallel edges, membership, batch reads and bounded rebuilds | Prove each with a real consumer. Unresolved cases block the port and need minimal upstream reproducers. Measure the history owner against the current service before committing to it. |
+| 4 · SDK, pack build and host | Integrated v3 schema, generated surface, transactions, views, projections and lifecycle | Prove stages 1–3. Run pack, external fixture and pinned State contracts and verify the offline converter on a disposable profile. Review redesigned State separately. |
 | 5 · release and app | One switch to matching published artifacts after [elmdb #299](https://github.com/spankyed/elmdb/pull/299) or its successor lands on `main` | Pin the tested release SHA with `npm run deps:pin -- elmdb <sha>`. Check manifest, lock and native bindings on supported platforms. Re-run stages 1–4, fresh and converted profiles, restart, reset, backup, restore, CLI and packaged app on the exact pins. |
 | 6 · default pack and performance | Page and rendering improvements, each optional index evaluated independently | Same answers, no lost updates, comparable before/after work reports, native counts and separate application recordings. Publish the write and storage tradeoffs alongside read gains. |
 
