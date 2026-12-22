@@ -95,6 +95,11 @@ export interface ClaudeCodeThreadState {
   /** Message waiting to be processed after the current turn ends. */
   queuedMessage?: QueuedMessage;
   /**
+   * Set while a turn's output is read, by the consumer that will end it: `stopping` once the user has stopped the
+   * turn, which has the thread until its process is gone. A compaction has none: nothing it leaves is read.
+   */
+  turnStage?: 'running' | 'stopping';
+  /**
    * Set when the CLI emits a `control_request` and we've sent an approval
    * block to the user. "CC: Route Response" reads this to match the user's
    * response back to the right CLI request_id. Cleared after the response
@@ -379,25 +384,50 @@ export function withdrawControlRequest(services: Services, threadId: string): vo
 }
 
 /**
- * End the thread's turn, starting or running, withdraw what it is asking,
- * and clear all mid-turn flags. Shared by pause-turn, deny-tool, revert,
- * summarize and the message that replaces a turn parked on a prompt.
+ * Stop the thread's turn for the user: its process is told to end, and the turn
+ * has the thread until it has. Its consumer then reads what it changed and ends
+ * it, so no other turn is under way in its folder meanwhile, and a message sent
+ * by then waits. A turn no consumer reads, one being started or a compaction,
+ * has changed nothing and is ended here. Shared by pause-turn, deny-tool and
+ * the message that replaces a turn parked on a prompt.
+ */
+export function stopTurn(services: Services, threadId: string): void {
+  const handle = services.cli.claudeCode.getHandle(threadId);
+  if (!handle || !getClaudeState(services, threadId)?.turnStage) {
+    killTurn(services, threadId);
+    return;
+  }
+  services.logger.info('stopping the turn', { threadId });
+  clearTurnState(services, threadId);
+  persistClaudeState(services, threadId, { turnStage: 'stopping' });
+  handle.kill();
+}
+
+/**
+ * End the thread's turn, starting or running, and give its thread back at once,
+ * with what it changed left unread. Shared by revert and summarize, which have
+ * taken the turn's messages off the thread.
  */
 export function killTurn(services: Services, threadId: string): void {
   services.logger.info('ending the turn', { threadId, hasTurn: services.cli.claudeCode.hasTurn(threadId) });
   services.cli.claudeCode.endTurn(threadId);
+  clearTurnState(services, threadId);
+}
+
+/** Withdraw what the thread's turn is asking and the message waiting for it, and clear all mid-turn flags */
+function clearTurnState(services: Services, threadId: string): void {
   withdrawControlRequest(services, threadId);
 
   // Invalidate queued message so the user knows to resend.
   const queued = dequeueMessage(services, threadId);
   if (queued?.messageId) {
-    services.chat.updateMessageState(queued.messageId as any, { status: 'cancelled' } as any);
+    services.chat.updateMessageState(queued.messageId as EntityId, { status: 'cancelled' });
   }
 
-  // Clear all mid-turn flags.
   persistClaudeState(services, threadId, {
     pendingDirectorySelect: undefined,
     autoAcceptEdits: undefined,
+    turnStage: undefined,
   });
 }
 

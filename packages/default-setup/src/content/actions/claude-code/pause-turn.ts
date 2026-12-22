@@ -1,11 +1,11 @@
 /**
- * CC: Pause Turn — ends the turn, and its CLI subprocess once it has one, when
+ * CC: Pause Turn — stops the turn, and its CLI subprocess once it has one, when
  * the user clicks the Pause button.
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
-import { getClaudeState, killTurn, updateChatState } from './_helpers/thread-context.ts';
+import { getClaudeState, stopTurn, updateChatState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Pause Turn',
@@ -30,7 +30,7 @@ export async function action(
     return { success: true, noop: true };
   }
 
-  killTurn(services, threadId);
+  stopTurn(services, threadId);
   updateChatState(services, threadId as EntityId, 'idle');
 
   return { success: true };

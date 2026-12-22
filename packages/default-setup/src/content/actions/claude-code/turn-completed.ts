@@ -29,6 +29,7 @@ export const meta: ActionMeta = {
     mutatedFileCount: { type: 'number', description: 'Files mutated', required: false },
     mutatedPaths: { type: 'array', description: 'File paths that were mutated', required: false },
     hadErrors: { type: 'boolean', description: 'Whether errors occurred', required: false },
+    stopped: { type: 'boolean', description: 'Whether the user stopped the turn', required: false },
     error: { type: 'string', description: 'Error message if failed', required: false },
     userText: { type: 'string', description: 'Original user message', required: false },
     contextUsage: { type: 'object', description: 'How full the context window is, when the event says', required: false },
@@ -45,6 +46,7 @@ export async function action(
     costUsd,
     durationMs,
     hadErrors,
+    stopped,
     error: errorMsg,
     mutatedPaths,
     turn,
@@ -57,6 +59,7 @@ export async function action(
     mutatedFileCount?: number;
     mutatedPaths?: string[];
     hadErrors?: boolean;
+    stopped?: boolean;
     error?: string;
     userText?: string;
     turn?: AgentTurnChanges;
@@ -90,9 +93,13 @@ export async function action(
   const ccState = getClaudeState(services, threadId);
   const running = services.cli.claudeCode.hasTurn(threadId);
 
+  // The next turn of a goal starts below, and this one's changes are kept all the same
+  const diffArtifact = createTurnDiff(services, { threadId: threadId as EntityId, turn, mutatedPaths, cwd: ccState?.cwd });
+
   // ─── Goal loop (checked before chatState transition to avoid success flash) ──
+  // Stopping a turn stops the loop too, until the user says something more
   const goalState = ccState?.goal;
-  if (goalState?.status === 'active' && !running) {
+  if (goalState?.status === 'active' && !running && !stopped) {
     const MAX_GOAL_ITERATIONS = 20;
 
     // Check if model signaled goal met in the most recent assistant message
@@ -110,7 +117,7 @@ export async function action(
         text: `Goal achieved: ${goalState.condition}`,
         blocks: [],
       });
-      // Fall through to chatState transition + diff artifact below
+      // Fall through to chatState transition below
     } else if (goalState.iterations + 1 >= MAX_GOAL_ITERATIONS) {
       endGoal(services, threadId, 'failed');
       services.chat.sendBlockMessage({
@@ -118,7 +125,7 @@ export async function action(
         text: `Goal failed after ${MAX_GOAL_ITERATIONS} iterations: ${goalState.condition}`,
         blocks: [],
       });
-      // Fall through to chatState transition + diff artifact below
+      // Fall through to chatState transition below
     } else {
       // Increment iteration and auto-continue — skip chatState transition
       updateClaudeState(services, threadId as EntityId, {
@@ -147,7 +154,7 @@ export async function action(
         });
       }
 
-      return { success: true, goalContinuation: true };
+      return { success: true, goalContinuation: true, artifactId: await diffArtifact };
     }
   }
 
@@ -156,13 +163,10 @@ export async function action(
     // markSessionBroken already set it and the user needs to see it.
     const currentChatState = ccState?.chatState;
     if (currentChatState !== 'error') {
-      // If chatState is already 'idle', the turn was paused/cancelled by the
-      // user (pause-turn sets 'idle' before this action fires). Skip the
-      // success state — the turn didn't complete, it was interrupted.
-      const wasPaused = currentChatState === 'idle';
-      const nextState = !hadErrors && !wasPaused ? 'success' : 'idle';
+      // A turn the user stopped didn't complete, so it is no success either
+      const nextState = !hadErrors && !stopped ? 'success' : 'idle';
       log.debug('turn-completed chatState decision', {
-        threadId, hadErrors, currentChatState, wasPaused, nextState,
+        threadId, hadErrors, currentChatState, stopped, nextState,
       });
       updateChatState(services, threadId as EntityId, nextState);
       if (nextState === 'success') {
@@ -173,15 +177,12 @@ export async function action(
     }
   }
 
-  // ─── Diff artifact ────────────────────────────────────────────────
-  const artifactId = await createTurnDiff(services, { threadId: threadId as EntityId, turn, mutatedPaths, cwd: ccState?.cwd });
-
   return {
     success: true,
     hadErrors: !!hadErrors,
     error: errorMsg,
     costUsd,
     durationMs,
-    artifactId,
+    artifactId: await diffArtifact,
   };
 }

@@ -5,7 +5,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
-import { killTurn, updateChatState } from './_helpers/thread-context.ts';
+import { stopTurn, updateChatState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Deny Tool',
@@ -24,7 +24,7 @@ export async function action(
 
   if (!threadId) return { success: false, reason: 'missing threadId' };
 
-  killTurn(services, threadId);
+  stopTurn(services, threadId);
   updateChatState(services, threadId as EntityId, 'idle');
 
   return { success: true };

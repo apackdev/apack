@@ -2,8 +2,11 @@
 // written in a real repository, as the agent's tools and its shell would write them.
 import { describe, expect, it, vi } from 'vitest';
 import { services, type EntityId } from '#generated/services.ts';
+import { action as denyTool } from '../../../../src/content/actions/claude-code/deny-tool.ts';
+import { action as pauseTurn } from '../../../../src/content/actions/claude-code/pause-turn.ts';
 import { action as turnCompleted } from '../../../../src/content/actions/claude-code/turn-completed.ts';
-import { claudeThread, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
+import { action as takeBackTurn } from '../../../../src/content/actions/git/take-back-turn.ts';
+import { claudeState, claudeThread, messageOf, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
 import { diffsOf, linesOf, repositoryFolder } from '../_support/repository-folder.ts';
 
 type Claude = ReturnType<typeof standInClaude>;
@@ -79,11 +82,143 @@ describe('the text of a turn', () => {
     folder.write('a.txt', "the turn's\n");
     claude.turns[0]!.finish();
     await vi.waitFor(() => expect(claude.completed()).toHaveLength(1));
-    const [{ turn, ...completed }] = claude.completed() as [Record<string, any>];
+    const { turn, ...completed } = claude.completed()[0]!;
     // The store drops its oldest copies when it is over its size
     await turnCompleted({ ...completed, turn: { ...turn, ended: { ...turn.ended, checkpoint: '0'.repeat(40) } } }, services);
 
     const { content } = onlyDiffOf(threadId);
     expect(content).toMatchObject({ files: [], turn: { changes: [{ path: 'a.txt', change: 'modified' }] } });
+  });
+});
+
+/** The CLI asks to use a tool, and waits for the answer */
+const asks = (tool: string, requestId = 'r1') =>
+  ({ type: 'control_request', request_id: requestId, request: { subtype: 'can_use_tool', tool_name: tool, input: {} } });
+
+/** A turn waiting for the user to allow it a tool, having changed `a.txt` */
+async function parkedTurn(claude: Claude, state: Record<string, unknown> = {}) {
+  const folder = await repositoryFolder();
+  const threadId = claudeThread(folder.directory, state);
+  await sendToClaude(threadId, 'do it');
+  folder.write('a.txt', "the turn's\n");
+  claude.turns[0]!.say(asks('Bash'));
+  await vi.waitFor(() => expect(claudeState(threadId).pendingControlRequest).toBeDefined());
+  return { folder, threadId };
+}
+
+describe('a turn the user stops', () => {
+  it.each([
+    ['by pausing it', pauseTurn],
+    ['by denying it a tool', denyTool],
+  ])('%s leaves what it had changed by then, to be taken back', async (_, stop) => {
+    const claude = standInClaude();
+    const { folder, threadId } = await parkedTurn(claude);
+
+    await stop({ threadId }, services);
+    await seenTo(claude);
+
+    expect(claude.turns[0]!.killed).toBe(true);
+    expect(claude.completed()[0]).toMatchObject({ stopped: true, hadErrors: false });
+    expect(claudeState(threadId)).toMatchObject({ chatState: 'idle' });
+    expect(claudeState(threadId)).not.toHaveProperty('pendingControlRequest');
+    const { id, content } = onlyDiffOf(threadId);
+    expect(linesOf(content)).toEqual({ 'a.txt': ['-committed', "+the turn's"] });
+    expect(await takeBackTurn({ artifactId: id }, services)).toEqual({ success: true });
+    expect(folder.read('a.txt')).toBe('committed\n');
+  });
+
+  it('by sending it something else leaves what it had changed, and the turn that follows only its own', async () => {
+    const claude = standInClaude();
+    const { folder, threadId } = await parkedTurn(claude);
+
+    const next = await sendToClaude(threadId, 'no, do this');
+
+    await vi.waitFor(() => expect(claude.turns).toHaveLength(2));
+    expect(claude.turns[1]!.options.prompt).toMatch(/no, do this$/);
+    expect(messageOf(threadId, next.messageId).status, 'it no longer waits').toBeFalsy();
+    folder.write('b.txt', "the next turn's\n");
+    claude.turns[1]!.finish();
+    await seenTo(claude, 2);
+    expect(diffsOf(threadId).map(diff => linesOf(diff.content))).toEqual([
+      { 'a.txt': ['-committed', "+the turn's"] },
+      { 'b.txt': ['-committed', "+the next turn's"] },
+    ]);
+  });
+
+  it('keeps the thread until what it changed has been read, and a message sent meanwhile waits', async () => {
+    const claude = standInClaude();
+    const { threadId } = await parkedTurn(claude);
+    await pauseTurn({ threadId }, services);
+
+    expect((await sendToClaude(threadId, 'and now this')).result).toEqual({ success: true, queued: true });
+
+    await vi.waitFor(() => expect(claude.turns).toHaveLength(2));
+    expect(claude.completed()[0]).toMatchObject({ stopped: true, turn: { changes: [{ path: 'a.txt' }] } });
+    claude.turns[1]!.finish();
+    await vi.waitFor(() => expect(claude.completed()).toHaveLength(2));
+    expect(claude.completed()[1]!.stopped, 'and was not stopped itself').toBeFalsy();
+  });
+
+  it('is not gone on with, whatever the thread is working toward', async () => {
+    const claude = standInClaude();
+    const goal = { condition: 'it works', setAt: 1, status: 'active', iterations: 0 };
+    const { threadId } = await parkedTurn(claude, { goal });
+
+    await pauseTurn({ threadId }, services);
+    await seenTo(claude);
+
+    expect(claude.turns).toHaveLength(1);
+    expect(claudeState(threadId)).toMatchObject({ goal, chatState: 'idle' });
+  });
+
+  it('asks nothing more, though it had asked by the time it was stopped', async () => {
+    const claude = standInClaude();
+    const folder = await repositoryFolder();
+    const threadId = claudeThread(folder.directory);
+    await sendToClaude(threadId, 'do it');
+    // Printed, and not read yet
+    claude.turns[0]!.say(asks('Bash'));
+
+    await pauseTurn({ threadId }, services);
+    await seenTo(claude);
+
+    expect(claudeState(threadId)).toMatchObject({ chatState: 'idle' });
+    expect(claudeState(threadId)).not.toHaveProperty('pendingControlRequest');
+  });
+});
+
+describe('a turn a goal goes on from', () => {
+  it('leaves what it changed all the same', async () => {
+    const claude = standInClaude();
+    const folder = await repositoryFolder();
+    const threadId = claudeThread(folder.directory, { goal: { condition: 'it works', setAt: 1, status: 'active', iterations: 0 } });
+    await sendToClaude(threadId, 'do it');
+    folder.write('a.txt', "the turn's\n");
+
+    claude.turns[0]!.finish();
+    await seenTo(claude);
+
+    expect(claude.turns, 'and the next one is under way').toHaveLength(2);
+    expect(linesOf(onlyDiffOf(threadId).content)).toEqual({ 'a.txt': ['-committed', "+the turn's"] });
+    claude.turns[1]!.finish('GOAL_MET');
+    await vi.waitFor(() => expect(claude.completed()).toHaveLength(2));
+  });
+});
+
+describe('a turn whose process dies', () => {
+  it('leaves what it had changed by then, to be taken back', async () => {
+    const claude = standInClaude();
+    const folder = await repositoryFolder();
+    const threadId = claudeThread(folder.directory);
+    await sendToClaude(threadId, 'do it');
+    folder.write('a.txt', "the turn's\n");
+
+    claude.turns[0]!.die(new Error('claude exited with code 137'));
+    await seenTo(claude);
+
+    const { id, content } = onlyDiffOf(threadId);
+    expect(linesOf(content)).toEqual({ 'a.txt': ['-committed', "+the turn's"] });
+    expect(await takeBackTurn({ artifactId: id }, services)).toEqual({ success: true });
+    expect(folder.read('a.txt')).toBe('committed\n');
   });
 });

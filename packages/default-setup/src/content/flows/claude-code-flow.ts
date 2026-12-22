@@ -173,6 +173,7 @@ export default {
             mutatedFileCount: "$.event.data.payload.mutatedFileCount",
             mutatedPaths: "$.event.data.payload.mutatedPaths",
             hadErrors: "$.event.data.payload.hadErrors",
+            stopped: "$.event.data.payload.stopped",
             turn: "$.event.data.payload.turn",
             error: "$.event.data.payload.error",
             userText: "$.event.data.payload.userText",

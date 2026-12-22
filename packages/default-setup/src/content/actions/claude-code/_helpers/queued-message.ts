@@ -13,7 +13,7 @@ export async function giveThreadBack(services: Services, claim: TurnClaim): Prom
   if (!services.cli.claudeCode.holdsTurn(claim)) return false;
   const threadId = claim.threadId as EntityId;
   services.cli.claudeCode.releaseTurn(claim);
-  persistClaudeState(services, threadId, { autoAcceptEdits: undefined });
+  persistClaudeState(services, threadId, { autoAcceptEdits: undefined, turnStage: undefined });
   const queued = dequeueMessage(services, threadId);
   if (queued) await replayQueuedMessage(services, threadId, queued, services.logger);
   return !!queued;

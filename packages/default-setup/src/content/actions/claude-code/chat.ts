@@ -18,7 +18,7 @@ import type { Services, EntityId } from '#generated/services.ts';
 import { createStreamWriter } from './_helpers/stream-writer.ts';
 import { createToolActivityWriter } from './_helpers/tool-activity-writer.ts';
 import { createThinkingWriter } from './_helpers/thinking-writer.ts';
-import { getClaudeState, persistClaudeState, enqueueMessage, killTurn, ensureSessionMarker, updateChatState, extractStaleSessionId, markSessionBroken, type ClaudeCodeThreadState } from './_helpers/thread-context.ts';
+import { getClaudeState, persistClaudeState, enqueueMessage, stopTurn, ensureSessionMarker, updateChatState, extractStaleSessionId, markSessionBroken, type ClaudeCodeThreadState } from './_helpers/thread-context.ts';
 import { consumeStream } from './_helpers/stream-consumer.ts';
 import { finalizeSessionError } from './_helpers/session-error.ts';
 import { giveThreadBack } from './_helpers/queued-message.ts';
@@ -175,14 +175,14 @@ export async function action(
 
   // ─── One turn at a time ─────────────────────────────────────────────
   // A turn parked on a permission prompt gives way to a new message: it is
-  // ended, so its consumer exits cleanly, and this message is a new turn.
+  // stopped, and this message is the turn that follows once it is over.
   if (prior?.pendingControlRequest) {
-    log.info('ending the turn parked on a prompt', {
+    log.info('stopping the turn parked on a prompt', {
       threadId,
       toolName: prior.pendingControlRequest.toolName,
       approvalMessageId: prior.pendingControlRequest.approvalMessageId,
     });
-    killTurn(services, threadId);
+    stopTurn(services, threadId);
   }
 
   // The thread is this turn's from here, before anything of it is started, to
