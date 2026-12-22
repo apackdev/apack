@@ -344,7 +344,7 @@ function resolveTrackLabel(steps: StepLookup, track: Track, trackIdx: number): s
 
 function resolveTriggerFromTrack(steps: StepLookup, track: Track): StepDefinition | null {
   for (const def of steps.triggers()) {
-    if (def.trigger?.trackField && (track as any)[def.trigger.trackField] !== undefined) {
+    if (def.trigger?.trackField && track[def.trigger.trackField] !== undefined) {
       return def;
     }
   }

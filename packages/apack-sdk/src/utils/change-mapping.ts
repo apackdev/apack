@@ -7,12 +7,13 @@ export type ChangeBlock<T = unknown> = {
 export const toMap = (r?: Rename[]) =>
   new Map<string, string>(r?.map(({ from, to }) => [from, to]) ?? []);
 
+/** What was removed, by the name other rows hold it by: an identifier as it is, an item by the one `keyExtractor` reads */
 export const toIdentifierSet = <T = unknown>(
-  removed?: Array<T | string>,
-  keyExtractor: (item: T) => string = (item: any) => item.name,
+  removed: Array<T | string> | undefined,
+  keyExtractor: (item: T) => string,
 ) =>
   new Set<string>((removed ?? []).map(x =>
-    typeof x === 'string' ? x : keyExtractor(x as T)
+    typeof x === 'string' ? x : keyExtractor(x)
   ));
 
 export const mapScalar = (
