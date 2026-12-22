@@ -9,6 +9,8 @@
  */
 
 import type { Services, EntityId } from '#generated/services.ts';
+import type { KnownStreamLine } from '#features/code/be/services/claude-code/types.ts';
+import type { MessageEntity } from '#features/threads/be/types.ts';
 import type { MessageWriters } from './turn-types.ts';
 import { createStreamWriter } from './stream-writer.ts';
 import { createToolActivityWriter } from './tool-activity-writer.ts';
@@ -24,8 +26,8 @@ export function createTurnMessage(services: Services, threadId: EntityId, first:
   let next: { phase?: string } | undefined;
   let released = false;
 
-  const update = (state: Record<string, unknown>) =>
-    services.chat.updateMessageState(current.messageId as any, state as any);
+  const update = (state: Partial<Pick<MessageEntity, 'text' | 'context' | 'forkable' | 'responseTimestamp'>>) =>
+    services.chat.updateMessageState(current.messageId, state);
 
   const finaliseThinking = () => { if (current.thinking.isStreaming) current.thinking.finalise(); };
   const hasToolErrors = () => current.toolActivity.entries.some(e => e.status === 'error');
@@ -38,7 +40,7 @@ export function createTurnMessage(services: Services, threadId: EntityId, first:
     update({ forkable: hasCliUuid });
     finaliseTools();
 
-    const messageId = services.chat.sendBlockMessage({ threadId, text: 'Thinking…', blocks: [], forkable: false }).messageId as EntityId;
+    const messageId = services.chat.sendBlockMessage({ threadId, text: 'Thinking…', blocks: [], forkable: false }).messageId;
     services.logger.debug('message split', { previousId: current.messageId, nextId: messageId });
     current = {
       messageId,
@@ -87,9 +89,9 @@ export function createTurnMessage(services: Services, threadId: EntityId, first:
      * Starts the message after the user's answer, once the CLI starts one of its own: the tool results and text deltas
      * that may arrive between the answer and that belong to the message before.
      */
-    startNextIfDue(line: any) {
+    startNextIfDue(line: KnownStreamLine) {
       if (!next) return;
-      if (line.type !== 'assistant' && !(line.type === 'stream_event' && line.event?.type === 'message_start')) return;
+      if (line.type !== 'assistant' && !(line.type === 'stream_event' && line.event.type === 'message_start')) return;
       const { phase } = next;
       next = undefined;
       goOnInNewMessage(phase);
@@ -106,8 +108,8 @@ export function createTurnMessage(services: Services, threadId: EntityId, first:
       // One `try` each, because they are three independent releases: a throw in one must neither skip the others nor
       // replace whatever ended the turn
       for (const finalise of [finaliseThinking, finaliseTools, () => current.writer.finalize()]) {
-        try { finalise(); } catch (error: any) {
-          services.logger.warn('releasing one of the turn\'s writers failed', { error: error?.message ?? String(error) });
+        try { finalise(); } catch (error) {
+          services.logger.warn('releasing one of the turn\'s writers failed', { error: error instanceof Error ? error.message : String(error) });
         }
       }
     },

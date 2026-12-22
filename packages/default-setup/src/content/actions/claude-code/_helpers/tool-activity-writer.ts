@@ -139,7 +139,7 @@ export function createToolActivityWriter(
     if (blockId && next === written) return;
     written = next;
 
-    const block = { type: 'tool-activity', props: props as unknown as Record<string, any> };
+    const block = { type: 'tool-activity', props: { ...props } };
     const firstWrite = blockId === undefined;
     blockId = services.chat.updateMessageBlock(messageId, block, blockId);
     // The block's row has to exist before an entry can hang off it, so a first write writes them all

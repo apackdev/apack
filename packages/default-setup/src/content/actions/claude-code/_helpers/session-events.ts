@@ -1,5 +1,6 @@
 /** What the CLI says of the session a turn runs in, kept on the thread so the next turn can go on with it */
 
+import type { EntityId } from '#generated/services.ts';
 import { startOfTurn } from '../../_helpers/turn-changes.ts';
 import type { TurnContext } from './turn-types.ts';
 import { persistClaudeState } from './thread-context.ts';
@@ -47,13 +48,13 @@ export function createSessionEvents(turn: TurnContext) {
      * files. The CLI echoes the prompt first, with no id, and says it again once it is kept, with one. A message left
      * without one is given it at rewind time (`backfillUserCliUuids`, jsonl-backfill.ts).
      */
-    promptSaid(line: any) {
+    promptSaid(line: { uuid?: string }) {
       if (promptKept) return;
       if (!userMessageId) {
         log.warn('user event without userMessageId — cliUuid tracking skipped', { threadId });
         promptKept = true;
       } else if (line.uuid) {
-        services.chat.updateMessageState(userMessageId as any, { context: { cliUuid: line.uuid } } as any);
+        services.chat.updateMessageState(userMessageId as EntityId, { context: { cliUuid: line.uuid } });
         promptKept = true;
       }
     },

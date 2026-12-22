@@ -1,5 +1,7 @@
 /** The CLI's `result` line, which is how a turn says it is over */
 
+import type { ResultLine } from '#features/code/be/services/claude-code/types.ts';
+
 export interface TurnResult {
   sessionId: string;
   text: string;
@@ -10,7 +12,7 @@ export interface TurnResult {
 }
 
 /** Read from the line itself, since `handle.result` rejects for a turn that failed and takes the cost with it */
-export function readTurnResult(line: any): TurnResult {
+export function readTurnResult(line: ResultLine): TurnResult {
   const failed = line.subtype != null && line.subtype !== 'success';
   return {
     sessionId: line.session_id ?? '',

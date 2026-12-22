@@ -14,6 +14,8 @@
  */
 
 import type { Services, EntityId } from '#generated/services.ts';
+import type { MessageReferences } from '#features/threads/be/types.ts';
+import type { ContextUsageData } from './context-parser.ts';
 import { resolvePlanDraft } from './plan-artifact.ts';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -41,7 +43,7 @@ export interface QueuedMessage {
   /** User message entity ID — for clearing the 'queued' status indicator on drain. */
   messageId?: string;
   /** Attached references (images, files, context) — preserved so they survive queuing. */
-  references?: any;
+  references?: MessageReferences;
 }
 
 export interface PendingControlRequest {
@@ -89,7 +91,7 @@ export interface ClaudeCodeThreadState {
   /** Threshold percentages that have already fired an alert (avoids re-alerting). */
   alertedThresholds?: number[];
   /** Full context usage breakdown from CLI `/context` query. */
-  contextUsage?: any;
+  contextUsage?: ContextUsageData;
 
   // ─── Ephemeral coordination state ──────────────────────────────────
   /** Message waiting to be processed after the current turn ends. */
@@ -121,7 +123,7 @@ export interface ClaudeCodeThreadState {
     disallowedTools?: string[];
     systemPrompt?: string;
     messageId?: string;
-    references?: any;
+    references?: MessageReferences;
   };
   /**
    * Set mid-turn when the user checks "Auto-accept file edits" on an
@@ -176,7 +178,7 @@ export function setProjectDirectory(services: Services, directory: string): void
 
 /** Read the Claude Code state stashed on a thread. Returns `undefined` if none. */
 export function getClaudeState(services: Services, threadId: string): ClaudeCodeThreadState | undefined {
-  const thread = services.repository.threadQueries.byId(threadId as any) as any;
+  const thread = services.repository.threadQueries.byId(threadId as EntityId);
   return thread?.context?.claudeCode as ClaudeCodeThreadState | undefined;
 }
 
@@ -189,10 +191,10 @@ export function persistClaudeState(
   threadId: string,
   state: ClaudeCodeThreadState,
 ): void {
-  const thread = services.repository.threadQueries.byId(threadId as any) as any;
+  const thread = services.repository.threadQueries.byId(threadId as EntityId);
   if (!thread) return;
 
-  const existing = (thread.context?.claudeCode || {}) as ClaudeCodeThreadState;
+  const existing = (thread.context?.claudeCode ?? {}) as ClaudeCodeThreadState;
 
   // Auto-track session history when sessionId changes (compact/fork/revert).
   if (state.sessionId && existing.sessionId && state.sessionId !== existing.sessionId) {
@@ -207,12 +209,12 @@ export function persistClaudeState(
     claudeCode: { ...existing, ...state },
   };
 
-  const existingTags: string[] = Array.isArray(thread.tags) ? thread.tags : [];
+  const existingTags = thread.tags ?? [];
   const nextTags = existingTags.includes(CLAUDE_CODE_TAG)
     ? existingTags
     : [...existingTags, CLAUDE_CODE_TAG];
 
-  services.repository.threadCommands.update(threadId as any, {
+  services.repository.threadCommands.update(threadId as EntityId, {
     context: nextContext,
     tags: nextTags,
   });
@@ -235,10 +237,7 @@ export function updateClaudeState(
   const state = getClaudeState(services, threadId as string);
   if (!state) return false;
 
-  const prev = state as ClaudeCodeThreadState;
-  const delta = typeof patch === 'function' ? patch(prev) : patch;
-
-  persistClaudeState(services, threadId as string, delta as any);
+  persistClaudeState(services, threadId as string, typeof patch === 'function' ? patch(state) : patch);
   return true;
 }
 
@@ -350,7 +349,7 @@ export function enqueueMessage(services: Services, threadId: string, msg: Queued
   const prior = getClaudeState(services, threadId);
   const prevMessageId = prior?.queuedMessage?.messageId;
   if (prevMessageId && prevMessageId !== msg.messageId) {
-    services.chat.updateMessageState(prevMessageId as any, { status: 'cancelled' } as any);
+    services.chat.updateMessageState(prevMessageId as EntityId, { status: 'cancelled' });
   }
   persistClaudeState(services, threadId, { queuedMessage: msg });
 }
@@ -376,10 +375,10 @@ export function withdrawControlRequest(services: Services, threadId: string): vo
     threadId, toolName: pending.toolName, approvalMessageId: pending.approvalMessageId,
   });
   if (pending.toolName === 'ExitPlanMode') resolvePlanDraft(services, threadId as EntityId, 'rejected');
-  services.chat.updateMessageState(pending.approvalMessageId as any, {
+  services.chat.updateMessageState(pending.approvalMessageId as EntityId, {
     responseTimestamp: Date.now(),
     blockResponse: { cancelled: true },
-  } as any);
+  });
   persistClaudeState(services, threadId, { pendingControlRequest: undefined });
 }
 
@@ -436,16 +435,16 @@ function clearTurnState(services: Services, threadId: string): void {
  * Used by the reset action.
  */
 export function clearClaudeState(services: Services, threadId: string): void {
-  const thread = services.repository.threadQueries.byId(threadId as any) as any;
+  const thread = services.repository.threadQueries.byId(threadId as EntityId);
   if (!thread) return;
 
   const nextContext = { ...thread.context };
   delete nextContext.claudeCode;
 
-  const existingTags: string[] = Array.isArray(thread.tags) ? thread.tags : [];
+  const existingTags = thread.tags ?? [];
   const nextTags = existingTags.filter((t) => t !== CLAUDE_CODE_TAG);
 
-  services.repository.threadCommands.update(threadId as any, {
+  services.repository.threadCommands.update(threadId as EntityId, {
     context: nextContext,
     tags: nextTags,
   });

@@ -51,7 +51,7 @@ export function refreshContextUsage(
       if (highest >= 90) message += ' Consider starting a new session soon.';
 
       services.chat.sendBlockMessage({
-        threadId: threadId as any,
+        threadId,
         text: message,
         blocks: [{ type: 'note', props: { content: message, variant, label } }],
         forkable: false,

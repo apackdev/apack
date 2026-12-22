@@ -177,7 +177,6 @@ export default {
             turn: "$.event.data.payload.turn",
             error: "$.event.data.payload.error",
             userText: "$.event.data.payload.userText",
-            contextUsage: "$.event.data.payload.contextUsage",
           },
         }),
       ]],

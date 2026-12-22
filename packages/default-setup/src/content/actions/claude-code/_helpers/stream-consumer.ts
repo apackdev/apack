@@ -20,11 +20,13 @@
  * emits cc.stream.completed so the flow's Turn Completed action can clean up.
  */
 
+import type { KnownStreamLine } from '#features/code/be/services/claude-code/types.ts';
+import type { QueryHandle } from '#features/code/be/services/claude-code/query.ts';
 import type { MessageWriters, TurnContext } from './turn-types.ts';
 import { changesOfTurn } from '../../_helpers/turn-changes.ts';
 import { createTurnMessage, type TurnMessage } from './turn-message.ts';
 import { readStreamedText, readWholeText } from './reply-text.ts';
-import { createToolTracking, type ToolTracking } from './tool-tracking.ts';
+import { createToolTracking, type ToolTracking, type ToolUse } from './tool-tracking.ts';
 import { createSessionEvents, type SessionEvents } from './session-events.ts';
 import { createControlRequests, type ControlRequests } from './control-requests.ts';
 import { readTurnResult, type TurnResult } from './turn-result.ts';
@@ -43,7 +45,7 @@ interface TurnReaders {
 const NO_RESULT: TurnResult = { sessionId: '', text: '', totalCostUsd: 0, durationMs: 0 };
 
 /** Consumes the CLI event stream to its end, and ends the turn. Never rejects for a turn that failed */
-export async function consumeStream(handle: any, ctx: TurnContext, writers: MessageWriters): Promise<void> {
+export async function consumeStream(handle: QueryHandle, ctx: TurnContext, writers: MessageWriters): Promise<void> {
   const { services, threadId, claim } = ctx;
   const log = services.logger;
   const message = createTurnMessage(services, threadId, writers);
@@ -100,8 +102,8 @@ export async function consumeStream(handle: any, ctx: TurnContext, writers: Mess
     else closeReply(ctx, message, result);
 
     // Close stdin so the CLI subprocess exits cleanly (prevents child leak).
-    try { await handle.close(); } catch (closeErr: any) {
-      log.debug('handle.close failed', { message: closeErr?.message });
+    try { await handle.close(); } catch (closeErr) {
+      log.debug('handle.close failed', { message: (closeErr as Error)?.message });
     }
 
     await end({
@@ -116,8 +118,8 @@ export async function consumeStream(handle: any, ctx: TurnContext, writers: Mess
     if (result.error === undefined && result.sessionId) {
       refreshContextUsage(services, threadId, result.sessionId, ctx.sessionCwd);
     }
-  } catch (err: any) {
-    const error = err?.message || 'Claude Code request failed';
+  } catch (err) {
+    const error = (err as Error)?.message || 'Claude Code request failed';
 
     // Ended by another operation (revert, summarize), which has seen to the thread,
     // or stopped by the user. Its message keeps what it had said, if it is still there.
@@ -129,7 +131,7 @@ export async function consumeStream(handle: any, ctx: TurnContext, writers: Mess
     }
 
     // Real error — nobody ended the turn.
-    log.error('stream consumer failed', { message: error, stack: err?.stack });
+    log.error('stream consumer failed', { message: error, stack: (err as Error)?.stack });
     message.finaliseThinking();
     message.toolActivity.finalise('error');
     withdrawControlRequest(services, threadId);
@@ -152,13 +154,14 @@ export async function consumeStream(handle: any, ctx: TurnContext, writers: Mess
 }
 
 /** Reads the stream to the turn's result, or to its end where the process gave none */
-async function drain(handle: any, ctx: TurnContext, readers: TurnReaders): Promise<TurnResult | undefined> {
+async function drain(handle: QueryHandle, ctx: TurnContext, readers: TurnReaders): Promise<TurnResult | undefined> {
   const log = ctx.services.logger;
   let eventCount = 0;
-  for await (const line of handle.events as AsyncIterable<any>) {
+  // A type of line the CLI has since added is one of none of these, and nothing here is about it
+  for await (const line of handle.events as AsyncIterable<KnownStreamLine>) {
     eventCount++;
     if (eventCount <= 5 || eventCount % 20 === 0) {
-      log.debug('stream event', { n: eventCount, type: line?.type, line });
+      log.debug('stream event', { n: eventCount, type: line.type, line });
     }
 
     if (line.type === 'result') {
@@ -180,8 +183,11 @@ async function drain(handle: any, ctx: TurnContext, readers: TurnReaders): Promi
   return undefined;
 }
 
+/** One piece of what the model wrote, of the kinds read here */
+type AssistantBlock = ({ type: 'tool_use' } & ToolUse) | { type: 'text'; text?: string } | { type: 'thinking' };
+
 /** Hands one line of the CLI's output to what it is about */
-async function readLine(line: any, { message, tools, session, requests }: TurnReaders): Promise<void> {
+async function readLine(line: KnownStreamLine, { message, tools, session, requests }: TurnReaders): Promise<void> {
   message.startNextIfDue(line);
 
   switch (line.type) {
@@ -193,7 +199,7 @@ async function readLine(line: any, { message, tools, session, requests }: TurnRe
       return;
     case 'assistant':
       if (line.uuid) message.keepCliUuid(line.uuid);
-      for (const block of line.message?.content || []) {
+      for (const block of (line.message?.content ?? []) as (AssistantBlock | null)[]) {
         if (block?.type === 'tool_use') tools.started(block);
         else if (block?.type === 'text') readWholeText(message, block);
       }

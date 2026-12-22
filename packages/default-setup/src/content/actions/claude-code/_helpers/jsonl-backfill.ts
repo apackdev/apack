@@ -17,6 +17,13 @@
 import type { Services, EntityId } from '#generated/services.ts';
 import { getClaudeState } from './thread-context.ts';
 
+/** A line of the transcript, as far as it is read here: the CLI owns its shape */
+interface TranscriptEntry {
+  type?: unknown;
+  uuid?: unknown;
+  message?: { role?: unknown };
+}
+
 export async function backfillUserCliUuids(
   services: Services,
   threadId: EntityId,
@@ -32,14 +39,14 @@ export async function backfillUserCliUuids(
   // to store the JSONL.
   const cwd = state.cwd;
 
-  let transcript: Array<Record<string, unknown>>;
+  let transcript: TranscriptEntry[];
   try {
-    transcript = (await services.cli.claudeCode.viewSession(state.sessionId, { cwd })) as Array<Record<string, unknown>>;
-  } catch (err: any) {
+    transcript = await services.cli.claudeCode.viewSession(state.sessionId, { cwd }) as TranscriptEntry[];
+  } catch (err) {
     log.warn('backfill: could not read session JSONL', {
       sessionId: state.sessionId,
       cwd,
-      err: err?.message ?? String(err),
+      err: err instanceof Error ? err.message : String(err),
     });
     return 0;
   }
@@ -50,13 +57,8 @@ export async function backfillUserCliUuids(
   // survive the filter. Tool-result user events also carry `type: 'user'`
   // so we match on message.role to exclude them.
   const jsonlUserUuids = transcript
-    .filter((e: any) => {
-      if (e?.type !== 'user') return false;
-      if (typeof e.uuid !== 'string') return false;
-      const role = e.message?.role;
-      return role === 'user';
-    })
-    .map((e: any) => e.uuid as string);
+    .filter((e) => e?.type === 'user' && e.message?.role === 'user')
+    .flatMap((e) => (typeof e.uuid === 'string' ? [e.uuid] : []));
 
   if (jsonlUserUuids.length === 0) return 0;
 
@@ -65,21 +67,17 @@ export async function backfillUserCliUuids(
   // multi-revert threads (e.g. a forked S2 JSONL mispairing against S1
   // messages).
   const thread = services.repository.chatQueries.threadData(threadId);
-  const threadUserMsgs = ((thread?.messages ?? []) as Array<{
-    id?: string;
-    sender?: string;
-    context?: Record<string, unknown>;
-  }>).filter(m => m.sender === 'user');
+  const threadUserMsgs = (thread?.messages ?? []).filter(m => m.sender === 'user');
 
   let written = 0;
   const limit = Math.min(jsonlUserUuids.length, threadUserMsgs.length);
   for (let i = 0; i < limit; i++) {
     const msg = threadUserMsgs[i];
     if (!msg.id) continue;
-    if (msg.context && typeof (msg.context as any).cliUuid === 'string') continue;
-    services.chat.updateMessageState(msg.id as EntityId, {
+    if (msg.context && typeof msg.context.cliUuid === 'string') continue;
+    services.chat.updateMessageState(msg.id, {
       context: { ...msg.context, cliUuid: jsonlUserUuids[i] },
-    } as any);
+    });
     written++;
   }
 

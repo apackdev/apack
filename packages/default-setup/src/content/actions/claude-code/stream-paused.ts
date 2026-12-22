@@ -23,7 +23,7 @@ export const meta: ActionMeta = {
 };
 
 export async function action(
-  params: Record<string, any>,
+  params: Record<string, unknown>,
   services: Services,
 ) {
   const { threadId, toolName } = params as {

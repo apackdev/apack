@@ -35,7 +35,7 @@ export async function action(
     if (newThreadId) {
       persistClaudeState(services, newThreadId, { forkPending: undefined });
       const queued = dequeueMessage(services, newThreadId);
-      if (queued) await replayQueuedMessage(services, newThreadId, queued, services.logger);
+      if (queued) await replayQueuedMessage(services, newThreadId, queued);
     }
     return { success: false, reason: 'missing sourceThreadId or newThreadId' };
   }
@@ -45,7 +45,7 @@ export async function action(
   if (!sourceState?.sessionId) {
     persistClaudeState(services, newThreadId, { forkPending: undefined });
     const queued = dequeueMessage(services, newThreadId);
-    if (queued) await replayQueuedMessage(services, newThreadId, queued, log);
+    if (queued) await replayQueuedMessage(services, newThreadId, queued);
     return { success: true, copied: false };
   }
 
@@ -113,7 +113,7 @@ export async function action(
   });
 
   const queued = dequeueMessage(services, newThreadId);
-  if (queued) await replayQueuedMessage(services, newThreadId, queued, log);
+  if (queued) await replayQueuedMessage(services, newThreadId, queued);
 
   return { success: true, copied: true, sessionId: sourceState.sessionId, cliUuid };
 }

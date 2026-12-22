@@ -8,7 +8,8 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { Services, EntityId } from '#generated/services.ts';
+import type { BlockResponse } from '#features/threads/be/types.ts';
 import { getClaudeState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
@@ -23,13 +24,13 @@ export const meta: ActionMeta = {
 };
 
 export async function action(
-  params: Record<string, any>,
+  params: Record<string, unknown>,
   services: Services,
 ) {
   const { messageId, threadId, response } = params as {
     messageId: string;
     threadId: string;
-    response: any;
+    response?: BlockResponse;
   };
 
   if (!messageId || !threadId) {
@@ -37,7 +38,7 @@ export async function action(
   }
 
   // Skip threads that aren't Claude Code threads (e.g. onboarding birth thread)
-  const thread = services.repository.threadQueries.byId(threadId as any);
+  const thread = services.repository.threadQueries.byId(threadId as EntityId);
   if (thread?.forcedMode === 'Birth') {
     return { success: false, reason: 'birth thread — not a claude-code response' };
   }
@@ -61,7 +62,9 @@ export async function action(
     return { success: false, reason: 'no matching pending control request' };
   }
 
-  const denied = response?.approved === false || response?.cancelled === true;
+  // An approval's answer, whose flags are the pressed option's own
+  const flags = (typeof response === 'object' ? response : {}) as { approved?: unknown; cancelled?: unknown; clearContext?: unknown };
+  const denied = flags.approved === false || flags.cancelled === true;
 
   // When denied, clear toolName for tools that have their own non-deny
   // branch (like AskUserQuestion) so the flow routes to CC: Deny Turn
@@ -71,7 +74,7 @@ export async function action(
     ? undefined
     : pending.toolName;
 
-  const clearContext = response?.clearContext === true;
+  const clearContext = flags.clearContext === true;
 
   return {
     success: true,

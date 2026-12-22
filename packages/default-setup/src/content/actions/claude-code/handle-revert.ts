@@ -30,7 +30,7 @@ export const meta: ActionMeta = {
 };
 
 export async function action(
-  params: Record<string, any>,
+  params: Record<string, unknown>,
   services: Services,
 ) {
   const { threadId, messageId } = params as {
@@ -67,11 +67,7 @@ export async function action(
   let cliUuid: string | undefined;
   if (state?.sessionId) {
     const threadData = services.repository.chatQueries.threadData(threadId as EntityId);
-    const messages = (threadData?.messages ?? []) as Array<{
-      id?: string;
-      sender?: string;
-      context?: Record<string, unknown>;
-    }>;
+    const messages = threadData?.messages ?? [];
     const lastAssistant = messages.findLast(
       m => m.sender === 'assistant' && m.context?.cliUuid,
     );
@@ -91,11 +87,11 @@ export async function action(
           { cwd: state.cwd },
         ) as Array<Record<string, unknown>>;
         uuidValid = transcript.some(
-          (e: any) => e.type === 'assistant' && e.uuid === cliUuid,
+          e => e.type === 'assistant' && e.uuid === cliUuid,
         );
-      } catch (err: any) {
+      } catch (err) {
         log.warn('[revert] could not validate cliUuid against session JSONL', {
-          threadId, sessionId: state.sessionId, cliUuid, err: err?.message,
+          threadId, sessionId: state.sessionId, cliUuid, err: (err as Error)?.message,
         });
         // Validation failed — treat as invalid to avoid a worse error later.
       }

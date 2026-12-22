@@ -69,7 +69,7 @@ function classifyRewindFailure(raw: string | undefined): { text: string; isHealt
 }
 
 export async function action(
-  params: Record<string, any>,
+  params: Record<string, unknown>,
   services: Services,
 ) {
   const { threadId, messageId } = params as {
@@ -105,9 +105,7 @@ export async function action(
   // updates), so we can't gate the re-read on "backfill did something".
   if (!userCliUuid) {
     await backfillUserCliUuids(services, threadId as EntityId);
-    const msg = services.repository.chatQueries.messageById(messageId as EntityId) as
-      | { context?: Record<string, unknown> }
-      | null;
+    const msg = services.repository.chatQueries.messageById(messageId as EntityId);
     const recovered = msg?.context?.cliUuid;
     if (typeof recovered === 'string' && recovered.length > 0) {
       userCliUuid = recovered;
@@ -167,9 +165,9 @@ export async function action(
       failureDetail = (result.stderr || '').trim() || `exit ${result.exitCode}`;
       log.warn('file restore exited with non-zero', { exitCode: result.exitCode, stderr: result.stderr });
     }
-  } catch (rewindErr: any) {
-    failureDetail = rewindErr?.message || 'unknown error';
-    log.warn('file restore failed', { message: rewindErr?.message });
+  } catch (rewindErr) {
+    failureDetail = (rewindErr as Error)?.message || 'unknown error';
+    log.warn('file restore failed', { message: failureDetail });
   }
 
   if (!filesRestored) {

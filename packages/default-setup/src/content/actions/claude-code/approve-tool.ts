@@ -22,7 +22,7 @@ export const meta: ActionMeta = {
 };
 
 export async function action(
-  params: Record<string, any>,
+  params: Record<string, unknown>,
   services: Services,
 ) {
   const { threadId, requestId, toolName, originalInput, response } = params as {
@@ -35,7 +35,7 @@ export async function action(
 
   if (!threadId || !requestId) return { success: false, reason: 'missing threadId or requestId' };
 
-  const handle = (services.cli as any).claudeCode.getHandle(threadId);
+  const handle = services.cli.claudeCode.getHandle(threadId);
 
   // Handle post-restart: CLI process is gone but the user can still approve
   // the pending plan/tool. Start a new turn to resume the session.

@@ -25,6 +25,8 @@ import { giveThreadBack } from './_helpers/queued-message.ts';
 import { buildSessionBootstrapPrompt } from '../_helpers/session-bootstrap.ts';
 import { startOfTurn } from '../_helpers/turn-changes.ts';
 import { threadFolder } from '../_helpers/working-folder.ts';
+import type { MessageReferences } from '#features/threads/be/types.ts';
+import type { UserInputMessage } from '#features/code/be/services/claude-code/types.ts';
 import type { TurnClaim } from '#features/code/be/services/claude-code/turn-slots.ts';
 
 export const meta: ActionMeta = {
@@ -89,13 +91,13 @@ interface ChatParams {
   disallowedTools?: string[];
   systemPrompt?: string;
   messageId?: string;
-  references?: any;
+  references?: MessageReferences;
   cwdOverride?: string;
   forceDirectoryPicker?: boolean;
 }
 
 export async function action(
-  params: Record<string, any>,
+  params: Record<string, unknown>,
   services: Services,
 ) {
   const {
@@ -104,10 +106,11 @@ export async function action(
     phase,
     messageId: userMessageId,
     references,
-  } = params as ChatParams;
+    mode,
+  } = params as unknown as ChatParams;
 
   const log = services.logger;
-  log.debug('chat action invoked', { threadId, mode: params.mode, phase, textLen: text?.length });
+  log.debug('chat action invoked', { threadId, mode, phase, textLen: text?.length });
 
   if (!threadId || !text?.trim()) {
     return { success: false, error: 'threadId and text are required' };
@@ -158,9 +161,9 @@ export async function action(
 
   /** Keeps the message until the thread is free, and says so on it */
   const queue = () => {
-    enqueueMessage(services, threadId, { text, mode: params.mode as string, phase, messageId: userMessageId, references });
+    enqueueMessage(services, threadId, { text, mode, phase, messageId: userMessageId, references });
     if (userMessageId) {
-      services.chat.updateMessageState(userMessageId as any, { status: 'queued' } as any);
+      services.chat.updateMessageState(userMessageId as EntityId, { status: 'queued' });
     }
     return { success: true, queued: true };
   };
@@ -195,7 +198,7 @@ export async function action(
 
   let streaming = false;
   try {
-    const result = await startTurn(params, services, claim, { resumeSessionId, forkFrom, revertTo });
+    const result = await startTurn(params as unknown as ChatParams, services, claim, { resumeSessionId, forkFrom, revertTo });
     streaming = 'streaming' in result;
     return result;
   } finally {
@@ -207,7 +210,7 @@ export async function action(
 
 /** Starts the turn on a thread it holds: the CLI, and the consumer its output is handed to */
 async function startTurn(
-  params: Record<string, any>,
+  params: ChatParams,
   services: Services,
   claim: TurnClaim,
   resume: {
@@ -218,8 +221,8 @@ async function startTurn(
 ) {
   const {
     threadId, text, phase, model, allowedTools, disallowedTools, systemPrompt,
-    messageId: userMessageId, references,
-  } = params as ChatParams;
+    messageId: userMessageId, references, mode, cwdOverride, forceDirectoryPicker,
+  } = params;
   const log = services.logger;
   const prior = getClaudeState(services, threadId);
   const { forkFrom, revertTo } = resume;
@@ -231,31 +234,24 @@ async function startTurn(
   // no knowledge of what the user said. Only assistant messages (which
   // carry cliUuid) are safe fork points.
   if (userMessageId) {
-    services.chat.updateMessageState(userMessageId as any, { forkable: false } as any);
+    services.chat.updateMessageState(userMessageId as EntityId, { forkable: false });
   }
 
   // ─── CWD check — prompt for directory if none configured ────────────
   // Runs before the placeholder message so the empty bubble never appears.
-  const { cwdOverride, forceDirectoryPicker } = params as ChatParams;
   if (forceDirectoryPicker || !threadFolder(services, prior, cwdOverride)) {
     const projects = services.settings.get<AppSettings>({ kind: 'app' }).projects;
-    const blocks: any[] = [
-      { type: 'prompt', props: { content: 'Select a project directory' } },
-    ];
-    blocks.push({
-      type: 'project-select',
-      props: { projects },
-    });
-    blocks.push(
-      { type: 'file-picker', props: { fileType: 'directory' } },
-      { type: 'toggles', props: { toggles: [
-        { id: 'worktree', label: 'Worktree', description: 'Isolated file mutations', default: false },
-      ] } },
-    );
     const picker = services.chat.sendBlockMessage({
       threadId,
       text: 'Which project directory should I work in?',
-      blocks,
+      blocks: [
+        { type: 'prompt', props: { content: 'Select a project directory' } },
+        { type: 'project-select', props: { projects } },
+        { type: 'file-picker', props: { fileType: 'directory' } },
+        { type: 'toggles', props: { toggles: [
+          { id: 'worktree', label: 'Worktree', description: 'Isolated file mutations', default: false },
+        ] } },
+      ],
       forkable: false,
       autoHide: true,
       asUser: true,
@@ -265,7 +261,7 @@ async function startTurn(
       pendingDirectorySelect: {
         pickerMessageId: picker.messageId as string,
         text,
-        mode: params.mode,
+        mode,
         phase,
         model,
         allowedTools,
@@ -335,7 +331,7 @@ async function startTurn(
   const endedWhileStarting = () => {
     log.debug('the turn was ended while it was starting', { threadId });
     toolActivity.finalise('done');
-    services.chat.updateMessageState(currentMessageId as any, { responseTimestamp: Date.now(), forkable: false } as any);
+    services.chat.updateMessageState(currentMessageId, { responseTimestamp: Date.now(), forkable: false });
     return { success: false, error: 'the turn was ended while it was starting', messageId: currentMessageId };
   };
 
@@ -352,14 +348,13 @@ async function startTurn(
         providerName: 'Claude Code',
       })
       : fullText;
-    let prompt: any = promptText;
-    if (resolved.imageBlocks.length > 0) {
-      prompt = {
+    const prompt: string | UserInputMessage = resolved.imageBlocks.length > 0
+      ? {
         type: 'user',
         message: { role: 'user', content: [{ type: 'text', text: promptText }, ...resolved.imageBlocks] },
         parent_tool_use_id: null,
-      };
-    }
+      }
+      : promptText;
 
     const addDirs = [...new Set([...(prior?.additionalDirs ?? []), ...(resolved.addDirs ?? [])])];
 
@@ -371,7 +366,7 @@ async function startTurn(
       forkSession: !!(forkFrom || revertTo),
       permissionMode: effectivePermissionMode,
       hasSystemPrompt: !!composedSystemPrompt,
-      imageCount: resolved.imageBlocks.filter((b: any) => b.type === 'image').length,
+      imageCount: resolved.imageBlocks.filter((b) => b.type === 'image').length,
       fileCount: references?.files?.length ?? 0,
       contextCount: references?.context?.length ?? 0,
     });
@@ -462,7 +457,7 @@ async function startTurn(
       ...((forkFrom || revertTo) && { forkSession: true }),
       ...(revertTo && { resumeSessionAt: revertTo.cliUuid }),
       ...(forkFrom?.cliUuid && { resumeSessionAt: forkFrom.cliUuid }),
-    } as any);
+    });
 
     // Store the handle so "CC: Route Response" and the stream consumer
     // can write control_responses back to the CLI's stdin. A turn stopped
@@ -483,7 +478,7 @@ async function startTurn(
       forkCliUuid: forkFrom?.cliUuid,
       useWorktree,
     }, {
-      writer, toolActivity, thinking, messageId: currentMessageId as EntityId,
+      writer, toolActivity, thinking, messageId: currentMessageId,
     }).catch((err) => {
       // Safety net — consumeStream has its own try/catch, but guard
       // against truly unexpected escapes. Mirror its cleanup path.
@@ -496,15 +491,15 @@ async function startTurn(
     });
 
     return { success: true, streaming: true };
-  } catch (err: any) {
+  } catch (err) {
     if (!services.cli.claudeCode.holdsTurn(claim)) return endedWhileStarting();
-    const message = err?.message || 'Claude Code query failed to start';
-    log.error('chat action failed to start query', { message, stack: err?.stack });
+    const message = (err as Error)?.message || 'Claude Code query failed to start';
+    log.error('chat action failed to start query', { message, stack: (err as Error)?.stack });
     toolActivity.finalise('error');
 
     // ─── Session-not-found: clear stale sessionId, mark session broken ──
     if (extractStaleSessionId(message)) {
-      finalizeSessionError(services, threadId as EntityId, writer, message, undefined, { isRevert: !!revertTo });
+      finalizeSessionError(services, threadId, writer, message, undefined, { isRevert: !!revertTo });
       // Emit cc.stream.completed so CC: Turn Completed can run bookkeeping
       // (turn counts, cost tracking). Without this, the turn is "lost" from
       // the flow's perspective.

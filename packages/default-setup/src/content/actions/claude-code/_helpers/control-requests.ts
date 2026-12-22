@@ -4,6 +4,8 @@
  * by the `CC: Route Response` flow, from the `pendingControlRequest` kept on the thread.
  */
 
+import type { ControlRequestLine } from '#features/code/be/services/claude-code/types.ts';
+import type { QueryHandle } from '#features/code/be/services/claude-code/query.ts';
 import type { TurnContext } from './turn-types.ts';
 import type { TurnMessage } from './turn-message.ts';
 import { isPlanFileWrite, DONT_BYPASS } from './auto-approve.ts';
@@ -13,26 +15,36 @@ import { parseExitPlanModeInput, buildPlanApprovalContext } from './plan-approva
 import { getClaudeState, persistClaudeState } from './thread-context.ts';
 import { FILE_MUTATION_TOOLS } from './tool-tracking.ts';
 
+/** The tool a `can_use_tool` request asks to run, and what with. Read from the CLI as it came, so either may be missing */
+interface ToolRequest {
+  subtype: string;
+  tool_name: string;
+  input: Record<string, unknown>;
+}
+
 export type ControlRequests = ReturnType<typeof createControlRequests>;
 
-export function createControlRequests(ctx: TurnContext, handle: any, message: TurnMessage) {
+export function createControlRequests(ctx: TurnContext, handle: Pick<QueryHandle, 'respond'>, message: TurnMessage) {
   const { services, threadId } = ctx;
   const log = services.logger;
   let phase = ctx.phase;
 
   return {
     /** A `control_request` line */
-    async asked(line: any): Promise<void> {
-      const request = line.request ?? {};
-      const requestId = line.request_id ?? '';
-      const toolName = request.tool_name;
-      const allow = () => handle.respond(requestId, { behavior: 'allow', updatedInput: request.input });
-
-      if (!toolName) {
+    async asked(line: ControlRequestLine): Promise<void> {
+      const requestId = line.request_id;
+      const toolName = line.request.tool_name;
+      if (typeof toolName !== 'string' || !toolName) {
         log.warn('control_request missing tool_name, denying', { requestId });
         handle.respond(requestId, { behavior: 'deny', message: 'Invalid request: missing tool_name' });
         return;
       }
+      const request: ToolRequest = {
+        subtype: line.request.subtype,
+        tool_name: toolName,
+        input: (line.request.input ?? {}) as Record<string, unknown>,
+      };
+      const allow = () => handle.respond(requestId, { behavior: 'allow', updatedInput: request.input });
 
       const settled = settledBy(ctx, phase, request);
       if (settled) {
@@ -53,7 +65,7 @@ export function createControlRequests(ctx: TurnContext, handle: any, message: Tu
 
       // Critical state: must be set before user can respond.
       persistClaudeState(services, threadId, {
-        pendingControlRequest: { requestId, approvalMessageId, toolName, originalInput: request.input ?? {} },
+        pendingControlRequest: { requestId, approvalMessageId, toolName, originalInput: request.input },
       });
 
       // After plan approval, the agent transitions to the edit phase.
@@ -75,7 +87,7 @@ export function createControlRequests(ctx: TurnContext, handle: any, message: Tu
 }
 
 /** What already allows a request, if anything does. The thread's settings are read as they are now: they change mid-turn */
-function settledBy({ services, threadId }: TurnContext, phase: string | undefined, request: any): string | undefined {
+function settledBy({ services, threadId }: TurnContext, phase: string | undefined, request: ToolRequest): string | undefined {
   if (request.subtype !== 'can_use_tool') return undefined;
   if (phase === 'plan' && isPlanFileWrite(request.tool_name, request.input)) return 'planning';
 
@@ -91,17 +103,16 @@ function settledBy({ services, threadId }: TurnContext, phase: string | undefine
 }
 
 /** Puts a request to the user, and gives the message that asks; nothing where there turns out to be nothing to ask */
-async function askUser(ctx: TurnContext, request: any): Promise<string | undefined> {
-  const input = request.input ?? {};
-  if (request.tool_name === 'ExitPlanMode') return askAboutPlan(ctx, input);
-  if (request.tool_name === 'AskUserQuestion') return askQuestions(ctx, input);
+async function askUser(ctx: TurnContext, request: ToolRequest): Promise<string | undefined> {
+  if (request.tool_name === 'ExitPlanMode') return askAboutPlan(ctx, request.input);
+  if (request.tool_name === 'AskUserQuestion') return askQuestions(ctx, request.input);
 
   return ctx.services.chat.sendBlockMessage({
     threadId: ctx.threadId,
     text: `Claude Code wants to run ${request.tool_name}`,
     blocks: [
       { type: 'prompt', props: { content: `Allow \`${request.tool_name}\`?` } },
-      { type: 'tool-input' as any, props: { toolName: request.tool_name, input: request.input } },
+      { type: 'tool-input', props: { toolName: request.tool_name, input: request.input } },
       { type: 'approval', props: { requireReason: false, allowReason: false, autoAcceptOption: FILE_MUTATION_TOOLS.has(request.tool_name) } },
     ],
     forkable: false,
@@ -110,7 +121,7 @@ async function askUser(ctx: TurnContext, request: any): Promise<string | undefin
   }).messageId;
 }
 
-async function askAboutPlan({ services, threadId, sessionCwd }: TurnContext, input: any): Promise<string> {
+async function askAboutPlan({ services, threadId, sessionCwd }: TurnContext, input: Record<string, unknown>): Promise<string> {
   const plan = parseExitPlanModeInput(input);
   // The git branch and its pull request head the plan, where they can be told
   let branch: string | undefined;
@@ -142,7 +153,7 @@ async function askAboutPlan({ services, threadId, sessionCwd }: TurnContext, inp
   }).messageId;
 }
 
-function askQuestions({ services, threadId }: TurnContext, input: any): string | undefined {
+function askQuestions({ services, threadId }: TurnContext, input: Record<string, unknown>): string | undefined {
   const { questions } = parseAskUserQuestionInput(input);
   if (questions.length === 0) return undefined;
 

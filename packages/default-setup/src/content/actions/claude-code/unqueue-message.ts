@@ -4,7 +4,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { Services, EntityId } from '#generated/services.ts';
 import { dequeueMessage, getClaudeState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
@@ -18,7 +18,7 @@ export const meta: ActionMeta = {
 };
 
 export async function action(
-  params: Record<string, any>,
+  params: Record<string, unknown>,
   services: Services,
 ) {
   const { threadId, messageId } = params as { threadId: string; messageId: string };
@@ -43,7 +43,7 @@ export async function action(
   const queued = dequeueMessage(services, threadId);
   if (queued?.messageId) {
     try {
-      services.chat.updateMessageState(queued.messageId as any, { status: 'cancelled' } as any);
+      services.chat.updateMessageState(queued.messageId as EntityId, { status: 'cancelled' });
     } catch { /* entity already deleted */ }
   }
 

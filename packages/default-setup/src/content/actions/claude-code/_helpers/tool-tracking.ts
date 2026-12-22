@@ -1,11 +1,19 @@
 /** The tools a turn uses: each one's row in its message, the files they change, and the thread's recent tools */
 
 import type { Services, EntityId } from '#generated/services.ts';
+import type { ToolProgressLine, ToolUseSummaryLine } from '#features/code/be/services/claude-code/types.ts';
 import type { TurnMessage } from './turn-message.ts';
 import { updateClaudeState } from './thread-context.ts';
 
 /** Tools whose execution mutates files and should roll up into a diff artifact. */
 export const FILE_MUTATION_TOOLS = new Set(['Write', 'Edit', 'NotebookEdit']);
+
+/** A `tool_use` block as the model wrote it, whose input is whatever the tool takes */
+export interface ToolUse {
+  id?: string;
+  name: string;
+  input?: Record<string, unknown>;
+}
 
 export type ToolTracking = ReturnType<typeof createToolTracking>;
 
@@ -17,7 +25,7 @@ export function createToolTracking(services: Services, threadId: EntityId, messa
     get mutatedPaths() { return [...mutatedPaths]; },
 
     /** A `tool_use` block: the model called a tool */
-    started(block: any) {
+    started(block: ToolUse) {
       // The plan it hands over is asked about in a message of its own
       if (block.name === 'ExitPlanMode') return;
 
@@ -41,7 +49,7 @@ export function createToolTracking(services: Services, threadId: EntityId, messa
     },
 
     /** A `tool_progress` line: how long a tool has been running */
-    progressed(line: any) {
+    progressed(line: ToolProgressLine) {
       if (!line.tool_use_id || typeof line.elapsed_time_seconds !== 'number') return;
       message.toolActivity.update(line.tool_use_id, { durationMs: Math.round(line.elapsed_time_seconds * 1000) });
     },
@@ -66,7 +74,7 @@ export function createToolTracking(services: Services, threadId: EntityId, messa
     },
 
     /** A `tool_use_summary` line: the CLI's one line for the tools before it */
-    summarised(line: any) {
+    summarised(line: ToolUseSummaryLine) {
       if (typeof line.summary !== 'string' || !line.summary || !Array.isArray(line.preceding_tool_use_ids)) return;
       for (const id of line.preceding_tool_use_ids) message.toolActivity.update(id, { outputSummary: line.summary });
     },

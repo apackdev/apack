@@ -132,12 +132,7 @@ async function handleSet(
     'Do not ask for confirmation — take action directly.',
   ].join('\n');
 
-  await replayQueuedMessage(
-    services,
-    threadId,
-    { text: initialPrompt },
-    services.logger,
-  );
+  await replayQueuedMessage(services, threadId, { text: initialPrompt });
 
   return { text: `Goal set: ${condition}`, skipMessage: false };
 }

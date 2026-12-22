@@ -32,13 +32,12 @@ export const meta: ActionMeta = {
     stopped: { type: 'boolean', description: 'Whether the user stopped the turn', required: false },
     error: { type: 'string', description: 'Error message if failed', required: false },
     userText: { type: 'string', description: 'Original user message', required: false },
-    contextUsage: { type: 'object', description: 'How full the context window is, when the event says', required: false },
     turn: { type: 'object', description: 'What the turn changed, and the copies it can be taken back from', required: false },
   },
 };
 
 export async function action(
-  params: Record<string, any>,
+  params: Record<string, unknown>,
   services: Services,
 ) {
   const {
@@ -103,17 +102,17 @@ export async function action(
     const MAX_GOAL_ITERATIONS = 20;
 
     // Check if model signaled goal met in the most recent assistant message
-    const threadData = services.repository.chatQueries.threadData(threadId as any);
+    const threadData = services.repository.chatQueries.threadData(threadId as EntityId);
     const messages = threadData?.messages ?? [];
     const lastAssistant = messages.findLast(
-      (m: any) => m.sender !== 'user' && m.text && !m.compacted,
+      (m) => m.sender !== 'user' && m.text && !m.compacted,
     );
     const goalMet = lastAssistant?.text ? /\bGOAL_MET\b/.test(lastAssistant.text) : false;
 
     if (goalMet) {
       endGoal(services, threadId, 'met');
       services.chat.sendBlockMessage({
-        threadId: threadId as any,
+        threadId: threadId as EntityId,
         text: `Goal achieved: ${goalState.condition}`,
         blocks: [],
       });
@@ -121,7 +120,7 @@ export async function action(
     } else if (goalState.iterations + 1 >= MAX_GOAL_ITERATIONS) {
       endGoal(services, threadId, 'failed');
       services.chat.sendBlockMessage({
-        threadId: threadId as any,
+        threadId: threadId as EntityId,
         text: `Goal failed after ${MAX_GOAL_ITERATIONS} iterations: ${goalState.condition}`,
         blocks: [],
       });
@@ -144,12 +143,13 @@ export async function action(
           threadId,
           text: prompt,
         });
-      } catch (goalErr: any) {
-        log.warn('goal continuation failed', { message: goalErr?.message });
+      } catch (goalErr) {
+        const reason = (goalErr as Error)?.message;
+        log.warn('goal continuation failed', { message: reason });
         endGoal(services, threadId, 'failed');
         services.chat.sendBlockMessage({
-          threadId: threadId as any,
-          text: `Goal loop error: ${goalErr?.message || 'Unknown error'}`,
+          threadId: threadId as EntityId,
+          text: `Goal loop error: ${reason || 'Unknown error'}`,
           blocks: [],
         });
       }
