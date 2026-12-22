@@ -5,8 +5,10 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
-import { getClaudeState, persistClaudeState, setProjectDirectory, updateClaudeState } from './_helpers/thread-context.ts';
+import type { EntityId, Services } from '#generated/services.ts';
+import { getClaudeState, persistClaudeState, setProjectDirectory } from './_helpers/thread-context.ts';
+import { commandArgs, type CommandParams, type CommandReply } from '../_helpers/slash-command.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Dir Ops',
@@ -23,8 +25,8 @@ export const meta: ActionMeta = {
 type Handler = (
   args: string[],
   services: Services,
-  threadId?: string,
-) => Promise<{ text: string; data?: any }>;
+  threadId?: EntityId,
+) => Promise<CommandReply>;
 
 /** Rejoin args (split by dispatcher) into a single path, stripping flags and trailing slashes. */
 function parseDirPath(args: string[]): string {
@@ -43,21 +45,21 @@ const handlers: Record<string, Handler> = {
 };
 
 export async function action(
-  params: Record<string, any>,
+  params: CommandParams,
   services: Services,
 ) {
   const { command, text, threadId } = params;
-  const name = (command as string).replace(/^cc-/, '');
-  const args = text?.trim() ? text.trim().split(/\s+/) : [];
+  const name = command.replace(/^cc-/, '');
+  const args = commandArgs(text);
 
   const handler = handlers[name];
-  let result: { text: string; data?: any; skipMessage?: boolean };
+  let result: CommandReply;
 
   if (handler) {
     try {
       result = await handler(args, services, threadId);
-    } catch (error: any) {
-      result = { text: `cc-${name} failed: ${error?.message || 'Unknown error'}` };
+    } catch (error) {
+      result = { text: `cc-${name} failed: ${messageOf(error)}` };
     }
   } else {
     result = { text: `Unknown dir command: cc-${name}` };
@@ -75,8 +77,8 @@ export async function action(
 async function handleAddDir(
   args: string[],
   services: Services,
-  threadId?: string,
-): Promise<{ text: string; data?: any }> {
+  threadId?: EntityId,
+): Promise<CommandReply> {
   if (!args.length) return { text: 'Usage: /cc-add-dir <path> [--remember]' };
 
   const remember = args.includes('--remember');
@@ -90,9 +92,6 @@ async function handleAddDir(
       persistClaudeState(services, threadId, {
         additionalDirs: [...existing, dirPath],
       });
-      updateClaudeState(services, threadId as any, (prev: any) => ({
-        additionalDirs: [...new Set([...(prev.additionalDirs ?? []), dirPath])],
-      }));
     }
   }
 
@@ -114,8 +113,8 @@ async function handleAddDir(
 async function handleSetDir(
   args: string[],
   services: Services,
-  threadId?: string,
-): Promise<{ text: string }> {
+  threadId?: EntityId,
+): Promise<CommandReply> {
   const dirPath = parseDirPath(args);
   if (!dirPath) return { text: 'Usage: /cc-set-dir <path>' };
 
@@ -129,7 +128,7 @@ async function handleSetDir(
         topic,
         instructions: '',
       });
-      services.chat.showThread(newThreadId as any);
+      services.chat.showThread(newThreadId);
       return { text: `Working directory set to: ${dirPath} (new thread created)` };
     }
   }

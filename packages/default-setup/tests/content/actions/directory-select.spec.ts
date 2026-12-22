@@ -15,7 +15,7 @@ it("is the picked one for Claude Code's turn", async () => {
   const threadId = claudeThread('');
   expect((await sendToClaude(threadId, 'a question', { forceDirectoryPicker: true })).result).toMatchObject({ awaitingDirectory: true });
 
-  await pickForClaude({ threadId, response: { path: '/picked' }, pendingDirectorySelect: claudeState(threadId).pendingDirectorySelect }, services);
+  await pickForClaude({ threadId, response: { path: '/picked', toggles: {} }, pendingDirectorySelect: claudeState(threadId).pendingDirectorySelect }, services);
 
   expect(claude.turns[0]!.options.cwd).toBe('/picked');
   claude.turns[0]!.finish();
@@ -30,7 +30,7 @@ it("is the picked one for Codex's turn", async () => {
   const threadId = codexThread({ cwd: undefined });
   expect(await sendToCodex(threadId, 'a question', { forceDirectoryPicker: true })).toMatchObject({ awaitingDirectory: true });
 
-  await pickForCodex({ threadId, response: { path: '/picked' }, pendingDirectorySelect: codexState(threadId).pendingDirectorySelect }, services);
+  await pickForCodex({ threadId, response: { path: '/picked', toggles: {} }, pendingDirectorySelect: codexState(threadId).pendingDirectorySelect }, services);
 
   expect(opened).toHaveBeenCalledWith(expect.objectContaining({ cwd: '/picked' }));
   expect(codexState(threadId).cwd).toBe('/picked');

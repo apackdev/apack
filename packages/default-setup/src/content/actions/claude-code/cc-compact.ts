@@ -3,9 +3,11 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { EntityId, Services } from '#generated/services.ts';
+import { commandArgs, type CommandParams, type CommandReply } from '../_helpers/slash-command.ts';
 import { getClaudeState, persistClaudeState, updateChatState } from './_helpers/thread-context.ts';
 import { giveThreadBack } from './_helpers/queued-message.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Compact',
@@ -20,18 +22,18 @@ export const meta: ActionMeta = {
 };
 
 export async function action(
-  params: Record<string, any>,
+  params: CommandParams,
   services: Services,
 ) {
   const { text, threadId } = params;
-  const args = text?.trim() ? text.trim().split(/\s+/) : [];
+  const args = commandArgs(text);
 
-  let result: { text: string; data?: any; skipMessage?: boolean };
+  let result: CommandReply;
 
   try {
     result = await handleCompact(args, services, threadId);
-  } catch (error: any) {
-    result = { text: `cc-compact failed: ${error?.message || 'Unknown error'}` };
+  } catch (error) {
+    result = { text: `cc-compact failed: ${messageOf(error)}` };
   }
 
   if (threadId && !result.skipMessage) {
@@ -44,8 +46,8 @@ export async function action(
 async function handleCompact(
   args: string[],
   services: Services,
-  threadId?: string,
-): Promise<{ text: string; data?: any; skipMessage?: boolean }> {
+  threadId?: EntityId,
+): Promise<CommandReply> {
   if (!threadId) return { text: 'No active thread — run a Claude Code turn first.' };
 
   const ccState = getClaudeState(services, threadId);
@@ -57,7 +59,7 @@ async function handleCompact(
   const claim = claimTurn(threadId);
   if (!claim) return { text: 'A turn is already running — wait for it to finish before compacting.' };
 
-  updateChatState(services, threadId as any, 'working');
+  updateChatState(services, threadId, 'working');
   try {
     const sessionCwd = ccState?.cwd;
     const prompt = args.length > 0 ? `/compact ${args.join(' ')}` : '/compact';
@@ -80,7 +82,7 @@ async function handleCompact(
     const summaryText = result.text || 'Session compacted.';
 
     const { compactedMessageIds } = services.chat.createMarkerMessage({
-      threadId: threadId as any,
+      threadId,
       text: summaryText,
     });
 
@@ -90,6 +92,6 @@ async function handleCompact(
     if (!holdsTurn(claim)) return { text: 'Compaction stopped.' };
     throw error;
   } finally {
-    if (holdsTurn(claim) && !await giveThreadBack(services, claim)) updateChatState(services, threadId as any, 'idle');
+    if (holdsTurn(claim) && !await giveThreadBack(services, claim)) updateChatState(services, threadId, 'idle');
   }
 }

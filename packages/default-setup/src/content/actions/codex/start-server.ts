@@ -2,6 +2,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services } from '#generated/services.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Start Server',
@@ -10,8 +11,8 @@ export const meta: ActionMeta = {
   input: {},
 };
 
-export async function action(_params: Record<string, any>, services: Services) {
-  const codex = services.codex as any;
+export async function action(_params: Record<string, never>, services: Services) {
+  const codex = services.codex;
 
   if (codex.status === 'ready') {
     return { success: true, alreadyRunning: true };
@@ -21,8 +22,8 @@ export async function action(_params: Record<string, any>, services: Services) {
     await codex.start();
     services.logger.info('[codex] app-server started on flow entry');
     return { success: true };
-  } catch (err: any) {
-    services.logger.error('[codex] failed to start app-server', { error: err?.message });
-    return { success: false, error: err?.message };
+  } catch (err) {
+    services.logger.error('[codex] failed to start app-server', { error: messageOf(err) });
+    return { success: false, error: messageOf(err) };
   }
 }

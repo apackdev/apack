@@ -516,6 +516,11 @@
             "type": "object",
             "description": "Attached references",
             "required": false
+          },
+          "cwdOverride": {
+            "type": "string",
+            "description": "Project directory override",
+            "required": false
           }
         },
         "label": "CC: Session Ops",

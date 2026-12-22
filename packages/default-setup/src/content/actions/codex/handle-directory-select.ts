@@ -1,8 +1,9 @@
 /** CDX: Handle Directory Select — saves chosen directory and retries the blocked chat query. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
-import { persistCodexState } from './_helpers/thread-context.ts';
+import type { EntityId, Services } from '#generated/services.ts';
+import type { BlockResponse } from '#features/threads/be/types.ts';
+import { persistCodexState, type CodexThreadState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Handle Directory Select',
@@ -15,23 +16,22 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(params: Record<string, any>, services: Services) {
-  const { threadId, response, pendingDirectorySelect } = params as {
-    threadId: string;
-    response: any;
-    pendingDirectorySelect: { pickerMessageId: string; text: string; mode?: string; phase?: string; model?: string; messageId?: string; references?: any };
-  };
-
-  const selectedDir = typeof response === 'string' ? response
-    : response?.path ? (typeof response.path === 'string' ? response.path : response.path?.[0])
-    : Array.isArray(response) ? response[0]
-    : undefined;
+export async function action(
+  params: {
+    threadId: EntityId;
+    response: BlockResponse | undefined;
+    pendingDirectorySelect: NonNullable<CodexThreadState['pendingDirectorySelect']>;
+  },
+  services: Services,
+) {
+  const { threadId, response, pendingDirectorySelect } = params;
+  const selectedDir = pickedFolder(response);
 
   if (!selectedDir) return { success: false, error: 'No directory selected' };
 
   services.settings.set({ kind: 'feature', featureRef: 'default-setup/code' }, ['defaultBaseDirectory'], selectedDir);
-  persistCodexState(services, threadId, { pendingDirectorySelect: undefined } as any);
-  services.chat.updateMessageState(pendingDirectorySelect.pickerMessageId as EntityId, { responseTimestamp: Date.now(), blockResponse: response } as any);
+  persistCodexState(services, threadId, { pendingDirectorySelect: undefined });
+  services.chat.updateMessageState(pendingDirectorySelect.pickerMessageId as EntityId, { responseTimestamp: Date.now(), blockResponse: response });
 
   await services.action.executeIfFound('Codex Chat', {
     threadId, text: pendingDirectorySelect.text, mode: pendingDirectorySelect.mode || 'codex',
@@ -41,4 +41,11 @@ export async function action(params: Record<string, any>, services: Services) {
   });
 
   return { success: true, directory: selectedDir };
+}
+
+/** The folder the picker answered with: on its own, or beside the toggles it was shown with */
+function pickedFolder(response: BlockResponse | undefined): string | undefined {
+  const picked = response && typeof response === 'object' && 'path' in response ? response.path : response;
+  if (typeof picked === 'string') return picked;
+  return Array.isArray(picked) ? picked[0] : undefined;
 }

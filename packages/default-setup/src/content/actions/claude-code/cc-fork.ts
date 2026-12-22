@@ -3,7 +3,9 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { EntityId, Services } from '#generated/services.ts';
+import type { CommandParams, CommandReply } from '../_helpers/slash-command.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Fork',
@@ -18,17 +20,17 @@ export const meta: ActionMeta = {
 };
 
 export async function action(
-  params: Record<string, any>,
+  params: CommandParams,
   services: Services,
 ) {
   const { threadId } = params;
 
-  let result: { text: string; skipMessage?: boolean };
+  let result: CommandReply;
 
   try {
     result = await handleFork(services, threadId);
-  } catch (error: any) {
-    result = { text: `cc-fork failed: ${error?.message || 'Unknown error'}` };
+  } catch (error) {
+    result = { text: `cc-fork failed: ${messageOf(error)}` };
   }
 
   if (threadId && !result.skipMessage) {
@@ -40,25 +42,25 @@ export async function action(
 
 async function handleFork(
   services: Services,
-  threadId?: string,
-): Promise<{ text: string; skipMessage?: boolean }> {
+  threadId?: EntityId,
+): Promise<CommandReply> {
   if (!threadId) return { text: 'No active thread.' };
 
-  const threadData = services.repository.chatQueries.threadData(threadId as any);
-  const messages = (threadData?.messages ?? []) as any[];
+  const threadData = services.repository.chatQueries.threadData(threadId);
+  const messages = threadData?.messages ?? [];
   const lastAssistant = messages.findLast(m =>
     m.sender === 'assistant' && m.forkable !== false && typeof m.context?.cliUuid === 'string'
   );
   if (!lastAssistant?.id) return { text: 'No Claude Code assistant message with a session checkpoint to fork from.' };
 
   const topic = threadData?.topic || 'Untitled';
-  const forkCount = services.repository.threadCommands.forkCount(threadId as any);
+  const forkCount = services.repository.threadCommands.forkCount(threadId);
   const forkTopic = `Fork ${forkCount + 1} - ${topic}`;
 
   const { id: newThreadId } = services.chat.createThread({ topic: forkTopic, instructions: '' });
-  services.repository.threadCommands.linkFork(threadId as any, newThreadId);
+  services.repository.threadCommands.linkFork(threadId, newThreadId);
   services.repository.chatCommands.copyMessagesUpTo({
-    sourceThreadId: threadId as any,
+    sourceThreadId: threadId,
     targetThreadId: newThreadId,
     upToMessageId: lastAssistant.id,
   });

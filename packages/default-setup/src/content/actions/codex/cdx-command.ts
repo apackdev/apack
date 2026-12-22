@@ -4,8 +4,11 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { EntityId, Services } from '#generated/services.ts';
+import type { CodexAccountStatus } from '#features/code/be/services/codex/types.ts';
 import { getCodexState, persistCodexState, updateChatState, type CodexThreadState } from './_helpers/thread-context.ts';
 import { threadFolder } from '../_helpers/working-folder.ts';
+import { commandArgs, type CommandParams, type CommandReply } from '../_helpers/slash-command.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Run Command',
@@ -19,8 +22,7 @@ export const meta: ActionMeta = {
   },
 };
 
-type CommandResult = { text: string; data?: any; blocks?: any[]; skipMessage?: boolean };
-type Handler = (args: string[], services: Services, threadId?: string) => Promise<CommandResult>;
+type Handler = (args: string[], services: Services, threadId?: EntityId) => Promise<CommandReply>;
 
 const handlers: Record<string, Handler> = {
   status: handleStatus,
@@ -36,20 +38,20 @@ const handlers: Record<string, Handler> = {
 };
 
 export async function action(
-  params: Record<string, any>,
+  params: CommandParams,
   services: Services,
 ) {
   const { command, text, threadId } = params;
-  const name = (command as string).replace(/^cdx-/, '');
-  const args = text?.trim() ? text.trim().split(/\s+/) : [];
+  const name = command.replace(/^cdx-/, '');
+  const args = commandArgs(text);
   const handler = handlers[name];
 
-  let result: CommandResult;
+  let result: CommandReply;
   if (handler) {
     try {
       result = await handler(args, services, threadId);
-    } catch (error: any) {
-      result = { text: `cdx-${name} failed: ${error?.message || 'Unknown error'}` };
+    } catch (error) {
+      result = { text: `cdx-${name} failed: ${messageOf(error)}` };
     }
   } else {
     const available = Object.keys(handlers).map(k => `cdx-${k}`).join(', ');
@@ -67,8 +69,7 @@ export async function action(
   return { success: !!handler, command: `cdx-${name}`, text: result.text, data: result.data };
 }
 
-async function ensureServer(services: Services): Promise<any> {
-  const codex = services.codex as any;
+async function ensureServer({ codex }: Services): Promise<Services['codex']> {
   if (codex.status !== 'ready') await codex.start();
   return codex;
 }
@@ -83,11 +84,11 @@ function stateOf(services: Services, threadId: string | undefined, state: CodexT
   return threadId && services.codex.hasTurn(threadId) ? 'running' : state?.chatState || 'idle';
 }
 
-function getPath(obj: any, path: string): any {
-  return path.split('.').reduce((value, segment) => value == null ? undefined : value[segment], obj);
+function getPath(from: unknown, path: string): unknown {
+  return path.split('.').reduce<unknown>((value, segment) => (value as Record<string, unknown> | null | undefined)?.[segment], from);
 }
 
-function parseValue(raw: string): any {
+function parseValue(raw: string): unknown {
   try {
     return JSON.parse(raw);
   } catch {
@@ -95,7 +96,7 @@ function parseValue(raw: string): any {
   }
 }
 
-function display(value: any): string {
+function display(value: unknown): string {
   if (value === undefined) return '(unset)';
   if (typeof value === 'string') return value;
   return JSON.stringify(value, null, 2);
@@ -104,21 +105,21 @@ function display(value: any): string {
 async function handleStatus(
   _args: string[],
   services: Services,
-  threadId?: string,
-): Promise<CommandResult> {
+  threadId?: EntityId,
+): Promise<CommandReply> {
   const codex = await ensureServer(services);
   const state = threadId ? getCodexState(services, threadId) : undefined;
   let accountText = 'unavailable';
-  let account: any;
+  let account: CodexAccountStatus['account'];
 
   try {
     const response = await codex.readAccount({ refreshToken: false });
-    account = response?.account;
-    if (!account) accountText = response?.requiresOpenaiAuth ? 'not authenticated' : 'none';
+    account = response.account;
+    if (!account) accountText = response.requiresOpenaiAuth ? 'not authenticated' : 'none';
     else if (account.type === 'chatgpt') accountText = `chatgpt (${account.email || 'unknown'})`;
     else accountText = account.type || 'authenticated';
-  } catch (error: any) {
-    accountText = `unavailable (${error?.message || 'unknown error'})`;
+  } catch (error) {
+    accountText = `unavailable (${messageOf(error, 'unknown error')})`;
   }
 
   const lines = [
@@ -139,14 +140,14 @@ async function handleStatus(
 async function handleModel(
   args: string[],
   services: Services,
-  threadId?: string,
-): Promise<CommandResult> {
+  threadId?: EntityId,
+): Promise<CommandReply> {
   const codex = await ensureServer(services);
   const cwd = effectiveCwd(services, threadId);
 
   if (args.length === 0) {
     const config = await codex.readConfig({ includeLayers: false, ...(cwd && { cwd }) });
-    return { text: display(config?.config?.model), data: config };
+    return { text: display(config.config?.model), data: config };
   }
 
   const model = args[0];
@@ -158,14 +159,14 @@ async function handleModel(
 async function handleModels(
   args: string[],
   services: Services,
-): Promise<CommandResult> {
+): Promise<CommandReply> {
   const includeHidden = args.includes('--hidden') || args.includes('hidden');
   const codex = await ensureServer(services);
   const response = await codex.listModels({ limit: 100, includeHidden });
-  const models = response?.data ?? [];
+  const models = response.data;
   if (!models.length) return { text: 'No Codex models found.', data: response };
 
-  const lines = models.map((model: any) => {
+  const lines = models.map(model => {
     const marker = model.isDefault ? ' (default)' : '';
     const hidden = model.hidden ? ' [hidden]' : '';
     return `${model.id || model.model}${marker}${hidden} - ${model.displayName || model.model || model.id}`;
@@ -177,8 +178,8 @@ async function handleModels(
 async function handleConfig(
   args: string[],
   services: Services,
-  threadId?: string,
-): Promise<CommandResult> {
+  threadId?: EntityId,
+): Promise<CommandReply> {
   const [subcommand, key, ...rest] = args;
   if (!subcommand) return { text: 'Usage: /cdx-config get <key> | set <key> <value>' };
 
@@ -189,7 +190,7 @@ async function handleConfig(
     case 'get': {
       if (!key) return { text: 'Usage: /cdx-config get <key>' };
       const config = await codex.readConfig({ includeLayers: true, ...(cwd && { cwd }) });
-      const value = getPath(config?.config, key);
+      const value = getPath(config.config, key);
       return { text: display(value), data: value };
     }
     case 'set': {
@@ -208,8 +209,8 @@ async function handleConfig(
 async function handleContext(
   _args: string[],
   services: Services,
-  threadId?: string,
-): Promise<CommandResult> {
+  threadId?: EntityId,
+): Promise<CommandReply> {
   if (!threadId) return { text: 'No active thread - run a Codex turn first.' };
   const state = getCodexState(services, threadId);
   if (!state?.threadId) return { text: 'No active Codex thread - run a Codex turn first.' };
@@ -242,14 +243,14 @@ async function handleContext(
 async function handleRename(
   args: string[],
   services: Services,
-  threadId?: string,
-): Promise<CommandResult> {
+  threadId?: EntityId,
+): Promise<CommandReply> {
   if (!threadId) return { text: 'No active thread.' };
 
   const state = getCodexState(services, threadId);
-  const title = args.join(' ').trim() || services.repository.chatQueries.threadData(threadId as EntityId)?.topic || 'Untitled';
+  const title = args.join(' ').trim() || services.repository.chatQueries.threadData(threadId)?.topic || 'Untitled';
 
-  services.repository.threadCommands.update(threadId as EntityId, { topic: title });
+  services.repository.threadCommands.update(threadId, { topic: title });
 
   if (state?.threadId) {
     const codex = await ensureServer(services);
@@ -262,18 +263,18 @@ async function handleRename(
 async function handleSkills(
   args: string[],
   services: Services,
-  threadId?: string,
-): Promise<CommandResult> {
+  threadId?: EntityId,
+): Promise<CommandReply> {
   const codex = await ensureServer(services);
   const cwd = effectiveCwd(services, threadId);
   const forceReload = args.includes('--reload') || args.includes('reload');
   const response = await codex.listSkills({ ...(cwd && { cwds: [cwd] }), forceReload });
-  const entries = response?.data ?? [];
-  const skills = entries.flatMap((entry: any) => entry.skills ?? []);
+  const entries = response.data;
+  const skills = entries.flatMap(entry => entry.skills ?? []);
 
   if (!skills.length) return { text: 'No Codex skills found.', data: response };
 
-  const lines = skills.map((skill: any) => {
+  const lines = skills.map(skill => {
     const name = skill.name || skill.id || '(unnamed)';
     const source = skill.source || skill.path || '';
     return source ? `${name}  ${source}` : name;
@@ -284,14 +285,14 @@ async function handleSkills(
 async function handleMcp(
   _args: string[],
   services: Services,
-): Promise<CommandResult> {
+): Promise<CommandReply> {
   const codex = await ensureServer(services);
   const response = await codex.listMcpServers({ limit: 100, detail: 'toolsAndAuthOnly' });
-  const servers = response?.data ?? [];
+  const servers = response.data;
 
   if (!servers.length) return { text: 'No Codex MCP servers found.', data: response };
 
-  const lines = servers.map((server: any) => {
+  const lines = servers.map(server => {
     const toolCount = server.tools ? Object.keys(server.tools).length : 0;
     const auth = typeof server.authStatus === 'string' ? server.authStatus : server.authStatus?.status || 'unknown';
     return `${server.name}: ${toolCount} tools, auth ${auth}`;
@@ -302,8 +303,8 @@ async function handleMcp(
 async function handleBypass(
   _args: string[],
   services: Services,
-  threadId?: string,
-): Promise<CommandResult> {
+  threadId?: EntityId,
+): Promise<CommandReply> {
   if (!threadId) return { text: 'No active thread — run a Codex turn first.' };
 
   const prior = getCodexState(services, threadId);
@@ -312,7 +313,7 @@ async function handleBypass(
   const current = prior.approvalMode ?? 'user';
   const enabling = current !== 'auto_review';
   const mode = enabling ? 'auto_review' : 'user';
-  const patch: Record<string, any> = { approvalMode: mode };
+  const patch: CodexThreadState = { approvalMode: mode };
   let resumed = false;
 
   // Auto-approve pending tool requests when enabling auto_review
@@ -320,7 +321,7 @@ async function handleBypass(
     const pending = prior.pendingApproval;
     if (pending && pending.method !== 'plan/approval') {
       try {
-        await (services.codex as any).respondToApproval(pending.requestId, 'acceptForSession');
+        services.codex.respondToApproval(pending.requestId, 'acceptForSession');
       } catch { /* app-server may be gone */ }
 
       const asideText = `✓ Approved — ${pending.summary || 'tool request'}`;
@@ -328,17 +329,17 @@ async function handleBypass(
         responseTimestamp: Date.now(),
         blockResponse: { approved: true, decision: 'acceptForSession' },
         asideText,
-      } as any);
+      });
 
       patch.pendingApproval = undefined;
       resumed = true;
     }
   }
 
-  persistCodexState(services, threadId, patch as any);
+  persistCodexState(services, threadId, patch);
 
   if (resumed) {
-    updateChatState(services, threadId as EntityId, 'working');
+    updateChatState(services, threadId, 'working');
   }
 
   return { text: enabling ? 'Auto-review enabled' : 'Auto-review disabled' };
@@ -349,8 +350,8 @@ const MAX_GOAL_CHARS = 4_000;
 async function handleGoal(
   args: string[],
   services: Services,
-  threadId?: string,
-): Promise<CommandResult> {
+  threadId?: EntityId,
+): Promise<CommandReply> {
   if (!threadId) return { text: 'No active thread.' };
 
   const [subcommand, ...rest] = args;

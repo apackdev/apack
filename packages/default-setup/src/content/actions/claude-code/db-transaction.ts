@@ -19,7 +19,7 @@ export const meta: ActionMeta = {
 };
 
 export async function action(
-  params: Record<string, any>,
+  params: { prompt?: string; client?: string },
   services: Services,
 ) {
   const { prompt: userPrompt, client } = params;
@@ -71,7 +71,7 @@ export async function action(
     });
 
     return { success: true };
-  } catch (error: any) {
+  } catch (error) {
     const message = formatProviderError(error, 'Claude Code');
     services.emitter.sendToWindow(client, 'default-setup/database', {
       type: 'AI_QUERY_ERROR',

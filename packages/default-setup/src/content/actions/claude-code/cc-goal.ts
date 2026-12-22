@@ -7,13 +7,15 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { EntityId, Services } from '#generated/services.ts';
+import type { CommandParams, CommandReply } from '../_helpers/slash-command.ts';
 import {
   getClaudeState,
   persistClaudeState,
   endGoal,
 } from './_helpers/thread-context.ts';
 import { replayQueuedMessage } from './_helpers/queued-message.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Goal',
@@ -31,13 +33,13 @@ const CLEAR_KEYWORDS = new Set(['clear', 'stop', 'off', 'reset', 'none', 'cancel
 const MAX_CONDITION_LENGTH = 4000;
 
 export async function action(
-  params: Record<string, any>,
+  params: CommandParams,
   services: Services,
 ) {
   const { text, threadId } = params;
-  const args = text?.trim() ? text.trim() : '';
+  const args = text?.trim() ?? '';
 
-  let result: { text: string; data?: any; skipMessage?: boolean };
+  let result: CommandReply;
 
   try {
     if (!args) {
@@ -47,8 +49,8 @@ export async function action(
     } else {
       result = await handleSet(args, services, threadId);
     }
-  } catch (error: any) {
-    result = { text: `cc-goal failed: ${error?.message || 'Unknown error'}` };
+  } catch (error) {
+    result = { text: `cc-goal failed: ${messageOf(error)}` };
   }
 
   if (threadId && !result.skipMessage) {
@@ -62,8 +64,8 @@ export async function action(
 
 function handleStatus(
   services: Services,
-  threadId?: string,
-): { text: string } {
+  threadId?: EntityId,
+): CommandReply {
   if (!threadId) return { text: 'No active thread.' };
 
   const ccState = getClaudeState(services, threadId);
@@ -84,8 +86,8 @@ function handleStatus(
 
 function handleClear(
   services: Services,
-  threadId?: string,
-): { text: string } {
+  threadId?: EntityId,
+): CommandReply {
   if (!threadId) return { text: 'No active thread.' };
 
   const ccState = getClaudeState(services, threadId);
@@ -101,8 +103,8 @@ function handleClear(
 async function handleSet(
   condition: string,
   services: Services,
-  threadId?: string,
-): Promise<{ text: string; skipMessage?: boolean }> {
+  threadId?: EntityId,
+): Promise<CommandReply> {
   if (!threadId) return { text: 'No active thread — run a Claude Code turn first.' };
 
   const ccState = getClaudeState(services, threadId);
@@ -132,7 +134,7 @@ async function handleSet(
 
   await replayQueuedMessage(
     services,
-    threadId as any,
+    threadId,
     { text: initialPrompt },
     services.logger,
   );

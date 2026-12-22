@@ -223,14 +223,16 @@ export interface MessageReferences {
  * the union, because every emit matches one of its arms.
  */
 export type BlockResponse =
-  /** Approval buttons: InteractionContainer `handleApprove`/`handleDeny`. */
-  | { approved: boolean; reason?: string }
+  /** Approval buttons: ApprovalButtons `handleApprove`/`handleDeny`, and `handleOption`, whose options may name a `decision`. */
+  | { approved: boolean; reason?: string; decision?: string }
   /** Cancel path: InteractionContainer `handleCancel`. */
   | { cancelled: true }
   /** Text input (single or multiline) and single-select choice emit a raw string. */
   | string
   /** Multi-select choice emits a raw string array (of choice ids). */
-  | string[];
+  | string[]
+  /** A folder or file picker shown with toggles: InteractionContainer `handleSubmitFrom`, naming the block answered. */
+  | { path: string | string[]; toggles: Record<string, boolean>; _source?: string };
 
 export interface MessageEntity extends BaseEntity {
   entityType: EARS.Entity.Message;

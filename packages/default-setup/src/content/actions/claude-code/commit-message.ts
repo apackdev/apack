@@ -45,7 +45,7 @@ function postprocess(raw: string): string {
 }
 
 export async function action(
-  params: Record<string, any>,
+  params: { diff?: string; branch?: string; repoName?: string; client?: string },
   services: Services,
 ) {
   const { diff, branch, repoName, client } = params;
@@ -103,7 +103,7 @@ export async function action(
     });
 
     return { success: true };
-  } catch (error: any) {
+  } catch (error) {
     const errorMessage = formatProviderError(error, 'Claude Code');
     services.emitter.sendToWindow(client, 'default-setup/code', {
       type: 'commit.MESSAGE_GENERATION',

@@ -29,6 +29,14 @@ import type {
   TurnStartParams,
   ConsumerHandlers,
   ListMcpServersParams,
+  CodexThread,
+  CodexThreadPage,
+  CodexPage,
+  CodexConfig,
+  CodexModel,
+  CodexAccountStatus,
+  CodexSkills,
+  CodexMcpServer,
 } from './types.ts'
 
 const logger = createLogger('codex-app-server')
@@ -36,10 +44,27 @@ const logger = createLogger('codex-app-server')
 // ─── Request correlation ────────────────────────────────────────────────────
 
 interface PendingRequest {
-  resolve: (result: any) => void
+  resolve: (result: unknown) => void
   reject: (error: Error) => void
   /** A request's own deadline, which the handshake has none of: it is bounded by the server's progress */
   timeout?: ReturnType<typeof setTimeout>
+}
+
+/** A line from the app server: an answer to a request, a request of its own, or a notification */
+interface IncomingLine {
+  id?: number | null
+  method?: string
+  params?: { threadId?: string }
+  result?: unknown
+  error?: { message?: string; data?: string } | null
+}
+
+/** What starting, resuming and forking a thread answer with */
+interface ThreadStarted {
+  thread?: CodexThread
+  model?: string
+  reasoningEffort?: string | null
+  cwd?: string
 }
 
 // ─── App-Server Client ──────────────────────────────────────────────────────
@@ -61,7 +86,7 @@ export class CodexAppServer {
   private _error: string | undefined
   private _counter = 0
   private _stopping = false
-  private _initResolve: ((result: any) => void) | null = null
+  private _initResolve: (() => void) | null = null
   private _initReject: ((err: Error) => void) | null = null
 
   get status(): ServerStatus { return this._status }
@@ -205,7 +230,7 @@ export class CodexAppServer {
     if (!params.cwd) {
       throw new Error('startThread requires a cwd — refusing to fall back to process.cwd()')
     }
-    const result = await this._request('thread/start', {
+    const result = await this._request<ThreadStarted>('thread/start', {
       ...(params.cwd && { cwd: params.cwd }),
       ...(params.model && { model: params.model }),
       ...(params.sandbox && { sandbox: params.sandbox }),
@@ -220,7 +245,7 @@ export class CodexAppServer {
   }
 
   async resumeThread(threadId: string, params?: Partial<ThreadStartParams>): Promise<ThreadRunning> {
-    const result = await this._request('thread/resume', {
+    const result = await this._request<ThreadStarted>('thread/resume', {
       threadId,
       ...(params?.model && { model: params.model }),
       ...(params?.sandbox && { sandbox: params.sandbox }),
@@ -229,16 +254,16 @@ export class CodexAppServer {
     return { threadId: result.thread?.id ?? threadId, model: result.model ?? '', reasoningEffort: result.reasoningEffort ?? null }
   }
 
-  async readThread(threadId: string, params: ThreadReadParams = {}): Promise<{ thread: any }> {
-    const result = await this._request('thread/read', {
+  async readThread(threadId: string, params: ThreadReadParams = {}): Promise<{ thread?: CodexThread }> {
+    const result = await this._request<{ thread?: CodexThread }>('thread/read', {
       threadId,
       includeTurns: params.includeTurns ?? true,
     })
     return { thread: result.thread }
   }
 
-  async forkThread(params: ThreadForkParams): Promise<{ threadId: string; model: string; cwd: string; thread: any }> {
-    const result = await this._request('thread/fork', {
+  async forkThread(params: ThreadForkParams): Promise<{ threadId: string; model: string; cwd: string; thread?: CodexThread }> {
+    const result = await this._request<ThreadStarted>('thread/fork', {
       threadId: params.threadId,
       ...(params.cwd && { cwd: params.cwd }),
       ...(params.model && { model: params.model }),
@@ -253,8 +278,8 @@ export class CodexAppServer {
     }
   }
 
-  async rollbackThread(params: ThreadRollbackParams): Promise<{ thread: any }> {
-    const result = await this._request('thread/rollback', {
+  async rollbackThread(params: ThreadRollbackParams): Promise<{ thread?: CodexThread }> {
+    const result = await this._request<{ thread?: CodexThread }>('thread/rollback', {
       threadId: params.threadId,
       numTurns: params.numTurns,
     }, 60_000)
@@ -265,7 +290,7 @@ export class CodexAppServer {
     await this._request('thread/compact/start', { threadId })
   }
 
-  async listThreads(params: ThreadListParams = {}): Promise<{ data: any[]; nextCursor: string | null; backwardsCursor: string | null }> {
+  async listThreads(params: ThreadListParams = {}): Promise<CodexThreadPage> {
     return await this._request('thread/list', params)
   }
 
@@ -275,12 +300,12 @@ export class CodexAppServer {
 
   // ── Metadata/config helpers ───────────────────────────────────────────
 
-  async readConfig(params: ConfigReadParams = { includeLayers: false }): Promise<any> {
+  async readConfig(params: ConfigReadParams = { includeLayers: false }): Promise<CodexConfig> {
     return await this._request('config/read', params)
   }
 
-  async writeConfigValue(params: ConfigValueWriteParams): Promise<any> {
-    return await this._request('config/value/write', {
+  async writeConfigValue(params: ConfigValueWriteParams): Promise<void> {
+    await this._request('config/value/write', {
       keyPath: params.keyPath,
       value: params.value,
       mergeStrategy: params.mergeStrategy ?? 'replace',
@@ -289,26 +314,26 @@ export class CodexAppServer {
     })
   }
 
-  async listModels(params: { cursor?: string | null; limit?: number | null; includeHidden?: boolean } = {}): Promise<any> {
+  async listModels(params: { cursor?: string | null; limit?: number | null; includeHidden?: boolean } = {}): Promise<CodexPage<CodexModel>> {
     return await this._request('model/list', params)
   }
 
-  async readAccount(params: { refreshToken: boolean } = { refreshToken: false }): Promise<any> {
+  async readAccount(params: { refreshToken: boolean } = { refreshToken: false }): Promise<CodexAccountStatus> {
     return await this._request('account/read', params)
   }
 
-  async listSkills(params: { cwds?: string[]; forceReload?: boolean } = {}): Promise<any> {
+  async listSkills(params: { cwds?: string[]; forceReload?: boolean } = {}): Promise<CodexPage<CodexSkills>> {
     return await this._request('skills/list', params)
   }
 
-  async listMcpServers(params: ListMcpServersParams = {}): Promise<any> {
+  async listMcpServers(params: ListMcpServersParams = {}): Promise<CodexPage<CodexMcpServer>> {
     return await this._request('mcpServerStatus/list', params)
   }
 
   // ── Turn management ───────────────────────────────────────────────────
 
   async startTurn(params: TurnStartParams): Promise<{ turnId: string }> {
-    const result = await this._request('turn/start', {
+    const result = await this._request<{ turn?: { id?: string } }>('turn/start', {
       threadId: params.threadId,
       input: params.input,
       ...(params.cwd && { cwd: params.cwd }),
@@ -362,10 +387,10 @@ export class CodexAppServer {
       // Send initialize request
       const id = this._nextId()
       this.pending.set(id, {
-        resolve: (result: any) => {
+        resolve: () => {
           // Send initialized notification to complete handshake
           this._write({ method: 'initialized', params: {} })
-          this._initResolve?.(result)
+          this._initResolve?.()
         },
         reject: (err: Error) => {
           this._initReject?.(err)
@@ -387,25 +412,26 @@ export class CodexAppServer {
     return ++this._counter
   }
 
-  private _request(method: string, params: Record<string, any> = {}, timeoutMs = 30_000): Promise<any> {
+  /** Asks the app server for `method`; `Answer` is what its protocol says that answers with, which is not checked */
+  private _request<Answer>(method: string, params: object = {}, timeoutMs = 30_000): Promise<Answer> {
     if (this._status !== 'ready') {
       return Promise.reject(new Error(`App-server not ready (status: ${this._status})`))
     }
 
     const id = this._nextId()
 
-    return new Promise<any>((resolve, reject) => {
+    return new Promise<Answer>((resolve, reject) => {
       const timeout = setTimeout(() => {
         this.pending.delete(id)
         reject(new Error(`Request timed out: ${method}`))
       }, timeoutMs)
 
-      this.pending.set(id, { resolve, reject, timeout })
+      this.pending.set(id, { resolve: resolve as PendingRequest['resolve'], reject, timeout })
       this._write({ method, id, params })
     })
   }
 
-  private _write(msg: Record<string, any>): void {
+  private _write(msg: object): void {
     if (!this.process?.stdin?.writable) {
       throw new Error('App-server stdin not writable')
     }
@@ -414,7 +440,7 @@ export class CodexAppServer {
   }
 
   private _handleLine(line: string): void {
-    let msg: any
+    let msg: IncomingLine
     try {
       msg = JSON.parse(line)
     } catch {

@@ -12,6 +12,7 @@ import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
 import { getClaudeState, persistClaudeState, dequeueMessage } from './_helpers/thread-context.ts';
 import { replayQueuedMessage } from './_helpers/queued-message.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CC: Handle Fork',
@@ -25,20 +26,16 @@ export const meta: ActionMeta = {
 };
 
 export async function action(
-  params: Record<string, any>,
+  params: { sourceThreadId: EntityId; newThreadId: EntityId; sourceMessageId?: string },
   services: Services,
 ) {
-  const { sourceThreadId, newThreadId, sourceMessageId } = params as {
-    sourceThreadId: string;
-    newThreadId: string;
-    sourceMessageId?: string;
-  };
+  const { sourceThreadId, newThreadId, sourceMessageId } = params;
 
   if (!sourceThreadId || !newThreadId) {
     if (newThreadId) {
       persistClaudeState(services, newThreadId, { forkPending: undefined });
       const queued = dequeueMessage(services, newThreadId);
-      if (queued) await replayQueuedMessage(services, newThreadId as EntityId, queued, services.logger);
+      if (queued) await replayQueuedMessage(services, newThreadId, queued, services.logger);
     }
     return { success: false, reason: 'missing sourceThreadId or newThreadId' };
   }
@@ -48,7 +45,7 @@ export async function action(
   if (!sourceState?.sessionId) {
     persistClaudeState(services, newThreadId, { forkPending: undefined });
     const queued = dequeueMessage(services, newThreadId);
-    if (queued) await replayQueuedMessage(services, newThreadId as EntityId, queued, log);
+    if (queued) await replayQueuedMessage(services, newThreadId, queued, log);
     return { success: true, copied: false };
   }
 
@@ -57,12 +54,8 @@ export async function action(
   // it to find the nearest assistant message with a cliUuid.
   let cliUuid: string | undefined;
   if (sourceMessageId) {
-    const threadData = services.repository.chatQueries.threadData(sourceThreadId as EntityId);
-    const messages = (threadData?.messages ?? []) as Array<{
-      id?: string;
-      sender?: string;
-      context?: Record<string, unknown>;
-    }>;
+    const threadData = services.repository.chatQueries.threadData(sourceThreadId);
+    const messages = threadData?.messages ?? [];
     const targetIndex = messages.findIndex(m => m.id === sourceMessageId);
     if (targetIndex >= 0) {
       // The fork-point message itself might be an assistant message with a cliUuid.
@@ -88,13 +81,11 @@ export async function action(
       const transcript = await services.cli.claudeCode.viewSession(
         sourceState.sessionId,
         { cwd: sourceState.cwd },
-      ) as Array<Record<string, unknown>>;
-      uuidValid = transcript.some(
-        (e: any) => e.type === 'assistant' && e.uuid === cliUuid,
       );
-    } catch (err: any) {
+      uuidValid = transcript.some(e => e.type === 'assistant' && 'uuid' in e && e.uuid === cliUuid);
+    } catch (err) {
       log.warn('[fork] could not validate cliUuid against session JSONL', {
-        sourceThreadId, sessionId: sourceState.sessionId, cliUuid, err: err?.message,
+        sourceThreadId, sessionId: sourceState.sessionId, cliUuid, err: messageOf(err),
       });
     }
     if (!uuidValid) {
@@ -122,7 +113,7 @@ export async function action(
   });
 
   const queued = dequeueMessage(services, newThreadId);
-  if (queued) await replayQueuedMessage(services, newThreadId as EntityId, queued, log);
+  if (queued) await replayQueuedMessage(services, newThreadId, queued, log);
 
   return { success: true, copied: true, sessionId: sourceState.sessionId, cliUuid };
 }

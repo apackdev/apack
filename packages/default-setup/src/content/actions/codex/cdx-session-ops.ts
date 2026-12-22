@@ -4,8 +4,11 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { EntityId, Services } from '#generated/services.ts';
+import type { CodexThread, CodexTurnItem } from '#features/code/be/services/codex/types.ts';
 import { ensureSessionMarker, getCodexState, persistCodexState, updateChatState } from './_helpers/thread-context.ts';
 import { threadFolder } from '../_helpers/working-folder.ts';
+import { commandArgs, type CommandParams, type CommandReply } from '../_helpers/slash-command.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Session Ops',
@@ -20,8 +23,7 @@ export const meta: ActionMeta = {
   },
 };
 
-type CommandResult = { text: string; data?: any; blocks?: any[]; skipMessage?: boolean };
-type Handler = (args: string[], services: Services, threadId?: string, cwdOverride?: string) => Promise<CommandResult>;
+type Handler = (args: string[], services: Services, threadId?: EntityId, cwdOverride?: string) => Promise<CommandReply>;
 
 const SESSION_SOURCE_KINDS = ['cli', 'vscode', 'appServer'];
 const TITLE_MAX = 80;
@@ -32,20 +34,20 @@ const handlers: Record<string, Handler> = {
 };
 
 export async function action(
-  params: Record<string, any>,
+  params: CommandParams,
   services: Services,
 ) {
   const { command, text, threadId, cwdOverride } = params;
-  const name = (command as string).replace(/^cdx-/, '');
-  const args = text?.trim() ? text.trim().split(/\s+/) : [];
+  const name = command.replace(/^cdx-/, '');
+  const args = commandArgs(text);
   const handler = handlers[name];
 
-  let result: CommandResult;
+  let result: CommandReply;
   if (handler) {
     try {
       result = await handler(args, services, threadId, cwdOverride);
-    } catch (error: any) {
-      result = { text: `cdx-${name} failed: ${error?.message || 'Unknown error'}` };
+    } catch (error) {
+      result = { text: `cdx-${name} failed: ${messageOf(error)}` };
     }
   } else {
     result = { text: `Unknown session command: cdx-${name}` };
@@ -62,8 +64,7 @@ export async function action(
   return { success: !!handler, command: `cdx-${name}`, text: result.text, data: result.data };
 }
 
-async function ensureServer(services: Services): Promise<any> {
-  const codex = services.codex as any;
+async function ensureServer({ codex }: Services): Promise<Services['codex']> {
   if (codex.status !== 'ready') await codex.start();
   return codex;
 }
@@ -72,23 +73,23 @@ function effectiveCwd(services: Services, threadId?: string, cwdOverride?: strin
   return threadFolder(services, threadId ? getCodexState(services, threadId) : undefined, cwdOverride);
 }
 
-function titleFor(thread: any, fallbackPrefix = 'Session'): string {
-  const fallback = `${fallbackPrefix} ${String(thread?.id || '').slice(0, 8)}`;
-  const text = String(thread?.name || thread?.preview || fallback).replace(/\s+/g, ' ').trim();
+function titleFor(thread: CodexThread, fallbackPrefix = 'Session'): string {
+  const fallback = `${fallbackPrefix} ${thread.id.slice(0, 8)}`;
+  const text = (thread.name || thread.preview || fallback).replace(/\s+/g, ' ').trim();
   return text.length > TITLE_MAX ? `${text.slice(0, TITLE_MAX - 3).trimEnd()}...` : text;
 }
 
-function formatSessionItem(thread: any) {
+function formatSessionItem(thread: CodexThread) {
   return {
     id: thread.id,
     title: titleFor(thread),
     modifiedAt: thread.updatedAt ? new Date(thread.updatedAt * 1000).toISOString() : '',
-    size: Array.isArray(thread.turns) ? thread.turns.length : 0,
+    size: thread.turns?.length ?? 0,
     cwd: thread.cwd,
   };
 }
 
-async function listThreads(services: Services, cwd?: string, limit = 50): Promise<any[]> {
+async function listThreads(services: Services, cwd?: string, limit = 50): Promise<CodexThread[]> {
   const codex = await ensureServer(services);
   const response = await codex.listThreads({
     limit,
@@ -98,10 +99,10 @@ async function listThreads(services: Services, cwd?: string, limit = 50): Promis
     archived: false,
     ...(cwd && { cwd }),
   });
-  return response?.data ?? [];
+  return response.data;
 }
 
-function sessionListResult(threads: any[], text: string): CommandResult {
+function sessionListResult(threads: CodexThread[], text: string): CommandReply {
   return {
     text,
     blocks: [{ type: 'session-list', props: { sessions: threads.map(formatSessionItem) } }],
@@ -109,27 +110,22 @@ function sessionListResult(threads: any[], text: string): CommandResult {
   };
 }
 
-function findThread(threads: any[], identifier: string): any | undefined {
+function findThread(threads: CodexThread[], identifier: string): CodexThread | undefined {
   const lower = identifier.toLowerCase();
-  return threads.find((t: any) => t.id === identifier || t.sessionId === identifier)
-    || threads.find((t: any) => String(t.name || '').toLowerCase() === lower)
-    || threads.find((t: any) => String(t.preview || '').toLowerCase().startsWith(lower));
+  return threads.find(t => t.id === identifier || t.sessionId === identifier)
+    || threads.find(t => t.name?.toLowerCase() === lower)
+    || threads.find(t => t.preview?.toLowerCase().startsWith(lower));
 }
 
-function hasRealUserMessages(services: Services, threadId: string): boolean {
-  return !!services.repository.threadQueries.messages(threadId as EntityId)
-    ?.some((m: any) => m.sender === 'user' && !m.isCommand);
+function hasRealUserMessages(services: Services, threadId: EntityId): boolean {
+  return services.repository.threadQueries.messages(threadId).some(m => m.sender === 'user' && !m.isCommand);
 }
 
-function textFromUserContent(content: any): string {
-  if (!Array.isArray(content)) return '';
-  return content
-    .filter((item: any) => item?.type === 'text' && item.text)
-    .map((item: any) => item.text)
-    .join('\n');
+function textFromUserContent(content: CodexTurnItem['content']): string {
+  return (content ?? []).flatMap(item => item.type === 'text' && item.text ? [item.text] : []).join('\n');
 }
 
-function importThreadMessages(services: Services, threadId: string, thread: any): number {
+function importThreadMessages(services: Services, threadId: EntityId, thread: CodexThread | undefined): number {
   const messages: {
     text: string;
     sender: 'user' | 'assistant';
@@ -138,13 +134,13 @@ function importThreadMessages(services: Services, threadId: string, thread: any)
   }[] = [];
 
   for (const turn of thread?.turns ?? []) {
-    for (const item of turn?.items ?? []) {
-      const context = { codexItemId: item?.id, codexTurnId: turn.id };
-      if (item?.type === 'userMessage') {
+    for (const item of turn.items ?? []) {
+      const context = { codexItemId: item.id, codexTurnId: turn.id };
+      if (item.type === 'userMessage') {
         const text = textFromUserContent(item.content);
         if (!text) continue;
         messages.push({ text, sender: 'user', forkable: false, context });
-      } else if (item?.type === 'agentMessage' || item?.type === 'plan') {
+      } else if (item.type === 'agentMessage' || item.type === 'plan') {
         const text = item.text || '';
         if (!text) continue;
         messages.push({ text, sender: 'assistant', forkable: true, context });
@@ -153,10 +149,7 @@ function importThreadMessages(services: Services, threadId: string, thread: any)
   }
 
   if (messages.length > 0) {
-    services.chat.addMessagesToThread({
-      threadId: threadId as EntityId,
-      messages: messages as any,
-    });
+    services.chat.addMessagesToThread({ threadId, messages });
   }
 
   return messages.length;
@@ -165,9 +158,9 @@ function importThreadMessages(services: Services, threadId: string, thread: any)
 async function handleSessions(
   args: string[],
   services: Services,
-  threadId?: string,
+  threadId?: EntityId,
   cwdOverride?: string,
-): Promise<CommandResult> {
+): Promise<CommandReply> {
   const limit = Number.isFinite(Number(args[0])) ? Math.max(1, Math.min(100, Number(args[0]))) : 50;
   const cwd = effectiveCwd(services, threadId, cwdOverride);
   const threads = await listThreads(services, cwd, limit);
@@ -179,9 +172,9 @@ async function handleSessions(
 async function handleResume(
   args: string[],
   services: Services,
-  threadId?: string,
+  threadId?: EntityId,
   cwdOverride?: string,
-): Promise<CommandResult> {
+): Promise<CommandReply> {
   const identifier = args.join(' ').replace(/^["']|["']$/g, '').trim();
   const cwd = effectiveCwd(services, threadId, cwdOverride);
 
@@ -208,17 +201,17 @@ async function handleResume(
 
   if (hasRealMessages) {
     const created = services.chat.createThread({ topic: title, instructions: '' });
-    targetThreadId = created.id as string;
+    targetThreadId = created.id;
   } else {
-    services.repository.threadCommands.update(threadId as EntityId, { topic: title });
+    services.repository.threadCommands.update(threadId, { topic: title });
   }
 
-  const importedCount = importThreadMessages(services, targetThreadId, read?.thread);
+  const importedCount = importThreadMessages(services, targetThreadId, read.thread);
 
-  ensureSessionMarker(services, targetThreadId as EntityId);
+  ensureSessionMarker(services, targetThreadId);
   persistCodexState(services, targetThreadId, {
     threadId: codexThreadId,
-    cwd: read?.thread?.cwd || match.cwd || cwd,
+    cwd: read.thread?.cwd || match.cwd || cwd,
     approvalMode: 'user',
     sandbox: 'workspace-write',
     startedAt: Date.now(),
@@ -227,17 +220,17 @@ async function handleResume(
     queuedMessage: undefined,
     turnId: undefined,
   });
-  updateChatState(services, targetThreadId as EntityId, 'idle');
+  updateChatState(services, targetThreadId, 'idle');
 
   const confirmText = `Codex session resumed: **${title}** (${importedCount} messages imported)\nSend a message to continue.`;
 
   if (hasRealMessages) {
     services.chat.sendBlockMessage({
-      threadId: targetThreadId as EntityId,
+      threadId: targetThreadId,
       text: confirmText,
       blocks: [],
     });
-    services.chat.showThread(targetThreadId as EntityId);
+    services.chat.showThread(targetThreadId);
     return { text: confirmText, skipMessage: true };
   }
 

@@ -36,6 +36,13 @@ export interface CodexSessionInfo {
   provider: 'codex'
 }
 
+/** A line of a session file; one that is not JSON reads as `__parse_error`, holding the line as `raw` */
+export interface CodexSessionEntry {
+  type?: string
+  payload?: { type?: string; role?: string; content?: unknown; [field: string]: unknown }
+  [field: string]: unknown
+}
+
 // ─── Internals ──────────────────────────────────────────────────────────────
 
 /**
@@ -154,8 +161,8 @@ export async function listAll(opts: { limit?: number } = {}): Promise<CodexSessi
 export async function viewByFile(
   filePath: string,
   opts: { limit?: number; offset?: number } = {},
-): Promise<any[]> {
-  const entries: any[] = []
+): Promise<CodexSessionEntry[]> {
+  const entries: CodexSessionEntry[] = []
   const rl = readline.createInterface({
     input: fs.createReadStream(filePath, { encoding: 'utf8' }),
     crlfDelay: Infinity,

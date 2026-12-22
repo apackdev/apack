@@ -65,7 +65,7 @@ export interface ConfigReadParams {
 
 export interface ConfigValueWriteParams {
   keyPath: string
-  value: any
+  value: unknown
   mergeStrategy?: 'replace' | 'upsert'
   filePath?: string | null
   expectedVersion?: string | null
@@ -81,6 +81,75 @@ export interface TurnStartParams {
   }
   approvalsReviewer?: 'user' | 'auto_review'
   model?: string
+}
+
+// ─── What the app server answers ────────────────────────────────────────────
+// The fields this pack reads of each, optional where the app server may leave one out.
+
+/** A thread as the app server keeps it */
+export interface CodexThread {
+  id: string
+  sessionId?: string
+  name?: string | null
+  preview?: string | null
+  cwd?: string
+  /** In seconds since the epoch */
+  updatedAt?: number
+  /** Its turns, oldest first, where the read asked for them */
+  turns?: CodexTurn[]
+}
+
+export interface CodexTurn {
+  id: string
+  items?: CodexTurnItem[]
+}
+
+/** One thing said or done in a turn: what the user wrote in `content`, what the agent wrote or planned in `text` */
+export interface CodexTurnItem {
+  type: string
+  id?: string
+  text?: string
+  content?: { type?: string; text?: string }[]
+}
+
+export interface CodexPage<T> {
+  data: T[]
+  nextCursor?: string | null
+}
+
+export interface CodexThreadPage extends CodexPage<CodexThread> {
+  backwardsCursor?: string | null
+}
+
+/** The user's configuration as Codex resolves it, with where each value came from when `includeLayers` asked */
+export interface CodexConfig {
+  config?: Record<string, unknown>
+  layers?: unknown
+}
+
+export interface CodexModel {
+  id?: string
+  model?: string
+  displayName?: string
+  isDefault?: boolean
+  hidden?: boolean
+}
+
+/** Who Codex is signed in as, with no account when it is not, or when what it runs on needs none */
+export interface CodexAccountStatus {
+  account?: { type?: string; email?: string } | null
+  requiresOpenaiAuth?: boolean
+}
+
+/** The skills found for one of the folders asked about */
+export interface CodexSkills {
+  skills?: { name?: string; id?: string; source?: string; path?: string }[]
+}
+
+export interface CodexMcpServer {
+  name: string
+  tools?: Record<string, unknown>
+  authStatus?: string | { status?: string }
 }
 
 // ─── Consumer handlers (per-thread notification routing) ────────────────────

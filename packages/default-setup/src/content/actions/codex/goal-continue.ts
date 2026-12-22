@@ -1,8 +1,9 @@
 /** CDX: Goal Continue — auto-continues a Codex turn when the thread goal is active. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { EntityId, Services } from '#generated/services.ts';
 import { getCodexState, persistCodexState } from './_helpers/thread-context.ts';
+import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {
   label: 'CDX: Goal Continue',
@@ -15,7 +16,7 @@ export const meta: ActionMeta = {
 
 const MAX_CONTINUATION_TURNS = 50;
 
-export async function action(params: Record<string, any>, services: Services) {
+export async function action(params: { threadId: EntityId }, services: Services) {
   const { threadId } = params;
   const state = getCodexState(services, threadId);
   const goal = state?.goal;
@@ -51,8 +52,8 @@ export async function action(params: Record<string, any>, services: Services) {
       mode: 'Codex',
     });
     return { continued: true };
-  } catch (err: any) {
-    services.logger.warn('[codex] goal continuation failed', { error: err?.message });
-    return { continued: false, error: err?.message };
+  } catch (err) {
+    services.logger.warn('[codex] goal continuation failed', { error: messageOf(err) });
+    return { continued: false, error: messageOf(err) };
   }
 }
