@@ -341,7 +341,7 @@ const toast = ref<InstanceType<typeof ToastNotification>>();
 
 // Import state
 const importPath = ref('');
-const backupInfo = ref<any>(null);
+const backupInfo = ref<typeof database.value.data.backupInfo>(null);
 
 // Computed
 const canExport = computed(() => {

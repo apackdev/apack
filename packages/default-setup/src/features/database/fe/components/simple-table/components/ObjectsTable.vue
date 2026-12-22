@@ -111,7 +111,7 @@ import { isJsonLike } from '@apackdev/ui/utils/json-detection';
 
 interface Props {
   headers: string[];
-  rows: Record<string, any>[];
+  rows: Record<string, unknown>[];
 }
 
 defineProps<Props>();
@@ -122,13 +122,13 @@ const emit = defineEmits<{
 const copiedRowIndex = ref<number | null>(null);
 let notificationTimeout: NodeJS.Timeout | undefined;
 
-function formatCellValue(value: any): string {
+function formatCellValue(value: unknown): string {
   if (value === null || value === undefined) return '';
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
 }
 
-function getEntityId(row: Record<string, any>): string | null {
+function getEntityId(row: Record<string, unknown>): string | null {
   // Check for 'id' field which should contain the entity ID
   if (row.id && typeof row.id === 'string' && row.id.includes('-')) {
     return row.id;
@@ -143,7 +143,7 @@ function openRowMenu(event: KeyboardEvent) {
   row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: left, clientY: bottom }));
 }
 
-async function copyRowAsJson(row: Record<string, any>, index: number) {
+async function copyRowAsJson(row: Record<string, unknown>, index: number) {
   try {
     await navigator.clipboard.writeText(JSON.stringify(row, null, 2));
     
@@ -164,7 +164,7 @@ async function copyRowAsJson(row: Record<string, any>, index: number) {
   }
 }
 
-async function copyEntityId(row: Record<string, any>) {
+async function copyEntityId(row: Record<string, unknown>) {
   const entityId = getEntityId(row);
   if (entityId) {
     try {
@@ -175,7 +175,7 @@ async function copyEntityId(row: Record<string, any>) {
   }
 }
 
-function handleDelete(row: Record<string, any>) {
+function handleDelete(row: Record<string, unknown>) {
   const entityId = getEntityId(row);
   if (entityId) {
     if (confirm(`Are you sure you want to delete entity ${entityId}?`)) {

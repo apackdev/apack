@@ -59,7 +59,7 @@ interface Props {
     type?: string;
     label?: string;
     connections?: number;
-    [key: string]: any;
+    [key: string]: unknown;
   };
 }
 

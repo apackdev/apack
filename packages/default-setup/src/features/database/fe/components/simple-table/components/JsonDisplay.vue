@@ -16,7 +16,7 @@ import { computed } from 'vue';
 import SimpleMonacoEditor from '@apackdev/ui/components/SimpleMonacoEditor';
 
 interface Props {
-  data: any;
+  data: unknown;
 }
 
 const props = defineProps<Props>();

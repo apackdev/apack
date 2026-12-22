@@ -49,7 +49,7 @@
 import type { ResultType } from '../composables/useResultAnalysis.ts';
 
 interface Props {
-  queryResult: any;
+  queryResult: unknown;
   resultType: ResultType;
   resultCount: number;
   isArrayOfPrimitives: boolean;
