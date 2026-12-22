@@ -240,7 +240,7 @@ it('preserves pending formatting attributes and refuses a replacement that would
 });
 
 // Escape belongs to whatever suggestion is open, and the chat input's handler would otherwise take it: with
-// `pauseAvailable` it pauses the turn, which is what a person pressing Escape to dismiss the popup would get.
+// `pauseAvailable` a second press pauses the turn, which a person dismissing the popup did not ask for.
 // The editor's built-in suggestions have no contributed predicate to speak for them, so the editor asks their
 // keys itself — this is the case that says so.
 it('leaves Escape to the command popup instead of pausing the turn', async () => {
@@ -261,18 +261,22 @@ it('leaves Escape to the command popup instead of pausing the turn', async () =>
   app = createApp({ render: () => h(TiptapEditor, { mode: 'input', variant: 'chat', modelValue: '', pauseAvailable: true, onPause: pause, ref: 'input' }) });
   const mounted = app.mount(root);
   const editor = () => (mounted.$refs.input as ComponentExposed<typeof TiptapEditor>).editor!;
+  const pressEscape = () => editor().view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await vi.waitFor(() => expect(editor()?.isInitialized).toBe(true));
 
   editor().commands.insertContent('/');
   await vi.waitFor(() => expect(commandSuggestionKey.getState(editor().state)?.active).toBe(true));
-  editor().view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  pressEscape();
 
   expect(pause).not.toHaveBeenCalled();
 
-  // With nothing open it is the chat's again, which is what makes the check above about the popup
+  // With nothing open it is the editor's, whose first lets Tab leave and whose second pauses. The popup's counts for
+  // neither, which is what makes the check above about the popup
   editor().commands.setContent('');
   editor().commands.insertContent('plain');
   await vi.waitFor(() => expect(commandSuggestionKey.getState(editor().state)?.active).toBe(false));
-  editor().view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  pressEscape();
+  expect(pause).not.toHaveBeenCalled();
+  pressEscape();
   expect(pause).toHaveBeenCalledTimes(1);
 });
