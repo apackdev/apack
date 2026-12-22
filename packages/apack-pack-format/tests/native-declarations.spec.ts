@@ -33,8 +33,9 @@ type _FailWidenedProperty = AssertTrue<_Exact<{ a: string }, { a: string | numbe
 // @ts-expect-error readonly mismatch must fail _Exact
 type _FailReadonlyMismatch = AssertTrue<_Exact<{ a: string }, { readonly a: string }>>;
 // Extra optional field nested inside _ExactReadonly still fails
+type _NestedExtraOptional = { readonly nested?: { readonly a: string; readonly extra?: number } };
 // @ts-expect-error nested extra optional field must fail _ExactReadonly
-type _FailReadonlyNestedExtraOptional = AssertTrue<_ExactReadonly<{ nested?: { a: string } }, { readonly nested?: { readonly a: string; readonly extra?: number } }>>;
+type _FailReadonlyNestedExtraOptional = AssertTrue<_ExactReadonly<{ nested?: { a: string } }, _NestedExtraOptional>>;
 // Dropping readonly declared by schema on object property, record index signature, or nested object must fail _ExactReadonly
 // @ts-expect-error dropping readonly on object property must fail _ExactReadonly
 type _FailReadonlyDroppedProp = AssertTrue<_ExactReadonly<{ readonly a: string }, { a: string }>>;

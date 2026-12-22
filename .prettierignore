@@ -1,0 +1,34 @@
+# Ignored by git already, so by the formatter too: node_modules, dist, publish, .temp, .apack, src/__generated__.
+
+# Prose. Tables and hard-wrapped paragraphs would be rewritten in 364 files, some of which specs and golden rows read.
+*.md
+
+# Evidence and research kept as it was recorded
+docs/
+
+# Written by a tool, which would write it back its own way
+package-lock.json
+# formatManifest (packages/apack-cli/src/manifest-writer.ts)
+apack.json
+# npm run schema:update
+packages/apack-pack-format/apack.schema.json
+# npm run sdk-modules:update -w @apackdev/host
+packages/apack-host/src/packs/runtime/sdk-modules.ts
+# scripts/app-settings-types.ts, compared byte for byte by packages/apack-host/tests/features/settings/app.spec.ts
+packages/apack-sdk/src/types/app-settings.ts
+# npm run content-parity:update, and the exported flows
+**/__golden__/
+# Other tools' own settings
+.changeset/
+.vscode/
+# Icon Composer's documents
+resources/**/icon.json
+
+# API Extractor's reports (npm run api:update, facade:update)
+packages/*/etc/
+
+# License texts, compared byte for byte
+build/licenses/
+
+# What `apack pack init` and `apack pack add` write out, placeholders included
+packages/apack-cli/templates/

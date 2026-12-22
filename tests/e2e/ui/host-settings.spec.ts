@@ -10,8 +10,9 @@ import { test as base, expect } from '@apackdev/testing';
 
 // A separate worker boots with a real disabled-pack record. No runtime facade, form or setting is mocked.
 const test = base.extend<{}, { hostOnlyData: string }>({
-  // oxlint-disable-next-line no-empty-pattern -- Playwright requires destructured fixture dependencies.
-  hostOnlyData: [async ({}, use) => {
+  hostOnlyData: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright requires destructured fixture dependencies.
+    async ({}, use) => {
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-host-settings-'));
     const previous = process.env.E2E_DATA_DIR;
     const { installedPacksFile } = resolveAppEnvironment({ env: 'test', userDataDir: directory });

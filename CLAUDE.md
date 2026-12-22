@@ -422,7 +422,7 @@ npm run build:default-setup      # Build the built-in pack (`apack pack build`) 
 npm run build:runtime            # Build the app runtime after build:default-setup
 npm run build:production         # Full production build (build/build.sh)
 
-npm run typecheck                # Every leg below plus check:specifiers, lint:check and the recorded-file
+npm run typecheck                # Every leg below plus check:specifiers, lint:check, format:check and the recorded-file
                                  # checks, at once (-- --cores 1 runs them serially)
 npm run typecheck:renderer       # Frontend only (vue-tsc)
 npm run typecheck:server            # Backend only, plus the api's scripts
@@ -495,6 +495,8 @@ npm run specifiers:fix           # Rewrite the specifiers the rules can repair; 
 npm run lint:check               # oxlint (correctness rules only), then eslint for what oxlint can't read: Vue templates
                                  # (keyboard and screen reader use included) and that no source says `any`
 npm run lint:fix                 # Rewrite what it can
+npm run format:check             # oxfmt over everything `.prettierignore` doesn't leave out (Markdown, and what a tool writes)
+npm run format:fix               # Write it that way: run it before you commit, under a second for the whole repo
 
 npm run packages:build           # Build the published packages' dist and bundles
 npm run packages:check           # publint + attw over a tarball packed from each published tree

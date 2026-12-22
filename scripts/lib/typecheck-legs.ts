@@ -95,6 +95,7 @@ export const TYPECHECK_LEGS: readonly Leg[] = [
   { name: 'typecheck:preload', command: 'npm run typecheck:preload', alsoReads: ['types'] },
   { name: 'check:tiers', command: 'npm run check:tiers', scope: 'repo' },
   { name: 'lint:check', command: 'npm run lint:check', scope: 'repo' },
+  { name: 'format:check', command: 'npm run format:check', scope: 'repo' },
 ];
 
 /**

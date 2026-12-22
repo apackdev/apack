@@ -769,7 +769,7 @@ describe('a step keys on the command it runs', () => {
       + 'with the dep-file evidence that it reads the manifest').toEqual([
         'build:default-setup', 'facade:check', 'test:external-pack:contract', 'test:external-pack:fork',
         'typecheck:renderer', 'typecheck:server', 'check:specifiers', 'typecheck:scripts', 'check:tiers',
-        'lint:check', 'test:unit:host', 'test:integration', 'build:runtime',
+        'lint:check', 'format:check', 'test:unit:host', 'test:integration', 'build:runtime',
       ]);
   });
 });

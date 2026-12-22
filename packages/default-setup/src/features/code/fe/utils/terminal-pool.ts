@@ -256,13 +256,15 @@ const exitedNotice = (info: TerminalInfo, code: number | null) =>
 
 const unreachableNotice = 'The connection this terminal is drawn over ended and could not be made again. Restart the terminal, or reload the window.'
 
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARACTERS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g
+
 /**
  * Text as a person can read all of it: a control character as the symbol that names it, so a paste hiding
  * a backspace or an escape shows that it does. Line ends and tabs are left as what they are.
  */
 const shown = (text: string): string =>
-  // eslint-disable-next-line no-control-regex
-  text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, character => String.fromCodePoint(0x2400 + character.codePointAt(0)!))
+  text.replace(CONTROL_CHARACTERS, character => String.fromCodePoint(0x2400 + character.codePointAt(0)!))
     .replace(/\u007f/g, '\u2421')
 
 /** One connection to a broker: the bytes, what speaks the view protocol over them, and whether it ever answered */

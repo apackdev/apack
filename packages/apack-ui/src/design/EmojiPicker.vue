@@ -117,6 +117,8 @@ function setCategoryRef(id: string, el: unknown) {
   else categoryRefs.delete(id)
 }
 
+// Rows of eight, as the picker lays them out
+// prettier-ignore
 const categories = [
   {
     id: 'docs', icon: '📄', name: 'Documents & Office',

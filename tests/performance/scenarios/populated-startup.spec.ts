@@ -12,9 +12,10 @@ if (!['disabled', 'lightweight', 'detailed'].includes(mode)) throw Error('Invali
 let parent: ReturnType<typeof createNodePerformanceController>;
 let action: NonNullable<ReturnType<typeof parent.begin>>;
 const test = base.extend<{}, { startupRecording: void }>({
-  // Playwright discovers fixture dependencies from this literal destructuring pattern.
-  // eslint-disable-next-line no-empty-pattern
-  startupRecording: [async ({}, use) => {
+  startupRecording: [
+    // Playwright discovers fixture dependencies from this literal destructuring pattern.
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use) => {
     if (!process.env.E2E_DATA_DIR || !process.env.APACK_PERFORMANCE_SEED_REPORT) throw Error('Use the owned startup controller');
     const previous = process.env.APACK_PERFORMANCE_STARTUP;
     parent = createNodePerformanceController(); parent.start(mode);
