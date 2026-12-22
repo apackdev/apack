@@ -133,7 +133,10 @@ export interface BaseNodeData {
   label: string
   nodeType?: string
   status?: 'active' | 'stopped' | 'completed' | 'failed'
-  [key: string]: any
+  /** What shows under the label: the subtitle, else the event type, else how many params there are */
+  subtitle?: string
+  eventType?: string
+  params?: Record<string, unknown>
 }
 
 export interface BaseNodeProps extends NodeProps<BaseNodeData> {

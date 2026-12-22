@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import type { Editor } from '@tiptap/vue-3'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { NodeSelection, Selection } from '@tiptap/pm/state'
 
 export function useBlockHandle(getEditor: () => Editor) {
@@ -7,7 +8,7 @@ export function useBlockHandle(getEditor: () => Editor) {
   const buttonTop = ref(0)
   const hoveredBlockEl = ref<HTMLElement | null>(null)
   const dropIndicatorTop = ref<number | null>(null)
-  let dragState: { pos: number; node: any } | null = null
+  let dragState: { pos: number; node: ProseMirrorNode } | null = null
   // `mouseup` fires on the actual release target regardless of where the
   // gesture started. Gate the drag-handle mouseup on a matching mousedown
   // so stray releases over the handle don't trigger focus() (which would

@@ -6,7 +6,7 @@ type ClickEmit = {
 }
 
 export function createEditorClickHandler(emit: ClickEmit) {
-  return (_view: any, _pos: any, event: MouseEvent) => {
+  return (_view: unknown, _pos: number, event: MouseEvent) => {
     // Sub-document links open on regular click (no modifier needed)
     const subDocumentEl = (event.target as HTMLElement).closest('.sub-document-link')
     if (subDocumentEl) {

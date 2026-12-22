@@ -23,6 +23,8 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
 import type { Editor } from '@tiptap/vue-3'
+import type { Editor as CoreEditor } from '@tiptap/core'
+import type { EditorState } from '@tiptap/pm/state'
 import BubbleMenuNodeSelector from './bubble-menu/BubbleMenuNodeSelector.vue'
 import BubbleMenuToolbar from './bubble-menu/BubbleMenuToolbar.vue'
 import BubbleMenuColorSelector from './bubble-menu/BubbleMenuColorSelector.vue'
@@ -60,10 +62,10 @@ const hasColors = computed(() => {
   return props.editor.extensionManager.extensions.some(ext => ext.name === 'color')
 })
 
-function shouldShow(props: Record<string, any>) {
+function shouldShow({ editor, state }: { editor: CoreEditor; state: EditorState }) {
   if (rightClicked) return false
-  if (props.state.selection.empty) return false
-  if (props.editor.isEmpty) return false
-  return !atomicNodes.some(node => props.editor.isActive(node))
+  if (state.selection.empty) return false
+  if (editor.isEmpty) return false
+  return !atomicNodes.some(node => editor.isActive(node))
 }
 </script>

@@ -22,7 +22,7 @@ import DataRenderer from './DataRenderer.vue'
 
 interface Props {
   modelValue: boolean
-  data: any
+  data: unknown
   title?: string
 }
 

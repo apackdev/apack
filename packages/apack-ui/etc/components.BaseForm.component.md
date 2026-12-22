@@ -6,13 +6,13 @@
 props {
   node: { id: string; nodeType: string; label: string; };
   onClose?: (() => any) | undefined;
-  onUpdate-config?: ((config: Record<string, any>) => any) | undefined;
-  onUpdate-node?: ((updates: Record<string, any>) => any) | undefined;
+  onUpdate-config?: ((config: Record<string, unknown>) => any) | undefined;
+  onUpdate-node?: ((updates: Record<string, unknown>) => any) | undefined;
 }
 emits {
   (event: "close") => void;
-  (event: "update-config", config: Record<string, any>) => void;
-  (event: "update-node", updates: Record<string, any>) => void;
+  (event: "update-config", config: Record<string, unknown>) => void;
+  (event: "update-node", updates: Record<string, unknown>) => void;
 }
 slots {
   default?: ((props: typeof __VLS_21) => any) | undefined;

@@ -10,7 +10,7 @@ import TableHeader from '@tiptap/extension-table-header'
 import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
 import Placeholder from '@tiptap/extension-placeholder'
-import { Markdown } from 'tiptap-markdown'
+import { Markdown, type MarkdownStorage } from 'tiptap-markdown'
 import { common, createLowlight } from 'lowlight'
 import { CodeBlockCopy } from './extensions/code-block-copy.ts'
 import Color from '@tiptap/extension-color'
@@ -28,6 +28,13 @@ import { ImageSelectionDecoration } from './extensions/image-selection-decoratio
 import { CustomHorizontalRule } from './extensions/custom-horizontal-rule.ts'
 import { SearchAndFind } from './extensions/search.ts'
 import { CommandSuggestion } from './extensions/command-suggestion.ts'
+
+declare module '@tiptap/core' {
+  // `Markdown` keeps this on every editor made here, and its package doesn't declare it
+  interface Storage {
+    markdown: MarkdownStorage
+  }
+}
 
 const lowlight = createLowlight(common)
 

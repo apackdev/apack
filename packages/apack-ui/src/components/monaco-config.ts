@@ -5,6 +5,7 @@
 
 import type { editor, IDisposable } from 'monaco-editor'
 import { getDslDeclarations } from '@apackdev/sdk/fe'
+import { windowMonaco } from './internal/window-monaco.ts'
 import { acquireDslLibraries, disposeDslLibraries, registeredDslLibraries } from './internal/dsl-libraries.ts'
 
 type Monaco = typeof import('monaco-editor')
@@ -452,7 +453,7 @@ export interface InitializeMonacoOptions {
 export function initializeMonaco(options: InitializeMonacoOptions = {}): void {
   if (monacoInitialized) return
   
-  const monaco = (window as any).monaco as Monaco
+  const monaco = windowMonaco()
   if (!monaco) return
   
   monacoInitialized = true

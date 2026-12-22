@@ -103,7 +103,7 @@ import { ChevronRight, Copy, Check, Maximize2 } from 'lucide-vue-next';
 import JsonViewerDialog from './JsonViewerDialog.vue';
 
 const props = withDefaults(defineProps<{
-  data: any;
+  data: unknown;
   defaultExpanded?: boolean;
   depth?: number;
   compact?: boolean;
@@ -134,7 +134,7 @@ const toggleExpanded = () => {
   expanded.value = !expanded.value;
 };
 
-const isPrimitive = (value: any): boolean => {
+const isPrimitive = (value: unknown): boolean => {
   return value === null || 
     value === undefined ||
     typeof value === 'string' ||
@@ -142,26 +142,26 @@ const isPrimitive = (value: any): boolean => {
     typeof value === 'boolean';
 };
 
-const isObject = (value: any): boolean => {
+const isObject = (value: unknown): value is Record<string, unknown> => {
   return value !== null && 
     typeof value === 'object' && 
     !Array.isArray(value);
 };
 
-const getType = (value: any): string => {
+const getType = (value: unknown): string => {
   if (value === null) return 'null';
   if (value === undefined) return 'undefined';
   return typeof value;
 };
 
-const formatPrimitive = (value: any): string => {
+const formatPrimitive = (value: unknown): string => {
   if (value === null) return 'null';
   if (value === undefined) return 'undefined';
   if (typeof value === 'string') return `"${value}"`;
   return String(value);
 };
 
-const getPrimitiveClass = (value: any): string => {
+const getPrimitiveClass = (value: unknown): string => {
   if (value === null || value === undefined) return 'text-neutral-500 italic';
   if (typeof value === 'string') return 'text-green-400';
   if (typeof value === 'number') return 'text-orange-400';

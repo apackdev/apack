@@ -96,8 +96,8 @@ const resizeVisible = ref(false)
 const imageWidth = ref(100)
 
 function getSelectedImageAttrs() {
-  const { node } = props.editor.state.selection as any
-  if (node?.type.name === 'image') return node.attrs
+  const { selection } = props.editor.state
+  if (selection instanceof NodeSelection && selection.node.type.name === 'image') return selection.node.attrs
   return null
 }
 

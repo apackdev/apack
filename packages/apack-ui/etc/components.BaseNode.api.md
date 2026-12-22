@@ -13,13 +13,16 @@ import { PublicProps } from 'vue';
 // @public (undocumented)
 export interface BaseNodeData {
     // (undocumented)
-    [key: string]: any;
+    eventType?: string;
     // (undocumented)
     label: string;
     // (undocumented)
     nodeType?: string;
     // (undocumented)
+    params?: Record<string, unknown>;
+    // (undocumented)
     status?: 'active' | 'stopped' | 'completed' | 'failed';
+    subtitle?: string;
 }
 
 // @public (undocumented)

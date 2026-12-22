@@ -62,6 +62,7 @@
 import { ref, reactive, computed, watch, nextTick, inject, onMounted, onBeforeUnmount } from 'vue'
 import { EXTRA_BLOCK_ITEMS_KEY, type BlockItem } from '@apackdev/sdk/fe'
 import type { Editor } from '@tiptap/vue-3'
+import type { EditorEvents } from '@tiptap/core'
 import { useBlockHandle } from './composables/useBlockHandle.ts'
 import { usePopupKeys } from '../../composables/usePopupKeys.ts'
 import {
@@ -179,7 +180,7 @@ function onClickOutside(event: MouseEvent) {
 }
 
 
-function onTransaction({ transaction }: { transaction: any }) {
+function onTransaction({ transaction }: EditorEvents['transaction']) {
   if (transaction.docChanged) {
     open.value = false
     buttonVisible.value = false

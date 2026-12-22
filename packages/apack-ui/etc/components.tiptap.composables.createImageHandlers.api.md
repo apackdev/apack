@@ -5,11 +5,12 @@
 ```ts
 
 import type { Editor } from '@tiptap/vue-3';
+import type { EditorView } from '@tiptap/pm/view';
 
 // @public (undocumented)
 export function createImageHandlers(getEditor: () => Editor | undefined, getEntityId: () => string | undefined, isDisabled: () => boolean): {
-    handlePaste: (_view: any, event: ClipboardEvent) => boolean;
-    handleDrop: (view: any, event: DragEvent) => boolean;
+    handlePaste: (_view: unknown, event: ClipboardEvent) => boolean;
+    handleDrop: (view: EditorView, event: DragEvent) => boolean;
 };
 
 // (No @packageDocumentation comment for this package)

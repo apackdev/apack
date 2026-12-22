@@ -1,4 +1,8 @@
 import { Extension } from '@tiptap/core'
+import type { MarkdownNodeSpec } from 'tiptap-markdown'
+
+/** The parsers that have the rules: every extension's `setup` runs again each time one parses */
+const fixed = new WeakSet<object>()
 
 export const MarkdownParseFixes = Extension.create({
   name: 'markdownParseFixes',
@@ -6,11 +10,11 @@ export const MarkdownParseFixes = Extension.create({
     return {
       markdown: {
         parse: {
-          setup(markdownit: any) {
-            if (markdownit._markdownParseFixes) return
-            markdownit._markdownParseFixes = true
+          setup(markdownit) {
+            if (fixed.has(markdownit)) return
+            fixed.add(markdownit)
 
-            markdownit.core.ruler.after('block', 'fix-empty-task-items', (state: any) => {
+            markdownit.core.ruler.after('block', 'fix-empty-task-items', (state) => {
               for (const token of state.tokens) {
                 if (token.type === 'inline' && /^\[[ xX]\]$/.test(token.content)) {
                   token.content += ' '
@@ -19,7 +23,7 @@ export const MarkdownParseFixes = Extension.create({
             })
 
             // Convert &nbsp;-only paragraphs back to empty paragraphs
-            markdownit.core.ruler.push('strip-nbsp-empty-lines', (state: any) => {
+            markdownit.core.ruler.push('strip-nbsp-empty-lines', (state) => {
               for (const token of state.tokens) {
                 if (token.type === 'inline' && token.content === '\u00a0') {
                   token.content = ''
@@ -29,7 +33,7 @@ export const MarkdownParseFixes = Extension.create({
             })
 
             // Don't render backtick-space content as inline code (e.g. ` text`)
-            markdownit.core.ruler.push('no-spaced-code-inline', (state: any) => {
+            markdownit.core.ruler.push('no-spaced-code-inline', (state) => {
               for (const token of state.tokens) {
                 if (token.type !== 'inline' || !token.children) continue
                 for (const child of token.children) {
@@ -41,7 +45,7 @@ export const MarkdownParseFixes = Extension.create({
             })
           },
         },
-      },
+      } satisfies Pick<MarkdownNodeSpec, 'parse'>,
     }
   },
 })

@@ -1,8 +1,10 @@
 import { ref } from 'vue'
+import type { EditorEvents } from '@tiptap/core'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 
-function collectSubDocumentLinkIds(doc: any): Set<string> {
+function collectSubDocumentLinkIds(doc: ProseMirrorNode): Set<string> {
   const ids = new Set<string>()
-  doc.descendants((node: any) => {
+  doc.descendants((node) => {
     if (node.type.name === 'subDocumentLink' && node.attrs.noteId) {
       ids.add(node.attrs.noteId)
     }
@@ -16,7 +18,7 @@ export function useSubDocumentTracking(emit: {
 }) {
   const suppressNodeDeletionEvents = ref(false)
 
-  function onTransaction({ transaction }: { transaction: any }) {
+  function onTransaction({ transaction }: EditorEvents['transaction']) {
     if (!transaction.docChanged || suppressNodeDeletionEvents.value) return
     const oldIds = collectSubDocumentLinkIds(transaction.before)
     const newIds = collectSubDocumentLinkIds(transaction.doc)

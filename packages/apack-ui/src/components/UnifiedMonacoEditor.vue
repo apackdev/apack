@@ -45,6 +45,7 @@ import { computed, ref, watch, shallowRef, onBeforeUnmount, onUnmounted } from '
 import { VueMonacoEditor, VueMonacoDiffEditor } from '@guolao/vue-monaco-editor'
 import type { editor, IDisposable } from 'monaco-editor'
 import { createCodeTabExit } from './internal/code-tab-exit.ts'
+import { windowMonaco } from './internal/window-monaco.ts'
 import { TAB_EXIT_HINT } from './tiptap/composables/internal/tab-exit.ts'
 import {
   editorPresets,
@@ -147,7 +148,7 @@ let releaseDslLibraries = () => {}
 const dslDeclarations = useDslDeclarations()
 const configureFile = (filePath = props.filePath || '') => {
   releaseDslLibraries(); releaseDslLibraries = () => {}
-  const monaco = (window as any).monaco
+  const monaco = windowMonaco()
   if (!monaco || !editorInstance.value) return
   const dslType = props.dslType ?? getDslTypeFromPath(filePath) ?? undefined
   const isDsl = props.functionBody || dslType !== undefined
@@ -201,7 +202,7 @@ const resolvedOptions = computed<editor.IStandaloneEditorConstructionOptions>(()
 const switchToFile = (filePath: string, content: string) => {
   if (!editorInstance.value || props.mode !== 'multi-file') return
   
-  const monaco = (window as any).monaco
+  const monaco = windowMonaco()
   if (!monaco) return
   
   configureFile(filePath)
@@ -224,15 +225,9 @@ const switchToFile = (filePath: string, content: string) => {
     const uri = monaco.Uri.file(filePath)
     // Check Monaco's global registry first — a model with this URI may still exist
     // from a previous component instance that didn't fully clean up
-    model = monaco.editor.getModel(uri)
-    if (model) {
-      if (model.getValue() !== content) {
-        model.setValue(content)
-      }
-    } else {
-      model = monaco.editor.createModel(content, resolvedLanguage.value, uri)
-    }
-    if (!model) return
+    const registered = monaco.editor.getModel(uri)
+    if (registered && registered.getValue() !== content) registered.setValue(content)
+    model = registered ?? monaco.editor.createModel(content, resolvedLanguage.value, uri)
     models.set(filePath, model)
     
     // Listen for changes (track disposable so it's cleaned up with the editor)
@@ -284,7 +279,7 @@ const handleUpdate = (value: string | undefined) => {
 
 const handleMount = (editor: editor.IStandaloneCodeEditor) => {
   editorInstance.value = editor
-  const monaco = (window as any).monaco
+  const monaco = windowMonaco()
   
   if (!monaco) return
   
@@ -354,7 +349,7 @@ const handleMount = (editor: editor.IStandaloneCodeEditor) => {
 
 const handleDiffMount = (diffEditor: editor.IStandaloneDiffEditor) => {
   diffEditorInstance.value = diffEditor
-  const monaco = (window as any).monaco
+  const monaco = windowMonaco()
   if (!monaco) return
 
   // Initialize Monaco
@@ -495,7 +490,7 @@ watch([resolvedDslType, resolvedLanguage], () => configureFile())
 
 // Watch for dslParams changes
 watch(() => props.dslParams, (newParams) => {
-  const monaco = (window as any).monaco
+  const monaco = windowMonaco()
   if (!monaco || !isDslMode.value) return
   const dslType = props.dslType || (props.filePath ? getDslTypeFromPath(props.filePath) : null)
   if (!dslType || dslType === 'database') return
@@ -520,7 +515,7 @@ onBeforeUnmount(() => {
 onUnmounted(() => {
   // Clear dynamic params type if in DSL mode
   if (isDslMode.value) {
-    const monaco = (window as any).monaco
+    const monaco = windowMonaco()
     if (monaco) {
       clearDslParamsType(monaco)
     }

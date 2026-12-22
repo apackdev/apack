@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/vue-3'
+import type { EditorView } from '@tiptap/pm/view'
 import { createLogger } from '@apackdev/sdk/logger'
 import { addUploadPlaceholder, removeUploadPlaceholder } from '../extensions/image-upload-placeholder.ts'
 
@@ -45,7 +46,7 @@ async function uploadAndInsertImage(file: File, getEditor: () => Editor | undefi
 
   try {
     const base64 = await fileToBase64(file)
-    const url = await (window as any).electronAPI?.media.upload(entityId, base64, file.type)
+    const url = await window.electronAPI?.media.upload(entityId, base64, file.type)
     URL.revokeObjectURL(previewUrl)
     if (getEditor() !== editor) {
       logger.warn('An image finished uploading after its editor was replaced, so it was not inserted', { file: file.name })
@@ -76,7 +77,7 @@ export function createImageHandlers(
   isDisabled: () => boolean,
 ) {
   return {
-    handlePaste: (_view: any, event: ClipboardEvent) => {
+    handlePaste: (_view: unknown, event: ClipboardEvent) => {
       if (isDisabled()) return false
       const items = event.clipboardData?.items
       if (!items) return false
@@ -92,7 +93,7 @@ export function createImageHandlers(
       }
       return handled
     },
-    handleDrop: (view: any, event: DragEvent) => {
+    handleDrop: (view: EditorView, event: DragEvent) => {
       if (isDisabled()) return false
       const files = event.dataTransfer?.files
       if (!files?.length) return false

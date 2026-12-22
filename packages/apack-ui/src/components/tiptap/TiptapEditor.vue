@@ -117,7 +117,7 @@ const lastResetMarkdown = ref<string | null>(null)
 const emittedValues = new Set<string>()
 
 function getMarkdown(): string {
-  return (editor.value!.storage as any).markdown.getMarkdown()
+  return editor.value!.storage.markdown.getMarkdown()
 }
 
 function selectStart(e: { state: import('@tiptap/pm/state').EditorState, view: import('@tiptap/pm/view').EditorView }) {

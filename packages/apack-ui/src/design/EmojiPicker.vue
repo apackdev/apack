@@ -112,8 +112,8 @@ const gridContainer = ref<HTMLElement>()
 const activeCategory = ref('docs')
 const categoryRefs = new Map<string, Element>()
 
-function setCategoryRef(id: string, el: any) {
-  if (el) categoryRefs.set(id, el as Element)
+function setCategoryRef(id: string, el: unknown) {
+  if (el instanceof Element) categoryRefs.set(id, el)
   else categoryRefs.delete(id)
 }
 

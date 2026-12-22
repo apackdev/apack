@@ -84,8 +84,8 @@ defineProps<{
 }>()
 
 defineEmits<{
-  'update-node': [updates: Record<string, any>]
-  'update-config': [config: Record<string, any>]
+  'update-node': [updates: Record<string, unknown>]
+  'update-config': [config: Record<string, unknown>]
   'close': []
 }>()
 </script>

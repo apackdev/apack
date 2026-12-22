@@ -1,8 +1,9 @@
 import Details, { DetailsSummary, DetailsContent } from '@tiptap/extension-details'
 import { mergeAttributes, InputRule } from '@tiptap/core'
 import { Selection } from '@tiptap/pm/state'
+import type { MarkdownNodeSpec } from 'tiptap-markdown'
 
-function applyAttributes(dom: HTMLElement, ...sources: Record<string, any>[]) {
+function applyAttributes(dom: HTMLElement, ...sources: Record<string, unknown>[]) {
   for (const [key, value] of Object.entries(mergeAttributes(...sources))) {
     dom.setAttribute(key, value)
   }
@@ -12,14 +13,14 @@ export const DetailsBlockSummary = DetailsSummary.extend({
   addStorage() {
     return {
       markdown: {
-        serialize(state: any, node: any) {
+        serialize(state, node) {
           state.write('<summary>')
           state.renderInline(node)
           state.write('</summary>')
           state.closeBlock(node)
         },
         parse: {},
-      },
+      } satisfies MarkdownNodeSpec,
     }
   },
 })
@@ -36,12 +37,12 @@ export const DetailsBlockContent = DetailsContent.extend({
   addStorage() {
     return {
       markdown: {
-        serialize(state: any, node: any) {
+        serialize(state, node) {
           state.write('\n')
           state.renderContent(node)
         },
         parse: {},
-      },
+      } satisfies MarkdownNodeSpec,
     }
   },
 })
@@ -92,7 +93,7 @@ export const DetailsBlock = Details.extend({
   addStorage() {
     return {
       markdown: {
-        serialize(state: any, node: any) {
+        serialize(state, node) {
           state.write(node.attrs.open ? '<details open>\n' : '<details>\n')
           state.renderContent(node)
           state.ensureNewLine()
@@ -100,7 +101,7 @@ export const DetailsBlock = Details.extend({
           state.closeBlock(node)
         },
         parse: {},
-      },
+      } satisfies MarkdownNodeSpec,
     }
   },
   // Apply is-open class synchronously instead of via setTimeout
@@ -149,7 +150,7 @@ export const DetailsBlock = Details.extend({
       return {
         dom,
         contentDOM: content,
-        update: (updatedNode: any) => {
+        update: (updatedNode) => {
           if (updatedNode.type !== this.type) return false
           dom.classList.toggle(this.options.openClassName, !!updatedNode.attrs.open)
           return true

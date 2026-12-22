@@ -4,11 +4,11 @@
 
 ```ts
 props {
-  onUpdate?: ((value: any) => any) | undefined;
-  value: any;
+  onUpdate?: ((value: unknown) => any) | undefined;
+  value: unknown;
 }
 emits {
-  (event: "update", value: any) => void;
+  (event: "update", value: unknown) => void;
 }
 slots {
 }

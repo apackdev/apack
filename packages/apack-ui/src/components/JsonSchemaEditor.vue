@@ -33,11 +33,11 @@ import { ref, computed, watch } from 'vue';
 import SimpleMonacoEditor from './SimpleMonacoEditor.vue';
 
 const props = defineProps<{
-  value: any;
+  value: unknown;
 }>();
 
 const emit = defineEmits<{
-  update: [value: any];
+  update: [value: unknown];
 }>();
 
 const hasError = ref(false);

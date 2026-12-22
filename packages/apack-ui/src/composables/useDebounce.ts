@@ -23,16 +23,16 @@ import { onUnmounted } from 'vue'
  * cancel()
  * ```
  */
-export function useDebounce<T extends (...args: any[]) => any>(
-  callback: T,
+export function useDebounce<Args extends unknown[]>(
+  callback: (...args: Args) => unknown,
   delay: number = 500
 ): {
-  debounced: T
+  debounced: (...args: Args) => void
   cancel: () => void
   flush: () => void
 } {
   let timeoutId: NodeJS.Timeout | null = null
-  let pendingArgs: Parameters<T> | null = null
+  let pendingArgs: Args | null = null
 
   const cancel = () => {
     if (timeoutId) {
@@ -52,14 +52,14 @@ export function useDebounce<T extends (...args: any[]) => any>(
     }
   }
 
-  const debounced = ((...args: Parameters<T>) => {
+  const debounced = (...args: Args) => {
     cancel()
     pendingArgs = args
     timeoutId = setTimeout(() => {
       pendingArgs = null
       callback(...args)
     }, delay)
-  }) as T
+  }
 
   // Cancel on component unmount (don't flush — triggering state updates during
   // Vue teardown can cause child components to access destroyed resources)
@@ -90,10 +90,10 @@ export function useDebounce<T extends (...args: any[]) => any>(
  * debounce(() => validateForm())
  * ```
  */
-export function useDebounceFn(delay: number = 500): (callback: Function) => void {
+export function useDebounceFn(delay: number = 500): (callback: () => void) => void {
   let timeoutId: NodeJS.Timeout | null = null
 
-  const debounce = (callback: Function) => {
+  const debounce = (callback: () => void) => {
     if (timeoutId) {
       clearTimeout(timeoutId)
     }

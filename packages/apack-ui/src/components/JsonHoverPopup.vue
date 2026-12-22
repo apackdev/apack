@@ -79,7 +79,7 @@ import {
 } from '../utils/json-detection.ts';
 
 interface Props {
-  value: any;
+  value: unknown;
   label?: string;
   width?: 'fixed' | 'trigger';
 }
@@ -103,8 +103,8 @@ const editorHeight = computed(() => {
   return `${height}px`;
 });
 
-function getJsonTypeLabel(value: any): string {
-  if (isJsonString(value)) {
+function getJsonTypeLabel(value: unknown): string {
+  if (typeof value === 'string' && isJsonString(value)) {
     try {
       const parsed = JSON.parse(value);
       if (Array.isArray(parsed)) return 'JSON Array (string)';
@@ -119,10 +119,10 @@ function getJsonTypeLabel(value: any): string {
   return 'Value';
 }
 
-function getJsonStats(value: any): string {
+function getJsonStats(value: unknown): string {
   let parsed = value;
 
-  if (isJsonString(value)) {
+  if (typeof value === 'string' && isJsonString(value)) {
     try {
       parsed = JSON.parse(value);
     } catch {
