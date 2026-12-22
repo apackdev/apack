@@ -81,14 +81,14 @@ Then runs `generate` and `generate-entries`.
 
 #### `apack pack add <entity> <name> [options]`
 
-Add an entity to an existing pack. Run from inside a pack directory. Names other than a feature's are kebab-case (`^[a-z][a-z0-9-]*$`). Existing files are never overwritten.
+Add an entity to an existing pack. Run from inside a pack directory. Names other than a feature's are kebab-case, with single hyphens between words (`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`). Existing files are never overwritten. Actions, prompts, flows, commands and documents go where the pack's `content.sources` keeps them; a pack that declares no such source gets `src/content/<source>` declared with the first one. An option the entity doesn't take is refused before anything is written.
 
 | Entity | Command | What it creates |
 |---|---|---|
 | Feature | `apack pack add feature <name> --description <purpose> [--system-only] [--label <Label>] [--icon <Icon>] [--designation <role>]` | See below |
 | Step | `apack pack add step <type> [--trigger]` | `src/extensions/steps/<type>/{build.ts,types.ts,form.vue}` (`types.ts` declares `DSL<Type>Node` and `<Type>Node`); with `--trigger`, `trigger.ts` in place of `build.ts`, holding a `TriggerFacet` rather than a `StepBuildFacet`. Declares one `extensions.steps.<type>` entry with inline `node` labels/defaults, an explicit `types` module, a `build` or `trigger` binding, and inline `fe` presentation with a lazy form target |
-| Artifact | `apack pack add artifact <type> [--icon <Icon>]` | `src/extensions/artifacts/viewers/<type>-artifact.vue`; when the manifest declares `artifacts`, adds `{ type, fe: { icon } }` to that register file and the viewer to its `-fe.ts` `componentMap` |
-| Block | `apack pack add block <type> [--input]` | `src/extensions/blocks/display/<Type>Block.vue` (or `input/<Type>Input.vue`); updates the `blocks` register file and its `-fe.ts` when the manifest declares `blocks` |
+| Artifact | `apack pack add artifact <type> [--icon <Icon>]` | `src/extensions/artifacts/viewers/<type>-artifact.vue`, declared in `apack.json` as `extensions.artifacts.<type>` with its icon |
+| Block | `apack pack add block <type> [--input]` | `src/extensions/blocks/display/<Type>Block.vue` (or `input/<Type>Input.vue`), declared in `apack.json` as `extensions.blocks.<type>` |
 | Action | `apack pack add action <name> [--category <cat>]` | `src/content/actions/<category>/<name>.ts` (category defaults to the pack id) |
 | Prompt | `apack pack add prompt <name>` | `src/content/prompts/<name>.ts` |
 | Flow | `apack pack add flow <name>` | `src/content/flows/<name>.ts`. Needs a dependency that provides flow steps (e.g. `default-setup`) |
@@ -145,7 +145,7 @@ The build:
 5. Bundles and checks the standalone `types/pack-types.d.ts` facade. Its imports must resolve through `@apackdev/*`, SDK peers or Node built-ins; a committed facade report mismatch produces a warning (`apack pack facade-report`).
 6. Bundles flow helpers, step build facets and the content runtime used by dependents. Checks that the content runtime can load in a fresh Node process with the supported SDK dependencies.
 7. Builds declared Monaco DSL definitions, the backend runtime, and the frontend unless `--skip-fe`. The frontend entry is `src/pack-entry-fe.ts` (or `.js`) when present, otherwise the generated entry. `--skip-fe` is valid only for packs with no declared frontend bindings: surfaces, designations, reference providers, custom settings forms, steps, artifacts, blocks, text editor extensions or app extensions require the frontend entry. An incomplete build refuses publication and retains the existing `dist/`.
-8. Validates the snapshot and generated declaration identities, refuses inputs changed during the build, writes the manifest and integrity receipt, verifies the completed layout, and publishes staging as `dist/`.
+8. Validates the snapshot and generated declaration identities, refuses inputs changed during the build and names them (what the system, an editor or a package manager leaves behind doesn't count; a log written as you work belongs in `.apack/` or outside the pack), writes the manifest and integrity receipt, verifies the completed layout, and publishes staging as `dist/`.
 
 The snapshot includes declaration data, entity/relation types, facade declarations, compiled help,
 flow helpers and contribution provenance. Explicit `null` entity shapes remain untyped. Build-time
@@ -284,113 +284,35 @@ apack pack drive --query 'return query(EARS.Entity.Note).count()'
 With no app running it exits 3 and says so. `--spawn` starts one and keeps it, so a cold checkout costs
 one flag on the first question and an attach on every one after.
 
-**Three rules, so a verb is guessable.** A POST is a verb and a GET is a noun; one concept has one field
-name, in requests and in responses (`code` is any source the session runs, `surface` names a surface
-whichever direction it travels); and every answer is `{ ok, value }`, or `{ ok: false, error }` when the
-operation failed — a `4xx` means nothing ran at all.
+| option | asks |
+|---|---|
+| `--eval <body>` | runs a function body in the app's window and answers with what it returns |
+| `--query <code>` | runs query code against the live database, over the app's bus |
+| `--state` | the shell's state path, the `surface` open and the `surfaces` running |
 
-| verb | method | body | does |
-|---|---|---|---|
-| `/eval` | POST | `{ code }` | runs the code in the window and returns what it returns |
-| `/send` | POST | `{ event, to? }` | sends an event to a system by ref, or to the app's root actor without `to` |
-| `/query` | POST | `{ code }` | runs query code against the live database |
-| `/transact` | POST | `{ code }` | runs transaction code against the live database |
-| `/state` | GET | — | the state value, the active `surface` and the `surfaces` list |
-| `/wait` | POST | `{ state }` or `{ surface }`, `{ timeoutMs }` | waits for a dotted state path, or for a surface to arrive |
-| `/navigate` | POST | `{ surface }` | opens a surface |
-| `/surface` | POST | `{ surface, path? }` | what that surface published, or one dotted path into it |
-| `/click` | POST | `{ selector }` | clicks what it matches |
-| `/fill` | POST | `{ selector, text }` | types into it |
-| `/press` | POST | `{ key, selector? }` | a key, to an element or to the page |
-| `/snapshot` | GET | — | the page as an accessibility tree |
-| `/logs` | POST | `{ since?, source? }` | the app's own log, after a line you saw and from one source |
-| `/settings` | GET | — | host settings snapshot: effective values, status and catalog metadata |
-| `/viewport` | GET | — | the size the app is rendering into |
-| `/set-viewport` | POST | `{ width, height }` | changes it |
-| `/set-setting` | POST | `{ target, path, value }` | writes one setting |
-| `/screenshot` | POST | `{ name }` | writes `.apack/drive/screenshots/<name>.png` |
-| `/reload` | POST | — | reloads the window and returns once it is connected again |
-| `/events` | POST | — | the app's events since you last asked, and how many were dropped |
-| `/drops` | POST | — | sends the bus dropped, and clears them |
-| `/errors` | POST | — | renderer errors, and clears them |
-| `/close` | POST | — | ends the session and shuts the app down |
-
-**`/snapshot` is usually what you want over `/screenshot`.** It answers with the page as text: readable,
-diffable, cheap, and it says what a thing *is* rather than where it is. `/screenshot` is for a person
-looking at the result afterwards.
-
-**`/settings` answers with the *stored* document**, not the effective one: it is what a write lands in, so
-it is what says whether your write landed. The defaults come from the host for app preferences and pack declarations for contributed values.
-
-**A refused write answers `ok: false`, with the reasons.** The settings store checks the whole next
-document and refuses what it will not take — an unknown feature ref, an undeclared pack group, a change
-while a backup is being imported — and `/set-setting` waits for that answer rather than for the send to be
-accepted. It used to resolve on the send, so every refusal read as success.
-
-**`/set-setting` uses an explicit settings owner.** Set `target` to `{"kind":"app"}`,
-`{"kind":"feature","featureRef":"default-setup/code"}`, or
-`{"kind":"pack","packId":"default-setup","groupId":"assistant"}`. `path` is a dotted string
-relative to that owner, such as `personal.name` for app settings or `name` for the assistant group.
-The writer validates the value and reports refusals. `/settings` reads the host's current snapshot,
-including composed defaults and stored choices, rather than reading the sparse database row directly.
-
-**`/set-viewport` resizes whichever thing the run actually has.** A session whose window is shown — a
-person watching `apack pack drive` — has its *window* resized, because a viewport Playwright sets is an
-emulation inside the window: the app would draw into one corner and leave the desktop showing through the
-rest. A session nobody is watching gets that emulation, which is what makes a suite's layout the same
-everywhere. Either way `/viewport` answers with what the layout has, read from the window.
-
-**`/surface` over `/eval`.** A surface's state is what its view is showing, so reading it is the commonest
-question there is; doing it through `/eval` means writing the same expression, with the same ref and the
-same optional chain, every time.
-
-The three drains are POSTs because each one *clears* what it returns: draining is right for a session open
-for an hour, but a GET that answers differently on a retry is a trap.
-
-**A write does not update the UI; `/reload` is how you see it.** A surface's state is what its system
-sent it, so a write made outside that system — `/transact`, the database console — changes
-the database and reaches no view. (A commit from `apack db exec` wakes the app, which then does what `/reload` does here.) That is the console being a console rather than a fault, and it is not
-staleness that time fixes: navigating between surfaces does not refresh one, because the surface's actor
-survives. `/reload` does, because a new connection makes every system send its startup data again.
-
-`window.location.reload()` from `/eval` is not an alternative. The app blocks renderer-initiated
-navigation, so it returns having done nothing — which reads exactly like a reload that changed nothing.
-
-**`/wait` rather than re-asking `/state`.** `{"state":"running.connected"}` returns when the app gets
-there; `{"surface":"default-setup/notes"}` returns when that surface registers. One of the two, never both.
-
-**Replies come to the session, and each names the request it answers.** Both matter. The session has its
-own connection to the app and a name on it, so an answer is addressed here rather than to every window —
-a person querying in the Database surface while you drive is no longer mistaken for you. And because three
-concurrent `/query` calls would otherwise be indistinguishable, each reply still names its request, so they
-may run together and one you stopped waiting for is ignored.
-
-**`/query` and `/transact` reach the live database**, not the files on disk — they go to the running app, so a
-write is visible to the next read in the same session. `apack db exec` writes from its own process, and each
-commit wakes the app.
-
-**A failed verb answers `200` with `{ "ok": false, "error": ... }`** — the request was fine and the
-operation was not, which is the common case while driving. A malformed request, a missing token or an
-unknown verb answers `4xx`, because nothing ran.
-
-The app's own output is in `.apack/drive/results/app-0.log` for the whole session, so there is nothing to stream.
-
-##### One question
-
-A script and a session both assume you have more than one question. For the first one — and often the only
-one — `--eval`, `--query` and `--state` attach to a development app, ask one thing, print it and exit. Without a session they exit 3; `--spawn` explicitly starts one:
+The answer is one object with `value`, `state`, `startedBy` and `supervisorPid`, as **one JSON line on stdout and
+nothing else there**, so `$(apack pack drive --eval …)` is directly parseable; the app's output goes to stderr
+and the exit code is the status. It runs headless, since nothing is watching a single question.
 
 ```bash
 apack pack drive --eval 'return document.title'
 {"value":"apack","state":"attached","startedBy":"dev","supervisorPid":12345}
 ```
 
-The answer is one object with `value`, `state`, `startedBy` and `supervisorPid`, as **one JSON line on stdout and
-nothing else there**, so `$(apack pack drive --eval …)` is directly parseable; the app's output goes to stderr
-and the exit code is the status. It runs headless, since nothing is watching a single question.
+**`--query` reaches the live database**, not the files on disk: it goes to the running app, on a connection of its own
+with a name on it, so the answer comes back to the question and never to a window. `apack db exec` writes from its own
+process, and each commit wakes the app.
+
+**What `--eval` returns has to survive being copied out of the window.** A value that can't be (a state machine, a
+function) fails naming its keys; return a projection of it, or `JSON.stringify(…)`. `window.location.reload()` does
+nothing there, since the app blocks navigation its own window starts.
 
 `--eval` takes a function **body**, not an expression, so `return` is required and a body without one
 answers no value at all.
+
+For more than a question write a driving script. Its `app` (`AppDriver`, exported by `@apackdev/testing`) opens
+surfaces, waits for a state or a surface, sends to systems and asks them, and takes screenshots; `appPage` clicks and
+types.
 
 **`apack pack drive` requires a pack** and installs it into the isolated app used by a script.
 
@@ -489,7 +411,7 @@ Checks:
 | `elmdb-imports` | `elmdb` or `@elmdb/ears/database`: your data comes through the engine the app installs | no |
 | `ears-imports` | `@elmdb/ears`: import EARS from `@apackdev/sdk/ears`, which re-exports all of it. EARS is your SDK's dependency, not your pack's, so your install need not have it where your pack resolves it | no |
 | `untyped-sends` | `untypedBroadcast`, `untypedTell` — use the typed facades from `#generated/events` | yes |
-| `raw-transport` | `_rootEvents`, `trpc.bus`, `@apackdev/sdk/rpc` | yes |
+| `raw-transport` | `_rootEvents`, `electronAPI.backendPort`, `@apackdev/link` and `@apackdev/sdk/rpc` | yes |
 | `backend-console` | `console.*` under `features/*/be/`, `migrations/` or `extensions/` — use `createLogger` from `@apackdev/sdk/logger` | yes |
 | `component-sends` | `sendToSurface` from a feature's `.vue`. A component runs in no delivery, so the send carries no `Message.sender` and the surface it reaches cannot answer it — emit to your own surface with `useState()` from `#generated/state-fe` and let its state send. An extension's component is exempt: it belongs to no single surface, so it addresses a surface by ref and `sendToSurface` is that route's send | no |
 | `cross-feature-imports` | a module of another feature's `fe/`, and a feature passing its own frontend on (`export … from './fe/state.ts'`). What a feature offers the rest is its surface's contract, read through `#generated/fe` and `#generated/events` | yes |
@@ -589,18 +511,18 @@ earlier pipeline step owns the build; the test fixture verifies it without rebui
 
 #### `apack pack release [patch|minor|major] [--beta] [--dry-run] [--local] [--skip-tests] [--skip-e2e]`
 
-Cut a release (default `patch`):
+Cut a release (default `patch`). An argument it doesn't know is refused, so a mistyped `--dry-run` releases nothing:
 
 1. Preflight: valid manifest with `hostVersion`, dependencies resolve, a clean git tree on the default branch, not behind `origin`, and the tag not already on `origin`
 2. Bump `apack.json` and `package.json`. `--beta` follows the app's cycle: `1.2.3` → `1.2.4-beta.0` → `1.2.4-beta.1` → `1.2.4`
 3. `apack pack build --release`, `tsc --noEmit`, the `test` script (skip with `--skip-tests`), and `apack pack test` when `playwright.config.ts` exists (skip with `--skip-e2e`)
 4. Commit, pack into `.apack/release/`, tag `v<version>` and push
 
-The scaffolded `.github/workflows/release.yml` publishes the GitHub release from the tag. `--local` publishes from this machine instead; it needs `GITHUB_TOKEN` or `GH_TOKEN` and refuses when the workflow exists. `--dry-run` edits no files, runs no git operations and publishes nothing: it builds and verifies the next version's pack under `.apack/release/`.
+The scaffolded `.github/workflows/release.yml` publishes the GitHub release from the tag. `--local` publishes from this machine instead; it needs `GITHUB_TOKEN` or `GH_TOKEN` and refuses when the workflow exists. `--dry-run` edits no files, runs no git operations and publishes nothing: it builds and verifies the pack under `.apack/release/`, at the version on disk.
 
 #### `apack pack release publish [--dir <dir>] [--dry-run]`
 
-Verify the pack in `<dir>` (default `.apack/release`) and create the GitHub release `v<version>` (a prerelease for prerelease versions), uploading `<id>-<version>.tgz`, `.sha256` and `.integrity.json`. The release workflow runs it. Needs `GITHUB_TOKEN` (or `GH_TOKEN`), and `GITHUB_REPOSITORY` or a GitHub `origin` remote.
+Verify the pack in `<dir>` (default `.apack/release`) and create the GitHub release `v<version>` (a prerelease for prerelease versions), uploading `<id>-<version>.tgz`, `.sha256` and `.integrity.json`. A release that tag already has is completed: what it is missing is uploaded, and one holding a different file of the same name is refused. So a publish that failed part-way is finished by running it again. The release workflow runs it. Needs `GITHUB_TOKEN` (or `GH_TOKEN`), and `GITHUB_REPOSITORY` or a GitHub `origin` remote.
 
 #### `apack pack install <source> --host <path|beta> [--profile <name>]`
 
@@ -733,7 +655,7 @@ When no app is running, `exec`, `repl --write`, `script` (without `--read-only`)
 
 #### `apack db exec <code> | --file <path> [-o pretty|json|csv] [--out <file>]` (names its data dir)
 
-Run transaction code with the console's read and write helpers (`create`, `upsert`, `write` and `removeRelation`; `write(id)` sets, links, grants, trashes and destroys an entity, and `removeRelation(relationId)` removes one relation). The code runs as one transaction: if it throws part way, none of its writes are kept, and the failure says so. It is synchronous — `await` doesn't parse, and code returning a promise is refused — since an await would split the transaction. Code still running after the transaction ends, such as a timer, writes nothing and logs an error. A write that fails to reach the files fails the command.
+Run transaction code with the console's read and write helpers (`create`, `upsert`, `write` and `removeRelation`; `write(id)` sets, links, grants, trashes and destroys an entity, and `removeRelation(id)` removes one relation). The code runs as one transaction: if it throws part way, none of its writes are kept, and the failure says so. It is synchronous — `await` doesn't parse, and code returning a promise is refused — since an await would split the transaction. Code still running after the transaction ends, such as a timer, writes nothing and logs an error. A write that fails to reach the files fails the command.
 
 ```bash
 apack db exec "write('Note-123').set('title', 'Renamed')"

@@ -1,8 +1,10 @@
 # Vouched shell marks
 
 How a terminal's command records are kept from being forged by what is printed into the terminal. The
-broker's half is specified in its own repository (`apack-terminal`: `docs/architecture/design.md`,
-`protocol.md`); this is the app's half and the contract between the two.
+broker's half is specified in its own repository, in apack-terminal's
+[design](https://github.com/spankyed/apack-terminal/blob/master/docs/architecture/design.md) and
+[protocol](https://github.com/spankyed/apack-terminal/blob/master/docs/architecture/protocol.md) documents; this is the
+app's half and the contract between the two.
 
 ## What it is for
 

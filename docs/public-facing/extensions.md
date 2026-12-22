@@ -143,10 +143,10 @@ brain reads them before it decides how to run the step; `sync` is the one that c
 
 | Member | Description |
 |---|---|
-| `handler(input, node, executionContext, actor)` | Runs the step. `input` (`StepInput`) is what it runs on, whole: `settings`, the node's settings with its field mappings applied, `params`, its own params and the mapped ones, and `runNodeId`, its node in the run history (`services.runHistory`) to report against — which keeps only a bounded copy, so a step never reads its input back from there. `node` is the compiled entity, `executionContext` has `flowRunNodeId`, `event`, `steps` (earlier runs), `lastStep` and `runtime` (`getFlowActor`, `servicesForAction(label)`). Finish with `actor.send({ type: 'COMPLETE', result })`, or `actor.send({ type: 'ERROR', error })` with the error `reportError({ error, source, step: { phase, runNodeId, … } })` (`@apackdev/sdk/logger`) returns. A type without a handler completes with `{ executed: true }` |
+| `handler(input, node, executionContext, actor)` | Runs the step. `input` (`StepInput`) is what it runs on, whole: `settings`, the node's settings with its field mappings applied, `params`, its own params and the mapped ones, and `runNodeId`, its node in the run history (`services.runHistory`) to report against — which keeps only a bounded copy, so a step never reads its input back from there. `node` is the compiled entity, `executionContext` has `flowRunNodeId`, `event`, `steps` (earlier runs), `lastStep` and `runtime` (`killFlow(flowRunNodeId)`, `servicesForAction(label)`). Finish with `actor.send({ type: 'COMPLETE', result })`, or `actor.send({ type: 'ERROR', error })` with the error `reportError({ error, source, step: { phase, runNodeId, … } })` (`@apackdev/sdk/logger`) returns. A step whose type has no handler fails, saying that no running pack provides it |
 | `isAsync` | The handler returns a promise; a rejection is reported and sent as `ERROR` |
 | `sync` | The handler's module is imported with the pack entry rather than on the step's first run, so its sends land in the brain's own dispatch. For a handler whose sends have to be ordered with the transition that called it — `kill` ends the flow *and* completes itself, and a tick's delay leaves the step reading as still running. Exclusive with `isAsync` |
-| `spawnsSubflow` | The brain spawns a sub-flow machine for the node instead of a step machine (the `subflow` step) |
+| `spawnsSubflow` | The brain starts the flow the node references instead of running it as a step (the `subflow` step) |
 | `waits` | The step never completes on its own (keep-alive). `runFlow` in `@apackdev/testing` treats such a step as settled |
 
 Conventions the brain reads from a `COMPLETE` result and the node:
@@ -157,7 +157,7 @@ Conventions the brain reads from a `COMPLETE` result and the node:
 | `result.noMatch: true` | Ends the current chain |
 | `final: true` on the compiled node | The flow completes when this step completes |
 | Never sending `COMPLETE` | The step stays executing (set `waits: true`) |
-| `KILL_FLOW` sent to `ctx.runtime.getFlowActor(flowRunNodeId)` | Kills the flow |
+| `ctx.runtime.killFlow(flowRunNodeId)` | Kills the flow with that run node. A step that kills its own flow and then completes keeps its result |
 
 ### Trigger facet
 
@@ -169,7 +169,7 @@ A trigger (`kind: 'trigger'`) compiles a DSL track, not a step:
 | `compile(track, trackId, ts, trackKey)` | Track → trigger node entity |
 | `decompile(node)` | Node → track fields (`{ schedule: '0 * * * *' }`) |
 | `persistent?` | Keeps the flow alive after all tracks drain |
-| `register?(node, ctx)` | Runtime hooks per trigger node when the flow actor registers (cron jobs). `ctx` has `flowRunNodeId` and `tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType, payload?, targetFlowId? })` |
+| `register?(node, ctx)` | Runtime hooks per trigger node as its flow starts. `ctx` has `flowRunNodeId`, `schedule(nodeId, cronExpression)`, which arms a cron schedule the flow disarms when it ends, and `tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType, payload?, targetFlowId? })`. What it returns, when that is a function, is called as the flow ends |
 | `queryFields?` | Extra entity fields loaded with the trigger's nodes (`['cronExpression']`) |
 | `validateTrack?(track)` | `{ valid, errors }` before compiling |
 | `validate?(node)` | `{ valid, errors }` for a compiled node on persist |
@@ -453,9 +453,12 @@ default-setup's threads feature provides `services.artifact` (declare `default-s
 
 | Call | Does |
 |---|---|
-| `createAndNotify({ artifactType, title, content, threadId?, color? })` | Creates the `Artifact` row, links it to the thread and sends `ARTIFACT_ADDED` to the threads surface when `threadId` is given. Returns `{ artifactId }` |
-| `updateAndNotify(artifactId, { title?, content?, threadId? })` | Patches it; sends `ARTIFACT_UPDATED` when `threadId` is given |
+| `create({ artifactType, title, content, threadId?, color? })` | Creates the `Artifact` row and, when `threadId` is given, links it to the thread. Returns `{ artifactId }` |
+| `update(artifactId, { title?, content? })` | Patches it |
 | `findOrCreateByType(threadId, artifactType, { title, content, color? })` | At most one artifact of the type per thread. Returns `{ artifactId, created }` |
+| `contentOf(artifactId)` | Its content as stored, or nothing when there is no such artifact |
+
+A window showing the thread sees each of these writes: the thread's view runs again after it.
 
 `color` is one of `blue`, `purple`, `emerald`, `amber`, `red`, `cyan` (the list pill's color).
 
@@ -549,7 +552,7 @@ the block and the path.
 
 ### Sending blocks from the backend
 
-default-setup's threads feature provides `services.chat.sendBlockMessage({ threadId, text, blocks, forkable?, autoHide?, asUser?, asideContext? })`: it adds an assistant message with the blocks and sends `MESSAGE_ADDED` to the threads surface, returning `{ messageId }`. `autoHide: true` requires `asUser` (boolean); `asideContext` overrides the label used in the aside text.
+default-setup's threads feature provides `services.chat.sendBlockMessage({ threadId, text, blocks, forkable?, autoHide?, asUser?, asideContext? })`: it adds an assistant message with the blocks, which every window showing the thread then draws, and returns `{ messageId }`. `autoHide: true` requires `asUser` (boolean); `asideContext` overrides the label used in the aside text.
 
 ```typescript
 services.chat.sendBlockMessage({
@@ -596,7 +599,7 @@ services.chat.sendBlockMessage({
 
 #### Button groups
 
-`button-group` is the one input block the backend drives after the first response, so it has two modes. Both follow the same path: frontend → backend → database → `UPDATE_MESSAGE_STATE` → frontend.
+`button-group` is the one input block the backend drives after the first response, so it has two modes. In both, the press reaches the backend, which writes the message, and the message's view brings the new state to every window.
 
 - **`toggleStates`** — an on/off pair. The backend flips `state` between the two itself.
 - **`states`** — a map of named states, where a flow decides which one comes next.

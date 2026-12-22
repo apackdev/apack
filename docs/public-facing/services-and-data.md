@@ -386,7 +386,7 @@ write(plainId).set('title', 42)       // ok: a plain id doesn't say which entity
 The query builder narrows with `where(k, v)` (a value, or a function tested against each value), `has(k)` and
 `lacks(k)`, `withRole`, `ofType`, `within`, `linkedTo`/`linkedFrom` (to or from an entity, or with none named any
 entity at all) and their negations `unlinkedTo`/`unlinkedFrom`, and `linkedWith`, and walks edges with `out` and `in`.
-A tree's roots are `query(type).unlinkedFrom(parentKind)`.
+A tree's roots are the rows nothing links to as their parent: `query(type).unlinkedFrom(EARS.RelKind.PARENT_OF)`.
 
 **A unit of writes.** `transact(fn)` runs `fn` as one unit: if it throws, every write it made is undone and none
 is persisted; if it returns, its writes are persisted together. Reads inside it see its own writes. `fn` must be
@@ -437,13 +437,13 @@ From `@apackdev/sdk/ears` (untyped, on the app's engine):
 
 | Call | Does |
 |---|---|
-| `getRelation(relationId)` | The relation's row (`{ id, kind, source, target, info }`), or `undefined` when no relation has the id |
-| `updateRelation(relationId, { source?, target?, info? })` | Moves a relation to new ends, or replaces its info, keeping its id; refuses an id no relation has |
-| `removeRelation(relationId)` | Removes that one relation; refuses an id no relation has |
+| `getRelation(id)` | The relation's row (`{ id, kind, source, target, info }`), or `undefined` when no relation has the id |
+| `updateRelation(id, { source?, target?, info? })` | Moves a relation to new ends, or replaces its info, keeping its id; refuses an id no relation has |
+| `removeRelation(id)` | Removes that one relation; refuses an id no relation has |
+| `isEntityType(name)` | Whether the running app has registered the entity type: the SDK's and every registered pack's |
 
 A relation's id is an `EARS.RelationId`, which every relation read gives back (`findRelations`, `outEdges`,
 `inEdges`). A relation is not an entity, so `write` refuses a relation's id at compile time.
-| `isEntityType(name)` | Whether the running app has registered the entity type: the SDK's and every registered pack's |
 
 ### Hierarchies
 
@@ -837,8 +837,8 @@ TypeScript can't check a name it doesn't know yet. Constrain it to `EntityName`,
 ### Constraints
 
 - Entity types and relation kinds must be globally unique across all installed packs.
+- `Relation` is the type the engine writes a relation's id with (`Relation-…`), so no pack may declare an entity type by that name.
 - The SDK owns a few entity types and relation kinds, which every pack has and none declares:
-  - `Relation`: every link between entities is stored as one (`RelationEntity`).
   - The flow model its flow compiler, flow applier and steps API use: `Flow`, `Node`, `Action` and `Prompt` (`FlowEntity`, `NodeBase`, `ActionEntity`, `PromptEntity`), and the `contains`, `transitions_to` and `instance_of` relation kinds.
   - Your step node types extend `NodeBase` (`interface PingNode extends NodeBase`). Your pack reads `Node` rows as the union of its own and its dependencies' step node types (each pack's facade exports them as `PackStepNodes`), or as `NodeBase` when none define any.
   - The document model: `Document` and `Collection` (`DocumentEntity`, `CollectionEntity`) and the `parent_of` relation kind, which nests folders while `contains` holds documents in them. Store a document without depending on whichever pack edits documents; the app reads them itself, which is how the chat finds the ones whose `documentType` marks them command lists. default-setup's Library is the editor, and what draws the tree is still its own: paths, counts, the index, search, import/export and symlinks.

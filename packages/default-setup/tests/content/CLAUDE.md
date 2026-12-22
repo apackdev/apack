@@ -8,7 +8,7 @@ import directly is still answered by the walk, with these named beside it.
 
 ## What this is
 
-Writing is the step that writes a pack's shipped content — notes, library documents, 69 actions, 6 prompts, flows —
+Writing is the step that writes a pack's shipped content — notes, library documents, actions, prompts, flows —
 into a user's database, and then *keeps doing it* on every upgrade without destroying what the user changed. That
 second half is the hard part, and it is what these specs exist for.
 
@@ -52,30 +52,23 @@ This is the part that is easy to get wrong twice, so the rule is explicit:
 | `input` / `inputs` (the parameter schema) | yes | a contract; a silent change to it is exactly what this should catch |
 | relations, media, counts, display order | yes | the shape writing produced |
 | `actionFn` / `templateFn` (compiled body) | **no** | changes on every edit to the source |
-| `contentHash` (value) | **no** | hashes the compiled bundle, so it changes with the body — *and* with a bundler or TypeScript upgrade where nothing was edited |
-| `contentHash` (presence, as `hasContentHash`) | yes | see below |
+| an action's, a prompt's or a note's `contentHash` | **no** | hashes what the compiler wrote, so it changes with the body — *and* with a bundler or TypeScript upgrade where nothing was edited |
 
-`content-parity.spec.ts`'s `forGolden` records an action or prompt **by exclusion** — everything except the two volatile
-fields — so a field added to an action later is covered without anyone remembering to add it.
+`content-parity.spec.ts`'s `forGolden` records an action or prompt **by exclusion** — everything except the compiled
+body and its hash — so a field added to an action later is covered without anyone remembering to add it.
 
-### Why presence but not value
+### Why the volatile fields are left out
 
-A row with **no** `contentHash` is the user's for good: the merge reads an entity carrying none as `user-owned`
-(`@apackdev/sdk/src/content/merge.ts`). So whether a hash is there is the difference between "written by the pack"
-and "hands off", which is parity. Which hash it is, is the compiler's business. One row in the goldens
-records `false` — `Action:Set Instructions` in the `untracked` scenario — and that row is the reason the field
-exists.
-
-### Why the volatile fields were removed
-
-They made this a build-output lock wearing a parity test's name. An action inlines its `_helpers/` at compile time,
-so **editing two helper files once moved 47 of 62 rows** — for a change that was a `\/` → `/` in a regex. A test
+With them this would be a build-output lock wearing a parity test's name. An action inlines its `_helpers/` at compile
+time, so an edit to one helper moves the row of every action that imports it, a cosmetic edit included. A test
 that fails on every correct change stops being read; you re-record reflexively and the signal is gone.
 
-What the exclusion does *not* cover is that the compiler emitted a usable body at all, which the old whole-row
-digest covered by accident. `compiled-bodies.spec.ts` beside it covers it directly instead: every action and prompt
-has a non-empty body that parses. That check is stable under content changes and catches the failure that is
-otherwise silent — the content imports, the row looks right, and the action dies when a flow reaches it.
+What the exclusion does *not* cover is that the compiler emitted a usable body and a hash at all.
+`compiled-bodies.spec.ts` beside it does: every action and prompt has a non-empty body that parses, and a hash of the
+compiler's shape. That check is stable under content changes and catches the failure that is
+otherwise silent — the content imports, the row looks right, and the action dies when a flow reaches it. What a row
+with no hash means — it is the user's for good (`packages/apack-sdk/src/content/merge.ts`) — is the applier's rule, and
+its spec's.
 
 ## When the golden legitimately moves
 
@@ -97,24 +90,22 @@ content does.
 
 ## Why the goldens are hand-rolled, and stay that way
 
-`checkGolden` reads and writes the files itself, switched by `UPDATE_CONTENT_GOLDEN`. Vitest's own
-`toMatchFileSnapshot` + `-u` would replace that, and was considered and declined. The reasons, so it isn't
-re-raised:
+`checkGolden` reads and writes the files itself, switched by `UPDATE_CONTENT_GOLDEN`. Vitest's own file snapshots
+and their `-u` could replace that, and don't, because:
 
-- **It would lose a check.** Vitest computes `updateSnapshot` as `isCI && !UPDATE_SNAPSHOT ? 'none' : UPDATE_SNAPSHOT
-  ? 'all' : 'new'`. This repo's CI is off on purpose, so `isCI` is false and the mode is `'new'` — a *missing*
-  snapshot is written and the test passes. The explicit `existsSync` assertion above fails instead, which is what you
-  want when a scenario is added and nobody recorded its golden. Keeping that under `toMatchFileSnapshot` needs a flag
-  or a config knob, which is the custom code the swap was meant to delete.
-- **It would be the only one.** No spec in this repo uses vitest snapshots, while five recorded artifacts (`api`,
-  `facade`, `exports`, `schema`, and these) share one shape: a committed file and a `<artifact>:check`/`:update`
-  script pair. A framework-owned mechanism here would be a sixth thing to learn, not a convention joined.
+- **It would lose a check.** Outside CI, which this repo doesn't gate on, vitest writes a *missing* snapshot and passes
+  the test. `checkGolden` fails instead, which is what you want when a scenario is added and nobody recorded its
+  golden. Keeping that with vitest's takes a flag or a config knob, which is the custom code the swap would be meant to
+  delete.
+- **It would be the only one.** No spec in this repo uses vitest snapshots, while its recorded files (`api`,
+  `facade`, `exports`, `schema`, and these) share one shape: a committed file and a `<name>:check`/`:update`
+  script pair. A framework-owned mechanism here would be another thing to learn, not a convention joined.
 - **The diff is already better than a snapshot's.** These are committed files, so the readable diff is `git diff`
   after re-recording — which is the documented workflow. A failure message only has to point at it, and it does.
 - **The format is load-bearing.** `notes-change-tracking.spec.ts` reads these files as input data, so a swap would
   have to write byte-identical JSON through a pre-serialized string, giving up the serializer that is the reason to
   switch.
 
-One inconsistency is real and forced: the four sibling artifacts take a CLI flag (`--check`, `--local`) and this one
+One inconsistency is real and forced: the sibling files take a CLI flag (`--check`, `--local`) and this one
 takes an environment variable, because vitest owns `argv`. `content-parity:update` hides that, so the flag convention
 holds at the script level where it is read.

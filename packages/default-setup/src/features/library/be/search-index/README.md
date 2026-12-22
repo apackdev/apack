@@ -30,5 +30,5 @@ It hasn't been brought onto the current pack structure or driven in the app sinc
 ## Turning it on
 
 1. Restore the `[SEARCH_INDEX_FF]` call sites, each indexing action followed by `embedIndexedDocs()`.
-2. Register the index's functions as repositories in `apack.json` (`searchIndexQueries`/`searchIndexCommands`), used through `repository`, instead of the module functions `be/repository/commands.ts` and `be/system.ts` import directly.
+2. Gather the index's functions into a queries and a commands object and declare both as repositories in `apack.json`, used through `repository`, instead of the module functions `be/repository/commands.ts` and `be/system.ts` import directly.
 3. Drive it in the app (`drive/`) with a key for the model's provider.

@@ -6,10 +6,10 @@ This chapter covers how packs work under the hood: loading, dependency sharing, 
 
 Every process resolves its environment and data paths through `resolveAppEnvironment()` (`@apackdev/sdk/env`).
 
-- **Environment:** `production`, `beta`, `development` or `test`. The Electron main process decides it once: Playwright runs are `test`, packaged builds use the channel stamped at build time, and source runs use `APACK_ENV` or default to `development`. It passes `APACK_ENV` and `APACK_USER_DATA_DIR` to the API process. A process that gets neither, and isn't given `{ env }`, throws; nothing falls back to production.
-- **Data directory:** `APACK_USER_DATA_DIR` if set, otherwise the platform's app data dir for the environment's app name (`apack`, `apack-beta`, `apack-dev`, `apack-test`). On macOS that is `~/Library/Application Support/<appName>`.
+- **Environment:** `production`, `beta`, `preview`, `development` or `test`. The Electron main process decides it once: Playwright runs are `test`, packaged builds use the channel stamped at build time, and source runs use `APACK_ENV` or default to `development`. It passes `APACK_ENV` and `APACK_USER_DATA_DIR` to the server process. A process that gets neither, and isn't given `{ env }`, throws; nothing falls back to production.
+- **Data directory:** `APACK_USER_DATA_DIR` if set, otherwise the platform's app data dir for the environment's app name (`apack`, `apack-beta`, `apack-preview`, `apack-dev`, `apack-test`). On macOS that is `~/Library/Application Support/<appName>`. Electron keeps its own storage there; what is the app's is in the `apack/` directory inside it.
 
-| Path under the data dir | Contents |
+| Path under `<data dir>/apack/` | Contents |
 |---|---|
 | `packs/` | Installed packs, one directory per pack id — every pack, the ones the app ships included |
 | `installed-packs.json` | Installed packs' install state and their `enabled` state |
@@ -17,8 +17,7 @@ Every process resolves its environment and data paths through `resolveAppEnviron
 | `run-history/` | The run history's elmdb database: every flow run's nodes, kept 30 days |
 | `secrets.json` | API keys: metadata plain, values encrypted |
 | `media/` | Media assets |
-| `api-port` | The API's port (development only) |
-| `api-token` | The token the API requires, for local tools (development only, readable only by you) |
+| `api-runtime.json` | The running server's process id and, where local tools may reach it (development, test, or `APACK_TOOL_SOCKET=1`), its socket and that run's token. Readable only by you |
 
 CLI commands pass `{ env }` explicitly: `apack pack install`/`apack pack uninstall`/`apack pack list` target production unless given `--profile development` (development) or `--profile beta` (beta).
 
@@ -30,9 +29,11 @@ The app is built from packages whose imports point down only (`npm run check:spe
 |---|---|---|
 | `@elmdb/ears` | The EARS engine (`createEarsEngine`), its types, the database port; `@elmdb/ears/database`, which opens elmdb databases | No `@apackdev/*` package |
 | `@apackdev/sdk` | The pack contract and pack runtime: the lookups of what packs registered, service contracts, event sends, logging and error reports over the bound bus, the SDK entities and their repositories, the `HostRuntime` port | `@elmdb/ears` |
-| `@apackdev/host` (private) | The app runtime: the five app services (`/services`), the app's own state (`/app-state`), the registered packs and pack runtime (`/packs`, `/packs/runtime`), the bus (`/bus`), migrations (`/migrations`), API keys (`/secrets`) | `@apackdev/sdk`, `@elmdb/ears` |
-| `packages/server` | Transport (`node:http`, `ws`, tRPC routers, the log stream), process boot and composition | All of the above |
+| `@apackdev/host` (private) | The app runtime: the app services (`/services`), the app's own state (`/app-state`), the registered packs and pack runtime (`/packs`, `/packs/runtime`), the bus (`/bus`), migrations (`/migrations`), API keys (`/secrets`) | `@apackdev/sdk`, `@elmdb/ears` |
+| `packages/server` | Transport (`@apackdev/link` with `muxTransport`, over an Electron `MessagePort` for a window and a user-private local socket for tools; Control RPC; the log stream), process boot and composition | All of the above |
 | `packages/renderer` | The frontend composition: binds the frontend port | |
+
+The tables here leave out the workspaces that hold formats, tooling and shells; `LAYERS` in `scripts/check-import-specifiers.ts` says what every one may import.
 
 Packs import `@apackdev/sdk` and `@apackdev/ui`, never `@apackdev/host`, and reach `@elmdb/ears`, the SDK's dependency, through the SDK. What an app owns is an instance its composition root creates and binds: the engine, the registered packs (`createPackRegistry()`, and in the renderer `createFePackRegistry()`) and the host services. No SDK, EARS or host module keeps them at module scope.
 
@@ -60,43 +61,44 @@ Installing is stage, verify, place:
 
 1. **Stage:** a built pack source is copied into a temporary staging directory (`runtime/`, `build/`, `types/` from `dist/`, without source maps), carrying the verified producer manifest and expected file hashes; staging does not re-sign arbitrary copied bytes. An archive — `.tgz` or `.zip` — is checked against its sha256 before anything is unpacked. A GitHub install takes that checksum from the release's `<archive>.sha256` asset and refuses a release that publishes none; a URL install has one only if the caller passes it, and warns when it doesn't. Downloads carry a two-minute timeout, so a stalled one fails instead of hanging the install.
 2. **Verify:** the pack's format version must match the host's, and the files on disk must be exactly the ones `integrity.json` lists, with matching checksums.
-3. **Place:** the staged pack is copied into a hidden `.<id>.installing-<pid>-…` dir in `packs/`, the current copy (if any) is renamed aside to `.<id>.previous-…`, the new copy is renamed into place, and the previous one is removed. At boot, `prepareHostDataDirs` restores a pack whose install crashed between those renames, unless the pack was uninstalled since, and removes stale staging dirs (a dir whose process is gone, or which predates the boot).
+3. **Place:** the staged pack is copied into a hidden directory in `packs/`, the current copy (if any) is renamed aside, the new copy is renamed into place, the pack's row in `installed-packs.json` is written, and the previous copy is removed. A journal beside them (`.<id>.placing.json`) says what the change is about to do until every step is on disk. At boot, `prepareHostDataDirs` undoes the change any journal a crash left describes, then removes stale staging directories.
 
 The source directory must be built first: installing a directory with neither a `integrity.json` nor a `dist/runtime/index.cjs` beside `dist/types/snapshot.json` fails and asks you to run `apack pack build`. A directory in `packs/` that isn't a pack layout is skipped at boot with a warning.
 
 ### Backend boot
 
-`setupBackend()` in `packages/server/src/setup/backend.ts` runs, in order. The API holds only transport, process boot and this composition: the app runtime it calls lives in `@apackdev/host` (pack loading, lifecycle, reload and writing in `@apackdev/host/packs/runtime`, the migrations runners in `@apackdev/host/migrations`, the bus in `@apackdev/host/bus`).
+`setupBackend()` in `packages/server/src/runtime/index.ts` runs, in order. The server holds only transport, process boot and this composition: the app runtime it calls lives in `@apackdev/host` (pack loading, lifecycle, reload and writing in `@apackdev/host/packs/runtime`, the migrations runners in `@apackdev/host/migrations`, the bus in `@apackdev/host/bus`).
 
-0. Opens the app's data and binds the app (`openAppStore()`): it creates the app's registered packs (`createPackRegistry()` from `@apackdev/host/packs`), which the SDK's lookups read once bound, and the rest of the steps register into it.
-1. Registers the host `packs` system.
-2. `prepareHostDataDirs`: records the app version in the data dir (for `apack pack install`) and recovers staging dirs in `packs/`.
+1. Opens the app's data and binds the app (`openAppStore()`): it creates the app's registered packs (`createPackRegistry()` from `@apackdev/host/packs`), which the SDK's lookups read once bound, and the rest of the steps register into it.
+2. `prepareHostDataDirs`: records the app version in the data dir (for `apack pack install`) and recovers changes in `packs/` a crash interrupted.
 3. `forwardSecretsChanges` (`@apackdev/host/secrets`): every system that takes `SECRETS_CHANGED` hears that API key changes, never their values.
 4. Installs the packs the app ships into `packs/<id>`, each being a directory under `SHIPPED_PACKS_DIR` that holds an `apack.json`. Missing defaults are installed unless deliberately suppressed. Existing user-managed replacements are preserved; explicitly app-managed copies refresh when the shipped source revision changes. This is before loading, not beside it: a pack is loaded from `packs/`, so it has to be there to be found.
-5. Loads packs — one path for all of them, the ones the app ships included. Discovered in `packs/` and reconciled with `installed-packs.json` (new packs added enabled, missing ones removed), the shipped ones ordered first so a pack depending on one finds it registered. For each enabled pack: `hostVersion` check, pack layout format check, a warning on an SDK major version mismatch, and `runtime/index.cjs` loaded from its own installed directory through the module bridge. A pack with no built runtime, or one whose load throws, has a load problem recorded and the rest load. Each pack's systems register as `<packId>/<featureId>`, and the registry's `registerPack()` stores each registration (see [Collision detection](#collision-detection)). A pack contributes only through its registration: nothing registers when its modules are imported.
+5. Reads the installed packs' declarations into the catalog, checks the stored settings against them, and registers the app's own features as the pack `host`. Settings the declarations refuse start the host alone, so they can be reset.
+6. Loads packs — one path for all of them, the ones the app ships included. Discovered in `packs/` and reconciled with `installed-packs.json` (new packs added enabled, missing ones removed), the shipped ones ordered first so a pack depending on one finds it registered. For each enabled pack: `hostVersion` check, pack layout format check, a warning on an SDK major version mismatch, and `runtime/index.cjs` loaded from its own installed directory through the module bridge. A pack with no built runtime, or one whose load throws, has a load problem recorded and the rest load. Each pack's systems register as `<packId>/<featureId>`, and the registry's `registerPack()` stores each registration (see [Collision detection](#collision-detection)). A pack contributes only through its registration: nothing registers when its modules are imported.
 7. Wires each pack's `onShutdown` hook, keyed by pack id.
 8. Logs the database's size on disk and the heap. There is no load step: the engine has read the database from the moment it opened, and an entity type is checked when a write or query names it, after every pack has registered.
 9. Runs every pack's `onInit`.
-10. Runs app migrations (`runAppMigrations`: the host's own, then the built-in packs', against the app version), then external pack migrations (`runPackMigrations`, each against its own pack version).
-11. Content: each built-in pack's declarative `content.sources`, then external packs' compiled content, skipped when a pack's content revision hasn't changed.
-12. Starts the bus actor (`createAppBus(registry)` from `@apackdev/host/bus`), which spawns every registered system.
+10. Runs the `app`-line migrations (`runAppMigrations`: the host's own, then the packs', against the app version). When one fails, the next two steps don't run.
+11. Runs the `pack`-line migrations (`runPackMigrations`, each against its own pack's version).
+12. Applies every pack's compiled content, in dependency order, skipping a pack whose content revision hasn't changed.
+13. Starts the bus (`createAppBus(registry)` from `@apackdev/host/bus`), which starts every registered system.
 
 ### Frontend boot
 
 Every pack's frontend is loaded at runtime, the ones the app ships included. A dev server serves a local pack's from its source instead (`virtual:dev-pack-frontends`), which is what lets a component edit patch in place:
 
-1. Each time this window's bus subscription is established, the application actor queries the loaded packs (`trpc.packs.loaded`), which lists each loaded external pack's `feEntry` and `feStyles` — the pack's `runtime/fe.js` and `runtime/fe.css`, when it has them. It loads only the packs it hasn't loaded yet, so a query that fails leaves them to the next connection and a pack is never loaded twice.
-2. For each external pack, the shell loads its frontend (`createPackFrontends(io, packs).load` in `@apackdev/host/fe`, over the window's `importModule` and stylesheet I/O):
+1. Each time this window connects, the app shell asks for the loaded packs (`packs.loaded` on Control RPC), which lists each pack's `feEntry` and `feStyles` — its `runtime/fe.js` and `runtime/fe.css`, when it has them — and the id of its current registration. A list that can't be read leaves what is already loaded in place, for the next connection to ask again. A pack no longer listed is unloaded.
+2. For each listed pack, the shell loads its frontend (`createPackFrontends(io, packs).load` in `@apackdev/host/fe`, over the window's `importModule` and stylesheet I/O):
    - loads `pack://<id>/builds/<revision>/runtime/fe.css` as a `<link>` when the pack has styles;
    - imports `pack://<id>/builds/<revision>/runtime/fe.js` and registers its default export, a `PackFERegistration`, in the renderer's frontend registry (`createFePackRegistry()` from `@apackdev/host/fe`, bound with `bindFeHost`);
-   - returns the surfaces it exports, `[]` when the load failed, or `null` for a pack without frontend code.
-3. When it returns surfaces (even none), the shell handles `PACK_FRONTEND_LOADED`, which spawns the surfaces whose ids aren't taken and calls `trpc.bus.packClientReady({ packId })`.
-4. `packClientReady` sends the pack's systems `CLIENT_CONNECTED` and asks them to publish, so they send their startup data once the surface actors exist.
+   - returns the surfaces it exports, or `null` for a pack without frontend code. A load that fails is reported and leaves an earlier one in place.
+3. The shell handles `PACK_FRONTEND_LOADED`: it starts the pack's surfaces, stopping the ones they replace first, and then calls `packs.clientReady` with the pack and its registration.
+4. That sends the pack's systems `CLIENT_CONNECTED` and asks them to publish, so they send their startup data once the surfaces are running.
 
-A connection's own `CLIENT_CONNECTED` skips the systems of external packs with frontend code (the bus asks `getPacksWithClientLoadedFrontends()`). When the renderer's bus subscription (re)connects, `BUS_SUBSCRIBED` calls `packClientReady` again for every pack whose frontend it loaded. Systems of packs without frontend code are told and asked directly.
+A connection's own `CLIENT_CONNECTED` skips the systems of every pack with frontend code, which step 4 reaches. Systems of packs without frontend code are told and asked directly.
 
-A reconnect re-accepts every pack frontend and replaces each surface's actor, so the surface remounts: what the old
-connection left unanswered goes with the old actor, and the surface asks again on its new one's `SURFACE_STARTED`.
+A reconnect loads every pack frontend again and starts each surface anew, so the surface remounts: what the old
+connection left unanswered goes with the old run, and the surface asks again on its new one's `SURFACE_STARTED`.
 State a component holds in a `ref` goes too. Hold what the user has typed and not saved in `useSurfaceDraft(ref, name,
 initial)` (`@apackdev/sdk/fe`) instead: it is kept by the surface's ref, so the remounted component is handed the same
 value. It lasts as long as the window; what must outlive an app restart is saved.
@@ -105,11 +107,12 @@ value. It lasts as long as the window; what must outlive an app restart is saved
 
 The `packs` system handles install, uninstall, enable/disable and update from the Packs view:
 
-- **Activate** (after install or update, or on enable): reads the pack's manifest, loads and registers it, registers `onShutdown`, runs `onInit`, then the pack's pending migrations and its content (skipped when its compiled content are unchanged), sends the bus `PACK_CHANGED` so running systems refresh what they read from packs, then `ACTIVATE_PACK` to spawn its systems. The renderer hears `PACK_ACTIVATED` and asks the application actor to load the frontends it hasn't, the new pack's included. The bus asks a pack's systems to publish right away only for a pack without frontend code; otherwise it waits for `packClientReady`. An install or update that activated but failed to apply reports the content error.
-- **Teardown** (before uninstall or update, or on disable): runs the pack's shutdown hooks, unregisters it (registration keeps the event types `bus.send` accepts current), clears its modules from the require cache, and sends the bus `TEARDOWN_PACK` to stop its systems. The renderer hears `PACK_DEACTIVATED`, unregisters the pack's FE extensions, removes its stylesheets and unloads its surfaces.
-- **Reload** (development, `POST /dev/reload` on the API from `apack pack dev` or a built-in pack's watch build; a development or test app takes it only with the API token, handled by `reloadPackById` in `@apackdev/host/packs/runtime`, which asks the registry which directory the pack came from): loads and registers the rebuilt runtime before shutting the running one down. If the fresh runtime fails to load or register, the running pack is re-registered and stays as it was. Otherwise the old shutdown hooks run, the new `onShutdown` registers, `onInit` runs, external packs run their pending migrations and re-apply, and the bus `RELOAD_PACK` stops the old and new system ids and starts those still registered, then sends them `CLIENT_CONNECTED` and asks them to publish; `PACK_CHANGED` and its ask follow for every running system. Teardown (disable, uninstall) sends it too, after stopping the pack's systems.
+- **Activate** (after install, or on enable): loads and registers the pack, registers its `onShutdown`, then runs `onInit`, its pending migrations and its content (skipped when its content revision is unchanged) as one unit, so a start that fails leaves none of what it wrote. It then sends the bus `PACK_CHANGED`, so running systems refresh what they read from packs, and `ACTIVATE_PACK`, which starts the pack's systems. The renderer hears `PACK_ACTIVATED` and the shell loads the pack's frontend. The bus asks a pack's systems to publish right away only for a pack without frontend code; otherwise it waits for `packs.clientReady`. A start that fails unregisters the pack and records why as its load problem.
+- **Update:** registers the new build before the running one is retired, so a build that is refused leaves the running pack as it was. Accepting it stops the old systems and runs the old shutdown hooks; the new build then starts as an activation does, with `RELOAD_PACK` in place of `ACTIVATE_PACK`.
+- **Teardown** (before uninstall, or on disable): sends the bus `TEARDOWN_PACK`, and once the pack's systems have stopped runs its shutdown hooks, unregisters it, clears its modules from the require cache and sends `PACK_CHANGED`. The renderer hears `PACK_DEACTIVATED`, unregisters the pack's frontend extensions, removes its stylesheets and unloads its surfaces.
+- **Reload** (development: `dev.reload` on the local tool socket, from `apack pack dev` or a built-in pack's watch build, handled by `reloadPackById` in `@apackdev/host/packs/runtime`, which asks the registry which directory the pack came from): registers the rebuilt runtime as an update does, so one that fails to load or register leaves the running pack in place. It then runs the old shutdown hooks, registers the new `onShutdown`, runs `onInit`, pending migrations and content, and sends `RELOAD_PACK`, which stops the old systems and starts the new ones, followed by `PACK_CHANGED`.
 
-An external pack's migrations run at boot, on activation and on reload, each against the pack's own version; the app's run at boot and after a reset or backup import.
+A `pack`-line migration runs at boot, on activation, update and reload, against the pack's own version, and after a reset or backup import; an `app`-line one runs at boot and after a reset or backup import.
 
 ## Entry contracts
 
@@ -120,16 +123,16 @@ Your `__generated__/pack-entry.ts` exports a registration object (`@apackdev/sdk
 ```typescript
 export const registration: PackRegistration = {
   id: string;
-  features?: Record<string, PackFeature>;  // by feature id: { designation?, system?: { machine, receives, early? }, surface?: { receives }, services?, settings? }
+  features?: Record<string, PackFeature>;  // by feature id: { designation?, system?, surface?, services?, settings?, views?, projections? }
   services?: Record<string, unknown>;
   ears?: PackEARS;                 // entities, relKinds
   lifecycle?: PackLifecycleHooks;            // onInit/onShutdown (lifecycle.onInit / lifecycle.onShutdown)
-  migrations?: PackMigration[];    // { target, description, up }
+  migrations?: PackMigrations;     // by version line, `app` and `pack`, each a list of { target, description, up }
   repositories?: Record<string, unknown>;  // features.<id>.repositories, registered with the app's engine
   steps?: StepDefinition[];
   artifacts?: ArtifactDefinition[];
   blocks?: BlockDefinition[];
-  content.writers?: Record<string, ContentWriter>;  // apack.json `content.writers`, keyed by entity type
+  contentWriters?: Record<string, ContentWriter>;  // apack.json `content.writers`, keyed by entity type
   appliers?: ContentApplier[];              // one per content.sources key, which applying the pack's compiled content runs
 };
 ```
@@ -232,7 +235,7 @@ checks. The renderer uses revision URLs for built frontend entries, styles and a
 
 ### Frontend: an import map
 
-Packs share runtime dependencies with the host, which is critical for correctness — modules with internal state (Vue's reactivity system, XState's actor registry, the SDK's bound frontend host, which its lookups read) must be singletons. The sharing is done by **resolution**: a pack's bundle keeps the bare specifier, and the document's import map resolves it to the host's module.
+Packs share runtime dependencies with the host, which is critical for correctness — modules with internal state (Vue's reactivity system, the SDK's bound frontend host, which its lookups read, and `@apackdev/state`) must be singletons. The sharing is done by **resolution**: a pack's bundle keeps the bare specifier, and the document's import map resolves it to the host's module.
 
 **Host side (Vite):** each shared module is an entry of the renderer's build, and the plugin injects an import map naming them ahead of the app's own script:
 
@@ -257,13 +260,13 @@ import { ref } from 'vue';
 
 Because the pack imports the real module rather than a copy of its names, what it gets is a live binding, and an import of a name this apack does not have fails when the module links — naming the export — instead of arriving as `undefined`.
 
-#### Shared third-party deps
+#### Shared libraries
 
-`vue`, `xstate`, `@xstate/vue`, `@tiptap/core`, `@tiptap/vue-3`, `@tiptap/starter-kit`, `reka-ui`, `lucide-vue-next`, `@vue-flow/core`, and every subpath of `@tiptap/pm` and `@tiptap/vue-3`
+`vue`, `@apackdev/state`, `@apackdev/state/vue`, `@tiptap/core`, `@tiptap/vue-3`, `@tiptap/starter-kit`, `reka-ui`, `lucide-vue-next`, `@vue-flow/core`, and every subpath of `@tiptap/pm` and `@tiptap/vue-3` (`SHARED_DEPS` in `@apackdev/host/build/shared-deps`)
 
 #### Shared SDK modules
 
-`@apackdev/sdk/fe`, `@apackdev/sdk/runtime`, `@apackdev/sdk/steps`, `@apackdev/sdk/artifacts`, `@apackdev/sdk/blocks`, `@apackdev/sdk/designations`, `@apackdev/sdk/events` (`sdkEvents`), `@apackdev/sdk/helpers`, and every `@apackdev/ui` export
+`@apackdev/sdk/fe`, `@apackdev/sdk/fe/references`, `@apackdev/sdk/runtime`, `@apackdev/sdk/steps`, `@apackdev/sdk/artifacts`, `@apackdev/sdk/blocks`, `@apackdev/sdk/designations`, `@apackdev/sdk/commands`, `@apackdev/sdk/events`, `@apackdev/sdk/helpers`, and every `@apackdev/ui` export
 
 #### Deep subpath imports
 
@@ -279,12 +282,13 @@ To ship your own copy instead, set `build.bundleUi` in `apack.json`. All of `@ap
 
 ### Backend: the module bridge
 
-The API bundles its own copy of `@apackdev/sdk`, `@elmdb/ears` and `@apackdev/host`. Pack runtime code loaded from disk would otherwise get separate instances, with no app bound: no registered packs to look up and no installed EARS engine. `@apackdev/sdk` and `@elmdb/ears` are the shared-instance packages (`SHARED_INSTANCE_PACKAGES` in `@apackdev/host/build/shared-deps`): the bundler externals, this bridge and the test harness's all derive from that one list.
+The server bundles its own copy of `@apackdev/sdk`, `@apackdev/state` and `@apackdev/host`. Pack runtime code loaded from disk would otherwise get separate instances, with no app bound: no registered packs to look up and no EARS engine. `@apackdev/sdk` and `@apackdev/state` are the shared-instance packages (`SHARED_INSTANCE_PACKAGES` in `@apackdev/host/build/shared-deps`): the bundler externals, this bridge and the test harness's all derive from that one list. A pack reaches EARS only through the SDK (`@apackdev/sdk/ears`), so sharing the SDK shares the EARS it loads.
 
 `withHostResolution(fn)` (`packages/apack-host/src/packs/runtime/bridge.ts`) runs a `require()` of pack code through `withModuleBridge()` (`@apackdev/host/packs`), which:
 
-- puts the loader's instances (the API bundle's, in the app) of the bridged `@apackdev/sdk`, `@elmdb/ears` modules (every backend export of the shared-instance packages, except `@elmdb/ears/database`, which only the app loads) in the require cache, and patches `Module._resolveFilename` so those specifiers resolve to them;
-- resolves the shared backend packages (`xstate`, `zod`) from the API, since an installed pack has no `node_modules`;
+- puts the loader's instances (the server bundle's, in the app) of the bridged modules (every backend export of the shared-instance packages) in the require cache, and patches `Module._resolveFilename` so those specifiers resolve to them;
+- resolves the shared backend packages (`zod`, with every subpath it exports) from the server, since an installed pack has no `node_modules`;
+- refuses a module only the app may load, such as `@elmdb/ears/database`;
 - restores the resolver afterwards. The bridged modules stay cached, so requires the pack makes later get them too.
 
 The pack test harness uses the same bridge with the pack's own SDK instance.
@@ -297,11 +301,11 @@ app version and host service implementations. `createHostRuntime(...)` in `@apac
 assembles it; `setupBackend()` in `packages/server/src/runtime/index.ts` opens and binds the app store.
 Packs receive their accepted service selection rather than this internal port: logger, emitter,
 repository and caller-bound settings are implicit; onboarding, app data, run history, inference,
-secrets and filesystem require `consumes.services` declarations. Onboarding is separate from app data.
+secrets, filesystem and terminal require `consumes.services` declarations. Onboarding is separate from app data.
 Reset clears stored data and keys, then runs `onInit`, app-line migrations, pack-line migrations and
 content application in dependency order, as startup does. Failed app-line migrations stop later stages.
 
-Sends, logging and error reports are SDK code over the bound bus: `tell` emits an incoming event, `broadcast` (and `services.emitter.broadcast`) goes through the bus actor, which drops it until a client connects, like a system's `emit`, and `createLogger` emits log events, which the API prints once and streams to the logs surface (with nothing bound, as in the CLI, a logger writes to the console). In the renderer, `bindFeHost` binds the application actor, the secrets client behind `secretsClient` (the Settings → Secrets procedures) and a transport that sends to systems over the API client. Using the port with nothing bound throws, naming `bindHost` or `bindFeHost`.
+Sends, logging and error reports are SDK code over the bound bus: `tell` emits an incoming event, `broadcast` (and `services.emitter.broadcast`) goes through the bus, which drops it until a client connects, and `createLogger` emits log events, which the server prints once and streams to the logs surface (with nothing bound, as in the CLI, a logger writes to the console). In the renderer, `bindFeHost` binds the window's state system, the secrets client behind `secretsClient`, the settings, the registered pack frontends and the client that sends to systems. Using the port with nothing bound throws, naming `bindHost` or `bindFeHost`.
 
 A pack can't register a service under a host service's name.
 
@@ -311,7 +315,7 @@ The user's API keys live in `@apackdev/host/secrets`, which is host-only and not
 
 - `secrets.json` holds each key's metadata in plain text and its value encrypted with AES-256-GCM.
 - The data key is kept in a `KeyVault`: the OS credential store (`@napi-rs/keyring`), or a `secrets.key` file in the test environment, in development with `APACK_SECRETS_VAULT=file`, or after the user allows unprotected storage.
-- Values enter only through the API's `secrets.*` tRPC procedures, never the event bus. Inference reads a provider's selected key with `secretsStore.keyFor(provider)`.
+- Values enter only through the server's `secrets.*` Control RPC methods, never the event bus. Inference reads a provider's selected key with `secretsStore.keyFor(provider)`.
 - Packs see metadata only, through `services.secrets` (list, select, rename, delete).
 
 ## Persistence
@@ -330,8 +334,8 @@ A flow run is not in the app's database: no unit (`transact`) on the app's engin
 `@apackdev/host/backup`, reached by packs through `services.appData` (`@apackdev/host/services/app-data.ts`):
 
 - **Export** (`exportBackup(targetPath, name?, databases?)`): copies the chosen stores (`lmdb`, the database, and `runHistory`; default `lmdb`) into `<targetPath>/<name>` (default `apack-backup-<timestamp>`), with a `metadata.json` and, when `lmdb` is included, `media/`.
-- **Import** (`importBackup(path)`): requires `metadata.json`; restores only databases the app has. It copies the current files aside, closes the stores, replaces their files and media, reopens them and reloads memory; a restored run history's running nodes are marked `stopped`. On failure the previous files are put back and reloaded.
-- **Reset** (`reset()`): clears the engine's memory, deletes the database and the run history and reopens them, clears the stored API keys, then runs `onInit`, app-line migrations, pack-line migrations and content application in dependency order, leaving the app as a fresh boot does.
+- **Import** (`importBackup(path)`): requires `metadata.json`; restores only databases the app has. It checks a copy of the backup first, copies the current stores and media aside, then replaces each store's contents in one unit while it stays open; a restored run history's running nodes are marked `stopped`, and pending migrations run. On failure the previous contents are put back.
+- **Reset** (`reset()`): runs the packs' shutdown hooks, empties the database and the run history, clears the stored API keys, then runs `onInit`, app-line migrations, pack-line migrations and content application in dependency order, leaving the app as a fresh boot does.
 
 ## Generated files
 
@@ -344,8 +348,10 @@ A flow run is not in the app's database: no unit (`transact`) on the app's engin
 | `ears.ts` | Typed EARS namespace (Entity, RelKind constants + types), `PackShapes`, and the typed `query`/`find*`/`newId` facade |
 | `ref.ts` | `ref(name)`: the ref (`<packId>/<featureId>`) a name in this pack's code stands for, its own features by id and any other by ref, bound to the pack so its code never passes its own pack id |
 | `fe.ts` | `openSurface(name, event?)`, taking the names pack code writes, and the `SurfaceName` type, which lists exactly those names (the pack's own surfaces by feature id, its dependencies' by `<packId>/<featureId>`). Only packs with surfaces get it |
-| `system-specs.ts` | Type-only: `specs`, the events each system receives and sends, keyed by feature id, read from its entry's spec. `events.ts` imports it; only packs with systems get it |
-| `events.ts` | `SendableSurfaceEvents` (surface ID -> the events it receives: its own feature's system's, plus the inbox that surface's `Contract` declares), `PackSystemEvents`, and the typed `broadcast` (backend, every window), `sendToSurface` (renderer, this window) and `tell` |
+| `state.ts` | `state`, which defines a machine that addresses this pack's features by their bare id and every other by its ref |
+| `state-fe.ts` | `useState(name)`, a component's reading of a surface or a started child, and `provide`. Only packs with surfaces get it |
+| `system-specs.ts` | Type-only: `SystemContracts`, the contract each system declares, keyed by feature id. `events.ts` imports it; only packs with systems get it |
+| `events.ts` | `SendableSurfaceEvents` (surface ID -> the events it receives: its own feature's system's, plus the inbox that surface's `Contract` declares), `PackSystemEvents`, and the typed `broadcast` (backend, every window), `sendToWindow` (backend, one window), `sendToSurface` (renderer, this window), `tell` and `ask` |
 | `types.ts` | Type barrel: each feature's `types` and step node types |
 | `entity-destinations.json` / `event-contracts.json` | Build-checked entity destinations and event contracts, readable without executing pack modules |
 | `settings.ts` / `settings-fe.ts` | Typed, owner-bound settings handles and frontend settings binding |

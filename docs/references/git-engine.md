@@ -45,10 +45,10 @@ Three things keep the two apart:
 ## The door
 
 The engine's entries are `apack-git`, `apack-git/staging` and `apack-git/availability`; the last two import nothing
-of Node's, so a window can use them. Its `REFERENCE.md` is every export with its comment and signature, generated
+of Node's, so a window can use them. Its [`REFERENCE.md`](https://github.com/spankyed/apack-git/blob/master/REFERENCE.md) is every export with its comment and signature, generated
 from the source, and its CI fails on a difference or on an export or public member no spec uses. Reads are named
 `read*` (`readStatus`, `readDiff`, `readBranches`, `readStashChanges`) and searches `find*` (`findBaseBranch`), by
-this repository's naming rules. `examples/news.mjs` there is a host in thirty lines, printing a folder's news as it
+this repository's naming rules. [`examples/news.mjs`](https://github.com/spankyed/apack-git/blob/master/examples/news.mjs) there is a host in thirty lines, printing a folder's news as it
 happens, and the diagnostic for a watch. What is supported is Linux, macOS and Windows, Node 24.12 or later and git
 from 2.35.0 to the newest, which is what its CI runs.
 
@@ -59,7 +59,7 @@ from 2.35.0 to the newest, which is what its CI runs.
 providers, then where git is usually installed (Git for Windows' locations; Homebrew's, then `/usr/bin/git` on
 macOS), then `git` from the PATH. Nothing is run to find it.
 
-Before a repository's first command the engine asks that git once (`src/git-check.ts`). A command is refused
+Before a repository's first command the engine asks that git once ([`src/git-check.ts`](https://github.com/spankyed/apack-git/blob/master/src/git-check.ts)). A command is refused
 with a `GitUnusableError`, and no git is run, when the git is not there (`git-not-found`), when it is macOS's
 `/usr/bin/git` without the developer tools, which offers to install them when it is run, so `xcode-select -p` is
 asked first (`developer-tools-missing`), or when it is older than `GIT_FLOOR` (`git-too-old`).
@@ -70,7 +70,7 @@ fails the suite, its `status --porcelain=v2 --show-stash` giving no count of the
 
 ## Failures
 
-A failed command carries a code (`GIT_ERROR_CODES`, `src/errors.ts`) where what git printed says why; anything
+A failed command carries a code (`GIT_ERROR_CODES`, [`src/errors.ts`](https://github.com/spankyed/apack-git/blob/master/src/errors.ts)) where what git printed says why; anything
 else is git's own words. A code exists where the app does something different for it: a sentence clearer than
 git's, or an action. The app's sentences are in `app-git-repository.ts` (`saidOfRemote`, `saidOfLocal`) and the
 commit feature (`failureOf`).
@@ -149,8 +149,7 @@ with what is checked out, so another branch's commits are there to pick; a file'
 journal, so undo takes one back; one that stops on a conflict throws, and is the operation in progress the snapshot
 describes, carried on or given up with `moveOperation`. The branch picker offers a merge and a rebase on each other
 branch, the merge's button titled with what it would do (`commit.PREVIEW_MERGE`), and the history offers a pick on
-each commit that what is checked out does not hold (`commit.START_OPERATION`, answered `commit.OPERATION_STARTED` with
-whether it stopped). None is begun while another is in progress.
+each commit that what is checked out does not hold (`commit.START_OPERATION`, whose answer says whether it stopped). None is begun while another is in progress.
 
 ## Rewriting the last commits
 
@@ -159,8 +158,8 @@ drops the commits after `base` by a rebase whose list the engine writes; each is
 a remote branch holds unless `evenIfPublished`, and each is written in the journal, so undo takes it back.
 `commitMessage(commit)` reads a commit's whole message. The commit panel amends from under its Commit button, and its
 history rewords (over the whole message), folds into the commit before or drops a commit of what is checked out
-(`commit.REWRITE_COMMIT`), refusing a fold of the first commit and a range with a merge in it; a refusal for a commit a
-remote branch holds is asked about (`commit.REWRITE_NEEDS_CONFIRMATION`) and done once the user says to go on.
+(`commit.REWRITE_COMMIT`), refusing a fold of the first commit and a range with a merge in it; a commit a remote branch
+holds is refused as `published`, which the panel asks about, and is rewritten once the user says to go on.
 
 ## Branches, remotes and tags
 
@@ -234,13 +233,13 @@ in a journal in the repository's store, every ref they moved with where it was a
 they removed. `undo` takes back the last entry only while every ref it moved is still where it left it: one moved
 since by anyone is refused rather than moved back over what moved it. A commit a remote branch already holds is
 refused with `published` until whoever asked says to go on (`evenIfPublished`), since undoing it here leaves it
-there. The commit panel offers Undo after each of those writes (`commit.UNDO_LAST`), and asks first for a pushed
-commit (`commit.UNDO_NEEDS_CONFIRMATION`).
+there. The commit panel offers Undo after each of those writes (`commit.UNDO_LAST`), and asks before taking back a
+commit refused that way.
 
 ## How what the watcher names is held
 
-A watched repository reads only the paths its watcher named. Beside the listed cases (`noted-paths.spec.ts`), the
-engine's `sequences.spec.ts` runs seeded sequences of edits, git commands and ignore-file changes and holds the
+A watched repository reads only the paths its watcher named. Beside the listed cases ([`noted-paths.spec.ts`](https://github.com/spankyed/apack-git/blob/master/tests/noted-paths.spec.ts)), the
+engine's [`sequences.spec.ts`](https://github.com/spankyed/apack-git/blob/master/tests/sequences.spec.ts) runs seeded sequences of edits, git commands and ignore-file changes and holds the
 repository to a whole status after every step, printing the seed and the fewest steps that still show a
 difference. It hands the watcher what a platform would report rather than waiting on one; `npm run
 soak:sequences` in the engine runs as many seeds as it is given through the platform's own watch, and reports

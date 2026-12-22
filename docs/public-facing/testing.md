@@ -116,18 +116,18 @@ it('stores a memo a client adds and sends it back', async () => {
 
 | Member | What it does |
 |---|---|
-| `startApp({ systems })` | Starts the named systems in registration order; `'*'` starts all. A bare id is tried as given, then as your pack's `<packId>/<featureId>`: use your feature ids, a built-in dependency's feature ids (default-setup's `notes`), or an external dependency's full bus id (`<depId>.<featureId>`) |
+| `startApp({ systems })` | Starts the named systems in registration order; `'*'` starts all. They are named as `tell` names them: your own by feature id, a dependency's and the app's as `<packId>/<featureId>` (`default-setup/notes`, `host/settings`) |
 | `connect()` | Sends `CLIENT_CONNECTED` and then `SEND_STATE`, which reach every running app, as a client connecting does. Every running system gets them (the harness has no client that loads pack frontends later), and sends to frontend surfaces are delivered from then on. Events for systems don't wait for it: client events, and the events systems, steps and schedules send (`tell`, `fire`, schedule ticks), reach them from `startApp`, as in the app |
 | `send(systemId, event)` | Sends a system an event, connected or not |
 | `emitted(surfaceId?)` | Events sent to frontend surfaces (`broadcast`). Both go through the bus, as in the app, so one sent before `connect()` is dropped and never appears here (systems send their startup data once a client connects, so `connect()` first) |
 | `nextEmit(surfaceId, type, { answering?, timeoutMs? })` | The next such event no earlier call returned, waiting for it for as long as the test's processes keep working. `timeoutMs` waits on the clock instead, for a case asserting an event does not come |
 | `settle()` | Resolves once the systems have no work left |
-| `system(systemId)` | A running system's actor |
+| `system(systemId)` | A running system: `read()` gives its state (`{ at?, data, pending? }`), and `send(event)` sends it an event directly |
 | `watchView(feature, view, args?)` | Subscribes to one of a feature's [views](services-and-data.md#views) as a window does: `updates` holds what it delivered, `next()` waits for the next one (default 5000 ms), `stop()` unsubscribes. Each call is its own subscriber, so two stand in for two windows; subscribers asking for the same view and arguments share one read, as in the app. A `startShell` shell's `useView` subscribes through the same views |
 | `viewStats()` | How many distinct views are running, and how many subscriptions share them |
-| `stop()` | Stops the systems and ends the app's view subscriptions; pending and later `connect`, `send`, `nextEmit`, `settle` and `runFlow` calls fail with "The test app stopped", and so does `system`. `emitted` still reads what was sent. Once no app runs, each registered pack's `boot.onShutdown` runs, as when the app stops a pack, so what pack modules keep outside their systems (default-setup's cron jobs and brain listeners) doesn't reach the next test. The harness stops apps after each test |
+| `stop()` | Stops the systems and ends the app's view subscriptions; pending and later `connect`, `send`, `nextEmit`, `settle` and `runFlow` calls fail with "The test app stopped", and so does `system`. `emitted` still reads what was sent. Once no app runs, each registered pack's `lifecycle.onShutdown` runs, as when the app stops a pack, so what pack modules keep outside their systems (default-setup's agent processes) doesn't reach the next test. The harness stops apps after each test |
 
-**Boot hooks run around a test's apps.** The first app a test starts runs each registered pack's `boot.onInit` (your dependencies' first) before its systems start, as the app does at boot, and the last one to stop runs `boot.onShutdown`. A pack that opens something in `onInit` and closes it in `onShutdown` gets that pair for every test that starts an app.
+**Lifecycle hooks run around a test's apps.** The first app a test starts runs each registered pack's `lifecycle.onInit` (your dependencies' first) before its systems start, as the app does at boot, and the last one to stop runs `lifecycle.onShutdown`. A pack that opens something in `onInit` and closes it in `onShutdown` gets that pair for every test that starts an app.
 
 `apack pack add feature` scaffolds a system test like this for each feature.
 
@@ -153,19 +153,21 @@ it('reaches its system and hears back', async () => {
   const app = await startApp({ systems: ['memos'] });
   await app.connect();
   const shell = await startShell({ surfaces: { memos: { state: memosState } } });
-  shell.surface('memos').send({ type: 'MEMOS.ADD', text: 'hello' });
+  shell.sendToSurface('memos', { type: 'MEMOS.ADD', text: 'hello' });
   await app.settle();
-  expect(shell.surface('memos').getSnapshot().context.memos).toHaveLength(1);
+  expect(shell.readSurface('memos').data.memos).toHaveLength(1);
 });
 ```
 
 | Member | What it does |
 |---|---|
-| `startShell({ surfaces, defaultSurface?, designations? })` | Starts the shell with `surfaces` (by feature id: each one's `state`, and anything else of its definition the test needs) registered as your pack's, opens `defaultSurface` (the first listed when unset), and binds the frontend host, so `openSurface`, `openEntity` and `useShell()` reach it. Its client is the harness's bus: what surfaces send reaches a `startApp` app's systems, and what those systems send surfaces reaches your surfaces' actors. It resolves once the shell is connected |
+| `startShell({ surfaces, defaultSurface?, designations? })` | Starts the shell with `surfaces` (by feature id: each one's `state`, and anything else of its definition the test needs) registered as your pack's, opens `defaultSurface` (the first listed when unset), and binds the frontend host, so `openSurface`, `openEntity` and `useShell()` reach it. Its client is the harness's bus: what surfaces send reaches a `startApp` app's systems, and what those systems send surfaces reaches yours. It resolves once the shell is connected |
 | `opened()` | The ref of the surface open |
-| `surface(name)` | A surface's running actor, named as your pack names it |
+| `readSurface(name)` | A running surface's state (`{ at?, data }`), the surface named as your pack names it |
+| `sendToSurface(name, event)` | Sends an event to a running surface |
 | `notices` | What the shell told the user went wrong (a surface it couldn't open, say), in order |
-| `actor` | The shell's actor |
+| `read()`, `send(event)` | The shell's own state, and an event for it |
+| `stateSystem` | The `@apackdev/state` system the shell and your surfaces run in, for mounting a component with `provide` from `#generated/state-fe` |
 | `stop()` | Stops the shell and unbinds the frontend host; the harness stops shells after each test |
 
 `startShell()` verifies the built pack once per test-file setup and reuses its captured entity destinations. Missing builds or declarations that differ from the manifest fail explicitly; run `apack pack build` before shell tests.
@@ -186,7 +188,13 @@ it('digests a note, with only the inference call it makes mocked', async () => {
 });
 ```
 
-When testing a dependency's internal use of its own service, type its mock with that provider's generated contract, for example `import type { Services as DefaultServices } from '#generated/deps/default-setup'` and `mockService<DefaultServices, 'scheduler'>(...)`. A test double does not grant the consuming pack access to that service.
+When testing a dependency's internal use of its own service, type its mock with that provider's generated contract. A test double does not grant the consuming pack access to that service.
+
+```ts
+import type { Services as DefaultServices } from '#generated/deps/default-setup';
+
+mockService<DefaultServices, 'scheduler'>('scheduler', { /* the members the code under test uses */ });
+```
 
 Give only the members the code under test uses. A mock lasts for the test it's made in: make it in the test or a `beforeEach` (`mockService` fails in `beforeAll` or at the top of a file). Code that imports a service module directly, instead of using `services`, isn't affected. Mock services that reach outside the process (CLIs, the network) in any test that runs code using them.
 
@@ -225,7 +233,7 @@ mockInference('unused', { embedding: (value) => [value.length, 0], image: pngByt
 
 ## Flows
 
-Flows run in unit tests as they do in the app. The brain runs the root flow, the one flow marked `root: true`, when the app starts, and every other flow runs as a subflow something spawned: default-setup's `Root Flow` spawns its long-running work modes, each kept alive by `entry([keepAlive()])`. An event reaches every running flow. Your pack or a dependency (default-setup) must provide the brain and settings systems:
+Flows run in unit tests as they do in the app. The brain runs the root flow, the one flow marked `root: true`, when the app starts, and every other flow runs as a subflow something spawned: default-setup's `Root Flow` spawns its long-running work modes, each kept alive by `entry([keepAlive()])`. An event reaches every running flow. Your pack or a dependency (default-setup) must provide the brain, and the test must start it:
 
 ```typescript
 import { importFlows, mockInference, importContent, startApp } from '@apackdev/testing/harness';
@@ -236,7 +244,7 @@ it('summarizes a note', async () => {
   // The app's root flow is default-setup's: host your flow the way it hosts long-running flows
   importFlows({ 'Root Flow': { root: true, tracks: [entry([subflow('Notes Summary')], [keepAlive()])] } });
   mockInference('Buy milk');
-  const app = await startApp({ systems: ['brain', 'settings'] });
+  const app = await startApp({ systems: ['default-setup/brain'] });
 
   const run = await app.runFlow('Notes Summary', { event: 'notes.summarize', data: { text: 'Remember to buy milk' } });
 

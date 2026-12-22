@@ -12,15 +12,15 @@ windows so you can watch — but the reason it exists is that an agent has no ot
 running app.
 
 **These are not tests.** Nothing here is collected by `npm test`, nothing gates on it, and a script that
-asserts nothing is exactly right. This replaces `tests/e2e/scratch.spec.ts`, which was gitignored but sat
-inside `testDir`, so the runner picked it up anyway.
+asserts nothing is exactly right. A throwaway script goes here rather than under `tests/e2e`, which is the runner's
+`testDir`: anything there is collected.
 
 ```ts
 // drive/notes.ts
 import { drive } from '@apackdev/testing';
 
 drive('open notes and look at it', async ({ app, appPage }) => {
-  await app.navigate('notes');
+  await app.navigate('default-setup/notes');
   await app.screenshot('notes');
   // appPage is a Playwright Page: click, type, evaluate — whatever you need
 });
@@ -64,7 +64,7 @@ the debug port that app published.
 npm run dev                                       # one terminal: source watchers and a drive session
 # Or: npm run dev:open                                # hold the built app; no builds or watchers
 npm run dev:state                               # another: 0.9s
-npm run dev:eval -- 'return document.title'     # {"value":"Agent X","state":"attached",…}
+npm run dev:eval -- 'return document.title'     # {"value":"apack","state":"attached",…}
 npm run dev:query -- 'return query(EARS.Entity.Note).count()'
 ```
 
@@ -86,23 +86,14 @@ npm run dev:state                               # 0.9s from then on
 `apack profiles` says which data dirs have a live app and who started it, which is where a forgotten one
 is found. `npm run dev:open --` takes the directory back from an app a question started.
 
-## The verbs
+## What a question can ask
 
-`docs/public-facing/cli.md` has them all; the short version is `/eval` `/send` `/query` `/transact`
-`/wait` `/navigate` `/surface` `/click` `/fill` `/press` `/logs` `/set-setting` `/set-viewport`
-`/screenshot` `/reload` `/events` `/drops` `/errors`, and `state`, `snapshot`, `settings` and `viewport`.
-The three the npm scripts expose are the three an agent reaches for most.
+`dev:eval` runs a function body in the window, `dev:query` runs query code against the **live** database, and
+`dev:state` answers the shell's state path with the surface open and those running. Anything longer (clicking, waiting,
+a screenshot, a write) is a script, whose `app` and `appPage` have the verbs.
 
-`/query` and `/transact` reach the **live** database, so a write shows up in the next read —
-`apack db exec` writes from its own process and tells the app only when it ends.
-
-A write does **not** show up in the UI. A surface holds what its system sent it, and a console write goes
-round every system, so nothing tells the view. `/reload` is what makes every surface ask again; navigating
-between surfaces does not, because the surface's actor survives.
-
-An attached session has no window of its own, so a viewport it sets is Playwright's emulated one. A script
-run, which shows the window, resizes the window itself — asking for a viewport there the other way would
-letterbox the app against the desktop.
+A script's window is the app's own, so it is as large as the app opened it; the emulated viewport a suite is pinned to
+would letterbox the app against the desktop.
 
 A pack author gets the same thing from `apack pack drive`, which also takes `--profile <name>` to keep the
 app's data between sessions. In a pack everything here but this file and `playwright.config.ts` is

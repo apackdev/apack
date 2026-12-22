@@ -45,7 +45,7 @@ Each feature lives in `src/features/<name>/` with this layout:
 
 - `be/system.ts` — `@apackdev/state` backend system
 - `be/contract.ts` — the feature's backend leaf: its system's `Contract` (`context`, `incoming`, `internal`, `outgoing`), which `apack.json` names at `features.<id>.system.contract`. Its own module rather than the types barrel, since `#generated/types` star-exports that and one `Contract` per feature would collide there; codegen reads it as a declared type, without resolving the machine
-- `be/repository/` — EARS read/write layer: `xQueries`/`xCommands` objects declared in `apack.json` `features.<id>.repositories`, carried by the generated pack entry's registration and registered by the host with the app's engine; use them through `repository` from `#generated/repository`
+- `be/repository/` — EARS read/write layer: `<name>Queries`/`<name>Commands` objects declared in `apack.json` `features.<id>.repositories`, carried by the generated pack entry's registration and registered by the host with the app's engine; use them through `repository` from `#generated/repository`
 - `be/services/` — Service modules, each exporting the `<key>Service` object exposed to systems and actions (see Services)
 - `be/types.ts` — Shared types
 - `apack.json` `features.<id>.surface` — presentation, state and component targets; codegen assembles the frontend binding
@@ -75,7 +75,7 @@ Frontend components don't render untrusted text as markup: script injected into 
 
 ## Systems
 
-Backend systems wired via `__generated__/pack-entry.ts`, each feature's with `packSystem()` from the SDK. Each system file default-exports a `SystemEntry` (the manifest names only the path, not an export name). The logs system is the bus's like any other: what the in-app viewer shows is what `onLog` delivers from the moment the bus starts it, so the boot lines before that — the boot reading, each `onInit`, the migrations, the content — reach stdout and the log file only.
+Backend systems wired via `__generated__/pack-entry.ts`, each feature's with `packSystem()` from the SDK. Each system file default-exports its system (the manifest names only the path, not an export name). The logs system is the bus's like any other: what the in-app viewer shows is what `onLog` delivers from the moment the bus starts it, so the boot lines before that — the boot reading, each `onInit`, the migrations, the content — reach stdout and the log file only.
 
 Code names a system by feature id, and reaches another system with the typed `tell(name, event)` from `#generated/events`, never its actor. Each system file defines its `@apackdev/state` system matching its `be/contract.ts`; its identity is its feature's, from `apack.json`. A feature's designation comes only from `apack.json` `features.<id>.designation`. It is a role, not a name: it need not equal the feature id, and every one default-setup declares happens to.
 
@@ -144,9 +144,10 @@ is the worked example of a read, notes of writes, threads of commands.
   carries no sender, so its answer goes nowhere. A surface asks for what it starts from on `SURFACE_STARTED`, which
   the shell hands it in a delivery naming it, and asks again from the handler of whatever news says it should.
 - **A pack asks about the call and never reads it** (`@apackdev/sdk/events`): `answersCall(event, outstanding)` where it
-  holds one outstanding ask, `recordCall`/`settleCall` where it holds several, and `newCall()` to mint one before a
-  send an `enqueueActions` body defers. `_callOf` is host-only: a raw call invites `===` against a stored one, which
-  answers *true* when both are absent. **No event type declares a correlation field, and none should.**
+  holds one outstanding ask, `recordCall`/`settleCall` where it holds several, and `newCall()` where the id is needed
+  before the send. A surface that asks through its machine's `calls` or `loads` needs none of them. `_callOf` is
+  host-only: a raw call invites `===` against a stored one, which answers *true* when both are absent. **No event type
+  declares a correlation field, and none should.**
 - **A spec that drives a machine directly builds the answer with `askAnswered`/`askFailed`** (`@apackdev/sdk/testing`,
   over `answerTo(call, event)`); one driving a whole system through `startApp` asks with `app.ask`, which resolves to
   the ask's `Outcome`. The `reserved-event-keys` pack rule
@@ -178,7 +179,7 @@ two to each other, and the system's context holds the repository as a handle (`r
 contract names no type of the engine's.
 
 **A file event is a hint, and whoever owns the truth says whether anything changed.** The code feature's
-watchers are the worked example. The repository watcher (the engine's `watcher.ts`) reports only that a
+watchers are the worked example. The repository watcher (the engine's [`watcher.ts`](https://github.com/spankyed/apack-git/blob/master/src/watcher.ts)) reports only that a
 checkout *may* have changed, and where; git is then asked, and `commit.REPOSITORY_CHANGED` goes out only when a part of the
 repository differs from what the last check saw, naming the parts that do — its status, its files' diffs, its
 history, stashes or worktrees (`GitRepository.refreshSnapshot`) — so a window asks again for those alone, and reads
@@ -198,7 +199,7 @@ neither watcher needs to be exact.
   100,000 files. That is the truth only while each file's standing is its own, so everything is read when it may
   not be: the index, HEAD or a ref moved; a rename, or a file added without its content, is in play;
   `.gitignore`, `.gitattributes` or `.gitmodules` changed; more files changed than are worth naming. A reconcile
-  and a write made here have no event to go by, and read everything. The engine's `noted-paths.spec.ts` holds every case to
+  and a write made here have no event to go by, and read everything. The engine's [`noted-paths.spec.ts`](https://github.com/spankyed/apack-git/blob/master/tests/noted-paths.spec.ts) holds every case to
   what a whole status says, and says which of the two was asked of git.
 - **Git is not asked while nobody is looking.** Every window showing the repository asks for its status when
   told it changed, so when none asks after an announcement, none is showing it: a hint that arrives then is
@@ -215,11 +216,11 @@ neither watcher needs to be exact.
   last time. Writing holds git's lock for as long as that status takes, in which a git run from a terminal is
   refused: never on a window's focus or ask, which may be the user on their way to that terminal, and not
   while a write made here is running or waiting, behind which the status and every read after it would wait.
-- **A file as a commit has it is read through one git kept open** (the engine's `objects.ts`, `cat-file --batch`): a
+- **A file as a commit has it is read through one git kept open** (the engine's [`objects.ts`](https://github.com/spankyed/apack-git/blob/master/src/objects.ts), `cat-file --batch`): a
   pull request's view reads two versions of every file it lists. Never the staged version, which that git
   would go on answering from the index as it first read it. It answers in the order it was asked, so it is
   watched while it owes an answer and ended when it does no work, as a git run for one read is.
-- **One piece of a file's change is staged by a patch git made** (the engine's `hunks.ts`): the diff a window is sent
+- **One piece of a file's change is staged by a patch git made** (the engine's [`hunks.ts`](https://github.com/spankyed/apack-git/blob/master/src/hunks.ts)): the diff a window is sent
   carries the file's hunks, each with an id, and staging one is `git apply --cached` of the patch that applies
   it alone, `--reverse` to take it back out of what is staged. Git cut the patch and git reads it back, so line
   endings and filters are git's on both sides. Four things keep that true. The patch is bytes and never
@@ -243,7 +244,7 @@ neither watcher needs to be exact.
   the diffs it has open under a folder the news names.
 - **A repository cannot make git run a program before the user trusts it.** A repository's own configuration
   and hooks can name programs, and a plain status runs one: opening a folder was enough. The engine reads what
-  a repository would run without running it (its `trust.ts`) and, while that names anything, refuses every
+  a repository would run without running it (its [`trust.ts`](https://github.com/spankyed/apack-git/blob/master/src/trust.ts)) and, while that names anything, refuses every
   command there with `untrusted` and the list. The panel shows the list in place of the status and offers to
   trust the repository (`commit.TRUST_REPOSITORY`), which is remembered in the code settings'
   `trustedRepositories` by where the repository's git state really lives, so its linked worktrees share it.
@@ -252,13 +253,13 @@ neither watcher needs to be exact.
   agent run in the folder too, and are not gated by it.
 - **A discard keeps what it removes, and the panel offers it back.** Before a changed file is checked out
   again, or an untracked file or folder deleted, the engine writes what is about to go into git's object store
-  as a tree built with an index of its own (its `discards.ts`), and the answer to the discard carries its id:
+  as a tree built with an index of its own (its [`discards.ts`](https://github.com/spankyed/apack-git/blob/master/src/discards.ts)), and the answer to the discard carries its id:
   the panel offers Undo (`commit.RESTORE_DISCARDED`), which leaves alone and names what has changed or been
   made again since. The user's index, refs and stash are not touched. A file over 10 MB is removed without a
   copy, which the confirmation says before the discard (`commit.PREVIEW_DISCARD`). Nothing refers to the tree,
   so git keeps it for about two weeks, which the panel says; when the copy cannot be taken, nothing is removed.
 - **A push, a pull and a checkout say how far along they are** to the window that asked (`commit.PROGRESS`):
-  git is run with `--progress` and its error stream read as it arrives (the engine's `progress.ts`), and what it says of
+  git is run with `--progress` and its error stream read as it arrives (the engine's [`progress.ts`](https://github.com/spankyed/apack-git/blob/master/src/progress.ts)), and what it says of
   a failure is taken with the progress left out.
 - **What a branch was made from is read where it was written down, and guessed otherwise** (`getPRBaseBranch`):
   `branch.<name>.apack-base`, which this app writes when it makes a branch; VS Code's `vscode-merge-base`; git's
@@ -268,7 +269,7 @@ neither watcher needs to be exact.
   `git-commands` log source): off by default, since a status runs for most file events.
 - **A watch that fails is said to the user.** the status a window is answered with carries `watching`, and the panel says live
   updates are off; the next check opens the watch again.
-- **A tree is watched with Node's own `fs.watch`, and no native watcher library is loaded** (the engine's `directory-watch.ts`).
+- **A tree is watched with Node's own `fs.watch`, and no native watcher library is loaded** (the engine's [`directory-watch.ts`](https://github.com/spankyed/apack-git/blob/master/src/directory-watch.ts)).
   macOS and Windows watch a tree natively, and Node's recursive watch is that watch. Linux has no watch over a
   tree, and Node's recursive watch there holds one per file and reads the whole tree before it returns, so a
   watch is held on each directory that is not ignored (`perDirectorySubscriber`): a directory is watched and then
@@ -280,12 +281,12 @@ neither watcher needs to be exact.
   watch afterwards.
 
 **Why a git command failed is read in one place, and travels as a code.** Git says why in prose, in English
-because every git child is run in English, and `classifyGitError` (the engine's `errors.ts`) turns what
+because every git child is run in English, and `classifyGitError` (the engine's [`errors.ts`](https://github.com/spankyed/apack-git/blob/master/src/errors.ts)) turns what
 it printed on either stream into a `GitErrorCode`, by the lines git itself writes, each from its start: a
 phrase found anywhere would be read out of a branch's name, a hook's output or another step's line. A caller that needs to know why reads `result.code`, never the
 text; a failure thrown to a handler is a `GitError` carrying it, and the ask fails as `git` with it, which the
 panel reads. A new reason is a new entry in that module's list, most telling first, with a case in
-the engine's `failures.spec.ts` that fails a real git that way.
+the engine's [`failures.spec.ts`](https://github.com/spankyed/apack-git/blob/master/tests/failures.spec.ts) that fails a real git that way.
 
 - **A remote that asks for a sign-in is refused at once**, since git runs with its prompts off, so the refusal
   comes with what can be done about it (`SignInHelp`, `sign-in.ts`), read from the remote's address: for GitHub
@@ -300,32 +301,19 @@ the engine's `failures.spec.ts` that fails a real git that way.
   for reads, in the shapes the panel takes, and REST for most writes. A refusal comes back as the reason the
   panel acts on (`GitHubApiFailure`), never as GitHub's prose to match.
 
-**The guards that remain, and what each got wrong first.** Every correlating guard in this pack went through this,
-and they failed in four different ways — which is the argument for reading the list rather than copying the one you
-land on.
+**A surface asks through its machine, which matches the answer to the ask.** A `loads` entry asks from the data it
+names (`from`) and a `calls` entry by its key, so an answer to an ask since replaced or cancelled is never handled, and
+no surface compares an answer with what it asked. The brain's node details are the worked example: `details` loads from
+`detailsRequest`, so whatever wants a node's details sets that, and selecting another node cancels the ask for the last
+(`tests/features/brain/fe/run-node-correlation.spec.ts`). A row a window shows needs no ask at all: it is a view.
 
-**A guard needs an invariant every asker holds.** `answersSelectedNode` admits an answer only for the node in
-`selectedStepNode`, so every asker must select before it asks — stated over two of its four askers and broken by the
-fourth, which asked for an erroring node's details and never selected it.
-`tests/features/brain/fe/run-node-correlation.spec.ts` asks each asker rather than describing them, which is the thing
-to copy if a guard stays.
+**What is kept from an answer is kept under what was asked.** A PR's diff goes in `diffsByRef` under
+`refKey(base, head)`, and its answer must **not** write `prBaseBranch`, half the key the view reads under
+(`tests/features/code/fe/features/pull-request/pr-correlation.spec.ts`).
 
-**A guard cannot correlate on what the answer does not carry.** `answersCurrentPage` matches a flow and a page's
-`offset`, which the answer to `GET_FLOW_EVENTS` carries: matched by the flow alone, re-selecting a flow while a later
-page was in flight let that page replace the whole list. `loadMoreEvents` keeps one page in flight, which the
-correlation requires rather than prefers.
-
-**A guard's invariant is not "who writes this" but "what else could satisfy it".** A slot with one setter says nothing
-about whether anything other than its own answer matches it. Set the slot before the ask, clear it on the answer,
-answer rather than broadcast, and read it with `answersCall`, which refuses an empty slot. A row a window shows needs
-no slot at all: it is a view.
-
-**And a clock is not a correlation.** `code/be/features/pull-request.ts` stamped a module-scoped counter on every
-answer of PR details, compared in the renderer, which outlives the backend: an API restart or a pack reload put
-it back to zero and every later answer read as older. The PR number was always the key; what the tie-break wanted was
-a clock, so it is `fetchedAt`. The PR diff is keyed by what was asked (`diffsByRef[refKey(base, head)]`), and its
-answer must **not** write `prBaseBranch`, half the key the view reads under; the file-diff half keeps an in-flight
-check beside its key because its answer opens a tab (`tests/features/code/fe/features/pull-request/pr-correlation.spec.ts`).
+**And a clock orders answers; it doesn't match them.** Two answers can hold the same PR's details, so each says when it
+was read from GitHub (`fetchedAt`) and the view keeps the newest. It is a time and not a counter because the window
+outlives the backend: a counter starts again when the backend does, and every later answer would read as older.
 
 ## Services
 
@@ -345,7 +333,7 @@ Model calls go through the host's `services.inference` (AI SDK 7, `provider:mode
 
 ## EARS (Entity types + Relations)
 
-Entity types and relation kinds come from `__generated__/ears.ts`, generated standalone from `apack.json` by `apack pack generate-entries`. The pack-entry registers the entity types and relation kinds `apack.json` declares. `ears.ts` also names the SDK's own: the flow model (Flow, Node, Action, Prompt; contains, transitions_to, instance_of) and the document model (Document, Collection; parent_of). The SDK defines their shapes (import `ActionEntity`, `PromptEntity`, `FlowEntity`, `NodeBase` from `@apackdev/sdk`) and owns their repositories (`flowRepository`, `actionRepository`, `promptRepository`, `documentRepository`, `collectionRepository` from `@apackdev/sdk/repositories`): the flows, actions and prompts repositories here (`flowsQueries`/`flowsCommands`, `actionQueries`/`actionCommands`, `promptQueries`/`promptCommands`) expose their methods by reference (`byId: actionRepository.byId`, never a wrapper re-declaring the signature), so this pack's code reaches all its data through `repository`, and add the surfaces' views (`connectedData`, `extendedData`, paging, a flow created with its entry node). The root flow is only the flow with the root role: the flows `list` view carries it beside the flows, a write changes it on `SET_ROOT_FLOW`, and the brain sends the root flow it started with (`BRAIN_STARTED`'s `rootFlowId`), which the Flows and Brain settings compare to offer a restart. No setting records either. Exporting actions and prompts to write files isn't a view: `export-actions.ts` and `export-prompts.ts` beside the repositories read through them. Note is default-setup's, declared in `apack.json` with its shape (`NoteEntity` in `features/notes/be/types.ts`). Document and Collection are not: they are the SDK's, and `features/library/be/types.ts` re-exports their shapes rather than declaring them, this feature being their editor. Settings isn't either: the host declares and owns its persisted row beside `AppState` (`HOST_ENTITY_TYPES`). A note's links are derived from its text (`syncReferences`, `features/notes/be/repository/link-utils.ts`): `linkTargets`, every note id they name, which the value index answers "who links here?" from, and a `REFERENCES` relation per named note that exists; both are rebuilt from the text at start and after the data is replaced, so neither is ever the only record of a link.
+Entity types and relation kinds come from `__generated__/ears.ts`, generated standalone from `apack.json` by `apack pack generate-entries`. The pack-entry registers the entity types and relation kinds `apack.json` declares. `ears.ts` also names the SDK's own: the flow model (Flow, Node, Action, Prompt; contains, transitions_to, instance_of) and the document model (Document, Collection; parent_of). The SDK defines their shapes (import `ActionEntity`, `PromptEntity`, `FlowEntity`, `NodeBase` from `@apackdev/sdk`) and owns their repositories (`flowRepository`, `actionRepository`, `promptRepository`, `documentRepository`, `collectionRepository` from `@apackdev/sdk/repositories`): the flows, actions and prompts repositories here (`flowsQueries`/`flowsCommands`, `actionQueries`/`actionCommands`, `promptQueries`/`promptCommands`) expose their methods by reference (`byId: actionRepository.byId`, never a wrapper re-declaring the signature), so this pack's code reaches all its data through `repository`, and add the surfaces' views (a flow's `extendedData`, paging, a flow created with its entry node). The root flow is only the flow with the root role: the flows `list` view carries it beside the flows, a write changes it on `SET_ROOT_FLOW`, and the brain sends the root flow it started with (`BRAIN_STARTED`'s `rootFlowId`), which the Flows and Brain settings compare to offer a restart. No setting records either. Exporting actions and prompts to write files isn't a view: `export-actions.ts` and `export-prompts.ts` beside the repositories read through them. Note is default-setup's, declared in `apack.json` with its shape (`NoteEntity` in `features/notes/be/types.ts`). Document and Collection are not: they are the SDK's, and `features/library/be/types.ts` re-exports their shapes rather than declaring them, this feature being their editor. Settings isn't either: the host declares and owns its persisted row beside `AppState` (`HOST_ENTITY_TYPES`). A note's links are derived from its text (`syncReferences`, `features/notes/be/repository/link-utils.ts`): `linkTargets`, every note id they name, which the value index answers "who links here?" from, and a `REFERENCES` relation per named note that exists; both are rebuilt from the text at start and after the data is replaced, so neither is ever the only record of a link.
 The effective document has three owners: `app`, `packs[packId][groupId]`, and
 `features[featureRef]`. The common catalog supplies definitions even for disabled installed packs;
 the host writer composes defaults and explicit overrides and validates each effective value.
@@ -377,9 +365,9 @@ Content sources compiled to JSON by `apack pack build`, as `apack.json` `content
 - `src/extensions/help/` — Markdown articles contributed through `apack.json` `extensions.help.path`, bundled into the runtime and displayed by the host Help feature
 - `writers/` — the content writer for Note (`notes.ts`), registered through `content.writers` in `apack.json`. Document and Collection have writers too, but they are the SDK's: a pack declares writers only for entity types it owns, so these are named by `sdkContentWriters` (`apack-sdk/src/content/writers.ts`) and need no registration. Collection is a `container`, so another pack's documents nest in the existing folders instead of forking them, and both `find`s match a name within its parent folder
 
-Rows go through those hooks, which call `noteCommands`/`libraryCommands`, whatever pack writes them. A pack depending on default-setup writes content with its formats by naming them (`{ "path": "src/content/notes", "format": "default-setup:notes" }`) and gets the same rows. `tests/content` compares written entities against goldens recorded from the previous pipeline; [its CLAUDE.md](tests/content/CLAUDE.md) says what belongs in a golden, what must not, and when to re-record one. Its `default-setup.json` follows the pack's own sources; the v1/v2 scenario goldens follow fixture sources, so only a change in writing moves those. An action inlines its `_helpers/` at compile time, which makes one thing surprising and worth knowing whether or not a test notices: **editing one helper re-hashes every action that imports it** — two helper edits once changed 47 of 62 rows' `contentHash`, and each new hash rewrites that row for every user who hasn't edited it. The golden no longer records those hashes, so a cosmetic edit leaves it alone; `tests/content/compiled-bodies.spec.ts` covers what the hashes used to cover by accident, that every action and prompt compiled to a body that parses.
+Rows go through those hooks, which call `noteCommands`/`libraryCommands`, whatever pack writes them. A pack depending on default-setup writes content with its formats by naming them (`{ "path": "src/content/notes", "format": "default-setup:notes" }`) and gets the same rows. `tests/content` compares written entities against recorded goldens; [its CLAUDE.md](tests/content/CLAUDE.md) says what belongs in a golden, what must not, and when to re-record one. Its `default-setup.json` follows the pack's own sources; the v1/v2 scenario goldens follow fixture sources, so only a change in writing moves those. An action inlines its `_helpers/` at compile time, which makes one thing surprising and worth knowing whether or not a test notices: **editing one helper re-hashes every action that imports it**, and each new hash rewrites that row for every user who hasn't edited it. The goldens leave those hashes out, so a cosmetic edit doesn't move them; `tests/content/compiled-bodies.spec.ts` covers that every action and prompt compiled to a body that parses.
 
-ContentAppliers: `__generated__/appliers.ts` exports `appliers` (the SDK's format applier for actions, prompts and notes, its flow applier and its commands applier), which the pack's registration carries; importing it registers nothing: everything the pack contributes arrives in its registration, and no generated module has a side-effect import (`apack-sdk/tests/build/generate-entries.spec.ts` checks every generated file for one). The host's apply (`applyPacks`, `@apackdev/host/packs/runtime`) hashes the compiled content files under `dist/runtime/content`, records that hash as the pack's `AppliedContent.revision` beside a hash per part of every item it wrote, and skips the pack when the revision still matches. See `docs/public-facing/content.md` for entry fields, hooks and change tracking.
+ContentAppliers: `__generated__/appliers.ts` exports `appliers` (the SDK's format applier for actions, prompts and notes, its flow applier and its commands applier), which the pack's registration carries; importing it registers nothing: everything the pack contributes arrives in its registration, and no generated module has a side-effect import (`packages/apack-pack-build/tests/generate-entries/shapes.spec.ts` checks every generated file for one). The host's apply (`applyPacks`, `@apackdev/host/packs/runtime`) hashes the compiled content files under `dist/runtime/content`, records that hash as the pack's `AppliedContent.revision` beside a hash per part of every item it wrote, and skips the pack when the revision still matches. See `docs/public-facing/content.md` for entry fields, hooks and change tracking.
 
 See `src/content/CLAUDE.md` for authoring details.
 
@@ -401,7 +389,7 @@ that names no directory under `src/`. The reference is
 
 Step definitions in `src/extensions/steps/`. Each step directory contains:
 
-- `build.ts` — build facet: `export const <name>StepBuild` (or `<name>TriggerBuild` for schedule and listener) with `build: { compile, validate, getLabel, decompile }` or a trigger facet, and no FE or runtime imports
+- `build.ts` — build facet: the `compile`, `validate`, `getLabel` and `decompile` functions the step's `apack.json` entry names (a trigger's `compile` and `decompile`, for schedule and listener), and no FE or runtime imports
 - `apack.json` `fe` — inline presentation, explicit lazy component targets and calculated layout bindings
 - `types.ts` — step-specific types (the `DSL…Node` interface a flow helper is generated from)
 - `form.vue` — optional editor form component
@@ -487,8 +475,8 @@ supported data changes may declare versioned migrations in `apack.json`; see
 ## Boot sequence extensions
 
 The pack registers lifecycle hooks via `__generated__/pack-entry.ts`:
-- `onInit` — from `boot.onInit` (`src/features/hooks.ts`): nothing to do at present. The Settings row is the host's and is written on the user's first change
-- `onShutdown` — from `boot.onShutdown`: kills agent processes, clears brain schedules and stops terminal sizing
+- `onInit` — from `lifecycle.onInit` (`src/features/hooks.ts`): folds the text of messages a turn left unfinished when the process ended under it
+- `onShutdown` — from `lifecycle.onShutdown`: marks unfinished runs `stopped` and ends the agent child processes. Terminals are left alone: the broker holds them, outside this process
 
 ## Build
 
@@ -505,15 +493,14 @@ The pack registers lifecycle hooks via `__generated__/pack-entry.ts`:
   specifier from `package.json` alone — spiked 2026-09-26, and `apack pack init`'s scaffold carries the same pair
   with the same comment. Changing `moduleResolution` invalidates that, so don't.
 - **A specifier names the file that is there, extension and all** — `#generated/events.ts`, `./contract.ts`,
-  `./repository/index.ts`, `../fe/panel.vue` — for a `#` import and a relative one alike. Not nothing, which
-  no runtime resolves in ESM and which only worked while a build guessed the suffix; not the `.js` generated
-  code used to write, which names a file a pack never emits, since a pack ships one bundle rather than a
+  `./repository/index.ts`, `./canvas.vue` — for a `#` import and a relative one alike. Not nothing, which
+  no runtime resolves in ESM; not `.js`, which names a file a pack never emits, since a pack ships one bundle rather than a
   module per source. `check:specifiers` refuses both (`findExtensionlessOwnModules`, `findJsSpecifiers`), and
   `apack pack build` refuses them for every other pack through the same rule
   (`@apackdev/host/build/own-module-specifiers`), as `apack pack test` does for a pack's tests. This is what `allowImportingTsExtensions` in `tsconfig.json`
-  is for; nothing looks for a missing suffix any more.
+  is for; nothing looks for a missing suffix.
 - `npm run typecheck` runs `vue-tsc` over the `.ts`, `.vue` and `src/defs/` files
-- Vitest config at `vitest.config.ts`, which resolves the path aliases from `tsconfig.json`: the one tsconfig, whose `include` covers the tests, so `npm run typecheck` checks them with the source. Unit tests run on `@apackdev/testing/harness` (`tests/setup.ts`: `setupPackTests({ contentRuntime, registration })`), in memory, with no `@apackdev/host` or API imports (`check:specifiers` rejects them). Systems run with `startApp`, flows with `importFlows` (a root flow, `root: true`, or default-setup's own through `tests/_support/flows.ts`) and `runFlow`, as the app runs them, and services the code under test reaches outside the process (CLIs, Codex, `inference`) are mocked with `mockService` (`inference` with `mockInference`). The registered packs are the harness's registry for the test file: a test that needs another pack registers one with the harness's `registerPack`/`unregisterPack`, and frontend layout tests supply explicit declaration entries and accepted callback bindings through `startFeTestRuntime` (`features/flows/fe/canvas/layout-utils.spec.ts`)
+- Vitest config at `vitest.config.ts`. The pack has one tsconfig, whose `include` covers the tests, so `npm run typecheck` checks them with the source. Unit tests run on `@apackdev/testing/harness` (`tests/setup.ts`: `setupPackTests({ contentRuntime, registration })`), in memory, with no `@apackdev/host` or API imports (`check:specifiers` rejects them). Systems run with `startApp`, flows with `importFlows` (a root flow, `root: true`, or default-setup's own through `tests/_support/flows.ts`) and `runFlow`, as the app runs them, and services the code under test reaches outside the process (CLIs, Codex, `inference`) are mocked with `mockService` (`inference` with `mockInference`). The registered packs are the harness's registry for the test file: a test that needs another pack registers one with the harness's `registerPack`/`unregisterPack`, and frontend layout tests supply explicit declaration entries and accepted callback bindings through `startFeTestRuntime` (`features/flows/fe/canvas/layout-utils.spec.ts`)
 - Installation does not run pack codegen: npm can run a workspace `prepare` hook before the CLI is linked, even with `--ignore-scripts`. For direct codegen, run `npm run packages:ensure` followed by `npm run generate:entries -w @app/default-setup` after installing dependencies. The root typecheck and `npm run build:default-setup` already build the public packages and generate entries before reading them.
 - `apack pack build` gates the facade types it bundles into `dist/types/pack-types.d.ts` (`packages/apack-cli/src/build/facade-gate.ts`): the bundle must type-check on its own and import only `@apackdev/*` modules the published packages export, `@apackdev/sdk`'s peers and Node built-ins. `etc/pack-types.api.md` is the reviewed report of that facade: when a change moves it, run `npm run facade:update` and commit the report. That command needs no build — it regenerates the barrels and re-bundles the facade itself, so what the report is held to is what `src/` describes now — and the `facade:check` chain step and CI run `npm run facade:check`, the same thing without the write. A build that notices the report has fallen behind says so and carries on
 - `npm run build` is `apack pack build`, the same command every pack is built by. Among its outputs is `dist/runtime/index.cjs`, the pack's backend runtime, which the API loads in development and the app publishes with the snapshot and `build/` for packs depending on default-setup. `apack pack build --watch` rebuilds that one output on every source change and asks a running app to reload it, which is the backend edit loop `npm run dev` runs

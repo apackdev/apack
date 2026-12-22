@@ -63,12 +63,12 @@ Reports go to ignored `.apack/performance/thread-open-<mode>-<timestamp>/`:
   machine, recording mode, cache policy and warmups.
 - `results.json` is a compact format-2 index: ordered raw-trial paths, byte counts, SHA-256 hashes,
   scalar samples, lifecycle status and median/range/count. It never duplicates full profiles.
-- `trial-N.json` retains each warmup, failure/incomplete trial and its complete process records once.
-  Startup workers write `trial-N/trial.json`; the parent index adopts those exact bytes and verifies
+- `trial-<n>.json` retains each warmup, failure/incomplete trial and its complete process records once.
+  Startup workers write `trial-<n>/trial.json`; the parent index adopts those exact bytes and verifies
   the per-launch manifest, instead of copying a second raw report. Viewer exports are produced once.
   A raw trial is limited to 128 MiB; generated raw/viewer files have a 4 GiB per-store budget.
   Run admission reads one trial at a time and verifies hashes, summaries, order, modes and lifecycle.
-- `trial-N.trace.json` is Chrome Trace Event JSON for Perfetto. Detailed recordings additionally export
+- `trial-<n>.trace.json` is Chrome Trace Event JSON for Perfetto. Detailed recordings additionally export
   each process's `.cpuprofile` and `.heapprofile` for existing V8 profile viewers. Durations are local monotonic measurements;
   cross-process epoch placement is approximate. Parent ids/links live in event arguments.
 
@@ -89,8 +89,8 @@ measurement. It closes the seed process, copies the profile, then launches and c
 for each warmup/trial. The measured boundary is parent-process launch through the actual initial
 usable restored chat (correct fifty full message bodies, corpus and matching chat revision), including backend admission. This is a warm-filesystem experiment, not cold disk.
 
-Before comparing reports, run `node scripts/with-source.mjs tsx tests/performance/verify-run.ts RUN`
-(or `RUN_A RUN_B` for compatibility and median/range comparison). The default requires all five
+Before comparing reports, run `node scripts/with-source.mjs tsx tests/performance/verify-run.ts <run>`
+(or `<run-a> <run-b>` for compatibility and median/range comparison). The default requires all five
 warmups and twenty measured trials; a comparison does not itself certify balanced order or quiet
 resources. The command rejects missing/unsuccessful/inconsistent trials and oversized input reports.
 Startup additionally requires successful process invocations and matching per-launch manifests/results.

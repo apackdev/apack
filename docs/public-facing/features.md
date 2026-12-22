@@ -198,7 +198,7 @@ Your code names features: your own by id (`'bookmarks'`), and every other as `<p
 | send to whichever system plays a role | `scope.tell({ role }, event)` in machine handlers (or `tell({ role }, event)` in non-machine code): `tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType })` fires a flow event |
 | read and send to your surface (or its children) from Vue components | `useState('<feature>')` from `#generated/state-fe` (built on `@apackdev/state/vue`): returns `{ state, send, child }`. For a child started via `starts`, bind directly with `useState(() => child('detail'))` and send to the child directly (see [Direct child addressing in Vue](#direct-child-addressing-in-vue)) |
 | read another surface's state | `useState('<feature>')` from `#generated/state-fe` for your own pack's surfaces in Vue components; `useSurfaceState(name, selector)` / `readSurfaceState(name, selector)` from `#generated/fe` for cross-pack published contracts or detached effect scopes. Your own pack's surfaces are always running, so the value is never `undefined`; a dependency's frontend may still be loading, so reading one of its surfaces gives `undefined` until it arrives, and fills in when it does |
-| declare what other surfaces may send yours | the `inbox` half of your surface's `Contract`, a declared type in a leaf module `apack.json` names at `features.<id>.surface.contract`: `export type Contract = { state: MyContext; inbox: SurfaceInbox<{ public: MyInbox }> }`. Your own feature's system needs no declaration — its outgoing events are already your surface's. The `public` half is what a pack that depends on yours may send, and what types `sendToSurface` and `openSurface`. The leaf imports no machine, so codegen can read the contract without resolving one |
+| declare what other surfaces may send yours | the `inbox` half of your surface's `Contract`, a declared type in a leaf module `apack.json` names at `features.<id>.surface.contract`: `export type Contract = { state: <the state it publishes>; inbox: SurfaceInbox<{ public: <the events> }> }`. Your own feature's system needs no declaration — its outgoing events are already your surface's. The `public` half is what a pack that depends on yours may send, and what types `sendToSurface` and `openSurface`. The leaf imports no machine, so codegen can read the contract without resolving one |
 | offer another of your features your surface's state or events | put them in your surface's `Contract` — `state` is read through the generated readers, `inbox` types the sends. A feature imports nothing of another feature's frontend (`check:specifiers`), so the contract is the whole of what crosses |
 | open a surface, optionally handing it events | `openSurface(name, event?)` (`#generated/fe`), which takes only the names your pack can write: its own features' and its dependencies'. The events are that surface's inbox, the same `sendToSurface` takes — this hands them to its actor too |
 | open a surface a piece of data names (a link's target) | `untypedOpenSurface(ref, event?)` (`@apackdev/sdk/fe`). It throws for a string that isn't a `<packId>/<featureId>`; otherwise the app opens the surface, waiting while the pack that provides it is still loading, and tells the user if no installed pack provides it |
@@ -540,13 +540,25 @@ Given a getter, `useState(() => child(...))` follows the child handle automatica
 change, and `state` is `undefined` while that child is not running. A machine is mirrored once however many
 components read it.
 
-### Useful SDK utilities
+### Breadcrumbs and the context menu
+
+A surface declares the breadcrumbs and context menu it shows as a `SurfaceChrome` (`@apackdev/sdk/fe`), exported beside
+its state and named in `apack.json` at `features.<id>.surface.chrome` (`"path#exportName"`). The app reads it with the
+surface's state, so it holds no logic of its own:
 
 ```typescript
-import { safeEvents } from '@apackdev/sdk/fe';       // Typed event handling
-import breadcrumb from '@apackdev/sdk/fe';             // Navigation breadcrumbs
-import { breadcrumbWithParams } from '@apackdev/sdk/fe'; // Parameterized navigation
+import type { SurfaceChrome } from '@apackdev/sdk/fe';
+
+export const bookmarksChrome: SurfaceChrome = {
+  default: { label: 'Bookmarks', target: 'list' },
+  states: {
+    list: { breadcrumb: { label: 'Bookmarks', target: 'list' } },
+    open: { breadcrumb: ({ data }) => ({ label: String(data.title), target: 'open' }) },
+  },
+};
 ```
+
+`states` is keyed by top-level state name. `default` comes first in the trail whenever another state is active.
 
 ## Settings
 

@@ -13,7 +13,7 @@
 
 **apack is a programmable desktop workspace for working with and building shared tools.** A pack can contain
 reusable actions, prompts, and flows or add an entire feature with its own interface, services and data.
-Most of apack's feature ship in the [default-setup](https://github.com/spankyed/default-setup) pack, using the same APIs available to pack authors.
+Most of apack's features ship in the [default-setup](packages/default-setup) pack, using the same APIs available to pack authors.
 
 Conversations, documents and automation work with a shared data layer. Write actions, save
 parameterized prompts and connect them in the visual flow editor. Flows can call models, run tools,
@@ -40,11 +40,12 @@ itself; external packs have a separate workflow described below.
 
 Requirements:
 
-- Node.js **24 LTS (24.12.0 or newer)**; the root `package.json` declares the supported majors. The pack compiler needs 24.12.0: older module hooks reject the CommonJS load result its own hooks pass through.
+- Node.js **24 LTS, 24.12.0 or newer**: the pack compiler needs it, since the module hooks of an older Node reject the CommonJS load result its own hooks pass through. The root `package.json` (`engines`) declares the range.
 - **npm 11 or newer** and Git.
-- Native build tools required by Electron dependencies; see [CLAUDE.md](CLAUDE.md) for repository
-  setup and validation guidance, and the [Windows VM guide](docs/references/guides/windows-development-vm.md)
-  for the shared Windows development environment.
+
+`npm ci` installs everything else. [CLAUDE.md](CLAUDE.md) has the repository's setup and validation
+guidance, and the [Windows VM guide](docs/references/guides/windows-development-vm.md) describes the
+shared Windows development environment.
 
 ```sh
 git clone https://github.com/spankyed/apack.git
@@ -64,7 +65,7 @@ through the development workflow.
 | `npm run spec` | Run focused checks selected from uncommitted changes |
 | `npm run chain` | Run the repository validation chain, reusing valid cached steps |
 | `npm run build:default-setup` | Build the shipped pack and required package bundles |
-| `npm run build:runtime` | Build the renderer, API, main and preload workspaces |
+| `npm run build:runtime` | Build the renderer, server, main and preload workspaces, after `build:default-setup` |
 
 Some compiler/native checks require an approved disposable environment. Follow the current
 [repository validation rules](CLAUDE.md) rather than starting all suites on your daily-use machine.
@@ -104,13 +105,14 @@ check the guide before assuming those installation paths are available.
 
 apack separates the desktop host from the features it runs:
 
-- **Actor-based coordination.** XState machines manage backend systems, frontend surfaces and flow
-  execution. Typed events connect the two sides through a tRPC/WebSocket transport.
+- **State machines that reach each other by name.** Backend systems and frontend surfaces are
+  `@apackdev/state` state machines. Typed events, asks and live views connect the two sides over
+  `@apackdev/link`, which windows use through an Electron `MessagePort`: no TCP port is opened.
 - **Declarative pack contracts.** Manifests describe contributions and dependencies; build tooling
   checks module bindings and generates typed access to services and repositories. Built declarations
   support discovery and inspection without executing a pack's modules.
-- **Shared data and services.** EARS provides the entity-attribute-relation graph, persisted through
-  LMDB. Host services supply common facilities such as inference and filesystem access; packs declare
+- **Shared data and services.** EARS provides the entity-attribute-relation graph, persisted by
+  [elmdb](https://github.com/spankyed/elmdb), an engine over LMDB. Host services supply common facilities such as inference and filesystem access; packs declare
   the additional services they consume.
 - **Extensible presentation.** Vue powers the shell and pack views. Packs contribute frontend surfaces,
   editors, message blocks and artifact viewers. Settings declarations define schemas and defaults,
@@ -123,8 +125,9 @@ apack separates the desktop host from the features it runs:
 | `packages/apack-host` | Pack discovery, installation and runtime; host services and settings |
 | `packages/default-setup` | Shipped features, extensions and content |
 | `packages/apack-sdk`, `packages/apack-ui` | Pack-facing APIs, types, components and editors |
-| `packages/apack-cli`, `packages/apack-testing` | Pack tooling, build pipeline and test helpers |
-| `packages/internal-repo-checks`, `packages/internal-publish-checks` | Repository tooling and package-consumer checks |
+| `packages/apack-pack-format`, `packages/apack-pack-build` | The pack manifest and archive formats, and the code generation and content compilers over them |
+| `packages/apack-cli`, `packages/apack-testing` | The `apack` command, the pack bundlers and the test helpers |
+| `packages/internal-*` | Checks of the repository's own tooling and of the published packages, and what those checks and the build install |
 
 See [architecture](docs/public-facing/architecture.md) for pack lifecycle and runtime boundaries.
 For the documentation map, start at [docs/README.md](docs/README.md). Contributors should also read

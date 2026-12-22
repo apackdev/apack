@@ -4,15 +4,14 @@ The typed EARS helpers are the main way pack authors touch data, so their types 
 
 ## Files covered
 
-The engine's types are `@elmdb/ears`' (elmdb's `packages/ears`, changed there and reaching apack when `npm run deps:pin -- elmdb` moves its release); the SDK keeps the names and shapes it adds, and codegen the pack's.
+The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.com/spankyed/elmdb/tree/main/packages/ears), changed there and reaching apack when `npm run deps:pin -- elmdb` moves its release); the SDK keeps the names and shapes it adds, and codegen the pack's.
 
-
-- elmdb's `packages/ears/src/entities.ts`: the core `EARS` namespace (`EARS.EntityId`), `BaseEntity`, `ShapeOf`, `EntityNameArg`
-- elmdb's `packages/ears/src/runtime.ts`: `QueryBuilder`, `WriteBuilder`, `FieldValue`, `FieldValues`
-- elmdb's `packages/ears/src/typed.ts`: `defineEars` and the `Typed*` helper signatures behind `#generated/ears` (the functions it returns act on the engine its getter returns, `boundEars` for a pack; `src/engine.ts`'s `Ears` is untyped)
+- `@elmdb/ears`' entity types: the core `EARS` namespace (`EARS.EntityId`), `BaseEntity`, `ShapeOf`, `EntityNameArg`
+- `@elmdb/ears`' builders: `QueryBuilder`, `WriteBuilder`, `FieldValue`, `FieldValues`
+- `@elmdb/ears`' typed operations: `defineEars` and the `Typed*` helper signatures behind `#generated/ears` (the functions it returns act on the engine its getter returns, `boundEars` for a pack; the engine's own `Ears` is untyped)
 - `packages/apack-sdk/src/types/entities.ts`: the SDK's `EARS`, aliasing the engine's types and adding the SDK's entity types and relation kinds
 - `packages/apack-sdk/src/types/sdk-entities.ts`: `SdkEntityShapes` and the SDK-owned entity shapes (the flow model: Flow, Node, Action, Prompt, and the document model: Document, Collection; a flow run is a run-history record, not an entity). Preferences use the host settings contract, without a pack-owned `Settings` entity; the host's `AppState` isn't in any pack's `EntityName`
-- `packages/apack-sdk/src/build/generate-entries.ts` (`generateEars`): the generated `PackShapes`, `EntityName` and `Node` override
+- `packages/apack-pack-build/src/generate/ears.ts` (`generateEars`): the generated `PackShapes`, `EntityName` and `Node` override
 
 ## The contract
 
@@ -50,13 +49,13 @@ The engine's types are `@elmdb/ears`' (elmdb's `packages/ears`, changed there an
   name), and in the untyped twins too, whose name parameters are `TypeName<E>`: a dashed literal or an
   `EntityId`-typed value becomes `never`. A name typed `string` passes, and the runtime refuses it when it
   isn't a registered type.
-- Overload order in `typed.ts` is part of the contract wherever a function still has more than one.
+- Overload order in the `Typed*` signatures is part of the contract wherever a function still has more than one.
 
 **Relation kinds.**
 - The generated `EARS.RelKind` is closed: `(typeof RELATION_KINDS)[number]`, the pack's kinds, its dependencies'
   and the SDK's, with no open `string` member and no `Custom`. The schema's `relKinds` (`PackSchema`, below) carries it to
-  `QueryBuilder` and `WriteBuilder`, so `link`, `unlink`, `out`, `in`, `outEdges`, `inEdges`, `linkedTo`,
-  `linkedFrom` and `LinkOptions.acyclicIn` take only those kinds, complete them, and list them in a typo's error.
+  `QueryBuilder` and `WriteBuilder`, so `link`, `unlink`, `out`, `in`, `outEdges`, `inEdges`, `linkedTo`
+  and `linkedFrom` take only those kinds, complete them, and list them in a typo's error.
 - `link`'s `weight` is a weighted kind's: the generated `EARS.WeightedKind` is `(typeof WEIGHTED_KINDS)[number]`, the
   kinds the pack and its dependencies declare `weighted` (a dependency's from its snapshot's `weightedKinds`
   provenance), `never` when none is, and the schema's `weightedKinds` carries it to `WriteBuilder.link`, whose options
@@ -144,7 +143,7 @@ The engine's types are `@elmdb/ears`' (elmdb's `packages/ears`, changed there an
    - `@apackdev/cli`: `packages/apack-cli/tests/build/facade-typing.integration.spec.ts` (a real dependent pack under bundler and node16, against both the workspace source and the packed `@elmdb/ears` and `@apackdev/sdk`) and `packages/internal-publish-checks/tests/published-sdk-any.integration.spec.ts`
 3. **Mutation-check every rule you touch.** Break it on purpose and confirm a test fails.
 4. **Check editor completions and error messages.** `packages/apack-cli/tests/build/facade-typing.integration.spec.ts` in `@apackdev/cli` checks the positions below with the TypeScript language service, under both module resolutions and against the published package. Extend it when you add a field or name parameter, and still look at anything it doesn't cover.
-   - Field positions should list the entity's fields: `query(EARS.Entity.X).pick(['|'])`, `.where('|')`, , `.orderBy('|')` and `getAttr(id, '|')`.
+   - Field positions should list the entity's fields: `query(EARS.Entity.X).pick(['|'])`, `.where('|')`, `.orderBy('|')` and `getAttr(id, '|')`.
    - Entity-name positions should list entity names: `query('|')`, `newId('|')`, `.out(kind, '|')`, `.ofType('|')`.
    - Relation-kind positions should list the pack's, its dependencies' and the SDK's kinds: `.out('|')`, `.link('|', id)`, `.linkedTo('|', id)`.
    - A link's options should offer `weight` for a weighted kind and not for another: `.link(kind, id, { | })`.
@@ -153,13 +152,13 @@ The engine's types are `@elmdb/ears`' (elmdb's `packages/ears`, changed there an
    - A created row should list the shape's fields and the identity it may bring, never the engine's other fields: `create(type, { | })`.
    - A typo (`where('titel')`) should produce an error that lists the valid fields.
    - Compare against the previous version with the TypeScript language service (`getCompletionsAtPosition`), not just by compiling.
-5. **Update the API reports** (EARS' in elmdb, `npm run api:update` in `packages/apack-sdk` here) and review elmdb's `packages/ears/etc/index.api.md` and `apack-sdk/etc/types.api.md` diffs as part of the change.
+5. **Update the API reports** (EARS' in elmdb, `npm run api:update` in `packages/apack-sdk` here) and review their diffs (`packages/apack-sdk/etc/types.api.md` for the SDK's entity types) as part of the change.
 
 ## Incidents
 
 - **Union field typing (2026-09-14).**
-  - What happened: to make brain's trigger queries compile against the new `Node` union, the field parameters were rewritten as conditional and mapped types (`FieldArg`, `FieldsArg`, `PickedOf`). That added runtime field names and union-member fields to every field-keyed API.
-  - Why tests missed it: everything compiled and every type test passed. But field completions disappeared from `pick`, `pickOne`, `linksPick`, `getAttr` and `findWithFields`, and typo errors became "not assignable to type 'never'".
+  - What happened: to make brain's trigger queries compile against the new `Node` union, the field parameters were rewritten as conditional and mapped types. That added runtime field names and union-member fields to every field-keyed API.
+  - Why tests missed it: everything compiled and every type test passed. But field completions disappeared from `pick`, `pickOne`, `getAttr` and every other field-keyed call, and typo errors became "not assignable to type 'never'".
   - Resolution: reverted, and the two queries use the untyped `untypedQuery` (`@apackdev/sdk/ears`). The completions test in `facade-typing.integration.spec.ts` now guards these positions.
 - **`query('user-note')` compiled: the dash heuristic (investigated 2026-09-18; resolved by the split below).**
   - What it was: `EntityId<E>` is `` `${string}-${string}` `` with an *optional* `__entity` brand. The query and
@@ -170,17 +169,16 @@ The engine's types are `@elmdb/ears`' (elmdb's `packages/ears`, changed there an
     looseness is what lets real literal ids be written (`id === 'TNode-Root'`, `'Settings-app' as
     EntityId<'Settings'>`); and a plain `string` is *already* rejected, which is why `as EARS.EntityId`
     casts are everywhere. The hole and the ergonomics are the same property.
-  - **Attempt 1 — check the literal's prefix in the overload** (`Id & IdArg<N, Id>`, where `IdArg` maps a
-    literal prefix that isn't a declared name to `never`). Correct in isolation; **10 type errors** in the
+  - **Attempt 1 — check the literal's prefix in the overload** (an id parameter intersected with a type that
+    maps a literal prefix that isn't a declared name to `never`). Correct in isolation; **10 type errors** in the
     repo, all legitimate calls. Cause: to check the literal you must capture it at an inference site, but
     `E` must come from the brand, and the two cannot both infer from one argument — so `E` collapsed and
-    rows lost their shapes (`brain/be/repository/index.ts`, `brain/be/system.ts`).
-  - **Attempt 2 — make the id marker required** (`& { readonly __earsId: true }`, entity tag left
+    rows lost their shapes.
+  - **Attempt 2 — make the id marker required** (entity tag left
     optional). Passes every documented property in isolation — `E` still infers, a plain id still goes
     where a tagged one is expected, casts still work, `'user-note'` is rejected. **17 type errors** in the
-    repo: `id === 'TNode-Root'` comparisons (`database/be/repository/trace-query.ts`,
-    `database/fe/state.ts`), literal ids passed in `browser/be/repository/commands.ts`, and an array cast
-    in elmdb's `packages/ears/tests/engine/persistence.spec.ts`. All correct code.
+    repo: comparisons with a literal id (`id === 'TNode-Root'`), literal ids passed to a write, and an array cast
+    in one of the engine's specs. All correct code.
   - **Conclusion: there is no type-level fix that leaves current behaviour unchanged.** Anything that
     stops `'user-note'` being an id also stops `'TNode-Root'` being one.
   - **The design that gets both properties** is to stop overloading, and that is what landed

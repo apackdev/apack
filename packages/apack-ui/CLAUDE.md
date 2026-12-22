@@ -64,7 +64,7 @@ The repo's `scripts/build-ui-package.ts` (it lives there, not here, so this pack
 1. Fails on missing entries or a stale exports map.
 2. tsdown (`tsdown.config.ts`) compiles `computeEntries()` to `dist/` as ESM, `platform: 'neutral'`, with source maps. Shared modules become chunks. `unplugin-vue` compiles the SFCs. `dependencies` and `peerDependencies` are never bundled (`deps.neverBundle`, `onlyBundle: []`), so importing an undeclared package fails the build.
 3. CSS: `css.inject` makes each compiled component import its own CSS. The postcss transformer inlines relative `@import`s (the tiptap theme). **Tailwind does not run here**: utility classes in templates stay class names, and the consumer's Tailwind generates them (see Styling).
-4. `vue-tsc -p tsconfig.package.json` type-checks and emits declarations. `X.vue.d.ts` files are renamed to `X.d.vue.ts`, the name TypeScript looks for under node16/nodenext.
+4. `vue-tsc -p tsconfig.package.json` type-checks and emits declarations. `<name>.vue.d.ts` files are renamed to `<name>.d.vue.ts`, the name TypeScript looks for under node16/nodenext.
 5. `BareImports.assertDeclared` (`scripts/lib/published-imports.ts`) checks that every bare import in `dist/**/*.js` is declared in `package.json`, and `assertExportTargetsBuilt` that every export target exists.
 
 `dist/` checks live in `@app/internal-publish-checks`: `published-ui-dist` (no SFC source shipped, no relative CSS `@import` left, shared modules emitted once), `published-exports`, `published-specifiers`. They skip without `dist/` locally and fail when `dist` is older than `src`. This package's own suite holds `exports` (the map) and `import-side-effects` (its source).
@@ -100,7 +100,7 @@ UI modules also read `stepRegistry` from `@apackdev/sdk/steps` (`node-styles.ts`
 - **Relative imports** name the file with its extension (`./editor-config.ts`, `./node-handles.ts`, `./button.vue`). `tsconfig.json` sets `allowImportingTsExtensions`, and `npm run check:specifiers` rejects relative `.js` specifiers.
 - **Naming** (observed, not enforced):
   - Most SFCs are PascalCase (`CopyButton.vue`, `TiptapEditor.vue`). A few older primitives are kebab/lowercase (`button.vue`, `dialog.vue`, `tag-input.vue`, `panel-resizer.vue`); keep existing names, since they are export paths.
-  - Non-component modules are kebab-case (`node-styles.ts`, `monaco-config.ts`). Composables are `useX.ts` (`createX.ts` for factories in `tiptap/composables`).
+  - Non-component modules are kebab-case (`node-styles.ts`, `monaco-config.ts`). Composables are named for the function they export, `use…` (`create…` for factories in `tiptap/composables`).
   - Emit names mix kebab-case (`toggle-link`, `clear-filters`) and camelCase (`imageClick`, `focusTitle`).
 
 ## Styling

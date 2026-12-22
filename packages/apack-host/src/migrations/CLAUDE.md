@@ -1,8 +1,7 @@
 # Migrations (`@apackdev/host/migrations`)
 
-Versioned migrations represent deliberate future data changes. Historical pre-0.4 settings conversion
-has been removed: normal settings writes and imports use the current contract. Do not recreate aliases,
-fallback readers or invalid-value exemptions. Developer backup conversion, if needed, is a separately
+Versioned migrations represent deliberate future data changes. Normal settings writes and imports use
+the current contract: do not add aliases, fallback readers or invalid-value exemptions for older ones. Developer backup conversion, if needed, is a separately
 invoked operation on a copy; it is not part of boot or import.
 
 ## Runners

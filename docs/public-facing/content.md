@@ -2,7 +2,9 @@
 
 A pack's content is source files compiled to JSON at build time and written into the database when the pack is installed or updated. `apack.json` `content.sources` names each one.
 
-A declared specialty source (`actions`, `prompts`, `flows`, `documents` or `commands`) must exist; a missing path fails the build.
+The path of every source and dataset must exist: a missing one fails `apack pack build` and `apack pack validate`,
+since a source with no items has the next update remove the rows the pack wrote. An existing empty folder is such a
+source, and allowed.
 Completed builds validate the content index against the manifest: compiled sources are written entries,
 datasets are non-written entries, and each has its compiled JSON file. Applier-only sources read their
 own data and have no compiled index entry. Build publication, staging and installation refuse missing
@@ -127,9 +129,9 @@ Ordinary pack source imports its own `services` and `Services` from `#generated/
 
 | Service | Description |
 |---|---|
-| `services.chat` | Chat messages and blocks (`sendBlockMessage`, `sendSystemMessage`, `sendChoiceBlock`, `sendQuestionBlock`, `createThreadAndNotify`, …) |
+| `services.chat` | Chat messages and blocks (`sendBlockMessage`, `sendSystemMessage`, `sendChoiceBlock`, `sendQuestionBlock`, `createThread`, …) |
 | `services.threads` | Thread chat state (`updateChatState`) |
-| `services.artifact` | Artifact creation and updates (`createAndNotify`, `updateAndNotify`, `findOrCreateByType`) |
+| `services.artifact` | A thread's artifacts (`create`, `update`, `findOrCreateByType`, `contentOf`) |
 | `services.library` | Library documents and folders (`find`, `findByCode`, `findByName`, `findByPath`, `getText`, `list`, `create`, `update`, `createFolder`, `rename`, `move`, `remove`). The chat's slash commands are not here: they are a derivation over stored documents, read with `getCommands()` (see [Slash commands](#slash-commands)) |
 | `services.prompt` | Prompt templates (`usePrompt`, `findByLabel`) |
 | `services.action` | Look up and run actions (`findByLabel`, `executeAction`, `executeIfFound`) |
