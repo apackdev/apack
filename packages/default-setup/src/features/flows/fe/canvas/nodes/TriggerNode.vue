@@ -47,18 +47,15 @@
  */
 import { computed } from 'vue'
 import type { NodeProps } from '@vue-flow/core'
-import BaseNode, { type HandleConfig } from '@apackdev/ui/components/BaseNode'
+import BaseNode, { type BaseNodeData, type HandleConfig } from '@apackdev/ui/components/BaseNode'
 import { NODE_DIMENSIONS } from '@apackdev/ui/components/node-dimensions'
 import { cronToHuman } from '@apackdev/sdk/cron'
 
-interface NodeData {
-  label: string
-  eventType?: string
+interface TriggerNodeData extends BaseNodeData {
   cronExpression?: string
-  [key: string]: any
 }
 
-interface Props extends NodeProps<NodeData> {
+interface Props extends NodeProps<TriggerNodeData> {
   connectedHandles?: Set<string>
 }
 

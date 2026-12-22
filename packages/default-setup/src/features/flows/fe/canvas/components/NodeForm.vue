@@ -57,12 +57,12 @@ const declarations = useStepDeclarations()
 
 const emit = defineEmits<{
   'close': []
-  'update-node': [nodeId: string, updates: Record<string, any>]
+  'update-node': [nodeId: NodeEntity['id'], updates: Partial<NodeEntity>]
   'reindex-branches': [nodeId: string, data: { type: 'inserted' | 'removed'; index: number }]
   'create-connected': [nodeType: string, sourceNodeId: string]
 }>()
 
-function handleUpdateNode(updates: Record<string, any>) {
+function handleUpdateNode(updates: Partial<NodeEntity>) {
   if (props.selectedNode?.id) {
     emit('update-node', props.selectedNode.id, updates)
   }

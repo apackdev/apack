@@ -103,6 +103,7 @@ import { useNodeStyles } from '@apackdev/ui/components/node-styles'
 import '@vue-flow/core/dist/style.css'
 import '@vue-flow/core/dist/theme-default.css'
 
+import type { NodeEntity } from '#generated/types.ts'
 import { useView } from '#generated/fe.ts'
 import { useSettings } from '#generated/settings-fe.ts'
 import { useState } from '#generated/state-fe.ts'
@@ -523,8 +524,8 @@ async function handleNodesInitialized() {
   fitView()
 }
 
-function handleNodeUpdate(nodeId: string, updates: Record<string, any>) {
-  send({ type: 'NODE.UPDATE', nodeId: nodeId as any, updates })
+function handleNodeUpdate(nodeId: NodeEntity['id'], updates: Partial<NodeEntity>) {
+  send({ type: 'NODE.UPDATE', nodeId, updates })
 }
 
 function handleReindexBranches(nodeId: string, data: { type: 'inserted' | 'removed'; index: number }) {

@@ -112,7 +112,7 @@ import {
   MarkerType,
   useVueFlow,
 } from '@vue-flow/core'
-import type { Connection, NodeMouseEvent, Node as VueFlowNode, Edge, EdgeMouseEvent, EdgeUpdateEvent, GraphEdge, GraphNode } from '@vue-flow/core'
+import type { Connection, NodeChange, EdgeChange, NodeMouseEvent, Node as VueFlowNode, Edge, EdgeMouseEvent, EdgeUpdateEvent, GraphEdge, GraphNode } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
 // import { MiniMap } from '@vue-flow/minimap'
 import { Maximize, Pencil } from 'lucide-vue-next'
@@ -193,7 +193,7 @@ watch(() => props.editingNodeId, async (newEditingId) => {
   previousEditingId = newEditingId
 })
 
-function handleNodesChange(changes: any[]) {
+function handleNodesChange(changes: NodeChange[]) {
   // Filter for remove changes
   const removedNodes = changes
     .filter(change => change.type === 'remove')
@@ -213,7 +213,7 @@ function handleNodesChange(changes: any[]) {
   }
 }
 
-function handleEdgesChange(changes: any[]) {
+function handleEdgesChange(changes: EdgeChange[]) {
   // Filter for remove changes
   const removedEdges = changes
     .filter(change => change.type === 'remove')

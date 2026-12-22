@@ -313,7 +313,7 @@ const selectAndImportDSL = async () => {
     }
 
     // Parse JSON (simple transform is OK in component)
-    let dsl: any
+    let dsl: unknown
     try {
       dsl = JSON.parse(content)
     } catch {
@@ -324,7 +324,7 @@ const selectAndImportDSL = async () => {
     send({
       type: 'DSL.IMPORT',
       dsl,
-      flowNames: Object.keys(dsl)
+      flowNames: typeof dsl === 'object' && dsl ? Object.keys(dsl) : []
     })
   } catch {
     // Silently fail for file reading errors - no state to update
