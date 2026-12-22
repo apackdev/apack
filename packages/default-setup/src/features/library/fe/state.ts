@@ -17,6 +17,7 @@ import type { EARS } from '#generated/ears.ts';
 import { state, type PackNet } from '#generated/state.ts';
 import type { DocumentDTO, DocumentItem, FolderContents, LibraryIndex, LibraryItem } from '#generated/types.ts';
 import type { ContentSection, OutgoingLibraryEvents } from '#features/library/be/types.ts';
+import { pathOnDisk } from './utils/naming.ts';
 import type { Contract, LibraryContext, LibraryInboxEvent } from './contract.ts';
 import { tagStorage } from './services/tagStorage.ts';
 
@@ -131,7 +132,7 @@ function folderShown(context: Read<LibraryData>, data: Read<FolderContents>): Pa
   if (isInSymlinkContext && items.length > 0) {
     const symlinkItem = items.find(item => item.isSymlinked);
     if (symlinkItem) {
-      const fullPath = symlinkItem.type === 'folder' ? symlinkItem.symlinkPath : symlinkItem.filePath;
+      const fullPath = pathOnDisk(symlinkItem);
       if (fullPath && symlinkItem.name) {
         const parsed = parseSymlinkId(symlinkItem.id);
         if (parsed) {

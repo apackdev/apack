@@ -39,7 +39,7 @@
             <div v-else class="w-4 flex-shrink-0" />
 
             <Link2Off v-if="isBrokenSymlink" class="w-5 h-5 text-neutral-600 flex-shrink-0" />
-            <Link2 v-else-if="item.type === 'folder' && (item as any).isSymlink" class="w-5 h-5 text-purple-400 flex-shrink-0" />
+            <Link2 v-else-if="isSymlinkFolder" class="w-5 h-5 text-purple-400 flex-shrink-0" />
             <Folder v-else-if="item.type === 'folder'" class="w-5 h-5 text-blue-400 flex-shrink-0" />
             <FileText v-else class="w-4 h-4 text-neutral-400 flex-shrink-0" />
             <div class="min-w-0 relative">
@@ -204,7 +204,7 @@ import {
   ContextMenuItem, ContextMenuPortal, ContextMenuSeparator,
 } from 'reka-ui'
 import type { LibraryItem } from '#generated/types.ts'
-import { formatDate } from '../utils/naming.ts'
+import { formatDate, pathOnDisk } from '../utils/naming.ts'
 
 const props = defineProps<{
   item: LibraryItem
@@ -247,10 +247,10 @@ const relinkSymlink = inject<(collectionId: string, newPath: string) => void>('t
 
 const contextMenuOpen = ref(false)
 const relinkForm = reactive({ show: false, path: '' })
-const isSymlinkFolder = computed(() => props.item.type === 'folder' && (props.item as any).isSymlink)
-const isBrokenSymlink = computed(() => isSymlinkFolder.value && (props.item as any).isBroken)
-const isSymlinkedItem = computed(() => (props.item as any).isSymlinked || (props.item as any).isSymlink)
-const hasSymlinkPath = computed(() => !!((props.item as any).symlinkPath || (props.item as any).filePath))
+const isSymlinkFolder = computed(() => props.item.type === 'folder' && props.item.isSymlink)
+const isBrokenSymlink = computed(() => props.item.type === 'folder' && props.item.isSymlink && props.item.isBroken)
+const isSymlinkedItem = computed(() => props.item.isSymlinked || isSymlinkFolder.value)
+const hasSymlinkPath = computed(() => !!pathOnDisk(props.item))
 const isSelected = computed(() => selectedItems().includes(props.item.id))
 const isExpanded = computed(() => expandedFolderIds().includes(props.item.id))
 const isLoading = computed(() => loadingFolderIds().includes(props.item.id))

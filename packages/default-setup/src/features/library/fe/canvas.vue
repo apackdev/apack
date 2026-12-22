@@ -19,6 +19,8 @@
 import type { EARS } from '#generated/ears.ts'
 
 import { computed } from 'vue'
+import type { LibraryItem } from '#generated/types.ts'
+import type { ContentSection } from '#features/library/be/types.ts'
 import { useState } from '#generated/state-fe.ts'
 import DocumentEditor from './components/DocumentEditor.vue'
 // [SEARCH_INDEX_FF] import CreateIndexView from './components/search-index/CreateIndexView.vue'
@@ -92,7 +94,7 @@ const currentEvents = computed(() => {
     CREATE_DOCUMENT: () => send({ type: 'CREATE_DOCUMENT' }),
     EDIT_DOCUMENT: (payload: { documentId: EARS.EntityId }) => send({ type: 'EDIT_DOCUMENT', ...payload }),
     DELETE_DOCUMENT: (payload: { documentId: EARS.EntityId }) => send({ type: 'DELETE_DOCUMENT', ...payload }),
-    SAVE_DOCUMENT: (payload: { name: string; content: any; tags: string[]; collectionId?: EARS.EntityId }) =>
+    SAVE_DOCUMENT: (payload: { name: string; content: ContentSection[]; tags: string[]; collectionId?: EARS.EntityId }) =>
       send({ type: 'SAVE_DOCUMENT', ...payload }),
     CANCEL_EDIT: () => send({ type: 'CANCEL_EDIT' }),
     
@@ -109,7 +111,7 @@ const currentEvents = computed(() => {
   const fileBrowserEvents = {
     NAVIGATE_TO_FOLDER: (payload: { folderId: EARS.EntityId | null }) => 
       send({ type: 'NAVIGATE_TO_FOLDER', ...payload }),
-    DOUBLE_CLICK_ITEM: (payload: { item: any }) => 
+    DOUBLE_CLICK_ITEM: (payload: { item: LibraryItem }) => 
       send({ type: 'DOUBLE_CLICK_ITEM', ...payload }),
     SELECT_ITEMS: (payload: { itemIds: EARS.EntityId[] }) => 
       send({ type: 'SELECT_ITEMS', ...payload }),

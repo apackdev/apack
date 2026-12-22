@@ -311,7 +311,7 @@ import type { LibraryItem, BreadcrumbItem } from '#generated/types.ts'
 import { useSelection } from '../composables/useSelection.ts'
 import { useInlineEdit } from '../composables/useInlineEdit.ts'
 import { useDragDrop } from '../composables/useDragDrop.ts'
-import { generateUniqueFolderName } from '../utils/naming.ts'
+import { generateUniqueFolderName, pathOnDisk } from '../utils/naming.ts'
 
 const props = defineProps<{
   items: LibraryItem[]
@@ -418,11 +418,11 @@ provide('tree-delete-item', (item: LibraryItem) => deleteItem(item))
 provide('tree-refresh-folder', (folderId: string) => emit('REFRESH_FOLDER', { folderId }))
 provide('tree-relink-symlink', (collectionId: string, newPath: string) => emit('RELINK_SYMLINK', { collectionId, newPath }))
 provide('tree-copy-folder-path', (item: LibraryItem) => {
-  const fullPath = getSymlinkItemFullPath(item)
+  const fullPath = pathOnDisk(item)
   if (fullPath) navigator.clipboard.writeText(fullPath)
 })
 provide('tree-open-in-finder', (item: LibraryItem) => {
-  const fullPath = getSymlinkItemFullPath(item)
+  const fullPath = pathOnDisk(item)
   if (fullPath) window.electronAPI?.shell.showItemInFolder(fullPath)
 })
 provide('tree-get-editing-item-id', () => editingItemId.value)
@@ -567,12 +567,6 @@ function selectItem(item: LibraryItem, event: MouseEvent) {
   selectItemBase(item, flattenedTreeItems.value, event)
 }
 
-function getSymlinkItemFullPath(item: LibraryItem): string | null {
-  if ((item as any).symlinkPath) return (item as any).symlinkPath
-  if ((item as any).filePath) return (item as any).filePath
-  return null
-}
-
 function doubleClickItem(item: LibraryItem) {
   emit('DOUBLE_CLICK_ITEM', { item })
 }
@@ -643,7 +637,7 @@ function deleteItem(item: LibraryItem) {
     return
   }
 
-  const isSymlinkFolder = item.type === 'folder' && (item as any).isSymlink
+  const isSymlinkFolder = item.type === 'folder' && item.isSymlink === true
   deleteDialog.currentItem = item
   deleteDialog.isUnlink = isSymlinkFolder
   deleteDialog.message = isSymlinkFolder

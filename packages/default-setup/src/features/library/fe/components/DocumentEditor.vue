@@ -95,7 +95,7 @@
 
 <script setup lang="ts">
 
-import { ref, computed, reactive, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, reactive, watch, onMounted, nextTick, type ComponentPublicInstance } from 'vue'
 import { ChevronRight, Plus } from 'lucide-vue-next'
 import NameSaveHeader from '@apackdev/ui/design/NameSaveHeader'
 import ContentSectionEditor from './content-sections/ContentSectionEditor.vue'
@@ -188,9 +188,9 @@ function copyShortCode() {
   }, 2000)
 }
 
-function setSectionRef(el: any, index: number) {
+function setSectionRef(el: Element | ComponentPublicInstance | null, index: number) {
   if (el) {
-    sectionRefs.value[index] = el
+    sectionRefs.value[index] = el as InstanceType<typeof ContentSectionEditor>
   }
 }
 

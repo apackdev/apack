@@ -55,32 +55,31 @@
       </div>
     </div>
 
-    <component
-      v-if="section && isExpanded"
-      :is="editorComponent"
-      :class="{
-        '-mx-4': isMarkdown,
-        'mx-4': isPlainText
-      }"
-      :content="section"
-      v-bind="{
-        ...(section.type === 'code' && fileName ? { 'file-name': fileName } : {}),
-        ...(section.type === 'markdown' && entityId ? { 'entity-id': entityId } : {}),
-      }"
-      @update="handleUpdate"
-    />
+    <template v-if="section && isExpanded">
+      <FieldEditor v-if="section.type === 'field'" :content="section" @update="$emit('update', { type: 'field', fields: $event })" />
+      <ListEditor v-else-if="section.type === 'list'" :content="section" @update="$emit('update', { type: 'list', items: $event })" />
+      <MarkdownEditor
+        v-else-if="section.type === 'markdown'"
+        class="-mx-4"
+        :content="section"
+        :entity-id="entityId"
+        @update="$emit('update', { type: 'markdown', text: $event })"
+      />
+      <TextEditor v-else-if="section.type === 'text'" class="mx-4" :content="section" @update="$emit('update', { type: 'text', text: $event })" />
+      <CodeEditor v-else :content="section" :file-name="fileName" @update="$emit('update', { ...section, text: $event })" />
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, type Component } from 'vue'
+import { ref, computed, nextTick } from 'vue'
 import { X, ChevronRight } from 'lucide-vue-next'
 import FieldEditor from './FieldEditor.vue'
 import ListEditor from './ListEditor.vue'
 import MarkdownEditor from './MarkdownEditor.vue'
 import TextEditor from './TextEditor.vue'
 import CodeEditor from './CodeEditor.vue'
-import type { CodeContent, ContentSection, ContentType } from '#features/library/be/types.ts'
+import type { ContentSection, ContentType } from '#features/library/be/types.ts'
 
 const props = defineProps<{
   section?: ContentSection
@@ -100,9 +99,6 @@ const selectedType = ref<ContentType | ''>('')
 const sectionRef = ref<HTMLDivElement | null>(null)
 const isExpanded = ref(true)
 
-const isMarkdown = computed(() => props.section?.type === 'markdown')
-const isPlainText = computed(() => props.section?.type === 'text')
-
 const hasContent = computed(() => {
   if (!props.section) return false
 
@@ -119,16 +115,6 @@ const hasContent = computed(() => {
       return false
   }
 })
-
-const EDITORS: Record<ContentType, Component> = {
-  field: FieldEditor,
-  list: ListEditor,
-  markdown: MarkdownEditor,
-  text: TextEditor,
-  code: CodeEditor,
-}
-
-const editorComponent = computed(() => props.section ? EDITORS[props.section.type] : null)
 
 const initializeSection = () => {
   if (!selectedType.value) return
@@ -181,31 +167,6 @@ const handleTypeChange = async (event: Event) => {
   emit('update', newSection)
   await nextTick()
   emit('type-changed')
-}
-
-const handleUpdate = (data: any) => {
-  if (!props.section) return
-
-  let updatedSection: ContentSection
-  switch (props.section.type) {
-    case 'field':
-      updatedSection = { type: 'field', fields: data }
-      break
-    case 'list':
-      updatedSection = { type: 'list', items: data }
-      break
-    case 'markdown':
-      updatedSection = { type: 'markdown', text: data }
-      break
-    case 'text':
-      updatedSection = { type: 'text', text: data }
-      break
-    case 'code':
-      updatedSection = { type: 'code', text: data, language: (props.section as CodeContent).language }
-      break
-  }
-
-  emit('update', updatedSection)
 }
 
 const scrollIntoView = () => {

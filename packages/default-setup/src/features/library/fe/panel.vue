@@ -244,6 +244,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { FieldContent, ListContent, MarkdownContent, TextContent } from '#features/library/be/types.ts'
+import { pathOnDisk } from './utils/naming.ts'
 import { useState } from '#generated/state-fe.ts'
 
 const { state: library } = useState('library')
@@ -269,10 +270,7 @@ const selectedItemFullPath = computed(() => {
   const item = library.value.data.selectedDocument
     ? allVisibleItems.value.find(i => i.id === library.value.data.selectedDocument!.id)
     : selectedFolder.value
-  if (!item) return null
-  if ((item as any).filePath) return (item as any).filePath
-  if ((item as any).symlinkPath) return (item as any).symlinkPath
-  return null
+  return (item && pathOnDisk(item)) ?? null
 })
 
 
@@ -322,17 +320,8 @@ const selectedFoldersCount = computed(() => {
 })
 
 const selectedItemsTags = computed(() => {
-  const tags = new Set<string>()
-
-  allVisibleItems.value
-    .filter(item => library.value.data.selectedItems.includes(item.id) && item.type === 'document')
-    .forEach((item: any) => {
-      if (item.tags?.length) {
-        item.tags.forEach((tag: string) => tags.add(tag))
-      }
-    })
-
-  return Array.from(tags).sort()
+  const selected = allVisibleItems.value.filter(item => library.value.data.selectedItems.includes(item.id))
+  return [...new Set(selected.flatMap(item => item.type === 'document' ? item.tags : []))].sort()
 })
 
 function getTagClass(count: number): string {

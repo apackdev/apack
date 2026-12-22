@@ -1,3 +1,9 @@
+import type { LibraryItem } from '../../be/types.ts'
+
+/** Where an item is on disk: a linked folder, and what is in one */
+export const pathOnDisk = (item: LibraryItem): string | undefined =>
+  item.type === 'folder' ? item.symlinkPath : item.filePath
+
 export function generateUniqueFolderName(existingNames: string[]): string {
   const baseName = 'New Folder'
   let counter = 1
