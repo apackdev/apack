@@ -4,12 +4,14 @@ export { expect } from '@playwright/test';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
-import { execFile, execFileSync } from 'child_process';
+import { execFile, execFileSync, type SpawnSyncReturns } from 'child_process';
 import { createRequire } from 'module';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { resolveName } from '@apackdev/sdk/ids';
 import { answerWhileWorking, fromNow, processWork } from '@apackdev/sdk/progress';
+import type { ShellRuntime } from '@apackdev/host/fe';
 import { installPackFromLocal, PACK_LOAD_MESSAGES } from '@apackdev/host/packs';
+import type { PackManifest } from '@apackdev/pack-format';
 import { resolveTestHost, type AppLaunch, type TestHostOptions } from './test-host.ts';
 import { appVersion } from './app-version.ts';
 import { appLaunchEnv, pinsViewport } from './launch-env.ts';
@@ -70,9 +72,15 @@ export interface AppDriver {
 /** An event to or from a backend system */
 export type SystemEvent = { type: string; [key: string]: unknown };
 
-/** What the fixture calls of the renderer's door to the backend's systems (`packages/renderer/src/transport/e2e-door.ts`) */
-type E2eWindow = {
+/** What the fixture reads and calls on an app window's page: what the renderer puts there (`packages/renderer/src/main.ts`), and its own collector */
+type AppWindow = typeof window & {
+  /** The app shell; absent until the page has started it */
+  applicationState?: ShellRuntime;
+  __disableOnboardingUI?: () => void;
+  /** The renderer's door to the backend's systems (`packages/renderer/src/transport/e2e-door.ts`) */
   __e2eSystems?: { send(to: string, event: SystemEvent): Promise<void>; ask(to: string, event: SystemEvent): Promise<SystemEvent> };
+  /** The sends the bus dropped since the fixture began listening */
+  __droppedSends?: string[];
 };
 
 /** The door, or a failure naming why there is none: an app built before it existed */
@@ -119,12 +127,12 @@ function getPackManifest(): { id: string; surfaceIds: string[] } | null {
   if (!process.env.PACK_DIR) { _packManifest = null; return null; }
   const manifestPath = path.join(path.resolve(process.env.PACK_DIR), 'apack.json');
   if (!fs.existsSync(manifestPath)) { _packManifest = null; return null; }
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as Pick<PackManifest, 'id' | 'features'>;
   _packManifest = {
     id: manifest.id,
     // The ids the surfaces run under: a surface runs at `<packId>/<featureId>`, as a system does
     surfaceIds: Object.entries(manifest.features ?? {})
-      .filter(([, f]: [string, any]) => f.surface)
+      .filter(([, feature]) => feature.surface)
       .map(([id]) => resolveName(id, manifest.id)),
   };
   return _packManifest;
@@ -621,16 +629,16 @@ type ShellCondition = { kind: 'surface'; ref: string } | { kind: 'state'; path: 
  * global and nothing else. Give the renderer a readiness event and that half goes too.
  */
 async function awaitShell(page: Page, condition: ShellCondition, timeout: number): Promise<void> {
-  await page.waitForFunction(() => (window as any).applicationState !== undefined, null, { timeout });
+  await page.waitForFunction(() => (window as AppWindow).applicationState !== undefined, null, { timeout });
   await page.evaluate(([what, ms]) => new Promise<void>((resolve, reject) => {
-    const actor = (window as any).applicationState;
+    const actor = (window as AppWindow).applicationState!;
     /** The dot-path match `waitForState` has always used: a nested value, or a leaf equal to the segment. */
     const atPath = (value: unknown, path: string): boolean => {
       if (typeof value === 'string') return value === path || value.startsWith(`${path}.`);
       if (typeof value !== 'object' || value === null) return value === path;
-      let current: any = value;
+      let current: unknown = value;
       for (const part of path.split('.')) {
-        if (typeof current === 'object' && current !== null && part in current) current = current[part];
+        if (typeof current === 'object' && current !== null && part in current) current = (current as Record<string, unknown>)[part];
         else return current === part;
       }
       return true;
@@ -679,14 +687,11 @@ export const APP_READY_STATE = 'running.connected';
  */
 export function waitForAppReady(page: Page, { state = APP_READY_STATE, timeout = 45_000 } = {}): Promise<unknown> {
   return page.waitForFunction(({ path: want, dismiss }) => {
-    const win = window as unknown as {
-      applicationState?: { read(): { at?: string } | undefined };
-      __disableOnboardingUI?: () => void;
-    };
+    const win = window as AppWindow;
     const value = win.applicationState?.read()?.at;
     if (typeof value !== 'string') return false;
     // Dismissed from inside the poll because it can arrive at any point during the boot
-    if (dismiss && (value === 'onboarding' || value.startsWith('onboarding.'))) win.__disableOnboardingUI?.();
+    if (dismiss && value.startsWith('onboarding.')) win.__disableOnboardingUI?.();
     return value === want || value.startsWith(`${want}.`);
   }, { path: state, dismiss: state === 'running.connected' }, { timeout });
 }
@@ -709,19 +714,19 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
   const app: AppDriver = {
     sendEvent: async (event) => {
       await page.evaluate((e) => {
-        (window as any).applicationState.send(e);
+        (window as AppWindow).applicationState!.send(e as Parameters<ShellRuntime['send']>[0]);
       }, event);
     },
   
     getState: async () => {
       return page.evaluate(() => {
-        return (window as any).applicationState?.read()?.at;
+        return (window as AppWindow).applicationState?.read()?.at;
       });
     },
   
     getContext: async () => {
       return page.evaluate(() => {
-        const snap = (window as any).applicationState?.read();
+        const snap = (window as AppWindow).applicationState?.read();
         return {
           activeSurfaceId: snap?.data?.activeSurfaceId ?? '',
           surfaceIds: [...(snap?.data?.surfaceIds ?? [])],
@@ -750,10 +755,10 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
     navigate: async (surfaceId) => {
       const id0 = resolveFeature(surfaceId);
       await page.evaluate((id) => {
-        (window as any).applicationState.send({ type: 'SELECT_SURFACE', surface: id });
+        (window as AppWindow).applicationState!.send({ type: 'SELECT_SURFACE', surface: id });
       }, id0);
       await page.waitForFunction((id) => {
-        const snap = (window as any).applicationState?.read();
+        const snap = (window as AppWindow).applicationState?.read();
         if (snap?.data?.activeSurfaceId !== id) return false;
         // The state switching is not the canvas being on screen: Vue renders on the next flush, and a
         // test that clicks or screenshots straight after a navigate needs that flush to have happened.
@@ -771,7 +776,7 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
 
     send: async (system, event) => {
       await page.evaluate(async ({ to, event, missing }) => {
-        const door = (window as unknown as E2eWindow).__e2eSystems;
+        const door = (window as AppWindow).__e2eSystems;
         if (!door) throw new Error(missing);
         await door.send(to, event);
       }, { to: resolveFeature(system), event, missing: E2E_DOOR_MISSING });
@@ -780,7 +785,7 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
     ask: async (system, event) => {
       const to = resolveFeature(system);
       const answer = page.evaluate(({ to, event, missing }) => {
-        const door = (window as unknown as E2eWindow).__e2eSystems;
+        const door = (window as AppWindow).__e2eSystems;
         if (!door) throw new Error(missing);
         return door.ask(to, event);
       }, { to, event, missing: E2E_DOOR_MISSING });
@@ -836,8 +841,9 @@ export function createTest(options: CreateTestOptions = {}) {
             console.log(`[pack] Building ${manifest.id} from ${packDir}${process.env.APACK_PACK_RELEASE ? ' (release)' : ''}...`);
             try {
               execFileSync(process.execPath, [apackBin, ...buildArgs], { cwd: packDir, stdio: 'pipe' });
-            } catch (e: any) {
-              const output = [e.stdout?.toString(), e.stderr?.toString()].filter(Boolean).join('\n') || e.message;
+            } catch (error) {
+              const { stdout, stderr, message } = error as Error & Partial<SpawnSyncReturns<Buffer>>;
+              const output = [stdout?.toString(), stderr?.toString()].filter(Boolean).join('\n') || message;
               throw new Error(`Pack build failed for ${manifest.id}:\n${output}`);
             }
           }
@@ -994,13 +1000,13 @@ export function createTest(options: CreateTestOptions = {}) {
        * counterpart for a running app.
        */
       await page.evaluate(() => {
-        const win = window as any;
+        const win = window as AppWindow;
         if (win.__droppedSends) return;
         win.__droppedSends = [];
-        win.applicationState?.onEvent?.((record: any) => {
-          const event = record?.event;
-          if (event?.type !== 'SYSTEM_ERROR') return;
-          if (event.operation === 'broadcast') win.__droppedSends.push(String(event.message ?? ''));
+        win.applicationState?.onEvent?.(({ event }) => {
+          if (event.type !== 'SYSTEM_ERROR' || event.operation !== 'broadcast') return;
+          // Read each time: a drive session takes the array and leaves an empty one (`drainDrops`)
+          (win.__droppedSends ??= []).push(String(event.message ?? ''));
         });
       });
 
@@ -1018,7 +1024,7 @@ export function createTest(options: CreateTestOptions = {}) {
             await waitOrDescribe(`Pack surface "${surfaceId}" did not load within 30s`, Promise.race([
               packFeFailed,
               page.waitForFunction((id) => {
-                const snap = (window as any).applicationState?.read();
+                const snap = (window as AppWindow).applicationState?.read();
                 return snap?.data?.surfaceIds?.includes(id);
               }, surfaceId, { timeout: 30_000 }),
             ]));
@@ -1046,7 +1052,7 @@ export function createTest(options: CreateTestOptions = {}) {
 
       // Read after the test rather than during it, so a drop fails the test that caused it. A page that
       // navigated away loses the collector, which is a miss rather than a false alarm.
-      const dropped: string[] = await page.evaluate(() => (window as any).__droppedSends ?? []).catch(() => []);
+      const dropped: string[] = await page.evaluate(() => (window as AppWindow).__droppedSends ?? []).catch(() => []);
       if (dropped.length > 0) {
         throw describeFailure(
           `The bus dropped ${dropped.length} send(s) to surfaces during this test:\n  ${[...new Set(dropped)].join('\n  ')}`,

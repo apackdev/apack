@@ -53,7 +53,7 @@ async function reloadWindow(page: Page): Promise<void> {
     if (typeof value !== 'string') return false;
     // The fixture dismisses onboarding once, as the app launches, so a reloaded window comes back sitting
     // in it. Dismissed from inside the poll because it can arrive at any point during the boot
-    if (value === 'onboarding' || value.startsWith('onboarding.')) app.__disableOnboardingUI?.();
+    if (value.startsWith('onboarding.')) app.__disableOnboardingUI?.();
     return value === 'running.connected';
   }, null, { timeout: 60_000 });
 }
