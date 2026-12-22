@@ -3,8 +3,8 @@
     <template v-if="!inline">
       <ThreadsHeader />
       <!-- Tab Bar -->
-      <div class="flex items-center border-b border-neutral-800 bg-neutral-900 overflow-hidden" data-onboarding-id="agent-thread-tabs">
-        <TabBar :tabs="threads.data.tabs" :activeTabId="threads.data.activeTabId" :tabGroups="threads.data.tabGroups" />
+      <div v-if="tabBar" class="flex items-center border-b border-neutral-800 bg-neutral-900 overflow-hidden" data-onboarding-id="agent-thread-tabs">
+        <TabBar :tabs="tabBar.data.tabs" :activeTabId="tabBar.data.activeTabId" :tabGroups="tabBar.data.tabGroups" />
       </div>
     </template>
 
@@ -15,16 +15,14 @@
       :artifacts="currentTab?.artifacts || []"
       :selectedArtifactId="currentTab?.selectedArtifactId"
       :compact="inline"
-      @select-artifact="(artifactId: string) => send({ type: 'SELECT_ARTIFACT', artifactId })"
+      @select-artifact="(artifactId: string) => sendTabBar({ type: 'SELECT_ARTIFACT', artifactId })"
     />
   </div>
 </template>
 
 <script setup lang="ts">
-import { useState, useSurface } from '@apackdev/sdk/fe'
-
 import { computed } from 'vue';
-import { type ThreadsState } from '#features/threads/fe/state.ts';
+import { useState } from '#generated/state-fe.ts';
 import TabBar from '#features/threads/fe/canvas/agent/tabs/tab-bar.vue';
 import ContentViewer from '#features/threads/fe/canvas/agent/content-viewer.vue';
 import ThreadsHeader from '#features/threads/fe/canvas/components/ThreadsHeader.vue';
@@ -33,9 +31,8 @@ defineProps<{
   inline?: boolean;
 }>();
 
-const actor: ThreadsState = useSurface();
+const { child } = useState('threads');
+const { state: tabBar, send: sendTabBar } = useState(() => child('tabBar'));
 
-const { state: threads, send } = useState(actor);
-
-const currentTab = computed(() => threads.value.data.tabs.find(tab => tab.id === threads.value.data.activeTabId));
+const currentTab = computed(() => tabBar.value?.data.tabs.find(tab => tab.id === tabBar.value?.data.activeTabId));
 </script>

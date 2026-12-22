@@ -30,25 +30,24 @@
 </template>
 
 <script setup lang="ts">
-import { useState, useSurface } from '@apackdev/sdk/fe'
-
 import { computed, ref } from 'vue'
-import { type ThreadsState } from '#features/threads/fe/state.ts';
+import { useState } from '#generated/state-fe.ts';
 import { useAnchorTracking } from './composables/useAnchorTracking.ts'
 
 const props = defineProps<{
   anchor?: HTMLElement | null
 }>()
 
-const actor: ThreadsState = useSurface();
-const { state: threads } = useState(actor);
+const { child } = useState('threads');
+const { state: activeChat } = useState(() => child('activeChat'));
+const { state: catalog } = useState(() => child('catalog'));
 
-const chatState = computed(() => threads.value.data.chatStates[threads.value.data.currentThread?.id ?? ''] || 'idle');
+const chatState = computed(() => catalog.value?.data.chatStates[activeChat.value?.data.currentThread?.id ?? ''] || 'idle');
 
 const stateConfig = computed(() => {
-  const configs = threads.value.data.settings?.chatStates;
-  const threadId = threads.value.data.currentThread?.id ?? '';
-  const override = threads.value.data.chatStateOverrides[threadId];
+  const configs = catalog.value?.data.settings?.chatStates;
+  const threadId = activeChat.value?.data.currentThread?.id ?? '';
+  const override = catalog.value?.data.chatStateOverrides[threadId];
   const activeId = (override && override.expiresAt > Date.now()) ? override.id : chatState.value;
   return configs?.find(c => c.id === activeId);
 });

@@ -25,10 +25,17 @@ export function createPackServiceBinding({ caller, selection, settings, provider
   const assertCaller = () => {
     if (!live()) throw new Error(`Pack "${caller}" services ${status === 'pending' ? 'are unavailable until the host accepts this runtime' : status === 'revoked' ? 'have been revoked' : 'belong to a retired runtime or host'}`);
   };
+  // A pack's settings write commits as a unit of its own, nested in the step that made it when there is one. The store
+  // is the one writer and refuses a pack's write while the app's data is being replaced; the settings system hears
+  // every write from the store, whoever made it.
+  const writeSettings = (write: () => void): void => {
+    assertCaller();
+    host.ears().transact(write);
+  };
   const scopedSettings: SettingsService = {
     get<T>(target: SettingsTarget) { assertCaller(); return settings.get<T>(target); },
-    set(target, path, value, condition) { assertCaller(); settings.set(target, path, value, condition); },
-    reset(target) { assertCaller(); settings.reset(target); },
+    set(target, path, value, condition) { writeSettings(() => settings.set(target, path, value, condition)); },
+    reset(target) { writeSettings(() => settings.reset(target)); },
     onChange(listener) {
       assertCaller();
       const stop = settings.onChange(change => { if (live()) listener(change); });

@@ -44,7 +44,7 @@ test('an invalid settings row from apack db exec is refused, and the app carries
   expect(refused?.stderr).toContain('Nothing it wrote was kept');
 
   expect(await stored(), 'what was there stays').toBe(before);
-  expect(await app.getState()).toEqual(expect.objectContaining({ running: 'connected' }));
+  expect(await app.getState()).toBe('running.connected');
 });
 
 test('a tool killed right after committing is heard, with nothing committed in the app', async ({ app, appPage, electronApp }) => {
@@ -59,7 +59,11 @@ test('a tool killed right after committing is heard, with nothing committed in t
     db.ears.write(id).set('name', 'Chat commands from a killed tool');
     process.kill(process.pid, 'SIGKILL');
   };`);
-  const killed = await apackDb(dataDir!, 'script', script).then(() => null, (error: { signal?: string }) => error);
+  const refused = await apackDb(dataDir!, 'script', script).then(() => null, (error: { code?: number; stderr?: string }) => error);
+  expect(refused?.code, 'writable script refuses while the app runs without --allow-running-app').toBe(1);
+  expect(refused?.stderr).toContain('--allow-running-app');
+
+  const killed = await apackDb(dataDir!, 'script', script, '--allow-running-app').then(() => null, (error: { signal?: string }) => error);
   expect(killed?.signal, 'the tool died as soon as it had committed').toBe('SIGKILL');
 
   await expect.poll(() => libraryDocuments(appPage)).toContain('Chat commands from a killed tool');
@@ -78,12 +82,11 @@ test('a reset from apack db starts the running app over, and it goes on working'
 
   await expect.poll(async () => (await apackDb(dataDir, 'query', nameCount('Claude Code commands'))).stdout.trim()).toBe('1');
   expect((await apackDb(dataDir, 'query', nameCount('Renamed before the reset'))).stdout.trim()).toBe('0');
-  expect(await app.getState()).toEqual(expect.objectContaining({ running: 'connected' }));
+  expect(await app.getState()).toBe('running.connected');
 
   await appPage.evaluate(() => {
-    type Actor = { send(event: { type: 'CREATE_FOLDER'; name: string }): void };
-    (window as { applicationState?: { system?: { get(id: string): Actor | undefined } } })
-      .applicationState?.system?.get('default-setup/library')?.send({ type: 'CREATE_FOLDER', name: 'Made after the reset' });
+    (window as { applicationState?: { sendToSurface(id: string, event: { type: 'CREATE_FOLDER'; name: string }): void } })
+      .applicationState?.sendToSurface('default-setup/library', { type: 'CREATE_FOLDER', name: 'Made after the reset' });
   });
   const folders = "return query(EARS.Entity.Collection).where('name', 'Made after the reset').count()";
   await expect.poll(async () => (await apackDb(dataDir, 'query', folders)).stdout.trim()).toBe('1');

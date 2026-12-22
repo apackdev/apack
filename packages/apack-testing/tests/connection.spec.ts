@@ -26,6 +26,7 @@ function fakeApi(options: { refuse?: (message: Sent) => string | undefined } = {
     sendSettings: async () => { throw new Error('not used by the connection'); },
     loadedPacks: async () => [],
     openPackSettings: async () => 'access',
+    reloadPack: async () => {},
     onMessage: (listener) => { order.push('listen'); listeners.add(listener); return () => listeners.delete(listener); },
     onFinished: (listener) => { finishListeners.add(listener); return () => finishListeners.delete(listener); },
     get failure() { return failure; },
@@ -97,12 +98,12 @@ describe('next', () => {
   it('counts only what arrives after it was asked for, and keeps everything in messages', async () => {
     const fake = fakeApi();
     const connection = await withClaim(fake.api, { resolve });
-    const done = { to: 'host/packs', event: { type: 'PACK_INSTALL_COMPLETE', packId: 'a' } };
+    const done = { to: 'host/packs', event: { type: 'PACK_ACTIVATED', packId: 'a' } };
     fake.deliver(done);
-    const outcome = connection.next((event) => event.type === 'PACK_INSTALL_COMPLETE', 'the install of b');
-    fake.deliver({ to: 'host/packs', event: { type: 'PACK_INSTALL_STARTED', packId: 'b' } });
+    const outcome = connection.next((event) => event.type === 'PACK_ACTIVATED', 'the activation of b');
+    fake.deliver({ to: 'host/packs', event: { type: 'PACK_ENABLED_CHANGED', packId: 'b', enabled: true } });
     fake.deliver({ ...done, event: { ...done.event, packId: 'b' } });
-    expect(await outcome).toEqual({ type: 'PACK_INSTALL_COMPLETE', packId: 'b' });
+    expect(await outcome).toEqual({ type: 'PACK_ACTIVATED', packId: 'b' });
     expect(connection.messages.map((message) => message.event.packId)).toEqual(['a', 'b', 'b']);
   });
 

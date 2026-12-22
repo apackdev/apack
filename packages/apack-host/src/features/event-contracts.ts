@@ -2,7 +2,7 @@
 import { eventTypes, HOST_SURFACE_EVENT_TYPES, type DeclaredFailureKind } from '@apackdev/sdk/events';
 import type { PackEventContracts, HelpCatalog } from '@apackdev/sdk/framework';
 import type { AppPackSourceSummary, InstalledPackSummary } from '../packs/registry.ts';
-import type { IncomingPacksEvents } from './packs/be/types.ts';
+import type { IncomingPacksEvents, PacksAsks } from './packs/be/types.ts';
 import type { IncomingSettingsEvents, IncomingSecretsEvents, OutgoingSettingsEvents, SettingsAsks } from './settings/be/types.ts';
 import { APPLICATION_SURFACE_EVENT_TYPES } from './application/events.ts';
 
@@ -11,23 +11,29 @@ export type ApplicationClientEvent =
   | { type: 'SET_LAST_ACTIVE_SURFACE'; surface: string }
   // The feature playing the `commands` designation wrote; the system reads the list again and publishes it
   | { type: 'COMMANDS_CHANGED' };
-export const APPLICATION_SYSTEM_EVENTS = eventTypes<ApplicationClientEvent>()('SET_SURFACE_VISIBILITY', 'SET_LAST_ACTIVE_SURFACE', 'COMMANDS_CHANGED');
+
+/** The asks the host `application` system answers. */
+export type ApplicationAsks = {
+  ENTITY_EXISTS: { args: { id: string }; answer: { exists: boolean } };
+};
+
+export const applicationAsks = {
+  ENTITY_EXISTS: [],
+} as const satisfies { readonly [K in keyof ApplicationAsks]: readonly DeclaredFailureKind<ApplicationAsks[K]>[] };
+
+export const APPLICATION_SYSTEM_EVENTS = [
+  ...eventTypes<ApplicationClientEvent>()('SET_SURFACE_VISIBILITY', 'SET_LAST_ACTIVE_SURFACE', 'COMMANDS_CHANGED'),
+  ...Object.keys(applicationAsks) as (keyof typeof applicationAsks)[],
+];
 export type HelpOutgoing = { type: 'HELP_CATALOG'; catalog: HelpCatalog };
 export const helpEvents = ['GET_HELP', 'CLIENT_CONNECTED'] as const;
 
-/** What the host `packs` system sends its surface */
+/** What the host `packs` system broadcasts to every window's Packs surface */
 export type OutgoingPacksEvents =
   | { type: 'PACKS_LIST'; packs: InstalledPackSummary[]; appPackSources: AppPackSourceSummary[]; appPackSourceProblems: { id: string; message: string }[] }
-  | { type: 'PACK_INSTALL_STARTED'; packSlug: string }
-  | { type: 'PACK_INSTALL_COMPLETE'; packSlug: string; packId: string; packName: string; version: string }
-  | { type: 'PACK_INSTALL_FAILED'; packSlug: string; error: string }
-  | { type: 'PACK_UNINSTALL_COMPLETE'; packId: string }
-  | { type: 'PACK_UNINSTALL_FAILED'; packId: string; error: string }
   | { type: 'PACK_ENABLED_CHANGED'; packId: string; enabled: boolean }
   | { type: 'PACK_ACTIVATED'; packId: string }
-  | { type: 'PACK_DEACTIVATED'; packId: string }
-  | { type: 'PACK_UPDATE_COMPLETE'; packId: string; version: string }
-  | { type: 'PACK_UPDATE_FAILED'; packId: string; error: string };
+  | { type: 'PACK_DEACTIVATED'; packId: string };
 
 /**
  * The event types the `packs` surface receives. Not part of `HostSurfaceEvents`, which is the host's published
@@ -36,34 +42,37 @@ export type OutgoingPacksEvents =
  */
 export const PACKS_SURFACE_EVENT_TYPES = eventTypes<OutgoingPacksEvents>()(
   'PACKS_LIST',
-  'PACK_INSTALL_STARTED',
-  'PACK_INSTALL_COMPLETE',
-  'PACK_INSTALL_FAILED',
-  'PACK_UNINSTALL_COMPLETE',
-  'PACK_UNINSTALL_FAILED',
   'PACK_ENABLED_CHANGED',
   'PACK_ACTIVATED',
   'PACK_DEACTIVATED',
-  'PACK_UPDATE_COMPLETE',
-  'PACK_UPDATE_FAILED',
 );
 
-export const packsEvents = eventTypes<IncomingPacksEvents>()(
-  'INSTALL_PACK',
-  'REPLACE_PACK',
-  'RESTORE_PACK',
-  'UNINSTALL_PACK',
-  'TOGGLE_PACK_ENABLED',
-  'GET_INSTALLED_PACKS',
-  'UPDATE_PACK',
-  'UPDATE_APP_PACK',
-  'CHECK_FOR_UPDATES',
-  'PREVIEW_PACK_CONTENT',
-  'IMPORT_PACK_CONTENT',
-  'RESTORE_CONTENT_ITEM',
-  'DISMISS_CONTENT_OFFER',
-  'DELETE_CONTENT_ITEM',
-);
+/** The packs system's asks, each with the kinds it declares it may refuse as */
+export const packsAsks = {
+  INSTALL_PACK: ['busy', 'refused'],
+  REPLACE_PACK: ['busy', 'refused'],
+  RESTORE_PACK: ['busy', 'refused'],
+  UNINSTALL_PACK: ['busy', 'refused'],
+  UPDATE_APP_PACK: ['busy', 'refused'],
+  UPDATE_PACK: ['busy', 'refused'],
+  TOGGLE_PACK_ENABLED: ['busy', 'refused'],
+  DEV_RELOAD: ['busy', 'forbidden', 'refused'],
+  DEV_INSTALL: ['busy', 'forbidden', 'refused'],
+} as const satisfies { readonly [K in keyof PacksAsks]: readonly DeclaredFailureKind<PacksAsks[K]>[] };
+
+/** Everything the packs system receives: its events, and its asks */
+export const packsEvents = [
+  ...eventTypes<IncomingPacksEvents>()(
+    'GET_INSTALLED_PACKS',
+    'CHECK_FOR_UPDATES',
+    'PREVIEW_PACK_CONTENT',
+    'IMPORT_PACK_CONTENT',
+    'RESTORE_CONTENT_ITEM',
+    'DISMISS_CONTENT_OFFER',
+    'DELETE_CONTENT_ITEM',
+  ),
+  ...Object.keys(packsAsks) as (keyof typeof packsAsks)[],
+];
 
 
 /** The settings system's asks, each with the kinds it declares it may fail as */
@@ -103,11 +112,18 @@ export const SETTINGS_SURFACE_EVENT_TYPES = eventTypes<SettingsSurfaceEvents>()(
 /** Native endpoint metadata includes the shell inbox without advertising it as a sidebar pane. */
 export const hostEventContracts = {
   application: {
-    system: { incoming: APPLICATION_SYSTEM_EVENTS, outgoing: ['PACK_RUNTIMES_UPDATED', 'SURFACE_VISIBILITY_UPDATED'] },
+    system: {
+      incoming: APPLICATION_SYSTEM_EVENTS,
+      outgoing: ['PACK_RUNTIMES_UPDATED', 'SURFACE_VISIBILITY_UPDATED'],
+      asks: applicationAsks,
+    },
     surface: { receives: [...HOST_SURFACE_EVENT_TYPES['host/application'], ...APPLICATION_SURFACE_EVENT_TYPES] },
   },
   help: { system: { incoming: helpEvents, outgoing: ['HELP_CATALOG'] } },
-  packs: { system: { incoming: packsEvents, outgoing: PACKS_SURFACE_EVENT_TYPES }, surface: { receives: PACKS_SURFACE_EVENT_TYPES } },
+  packs: {
+    system: { incoming: packsEvents, outgoing: PACKS_SURFACE_EVENT_TYPES, asks: packsAsks },
+    surface: { receives: PACKS_SURFACE_EVENT_TYPES },
+  },
   settings: {
     system: {
       incoming: settingsEvents,

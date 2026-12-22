@@ -99,9 +99,8 @@ describe('what the broker owning the process removes', () => {
     await openATerminal(app)
 
     expect(broker.opened[0]?.asksForBytes).toBe(false)
-    const { terminalService } = await import('#features/code/be/services/terminal.ts')
-    // The newest: the service outlives a case, so its list holds the terminals of the ones before
-    expect(terminalService.list().at(-1)?.session).toBe(broker.opened[0]!.id)
+    const listed = answered<TerminalInfo[]>(await app.ask('code', { type: 'terminal.REFRESH_LIST' }, { client: WINDOW }))
+    expect(listed.at(-1)?.session).toBe(broker.opened[0]!.id)
     await app.stop()
   })
 
@@ -112,10 +111,8 @@ describe('what the broker owning the process removes', () => {
    * that the app does not ask for the kill anyway.
    *
    * **What it reaches is `onShutdown`**, which is what the harness and the API both run on the way out, and
-   * a `kill` there fails this case. What it does **not** reach is a machine's `exit` action: XState 5 runs no
-   * exit action on `actor.stop()` — measured, with a two-state machine — so such an action is dead code on
-   * this path rather than a hazard this case would catch. If a future XState runs them, this case does not
-   * change and the guard is somewhere else.
+   * a `kill` there fails this case. Stopping the system ends its running subscriptions without killing broker
+   * sessions, which live in the broker process.
    */
   it('ends no session when the systems stop, which is what an API restart does', async () => {
     const broker = recordingBroker({ pidBase: 4242 })
@@ -140,12 +137,11 @@ describe('what the broker owning the process removes', () => {
     await openATerminal(app)
     expect(repository.terminalQueries.all()).toHaveLength(1)
 
-    const { terminalService } = await import('#features/code/be/services/terminal.ts')
-    // Through the door the user has: there is no kill-everything operation, because the app ending the
-    // sessions is the broker's job and not this process's
-    // What the windows hear is another spec's subject; this one is about the rows
-    const told = { onEvent: () => {}, onExit: () => {}, onCrashed: () => {} }
-    for (const terminal of terminalService.list()) await terminalService.kill(terminal.id, told)
+    const listed = answered<TerminalInfo[]>(await app.ask('code', { type: 'terminal.REFRESH_LIST' }, { client: WINDOW }))
+    for (const terminal of listed) {
+      answered(await app.ask('code', { type: 'terminal.CLOSE_TERMINAL', terminalId: terminal.id }, { client: WINDOW }))
+    }
+    await app.settle()
 
     // L2: a run that quit used to leave its rows open, so the next boot restored terminals that were never
     // open. L3: and the rows themselves never went anywhere — a closed one was annotated, not removed, so a

@@ -4,37 +4,17 @@
 
 ```ts
 
-import { AnyActorLogic } from 'xstate';
-import type { AnyActorRef } from 'xstate';
-import { AnyEventObject } from 'xstate';
 import type { AnyExtension } from '@tiptap/vue-3';
-import type { AnyStateMachine } from 'xstate';
-import { CallbackActorLogic } from 'xstate';
+import type { AnyState } from '@apackdev/state';
 import type { Component } from 'vue';
-import { ComponentOptionsMixin } from 'vue';
-import { ComponentProvideOptions } from 'vue';
 import { ComputedRef } from 'vue';
-import { DefineComponent } from 'vue';
 import { EARS as EARS_2 } from '@elmdb/ears';
 import type { Editor } from '@tiptap/vue-3';
 import type { EditorState } from '@tiptap/pm/state';
-import { enqueueActions } from 'xstate';
 import { entityTypeOf } from '@elmdb/ears';
-import type { EventFrom } from 'xstate';
-import { EventObject } from 'xstate';
-import { ExtractPropTypes } from 'vue';
 import type { InjectionKey } from 'vue';
-import { InputFrom } from 'xstate';
-import { MachineContext } from 'xstate';
 import { MaybeRefOrGetter } from 'vue';
-import { OutputFrom } from 'xstate';
-import { ParameterizedObject } from 'xstate';
-import { PublicProps } from 'vue';
 import { Ref } from 'vue';
-import { RendererElement } from 'vue';
-import { RendererNode } from 'vue';
-import type { SnapshotFrom } from 'xstate';
-import { VNode } from 'vue';
 
 // @public
 export const ALL_COLORS: readonly ["blue", "orange", "purple", "green", "red", "teal", "yellow", "pink", "gray"];
@@ -78,6 +58,15 @@ function breadcrumb(target: string, label: string, isDefault?: boolean): {
 export { breadcrumb }
 export default breadcrumb;
 
+// @public
+export interface BreadcrumbItem {
+    info?: unknown;
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    target: string;
+}
+
 // @public (undocumented)
 export function breadcrumbList<C>(getCrumbs: (ctx: C) => Array<{
     label: string;
@@ -90,6 +79,9 @@ export function breadcrumbList<C>(getCrumbs: (ctx: C) => Array<{
         info?: unknown;
     }>;
 };
+
+// @public
+export type BreadcrumbSpec<V extends SurfaceStateValue> = BreadcrumbItem | readonly BreadcrumbItem[] | ((state: V) => BreadcrumbItem | readonly BreadcrumbItem[] | undefined);
 
 // @public (undocumented)
 export function breadcrumbWithParams<C>(input: {
@@ -117,6 +109,16 @@ export function canGoForward<T>(history: NavHistory<T>): boolean;
 
 // @public (undocumented)
 export function clearTabGroups(storage: SurfaceStorage, name: string): void;
+
+// @public
+export interface ComputedTrail {
+    // (undocumented)
+    readonly breadcrumbs: readonly BreadcrumbItem[];
+    // (undocumented)
+    readonly contextMenu: readonly ContextMenuItem[];
+    // (undocumented)
+    readonly target: string | undefined;
+}
 
 // @public (undocumented)
 export function contextMenu(items: ContextMenuItem[]): {
@@ -178,12 +180,6 @@ export function createHotkeyProcessor<const TMap extends Record<string, string>,
 
 // @public (undocumented)
 export function createNavHistory<T>(initial: T): NavHistory<T>;
-
-// @public
-export interface EachMade<TLogic extends AnyActorLogic> {
-    readonly kind: 'each';
-    readonly logic: TLogic;
-}
 
 // @public
 export function entityIs<E extends string>(input: {
@@ -285,12 +281,9 @@ export function hasDesignation(role: string): boolean;
 // @internal
 export interface _HostBridge {
     // (undocumented)
-    apiPort: number;
-    // (undocumented)
     apiStatus: {
         getStatus: () => Promise<{
             running: boolean;
-            port?: number;
             error?: {
                 message: string;
                 stack?: string;
@@ -309,11 +302,9 @@ export interface _HostBridge {
             error?: string;
             attempt?: number;
             maxAttempts?: number;
-            port?: number;
             reloaded?: boolean;
         }) => void) => () => void;
     };
-    apiToken: string;
     backendPort: {
         connect: (onPort: (transport: _BackendPortTransport, info: {
             generation: number;
@@ -451,21 +442,6 @@ export interface _HostBridge {
 export function hostClock(): FeClock | undefined;
 
 // @public
-export interface HostShell {
-    // (undocumented)
-    getSnapshot(): HostShellSnapshot;
-    // (undocumented)
-    send(event: HostShellEvent): void;
-    // (undocumented)
-    subscribe(observer: (snapshot: HostShellSnapshot) => void): {
-        unsubscribe(): void;
-    };
-    system: {
-        get(id: string): AnyActorRef | undefined;
-    };
-}
-
-// @public
 export type HostShellEvent = OpenEntity
 | {
     type: 'OPEN_SURFACE';
@@ -476,17 +452,6 @@ export type HostShellEvent = OpenEntity
 * Hands a surface's actor `events` without opening it. The same wait as `OPEN_SURFACE` — a surface whose pack's
 * frontend is still loading is waited for, and one no pack provides is reported once loading settles — but the
 * surface the user has open doesn't change: a send is not a navigation.
-*
-* `asker` is where an answer goes, so an answer to this send reaches whoever asked. `from`/`via` are labels a refusal names and deliberately not an address; this is the address.
-*
-* It is the address rather than a ref because the **channel** is known here and nowhere later: this send stays
-* inside the window, so what answers it answers an actor beside it. The shell carries the value whole from
-* here to the delivery, through the queue a surface whose pack is still loading waits in — where a ref would
-* have had to be read back as a channel someone had to remember was a window's.
-*
-* `answering` says this send is an answer to a question rather than something a person asked for, which is
-* what decides how the shell reports a surface that isn't there — a toast tells a user their command failed,
-* and there is no user behind an answer. Only an answer sets it.
 */
 | {
     type: 'SEND_TO_SURFACE';
@@ -517,19 +482,12 @@ export type HostShellEvent = OpenEntity
 };
 
 // @public
-export interface HostShellSnapshot {
-    // (undocumented)
-    context: HostShellState;
-    hasTag(tag: string): boolean;
-}
-
-// @public
 export interface HostShellState {
-    activeSurface: Surface;
+    activeSurfaceId: string;
     commands: readonly PackCommand[];
     // (undocumented)
     panelSizes: ShellPanelSizes;
-    surfaces: readonly Surface[];
+    surfaceIds: readonly string[];
     surfaceVisibility: Readonly<Record<string, boolean>>;
 }
 
@@ -561,6 +519,9 @@ export type HotkeysMap = {
 // @public (undocumented)
 export const isAnyMenuOpen: ComputedRef<boolean>;
 
+// @public
+export function isState(value: unknown): value is AnyState;
+
 // @public (undocumented)
 export interface KeyboardShortcut {
     // (undocumented)
@@ -575,56 +536,10 @@ export interface KeyboardShortcut {
 export function loadTabGroups(storage: SurfaceStorage, name: string): TabGroup[];
 
 // @public
-export interface MachineState<TActor extends AnyActorRef> {
-    readonly at: string;
-    readonly data: SnapshotFrom<TActor> extends {
-        context: infer Context;
-    } ? Read<Context> : never;
-}
-
-// @public
-export type MadeEvent<TMakes> = TMakes extends Makes<infer M> ? EndedOf<M> | {
-    type: `xstate.done.actor.made.${string}`;
-    actorId: string;
-    output: unknown;
-} : never;
-
-// @public
-export interface Makes<M extends Declarations> {
-    readonly actors: {
-        readonly [N in keyof M & string as `made.${N}`]: LogicOf<M[N]>;
-    };
-    readonly done: 'xstate.done.actor.made.*';
-    drop(enqueue: MakesEnqueue, context: {
-        making: MakingFrom<M>;
-    }, name: keyof M & string, key?: string): void;
-    make<N extends OneNames<M>>(enqueue: MakesEnqueue, name: N, input: InputFrom<LogicOf<M[N]>>): void;
-    make<N extends EachNames<M>>(enqueue: MakesEnqueue, name: N, key: string, input: InputFrom<LogicOf<M[N]>>): void;
-    readonly names: readonly (keyof M & string)[];
-    none(): MakingFrom<M>;
-    settle<TContext extends MachineContext, TExpressionEvent extends EventObject, TEvent extends EventObject>(): ReturnType<typeof enqueueActions<TContext, TExpressionEvent, ParameterizedObject['params'] | undefined, TEvent, never, never, never, never, never>>;
-}
-
-// @public
-export function makes<const M extends Declarations>(declare: (the: typeof helpers) => M): Makes<M>;
-
-// @public
-export interface MakesEnqueue {
-    assign: (...given: never[]) => unknown;
-    spawnChild: (...given: never[]) => unknown;
-    stopChild: (...given: never[]) => unknown;
-}
-
-// @public
-export type Making<TMakes> = TMakes extends Makes<infer M> ? MakingFrom<M> : never;
-
-// @public
-export type MakingOf<Kinds extends Readonly<Record<string, 'one' | 'each'>>> = {
-    readonly [N in keyof Kinds]: Kinds[N] extends 'each' ? Readonly<Record<string, true>> : boolean;
-};
-
-// @public
 export function matchesHotkey(event: HotkeyEvent, config: KeyboardShortcut, cmdIsMeta?: boolean): boolean;
+
+// @public
+export type MenuSpec<V extends SurfaceStateValue> = readonly ContextMenuItem[] | ((state: V) => readonly ContextMenuItem[]);
 
 // @public (undocumented)
 export interface NavHistory<T> {
@@ -636,12 +551,6 @@ export interface NavHistory<T> {
 
 // @public
 export function onDslDeclarationsChanged(listener: () => void): () => void;
-
-// @public
-export interface OneMade<TLogic extends AnyActorLogic> {
-    readonly kind: 'one';
-    readonly logic: TLogic;
-}
 
 // @public
 export function onHostDispose(listener: () => void): () => void;
@@ -703,18 +612,13 @@ export function processHotkeys<const T extends Record<string, string>, H = unkno
 export function pushNavHistory<T>(history: NavHistory<T>, entry: T): NavHistory<T>;
 
 // @public
-export type Read<T> = T extends Whole ? T : T extends (...given: never[]) => unknown ? T : T extends ReadonlyMap<infer Key, infer Held> ? ReadonlyMap<Key, ReadInside<Held>> : T extends ReadonlySet<infer Item> ? ReadonlySet<Item> : T extends object ? {
-    readonly [K in keyof T]: ReadHeld<T[K]>;
-} : T;
-
-// @public
 export interface ReadonlyFeSettingsHandle<T> {
     // (undocumented)
     value: Readonly<Ref<T | undefined>>;
 }
 
-// @public
-export function readUntypedSurfaceState<TSnapshot, TSelected>(ref: string, selector: (snapshot: TSnapshot) => TSelected): TSelected | undefined;
+// @internal
+export function _readSurfaceData<TData, TSelected>(ref: string, selector: (data: TData) => TSelected): TSelected | undefined;
 
 // @public (undocumented)
 export type RouteComponents = Record<RouteName, Component>;
@@ -881,6 +785,7 @@ export interface Surface {
     canvas?: Component | RouteComponents;
     // (undocumented)
     chat?: Component;
+    chrome?: SurfaceChrome<never>;
     fallbackPanel?: {
         label: string;
         isShown: (state: {
@@ -907,7 +812,19 @@ export interface Surface {
     // (undocumented)
     panel?: Component;
     // (undocumented)
-    state: AnyStateMachine;
+    state: AnyState;
+}
+
+// @public
+export interface SurfaceChrome<V extends SurfaceStateValue = SurfaceStateValue> {
+    // (undocumented)
+    readonly breadcrumb?: BreadcrumbSpec<V>;
+    // (undocumented)
+    readonly default?: BreadcrumbItem;
+    // (undocumented)
+    readonly menu?: MenuSpec<V>;
+    // (undocumented)
+    readonly states?: Readonly<Record<string, SurfaceStateChrome<V>>>;
 }
 
 // @public
@@ -941,9 +858,6 @@ export interface SurfaceInboxAudiences {
 }
 
 // @public
-export function surfaceIsRunning(ref: string): boolean;
-
-// @public
 export type SurfaceLifecycleEvent = {
     type: 'SURFACE_STARTED';
     ownsAppLayout: boolean;
@@ -953,25 +867,29 @@ export type SurfaceLifecycleEvent = {
     type: 'SURFACE_DEACTIVATED';
 };
 
+// @internal
+export function _surfaceRunning(ref: string): boolean;
+
 // @public
-export const SurfaceScope: DefineComponent<ExtractPropTypes<    {
-surface: {
-type: StringConstructor;
-required: true;
-};
-}>, () => VNode<RendererNode, RendererElement, {
-[key: string]: any;
-}> | null, {}, {}, {}, ComponentOptionsMixin, ComponentOptionsMixin, {}, string, PublicProps, Readonly<ExtractPropTypes<    {
-surface: {
-type: StringConstructor;
-required: true;
-};
-}>> & Readonly<{}>, {}, {}, {}, {}, string, ComponentProvideOptions, true, {}, any>;
+export interface SurfaceStateChrome<V extends SurfaceStateValue = SurfaceStateValue> {
+    // (undocumented)
+    readonly breadcrumb?: BreadcrumbSpec<V>;
+    // (undocumented)
+    readonly menu?: MenuSpec<V>;
+}
 
 // @public
 export type SurfaceStateOf<C> = C extends {
     state: infer State;
 } ? State : never;
+
+// @public
+export interface SurfaceStateValue {
+    // (undocumented)
+    readonly at?: string;
+    // (undocumented)
+    readonly data: unknown;
+}
 
 // @public
 export interface SurfaceStorage {
@@ -1005,15 +923,6 @@ export interface TabGroup {
 
 // @public (undocumented)
 export type TabGroupColor = (typeof ALL_COLORS)[number];
-
-// @public (undocumented)
-export const targetIs: (input: {
-    event: {
-        type: string;
-    };
-}, params: {
-    view: string;
-}) => boolean;
 
 // @public
 export function terminalViews(target?: string): TerminalViewStream;
@@ -1054,28 +963,12 @@ export const textEditorExtensionsRegistry: {
     onChanged(listener: () => void): () => void;
 };
 
-// @public (undocumented)
-export function TRAIL_CLICK<T extends TransitionConfig>(routes: RouteTuple[]): {
-    [x: string]: {
-        guard: {
-            type: string;
-            params: {
-                view: string;
-            };
-        };
-        target: string;
-    }[];
-};
-
-// @public (undocumented)
+// @public
 export type TrailClickEvent<TInfo = unknown> = {
     type: 'TRAIL_CLICK';
     target: string;
     info?: TInfo;
 };
-
-// @public
-export function untypedFromView<Result, Args, TEvent extends EventObject>(ref: string, view: string, read: (update: ViewUpdate<Result>, args: Args) => TEvent): CallbackActorLogic<AnyEventObject, Args>;
 
 // @public
 export function untypedOpenSurface(ref: string, event?: SurfaceEvent | SurfaceEvent[]): void;
@@ -1094,12 +987,6 @@ export function useBlockDeclarations(): ComputedRef<readonly BlockCatalogEntry[]
 
 // @public (undocumented)
 export function useDslDeclarations(): ComputedRef<readonly DslCatalogEntry[]>;
-
-// @public
-export interface UsedState<TActor extends AnyActorRef, TState = MachineState<TActor>> {
-    send(event: EventFrom<TActor>): void;
-    readonly state: ComputedRef<TState>;
-}
 
 // @public (undocumented)
 export function useFeatureSettings<T = unknown>(feature: FeatureRef): Readonly<Ref<T | undefined>>;
@@ -1124,31 +1011,18 @@ export function useSettingsStatus(): Readonly<Ref<ReturnType<SettingsPort['statu
 export function useShell(): Shell;
 
 // @public
-export function useState<TActor extends AnyActorRef>(): UsedState<TActor>;
-
-// @public
-export function useState<TActor extends AnyActorRef>(actor: MaybeRefOrGetter<TActor>): UsedState<TActor>;
-
-// @public
-export function useState<TActor extends AnyActorRef>(actor: MaybeRefOrGetter<TActor | undefined>): UsedState<TActor, MachineState<TActor> | undefined>;
-
-// @public
 export function useStepDeclarations(): ComputedRef<readonly StepCatalogEntry[]>;
 
-// @public
-export function useSurface<T>(): T;
+// @internal
+export function _useSurfaceData<TData, TSelected>(ref: string, selector: (data: TData) => TSelected, options?: {
+    readonly retainOnStop?: boolean;
+}): Readonly<Ref<TSelected | undefined>>;
 
 // @public
-export function useSurfaceDraft<T>(name: string, initial: T): Ref<T>;
-
-// @public
-export function useSurfaceStorage(): SurfaceStorage;
+export function useSurfaceDraft<T>(surface: FeatureRef, name: string, initial: T): Ref<T>;
 
 // @public (undocumented)
 export function useTrackedMenuOpen(menuOpen: Ref<boolean>): void;
-
-// @public
-export function useUntypedSurfaceState<TSnapshot, TSelected>(ref: string, selector: (snapshot: TSnapshot) => TSelected): Readonly<Ref<TSelected | undefined>>;
 
 // @public
 export interface UseViewOptions {
@@ -1164,12 +1038,6 @@ export interface ViewDiagnostics {
     // (undocumented)
     subscription: string;
 }
-
-// @public
-export function viewRead(writes: ViewWrites): {
-    writes: ViewWrites;
-    apply: boolean;
-};
 
 // @public
 export interface ViewRequest {
@@ -1200,25 +1068,6 @@ export type ViewUpdate<Result = unknown> = {
     commit: number;
     diagnostics?: ViewDiagnostics;
 };
-
-// @public
-export interface ViewWrites {
-    readonly pending: Readonly<Record<string, true>>;
-    readonly refreshes: number;
-    readonly stale: boolean;
-}
-
-// @public
-export const viewWrites: () => ViewWrites;
-
-// @public
-export function writeEnded(writes: ViewWrites, write: string, refused?: boolean): ViewWrites;
-
-// @public
-export const writeSent: (writes: ViewWrites, write: string) => ViewWrites;
-
-// @public
-export const writing: (writes: ViewWrites) => boolean;
 
 // (No @packageDocumentation comment for this package)
 

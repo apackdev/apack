@@ -97,9 +97,9 @@ export type CodeContext = {
   isLoading: boolean
   error: string | null
   selectedPanel: PanelType
-  tabsRestored?: boolean
-  pendingTabOrder?: Array<{ path: string; order: number }>  // Track desired tab order during restoration
-  pendingPersistedMetadata?: Map<string, { groupId?: string; isPinned?: boolean; isPreview?: boolean }>  // Track metadata to apply after restoration
+  tabsRestored: boolean
+  pendingTabOrder: Array<{ path: string; order: number }> | undefined  // Track desired tab order during restoration
+  pendingPersistedMetadata: Record<string, { groupId?: string; isPinned?: boolean; isPreview?: boolean }> | undefined  // Track metadata to apply after restoration
   // Tab groups state
   tabGroups: TabGroup[]
   // Quick open state
@@ -111,23 +111,24 @@ export type CodeContext = {
   recentlyOpenedFiles: string[]
   tabViewHistory: string[]
   hotkeys: HotkeysMap
-  settings?: CodeSettings
+  settings: CodeSettings | undefined
   pendingRevealLine: { filePath: string; line: number; column: number; lineText?: string } | null
   searchFocusTrigger: number
   searchPrefillText: string
   panelTerminalId: string | null
   panelTerminalExpanded: boolean
-  pendingTerminalTabIds?: string[]
+  pendingTerminalTabIds: string[] | undefined
+  pendingTerminalClose: { path: string; name: string } | null
   panelNavHistory: NavHistory<PanelType>
 }
 
 /**
- * What other features ask of the code surface: which panel to show, a write to its state, and a job for one of its
- * children. The `<child>.*` events aren't in this machine's own union — it routes them to its child actors by
+ * What other features ask of the code surface: which panel to show, and a job for one of its children.
+ * The `<child>.*` events aren't in this machine's own union — it routes them to its child actors by
  * prefix — so they are spelled out, and each names the child that handles it.
  */
 export type CodeInboxEvent =
-  | { type: 'UPDATE_STATE'; updates: Partial<CodeContext> }
+  | { type: 'SELECT_PANEL'; panel: PanelType }
   /**
    * Open a terminal. Every field is optional because the surface's own senders pass `cwd` alone, and
    * `target` is the literal the child acts on rather than any string: it routes `'tab'` to a tab and

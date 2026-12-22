@@ -322,6 +322,13 @@ if (module.exports.registration) module.exports.registration.declarationRevision
 });
 
 describe('reloading a pack', () => {
+  it('leaves the running pack intact when the enablement decision is unreadable', async () => {
+    writeRebuild(runtime());
+    fs.writeFileSync(resolveAppEnvironment().installedPacksFile, '{');
+    await expect(reloadPackById(registry, PACK_ID, bus)).rejects.toThrow(/Cannot read .*installed-packs.json/);
+    expectRunningPackIntact();
+  });
+
   it('retains incumbent generated handles and origin after a late candidate binding failure', async () => {
     const listeners = new Set<() => void>();
     const source: SettingsService = {

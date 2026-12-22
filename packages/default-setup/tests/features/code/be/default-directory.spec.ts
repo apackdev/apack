@@ -7,6 +7,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { getTestSettings, startApp } from '@apackdev/testing/harness';
+import { repositoryOf, watcherOf } from '../../../../src/features/code/be/services/app-git-repository.ts';
+import type { RepositoryHandle, WatcherHandle } from '../../../../src/features/code/be/types.ts';
 
 const dirs: string[] = [];
 const tempDir = (): string => {
@@ -24,7 +26,7 @@ afterEach(() => {
 
 const setCodeSetting = (key: string, value: unknown) =>
   app!.send('host/settings', { type: 'UPDATE_SETTINGS', target: { kind: 'feature', featureRef: 'default-setup/code' }, path: [key], value }, { settingsAccess: { kind: 'host', service: getTestSettings() } });
-const explorerDirectory = () => (app!.system('code').getSnapshot().context as { baseDirectory: string | null }).baseDirectory;
+const explorerDirectory = () => (app!.system('code').read().data as { baseDirectory: string | null }).baseDirectory;
 
 describe("the code explorer's directory", () => {
   it('closes real Git watchers when the Code actor stops', async () => {
@@ -32,10 +34,38 @@ describe("the code explorer's directory", () => {
     await execFileWhileWorking('git', ['init', '--quiet', directory]);
     app = await startApp({ systems: ['code', 'host/settings'] });
     await setCodeSetting('defaultBaseDirectory', directory);
-    const watcher = app.system('code').getSnapshot().context.gitWatcher;
-    await expect.poll(() => watcher.isActive()).toBe(true);
+    const watcherHandle = app.system('code').read().data.gitWatcher as WatcherHandle;
+    const watcher = watcherOf(watcherHandle) as { isActive(): boolean } | undefined;
+    expect(watcher).toBeDefined();
+    await expect.poll(() => watcher!.isActive()).toBe(true);
     app.stop();
-    await expect.poll(() => watcher.isActive()).toBe(false);
+    await expect.poll(() => watcher!.isActive()).toBe(false);
+    await expect.poll(() => watcherOf(watcherHandle)).toBeNull();
+  });
+
+  it('closes and unregisters repository handles on switch and on Code actor stop', async () => {
+    const [dirA, dirB] = [tempDir(), tempDir()];
+    await execFileWhileWorking('git', ['init', '--quiet', dirA]);
+    await execFileWhileWorking('git', ['init', '--quiet', dirB]);
+    app = await startApp({ systems: ['code', 'host/settings'] });
+    await setCodeSetting('defaultBaseDirectory', dirA);
+    await app.settle();
+
+    const handleA = app.system('code').read().data.gitRepository as RepositoryHandle;
+    expect(typeof handleA).toBe('string');
+    expect(repositoryOf(handleA)).not.toBeNull();
+
+    await app.send('code', { type: 'SET_BASE_DIRECTORY', path: dirB });
+    await app.settle();
+
+    const handleB = app.system('code').read().data.gitRepository as RepositoryHandle;
+    expect(typeof handleB).toBe('string');
+    expect(handleB).not.toBe(handleA);
+    expect(repositoryOf(handleA)).toBeNull();
+    expect(repositoryOf(handleB)).not.toBeNull();
+
+    app.stop();
+    await expect.poll(() => repositoryOf(handleB)).toBeNull();
   });
 
   it('retains the repository and watcher for repeated selection while remembering an explicit choice', async () => {
@@ -44,7 +74,7 @@ describe("the code explorer's directory", () => {
     const directory = tempDir();
     await setCodeSetting('defaultBaseDirectory', directory);
     await app.settle();
-    const before = app.system('code').getSnapshot().context;
+    const before = app.system('code').read().data;
     // Choosing the folder that is already open moves nothing, so no window is told the directory changed
     const refreshes = () => app!.emitted('code').filter(event => event.type === 'BASE_DIRECTORY_CHANGED').length;
     const originalRefreshes = refreshes();
@@ -60,7 +90,7 @@ describe("the code explorer's directory", () => {
     await app.send('code', { type: 'SET_BASE_DIRECTORY', path: directory });
     await app.settle();
     expect(getTestSettings().getOverrides().features?.['default-setup/code']).toHaveProperty('baseDirectory', directory);
-    const after = app.system('code').getSnapshot().context;
+    const after = app.system('code').read().data;
     expect(after.gitRepository).toBe(before.gitRepository);
     expect(after.gitWatcher).toBe(before.gitWatcher);
     expect(refreshes()).toBe(originalRefreshes);

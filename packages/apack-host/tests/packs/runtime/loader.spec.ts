@@ -125,6 +125,18 @@ describe('pack-loader', () => {
       expect(fs.existsSync(marker)).toBe(false);
     });
 
+    it.each(['.kept-pack.placing.json', '.kept-pack.previous-42-deadbeef'])('keeps a decision while %s may still restore a missing directory', name => {
+      const packsDir = path.join(_appDirOf(tmpDir), 'packs');
+      fs.mkdirSync(packsDir, { recursive: true });
+      recordInstalled('kept-pack', 'owner/kept-pack');
+      setPackEnabled('kept-pack', false);
+      recordInstalled('removed-pack', 'owner/removed-pack');
+      if (name.endsWith('.json')) fs.writeFileSync(path.join(packsDir, name), '{');
+      else fs.mkdirSync(path.join(packsDir, name));
+      expect(loadExternalPacks(registry)).toEqual([]);
+      expect(readInstalledPacks()).toEqual([expect.objectContaining({ id: 'kept-pack', enabled: false, installedFrom: 'owner/kept-pack' })]);
+    });
+
     it('retains a disabled choice and update provenance while an installed manifest is unreadable', () => {
       const packsDir = path.join(_appDirOf(tmpDir), 'packs');
       const manifest = { id: 'kept-pack', name: 'Kept', version: '1.0.0' };
@@ -245,11 +257,10 @@ describe('pack-loader', () => {
       fs.writeFileSync(path.join(packDir, 'runtime', 'index.cjs'), [
         "const zod = require('zod');",
         "const { z } = require('zod/v4');",
-        "const { createMachine } = require('xstate');",
-        "const { and } = require('xstate/guards');",
+        "const { state } = require('@apackdev/state');",
         `module.exports = { registration: { id: 'zod-pack', declarationRevision: '${_declarationRevision({ id: 'zod-pack', name: 'Zod', version: '1.0.0' })}' }, parsed: z.string().parse('ok'),`,
         "  sameZod: require('zod/v4') === require('zod/v4'), hostZod: zod === require('zod'),",
-        "  machine: typeof createMachine, guard: typeof and };",
+        "  stateFn: typeof state };",
       ].join('\n'));
       sealPack(packDir);
       const [pack] = loadExternalPacks(registry);
@@ -257,7 +268,7 @@ describe('pack-loader', () => {
 
       // The modules the runtime got are the host's own, not a second copy
       const runtime = require(path.join(packDir, 'runtime', 'index.cjs')) as Record<string, unknown>;
-      expect(runtime).toMatchObject({ parsed: 'ok', sameZod: true, hostZod: true, machine: 'function', guard: 'function' });
+      expect(runtime).toMatchObject({ parsed: 'ok', sameZod: true, hostZod: true, stateFn: 'function' });
       expect(runtime.zodIsHost ?? require('zod/v4')).toBe(require('zod/v4'));
     });
 

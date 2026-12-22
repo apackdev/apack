@@ -90,7 +90,6 @@ export interface StepBuildFacet {
  * packs get real types instead of `unknown` casts.
  *─────────────────────────────────────────────────────────────────*/
 
-import type { AnyActorRef } from 'xstate';
 import type { EARS } from '../types/entities.ts';
 import type { RunNode, RunNodeId } from '../services/run-history.ts';
 import type { PackServiceAccess } from '../services/pack-service-access.ts';
@@ -118,7 +117,7 @@ export interface StepRun {
 }
 
 export interface RuntimeServices {
-  getFlowActor: (flowRunNodeId: EARS.EntityId) => AnyActorRef | undefined;
+  killFlow: (flowRunNodeId: EARS.EntityId) => void;
   servicesForAction: PackServiceAccess['servicesForAction'];
 }
 
@@ -172,7 +171,7 @@ export interface StepRuntimeFacet {
    * Generic conventions the brain honours from handler results:
    * - **Branching**: `{ sourceHandle: 'branch-N' }` → routes to named branch
    * - **No-match**: `{ noMatch: true }` → terminates the current chain
-   * - **Kill**: send `KILL_FLOW` to `ctx.runtime.getFlowActor(flowRunNodeId)`
+   * - **Kill**: call `ctx.runtime.killFlow(flowRunNodeId)`
    * - **Keep-alive**: never send COMPLETE → actor stays in executing state
    * - **Final**: set `final: true` on the compiled node → triggers flow completion
    */
@@ -246,8 +245,8 @@ export interface TriggerFacet {
   decompile(node: Record<string, unknown>): Record<string, unknown>;
   /** Whether this trigger keeps the flow alive after all tracks drain. */
   persistent?: boolean;
-  /** Register trigger-specific runtime hooks (e.g. cron jobs). Called per-node during registerFlowActor. */
-  register?(node: TriggerRuntimeNode, ctx: TriggerRuntimeContext): void | Promise<void>;
+  /** Register trigger-specific runtime hooks (e.g. cron schedules). May return a disposer invoked when the flow exits. */
+  register?(node: TriggerRuntimeNode, ctx: TriggerRuntimeContext): void | (() => void) | Promise<void | (() => void)>;
   /** Additional entity fields needed when querying this trigger's nodes (e.g. ['cronExpression']). */
   queryFields?: string[];
   /** Validate a DSL track before compilation. */
@@ -268,6 +267,8 @@ export interface TriggerRuntimeContext {
   flowRunNodeId: EARS.EntityId;
   /** Fires a flow event at the brain: `tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType, … })` */
   tell: (target: { role: string }, event: { type: string; [key: string]: unknown }, options?: CallOptions) => string;
+  /** Arms a state-owned cron schedule for `nodeId` (automatically disarmed when the flow exits). */
+  schedule: (nodeId: string, cronExpression: string) => void;
 }
 
 /*─────────────────────────────────────────────────────────────────

@@ -16,6 +16,7 @@ import { appLaunchEnv, pinsViewport } from './launch-env.ts';
 import { assertCheckoutPackagesFresh } from './checkout-freshness.ts';
 import { assertPrebuiltPackCurrent, packArchiveAcceptance } from './prebuilt-pack.ts';
 import { connectToApp, type AppConnection } from './connection.ts';
+import { readApiRuntimeIn } from './engine/tool-client.ts';
 import {
   WILL_QUIT_MARKER,
   chromiumHelperPidsToKill,
@@ -576,15 +577,9 @@ function apiPidOf(app: ElectronApplication): number | undefined {
   return userDataDir === undefined ? undefined : apiPidIn(userDataDir);
 }
 
-/** The same, read from the data dir an app runs on; where that file sits does not depend on the environment */
+/** The pid of the API serving `userDataDir`, read from `apack/api-runtime.json`. */
 function apiPidIn(userDataDir: string): number | undefined {
-  const endpointFile = resolveAppEnvironment({ env: 'test', userDataDir }).apiPortFile;
-  try { return (JSON.parse(fs.readFileSync(endpointFile, 'utf8')) as { pid?: number }).pid; }
-  catch (error) {
-    // No file is no API yet (or one that has exited); a file that cannot be read is a fault worth hearing about
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw error;
-  }
+  return readApiRuntimeIn(userDataDir)?.pid;
 }
 
 const ERROR_LINE = /error|exception|failed|cannot|not found|no machine export/i;
@@ -631,6 +626,7 @@ async function awaitShell(page: Page, condition: ShellCondition, timeout: number
     const actor = (window as any).applicationState;
     /** The dot-path match `waitForState` has always used: a nested value, or a leaf equal to the segment. */
     const atPath = (value: unknown, path: string): boolean => {
+      if (typeof value === 'string') return value === path || value.startsWith(`${path}.`);
       if (typeof value !== 'object' || value === null) return value === path;
       let current: any = value;
       for (const part of path.split('.')) {
@@ -640,23 +636,23 @@ async function awaitShell(page: Page, condition: ShellCondition, timeout: number
       return true;
     };
     const holds = (): boolean => {
-      const snapshot = actor.getSnapshot();
+      const snapshot = actor.read();
       return what.kind === 'surface'
-        ? (snapshot?.context?.surfaces ?? []).some((surface: { id: string }) => surface.id === what.ref)
-        : atPath(snapshot?.value, what.path);
+        ? (snapshot?.data?.surfaceIds ?? []).includes(what.ref)
+        : atPath(snapshot?.at, what.path);
     };
     const describe = (): string => what.kind === 'surface'
-      ? `no surface at ${what.ref}; the app has ${JSON.stringify((actor.getSnapshot()?.context?.surfaces ?? []).map((s: { id: string }) => s.id))}`
-      : `the shell is ${JSON.stringify(actor.getSnapshot()?.value)}, waiting for ${what.path}`;
+      ? `no surface at ${what.ref}; the app has ${JSON.stringify(actor.read()?.data?.surfaceIds ?? [])}`
+      : `the shell is ${JSON.stringify(actor.read()?.at)}, waiting for ${what.path}`;
     if (holds()) return resolve();
     const timer = setTimeout(() => {
-      subscription.unsubscribe();
+      unsubscribe();
       reject(new Error(`after ${ms}ms: ${describe()}`));
     }, ms);
-    const subscription = actor.subscribe(() => {
+    const unsubscribe = actor.system.subscribe(() => {
       if (!holds()) return;
       clearTimeout(timer);
-      subscription.unsubscribe();
+      unsubscribe();
       resolve();
     });
   }), [condition, timeout] as [ShellCondition, number]);
@@ -684,19 +680,14 @@ export const APP_READY_STATE = 'running.connected';
 export function waitForAppReady(page: Page, { state = APP_READY_STATE, timeout = 45_000 } = {}): Promise<unknown> {
   return page.waitForFunction(({ path: want, dismiss }) => {
     const win = window as unknown as {
-      applicationState?: { getSnapshot(): { value?: unknown } };
+      applicationState?: { read(): { at?: string } | undefined };
       __disableOnboardingUI?: () => void;
     };
-    const value = win.applicationState?.getSnapshot().value;
-    if (typeof value !== 'object' || value === null) return value === want;
+    const value = win.applicationState?.read()?.at;
+    if (typeof value !== 'string') return false;
     // Dismissed from inside the poll because it can arrive at any point during the boot
-    if (dismiss && 'onboarding' in value) win.__disableOnboardingUI?.();
-    let current: unknown = value;
-    for (const part of want.split('.')) {
-      if (typeof current === 'object' && current !== null && part in current) current = (current as Record<string, unknown>)[part];
-      else return current === part;
-    }
-    return true;
+    if (dismiss && (value === 'onboarding' || value.startsWith('onboarding.'))) win.__disableOnboardingUI?.();
+    return value === want || value.startsWith(`${want}.`);
   }, { path: state, dismiss: state === 'running.connected' }, { timeout });
 }
 
@@ -724,16 +715,16 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
   
     getState: async () => {
       return page.evaluate(() => {
-        return (window as any).applicationState?.getSnapshot()?.value;
+        return (window as any).applicationState?.read()?.at;
       });
     },
   
     getContext: async () => {
       return page.evaluate(() => {
-        const snap = (window as any).applicationState?.getSnapshot();
+        const snap = (window as any).applicationState?.read();
         return {
-          activeSurfaceId: snap?.context?.activeSurface?.id ?? '',
-          surfaceIds: (snap?.context?.surfaces ?? []).map((p: any) => p.id),
+          activeSurfaceId: snap?.data?.activeSurfaceId ?? '',
+          surfaceIds: [...(snap?.data?.surfaceIds ?? [])],
         };
       });
     },
@@ -762,8 +753,8 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
         (window as any).applicationState.send({ type: 'SELECT_SURFACE', surface: id });
       }, id0);
       await page.waitForFunction((id) => {
-        const snap = (window as any).applicationState?.getSnapshot();
-        if (snap?.context?.activeSurface?.id !== id) return false;
+        const snap = (window as any).applicationState?.read();
+        if (snap?.data?.activeSurfaceId !== id) return false;
         // The state switching is not the canvas being on screen: Vue renders on the next flush, and a
         // test that clicks or screenshots straight after a navigate needs that flush to have happened.
         // data-active-surface (WebApp.vue) is written in the flush that swaps the canvas.
@@ -1006,9 +997,9 @@ export function createTest(options: CreateTestOptions = {}) {
         const win = window as any;
         if (win.__droppedSends) return;
         win.__droppedSends = [];
-        win.applicationState?.system?.inspect?.((inspection: any) => {
-          const event = inspection?.event;
-          if (inspection?.type !== '@xstate.event' || event?.type !== 'SYSTEM_ERROR') return;
+        win.applicationState?.onEvent?.((record: any) => {
+          const event = record?.event;
+          if (event?.type !== 'SYSTEM_ERROR') return;
           if (event.operation === 'broadcast') win.__droppedSends.push(String(event.message ?? ''));
         });
       });
@@ -1027,8 +1018,8 @@ export function createTest(options: CreateTestOptions = {}) {
             await waitOrDescribe(`Pack surface "${surfaceId}" did not load within 30s`, Promise.race([
               packFeFailed,
               page.waitForFunction((id) => {
-                const snap = (window as any).applicationState?.getSnapshot();
-                return snap?.context?.surfaces?.some((p: any) => p.id === id);
+                const snap = (window as any).applicationState?.read();
+                return snap?.data?.surfaceIds?.includes(id);
               }, surfaceId, { timeout: 30_000 }),
             ]));
           }
@@ -1070,8 +1061,12 @@ export function createTest(options: CreateTestOptions = {}) {
     },
 
     // Opened only for a test that names it, and closed after it, so its claim on `HOST.e2eConnection` ends with it
-    connection: async ({ appPage: page, electronApp }, use) => {
-      const connection = await connectToApp(page, { resolve: resolveFeature, appPid: electronApp.process().pid });
+    connection: async ({ appPage: _page, electronApp }, use) => {
+      const userDataDir = userDataDirs.get(electronApp);
+      if (userDataDir === undefined) {
+        throw new Error('The test fixture has no userDataDir recorded for this Electron app.');
+      }
+      const connection = await connectToApp(userDataDir, { resolve: resolveFeature, appPid: electronApp.process().pid });
       try {
         await use(connection);
       } finally {

@@ -101,8 +101,6 @@
 </template>
 
 <script setup lang="ts">
-import { useState, useSurface } from '@apackdev/sdk/fe'
-
 import { ref, computed } from 'vue';
 import { X, SquarePen, Pin } from 'lucide-vue-next';
 import {
@@ -112,7 +110,7 @@ import {
 import ThreadContextMenu from '#features/threads/fe/canvas/components/thread-context-menu.vue';
 import type { Tab } from '#generated/types.ts';
 import type { ThreadTabGroup } from './types.ts';
-import type { ThreadsState } from '#features/threads/fe/state.ts';
+import { useState } from '#generated/state-fe.ts';
 
 const props = defineProps<{
   tab: Tab;
@@ -138,15 +136,17 @@ defineEmits<{
   'create-group': [];
 }>();
 
-const threadsActor: ThreadsState = useSurface();
-const { state: threads, send } = useState(threadsActor);
+const { child } = useState('threads');
+const { state: catalog, send: sendCatalog } = useState(() => child('catalog'));
 
 function getThreadStateConfig(threadId: string) {
-  const override = threads.value.data.chatStateOverrides[threadId];
+  const data = catalog.value?.data;
+  if (!data) return undefined;
+  const override = data.chatStateOverrides[threadId];
   const activeStateId = (override && override.expiresAt > Date.now())
     ? override.id
-    : (threads.value.data.chatStates[threadId] || 'idle');
-  return threads.value.data.settings?.chatStates?.find(c => c.id === activeStateId);
+    : (data.chatStates[threadId] || 'idle');
+  return data.settings?.chatStates?.find(c => c.id === activeStateId);
 }
 
 function getThreadDotColor(threadId: string): string | undefined {
@@ -187,7 +187,7 @@ function confirmRename() {
   if (!isRenaming.value) return
   const trimmed = renamingName.value.trim()
   if (trimmed) {
-    send({ type: 'RENAME_THREAD', threadId: props.tab.id, topic: trimmed });
+    sendCatalog({ type: 'RENAME_THREAD', threadId: props.tab.id, topic: trimmed });
   }
   isRenaming.value = false
   renamingName.value = ''

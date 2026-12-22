@@ -121,12 +121,12 @@ test('what a program asks of the world outside its screen reaches the surface', 
   await appPage.evaluate((code) => {
     const win = window as unknown as DrivenWindow & {
       __asked?: string[];
-      applicationState: { system: { inspect(observer: (inspection: { type: string; actorRef: { id: string }; event: { type: string; data?: { text?: string } } }) => void): void } };
+      applicationState: { onEvent(observer: (record: { to: string; event: { type: string; data?: { text?: string } } }) => void): void };
     };
     win.__asked = [];
-    win.applicationState.system.inspect((inspection) => {
-      if (inspection.type === '@xstate.event' && inspection.actorRef?.id === code && inspection.event.type === 'terminal.CLIPBOARD') {
-        win.__asked!.push(inspection.event.data?.text ?? '');
+    win.applicationState.onEvent(({ to, event }) => {
+      if (to === code && event.type === 'terminal.CLIPBOARD') {
+        win.__asked!.push(event.data?.text ?? '');
       }
     });
   }, CODE);
@@ -242,10 +242,10 @@ test('a terminal on a target is drawn and typed at like any other', async ({ app
   // Named where a person names one: in the code feature's settings
   await app.navigate('host/settings');
   await appPage.evaluate((code) => {
-    const settings = (window as unknown as { applicationState: { system: { get(ref: string): { send(event: Record<string, unknown>): void } } } })
-      .applicationState.system.get('host/settings');
-    settings.send({ type: 'TAB.SELECT', tab: 'features' });
-    settings.send({ type: 'FEATURE.SELECT', featureId: code });
+    const app = (window as unknown as { applicationState: { sendToSurface(ref: string, event: Record<string, unknown>): void } })
+      .applicationState;
+    app.sendToSurface('host/settings', { type: 'TAB.SELECT', tab: 'features' });
+    app.sendToSurface('host/settings', { type: 'FEATURE.SELECT', featureId: code });
   }, CODE);
   await appPage.getByRole('button', { name: 'Terminal Targets' }).click();
   await appPage.getByLabel("New target's name").fill('elsewhere');
