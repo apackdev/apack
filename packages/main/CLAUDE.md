@@ -37,7 +37,7 @@ Modules, in order (`src/modules/`):
 | `terminateAppOnLastWindowClose` | `ApplicationTerminatorOnLastWindowClose.ts` | Quits on `window-all-closed` except on macOS |
 | `createBrowserModule` | `browser/` | The browser surface's tabs: `WebContentsView`s in the `persist:browser` session, driven by `browser:*` IPC (`BrowserTabManager.ts`). What a site may do unasked is `site-permissions.ts`; reading the clipboard isn't in it |
 | `createAppMenu` | `app-menu.ts` | The application menu, per platform (`appMenuTemplate`, a function of the platform so it is testable from any of them). macOS: the whole menu bar — Cmd+Q hides, Cmd+Shift+Q quits; packaged builds add "Install 'apack' command in PATH" (`cli-command.ts`, symlinks `Resources/cli/apack` into `/usr/local/bin`, `apack-beta` for beta, via `osascript` on EACCES). Everywhere else no menu bar is drawn (every window is `frame: false`), so the menu is only its global accelerators and it carries the two that are not a shell's keys — devtools and fullscreen. Installing *something* is the point: nothing installed means Electron's default, whose Ctrl+R, Ctrl+W and Ctrl+C fire wherever focus is, including a terminal |
-| `allowInternalOrigins` | `BlockNotAllowdOrigins.ts` | Blocks `will-navigate` to origins other than the dev server's |
+| `allowInternalOrigins` | `BlockNotAllowedOrigins.ts` | Blocks `will-navigate` to origins other than the dev server's |
 | `allowExternalUrls` | `ExternalUrls.ts` | `setWindowOpenHandler` always denies, and sends the URL to the system browser through `shell-access.ts` (see Shell access) |
 
 `allowInternalOrigins` is populated only when `renderer` is a URL (dev server); from a file build the set is empty, so a window navigates nowhere. The last two skip `persist:browser` web contents. `AutoUpdater` is commented out in `src/index.ts`.
@@ -53,8 +53,9 @@ is untrusted whoever asked, and the two rules live in one module rather than at 
   (`http:` stays, because the terminal links what a dev server prints), and it may carry no credentials —
   `https://apple.com@evil.example` is a link to evil.example that reads as one to apple.com. Both doors go through it:
   the `shell:openExternal` IPC and `setWindowOpenHandler` (`ExternalUrls.ts`), which still opens no window.
-- `openablePathProblem(path)` / `openFilePath(path)`: the file must exist, and its extension must not be one the
-  system runs rather than opens (`.app`, `.command`, `.exe`, `.msi`, `.vbs`, …). Behind the `shell:openPath` IPC and
+- `openablePathProblem(path)` / `openFilePath(path)`: the file must exist, and neither its extension nor that of the file
+  a link leads to may be one a system runs rather than opens (`RUNS_ON_OPEN`, for every system at once); a file with no
+  extension must not be executable, since macOS runs that in Terminal. Behind the `shell:openPath` IPC and
   the temp file `shell:openImageExternal` writes.
 - A refusal is logged with the URL's origin and path (never its query, which may carry a token) or the file's path,
   in every environment, and nothing is opened. `shell:showItemInFolder` reveals rather than opens, so it takes the

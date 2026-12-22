@@ -341,7 +341,7 @@ Things worth knowing before changing it:
   state is what its system sent it, so a write that goes round every system reaches no view. Navigating
   between surfaces does not refresh one — the actor survives — while a new connection does, because the bus
   asks every system to publish (`SEND_STATE`). `/reload` is that connection. It must not be
-  `window.location.reload()`: the app blocks renderer-initiated navigation (`BlockNotAllowdOrigins`,
+  `window.location.reload()`: the app blocks renderer-initiated navigation (`BlockNotAllowedOrigins`,
   `packages/main`), so that call returns having done nothing.
 - **An answer arrives addressed, and is still matched by the call its ask was sent under.** The session
   claims `host/drive` and stamps `sender` on every bus send, so a system's answer comes back on this

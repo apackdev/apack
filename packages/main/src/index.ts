@@ -5,7 +5,7 @@ import {createWindowManagerModule} from './modules/window-manager/index.ts';
 import {terminateAppOnLastWindowClose} from './modules/ApplicationTerminatorOnLastWindowClose.ts';
 import {hardwareAccelerationMode} from './modules/HardwareAccelerationModule.ts';
 // import {autoUpdater} from './modules/AutoUpdater.js';
-import {allowInternalOrigins} from './modules/BlockNotAllowdOrigins.ts';
+import {allowInternalOrigins} from './modules/BlockNotAllowedOrigins.ts';
 import {allowExternalUrls} from './modules/ExternalUrls.ts';
 import {createApiServer} from './modules/api-server/ApiServer.ts';
 import {createDevApiReloader} from './modules/api-server/dev-reloader.ts';

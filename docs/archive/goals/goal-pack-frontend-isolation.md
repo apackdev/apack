@@ -72,7 +72,7 @@ Never:
 
 **Where the boundary already holds.**
 - Web pages in the in-app browser (`BrowserTabManager`, `WebContentsView` with `sandbox: true` and no preload) can't reach any of this.
-- App windows deny `window.open` (`packages/main/src/modules/ExternalUrls.ts`) and block navigation to other origins (`BlockNotAllowdOrigins.ts`).
+- App windows deny `window.open` (`packages/main/src/modules/ExternalUrls.ts`) and block navigation to other origins (`BlockNotAllowedOrigins.ts`).
 - The API listens on loopback only and requires the run's token (`packages/api/src/transport/websocket.ts`).
 
 So installing an external pack today means trusting it as much as the app itself. The token work closed the API to web pages and other local processes, but not to pack frontends.

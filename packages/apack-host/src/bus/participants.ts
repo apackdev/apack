@@ -15,7 +15,7 @@
 // dropped; what it cannot reach is that caller, being a Playwright session in another package.
 //
 // **A claim lives exactly as long as its connection.** That is what makes it safe without a disconnect signal:
-// the id it is keyed by is minted per WebSocket connection and dies with the socket, so a driver that goes away
+// the id it is keyed by is minted per connection and dies with it, so a driver that goes away
 // cannot keep a name, and one that reconnects claims again. `release` exists for the socket's own teardown, not
 // as something a caller has to remember.
 //
