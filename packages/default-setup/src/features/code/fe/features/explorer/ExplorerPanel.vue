@@ -97,8 +97,9 @@
 <script setup lang="ts">
 import { useSettings } from '#generated/settings-fe.ts'
 import { useState } from '#generated/state-fe.ts'
-import { ref, computed, provide, nextTick } from 'vue'
+import { ref, computed, provide, nextTick, watch } from 'vue'
 import Dialog from '@apackdev/ui/design/dialog'
+import { announce } from '@apackdev/ui/composables/announce'
 import ExplorerTreeItem from '#features/code/fe/features/explorer/ExplorerTreeItem.vue'
 import CodePanelHeader from '#features/code/fe/features/CodePanelHeader.vue'
 import NoDirectoryState from '#features/code/fe/features/NoDirectoryState.vue'
@@ -118,8 +119,11 @@ const rootFiles = computed(() => explorer.value?.data.rootFiles ?? [])
 const expandedDirs = computed(() => explorer.value?.data.expandedDirs ?? {})
 const dirContents = computed(() => explorer.value?.data.dirContents ?? {})
 const selectedPaths = computed(() => explorer.value?.data.selectedPaths ?? [])
-/** The item the arrow keys go on from */
-const currentPath = computed(() => selectedPaths.value.at(-1))
+/** An item the keys went to without selecting it, until the selection is another */
+const besideSelection = ref<string | null>(null)
+watch(selectedPaths, () => { besideSelection.value = null }, { flush: 'sync' })
+/** The item the keys are on: the one selected last, or one they went to without selecting it */
+const currentPath = computed(() => besideSelection.value ?? selectedPaths.value.at(-1))
 
 /** A file or folder the tree has read, whether or not it is showing */
 const findFile = (path: string): FileInfo | undefined =>
@@ -159,12 +163,18 @@ function getFlattenedVisiblePaths(): string[] {
 }
 
 // Selection composable
-const { selectItem, clearSelection, toggleSelectAll } = useExplorerSelection({
+const { selectItem, selectOnly, selectTo, clearSelection, toggleSelectAll } = useExplorerSelection({
   selectedPaths,
   onSelect: (paths: string[]) => {
     send({ type: 'explorer.SELECT_ITEMS', paths })
+    // One selected alone is said as the item the tree is on
+    if (paths.length !== 1) announce(`${paths.length} selected`)
   }
 })
+
+function moveItems(sourcePaths: string[], targetDir: string) {
+  send({ type: 'explorer.MOVE_ITEMS', sourcePaths, targetDir })
+}
 
 // Drag-drop composable
 const {
@@ -176,13 +186,12 @@ const {
   handleDrop,
   handleDropOnEmptySpace,
   handleDragEnd,
+  selectedFor,
   getItemDragClass,
   getDropIndicatorStyle
 } = useExplorerDragDrop({
   selectedPaths,
-  onMove: (sourcePaths, targetDir) => {
-    send({ type: 'explorer.MOVE_ITEMS', sourcePaths, targetDir })
-  },
+  onMove: moveItems,
   onCopyFiles: (sourcePaths, targetDir) => {
     send({ type: 'explorer.COPY_FILES', sourcePaths, targetDir })
   }
@@ -228,6 +237,9 @@ provide('explorer-promote-preview', (path: string) => {
   sendCode({ type: 'PROMOTE_PREVIEW_TAB', path })
 })
 provide('explorer-selected-paths', () => selectedPaths.value)
+provide('explorer-current-path', () => currentPath.value)
+provide('explorer-selected-for', selectedFor)
+provide('explorer-move-items', moveItems)
 provide('explorer-expanded-dirs', () => expandedDirs.value)
 provide('explorer-dir-contents', () => dirContents.value)
 provide('explorer-loading-dirs', () => explorer.value?.data.loadingDirs ?? {})
@@ -380,8 +392,17 @@ const handleKeydown = (e: KeyboardEvent) => {
     return
   }
 
+  // With Cmd or Ctrl, Enter selects the item the keys are on beside the others or takes it out, as a click does
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && currentPath.value) {
+    e.preventDefault()
+    const path = currentPath.value
+    selectItem(path, getFlattenedVisiblePaths(), e)
+    besideSelection.value = path
+    return
+  }
+
   // Enter to rename selected item
-  if (e.key === 'Enter' && selectedPaths.value.length === 1) {
+  if (e.key === 'Enter' && selectedPaths.value.length === 1 && currentPath.value === selectedPaths.value[0]) {
     e.preventDefault()
     renameTriggerPath.value = selectedPaths.value[0]
     return
@@ -422,7 +443,7 @@ const handleKeydown = (e: KeyboardEvent) => {
     return
   }
 
-  // Arrow keys to navigate
+  // Arrow keys to navigate: with Shift the selection grows and shrinks to where they go, with Cmd or Ctrl it stays
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault()
     const paths = getFlattenedVisiblePaths()
@@ -439,7 +460,9 @@ const handleKeydown = (e: KeyboardEvent) => {
       nextIndex = currentIndex === -1 ? paths.length - 1 : Math.max(currentIndex - 1, 0)
     }
 
-    send({ type: 'explorer.SELECT_ITEMS', paths: [paths[nextIndex]] })
+    if (e.shiftKey) selectTo(paths[nextIndex], paths)
+    else if (e.metaKey || e.ctrlKey) besideSelection.value = paths[nextIndex]
+    else selectOnly(paths[nextIndex])
     document.getElementById(treeItemId(paths[nextIndex]))?.scrollIntoView({ block: 'nearest' })
   }
 }

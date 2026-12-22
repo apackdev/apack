@@ -10,7 +10,7 @@ export function useExplorerSelection({ selectedPaths, onSelect }: SelectionOptio
 
   const allSelected = computed(() => selectedPaths.value.length > 0)
 
-  function selectItem(path: string, flattenedPaths: string[], event: MouseEvent) {
+  function selectItem(path: string, flattenedPaths: string[], event: Pick<MouseEvent, 'shiftKey' | 'metaKey' | 'ctrlKey'>) {
     if (event.shiftKey && shiftAnchorPath.value) {
       // Range select across the flattened visible tree
       const anchorIndex = flattenedPaths.indexOf(shiftAnchorPath.value)
@@ -49,6 +49,20 @@ export function useExplorerSelection({ selectedPaths, onSelect }: SelectionOptio
     }
   }
 
+  /** Selects one item, which a range then starts from */
+  function selectOnly(path: string) {
+    onSelect([path])
+    shiftAnchorPath.value = path
+  }
+
+  /** Selects from where the selection started to this item, which comes last, as the one the keys go on from */
+  function selectTo(path: string, flattenedPaths: string[]) {
+    const from = shiftAnchorPath.value === null ? -1 : flattenedPaths.indexOf(shiftAnchorPath.value)
+    const to = flattenedPaths.indexOf(path)
+    if (from === -1) return selectOnly(path)
+    onSelect(from <= to ? flattenedPaths.slice(from, to + 1) : flattenedPaths.slice(to, from + 1).reverse())
+  }
+
   function toggleSelectAll(allPaths: string[]) {
     if (selectedPaths.value.length === allPaths.length) {
       onSelect([])
@@ -66,6 +80,8 @@ export function useExplorerSelection({ selectedPaths, onSelect }: SelectionOptio
     shiftAnchorPath,
     allSelected,
     selectItem,
+    selectOnly,
+    selectTo,
     toggleSelectAll,
     clearSelection
   }

@@ -1,5 +1,15 @@
 <template>
   <ContextMenuContent class="min-w-[160px] bg-neutral-900 border border-neutral-700 rounded-md shadow-lg z-50">
+    <!-- A preview, which the next file looked at takes the place of, as double-clicking it does -->
+    <ContextMenuItem
+      v-if="tab.isPreview"
+      @select="$emit('keep-open', tab.path)"
+      class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
+    >
+      <PanelTop class="w-4 h-4" />
+      Keep open
+    </ContextMenuItem>
+
     <!-- Rename (terminal only) -->
     <ContextMenuItem
       v-if="isTerminalTab"
@@ -161,6 +171,7 @@ import {
   ChevronRight,
   Pencil,
   PanelBottom,
+  PanelTop,
   History,
   UserPen
 } from 'lucide-vue-next'
@@ -202,6 +213,7 @@ const props = defineProps<{
 }>()
 
 defineEmits<{
+  'keep-open': [path: string]
   'rename': [path: string]
   'pin-tab': [path: string]
   'unpin-tab': [path: string]

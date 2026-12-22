@@ -1,5 +1,5 @@
 <template>
-  <div v-if="tabs.length > 0 || tabGroups.length > 0" class="flex flex-col flex-shrink-0">
+  <div v-if="tabs.length > 0 || tabGroups.length > 0" ref="bar" class="flex flex-col flex-shrink-0">
     <!-- Pinned tabs row -->
     <div
       v-if="rows.pinned.tabs.length > 0 || rows.pinned.groups.length > 0"
@@ -64,6 +64,7 @@
                 draggable="true"
                 @dragstart="handleDragStart(draggable(tab), $event)"
                 @dragend="handleDragEnd"
+                @keydown="onTabKey($event, tab.path)"
                 @dblclick="tab.isPreview && $emit('promote-preview', tab.path)"
               >
                 <button
@@ -81,6 +82,7 @@
                   :label="getTabLabel(tab)"
                   :is-active="activeTabPath === tab.path"
                   :is-renaming="renamingTabPath === tab.path"
+                  :shortcuts="tabShortcuts"
                   @select="$emit('select', tab.path)"
                   @rename="(name) => finishTabRename(tab, name)"
                   @cancel-rename="renamingTabPath = null"
@@ -94,6 +96,7 @@
                 :tab-groups="tabGroups"
                 :group-id="group.id"
                 @rename="startTabRename(tab)"
+                @keep-open="$emit('promote-preview', $event)"
                 @pin-tab="pinTab(tab)"
                 @unpin-tab="unpinTab(tab)"
                 @remove-tab-from-group="$emit('remove-tab-from-group', $event)"
@@ -127,6 +130,7 @@
             draggable="true"
             @dragstart="handleDragStart(draggable(tab), $event)"
             @dragend="handleDragEnd"
+            @keydown="onTabKey($event, tab.path)"
             @dblclick="tab.isPreview && $emit('promote-preview', tab.path)"
           >
             <TabFace
@@ -136,6 +140,7 @@
               :label="getTabLabel(tab)"
               :is-active="activeTabPath === tab.path"
               :is-renaming="renamingTabPath === tab.path"
+              :shortcuts="tabShortcuts"
               :is-pinned="tab.isPinned"
               @select="$emit('select', tab.path)"
               @unpin="unpinTab(tab)"
@@ -150,6 +155,7 @@
             :tab="tab"
             :tab-groups="tabGroups"
             @rename="startTabRename(tab)"
+            @keep-open="$emit('promote-preview', $event)"
             @pin-tab="pinTab(tab)"
             @unpin-tab="unpinTab(tab)"
             @remove-tab-from-group="$emit('remove-tab-from-group', $event)"
@@ -227,6 +233,7 @@
               draggable="true"
               @dragstart="handleDragStart(draggable(tab), $event)"
               @dragend="handleDragEnd"
+              @keydown="onTabKey($event, tab.path)"
               @dblclick="tab.isPreview && $emit('promote-preview', tab.path)"
             >
               <button
@@ -244,6 +251,7 @@
                 :label="getTabLabel(tab)"
                 :is-active="activeTabPath === tab.path"
                 :is-renaming="renamingTabPath === tab.path"
+                :shortcuts="tabShortcuts"
                 @select="$emit('select', tab.path)"
                 @rename="(name) => finishTabRename(tab, name)"
                 @cancel-rename="renamingTabPath = null"
@@ -257,6 +265,7 @@
               :tab-groups="tabGroups"
               :group-id="group.id"
               @rename="startTabRename(tab)"
+              @keep-open="$emit('promote-preview', $event)"
               @pin-tab="pinTab(tab)"
               @unpin-tab="unpinTab(tab)"
               @remove-tab-from-group="$emit('remove-tab-from-group', $event)"
@@ -290,6 +299,7 @@
           draggable="true"
           @dragstart="handleDragStart(draggable(tab), $event)"
           @dragend="handleDragEnd"
+          @keydown="onTabKey($event, tab.path)"
           @dblclick="tab.isPreview && $emit('promote-preview', tab.path)"
         >
           <button
@@ -307,6 +317,7 @@
             :label="getTabLabel(tab)"
             :is-active="activeTabPath === tab.path"
             :is-renaming="renamingTabPath === tab.path"
+            :shortcuts="tabShortcuts"
             @select="$emit('select', tab.path)"
             @rename="(name) => finishTabRename(tab, name)"
             @cancel-rename="renamingTabPath = null"
@@ -319,6 +330,7 @@
             :tab="tab"
             :tab-groups="tabGroups"
             @rename="startTabRename(tab)"
+            @keep-open="$emit('promote-preview', $event)"
             @pin-tab="pinTab(tab)"
             @unpin-tab="unpinTab(tab)"
             @remove-tab-from-group="$emit('remove-tab-from-group', $event)"
@@ -352,6 +364,7 @@ import GroupLabel from '../components/GroupLabel.vue'
 import TabContextMenu from '../components/TabContextMenu.vue'
 import TabFace from './TabFace.vue'
 import { arrangeTabs, useTabDragDrop, type DraggableTab } from '@apackdev/ui/composables/useTabDragDrop'
+import { useTabKeys } from '@apackdev/ui/composables/useTabKeys'
 import {
   ContextMenuRoot,
   ContextMenuTrigger,
@@ -411,6 +424,26 @@ watch(() => props.activeTabPath, (path) => {
   el?.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' })
 }, { flush: 'post' })
 
+const draggableTabs = computed(() => props.tabs.map(draggable))
+const reorder = (fromIndex: number, toIndex: number) => emit('reorder', fromIndex, toIndex)
+
+const bar = ref<HTMLElement | null>(null)
+const { onTabKey, tabShortcuts } = useTabKeys({
+  tabs: draggableTabs,
+  tabGroups: computed(() => props.tabGroups),
+  bar,
+  nameOf: (path) => {
+    const tab = props.tabs.find((tab) => tab.path === path)
+    return tab ? getTabLabel(tab) : ''
+  },
+  onReorder: reorder,
+  onClose: (path) => {
+    // A tab pinned by itself stays until it is unpinned, and shows no button that closes it
+    if (rows.value.pinned.tabs.some((tab) => tab.path === path)) return false
+    emit('close', path)
+  },
+})
+
 // Drag and drop
 const {
   draggedTab,
@@ -427,7 +460,7 @@ const {
   handleGroupDrop,
   getDropIndicatorStyle
 } = useTabDragDrop({
-  tabs: computed(() => props.tabs.map(draggable)),
+  tabs: draggableTabs,
   tabGroups: computed(() => props.tabGroups),
   pinnedContainer,
   mainContainer,
@@ -438,7 +471,7 @@ const {
   onAddToGroup: (path, groupId) => emit('add-tab-to-group', path, groupId),
   onAddToGroupAt: (path, groupId, targetPath, side) => emit('add-tab-to-group-at', path, groupId, targetPath, side),
   onRemoveFromGroup: (path) => emit('remove-tab-from-group', path),
-  onReorder: (fromIndex, toIndex) => emit('reorder', fromIndex, toIndex),
+  onReorder: reorder,
   onExpandGroup: (groupId) => emit('toggle-group-collapse', groupId)
 })
 

@@ -5,9 +5,10 @@ import { bindSettings } from '#generated/settings-fe.ts'
 import { provide } from '#generated/state-fe.ts'
 import codeState from '#features/code/fe/state.ts'
 import ExplorerPanel from '#features/code/fe/features/explorer/ExplorerPanel.vue'
-import { mount, press, unmountAll } from '../../../../../_support/page.ts'
+import { announced, mount, press, pressMenuKey, unmountAll } from '../../../../../_support/page.ts'
 import { startMachine } from '../../_support/asks.ts'
 
+const selected = () => [...document.querySelectorAll('[role="treeitem"][aria-selected="true"]')].map((item) => item.textContent)
 const started = () => startMachine(codeState, { id: 'default-setup/code' })
 let h: ReturnType<typeof started>
 let settings: ReturnType<typeof bindSettings>
@@ -26,7 +27,7 @@ beforeEach(async () => {
   h.send({ type: 'SURFACE_STARTED', ownsAppLayout: true })
   await h.latestAsk('GET_CODE_START').answer({ baseDirectory: '/work' })
   await h.latestAsk('explorer.LIST_FILES').answer({ path: '/work', files: [
-    { name: 'src', path: '/work/src', type: 'directory' }, { name: 'a.ts', path: '/work/a.ts', type: 'file' },
+    { name: 'src', path: '/work/src', type: 'directory' }, ...['a.ts', 'b.ts', 'c.ts'].map((name) => ({ name, path: `/work/${name}`, type: 'file' })),
   ] })
   await mount(ExplorerPanel, {}, (app) => provide(app, h.sys))
   tree().focus()
@@ -63,4 +64,28 @@ it('unfolds and folds a folder with Space', async () => {
   await vi.waitFor(() => expect(unfolded()).toBe('true'))
   await press(' ')
   expect(unfolded()).toBe('false')
+})
+
+it('selects several with Shift and with Cmd, and moves them into a folder from its menu', async () => {
+  await press('ArrowDown')
+  await press('ArrowDown')
+  await press('ArrowDown', { shiftKey: true })
+  await press('ArrowDown', { shiftKey: true })
+  expect([selected(), current(), announced()]).toEqual([['a.ts', 'b.ts', 'c.ts'], 'c.ts', '3 selected'])
+  await press('ArrowUp', { shiftKey: true })
+  expect(selected()).toEqual(['a.ts', 'b.ts'])
+
+  await press('ArrowUp', { metaKey: true })
+  await press('Enter', { metaKey: true })
+  expect([selected(), current()], 'taken out, with the keys still on it').toEqual([['b.ts'], 'a.ts'])
+  await press('Enter', { metaKey: true })
+  await press('ArrowUp', { metaKey: true })
+  expect([selected(), current()]).toEqual([['a.ts', 'b.ts'], 'src'])
+
+  await pressMenuKey()
+  await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull())
+  const move = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'Move 2 Selected to src')!
+  move.focus()
+  await press('Enter')
+  expect(h.latestAsk('explorer.MOVE_FILES').event).toMatchObject({ sourcePaths: ['/work/a.ts', '/work/b.ts'], targetDir: '/work/src' })
 })

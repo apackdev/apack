@@ -81,21 +81,20 @@
               :group="reorderGroup"
               :targets="[reorderGroup]"
               :list="localScripts"
+              list-key="id"
               :options="arrangeableOptions"
               class="terminal-scripts-list"
               @drop-item="reorderScript"
             >
               <template #default="{ item: script }">
                 <div class="flex items-center gap-1 px-1 py-1.5 bg-neutral-900 rounded-md">
-                  <span
-                    role="presentation"
-                    data-handle
-                    class="flex-shrink-0 cursor-grab text-neutral-600 hover:text-neutral-400 p-1 pointer-events-auto"
-                    title="Drag to reorder"
-                    @click.stop
-                  >
-                    <GripVertical :size="12" class="pointer-events-none" />
-                  </span>
+                  <ReorderHandle
+                    class="p-1"
+                    :name="script.label"
+                    :index="localScripts.indexOf(script)"
+                    :count="localScripts.length"
+                    @move="(from, to) => placeScripts(moved(localScripts, from, to))"
+                  />
                   <div class="flex-1 min-w-0 flex flex-col gap-0.5">
                     <input
                       v-if="editingId === script.id"
@@ -187,9 +186,11 @@
 
 <script setup lang="ts">
 import { ref, computed, nextTick, useTemplateRef, watch } from 'vue'
-import { Play, Pencil, X, Plus, Copy, Check, SquarePlus, GripVertical } from 'lucide-vue-next'
+import { Play, Pencil, X, Plus, Copy, Check, SquarePlus } from 'lucide-vue-next'
 import { PopoverRoot, PopoverTrigger, PopoverPortal, PopoverContent } from 'reka-ui'
 import { ArrangeableList, type MovingItem } from 'vue-arrange'
+import { moved } from '@apackdev/ui/composables/useMoveKeys'
+import ReorderHandle from '@apackdev/ui/design/ReorderHandle'
 import type { TerminalScript } from '#generated/types.ts'
 
 const props = defineProps<{
@@ -309,9 +310,12 @@ function deleteScript(id: string) {
 }
 
 function reorderScript(moving: MovingItem<TerminalScript>) {
-  if (!moving.destination?.listItems) return
+  if (moving.destination?.listItems) placeScripts(moving.destination.listItems)
+}
+
+function placeScripts(reordered: readonly TerminalScript[]) {
   droppingItem = true
-  const updated = [...moving.destination.listItems]
+  const updated = [...reordered]
   localScripts.value = updated
   emit('update', updated)
 }

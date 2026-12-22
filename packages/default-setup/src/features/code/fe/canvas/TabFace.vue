@@ -25,6 +25,8 @@
       v-else
       ref="nameButton"
       type="button"
+      data-tab-name
+      :aria-keyshortcuts="shortcuts"
       class="max-w-[150px] truncate"
       :class="tab.isPreview ? 'italic' : ''"
       :aria-current="isActive || undefined"
@@ -61,6 +63,8 @@ const props = defineProps<{
   isRenaming: boolean
   /** Whether it shows the pin that unpins it */
   isPinned?: boolean
+  /** The keys the bar gives the tab, for its name to say */
+  shortcuts?: string
 }>()
 
 const emit = defineEmits<{

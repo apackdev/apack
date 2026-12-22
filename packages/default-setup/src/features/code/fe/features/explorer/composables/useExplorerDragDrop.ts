@@ -51,6 +51,13 @@ export function useExplorerDragDrop({ selectedPaths, onMove, onCopyFiles }: Drag
     return true
   }
 
+  /** What moving the selection into a folder moves: nothing when it can't go there, or is all in it already */
+  function selectedFor(targetDir: string): string[] {
+    const paths = deduplicateNestedPaths([...selectedPaths.value])
+    const isInside = (path: string) => path.slice(0, path.lastIndexOf('/')) === targetDir
+    return isValidDrop(paths, targetDir) && !paths.every(isInside) ? paths : []
+  }
+
   function isExternalFileEvent(dt: DataTransfer | null): boolean {
     if (!dt || !dt.types.includes('Files')) return false
     // If we initiated an internal drag, ignore Files type
@@ -268,6 +275,7 @@ export function useExplorerDragDrop({ selectedPaths, onMove, onCopyFiles }: Drag
     draggedPaths,
     draggedOverPath,
     dropPosition,
+    selectedFor,
     handleDragStart,
     handleDragOver,
     handleDragLeave,

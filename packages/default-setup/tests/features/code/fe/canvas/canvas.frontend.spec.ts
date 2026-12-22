@@ -1,10 +1,12 @@
-// The code canvas as it is drawn over its surface: where a tab goes when it is dragged along the bar, and what is asked
+// The code canvas as it is drawn over its surface: where a tab goes along the bar by mouse and by key, and what is asked
 // before a tab with unsaved text closes. The surface and its children are the real ones, and only the editors are not.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h as render, nextTick, type App } from 'vue'
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing'
 import { provide as providePackState } from '#generated/state-fe.ts'
+import { useGestureKeys } from '@apackdev/ui/composables/useGestureKeys'
 import { startMachine } from '../_support/asks.ts'
+import { announced, focused, press, pressMenuKey } from '../../../../_support/page.ts'
 
 const nothing = vi.hoisted(() => () => ({ default: { render: () => null } }))
 vi.mock('#features/code/fe/canvas/MonacoEditor.vue', nothing)
@@ -41,7 +43,7 @@ beforeEach(async () => {
   h = started()
   h.send({ type: 'SURFACE_STARTED', ownsAppLayout: true })
   await h.latestAsk('GET_CODE_START').answer({ baseDirectory: '/work' })
-  app = createApp({ render: () => render(Canvas) })
+  app = createApp({ setup: () => { useGestureKeys() }, render: () => render(Canvas) })
   providePackState(app, h.sys)
   app.mount(document.body.appendChild(document.createElement('div')))
   await settle()
@@ -165,9 +167,44 @@ describe('dragging a tab along the bar', () => {
   })
 })
 
+describe('the tab bar from the keyboard', () => {
+  const nameOf = (path: string) => tabOf(path).querySelector<HTMLElement>('[data-tab-name]')!
+  const shown = () => [...document.querySelectorAll('[data-tab-name]')].map((name) => name.textContent)
+
+  it('moves a tab among the ones beside it and closes it, with the focus staying in the bar', async () => {
+    await open('/work/a', '/work/b', '/work/c')
+    nameOf('/work/a').focus()
+
+    await press('ArrowRight', { altKey: true })
+    expect([paths(), focused(), announced()]).toEqual([['/work/b', '/work/a', '/work/c'], 'a', 'a, 2 of 3'])
+    await press('Delete')
+    await settle()
+    expect([paths(), focused()]).toEqual([['/work/b', '/work/c'], 'c'])
+
+    h.send({ type: 'PIN_TAB', path: '/work/c' })
+    await settle()
+    nameOf('/work/c').focus()
+    await press('Delete')
+    expect(shown(), 'a pinned tab stays').toEqual(['c', 'b'])
+  })
+
+  it('keeps a preview from its menu', async () => {
+    h.send({ type: 'ADD_TAB', tab: { path: '/work/a', content: '', originalContent: '', modified: false, language: 'plaintext' } } as never)
+    await settle()
+    expect(data().openFiles[0]).toMatchObject({ isPreview: true })
+    nameOf('/work/a').focus()
+
+    await pressMenuKey()
+    await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull())
+    ;[...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'Keep open')!.focus()
+    await press('Enter')
+    expect(data().openFiles[0]?.isPreview).toBeFalsy()
+  })
+})
+
 describe('closing a tab with text nobody saved', () => {
   const dialog = () => document.querySelector('[role="dialog"], [role="alertdialog"]')
-  const press = async (label: string) => {
+  const choose = async (label: string) => {
     const button = [...dialog()!.querySelectorAll('button')].find((el) => el.textContent?.trim() === label)
     if (!button) throw new Error(`no ${label} button; there are ${[...dialog()!.querySelectorAll('button')].map((el) => el.textContent?.trim()).join(', ')}`)
     button.click()
@@ -184,21 +221,21 @@ describe('closing a tab with text nobody saved', () => {
   it('asks first, naming the file, and keeps the tab when the close is cancelled', async () => {
     expect(dialog()?.textContent).toContain('a.ts')
 
-    await press('Cancel')
+    await choose('Cancel')
 
     expect(dialog()).toBeNull()
     expect(data().openFiles[0]).toMatchObject({ path: '/work/a.ts', content: 'typed, not saved\n' })
   })
 
   it('closes it without a write when told not to save', async () => {
-    await press("Don't save")
+    await choose("Don't save")
 
     expect(paths()).toEqual(['/work/b.ts'])
     expect(h.asksOf('explorer.WRITE_FILE')).toEqual([])
   })
 
   it('closes it once the text is written', async () => {
-    await press('Save')
+    await choose('Save')
     expect(paths()).toContain('/work/a.ts')
     const write = h.latestAsk('explorer.WRITE_FILE')
     expect(write.event).toMatchObject({ path: '/work/a.ts', content: 'typed, not saved\n' })
@@ -210,7 +247,7 @@ describe('closing a tab with text nobody saved', () => {
   })
 
   it('stays open and says why when the write is refused', async () => {
-    await press('Save')
+    await choose('Save')
     await h.latestAsk('explorer.WRITE_FILE').refuse('The disk is full', { kind: 'file', code: 'UNKNOWN', path: '/work/a.ts' })
     await settle()
 

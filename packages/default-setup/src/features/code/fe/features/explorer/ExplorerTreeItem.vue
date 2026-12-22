@@ -9,6 +9,7 @@
         class="flex items-center gap-1 py-0.5 transition-colors cursor-pointer select-none relative"
         :class="[
           isSelected ? 'bg-blue-500/30' : 'hover:bg-neutral-800',
+          isCurrent ? 'ring-1 ring-inset ring-blue-300' : '',
           dragClass
         ]"
         :draggable="!isEditing"
@@ -155,6 +156,16 @@
           New Folder
         </ContextMenuItem>
 
+        <ContextMenuItem
+          v-for="{ directory, name, paths } in moves"
+          :key="directory"
+          @select="moveItems(paths, directory)"
+          :class="MENU_ITEM_CLASS"
+        >
+          <CornerDownRight class="w-4 h-4" />
+          Move {{ paths.length }} Selected to {{ name }}
+        </ContextMenuItem>
+
         <!-- Project menu items - only for directories -->
         <template v-if="file.type === 'directory'">
           <ContextMenuSeparator :class="MENU_SEPARATOR_CLASS" />
@@ -247,6 +258,7 @@ import { computed, ref, watch, nextTick, inject, onMounted } from 'vue'
 import {
   Folder,
   ChevronRight,
+  CornerDownRight,
   Edit2,
   Trash2,
   Copy,
@@ -302,6 +314,9 @@ const onDelete = inject<(file: FileInfo) => void>('explorer-delete')!
 const onOpenTerminal = inject<(path: string) => void>('explorer-open-terminal')!
 const onSearchInFolder = inject<(path: string) => void>('explorer-search-in-folder')!
 const getSelectedPaths = inject<() => string[]>('explorer-selected-paths')!
+const getCurrentPath = inject<() => string | undefined>('explorer-current-path')!
+const selectedFor = inject<(targetDir: string) => string[]>('explorer-selected-for')!
+const moveItems = inject<(sourcePaths: string[], targetDir: string) => void>('explorer-move-items')!
 const getExpandedDirs = inject<() => Readonly<Record<string, true>>>('explorer-expanded-dirs')!
 const getDirContents = inject<() => Record<string, FileInfo[]>>('explorer-dir-contents')!
 const getLoadingDirs = inject<() => Readonly<Record<string, true>>>('explorer-loading-dirs')!
@@ -330,6 +345,17 @@ const renameInput = ref<HTMLInputElement | null>(null)
 const itemEl = ref<HTMLElement | null>(null)
 
 const isSelected = computed(() => getSelectedPaths().includes(props.file.path))
+/** The item the keys are on, drawn where the selection doesn't say so: it is outside it, or one of several */
+const isCurrent = computed(() => getCurrentPath() === props.file.path && !(isSelected.value && getSelectedPaths().length === 1))
+/** Where the menu moves the selection, as dropping it does: into this folder, and out to the one the tree shows */
+const moves = computed(() => {
+  const base = getBaseDirectory()
+  const folders = [
+    ...(props.file.type === 'directory' ? [{ directory: props.file.path, name: props.file.name }] : []),
+    ...(isSelected.value ? [{ directory: base, name: base.slice(base.lastIndexOf('/') + 1) }] : []),
+  ]
+  return folders.map((folder) => ({ ...folder, paths: selectedFor(folder.directory) })).filter(({ paths }) => paths.length > 0)
+})
 const isExpanded = computed(() => Boolean(getExpandedDirs()[props.file.path]))
 const isLoading = computed(() => Boolean(getLoadingDirs()[props.file.path]))
 const dragClass = computed(() => getItemDragClass(props.file.path))
