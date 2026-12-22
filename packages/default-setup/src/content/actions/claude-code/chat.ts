@@ -41,6 +41,9 @@ export const meta: ActionMeta = {
     disallowedTools: { type: 'array', description: 'Tools always denied', required: false },
     systemPrompt: { type: 'string', description: 'Extra system prompt to append', required: false },
     messageId: { type: 'string', description: 'User message entity ID (for queued-state UI)', required: false },
+    references: { type: 'object', description: 'Files, images and context attached to the message', required: false },
+    cwdOverride: { type: 'string', description: "Folder the turn runs in, in place of the thread's", required: false },
+    forceDirectoryPicker: { type: 'boolean', description: 'Ask for the folder even when the thread has one', required: false },
   },
 };
 

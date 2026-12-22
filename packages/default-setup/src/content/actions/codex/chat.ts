@@ -36,6 +36,9 @@ export const meta: ActionMeta = {
     phase: { type: 'string', description: 'Phase within the mode, by its id (plan/default)', required: false },
     model: { type: 'string', required: false },
     messageId: { type: 'string', required: false },
+    references: { type: 'object', description: 'Files, images and context attached to the message', required: false },
+    cwdOverride: { type: 'string', description: "Folder the turn runs in, in place of the thread's", required: false },
+    forceDirectoryPicker: { type: 'boolean', description: 'Ask for the folder even when the thread has one', required: false },
   },
 };
 

@@ -31,6 +31,7 @@ export const meta: ActionMeta = {
     hadErrors: { type: 'boolean', description: 'Whether errors occurred', required: false },
     error: { type: 'string', description: 'Error message if failed', required: false },
     userText: { type: 'string', description: 'Original user message', required: false },
+    contextUsage: { type: 'object', description: 'How full the context window is, when the event says', required: false },
     turn: { type: 'object', description: 'What the turn changed, and the copies it can be taken back from', required: false },
   },
 };
