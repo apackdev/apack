@@ -22,8 +22,8 @@ export const meta: ActionMeta = {
   },
 };
 
-export async function action(params: Record<string, any>, services: Services) {
-  const { artifactId, overwrite } = params as { artifactId: EntityId; overwrite?: string[] };
+export async function action(params: { artifactId: EntityId; overwrite?: string[] }, services: Services) {
+  const { artifactId, overwrite } = params;
   const content = artifactId ? services.artifact.contentOf(artifactId) as DiffArtifactContent | undefined : undefined;
   const turn = content?.turn;
   if (!content || !turn) return { success: false, reason: 'not the diff of a turn' };

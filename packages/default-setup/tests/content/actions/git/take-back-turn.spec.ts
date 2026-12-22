@@ -52,9 +52,9 @@ async function turnDoing(work: () => void, folder = directory) {
 
 /** The thread's diff artifacts, oldest first */
 const diffsOf = (threadId: EntityId) =>
-  (repository.chatQueries.threadData(threadId)!.artifacts as any[]).filter(each => each.type === 'diff').reverse();
+  repository.chatQueries.threadData(threadId)!.artifacts.filter(each => each.type === 'diff').reverse();
 const turnOf = (artifact: { id: string }) => (services.artifact.contentOf(artifact.id as EntityId) as DiffArtifactContent).turn!;
-const takeBack = (artifact: { id: string }, overwrite?: string[]) => takeBackTurn({ artifactId: artifact.id, ...(overwrite && { overwrite }) }, services);
+const takeBack = (artifact: { id: string }, overwrite?: string[]) => takeBackTurn({ artifactId: artifact.id as EntityId, ...(overwrite && { overwrite }) }, services);
 
 it('lists what a turn changed, and taking it back leaves the files as they were before it', async () => {
   // The user's own work, not committed, as the turn starts
@@ -166,7 +166,7 @@ it('keeps the diff of a turn a message was waiting on, and what it can be taken 
 
   const [first, second] = diffsOf(threadId);
   expect([turnOf(first), turnOf(second)].map(turn => turn.changes.map(change => change.path))).toEqual([['a.txt'], ['b.txt']]);
-  expect((services.artifact.contentOf(first.id) as DiffArtifactContent).files.map(each => each.path)).toEqual(['a.txt']);
+  expect((services.artifact.contentOf(first.id as EntityId) as DiffArtifactContent).files.map(each => each.path)).toEqual(['a.txt']);
   expect(await takeBack(first)).toEqual({ success: true });
   expect([read('a.txt'), read('b.txt')]).toEqual(['committed\n', 'changed by the second turn\n']);
 });

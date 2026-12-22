@@ -1,5 +1,5 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { EntityId, Services } from '#generated/services.ts';
 
 export const meta: ActionMeta = {
   label: 'Set Instructions',
@@ -18,7 +18,7 @@ function stripHtml(html: string): string {
 }
 
 export async function action(
-  params: Record<string, any>,
+  params: { text?: string; threadId?: EntityId },
   services: Services,
 ) {
   const { text, threadId } = params;

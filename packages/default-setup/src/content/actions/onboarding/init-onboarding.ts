@@ -10,7 +10,7 @@ export const meta: ActionMeta = {
 };
 
 export async function action(
-  params: Record<string, any>,
+  _params: Record<string, unknown>,
   services: Services,
 ) {
   const ASSISTANT_BIRTH_ROLE = 'assistant_birth';
@@ -71,7 +71,7 @@ export async function action(
 
   // Create note artifact pointing to the welcome note (after thread is open)
   const notes = services.repository.noteQueries.allDTOs();
-  const welcomeNote = notes.find((n: any) => n.title === 'welcome');
+  const welcomeNote = notes.find(n => n.title === 'welcome');
 
   if (welcomeNote) {
     services.artifact.create({

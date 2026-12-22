@@ -11,7 +11,7 @@ export const meta: PromptMeta = {
   },
 };
 
-export function template(params: Record<string, any>) {
+export function template(params: { diff: string; branch?: string; repoName?: string }) {
   const { diff, branch, repoName } = params;
 
   const metadata = [

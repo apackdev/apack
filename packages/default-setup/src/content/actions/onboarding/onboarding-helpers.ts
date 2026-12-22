@@ -1,4 +1,5 @@
 import type { EntityId, Services } from '#generated/services.ts';
+import type { ThreadEntity } from '#features/threads/be/types.ts';
 
 export interface OnboardingState {
   step: 'welcome' | 'projects' | 'import-threads' | 'pick-thread' | 'choose-mode' | 'complete';
@@ -7,13 +8,14 @@ export interface OnboardingState {
   data: { cliFound?: boolean; authenticated?: boolean; codexFound?: boolean; ccSessionCount?: number; codexSessionCount?: number; chosenMode?: string };
 }
 
+/** The thread's onboarding state as the caller's own copy: a step changes it, and `persistOnboardingState` keeps it */
 export function getOnboardingState(services: Services, threadId: EntityId): OnboardingState | null {
-  const thread = services.repository.threadQueries.byId(threadId) as any;
-  return thread?.context?.onboarding ?? null;
+  const state = services.repository.threadQueries.byId(threadId)?.context?.onboarding as OnboardingState | undefined;
+  return state ? { ...state, data: { ...state.data } } : null;
 }
 
 export function persistOnboardingState(services: Services, threadId: EntityId, state: OnboardingState) {
-  const thread = services.repository.threadQueries.byId(threadId) as any;
+  const thread = services.repository.threadQueries.byId(threadId);
   services.repository.threadCommands.update(threadId, {
     context: { ...thread?.context, onboarding: state },
   });
@@ -33,10 +35,10 @@ export function flashState(services: Services, threadId: EntityId, stateId: stri
 }
 
 /** Recent imported threads from both providers, sorted by recency. */
-export function getRecentImportedThreads(services: Services, excludeThreadId: EntityId, limit = 7): any[] {
+export function getRecentImportedThreads(services: Services, excludeThreadId: EntityId, limit = 7): ThreadEntity[] {
   return services.repository.threadQueries.all()
-    .filter((t: any) => (t.tags?.includes('claude-code') || t.tags?.includes('codex')) && t.id !== excludeThreadId)
-    .sort((a: any, b: any) => (b.lastMessageTimestamp || b.timestamp) - (a.lastMessageTimestamp || a.timestamp))
+    .filter(t => (t.tags?.includes('claude-code') || t.tags?.includes('codex')) && t.id !== excludeThreadId)
+    .sort((a, b) => (b.lastMessageTimestamp || b.timestamp) - (a.lastMessageTimestamp || a.timestamp))
     .slice(0, limit);
 }
 
@@ -67,7 +69,7 @@ export function showChooseModeOrFinish(
       asUser: true,
     });
     state.step = 'choose-mode';
-    state.pendingMessageId = messageId as EntityId;
+    state.pendingMessageId = messageId;
     return;
   }
 
@@ -99,7 +101,7 @@ export function finishOnboarding(
         threadId,
         text: "You're all setup! Here are some of your previous threads. Or click `+ New thread` below the chat to get to work on something new!",
         prompt: 'Continue a previous thread',
-        choices: recentThreads.map((t: any) => ({ id: t.id, label: t.topic || 'Untitled', description: t.tags?.join(', ') || '' })),
+        choices: recentThreads.map(t => ({ id: t.id, label: t.topic || 'Untitled', description: t.tags?.join(', ') || '' })),
         allowCustom: false,
         forkable: false,
       });

@@ -425,7 +425,7 @@ export type AgentThreadData = {
   status: ThreadEntity['status'];
   timestamp: ThreadEntity['timestamp'];
   messages: ThreadExtendedData['messages'];
-  artifacts: ArtifactEntity[];
+  artifacts: ArtifactItem[];
   forcedMode?: ThreadEntity['forcedMode'];
   pinned?: boolean;
   chatState?: string;

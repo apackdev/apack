@@ -965,7 +965,7 @@ export const chatQueries = {
     return {
       ...thread,
       messages: messagesOfThread(threadId),
-      artifacts: getThreadArtifacts(threadId) as any as ArtifactEntity[],
+      artifacts: getThreadArtifacts(threadId),
     };
   },
 

@@ -13,10 +13,10 @@ export const meta: ActionMeta = {
 };
 
 export async function action(
-  params: Record<string, any>,
+  params: { threadId: EntityId; response: unknown },
   services: Services,
 ) {
-  const threadId = params.threadId as EntityId;
+  const { threadId } = params;
   const response = typeof params.response === 'string' ? params.response : '';
   const state = getOnboardingState(services, threadId);
   if (!state) return { success: false, reason: 'no-state' };
