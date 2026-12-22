@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, watch, type Component } from 'vue'
 import { ChevronRight, Palette, FolderOpen, Trash2, Pin } from 'lucide-vue-next'
 import type { TabGroupColor } from '@apackdev/sdk/fe'
 
 const props = defineProps<{
   name: string
   isPinned?: boolean
-  ItemComponent: any
-  SeparatorComponent: any
-  SubComponent: any
-  SubTriggerComponent: any
-  SubContentComponent: any
-  PortalComponent: any
+  ItemComponent: Component
+  SeparatorComponent: Component
+  SubComponent: Component
+  SubTriggerComponent: Component
+  SubContentComponent: Component
+  PortalComponent: Component
 }>()
 
 const emit = defineEmits<{

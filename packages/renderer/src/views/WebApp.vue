@@ -21,7 +21,7 @@
             <CanvasArea
             data-onboarding-id="canvas-area"
             :header-only="isOnboarding || chatMaximized"
-            @crumb-click="(target: string, info?: any) => send({ type: 'TRAIL_CLICK', target, info })"
+            @crumb-click="(target: string, info?: unknown) => send({ type: 'TRAIL_CLICK', target, info })"
             @canvas-toggle="send({ type: 'DEFAULT_TOGGLE', area: 'canvas' })"
             @menu-action="handleMenuAction"
             :style="isOnboarding || chatMaximized

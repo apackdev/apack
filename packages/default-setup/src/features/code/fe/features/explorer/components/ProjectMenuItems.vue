@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Component } from 'vue'
 import { ChevronRight, FolderPlus, Folder, Settings } from 'lucide-vue-next'
 import { useProjectActions } from '../composables/useProjectActions.ts'
 import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS, MENU_DISABLED_CLASS } from '../constants.ts'
@@ -7,14 +8,14 @@ withDefaults(defineProps<{
   directoryPath: string
   showSeparator?: boolean
   // Component references for dynamic rendering
-  ItemComponent: any
-  SeparatorComponent: any
-  SubComponent: any
-  SubTriggerComponent: any
-  SubContentComponent: any
-  PortalComponent: any
-  CheckboxItemComponent?: any
-  ItemIndicatorComponent?: any
+  ItemComponent: Component
+  SeparatorComponent: Component
+  SubComponent: Component
+  SubTriggerComponent: Component
+  SubContentComponent: Component
+  PortalComponent: Component
+  CheckboxItemComponent?: Component
+  ItemIndicatorComponent?: Component
 }>(), {
   showSeparator: true
 })

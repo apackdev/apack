@@ -11,7 +11,7 @@
           :breadcrumbs="trail.crumbs"
           :menu-items="allMenuItems"
           :header-class="activeSurface.options?.headerClass"
-          @crumb-click="(target: string, info?: any) => send({ type: 'TRAIL_CLICK', target, info })"
+          @crumb-click="(target: string, info?: unknown) => send({ type: 'TRAIL_CLICK', target, info })"
           @menu-action="handleMenuAction"
         />
         <div class="min-h-0 flex-1 overflow-y-auto">
