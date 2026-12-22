@@ -286,8 +286,14 @@ it.runIf(process.platform === 'darwin')('watches external Vite native changes an
 
     // Repair only the new dependency, outside the authored pack and the incumbent's inputs.
     const repaired = path.join(fixture.native, 'lib/new/libhelper.dylib');
-    fs.mkdirSync(path.dirname(repaired), { recursive: true });
+    // A refusal that moved what is watched is followed by one more build. A repair made while that one runs can be what
+    // it loads, and then nothing is left to rebuild, so the repair waits until no build is running.
+    for (let seen = 0; seen < builds.mock.results.length;) {
+      seen = builds.mock.results.length;
+      await Promise.allSettled(builds.mock.results.map(result => result.value));
+    }
     builds.mockClear();
+    fs.mkdirSync(path.dirname(repaired), { recursive: true });
     fs.copyFileSync(helper, repaired);
     checkpoint('new dependency repaired');
     await settles(() => expect(builds).toHaveBeenCalled());
