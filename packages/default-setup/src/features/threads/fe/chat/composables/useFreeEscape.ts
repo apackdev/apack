@@ -14,7 +14,9 @@ export function useFreeEscape(onEscape: () => void) {
   function onKeydown(event: KeyboardEvent) {
     if (event.key !== 'Escape' || event.repeat || isLayerOpen()) return
     if (event.target instanceof Element && event.target.closest(TEXT)) return
-    setTimeout(() => { if (!event.defaultPrevented) onEscape() })
+    // The window is where the event ends, and what is added to it here is the last it reaches. An event stopped there
+    // leaves this for the next one, which it is not about
+    window.addEventListener('keydown', (last) => { if (last === event && !event.defaultPrevented) onEscape() }, { once: true })
   }
   onMounted(() => document.addEventListener('keydown', onKeydown))
   onUnmounted(() => document.removeEventListener('keydown', onKeydown))

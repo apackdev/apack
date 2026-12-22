@@ -167,5 +167,6 @@ apack pack clean      # Remove dist/, .apack/, __generated__/
 
 - [Manifest Reference](manifest.md) — every field in `apack.json`
 - [Features](features.md) — building systems and surfaces
+- [Keyboard](keyboard.md) — the keys the app's surfaces answer to, and giving them to yours
 - [Content](content.md) — writing actions, prompts, and flows
 - [Extensions](extensions.md) — steps, artifacts, and blocks

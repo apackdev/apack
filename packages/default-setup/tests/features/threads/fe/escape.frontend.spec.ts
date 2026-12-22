@@ -15,12 +15,6 @@ let sys: ReturnType<typeof system>;
 let settings: ReturnType<typeof bindSettings>;
 let paused: number;
 
-/** Presses Escape and lets the page decide what it was for, which it does once every listener has had it */
-async function escape(modifiers: KeyboardEventInit = {}) {
-  await press('Escape', modifiers);
-  await new Promise((resolve) => setTimeout(resolve));
-}
-
 beforeEach(async () => {
   // What a browser has and jsdom does not
   const observer = class { observe() {} unobserve() {} disconnect() {} };
@@ -49,23 +43,23 @@ afterEach(() => {
 
 it('pauses once from any control, however long the key is held', async () => {
   button('Pause').focus();
-  await escape();
-  await escape({ repeat: true });
+  await press('Escape');
+  await press('Escape', { repeat: true });
   expect(paused).toBe(1);
 });
 
 it('leaves a text field to its own Escape, wherever in the window it is', async () => {
   const field = document.body.appendChild(document.createElement('input'));
   field.focus();
-  await escape();
+  await press('Escape');
   expect(paused).toBe(0);
 });
 
 it("pauses from the message on the second press, the first being the text's own", async () => {
   document.querySelector<HTMLElement>('.ProseMirror')!.focus();
-  await escape();
+  await press('Escape');
   expect(paused).toBe(0);
-  await escape();
+  await press('Escape');
   expect(paused).toBe(1);
 });
 
@@ -73,11 +67,11 @@ it('closes an open menu on one press and pauses on the next', async () => {
   button('More actions').focus();
   await press('Enter');
   await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
-  await escape();
+  await press('Escape');
   await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
   expect(paused).toBe(0);
   button('More actions').focus();
-  await escape();
+  await press('Escape');
   expect(paused).toBe(1);
 });
 
@@ -85,7 +79,17 @@ it('leaves alone a press that something else in the window used, whichever hears
   const used = (event: KeyboardEvent) => event.preventDefault();
   window.addEventListener('keydown', used);
   button('Pause').focus();
-  await escape();
+  await press('Escape');
   window.removeEventListener('keydown', used);
+  expect(paused).toBe(0);
+});
+
+it('leaves alone a press that something else in the window stopped, and the next key with it', async () => {
+  const stopped = (event: KeyboardEvent) => event.stopImmediatePropagation();
+  window.addEventListener('keydown', stopped);
+  button('Pause').focus();
+  await press('Escape');
+  window.removeEventListener('keydown', stopped);
+  await press('a');
   expect(paused).toBe(0);
 });
