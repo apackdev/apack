@@ -377,7 +377,6 @@ export interface CodePullRequestCreateData {
   createTitle: string;
   createBody: string;
   createBaseBranch: string;
-  createDraft: boolean;
 }
 
 /** What the user typed of a pull request GitHub does not have yet */
@@ -419,7 +418,6 @@ const createStart = ({ title = '', body = '', baseBranch = '' }: CreateDraft = {
   createTitle: title,
   createBody: body,
   createBaseBranch: baseBranch,
-  createDraft: false,
 });
 
 const selectedStart = (
@@ -464,7 +462,7 @@ export type CodePullRequestEvent =
   | { type: 'pr.REFRESH_PR'; number: number }
   | { type: 'pr.SET_VIEW_MODE'; mode: 'files' | 'pr' }
   | { type: 'pr.NEW_PR'; draft?: CreateDraft }
-  | { type: 'pr.UPDATE_CREATE_FIELD'; field: string; value: any }
+  | { type: 'pr.UPDATE_CREATE_FIELD'; field: keyof CreateDraft; value: string }
   | { type: 'pr.SUBMIT_CREATE' }
   | { type: 'pr.SUBMIT_CREATE_DRAFT' }
   | { type: 'pr.MERGE'; method?: 'merge' | 'squash' | 'rebase' }
@@ -701,7 +699,7 @@ const handleFileDiffDone = (
     isDiff: true,
     isPrDiff: true,
     gitDiff: diff,
-    gitFile: selected as GitStatusFile,
+    gitFile: { path: selected.path, staged: selected.staged },
   };
   report({ type: 'PR_OPEN_DIFF_TAB', tab: diffTab });
   return undefined;
@@ -1006,7 +1004,6 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 createTitle: field === 'title' ? value : data.createTitle,
                 createBody: field === 'body' ? value : data.createBody,
                 createBaseBranch: field === 'baseBranch' ? value : data.createBaseBranch,
-                createDraft: field === 'draft' ? value : data.createDraft,
               },
             }),
             'pr.SUBMIT_CREATE': (_event, { data, snapshot, call }) => {
@@ -1015,7 +1012,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 title: data.createTitle,
                 body: data.createBody,
                 base: data.createBaseBranch || data.prBaseBranch || undefined,
-                draft: data.createDraft,
+                draft: false,
               });
               return { data: { prError: null } };
             },

@@ -278,7 +278,7 @@ onUnmounted(() => observer?.disconnect())
 
 // Computed
 const totalMatches = computed(() => {
-  return searchResults.value.reduce((sum: number, result: any) => sum + result.matches.length, 0)
+  return searchResults.value.reduce((sum, result) => sum + result.matches.length, 0)
 })
 
 

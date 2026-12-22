@@ -90,6 +90,7 @@
 import type { Component } from 'vue'
 import { computed } from 'vue'
 import { isAnyMenuOpen } from '@apackdev/sdk/fe'
+import type { PanelType } from '#features/code/fe/contract.ts'
 import { within } from '@apackdev/state'
 import { useState } from '#generated/state-fe.ts'
 import BaseDirectoryMenu from '#features/code/fe/features/explorer/components/BaseDirectoryMenu.vue'
@@ -119,9 +120,9 @@ const { state: git } = useState(() => child('commit'))
 
 const changeCount = computed(() => (git.value && within(git.value, 'open') ? git.value.data.gitStatus.length : 0))
 
-const directoryMenuPanels = ['explorer', 'commit', 'pr', 'search'] as const
+const directoryMenuPanels: readonly PanelType[] = ['explorer', 'commit', 'pr', 'search']
 const showDirectoryMenu = computed(() =>
-  directoryMenuPanels.includes(code.value.data.selectedPanel as any)
+  directoryMenuPanels.includes(code.value.data.selectedPanel)
 )
 
 const handleDirectorySelect = async () => {

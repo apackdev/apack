@@ -95,7 +95,7 @@ export type CodeTerminalReport =
   | { type: 'TERMINAL_LIST_LOADED'; terminals: TerminalInfo[] }
   | { type: 'TERMINAL_CREATED_FOR_WINDOW'; terminalInfo: TerminalInfo; target: 'tab' | null }
   | { type: 'TERMINAL_CLOSED_REPORT'; terminalId: string; remainingTerminals: TerminalInfo[] }
-  | { type: 'TERMINAL_TAB_INFO_CHANGED'; terminalId: string; changes: Record<string, unknown> }
+  | { type: 'TERMINAL_TAB_INFO_CHANGED'; terminalId: string; changes: Partial<Pick<TerminalInfo, 'title' | 'customTitle' | 'cwd'>> }
   | { type: 'TERMINAL_OPEN_TAB_REQUEST'; terminalInfo: TerminalInfo; preserveActive?: boolean };
 
 /** A grid the pty runs at: broadcast when it moved, or the answer to this window's own fit when that was refused */
@@ -429,7 +429,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       report({
         type: 'TERMINAL_TAB_INFO_CHANGED',
         terminalId,
-        changes: { cwd, title },
+        changes: title ? { cwd, title } : { cwd },
       });
       return { data: { terminals } };
     },

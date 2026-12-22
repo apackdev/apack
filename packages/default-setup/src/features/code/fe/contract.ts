@@ -13,11 +13,12 @@ import type { GitDiff, GitStatusFile, TerminalInfo } from '../be/types.ts'
 export interface OpenFile {
   path: string
   content: string
-  originalContent: string  // Content when file was opened or last saved
+  /** What the file held when it was opened or last saved. A diff has none when nothing on disk is beside it: a staged one's, or one of a file that is gone */
+  originalContent?: string
   modified: boolean
   isDiff?: boolean
   gitDiff?: GitDiff
-  gitFile?: GitStatusFile
+  gitFile?: Pick<GitStatusFile, 'path' | 'staged'>
   /** For a diff, the folder it was opened over: `gitFile`'s path is from the top of the checkout that folder is in */
   checkoutOf?: string
   externallyModified?: boolean
@@ -29,6 +30,8 @@ export interface OpenFile {
   isRichText?: boolean
   _richTextBaselineSet?: boolean
   isPrDiff?: boolean
+  /** The deleted file this tab stands for: there's nothing to show in it */
+  deletedFilePath?: string
   isPinned?: boolean
   groupId?: string
   isPreview?: boolean

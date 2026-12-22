@@ -373,6 +373,8 @@ describe('toggling quick open', () => {
 describe('closing a terminal tab without blocking confirm()', () => {
   const terminalTab = (id = 'term-1') => ({
     path: `terminal:${id}`,
+    content: '',
+    modified: false,
     isTerminal: true as const,
     terminalInfo: { id, title: 'zsh', cwd: '/repo', status: 'running' as const },
   });

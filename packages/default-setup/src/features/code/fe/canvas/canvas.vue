@@ -164,6 +164,7 @@ import Dialog from '@apackdev/ui/design/dialog'
 import ToastNotification from '@apackdev/ui/design/ToastNotification'
 
 import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag'
+import type { TabGroupColor } from '@apackdev/sdk/fe'
 import { type OpenFile, setEditorSelectionGetter, isEditableDiff, tabName } from '../state.ts'
 import { GitCompare, FileCode, Terminal } from 'lucide-vue-next'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchPostEffect } from 'vue'
@@ -371,8 +372,8 @@ const moveToPanel = (path: string) => send({ type: 'MOVE_TERMINAL_TO_PANEL', pat
  * transcript of what came before, and re-opens the shell the terminal already had.
  */
 const restartTerminal = (path: string) => {
-  const file = code.value.data.openFiles.find(f => f.path === path) as any
-  if (!file?.isTerminal) return
+  const file = code.value.data.openFiles.find(f => f.path === path)
+  if (!file || !('isTerminal' in file)) return
   sendTerminal({ type: 'terminal.RESTART', terminalId: file.terminalInfo.id })
 }
 
@@ -392,24 +393,14 @@ const loadExternalChanges = () => {
 }
 
 // Helper functions
-const isTerminal = (file: any): boolean => {
-  return 'isTerminal' in file && file.isTerminal === true
-}
+type Tab = typeof code.value.data.openFiles[number]
+const isTerminal = (file: Tab) => 'isTerminal' in file
+const isAction = (file: Tab) => 'isAction' in file
+const isPrompt = (file: Tab) => 'isPrompt' in file
 
-const isAction = (file: any): boolean => {
-  return 'isAction' in file && file.isAction === true
-}
-
-const isPrompt = (file: any): boolean => {
-  return 'isPrompt' in file && file.isPrompt === true
-}
-
-const getStatusIcon = (file: any) => {
+const getStatusIcon = (file: Tab) => {
   if (isTerminal(file)) return Terminal
-  if (file.isDiff) return GitCompare
-  if (isAction(file)) return FileCode // Actions use same icon as files
-  if (isPrompt(file)) return FileCode // Prompts use same icon as files
-  return FileCode
+  return file.isDiff ? GitCompare : FileCode
 }
 
 const revealInExplorer = (path: string) => {
@@ -447,8 +438,8 @@ const renameTerminal = (path: string, customTitle: string) => {
   sendTerminal({ type: 'terminal.RENAME', terminalId, customTitle })
 }
 
-const changeGroupColor = (groupId: string, color: string) => {
-  send({ type: 'CHANGE_GROUP_COLOR', groupId, color: color as any })
+const changeGroupColor = (groupId: string, color: TabGroupColor) => {
+  send({ type: 'CHANGE_GROUP_COLOR', groupId, color })
 }
 
 const deleteGroup = (groupId: string) => {

@@ -31,7 +31,7 @@
           :tab-count="groupTabs.length"
           @toggle="$emit('toggle-group-collapse', group.id)"
           @rename="(name: string) => $emit('rename-group', group.id, name)"
-          @change-color="(color: string) => $emit('change-group-color', group.id, color)"
+          @change-color="(color: TabGroupColor) => $emit('change-group-color', group.id, color)"
           @ungroup-all="$emit('ungroup-all', group.id)"
           @close-all="$emit('close-all-in-group', group.id)"
           @delete="$emit('delete-group', group.id)"
@@ -200,7 +200,7 @@
         :tab-count="groupTabs.length"
         @toggle="$emit('toggle-group-collapse', group.id)"
         @rename="(name: string) => $emit('rename-group', group.id, name)"
-        @change-color="(color: string) => $emit('change-group-color', group.id, color)"
+        @change-color="(color: TabGroupColor) => $emit('change-group-color', group.id, color)"
         @ungroup-all="$emit('ungroup-all', group.id)"
         @close-all="$emit('close-all-in-group', group.id)"
         @delete="$emit('delete-group', group.id)"
@@ -357,6 +357,7 @@ import {
   Sparkle,
 } from 'lucide-vue-next'
 import type { OpenFile, TerminalTab, TabGroup as TabGroupType } from '#features/code/fe/state.ts'
+import type { TabGroupColor } from '@apackdev/sdk/fe'
 import type { ActionTab } from '#features/code/fe/features/actions/state.ts'
 import type { PromptTab } from '#features/code/fe/features/prompts/state.ts'
 import { getFileIcon } from '../utils/file-icons.ts'
@@ -391,7 +392,7 @@ const emit = defineEmits<{
   'unpin-tab-at': [path: string, targetPath: string, side: 'left' | 'right']
   'create-group': [name: string, tabPaths: string[]]
   'rename-group': [groupId: string, name: string]
-  'change-group-color': [groupId: string, color: string]
+  'change-group-color': [groupId: string, color: TabGroupColor]
   'delete-group': [groupId: string]
   'toggle-group-collapse': [groupId: string]
   'add-tab-to-group': [tabPath: string, groupId: string]
@@ -501,16 +502,12 @@ const getTabLabel = (file: OpenFile | TerminalTab | ActionTab | PromptTab) => {
   if (isTerminal(file)) {
     return file.terminalInfo.customTitle || file.terminalInfo.title
   }
-  if ('isDiff' in file && file.isDiff && (file as any).gitFile) {
-    const fileName = getFileName((file as any).gitFile.path)
-    const status = (file as any).gitFile.staged ? 'staged' : 'unstaged'
+  if ('isAction' in file) return file.actionEntity.label
+  if ('isPrompt' in file) return file.promptEntity.label
+  if (file.isDiff && file.gitFile) {
+    const fileName = getFileName(file.gitFile.path)
+    const status = file.gitFile.staged ? 'staged' : 'unstaged'
     return `${fileName} (${status})`
-  }
-  if ('isAction' in file && file.isAction && 'actionEntity' in file) {
-    return (file as any).actionEntity.label
-  }
-  if ('isPrompt' in file && file.isPrompt && 'promptEntity' in file) {
-    return (file as any).promptEntity.label
   }
   return getFileName(file.path)
 }

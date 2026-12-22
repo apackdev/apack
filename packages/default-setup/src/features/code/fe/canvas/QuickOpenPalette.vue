@@ -155,7 +155,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onUnmounted, useId } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted, useId, type ComponentPublicInstance } from 'vue'
 import { useShell } from '@apackdev/sdk/fe'
 import { useState } from '#generated/state-fe.ts'
 import type { QuickOpenResult } from '#features/code/fe/state.ts'
@@ -400,8 +400,8 @@ const scrollToSelected = (index: number) => {
   })
 }
 
-const setResultRef = (el: any, index: number) => {
-  resultRefs.value[index] = el
+const setResultRef = (el: Element | ComponentPublicInstance | null, index: number) => {
+  resultRefs.value[index] = el instanceof HTMLElement ? el : null
 }
 
 const getFileIcon = (file: QuickOpenResult) => {
@@ -463,16 +463,16 @@ const handleMouseMove = () => {
   }
 }
 
-const highlightedName = (result: any) => {
+const highlightedName = (result: EnhancedSearchResult) => {
   // Adjust match ranges to be relative to the filename, not the full path
   const pathPrefixLength = result.item.relativePath.length - result.item.name.length
   const adjustedRanges = result.matchRanges
-    .map(([start, end]: [number, number]) => [
+    .map(([start, end]): [number, number] => [
       Math.max(0, start - pathPrefixLength),
       Math.max(0, end - pathPrefixLength)
     ])
-    .filter(([start]: [number, number]) => start < result.item.name.length)
-    .map(([start, end]: [number, number]) => [
+    .filter(([start]) => start < result.item.name.length)
+    .map(([start, end]): [number, number] => [
       start,
       Math.min(end, result.item.name.length)
     ])

@@ -504,7 +504,7 @@ const handleBackToBranch = () => {
   send({ type: 'pr.BACK_TO_BRANCH' })
 }
 
-const handleUpdateField = (field: string, value: any) => {
+const handleUpdateField = (field: keyof CreateDraft, value: string) => {
   send({ type: 'pr.UPDATE_CREATE_FIELD', field, value })
   const draft = createDraftOf(gitBranch.value)
   draft.value = { ...draft.value, [field]: value }

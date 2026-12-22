@@ -14,7 +14,7 @@ vi.mock('#features/code/fe/canvas/TerminalView.vue', nothing)
 vi.mock('@apackdev/ui/components/tiptap/TiptapEditor', nothing)
 vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#features/code/fe/utils/terminal-pool.ts')>()),
-  terminalPool: { dispose: vi.fn(), syncProcesses: vi.fn(), disposeAll: vi.fn(), setCopyOnSelect: vi.fn(), setViewSettings: vi.fn() },
+  terminalPool: { dispose: vi.fn(), describe: vi.fn(), syncProcesses: vi.fn(), disposeAll: vi.fn(), setCopyOnSelect: vi.fn(), setViewSettings: vi.fn() },
 }))
 
 const codeState = (await import('#features/code/fe/state.ts')).default
@@ -199,6 +199,27 @@ describe('the tab bar from the keyboard', () => {
     ;[...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'Keep open')!.focus()
     await press('Enter')
     expect(data().openFiles[0]?.isPreview).toBeFalsy()
+  })
+})
+
+describe('what a terminal is called under the tabs', () => {
+  const statusBar = () => document.querySelector('.border-t')?.textContent?.trim()
+  const terminal = { id: 't-1', title: 'work', cwd: '/work', pid: 1, active: true, generation: 1 }
+
+  it('is the name it was given, and its own title again once that is gone', async () => {
+    h.send({ type: 'TERMINAL_CREATED_FOR_WINDOW', terminalInfo: terminal, target: 'tab' } as never)
+    await settle()
+    expect(statusBar()).toContain('work')
+
+    h.send({ type: 'terminal.RENAMED', data: { terminalId: 't-1', customTitle: 'server' } })
+    await settle()
+    expect(statusBar()).toContain('server')
+
+    // A renamed terminal keeps its title as it moves, so the news of a move has none to give
+    h.send({ type: 'terminal.CWD_CHANGED', data: { terminalId: 't-1', cwd: '/work/src', title: undefined } })
+    h.send({ type: 'terminal.RENAMED', data: { terminalId: 't-1', customTitle: '' } })
+    await settle()
+    expect(statusBar()).toContain('work')
   })
 })
 

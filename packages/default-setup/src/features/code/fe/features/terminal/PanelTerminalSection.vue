@@ -321,7 +321,7 @@ const activeTerminalInfo = computed(() =>
   terminals.value.find((t: TerminalInfo) => t.id === panelTerminalId.value)
 )
 const isInTab = (terminalId: string) =>
-  code.value.data.openFiles.some((f: any) => f.path === `terminal:${terminalId}` && f.isTerminal)
+  code.value.data.openFiles.some((f) => f.path === `terminal:${terminalId}` && 'isTerminal' in f)
 const getShellName = (shell?: string) => shell?.split('/').pop() ?? 'terminal'
 
 // Local state

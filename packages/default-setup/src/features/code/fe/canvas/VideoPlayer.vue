@@ -20,28 +20,23 @@ import 'vidstack/player'
 import 'vidstack/player/layouts/default'
 import 'vidstack/player/ui'
 import { computed, ref, onBeforeUnmount } from 'vue'
+import type { MediaPlayerElement } from 'vidstack/elements'
 
 const props = defineProps<{ filePath: string }>()
 
 // Preserve seek position across tab switches (component destroy/recreate cycles)
 const savedTimes = new Map<string, number>()
-const playerRef = ref<HTMLElement | null>(null)
+const playerRef = ref<MediaPlayerElement | null>(null)
 
 function restoreSavedTime() {
   const saved = savedTimes.get(props.filePath)
   if (!saved || !playerRef.value) return
-  const player = playerRef.value as any
-  if (typeof player.currentTime === 'number') {
-    player.currentTime = saved
-  }
+  playerRef.value.currentTime = saved
 }
 
 onBeforeUnmount(() => {
-  if (!playerRef.value) return
-  const player = playerRef.value as any
-  if (typeof player.currentTime === 'number' && player.currentTime > 0) {
-    savedTimes.set(props.filePath, player.currentTime)
-  }
+  const at = playerRef.value?.currentTime
+  if (at) savedTimes.set(props.filePath, at)
 })
 
 // Mirrors MIME_TYPES in packages/main/src/modules/media-protocol/MediaProtocol.ts.

@@ -76,7 +76,7 @@ type CodeTab = OpenFile | TerminalTab | ActionTab | PromptTab;
 
 /** IDs of terminals currently open as canvas tabs */
 function getTabbedTerminalIds(openFiles: readonly Read<CodeTab>[]): Set<string> {
-  return new Set(openFiles.filter((f: any) => f.isTerminal).map((f: any) => f.terminalInfo.id));
+  return new Set(openFiles.flatMap((f) => ('isTerminal' in f ? [f.terminalInfo.id] : [])));
 }
 
 /** Unstaged diff tabs are editable (right side = working tree). PR diffs are read-only. */
@@ -87,9 +87,9 @@ export function isEditableDiff(
   return file.isDiff === true && file.gitFile?.staged === false;
 }
 
-/** What a tab is called where it is spoken of: its file's name, or its action's or prompt's label */
+/** What a tab is called where it is spoken of: its file's name, its action's or prompt's label, or the terminal's title */
 export function tabName(tab: Read<CodeTab>): string {
-  if ('isTerminal' in tab) return tab.terminalInfo.title;
+  if ('isTerminal' in tab) return tab.terminalInfo.customTitle || tab.terminalInfo.title;
   if ('isAction' in tab) return tab.actionEntity.label;
   if ('isPrompt' in tab) return tab.promptEntity.label;
   const path = tab.gitFile?.path ?? tab.path;
@@ -284,12 +284,12 @@ function finalizeRestoreState(data: Read<CodeContext>): Partial<CodeContext> {
 
 function addTabPatch(
   data: Read<CodeContext>,
-  tab: any,
+  tab: CodeTab,
   replacePreview?: boolean,
   extraUpdates?: Partial<CodeContext>,
 ): Partial<CodeContext> {
   const enablePreview = data.settings?.enablePreview ?? true;
-  let openFiles: any[] = [...data.openFiles];
+  let openFiles = [...(data.openFiles as CodeTab[])];
 
   const persistedMetadata = data.pendingPersistedMetadata?.[tab.path];
   const incomingTab = persistedMetadata
@@ -302,16 +302,16 @@ function addTabPatch(
     : tab;
   const isRestoring = persistedMetadata !== undefined;
 
-  const existingIndex = openFiles.findIndex((f: any) => f.path === incomingTab.path);
+  const existingIndex = openFiles.findIndex((f) => f.path === incomingTab.path);
 
   if (existingIndex >= 0) {
     openFiles[existingIndex] = { ...openFiles[existingIndex], ...incomingTab };
   } else {
-    const isSpecialTab = incomingTab.isTerminal || incomingTab.isAction || incomingTab.isPrompt;
+    const isSpecialTab = 'isTerminal' in incomingTab || 'isAction' in incomingTab || 'isPrompt' in incomingTab;
     const shouldPreview = !isRestoring && enablePreview && !isSpecialTab && !replacePreview;
 
     if (shouldPreview || replacePreview) {
-      openFiles = openFiles.filter((f: any) => !f.isPreview);
+      openFiles = openFiles.filter((f) => !f.isPreview);
     }
 
     const newTab = shouldPreview ? { ...incomingTab, isPreview: true } : incomingTab;
@@ -372,10 +372,10 @@ function removeTabPatch(data: Read<CodeContext>, path: string): Partial<CodeCont
       ? nextActiveFromHistory(data.tabViewHistory as string[], newOpenFiles)
       : data.activeFilePath;
 
-  const groupId = file && 'groupId' in file ? (file as any).groupId : undefined;
+  const groupId = file?.groupId;
   let newTabGroups = data.tabGroups as TabGroup[];
   if (groupId) {
-    const remaining = newOpenFiles.filter((f) => 'groupId' in f && (f as any).groupId === groupId);
+    const remaining = newOpenFiles.filter((f) => f.groupId === groupId);
     if (remaining.length === 0) newTabGroups = newTabGroups.filter((g) => g.id !== groupId);
   }
 
@@ -429,7 +429,7 @@ export type CodeEvent =
       { type: 'terminal.CLOSE' | 'terminal.RESTART' | 'terminal.INPUT' | 'terminal.RESIZE' | 'terminal.REFRESH_LIST' }
     >
   | { type: 'FEATURE_SETTINGS_UPDATED'; settings: CodeSettings }
-  | { type: 'ADD_TAB'; tab: any; replacePreview?: boolean; extraUpdates?: Partial<CodeContext> }
+  | { type: 'ADD_TAB'; tab: CodeTab; replacePreview?: boolean; extraUpdates?: Partial<CodeContext> }
   | { type: 'SURFACE_ACTIVATED' }
   | { type: 'SURFACE_DEACTIVATED' }
   | { type: 'SURFACE_STARTED'; ownsAppLayout?: boolean }
@@ -909,8 +909,8 @@ const codeState = state<CodeShape, CodeEvent>()({
       const updatedRecentFiles = addRecentFile(data.recentlyOpenedFiles as string[], file.path, data.baseDirectory);
       const isImageFile = !existingFile && imageExtensions.includes(ext);
       const isVideoFile = !existingFile && videoExtensions.includes(ext);
-      const tab = keepsText ? {
-        path: file.path,
+      const tab: OpenFile = keepsText ? {
+        ...existingFile,
         ...(editorMode && { isRichText }),
         ...(reason === 'refresh' && {
           externallyModified: changedUnderEdit,
@@ -1144,8 +1144,8 @@ const codeState = state<CodeShape, CodeEvent>()({
     TERMINAL_TAB_INFO_CHANGED: ({ terminalId, changes }, { data }) => {
       const terminalPath = `terminal:${terminalId}`;
       let changed = false;
-      const openFiles = (data.openFiles as CodeTab[]).map((file: any) => {
-        if (file.path === terminalPath && file.isTerminal) {
+      const openFiles = (data.openFiles as CodeTab[]).map((file) => {
+        if (file.path === terminalPath && 'isTerminal' in file) {
           changed = true;
           return { ...file, terminalInfo: { ...file.terminalInfo, ...changes } };
         }
@@ -1210,7 +1210,6 @@ const codeState = state<CodeShape, CodeEvent>()({
           content: '',
           originalContent: '',
           modified: false,
-          isDeleted: true,
           deletedFilePath: file.path,
         };
         const patch = addTabPatch(data, deletedTab);
@@ -1646,7 +1645,7 @@ const codeState = state<CodeShape, CodeEvent>()({
         data: {
           isQuickOpenVisible: opening,
           quickOpenQuery: opening ? data.quickOpenQuery : '',
-          quickOpenResults: opening ? (data.quickOpenResults as any[]) : [],
+          quickOpenResults: opening ? data.quickOpenResults : [],
           quickOpenSelectedIndex: 0,
           quickOpenLoading: opening,
         },

@@ -80,6 +80,7 @@
 
 <script setup lang="ts">
 import { computed, useId } from 'vue'
+import type { CreateDraft } from '#features/code/fe/features/pull-request/state.ts'
 import { GitPullRequest, Loader2, FileEdit, GitBranch, ArrowRight } from 'lucide-vue-next'
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor'
 
@@ -108,7 +109,7 @@ const branchOptions = computed(() => {
 })
 
 defineEmits<{
-  'update-field': [field: string, value: any]
+  'update-field': [field: keyof CreateDraft, value: string]
   'submit': []
   'submit-draft': []
 }>()

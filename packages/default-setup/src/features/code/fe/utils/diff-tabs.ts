@@ -14,7 +14,7 @@ const shown = (diff: GitDiff) => ({
 })
 
 /** The tab a diff opens in, over the folder it was read from (`checkoutOf`) */
-export const diffTab = (diff: GitDiff, checkoutOf: string) => ({
+export const diffTab = (diff: GitDiff, checkoutOf: string): OpenFile => ({
   path: diffTabPath(diff),
   ...shown(diff),
   isDiff: true,
@@ -29,7 +29,7 @@ export const diffTab = (diff: GitDiff, checkoutOf: string) => ({
  * another file by the same name, and says nothing of the one the text was typed into.
  */
 export function refreshedDiffTab(tab: OpenFile, diff: GitDiff, checkoutOf: string, now: number): OpenFile {
-  if (diff.staged || !tab.modified) return { ...tab, ...shown(diff), checkoutOf } as OpenFile
+  if (diff.staged || !tab.modified) return { ...tab, ...shown(diff), checkoutOf }
   if (tab.checkoutOf !== checkoutOf) return tab
   const changedOnDisk = diff.modifiedContent !== tab.originalContent
   return {

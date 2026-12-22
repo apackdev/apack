@@ -1056,8 +1056,9 @@ import { computed, onBeforeUnmount, ref, nextTick, useId, useTemplateRef, watch 
 import { within } from '@apackdev/state'
 import { useShell } from '@apackdev/sdk/fe'
 import { useState } from '#generated/state-fe.ts'
+import type { Read } from '@apackdev/state'
 import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts'
-import type { CommitTrailer, ConflictKind, OperationMove, ProgressDuring, RepositoryOperation } from '#features/code/be/types.ts'
+import type { CommitTrailer, ConflictKind, OperationMove, ProgressDuring, RepositoryOperation, StashEntry } from '#features/code/be/types.ts'
 import { Folder, GitBranch, GitBranchPlus, GitCommit, GitFork, GitMerge, RefreshCw, Plus, Minus, RotateCcw, ChevronDown, ChevronRight, CheckCircle, Check, X, Sparkles, Loader2, ArrowDownToLine, ArrowUpFromLine, MoreVertical, Trash2, Copy, Search, FolderSync, Lock, FileText, GitPullRequestArrow, Pencil, Tag, Upload, Archive } from 'lucide-vue-next'
 import { ContextMenuItem } from 'reka-ui'
 import { MENU_ITEM_CLASS, MENU_ITEM_DANGER_CLASS } from '#features/code/fe/features/explorer/constants.ts'
@@ -1380,7 +1381,7 @@ const filteredStashes = computed(() => {
   const query = stashSearchQuery.value.trim()
   if (!query) return list
   const lowerQuery = query.toLowerCase()
-  return list.filter((stash: any) => {
+  return list.filter((stash) => {
     const text = `${stash.ref} ${stash.message}`.toLowerCase()
     return text.includes(lowerQuery)
   })
@@ -1670,7 +1671,7 @@ const popStash = (index: number) => {
   sendStashes({ type: 'STASH_POP', index })
 }
 
-const copyStashMessage = (stash: any) => {
+const copyStashMessage = (stash: Read<StashEntry>) => {
   const message = formatStashMessage(stash)
   navigator.clipboard.writeText(message)
 }
@@ -1851,7 +1852,7 @@ const handleBranchEscape = () => {
 }
 
 // Helper functions
-const formatStashMessage = (stash: any) => {
+const formatStashMessage = (stash: Read<StashEntry>) => {
   if (stash.message) {
     // Strip the "On branch: " or "WIP on branch:" prefix that git adds
     const cleaned = stash.message

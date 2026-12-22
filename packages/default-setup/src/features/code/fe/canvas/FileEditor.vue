@@ -107,9 +107,9 @@
         </div>
 
         <!-- Deleted file view -->
-        <div v-if="isDeletedFile" class="h-full">
+        <div v-if="deletedFilePath" class="h-full">
           <DeletedFileView
-            :file-path="(activeFile as any).deletedFilePath"
+            :file-path="deletedFilePath"
             @close="closeFile(activeFilePath!)"
           />
         </div>
@@ -145,7 +145,7 @@
           @resolve="(side) => emit('resolveConflict', activeDiff!.path, side)"
         />
         <!-- Monaco editor for both regular files and diffs -->
-        <div v-show="!activeConflict && !isTerminal(activeFile) && !isImage(activeFile) && !isVideoFile(activeFile) && !isBinaryFile && !isRichText(activeFile) && !isDeletedFile && !isImageDiff" class="h-full overflow-hidden flex flex-col">
+        <div v-show="!activeConflict && !isTerminal(activeFile) && !isImage(activeFile) && !isVideoFile(activeFile) && !isBinaryFile && !isRichText(activeFile) && !deletedFilePath && !isImageDiff" class="h-full overflow-hidden flex flex-col">
           <DiffHunkBar
             v-if="diffHunks.length > 0"
             :hunks="diffHunks"
@@ -160,7 +160,7 @@
           <div class="flex-1 min-h-0 overflow-hidden">
             <MonacoEditor
               ref="monacoEditorRef"
-              v-if="!isTerminal(activeFile) && !isImage(activeFile) && !isVideoFile(activeFile) && !isBinaryFile && !isRichText(activeFile) && !isDeletedFile && !isImageDiff"
+              v-if="!isTerminal(activeFile) && !isImage(activeFile) && !isVideoFile(activeFile) && !isBinaryFile && !isRichText(activeFile) && !deletedFilePath && !isImageDiff"
               :model-value="activeFile.content"
               @update:model-value="handleContentChange"
               :file-path="activeFilePath || undefined"
@@ -196,6 +196,7 @@ import VideoPlayer from './VideoPlayer.vue'
 import Tabs from './Tabs.vue'
 import { isEditableDiff, type OpenFile, type TerminalTab, type TabGroup } from '#features/code/fe/state.ts'
 import { nativeVideoExtensions } from '#features/code/fe/utils/file-icons.ts'
+import type { TabGroupColor } from '@apackdev/sdk/fe'
 import type { ActionTab } from '#features/code/fe/features/actions/state.ts'
 import type { PromptTab } from '#features/code/fe/features/prompts/state.ts'
 import type { GitDiff } from '#features/code/fe/features/commit/state.ts'
@@ -226,7 +227,7 @@ const emit = defineEmits<{
   'unpin-tab-at': [path: string, targetPath: string, side: 'left' | 'right']
   'create-group': [name: string, tabPaths: string[]]
   'rename-group': [groupId: string, name: string]
-  'change-group-color': [groupId: string, color: string]
+  'change-group-color': [groupId: string, color: TabGroupColor]
   'delete-group': [groupId: string]
   'toggle-group-collapse': [groupId: string]
   'add-tab-to-group': [tabPath: string, groupId: string]
@@ -298,10 +299,8 @@ const isBinaryFile = computed(() => {
   return activeFile.value && 'isBinary' in activeFile.value && activeFile.value.isBinary === true
 })
 
-// Helper to check if file is a deleted file placeholder
-const isDeletedFile = computed(() => {
-  return activeFile.value && 'isDeleted' in activeFile.value && activeFile.value.isDeleted === true
-})
+// The file a deleted file's placeholder stands for
+const deletedFilePath = computed(() => activeFile.value && 'deletedFilePath' in activeFile.value ? activeFile.value.deletedFilePath : undefined)
 
 // Get diff content
 const getDiffContent = (file: OpenFile | TerminalTab | ActionTab | PromptTab | undefined): GitDiff | null => {
