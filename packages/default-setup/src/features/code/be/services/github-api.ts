@@ -6,7 +6,7 @@
 // A failure is a `GitHubApiError` whose `reason` is what the panel can do something about: sign in, sign in again
 // with the access it lacks, authorise the sign-in for an organisation's single sign-on, wait for the rate limit to
 // reset, look again at a pull request whose head moved since it was shown, or nothing (not found).
-import type { GhPullRequest, GhPRComment, GhReviewThread } from '../types.ts'
+import type { GhPullRequest, GhPRComment, GhReviewComment, GhReviewThread } from '../types.ts'
 import type { GitHubEndpoints } from './github.ts'
 
 /** A repository on GitHub, as its address names it */
@@ -102,37 +102,108 @@ const THREAD_NODES = `pageInfo { hasPreviousPage startCursor } nodes {
   id isResolved isOutdated path line startLine originalLine originalStartLine diffSide startDiffSide subjectType
   comments(last: ${PAGE}) { ${THREAD_COMMENT_NODES} } }`
 
-type Json = Record<string, any>
+/** Who wrote something; `null` for an account that was deleted, which the panel shows as GitHub does, as `ghost` */
+type AuthorNode = { login: string } | null
+
+/** A repository, by the fields every ask here takes of one */
+interface RepositoryNode {
+  name: string
+  owner: { login: string }
+}
+
+/** A page of a list read on from its first (`first`, `after`) */
+interface PageOn<Node> {
+  pageInfo: { hasNextPage: boolean; endCursor: string | null }
+  nodes: Node[]
+}
+
+/** A page of a list read back from its newest (`last`, `before`) */
+interface PageBack<Node> {
+  pageInfo: { hasPreviousPage: boolean; startCursor: string | null }
+  nodes: Node[]
+}
+
+/** `CHECK_FIELDS`: a check of the checks API, or of the commit-status API, which names and answers one differently */
+type CheckNode =
+  | { __typename: 'CheckRun'; name: string; status: string; conclusion: string | null }
+  | { __typename: 'StatusContext'; context: string; state: string }
+
+/** `PR_FIELDS`, with what an ask adds to them of `MERGE_FIELDS`, `CHECK_FIELDS` and `COMMIT_FIELDS` */
+interface PullRequestNode extends Omit<GhPullRequest, 'author' | 'commits' | 'headInRemote' | 'openFromSameHead' | 'rawBody' | 'statusCheckRollup'> {
+  author: AuthorNode
+  headRepository: RepositoryNode | null
+  /** The repository it is on, which only a search asks for */
+  repository?: RepositoryNode
+  checks?: { nodes: Array<{ commit: { statusCheckRollup: { contexts: { nodes: CheckNode[] } } | null } }> }
+  commitList?: { nodes: Array<{ commit: NonNullable<GhPullRequest['commits']>[number] }> }
+}
+
+/** What a search finds: its query can name an issue, which answers none of a pull request's fields */
+type SearchNode = PullRequestNode | { number?: undefined } | null
+
+/** `COMMENT_NODES` */
+type CommentNode = Omit<GhPRComment, 'author' | 'rawBody'> & { author: AuthorNode }
+
+/** `THREAD_COMMENT_NODES` */
+type ThreadCommentNode = Omit<GhReviewComment, 'author'> & { author: AuthorNode }
+
+/** `THREAD_NODES` */
+type ThreadNode = Omit<GhReviewThread, 'comments' | 'diffHunk'> & { comments: PageBack<ThreadCommentNode> }
+
+/** What an ask of a repository's own fields answers; `null` for one this sign-in cannot see */
+interface OfRepository<Fields> {
+  repository: Fields | null
+}
+
+/** What an ask of a pull request's fields answers; `null` for a number the repository has none of */
+type OfPullRequest<Fields> = OfRepository<{ pullRequest: Fields | null }>
+
+/** What GraphQL answers: the data an ask selects, or why there is none */
+interface GraphqlAnswer<Data> {
+  data?: Data
+  errors?: Array<{ type?: string; message: string }>
+  message?: string
+}
+
+/** What is read of a REST answer: the number of the pull request it made, or why it was refused */
+interface RestAnswer {
+  number?: number
+  message?: string
+  errors?: Array<string | { message?: string; resource?: string; field?: string; code?: string }>
+}
+
+/** The repository a node is of; none for one that was deleted, which is GitHub's `null` */
+const repoOf = (node: RepositoryNode | null | undefined): GitHubRepo | null =>
+  node ? { owner: node.owner.login, name: node.name } : null
 
 /**
  * A pull request as GraphQL answers it, in the shape the panel takes, saying whether its head is a branch of `head`,
  * the repository the checkout's remote names
  */
-function pullRequestOf(node: Json, head: GitHubRepo): GhPullRequest {
-  const { checks, commitList, comments: _comments, headRepository, repository: _repository, ...pr } = node
-  const contexts: Json[] = checks?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.nodes ?? []
+function pullRequestOf(node: PullRequestNode, head: GitHubRepo): GhPullRequest {
+  const { checks, commitList, headRepository, repository: _repository, ...pr } = node
+  const contexts = checks?.nodes[0]?.commit.statusCheckRollup?.contexts.nodes ?? []
   return {
     ...pr,
-    // A head whose repository was deleted is GitHub's `null`, and no branch of anything here
-    headInRemote: sameRepo(headRepository && { owner: headRepository.owner?.login, name: headRepository.name }, head),
+    headInRemote: sameRepo(repoOf(headRepository), head),
     author: pr.author ?? { login: 'ghost' },
     ...(checks && {
       statusCheckRollup: contexts.map(context => context.__typename === 'StatusContext'
         ? { name: context.context, state: context.state }
         : { name: context.name, status: context.status, conclusion: context.conclusion ?? undefined }),
     }),
-    ...(commitList && { commits: (commitList.nodes as Json[]).map(({ commit }) => commit) }),
-  } as GhPullRequest
+    ...(commitList && { commits: commitList.nodes.map(({ commit }) => commit) }),
+  }
 }
 
 /** A comment as GraphQL answers it. Editing and deleting take its REST id, which a window reads from its `url` */
-const commentOf = (node: Json): GhPRComment => ({
+const commentOf = (node: CommentNode): GhPRComment => ({
   id: node.id,
   body: node.body,
   author: node.author ?? { login: 'ghost' },
   createdAt: node.createdAt,
   url: node.url,
-  viewerDidAuthor: node.viewerDidAuthor ?? false,
+  viewerDidAuthor: node.viewerDidAuthor,
 })
 
 /** Waits `ms` before the next look at a pull request GitHub is still working out */
@@ -206,7 +277,7 @@ export function createGitHubApi({ endpoints, token, repo, head = repo, pause = p
   pause?: Pause
 }): GitHubApi {
   const pathOf = ({ owner, name }: GitHubRepo) => `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`
-  const of = (node: Json) => pullRequestOf(node, head)
+  const of = (node: PullRequestNode) => pullRequestOf(node, head)
   const headers = { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28' }
 
   /** Why GitHub refused, from its status, its single sign-on and rate limit headers and what it said */
@@ -248,13 +319,13 @@ export function createGitHubApi({ endpoints, token, repo, head = repo, pause = p
   }
 
   /** A REST call on `repo`, or the repository `on` names, answering what it answered as JSON, or nothing where it answered no content */
-  const rest = async (method: string, route: string, body?: Json, on = repo): Promise<Json | undefined> => {
+  const rest = async (method: string, route: string, body?: Record<string, unknown>, on = repo): Promise<RestAnswer | undefined> => {
     const response = await request(`${endpoints.api}${pathOf(on)}${route}`, {
       method,
       ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     })
     const text = await response.text()
-    const parsed = text ? (() => { try { return JSON.parse(text) as Json } catch { return { message: text } } })() : undefined
+    const parsed = text ? ((): RestAnswer => { try { return JSON.parse(text) as RestAnswer } catch { return { message: text } } })() : undefined
     if (!response.ok) throw refusal(response.status, response, saidIn(parsed, response.statusText))
     return parsed
   }
@@ -263,23 +334,24 @@ export function createGitHubApi({ endpoints, token, repo, head = repo, pause = p
    * What GitHub said of a refused REST call: its message, and the reasons it gave for a validation failure
    * (`errors`), which are what say a pull request already exists or has no commits
    */
-  const saidIn = (parsed: Json | undefined, fallback: string): string => {
+  const saidIn = (parsed: RestAnswer | undefined, fallback: string): string => {
     const message = String(parsed?.message ?? fallback)
-    const reasons = (Array.isArray(parsed?.errors) ? parsed.errors as Json[] : [])
+    const reasons = (Array.isArray(parsed?.errors) ? parsed.errors : [])
       .map(error => typeof error === 'string' ? error : error.message ?? [error.resource, error.field, error.code].filter(Boolean).join(' '))
       .filter(Boolean)
     return reasons.length > 0 ? `${message}: ${reasons.join('; ')}` : message
   }
 
-  const graphql = async (query: string, variables: Json): Promise<Json> => {
+  /** Asks GraphQL, answering `Data`: what `query` selects, by GitHub's schema */
+  const graphql = async <Data>(query: string, variables: Record<string, unknown>): Promise<Data | undefined> => {
     const response = await request(`${endpoints.api}/graphql`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, variables: { owner: repo.owner, name: repo.name, ...variables } }),
     })
-    const parsed = await response.json().catch(() => ({})) as Json
-    if (!response.ok) throw refusal(response.status, response, String(parsed?.message ?? response.statusText))
-    const errors: Json[] = parsed.errors ?? []
+    const parsed = await response.json().catch(() => ({})) as GraphqlAnswer<Data>
+    if (!response.ok) throw refusal(response.status, response, parsed.message ?? response.statusText)
+    const errors = parsed.errors ?? []
     if (errors.length > 0) {
       const said = errors.map(error => error.message).join('; ')
       if (errors.some(error => error.type === 'RATE_LIMITED')) throw rateLimited(response)
@@ -290,8 +362,9 @@ export function createGitHubApi({ endpoints, token, repo, head = repo, pause = p
     return parsed.data
   }
 
-  const pullRequest = async (number: number, fields: string): Promise<Json> => {
-    const data = await graphql(`query($owner: String!, $name: String!, $number: Int!) {
+  /** A pull request, answering `Node`: what `fields` selects of it */
+  const pullRequest = async <Node>(number: number, fields: string): Promise<Node & { id: string }> => {
+    const data = await graphql<OfPullRequest<Node & { id: string }>>(`query($owner: String!, $name: String!, $number: Int!) {
       repository(owner: $owner, name: $name) { pullRequest(number: $number) { id ${fields} } } }`, { number })
     const node = data?.repository?.pullRequest
     if (!node) throw new GitHubApiError('not-found', `${repo.owner}/${repo.name} has no pull request #${number}.`)
@@ -302,37 +375,36 @@ export function createGitHubApi({ endpoints, token, repo, head = repo, pause = p
    * Every node of a list a pull request holds, oldest first: `page` as the first ask answered it (the newest), and
    * the pages before it, asked for back to the first
    */
-  const backTo = async (number: number, list: 'comments' | 'reviewThreads', nodes: string, page: Json | undefined): Promise<Json[]> => {
-    const all: Json[] = [...(page?.nodes as Json[] ?? [])]
-    let info: Json | undefined = page?.pageInfo
+  const backTo = async <Node>(number: number, list: 'comments' | 'reviewThreads', nodes: string, page: PageBack<Node>): Promise<Node[]> => {
+    const all = [...page.nodes]
+    let info: PageBack<Node>['pageInfo'] | undefined = page.pageInfo
     while (info?.hasPreviousPage && info.startCursor) {
-      const data = await graphql(`query($owner: String!, $name: String!, $number: Int!, $before: String!) {
+      const data: OfPullRequest<Partial<Record<typeof list, PageBack<Node>>>> | undefined = await graphql(`query($owner: String!, $name: String!, $number: Int!, $before: String!) {
         repository(owner: $owner, name: $name) { pullRequest(number: $number) { ${list}(last: ${PAGE}, before: $before) { ${nodes} } } } }`, { number, before: info.startCursor })
-      const earlier = data?.repository?.pullRequest?.[list]
-      all.unshift(...(earlier?.nodes as Json[] ?? []))
+      const earlier: PageBack<Node> | undefined = data?.repository?.pullRequest?.[list]
+      all.unshift(...(earlier?.nodes ?? []))
       info = earlier?.pageInfo
     }
     return all
   }
 
   /** Every comment of a review thread, oldest first: `page` as the thread's own ask answered it, and the pages before it */
-  const threadCommentsBackTo = async (thread: string, page: Json | undefined): Promise<Json[]> => {
-    const all: Json[] = [...(page?.nodes as Json[] ?? [])]
-    let info: Json | undefined = page?.pageInfo
+  const threadCommentsBackTo = async (thread: string, page: PageBack<ThreadCommentNode>): Promise<ThreadCommentNode[]> => {
+    const all = [...page.nodes]
+    let info: PageBack<ThreadCommentNode>['pageInfo'] | undefined = page.pageInfo
     while (info?.hasPreviousPage && info.startCursor) {
-      const data = await graphql(`query($id: ID!, $before: String!) {
+      const data: { node: { comments?: PageBack<ThreadCommentNode> } | null } | undefined = await graphql(`query($id: ID!, $before: String!) {
         node(id: $id) { ... on PullRequestReviewThread { comments(last: ${PAGE}, before: $before) { ${THREAD_COMMENT_NODES} } } } }`, { id: thread, before: info.startCursor })
-      const earlier = data?.node?.comments
-      all.unshift(...(earlier?.nodes as Json[] ?? []))
+      const earlier: PageBack<ThreadCommentNode> | undefined = data?.node?.comments
+      all.unshift(...(earlier?.nodes ?? []))
       info = earlier?.pageInfo
     }
     return all
   }
 
   const getPRDetails = async (number: number) => {
-    const node = await pullRequest(number, `${PR_FIELDS} ${MERGE_FIELDS} ${CHECK_FIELDS} ${COMMIT_FIELDS} ${COMMENT_FIELDS}`)
-    const { id: _id, ...rest } = node
-    return { ...of(rest), comments: (await backTo(number, 'comments', COMMENT_NODES, node.comments)).map(commentOf) }
+    const { id: _id, comments, ...node } = await pullRequest<PullRequestNode & { comments: PageBack<CommentNode> }>(number, `${PR_FIELDS} ${MERGE_FIELDS} ${CHECK_FIELDS} ${COMMIT_FIELDS} ${COMMENT_FIELDS}`)
+    return { ...of(node), comments: (await backTo(number, 'comments', COMMENT_NODES, comments)).map(commentOf) }
   }
 
   const fetchPRDetailsSettled = async (number: number) => {
@@ -355,42 +427,42 @@ export function createGitHubApi({ endpoints, token, repo, head = repo, pause = p
   }
 
   const openPRsFromBranch = async (branch: string): Promise<number[]> => {
-    const data = await graphql(`query($owner: String!, $name: String!, $branch: String!) { repository(owner: $owner, name: $name) {
+    const data = await graphql<OfRepository<{ pullRequests: { nodes: Pick<PullRequestNode, 'number' | 'headRepository'>[] } }>>(`query($owner: String!, $name: String!, $branch: String!) { repository(owner: $owner, name: $name) {
       pullRequests(headRefName: $branch, states: OPEN, first: ${PAGE}) { nodes { number headRepository { name owner { login } } } } } }`, { branch })
-    return (data?.repository?.pullRequests?.nodes as Json[] ?? [])
-      .filter(pr => sameRepo(pr.headRepository && { owner: pr.headRepository.owner?.login, name: pr.headRepository.name }, head))
-      .map(pr => pr.number as number)
+    return (data?.repository?.pullRequests.nodes ?? [])
+      .filter(pr => sameRepo(repoOf(pr.headRepository), head))
+      .map(pr => pr.number)
   }
 
   /** The page of the pull requests in `state` after `after`, newest first, by `query` where there is one */
   const listPRs = async ({ state, query, after }: { state: PRListState; query?: string; after?: string }): Promise<PRListPage> => {
     const text = query?.trim()
-    const page = text
-      ? (await graphql(`query($q: String!, $after: String) { search(query: $q, type: ISSUE, first: ${LIST_PAGE}, after: $after) {
+    const page: PageOn<SearchNode> | undefined = text
+      ? (await graphql<{ search: PageOn<SearchNode> }>(`query($q: String!, $after: String) { search(query: $q, type: ISSUE, first: ${LIST_PAGE}, after: $after) {
           pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { ${PR_FIELDS} repository { name owner { login } } } } } }`,
         { q: `repo:${repo.owner}/${repo.name} is:pr ${SEARCH_STATES[state]} sort:created-desc ${text}`, after: after ?? null }))?.search
-      : (await graphql(`query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) {
+      : (await graphql<OfRepository<{ pullRequests: PageOn<PullRequestNode> }>>(`query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) {
           pullRequests(states: ${LIST_STATES[state]}, first: ${LIST_PAGE}, after: $after, orderBy: { field: CREATED_AT, direction: DESC }) {
             pageInfo { hasNextPage endCursor } nodes { ${PR_FIELDS} } } } }`, { after: after ?? null }))?.repository?.pullRequests
     // A search's own qualifiers can name another repository, whose pull requests are not this one's to show
-    const nodes = (page?.nodes as Json[] ?? []).filter(node => node && node.number !== undefined
-      && (!node.repository || sameRepo({ owner: node.repository.owner?.login, name: node.repository.name }, repo)))
+    const nodes = (page?.nodes ?? []).filter((node): node is PullRequestNode => !!node && node.number !== undefined
+      && (!node.repository || sameRepo(repoOf(node.repository), repo)))
     let prs = nodes.map(of)
     const asNumber = text && !after ? /^#?(\d+)$/.exec(text)?.[1] : undefined
     if (asNumber) {
-      const numbered = await pullRequest(Number(asNumber), PR_FIELDS).then(of, (error: unknown) => {
+      const numbered = await pullRequest<PullRequestNode>(Number(asNumber), PR_FIELDS).then(of, (error: unknown) => {
         if (error instanceof GitHubApiError && error.reason === 'not-found') return undefined
         throw error
       })
       if (numbered && (state === 'all' || numbered.state === state.toUpperCase())) prs = [numbered, ...prs.filter(pr => pr.number !== numbered.number)]
     }
-    return { prs, next: page?.pageInfo?.hasNextPage ? page.pageInfo.endCursor ?? null : null }
+    return { prs, next: page?.pageInfo.hasNextPage ? page.pageInfo.endCursor : null }
   }
 
   /** An image a user attached on GitHub, which GitHub serves only to a signed-in look */
   const attachments = new RegExp(`${endpoints.web.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/user-attachments/assets/[a-f0-9-]+`, 'g')
 
-  const nodeIdOf = async (number: number): Promise<string> => (await pullRequest(number, 'number')).id as string
+  const nodeIdOf = async (number: number): Promise<string> => (await pullRequest(number, 'number')).id
 
   return {
     repo,
@@ -401,9 +473,8 @@ export function createGitHubApi({ endpoints, token, repo, head = repo, pause = p
     },
 
     async readParent() {
-      const data = await graphql(`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { isFork parent { name owner { login } } } }`, {})
-      const parent = data?.repository?.isFork ? data.repository.parent : null
-      return parent?.owner?.login && parent.name ? { owner: parent.owner.login as string, name: parent.name as string } : null
+      const data = await graphql<OfRepository<{ isFork: boolean; parent: RepositoryNode | null }>>(`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { isFork parent { name owner { login } } } }`, {})
+      return data?.repository?.isFork ? repoOf(data.repository.parent) : null
     },
 
     listPRs,
@@ -412,22 +483,22 @@ export function createGitHubApi({ endpoints, token, repo, head = repo, pause = p
     fetchPRDetailsSettled,
 
     async getPRComments(number) {
-      return (await backTo(number, 'comments', COMMENT_NODES, (await pullRequest(number, COMMENT_FIELDS)).comments)).map(commentOf)
+      return (await backTo(number, 'comments', COMMENT_NODES, (await pullRequest<{ comments: PageBack<CommentNode> }>(number, COMMENT_FIELDS)).comments)).map(commentOf)
     },
 
     async findPRForBranch(branch) {
-      const data = await graphql(`query($owner: String!, $name: String!, $branch: String!) { repository(owner: $owner, name: $name) {
+      const data = await graphql<OfRepository<{ pullRequests: { nodes: PullRequestNode[] } }>>(`query($owner: String!, $name: String!, $branch: String!) { repository(owner: $owner, name: $name) {
         pullRequests(headRefName: $branch, first: 20, orderBy: { field: CREATED_AT, direction: DESC }) {
           nodes { ${PR_FIELDS} ${MERGE_FIELDS} ${CHECK_FIELDS} } } } }`, { branch })
-      const prs = (data?.repository?.pullRequests?.nodes as Json[] ?? []).map(of).filter(pr => pr.headInRemote)
+      const prs = (data?.repository?.pullRequests.nodes ?? []).map(of).filter(pr => pr.headInRemote)
       const found = prs.find(pr => pr.state === 'OPEN') ?? prs[0]
       if (!found) return null
       return { ...found, openFromSameHead: prs.filter(pr => pr.state === 'OPEN' && pr.number !== found.number).map(pr => pr.number) }
     },
 
     async readHead(number) {
-      const node = await pullRequest(number, 'headRefName headRepository { name owner { login } }')
-      return { branch: node.headRefName as string, headInRemote: sameRepo(node.headRepository && { owner: node.headRepository.owner?.login, name: node.headRepository.name }, head) }
+      const node = await pullRequest<Pick<PullRequestNode, 'headRefName' | 'headRepository'>>(number, 'headRefName headRepository { name owner { login } }')
+      return { branch: node.headRefName, headInRemote: sameRepo(repoOf(node.headRepository), head) }
     },
 
     openPRsFromBranch,
@@ -443,7 +514,7 @@ export function createGitHubApi({ endpoints, token, repo, head = repo, pause = p
     },
 
     async createPR({ title, body, head: branch, base, draft }) {
-      const into = base ?? (await graphql(`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { defaultBranchRef { name } } }`, {}))
+      const into = base ?? (await graphql<OfRepository<{ defaultBranchRef: { name: string } | null }>>(`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { defaultBranchRef { name } } }`, {}))
         ?.repository?.defaultBranchRef?.name
       // A head in another repository, a fork, is named as GitHub takes it: `owner:branch`
       const from = sameRepo(repo, head) ? branch : `${head.owner}:${branch}`
@@ -484,7 +555,7 @@ export function createGitHubApi({ endpoints, token, repo, head = repo, pause = p
     },
 
     async getReviewThreads(number) {
-      const node = await pullRequest(number, `reviewThreads(last: ${PAGE}) { ${THREAD_NODES} }`)
+      const node = await pullRequest<{ reviewThreads: PageBack<ThreadNode> }>(number, `reviewThreads(last: ${PAGE}) { ${THREAD_NODES} }`)
       const threads = await backTo(number, 'reviewThreads', THREAD_NODES, node.reviewThreads)
       return Promise.all(threads.map(async thread => {
         const comments = (await threadCommentsBackTo(thread.id, thread.comments)).map(comment => ({
@@ -493,7 +564,7 @@ export function createGitHubApi({ endpoints, token, repo, head = repo, pause = p
           body: comment.body,
           author: comment.author ?? { login: 'ghost' },
           createdAt: comment.createdAt,
-          viewerDidAuthor: comment.viewerDidAuthor ?? false,
+          viewerDidAuthor: comment.viewerDidAuthor,
           path: comment.path ?? null,
           line: comment.line ?? null,
           startLine: comment.startLine ?? null,
