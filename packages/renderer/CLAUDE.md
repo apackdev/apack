@@ -137,7 +137,7 @@ the store stored it.
 - `npm test -w @app/renderer` runs vitest in jsdom over `tests/` (`vitest.config.ts` merges `vite.config.ts`), and `npm run spec -- <name>` runs one of them. Root `npm run test:unit` runs the suite too, as CI does.
   - `tests/source-layout.spec.ts` keeps each folder to its job; the rest mirror `src/`.
   - The shell's specs, the Packs machine's and the pack-frontend loader's live with them, in `packages/apack-host/tests/features/` and `packages/apack-host/tests/fe/`.
-- `npm run typecheck:renderer` (root) runs `vue-tsc --app`. `npm run build -w @app/renderer` type-checks and runs `vite build` in parallel. `lint:check` runs oxlint and then eslint; `lint:fix` runs both with `--fix`. The bare-named one is the safe one, so nothing rewrites the tree unless you asked it to.
+- `npm run typecheck:renderer` (root) runs `vue-tsc --app`. `npm run build -w @app/renderer` type-checks and runs `vite build` in parallel. The root's `npm run lint:check` lints it with the rest of the repo.
 
 
 ## Local editor assets

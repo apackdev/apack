@@ -62,8 +62,7 @@ describe("a link between the repo's documents resolves", () => {
  * The same failure shape as a dead link, and quieter: `npm run x -w y` **exits 0 and prints nothing** when
  * `y` has no `x`, so a reader follows the instruction, sees silence, and reads it as a pass. That is how a
  * lint was "run" against a package that defines none during this file's own review — the root lints the
- * whole tree with one `oxlint .` and only the renderer has a per-package script, which is intentional and
- * documented, but the `-w` form for any other package is a no-op wearing a green exit.
+ * whole tree and no package has a lint script of its own, so the `-w` form is a no-op wearing a green exit.
  *
  * 53 such commands are in the docs and all 53 are valid, so this is a gate over something already true. The
  * mutation case below is what makes it a gate rather than a decoration.

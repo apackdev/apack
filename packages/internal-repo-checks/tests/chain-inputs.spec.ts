@@ -23,7 +23,6 @@ import { UNIT_SUITES } from '../../../scripts/lib/unit-suites.ts';
 import { reachableFrom } from '../../../scripts/lib/module-graph.ts';
 import { commandText, reachableText, rootScripts } from '../../../scripts/lib/npm-scripts.ts';
 import { TYPECHECK_LEGS } from '../../../scripts/lib/typecheck-legs.ts';
-import { PACKAGE_DIRS } from '../../../scripts/lib/workspace-deps.ts';
 import { closureOf } from './_support/module-closure.ts';
 import { repoFiles } from './_support/repo-files.ts';
 
@@ -121,19 +120,9 @@ describe('the chain reads every source file', () => {
    * directories, which took in three packaging modules that `typecheck` did not declare — so an unused binding in
    * `scripts/packaged-app.ts` failed `lint:check` while the chain planned `typecheck` as cached.
    *
-   * `lint:check` lints in two passes and both are derived here. The root one is `oxlint .` minus `docs/**` and
-   * the CLI's scaffold templates (`lint-scope.spec.ts` holds that second exclusion, which nothing else reads —
-   * this case does not, because `typecheck` declares `templates` among its inputs whether it is linted or not);
-   * the other is the script run in each workspace, from that package's directory — which is why a
-   * target resolves against a base rather than the repo root. Expanding a script's text is not enough to see the
-   * second: the root script's own first clause *is* the fan-out, and `expanded` substitutes each `npm run` once,
-   * so the workspace passes stayed invisible and a package-root `.mjs` no step declared went unnoticed until
-   * someone read the command by hand.
-   *
-   * Everything a pass depends on is derived from the thing that decides it, because a pass this cannot see is a
-   * pass nothing checks and there is no assertion that catches the *absence* of one. So the workspaces come from
-   * the root `workspaces` field rather than a listing of `packages/` that agrees with it today, and both
-   * spellings of the fan-out are followed — `-ws` over all of them and `-w <name>` over the ones it names.
+   * `docs/**` and the CLI's scaffold templates are what the command leaves out (`lint-scope.spec.ts` holds that second
+   * exclusion, which nothing else reads — this case does not, because `typecheck` declares `templates` among its
+   * inputs whether it is linted or not).
    *
    * Derived from the command, not restated: the targets and the `--ignore-pattern`s are parsed out of the same
    * string the leg runs, so narrowing the lint scope narrows what this demands. A shape it cannot read fails
@@ -141,8 +130,9 @@ describe('the chain reads every source file', () => {
    * `--ignore-path .gitignore`, because everything it considers comes from `git ls-files` and a gitignored file
    * is not tracked; any other ignore file is exclusions it cannot account for, and fails.
    *
-   * The renderer's `&& eslint .` half is not derived — its ignores live in `eslint.config.ts`, not in the
-   * command — and it needs no derivation: it walks the tree the oxlint call in that same script already covers.
+   * The `&& eslint .` half is not derived — what it reads is said in `eslint.config.ts`, not in the command — and it
+   * needs no derivation: its files are among those `oxlint .` walks. Its config and
+   * the counts it holds files to are asked for by name.
    */
   it('gives the step that lints the files its linter walks', () => {
     const all = rootScripts();
@@ -155,8 +145,8 @@ describe('the chain reads every source file', () => {
     const clauses = (command: string): string[] => command.split('&&');
     const isOxlintCall = (clause: string): boolean => /(^|\s)oxlint(\s|$)/.test(clause);
 
-    /** The tracked files one oxlint call walks. `base` is the package directory it runs from, empty at the root */
-    const walkedBy = (call: string, base: string): Set<string> => {
+    /** The tracked files one oxlint call walks, from the root it runs in */
+    const walkedBy = (call: string): Set<string> => {
       const tokens = call.trim().split(/\s+/);
       const args = tokens.slice(tokens.indexOf('oxlint') + 1);
       const targets: string[] = [];
@@ -174,12 +164,11 @@ describe('the chain reads every source file', () => {
         if (!arg.startsWith('-')) targets.push(arg);
       }
       expect(targets, `no target read out of \`${call.trim()}\``).not.toEqual([]);
-      const under = (relative: string): string => (relative === '.' ? base : base === '' ? relative : `${base}/${relative}`);
-      const prefixes = targets.map(under);
+      const prefixes = targets.map((target) => (target === '.' ? '' : target));
       const ignored = ignores.map((pattern) => {
         const dir = /^([\w./-]+)\/\*\*$/.exec(pattern)?.[1];
         expect(dir, `this only reads a \`dir/**\` ignore pattern, and got \`${pattern}\``).toBeDefined();
-        return `${under(dir!)}/`;
+        return `${dir!}/`;
       });
       const walked = new Set<string>();
       for (const file of lintable) {
@@ -190,53 +179,12 @@ describe('the chain reads every source file', () => {
       return walked;
     };
 
-    // The one definition of which workspaces there are, which refuses a glob whose workspaces it could not name
-    const workspaces = PACKAGE_DIRS.map((dir) => `packages/${dir}`);
-    expect(workspaces, 'no workspace was derived, so every workspace pass would be invisible').not.toEqual([]);
-    const manifests = new Map(workspaces.map((workspace) => [
-      workspace,
-      JSON.parse(fs.readFileSync(path.join(REPO_ROOT, workspace, 'package.json'), 'utf-8')) as { name?: string; scripts?: Record<string, string> },
-    ]));
-
-    /** The script a clause fans out, and the workspaces it reaches; `undefined` when the clause fans out nothing */
-    const fanOut = (clause: string): { readonly script: string; readonly at: readonly string[] } | undefined => {
-      const script = /npm run ([\w:-]+)/.exec(clause)?.[1];
-      if (script === undefined) return undefined;
-      if (/(^|\s)(-ws|--workspaces)(\s|$)/.test(clause)) return { script, at: workspaces };
-      const named = [...clause.matchAll(/(?:^|\s)(?:-w|--workspace)\s+(\S+)/g)].map((match) => match[1]!);
-      if (named.length === 0) return undefined;
-      return {
-        script,
-        at: named.map((one) => {
-          const found = workspaces.find((workspace) => manifests.get(workspace)!.name === one);
-          expect(found, `\`-w ${one}\` names no workspace`).toBeDefined();
-          return found!;
-        }),
-      };
-    };
-
-    const passes: { readonly at: string; readonly call: string; readonly files: Set<string> }[] = [];
-    for (const leg of TYPECHECK_LEGS) {
-      for (const clause of clauses(expanded(leg.command))) {
-        if (isOxlintCall(clause)) passes.push({ at: '', call: clause, files: walkedBy(clause, '') });
-        const fan = fanOut(clause);
-        if (fan === undefined) continue;
-        for (const workspace of fan.at) {
-          const script = manifests.get(workspace)!.scripts?.[fan.script];
-          if (script === undefined) continue;
-          for (const call of clauses(script).filter(isOxlintCall)) passes.push({ at: workspace, call, files: walkedBy(call, workspace) });
-        }
-      }
-    }
-
-    // Per pass, never per total: the workspace passes are nine tenths of the files, so a floor over the sum
-    // would be cleared by the root pass alone if the fan-out silently stopped expanding — which is the way
-    // this went wrong before it derived the fan-out at all.
+    const passes = TYPECHECK_LEGS.flatMap((leg) => clauses(expanded(leg.command)).filter(isOxlintCall))
+      .map((call) => ({ call, files: walkedBy(call) }));
+    expect(passes, 'no oxlint call was derived').not.toEqual([]);
     for (const pass of passes) {
-      expect(pass.files.size, `\`${pass.call.trim()}\`${pass.at === '' ? '' : ` in ${pass.at}`} derived no file, so it demands nothing`).toBeGreaterThan(0);
+      expect(pass.files.size, `\`${pass.call.trim()}\` derived no file, so it demands nothing`).toBeGreaterThan(0);
     }
-    expect(passes.some((pass) => pass.at === ''), 'no root oxlint call was derived').toBe(true);
-    expect(passes.some((pass) => pass.at !== ''), 'no workspace oxlint call was derived — the fan-out stopped being followed').toBe(true);
 
     const linted = new Set(passes.flatMap((pass) => [...pass.files]));
     // `lint:check` is its own chain step now; it was a leg of `typecheck` when this case was written
@@ -245,6 +193,7 @@ describe('the chain reads every source file', () => {
     const covered = coveredBy([step]);
     const missing = [...linted].filter((file) => !covered.has(file)).sort();
     expect(missing, 'lint:check walks these and declares none of them, so it caches over their changes').toEqual([]);
+    for (const config of ['eslint.config.ts', 'eslint-suppressions.json', '.oxlintrc.type-aware.json']) expect(covered, config).toContain(config);
   });
 
   it('rebuilds the app when its host implementations change', () => {
