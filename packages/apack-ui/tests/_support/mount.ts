@@ -27,9 +27,9 @@ async function nextMillisecond(): Promise<void> {
 }
 
 /** Presses a key on whatever has the focus, and answers whether the browser would still act on it */
-export async function press(key: string): Promise<boolean> {
+export async function press(key: string, modifiers: Pick<KeyboardEventInit, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'> = {}): Promise<boolean> {
   await nextMillisecond()
-  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers })
   const target = document.activeElement ?? document.body
   target.dispatchEvent(event)
   // jsdom presses no button on Enter or Space, which is what a browser does unless the keydown was taken

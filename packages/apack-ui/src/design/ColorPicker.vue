@@ -61,7 +61,7 @@ export const DEFAULT_COLORS = Object.keys(COLOR_NAMES)
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { X } from 'lucide-vue-next'
-import { usePopupKeys } from '../composables/internal/usePopupKeys.ts'
+import { usePopupKeys } from '../composables/usePopupKeys.ts'
 
 withDefaults(defineProps<{
   modelValue?: string | null

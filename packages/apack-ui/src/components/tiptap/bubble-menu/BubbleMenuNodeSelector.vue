@@ -48,7 +48,7 @@ import {
   Quote,
   CodeSquare,
 } from 'lucide-vue-next'
-import { usePopupKeys } from '../../../composables/internal/usePopupKeys.ts'
+import { usePopupKeys } from '../../../composables/usePopupKeys.ts'
 
 const props = defineProps<{ editor: Editor }>()
 

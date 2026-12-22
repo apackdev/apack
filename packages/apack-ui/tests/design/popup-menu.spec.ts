@@ -60,6 +60,16 @@ it('closes on Escape without the key reaching what is behind it', async () => {
   document.removeEventListener('keydown', behind)
 })
 
+it('closes the popup opened last, and leaves the one under it open', async () => {
+  const under = await openMenu()
+  const over = await openMenu()
+
+  await press('Escape')
+  expect([under.props.show, over.props.show]).toEqual([true, false])
+  await press('Escape')
+  expect(under.props.show).toBe(false)
+})
+
 it('says which categories are shown, and toggles one from the keyboard', async () => {
   const toggled = vi.fn()
   await mount(CategoryFilter, {

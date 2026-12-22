@@ -1,7 +1,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import type { Component } from 'vue'
 import { useTrackedMenuOpen } from '@apackdev/sdk/fe'
-import { usePopupKeys } from './internal/usePopupKeys.ts'
+import { usePopupKeys } from './usePopupKeys.ts'
 
 export interface MenuItem {
   label: string
@@ -36,7 +36,8 @@ export function useContextMenu() {
   onUnmounted(() => document.removeEventListener('mousedown', handleClickOutside))
 
   useTrackedMenuOpen(showMenu)
-  usePopupKeys({ isOpen: () => showMenu.value, close: () => { showMenu.value = false }, menu: () => menuRef.value })
+  // A menu drawn by `ContextMenuPopup`, which binds no `menuRef`, has the popup's own keys
+  usePopupKeys({ isOpen: () => showMenu.value && menuRef.value !== null, close: () => { showMenu.value = false }, menu: () => menuRef.value })
 
   return { showMenu, menuRef, menuPos, open }
 }

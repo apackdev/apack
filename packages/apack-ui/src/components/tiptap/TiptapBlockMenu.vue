@@ -63,7 +63,7 @@ import { ref, reactive, computed, watch, nextTick, inject, onMounted, onBeforeUn
 import { EXTRA_BLOCK_ITEMS_KEY, type BlockItem } from '@apackdev/sdk/fe'
 import type { Editor } from '@tiptap/vue-3'
 import { useBlockHandle } from './composables/useBlockHandle.ts'
-import { usePopupKeys } from '../../composables/internal/usePopupKeys.ts'
+import { usePopupKeys } from '../../composables/usePopupKeys.ts'
 import {
   Plus,
   GripVertical,

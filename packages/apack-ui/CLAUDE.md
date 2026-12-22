@@ -14,7 +14,9 @@ src/components/   app-level pieces: BaseForm, BaseNode + node-styles/node-dimens
 src/components/tiptap/   TiptapEditor, TiptapSearchBar, internal menus (TiptapBubbleMenu, TiptapBlockMenu,
                   TiptapImageBubbleMenu, bubble-menu/*), extensions.ts + extensions/*, composables/*,
                   editor-config.ts, tiptap-theme.css
-src/composables/  useClickOutside, useContextMenu, useDebounce, useExternalFileDrag, useInfiniteScroll
+src/composables/  useClickOutside, useContextMenu, useDebounce, useExternalFileDrag, useInfiniteScroll, useTabDragDrop,
+                  and the keyboard's half of what a mouse does: useGestureKeys (once per window: Shift+F10, Cmd+Enter),
+                  usePopupKeys (every hand-drawn popup), useMoveKeys, useTabKeys, announce
 src/utils/        json-detection, path-truncation (pure helpers)
 scripts/exports.ts         computes the exports map; `--check` mode (the build reads it too)
 tsdown.config.ts           compile config

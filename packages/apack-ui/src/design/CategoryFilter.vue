@@ -115,7 +115,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Check } from 'lucide-vue-next'
-import { usePopupKeys } from '../composables/internal/usePopupKeys.ts'
+import { usePopupKeys } from '../composables/usePopupKeys.ts'
 
 interface Category {
   name: string

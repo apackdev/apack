@@ -1,0 +1,83 @@
+// @vitest-environment jsdom
+// Moving an item of a list with Alt and an arrow: it goes where a drag would put it, keeps the focus and says its place
+import { afterEach, beforeEach, expect, it } from 'vitest'
+import { h, nextTick, ref } from 'vue'
+import { placeIn, stepIn, useMoveKeys } from '../../src/composables/useMoveKeys.ts'
+import { byRole, mount, press, unmountAll } from '../_support/mount.ts'
+
+const said = () => document.querySelector('[role="status"]')?.textContent?.trim()
+const focused = () => document.activeElement?.textContent
+
+const order = ref<string[]>([])
+/** What a move asks for, which a backend answers later */
+let asked: string[][] = []
+
+beforeEach(async () => {
+  order.value = ['One', 'Two', 'Three']
+  asked = []
+  await mount({
+    setup() {
+      const step = (id: string, by: number) => {
+        const to = stepIn(order.value, id, by)
+        if (to === undefined) return false
+        asked.push(order.value.filter((item) => item !== id).toSpliced(to, 0, id))
+        return true
+      }
+      const { onMoveKey, shortcuts } = useMoveKeys<string>({
+        moves: { ArrowUp: (id) => step(id, -1), ArrowDown: (id) => step(id, 1) },
+        placeOf: (id) => placeIn(order.value, id),
+        nameOf: (id) => id,
+      })
+      return () => h('ul', order.value.map((id) => h('li', { key: id, onKeydown: (event: KeyboardEvent) => onMoveKey(event, id) }, [
+        h('button', { 'aria-keyshortcuts': shortcuts }, id), h('input', { 'aria-label': `Name of ${id}` }),
+      ])))
+    },
+  })
+})
+afterEach(unmountAll)
+
+const answer = async () => {
+  order.value = asked.at(-1)!
+  await nextTick()
+}
+
+it('moves the item, keeps it focused, and says its place once it is there', async () => {
+  byRole('button', 'Three').focus()
+  await press('ArrowUp', { altKey: true })
+  expect(said()).toBe('')
+
+  await answer()
+  expect([...document.querySelectorAll('li')].map((item) => item.textContent)).toEqual(['One', 'Three', 'Two'])
+  expect(focused()).toBe('Three')
+  expect(said()).toBe('Three, 2 of 3')
+
+  await press('ArrowDown', { altKey: true })
+  await answer()
+  expect(focused()).toBe('Three')
+  expect(said()).toBe('Three, 3 of 3')
+})
+
+it('says where the item is when it can go no further', async () => {
+  byRole('button', 'Three').focus()
+  await press('ArrowDown', { altKey: true })
+  expect(asked).toEqual([])
+  expect(said()).toBe('Three, 3 of 3')
+})
+
+it('leaves an arrow alone in a field, without Alt, and with another key held', async () => {
+  const field = document.querySelector<HTMLElement>('[aria-label="Name of One"]')!
+  field.focus()
+  expect(await press('ArrowDown', { altKey: true })).toBe(true)
+  byRole('button', 'One').focus()
+  expect(await press('ArrowDown')).toBe(true)
+  expect(await press('ArrowDown', { altKey: true, metaKey: true })).toBe(true)
+  expect(asked).toEqual([])
+})
+
+it('does not take the focus back from where the user went meanwhile', async () => {
+  byRole('button', 'One').focus()
+  await press('ArrowDown', { altKey: true })
+  byRole('button', 'Three').focus()
+  await answer()
+  expect(focused()).toBe('Three')
+})

@@ -30,7 +30,7 @@
 <script setup lang="ts">
 import { ref, toRef, onMounted, onUnmounted } from 'vue'
 import type { MenuItem } from '../composables/useContextMenu.ts'
-import { usePopupKeys } from '../composables/internal/usePopupKeys.ts'
+import { usePopupKeys } from '../composables/usePopupKeys.ts'
 import { useTrackedMenuOpen } from '@apackdev/sdk/fe'
 
 const props = withDefaults(defineProps<{

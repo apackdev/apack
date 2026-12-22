@@ -36,8 +36,9 @@ it('opens the image actions from the keyboard and not on a mouse click', async (
 
   image.focus()
   await press('Enter')
+  expect(document.activeElement?.textContent?.trim()).toBe('Copy image')
   await press('ArrowDown')
-  expect(document.activeElement).toBe(byRole('menuitem', 'Copy image'))
+  expect(document.activeElement?.textContent?.trim()).toBe('Download image')
   await press('Escape')
   expect(document.querySelector('[role="menu"]')).toBeNull()
   // The dialog is still there: Escape closed the menu over it
