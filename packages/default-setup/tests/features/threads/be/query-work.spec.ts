@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { startApp } from '@apackdev/testing/harness'
 import { testCalls } from '@apackdev/sdk/testing'
+import { recordStorageWork } from '../../../storage-work.ts'
 import { repository } from '#generated/repository.ts'
 import { chatService } from '#features/threads/be/services/chat.ts'
 import { EARS, query, transact, write } from '#generated/ears.ts'
@@ -42,10 +43,19 @@ function populate(size: number) {
 }
 
 /** A read's answer and how many reads of elmdb it made */
-function counted<T>(read: () => T): { answer: T; reads: number } {
-  testCalls().start()
-  const answer = read()
-  return { answer, reads: testCalls().stop().totals.read.calls }
+function counted<T>(read: () => T) {
+  const calls = testCalls()
+  calls.start()
+  let answer: T
+  let totals: ReturnType<typeof calls.stop>['totals']
+  try {
+    answer = read()
+  } finally {
+    totals = calls.stop().totals
+  }
+  expect(totals.unit.calls + totals.write.calls, 'a direct query opened a write unit').toBe(0)
+  expect(totals.read.calls).toBeGreaterThan(0)
+  return { answer, reads: totals.read.calls, work: { readCalls: totals.read.calls, readOps: totals.read.ops } }
 }
 
 /** A message with `tools` tool entries on its activity block, as a streamed turn leaves one */
@@ -82,6 +92,7 @@ describe('what reading one message costs as its blocks grow', () => {
     const reads = ids.map((id, at) => {
       const read = counted(() => repository.chatQueries.messageById(id))
       expect(read.answer?.blocks?.[0]?.props.entries ?? [], `${sizes[at]} entries assembled`).toHaveLength(sizes[at]!)
+      recordStorageWork(`direct.message-tools-${sizes[at]}`, read.work)
       return read.reads
     })
 
@@ -115,6 +126,8 @@ describe('what reading one message costs as its blocks grow', () => {
     const ten = counted(() => repository.threadQueries.messages(small))
     const forty = counted(() => repository.threadQueries.messages(large))
 
+    recordStorageWork('direct.blocks-10', ten.work)
+    recordStorageWork('direct.blocks-40', forty.work)
     expect(ten.answer).toHaveLength(10)
     expect(forty.answer).toHaveLength(40)
     expect(forty.answer[0]?.blocks?.[0]?.props.entries ?? []).toHaveLength(2)
@@ -173,6 +186,26 @@ describe('what a view costs as the data grows', () => {
       expect(notes.reads, 'the notes, then parents and children for the matches in a read each').toBe(3)
 
       expect(messages).toHaveLength(300 * size)
+
+      // A full transcript and the live page have different callers. Count each independently.
+      const transcript = counted(() => repository.threadQueries.messages(big))
+      const data = counted(() => repository.chatQueries.threadData(big))
+      const message = counted(() => repository.chatQueries.messageById(messages[0]!))
+      const tab = counted(() => repository.chatQueries.tab(big))
+      const start = counted(() => repository.chatQueries.chatStart())
+      expect(transcript.answer).toHaveLength(messages.length + 8)
+      expect(data.answer?.messages).toEqual(transcript.answer)
+      expect(message.answer).toMatchObject({ id: messages[0], text: 'the deploy 0 went out' })
+      expect(tab.answer?.topic).toBe('Thread 0')
+      expect(start.answer.tabs.map(tab => tab.id)).toContain(start.answer.currentThreadId)
+      expect(start.reads).toBeLessThanOrEqual(4)
+      expect(transcript.reads).toBeLessThanOrEqual(3)
+      expect(data.reads).toBeLessThanOrEqual(5)
+      expect(message.reads).toBeLessThanOrEqual(3)
+      expect(tab.reads).toBeLessThanOrEqual(2)
+      for (const [name, result] of Object.entries({ page, list, search, notes, transcript, data, message, tab, start })) {
+        recordStorageWork(`direct.${name}-${size}`, result.work)
+      }
     })
   }
 
