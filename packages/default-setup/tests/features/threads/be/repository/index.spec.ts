@@ -145,6 +145,6 @@ it('gives a copied block its own row and keeps its entries\' details', () => {
   const props = repository.chatQueries.messageById(forked)?.blocks?.[0]?.props
   expect(props?.blockId, 'which is the row the copy names').toBe(newBlock)
   // Held under the block's own attribute, as the app holds them — not left in the props a read carries
-  expect((props?.entries as unknown[])[0]).not.toHaveProperty('details')
+  expect((props?.entries as unknown[] | undefined)?.[0]).not.toHaveProperty('details')
   expect(repository.chatQueries.entryDetails(newBlock)).toEqual({ 'tool-1': { output: 'the whole file' } })
 })
