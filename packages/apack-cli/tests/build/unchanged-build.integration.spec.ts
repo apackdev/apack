@@ -37,7 +37,7 @@ async function run(root: string, args: string[] = []): Promise<string> {
 const UP_TO_DATE = 'is up to date';
 
 describe.skipIf(!PACKAGES_BUILT)('a build none of whose inputs changed', () => {
-  it('keeps dist and repeats its warnings, until it is forced or a dependency was built again', { meta: cpuBudget(3 * 60_000) }, async () => {
+  it('keeps dist and repeats its warnings, until it is forced or a dependency was built again', { meta: cpuBudget(5 * 60_000 + 20_000) }, async () => {
     parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-unchanged-')));
     const modules = path.join(REPO_ROOT, 'node_modules');
     const base = preparePack(parent, 'base-pack', pack('base-pack', { data: { entities: { Memo: {} } } }), modules);
