@@ -4,6 +4,7 @@ import App from './views/App.vue';
 import '@apackdev/ui/tokens.css';
 import './style.css';
 import { startAppearance } from './boot/appearance';
+import { closeOnItsKey } from './boot/close-key';
 import { loadMonacoWhenIdle } from './boot/monaco.ts';
 import { settingsPort } from '@/runtime/settings';
 import { hostFrontend } from '@/views/packs/surface';
@@ -31,6 +32,7 @@ startAppearance(settingsPort);
 const query = new URLSearchParams(window.location.search);
 const isSurfacePopout = query.get('popout') === 'surface';
 const initialSurfaceId = isSurfacePopout ? (query.get('surfaceId') ?? undefined) : undefined;
+if (isSurfacePopout) closeOnItsKey();
 
 // --- Pre-actor initialization ---
 window.appVersion = __APP_VERSION__;
