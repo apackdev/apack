@@ -220,6 +220,19 @@ interface AppPacks {
 
 const running = new Set<TestApp>();
 const buses = new Set<BackendBus>();
+const systemListeners = new Set<(changed: readonly string[]) => void>();
+/** The systems of every running app, which the test file's one view host reads */
+const runningSystems = {
+  read: (ref: string) =>
+    buses
+      .values()
+      .map((bus) => bus.read(ref))
+      .find((value) => value !== undefined),
+  subscribe(listener: (changed: readonly string[]) => void) {
+    systemListeners.add(listener);
+    return () => void systemListeners.delete(listener);
+  },
+};
 /** Stops telling systems their settings. One teller for the file: what it sends reaches every running app */
 let stopTellingSettings: (() => void) | undefined;
 let registry: AppPacks | undefined;
@@ -238,7 +251,7 @@ export function setAppPacks(packs: AppPacks, id?: string): void {
   registry = packs;
   packId = id;
   // The test file's views, on whichever engine is bound when each starts: a test's reset binds a fresh one
-  views = createViewHost({ ears: boundEars, packs });
+  views = createViewHost({ ears: boundEars, packs, systems: runningSystems });
 }
 
 /**
@@ -778,6 +791,7 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
     if (running.size === 1) startPacks();
     // Not before: startPacks shuts the packs down again itself when it fails, and stop() must not repeat it
     packsUp = true;
+    bus.subscribe((changed) => systemListeners.forEach((listener) => listener(changed)));
     stopTellingSettings ??= tellFeaturesTheirSettings();
     bus.start();
     buses.add(bus);

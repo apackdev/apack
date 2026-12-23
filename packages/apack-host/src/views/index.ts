@@ -12,6 +12,9 @@
 //
 // **A view may be of another database** (`WatchedElsewhere`: the run history's, by `historyView`), which then watches it.
 //
+// **What needs the person may be told from a system** as well as from the rows: `attention` is given where its feature's
+// system is and what it holds, and restarts whenever that changes, as well as running after a commit.
+//
 // Who subscribes is the caller's: the server link bus holds one subscription per `@apackdev/link` follow, so a window
 // closing its link ends its own, and the test harness one per watch a spec opens.
 import type { Ears } from '@elmdb/ears';
@@ -65,6 +68,9 @@ export const feedView = <Args>(start: (args: Args, shown: Shown) => () => void):
 
 type ViewObserver = (update: ViewUpdate) => void;
 
+/** A feature's view of what needs the person (`attention` of `defineFeature`), the one that is given its system */
+const ATTENTION = 'attention';
+
 /** What the views read: the engine, and the packs that declare them */
 export interface ViewHostOptions {
   /** The engine views run on, asked for at each start, so a test's replaced engine is the one a new watch reads */
@@ -72,6 +78,13 @@ export interface ViewHostOptions {
   packs: {
     getPackRegistration(packId: string): PackRegistration | null;
     onRegistrationChanged(listener: (packId: string) => void): () => void;
+  };
+  /** The features' systems, as the bus runs them. Left out, none of them is running */
+  systems?: {
+    /** Where a system is and what it holds, by its ref; nothing while it isn't running */
+    read(ref: string): unknown;
+    /** Calls `listener` with the systems that changed, started or stopped; returns the unsubscribe */
+    subscribe(listener: (changed: readonly string[]) => void): () => void;
   };
 }
 
@@ -112,7 +125,7 @@ interface SharedView {
   caughtUp: (then: () => void, soon: boolean) => void;
 }
 
-export function createViewHost({ ears, packs }: ViewHostOptions): ViewHost {
+export function createViewHost({ ears, packs, systems }: ViewHostOptions): ViewHost {
   const views = new Map<string, SharedView>();
 
   const deliver = (shared: SharedView, update: ViewUpdate) => {
@@ -135,6 +148,18 @@ export function createViewHost({ ears, packs }: ViewHostOptions): ViewHost {
         .map((name) => `"${name}"`)
         .join(', ')}`;
     return read;
+  };
+
+  /** A view's read with what it is given: the arguments of the request, or for `attention` its feature's system */
+  const reading = ({ request, packId, featureId }: SharedView, view: ViewRead): (() => unknown) => {
+    const read = view as (given: unknown) => unknown;
+    if (request.view !== ATTENTION) return () => read(request.args);
+    if (!packs.getPackRegistration(packId)?.features?.[featureId]?.system) return () => read({});
+    return () => {
+      const system = systems?.read(request.ref);
+      // Nothing is going on in a system that isn't running, so nothing there waits for anyone
+      return system === undefined ? [] : read(system);
+    };
   };
 
   const startHostView = (shared: SharedView, view: HostView) => {
@@ -206,12 +231,11 @@ export function createViewHost({ ears, packs }: ViewHostOptions): ViewHost {
       startHostView(shared, read as HostView);
       return;
     }
-    const args = shared.request.args;
     const isElsewhere = 'watch' in read;
     // A window orders what it is sent by the commits of the app's own database
     const at = (commit: number) => (isElsewhere ? ears().lastCommit() : commit);
     const watching = (isElsewhere ? (read as unknown as WatchedElsewhere) : ears()).watch(
-      () => (read as (args: unknown) => unknown)(args),
+      reading(shared, read),
       {
         next: (value, commit) => deliver(shared, { ok: true, value, commit: at(commit) }),
         error: (error, commit) => deliver(shared, { ok: false, error: errorMessage(error), commit: at(commit) }),
@@ -224,14 +248,18 @@ export function createViewHost({ ears, packs }: ViewHostOptions): ViewHost {
     };
   };
 
-  const unlisten = packs.onRegistrationChanged(() => {
+  const restart = (isStale: (shared: SharedView) => boolean) => {
     for (const shared of views.values()) {
-      // One that names no feature is no pack's to answer
-      if (!shared.packId) continue;
+      if (!isStale(shared)) continue;
       shared.stop();
       start(shared);
     }
-  });
+  };
+  const unlisten = [
+    // One that names no feature is no pack's to answer
+    packs.onRegistrationChanged(() => restart(({ packId }) => packId !== '')),
+    systems?.subscribe((changed) => restart(({ request }) => request.view === ATTENTION && changed.includes(request.ref))),
+  ];
 
   return {
     watch(request, observer) {
@@ -304,7 +332,7 @@ export function createViewHost({ ears, packs }: ViewHostOptions): ViewHost {
     },
     stats: () => ({ views: views.size, subscriptions: views.values().reduce((sum, shared) => sum + shared.observers.size, 0) }),
     close() {
-      unlisten();
+      for (const stop of unlisten) stop?.();
       for (const shared of views.values()) {
         shared.observers.clear();
         shared.stop();

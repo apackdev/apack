@@ -63,7 +63,6 @@ export { createNavHistory, pushNavHistory, goBack, goForward, canGoBack, canGoFo
 export {
   createHotkeyProcessor,
   matchesHotkey,
-  primaryModifierIsMeta,
   processHotkeys,
   type HotkeyEvent,
   type HotkeysMap,
