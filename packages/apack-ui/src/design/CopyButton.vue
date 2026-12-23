@@ -15,7 +15,7 @@ import { onBeforeUnmount, ref } from 'vue';
 import { Check, Copy } from 'lucide-vue-next';
 import { notify } from '@apackdev/sdk/fe';
 import { announce } from '../composables/announce.ts';
-import { copyPicture } from '../utils/picture.ts';
+import { copyPicture } from '../utils/internal/picture.ts';
 import type { ButtonSize } from './internal/button-classes.ts';
 import type { Side } from './internal/place-beside.ts';
 import IconButton from './IconButton.vue';

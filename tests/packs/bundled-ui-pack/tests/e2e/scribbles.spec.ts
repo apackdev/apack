@@ -1,4 +1,4 @@
-// A pack that bundles its own @apackdev/ui (apack.json fe.bundleUi): its editor shares the host's
+// A pack that bundles its own @apackdev/ui (`build.bundleUi`): its editor shares the host's
 // ProseMirror and tiptap core. Run via `npm run test:external-pack` from the repo root.
 import { test, expect } from '@apackdev/testing';
 
