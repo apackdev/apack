@@ -8,6 +8,7 @@ import vue from '@vitejs/plugin-vue';
 import vueDevTools from 'vite-plugin-vue-devtools';
 import { sharedFeModules } from '@apackdev/host/build/shared-deps';
 import { devPackFrontendsModule, discoverDevPackFrontends } from '@apackdev/host/build/discover';
+import { loadedOnDemand } from './scripts/start-graph.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf-8'));
 const packagesRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
@@ -100,22 +101,17 @@ if (new Set(SHARED_ENTRIES.map(entryName)).size !== SHARED_ENTRIES.length) {
 
 function hostSharedModulesPlugin(): Plugin {
   /**
-   * The module that puts every shared module in *this window's* graph, which is its whole job — it has no
-   * runtime effect and the app imports it for two side effects of being in the graph.
-   *
-   * In **dev** it is what the map is read from: transforming it gives back the URLs Vite serves each module
-   * at, and it is also how the dep optimizer learns of them. ProseMirror's canonical modules are explicitly
-   * included below: discovering them during the first navigation would trigger a reload and interrupt
-   * Electron's initial page load.
-   *
-   * In **build** each is an entry in its own right, so this adds nothing there.
+   * The module the map is read from in **dev**: transforming it gives back the URLs Vite serves each shared module at,
+   * and is how the dep optimizer learns of them. Nothing imports it, so a window loads a shared module only when
+   * something needs it. ProseMirror's canonical modules are explicitly included below: discovering them during the
+   * first navigation would trigger a reload and interrupt Electron's initial page load.
    */
   const VIRTUAL_ID = 'virtual:host-shared-modules';
   const RESOLVED_VIRTUAL = '\0' + VIRTUAL_ID;
   const indexOf = new Map(SHARED_ENTRIES.map((specifier, i) => [specifier, i]));
 
   const virtualContent =
-    SHARED_ENTRIES.map((specifier, i) => `import * as __m${i} from ${JSON.stringify(specifier)};\nvoid __m${i};`).join('\n') + '\n';
+    SHARED_ENTRIES.map((specifier, i) => `const __m${i} = () => import(${JSON.stringify(specifier)});`).join('\n') + '\n';
 
   function mapFromBundle(bundle: Rollup.OutputBundle): Record<string, string> {
     const emitted = new Map<string, string>();
@@ -132,6 +128,26 @@ function hostSharedModulesPlugin(): Plugin {
         return [specifier, `./${file}`];
       }),
     );
+  }
+
+  /**
+   * The stylesheets of the shared modules that the page doesn't have already. A pack's frontend gets such a module by
+   * URL from the map, and a stylesheet is no part of what a URL names. Monaco's comes with Monaco.
+   */
+  function sharedStylesheets(bundle: Rollup.OutputBundle, html: string): string[] {
+    const stylesheets = new Set<string>();
+    const visited = new Set<string>();
+    const visit = (file: string) => {
+      const chunk = bundle[file];
+      if (chunk?.type !== 'chunk' || visited.has(file)) return;
+      visited.add(file);
+      chunk.imports.forEach(visit);
+      for (const stylesheet of chunk.viteMetadata?.importedCss ?? []) stylesheets.add(stylesheet);
+    };
+    for (const output of Object.values(bundle)) {
+      if (output.type === 'chunk' && output.isEntry && output.name !== entryName('monaco-editor')) visit(output.fileName);
+    }
+    return [...stylesheets].filter((file) => !html.includes(file));
   }
 
   /**
@@ -166,7 +182,7 @@ function hostSharedModulesPlugin(): Plugin {
     // `transformRequest` hands what it is given straight to the resolvers.
     const transformed = await server.transformRequest(VIRTUAL_ID);
     const served = new Map<number, string>();
-    for (const [, index, url] of (transformed?.code ?? '').matchAll(/import \* as __m(\d+) from ["']([^"']+)["']/g)) {
+    for (const [, index, url] of (transformed?.code ?? '').matchAll(/const __m(\d+) = \(\) => import\(["']([^"']+)["']\)/g)) {
       served.set(Number(index), url);
     }
     // Pairing by the variable's own number rather than by position, so this reads what Vite wrote even if
@@ -190,11 +206,15 @@ function hostSharedModulesPlugin(): Plugin {
     },
     transformIndexHtml: {
       order: 'post',
-      async handler(_html, ctx) {
+      async handler(html, ctx) {
         const imports = ctx.bundle ? mapFromBundle(ctx.bundle) : await mapFromServer(ctx.server!);
-        // Ahead of everything, because an import map has to be parsed before the first module script that
-        // could resolve against it. A popout window loads this same document, so it inherits the map.
-        return [{ tag: 'script', attrs: { type: 'importmap' }, children: JSON.stringify({ imports }, null, 2), injectTo: 'head-prepend' }];
+        const stylesheets = ctx.bundle ? sharedStylesheets(ctx.bundle, html) : [];
+        return [
+          // Ahead of everything, because an import map has to be parsed before the first module script that
+          // could resolve against it. A popout window loads this same document, so it inherits the map.
+          { tag: 'script', attrs: { type: 'importmap' }, children: JSON.stringify({ imports }, null, 2), injectTo: 'head-prepend' },
+          ...stylesheets.map((file) => ({ tag: 'link', attrs: { rel: 'stylesheet', href: `./${file}` }, injectTo: 'head' as const })),
+        ];
       },
     },
   };
@@ -206,8 +226,6 @@ export default defineConfig(({ command }) => ({
     outDir: appBuildOutput('renderer'),
     modulePreload: false,
     rollupOptions: {
-      // Preserve vendor provenance in cancellation stacks without hiding application errors.
-      output: { manualChunks: (id) => (id.includes('/node_modules/monaco-editor/') ? 'monaco' : undefined) },
       // **Only when building.** Naming `build.rollupOptions.input` also tells the dev server to crawl those
       // entries for dependency discovery in place of index.html, and a bare specifier is not something it
       // can crawl — dev would then discover nothing and pre-bundle nothing.
@@ -219,6 +237,11 @@ export default defineConfig(({ command }) => ({
         // Each shared module is an entry so that the import map can name it, and what the map promises is
         // its exports. Rollup may otherwise drop an entry's signature when it is also imported internally.
         preserveEntrySignatures: 'exports-only' as const,
+        // Monaco's files are named for it, which is how an error of its own is told from the app's (`@apackdev/ui/monaco/errors`)
+        output: {
+          chunkFileNames: ({ moduleIds }: Rollup.PreRenderedChunk) =>
+            `assets/${moduleIds.some((id) => id.includes('/node_modules/monaco-editor/')) ? 'monaco-' : ''}[name]-[hash].js`,
+        },
       }),
     },
   },
@@ -228,6 +251,7 @@ export default defineConfig(({ command }) => ({
   plugins: [
     devPackFrontendsPlugin(command === 'serve'),
     hostSharedModulesPlugin(),
+    loadedOnDemand('monaco-editor'),
     vue({
       template: {
         compilerOptions: {
@@ -251,12 +275,17 @@ export default defineConfig(({ command }) => ({
   resolve: {
     // Workspace @apackdev/* packages resolve to source (see their package.json exports)
     conditions: ['@apackdev/source', ...defaultClientConditions],
+    // Monaco names a worker of its own to fall back on, which would put a second TypeScript in the app
+    alias: [{ find: /^ts\.worker\.js$/, replacement: resolve(rendererSrcDir, 'boot/typescript.worker.ts') }],
   },
   ssr: { resolve: { conditions: ['@apackdev/source', ...defaultServerConditions] } },
   optimizeDeps: {
     include: [
       ...SHARED_ENTRIES.filter((module) => module.startsWith('prosemirror-')),
       'monaco-editor',
+      'monaco-editor/esm/vs/common/initialize.js',
+      'monaco-editor/esm/vs/language/typescript/tsWorker.js',
+      'monaco-editor/esm/vs/language/typescript/lib/typescriptServices.js',
       'lucide-vue-next',
       'reka-ui',
       '@vue-flow/core',
@@ -290,7 +319,6 @@ export default defineConfig(({ command }) => ({
       'lowlight',
       'vue-arrange',
       '@leeoniya/ufuzzy',
-      '@guolao/vue-monaco-editor',
       'vidstack/player',
       'vidstack/player/layouts/default',
       'vidstack/player/ui',

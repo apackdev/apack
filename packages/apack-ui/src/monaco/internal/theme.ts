@@ -1,8 +1,9 @@
 import type { editor } from 'monaco-editor';
-import { currentTheme, onThemeChange, tokenColor, type ThemeName, type TokenName } from '../theme.ts';
+import { currentTheme, onThemeChange, tokenColor, type ThemeName, type TokenName } from '../../theme.ts';
+import type { Monaco } from '../load.ts';
 
-/** The theme every editor is given by name. Monaco has one theme for all its editors, so there is no other to name. */
-export const MONACO_THEME = 'apack';
+/** Monaco has one theme for all the editors of a window, by its name */
+const THEME = 'apack';
 
 /** The rules Monaco's own languages ask a theme for, by what each writes */
 const SYNTAX: Record<string, TokenName> = {
@@ -36,7 +37,7 @@ const SYNTAX: Record<string, TokenName> = {
 };
 
 /** Monaco's theme in the colours `color` gives for the app's */
-export function monacoTheme(theme: ThemeName, color: (name: TokenName, opacity?: number) => string): editor.IStandaloneThemeData {
+function monacoTheme(theme: ThemeName, color: (name: TokenName, opacity?: number) => string): editor.IStandaloneThemeData {
   return {
     base: theme === 'light' ? 'vs' : 'vs-dark',
     inherit: true,
@@ -139,11 +140,11 @@ export function monacoTheme(theme: ThemeName, color: (name: TokenName, opacity?:
   };
 }
 
-/** Defines `MONACO_THEME` in the window's colours, and again whenever the window changes theme, until the function it returns is called */
-export function followAppTheme(monaco: typeof import('monaco-editor')): () => void {
+/** Draws every editor in the window's colours, and again whenever the window changes theme, until the function it returns is called */
+export function followAppTheme(monaco: Monaco): () => void {
   const define = () => {
-    monaco.editor.defineTheme(MONACO_THEME, monacoTheme(currentTheme(), tokenColor));
-    monaco.editor.setTheme(MONACO_THEME);
+    monaco.editor.defineTheme(THEME, monacoTheme(currentTheme(), tokenColor));
+    monaco.editor.setTheme(THEME);
   };
   define();
   return onThemeChange(define);

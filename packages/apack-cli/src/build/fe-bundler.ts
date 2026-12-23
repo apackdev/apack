@@ -191,6 +191,16 @@ export function packExternalsPlugin(packDir: string, build: PackBuildSettings): 
     enforce: 'pre',
 
     async generateBundle(_options, bundle) {
+      const packRoot = fs.realpathSync(packDir);
+      const imported = new Set(Object.values(bundle).flatMap((out) => (out.type === 'chunk' ? out.imports : [])));
+      for (const [specifier, { loadedBy }] of Object.entries(feDeps)) {
+        if (loadedBy === undefined || !imported.has(specifier)) continue;
+        const importers = this.getModuleInfo(specifier)?.importers.map((id) => path.relative(packRoot, id)) ?? [];
+        this.error(
+          `${importers.join(' and ')} imports ${specifier}, which would load as a window starts. Import only its types, and get the rest from ${loadedBy}.`,
+        );
+      }
+
       // Only code that survives tree-shaking matters (e.g. generated files re-export BE modules)
       const hostId = (await resolveHostBindingPaths(this)).find((file) =>
         Object.values(bundle).some((out) => out.type === 'chunk' && (out.modules[file]?.renderedLength ?? 0) > 0),
@@ -209,7 +219,6 @@ export function packExternalsPlugin(packDir: string, build: PackBuildSettings): 
         seen.add(next);
         current = next;
       }
-      const packRoot = fs.realpathSync(packDir);
       const rel = (id: string) => (id.startsWith(sdkRoot) ? `@apackdev/sdk/${path.relative(sdkRoot, id)}` : path.relative(packRoot, id));
 
       this.error(

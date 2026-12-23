@@ -1,9 +1,7 @@
-// This window's global error handling: every uncaught error is reported to the main process as fatal,
-// except recoverable Monaco errors. The filter has to be registered before the
-// reporter — listeners on one target fire in registration order, and the capture flag doesn't change that
-// for an event dispatched at the target itself — so both are installed by one call here, rather than in an
-// order that main.ts has to keep. The filter's own module says why it can't live in the editor component.
-import { installMonacoErrorFilters, isRecoverableMonacoError } from '@apackdev/ui/components/monaco-error-filters';
+// This window's global error handling: every uncaught error is reported to the main process as fatal, except those that
+// Monaco recovers from. Their filter has to be added before the reporter, so both are installed by one call here,
+// rather than in an order that main.ts has to keep.
+import { installMonacoErrorFilters, isRecoverableMonacoError } from '@apackdev/ui/monaco/errors';
 
 /** A thrown value as the log takes it: an Error's message and stack, a string as itself, anything else as JSON */
 export function serializeRendererError(error: unknown): { message: string; stack?: string; meta?: unknown } {

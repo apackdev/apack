@@ -11,5 +11,7 @@ export const services = undefined as unknown as Services;
 export type { Services };
 
 export type { ActionEntity } from '@apackdev/sdk';
+// Of the run a step's code is part of, named by what its editor says is in `params` (`extensions/steps/script-params.ts`)
+export type { ExecutionEvent, StepRun } from '@apackdev/sdk/steps';
 
 export { z, type z as Z } from 'zod';
