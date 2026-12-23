@@ -276,7 +276,7 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
         settings.port.subscribe(
           telling(
             () => settings.port.get<AppSettings>({ kind: 'app' })?.shortcuts,
-            () => sendToShell({ type: 'SHORTCUTS_CHANGED' }),
+            () => runtime.send({ type: 'SHORTCUTS_CHANGED' }),
           ),
         ),
       );
