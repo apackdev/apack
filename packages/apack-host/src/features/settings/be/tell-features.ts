@@ -12,7 +12,7 @@ export function tellFeaturesTheirSettings(): () => void {
   let told = featureSettings();
   let replacing = false;
   const tell = (feature: string, settings: unknown, changes: ReturnType<typeof detectAllArrayChanges> | null) => {
-    if (splitRef(feature)) untypedTell(feature, { type: 'FEATURE_SETTINGS_UPDATED', settings: settings ?? {}, changes });
+    if (splitRef(feature)) untypedTell(feature, { type: 'FEATURE_SETTINGS_UPDATED', settings, changes });
   };
   return _settingsAdmin().onChange((change) => {
     if (change === 'replacing') replacing = true;
@@ -25,9 +25,10 @@ export function tellFeaturesTheirSettings(): () => void {
       replacing = false;
       for (const [feature, settings] of Object.entries(now)) tell(feature, settings, null);
     } else {
-      for (const feature of new Set([...Object.keys(told), ...Object.keys(now)])) {
-        const [before, after] = [told[feature], now[feature]];
-        if (JSON.stringify(before) !== JSON.stringify(after)) tell(feature, after, detectAllArrayChanges(before ?? {}, after ?? {}));
+      for (const [feature, settings] of Object.entries(now)) {
+        const before = told[feature];
+        if (JSON.stringify(before) !== JSON.stringify(settings))
+          tell(feature, settings, detectAllArrayChanges(before ?? {}, settings ?? {}));
       }
     }
     told = now;

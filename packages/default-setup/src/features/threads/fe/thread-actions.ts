@@ -36,7 +36,7 @@ export async function archive(threads: readonly Thread[], isAsked: boolean): Pro
   if (isKept('archive', threads)) return false;
   const question = {
     title: `Archive ${named(threads)}?`,
-    text: 'Every list leaves it out from then on, but for the archive.',
+    text: `Every list leaves ${threads.length === 1 ? 'it' : 'them'} out from then on, but for the archive.`,
     action: 'Archive',
   };
   if (isAsked && !(await confirm(question))) return false;
@@ -49,7 +49,8 @@ export const bringBack = (threads: readonly Thread[]): Promise<boolean> =>
 /** Deletes them, once the person is sure */
 export async function remove(threads: readonly Thread[]): Promise<boolean> {
   if (isKept('delete', threads)) return false;
-  const text = 'All that was said and made in it goes with it. This can’t be undone.';
+  const it = threads.length === 1 ? 'it' : 'them';
+  const text = `All that was said and made in ${it} goes with ${it}. This can’t be undone.`;
   if (!(await confirm({ title: `Delete ${named(threads)}?`, text, action: 'Delete', danger: true }))) return false;
   return told('delete', threads, ask('threads', 'delete', { ids: idsOf(threads) }));
 }

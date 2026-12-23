@@ -17,18 +17,18 @@ it('opens a tab for each action a restore asks for, whichever answer comes first
 
   h.send({ type: 'codeActions.OPEN_TABS', actionIds: ['a', 'b', 'gone'] });
   expect(h.made.map((ask) => [ask.event.type, ask.event.actionId])).toEqual([
-    ['codeActions.OPEN_ACTION', 'a'],
-    ['codeActions.OPEN_ACTION', 'b'],
-    ['codeActions.OPEN_ACTION', 'gone'],
+    ['openAction', 'a'],
+    ['openAction', 'b'],
+    ['openAction', 'gone'],
   ]);
 
   await h.made[2]!.refuse('Action gone not found', { kind: 'not-found' });
   await h.made[1]!.answer({ id: 'b', actionFn: 'return "b"' });
-  await h.made[0]!.answer({ id: 'a', actionFn: 'return "a"', actionFnContent: 'return "a!"' });
+  await h.made[0]!.answer({ id: 'a', actionFn: 'return "a"' });
 
   expect(h.reportsOf('CODE_ACTIONS_SHOW_TAB')).toMatchObject([
     { type: 'CODE_ACTIONS_SHOW_TAB', tab: { path: 'action:b', content: 'return "b"', isAction: true, modified: false } },
-    { type: 'CODE_ACTIONS_SHOW_TAB', tab: { path: 'action:a', content: 'return "a!"', isAction: true, modified: false } },
+    { type: 'CODE_ACTIONS_SHOW_TAB', tab: { path: 'action:a', content: 'return "a"', isAction: true, modified: false } },
   ]);
   expect(h.read().pending.open, 'an ask that ended is let go').toBe(0);
 });
@@ -38,7 +38,7 @@ it('puts the saved action in its tab, unmodified, and leaves the tab as it was w
   running.push(h);
 
   h.send({ type: 'codeActions.SAVE_ACTION', actionId: 'a', content: 'new' });
-  expect(h.made.map((ask) => ask.event)).toEqual([{ type: 'codeActions.SAVE_ACTION', actionId: 'a', actionFn: 'new' }]);
+  expect(h.made.map((ask) => ask.event)).toEqual([{ type: 'saveAction', actionId: 'a', actionFn: 'new' }]);
   await h.made[0]!.refuse('Action a not found', { kind: 'not-found' });
   expect(h.read().pending.save, 'the refused save ended').toBe(0);
   expect(h.reportsOf('CODE_ACTIONS_ACTION_SAVED'), 'a refused save changes no tab').toEqual([]);
@@ -55,14 +55,14 @@ it("opens a prompt's template in a tab and puts the saved prompt back in it", as
   running.push(h);
 
   h.send({ type: 'codePrompts.OPEN_PROMPT', promptId: 'p' });
-  expect(h.made.map((ask) => ask.event)).toEqual([{ type: 'codePrompts.OPEN_PROMPT', promptId: 'p' }]);
+  expect(h.made.map((ask) => ask.event)).toEqual([{ type: 'openPrompt', promptId: 'p' }]);
   await h.made[0]!.answer({ id: 'p', templateFn: 'hi' });
   expect(h.reportsOf('CODE_PROMPTS_SHOW_TAB')).toMatchObject([
     { type: 'CODE_PROMPTS_SHOW_TAB', tab: { path: 'prompt:p', content: 'hi', isPrompt: true } },
   ]);
 
   h.send({ type: 'codePrompts.SAVE_PROMPT', promptId: 'p', content: 'yo' });
-  expect(h.made[1]!.event).toEqual({ type: 'codePrompts.SAVE_PROMPT', promptId: 'p', templateFn: 'yo' });
+  expect(h.made[1]!.event).toEqual({ type: 'savePrompt', promptId: 'p', templateFn: 'yo' });
   await h.made[1]!.answer({ id: 'p', templateFn: 'yo' });
   expect(h.reportsOf('CODE_PROMPTS_PROMPT_SAVED')).toMatchObject([
     { type: 'CODE_PROMPTS_PROMPT_SAVED', prompt: { id: 'p', templateFn: 'yo' } },

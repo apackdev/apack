@@ -4,8 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startTestRuntime, takeSystemErrors, testRootEvents } from '../../src/testing/index.ts';
 import { testPacksView } from '../../src/testing/packs.ts';
 import { resolveName } from '../../src/ids/index.ts';
-import { onIncoming, untypedBroadcast, untypedTell } from '../../src/events/index.ts';
-import { bindFeHost, unbindFeHost } from '../../src/runtime/fe-host.ts';
+import { untypedBroadcast } from '../../src/events/index.ts';
 import { createLogger, onLog, type LogEvent } from '../../src/logger/index.ts';
 import { createActionEmitter } from '../../src/services/index.ts';
 import type { Message } from '../../src/events/index.ts';
@@ -25,19 +24,17 @@ function onBus(run: () => void) {
   const logs: LogEvent[] = [];
   const toSurfaces: Message[] = [];
   const outgoing: Message[] = [];
-  const incoming: Message[] = [];
   const stop = [
     testRootEvents.onLog((e) => logs.push(e)),
     testRootEvents.onSurfaceSend((e) => toSurfaces.push(e)),
     testRootEvents.onOutgoing((e) => outgoing.push(e)),
-    testRootEvents.onIncoming((e) => incoming.push(e)),
   ];
   try {
     run();
   } finally {
     stop.forEach((unsubscribe) => unsubscribe());
   }
-  return { logs, toSurfaces, outgoing, incoming };
+  return { logs, toSurfaces, outgoing };
 }
 
 describe('on the bound bus', () => {
@@ -48,39 +45,20 @@ describe('on the bound bus', () => {
       createActionEmitter().broadcast('memo-pack/memos', { type: 'MEMO_REMOVED' });
     });
     expect(sent.toSurfaces).toEqual([
-      { to: 'memo-pack/memos', call: expect.any(String), event: { type: 'MEMO_ADDED' } },
-      { to: 'memo-pack/memos', call: expect.any(String), event: { type: 'MEMO_REMOVED' } },
+      { to: 'memo-pack/memos', event: { type: 'MEMO_ADDED' } },
+      { to: 'memo-pack/memos', event: { type: 'MEMO_REMOVED' } },
     ]);
     expect(sent.outgoing).toEqual([]);
   });
 
-  // Where a message goes is never a field of its event, so an event may carry any field of its own
-  it('delivers an event exactly as it was sent, a field named surfaceId or systemId included', () => {
-    const sent = onBus(() => {
-      untypedBroadcast('memo-pack/memos', { type: 'SURFACE_PICKED', surfaceId: 'default-setup/notes' });
-      untypedTell('memo-pack/memos', { type: 'OPEN', systemId: 'kept', surfaceId: 'also-kept' });
-    });
-    expect(sent.toSurfaces).toEqual([
-      { to: 'memo-pack/memos', call: expect.any(String), event: { type: 'SURFACE_PICKED', surfaceId: 'default-setup/notes' } },
-    ]);
-    expect(sent.incoming).toEqual([
-      { to: 'memo-pack/memos', call: expect.any(String), event: { type: 'OPEN', systemId: 'kept', surfaceId: 'also-kept' } },
-    ]);
-  });
-
-  it('onIncoming and onLog hear the bus until unsubscribed', () => {
+  it('onLog hears the bus until it is stopped', () => {
     vi.spyOn(console, 'debug').mockImplementation(() => {});
     const heard: unknown[] = [];
-    const stop = [onIncoming((e) => heard.push(e)), onLog((e) => heard.push(e))];
-    testRootEvents.emitIncoming({ to: 'memos', event: { type: 'ADD_MEMO' } });
+    const stop = onLog((event) => heard.push(event));
     testRootEvents.emitLog({ level: 'debug', message: 'x' });
-    stop.forEach((unsubscribe) => unsubscribe());
-    testRootEvents.emitIncoming({ to: 'memos', event: { type: 'ADD_MEMO' } });
+    stop();
     testRootEvents.emitLog({ level: 'debug', message: 'y' });
-    expect(heard).toEqual([
-      { to: 'memos', event: { type: 'ADD_MEMO' } },
-      { level: 'debug', message: 'x' },
-    ]);
+    expect(heard).toEqual([{ level: 'debug', message: 'x' }]);
   });
 
   it('createLogger emits one redacted log event per entry, with meta that JSON holds and an error stack, and prints only through the bus', () => {
@@ -123,32 +101,5 @@ describe('on the bound bus', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { logs } = onBus(() => createLogger('memos').error('no error given'));
     expect(logs[0].stack).toContain('bound-transport.spec.ts');
-  });
-});
-
-describe('with a frontend bound too', () => {
-  it('sends to systems through the frontend, whose packs the lookups read', () => {
-    const sentByFrontend: Message[] = [];
-    bindFeHost({
-      catalog: {} as never,
-      stateSystem: {} as never,
-      settings: {} as never,
-      prompts: {} as never,
-      client: { send: (message) => sentByFrontend.push(message), watchView: () => () => {} },
-      packs: { designation: (role: string) => (role === 'brain' ? 'brain-surface' : undefined) } as never,
-    });
-    try {
-      const sent = onBus(() => {
-        untypedTell('memos', { type: 'ADD_MEMO' });
-        untypedTell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType: 'user.message' });
-      });
-      expect(sent.incoming).toEqual([]);
-      expect(sentByFrontend).toEqual([
-        { to: 'memos', call: expect.any(String), event: { type: 'ADD_MEMO' } },
-        { to: 'brain-surface', call: expect.any(String), event: { type: 'TRIGGER_BRAIN_EVENT', eventType: 'user.message' } },
-      ]);
-    } finally {
-      unbindFeHost();
-    }
   });
 });

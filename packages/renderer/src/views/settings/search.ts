@@ -24,7 +24,9 @@ export function foundPages(query: string, pages: readonly SettingsPageEntry[], c
   };
   const found = pages.flatMap((page): FoundPage[] => {
     const declaration = words.length > 0 && page.settings && declarationOf(catalog, page.settings);
-    const settings = declaration ? foundInForm(query, declaration.schema, declaration.layout) : [];
+    const settings = declaration
+      ? foundInForm(query, declaration.schema, declaration.layout)
+      : (words.length > 0 && page.finds?.names(query)) || [];
     return settings.length > 0 || isIn(page.title, page.description, page.detail, page.words) ? [{ page, settings }] : [];
   });
   const isNamed = ({ page }: FoundPage) => isIn(page.title);

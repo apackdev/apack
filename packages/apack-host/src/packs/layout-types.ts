@@ -1,6 +1,6 @@
 import type { PackManifest } from '@apackdev/sdk/framework';
 
-/** A pack whose frontend the renderer loads (the API's `packs.loaded`) */
+/** A pack whose frontend a window loads (the `catalog` view of `host/packs`) */
 export interface LoadedPackEntry {
   id: string;
   /** Host-issued accepted runtime identity, independent of build content identity. */

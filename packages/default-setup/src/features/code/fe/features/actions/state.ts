@@ -17,13 +17,7 @@ export type CodeActionsEvent =
   | { type: 'codeActions.SAVE_ACTION'; actionId: string; content: string }
   // Tab restoration
   | { type: 'codeActions.OPEN_TABS'; actionIds: string[] }
-  /**
-   * What the panel asks of the **actions surface**: its edits, which that surface sends its system.
-   *
-   * Sent from this machine rather than from the panel's click handlers: a component is not inside any delivery,
-   * so a send it makes carries no `Message.sender` and the actions surface has no address to answer a refusal or
-   * an error to. A send made from this machine carries the code surface's ref.
-   */
+  /** The panel's edits, which the actions surface has its system make */
   | { type: 'codeActions.UPDATE_INPUT'; actionId: string; input: Record<string, ActionParameter> }
   | { type: 'codeActions.UPDATE_LABEL'; actionId: string; label: string }
   | { type: 'codeActions.DELETE'; actionId: IdOf }
@@ -32,21 +26,21 @@ export type CodeActionsEvent =
 type CodeActionsShape = {
   reports: CodeActionsReport;
   calls: {
-    open: { readonly many: CodeAsks['codeActions.OPEN_ACTION']['args'] };
-    save: { readonly many: CodeAsks['codeActions.SAVE_ACTION']['args'] };
+    open: { readonly many: CodeAsks['openAction']['args'] };
+    save: { readonly many: CodeAsks['saveAction']['args'] };
   };
 };
 
 export const actionsState = state<CodeActionsShape, CodeActionsEvent>()({
   calls: ({ many }) => ({
     // The asks about an action's code. Several run at once, one per tab opening or saving.
-    open: many('code', 'codeActions.OPEN_ACTION', {
+    open: many('code', 'openAction', {
       done: (outcome, { report }) => {
         if (!outcome.ok) return;
         const action = outcome.value;
         const tab: ActionTab = {
           path: `action:${action.id}`,
-          content: action.actionFnContent || action.actionFn || '',
+          content: action.actionFn || '',
           modified: false,
           isAction: true,
           actionEntity: action,
@@ -54,7 +48,7 @@ export const actionsState = state<CodeActionsShape, CodeActionsEvent>()({
         report({ type: 'CODE_ACTIONS_SHOW_TAB', tab });
       },
     }),
-    save: many('code', 'codeActions.SAVE_ACTION', {
+    save: many('code', 'saveAction', {
       done: (outcome, { input: { actionId, actionFn }, report }) => {
         if (outcome.ok) report({ type: 'CODE_ACTIONS_ACTION_SAVED', action: outcome.value, content: actionFn });
         else report({ type: 'CODE_ACTIONS_SAVE_FAILED', actionId, message: outcome.failure.message });
@@ -73,7 +67,6 @@ export const actionsState = state<CodeActionsShape, CodeActionsEvent>()({
         call('open', { actionId });
       }
     },
-    // The panel's asks of the actions surface, forwarded from here so each one carries a sender
     'codeActions.UPDATE_INPUT': ({ actionId, input }, { tell }) => {
       tell({ surface: 'actions' }, { type: 'ACTION.UPDATE_INPUT', actionId, input });
     },

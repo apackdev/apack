@@ -33,12 +33,12 @@ describe('the root flow', () => {
     const list = app.watchView('flows', 'list');
     expect(rootOf(await list.next())).toBeDefined();
 
-    await app.send('flows', { type: 'SET_ROOT_FLOW', flowId: second });
+    await app.ask('flows', 'SET_ROOT_FLOW', { flowId: second });
     expect(flowRepository.rootFlow()).toBe(second);
     expect(rootOf(await list.next())).toBe(second);
     expect(first).not.toBe(second);
 
-    await app.send('flows', { type: 'SET_ROOT_FLOW', flowId: null });
+    await app.ask('flows', 'SET_ROOT_FLOW', { flowId: null });
     expect(flowRepository.rootFlow()).toBeUndefined();
     expect(rootOf(await list.next())).toBeUndefined();
   });
@@ -48,8 +48,7 @@ describe('the root flow', () => {
     await app.connect();
     const list = app.watchView('flows', 'list');
     expect(rootOf(await list.next())).toBeUndefined();
-    const imported = await app.ask('host/packs', {
-      type: 'importContent',
+    const imported = await app.ask('host/packs', 'importContent', {
       directory: DIST,
       include: { flows: null, actions: null, prompts: null },
       mode: 'replace-on-collision',

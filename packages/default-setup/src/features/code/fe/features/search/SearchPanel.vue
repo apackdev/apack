@@ -117,11 +117,9 @@
         </p>
 
         <!-- Progress -->
-        <div v-if="search?.data.searchProgress" class="p-4 text-sm text-neutral-400">
-          <div class="mb-1">Searching... {{ search.data.searchProgress.filesSearched }} files</div>
-          <div v-if="search.data.searchProgress.currentFile" class="text-xs truncate text-neutral-500">
-            {{ search.data.searchProgress.currentFile }}
-          </div>
+        <div v-if="search?.at === 'searching' && searchResults.length > 0" class="p-4 text-sm text-neutral-400">
+          <div class="mb-1">Searching... {{ searchResults.length }} files</div>
+          <div class="text-xs truncate text-neutral-500">{{ searchResults.at(-1)?.path }}</div>
         </div>
 
         <!-- Error -->

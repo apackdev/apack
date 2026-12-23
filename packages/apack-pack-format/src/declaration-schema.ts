@@ -451,7 +451,18 @@ const SettingsDefinitionShape = {
             fields: z.array(z.string()).min(1).readonly().describe('The settings of this part, by name, in this order.'),
           })
           .strict(),
-        z.object({ title: PartTitle, component: ModulePathSchema.describe('Source path of the component that draws this part.') }).strict(),
+        z
+          .object({
+            title: PartTitle,
+            component: ModulePathSchema.describe('Source path of the component that draws this part.'),
+            fields: z
+              .array(z.string())
+              .min(1)
+              .readonly()
+              .describe('The settings that the component draws, by name, by which a search finds this part.')
+              .optional(),
+          })
+          .strict(),
       ]),
     )
     .readonly()
@@ -739,11 +750,6 @@ export const StepEntrySchema = z
 export const DslEntrySchema = z
   .object({
     entry: ModulePathSchema.describe('Path to the DSL type definition module.'),
-    targets: z.array(z.enum(['monaco'])).describe('Editor targets for intellisense integration.'),
-    prefix: z
-      .string()
-      .describe('Editor model path prefix selecting this DSL. Omit or use an empty value to require explicit selection.')
-      .optional(),
     globals: declarationRecord(z.string(), z.string()).describe('Global type mappings injected into the DSL scope.').optional(),
     inline: z
       .array(z.string())
@@ -1495,7 +1501,9 @@ const ExtensionsSchema = z
     services: ServicesSchema.describe(
       'Pack-level services, belonging to no one feature. Keys are service names on `services`, values are "path#exportName" of the service object (an object literal or a class instance, not a factory) in a source file. A feature\'s own are its `services`.',
     ).optional(),
-    dsl: declarationRecord(z.string(), DslEntrySchema).describe('DSL type definitions for Monaco editor intellisense.').optional(),
+    dsl: declarationRecord(z.string(), DslEntrySchema)
+      .describe('What the scripts a person writes in the app may name: one module for each kind of script.')
+      .optional(),
     ...FrontendConfigSchema.shape,
   })
   .strict()

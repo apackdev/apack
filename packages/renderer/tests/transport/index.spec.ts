@@ -244,8 +244,13 @@ describe('a subscriber', () => {
     const { on, heard } = subscriber();
     main.transport.subscribe(on);
     const backend = main.connect();
-    backend.tell('ext/notes', { event: { type: 'NOTE_ADDED', id: 'n1' }, from: 'ext' });
+    backend.tell('ext/notes', { type: 'NOTE_ADDED', id: 'n1' }, { cause: 'ext' });
+    backend.tell('ext/notes', { type: 'NOTE_GONE' });
     await arrived();
-    expect(heard).toEqual(['connected', { to: 'ext/notes', event: { type: 'NOTE_ADDED', id: 'n1' }, from: 'ext' }]);
+    expect(heard).toEqual([
+      'connected',
+      { to: 'ext/notes', event: { type: 'NOTE_ADDED', id: 'n1' }, by: 'ext' },
+      { to: 'ext/notes', event: { type: 'NOTE_GONE' } },
+    ]);
   });
 });

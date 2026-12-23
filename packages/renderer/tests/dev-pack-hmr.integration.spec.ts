@@ -4,10 +4,12 @@
 // fetched over `pack://` is outside it. So the graph is walked from the page's entry, as a browser does it, rather than
 // asked for the pack's file. Which packs are in the map is `@apackdev/host`'s `tests/build/dev-pack-frontends.spec.ts`.
 import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createServer, normalizePath, type ViteDevServer } from 'vite';
+import { createServer, normalizePath, type HotPayload, type ViteDevServer } from 'vite';
+import { settles } from '@apackdev/sdk/testing/waiting';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 
 /** One pack the app ships, and one that is not in `packages/` at all, reached the same way */
@@ -32,12 +34,18 @@ beforeAll(async () => {
   // vitest was started
   vi.stubEnv('APACK_DEV_PACK_DIRS', external);
   // A cache of its own, as empty as a new checkout's: one that was used before holds what a window once had to wait for
-  cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dev-server-'));
+  cacheDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dev-server-')));
+  if (process.platform === 'darwin') {
+    // The system's file events, stalled: nothing that happens in a folder is reported
+    const fsevents = createRequire(createRequire(import.meta.url).resolve('vite'))('fsevents') as { watch: () => () => Promise<void> };
+    vi.spyOn(fsevents, 'watch').mockReturnValue(async () => {});
+  }
   server = await createServer({
     mode: 'development',
     root: path.join(REPO_ROOT, 'packages', 'renderer'),
     cacheDir,
     logLevel: 'error',
+    server: { fs: { allow: [REPO_ROOT, cacheDir] } },
   });
   await server.listen();
   const packages = server.environments.client.depsOptimizer!;
@@ -110,4 +118,27 @@ describe('a pack whose source this machine has', () => {
     expect(mod!.isSelfAccepting, `${component} is in the graph but does not accept its own updates`).toBe(true);
     expect(mod!.importers.size, `nothing imports ${component}, so an update has no boundary to stop at`).toBeGreaterThan(0);
   });
+});
+
+// Most of what this server serves is outside its root, where Vite's own watcher has nothing but the system's file events,
+// and those are stalled here. A save that replaces the file, as git's and an agent's do, is followed by another
+it.runIf(process.platform === 'darwin')('tells the window of each save of a file it serves, though no file event comes', async () => {
+  const file = path.join(cacheDir, 'served.js');
+  const save = (text: string) => {
+    fs.writeFileSync(`${file}.next`, `${text}\nimport.meta.hot?.accept();\n`);
+    fs.renameSync(`${file}.next`, file);
+  };
+  save('export const saved = 0;');
+  await server.transformRequest(`/@fs${file}`);
+  const sent = vi.spyOn(server.environments.client.hot, 'send');
+  // What the window acts on. Vue's plugin sends a notice of its own beside each
+  const told = () =>
+    sent.mock.calls.filter(
+      ([message]: readonly [string | HotPayload, ...unknown[]]) => typeof message === 'object' && message.type !== 'custom',
+    );
+  for (const count of [1, 2, 3]) {
+    save(`export const saved = ${count};`);
+    await settles(() => expect(told()).toHaveLength(count));
+    expect((await server.transformRequest(`/@fs${file}`))?.code).toContain(`saved = ${count}`);
+  }
 });

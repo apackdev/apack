@@ -91,11 +91,11 @@ export interface TagOption {
 import { computed, ref, useTemplateRef } from 'vue';
 import { ComboboxAnchor, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxPortal, ComboboxRoot, ComboboxViewport } from 'reka-ui';
 import { Check, Plus, X } from 'lucide-vue-next';
+import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
 import FieldFrame from './internal/FieldFrame.vue';
 import { LIST, LIST_ROW } from './internal/select-options.ts';
 import { tint } from './internal/tint.ts';
 import { FIELD_BOX, fieldBorder, useField, type FieldProps } from './internal/use-field.ts';
-import { useReportedOpen } from './internal/use-reported-open.ts';
 
 defineOptions({ inheritAttrs: false });
 
@@ -120,7 +120,7 @@ const input = useTemplateRef<{ $el: HTMLInputElement }>('input');
 const focus = () => input.value?.$el.focus();
 
 const isOpen = ref(false);
-useReportedOpen(() => isOpen.value);
+useTrackedMenuOpen(() => isOpen.value);
 
 const query = ref('');
 const typed = computed(() => query.value.trim());

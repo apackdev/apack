@@ -14,6 +14,7 @@ import {
 } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import vueDevTools from 'vite-plugin-vue-devtools';
+import { servedFileWatchesPlugin } from '@apackdev/host/build/served-file-watches';
 import { sharedFeModules } from '@apackdev/host/build/shared-deps';
 import { devPackFrontendsModule, discoverDevPackFrontends } from '@apackdev/host/build/discover';
 import { builtPagePolicy, servedPagePolicy } from './content-security-policy.ts';
@@ -315,6 +316,7 @@ export default defineConfig(({ command }) => ({
   },
   plugins: [
     devPackFrontendsPlugin(command === 'serve'),
+    command === 'serve' && servedFileWatchesPlugin(),
     hostSharedModulesPlugin(),
     // The code editor, and the languages that colour code in a text
     ...['monaco-editor', 'lowlight'].map(loadedOnDemand),

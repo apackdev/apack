@@ -59,12 +59,12 @@ it("stops a blame when whoever asked for it stops waiting, leaving another windo
   const { app, reads, stopped } = await reading();
   const moved = new AbortController();
 
-  const first = app.ask('sourceControl', { type: 'readBlame', directory, path: 'a.ts' }, { ...asWindow('one'), signal: moved.signal });
-  void app.ask('sourceControl', { type: 'readBlame', directory, path: 'b.ts' }, asWindow('two'));
+  const first = app.ask('sourceControl', 'readBlame', { directory, path: 'a.ts' }, { ...asWindow('one'), signal: moved.signal });
+  void app.ask('sourceControl', 'readBlame', { directory, path: 'b.ts' }, asWindow('two'));
   await app.settle();
   // The panel asks for another file's blame, and no longer waits on the first
   moved.abort(new Error('the panel asked for another'));
-  void app.ask('sourceControl', { type: 'readBlame', directory, path: 'c.ts' }, asWindow('one'));
+  void app.ask('sourceControl', 'readBlame', { directory, path: 'c.ts' }, asWindow('one'));
   await expect(first).rejects.toThrow('the panel asked for another');
   await app.settle();
 
@@ -76,10 +76,10 @@ it('stops a page of history when whoever asked for it stops waiting, whichever h
   const { app, reads, stopped } = await reading();
   const moved = new AbortController();
 
-  const first = app.ask('sourceControl', { type: 'readHistory', directory, path: 'a.ts' }, { ...asWindow('one'), signal: moved.signal });
+  const first = app.ask('sourceControl', 'readHistory', { directory, path: 'a.ts' }, { ...asWindow('one'), signal: moved.signal });
   await app.settle();
   moved.abort(new Error('the panel asked for another'));
-  void app.ask('sourceControl', { type: 'readHistory', directory }, asWindow('one'));
+  void app.ask('sourceControl', 'readHistory', { directory }, asWindow('one'));
   await expect(first).rejects.toThrow('the panel asked for another');
 
   // The branches are read before the whole history is, so its read starts some time after it is asked for
@@ -89,9 +89,9 @@ it('stops a page of history when whoever asked for it stops waiting, whichever h
 
 it("stops every read of a window that goes, and none of another's", async () => {
   const { app, stopped } = await reading();
-  void app.ask('sourceControl', { type: 'readBlame', directory, path: 'a.ts' }, asWindow('one')).catch(() => {});
-  void app.ask('sourceControl', { type: 'readHistory', directory, path: 'a.ts' }, asWindow('one')).catch(() => {});
-  void app.ask('sourceControl', { type: 'readBlame', directory, path: 'b.ts' }, asWindow('two'));
+  void app.ask('sourceControl', 'readBlame', { directory, path: 'a.ts' }, asWindow('one')).catch(() => {});
+  void app.ask('sourceControl', 'readHistory', { directory, path: 'a.ts' }, asWindow('one')).catch(() => {});
+  void app.ask('sourceControl', 'readBlame', { directory, path: 'b.ts' }, asWindow('two'));
   await app.settle();
 
   await app.endConnection('one');
@@ -104,7 +104,7 @@ it('answers a read that fails for any other reason with the failure', async () =
   const { app } = await reading();
   vi.mocked(AppGitRepository.prototype.blame).mockRejectedValueOnce(new GitError('no such path'));
 
-  const asked = app.ask('sourceControl', { type: 'readBlame', directory, path: 'gone.ts' }, asWindow('one'));
+  const asked = app.ask('sourceControl', 'readBlame', { directory, path: 'gone.ts' }, asWindow('one'));
 
   expect(await refused(asked)).toMatchObject({ message: 'no such path' });
 });

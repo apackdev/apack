@@ -1,8 +1,8 @@
-// What the shell does with the settings its window follows: it tells each surface its feature's, and reads the app's
-// hotkeys when a key is pressed.
+// What the shell does with the settings its window follows: it tells each surface its feature's, and gives each command the
+// keys the person chose.
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { state } from '@apackdev/state';
-import type { HotkeyEvent, Surface } from '@apackdev/sdk/fe';
+import type { Surface } from '@apackdev/sdk/fe';
 import { createShell, type ShellRuntime } from '../../../../src/fe/index.ts';
 import { fakeShell, surface } from './fakes.ts';
 
@@ -37,23 +37,22 @@ it('tells nobody the settings of a feature whose surface does not run, nor any o
   expect(heard).toEqual([]);
 });
 
-it('does what the hotkey pressed is set to now, and nothing while hotkeys are being recorded', () => {
-  const press: HotkeyEvent = {
-    type: 'HOTKEY_PRESSED',
-    key: 'F6',
-    metaKey: false,
-    ctrlKey: false,
-    altKey: false,
-    shiftKey: false,
-    preventDefault() {},
-  };
-  const pressed = () => {
-    app.send({ type: 'PROCESS_GLOBAL_HOTKEY', hotkeyEvent: press });
-    return app.read()!.data.activeSurfaceId;
-  };
-  expect(pressed()).toBe('ext/notes');
-  shell.settings.set({ app: { hotkeys: { switchSurfaceDown: { key: 'F6', modifiers: [] } } } });
-  expect(pressed()).toBe('ext/board');
-  app.send({ type: 'HOTKEYS_RECORDING_START' });
-  expect(pressed()).toBe('ext/board');
+it('gives a command the keys the person chose for it, from the start and as they choose', () => {
+  const add = { id: 'add', title: 'Add a card', shortcut: 'cmd+n', event: { type: 'ADD' } } as const;
+  const keysOf = (name: string) => app.read()!.data.windowCommands.find(({ key }) => key === name)?.shortcut;
+  shell.offer({ ref: 'ext/board', palette: [add] });
+  expect([keysOf('ext/board/add'), keysOf('host/application/side-panel')]).toEqual(['cmd+n', 'cmd+b']);
+
+  shell.settings.set({ app: { shortcuts: { 'ext/board/add': 'cmd+shift+n', 'host/application/side-panel': null } } });
+  expect([keysOf('ext/board/add'), keysOf('host/application/side-panel')]).toEqual(['cmd+shift+n', undefined]);
+  // A pack that comes later finds what was chosen for it
+  shell.offer({ ref: 'ext/board', palette: [] });
+  shell.offer({ ref: 'ext/board', palette: [add] });
+  expect(keysOf('ext/board/add')).toBe('cmd+shift+n');
+
+  app.stop();
+  app = createShell(shell.options).start();
+  expect(keysOf('ext/board/add')).toBe('cmd+shift+n');
+  shell.settings.set({ app: { shortcuts: {} } });
+  expect([keysOf('ext/board/add'), keysOf('host/application/side-panel')]).toEqual(['cmd+n', 'cmd+b']);
 });

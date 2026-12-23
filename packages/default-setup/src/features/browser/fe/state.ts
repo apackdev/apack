@@ -5,7 +5,9 @@ import { surfaceStorage, type BrowserDownload, type BrowserPage, type SurfaceLif
 import { openSurface } from '#generated/fe.ts';
 import { ref } from '#generated/ref.ts';
 import { state, type PackNet } from '#generated/state.ts';
+import { pageKey } from '../address.ts';
 import type { BrowserSettings, BrowserTabId, BrowserWindow } from '../be/types.ts';
+import type { ScreenTask } from '../tasks.ts';
 import { tabId, tabUp, type Group, type Tab } from './tabs.ts';
 
 type Asks = PackNet['systems']['browser']['asks'];
@@ -27,6 +29,8 @@ interface BrowserData {
   downloads: BrowserDownload[] | undefined;
   /** Where a page was last sent, until it is there */
   going: { tab: BrowserTabId; url: string; isTyped: boolean } | undefined;
+  /** What the screen was asked to do, until it does */
+  task: ScreenTask | undefined;
 }
 
 type BrowserShape = {
@@ -53,6 +57,10 @@ export type BrowserEvents =
   /** Opens a tab, which is then up: at an address, or for one to be typed */
   | { type: 'OPEN'; url?: string; beside?: BrowserTabId }
   | { type: 'SELECT'; id: BrowserTabId }
+  /** A page, in the tab that has it, or in one of its own */
+  | { type: 'SHOW'; url: string }
+  | { type: 'TASK.DO'; task: ScreenTask }
+  | { type: 'TASK.TAKEN' }
   /** Sends the page that is up somewhere */
   | { type: 'GO'; url: string; isTyped: boolean };
 
@@ -79,6 +87,7 @@ const browserState = state<BrowserShape, BrowserEvents>()({
     pages: {},
     downloads: undefined,
     going: undefined,
+    task: undefined,
   },
 
   setup: ({ raise }) => {
@@ -177,6 +186,13 @@ const browserState = state<BrowserShape, BrowserEvents>()({
       call('open', { ...(url && { url }), ...(beside && { beside }) });
     },
     SELECT: ({ id }) => ({ data: { active: id } }),
+    SHOW: ({ url }, { data, call }) => {
+      const there = data.tabs?.find((tab) => pageKey(tab.url) === pageKey(url));
+      if (there) return { data: { active: there.id } };
+      call('open', { url });
+    },
+    'TASK.DO': ({ task }) => ({ data: { task } }),
+    'TASK.TAKEN': () => ({ data: { task: undefined } }),
     GO: ({ url, isTyped }, { data, call }) => {
       if (!data.active) {
         call('open', { url });

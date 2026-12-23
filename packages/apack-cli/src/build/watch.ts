@@ -1,5 +1,5 @@
 // The development loop: a save that changes what the pack's build reads becomes a development build, and a build that
-// changed the backend is handed to the app.
+// changed what the app takes from one is handed to it.
 //
 // **A file event is a hint; the files' content is the truth.** Events come twice, late or not at all — macOS delivers the
 // ones on folders minutes or hours late at times — so an event only asks for a pass, and a pass reads the inputs and
@@ -142,18 +142,26 @@ function watchedDirectories(root: string, changed: () => void): InputSubscriptio
   return [...wanted.values()];
 }
 
-/**
- * What a build hands the app's backend, as one hash: every file of it but the frontend's, and the source maps, which
- * move when a comment does. The dev server serves the frontend, so a build that moves only that has nothing to deliver.
- */
-export function backendRevision(root: string): string {
-  const folders = [PACK_LAYOUT.workersDir, PACK_LAYOUT.contentDir, PACK_LAYOUT.documentsDir].map((folder) => `${folder}/`);
-  const backend = [PACK_LAYOUT.manifest, PACK_LAYOUT.runtimeEntry, ...folders];
+/** One hash over the files of the pack's build that an app takes. No source map is among them: one moves when a comment does */
+function revisionOf(root: string, isTaken: (file: string) => boolean): string {
   const files = Object.entries(readPackIntegrity(path.join(root, 'dist')).files).filter(
-    ([file]) => !file.endsWith('.map') && [...backend, PACK_LAYOUT.snapshot].some((part) => file === part || file.startsWith(part)),
+    ([file]) => !file.endsWith('.map') && isTaken(file),
   );
   return hash('sha256', JSON.stringify(files.sort(([a], [b]) => (a < b ? -1 : 1))), 'hex');
 }
+
+/**
+ * What a checkout's app takes from a build: all of it but the frontend, which its windows have from the dev server. So a
+ * build that moves only that has nothing to deliver.
+ */
+export function backendRevision(root: string): string {
+  const { manifest, runtimeEntry, workersDir, contentDir, documentsDir, snapshot } = PACK_LAYOUT;
+  const backend = [manifest, runtimeEntry, `${workersDir}/`, `${contentDir}/`, `${documentsDir}/`, snapshot];
+  return revisionOf(root, (file) => backend.some((part) => file === part || file.startsWith(part)));
+}
+
+/** What a packaged app takes from a build: all of it, since no window of one loads anything from a dev server */
+export const packRevision = (root: string): string => revisionOf(root, () => true);
 
 /**
  * One run at a time, and never a lost request.
@@ -217,13 +225,15 @@ export function coalescingRunner(
 export interface WatchOptions {
   /** What the build in `dist` was made of: the reading its caller took before starting it */
   readonly built: WatchedInputs;
-  /** The `backendRevision` the app runs already, if it runs one */
+  /** What the app takes from a build, as a hash: `backendRevision`, unless its frontend comes from there too */
+  readonly revision?: (root: string) => string;
+  /** That of the build the app runs already, if it runs one */
   readonly delivered?: string;
   readonly signal?: AbortSignal;
   readonly place?: AppPlace;
   /** Builds the pack into its `dist`: `apack pack build --dev`, unless what follows a build is all a caller is after */
   readonly build?: (signal: AbortSignal) => Promise<void>;
-  /** Hands the app a build whose backend changed. Without it the app is asked to reload the pack */
+  /** Hands the app a build whose `revision` changed. Without it the app is asked to reload the pack */
   readonly deliver?: () => Promise<AppDelivery>;
   /** Runs after every build, before anything is delivered */
   readonly onBuilt?: () => Promise<void>;
@@ -253,8 +263,9 @@ export function startPackBuildWatcher(root: string, options: WatchOptions): Pack
   const { id: packId } = readPackIntegrity(path.join(root, 'dist'));
   const build = options.build ?? ((stop: AbortSignal) => runPackBuild(root, DEVELOPMENT_BUILD, { signal: stop }));
   const deliver = options.deliver ?? (() => reloadPack(packId, options.place));
+  const revision = options.revision ?? backendRevision;
   let { built, delivered } = options;
-  /** Whether nothing is left to do for `built`: its build succeeded, and an app that is running has its backend */
+  /** Whether nothing is left to do for `built`: its build succeeded, and an app that is running has what it takes from it */
   let settled = delivered !== undefined;
   const ended = Promise.withResolvers<void>();
   // A watcher that fails before its owner holds `done` still tells them, through it
@@ -266,16 +277,16 @@ export function startPackBuildWatcher(root: string, options: WatchOptions): Pack
       throw new Error("the pack's id changed, so start the development session again");
     }
     await options.onBuilt?.();
-    const backend = backendRevision(root);
-    if (backend === delivered) {
+    const taken = revision(root);
+    if (taken === delivered) {
       settled = true;
-      console.log(`[watch] ${change} — built; the backend is unchanged`);
+      console.log(`[watch] ${change} — built; nothing to deliver`);
       return;
     }
     const outcome = await deliver();
     if (outcome.status === 'delivered') {
       settled = true;
-      delivered = backend;
+      delivered = taken;
       console.log(`[watch] ${change} — delivered to the app`);
       return;
     }

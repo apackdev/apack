@@ -5,12 +5,12 @@ import { within } from '@apackdev/state';
 import { createShell, type ShellRuntime } from '../../../../src/fe/index.ts';
 import { fakeShell, surface } from './fakes.ts';
 
-let shell = fakeShell({ surfaces: [surface('default-setup/notes')] });
+let shell = fakeShell({ surfaces: [surface('default-setup/flows')] });
 let app: ShellRuntime;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  shell = fakeShell({ surfaces: [surface('default-setup/notes')] });
+  shell = fakeShell({ surfaces: [surface('default-setup/flows')] });
   shell.client.describeConnection.mockResolvedValue('127.0.0.1 refused the connection');
   app = createShell(shell.options, { ownsLastActiveSurface: true }).start();
   shell.client.connect();

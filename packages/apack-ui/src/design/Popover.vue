@@ -24,10 +24,10 @@
 <script setup lang="ts">
 import { watch } from 'vue';
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger, type ReferenceElement } from 'reka-ui';
+import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
 import type { Side } from './internal/place-beside.ts';
 import { focusFirstField } from './internal/first-field.ts';
 import { useHeld } from './internal/use-held.ts';
-import { useReportedOpen } from './internal/use-reported-open.ts';
 
 const props = withDefaults(
   defineProps<{
@@ -59,7 +59,7 @@ const isOpen = useHeld(
   false,
 );
 
-useReportedOpen(() => isOpen.value);
+useTrackedMenuOpen(() => isOpen.value);
 
 // A key may have opened it from elsewhere than its button, such as from the text being written. Pressed beside it, it leaves
 // the focus where that press puts it

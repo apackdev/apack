@@ -53,7 +53,7 @@ describe('the brain in the run history', () => {
     await app.runFlow('Outer', { event: 'go' });
     const inner = services.runHistory.findRuns().find((run) => run.parentId !== undefined && run.kind === 'flow')!;
 
-    const answered = await app.ask('brain', { type: 'GO_BACK_RUN_NODE', currentFlowRunNodeId: inner.id }, { client: 'c-main' });
+    const answered = await app.ask('brain', 'GO_BACK_RUN_NODE', { currentFlowRunNodeId: inner.id }, { client: 'c-main' });
     if (!answered.ok) throw new Error(answered.failure.message);
     const opened = answered.value as { runNodeId: string; data: { flowHierarchy: unknown[] } };
     expect(opened.runNodeId).toBe(sessionRoot()!.id);

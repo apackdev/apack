@@ -63,7 +63,7 @@ describe('parseManifest', () => {
       { extensions: { blocks: { extra: { fe: 'src/module#value' } } } },
       { extensions: { artifacts: { extra: { icon: 'File', fe: 'src/module#value' } } } },
       { extensions: { textEditor: { editor: { popups: { extra: 'src/module#value' } } }, appExtensions: { extra: 'src/module#value' } } },
-      { extensions: { dsl: { extra: { entry: 'src/module#value', targets: ['monaco'] } } } },
+      { extensions: { dsl: { extra: { entry: 'src/module#value' } } } },
       { content: { formats: { extra: { compiler: 'src/module#value' } } } },
       { content: { sources: { extra: { applier: 'src/module#value' } } } },
     ];

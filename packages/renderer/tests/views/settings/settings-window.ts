@@ -2,7 +2,7 @@
 // show and answer. The shell around it opens surfaces and remembers what else it was asked.
 import { defineComponent, getCurrentInstance, h } from 'vue';
 import { system, type System } from '@apackdev/state';
-import { HOST, hostDeclaration, provideHostState } from '@apackdev/host/fe';
+import { HOST, hostDeclaration, provideHostState, type WindowCommand } from '@apackdev/host/fe';
 import { createNativeFrontendTestRegistry } from '@apackdev/host/fe/testing';
 import { appSettingsDefinition } from '@apackdev/host/settings';
 import type { PackFERegistration, SurfaceEvent } from '@apackdev/sdk/fe';
@@ -62,7 +62,14 @@ export async function openSettingsWindow({
   settings,
   packs = [],
   prompts = fakePrompts(),
-}: { settings?: SettingsSnapshot; packs?: PackFERegistration[]; prompts?: ReturnType<typeof fakePrompts> } = {}): Promise<SettingsWindow> {
+  commands: windowCommands = [],
+}: {
+  settings?: SettingsSnapshot;
+  packs?: PackFERegistration[];
+  prompts?: ReturnType<typeof fakePrompts>;
+  /** What the window can be asked for by its keys */
+  commands?: readonly WindowCommand[];
+} = {}): Promise<SettingsWindow> {
   const frontends = createNativeFrontendTestRegistry([], fePacks);
   for (const pack of packs) frontends.registerFixture(pack);
   const surfaces = system({ side: 'window' });
@@ -77,6 +84,7 @@ export async function openSettingsWindow({
       activeSurfaceId: HOST.settings,
       surfaceVisibility: {},
       commands: [],
+      windowCommands,
       panelSizes: {},
     },
   };

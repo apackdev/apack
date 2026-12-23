@@ -119,7 +119,8 @@ beforeEach(async () => {
       offers: () => [offer('board', 'Board', BOARD), offer('chat', 'Chat', CHAT)],
     },
     client: {
-      send() {},
+      tell() {},
+      ask: () => () => {},
       subscribe(next) {
         connection = next;
         return () => {};

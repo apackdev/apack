@@ -1,7 +1,7 @@
 // The flows editor follows `flows/list` and `flows/graph` directly in `@apackdev/state`: no Vue bounce events and no
 // `writes.refreshes` re-subscriptions. While any optimistic graph write is unanswered, `follows.graph` snapshots are
 // buffered in `serverGraph` so an older snapshot cannot undo an edit on screen; when the last write settles, any held
-// snapshot (delivered before `ASK_ANSWERED` by the server's `caughtUp` barrier) or rollback snapshot on refusal is
+// snapshot (which the server delivers before the answer, its `caughtUp` barrier) or rollback snapshot on refusal is
 // applied immediately.
 import { beforeEach, expect, it, vi } from 'vitest';
 import { system, type EventsOf, type Outcome } from '@apackdev/state';

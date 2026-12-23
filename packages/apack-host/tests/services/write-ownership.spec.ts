@@ -370,7 +370,7 @@ describe('host write ownership under enforced bare-write guard', () => {
       registry: packs,
       transact: (fn) => runtime.ears.transact(fn),
       onOutgoing: () => {},
-      listen: (send) => testRootEvents.onIncoming((message) => send({ type: 'INCOMING', message })),
+      listen: ({ send }) => testRootEvents.onSystemSend((message) => send({ type: 'INCOMING', message })),
     });
     bus.start();
 

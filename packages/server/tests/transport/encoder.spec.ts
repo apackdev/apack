@@ -6,13 +6,12 @@ import {
   _SERIALISATION_MATRIX,
   type _SerialisationInput,
 } from '@apackdev/sdk/testing/serialisation-matrix';
-import { bindHost } from '@apackdev/sdk/runtime';
+import { bindHost, createRootEvents } from '@apackdev/sdk/runtime';
 import type { LogEvent } from '@apackdev/sdk/logger';
-import { RootEventEmitter } from '../../src/transport/emitter.ts';
 import { encodeJsonSafely, safeJsonCodec } from '../../src/transport/encoder.ts';
 
-const sharedEmitter = new RootEventEmitter();
-bindHost({ transport: { rootEvents: sharedEmitter } } as never);
+const rootEvents = createRootEvents();
+bindHost({ transport: { rootEvents } } as never);
 
 describe('safeJsonCodec & encodeJsonSafely', () => {
   it.each(Object.entries(_SERIALISATION_INPUTS) as Array<[_SerialisationInput, () => unknown]>)(
@@ -24,7 +23,7 @@ describe('safeJsonCodec & encodeJsonSafely', () => {
 
   it('encodes BigInts on the fast path with zero logger warnings', () => {
     const logs: LogEvent[] = [];
-    const off = sharedEmitter.onLog((ev) => logs.push(ev));
+    const off = rootEvents.onLog((ev) => logs.push(ev));
     try {
       const out = safeJsonCodec.encode({ ok: true, count: 123456789012345678901234567890n });
       expect(JSON.parse(out as string)).toEqual({ ok: true, count: '123456789012345678901234567890' });
@@ -46,7 +45,7 @@ describe('safeJsonCodec & encodeJsonSafely', () => {
 
   it('guards hostile, cyclic, and BigInt .id properties without throwing or poisoning logs', () => {
     const logs: LogEvent[] = [];
-    const off = sharedEmitter.onLog((ev) => logs.push(ev));
+    const off = rootEvents.onLog((ev) => logs.push(ev));
     try {
       // Throwing .id getter beside a throwing payload getter
       const hostileId: Record<string, unknown> = {};

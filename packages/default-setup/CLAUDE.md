@@ -36,7 +36,7 @@ src/
 Each feature lives in `src/features/<id>/`, and `pack.ts` lists it. The doors read the first four of these files by name, so they are called that:
 
 - `entities.ts` — what it stores, with its relations and roles. An entity is exported under its type's name, as the value and as the type of a row
-- `settings.ts` — what can be set: a field for each setting, with its default, and a `label` and a `help`, from which the app draws the form. `settingsLayout` in `feature.ts` says the form's parts, one of which can be a component of the feature's (`fe/features/github/GitHubAccount.vue`)
+- `settings.ts` — what can be set: a field for each setting, with its default, and a `label` and a `help`, from which the app draws the form. `settingsLayout` in `feature.ts` says the form's parts, one of which can be a component of the feature's (`fe/features/github/GitHubAccount.vue`), whose `fields` are the settings it draws, by which a search finds it
 - `be/contract.ts` — what its system answers, takes, sends and holds (`asks`, `incoming`, `outgoing`, `internal`, `context`). It imports no machine: `#generated/state` reads it to type every machine of the pack
 - `fe/contract.ts` — the state its surface publishes and the events others may send it (`inbox`). It imports no machine either, and no other feature
 - `feature.ts` — `defineFeature({ … })`: the parts above, its views, system, services and designation, and its surface: label, icon, state, components
@@ -65,7 +65,7 @@ preferences follow the SDK `AppSettings` contract at `app`, with host-owned defa
 
 Default surface is Threads.
 
-Frontend components don't render untrusted text as markup: script injected into the app window reaches everything it can, the API token included. Markdown renders in a Tiptap viewer (`mode="viewer" variant="chat"`, which renders no raw HTML); `v-html` takes only the output of a function that escapes its input (`escapeHtml` from `@apackdev/sdk/utils/pure`, as `highlightSearchTerm` and `highlightMatches` do).
+Frontend components don't render untrusted text as markup: script injected into the app window reaches everything it can, the backend included. Markdown renders in a Tiptap viewer (`mode="viewer" variant="chat"`, which renders no raw HTML); `v-html` takes only the output of a function that escapes its input (`escapeHtml` from `@apackdev/sdk/utils/pure`, as `highlightSearchTerm` and `highlightMatches` do).
 
 ## Systems
 
@@ -83,11 +83,11 @@ Code names a system by feature id, and reaches another system with the typed `te
 travels; getting that wrong is where every bug of this class came from — a terminal opened in every window, a flow
 navigated every window, six features announced an import to windows that had not run one.
 
-| the kind | the channel | correlation |
+| the kind | the channel | who hears it |
 |---|---|---|
-| **data** — what the feature stores, as a window shows it | a **view** (`follows` in machine, `useView` in components) | none: it is the window's own subscription |
-| a **result** — the answer to one window's read, write or command | an **ask** (`asks` in the contract, answered by `answers`) | the envelope's call, which every send already carries |
-| **news** — something happened that every window should know | `broadcast` | none, and guarding one is a category error |
+| **data** — what the feature stores, as a window shows it | a **view** (`follows` in machine, `useView` in components) | the window that follows it |
+| a **result** — the answer to one window's read, write or command | an **ask** (`asks` in the contract, answered by `answers`, or a command) | whoever asked, on the ask's own channel |
+| **news** — something happened that every window should know | `broadcast` | every window |
 
 **Data is a view.** A feature declares its reads (`be/views.ts`, `views` in its `feature.ts`); a window
 subscribes with its arguments and is sent each changed result, and nothing that writes says who is looking. No
@@ -128,36 +128,29 @@ is the worked example of a read, notes of writes, threads of commands.
   an ask nothing took — the system is not running, or its state does not take the ask — is `unavailable`, which the
   bus answers itself.
 - **An ask nobody waits on still does its work.** An action opening a thread, an applier writing a setting: the
-  handler runs, a failure is reported, a success goes nowhere. A handler is not told whether anyone waits. One whose
-  outcome every window must hear when no window asked broadcasts it where `client` is absent: threads shows every
-  window a thread a flow started, and the window that started one itself opens it from its answer.
-- **A feed beside an answer goes to the asking window** with `sendToWindow(client, surface, event)`, `client` being
-  the connection the handler is handed: a search's results as it finds them, a push's progress. The answer still
-  says how the whole ask ended.
-- **An answer is written only by the table.** The `ask-answers` pack rule refuses an `ASK_ANSWERED` or `ASK_FAILED`
-  written by hand; a spec driving an asking machine builds one with `askAnswered`/`askFailed` (`@apackdev/sdk/testing`).
-- **A surface asks where a delivery names it.** A send from a machine's own entry, from a timer or after an `await`
-  carries no sender, so its answer goes nowhere. A surface asks for what it starts from on `SURFACE_STARTED`, which
-  the shell hands it in a delivery naming it, and asks again from the handler of whatever news says it should.
-- **A pack asks about the call and never reads it** (`@apackdev/sdk/events`): `answersCall(event, outstanding)` where it
-  holds one outstanding ask, `recordCall`/`settleCall` where it holds several, and `newCall()` where the id is needed
-  before the send. A surface that asks through its machine's `calls` or `loads` needs none of them. `_callOf` is
-  host-only: a raw call invites `===` against a stored one, which answers *true* when both are absent. **No event type
-  declares a correlation field, and none should.**
-- **A spec that drives a machine directly builds the answer with `askAnswered`/`askFailed`** (`@apackdev/sdk/testing`,
-  over `answerTo(call, event)`); one driving a whole system through `startApp` asks with `app.ask`, which resolves to
-  the ask's `Outcome`. The `reserved-event-keys` pack rule
-  refuses the reserved key in `tests` as well as `src`.
-- **A flow answers by the window's connection.** A flow run is no delivery, so an action has no ask to answer.
-  The system that starts the flow is handling a delivery, so it puts the asker's `client` in the brain event's
+  handler runs, a failure is reported, a success goes nowhere. One whose outcome every window must hear when no window
+  asked broadcasts it where `currentClient()` is absent: threads shows every window a thread a flow started, and the
+  window that started one itself opens it from its answer.
+- **What comes before the answer is the ask's own too**: `progress(update)` from the handler's scope reaches whoever
+  asked and nobody else, a search's results as it finds them or a push's progress. The answer still says how the whole
+  ask ended.
+- **An ask is answered on its own channel, whenever and wherever it was made**: in a machine's `calls` or `loads`, in
+  `ask` from `#generated/events` after an `await`, in a timer. So an answer needs no field to say what it answers, and
+  no event declares one. An asker that is gone, its window closed or its surface stopped, has left what it asked, and
+  the handler's `signal` says so.
+- **An ask is asked, and never told.** `tell` takes a system's events alone: telling one an ask by name is a compile
+  error in a pack, and nothing runs where a name arrived as data.
+- **A spec that drives an asking machine gives its window a port** which keeps what the machine asks until the case
+  answers it (`tests/features/code/fe/_support/asks.ts`); one driving a whole system through `startApp` asks with
+  `app.ask`, which resolves to the ask's `Outcome`.
+- **A flow answers by the window's connection.** A flow run is started by an event, so an action has no ask to answer.
+  The system that starts the flow is asked by a window, so it puts that window's `currentClient()` in the brain event's
   payload, the flow maps it into the action's params, and the action answers that window alone with
   `services.emitter.sendToWindow(client, surface, event)` — the commit panel's generated message. An action with no `client` fails saying nobody asked; it never broadcasts.
 
 **News is a broadcast, and carries what happened rather than the rows it touched.** The brain's state
-(`BRAIN_STARTED`, `BRAIN_PAUSED`), a file changed on disk (`explorer.FILE_CHANGED_EXTERNALLY`), the repository changed
-(`repository.CHANGED`, on the watcher and on a write alike), the code surface's directory moved
-(`BASE_DIRECTORY_CHANGED`), a flow's notifications to the chat (`SET_MODE`, `FLASH_CHAT_STATE`). Nobody asked for it, so
-there is no request it could fail to match. A **feed** is news too: a terminal's output and a brain run's
+(`BRAIN_STARTED`, `BRAIN_PAUSED`), the repository changed (`repository.CHANGED`, on the watcher and on a write alike), the
+code surface's directory moved (`BASE_DIRECTORY_CHANGED`), a flow's notifications to the chat (`SET_MODE`, `FLASH_CHAT_STATE`). Nobody asked for it. A **feed** is news too: a terminal's output and a brain run's
 `RUN_NODE_SPAWNED`/`RUN_NODE_UPDATED` patch what a window already holds, as streaming tokens would.
 
 **Git is run by one engine, which is a package of its own: `@apackdev/git`.** It runs every git process and keeps
@@ -177,14 +170,19 @@ or writes through `writing` (`repository-work.ts`), which refuses with git's rea
 system (`system.ts`) follows the folder that is shown, and does nothing but turn what may be a change into one
 announcement.
 
+**What is done to files is a command too, and names each by its whole path** (`code/be/commands/files.ts`), so none of them
+asks which folder is open. A window waits for each file it shows to change: `waitForChange` is told which version of the
+file the window has, and answers once another is there (`code/be/open-files.ts`). The wait ends with its window, and is
+made again with each version read.
+
 **A file event is a hint, and whoever owns the truth says whether anything changed.** The watchers of source
 control and of the open files are the worked example. The repository watcher (the engine's [`watcher.ts`](https://github.com/spankyed/apack-git/blob/master/src/watcher.ts)) reports only that a
 checkout *may* have changed, and where; git is then asked, and `repository.CHANGED` goes out only when a part of the
 repository differs from what the last check saw, naming the parts that do — its status, its files' diffs, its
 history, stashes or worktrees (`GitRepository.refreshSnapshot`) — so a window asks again for those alone, and reads
-again only the diffs it has open of the files the news names. The open-file watcher
-(`open-file-watcher.ts`) compares each file with how it last looked. So an event for nothing announces nothing, and
-neither watcher needs to be exact.
+again only the diffs it has open of the files the news names. An open file is looked at again, and is another one only
+if it was written since, or is another length. So an event for nothing announces nothing, and neither watcher needs to be
+exact.
 
 - **An event the platform never delivered is made up for by reading again**, when something says a change is
   likely: `CHECK_FOR_EXTERNAL_CHANGES`, sent when a window gains focus, a terminal command finishes, an agent's
@@ -337,20 +335,20 @@ The effective document has three owners: `app`, `packs[packId][groupId]`, and
 the host writer composes defaults and explicit overrides and validates each effective value.
 Reset removes an override; an explicit value equal to a default remains a choice until reset.
 The pack uses owner-bound handles from `#generated/settings.ts`; app-wide replacement and backup
-coordination belong to host services. Forms receive correlated save/refusal results; the host settings system
-publishes feature change notifications after accepted writes. Onboarding completion is lifecycle
-state accessed through `services.onboarding.isComplete()`/`complete()`, not an assistant preference. Which tabs show and the surface last open are the host's, in `AppState`. A flow run is not an entity: the brain records it in `services.runHistory`. API keys aren't entities: Settings → Providers manages them through the host's `secrets` procedures and `services.secrets`, and the sign-in to GitHub is this pack's own secret (`services.secrets.own`, `features/pullRequests/be/sign-in.ts`), and CLI path overrides live in the code surface's settings (`features['default-setup/code'].cliPaths`), which the code feature's CLI resolution reads (`features/code/be/utils/resolve-cli.ts`: `resolveForService`, `testCli`).
+coordination belong to host services. A form's save answers whether it was taken or refused, and once one was
+taken the host tells the feature it belongs to what changed. Onboarding completion is lifecycle
+state accessed through `services.onboarding.isComplete()`/`complete()`, not an assistant preference. Which tabs show and the surface last open are the host's, in `AppState`. A flow run is not an entity: the brain records it in `services.runHistory`. API keys aren't entities: Settings → Providers asks the host's `host/secrets` to change them, packs reach them through `services.secrets`, and the sign-in to GitHub is this pack's own secret (`services.secrets.own`, `features/pullRequests/be/sign-in.ts`), and CLI path overrides live in the code surface's settings (`features['default-setup/code'].cliPaths`), which the code feature's CLI resolution reads (`features/code/be/utils/resolve-cli.ts`: `resolveForService`, `testCli`).
 
 An entity type, a relation kind and a role are written as the text they are (`'Thread'`, `'has_block'`), which the typed operations check. An id is `IdOf<'Thread'>`, or `IdOf` for one of any type (`@apackdev/sdk/define`), and a row's type is what `entities.ts` exports under the entity's name.
 
 The doors in `src/__generated__/`:
 - `ears.ts` — the typed `query`/`create`/`upsert`/`write`/`transact`/`newId`/`getAttr` and the rest of the engine's operations, `PackShapes` (entity type → row; a numbered entity's row has the `shortCode` the engine writes, `` `THR-${number}` `` for a thread) and `EntityName`. Feature code imports its writes from here; migrations write with the unchecked `untypedCreate`/`untypedUpsert`/`untypedWrite` from `@apackdev/sdk/ears`
-- `events.ts` — the typed sends: a system takes what its contract's `incoming` says, and a surface what its own system sends (`outgoing`) and the `inbox` its `Contract` declares — the flows surface takes the three action events it handles. Frontend state machines and systems send to systems with `tell` (to the brain's role with `{ role: 'brain' }`); backend code sends to surfaces with `broadcast`, which reaches every window, and frontend code with `sendToSurface`, which reaches this window's actor. Don't import these from `@apackdev/sdk/events`; a surface that takes events from anywhere but its own system declares them in its `Contract`'s `inbox` (`fe/contract.ts`). Subscriptions (`onConnected`, `onIncoming`) come from `@apackdev/sdk/events`, `onLog` from `@apackdev/sdk/logger`. A system answers whoever asked through its `@apackdev/state` `answers` handlers, which is the only way an ask is answered; `ask(feature, name, args)`, from the same module, asks a feature of this pack and resolves to its `Outcome`, and `@apackdev/state` machines declare asks under `calls` or `loads`
+- `events.ts` — the typed sends: a system takes what its contract's `incoming` says, and a surface what its own system sends (`outgoing`) and the `inbox` its `Contract` declares — the flows surface takes the three action events it handles. Frontend state machines and systems send to systems with `tell` (to the brain's role with `{ role: 'brain' }`); backend code sends to surfaces with `broadcast`, which reaches every window, and frontend code with `sendToSurface`, which reaches this window's actor. Don't import these from `@apackdev/sdk/events`; a surface that takes events from anywhere but its own system declares them in its `Contract`'s `inbox` (`fe/contract.ts`). Subscriptions (`onConnected`, `onConnectionEnded`) come from `@apackdev/sdk/events`, `onLog` from `@apackdev/sdk/logger`. What a feature is asked, its command of that name answers, and else its system's `answers` handler; `ask(feature, name, args)`, from the same module, asks a feature of this pack and resolves to its `Outcome`, and `@apackdev/state` machines declare asks under `calls` or `loads`
 - `settings.ts`, `state.ts` and `fe.ts` — see the package structure above
 
 Logging and actions:
 - Log with `createLogger(source)` from `@apackdev/sdk/logger`. The brain and step runtimes use `createLogger('brain', { debug: true })`, whose debug messages follow the brain surface's inspect switch (`setDebugEnabled('brain', …)`). Errors go through `reportError`, with `step` context in step runtimes. Backend code has no `console.*` (`check:specifiers`)
-- Action code runs through `runActionCode` (`extensions/steps/action/sandbox.ts`), for the action step and `services.action` alike: `params`, `services` (its `logger` named `action:<label>`, and its `emitter` stamping that same string as `Message.via` beside this pack's id as `Message.from`), `z` and `flowId`. The action names every feature `<packId>/<featureId>` all the same — the stamp says who sent a message, and changes nothing about what a name means
+- Action code runs through `runActionCode` (`extensions/steps/action/sandbox.ts`), for the action step and `services.action` alike: `params`, `services` (its `logger` named `action:<label>`, and its `emitter` saying the same of what it sends, `default-setup (action:<label>)` in `Message.by`), `z` and `flowId`. The action names every feature `<packId>/<featureId>` all the same — the stamp says who sent a message, and changes nothing about what a name means
 
 ## Content
 
@@ -432,12 +430,8 @@ whole point of an artifact: a new type is a definition and a component, never a 
 
 **A viewer addresses a surface by its ref, and that is the whole of its reach.** It is rendered by the host outside
 any single feature component tree — the same viewer can be shown by several surfaces — so feature-scoped `useState('<feature>')`
-has no single owning surface for it. `useSurfaceState` reads by ref and `sendToSurface` sends by ref; both are sanctioned here
-(`apack-sdk/src/fe/surface-data.ts` states the rule). This is why the `component-sends` pack rule refuses
-`sendToSurface` from a *feature's* component and not from a viewer: a feature's component has `useState('<feature>')` and
-somewhere better to send, and a viewer does not. What a by-ref send lacks is a return address, so the surface it
-reaches cannot answer it — fine for the notification these are, and the thing to solve first if one ever needs
-an answer.
+has no single owning surface for it. `useSurfaceState` reads by ref and `sendToSurface` sends by ref. A surface answers
+nothing: what has an answer is asked of a feature (`ask`, `#generated/events`).
 
 ## Message blocks
 
@@ -478,7 +472,7 @@ supported data changes may declare versioned migrations in `pack.ts` (`migration
 
 ## Build
 
-- `apack pack build` bundles the types a code editor completes against, one text per `dsl` entry of `pack.ts` with a `monaco` target, and writes them into the pack's snapshot (`dslDefinitions`), where the app reads them
+- `apack pack build` bundles the types a code editor completes against, one text per `dsl` entry of `pack.ts`, and writes them into the pack's snapshot (`dslDefinitions`), where the app reads them
 - `npm run build:default-setup` from the repo root runs this package's `npm run build`
 - `npm run build:dev` runs `apack pack build --dev`, which leaves out the pack rules, and the frontend bundle, since the app's dev server compiles this pack's frontend from source
 - **The pack names its own modules one way: `#` subpath imports.** `#generated/*`, `#features/*`,

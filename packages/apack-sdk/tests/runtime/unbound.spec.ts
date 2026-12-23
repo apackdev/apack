@@ -9,8 +9,8 @@ import { _createTestEngine, testRootEvents } from '../../src/testing/index.ts';
 import { untypedQuery, untypedCreate } from '@apackdev/sdk/ears';
 import { repository } from '@apackdev/sdk/services';
 import { bindHost, unbindHost, boundHost, type HostRuntime } from '../../src/runtime/host-runtime.ts';
-import { _rootEvents } from '../../src/runtime/root-events.ts';
-import { onConnected, onIncoming, untypedBroadcast, untypedTell } from '../../src/events/index.ts';
+import { createRootEvents, _rootEvents } from '../../src/runtime/root-events.ts';
+import { onConnected, untypedAsk, untypedBroadcast, untypedTell } from '../../src/events/index.ts';
 import { createLogger, onLog, reportError } from '../../src/logger/index.ts';
 import { _createPackServices, _settingsHandle } from '../../src/services/index.ts';
 import type { PackServiceAccess } from '../../src/services/index.ts';
@@ -38,7 +38,7 @@ const unused = () => {
 };
 const engine = _createTestEngine({ entityTypes: ['Memo'] });
 const runtime: HostRuntime = {
-  transport: { rootEvents: _rootEvents },
+  transport: { rootEvents: createRootEvents() },
   ears: engine,
   packs: testPacksView(),
   appVersion: '1.2.3',
@@ -98,11 +98,11 @@ describe('with no app bound', () => {
     const needsApp: Array<[string, () => unknown]> = [
       ['untypedBroadcast', () => untypedBroadcast('memos', { type: 'MEMO_ADDED' })],
       ['untypedTell', () => untypedTell('memos', { type: 'ADD_MEMO' })],
+      ['untypedAsk', () => untypedAsk('memos', 'count')],
       ['onConnected', () => onConnected(() => {})],
-      ['onIncoming', () => onIncoming(() => {})],
       ['onLog', () => onLog(() => {})],
       ['reportError', () => reportError({ error: new Error('boom'), source: 'memos' })],
-      ['_rootEvents', () => _rootEvents.emitLog({ level: 'info', message: 'x' })],
+      ['_rootEvents', () => _rootEvents()],
       ['getAppVersion', () => getAppVersion()],
       ['services.inference', () => boundHost().services.inference.generateText({ model: 'openai:gpt-5', prompt: 'hi' })],
       ['services.appData', () => boundHost().services.appData.reset()],

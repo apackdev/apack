@@ -40,7 +40,7 @@ describe('keyed declaration preservation', () => {
         },
       },
       extensions: {
-        dsl: own({ entry: 'src/types.ts', targets: ['monaco'], globals: own('Item') }),
+        dsl: own({ entry: 'src/types.ts', globals: own('Item') }),
         appExtensions: own('src/view.vue'),
         textEditor: own({ extensions: own('src/editor.ts#Extension'), popups: own('src/popup.vue') }),
       },

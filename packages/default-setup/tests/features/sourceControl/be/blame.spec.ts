@@ -51,7 +51,7 @@ it('answers each line with who last changed it, leaving out the commits the repo
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory });
   await app.settle();
 
-  const asked = app.ask('sourceControl', { type: 'readBlame', directory, path: 'notes.txt' }, asWindow);
+  const asked = app.ask('sourceControl', 'readBlame', { directory, path: 'notes.txt' }, asWindow);
   const lines = (await answered(asked)) as { line: number; author: string }[];
 
   expect(lines.map(({ line, author }) => [line, author])).toEqual([

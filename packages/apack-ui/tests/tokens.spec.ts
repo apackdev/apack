@@ -57,10 +57,15 @@ describe.each(Object.entries(themes))('the %s theme', (_name, tokens) => {
     expect(unreadable).toEqual([]);
   });
 
-  it('keeps text readable on a row under the pointer, and all but the quietest on a selected one', () => {
+  it('keeps every text readable on a row under the pointer, and on a selected one', () => {
+    /** What a selected row has another shade of */
+    const onSelected: Record<string, string> = {};
+    stylesheet.walkRules('.bg-selected', (rule) =>
+      rule.walkDecls((declaration) => void (onSelected[declaration.prop.slice(2)] = /^var\(--(.+)\)$/.exec(declaration.value)![1])),
+    );
     for (const name of ['fg', 'fg-muted', 'fg-subtle']) expect(contrast(tokens[name], tokens.hover), name).toBeGreaterThanOrEqual(AA);
-    for (const name of ['fg', 'fg-muted', ...TONES.map((tone) => `${tone}-text`), ...TAGS]) {
-      expect(contrast(tokens[name], tokens.selected), name).toBeGreaterThanOrEqual(AA);
+    for (const name of ['fg', 'fg-muted', 'fg-subtle', ...TONES.map((tone) => `${tone}-text`), ...TAGS]) {
+      expect(contrast(tokens[onSelected[name] ?? name], tokens.selected), name).toBeGreaterThanOrEqual(AA);
     }
   });
 

@@ -34,7 +34,7 @@ export async function openSite(app: AppDriver, page: Page, html: string): Promis
         },
         [BROWSER, url] as const,
       );
-      await app.ask(BROWSER, { type: 'close', ids });
+      await app.ask(BROWSER, 'close', { ids });
       await new Promise((resolve) => {
         site.close(resolve);
         site.closeAllConnections();

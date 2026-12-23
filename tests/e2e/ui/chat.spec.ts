@@ -58,8 +58,7 @@ const test = base.extend<{ chat: ReturnType<typeof chatIn> }, { agents: FakeAgen
   ],
   chat: async ({ app, appPage, agents }, use) => {
     await app.waitForSurface('default-setup/threads');
-    const saved = await app.ask('host/settings', {
-      type: 'update',
+    const saved = await app.ask('host/settings', 'update', {
       target: { kind: 'feature', featureRef: 'default-setup/code' },
       path: ['cliPaths'],
       value: agents.paths,

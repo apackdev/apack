@@ -29,8 +29,8 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   // The app's settings store: one row with one writer, reached by packs through `services.settings`. A pack
   // loading the store would be a second writer, past the checks and the listeners the first one tells.
   ['@apackdev/host/settings', 'host-only — packs reach the settings through services.settings, which is the one writer'],
-  // The key vault: the OS credential store, or a file when there is none. Values reach the backend only
-  // through the API's secrets procedures and never over the bus, so a pack that could open the vault would
+  // The key vault: the OS credential store, or a file when there is none. A value reaches the backend only as an
+  // argument of what `host/secrets` is asked, which nothing logs, so a pack that could open the vault would
   // read every key the user has stored. Published as a subpath so the api's spec can mock it by specifier
   // rather than by a path into this package's src/ (`internal-repo-checks/tests/spec-placement.tree.spec.ts`).
   ['@apackdev/host/secrets/vault', 'host-only — a pack that could open the vault would read every stored key'],
@@ -70,6 +70,7 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
       + 'names the file that is there, applied by check:specifiers here and by apack pack build to every other pack',
   ],
   ['@apackdev/host/build/packages-built', 'checkout build tooling: whether the packages of a checkout are built, which its runner knows'],
+  ['@apackdev/host/build/served-file-watches', 'for the dev servers alone: a watch on each file one has served'],
   [
     '@apackdev/host/build/pack-workdir',
     'build-time only: where a build keeps what it does not publish, declared '
@@ -125,7 +126,6 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   ['@apackdev/host/logs', "the app's log files, appended to by main and the API"],
   // Both ends of what connects to the API: windows, and the tools of the user running it. A pack is reached over them, and holds neither
   ['@apackdev/host/transport/client-end', 'what a window or a tool is to the API over their link'],
-  ['@apackdev/host/transport/link-protocol', "how a message goes over a window's link, read by the API and the renderer"],
   ['@apackdev/host/transport/sign-in', 'what a connection to the tool socket says first, asked for by the API'],
   ['@apackdev/host/transport/tool-client', "a tool's connection to the running app: the CLI's and the test driver's"],
   ['@apackdev/host/transport/tool-socket', 'the tool socket and api-runtime.json, written by the API and read by tools'],

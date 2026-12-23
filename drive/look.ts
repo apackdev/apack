@@ -231,7 +231,7 @@ const nameOf = (place: string) => place.replace(/^default-setup\//, '').replaceA
 
 /** Has the app drawn in a theme as its setting does it */
 async function inTheme(app: AppDriver, page: Page, theme: string) {
-  const outcome = await app.ask('host/settings', { type: 'update', target: { kind: 'app' }, path: ['appearance'], value: theme });
+  const outcome = await app.ask('host/settings', 'update', { target: { kind: 'app' }, path: ['appearance'], value: theme });
   if (!outcome.ok) throw new Error(`The app has no theme "${theme}": ${outcome.failure.message}`);
   await page.waitForFunction((name) => document.documentElement.dataset.theme === name, theme);
 }

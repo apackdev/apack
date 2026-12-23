@@ -11,11 +11,11 @@ import { entry, keepAlive } from '#extensions/steps/flow-helpers.ts';
 const BRAIN = 'default-setup/brain';
 const MAIN = 'c-main';
 
-/** Every message the bus carried to the Brain surface, with the connection it was addressed to */
+/** Every event the windows are told of the Brain surface, with the connection it is for */
 function recording() {
   const sent: Array<{ type: string; client?: string }> = [];
-  const stop = testRootEvents.onOutgoing((message) => {
-    if (message.to === BRAIN) sent.push({ type: message.event.type, client: message.client });
+  const stop = testRootEvents.onOutgoing(({ to, event }, client) => {
+    if (to === BRAIN) sent.push({ type: event.type, client });
   });
   return { sent, stop };
 }
@@ -27,13 +27,13 @@ describe('the Brain surface', () => {
     await app.connect();
     const { sent, stop } = recording();
     try {
-      const answered = await app.ask('brain', { type: 'REQUEST_SURFACE_DATA' }, { client: MAIN });
+      const answered = await app.ask('brain', 'REQUEST_SURFACE_DATA', {}, { client: MAIN });
       if (!answered.ok) throw new Error(answered.failure.message);
       const { data, state } = answered.value as { data: { runNodeTree: unknown[] }; state: { type: string; rootFlowId?: string } };
       expect(data.runNodeTree.length).toBeGreaterThan(0);
       expect(state, 'the state, not news of a start').toMatchObject({ type: 'BRAIN_STATE', rootFlowId: expect.any(String) });
       await app.settle();
-      expect(sent, 'and nothing to any other window').toEqual([]);
+      expect(sent, 'and no window is told anything').toEqual([]);
     } finally {
       stop();
     }
@@ -48,10 +48,6 @@ describe('the Brain surface', () => {
       await app.send('brain', { type: 'RESTART_BRAIN' });
       await app.send('brain', { type: 'SEND_STATE' });
       await app.settle();
-      expect(
-        sent.filter((message) => message.type === 'ASK_ANSWERED'),
-        'nobody asked for a tree',
-      ).toEqual([]);
       expect(
         sent.filter((message) => message.type === 'BRAIN_STARTED').map((message) => message.client),
         'news of the restart, for every window',

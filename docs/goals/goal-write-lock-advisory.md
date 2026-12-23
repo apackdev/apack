@@ -360,9 +360,8 @@ build — that last one would remove the only objection that isn't about size.
 
 ## Deferred
 
-- **Staging dirs and `packages-built`'s lock.** Both could hold an advisory lock. Neither has a failure
-  worth the change: staging recovery runs once at boot, and the build lock is the one place that
-  deliberately keeps its own copy of the rule.
+- **Staging dirs.** They could hold an advisory lock, and have no failure worth the change: staging recovery runs once
+  at boot.
 - **Whether `assertNoDatabaseWriter` should wait rather than refuse.** A blocking lock with a timeout
   would let the app start once a tool finishes instead of telling the user to try again. A behaviour
   change with its own UX question.

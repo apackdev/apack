@@ -2,9 +2,9 @@
 // what a window is, over the local tool socket (`tool-socket.ts`), once it has said the app's token.
 import * as net from 'node:net';
 import { dial, join, stream, type Port } from '@apackdev/link';
-import { _askOver } from '@apackdev/sdk/events';
+import { _askOver, type Message } from '@apackdev/sdk/events';
 import { answerWhileWorking, processWork } from '@apackdev/sdk/progress';
-import { clientEnd } from './client-end.ts';
+import { clientEnd, type ClientConnection } from './client-end.ts';
 import { SIGN_IN } from './sign-in.ts';
 import { inspectApiRuntimeFile, runtimeFilePath } from './tool-socket.ts';
 
@@ -22,7 +22,7 @@ export class ToolAskError extends Error {
   }
 }
 
-export interface ToolClient extends AsyncDisposable {
+export interface ToolClient extends ClientConnection, AsyncDisposable {
   /**
    * Asks a feature by name and resolves with its answer, however long the app works on it. Throws a `ToolAskError` when
    * the app refused or failed it, or has gone
@@ -56,9 +56,12 @@ export async function connectToolClient(address: ToolAddress): Promise<ToolClien
   const closed = new Promise<void>((resolve) => socket.once('close', () => resolve()));
 
   const link = dial(stream(socket));
+  const listeners = new Set<(event: Message['event']) => void>();
   const port = join(
     link,
-    clientEnd(() => {}),
+    clientEnd((_to, event) => {
+      for (const listener of listeners) listener(event as Message['event']);
+    }),
   );
 
   const ask = async <Answer>(to: string, name: string, args: object, how?: { private: true }): Promise<Answer> => {
@@ -85,6 +88,10 @@ export async function connectToolClient(address: ToolAddress): Promise<ToolClien
   return {
     ask: (to, name, args) => ask(to, name, args),
     port,
+    hear: (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
     close,
     [Symbol.asyncDispose]: close,
   };

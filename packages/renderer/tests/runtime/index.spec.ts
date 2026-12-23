@@ -6,16 +6,14 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { arrived, mainProcess } from '../transport/main-process.ts';
 
 const main = mainProcess();
-const logWrite = vi.fn(() => Promise.resolve());
-Object.assign(window, { electronAPI: { ...main.bridge, rendererLog: { write: logWrite } } });
+Object.assign(window, { electronAPI: main.bridge });
 
 const { bindRendererHost, disposeRendererRuntime, onRendererDispose, rendererClock } = await import('@/runtime');
 const { fePacks } = await import('@/runtime/packs');
-const { windowPrompts } = await import('@/runtime/prompts');
 const { resolveName } = await import('@apackdev/sdk/ids');
 const { hostClock, onHostDispose, untypedOpenSurface, getStepFrontendBindings, getDesignated, textEditorExtensionsRegistry } =
   await import('@apackdev/sdk/fe');
-const { untypedTell } = await import('@apackdev/sdk/events');
+const { untypedAsk, untypedTell } = await import('@apackdev/sdk/events');
 const { unbindFeHost } = await import('@apackdev/sdk/runtime/internals');
 
 const stateSystem = {
@@ -31,9 +29,7 @@ const stateSystem = {
   send: vi.fn(),
 };
 
-const unhandled = vi.fn();
 afterEach(() => {
-  process.off('unhandledRejection', unhandled);
   disposeRendererRuntime();
   unbindFeHost();
   vi.clearAllMocks();
@@ -94,23 +90,15 @@ it('refuses a string that is not a ref, rather than asking the shell to open it'
   expect(stateSystem.send).not.toHaveBeenCalled();
 });
 
-it("sends to systems over the window's connection, reporting a refused send to the console, the app's log and the person, without an unhandled rejection or the payload", async () => {
+it("tells and asks the backend over the window's connection", async () => {
   bindRendererHost(() => stateSystem as never);
-  process.on('unhandledRejection', unhandled);
-  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
   const backend = main.connect();
-
-  untypedTell('notes', { type: 'SAVE_NOTE', body: 'secret text' });
+  untypedTell('pack/notes', { type: 'SAVE_NOTE' });
+  const count = untypedAsk('pack/notes', 'count');
   await arrived();
-  expect(backend.asked).toMatchObject([{ args: { to: 'notes', event: { type: 'SAVE_NOTE', body: 'secret text' } } }]);
-  backend.asked[0]!.answer({ ok: false, failure: { kind: 'failed', message: 'the bus has stopped' } });
-  await arrived();
-
-  expect(unhandled).not.toHaveBeenCalled();
-  expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('SAVE_NOTE'));
-  expect(logWrite).toHaveBeenCalledWith(expect.objectContaining({ level: 'error', source: 'fe-client' }));
-  expect(windowPrompts.notices).toMatchObject([{ kind: 'error', title: expect.stringContaining('SAVE_NOTE') }]);
-  expect(JSON.stringify([consoleError.mock.calls, logWrite.mock.calls, windowPrompts.notices])).not.toContain('secret text');
+  expect(backend.heard.filter((one) => one.includes('pack/notes'))).toEqual(['tell pack/notes SAVE_NOTE', 'ask pack/notes count']);
+  backend.asked[0]!.answer({ ok: true, value: 3 });
+  expect(await count).toEqual({ ok: true, value: 3 });
 });
 
 it('exposes one shared ClockController and runs dispose hooks before closing it with zero waiting timers', () => {

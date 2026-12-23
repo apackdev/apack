@@ -31,7 +31,7 @@ describe('a restore that fails', () => {
     await app.settle();
 
     // The system is past initializing and answers the window that asks
-    const opened = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', title: 'after the failure' }, { client: WINDOW }));
+    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'after the failure' }, { client: WINDOW }));
     await app.settle();
 
     expect(opened, 'the system never left initializing, so nothing answered').toBeDefined();
@@ -62,12 +62,12 @@ describe('a restore that fails', () => {
           .map((row) => row.id)
           .sort(),
       ).toEqual([first, second].sort());
-      const shown = async () => answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }, { client: WINDOW }));
+      const shown = async () => answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: WINDOW }));
       expect((await shown()).map(({ id, active, exited }) => ({ id, active, exited }))).toEqual(
         expect.arrayContaining([first, second].map((id) => ({ id, active: false, exited: { code: null, unreached: true } }))),
       );
 
-      answered(await app.ask('terminal', { type: 'RESTART', terminalId: first }, { client: WINDOW }));
+      answered(await app.ask('terminal', 'RESTART', { terminalId: first }, { client: WINDOW }));
       expect((await shown()).find(({ id }) => id === first)).toMatchObject({ title: 'first', active: true });
       expect(broker.opened.map(({ options }) => options.cwd)).toEqual([process.cwd()]);
     } finally {

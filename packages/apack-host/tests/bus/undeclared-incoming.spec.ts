@@ -59,10 +59,10 @@ describe('a send to a system that declares no such event', () => {
   });
 
   it('names who sent it when the send said', async () => {
-    send({ to: MEMOS, event: { type: 'NOT_DECLARED' }, from: 'memo-pack', via: 'action:Do It' });
+    send({ to: MEMOS, event: { type: 'NOT_DECLARED' }, by: 'memo-pack (action:Do It)' });
     await flush();
 
-    expect(reported()[0]).toContain('by "memo-pack" (action:Do It)');
+    expect(reported()[0]).toContain('by "memo-pack (action:Do It)"');
   });
 
   it('reports a repeat once', async () => {
@@ -144,43 +144,6 @@ describe('what it leaves alone', () => {
 
     expect(seen, 'reported, and delivered as before').toContain('NOT_DECLARED');
     expect(reported()[0]).toContain('Sent "NOT_DECLARED"');
-  });
-});
-
-describe('an answer to a system that declares no such event', () => {
-  const answer = (type: string) => {
-    send({ to: MEMOS, event: { type }, answering: 'c-asked' });
-  };
-  const answers = () => reported();
-
-  it("is marked as an answer, and still reported as this function's own", async () => {
-    answer('NOT_DECLARED');
-    await flush();
-
-    const [error] = takeSystemErrors();
-    expect(error?.answering).toBe(true);
-    expect(error?.operation, 'so the direction filter above keeps finding it').toBe('tell');
-  });
-
-  it('says why an answer can be undeclared, rather than pointing at the contract alone', async () => {
-    answer('NOT_DECLARED');
-    await flush();
-
-    const [message] = answers();
-    expect(message).toContain('Answered "NOT_DECLARED"');
-    expect(message, "the asking side's incoming is what reply cannot be checked against").toContain(
-      "cannot be checked against the asking system's incoming",
-    );
-  });
-
-  it('reports a send and an answer of the same type separately', async () => {
-    send({ to: MEMOS, event: { type: 'NOT_DECLARED' } });
-    answer('NOT_DECLARED');
-    await flush();
-
-    const all = takeSystemErrors();
-    expect(all).toHaveLength(2);
-    expect(all.map((error) => error.answering)).toEqual([undefined, true]);
   });
 });
 

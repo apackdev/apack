@@ -40,12 +40,12 @@ async function withWorktree() {
 
 /** The folder the Code surface is over, and the one the user opened */
 const folders = async (app: Awaited<ReturnType<typeof startApp>>) =>
-  (await answered(app.ask('code', { type: 'GET_CODE_START' }, asWindow))) as { baseDirectory: string; openedDirectory: string };
+  (await answered(app.ask('code', 'GET_CODE_START', {}, asWindow))) as { baseDirectory: string; openedDirectory: string };
 
 it('moves the surface to the worktree, and leaves the folder the user opened as the one the picker lists', async () => {
   const { app, main, other } = await withWorktree();
 
-  await answered(app.ask('sourceControl', { type: 'switchWorktree', directory: main, path: other }, asWindow));
+  await answered(app.ask('sourceControl', 'switchWorktree', { directory: main, path: other }, asWindow));
 
   await app.settle();
   expect(await folders(app)).toMatchObject({ baseDirectory: other, openedDirectory: main });
@@ -56,7 +56,7 @@ it('refuses a path that is no worktree of the repository, and stays where it was
   const elsewhere = path.join(path.dirname(main), 'elsewhere');
   fs.mkdirSync(elsewhere);
 
-  const call = app.ask('sourceControl', { type: 'switchWorktree', directory: main, path: elsewhere }, asWindow);
+  const call = app.ask('sourceControl', 'switchWorktree', { directory: main, path: elsewhere }, asWindow);
 
   expect(await refused(call)).toMatchObject({ message: expect.stringContaining(elsewhere) });
   await app.settle();

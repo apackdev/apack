@@ -93,7 +93,7 @@ const pack: Pack = {
     contentWriters: { Note: { write: () => 'Note-1' } as never },
     migrations: { pack: { '1.2.0': { description: 'Titles the untitled', up: () => {} } } },
     help: './src/help',
-    dsl: { action: { entry: './src/defs/action.ts', targets: ['monaco'], prefix: 'action-' } },
+    dsl: { action: { entry: './src/defs/action.ts' } },
     textEditor: { mentions: { extensions: { Mention: './src/mention.ts' }, popups: { List: './src/List.vue' } } },
     appExtensions: { welcome: './src/Welcome.vue' },
     build: { bundleUi: true, workers: { count: './src/count.worker.ts' } },
@@ -129,7 +129,7 @@ it('says what is sent to which feature: each entity a surface opens, and what a 
   expect(eventContracts).toEqual({
     notes: { surface: { receives: ['*'] } },
     board: {
-      system: { incoming: expect.arrayContaining(['RUN', 'count', 'SEND_STATE']), outgoing: [], asks: { count: [] } },
+      system: { incoming: expect.arrayContaining(['RUN', 'SEND_STATE']), outgoing: [], asks: { count: [] } },
       surface: { receives: ['*'] },
     },
   });
