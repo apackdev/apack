@@ -77,9 +77,9 @@ describe.each([
   });
 });
 
-it('chooses a part of a text, or puts the cursor in it', async () => {
-  const field = ref<InstanceType<typeof TextField>>();
-  await mount({ render: () => h(TextField, { ref: field, modelValue: 'plan.md', label: 'Name' }) });
+it.each([TextField, TextArea])('chooses a part of a text, or puts the cursor in it', async (component) => {
+  const field = ref<{ select(from?: number, to?: number): void }>();
+  await mount({ render: () => h(component, { ref: field, modelValue: 'plan.md', label: 'Name' }) });
   const chosen = (...place: number[]) => {
     field.value!.select(...place);
     return [control().selectionStart, control().selectionEnd];

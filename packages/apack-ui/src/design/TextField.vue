@@ -19,7 +19,16 @@
 <script setup lang="ts">
 import { useTemplateRef, type Component } from 'vue';
 import FieldFrame from './internal/FieldFrame.vue';
-import { FIELD_BOX, FIELD_INPUT, FIELD_SIZES, fieldBorder, useField, type FieldProps, type FieldSize } from './internal/use-field.ts';
+import {
+  FIELD_BOX,
+  FIELD_INPUT,
+  FIELD_SIZES,
+  fieldActions,
+  fieldBorder,
+  useField,
+  type FieldProps,
+  type FieldSize,
+} from './internal/use-field.ts';
 
 defineOptions({ inheritAttrs: false });
 
@@ -45,12 +54,5 @@ defineSlots<{ /** Inside the box, after what is written: a button that shows a p
 const { frame, control } = useField(props);
 const input = useTemplateRef<HTMLInputElement>('input');
 
-defineExpose({
-  focus: () => input.value?.focus(),
-  /** Chooses all that is written, or what is between two places in it. The same place twice puts the cursor there */
-  select(from?: number, to = from) {
-    if (from === undefined) input.value?.select();
-    else input.value?.setSelectionRange(from, to!);
-  },
-});
+defineExpose(fieldActions(input));
 </script>
