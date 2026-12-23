@@ -6,6 +6,8 @@ export interface ExportedDocument {
   name: string;
   content: ContentSection[];
   tags: string[];
+  /** What the document is: `commands` for a slash-command list */
+  documentType?: string;
   contentHash?: string;
 }
 
