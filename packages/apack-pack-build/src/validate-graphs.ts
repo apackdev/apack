@@ -12,6 +12,8 @@ interface GraphEntry {
   readonly file: string;
   readonly ref: string;
   readonly exportName: string;
+  /** What of that export is the machine, when it is a definition the machine is a part of: `system` of a feature */
+  readonly part?: string;
   readonly manifestPath: readonly string[];
 }
 
@@ -45,7 +47,15 @@ function relativeLocation(realPackRoot: string, finding: GraphFinding): string {
 function collectDeclaredEntries(packRoot: string, manifest: Partial<PackManifest>): GraphEntry[] {
   const entries: GraphEntry[] = [];
   for (const feature of packFeatures(manifest)) {
-    if (feature.system?.entry) {
+    if (feature.system && manifest.definition) {
+      entries.push({
+        file: canonicalPath(path.join(packRoot, 'src', 'features', feature.id, 'feature.ts')),
+        ref: feature.id,
+        exportName: feature.id,
+        part: 'system',
+        manifestPath: ['features', feature.id, 'system'],
+      });
+    } else if (feature.system?.entry) {
       const source = _parseModulePath(feature.system.entry, `Feature "${feature.id}": system.entry`);
       const resolved = findSourceModule(packRoot, source, SCRIPT_MODULE_EXTENSIONS, `Feature "${feature.id}": system.entry`);
       if (resolved && isTsSourceFile(resolved)) {
@@ -208,10 +218,21 @@ function isFunctionExpr(expr: ts.Expression): boolean {
   return ts.isArrowFunction(expr) || ts.isFunctionExpression(expr);
 }
 
+/** What a definition is given under a name: `system` of `defineFeature({ system: notesSystem })` */
+function partOf(definition: ts.Expression, name: string): ts.Expression | undefined {
+  const call = unwrapExpr(definition);
+  const given = ts.isCallExpression(call) && call.arguments[0] && unwrapExpr(call.arguments[0]);
+  if (!given || !ts.isObjectLiteralExpression(given)) return undefined;
+  const property = given.properties.find((candidate) => candidate.name?.getText() === name);
+  if (property && ts.isPropertyAssignment(property)) return property.initializer;
+  return property && ts.isShorthandPropertyAssignment(property) ? property.name : undefined;
+}
+
 /**
  * Resolves an exported state declaration `(file, exportName)` through local aliases, expression
  * wrappers (`satisfies`/`as`/parens), namespace member accesses, factory calls, imported bindings,
- * and `export ... from` re-exports within `realPackRoot` to the defining file and source span.
+ * and `export ... from` re-exports within `realPackRoot` to the defining file and source span. With `part` it is that
+ * part of the definition which is exported.
  */
 function resolveExportTarget(
   file: string,
@@ -220,6 +241,7 @@ function resolveExportTarget(
   options: ts.CompilerOptions,
   host: ts.CompilerHost,
   seen = new Set<string>(),
+  part?: string,
 ): ResolvedExportTarget {
   const visitKey = `${file}\0${exportName}`;
   if (seen.has(visitKey)) return { file, exportName };
@@ -347,7 +369,8 @@ function resolveExportTarget(
     ) {
       for (const decl of stmt.declarationList.declarations) {
         if (ts.isIdentifier(decl.name) && decl.name.text === exportName) {
-          return decl.initializer ? resolveExpr(decl.initializer) : { file, exportName, span: sourceSpanOf(sf, decl) };
+          const exported = decl.initializer && part ? partOf(decl.initializer, part) : decl.initializer;
+          return exported ? resolveExpr(exported) : { file, exportName, span: sourceSpanOf(sf, decl) };
         }
       }
     }
@@ -444,7 +467,7 @@ function buildWiring(
   };
 
   const resolved = entries.map((entry) => {
-    const target = resolveExportTarget(entry.file, entry.exportName, realPackRoot, options, host);
+    const target = resolveExportTarget(entry.file, entry.exportName, realPackRoot, options, host, undefined, entry.part);
     addToMapSet(entriesByFile, entry.file, entry);
     if (!target.external) {
       addToMapSet(entriesByFile, target.file, entry);

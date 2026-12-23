@@ -25,7 +25,9 @@ import {
   type RowOf,
   type ServicesOf,
   type SettingsOf,
+  type SystemOf,
 } from '../../src/define/index.ts';
+import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '../../src/events/index.ts';
 import type { AskEnd } from '@apackdev/state';
 import { state } from '@apackdev/state';
 import type { Draft } from '../../src/fe/draft.ts';
@@ -151,6 +153,38 @@ describe('a feature', () => {
     expectTypeOf<FeatureEvents<typeof runner>['type']>().toEqualTypeOf<'RUN'>();
     expectTypeOf<keyof FeatureAsks<typeof runner>>().toEqualTypeOf<'stop' | 'list'>();
     expectTypeOf<FeatureAsks<typeof runner>['stop']['args']>().toEqualTypeOf<{ force: boolean }>();
+  });
+
+  it('lets others send a machine what its contract says, and not what the machines it starts report', () => {
+    type Contract = {
+      incoming: { type: 'RUN'; id: string };
+      internal: { type: 'RUN.ENDED'; code: number };
+      asks: { stop: { args: { force: boolean }; answer: 'stopped' } };
+    };
+    const running: SystemOf<Contract> = state<
+      { data: { code: number } },
+      IncomingOnlyEventsOf<Contract> | Contract['internal'],
+      NormalizeAsks<ContractAsks<Contract>>
+    >()({
+      data: { code: 0 },
+      on: { RUN: () => undefined, 'RUN.ENDED': ({ code }) => ({ data: { code } }) },
+      answers: { stop: () => 'stopped' as const },
+    });
+    const runner = defineFeature({ description: 'Runs', system: running });
+    expectTypeOf<FeatureEvents<typeof runner>['type']>().toEqualTypeOf<'RUN'>();
+    expectTypeOf<keyof FeatureAsks<typeof runner>>().toEqualTypeOf<'stop'>();
+
+    const silent: SystemOf<Pick<Contract, 'asks'>> = state<{}, never, NormalizeAsks<ContractAsks<Pick<Contract, 'asks'>>>>()({
+      answers: { stop: () => 'stopped' as const },
+    });
+    const quiet = defineFeature({ description: 'Takes nothing', system: silent });
+    expectTypeOf<FeatureEvents<typeof quiet>>().toEqualTypeOf<never>();
+
+    compiles(() => {
+      // @ts-expect-error an event its contract doesn't say
+      const wider: SystemOf<Pick<Contract, 'incoming' | 'asks'>> = running;
+      return wider;
+    });
   });
 
   it('gives what it searches the text and how to stop, and what it has for a person its system', () => {

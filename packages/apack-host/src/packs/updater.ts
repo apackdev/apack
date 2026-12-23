@@ -4,7 +4,7 @@ import { installedPacks } from './discovery.ts';
 import * as semver from 'semver';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { isHostCompatible } from './installer.ts';
-import { fetchReleaseAsset, fetchRepoFile, githubFetch, type GitHubReleaseAsset } from './github.ts';
+import { fetchReleaseAsset, githubFetch, type GitHubReleaseAsset } from './github.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 const logger = createLogger('pack-updater');
@@ -35,9 +35,9 @@ interface GitHubRelease {
  * 1.2.0-beta.1) or by GitHub's own `prerelease` flag — are only considered for the beta channel;
  * drafts and non-semver tags are ignored,
  * and so are releases not newer than `installedVersion`. With a hostVersion, each candidate's
- * range is read, newest first, from its `<archive>.integrity.json` asset, when the release carries one,
- * else from apack.json at its tag; a candidate whose range can't be read is returned with
- * `hostVersionUnverified`, and the installer checks it again.
+ * range is read, newest first, from the `<archive>.integrity.json` that `apack pack export` writes beside its
+ * archive; a candidate whose range can't be read is returned with `hostVersionUnverified`, and the installer
+ * checks it again.
  * A failing release list (rate limit, private or missing repository) throws GitHubRequestError.
  */
 export async function findLatestRelease(
@@ -66,17 +66,13 @@ export async function findLatestRelease(
   /** The release's hostVersion range, or why it couldn't be read */
   const hostRange = async (release: GitHubRelease): Promise<{ range?: string; unread?: string }> => {
     const asset = release.assets?.find((a) => a.name.endsWith('.integrity.json'));
-    const sources = [...(asset ? [() => fetchReleaseAsset(asset)] : []), () => fetchRepoFile(owner, repo, release.tag_name, 'apack.json')];
-    let unread = 'no manifest to read it from';
-    for (const source of sources) {
-      try {
-        const { hostVersion } = (await (await source()).json()) as { hostVersion?: unknown };
-        return { range: typeof hostVersion === 'string' ? hostVersion : undefined };
-      } catch (err) {
-        unread = errorMessage(err);
-      }
+    if (!asset) return { unread: 'the release has no .integrity.json beside its archive' };
+    try {
+      const { hostVersion } = (await (await fetchReleaseAsset(asset)).json()) as { hostVersion?: unknown };
+      return { range: typeof hostVersion === 'string' ? hostVersion : undefined };
+    } catch (err) {
+      return { unread: errorMessage(err) };
     }
-    return { unread };
   };
   for (const candidate of candidates) {
     const { range, unread } = await hostRange(candidate.release);

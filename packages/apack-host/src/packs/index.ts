@@ -11,6 +11,9 @@ export type {
   PackOrigin,
 } from './registry.ts';
 
+// A pack's code, bound to what its manifest says of it
+export { bindPack } from './bind.ts';
+
 // Discovery
 export { discoverPacks, installedPacks } from './discovery.ts';
 export type { DiscoveredPack, InstalledPack, PackManifest } from './discovery.ts';
@@ -66,6 +69,7 @@ export { checkForUpdates } from './updater.ts';
 export {
   PACK_LAYOUT_VERSION,
   PACK_LAYOUT,
+  packManifestFile,
   sealPackBuild,
   stagePack,
   verifyPack,
@@ -80,7 +84,7 @@ export {
   getLoadedPackEntries,
   getPacksWithClientLoadedFrontends,
 } from './layout.ts';
-export type { PackIntegrity, LoadedPackEntry } from './layout.ts';
+export type { PackArchive, PackIntegrity, LoadedPackEntry } from './layout.ts';
 
 export { assertPackSettings } from './settings-admission.ts';
 export {

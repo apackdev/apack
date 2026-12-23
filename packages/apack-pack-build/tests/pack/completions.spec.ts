@@ -143,6 +143,7 @@ beforeAll(() => {
   const read = (name: string) => (name === file ? text : fs.existsSync(name) ? fs.readFileSync(name, 'utf8') : undefined);
   const service = ts.createLanguageService({
     ...ts.sys,
+    useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
     getCurrentDirectory: () => SDK,
     getCompilationSettings: () => options,
     getDefaultLibFileName: ts.getDefaultLibFilePath,
