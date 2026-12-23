@@ -916,6 +916,7 @@ describe('the snapshot format', () => {
     dependencies: true,
   };
   const REGISTRATION_FEATURE_FIELDS: Record<keyof PackFeature, true> = {
+    commands: true,
     designation: true,
     system: true,
     surface: true,
@@ -1064,7 +1065,7 @@ describe('the snapshot format', () => {
           'settings',
           'steps',
         ],
-        feature: ['designation', 'projections', 'services', 'settings', 'surface', 'system', 'views'],
+        feature: ['commands', 'designation', 'projections', 'services', 'settings', 'surface', 'system', 'views'],
         system: ['asks', 'machine', 'receives'],
         surface: ['receives'],
       },
