@@ -42,8 +42,8 @@ export interface ShellCatalog extends ShellSurfaceCatalog {
 
 /** The I/O the shell is given */
 export interface ShellOptions {
-  /** This window's registered pack frontends: the surfaces the shell starts with, and its default */
-  packs: Pick<FePackRegistry, 'getRegisteredSurfaces' | 'surfaceBindings' | 'designation'>;
+  /** This window's registered pack frontends: the surfaces the shell starts with, and what a new person is welcomed with */
+  packs: Pick<FePackRegistry, 'getRegisteredSurfaces' | 'surfaceBindings' | 'designation' | 'getAppExtension'>;
   catalog: ShellCatalog;
   client: ShellClient;
   settings: Pick<WindowSettings, 'port' | 'onFeatureChanged'>;

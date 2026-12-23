@@ -8,7 +8,7 @@ import { removeTempDirs, tempDir } from './fixtures.ts';
 afterEach(removeTempDirs);
 
 describe("the database store's warn", () => {
-  it('names the index to declare and the apack.json entry a pack declares it in', () => {
+  it('names the index to declare, and how a pack declares it', () => {
     const warnings: string[] = [];
     const { database, engine } = openDatabaseStore({
       path: path.join(tempDir('unindexed-warning-'), 'db'),
@@ -26,7 +26,7 @@ describe("the database store's warn", () => {
       expect(engine.query('Task').where('title', 'Task 7').ids()).toHaveLength(1);
       expect(warnings).toEqual([
         expect.stringMatching(
-          /^where\('title'\) filtered 2500 Task rows without an index \(.*unindexed-warning\.spec\.ts.*\)\. Declare a value index on Task\.title: "indexes": \["title"\] in its row rules, which a pack declares in the Task entry of its apack\.json$/,
+          /^where\('title'\) filtered 2500 Task rows without an index \(.*unindexed-warning\.spec\.ts.*\)\. Declare a value index on Task\.title: "indexes": \["title"\] in its row rules, which a pack writes as `indexed: \['title'\]` of its entity Task$/,
         ),
       ]);
     } finally {

@@ -3,8 +3,8 @@
  * none of what it wrote is kept. The failure is the apply throwing after it really applied, so every one of the three has
  * written by the time it does.
  *
- * And a pack of which a migration fails doesn't start, wherever packs start: its code, and its content, are made for rows
- * that went through it.
+ * And a pack of which its onInit or a migration fails doesn't start, wherever packs start, while the others do: its code,
+ * and its content, are made for rows that went through both.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';
@@ -43,6 +43,8 @@ const INIT_MARK = 'written-by-onInit';
 let tmpDir: string;
 const env = { APACK_ENV: process.env.APACK_ENV, APACK_USER_DATA_DIR: process.env.APACK_USER_DATA_DIR };
 const bus = { send: vi.fn() };
+/** What each pack's onInit does once it has written, given the pack's id */
+const init = vi.fn((_packId: string) => {});
 /** What each pack's migration does, given its target */
 const migrate = vi.fn((_target: string) => {});
 
@@ -52,6 +54,7 @@ beforeEach(() => {
   process.env.APACK_USER_DATA_DIR = tmpDir;
   resetTestData();
   failing.apply = false;
+  init.mockReset();
   migrate.mockReset();
   bus.send.mockReset();
   bus.send.mockImplementation((event) => {
@@ -59,7 +62,10 @@ beforeEach(() => {
   });
   // What the pack's onInit writes: a row of the app's, since the fixture declares no entities of its own
   Object.assign(globalThis, {
-    atomicPackInit: () => appState.update({ lastActiveSurface: INIT_MARK }),
+    atomicPackInit: (packId: string) => {
+      if (packId === PACK_ID) appState.update({ lastActiveSurface: INIT_MARK });
+      init(packId);
+    },
     atomicPackMigrate: (target: string) => migrate(target),
   });
 });
@@ -107,7 +113,7 @@ function writeSource({ id = PACK_ID, version = '1.0.0' } = {}): string {
   write(
     'runtime/index.cjs',
     `module.exports = { registration: { id: '${id}', features: {}, declarationRevision: '${declarationRevision}', `
-      + 'lifecycle: { onInit() { globalThis.atomicPackInit(); } }, '
+      + `lifecycle: { onInit() { globalThis.atomicPackInit('${id}'); } }, `
       + "appliers: [{ key: 'memos', apply: () => ({ created: 1, updated: 0, skipped: 0 }) }], "
       + `migrations: { pack: [${migrations.join(', ')}] } } };`,
   );
@@ -149,6 +155,13 @@ async function installAndStart(source = writeSource()): Promise<boolean> {
   return start();
 }
 
+/** The packs' start as a boot runs it, over what is installed */
+async function startApp(): Promise<void> {
+  unregister();
+  loadAppPacks(registry);
+  await startPacks(registry, (packId, problem) => teardownPack(registry, packId, bus, problem));
+}
+
 describe("a pack's start is one unit", () => {
   it('writes all three when it succeeds, which is what the failing cases undo', async () => {
     expect(await installAndStart()).toBe(true);
@@ -169,6 +182,28 @@ describe("a pack's start is one unit", () => {
     expect(activatePack(registry, PACK_ID, bus)).toBe(false);
     expect(written()).toEqual({ init: false, migrated: undefined, applied: undefined });
   });
+});
+
+it('stops a pack of which onInit throws at a start of the app, with nothing it wrote kept, and tries again at the next, while the others go on', async () => {
+  for (const id of [PACK_ID, OTHER_ID]) await installPackFromLocal(writeSource({ id }), packsDir());
+  init.mockImplementation((packId) => {
+    if (packId === PACK_ID) throw new Error('its memos are locked');
+  });
+
+  await startApp();
+
+  expect(written()).toEqual({ init: false, migrated: undefined, applied: undefined });
+  expect(migrate, "the other pack's alone").toHaveBeenCalledTimes(1);
+  expect(registry.getPackRegistration(PACK_ID)).toBeNull();
+  expect(registry.loadProblem(PACK_ID)).toBe('initialization failed: its memos are locked');
+  expect(written(OTHER_ID)).toMatchObject({ migrated: '1.0.0', applied: expect.any(String) });
+  expect(registry.getPackRegistration(OTHER_ID)).not.toBeNull();
+
+  init.mockReset();
+  await startApp();
+
+  expect(written()).toEqual({ init: true, migrated: '1.0.0', applied: expect.any(String) });
+  expect(registry.loadProblem(PACK_ID)).toBeUndefined();
 });
 
 describe('a prerelease of a pack', () => {
@@ -206,12 +241,6 @@ describe('a pack of which a migration fails', () => {
     migrate.mockImplementation((target) => {
       if (target === failed) throw new Error('its memos have no title');
     });
-  /** The packs' start as a boot runs it, over what is installed */
-  const startApp = async () => {
-    unregister();
-    loadAppPacks(registry);
-    await startPacks(registry, (packId, problem) => teardownPack(registry, packId, bus, problem));
-  };
   const started = () =>
     bus.send.mock.calls.map(([event]) => event.type).filter((type) => type === 'RELOAD_PACK' || type === 'ACTIVATE_PACK');
 

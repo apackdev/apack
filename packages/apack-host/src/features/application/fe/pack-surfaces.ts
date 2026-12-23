@@ -1,14 +1,25 @@
 // The surfaces packs bring: running the frontend loader as the connection comes and goes, taking a pack's surfaces in,
 // replacing and removing them, and settling the requests that waited for one.
+import type { AppSettingsPage } from '@apackdev/sdk/fe';
 import { splitRef } from '@apackdev/sdk/ids';
+import { HOST } from '../../../refs.ts';
 import { attentionLeft } from './attention.ts';
 import { offered } from './palette/handlers.ts';
 import { packFrontendsPending, type ShellHandlers, type ShellScope } from './shell-scope.ts';
 import { askedAgain } from './surface-requests.ts';
-import { withHostLast } from './surfaces.ts';
+import { firstShown, isHostSurface, withHostLast } from './surfaces.ts';
 import type { ShellContext, WaitingRequest } from './types.ts';
 
-export const packSurfaceHandlers = ({ catalog, settings, currentSurface, defaultSurfaceId, unavailable, refuse }: ShellScope) =>
+export const packSurfaceHandlers = ({
+  packs,
+  catalog,
+  settings,
+  currentSurface,
+  defaultSurfaceId,
+  unavailable,
+  refuse,
+  mayWelcome,
+}: ShellScope) =>
   ({
     SURFACE_DECLARATIONS_CHANGED: (_event, { data, raise, tell, child }) => {
       const claimed = defaultSurfaceId(data);
@@ -106,6 +117,16 @@ export const packSurfaceHandlers = ({ catalog, settings, currentSurface, default
       } else {
         patch.packLoadRunning = false;
         tell(child('packLoader'), { type: 'STOP' });
+        // Outside onboarding nothing takes it
+        if (!mayWelcome({ ...data, ...patch })) raise({ type: 'ONBOARDING_COMPLETE' });
+        // Where no pack brought a surface the window opened with Settings, whose page of the packs says why none runs
+        const isBare = packs.getRegisteredSurfaces().every(({ id }) => isHostSurface(id));
+        if (!data.packFrontendsLoaded && isBare && data.activeSurfaceId === HOST.settings) {
+          tell(
+            { peer: 'shellDeliver' },
+            { type: 'DELIVER', ref: HOST.settings, event: { type: 'PAGE.OPEN', page: 'packs' satisfies AppSettingsPage } },
+          );
+        }
         // Loading has settled: a surface still asked for is one no loaded pack provides
         if (data.awaitingSurface.length > 0 && catalog.status() !== 'loading') {
           const refused = data.awaitingSurface;
@@ -207,7 +228,7 @@ export const packSurfaceHandlers = ({ catalog, settings, currentSurface, default
       const activeSurfaceId = replacingActive
         ? newSurfaceIds.includes(data.activeSurfaceId)
           ? data.activeSurfaceId
-          : surfaceIds[0]
+          : firstShown({ packs, catalog }, surfaceIds, data.surfaceVisibility)
         : data.activeSurfaceId;
 
       const surfaceGenerations: Record<string, number> = { ...data.surfaceGenerations };
@@ -315,7 +336,9 @@ export const packSurfaceHandlers = ({ catalog, settings, currentSurface, default
       }
 
       const needsNavigate = removeSet.has(data.activeSurfaceId);
-      const activeSurfaceId = needsNavigate ? (remaining[0] ?? data.activeSurfaceId) : data.activeSurfaceId;
+      const activeSurfaceId = needsNavigate
+        ? (firstShown({ packs, catalog }, remaining, surfaceVisibility) ?? data.activeSurfaceId)
+        : data.activeSurfaceId;
 
       patch.surfaceIds = remaining;
       patch.surfaceVisibility = surfaceVisibility;
