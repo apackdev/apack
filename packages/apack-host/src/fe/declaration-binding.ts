@@ -17,6 +17,7 @@ const REGISTRATION_KEYS = {
   bindSettings: true,
   features: true,
   settingsForms: true,
+  settingsParts: true,
   steps: true,
   artifacts: true,
   blocks: true,
@@ -24,10 +25,14 @@ const REGISTRATION_KEYS = {
   textEditor: true,
 } satisfies Record<keyof PackFERegistration, true>;
 
-const FEATURE_KEYS = { surface: true, settingsForm: true, designation: true, default: true, references: true } satisfies Record<
-  keyof PackFEFeature,
-  true
->;
+const FEATURE_KEYS = {
+  surface: true,
+  settingsForm: true,
+  settingsParts: true,
+  designation: true,
+  default: true,
+  references: true,
+} satisfies Record<keyof PackFEFeature, true>;
 const SURFACE_KEYS = {
   label: true,
   state: true,

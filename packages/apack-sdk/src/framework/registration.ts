@@ -4,7 +4,8 @@ import type { AnyFeature } from '../define/feature.ts';
 import type { Migration, Pack } from '../define/pack.ts';
 import type { StepDefinition } from '../steps/types.ts';
 import { SYSTEM_EVENT_TYPES } from './define-system.ts';
-import type { FeatureManifest, PackManifest } from './pack-manifest.ts';
+import type { FeatureManifest, PackManifest, SettingsManifest } from './pack-manifest.ts';
+import type { SettingsDefinition } from './settings-definition.ts';
 import type { PackEARS, PackFeature, PackMigration, PackRegistration } from './pack-registration.ts';
 
 /**
@@ -69,7 +70,9 @@ export function registrationOf({ definition }: Pack, manifest: PackManifest): Pa
       })),
     ),
     contentWriters: Object.fromEntries(inBoth('contentWriters', manifest.contentWriters, definition.contentWriters)),
-    ...(manifest.settings && { settings: manifest.settings }),
+    ...(manifest.settings && {
+      settings: Object.fromEntries(Object.entries(manifest.settings).map(([group, settings]) => [group, settingsOf(settings)])),
+    }),
   };
 }
 
@@ -89,11 +92,18 @@ function featureRegistration(feature: AnyFeature['definition'], declared: Featur
     ...(commands.length > 0 && { commands: Object.fromEntries(commands.map(([name, run]) => [name, { run }])) }),
     ...(declared.surface && { surface: { receives: [] } }),
     services: declared.services ?? [],
-    ...(declared.settings && { settings: declared.settings }),
+    ...(declared.settings && { settings: settingsOf(declared.settings) }),
     ...(views.length > 0 && { views: Object.fromEntries(views) }),
     ...(projections.length > 0 && { projections: Object.fromEntries(projections) }),
   };
 }
+
+/** What a backend needs of settings: what they hold and start as. How the page looks is the window's to read */
+const settingsOf = ({ title, schema, defaults }: SettingsManifest): SettingsDefinition => ({
+  ...(title !== undefined && { title }),
+  schema,
+  defaults,
+});
 
 /** The part of a machine's definition that says what it takes. Every state in it has the same keys */
 interface TakingState {
