@@ -381,14 +381,11 @@ const handleKeydown = (e: KeyboardEvent) => {
     return
   }
 
-  // Delete/Backspace to delete selected
-  if ((e.key === 'Delete' || e.key === 'Backspace') && selectedPaths.value.length > 0) {
+  // Delete or Backspace asks whether to delete the item the keys are on
+  if ((e.key === 'Delete' || e.key === 'Backspace') && currentPath.value) {
     e.preventDefault()
-    // Delete first selected item (show confirmation)
-    const file = findFile(selectedPaths.value[0])
-    if (file) {
-      confirmDelete(file)
-    }
+    const file = findFile(currentPath.value)
+    if (file) confirmDelete(file)
     return
   }
 

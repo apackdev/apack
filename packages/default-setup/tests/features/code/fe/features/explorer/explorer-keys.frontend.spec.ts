@@ -89,3 +89,26 @@ it('selects several with Shift and with Cmd, and moves them into a folder from i
   await press('Enter')
   expect(h.latestAsk('explorer.MOVE_FILES').event).toMatchObject({ sourcePaths: ['/work/a.ts', '/work/b.ts'], targetDir: '/work/src' })
 })
+
+it('asks about deleting the item the keys are on, whatever else is selected', async () => {
+  /** What the question names, which Escape then answers with no */
+  const askedAbout = async () => {
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).not.toBeNull())
+    const text = document.querySelector('[role="dialog"], [role="alertdialog"]')!.textContent!
+    await press('Escape')
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull())
+    tree().focus()
+    return ['a.ts', 'b.ts', 'c.ts'].filter((name) => text.includes(name))
+  }
+  await press('ArrowDown')
+  await press('ArrowDown')
+  await press('ArrowDown', { shiftKey: true })
+  expect([selected(), current()]).toEqual([['a.ts', 'b.ts'], 'b.ts'])
+  await press('Delete')
+  expect(await askedAbout()).toEqual(['b.ts'])
+
+  await press('ArrowDown', { metaKey: true })
+  expect([selected(), current()]).toEqual([['a.ts', 'b.ts'], 'c.ts'])
+  await press('Backspace')
+  expect(await askedAbout()).toEqual(['c.ts'])
+})
