@@ -6,6 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { userChangesSince } from '#features/code/be/services/user-changes.ts';
 import { answered, refused } from '../_support/asks.ts';
 
 const dirs: string[] = [];
@@ -134,4 +135,26 @@ it('moves none of several files when two of them have one name', async () => {
 
   expect(fs.readdirSync(at('into'))).toEqual([]);
   expect(fs.existsSync(at('one', 'a.txt')) && fs.existsSync(at('two', 'a.txt'))).toBe(true);
+});
+
+it('notes each file the user changes, wherever it was and is, for a turn of an agent running beside them', async () => {
+  const directory = temporaryDirectory();
+  const at = (...parts: string[]) => path.join(directory, ...parts);
+  fs.mkdirSync(at('into'));
+  for (const file of ['written', 'renamed', 'moved', 'copied', 'deleted', 'read']) fs.writeFileSync(at(file), file);
+  await codeOver(directory);
+  /** What of this folder the user is noted to have changed, whenever that was */
+  const noted = () => userChangesSince(0).filter((file) => file.startsWith(directory)).map((file) => path.relative(directory, file)).sort();
+
+  await answered(ask({ type: 'explorer.READ_FILE', path: at('read') }));
+  await refused(ask({ type: 'explorer.MOVE_FILES', sourcePaths: [at('gone')], targetDir: at('into') }));
+  expect(noted()).toEqual([]);
+
+  await answered(ask({ type: 'explorer.WRITE_FILE', path: at('written'), content: 'mine' }));
+  await answered(ask({ type: 'explorer.RENAME_FILE', oldPath: at('renamed'), newPath: at('named') }));
+  await answered(ask({ type: 'explorer.MOVE_FILES', sourcePaths: [at('moved')], targetDir: at('into') }));
+  await answered(ask({ type: 'explorer.COPY_FILES', sourcePaths: [at('copied')], targetDir: at('into') }));
+  await answered(ask({ type: 'explorer.DELETE_FILE', path: at('deleted') }));
+
+  expect(noted()).toEqual(['deleted', 'into/copied', 'into/moved', 'moved', 'named', 'renamed', 'written']);
 });

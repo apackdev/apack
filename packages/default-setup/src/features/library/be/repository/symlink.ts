@@ -5,6 +5,7 @@ import * as path from 'path'
 import { EARS } from '#generated/ears.ts'
 import type { LibraryItem, FolderContents, BreadcrumbItem } from '../types.ts'
 import { formatFileSize } from './helpers.ts'
+import { noteUserChange } from '#features/code/be/services/user-changes.ts'
 
 const SYMLINK_PREFIX = 'symlink:'
 
@@ -217,6 +218,7 @@ function buildSymlinkBreadcrumbs(collectionId: string, relativePath: string): Br
 export async function createFile(dirPath: string, name: string): Promise<void> {
   const filePath = path.join(dirPath, name)
   await fs.writeFile(filePath, '', 'utf-8')
+  await noteUserChange(filePath)
 }
 
 export async function createDirectory(dirPath: string, name: string): Promise<void> {
@@ -228,12 +230,14 @@ export async function renameItem(oldPath: string, newName: string): Promise<void
   const dir = path.dirname(oldPath)
   const newPath = path.join(dir, newName)
   await fs.rename(oldPath, newPath)
+  await noteUserChange(oldPath, newPath)
 }
 
 export async function moveItem(sourcePath: string, targetDirPath: string): Promise<void> {
   const name = path.basename(sourcePath)
   const newPath = path.join(targetDirPath, name)
   await fs.rename(sourcePath, newPath)
+  await noteUserChange(sourcePath, newPath)
 }
 
 export async function deleteItems(paths: string[]): Promise<void> {
@@ -244,6 +248,7 @@ export async function deleteItems(paths: string[]): Promise<void> {
     } else {
       await fs.unlink(itemPath)
     }
+    await noteUserChange(itemPath)
   }
 }
 
@@ -253,4 +258,5 @@ export async function readFile(filePath: string): Promise<string> {
 
 export async function writeFile(filePath: string, content: string): Promise<void> {
   await fs.writeFile(filePath, content, 'utf-8')
+  await noteUserChange(filePath)
 }

@@ -8,6 +8,7 @@ const mcpToolName = (item: any) => `${item.server || 'mcp'}/${item.tool || '?'}`
 
 export function createToolTracking(message: TurnMessage) {
   const mutatedPaths = new Set<string>();
+  const writtenPaths = new Set<string>();
   const recentTools: Array<{ name: string; summary: string; at: number }> = [];
   /** What each running command has printed so far, which its row shows with the command */
   const running = new Map<string, { output: string; command?: string; cwd?: string }>();
@@ -26,6 +27,8 @@ export function createToolTracking(message: TurnMessage) {
     /** Whether a command or a change of files failed. A tool of an MCP server that did is the model's to deal with */
     get failed() { return failed; },
     get mutatedPaths() { return [...mutatedPaths]; },
+    /** The ones of them a change of files did change: one that was declined, or failed, wrote nothing */
+    get writtenPaths() { return [...writtenPaths]; },
     get recentTools() { return recentTools.slice(-5); },
 
     started(item: any) {
@@ -68,9 +71,12 @@ export function createToolTracking(message: TurnMessage) {
         }
         case 'fileChange': {
           const changes: any[] = item.changes || [];
-          for (const change of changes) if (typeof change.path === 'string') mutatedPaths.add(change.path);
+          // One that moves its file names where to as well
+          const paths = changes.flatMap(change => [change.path, change.kind?.move_path]).filter(path => typeof path === 'string');
+          for (const path of paths) mutatedPaths.add(path);
           const ok = item.status === 'completed';
-          if (!ok) failed = true;
+          if (ok) for (const path of paths) writtenPaths.add(path);
+          else failed = true;
           const summary = changes.map(change => `${change.kind}: ${change.path}`).join(', ') || 'File changes';
           message.toolActivity.update(item.id, { summary, status: ok ? 'ok' : 'error' });
           used('file_change', summary);

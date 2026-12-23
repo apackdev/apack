@@ -75,9 +75,13 @@ function playTurn(options: Record<string, any>): PlayedTurn {
 /**
  * Stands `claude` in for the current test. `turns` is each chat turn's process in order; `held` makes the next ones
  * wait to start, as a slow launch does, until `launch()`. With `run`, a turn is whatever that starts instead, and
- * `context` is what the CLI says of its context window after one.
+ * `context` is what the CLI says of its context window after one. `cli` is what else is asked of the CLI, answered.
  */
-export function standInClaude({ run, context = '' }: { run?: (options: any) => Promise<QueryHandle>; context?: string } = {}) {
+export function standInClaude({ run, context = '', cli }: {
+  run?: (options: any) => Promise<QueryHandle>;
+  context?: string;
+  cli?: Partial<typeof cliService.claudeCode>;
+} = {}) {
   const turns: PlayedTurn[] = [];
   const brainEvents: { eventType: string; payload: Record<string, any> }[] = [];
   let gate: Promise<void> | undefined;
@@ -88,6 +92,7 @@ export function standInClaude({ run, context = '' }: { run?: (options: any) => P
     claudeCode: {
       ...cliService.claudeCode,
       sessionExists: async () => true,
+      ...cli,
       query: async (options: Record<string, any>) => {
         const turn = playTurn(options);
         // The reading of the context window after a turn, which is no turn of the thread's

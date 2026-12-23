@@ -11,6 +11,8 @@ import type { TurnClaim } from './claude-code/turn-slots.ts'
 import { codexExec } from './codex/runner.ts'
 import type { CodexExecOptions, CodexExecResult } from './codex/runner.ts'
 import { testCli, isCliName } from '../utils/resolve-cli.ts'
+import { realPathOf } from '../utils/real-path.ts'
+import { userChangesSince } from './user-changes.ts'
 import { configDir } from './claude-code/sessions.ts'
 import { readSettings, writeSettings } from './claude-code/settings-file.ts'
 import fs from 'fs'
@@ -32,9 +34,9 @@ export interface CliServiceType {
     getWorkingDir(): string
     /**
      * Return the unified diff for the working copy vs HEAD. Pass a list of
-     * paths to restrict to specific files; omit to get all changes. Used by
-     * the Claude Code chat action to assemble a `diff` artifact after file-
-     * mutating tool calls (Write/Edit/NotebookEdit).
+     * paths to restrict to specific files, absolute or as the repository names
+     * them, from its top; omit to get all changes. Used by the agents' chats to
+     * assemble a `diff` artifact of what a turn changed.
      */
     readDiff(paths?: string[], opts?: GitFolderOptions): Promise<string>
     /**
@@ -46,7 +48,14 @@ export interface CliServiceType {
     changedSince(id: string, opts?: GitFolderOptions & { paths?: string[] }): Promise<{ path: string; change: 'added' | 'modified' | 'deleted' }[]>
     /** Puts the working tree back as a copy has it, removing what was made since; `paths` alone when given */
     restoreCheckpoint(id: string, opts?: GitFolderOptions & { paths?: string[] }): Promise<void>
+    /**
+     * Files as the repository names them, from its top with `/` between: `paths` are absolute, or from the folder. One
+     * outside the repository has no such name and is left out
+     */
+    pathsInRepository(paths: string[], opts?: GitFolderOptions): Promise<string[]>
   }
+  /** The files and folders the user changed through the app from a time (`Date.now()`) on, by their real paths */
+  userChangesSince(time: number): string[]
   /** The pull requests of the repository the working directory's remote names on GitHub, with the app's sign-in */
   github: {
     /** `null` where there is none, and where GitHub could not be asked */
@@ -145,9 +154,17 @@ function createCliService(): CliServiceType {
     return folder.startsWith('~/') ? path.join(os.homedir(), folder.slice(2)) : folder
   }
 
-  /** Opens a repository for one operation and closes it on exit so no lingering git reader leaks across calls or directory changes. */
+  /** The folder an operation is for */
+  function folderFor(opts?: GitFolderOptions): string {
+    return opts?.cwd === undefined ? resolveCwd() : fromHome(opts.cwd)
+  }
+
+  /**
+   * Opens a repository for one operation and closes it on exit so no lingering git reader leaks across calls or directory changes.
+   * Opened where its folder really is: git answers for a folder inside a repository from there, whatever link led to it
+   */
   async function withGitRepo<T>(run: (repo: AppGitRepository) => Promise<T>, folder?: string): Promise<T> {
-    const repo = openGitRepository(folder === undefined ? resolveCwd() : fromHome(folder))
+    const repo = openGitRepository(await realPathOf(folderFor({ cwd: folder })))
     try {
       return await run(repo)
     } finally {
@@ -155,8 +172,24 @@ function createCliService(): CliServiceType {
     }
   }
 
+  /** The top of the checkout a folder is in, where it really is; nothing for a folder in none */
+  async function repositoryTop(folder: string): Promise<string | undefined> {
+    const directories = await withGitRepo((repo) => repo.resolveGitDirectories(), folder)
+    return directories ? path.resolve(await realPathOf(folder), directories.prefix.replace(/[^/]+/g, '..')) : undefined
+  }
+
+  /**
+   * A file as it is named from a folder, `/` between; nothing for one outside it. By where the file really is: a folder
+   * reached through a link is spelled one way by the user and another by what works in it
+   */
+  async function nameFrom(top: string, file: string): Promise<string | undefined> {
+    const name = path.relative(top, await realPathOf(file))
+    return name === '..' || name.startsWith(`..${path.sep}`) || path.isAbsolute(name) ? undefined : name.split(path.sep).join('/')
+  }
+
   return {
     workingFolder,
+    userChangesSince,
     testCli(provider: string) {
       if (!isCliName(provider)) {
         return Promise.resolve({ success: false as const, error: `Unknown CLI provider: ${provider}` });
@@ -178,7 +211,13 @@ function createCliService(): CliServiceType {
         return resolveCwd()
       },
       async readDiff(paths?: string[], opts?: GitFolderOptions): Promise<string> {
-        return withGitRepo((repo) => (!paths || paths.length === 0 ? repo.readDiff() : repo.readDiffs(paths)), opts?.cwd)
+        if (!paths || paths.length === 0) return withGitRepo((repo) => repo.readDiff(), opts?.cwd)
+        const folder = folderFor(opts)
+        const top = await repositoryTop(folder)
+        if (top === undefined) return withGitRepo((repo) => repo.readDiffs(paths), folder)
+        // Read from the top, where a name from it is a path too
+        const named = await Promise.all(paths.map(async (file) => (path.isAbsolute(file) && await nameFrom(top, file)) || file))
+        return withGitRepo((repo) => repo.readDiffs(named), top)
       },
       async checkpoint(opts) {
         return withGitRepo((repo) => repo.checkpoint(opts?.paths), opts?.cwd)
@@ -188,6 +227,12 @@ function createCliService(): CliServiceType {
       },
       async restoreCheckpoint(id, opts): Promise<void> {
         await withGitRepo((repo) => repo.restoreCheckpoint(id, opts?.paths), opts?.cwd)
+      },
+      async pathsInRepository(paths, opts) {
+        const folder = folderFor(opts)
+        const top = await repositoryTop(folder)
+        if (top === undefined) return []
+        return (await Promise.all(paths.map((file) => nameFrom(top, path.resolve(folder, file))))).filter((name) => name !== undefined)
       },
     },
     github: {

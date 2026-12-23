@@ -11,10 +11,15 @@ export type ToolTracking = ReturnType<typeof createToolTracking>;
 
 export function createToolTracking(services: Services, threadId: EntityId, message: TurnMessage) {
   const mutatedPaths = new Set<string>();
+  /** The file each tool still running was told to change */
+  const writing = new Map<string, string>();
+  const writtenPaths = new Set<string>();
 
   return {
     /** The files the turn's tools were told to change, across all its messages */
     get mutatedPaths() { return [...mutatedPaths]; },
+    /** The ones of them a tool did change: one that was refused, or failed, wrote nothing */
+    get writtenPaths() { return [...writtenPaths]; },
 
     /** A `tool_use` block: the model called a tool */
     started(block: any) {
@@ -32,8 +37,11 @@ export function createToolTracking(services: Services, threadId: EntityId, messa
         details: { input: block.input },
       });
       if (FILE_MUTATION_TOOLS.has(block.name)) {
-        const path = block.input?.file_path || block.input?.path;
-        if (typeof path === 'string') mutatedPaths.add(path);
+        const path = block.input?.file_path || block.input?.notebook_path || block.input?.path;
+        if (typeof path === 'string') {
+          mutatedPaths.add(path);
+          writing.set(block.id, path);
+        }
       }
       updateClaudeState(services, threadId, (prev) => ({
         recentTools: [...(prev.recentTools ?? []).slice(-2), { name: block.name, summary, at: Date.now() }],
@@ -52,6 +60,9 @@ export function createToolTracking(services: Services, threadId: EntityId, messa
       for (const block of content) {
         if (block?.type !== 'tool_result' || typeof block.tool_use_id !== 'string') continue;
         const isError = block.is_error === true;
+        const written = writing.get(block.tool_use_id);
+        if (written !== undefined && !isError) writtenPaths.add(written);
+        writing.delete(block.tool_use_id);
         const text = toolResultText(block.content);
         const shown = isError ? withoutErrorEnvelope(text) : text;
         message.toolActivity.update(block.tool_use_id, {

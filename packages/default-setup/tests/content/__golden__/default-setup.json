@@ -1570,7 +1570,7 @@
           },
           "overwrite": {
             "type": "array",
-            "description": "Files changed since the turn that the user agreed to lose",
+            "description": "Files with changes of their own that the user agreed to lose",
             "required": false
           }
         },

@@ -17,9 +17,10 @@ interface Consumer {
 /**
  * Stands the Codex app server in for the current test: `started` is each turn asked of it, and `say`, `ask` and `crash`
  * are what it then says of the thread. `hold` makes it slow to open a thread and
- * `holdTurn` to start a turn, until `launch()`; `compact` is what asking it to compact a thread does
+ * `holdTurn` to start a turn, until `launch()`; `compact` is what asking it to compact a thread does, and `rollback`
+ * what asking it to take turns off one does
  */
-export function standInCodex({ compact = async () => {} }: { compact?: () => Promise<void> } = {}) {
+export function standInCodex({ compact = async () => {}, rollback = async () => {} }: { compact?: () => Promise<void>; rollback?: () => Promise<void> } = {}) {
   const started: { text: string }[] = [];
   const interrupted: string[] = [];
   const approvals: { requestId: number; decision: string }[] = [];
@@ -41,6 +42,7 @@ export function standInCodex({ compact = async () => {} }: { compact?: () => Pro
       return { turnId };
     },
     compactThread: compact,
+    rollbackThread: async ({ threadId }: { threadId: string }) => { await rollback(); return { thread: { id: threadId } }; },
     respondToApproval: (requestId: number, decision: string) => { approvals.push({ requestId, decision }); },
     interruptTurn: async (_: string, turnId: string) => { interrupted.push(turnId); },
   } as never);

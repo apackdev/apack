@@ -3,7 +3,9 @@ import { mockService } from '@apackdev/testing/harness';
 import { services, type Services } from '#generated/services.ts';
 import { repository } from '#generated/repository.ts';
 import { action as handleRevert } from '../../../../src/content/actions/claude-code/handle-revert.ts';
+import { action as handleRewind } from '../../../../src/content/actions/claude-code/handle-rewind.ts';
 import * as turns from '#features/code/be/services/claude-code/handle-store.ts';
+import { claudeThread, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
 import type { EARS } from '@apackdev/sdk';
 
 // The action runs on the harness's services: a real thread and messages in the in-memory database,
@@ -72,5 +74,65 @@ describe('CC: Handle Revert', () => {
       '[revert] could not validate cliUuid against session JSONL',
       expect.objectContaining({ cliUuid: 'uuid-1' }),
     );
+  });
+});
+
+describe('a message sent while a thread is turned back', () => {
+  /** What the CLI is asked, answered once it is let go */
+  function slowly<T>(answer: T) {
+    let open!: () => void;
+    const opened = new Promise<void>((resolve) => { open = resolve; });
+    return { asked: vi.fn(() => opened.then(() => answer)), open };
+  }
+
+  /** A thread with a reply to go back to, on a CLI that takes its time over reading a session and restoring files */
+  function slowThread() {
+    const session = slowly([{ type: 'assistant', uuid: 'uuid-1' }]);
+    const files = slowly({ exitCode: 0, stdout: 'Files rewound to state at message uuid-0', stderr: '' });
+    const claude = standInClaude({ cli: { viewSession: session.asked, exec: files.asked } as never });
+    const threadId = claudeThread('/project', { sessionId: 'session-1' });
+    const { id: messageId } = repository.chatCommands.addMessage({ threadId, sender: 'user', text: 'hello', context: { cliUuid: 'uuid-0' } });
+    repository.chatCommands.addMessage({ threadId, sender: 'assistant', text: 'hi', context: { cliUuid: 'uuid-1' } });
+    return { claude, session, files, params: { threadId, messageId, userCliUuid: 'uuid-0' }, threadId };
+  }
+
+  it('waits for it, and runs from the reply it was turned back to', async () => {
+    const { claude, session, params, threadId } = slowThread();
+    const reverting = handleRevert(params, services);
+    await vi.waitFor(() => expect(session.asked).toHaveBeenCalled());
+
+    expect((await sendToClaude(threadId, 'and now this')).result).toEqual({ success: true, queued: true });
+    expect(claude.turns).toEqual([]);
+
+    session.open();
+    expect(await reverting).toMatchObject({ success: true, cliUuid: 'uuid-1' });
+    expect(claude.turns.map(turn => turn.options)).toEqual([expect.objectContaining({ resumeSessionAt: 'uuid-1', forkSession: true })]);
+    turns.endTurn(threadId);
+  });
+
+  it('waits for the files to be restored too', async () => {
+    const { claude, session, files, params, threadId } = slowThread();
+    const rewinding = handleRewind(params, services);
+    session.open();
+    await vi.waitFor(() => expect(files.asked).toHaveBeenCalled());
+
+    expect((await sendToClaude(threadId, 'and now this')).result).toEqual({ success: true, queued: true });
+    expect(claude.turns).toEqual([]);
+
+    files.open();
+    expect(await rewinding).toEqual({ success: true, filesRestored: true });
+    expect(claude.turns.map(turn => turn.options)).toEqual([expect.objectContaining({ resumeSessionAt: 'uuid-1', forkSession: true })]);
+    turns.endTurn(threadId);
+  });
+
+  it('finds the thread free once nothing is left to do', async () => {
+    const { session, files, params, threadId } = slowThread();
+    session.open();
+    files.open();
+
+    await handleRevert(params, services);
+    expect(turns.hasTurn(threadId)).toBe(false);
+    await handleRewind(params, services);
+    expect(turns.hasTurn(threadId)).toBe(false);
   });
 });

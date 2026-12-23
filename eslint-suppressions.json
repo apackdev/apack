@@ -331,7 +331,7 @@
   },
   "packages/default-setup/src/content/actions/claude-code/handle-revert.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/default-setup/src/content/actions/claude-code/handle-rewind.ts": {
@@ -501,7 +501,7 @@
   },
   "packages/default-setup/src/content/actions/codex/handle-revert.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 5
+      "count": 1
     }
   },
   "packages/default-setup/src/content/actions/codex/handle-rewind-unsupported.ts": {

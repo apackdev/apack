@@ -3,8 +3,9 @@
  * what it changed or deleted is put back, what it made is removed, and no other file is touched. Raised from the turn's
  * diff artifact (`user.turn.takeBack`), which is told how it went.
  *
- * A file changed again since the turn ended is asked about first: nothing is put back, and the artifact names those
- * files. The user's answer comes back as `overwrite`, the files they were shown, and one they were not is asked about
+ * A file that may hold the user's own work is asked about first, whether it was changed again since the turn ended or by
+ * something else than the agent's tools while it ran: nothing is put back, and the artifact names those files. The
+ * user's answer comes back as `overwrite`, the files they were shown, and one they were not is asked about
  * again.
  */
 
@@ -18,7 +19,7 @@ export const meta: ActionMeta = {
   category: 'git',
   input: {
     artifactId: { type: 'string', description: "The turn's diff artifact", required: true },
-    overwrite: { type: 'array', description: 'Files changed since the turn that the user agreed to lose', required: false },
+    overwrite: { type: 'array', description: 'Files with changes of their own that the user agreed to lose', required: false },
   },
 };
 
@@ -28,16 +29,18 @@ export async function action(params: Record<string, any>, services: Services) {
   const turn = content?.turn;
   if (!content || !turn) return { success: false, reason: 'not the diff of a turn' };
 
-  const record = (outcome: Pick<NonNullable<DiffArtifactContent['turn']>, 'takenBack' | 'changedSince' | 'notTakenBack'>) =>
+  const record = (outcome: Pick<NonNullable<DiffArtifactContent['turn']>, 'takenBack' | 'changedSince' | 'changedDuring' | 'notTakenBack'>) =>
     services.artifact.update(artifactId, {
-      content: { ...content, turn: { ...turn, takenBack: undefined, changedSince: undefined, notTakenBack: undefined, ...outcome } },
+      content: { ...content, turn: { ...turn, takenBack: undefined, changedSince: undefined, changedDuring: undefined, notTakenBack: undefined, ...outcome } },
     });
   const paths = turn.changes.map(change => change.path);
   try {
     const changedSince = await changedSinceTurn(services, turn, paths);
-    if (changedSince.some(path => !overwrite?.includes(path))) {
-      record({ changedSince });
-      return { success: false, changedSince };
+    const changedDuring = (turn.maybeYours ?? []).filter(path => !changedSince.includes(path));
+    if ([...changedSince, ...changedDuring].some(path => !overwrite?.includes(path))) {
+      const asked = { ...(changedSince.length > 0 && { changedSince }), ...(changedDuring.length > 0 && { changedDuring }) };
+      record(asked);
+      return { success: false, ...asked };
     }
     await services.cli.git.restoreCheckpoint(turn.checkpoint, { cwd: turn.directory, paths });
   } catch (error) {

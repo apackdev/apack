@@ -695,9 +695,9 @@ interface CliServiceType {
         getWorkingDir(): string;
         /**
          * Return the unified diff for the working copy vs HEAD. Pass a list of
-         * paths to restrict to specific files; omit to get all changes. Used by
-         * the Claude Code chat action to assemble a `diff` artifact after file-
-         * mutating tool calls (Write/Edit/NotebookEdit).
+         * paths to restrict to specific files, absolute or as the repository names
+         * them, from its top; omit to get all changes. Used by the agents' chats to
+         * assemble a `diff` artifact of what a turn changed.
          */
         readDiff(paths?: string[], opts?: GitFolderOptions): Promise<string>;
         /**
@@ -721,7 +721,14 @@ interface CliServiceType {
         restoreCheckpoint(id: string, opts?: GitFolderOptions & {
             paths?: string[];
         }): Promise<void>;
+        /**
+         * Files as the repository names them, from its top with `/` between: `paths` are absolute, or from the folder. One
+         * outside the repository has no such name and is left out
+         */
+        pathsInRepository(paths: string[], opts?: GitFolderOptions): Promise<string[]>;
     };
+    /** The files and folders the user changed through the app from a time (`Date.now()`) on, by their real paths */
+    userChangesSince(time: number): string[];
     /** The pull requests of the repository the working directory's remote names on GitHub, with the app's sign-in */
     github: {
         /** `null` where there is none, and where GitHub could not be asked */
@@ -3874,7 +3881,6 @@ interface OpenFile {
     isVideo?: boolean;
     isBinary?: boolean;
     isRichText?: boolean;
-    _richTextBaselineSet?: boolean;
     isPrDiff?: boolean;
     isPinned?: boolean;
     groupId?: string;

@@ -78,7 +78,7 @@ export async function consumeStream(handle: any, ctx: TurnContext, writers: Mess
 
     // What the turn changed, read before the thread is given back: from then on
     // another turn may be changing files.
-    const turn = stillCurrent() ? await changesOfTurn(services, ctx.turnStart) : undefined;
+    const turn = stillCurrent() ? await changesOfTurn(services, ctx.turnStart, tools.writtenPaths) : undefined;
 
     // Ended by killTurn() (the user stopped it, or sent a new message while it
     // was awaiting permission). Our own message is finalised above; the thread
@@ -131,7 +131,7 @@ export async function consumeStream(handle: any, ctx: TurnContext, writers: Mess
     // Kill the CLI subprocess on error (it may be in a bad state).
     try { handle.kill(); } catch { /* already gone */ }
 
-    const turn = await changesOfTurn(services, ctx.turnStart);
+    const turn = await changesOfTurn(services, ctx.turnStart, tools.writtenPaths);
     if (!stillCurrent()) return;
     await giveThreadBack(services, claim);
     emitCompleted(ctx, { hadErrors: true, error, mutatedPaths: tools.mutatedPaths, turn });
