@@ -57,7 +57,7 @@ interface Systems {
  * its frontend's own
  */
 interface Asked {
-  threads: 'SELECT_ARTIFACT' | 'OPEN_THREAD_CHAT' | 'VIEW_THREAD' | 'SELECT_THREAD' | 'VIEW_DASHBOARD';
+  threads: 'SELECT_ARTIFACT' | 'OPEN_THREAD_CHAT' | 'OPEN_MESSAGE' | 'VIEW_THREAD' | 'SELECT_THREAD' | 'VIEW_DASHBOARD';
   code:
     | 'repository.CHANGED'
     | 'github.ACCOUNT_CHANGED'

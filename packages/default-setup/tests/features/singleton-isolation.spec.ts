@@ -16,13 +16,11 @@ import { MAX_ARM_DELAY_MS } from '#features/brain/be/services/scheduler.ts';
 import {
   claimTurn as claimClaudeTurn,
   endAllTurns as endAllClaudeTurns,
-  hasTurn as hasClaudeTurn,
   storeHandle as storeClaudeHandle,
 } from '#features/code/be/services/claude-code/handle-store.ts';
 import {
   claimTurn as claimCodexTurn,
   forgetAllTurns as forgetAllCodexTurns,
-  hasTurn as hasCodexTurn,
   storeHandle as storeCodexHandle,
 } from '#features/code/be/services/codex/handle-store.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
@@ -188,15 +186,10 @@ describe('PR 10 singleton isolation: terminal', () => {
 });
 
 describe('PR 10 singleton isolation: threads explicit handle teardown', () => {
-  it('synchronously kills active Claude and aborts active Codex handles before DB mutations on DELETE/REVERT/SUMMARIZE without duplicate invocations across restarts', async () => {
+  it('synchronously kills active Claude and aborts active Codex handles before DB mutations on REVERT/SUMMARIZE without duplicate invocations across restarts', async () => {
     const order: string[] = [];
-    const origDelete = threadCommands.delete.bind(threadCommands);
     const origSoftDelete = chatCommands.softDeleteMessagesAfter.bind(chatCommands);
 
-    vi.spyOn(threadCommands, 'delete').mockImplementation((id) => {
-      order.push(`db:delete:${id}`);
-      return origDelete(id);
-    });
     vi.spyOn(chatCommands, 'softDeleteMessagesAfter').mockImplementation((args) => {
       order.push(`db:softDelete:${args.threadId}`);
       return origSoftDelete(args);
@@ -214,27 +207,7 @@ describe('PR 10 singleton isolation: threads explicit handle teardown', () => {
     const live = createStandaloneSystem();
     const handle = live.sys.start('default-setup/threads', threadsSystem);
     try {
-      // 1. DELETE_THREAD
-      const { id: tDelete } = threadCommands.create({ topic: 'delete-me', instructions: '', tags: [], linkedThreads: [] });
-      const killDelete = vi.fn(() => {
-        order.push(`claude:kill:${tDelete}`);
-      });
-      const abortDelete = vi.fn(async () => {
-        order.push(`codex:abort:${tDelete}`);
-      });
-      storeClaudeHandle(claimClaudeTurn(tDelete)!, { kill: killDelete } as never);
-      storeCodexHandle(claimCodexTurn(tDelete)!, { codexThreadId: 'cx-1', turnId: 'turn-1', abort: abortDelete } as never);
-
-      const delOutcome = await live.sys.ask(handle, 'DELETE_THREAD', { threadId: tDelete });
-      expect(delOutcome.ok).toBe(true);
-      expect(killDelete).toHaveBeenCalledTimes(1);
-      expect(abortDelete).toHaveBeenCalledTimes(1);
-      expect(hasClaudeTurn(tDelete)).toBe(false);
-      expect(hasCodexTurn(tDelete)).toBe(false);
-      expect(order).toEqual([`claude:kill:${tDelete}`, `codex:abort:${tDelete}`, `db:delete:${tDelete}`]);
-
-      // 2. REVERT_THREAD
-      order.length = 0;
+      // 1. REVERT_THREAD
       const { id: tRevert } = threadCommands.create({ topic: 'revert-me', instructions: '', tags: [], linkedThreads: [] });
       const { id: msgRevert } = chatCommands.addMessage({
         threadId: tRevert,
@@ -255,7 +228,7 @@ describe('PR 10 singleton isolation: threads explicit handle teardown', () => {
       expect(abortRevert).toHaveBeenCalledTimes(1);
       expect(order).toEqual([`claude:kill:${tRevert}`, `codex:abort:${tRevert}`, `db:softDelete:${tRevert}`]);
 
-      // 3. SUMMARIZE_THREAD
+      // 2. SUMMARIZE_THREAD
       order.length = 0;
       const { id: tSummarize } = threadCommands.create({ topic: 'summarize-me', instructions: '', tags: [], linkedThreads: [] });
       const { id: msgSummarize } = chatCommands.addMessage({

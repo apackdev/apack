@@ -1,42 +1,60 @@
 <template>
-  <div class="flex flex-col h-full bg-neutral-900">
+  <div class="flex h-full min-h-0 flex-col">
     <template v-if="!inline">
       <ThreadsHeader />
-      <!-- Tab Bar -->
-      <div
-        v-if="tabBar"
-        class="flex items-center border-b border-neutral-800 bg-neutral-900 overflow-hidden"
-        data-onboarding-id="agent-thread-tabs"
-      >
-        <TabBar :tabs="tabBar.data.tabs" :activeTabId="tabBar.data.activeTabId" :tabGroups="tabBar.data.tabGroups" />
-      </div>
+      <ThreadTabs />
     </template>
-
-    <!-- Content Viewer (includes artifact list) — min-h-0 constrains flex
-         child so inner overflow-auto scrolls instead of the outer canvas. -->
-    <ContentViewer
-      class="flex-1 min-h-0"
-      :artifacts="currentTab?.artifacts || []"
-      :selectedArtifactId="currentTab?.selectedArtifactId"
-      :compact="inline"
-      @select-artifact="(artifactId: string) => sendTabBar({ type: 'SELECT_ARTIFACT', artifactId })"
+    <EmptyState
+      v-if="artifacts?.length === 0"
+      class="flex-1"
+      title="No artifacts yet"
+      text="What an agent makes in this thread is kept here: a plan, a document, how its session goes."
+      :icon="Shapes"
     />
+    <div v-else class="flex min-h-0 flex-1" :class="inline && 'flex-col'">
+      <ArtifactList
+        v-if="artifacts"
+        :artifacts="artifacts"
+        :chosen="chosen"
+        :is-row="inline"
+        @choose="(artifactId) => sendTabs({ type: 'SELECT_ARTIFACT', artifactId })"
+      />
+      <div class="min-h-0 min-w-0 flex-1 overflow-auto p-6">
+        <component :is="viewer" v-if="artifact.data" :artifact="artifact.data" />
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useState } from '#generated/fe.ts';
-import TabBar from '#features/threads/fe/canvas/agent/tabs/tab-bar.vue';
-import ContentViewer from '#features/threads/fe/canvas/agent/content-viewer.vue';
-import ThreadsHeader from '#features/threads/fe/canvas/components/ThreadsHeader.vue';
+import { Shapes } from 'lucide-vue-next';
+import { getArtifactBinding, useArtifactDeclarations } from '@apackdev/sdk/fe';
+import EmptyState from '@apackdev/ui/design/EmptyState';
+import TextArtifact from '#extensions/artifacts/viewers/text-artifact.vue';
+import { useFeature, useState } from '#generated/fe.ts';
+import ThreadTabs from '../../components/ThreadTabs.vue';
+import ThreadsHeader from '../components/ThreadsHeader.vue';
+import ArtifactList from './ArtifactList.vue';
 
+/** What was made in the thread whose tab is up */
 defineProps<{
+  /** Beside the chat, which has its own header and tabs */
   inline?: boolean;
 }>();
 
 const { child } = useState('threads');
-const { state: tabBar, send: sendTabBar } = useState(() => child('tabBar'));
+const { state: tabBar, send: sendTabs } = useState(() => child('tabBar'));
 
-const currentTab = computed(() => tabBar.value?.data.tabs.find((tab) => tab.id === tabBar.value?.data.activeTabId));
+const active = computed(() => tabBar.value?.data.active);
+const artifacts = computed(() => (active.value === undefined ? [] : tabBar.value?.data.artifacts[active.value]));
+const chosen = computed(() => (active.value === undefined ? undefined : tabBar.value?.data.chosen[active.value]));
+const artifact = useFeature('threads').view.artifact(() => (chosen.value ? { id: chosen.value } : null), { keepPrevious: true });
+
+const declarations = useArtifactDeclarations();
+const viewer = computed(() => {
+  // Read, so that it is drawn anew once the pack that knows its type is there
+  void declarations.value;
+  return (artifact.data && getArtifactBinding(artifact.data.type)?.binding.fe?.component) || TextArtifact;
+});
 </script>

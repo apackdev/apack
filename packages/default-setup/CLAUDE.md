@@ -93,7 +93,8 @@ navigated every window, six features announced an import to windows that had not
 subscribes with its arguments and is sent each changed result, and nothing that writes says who is looking. No
 system broadcasts rows, and no surface keeps a copy it patches from events. The worked examples here: prompts and
 actions (`list`, `byId`), flows (`list`, `graph`), notes (`tree`, `note`, `recent`, `search`, `trash`), library
-(`index`, `folder`, `document`) and threads (`list`, `archived`, `recent`, `detail`, `chat`, `message`, `tab`).
+(`index`, `folder`, `document`) and threads (`threads`, `detail`, `chat`, `message`, `artifacts`). Every place that lists
+threads asks the one view `threads`, each with its own filter, order and limit.
 
 - **Read what the window shows, and no more.** A view re-runs when anything it read changes. The threads chat page
   lists its messages by id and reads no message's content, so a streamed reply re-runs that message's view alone;
@@ -102,8 +103,8 @@ actions (`list`, `byId`), flows (`list`, `graph`), notes (`tree`, `note`, `recen
   brain run's tree) is not a view: it is asked for, and its answer is a result. The library says so in its view
   (`{ onDisk: true }`), and announces a write it makes on disk as news (`FOLDER_CHANGED`) for the windows showing it to
   ask again.
-- **Arguments come from the window.** A view that read the settings would not re-run when they change, so the
-  threads' recent list takes its limit and order as arguments from the settings the surface holds.
+- **Arguments come from the window.** A view that read the settings would not re-run when they change, so the bar of
+  recent threads gives the view its limit and order out of the settings the window follows.
 - **An editor buffers `follows` updates behind its own writes**: it applies an edit optimistically, holds incoming
   `follows` snapshots while any write ask is unanswered, and applies the buffered server state (or rolls back on
   refusal) when the last write settles. Every write such a surface records must be answered, a refusal included. The
