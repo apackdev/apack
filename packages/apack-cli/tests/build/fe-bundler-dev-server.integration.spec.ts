@@ -37,19 +37,19 @@ let origin: string;
 beforeAll(async () => {
   // Realpath'd: on macOS the temp dir is reached through a symlink, and a root that is not the real path puts
   // every file in it outside `server.fs.allow`, which reads as "does the file exist?"
-  packDir = fs.realpathSync(
+  packDir = fs.realpathSync.native(
     packFixture({
       manifest: { id: 'dev-pack', name: 'Dev' },
       nodeModules: path.join(REPO_ROOT, 'node_modules'),
       files: {
-        'entry.ts': `export { ${EXPORTED} } from '${SHARED}';\n`,
+        'src/entry.ts': `export { ${EXPORTED} } from '${SHARED}';\n`,
         // What a build writes, there from an earlier one
         'dist/runtime/fe.js': '',
         '.apack/build/runtime/fe.js': '',
       },
     }),
   );
-  entry = path.join(packDir, 'entry.ts');
+  entry = path.join(packDir, 'src', 'entry.ts');
 
   const vite = await import('vite');
   // The config `apack pack dev` serves with, not a copy of it: the first draft of this spec wrote its own and left
@@ -66,7 +66,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await server?.close();
-  fs.rmSync(packDir, { recursive: true, force: true });
+  fs.rmSync(packDir, { recursive: true, force: true, maxRetries: 10 });
 });
 
 // Through the dev environment's own plugin container, which is the context `apack pack dev` puts a pack's frontend through —
@@ -85,7 +85,8 @@ it('claims a host-shared module and leaves it external', async () => {
 // URL and asks *this* server for, where nothing can answer it. So the pack's frontend has to arrive naming
 // the specifier, for the document's import map to resolve.
 it('serves the pack entry with the specifier still bare', async () => {
-  const res = await fetch(`${origin}/entry.ts`);
+  // Under the name it has in a build, which is what the app asks for
+  const res = await fetch(`${origin}/runtime/fe.js`);
   const code = await res.text();
 
   expect(res.ok, `the dev server answered ${res.status} for the pack entry`).toBe(true);
@@ -112,5 +113,5 @@ it('watches each file it serves, and nothing a build writes', async () => {
   expect(watcher.options).toMatchObject({ useFsEvents: false, usePolling: false });
 
   fs.appendFileSync(entry, '// saved\n');
-  await settles(() => expect(saved).toContain('entry.ts'));
+  await settles(() => expect(saved).toContain(path.join('src', 'entry.ts')));
 });

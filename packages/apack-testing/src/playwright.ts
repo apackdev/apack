@@ -3,10 +3,8 @@
 //   import { definePackE2EConfig } from '@apackdev/testing/playwright';
 //   export default definePackE2EConfig();
 //
-// The counterpart to `@apackdev/testing/vitest` for the other runner, and it exists for the same reason: six
-// configs restated these settings, and the repo's own had already drifted to a `use` block the three packs'
-// lacked. A setting held here reaches a pack on its next update; one copied into a pack's own config does
-// not — which is how a `testIgnore` became unaddable and the engine's session got an extension instead.
+// The counterpart to `@apackdev/testing/vitest` for the other runner, and it exists for the same reason: a
+// setting held here reaches a pack on its next update; one copied into a pack's own config does not.
 import { availableParallelism } from 'node:os';
 import { defineConfig, type PlaywrightTestConfig } from '@playwright/test';
 
@@ -50,11 +48,8 @@ export type DriveConfigOptions = Omit<PlaywrightTestConfig, 'testDir'>;
  * A pack's driving scripts, run by `apack pack drive`. Driving is not testing: nothing asserts and nothing
  * gates on it, so there is no budget to hold and no timeout at all — you are looking at the app.
  *
- * **The session is ignored whatever `testMatch` says**, which is the one thing a pack cannot override. A
- * driving run that collected the engine would start it and hang, waiting for an HTTP request that the
- * person watching has no reason to send. Until this helper existed that was prevented by the session's
- * `.mts` extension falling outside this config's `**\/*.ts` glob — a true accident of two defaults, and one
- * that a pack widening its own `testMatch` to `.mts` would have undone with no warning.
+ * **The config itself is ignored whatever `testMatch` says**, since it lies beside the scripts it collects.
+ * That, and where it looks, is what a pack cannot override.
  */
 export function defineDriveConfig(options: DriveConfigOptions = {}): PlaywrightTestConfig {
   return defineConfig({

@@ -3,15 +3,13 @@
  * beside them, and the build that refreshes them. `scripts/ensure-packages-built.ts` is the command over this
  * module, run as `npm run packages:ensure` and as `@apackdev/cli`'s `pretest`.
  *
- * Freshness is a success stamp, not a timestamp. A build removes its output first and neither tsc nor
- * tsdown nor esbuild is transactional, so a failed or interrupted one leaves a complete-looking tree
- * that "output is newer than sources" reads as fresh forever; output mtimes also move for reasons that
- * aren't a build, never move when a source is deleted, and tie on coarse filesystems. So each build
- * runs through `runPackageBuild`, which writes a fingerprint of its inputs only once the build
- * returns, and fresh means both the input fingerprint and the recorded output bytes still match.
+ * Freshness is a success stamp, not a timestamp: output mtimes move for reasons that aren't a build, never
+ * move when a source is deleted, and tie on coarse filesystems. So each build runs through `runPackageBuild`,
+ * which records a fingerprint of its inputs and a digest of each file it wrote only once the build returns,
+ * and fresh means that both still match.
  *
- * A unit's `inputs` need only cover what no other unit does, since any stale unit rebuilds all of
- * them. `packagesBuiltOrRefuse` gives a spec the same verdict, so the specs accept exactly what this builds.
+ * A unit's `inputs` name everything its build reads, since a stale unit rebuilds itself and no other.
+ * `packagesBuiltOrRefuse` gives a spec the same verdict, so the specs accept exactly what this builds.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash, hash as cryptoHash } from 'node:crypto';
@@ -24,7 +22,7 @@ import { SHARED_INSTANCE_PACKAGES } from './shared-deps.ts';
 // The signal list, not a second copy of it: `exclusive-lock.ts` owns which interruptions a release has
 // to be hung on, and why `SIGBREAK` is in it. Relative, as every import inside this package is
 import { INTERRUPTS } from '../exclusive-lock.ts';
-// By path, as the chain's own runner does: this module runs before any package is built, and `@apackdev/sdk`
+// By path, as the repository's scripts take it: this module runs before any package is built, and `@apackdev/sdk`
 // resolves to its `dist` outside a host build
 import { _listProcessesSync, _treeOf, IDLE_MS } from '../../../apack-sdk/src/progress.ts';
 
@@ -42,7 +40,7 @@ export const CHECKOUT_MARKER = path.join('packages', 'apack-host', 'src', 'build
  * module into packages that ship elsewhere (@apackdev/testing's harness, @apackdev/cli), so a root derived
  * from this file's own location would point inside that bundle; walking up finds the checkout when
  * there is one. With no checkout above it there is nothing to be stale against, and the only caller
- * that runs there (`assertCheckoutPackagesFresh`) tests for the marker below before reading anything.
+ * that runs there (`assertCheckoutPackagesFresh`) tests for the marker before reading anything.
  */
 function findCheckoutRoot(): string {
   let dir = path.dirname(fileURLToPath(import.meta.url));
@@ -85,25 +83,16 @@ export interface BuildUnit {
   /** Files and directories the build reads, absolute; a directory is walked */
   readonly inputs: readonly string[];
   /**
-   * Trees inside `inputs` that are not part of the fingerprint, and are not this unit's own output either:
-   * generated files it declares the parent of but never reads. `typecheck` declares `tests/packs` for
-   * the pack sources and does not read the packs' build output — `check:specifiers` filters
-   * `__generated__` out itself — so hashing that output would tie this unit's freshness to a build it does
-   * not depend on.
-   *
-   * Distinct from `outputs`, which must exist for the unit to count as built. An exclusion need not exist.
+   * Trees inside `inputs` that are no part of the fingerprint, and not this unit's own output either: generated files
+   * under a directory it declares, which it never reads. Distinct from `outputs`, which must exist for the unit to count
+   * as built; one of these need not.
    */
   readonly excludes?: readonly string[];
   /** Paths the build writes; all must exist for the unit to count as built */
   readonly outputs: readonly string[];
   /**
-   * What this unit *runs*, as text — the third of Bazel's triple, beside the inputs and the environment.
-   *
-   * Optional, and the package builds leave it unset: their command is this module, which cannot change
-   * without the module changing, and a module is already bytes under a declared path. The chain's steps
-   * set it, because a step is `npm run <name>` and its command lives in a manifest rather than in a file.
-   * Without it the only way to key on a command was to hash the whole manifest into every step, which is
-   * what made a one-word edit to one script invalidate all of them.
+   * What this unit runs, as text, where no file under its `inputs` says it. The package builds leave it unset: each one's
+   * command is in the manifest and the script that it declares.
    */
   readonly command?: string;
 }
@@ -112,8 +101,8 @@ export interface BuildUnit {
 function compiled(at: CheckoutPaths, pkg: string, ...extraInputs: string[]): BuildUnit {
   const { repoFile, pkgFile } = at;
   return {
-    // The build scripts live in the repo's scripts/, not the package's: a package's own scripts are its
-    // other tooling (the SDK's schema generator) and no input of this build, bar @apackdev/ui's exports
+    // The build scripts live in the repo's scripts/, not the package's: of a package's own scripts, only
+    // @apackdev/ui's exports are an input of its build
     //
     // The `apack-host/src/build` modules the build script's imports lead to, named rather than the whole `build/`
     // directory, which would rebuild both packages when a module neither reads changes
@@ -143,11 +132,11 @@ function compiled(at: CheckoutPaths, pkg: string, ...extraInputs: string[]): Bui
 }
 
 /**
- * What a bundle **inlines** of each shared-instance package (`scripts/bundle-package.ts`): the SDK's source in this
- * checkout, and EARS' built `dist` as the install put it in `node_modules` (elmdb's release, or the checkout
- * `npm run deps:local` points at), with each one's manifest.
+ * What a bundle **inlines** of each shared-instance package and of EARS (`scripts/bundle-package.ts`): the SDK's source
+ * in this checkout, and the built `dist` of the state machines and of EARS as the install put them in `node_modules`
+ * (their releases, or the checkout `npm run deps:local` points at), with each one's manifest.
  *
- * Keyed by at least the list of what is shared, so a second shared-instance package fails to compile until it says
+ * Keyed by at least the list of what is shared, so a further shared-instance package fails to compile until it says
  * where its code comes from.
  */
 const INLINED_FROM = {
@@ -165,7 +154,7 @@ const INLINED_FROM = {
 
 /**
  * A package esbuild bundles into `dist/package/`, inlining @apackdev/host, the shared-instance packages and what they
- * link (scripts/bundle-package.ts): the host and the SDK from source, EARS from its built `dist`.
+ * link (scripts/bundle-package.ts): the host and the SDK from source, the state machines and EARS from their built `dist`.
  *
  * **It declares every source it inlines, which is the whole of what it reads.** One left out leaves the
  * `@apackdev/cli` and `@apackdev/testing` bundles stale with their stamps reading fresh, and a file the CLI
@@ -222,21 +211,22 @@ export function buildUnitsIn(root: string): Record<string, BuildUnit> {
   };
 }
 
-/** The workspaces `npm run packages:build` builds. `tests/build/package-freshness.spec.ts` pins this list against it. */
+/**
+ * The workspaces `npm run packages:build` builds: `packages/apack-cli/tests/build/package-freshness.spec.ts` holds this
+ * list to that script
+ */
 export const BUILD_UNITS: Record<string, BuildUnit> = buildUnitsIn(REPO_ROOT);
 
 /**
  * The script a workspace's `build:package` runs, repo-relative — read from that workspace's own manifest.
  *
- * `root` so it can be pointed at a tree: the only way to test what it does with a manifest was to edit a real
- * one, which makes that unit stale and stops the spec running at all — the mutation this exists to allow
- * (`package-freshness.spec.ts`). A function you can point at a tree is a function you can test.
+ * `root` is a parameter so that a spec can point it at a tree of its own: editing a real manifest would make that unit
+ * stale for every suite that runs beside it.
  *
- * **Not from `BUILD_UNITS[workspace].inputs`**, and that is the whole point of it being here. Two checks ask
- * questions *about* those inputs: one walks the build script's imports and requires them to be declared, and one
- * refuses `NOT_A_BUILD_INPUT` for a unit whose build does not inline host source. Deriving the script from the
- * list under test made the first vacuous — dropping an input removed the entry to walk from, and the case passed
- * for having nothing to check. The manifest is the independent answer.
+ * **Not from `BUILD_UNITS[workspace].inputs`.** Two checks ask about those inputs: one walks the build script's imports
+ * and requires them to be declared, and one refuses `NOT_A_BUILD_INPUT` for a unit whose build does not inline host
+ * source. With the script taken from the list under test, an input left out would take the entry to walk from with it,
+ * and the case would pass for having nothing to check.
  */
 export function buildScriptFor(workspace: string, root = REPO_ROOT): string {
   const packages = path.join(root, 'packages');
@@ -257,11 +247,11 @@ export function buildScriptFor(workspace: string, root = REPO_ROOT): string {
  *
  * Each decides *whether* to build; none can change what a build emits. Watching one would rebuild every
  * package whenever the freshness rule was edited, for output that would be byte-identical. The exception is a
- * build that *inlines* this source, which emits it and therefore watches it: the case below asks
- * `buildScriptFor` which units bundle, exempts those, and then requires each of them to declare
- * `packages/apack-host/src` — so the exemption is not a hole a unit falls through by declaring nothing.
+ * build that *inlines* this source, which emits it and therefore watches it.
  *
- * `package-freshness.spec.ts` asserts no unit names these. Repo-relative, as it resolves them against `REPO_ROOT`.
+ * `package-freshness.spec.ts` asserts that no unit names these but those that bundle, which it asks `buildScriptFor` for,
+ * and that each of those declares `packages/apack-host/src`, so the exemption is not a hole a unit falls through by
+ * declaring nothing. Repo-relative, as that spec resolves them against `REPO_ROOT`.
  */
 export const NOT_A_BUILD_INPUT: Record<string, string> = {
   'scripts/ensure-packages-built.ts': 'the command over the freshness rule; it cannot change what "built" means',
@@ -281,10 +271,7 @@ export const NOT_A_BUILD_INPUT: Record<string, string> = {
 /** Stamps and the build lock, outside every output tree so a build can remove its own */
 const STAMP_DIR = repoFile('node_modules', '.cache', 'apack-packages-build');
 const LOCK_FILE = path.join(STAMP_DIR, 'packages-build.lock');
-/** How long a `freshness` fix waits for a live holder, and how often it looks. A bound, not a schedule: it
- *  returns the moment the holder is gone. A minute against a longest-unit build of ~15s: four times what
- *  the thing being waited for costs, so a wedged holder is reported in a minute rather than held for ten.
- *  A bound nobody will wait for is the same as no bound. */
+/** How often a wait looks whether the lock is still held: it returns the moment the holder is gone */
 const LOCK_POLL_MS = 200;
 /** How often a wait reads the holder's CPU: a listing of every process is too costly for each 200ms poll */
 const HOLDER_READ_MS = 5_000;
@@ -298,14 +285,11 @@ const HOLDER_IDLE_MS = IDLE_MS / 2;
 export const stampFile = (workspace: string): string => path.join(STAMP_DIR, `${workspace.replace(/[@/]/g, '-').replace(/^-/, '')}.json`);
 
 /**
- * Where a bundle records what it actually read — the esbuild metafile's inputs, repo-relative.
+ * Where a bundle records what it read: the esbuild metafile's inputs, repo-relative.
  *
- * **An observation, never a cache key.** A unit's `inputs` stay a declaration, because a record of the last
- * run's reads cannot invalidate on a file that was not read last time: a newly imported module would be
- * absent from it, so an edit to that module would change nothing and the unit would read fresh over a stale
- * bundle. That is exactly the failure this is here to *catch* — the `@apackdev/cli` and `@apackdev/testing`
- * bundles inline `@apackdev/sdk` from source and didn't declare it, which no check could see,
- * because every other input check compares one declaration against another.
+ * **An observation, never a cache key.** A unit's `inputs` stay a declaration, because a record of the last run's reads
+ * can't name a file that was not read last time: an edit to a newly imported module would change nothing, and the unit
+ * would read fresh over a stale bundle.
  *
  * In a `reads/` subdirectory so it can never be taken for a stamp: `stampFile` names its files in this
  * directory's root, and nothing walking them descends.
@@ -331,48 +315,41 @@ export function recordBundleReads(workspace: string, files: readonly string[]): 
 }
 
 /**
- * Every file under a path, repo-relative — the walk a fingerprint is taken over.
- *
- * Exported because **a claim about what a unit or a step reads is evaluated over resolved files, never over the
- * declared strings**: a guard that walked differently would pass files a fingerprint never hashed, and an input
- * may be a directory, so a claim compared as a string says nothing about what the directory holds.
- *
- * The negative direction is where that matters: `package-freshness.spec.ts` refuses `packages-built.ts` as an input,
- * and a declaration of the whole `src/build` directory contains that file without equalling it.
- */
-/**
- * Whether one declared path covers another: they are equal, or the second lies under the first.
- *
- * The rule every question about declared paths asks — is this file excluded, whose output is it, does one step's
- * input tree contain another's. It was written out at each of those, and the one thing it must not get wrong is
- * the prefix: `src/buildings` is not under `src/build`, which is why the separator is part of the comparison.
+ * Whether one declared path covers another: they are equal, or the second lies under the first. The separator is part of
+ * the comparison, since `src/buildings` is not under `src/build`.
  */
 export const covers = (outer: string, inner: string): boolean => outer === inner || inner.startsWith(`${outer}/`);
 
 /**
  * A path relative to the repo root, always spelled with `/`.
  *
- * Every comparison `covers` makes has a hand-written POSIX literal on at least one side, while the other side came
- * from `path.relative`, which is backslash-separated on Windows. There, nothing matched: a unit's own declared outputs were hashed into its
- * own fingerprint, so it disagreed with the stamp it had just written and rebuilt. Silent, because it costs a
- * redundant build rather than an error, and `build/build.sh` calls `packages:ensure` twice on the release path.
+ * Every comparison `covers` makes has a POSIX literal on at least one side, while the other side came from
+ * `path.relative`, which separates with backslashes on Windows. Nothing would match there: a unit's own outputs would be
+ * hashed into its fingerprint, and it would rebuild every time, which costs a build and reports nothing.
  *
  * So the two sides are spelled the same here, where repo-relative paths are made, rather than in `covers`, which
- * runs once per file per excluded path. On macOS and Linux `path.sep` is already `/` and this changes nothing.
+ * runs once per file per excluded path.
  */
 export const repoRelative = (absolute: string): string => path.relative(REPO_ROOT, absolute).split(path.sep).join('/');
 
 /**
  * A config a bundler compiled in order to load it: `bundle-require` writes `<name>.bundled_<id>.mjs` beside
- * the config and removes it again, which is what `tsup` leaves in `packages/server` for the length of a build.
+ * the config and removes it again.
  *
- * Skipped because it is there for part of a build and gone at rest, so a fingerprint taken while one exists
- * records a file the next walk cannot find — the step then never caches and nothing says why. Its id is
- * random, so no `excludes` entry could name it. `.gitignore` carries the same pattern for the tools that
- * honour one; this walk does not, which is why both exist.
+ * Skipped because it is there for part of a build and gone at rest, so a fingerprint taken while one exists would
+ * record a file the next walk cannot find, and the unit would never read fresh. Its id is random, so no `excludes`
+ * entry could name it. `.gitignore` carries the same pattern for the tools that honour one; this walk does not.
  */
 const COMPILED_CONFIG = /\.bundled_[^.]+\.[mc]js$/;
 
+/**
+ * Every file under a path, repo-relative: the walk a fingerprint is taken over.
+ *
+ * Exported because **a claim about what a unit reads is evaluated over resolved files, never over the declared
+ * strings**: a guard that walked differently would pass files a fingerprint never hashed. `package-freshness.spec.ts`
+ * refuses `packages-built.ts` as an input, say, and a declaration of the whole `src/build` directory contains that file
+ * without equalling it.
+ */
 export function inputFiles(target: string, out: string[] = []): string[] {
   let stat: fs.Stats;
   try {
@@ -410,16 +387,15 @@ export const ABSENT = 'absent';
 /**
  * How a fingerprint looks at the tree: what a declared target holds, and what a file holds.
  *
- * Both halves together because they are one question — "the tree, as of now" — and because a caller that shares
- * one and not the other pays for the half it kept. A sweep that shares reads and walks anyway spends 32ms of a
- * 53ms pass on `readdir`, measured over `typecheck`'s inputs.
+ * Both halves together because they are one question, "the tree, as of now": a caller that shared the reads and walked
+ * anyway would pay for the walk once per unit.
  */
 export interface TreeReader {
-  /** The files under a declared target, absolute path in, repo-relative paths out. Defaults to `inputFiles`. */
+  /** The files under a declared target: absolute path in, repo-relative paths out */
   readonly listInputs: (target: string) => string[];
-  /** Complete produced files; source filters never apply to output evidence. */
+  /** Every produced file: the filters of `inputFiles` never apply to output evidence */
   readonly listOutputs: (target: string) => string[];
-  /** One input's bytes, repo-relative path in, `null` for a file that is not there. Defaults to `readInput`. */
+  /** One input's bytes: repo-relative path in, `null` for a file that is not there */
   readonly read: (file: string) => Buffer | null;
   /**
    * One input's content digest, or `ABSENT`. Separate from `read` because this is the answer a unit's
@@ -433,12 +409,8 @@ export interface TreeReader {
  * The default: look now.
  *
  * `ENOENT` is `null` — a file that goes between the walk and the read is absent, never empty. **Every other error
- * propagates**, which is load-bearing rather than incidental: `unitStaleReason` catches it and reports
- * `its sources could not be read (…)`, so an unreadable tree is a refusal instead of a fresh verdict.
- *
- * Tolerating the absent file is why the chain never had the bug its own checks did: `@app/internal-repo-checks` built
- * their populations from `git ls-files`, which reports a file deleted from the worktree and not yet staged, and
- * four of them died reading one. They ask `repoFiles()` now. Keep this branch.
+ * propagates**: `unitStaleReason` catches it and reports `its inputs or outputs could not be read (…)`, so an unreadable
+ * tree is a refusal instead of a fresh verdict.
  */
 export const readTree: TreeReader = {
   listInputs: (target) => inputFiles(target),
@@ -458,93 +430,21 @@ export const readTree: TreeReader = {
 const digestOf = (contents: Buffer | null): string => (contents === null ? ABSENT : cryptoHash('sha256', contents, 'hex'));
 
 /**
- * A content fingerprint of `inputs`: every file's repo-relative path and its bytes, sorted.
- *
- * It reads every byte, and that has been proposed twice as the thing to optimise — record each input's
- * `(size, mtimeNs)` in the stamp and skip the hashing when they all match, as Bazel and Turborepo do.
- * Measured on this repo before taking that trade:
- *
- *     417 files, 2.5MB      walk (readdir) 3ms | stat every file 1ms | walk + hash 24ms
- *     npm run packages:ensure, everything fresh: 345ms
- *
- * So the hashing is 24ms of a 345ms command; the other 320ms is the npm spawn, node and tsx starting,
- * and modules loading. Stat-before-hash would save about 20ms, in exchange for a cache key that is right
- * unless a file changes content while keeping its size and timestamp. Bazel makes that trade over
- * gigabytes and thousands of targets; over 2.5MB it buys 6% of one command. Not worth it — if this cost
- * ever matters, the 320ms of process startup is the part to attack, by calling `stalePackageUnits()`
- * from a process that is already running rather than spawning one.
- *
- * Re-measured 2026-09-28 at the largest scale this is asked at, a chain sweep over twelve units and 39.1MB,
- * because the 1ms row above is for 417 files and reads as though stats were nearly free:
- *
- *     12 units, 18001 files (3518 distinct)   walk (which stats every path) 205ms | walk + read + hash 661ms
- *
- * The conclusion is unchanged and the arithmetic is worse than it looks, in three ways. The stats **are** the
- * walk — `inputFiles` already takes one per path and drops it — so they are not an alternative to it and the
- * ceiling is the 456ms of reading and hashing, not the whole 661ms. Skipping the hash for a whole unit whose
- * stats all match saves that only on a tree where nothing moved, and a unit whose stats have moved pays both:
- * 861ms against today's 661ms. On this tree, with no edit outstanding beyond a commit, 8 of 10 stamped steps
- * had a file newer than their stamp — a run of the chain is a run you made because something changed, so the
- * regression is the ordinary case and the saving is the rare one. And a per-file version, hashing only the
- * files whose stats moved, needs the fingerprint composed from per-file digests rather than a byte stream,
- * which moves every recorded fingerprint. That used to include three committed files, until the proxy that
- * read them was deleted for the derivation it stood in for; the cost now falls on chain stamps alone.
- *
- * What did pay, for the same 5.1x overlap, was reading each distinct file once per sweep: see `freshnessSweep`.
- *
- * Note this is a different question from the one the header answers. There, mtimes are rejected for
- * deciding whether *output* is current, where a failed build leaves a complete-looking tree that reads
- * as fresh forever. Here they would be a cache key over *inputs*, which is sound in principle — the
- * reason not to is the arithmetic above, not the same objection.
- *
- * `collect` receives each file's own digest as this walk hashes it: the same files, in the same order, in one
- * pass. It is how a caller that has to say *which* file moved gets an answer that
- * cannot disagree with the verdict, because both come from here. A second walk of its own can disagree, and
- * one did — an mtime walk named a file an E2E test rewrites with identical bytes, and the diagnosis that
- * followed was wrong. The returned hash is unaffected, so a caller wanting only the verdict passes nothing.
- *
- * `tree` is where the walk and the bytes come from, defaulting to looking now (`readTree`, whose `ENOENT` rule
- * this loop used to hold inline). Injected rather than cached here, because a cache has a lifetime and this
- * function has no business owning one: `freshnessSweep` does, for the callers that ask about many units at one
- * moment.
- *
- * It still computes a fingerprint for a caller that wants only the digests (`changedInputs`). Measured at 9ms of
- * that caller's 53ms, against splitting this loop into something two projections consume — which would also
- * dissolve the case that proves the digests and the hash agree, since they would no longer be taken together. The
- * 9ms is the cheaper of the two.
- */
-/**
- * Prose for whoever opens a directory, and never an input: skipped wherever a unit's inputs are hashed.
- *
- * It is the first entry in the root `CLAUDE.md`'s list of time-wasters — a prose edit runs nothing — and that
- * was a claim about the chain that the chain did not hold. Guides sit *inside* declared trees rather than at
- * a package root (`default-setup/src/content`, `apack-host/src/migrations` and `src/packs/runtime`,
- * `default-setup/tests/content`, `tests/e2e`), so a sentence of prose re-ran up to four steps, `build:default-setup` among
- * them. Skipped here rather than excluded per step, because the steps that reach them take their inputs from
- * derived lists where there is no literal array to add an entry to.
- *
- * **It was a rule about one filename until 2026-10-05, and the cost it left behind was the same cost.** Only
- * files named `CLAUDE.md` were skipped, so the prose that is not — two `README.md` and an example under
- * `default-setup/src/features/` — kept 9 steps each honest about a typo. The rule is now about markdown
- * rather than about a name, which skips exactly those four and no other tracked file (measured).
- *
- * `READS_MARKDOWN` is the other half: directory names whose markdown is **content**, read or shipped rather
- * than read by a person. `content` is a pack's content sources, compiled into entities a user gets.
- * `templates` is the CLI's scaffold, rendered into a new pack.
- * `fixtures` is test input. `docs` is the document tree `doc-links` resolves every relative link in, which
- * is why it is an input of `@app/internal-repo-checks` rather than of every repo-scope step.
- *
- * **The condition that would make this wrong** is a build that starts reading one of these files' *text*: skipping it
- * would then leave what that build wrote out of date with nothing to say so.
+ * Directory names whose Markdown is **content**, read or shipped rather than read by a person: a pack's content sources,
+ * its help pages, the CLI's templates for a new pack, test input and the document tree.
  */
 export const READS_MARKDOWN: ReadonlySet<string> = new Set(['content', 'help', 'templates', 'fixtures', 'docs']);
 
 const GUIDE = 'CLAUDE.md';
 
+/**
+ * Prose for whoever opens a directory, and never an input: skipped wherever a unit's inputs are hashed, since guides and
+ * READMEs sit inside declared trees and an edit of one changes nothing that is built. **What would make this wrong** is a
+ * build that starts to read one of these files' text: what it wrote would then be out of date with nothing to say so.
+ */
 const isProse = (file: string): boolean => {
   if (!file.endsWith('.md')) return false;
-  // A guide is prose wherever it sits, a content tree included: two live under a `content/` directory
-  // (`default-setup/src/content`, `default-setup/tests/content`), and keying on them was this rule's first draft
+  // A guide is prose wherever it sits, a content tree included
   if (file === GUIDE || file.endsWith(`/${GUIDE}`)) return true;
   return !file.split('/').some((segment) => READS_MARKDOWN.has(segment));
 };
@@ -552,6 +452,21 @@ const isProse = (file: string): boolean => {
 /** Whether a file under a unit's inputs is left out of its fingerprint whatever that unit declares */
 export const skipsFingerprint = isProse;
 
+/**
+ * A content fingerprint of `inputs`: every file's repo-relative path and a digest of its bytes, sorted.
+ *
+ * It reads every byte rather than comparing each file's size and time with a record of them. The walk stats every path as
+ * it is, so what that could save is the reading and hashing (456ms of 661ms over 39.1MB, 2026-09-28), and only in a tree
+ * where nothing moved, for a key that takes a file for unchanged when it was written with the same size and time. What
+ * pays is to read each distinct file once: see `freshnessSweep`.
+ *
+ * `collect` receives each file's digest as this walk takes it, so a caller that has to say *which* file moved gets an
+ * answer that cannot disagree with the verdict. The returned hash is unaffected.
+ *
+ * `tree` is where the walk and the bytes come from: now (`readTree`) unless a caller that asks about many units at one
+ * moment brings a reading of its own. Injected rather than cached here, because a cache has a lifetime and this function
+ * has no business owning one.
+ */
 export function fingerprintInputs(
   inputs: readonly string[],
   exclude: readonly string[] = [],
@@ -562,11 +477,9 @@ export function fingerprintInputs(
   const excluded = exclude.map(repoRelative);
   const isExcluded = (file: string): boolean => skipsFingerprint(file) || excluded.some((out) => covers(out, file));
   for (const file of [...new Set(inputs.flatMap((target) => tree.listInputs(target)))].sort().filter((f) => !isExcluded(f))) {
-    // A hash over each file's digest rather than over its bytes — the same thing Bazel and Buck2 build an
-    // action key from, and the reason a file declared by several units is read and hashed once rather than
-    // once per unit. Measured 2026-10-01 over the 13 chain steps: 24 618 file-slots over 3 706 distinct
-    // files, 283.8 MB against 57.3 MB, 680ms against 108ms. Only the memo makes that saving real, so the
-    // digest comes from `tree` (see `freshnessSweep`) and never from a local hash of the bytes.
+    // A hash over each file's digest rather than over its bytes, so a file declared by several units is read and hashed
+    // once rather than once per unit. Only a memo makes that saving real, so the digest comes from `tree` (see
+    // `freshnessSweep`) and never from a hash taken here
     const digest = tree.digest(file);
     hash.update(`${file}\0${digest}\0`);
     if (collect) collect(file, digest);
@@ -584,17 +497,12 @@ export function fingerprintUnit(unit: BuildUnit, collect?: (file: string, digest
     createHash('sha256')
       .update(declaredPaths(unit).join('\0'))
       .update('\0')
-      // The command, where the unit has one. Hashed with the paths rather than with the bytes: it is a
-      // property of the unit, not a file under it, and a unit that gains one must invalidate itself.
+      // The command, where the unit has one, with the paths rather than with the bytes: it is a property of the unit
+      // and not a file under it
       .update(unit.command ?? '')
       .update('\0')
-      // A unit's own output is never its own input, however broadly its inputs are declared. Two steps
-      // declare a whole tree and then write into it — `build:default-setup` writes `src/__generated__` under the `src`
-      // it reads, and the fixture-pack check writes each pack's `dist` under the `tests/packs` it reads —
-      // which makes them self-invalidating the moment their build stops being byte-identical. Both were
-      // surviving on the builds happening to be deterministic, and the pack build is already known not to be
-      // (two lines of `Omit<…>` union ordering). Excluding self-output here means declaring `outputs`
-      // honestly is the whole fix, rather than every such step needing its inputs hand-narrowed.
+      // A unit's own output is never its own input, however broadly its inputs are declared: one that writes into a tree
+      // it reads would otherwise make itself stale wherever its output isn't byte-identical
       .update(fingerprintInputs(unit.inputs, [...unit.outputs, ...(unit.excludes ?? [])], collect, tree))
       .digest('hex')
   );
@@ -603,9 +511,8 @@ export function fingerprintUnit(unit: BuildUnit, collect?: (file: string, digest
 /**
  * The paths a unit declares, sorted and repo-relative — the first thing `fingerprintUnit` hashes.
  *
- * Exported because a stamp records it: a unit that gains a watched directory is stale before anything under it
- * has changed, and that is a different cause from a byte moving. Without the set on the stamp, the two arrive
- * as one verdict and a report of which *files* differ answers "none" while the step is genuinely stale.
+ * A stamp records it: a unit that gains a watched directory is stale before anything under it has changed, and a report of
+ * which *files* differ would answer "none" for it.
  */
 export const declaredPaths = (unit: BuildUnit): string[] =>
   [...unit.inputs, ...unit.outputs, ...(unit.excludes ?? [])].map(repoRelative).sort();
@@ -650,8 +557,7 @@ export interface InputChanges {
  *
  * Pure, over digests taken here and digests handed in, because the same three sets are the answer whether the
  * record came from a stamp on disk or from a test. `changed` is only ever bytes: a file rewritten with the
- * bytes it already had appears in none of these, which is the whole point — mtime says it was written and the
- * cache does not care, and reading one as the other is what sent a diagnosis after the wrong file.
+ * bytes it already had appears in none of these.
  */
 export function changedInputs(
   unit: BuildUnit,
@@ -677,15 +583,7 @@ export function changedInputs(
 }
 
 /**
- * The first input that moved, named, for a row that has no lines under it to spend.
- *
- * For a caller with one line per unit and no room beneath it: the chain's `--dry`, which a cold tree gives
- * twelve stale steps, and `staleMessage`, whose five call sites are each a person stopped. Both printed the
- * same sentence for every unit before this, which is the only verdict a healthy one can have.
- *
- * Here rather than in `scripts/lib/` because `@apackdev/host` may not import the repo's scripts
- * (`check:specifiers`' `findPackageScriptImports`), and it belongs beside `changedInputs`, whose answer it
- * summarises.
+ * The first input that moved, named, for a report with one line per unit and none beneath it (`staleMessage`).
  *
  * The verb leads because the rows form a column: `changed`, `added` and `removed` line up where a path would
  * not. Empty when there is nothing to name, and the caller keeps its plain reason.
@@ -710,32 +608,21 @@ export interface StaleUnit {
   readonly workspace: string;
   readonly reason: string;
   /**
-   * What moved, when the unit's own stamp recorded enough to say — `firstChange` over `changedInputs`.
-   *
-   * Separate from `reason` rather than folded into it, for the reason the chain's report arrived at: the verdict
-   * is one sentence every stale unit shares, and what moved is the part that differs. A reader formats them
-   * apart; a producer that cannot say leaves this undefined and the message is what it was.
+   * What moved, when the unit's own stamp recorded enough to say — `firstChange` over `changedInputs`. Separate from
+   * `reason`, which is one sentence every stale unit shares, where this is the part that differs.
    */
   readonly moved?: string;
 }
 
-/**
- * The ordinary verdict, named because a reader compares against it.
- *
- * Every other reason `unitStaleReason` gives is about the stamp rather than the tree — no stamp, another format,
- * an output missing — and a step that has just passed can only have this one. The chain's report says it once in
- * its header instead of on every row, and needs to recognise the unusual case to keep printing it.
- */
+/** The ordinary verdict: every other reason `unitStaleReason` gives is about the stamp or the unit's output */
 export const INPUTS_CHANGED = 'its inputs changed since the last successful run';
 
 /**
- * What a successful run recorded. `fingerprint` is the verdict; the rest is the diagnosis, and a stamp written
- * before those fields existed simply has none of them.
+ * What a successful run recorded: `fingerprint` and `outputFiles` are what the verdict compares, the rest says what moved.
  *
- * **Every field is `unknown`, including the two a diff reads back as data.** This is parsed JSON, and typing
- * `declared` and `files` as the shapes they ought to be is what let three callers check them for `undefined`
- * and hand the rest straight to `changedInputs`, which trusts both. `diffableStamp` is the one place they are
- * narrowed, and these types are what make the compiler say so at every other site.
+ * **Every field is `unknown`, since this is parsed JSON.** Typed as the shapes they ought to be, `declared` and `files`
+ * could be handed straight to `changedInputs`, which trusts both. `diffableStamp` is the one place they are narrowed, and
+ * these types make the compiler hold every other site to it.
  */
 export interface StampRecord {
   readonly workspace?: unknown;
@@ -780,28 +667,17 @@ const recordedTime = (value: unknown): string | undefined => (typeof value === '
 /**
  * A stamp as something a diff may read, or why it is not one — **the one place this format is checked**.
  *
- * **There is no format version, and the one this had could not have earned its keep.** A stamp records a
- * measurement rather than a decision: it holds a hash, and the other side of the comparison is recomputed here,
- * by today's code, from today's tree. Every policy that decides anything — `skipsFingerprint`, `declaredPaths`,
- * a unit's `command`, the digest function — is inside the preimage, so a change to one moves the digest of
- * exactly the units it affects and a stamp written under the old one comes out *unequal* rather than misread.
- * Coming out wrongly **equal** would take a collision. An integer beside that could only force re-runs somebody
- * had decided they wanted, which `npm run chain -- --all` does per run and per machine instead; the field was
- * bumped and reverted three times before it went, each time for a change the preimage had already covered.
+ * **There is no format version.** Everything that decides a verdict (`skipsFingerprint`, `declaredPaths`, a unit's
+ * `command`, the digest function) is inside what is hashed, so after a change to one the stamps of exactly the units it
+ * affects come out *unequal*, never misread.
  *
  * What does need checking is the half a verdict never touches. `declared` and `files` are read back as **data**
- * by `changedInputs`: a digest map whose values are not digests makes it report every file as changed, and a
- * declared set that is not a list makes it throw. Both are properties of the bytes on disk, which this can see
- * for itself — where a version could only ever say that someone had remembered.
+ * by `changedInputs`: a digest map whose values are not digests would make it report every file as changed, and a
+ * declared set that is not a list would make it throw.
  *
- * One message covers both, and names neither: it said *digests* while firing for a bad `declared` set too, which
- * sends a reader to the field that was fine. They are one thing to a caller — what the run recorded about what
- * it read — and that is what the words say.
- *
- * The three answers are in `unitStaleReason`'s own order, and the first clause is the same predicate it uses,
- * because the verdict and the explanation disagreeing is a line that has shipped: `its stamp is from another
- * format (0, this is 1) — changed src/a.ts`. The wording sits after a name — a workspace, a project — which is
- * why none of it starts with a subject.
+ * One message covers both and names neither, because they are one thing to a caller: what the run recorded about what
+ * it read. The first clause is the predicate `unitStaleReason` uses too, so the verdict and the explanation agree. The
+ * wording sits after a unit's name, so none of it starts with a subject.
  */
 export function diffableStamp(
   record: StampRecord | undefined,
@@ -822,9 +698,8 @@ export function diffableStamp(
 }
 
 /**
- * Why `unit` needs to run, or null when its stamp says a run over exactly these inputs succeeded. Never
- * throws. The wording is deliberately not about building: the chain's steps go through this too, and most
- * of them are checks that produce nothing (`stampedRun`, `scripts/chain.ts`).
+ * Why `unit` needs to run, or null when its stamp says a run over exactly these inputs succeeded and left the output
+ * that is there. Never throws.
  */
 export function unitStaleReason(unit: BuildUnit, stamp: string, tree?: TreeReader): string | null {
   const missing = unit.outputs.filter((output) => !fs.existsSync(output)).map(repoRelative);
@@ -848,36 +723,13 @@ export function unitStaleReason(unit: BuildUnit, stamp: string, tree?: TreeReade
 /**
  * One reading of the tree, shared by every question asked of this sweep.
  *
- * Units overlap heavily — measured on this repo, twelve chain steps declare 18,001 files between them and only
- * 3,518 distinct ones, and 807 declared targets of which 311 are distinct. So the primitive reads `packages/*`
- * and the shared trees five times over and walks them nearly three times over. Through a sweep each file is read
- * once (456ms of reading and hashing becomes 153ms) and each target walked once (129ms becomes 30ms), and the
- * fingerprints come out byte-identical, because what is shared is the looking and not the derivation.
+ * Units overlap (every bundled one reads `packages/apack-host/src`, say), so through a sweep each file is read once and
+ * each declared target walked once, however many units declare it. The fingerprints are the same, because what is shared
+ * is the looking and not the derivation.
  *
  * **A sweep must not outlive the one question it was made for.** It answers as of its first read of each file, so
  * a sweep kept across time reports a tree that has moved on. Holding an object is what makes that somebody's
  * decision rather than a default they inherit.
- *
- * **The chain's dispatch decisions use one too, and what makes that sound is the graph rather than this
- * function.** Every reader of a step's output is ordered after that step, because `dependsOn` *is* that
- * relation — derived from `outputs` landing in `inputs`, not declared beside them. A sweep reads lazily, so
- * the first read of any path that some step produces happens after that step has finished. There is no
- * window in which a shared reading holds bytes a later step has overwritten.
- *
- * The sentence this replaced predates that: `needs` was hand-written beside inputs that only implied it, so
- * two records could disagree and reading per step was a net under a property nobody had made structural.
- * Measured on this repo, per-step reads cost 1715ms against 189ms shared, over 28 steps.
- *
- * `forget` is kept as a local net rather than a load-bearing part, and the honest note is that **no
- * end-to-end case distinguishes having it from not**: editing a package's source so `packages:ensure`
- * rebuilds makes `typecheck:cli` re-run either way, because it is ordered after the rebuild and reads the
- * tree for the first time there. What would make this load-bearing is a step reading a path it is not
- * ordered after — which `sweep-forget.spec.ts` holds to zero for transient writes, the one kind that
- * creates a mutex instead of an edge.
- *
- * What a sweep cannot see either way is a write from outside the chain — an editor saving mid-run. Neither
- * can per-step reads, for any step already dispatched; and `willNotCache` reads the tree afresh once
- * everything has stopped and names every step that passed and is already stale again.
  */
 export function freshnessSweep(): {
   staleReason: (unit: BuildUnit, stamp: string) => string | null;
@@ -903,8 +755,7 @@ export function freshnessSweep(): {
       if (!seen.has(file)) seen.set(file, readTree.read(file));
       return seen.get(file) ?? null;
     },
-    // The one that pays: the units this sweep is asked about overlap 6.64x, so without it the same bytes
-    // are hashed six times over and only the reading was ever shared.
+    // The digest as well as the bytes, or a file that several units declare would be hashed once for each
     digest: (file) => {
       if (!digests.has(file)) digests.set(file, digestOf(tree.read(file)));
       return digests.get(file)!;
@@ -918,10 +769,10 @@ export function freshnessSweep(): {
    * listing goes too — a build that adds or removes a file changes what a walk returns, not only what the
    * files contain.
    *
-   * **The three maps are not keyed alike, which is the trap.** `walked` is keyed on the target as the caller
-   * spells it, absolute; `seen` and `digests` are keyed on what `list` returns, which is repo-relative with
-   * forward slashes. Clearing one key space and not the other re-walks the directory and then answers from
-   * the bytes it read before — fresh, over a file that moved. `sweep-forget.spec.ts` caught exactly that.
+   * **The maps are not keyed alike.** `walked` and `outputWalked` are keyed on the target as the caller spells it,
+   * absolute; `seen` and `digests` on what a listing returns, which is repo-relative with forward slashes. Clearing one
+   * key space and not the other would walk the directory again and then answer from the bytes it read before: fresh, over
+   * a file that moved (`sweep-forget.spec.ts`).
    */
   const under = (map: Map<string, unknown>, target: string, sep: string): string[] =>
     [...map.keys()].filter((key) => key === target || key.startsWith(`${target}${sep}`));
@@ -949,25 +800,19 @@ export function packageSourceFiles(units: readonly BuildUnit[]): string[] {
 
 /** Every workspace of `packages:build` that needs building — empty when all of them are up to date */
 export function stalePackageUnits(): StaleUnit[] {
-  // One reading of the tree across the five, as `--dry` does for the chain's steps: they overlap — every
-  // bundled unit reads `packages/apack-host/src` — and the question is asked of all of them at one moment.
-  // The verdict goes through it too, not only the diff: two readings can describe two different trees, and
-  // sharing pays on the fresh path as well, which is the one that runs eighteen times in a serial chain
+  // One reading of the tree across the units: they overlap, and the question is asked of all of them at one moment. The
+  // verdict goes through it too, not only the diff: two readings can describe two different trees
   const sweep = freshnessSweep();
   return Object.entries(BUILD_UNITS).flatMap(([workspace, unit]) => {
     const reason = sweep.staleReason(unit, stampFile(workspace));
-    // The diff is only for a unit already known to be stale — one about to cost a 14s build — so the path that
-    // runs eighteen times in a serial chain, and finds nothing, still costs a stat and a return
+    // The diff is only for a unit known to be stale, which is about to cost a build
     return reason === null ? [] : [{ workspace, reason, moved: whatMovedUnder(unit, stampFile(workspace), sweep) }];
   });
 }
 
 /**
- * What moved under a unit, for a message that has a line to spend on it — or undefined when its stamp cannot say.
- *
- * Undefined is a real answer here and not a failure: a stamp written before the digests were recorded has a
- * fingerprint and nothing to diff against, and `node_modules/.cache` is never cleared, so those exist on machines
- * today. The message then reads as it always did.
+ * What moved under a unit, for a message that has a line to spend on it — or undefined when its stamp cannot say: there is
+ * none, or what moved is the unit's output and no input.
  */
 function whatMovedUnder(unit: BuildUnit, stamp: string, sweep: ReturnType<typeof freshnessSweep>): string | undefined {
   // Nothing rather than a message: the reason this is a suffix to already says why, and a second sentence
@@ -992,11 +837,8 @@ interface LockHolder {
 /**
  * Whether the build that took the lock is still running: its pid exists, and it started in this boot.
  *
- * The same rule as `recordIsStale` in `@apackdev/host/process-liveness`, deliberately not that function. This module is
- * the freshness rule the package builds themselves run through, so it resolves the packages' published
- * `dist` — which, while they are being built, is the stale copy that has yet to export anything new. It
- * bounds by the lock's own `startedAt` rather than a file's mtime, which is the better of the two rules:
- * an mtime is whatever last touched the file, a recorded `startedAt` is the writer saying when it began.
+ * A lock's own `startedAt` bounds it rather than its file's mtime, which is what `@apackdev/host/process-liveness` goes
+ * by: an mtime is whatever last touched the file, a recorded `startedAt` is the writer saying when it began.
  */
 function holderIsRunning(holder: LockHolder): boolean {
   try {
@@ -1010,9 +852,9 @@ function holderIsRunning(holder: LockHolder): boolean {
 }
 
 /**
- * The build running right now, if one is. A reader of the stamps needs this: a build removes each stamp
- * before it rewrites it, so anything checking freshness while one runs sees units that look unbuilt and
- * would otherwise report them as stale, telling the reader to run the build that is already running.
+ * The build running right now, if one is. A reader of the stamps needs this: a unit reads as stale until its
+ * build is through, so anything checking freshness while one runs would tell the reader to run the build that
+ * is already running.
  */
 export function runningPackageBuild(file = LOCK_FILE): { pid: number; label: string; startedAt: string } | undefined {
   const holder = readLock(file);
@@ -1029,22 +871,15 @@ const describeHolder = (holder: LockHolder | null): string =>
 /**
  * Who rebuilt the packages under a run that had already built them, as `PackagesWentStale` names them.
  *
- * **`waitedFor` is the one that answers in the ordinary case, and it is the only one that can.** By the time
- * staleness is read the writer has finished — that is what let the reader past `waitForPackageBuild` — so
- * there is no lock left to look at. What the wait returns is therefore the whole of the evidence, and
- * discarding it is why this error said "something" for as long as it did.
+ * **`waitedFor` is what answers in the ordinary case.** By the time staleness is read the writer has finished, which is
+ * what let the reader past `waitForPackageBuild`, so there is no lock left to look at, and what the wait returned is the
+ * whole of the evidence.
  *
- * A lock still on disk means one of three things, none of them the ordinary case: a writer that crashed
- * (its record survives and names it), one wedged past the wait's bound, or one that arrived in the moment
- * between the wait returning and the stamps being read. Each is worth naming, and whether it is still
- * running is the part that tells them apart.
+ * A lock still on disk is a writer that crashed (its record survives and names it), one wedged past the wait's bound, or
+ * one that arrived between the wait returning and the stamps being read. Whether it is still running tells them apart.
  *
- * With neither, nothing that takes the build lock did this. That is a fact rather than a shrug: it was
- * something that writes `dist` without taking the lock — an editor, a tool outside it, another session.
- *
- * **It does not read the chain's lock.** A process throwing this is a child of the chain run that holds
- * `chain.lock`, so reading it names this run rather than whoever interfered — and since `holdChainLock`
- * admits one chain per checkout, a second chain cannot be the writer.
+ * With neither, nothing that takes the build lock did this: it was something that writes `dist` without taking it, an
+ * editor, a tool outside it or another session.
  */
 export function packageWriter(waitedFor: string | undefined, file = LOCK_FILE): string {
   if (waitedFor !== undefined) {
@@ -1107,16 +942,13 @@ export interface PackageBuildWait {
 }
 
 /**
- * Waits for an in-flight package build to finish, and returns the build it waited for and how the wait ended. A reader of the
- * stamps wants this rather than `runningPackageBuild` alone: a build removes each stamp before rewriting
- * it, so a reader that checks freshness mid-build sees units that look unbuilt and reports them stale,
- * telling the reader to run the build that is already running. Waiting turns that into the pause it
- * actually is — the point at which two suites can share one checkout.
+ * Waits for an in-flight package build to finish, and returns the build it waited for and how the wait ended. A reader
+ * of the stamps wants this rather than `runningPackageBuild` alone: it turns a report of units that are being rebuilt
+ * into the pause it actually is, which is what lets two suites share one checkout.
  *
- * It waits on the lock rather than on the stamps, because only the lock says a build is in progress; a
- * missing stamp cannot tell "being rebuilt now" from "never built". The timeout is a bound, not a
- * schedule: it returns as soon as the holder is gone, and a holder that outlives it leaves the caller to
- * report staleness as before, which is the pre-existing behaviour rather than a hang.
+ * It waits on the lock rather than on the stamps, because only the lock says a build is in progress: a stamp cannot tell
+ * "being rebuilt now" from "never built". It returns as soon as the holder is gone, and a holder that does no work for
+ * `idleMs` leaves the caller to report staleness rather than hang.
  */
 export function waitForPackageBuild({
   idleMs = HOLDER_IDLE_MS,
@@ -1141,24 +973,12 @@ export function waitForPackageBuild({
 }
 
 /**
- * Whether every build unit's output exists — the question a spec that reads the built packages asks before
- * it runs — refusing outright when what is there is stale.
+ * Set to run the specs that read the built packages against an unbuilt tree anyway, knowing they will skip.
  *
- * Checker 5 of the package-freshness doors (they are listed in `packages/apack-testing/CLAUDE.md`). A
- * suite's `pretest` builds what is stale; this is what catches a run that bypassed it (`npx vitest`, a
- * watch run), and it refuses rather than testing output that no longer matches the source beside it.
- * Importing it never builds — that is the pretest's job, in its own process.
- *
- * `buildCommand` is the caller's own way of getting them built, because a message naming another package's
- * command sends the reader somewhere they have no reason to be.
- */
-/**
- * Run the specs that read the built packages against an unbuilt tree anyway, knowing they will skip.
- *
- * The refusal above is not gated on `CI`, which is the obvious place for it and the wrong one here: this
- * repo's CI is off by design, so a CI-gated refusal would never fire and the specs that read the built packages
- * would report green having checked nothing. Every gated path (`test:unit`, `chain`, a package's `pretest`) runs
- * `packages:ensure` first, so refusing costs those nothing; what it stops is a bare run against an unbuilt tree.
+ * The refusal is not gated on `CI`: the repository's CI runs only when it is started by hand, so a refusal there would
+ * hardly ever fire, and the specs that read the built packages would report green having checked nothing. `npm test`, the
+ * chain and each package's `pretest` build them first, so refusing costs those nothing; what it stops is a bare run
+ * against an unbuilt tree.
  */
 export const ALLOW_UNBUILT = 'APACK_ALLOW_UNBUILT';
 
@@ -1169,11 +989,19 @@ export const unbuiltRefusal = (built: boolean, buildCommand: string, env: NodeJS
     : `Specs that read the built packages need them built. Run: ${buildCommand}\n`
       + `To run them anyway, knowing they will check nothing: ${ALLOW_UNBUILT}=1`;
 
+/**
+ * Whether every build unit's output exists, which a spec that reads the built packages asks before it runs. It refuses
+ * when what is there is stale.
+ *
+ * A suite's `pretest` builds what is stale; this catches a run that went round it (`npx vitest`, a watch run) rather than
+ * test output that no longer matches the source beside it. It never builds: that is the pretest's job, in its own process.
+ *
+ * `buildCommand` is the caller's own way of getting them built, because a message naming another package's
+ * command sends the reader somewhere they have no reason to be.
+ */
 export function packagesBuiltOrRefuse(buildCommand: string): boolean {
-  // Another process may be building right now, and a build removes each output and stamp before rewriting
-  // it: both checks below would then read a half-built tree and refuse — which is what made a suite
-  // started alongside `test:external-pack` fail about the race rather than about the code. Waiting is what
-  // lets two suites share one checkout.
+  // Another process may be building right now, and what it hasn't finished reads as unbuilt or stale: both checks below
+  // would refuse about the race rather than about the code. Waiting is what lets two suites share one checkout
   waitForPackageBuild();
   const built = Object.values(BUILD_UNITS).every((unit) => unit.outputs.every((output) => fs.existsSync(output)));
   const refusal = unbuiltRefusal(built, buildCommand);
@@ -1189,10 +1017,9 @@ export function packagesBuiltOrRefuse(buildCommand: string): boolean {
  * The lock's holder, or `null` for a file this cannot make a holder out of — absent, unparseable, or parsed
  * into something without the two fields every reader here goes on to use.
  *
- * **The fields are checked, not assumed.** Without that, a lock holding anything else parses into a holder
- * whose `pid` is `undefined`: `holderIsRunning` then reads it as not running, so a live writer's lock is
- * ignored and the reader walks into the race the lock exists to prevent, and `describeHolder` renders
- * `pid undefined (undefined, …)`. `exclusive-lock.ts`'s own `readLock` has always checked; this one had not.
+ * **The fields are checked, not assumed.** A lock holding anything else would parse into a holder whose `pid` is
+ * `undefined`: `holderIsRunning` would read it as not running, so a live writer's lock would be ignored and the reader
+ * walk into the race the lock exists to prevent.
  */
 function readLock(file: string): LockHolder | null {
   try {
@@ -1225,12 +1052,6 @@ export const BUILD_INTENT_ENV = 'APACK_APP_INTENT';
 
 const intentFromEnv = (): BuildIntent => (process.env[BUILD_INTENT_ENV] === 'freshness' ? 'freshness' : 'command');
 
-/**
- * Runs `run` holding the repo's package-build lock, so two builds never clear and rewrite the same
- * output at once. A lock whose process is gone is taken over. A live holder fails at once for a
- * `command` and is waited for by a `freshness` fix (see `BuildIntent`). Written then `link`ed, so a
- * reader never sees a half-written holder and mistakes it for an abandoned lock.
- */
 export interface BuildLockOptions {
   readonly intent?: BuildIntent;
   /** How long a `freshness` fix waits on a holder doing no work. Injectable so a test can shorten it */
@@ -1242,6 +1063,12 @@ export interface StampedBuildOptions extends BuildLockOptions {
   readonly lock?: string;
 }
 
+/**
+ * Runs `run` holding the repo's package-build lock, so two builds never clear and rewrite the same
+ * output at once. A lock whose process is gone is taken over. A live holder fails at once for a
+ * `command` and is waited for by a `freshness` fix (see `BuildIntent`). Written then `link`ed, so a
+ * reader never sees a half-written holder and mistakes it for an abandoned lock.
+ */
 export async function withBuildLock<T>(
   label: string,
   run: () => T | Promise<T>,
@@ -1255,9 +1082,8 @@ export async function withBuildLock<T>(
   /**
    * Removes the lock on the way out, however this process ends. Idempotent, and only ever this process's own.
    *
-   * **Node runs no `exit` handler for a signal**, so without these a Ctrl-C'd `packages:build` left its lock
-   * behind for the next arrival to take over — which works, and costs that arrival the wait and a message
-   * about a holder that is gone. `exclusive-lock.ts` has had this since it existed; this lock had not.
+   * **Node runs no `exit` handler for a signal**, so without these an interrupted `packages:build` would leave its lock
+   * for the next arrival to take over, which costs that one the wait and a message about a holder that is gone.
    */
   let released = false;
   const release = (): void => {
@@ -1353,14 +1179,6 @@ export async function stampedBuild(
   );
 }
 
-/**
- * `run` between clearing the stamp and writing a new one, with no lock. The chain's steps stamp through
- * this: they are not package builds and must not queue behind the build lock, but the stamp they write has
- * to be the same protocol — one `fingerprintUnit`, one writer, one reader.
- *
- * The fingerprint is taken before `run` touches anything, so a source edited while it runs is recorded as
- * not done. The stamp is written only where `run` returned, so an interrupted step reads as never run.
- */
 export interface StampedUnit {
   readonly label: string;
   readonly unit: BuildUnit;
@@ -1368,15 +1186,12 @@ export interface StampedUnit {
 }
 
 /**
- * One run, several stamps: every unit is fingerprinted **before** the run starts, and each stamp is written
- * only if it returned.
+ * `run`, and then a stamp for each of these units, which is written only where it returned. It takes no lock:
+ * `stampedBuild` holds one round it.
  *
- * Taking all the fingerprints first is the part worth keeping. A unit pool runs one vitest over several
- * projects, and fingerprinting each one as its own stamp was written measured the units after the first
- * against a tree the run had already begun touching. Nothing writes into a unit's inputs today, so the
- * readings were identical — correct by luck rather than by construction. The day a suite rewrites something
- * under its own `tests/` while it runs (a `content-parity:update`, a recorded snapshot), a later unit
- * would stamp a fingerprint of the output instead of the input and read fresh next time when it was not.
+ * Every unit is fingerprinted **before** the run starts: a source edited while it runs is recorded as not done, and a
+ * unit read after the run has begun would record what the run wrote into its inputs, and read fresh next time when it
+ * isn't.
  */
 export async function stampedRunAll(
   units: readonly StampedUnit[],
@@ -1400,8 +1215,8 @@ export async function stampedRunAll(
   const drop = () => {
     for (const { stamp } of taken) fs.rmSync(stamp, { force: true });
   };
-  // Atomic writers may retain the prior record during publication. Output evidence makes a
-  // partial replacement stale even if inputs are unchanged and the process never reaches catch.
+  // Atomic writers may retain the prior record during publication: the digests of the output make a partial replacement
+  // stale, even where the inputs are unchanged and the process never reaches the catch below
   if (!atomic) drop();
   try {
     await run();
@@ -1420,7 +1235,7 @@ export async function stampedRunAll(
   }
 }
 
-/** The single-unit case, which is most callers */
+/** `stampedRunAll` for one unit */
 export async function stampedRun(
   label: string,
   unit: BuildUnit,
@@ -1446,8 +1261,7 @@ export const PACKAGES_PREBUILT_ENV = 'APACK_PACKAGES_PREBUILT';
 
 /**
  * Thrown where the caller set `PACKAGES_PREBUILT_ENV=1` and a package went stale anyway: something
- * rebuilt or edited it while this run was reading it. `npm run chain` sets it for its parallel steps,
- * because the alternative is two of them rebuilding one `dist` at once.
+ * rebuilt or edited it while this run was reading it. Building it again could race that writer over one `dist`.
  */
 export class PackagesWentStale extends Error {
   readonly stale: readonly StaleUnit[];
@@ -1477,7 +1291,7 @@ export class PackagesBuildFailed extends Error {
 /**
  * One workspace's build, as a freshness fix.
  *
- * One at a time, not `packages:build`, which rebuilds all five whenever one is stale. The units are
+ * One at a time, not `packages:build`, which rebuilds every one whenever one is stale. The units are
  * independent: every build resolves the other packages under the source condition (their tsconfigs'
  * `customConditions`, `bundle-package.ts`'s esbuild conditions), so none reads another's dist and no order is
  * implied. The workspace is named explicitly and the cwd is the repo, so this runs the right script even as a
@@ -1501,24 +1315,18 @@ function buildOnePackage(workspace: string): void {
 }
 
 /**
- * The four things `ensurePackagesBuilt` does, each injectable **so that a case can reach the refusal below**.
+ * What `ensurePackagesBuilt` does, each injectable **so that a case can reach the refusal below**: its subject is the
+ * repo's own packages, and a spec may not make one of them stale, which would race every other suite in the checkout.
  *
- * Without a seam here the refusal had none: its subject is the repo's own packages, and a spec that makes one
- * of them stale has to delete a real cache stamp — which races every other suite in the checkout, and which
- * this file's own rule forbids ("a spec must never build the repo's packages"). So it sat unexercised from
- * 2026-09-24, next to a flag nothing set, and the pair read as working.
- *
- * The wait is one of the four for a reason found in review: a case that injects the other three still took the
- * repo's real build lock, and would sit behind a concurrent `packages:build` for as long as it worked before any
- * injected answer was consulted — the shared state the seam exists to keep out of a unit test.
+ * The wait is one of them because the repo's build lock is shared too: a case that took it would sit behind a
+ * concurrent `packages:build` for as long as that worked before any injected answer was asked.
  */
 export interface EnsurePackagesOptions {
   /**
    * How it waits for a build already in flight; a case replaces it rather than taking the repo's lock.
    *
-   * It returns a description of the holder it waited for, or nothing where no build was running — which is
-   * what lets `PackagesWentStale` name the writer. The description rather than the holder, so `LockHolder`
-   * stays private to this module and a case passes a string.
+   * It returns a description of the holder it waited for, or nothing where no build was running, which is
+   * what lets `PackagesWentStale` name the writer.
    */
   readonly wait?: () => string | undefined;
   /** How it learns what is stale */
@@ -1542,10 +1350,9 @@ export function ensurePackagesBuilt({
   },
 }: EnsurePackagesOptions = {}): void {
   // Another process may be building them right now — two test suites started together each run this as
-  // their pretest. Wait for that build rather than reading the stamps it is rewriting and starting a
-  // second one, which is a race that fails the reader with "no stamp".
-  // Kept, not discarded: by the time staleness is read this writer has finished, so what the wait saw is the
-  // only evidence of who it was (`packageWriter`)
+  // their pretest. Wait for that build rather than start a second one of the same units. What the wait saw is
+  // kept: by the time staleness is read this writer has finished, so it is the only evidence of who it was
+  // (`packageWriter`)
   const waitedFor = wait();
   const stale = staleUnits();
   if (stale.length === 0) return;

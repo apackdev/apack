@@ -39,7 +39,7 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue';
 import { CheckCircle2, Loader2, AlertTriangle, Ban, XCircle, GitBranch, ArrowRight } from 'lucide-vue-next';
-import type { GhPullRequest } from '../../../be/types.ts';
+import type { GhPullRequest } from '#features/pullRequests/be/types.ts';
 import { isFailing, isPending, PENDING_STATUSES, type StatusCheck } from './merge-checks.ts';
 
 export type MergeVariant = 'clean' | 'merging' | 'blocked' | 'error' | 'pending';

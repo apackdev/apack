@@ -139,6 +139,21 @@ export async function buildPack(root: string, { dev = false, release = false, fo
         .join(', '),
   );
 
+  const { documents } = built;
+  if (documents !== undefined) {
+    const pages = Object.keys(inputs.files).filter((file) => file.startsWith(`${documents}/`));
+    await attempt(
+      'documents',
+      () =>
+        copyFrom(
+          path.join(root, documents),
+          pages.map((file) => file.slice(documents.length + 1)),
+          path.join(staged, PACK_LAYOUT.documentsDir),
+        ),
+      () => `${pages.length} files`,
+    );
+  }
+
   const definitions = await attempt(
     'definitions',
     async () => {
@@ -197,7 +212,8 @@ const buildFailure = (failures: readonly string[]): Error =>
  * What a build knows of the pack it makes. The rest of it is worked out from the manifest and from what was generated for
  * a pack that is declared by an `apack.json`.
  */
-type BuiltPack = Pick<DescribedPack, 'manifest'> & Partial<Pick<DescribedPack, 'content' | 'entityDestinations' | 'eventContracts'>>;
+type BuiltPack = Pick<DescribedPack, 'manifest'>
+  & Partial<Pick<DescribedPack, 'content' | 'documents' | 'entityDestinations' | 'eventContracts'>>;
 
 /** Whether `dist` is what this build would make: of these inputs, by this SDK, and with what these options ask for */
 function isBuilt(root: string, inputs: PackBuildInputs, asked: readonly string[]): boolean {
@@ -234,6 +250,14 @@ async function compileContent(
   return { ...compiled, read: modules.read };
 }
 
+/** Copies these files of a folder, each by its path in it */
+function copyFrom(folder: string, files: readonly string[], to: string): void {
+  for (const file of files) {
+    fs.mkdirSync(path.dirname(path.join(to, file)), { recursive: true });
+    fs.copyFileSync(path.join(folder, file), path.join(to, file));
+  }
+}
+
 /** What the app is told of the pack without running it */
 function packSnapshot(root: string, { manifest, entityDestinations, eventContracts }: BuiltPack): PackSnapshot {
   const readGenerated = (file: string) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf-8'));
@@ -259,7 +283,7 @@ function servedFromSource(root: string, feEntry: string): boolean {
   const checkout = checkoutFor(root);
   if (!checkout) return false;
   const packs = discoverDevPackFrontends(path.join(checkout, 'packages'), undefined, checkout);
-  return packs.some((pack) => fs.realpathSync(pack.feEntry) === fs.realpathSync(feEntry));
+  return packs.some((pack) => fs.realpathSync.native(pack.feEntry) === fs.realpathSync.native(feEntry));
 }
 
 /**

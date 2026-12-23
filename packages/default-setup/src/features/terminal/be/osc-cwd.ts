@@ -4,11 +4,10 @@
 // a **file URL**, and the other two carry a plain path — so one of the three needs decoding and all three
 // need the result to be a path this machine can start a process in.
 //
-// **X5 is the Windows shape of that URL.** `file://host/C:/Users/someone` decodes to `/C:/Users/someone`:
-// a leading slash before a drive letter, and forward slashes throughout. Nothing on Windows opens that. It
-// used to be stored on the Terminal row and spawned from at the next launch; with the restore path checking
-// its directory (S3) the symptom became quieter rather than gone — the terminal silently comes back in the
-// user's home instead of where they were.
+// **That URL has a shape of its own on Windows.** `file://host/C:/Users/someone` decodes to `/C:/Users/someone`:
+// a leading slash before a drive letter, and forward slashes throughout. Nothing on Windows opens that, so a
+// terminal restored from it would silently come back in the user's home instead of where they were
+// (`directoryToStart`).
 
 /**
  * The longest reported path this follows.

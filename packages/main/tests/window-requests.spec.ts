@@ -9,6 +9,8 @@ import { answerWindowRequests } from '../src/modules/window-requests.ts';
 import { openAppWindow } from './app-window.ts';
 import { app, clipboard, dialog, notifications, resetElectronStub, shell } from './electron-stub.ts';
 
+vi.mock('../src/app-environment.ts', () => ({ getAppEnvironment: () => ({ appDir: path.join(folder, 'app') }) }));
+
 /** A window as the requests act on it, with what was done to it */
 function openWindow({ visible = true, maximized = false } = {}) {
   const done: unknown[][] = [];
@@ -162,6 +164,10 @@ describe('what the system does for a page', () => {
     await ask('shell:open-path', notes);
     await ask('shell:open-path', program);
     expect(shell.opened).toEqual(['https://example.com/', notes]);
+
+    expect(await ask('shell:trash-item', notes)).toBe(true);
+    expect(await ask('shell:trash-item', 'notes.md')).toBe(false);
+    expect(shell.trashed).toEqual([notes]);
 
     expect(await ask('clipboard:write-text', 'copied by a program')).toBe(true);
     expect(await ask('clipboard:write-text', 42 as never)).toBe(false);

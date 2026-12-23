@@ -1,193 +1,103 @@
 <template>
-  <div class="text-input space-y-3">
-    <!-- Response Display (when disabled/responded) -->
-    <div v-if="disabled && response" class="space-y-2">
-      <div class="flex items-center gap-2 text-sm text-neutral-400 mb-2">
-        <Check class="w-4 h-4 text-green-500" />
-        <span>{{ displayText || 'Response submitted' }}</span>
-      </div>
-      <div class="px-3 py-2 bg-primary-600/15 rounded-lg border border-primary-600/30">
-        <span class="text-sm text-primary-400">{{ responseText }}</span>
-      </div>
+  <GivenAnswer
+    v-if="disabled && response"
+    :response="response"
+    :name-of="isSecret ? () => 'A secret, which is not shown' : undefined"
+    :lead="displayText"
+  />
+  <form v-else class="space-y-2" novalidate @submit.prevent="submit">
+    <TextArea
+      v-if="multiline"
+      v-model="words"
+      :label="placeholder"
+      hide-label
+      :rows="rows"
+      :placeholder="placeholder"
+      :error="wasTried ? problem : undefined"
+      :disabled="disabled"
+    />
+    <TextField
+      v-else
+      v-model="words"
+      :label="placeholder"
+      hide-label
+      :type="inputType"
+      :placeholder="placeholder"
+      :error="wasTried ? problem : undefined"
+      :disabled="disabled"
+    />
+    <div v-if="suggestions?.length" role="group" aria-label="Suggestions" class="flex flex-wrap gap-2">
+      <Button v-for="text in suggestions" :key="text" size="sm" variant="outline" :disabled="disabled" @click="$emit('submit', text)">{{
+        text
+      }}</Button>
     </div>
-
-    <!-- Input Controls (when not disabled/not responded) -->
-    <template v-else>
-      <!-- Single-line input -->
-      <input
-        v-if="!multiline"
-        v-model="inputValue"
-        :type="inputType"
-        :placeholder="placeholder"
-        :aria-label="placeholder"
-        :required="required"
-        :disabled="disabled"
-        :class="[
-          'w-full px-3 py-2 border rounded-lg text-sm placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-transparent',
-          disabled
-            ? 'bg-neutral-700/50 border-neutral-700 text-neutral-500 cursor-not-allowed'
-            : 'bg-neutral-700 border-neutral-600 text-neutral-200',
-        ]"
-        @keyup.enter="!disabled && handleSubmit()"
-      />
-
-      <!-- Suggestion buttons -->
-      <div v-if="suggestions?.length && !disabled" class="flex flex-wrap gap-2">
-        <button
-          v-for="text in suggestions"
-          :key="text"
-          class="px-3 py-1 text-sm rounded-full border border-neutral-600 text-neutral-300 hover:bg-primary-600/20 hover:border-primary-500 hover:text-primary-400 transition-colors"
-          @click="selectSuggestion(text)"
-        >
-          {{ text }}
-        </button>
-      </div>
-
-      <!-- Multi-line textarea -->
-      <textarea
-        v-else
-        v-model="inputValue"
-        :placeholder="placeholder"
-        :aria-label="placeholder"
-        :required="required"
-        :rows="rows"
-        :disabled="disabled"
-        :class="[
-          'w-full px-3 py-2 border rounded-lg text-sm placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-600 focus:border-transparent resize-y',
-          disabled
-            ? 'bg-neutral-700/50 border-neutral-700 text-neutral-500 cursor-not-allowed'
-            : 'bg-neutral-700 border-neutral-600 text-neutral-200',
-        ]"
-      />
-
-      <!-- Validation error -->
-      <div v-if="showError && errorMessage" class="text-xs text-red-400">
-        {{ errorMessage }}
-      </div>
-
-      <!-- Action Buttons (only for multiline) -->
-      <ActionButtons
-        v-if="multiline"
-        :buttons="['submit', 'cancel']"
-        :submit-disabled="!canSubmit || disabled"
-        @submit="handleSubmit"
-        @cancel="$emit('cancel')"
-      />
-    </template>
-  </div>
+    <div class="flex flex-wrap gap-2">
+      <Button type="submit" variant="solid" tone="accent" :disabled="disabled || !words.trim()">Submit</Button>
+      <Button v-if="multiline" variant="ghost" :disabled="disabled" @click="$emit('cancel')">Cancel</Button>
+    </div>
+  </form>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
-import { Check } from 'lucide-vue-next';
-import ActionButtons from '../display/ActionButtons.vue';
+import { computed, ref, watch } from 'vue';
+import Button from '@apackdev/ui/design/Button';
+import TextArea from '@apackdev/ui/design/TextArea';
+import TextField from '@apackdev/ui/design/TextField';
 import type { BlockResponse } from '#features/threads/be/types.ts';
+import { useBlockDraft } from './parts/block-draft.ts';
+import GivenAnswer from './parts/GivenAnswer.vue';
 
-interface Props {
+/** Asks for a text, on one line or on several, which may be one of those it suggests */
+const {
+  blockId,
+  modelValue = '',
+  placeholder = 'Enter text...',
+  rows = 3,
+  inputType = 'text',
+  minLength = 0,
+  maxLength = Infinity,
+  pattern,
+} = defineProps<{
+  blockId: string;
+  /** What is written to begin with */
   modelValue?: string;
   placeholder?: string;
   multiline?: boolean;
   rows?: number;
   inputType?: 'text' | 'email' | 'url' | 'password';
-  required?: boolean;
   minLength?: number;
   maxLength?: number;
-  pattern?: RegExp;
-  customValidator?: (value: string) => string | null; // Returns error message or null
+  /** A regular expression the text has to match */
+  pattern?: string;
+  /** Each answers with itself, at once */
+  suggestions?: string[];
+  /** What was asked for, once it is answered */
+  displayText?: string;
   disabled?: boolean;
   response?: BlockResponse | null;
-  displayText?: string;
-  suggestions?: string[];
+}>();
+const emit = defineEmits<{ submit: [text: string]; cancel: [] }>();
+
+const isSecret = computed(() => inputType === 'password');
+/** A secret is held by this block alone, and is gone with it */
+const words = isSecret.value ? ref(modelValue) : useBlockDraft(blockId, 'words', modelValue);
+
+/** What keeps the text from being sent is said once it was tried, and not while it is written */
+const wasTried = ref(false);
+watch(words, () => (wasTried.value = false));
+
+const problem = computed(() => {
+  const text = words.value.trim();
+  if (text.length < minLength) return `Write at least ${minLength} characters`;
+  if (text.length > maxLength) return `Write at most ${maxLength} characters`;
+  if (pattern && !new RegExp(pattern).test(text)) return "It can't be written like this";
+  return undefined;
+});
+
+function submit() {
+  const text = words.value.trim();
+  if (!text) return;
+  if (problem.value) wasTried.value = true;
+  else emit('submit', text);
 }
-
-interface Emits {
-  (e: 'update:modelValue', value: string): void;
-  (e: 'submit', value: string): void;
-  (e: 'cancel'): void;
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  modelValue: '',
-  placeholder: 'Enter text...',
-  multiline: false,
-  rows: 3,
-  inputType: 'text',
-  required: false,
-  disabled: false,
-});
-
-const emit = defineEmits<Emits>();
-
-const inputValue = ref(props.modelValue);
-const showError = ref(false);
-
-// Watch for external changes to modelValue
-watch(
-  () => props.modelValue,
-  (newValue) => {
-    inputValue.value = newValue;
-  },
-);
-
-// Emit updates to parent
-watch(inputValue, (newValue) => {
-  emit('update:modelValue', newValue);
-  // Hide error when user starts typing again
-  if (showError.value) {
-    showError.value = false;
-  }
-});
-
-// This block submits its text, and the container `{ cancelled: true }` when it is skipped. Any other answer is another
-// block's, shown as it is rather than hidden
-const responseText = computed(() => {
-  const { response } = props;
-  if (!response || typeof response === 'string') return response ?? '';
-  return 'cancelled' in response ? 'Skipped' : JSON.stringify(response);
-});
-
-const errorMessage = computed(() => {
-  const value = inputValue.value.trim();
-
-  if (props.required && value.length === 0) {
-    return 'This field is required';
-  }
-
-  if (props.minLength && value.length < props.minLength) {
-    return `Minimum length is ${props.minLength} characters`;
-  }
-
-  if (props.maxLength && value.length > props.maxLength) {
-    return `Maximum length is ${props.maxLength} characters`;
-  }
-
-  if (props.pattern && !props.pattern.test(value)) {
-    return 'Invalid format';
-  }
-
-  if (props.customValidator) {
-    return props.customValidator(value);
-  }
-
-  return null;
-});
-
-const canSubmit = computed(() => {
-  const value = inputValue.value.trim();
-  return value.length > 0 && errorMessage.value === null;
-});
-
-const handleSubmit = () => {
-  if (!canSubmit.value) {
-    showError.value = true;
-    return;
-  }
-
-  emit('submit', inputValue.value.trim());
-};
-
-const selectSuggestion = (text: string) => {
-  inputValue.value = text;
-  emit('submit', text);
-};
 </script>

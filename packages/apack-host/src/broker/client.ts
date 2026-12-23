@@ -141,8 +141,8 @@ export interface BrokerSession {
    * The process id, for a diagnostic — **`null` when the broker did not say**.
    *
    * It is answered by the frame that spawns a session and by nothing else, so a session taken up with
-   * `adopt` has none. Nothing addresses a session by it (that is `id`'s job, and a pid reused by the OS is
-   * exactly what F7 was), so absence costs a window only the one thing the number is for: telling the shell
+   * `adopt` has none. Nothing addresses a session by it (that is `id`'s job, since the OS gives a pid again to
+   * another process), so absence costs a window only the one thing the number is for: telling the shell
    * answering now from the one whose output is above it on screen. An adopted session is the shell the
    * window already knows, so there is nothing there to tell apart.
    */
@@ -421,13 +421,13 @@ interface Connection {
    *
    * `session` is whose refusals are this call's. A `failed` frame naming a session belongs to a call about
    * that session; one naming none is the connection's — a handshake, a spawn — and goes to whoever is
-   * waiting. Without it every refusal went to `waiting.shift()`, so a dead terminal's rejected keystroke
-   * could fail the unrelated `spawn` that happened to be at the head of the queue.
+   * waiting. Without it a dead terminal's rejected keystroke could fail the unrelated `spawn` that happens to
+   * be at the head of the queue.
    *
    * `onMatch` runs **in the turn the frame is read**, before the promise settles. A promise settles in a
    * microtask and readline emits every buffered line synchronously, so anything done after the `await` is
    * done too late for a frame that arrived in the same read: a shell that dies instantly sends `spawned`
-   * and `exited` microseconds apart, and a listener registered after the await never heard the exit.
+   * and `exited` microseconds apart, and a listener registered after the await never hears the exit.
    */
   next(accept: (event: Event) => boolean, options?: { session?: string; onMatch?: (event: Event) => void }): Promise<Event>;
   /**
@@ -452,13 +452,6 @@ interface Connection {
   destroy(): void;
 }
 
-/**
- * Starts a broker on `binary`, listening on `socket`, and greets it.
- *
- * **It waits for the broker's ready line rather than retrying a connect.** The broker prints where it is
- * listening before its first accept, so a parent knows when to connect; retrying would turn a broker that
- * failed to start into a timeout rather than an error.
- */
 /** The variable a broker is given its key in (the broker's `protocol::BROKER_KEY_ENV`) */
 const BROKER_KEY_ENV = 'APACK_TERMINAL_KEY';
 
@@ -517,17 +510,6 @@ export interface BrokerOptions {
 }
 
 /**
- * **One broker per data dir, so this connects to a running one before it starts another.**
- *
- * Which process gets there first is not fixed and must not matter: in the app it is Electron main, which
- * starts the broker before any window and holds its lifetime; everywhere else — a dev run, the CLI, a test
- * — it is whoever first wants a session. Both arrive here, and the second one finds a broker listening.
- *
- * A second broker cannot take the first one's address: a broker holds a lock beside its socket for its
- * life, and one that finds it held exits saying so (`BROKER_HELD_EXIT`), which a start here reads as a
- * broker to connect to.
- */
-/**
  * How many of the broker's stderr chunks are kept for its failure message.
  *
  * Enough for a panic with its backtrace, which is what this is read for, and a ceiling rather than a
@@ -548,6 +530,17 @@ const STDERR_CHUNKS_KEPT = 50;
  */
 const starting = new Map<string, Promise<void>>();
 
+/**
+ * **One broker per data dir, so this connects to a running one before it starts another.**
+ *
+ * Which process gets there first is not fixed and must not matter: in the app it is Electron main, which
+ * starts the broker before any window and holds its lifetime; everywhere else — a dev run, the CLI, a test
+ * — it is whoever first wants a session. Both arrive here, and the second one finds a broker listening.
+ *
+ * A second broker cannot take the first one's address: a broker holds a lock beside its socket for its
+ * life, and one that finds it held exits saying so (`BROKER_HELD_EXIT`), which a start here reads as a
+ * broker to connect to.
+ */
 async function reach(options: BrokerOptions): Promise<net.Socket> {
   const { binary } = options;
   if (binary === undefined) return connect(options.socket, options.startMs);
@@ -580,8 +573,8 @@ async function reach(options: BrokerOptions): Promise<net.Socket> {
  * **A frame can arrive before the call that asked for the session has returned.** The broker answers
  * `spawned` and the shell's `exited` in one read — a bad `--init-file`, `cmd /K` on a missing script — and
  * readline delivers both in that turn, so a listener registered as the first frame is read is called while
- * its caller is still inside `await`. Every holder then had to hold the exit for itself until it had
- * somewhere to put it, and a holder that forgot recorded a session that had already gone as live.
+ * its caller is still inside `await`. Told there, every holder would have to keep the exit until it had
+ * somewhere to put it, and one that forgot would record as live a session that has already gone.
  *
  * So the registration happens on the frame, which is what keeps the exit from being lost, and the delivery
  * waits for the holder: `setImmediate` runs after the microtask queue, and a holder's work between `await`
@@ -630,6 +623,9 @@ function startLockFile(socket: string): string {
   return path.join(os.tmpdir(), `${socket.slice(PIPE_PREFIX.length)}.start.lock`);
 }
 
+/** `BrokerOptions` for a broker this process can start */
+type StartableBroker = BrokerOptions & { binary: string };
+
 /**
  * Makes sure a broker is listening on this socket, starting one if nothing is.
  *
@@ -637,14 +633,11 @@ function startLockFile(socket: string): string {
  * act, and the gap between them is a whole broker startup — so the lock is held across the spawn *and* the
  * wait, not merely around the spawn. A broker that finds another already holding its socket exits saying
  * so (`BROKER_HELD_EXIT`), so two starts that did overlap still end with one broker; what the lock saves
- * is the second process and the wait for it. Processes reach here together routinely: Electron main takes its lifetime hold while the
- * API server starts beside it, and every dev API reload is another.
+ * is the second process and the wait for it. Processes reach here together routinely: Electron main takes
+ * its lifetime hold while the API server starts beside it, and every dev API reload is another.
  *
  * Keyed on the socket, so suites with a socket each never wait on one another.
  */
-/** `BrokerOptions` for a broker this process can start */
-type StartableBroker = BrokerOptions & { binary: string };
-
 async function ensureListening(options: StartableBroker): Promise<void> {
   let lock: ExclusiveLock;
   try {
@@ -675,6 +668,13 @@ async function ensureListening(options: StartableBroker): Promise<void> {
   }
 }
 
+/**
+ * Starts a broker, and returns once it listens on `socket`.
+ *
+ * **It waits for the broker's ready line rather than retrying a connect.** The broker prints where it is
+ * listening before its first accept, so a parent knows when to connect; retrying would turn a broker that
+ * failed to start into a timeout rather than an error.
+ */
 async function start(options: StartableBroker): Promise<void> {
   // **Detached, and its handle released.** The broker outlives whoever started it by design — that is the
   // whole point of a session surviving an API restart — so it must not be in this process's group, where
@@ -1008,15 +1008,6 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
       if (release) setImmediate(release);
       return taken;
     },
-    /**
-     * Leaves the broker, without ending it.
-     *
-     * **This used to kill the process, and killing it is now exactly wrong**: the sessions outlive this
-     * connection on purpose, so that restarting the service that opened them does not take a user's shells
-     * down. What ends them is the owner's connection closing (`holdBrokerSessions`) — and with no owner,
-     * the broker's own rule that the last client leaving ends them, which is what keeps a dev run or a test
-     * from leaving anything behind.
-     */
     async sessions() {
       connection.send({ kind: 'sessions' });
       const answer = await connection.next((event) => event.kind === 'sessions');
@@ -1064,6 +1055,12 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
         },
       };
     },
+    /**
+     * Leaves the broker, without ending it: the sessions outlive this connection on purpose, so that restarting
+     * the service that opened them does not take a user's shells down. What ends them is the owner's connection
+     * closing (`holdBrokerSessions`) — and with no owner, the broker's own rule that the last client leaving ends
+     * them, which is what keeps a dev run or a test from leaving anything behind.
+     */
     async close() {
       connection.leave();
     },
@@ -1079,8 +1076,8 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
  * **A bound rather than a guess at how long starting takes.** The broker prints its line before its first
  * accept, so the figure is slack for a loaded machine and not a measurement — what it is here for is the
  * case that otherwise has no end: a broker that starts, stays alive and prints nothing to stdout, which is
- * what a listening line written to stderr looks like from here. Without it the promise never settled, so the
- * caller's own `catch` never ran: `holdTerminalSessionsForTheApp` logs a failure and carries on, and a hang
+ * what a listening line written to stderr looks like from here. Without it the promise would never settle and
+ * the caller's own `catch` never run: `holdTerminalSessionsForTheApp` logs a failure and carries on, and a hang
  * is the one shape that silences it.
  */
 const BROKER_START_MS = 10_000;

@@ -1,11 +1,11 @@
 // What a window asks of the agents and reads of them, by the way it has to: the app's asks and its live views.
 import { describe, expect, it } from 'vitest';
 import { untypedAsk } from '@apackdev/sdk/events';
-import { settles } from '@apackdev/sdk/testing';
+import { settles, testRootEvents } from '@apackdev/sdk/testing';
 import { startApp } from '@apackdev/testing/harness';
 import { PROVIDERS } from '#features/agents/be/providers/index.ts';
 import { fork } from '#features/agents/be/fork.ts';
-import { addSession, changeSession, removeThreadRows, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
+import { addSession, changeSession, changeTurn, removeThreadRows, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import type { AgentInfo, SessionInfo, UsageReport, WaitingRequest } from '#features/agents/be/views.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -113,6 +113,42 @@ describe('what is said', () => {
   });
 });
 
+describe('a slash command', () => {
+  it('is carried out where it is typed, or in a thread it starts', async () => {
+    const app = await openApp();
+    const one = chatWith(work, claude.provider);
+    expect(await app.asked('slash', { threadId: one.thread, name: 'model', text: 'fake-large' })).toMatchObject({
+      ok: true,
+      value: { threadId: one.thread, started: false },
+    });
+    await settles(() => expect(one.shown()).toHaveLength(2));
+    expect(one.session().settings).toEqual({ model: 'fake-large' });
+
+    const started = await app.asked('slash', { name: 'model', text: '', folder: work.folder });
+    expect(started).toMatchObject({ ok: true, value: { started: true } });
+    await app.settle();
+    expect(app.shown()).toEqual([]);
+    transact(() => threadCommands.delete(one.thread));
+    expect(await app.asked('slash', { threadId: one.thread, name: 'model', text: '' })).toMatchObject({
+      ok: false,
+      failure: { kind: 'gone' },
+    });
+  });
+
+  it('shows the thread it goes on in to the window it was typed in alone', async () => {
+    const app = await openApp();
+    const one = chatWith(work, claude.provider);
+    one.say('say hello');
+    await one.quiet();
+    const sent: Array<{ client?: string; event: { type: string } }> = [];
+    const stopListening = testRootEvents.onSurfaceSend((message) => sent.push(message));
+    await app.asked('slash', { threadId: one.thread, name: 'fork', text: '' });
+    await settles(() => expect(one.shown().at(-1)).toMatch(/^assistant: Goes on in/));
+    stopListening();
+    expect(sent.filter(({ event }) => event.type === 'SHOW_THREAD')).toMatchObject([{ client: window.client }]);
+  });
+});
+
 it('answers, stops and takes back what is under way, and says so where there is nothing to', async () => {
   const app = await openApp();
   const one = chatWith(work, claude.provider, claude.strict);
@@ -183,6 +219,10 @@ describe('what a window reads', () => {
     if (!update.ok) throw new Error(update.error);
     expect(update.value.map(({ id, name }) => [id, name])).toEqual(PROVIDERS.map(({ id, name }) => [id, name]));
     expect(JSON.parse(JSON.stringify(update.value))).toEqual(update.value);
+    for (const { commands } of update.value) {
+      expect(commands).toContainEqual({ name: 'recap', description: expect.stringMatching(/./) });
+      expect(commands).toContainEqual({ name: 'model', description: expect.any(String), usage: '[model | default]' });
+    }
   });
 
   it('is the sessions of a thread, with what the next turn goes by and what the turns took', async () => {
@@ -193,9 +233,10 @@ describe('what a window reads', () => {
       const update = view.updates.at(-1);
       return update?.ok ? update.value : [];
     };
-    for (const text of ['say one', 'say two']) {
+    for (const [text, took] of [['say one', 2000] as const, ['say two', 500] as const]) {
       one.say(text);
-      await one.quiet();
+      const { id, startedAt } = await one.quiet();
+      transact(() => changeTurn(id, { endedAt: startedAt! + took }));
     }
     one.say('say three', { agent: codex.provider.id });
     await one.quiet();
@@ -209,11 +250,21 @@ describe('what a window reads', () => {
           turns: 2,
           usage: { input: 200, output: 2, cacheRead: 40, cacheWrite: 10 },
           cost: expect.closeTo(0.02),
+          took: 2500,
+          terminal: `claude --resume ${one.session().ref}`,
         },
         { agent: codex.provider.id, turns: 1, usage: { input: 100, cacheWrite: 0 } },
       ]),
     );
     expect(read()[1]).not.toHaveProperty('cost');
+
+    one.say('fail out of credit', { agent: claude.provider.id });
+    await settles(() => expect(read()[0].error).toContain('out of credit'));
+    expect(read()[1]).not.toHaveProperty('error');
+    one.say('say four', { agent: codex.provider.id });
+    await settles(() => expect(read()[1]).toMatchObject({ turns: 2 }));
+    expect(read()[0]).not.toHaveProperty('error');
+    await one.quiet();
 
     transact(() => changeSession(one.session().id, { settings: claude.strict, goal: { text: 'All of it', state: 'active', turns: 1 } }));
     const held = claude.provider.towardsGoal!;

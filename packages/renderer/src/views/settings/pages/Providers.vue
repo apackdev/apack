@@ -104,7 +104,7 @@ function addKey({ id, label }: { id: SecretProvider; label?: string }) {
     action: 'Add',
     // The only one needs no other name than its provider's
     suggestedName: label && keysFor(id).length === 0 ? label : '',
-    nameHint: label ? 'Tells it from other keys of this provider, such as “Work”' : 'What the key is for',
+    nameHint: label ? 'Tells it from other keys of this provider, such as “Work”.' : 'What the key is for.',
     store: ({ value, name }) => changeSecrets('add', { provider: id, label: name, value }),
   };
 }

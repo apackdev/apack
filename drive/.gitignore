@@ -2,3 +2,6 @@
 !.gitignore
 !README.md
 !playwright.config.ts
+!look.ts
+!look/
+!look/*.ts

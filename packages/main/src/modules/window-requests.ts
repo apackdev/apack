@@ -5,7 +5,7 @@ import { app, dialog, shell, type BrowserWindow, type OpenDialogOptions } from '
 import { onAsk, onTell } from '../ipc.ts';
 import { writeClipboardText } from './clipboard-access.ts';
 import { createNotifier } from './notify-access.ts';
-import { openExternalUrl, openFilePath } from './shell-access.ts';
+import { openExternalUrl, openFilePath, trashFile } from './shell-access.ts';
 import { openTerminalLink } from './terminal-link-access.ts';
 
 /** Answers every window's requests, each for the window that made it */
@@ -29,6 +29,7 @@ export function answerWindowRequests(): void {
   onAsk('shell:open-terminal-link', (window, url) => openTerminalLink(url, window));
   onAsk('shell:show-item-in-folder', (_window, filePath) => shell.showItemInFolder(filePath));
   onAsk('shell:open-path', (_window, filePath) => openFilePath(filePath));
+  onAsk('shell:trash-item', (_window, filePath) => trashFile(filePath));
   onAsk('clipboard:write-text', (_window, text) => writeClipboardText(text));
   const notify = createNotifier();
   onAsk('notify:show', (_window, title, body, tag) => notify(title, body, tag));

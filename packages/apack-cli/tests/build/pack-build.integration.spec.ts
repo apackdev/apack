@@ -49,7 +49,7 @@ const FILES = {
 const lazy = () => import('./lazy.ts');
 const work = () => new Worker(new URL('./page.worker.ts', import.meta.url), { type: 'module' });
 </script>
-<template><button class="rows" @click="lazy" @focus="work">Rows</button></template>
+<template><button class="rows text-[#abcdef]" @click="lazy" @focus="work">Rows</button></template>
 <style src="./canvas.css"></style>
 `,
   'src/canvas.css': '.rows { color: #123456; }\n',
@@ -74,7 +74,7 @@ let whole: string;
 let copies = 0;
 
 beforeAll(async () => {
-  parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-pack-build-')));
+  parent = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-pack-build-')));
   whole = packFixture({
     at: path.join(parent, 'whole'),
     nodeModules: path.join(REPO_ROOT, 'node_modules'),
@@ -88,13 +88,14 @@ afterEach(() => {
   vi.mocked(discoverDevPackFrontends).mockReset();
 });
 afterAll(() => {
-  fs.rmSync(parent, { recursive: true, force: true });
+  // Windows keeps the folder of a process until that is gone, and what a killed build had started goes after it
+  fs.rmSync(parent, { recursive: true, force: true, maxRetries: 10 });
 });
 
 const dist = (root: string) => path.join(root, 'dist');
 const revision = (root: string) => readPackBuild(dist(root)).revision;
 /** Which `dist` this is: a build that does nothing leaves the folder there was */
-const placed = (root: string) => fs.statSync(dist(root)).ino;
+const placed = (root: string) => fs.statSync(dist(root), { bigint: true }).ino;
 
 /** The built pack, copied, with `files` written over its sources */
 function copy(files: Record<string, string> = {}): string {
@@ -146,7 +147,9 @@ it('writes every part of the pack, sealed, and a receipt that says nothing of th
   );
   const built = (file: string) => fs.readFileSync(path.join(dist(whole), file), 'utf8');
   expect(built('runtime/content/rows.content.json')).toContain('First row');
+  // Its own style, and the class Tailwind made of what the template says
   expect(built('runtime/fe.css')).toContain('#123456');
+  expect(built('runtime/fe.css')).toContain('.text-\\[\\#abcdef\\]');
   expect(built('runtime/fe.js')).not.toContain("took the bundle's place");
   expect(snapshot.help).toEqual([{ id: 'start', title: 'Start', body: 'First article' }]);
   expect(snapshot.dslDefinitions?.rows).toContain('interface Row');

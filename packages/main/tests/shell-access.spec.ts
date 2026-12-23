@@ -1,13 +1,16 @@
 // A window renders what the user wrote, what a model answered and what a pack's frontend built, so what it asks this
-// process to open is untrusted whoever asked. These are the two rules that decide, and the app's own links pass them.
+// process to open or to put away is untrusted whoever asked. These are the rules that decide, and the app's own links pass
+// them.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { shell, resetElectronStub } from './electron-stub.ts';
-import { externalUrlProblem, openablePathProblem, openExternalUrl, openFilePath } from '../src/modules/shell-access.ts';
+import { externalUrlProblem, openablePathProblem, openExternalUrl, openFilePath, trashFile } from '../src/modules/shell-access.ts';
 
 let dir: string;
+vi.mock('../src/app-environment.ts', () => ({ getAppEnvironment: () => ({ appDir: path.join(dir, 'data/apack') }) }));
+vi.mock('node:os', async (original) => ({ ...(await original<typeof os>()), homedir: () => path.join(dir, 'home') }));
 beforeEach(() => {
   resetElectronStub();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -132,5 +135,57 @@ describe('a file opened with its default application', () => {
 
     expect(shell.opened).toEqual([]);
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('there is no such file'));
+  });
+});
+
+describe('a file moved to the trash', () => {
+  /** A file of the person's in `dir`, or one of the app's */
+  function file(name: string): string {
+    const where = path.join(dir, name);
+    fs.mkdirSync(path.dirname(where), { recursive: true });
+    fs.writeFileSync(where, '');
+    return where;
+  }
+  /** A link in `dir`, as Windows lets anybody make one too */
+  function linkTo(folder: string): string {
+    const link = path.join(dir, 'link');
+    fs.symlinkSync(folder, link, 'junction');
+    return link;
+  }
+
+  it('may be a file or a folder, and a link wherever it leads', async () => {
+    const gone = [file('home/plan.md'), path.dirname(file('home/notes/plan.md')), linkTo(os.homedir())];
+
+    for (const each of gone) expect(await trashFile(each)).toBe(true);
+
+    expect(shell.trashed).toEqual(gone);
+  });
+
+  it.each([
+    ['a path from wherever the app was started', () => 'notes', 'not a full path'],
+    ['an empty path', () => '', 'not a full path'],
+    ['a file that is gone', () => path.join(dir, 'gone.md'), 'no such file'],
+    ['the home folder', () => os.homedir(), 'the home folder is in it'],
+    ['the folder the home folder is in', () => path.dirname(os.homedir()), 'the home folder is in it'],
+    ['the folder of what the app keeps', () => path.join(dir, 'data/apack'), 'the app keeps its data there'],
+    ['the folder the app keeps its own in', () => path.join(dir, 'data'), 'the app keeps its data there'],
+    ['a file the app keeps', () => path.join(dir, 'data/apack/secrets.json'), 'the app keeps its data there'],
+    ['one named by way of a link', () => path.join(linkTo(path.join(dir, 'data')), 'apack/secrets.json'), 'the app keeps its data there'],
+  ])('may not be %s', async (_, at, why) => {
+    file('data/apack/secrets.json');
+    file('home/plan.md');
+
+    expect(await trashFile(at())).toBe(false);
+
+    expect(shell.trashed).toEqual([]);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(why));
+  });
+
+  it('stays where it is on a disk that has no trash', async () => {
+    vi.spyOn(shell, 'trashItem').mockRejectedValue(new Error('The volume has no trash'));
+
+    expect(await trashFile(file('notes.md'))).toBe(false);
+
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('The volume has no trash'));
   });
 });

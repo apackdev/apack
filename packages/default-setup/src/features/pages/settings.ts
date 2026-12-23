@@ -7,11 +7,14 @@ export const settings = {
     control: 'segmented',
     default: 'left',
     label: 'Task list',
-    help: 'The side of an open task that its list is on',
+    help: 'The side of an open task that its list is on.',
   }),
-  /** The colours of tags. A page may have a tag that isn't here, which has none */
+  /**
+   * The colours of tags. A page may have a tag that isn't here, which has none. `TagList.vue` draws them, since the pages
+   * that have a tag take part in what is done to it
+   */
   tags: list(object({ name: text(), color: optional(text({ control: 'color' })) }), {
-    label: 'Tags',
+    readOnly: true,
     default: [
       { name: 'Reference', color: '#3B82F6' },
       { name: 'Tutorial', color: '#10B981' },

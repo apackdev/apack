@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
 import { byRole, mountHeld, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import type { SettingsWriteResult } from '@apackdev/sdk/types';
-import SchemaForm, { isFoundInForm } from '../../src/components/SchemaForm.vue';
+import SchemaForm, { foundInForm } from '../../src/components/SchemaForm.vue';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -237,8 +237,10 @@ describe('a form that saves by itself', () => {
   it('shows what is stored again when a choice was refused', async () => {
     await draw({}, 'Not now');
     await click('switch', 'Preview');
-    expect(byRole('switch', 'Preview').getAttribute('aria-checked')).toBe('true');
-    expect(text()).toContain('Not now');
+    const preview = byRole('switch', 'Preview');
+    expect(preview.getAttribute('aria-checked')).toBe('true');
+    // Which is read out with it
+    expect(document.getElementById(preview.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Not now');
   });
 
   it('shows a name again that was refused to be taken away, and why', async () => {
@@ -510,9 +512,16 @@ describe('the parts of a form', () => {
     await answered();
     expect(document.querySelectorAll('section')).toHaveLength(1);
     expect(document.querySelector('mark')!.textContent!.toLowerCase()).toBe('fetch');
-    expect(isFoundInForm('fetch', schema, layout)).toBe(true);
-    expect(isFoundInForm('account', schema, layout)).toBe(true);
-    expect(isFoundInForm('bookmarks', schema, layout)).toBe(false);
+  });
+
+  it.each([
+    ['a setting', 'by itself', ['Fetch by itself']],
+    ['one in no part', 'tabs', ['Preview tabs']],
+    ['a part, and not what is in it', 'git', ['Git']],
+    ['a part that a component draws', 'account', ['Account']],
+    ['nothing', 'bookmarks', []],
+  ])('are searched without being drawn, which answers %s by name', (_what, query, names) => {
+    expect(foundInForm(query, schema, layout)).toEqual(names);
   });
 
   it('give way to what the owner says when a search finds none, and when there is none', async () => {

@@ -64,7 +64,7 @@ function field<T, D>(rule: FieldRule, schema: Record<string, unknown>, options: 
  * ```ts
  * label: text()
  * category: text({ default: 'General' })
- * instructions: text({ default: '', label: 'Instructions', help: 'Sent with every message', multiline: true })
+ * instructions: text({ default: '', label: 'Instructions', help: 'Sent with every message.', multiline: true })
  * ```
  */
 export function text<D extends string | undefined = undefined>(

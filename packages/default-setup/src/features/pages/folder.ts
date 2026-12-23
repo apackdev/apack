@@ -57,12 +57,18 @@ export const pageAt = (place: string, path: string): PageId =>
 const INDEX = /^index\.(?:md|markdown)$/i;
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
+interface TextFile {
+  path: string;
+  text: string;
+}
+
 /**
  * The pages in a folder's files. A folder in it is a page even without an `index.md`; the folder itself is one only with
- * it. A page is the one its front matter says, unless another file said so first, and otherwise goes by where its file is,
- * for which `place` says where the folder is.
+ * it. Other apps have a page beside the folder of those under it, which has its name. A page is the one its front matter
+ * says, unless another file said so first, and otherwise goes by where its file is, for which `place` says where the
+ * folder is.
  */
-export function pagesIn(files: readonly { path: string; text: string }[], place: string): ReadFolder {
+export function pagesIn(files: readonly TextFile[], place: string): ReadFolder {
   const problems: string[] = [];
   const named = new Set<PageId>();
 
@@ -77,20 +83,25 @@ export function pagesIn(files: readonly { path: string; text: string }[], place:
     named.add(id);
     return { id, path, name, page: { ...page, id }, says, under };
   };
-  /** What is in a directory, by its path up to and with the last `/` */
-  const readDirectory = (directory: string, name: string, inIt: readonly { path: string; text: string }[]): Read[] => {
-    const own = inIt.find(({ path }) => INDEX.test(path.slice(directory.length)));
-    const others = Map.groupBy(
+  const indexOf = (directory: string, inIt: readonly TextFile[]) => inIt.find(({ path }) => INDEX.test(path.slice(directory.length)));
+  /** What is in a directory, by its path up to and with the last `/`. `own` is the file of the page it is */
+  const readDirectory = (directory: string, name: string, inIt: readonly TextFile[], own = indexOf(directory, inIt)): Read[] => {
+    const nameHere = ({ path }: TextFile) => path.slice(directory.length).replace(/\.[^.]+$/, '');
+    const { '': alone = [], ...folders } = Object.groupBy(
       inIt.filter((file) => file !== own),
       ({ path }) => /^[^/]+\//.exec(path.slice(directory.length))?.[0] ?? '',
     );
-    const under = [...others]
-      .flatMap(([further, found]) =>
-        further
-          ? readDirectory(directory + further, further.slice(0, -1), found)
-          : found.map(({ path, text }) => read(path, path.slice(directory.length).replace(/\.[^.]+$/, ''), text, [])),
-      )
-      .toSorted((a, b) => (a.page.order ?? Infinity) - (b.page.order ?? Infinity) || byName.compare(a.name, b.name));
+    const ofFolders = new Set<TextFile>();
+    const inFolders = Object.entries(folders).flatMap(([further, found = []]) => {
+      const folder = further.slice(0, -1);
+      const its = indexOf(directory + further, found) ?? alone.find((file) => nameHere(file) === folder);
+      if (its) ofFolders.add(its);
+      return readDirectory(directory + further, folder, found, its);
+    });
+    const under = [
+      ...inFolders,
+      ...alone.filter((file) => !ofFolders.has(file)).map((file) => read(file.path, nameHere(file), file.text, [])),
+    ].toSorted((a, b) => (a.page.order ?? Infinity) - (b.page.order ?? Infinity) || byName.compare(a.name, b.name));
     if (!own && !directory) return under;
     return [read(own?.path ?? `${directory}index.md`, name, own?.text ?? '', under)];
   };

@@ -2,16 +2,24 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/p
 import type { Node } from '@tiptap/pm/model';
 import { Extension, type Editor } from '@tiptap/core';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { getCommands, type PackCommand } from '@apackdev/sdk/commands';
 import { placeAfter } from '../place-after.ts';
+
+/** What a message can begin with after a `/`, for somebody else to do and not for its reader */
+export interface SlashCommand {
+  name: string;
+  /** What it does, in a line */
+  description?: string;
+  /** What is typed after its name, which is shown there until something is. Without it that is what the command does */
+  usage?: string;
+}
 
 export interface CommandSuggestionState {
   active: boolean;
   /** What is typed of a name so far */
   query: string;
-  selectedCommand: PackCommand | null;
+  selectedCommand: SlashCommand | null;
   /** The one that was selected until its name was changed, which undoing that selects again */
-  previousCommand: PackCommand | null;
+  previousCommand: SlashCommand | null;
   /** Where the `/` is that was left as text: it stays so, with what is written after it */
   closedAt: number | null;
 }
@@ -39,7 +47,7 @@ const textOf = (node: Node) => node.textBetween(0, node.content.size, undefined,
  * `/ `, a path, and a name with a space after it that is no command are text. So is what Escape or a press elsewhere closed,
  * until the `/` is deleted or another one begins the message.
  */
-function plugin(editor: Editor): Plugin<CommandSuggestionState> {
+function plugin(editor: Editor, commands: () => readonly SlashCommand[]): Plugin<CommandSuggestionState> {
   return new Plugin<CommandSuggestionState>({
     key: commandSuggestionKey,
 
@@ -77,8 +85,8 @@ function plugin(editor: Editor): Plugin<CommandSuggestionState> {
         if (query.includes('/')) return inactive;
         if (!query.includes(' ')) return { ...prev, active: true, query };
 
-        const isNamed = ({ name }: PackCommand) => query.startsWith(`${name} `);
-        const command = prev.previousCommand && isNamed(prev.previousCommand) ? prev.previousCommand : getCommands().find(isNamed);
+        const isNamed = ({ name }: SlashCommand) => query.startsWith(`${name} `);
+        const command = prev.previousCommand && isNamed(prev.previousCommand) ? prev.previousCommand : commands().find(isNamed);
         return command ? { ...prev, active: true, query: '', selectedCommand: command, previousCommand: null } : inactive;
       },
     },
@@ -116,7 +124,8 @@ function plugin(editor: Editor): Plugin<CommandSuggestionState> {
         const decorations = [Decoration.inline(COMMAND_TRIGGER_POS, COMMAND_TRIGGER_POS + written.length, { class: 'command-segment' })];
         // What it asks for, until something is written
         if (selectedCommand && !textOf(doc).slice(written.length).replace(/^\s/, '')) {
-          const asks = { 'data-command-placeholder': selectedCommand.placeholder, 'class': 'has-command-placeholder' };
+          const { usage, description = '' } = selectedCommand;
+          const asks = { 'data-command-placeholder': usage ?? description, 'class': 'has-command-placeholder' };
           decorations.push(Decoration.node(0, doc.firstChild!.nodeSize, asks));
         }
         return DecorationSet.create(doc, decorations);
@@ -125,10 +134,12 @@ function plugin(editor: Editor): Plugin<CommandSuggestionState> {
   });
 }
 
-export const CommandSuggestion = Extension.create({
+export const CommandSuggestion = Extension.create<{ /** The commands there are now */ commands: () => readonly SlashCommand[] }>({
   name: 'commandSuggestion',
 
+  addOptions: () => ({ commands: () => [] }),
+
   addProseMirrorPlugins() {
-    return [plugin(this.editor)];
+    return [plugin(this.editor, this.options.commands)];
   },
 });

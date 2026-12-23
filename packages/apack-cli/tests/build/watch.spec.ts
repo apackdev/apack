@@ -53,9 +53,9 @@ describe('the watch loop', () => {
   });
 
   /**
-   * The firing case. A save landing while a bundle is in flight used to hit a `return` on the busy flag and
-   * be lost, leaving the author's app built from the file before the one they just saved — with the loop
-   * reporting success for the build that did run.
+   * The firing case. A save landing while a bundle is in flight would be lost to a `return` on a busy flag,
+   * leaving the author's app built from the file before the one they just saved — with the loop reporting success
+   * for the build that did run.
    */
   it('takes an edit that arrives mid-run, after that run', async () => {
     const { state, run } = heldRun();

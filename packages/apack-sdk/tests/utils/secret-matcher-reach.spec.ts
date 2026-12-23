@@ -1,7 +1,5 @@
-// What counts as one of the app's key values is the host's to say. That used to hold because the module
-// installing the check was exported only under the @apackdev/source condition, which a pack never sets; now a
-// pack resolves the same dist the repo does, so the guarantee rests on the setter having no route to pack
-// code. These assertions are that route check: the barrels a pack can import, and the loader's bridge.
+// What counts as one of the app's key values is the host's to say, so the setter of that check has no route to pack
+// code. These assertions are that route check: the barrels a pack imports, and every published export.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';

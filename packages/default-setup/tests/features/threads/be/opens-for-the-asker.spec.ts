@@ -10,6 +10,7 @@ import { testRootEvents } from '@apackdev/sdk/testing';
 import { startApp } from '@apackdev/testing/harness';
 import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
+import type { ThreadList } from '#features/threads/be/thread-list.ts';
 
 const THREADS = 'default-setup/threads';
 /** The connection a window's ask arrives on */
@@ -92,8 +93,8 @@ describe('opening a thread', () => {
     const older = threadCommands.create({ topic: 'Older', instructions: '' }).id;
     threadCommands.create({ topic: 'Newer', instructions: '' });
     threadCommands.markAsVisited(threadQueries.all().find((t) => t.topic === 'Newer')!.id);
-    const recent = app.watchView<Array<{ topic: string }>>('threads', 'recent', { limit: 7, sortOrder: 'visited' });
-    const topics = (update: { ok: boolean; value?: unknown }) => (update.value as Array<{ topic: string }>).map((t) => t.topic);
+    const recent = app.watchView('threads', 'threads', { filter: { archived: false }, order: 'visited', limit: 7 });
+    const topics = (update: { ok: boolean; value?: unknown }) => (update.value as ThreadList).threads.map((t) => t.topic);
     expect(topics(await recent.next())[0]).toBe('Newer');
 
     expect(await app.ask('threads', { type: 'OPEN_THREAD_CHAT', threadId: older }, { client: MAIN })).toEqual({

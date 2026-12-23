@@ -28,7 +28,7 @@ export const appSettingsDefinition: SettingsDefinition = {
     'properties': {
       'appearance': {
         'title': 'Appearance',
-        'description': 'Whether the app is dark or light. System follows what this computer is set to',
+        'description': 'Whether the app is dark or light. System follows what this computer is set to.',
         'type': 'string',
         'enum': ['system', 'dark', 'light'],
         'x-labels': { 'system': 'System', 'dark': 'Dark', 'light': 'Light' },
@@ -37,7 +37,7 @@ export const appSettingsDefinition: SettingsDefinition = {
       'hotkeys': {
         '$ref': '#/definitions/ApplicationHotkeys',
         'title': 'Keyboard shortcuts',
-        'description': 'Keys that work on every surface',
+        'description': 'Keys that work on every surface.',
       },
       'personal': {
         '$ref': '#/definitions/AppPersonalInfo',
@@ -80,17 +80,17 @@ export const appSettingsDefinition: SettingsDefinition = {
           'switchSurfaceUp': {
             '$ref': '#/definitions/KeyboardShortcut',
             'title': 'Previous surface',
-            'description': 'Open the surface above the open one in the toolbar',
+            'description': 'Open the surface above the open one in the toolbar.',
           },
           'switchSurfaceDown': {
             '$ref': '#/definitions/KeyboardShortcut',
             'title': 'Next surface',
-            'description': 'Open the surface below the open one in the toolbar',
+            'description': 'Open the surface below the open one in the toolbar.',
           },
           'toggleInspectionPanel': {
             '$ref': '#/definitions/KeyboardShortcut',
             'title': 'Side panel',
-            'description': 'Show or hide it',
+            'description': 'Show or hide it.',
           },
         },
         'required': [],
@@ -153,13 +153,13 @@ export const appSettingsDefinition: SettingsDefinition = {
           'name': {
             'type': 'string',
             'title': 'Full name',
-            'description': "How you'd like to be addressed",
+            'description': "How you'd like to be addressed.",
             'x-placeholder': 'John Doe',
           },
           'phoneNumber': {
             'type': 'string',
             'title': 'Phone number',
-            'description': 'For important notifications',
+            'description': 'For important notifications.',
             'x-placeholder': '(555) 123-4567',
           },
           'address': {

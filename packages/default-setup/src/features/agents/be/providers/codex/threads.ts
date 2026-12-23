@@ -152,7 +152,7 @@ async function dropTurns(server: AppServer, threadId: string, { kept, dropped }:
 }
 
 function noneWhereGone(error: unknown): undefined {
-  if (!/not found|no rollout found|not loaded/i.test((error as Error).message)) throw error;
+  if (!/not found|no rollout found|not loaded|invalid thread id/i.test((error as Error).message)) throw error;
 }
 
 function summaryOf({ id, name, preview, cwd, updatedAt }: CodexThread): SessionSummary {

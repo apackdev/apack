@@ -1,6 +1,5 @@
-// The build's one reader of a pack's sources. Every case here is something a regex over the text got wrong
-// before this was a syntax tree: the false positive that made a comment fail a build, and three forms that
-// name a module and went unread.
+// The build's one reader of a pack's sources. The cases are what a regex over the text gets wrong and a syntax tree
+// doesn't: a comment that looks like an import, and the forms that name a module without being one.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -50,9 +49,9 @@ describe('packSpecifiers', () => {
   });
 
   /**
-   * The reason this is a parser. A commented-out import is not an import, and the scanner that used to blank
-   * comments was not a lexer: the regex literal on the first line holds an unbalanced quote, so everything
-   * after it looked like a string, the comment was never blanked, and the build failed naming a comment.
+   * The reason this is a parser. A commented-out import is not an import, and a scanner that blanks comments is
+   * no lexer: the regex literal on the first line holds an unbalanced quote, so everything after it would read as
+   * a string, the comment stay in, and the build fail naming a comment.
    */
   it('reads no comment, including after a regex literal holding a quote', () => {
     expect(

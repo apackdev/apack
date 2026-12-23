@@ -116,14 +116,13 @@ const PUBLISHED = [...WORKSPACES].filter(([, { scripts }]) => scripts?.['build:p
 /** What the repository's scripts and the end-to-end specs import by name, which have no manifest that says so */
 const LIBRARIES = [...WORKSPACES].filter(([, { name }]) => name.startsWith('@apackdev/')).flatMap(([dir]) => exportedBy(dir, false));
 
+const PACK_DIR = `packages/${PACK}`;
 /** What is generated into the shipped pack's source, and what is built of the whole */
-const GENERATED = `packages/${PACK}/src/__generated__`;
-const BUILT_PACK = `packages/${PACK}/dist`;
-/** All in its folder but its specs and what tools write there */
-const PACK_SOURCES = fs
-  .readdirSync(path.join(REPO_ROOT, 'packages', PACK))
-  .filter(isPackInputPath)
-  .map((name) => `packages/${PACK}/${name}`);
+const GENERATED = `${PACK_DIR}/src/__generated__`;
+const BUILT_PACK = `${PACK_DIR}/dist`;
+/** Of the shipped pack's folder, what it is made of and what is built of that: not its specs, nor what tools write there */
+const isOfPack = (file: string) =>
+  !isUnder(file, PACK_DIR) || isUnder(file, GENERATED) || isUnder(file, BUILT_PACK) || isPackInputPath(file.slice(PACK_DIR.length + 1));
 const FIXTURE_PACKS = packagesIn('tests/packs').map((name) => `tests/packs/${name}`);
 /** Which steps there are follows from these, so whoever asks about the steps reads them */
 const EVERY_MANIFEST = [...MANIFESTS, ...FIXTURE_PACKS.map((pack) => `${pack}/package.json`)];
@@ -167,18 +166,13 @@ const HOST_CONFIGURATIONS = [
 /** What a suite's specs read from disk besides what they import */
 const ALSO_READS: Record<string, readonly string[]> = {
   [`test:unit:${PACK}`]: [GENERATED, `${BUILT_PACK}/runtime/content`],
-  'test:unit:server': [BUILT_PACK, `packages/${PACK}/pack.ts`],
+  'test:unit:server': [BUILT_PACK, `${PACK_DIR}/pack.ts`],
   // What finds the packages to build, and the check of what the packaged app carries, which it starts
   'test:unit:apack-cli': [...MANIFESTS, 'build/prod'],
   // An archive is only made of a build that is current, so what it was built of is read too
-  'test:shipped:apack-cli': [BUILT_PACK, ...PACK_SOURCES],
+  'test:shipped:apack-cli': [PACK_DIR, BUILT_PACK],
   // The window's dev server, with the frontends of the shipped pack and of one that is no workspace
-  'test:integration:renderer': [
-    `packages/${PACK}/src`,
-    GENERATED,
-    'tests/packs/external-pack',
-    'tests/packs/external-pack/src/__generated__',
-  ],
+  'test:integration:renderer': [`${PACK_DIR}/src`, GENERATED, 'tests/packs/external-pack', 'tests/packs/external-pack/src/__generated__'],
   // `npm run spec`, asked about files of this repository
   'test:integration:internal-repo-checks': [...EVERY_MANIFEST, ...HOST_CONFIGURATIONS],
   'test:unit:internal-repo-checks': [
@@ -244,8 +238,9 @@ export const SUITES: readonly Suite[] = CONFIGURATIONS.map(({ dir, config }) => 
   const run = `${ofPack ? '' : 'node ../../scripts/with-source.mjs '}vitest run --config ${config}${half === 'unit' || ofTree ? '' : ' --bail=1'}`;
   const reads = ofTree
     ? { inputs: ['.', ...besides], reads: (file: string) => !file.startsWith('docs/') }
-    : { inputs: [...besides, ...compiled(dir)] };
-  const step = withoutGuides({ name, run, cwd, ...reads, cores: half === 'unit' ? cores - 1 : Math.ceil(cores / 2) });
+    : { inputs: [...besides, ...compiled(dir)], ...(ofPack ? {} : { reads: isOfPack }) };
+  const width = half === 'unit' ? cores - 1 : Math.ceil(cores / 2);
+  const step = withoutGuides({ name, run, cwd, ...reads, cores: width, coresOption: '--maxWorkers' });
   return { step, workspace, cwd, config, half, ofPack, besides };
 });
 
@@ -287,11 +282,7 @@ export const PROGRAMS: readonly Step[] = APP_WORKSPACES.map((dir) =>
 const APP = [...PROGRAMS.flatMap((program) => program.outputs!), BUILT_PACK, ...PUBLISHED, 'packages/entry-point.mjs'];
 
 /** What the shipped pack is compiled from */
-const shippedPack = {
-  cwd: `packages/${PACK}`,
-  inputs: [...TOOLS, `packages/${PACK}`, ...PUBLISHED],
-  reads: (file: string) => !isUnder(file, `packages/${PACK}`) || isPackInputPath(file.slice(`packages/${PACK}/`.length)),
-};
+const shippedPack = { cwd: PACK_DIR, inputs: [...TOOLS, PACK_DIR, ...PUBLISHED], reads: isOfPack };
 
 const builds: Step[] = [
   {
@@ -323,6 +314,7 @@ const builds: Step[] = [
     inputs: [...TOOLS, 'tests/packs', 'tests/acceptance', ...PUBLISHED],
     outputs: FIXTURE_PACKS.flatMap((pack) => [`${pack}/dist`, `${pack}/src/__generated__`]),
     cores: 2,
+    coresOption: '--maxWorkers',
   },
 ];
 
@@ -348,7 +340,16 @@ const checks: Step[] = [
   {
     name: 'typecheck:tests',
     run: 'tsc -p tests',
-    inputs: [...TOOLS, 'tests', 'playwright.config.ts', ...LIBRARIES, 'packages/apack-host/tests', `packages/${PACK}/tests/_support`],
+    inputs: [
+      ...TOOLS,
+      'tests',
+      'drive/look.ts',
+      'drive/look',
+      'playwright.config.ts',
+      ...LIBRARIES,
+      'packages/apack-host/tests',
+      `${PACK_DIR}/tests/_support`,
+    ],
     reads: isCompiled,
   },
   { name: 'lint:check', run: 'npm run lint:check', ...EVERY_SOURCE, cores: 2 },

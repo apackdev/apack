@@ -93,6 +93,12 @@ describe('what a turn used', () => {
       window: { tokens: 121, max: 200_000, percentage: 0 },
     });
   });
+
+  it('has what it thought with told apart', async () => {
+    const heard = await turn('think well now then say one');
+    await heard.ended;
+    expect(heard.usage.tokens).toEqual({ input: 100, output: 3, cacheRead: 20, reasoning: 2 });
+  });
 });
 
 describe('the app server', () => {

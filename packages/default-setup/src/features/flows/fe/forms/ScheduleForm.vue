@@ -65,7 +65,7 @@ import Select from '@apackdev/ui/design/Select';
 import TextField from '@apackdev/ui/design/TextField';
 import { formatDateTime } from '@apackdev/ui/format';
 import { cronOf, nextRun, scheduleInWords, scheduleOf, WEEK, type Schedule } from '../../model/schedule.ts';
-import { useNow } from '../use-now.ts';
+import { useNow } from '@apackdev/ui/composables/useNow';
 
 /** When a schedule comes, as a person says it. What the choices can't say is a cron expression */
 const props = defineProps<{ cron: string }>();

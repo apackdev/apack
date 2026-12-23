@@ -424,9 +424,9 @@ export const tags = ({ path }) => fs.readFileSync(path, 'utf-8').trim().split('\
 
 /**
  * `contentHash` is what a re-apply compares to decide whether a row changed, so it has to depend on the record's
- * content and nothing else. The content-parity goldens used to pin its literal value, which made every cosmetic edit
- * and every bundler change move them; they now record that a hash is present and this is where the property itself
- * is checked. Both directions matter: equality alone would still pass if the hash became a constant.
+ * content and nothing else. This is where that is checked: the content-parity goldens leave the hash of an action, a
+ * prompt and a note out, since it moves with every cosmetic edit and every bundler change. Both directions matter:
+ * equality alone would still pass if the hash became a constant.
  *
  * The fixture's action imports a `_helpers/` module, because an action's hash covers its bundle — that is why
  * editing one helper re-hashes every action importing it, which is the behaviour the last case pins.

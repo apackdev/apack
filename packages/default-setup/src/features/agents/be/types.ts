@@ -28,7 +28,7 @@ export interface AgentGoal {
   state: 'active' | 'paused' | 'reached' | 'ended';
   /** The turns it has had since it was set, or gone on with */
   turns: number;
-  /** The first turn it had. Taking the thread back past that takes the goal back too */
+  /** Its first turn, or the one under way as it was set. Taking the thread back past that takes the goal back too */
   first?: IdOf;
 }
 
@@ -45,6 +45,8 @@ export interface TurnUsage {
   output: number;
   cacheRead?: number;
   cacheWrite?: number;
+  /** What it thought with, which `output` counts too; absent where the agent does not say */
+  reasoning?: number;
 }
 
 /** A request the user has not answered. What it asks is its block's, which keeps the answer beside it */

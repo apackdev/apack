@@ -97,7 +97,7 @@ it('opens two terminals asked for together the way each was asked for', async ()
   await h.asksOf('CREATE')[1]!.answer(aTerminal('t-test'));
   await h.asksOf('CREATE')[0]!.answer(aTerminal('t-build'));
 
-  // Each command in the terminal its own ask created, which is the whole of T4
+  // Each command in the terminal its own ask created
   expect(h.tellsOf('INPUT')).toContainEqual({
     to: 'default-setup/terminal',
     event: expect.objectContaining({ terminalId: 't-build', data: 'build\n' }),

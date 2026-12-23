@@ -17,7 +17,7 @@ import vueDevTools from 'vite-plugin-vue-devtools';
 import { sharedFeModules } from '@apackdev/host/build/shared-deps';
 import { devPackFrontendsModule, discoverDevPackFrontends } from '@apackdev/host/build/discover';
 import { builtPagePolicy, servedPagePolicy } from './content-security-policy.ts';
-import { loadedOnDemand } from './scripts/start-graph.ts';
+import { isFromPackage, loadedOnDemand } from './scripts/start-graph.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf-8'));
 const packagesRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
@@ -57,10 +57,9 @@ function devPackFrontendsPlugin(serving: boolean): Plugin {
     async resolveId(source, importer) {
       if (source === VIRTUAL_ID) return RESOLVED_VIRTUAL;
 
-      // The renderer's own `@/`, and only the renderer's: `tsconfig.app.json` maps it to ./src/*. It used to
-      // mean "the importer's pack, or the renderer" — a per-importer rule, which is why four bundler configs
-      // each had to implement it. Packs name their own modules with `#` subpath imports now, which Node, Vite
-      // and esbuild resolve from the pack's own package.json with no help from here.
+      // The renderer's own `@/`, and only the renderer's: `tsconfig.app.json` maps it to ./src/*. A pack names its own
+      // modules with `#` subpath imports, which Node, Vite and esbuild resolve from the pack's own package.json with no
+      // help from here.
       if (source.startsWith('@/') && importer) {
         return this.resolve(resolve(rendererSrcDir, source.slice(2)), importer, { skipSelf: true });
       }
@@ -306,7 +305,7 @@ export default defineConfig(({ command }) => ({
         // Monaco's files have a folder of their own: a file of ours can be called after it too, as `src/boot/monaco.ts` is
         output: {
           chunkFileNames: ({ moduleIds }: Rollup.PreRenderedChunk) =>
-            `assets/${moduleIds.some((id) => id.includes('/node_modules/monaco-editor/')) ? 'monaco/' : ''}[name]-[hash].js`,
+            `assets/${moduleIds.some((id) => isFromPackage(id, 'monaco-editor')) ? 'monaco/' : ''}[name]-[hash].js`,
         },
       }),
     },

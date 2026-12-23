@@ -20,11 +20,11 @@
 import { computed } from 'vue';
 import type { RunTree } from '@apackdev/sdk/services';
 import { isTruncated } from '@apackdev/sdk/steps';
+import { useNow } from '@apackdev/ui/composables/useNow';
 import { formatDuration } from '@apackdev/ui/format';
 import ResultValue from '#features/scripts/shared/ResultValue.vue';
 import { keptOf, splitAnswer, STATUS_WORDS } from '../model/run-tree.ts';
 import RunState from './RunState.vue';
-import { useNow } from './use-now.ts';
 
 /** What became of a step, or of a whole run: how it ended, what it was given and what it answered */
 const props = defineProps<{ run: RunTree }>();

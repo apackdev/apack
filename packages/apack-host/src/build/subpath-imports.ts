@@ -1,12 +1,10 @@
 /**
  * Reading a pack's `package.json` `imports`: the patterns by which a pack names its own modules.
  *
- * Nothing resolves them here any more. A pack's specifier names the file that is there
- * (`docs/archive/goals/goal-pack-imports-name-the-file.md`), and esbuild and Vite both resolve a pack's
- * mapping themselves once the path names a file — measured by deleting the two surfaces that used to supply
- * the suffix and rebuilding: `apack pack build` over the fixture pack and default-setup, and the API's tsup
- * build, byte for byte the same output. What is left is the reading, which the check that a specifier names
- * its file still needs (`own-module-specifiers.ts`).
+ * Nothing is resolved here. A pack's specifier names the file that is there
+ * (`docs/archive/goals/goal-pack-imports-name-the-file.md`), so esbuild, Vite and Node resolve a pack's mapping
+ * themselves. What needs the reading is what judges a specifier: that it names its file
+ * (`own-module-specifiers.ts`), and the pack rules that follow one to the module it leads to.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -15,9 +13,8 @@ import * as path from 'node:path';
  * The conditions that apply when bundling a pack's backend, and nothing else.
  *
  * A condition map is ordered by the author's preference and Node takes the first that applies, so this
- * keeps that order rather than imposing one. The previous reader tried `default`, then `require`, then
- * `node`, and never `import` — and `apack pack init` writes `"type": "module"`, so `import` is the condition a
- * pack's own entries are most likely to carry. `types` is TypeScript's and never a runtime target.
+ * keeps that order rather than imposing one. A pack is `"type": "module"` (`apack pack init` writes it), so `import`
+ * is the condition its own entries are most likely to carry. `types` is TypeScript's and never a runtime target.
  */
 const APPLICABLE_CONDITIONS = new Set(['node', 'import', 'require', 'default']);
 
@@ -42,8 +39,8 @@ export function readSubpathImports(packDir: string): Record<string, string> {
       }
     }
   } catch (err) {
-    // Silence here meant a pack whose manifest cannot be parsed bundled with no subpath imports at all, and
-    // then failed as "can't resolve #generated/…" — a manifest that does not parse is the thing to say.
+    // Said rather than passed over: a pack with no subpath imports at all fails as "can't resolve #generated/…",
+    // where a manifest that does not parse is the thing to say
     console.warn(`! couldn't read ${pkgPath}, so its subpath imports are ignored: ${(err as Error).message}`);
     return {};
   }

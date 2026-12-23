@@ -17,14 +17,6 @@ const CIRCULAR = '[Circular]';
 /** A field that threw when it was read. A getter may, and one field is not worth the whole row. */
 const UNREADABLE = '[Unreadable]';
 
-/**
- * The serialised size of `record`, for deciding whether its keys have to be cut.
- *
- * An estimate rather than the output, which is why it may cut corners the walk below does not: it counts a
- * BigInt as its digits and a repeated object once. **It must not throw.** `JSON.stringify` does on a BigInt or
- * a loop, and measuring with a bare one is what used to discard the whole result and persist
- * `_error: 'serialization_failed'` to the RunNode in place of the row.
- */
 /** A replacer that counts a BigInt as its digits and a repeated object once. Stateful, so one per pass. */
 function sizeReplacer(): (key: string, value: unknown) => unknown {
   const seen = new WeakSet<object>();
@@ -38,6 +30,13 @@ function sizeReplacer(): (key: string, value: unknown) => unknown {
   };
 }
 
+/**
+ * The serialised size of `record`, for deciding whether its keys have to be cut.
+ *
+ * An estimate rather than the output, which is why it may cut corners the walk below does not: it counts a
+ * BigInt as its digits and a repeated object once. **It must not throw**, as a bare `JSON.stringify` does on a
+ * BigInt or a loop: that would lose the whole result for the sake of its size.
+ */
 function serialisedSize(record: object): number {
   try {
     return JSON.stringify(record, sizeReplacer())?.length ?? 0;
@@ -127,8 +126,7 @@ function walk(result: unknown, depth: number, path: WeakSet<object>): unknown {
     const record = result as Record<string, unknown>;
     if (path.has(record)) return CIRCULAR;
     // A value that describes itself is asked, as `JSON.stringify` asks: walking a Date's own enumerable
-    // properties finds none, so it persisted as `{}` and a step's timestamps were lost. The other four passes
-    // all keep one, three of them by going through `JSON.stringify`.
+    // properties finds none, so it would persist as `{}` and a step's timestamps be lost
     const described = record as { toJSON?: (key?: string) => unknown };
     if (typeof described.toJSON === 'function') {
       const described0 = readFrom(() => described.toJSON?.(''));
