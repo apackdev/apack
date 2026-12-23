@@ -179,6 +179,8 @@ const HOST_CONFIGURATIONS = [
 const ALSO_READS: Record<string, readonly string[]> = {
   [`test:unit:${PACK}`]: [GENERATED, `${BUILT_PACK}/runtime/content`],
   'test:unit:server': [BUILT_PACK, `${PACK_DIR}/pack.ts`],
+  // Every module of the kit is one that a pack's frontend can share with the window
+  'test:unit:apack-host': ['packages/apack-ui/package.json'],
   // What finds the packages to build, and the check of what the packaged app carries, which it starts
   'test:unit:apack-cli': [...MANIFESTS, 'build/prod'],
   // An archive is only made of a build that is current, so what it was built of is read too
