@@ -1,9 +1,14 @@
 # Windows 11 desktop acceptance
 
+Status: **pointless as written**, 2026-12-23. This is a prompt for a goal that is done, and no record says that it was carried out.
+Much of what it asks for is gone: the compiler's copies of itself, and a pack made from packed packages. What it says of the
+installed app, of the machine and of its cost still holds, and [the Windows guide](../../references/guides/windows-development-vm.md)
+points here for it.
+
 Continue the current settings and pack contracts goal. At its next usable checkpoint, incorporate a
 bounded Windows 11 x64 acceptance pass. Do not abandon in-flight repairs or restart accepted work.
 Read CLAUDE.md, the goal's current execution ledger and the
-[Windows development VM guide](../guides/windows-development-vm.md) first.
+[Windows development VM guide](../../references/guides/windows-development-vm.md) first.
 
 ## Why
 

@@ -367,6 +367,10 @@ builds the shipped pack and runs the build's own specs on a fresh Windows machin
 Do not relabel a focused VM pass as a final gate, or automatically rerun every previously accepted
 platform case after each edit.
 
+**The app itself is still to be tried on Windows.** It has never been started on this machine, and this machine runs Windows
+Server, where a person's own has Windows 11. [What such a run should show, on which machine and at what
+cost](../../archive/references/windows-11-acceptance.md) is written down; leave out what it says of the compiler.
+
 ## Common problems
 
 | Symptom | First check / response |

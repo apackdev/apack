@@ -1,12 +1,17 @@
 # Affected-only selection for the CI strict route
 
-Status: deferred by request, 2026-10-21. Designed and approved, not started. Resume when the owner schedules it;
-it implements decision 3 of the [validation budget plan](../../archive/plans/validation-feedback-budget.md), whose outcome carries it forward.
+Status: **pointless as written**, 2026-12-23. What it was for came in another shape. Each suite is a step of its own, kept by
+the content of what it reads, so a run of the chain leaves out what a change can't reach, and `npm run spec -- --changed <commit>`
+picks single specs by what they import. Two things are as they were. A change of a package still runs the whole of each suite that
+reads its build, and the strict run in CI starts with nothing kept and runs everything, on purpose.
+
+It was designed and approved on 2026-10-21 and never started. It implements decision 3 of the
+[validation budget plan](validation-feedback-budget.md), whose outcome carries it forward.
 
 ## Context
 
 The strict gate (`.github/workflows/strict-chain.yml`) always runs `--all`. It takes 35–42 minutes whatever
-the change. [The budget plan](../../archive/plans/validation-feedback-budget.md)'s decision 3 asks for selection by source impact: pin a comparison base, run what
+the change. [The budget plan](validation-feedback-budget.md)'s decision 3 asks for selection by source impact: pin a comparison base, run what
 the branch's diff can reach, expand visibly when unsure, and keep exhaustive `--all` for boundaries. The CLI
 integration and native specs cannot run on the developer's Mac, so this starts on the CI strict route, as the
 user chose. The user also chose spec-level selection inside the pools, with safe fallbacks.
@@ -152,7 +157,7 @@ inputs. The producers job is unchanged and always runs, so the typecheck legs' b
 
   Then one exhaustive strict run (no base) on the converged commit, as decision 4 requires after selector
   changes.
-- **Record** the selections and timings in the [validation budget plan](../../archive/plans/validation-feedback-budget.md).
+- **Record** the selections and timings in the [validation budget plan](validation-feedback-budget.md).
 
 ## Out of scope
 - Affected selection as the local `npm run chain` default.

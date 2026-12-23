@@ -1,8 +1,11 @@
 # External-pack release readiness
 
-Status: deferred, 2026-10-18. Resume when the owner schedules this work; public execution requires
-separate authorization. This plan is not a prerequisite for completing the
-[settings and pack contracts goal](../../archive/goals/goal-settings-and-pack-contracts.md).
+Status: **closed, never started**, 2026-12-23. What only outside authors need is
+[set aside](../../references/adr/outside-authoring-set-aside.md): `apack pack release` and a new pack's release workflow, which this
+plan was to make dependable, are deleted. It stays as the list of what that takes, for the day it is wanted again.
+
+What follows is the plan of 2026-10-18. Public execution requires separate authorization. This plan is not a prerequisite for
+completing the [settings and pack contracts goal](../goals/goal-settings-and-pack-contracts.md).
 
 ## Outcome and ownership
 
@@ -11,7 +14,7 @@ whether it is ready to ship, publish complete verified files, and recover from a
 The documented path must work outside the monorepo without undeclared workspace or machine state.
 
 This plan owns external-pack release behavior and its scaffolded workflow. The
-[npm/Homebrew distribution plan](npm-and-homebrew-distribution.md) owns publishing our five public
+[npm/Homebrew distribution plan](../../plans/deferred/npm-and-homebrew-distribution.md) owns publishing our five public
 packages, distribution credentials, registry consumer checks and Homebrew activation. Do not create a
 second publisher, package registry, tap or package-versioning system here.
 
@@ -27,7 +30,7 @@ local build/output record; it does not require uploading a public release.
 - The scaffolded workflow (`packages/apack-cli/templates/pack/github/workflows/release.yml`, deleted in `dcc25001a4`)
   installs dependencies with `npm ci`, uses `APACK_HOST=beta` on macOS ARM64, checks/builds/archives
   the pack and uploads a GitHub release with provenance attestation.
-- [init.ts](../../../packages/apack-cli/src/commands/init.ts) scaffolds dependencies on versioned public
+- `packages/apack-cli/src/commands/init.ts` scaffolds dependencies on versioned public
   `@apackdev` packages. A local-tarball consumer test substitutes these packages; it does not prove
   that a fresh public workflow can resolve them or obtain its selected host.
 - Release dry-run continues after preflight errors and reports them as problems that would stop a
