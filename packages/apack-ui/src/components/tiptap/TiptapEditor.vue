@@ -279,7 +279,6 @@ const { editor, groups, generation, problem, resetDocument } = useContributedEdi
     // The first change is where the editor adds its own last line, which nobody typed
     suppressNodeDeletionEvents.value = true;
     selectStart(e);
-    if (cfg.editable) take(held, getMarkdown(e));
     suppressNodeDeletionEvents.value = false;
   },
   onUpdate: () => {
@@ -293,6 +292,9 @@ const { editor, groups, generation, problem, resetDocument } = useContributedEdi
   },
   ...(cfg.subDocumentTracking && { onTransaction: subDocOnTransaction }),
 }));
+
+// At once, as the page may tell it something before `onCreate`, and its first change adds its own last line
+watch(editor, (made) => made && cfg.editable && take(held, getMarkdown(made)), { flush: 'sync' });
 
 // Sync modelValue changes from parent into the editor.
 // In viewer mode the editor is read-only — skip the getMarkdown() round-trip
