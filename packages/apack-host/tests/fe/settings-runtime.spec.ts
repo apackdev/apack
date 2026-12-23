@@ -201,8 +201,8 @@ it.each([
   { ...snapshot(), revision: 0.5 },
   { ...snapshot(), status: 'saved' },
   { ...snapshot(), catalog: null },
-  { ...snapshot(), values: { app: {}, packs: {}, features: {} } },
-  { ...snapshot(), values: { app: snapshot().values.app } },
+  { ...snapshot(), values: { packs: {}, features: {} } },
+  { ...snapshot(), values: { ...snapshot().values, general: {} } },
   { ...snapshot(), catalog: { ...snapshot().catalog, dependencies: { owner: [12] } } },
   { ...snapshot(), catalog: { ...snapshot().catalog, features: { 'missing/code': { schema: { type: 'object' }, defaults: {} } } } },
 ])('rejects an invalid initial snapshot without consuming readiness (case %#)', async (initial) => {
@@ -230,7 +230,7 @@ it.each([
 it('retains the accepted document after an invalid update and accepts the next valid revision', async () => {
   const { runtime } = await windowRuntime();
   const invalid = snapshot('run-one', 1);
-  invalid.values.app.projects = [12] as never;
+  invalid.values.app = null as never;
   runtime.receive({ to: 'host/settings', event: { type: 'SETTINGS_UPDATED', snapshot: invalid } });
   expect(runtime.getSnapshot()?.revision).toBe(0);
   expect(runtime.port.status()).toBe('ready');
@@ -347,7 +347,7 @@ it('terminates a refused initial read immediately', async () => {
   runtime.dispose();
 });
 
-it('validates pack and feature values against their own declarations, including missing values', async () => {
+it('takes no document that lacks the values of a pack or feature that declares some', async () => {
   const initial = snapshot();
   const definition = {
     schema: { type: 'object', properties: { count: { type: 'integer' } }, required: ['count'] },
@@ -366,11 +366,7 @@ it('validates pack and feature values against their own declarations, including 
   delete missingGroup.values.packs.owner.shared;
   const missingFeature = structuredClone(initial);
   delete missingFeature.values.features['owner/code'];
-  const invalidGroup = structuredClone(initial);
-  invalidGroup.values.packs.owner.shared = { count: 'invalid' };
-  const invalidFeature = structuredClone(initial);
-  invalidFeature.values.features['owner/code'] = { count: null };
-  for (const next of [missingGroup, missingFeature, invalidGroup, invalidFeature]) {
+  for (const next of [missingGroup, missingFeature]) {
     next.revision = 1;
     runtime.receive({ to: 'host/settings', event: { type: 'SETTINGS_UPDATED', snapshot: next } });
     expect(runtime.getSnapshot()).toEqual(initial);

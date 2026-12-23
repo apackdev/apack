@@ -199,6 +199,19 @@ it('saves the form it holds, as an update of the open prompt or a new one', () =
   }
 });
 
+it('saves an output schema cleared in the form as taken away', () => {
+  const ctx = start();
+  try {
+    ctx.send({ type: 'PROMPT.SELECT', promptId: id('Prompt-p1') });
+    ctx.pushById('Prompt-p1', { ...aPrompt('Prompt-p1', 'first'), outputSchema: { type: 'object' } });
+    ctx.send({ type: 'FORM.UPDATE_OUTPUT_SCHEMA', outputSchema: undefined });
+    ctx.send({ type: 'PROMPT.SAVE' });
+    expect(ctx.asks.at(-1)).toMatchObject({ name: 'UPDATE_PROMPT', args: { promptId: 'Prompt-p1', label: 'first', outputSchema: null } });
+  } finally {
+    ctx.cleanup();
+  }
+});
+
 it('opens its entity from the create view and refuses unrelated entity types', () => {
   const ctx = start();
   try {

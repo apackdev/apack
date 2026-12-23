@@ -30,7 +30,7 @@ Finished when:
   recommendation below, with the spike kept so the question stays answered. Every new guard, helper or
   test is mutation-checked.
 - `npm run typecheck`, `npm run test:unit`, `npm run build`, `npm test`, `npm run test:external-pack`
-  all pass; `npm run api:update` run and `etc/` committed if a public entry changed.
+  all pass.
 - A final summary: phase → done/deferred, evidence, and the conventional choices made.
 
 Commit as you go:
@@ -372,4 +372,4 @@ build — that last one would remove the only objection that isn't about size.
 - The lock must work between a **Node** process (`apack db`) and an **Electron** process (the app's API
   boot). Same file, two runtimes: this is the case to test first in the spike.
 - `@apackdev/testing`'s harness and the CLI bundle both inline host; a native dependency must not break
-  `npm run packages:check`.
+  either build (`npm run packages:build`).

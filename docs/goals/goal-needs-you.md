@@ -197,7 +197,6 @@ At monorepo `c7d4ec6ce5`:
   to read every item and to hear a change. Assembled in `createHostRuntime`.
 - The test runtime's, over the same function.
 - D12's drop when a pack leaves.
-- `npm run api:update`, and read the diff.
 
 Tests: the three operations over the pure function, including `replace` leaving another prefix and
 another pack alone; two packs using one key; a pack unregistered losing its items; a target naming a
@@ -270,8 +269,8 @@ Done when, recorded in the evidence:
 
 - `npm run chain` passes on the final source, and one strict run is dispatched for it:
   `gh workflow run ci.yml --ref <branch> -f strict_chain=true`.
-- The root `CLAUDE.md`'s list of host services names `attention`, and the pack-facing docs under
-  `docs/public-facing/` say how a pack raises and settles an item.
+- The root `CLAUDE.md`'s list of host services names `attention`, and the docs for pack
+  authors say how a pack raises and settles an item.
 - The pull request is opened ready for review.
 
 ## Constraints

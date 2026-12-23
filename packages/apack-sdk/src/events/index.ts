@@ -47,6 +47,7 @@ export {
   type AskName,
   type AskOutcome,
   type AskPayload,
+  type CommandAsks,
   type ContractAsks,
   type DeclaredFailureKind,
   type DeclaredFailures,

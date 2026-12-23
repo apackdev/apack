@@ -1,7 +1,19 @@
 import { expect, type AppDriver } from '@apackdev/testing';
 import type { Page } from '@playwright/test';
 
-/** Opens every setting as one JSON text, in Monaco: `handle` is Monaco in the window, and the text's model there */
+interface Position {
+  line: number;
+  character: number;
+}
+
+/** What Monaco's JSON worker answers about a text. Monaco's own type for it leaves these out. */
+interface JsonWorker {
+  doValidation(uri: string): Promise<{ message: string }[]>;
+  doHover(uri: string, at: Position): Promise<unknown>;
+  doComplete(uri: string, at: Position): Promise<{ items: { label: string }[] } | null>;
+}
+
+/** Opens every setting as one JSON text, in Monaco: `handle` is the text's model in the window, and the worker that checks it */
 export async function openSettingsJson(page: Page, app: AppDriver) {
   await app.navigate('host/settings');
   await page.evaluate(() => {
@@ -13,7 +25,9 @@ export async function openSettingsJson(page: Page, app: AppDriver) {
   await expect(page.locator('.monaco-editor')).toBeVisible();
   const handle = await page.evaluateHandle(async () => {
     const monaco = await (await import('@apackdev/ui/monaco/load')).loadMonaco();
-    return { monaco, model: monaco.editor.getModels().find((model) => model.getLanguageId() === 'json')! };
+    const model = monaco.editor.getModels().find((model) => model.getLanguageId() === 'json')!;
+    const worker = async () => (await (await monaco.json.getWorker())(model.uri)) as unknown as JsonWorker;
+    return { model, worker };
   });
   return {
     handle,

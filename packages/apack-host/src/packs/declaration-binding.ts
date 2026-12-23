@@ -91,6 +91,13 @@ export function backendBindingProblem(
       && (!isPlainObject(feature.views) || Object.values(feature.views).some((view) => typeof view !== 'function'))
     )
       return problem(`features.${id}.views`);
+    if ((feature.commands !== undefined) !== (declaration.commands !== undefined)) return problem(`features.${id}.commands`);
+    if (
+      feature.commands !== undefined
+      && (!isPlainObject(feature.commands)
+        || Object.values(feature.commands as Record<string, { run?: unknown }>).some((command) => typeof command?.run !== 'function'))
+    )
+      return problem(`features.${id}.commands`);
     if ((feature.projections !== undefined) !== (declaration.projections !== undefined)) return problem(`features.${id}.projections`);
     if (
       feature.projections !== undefined
