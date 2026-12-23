@@ -8,6 +8,7 @@ import { measureStorage, withQueryResults } from '../../../storage-work.ts';
 import { chatCommands, threadCommands, chatQueries, threadQueries } from '../../../../src/features/threads/be/repository/index.ts';
 import { noteCommands, noteQueries } from '../../../../src/features/notes/be/repository/index.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
+import { listThreads } from '#features/threads/be/thread-list.ts';
 import { query, transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import type { Message } from '../../../../src/features/threads/entities.ts';
@@ -266,6 +267,12 @@ describe('what a view costs as the data grows', () => {
       const list = counted(() => threadQueries.listed());
       expect(list.answer.map(({ id, topic, parentId }) => ({ id, topic, parentId }))).toEqual(listed);
       expect(list.reads, 'every parent in one read, not one a thread').toBe(2);
+
+      const roots = counted(() => listThreads({ filter: { archived: false, isRoot: true }, order: 'created', limit: 20 }));
+      const withoutParent = listed.filter(({ parentId }) => parentId === undefined);
+      expect(roots.answer.threads.map(({ id }) => id)).toEqual(withoutParent.slice(0, 20).map(({ id }) => id));
+      expect(roots.answer.total).toBe(withoutParent.length);
+      expect(roots.reads).toBe(1);
 
       const search = counted(() => chatQueries.searchMessages('deploy'));
       const deploys = messages.filter((m) => m.sender !== 'marker' && m.text.includes('deploy'));

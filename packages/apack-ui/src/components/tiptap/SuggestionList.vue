@@ -71,8 +71,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   choose: [item: Item];
   back: [];
-  /** By a press of Escape, or of the mouse somewhere else */
-  close: [by: 'escape' | 'press'];
+  /** With Escape, or by a press somewhere else. What was typed is left as it is */
+  close: [];
 }>();
 
 const listId = useId();
@@ -125,7 +125,7 @@ const KEYS: Record<string, () => void> = {
   ArrowUp: () => void mark(marked.value - 1),
   Enter: choose,
   Tab: choose,
-  Escape: () => emit('close', 'escape'),
+  Escape: () => emit('close'),
 };
 
 function choose() {
@@ -143,7 +143,7 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 function onPress({ target }: MouseEvent) {
-  if (!panel.value?.contains(target as Node)) emit('close', 'press');
+  if (!panel.value?.contains(target as Node)) emit('close');
 }
 
 onMounted(() => {

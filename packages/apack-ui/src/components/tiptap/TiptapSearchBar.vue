@@ -17,14 +17,14 @@
 import { nextTick, useTemplateRef } from 'vue';
 import type { Editor } from '@tiptap/core';
 import FindBar from '../../design/FindBar.vue';
-import { usePluginState } from './composables/usePluginState.ts';
+import { useExtensionState } from './composables/useExtensionState.ts';
 import { searchKey, type SearchMeta } from './extensions/search.ts';
 import { onEditor } from './internal/on-editor.ts';
 
 /** Finds words in the text of an editor, over its corner. The keys that open it are the editor's own (`extensions/search.ts`) */
 const props = defineProps<{ editor: Editor }>();
 
-const search = usePluginState(props.editor, searchKey);
+const search = useExtensionState(props.editor, searchKey);
 const bar = useTemplateRef('bar');
 
 onEditor(props.editor, 'transaction', async ({ transaction }) => {

@@ -5,8 +5,13 @@
 import { threadQueries, chatQueries } from './repository/index.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import type { RecentThreadsSortOrder } from './repository/index.ts';
+import { listThreads, tagsInUse, type ThreadList, type ThreadListArgs } from './thread-list.ts';
 
 export const threadViews = {
+  /** The threads a list asks for, as it shows them */
+  threads: (args: ThreadListArgs): ThreadList => listThreads(args),
+  /** Every tag that is on a thread */
+  tags: (): string[] => tagsInUse(),
   /** The threads the list and the board show: every one not archived, newest first */
   list: () => threadQueries.listed(),
   /** The archived threads, in the order the recent threads are sorted */

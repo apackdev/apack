@@ -1,6 +1,7 @@
 import { defineFeature } from '@apackdev/sdk/define';
 import { artifacts } from '../../extensions/artifacts/artifacts.ts';
 import { blocks } from '../../extensions/blocks/blocks.ts';
+import { threadsCommands } from './be/commands.ts';
 import { artifactService } from './be/services/artifact.ts';
 import { chatService } from './be/services/chat.ts';
 import { threadsService } from './be/services/threads.ts';
@@ -18,6 +19,7 @@ export const threads = defineFeature({
   settings,
   settingsForm: './fe/settings.vue',
   views: threadViews,
+  commands: threadsCommands,
   system: threadsSystem,
   surface: {
     label: 'Threads',

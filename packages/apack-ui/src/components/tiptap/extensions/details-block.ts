@@ -136,6 +136,8 @@ export const DetailsBlock = Details.extend({
           'label': open ? 'Collapse' : 'Expand',
           'size': 'sm',
           'aria-expanded': open,
+          // An arrow in a text, and no opener of a menu, which stays marked while that is open
+          'class': '[&:not(:hover)]:!bg-transparent',
           'onClick': press,
         });
         render(button, toggle);

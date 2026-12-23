@@ -10,6 +10,7 @@ export const blocks = defineBlocks({
   'context-usage': { fe: './display/ContextUsageBlock.vue' },
   'session-list': { fe: './display/SessionListBlock.vue' },
   toggles: { kind: 'input', fe: './display/TogglesBlock.vue' },
+  request: { kind: 'input', fe: './input/RequestInput.vue' },
   'file-picker': { kind: 'input', fe: './input/FilePickerInput.vue' },
   choice: { kind: 'input', fe: './input/ChoiceInput.vue' },
   text: { kind: 'input', fe: './input/TextInput.vue' },

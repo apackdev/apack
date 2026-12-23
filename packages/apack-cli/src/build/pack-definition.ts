@@ -5,17 +5,19 @@
 // It runs in the build's own process. A build is a process of its own already, and compiling the pack's content calls
 // functions the definition holds.
 import * as fs from 'node:fs';
-import { createRequire, SourceMap } from 'node:module';
+import { createRequire, registerHooks, SourceMap } from 'node:module';
 import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { getCallSites } from 'node:util';
 import { describePackSource, listPack, typedDoors, type DescribedPack } from '@apackdev/pack-build';
 import { PACK_FILE } from '@apackdev/pack-format';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
+import { SOURCE_CONDITION } from '@apackdev/host/build/source-resolution';
 import { PACK_LAYOUT } from '@apackdev/host/packs';
 import type { Pack } from '@apackdev/sdk/define';
-import { _withDefinitionFiles } from '@apackdev/sdk/framework';
+import { _withDefinitionFiles, PackDefinitionError } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { assertValidManifest } from '../utils';
+import { whyRefused } from '../utils';
 import { bundlePackRuntime, type BundleOptions } from './be-bundler.ts';
 import { writeGenerated } from './generated-files.ts';
 
@@ -43,7 +45,8 @@ export async function bundleDefinedPack(root: string, outputDir: string, { relea
   }
   const read = await bundlePackRuntime(root, outputDir);
   const described = describePackSource(root, runBundle(root, path.join(outputDir, PACK_LAYOUT.runtimeEntry)));
-  assertValidManifest(described.manifest, PACK_FILE);
+  const problems = whyRefused(described.manifest);
+  if (problems.length > 0) throw new PackDefinitionError(described.manifest.id, problems);
   return { ...described, read };
 }
 
@@ -75,6 +78,7 @@ function runBundle(root: string, file: string): Pack {
     return site && sourceOf(site.lineNumber, site.columnNumber)?.file;
   };
 
+  resolveAsImports(bundle);
   const require = createRequire(bundle);
   delete require.cache[bundle];
   let exported: { default?: Pack };
@@ -92,6 +96,22 @@ function runBundle(root: string, file: string): Pack {
   const { default: pack } = exported;
   if (!pack?.definition) throw new Error(`${PACK_FILE} has to export its pack: export default definePack({ … })`);
   return pack;
+}
+
+/**
+ * Has what the bundle requires found as an import of the pack is: `@apackdev/state` is published for `import` alone, and a
+ * pack is built against the SDK's `dist`, in a process that reads this repository's source as well. The app hands a bundle
+ * its own copies instead. It holds until the process ends, since the bundle runs a module it imports with `import()`, and
+ * what that one requires, only when it is asked for.
+ */
+function resolveAsImports(bundle: string): void {
+  const parentURL = pathToFileURL(bundle).href;
+  registerHooks({
+    resolve: (specifier, context, next) => {
+      if (context.parentURL !== parentURL) return next(specifier, context);
+      return next(specifier, { ...context, conditions: [...context.conditions.filter((name) => name !== SOURCE_CONDITION), 'import'] });
+    },
+  });
 }
 
 /** Where in the pack's own source an error came from. A process that reads source maps has said so in the stack already */
