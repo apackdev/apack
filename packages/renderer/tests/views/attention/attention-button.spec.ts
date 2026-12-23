@@ -1,0 +1,78 @@
+// What the toolbar says about what needs the person, and the list it opens
+import { afterEach, expect, it, vi } from 'vitest';
+import type { WindowAttention } from '@apackdev/host/fe';
+import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
+import AttentionButton from '@/views/attention/AttentionButton.vue';
+
+afterEach(unmountAll);
+
+const item = (id: string, reason: WindowAttention['reason'], more: Partial<WindowAttention> = {}): WindowAttention => ({
+  id,
+  key: `core/threads/${id}`,
+  from: 'core/threads',
+  reason,
+  title: id,
+  since: Date.now() - 5 * 60_000,
+  open: { type: 'OPEN', id },
+  ...more,
+});
+const ASKS = item('Parser', 'permission', { detail: 'npm run **build**' });
+const WAITS = item('Terminal 2', 'waiting');
+const FAILED = item('Release notes', 'error', { detail: 'The connection was closed' });
+const DONE = item('Sign-in', 'done');
+
+const button = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup]')!;
+const rows = () => Array.from(document.querySelectorAll('li button'));
+
+async function open(items: readonly WindowAttention[]) {
+  const opened = vi.fn((_key: string) => document.activeElement);
+  await mount(AttentionButton, { items, onOpen: opened });
+  button().focus();
+  button().click();
+  await settle();
+  return opened;
+}
+
+it.each([
+  { items: [], says: 'Needs you: nothing', count: '' },
+  { items: [ASKS, WAITS, FAILED, DONE], says: 'Needs you: 2 waiting', count: '2' },
+  { items: [FAILED, DONE], says: 'Needs you: nothing is waiting, 2 to look at', count: '' },
+])('says $says, and counts only what waits', async ({ items, says, count }) => {
+  await mount(AttentionButton, { items });
+  expect(button().getAttribute('aria-label')).toBe(says);
+  expect(button().textContent).toBe(count);
+});
+
+it('says that nothing needs the person', async () => {
+  await open([]);
+  expect(byRole('dialog', 'Needs you: nothing').textContent).toContain('Nothing needs you');
+});
+
+it('lists each as it is given, with why, its own words as they are, and for how long', async () => {
+  await open([ASKS, WAITS, FAILED, DONE]);
+  expect(rows().map((row) => row.getAttribute('aria-label'))).toEqual([
+    'Parser, Needs permission: npm run **build**, 5m ago',
+    'Terminal 2, Waiting on you, 5m ago',
+    'Release notes, Failed: The connection was closed, 5m ago',
+    'Sign-in, Finished, 5m ago',
+  ]);
+  expect(rows()[0]!.textContent).toContain('Needs permission: npm run **build**');
+});
+
+it('goes through them with the arrows, and opens one once the list is closed and the focus is back', async () => {
+  const opened = await open([ASKS, WAITS, DONE]);
+  expect(document.activeElement).toBe(rows()[0]);
+  await press('ArrowDown');
+  expect(document.activeElement).toBe(rows()[1]);
+  await press('ArrowUp');
+  await press('ArrowUp');
+  expect(document.activeElement).toBe(rows()[2]);
+  await press('ArrowDown');
+  await press('ArrowDown');
+
+  (document.activeElement as HTMLElement).click();
+  await settle();
+  expect(rows()).toEqual([]);
+  expect(opened).toHaveBeenCalledExactlyOnceWith(WAITS.key);
+  expect(opened).toHaveReturnedWith(button());
+});

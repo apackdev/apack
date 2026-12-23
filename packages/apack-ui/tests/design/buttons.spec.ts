@@ -72,6 +72,15 @@ it('is a row that says it is the one that is open, and what stands at its end', 
   expect(row.getAttribute('aria-current')).toBe('true');
 });
 
+it('says that what it leads to is what is open', async () => {
+  const props = reactive({ icon: Plus, label: 'Threads', current: true });
+  await mount(IconButton, props);
+  expect(byRole('button', 'Threads').getAttribute('aria-current')).toBe('page');
+  props.current = false;
+  await nextTick();
+  expect(byRole('button', 'Threads').hasAttribute('aria-current')).toBe(false);
+});
+
 it('is named by its label, which it shows once the pointer has rested on it', async () => {
   await mount(IconButton, { icon: Plus, label: 'New note' });
   const button = byRole('button', 'New note');
