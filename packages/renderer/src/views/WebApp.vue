@@ -8,6 +8,8 @@
         v-if="!isOnboarding"
         :surfaces="surfaces"
         :active-surface="activeSurface"
+        :search-shortcut="searchShortcut"
+        @search="send({ type: 'OPEN_PALETTE' })"
         @select-surface="(id: string) => send({ type: 'SELECT_SURFACE', surface: id })"
         @open-surface="(id: string) => send({ type: 'OPEN_SURFACE', surface: id, events: [] })"
         @set-visible="(surface: string, visible: boolean) => send({ type: 'SET_SURFACE_VISIBILITY', surface, visible })"
@@ -108,7 +110,7 @@ import CanvasArea from '@/views/layout/CanvasArea.vue';
 import InspectionPanel from '@/views/layout/InspectionPanel.vue';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import { applicationState } from '@/main';
-import { notifySurfaceActor, useHostState } from '@apackdev/host/fe';
+import { notifySurfaceActor, PALETTE_COMMAND, useHostState } from '@apackdev/host/fe';
 import { openSettings } from '@apackdev/sdk/fe';
 import { useHasSettings } from '@/runtime/settings';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
@@ -121,6 +123,7 @@ const send = applicationState.send;
 
 const { state: shell } = useHostState('application');
 const surfaces = useSurfaceNavigation();
+const searchShortcut = computed(() => shell.value.data.windowCommands.find(({ key }) => key === PALETTE_COMMAND)?.shortcut);
 const hasSettings = useHasSettings();
 const chatMaximized = computed(() => shell.value.data.panelSizes.chatMaximized ?? false);
 const isOnboarding = computed(() => within(shell.value, 'onboarding'));

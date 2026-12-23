@@ -7,6 +7,7 @@ import { untypedUpsert, untypedQuery } from '@apackdev/sdk/ears';
 import type { EARS } from '@apackdev/sdk';
 import { SAVED_QUERY_ENTITY } from '../features/developer/be/saved-queries.ts';
 import { SETTINGS_ENTITY } from '../features/settings/be/store.ts';
+import type { Uses } from '../features/application/uses.ts';
 import { APPLIED_CONTENT_ENTITY } from './applied-content.ts';
 
 export { appliedContent, APPLIED_CONTENT_ENTITY, type AppliedContent } from './applied-content.ts';
@@ -53,6 +54,8 @@ export interface AppState {
   surfaceVisibility: Record<string, boolean>;
   /** The surface the user last had open, by ref; a window opens on it once it connects */
   lastActiveSurface?: string;
+  /** What they chose in the palette, which lists what they use first */
+  uses: Uses;
 }
 
 const FIELDS = [
@@ -62,6 +65,7 @@ const FIELDS = [
   'failedAgainst',
   'surfaceVisibility',
   'lastActiveSurface',
+  'uses',
 ] as const satisfies readonly (keyof AppState)[];
 
 /**
@@ -100,6 +104,7 @@ export function createAppState(ears: Pick<Ears, 'query' | 'upsert'>) {
         failedAgainst: row.failedAgainst ?? {},
         surfaceVisibility: row.surfaceVisibility ?? {},
         ...(row.lastActiveSurface != null && { lastActiveSurface: row.lastActiveSurface }),
+        uses: row.uses ?? {},
       };
     },
 

@@ -4,6 +4,7 @@ import type { PackFeature, PackFeatureSystem, PackRegistration } from '@apackdev
 import { getPackHelp, onPackCatalogChanged } from '@apackdev/sdk/framework';
 import { HOST_PACK_ID } from '@apackdev/sdk/ids';
 import { _settingsAdmin } from '@apackdev/sdk/services';
+import { appState } from '../app-state/index.ts';
 import { secretsSnapshot, secretsStore } from '../secrets/index.ts';
 import { hostView } from '../views/index.ts';
 import { applicationCommands } from './application/be/commands.ts';
@@ -35,6 +36,7 @@ export function hostRegistration({
       application: {
         ...(application && { system: application }),
         commands: applicationCommands,
+        views: { uses: () => appState.get().uses },
         surface: hostEventContracts.application.surface,
       },
       developer: { ...developer, surface: hostEventContracts.developer.surface },

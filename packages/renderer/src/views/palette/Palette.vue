@@ -95,12 +95,14 @@ import {
   searched,
   selectRow,
   selectTop,
+  weightOf,
   type AskSource,
   type PaletteChoice,
   type PaletteGroup,
   type PaletteRow,
   type SearchSource,
   type SourceAnswer,
+  type Uses,
   type WindowAttention,
   type WindowCommand,
 } from '@apackdev/host/fe';
@@ -124,8 +126,8 @@ const props = defineProps<{
   /** The features that can be searched */
   sources: readonly SearchSource[];
   ask: AskSource;
-  /** How much a command or a surface was used, by its key */
-  weight: (key: string) => number;
+  /** What was chosen before, by its key */
+  uses: Uses;
   /** What it is narrowed to when it opens */
   startWithin?: SearchSource;
 }>();
@@ -162,8 +164,10 @@ const isLooking = computed(() => answers.value.some((answer) => answer.isLooking
 const problems = computed(() =>
   answers.value.flatMap(({ source, failed }) => (failed === undefined ? [] : [`${source.label} could not be searched: ${failed}`])),
 );
+const openedAt = Date.now();
+const weight = (key: string) => weightOf(props.uses, key, openedAt);
 const groups = computed(() => {
-  const { commands, surfaces, open, attention, weight } = props;
+  const { commands, surfaces, open, attention } = props;
   return paletteGroups({ text: text.value, within: within.value, commands, surfaces, open, attention, weight, answers: answers.value });
 });
 /** What the palette is narrowed to stands beside its field already */
