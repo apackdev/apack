@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   _appDataPaths,
-  _packDataDir,
+  packDataDir,
   _getLmdbPath,
   _getMediaPath,
   _getSecretsFilePath,
@@ -62,17 +62,17 @@ describe('_appDataPaths', () => {
   });
 });
 
-describe('_packDataDir', () => {
+describe('packDataDir', () => {
   it('gives each pack its own subtree, so two packs asking for one name get different directories', () => {
-    expect(_packDataDir('default-setup', 'models-cache')).toBe(path.join(appDir, 'pack-data', 'default-setup', 'models-cache'));
-    expect(_packDataDir('other-pack', 'models-cache')).toBe(path.join(appDir, 'pack-data', 'other-pack', 'models-cache'));
+    expect(packDataDir('default-setup', 'models-cache')).toBe(path.join(appDir, 'pack-data', 'default-setup', 'models-cache'));
+    expect(packDataDir('other-pack', 'models-cache')).toBe(path.join(appDir, 'pack-data', 'other-pack', 'models-cache'));
   });
 
   // The name arrives from a pack, and before the namespace it was joined straight onto a directory holding
   // Chromium's files and the app's own stores. These are the shapes that used to resolve somewhere else.
   it('refuses a name that is not one directory', () => {
     for (const name of ['../..', 'a/b', '/etc', '.hidden', '', 'x'.repeat(65), 'trailing ']) {
-      expect(() => _packDataDir('default-setup', name), JSON.stringify(name)).toThrow(/isn't a usable data directory name/);
+      expect(() => packDataDir('default-setup', name), JSON.stringify(name)).toThrow(/isn't a usable data directory name/);
     }
   });
 
@@ -81,14 +81,14 @@ describe('_packDataDir', () => {
   // name rule already had these; this one did not, which is why both now go through _pathSegmentProblem.
   it('refuses what the filesystem reserves, on every platform', () => {
     for (const name of ['con', 'CON', 'aux', 'nul', 'com1', 'lpt9', 'trailing.']) {
-      expect(() => _packDataDir('default-setup', name), JSON.stringify(name)).toThrow(/reserved by the filesystem/);
+      expect(() => packDataDir('default-setup', name), JSON.stringify(name)).toThrow(/reserved by the filesystem/);
     }
   });
 
   // A pack naming one of these no longer reaches it: the namespace puts a pack a level below every one of them
   it("cannot reach Chromium's files or the app's own stores", () => {
     for (const name of ['Cache', 'Preferences', 'packs', 'ears-db', 'secrets.json']) {
-      expect(_packDataDir('default-setup', name)).toBe(path.join(appDir, 'pack-data', 'default-setup', name));
+      expect(packDataDir('default-setup', name)).toBe(path.join(appDir, 'pack-data', 'default-setup', name));
     }
   });
 });

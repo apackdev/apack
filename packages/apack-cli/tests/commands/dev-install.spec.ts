@@ -155,7 +155,7 @@ describe('what restarts a packaged app', () => {
     writeReceipt(root, build);
     const first = backendRevision(root);
 
-    writeReceipt(root, { ...build, 'runtime/fe.js': 'f2', 'runtime/canvas-y.js': 'k2', 'build-inputs.json': 'i2' });
+    writeReceipt(root, { ...build, 'runtime/fe.js': 'f2', 'runtime/canvas-y.js': 'k2', 'build-receipt.json': 'r2' });
     expect(backendRevision(root), 'a frontend-only rebuild').toBe(first);
     writeReceipt(root, { ...build, 'runtime/index.cjs': 'b2' });
     expect(backendRevision(root), 'a backend rebuild').not.toBe(first);

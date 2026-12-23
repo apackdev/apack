@@ -51,10 +51,8 @@ export interface AppEnvironment {
    * installed packs, their build output, secrets, logs and locks, and each pack's own data under
    * `pack-data/<packId>/`.
    *
-   * It exists because the data dir stopped being just a database. Sharing a flat namespace with Chromium
-   * meant a pack asking for `getDataDirPath('Cache')` could shadow Chromium's, and an app that writes
-   * sixteen names into someone else's directory cannot say which files are its own — which is what a
-   * backup, an instance and `apack db` all need to know.
+   * The folder above it is Chromium's as well, whose names (`Cache`) a pack's could take there. And this one can be
+   * said to hold every file of the app's and none of another's, which a backup, an instance and `apack db` go by.
    */
   appDir: string;
   packsDir: string;
@@ -97,7 +95,7 @@ export function appDataDirFor(env: AppEnv): string {
  * The one directory the app owns inside a data dir. Taken as a function as well as an `AppEnvironment` member
  * because host code is often handed a data dir rather than a context — a lock file, a dev-server marker.
  *
- * @internal Host-only: a pack reaches its own directory through `getDataDirPath` (`#generated/paths`).
+ * @internal Host-only: a pack reaches the folder of its own inside it (`packDataDir`).
  */
 export const _appDirOf = (userDataDir: string): string => path.join(userDataDir, APP_DIR);
 

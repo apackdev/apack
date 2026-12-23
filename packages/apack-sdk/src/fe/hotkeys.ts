@@ -1,12 +1,31 @@
+import { asPressed, parseShortcut, primaryModifierIsMeta, shortcutOf, type Shortcut } from '../utils/shortcut.ts';
+
+/** What a hotkey setting holds */
 export interface KeyboardShortcut {
   key: string;
   modifiers: string[];
   global?: boolean;
 }
 
+/** The shortcut a hotkey setting names, in the one form shortcuts are written in. Nothing for a key no keyboard has */
+export function shortcutOfHotkey({ modifiers, key }: KeyboardShortcut): Shortcut | undefined {
+  const names = [...modifiers, key === ' ' ? 'space' : key.replace(/^arrow/i, '')];
+  return parseShortcut(names.map((name) => (name === 'option' ? 'alt' : name)).join('+'));
+}
+
+/** What a hotkey setting holds for a shortcut */
+export function hotkeyOf(shortcut: Shortcut): KeyboardShortcut {
+  const held = /^(?:(?:cmd|ctrl|alt|shift)\+)*/.exec(shortcut)![0];
+  const key = shortcut.slice(held.length);
+  const named = key.length === 1 ? key : `${key[0].toUpperCase()}${key.slice(1)}`;
+  return { modifiers: held.split('+').filter(Boolean), key: ['up', 'down', 'left', 'right'].includes(key) ? `Arrow${named}` : named };
+}
+
 export interface HotkeyEvent {
   type: 'HOTKEY_PRESSED';
   key: string;
+  /** The key's place on the keyboard (`KeyboardEvent.code`), which says what is on it where Shift changes what it types */
+  code?: string;
   metaKey: boolean;
   ctrlKey: boolean;
   altKey: boolean;
@@ -25,43 +44,20 @@ export interface SurfaceHotkeyDefinition {
 }
 
 /**
- * Whether this platform's accelerator is Meta, which is macOS and nowhere else.
- *
- * Read from the window, so it answers `false` where there is no window — a spec, a worker — which is also the
- * answer that makes `cmd` mean Control there. Every call site that compares a hotkey takes it as an argument,
- * so nothing here depends on a platform it cannot be told about.
- */
-export const primaryModifierIsMeta = (): boolean => typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
-
-/**
  * Whether `event` is the key combination `config` names.
  *
- * **`cmd` names the platform's accelerator, not the Mac key.** Every hotkey this app ships but two is written
- * with `cmd`, and comparing it against `metaKey` meant none of them could match off a Mac, where the
- * accelerator is Control and `metaKey` is the Windows or Super key nothing sends with a letter. `ctrl` still
- * means Control everywhere, which is what the two exceptions want — `Ctrl+\`` opens a terminal on every
- * platform, as it does in the editors this borrows it from.
- *
- * `cmdIsMeta` is an argument so that the behaviour on a platform is testable from any platform.
+ * `cmd` names the platform's accelerator: Meta on a Mac, and Control everywhere else, where Meta is the Windows or Super
+ * key, which nothing sends with a letter. `ctrl` is Control everywhere: `Ctrl+\`` opens a terminal on every platform.
  */
 export function matchesHotkey(
-  event: Pick<HotkeyEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>,
+  event: Pick<HotkeyEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>,
   config: KeyboardShortcut,
   cmdIsMeta = primaryModifierIsMeta(),
 ): boolean {
-  if (!config?.key) return false;
-
-  const wantsAccelerator = config.modifiers.includes('cmd');
-  const wantsMeta = cmdIsMeta && wantsAccelerator;
-  const wantsCtrl = config.modifiers.includes('ctrl') || (!cmdIsMeta && wantsAccelerator);
-
-  const modifierMatch =
-    wantsMeta === event.metaKey
-    && wantsCtrl === event.ctrlKey
-    && (config.modifiers.includes('alt') || config.modifiers.includes('option') ? event.altKey : !event.altKey)
-    && config.modifiers.includes('shift') === event.shiftKey;
-
-  return event.key.toLowerCase() === config.key.toLowerCase() && modifierMatch;
+  const shortcut = shortcutOfHotkey(config);
+  if (!shortcut) return false;
+  const { key, code = '', metaKey, ctrlKey, altKey, shiftKey } = event;
+  return shortcutOf({ key, code, metaKey, ctrlKey, altKey, shiftKey }, cmdIsMeta) === asPressed(shortcut, cmdIsMeta);
 }
 
 export function processHotkeys<const T extends Record<string, string>, H = unknown>(

@@ -155,12 +155,9 @@ describe('the copy button', () => {
   beforeEach(() => {
     stop = startFeTestRuntime({ prompts });
     writeText.mockReset().mockResolvedValue();
-    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   });
-  afterEach(() => {
-    stop();
-    vi.unstubAllGlobals();
-  });
+  afterEach(() => stop());
 
   const announced = () => document.querySelector('[data-announcements]')?.textContent;
 

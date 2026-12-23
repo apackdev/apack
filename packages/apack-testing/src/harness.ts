@@ -31,6 +31,7 @@ import { createPackRegistry, readPackBuild, type PackOrigin } from '@apackdev/ho
 import {
   APPLICATION_SYSTEM_EVENTS,
   createApplicationSystem,
+  createDeveloper,
   createOnboarding,
   createPacks,
   hostRegistration,
@@ -105,6 +106,7 @@ const registry = createPackRegistry({ nativeDeclarations: [hostDeclaration], ser
 registry.registerPack(
   hostRegistration({
     application: { machine: createApplicationSystem(registry), receives: APPLICATION_SYSTEM_EVENTS },
+    developer: createDeveloper(registry),
     packs: createPacks(registry, { send: sendToRunningApps }),
   }),
 );

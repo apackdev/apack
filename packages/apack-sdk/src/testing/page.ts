@@ -86,7 +86,7 @@ export function unmountAll(): void {
  */
 export async function press(
   key: string,
-  modifiers: Pick<KeyboardEventInit, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'repeat'> = {},
+  modifiers: Pick<KeyboardEventInit, 'altKey' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'repeat'> = {},
 ): Promise<boolean> {
   await nextMillisecond();
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers });

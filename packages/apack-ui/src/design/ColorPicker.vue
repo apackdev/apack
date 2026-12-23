@@ -12,20 +12,18 @@
         :disabled="disabled"
       />
     </template>
-    <div role="group" :aria-label="label" class="grid grid-cols-5 gap-1.5">
+    <div role="group" :aria-label="label" class="grid grid-cols-5 gap-2 p-0.5">
       <button
         v-for="color in offered"
         :key="color"
         type="button"
-        class="inline-flex h-7 w-7 items-center justify-center rounded-md text-white transition-[filter] duration-fast hover:brightness-90"
+        class="h-7 w-7 rounded-md transition-[filter] duration-fast hover:brightness-90 aria-pressed:ring-2 aria-pressed:ring-fg aria-pressed:ring-offset-2 aria-pressed:ring-offset-overlay"
         :title="nameOf(color)"
         :aria-label="nameOf(color)"
         :aria-pressed="isSame(color, modelValue)"
         :style="{ backgroundColor: color }"
         @click="choose(color)"
-      >
-        <Check v-if="isSame(color, modelValue)" :size="14" aria-hidden="true" />
-      </button>
+      />
     </div>
     <Button v-if="allowClear && modelValue" class="mt-2 w-full" variant="ghost" size="sm" @click="choose(null)">No color</Button>
   </Popover>
@@ -37,7 +35,6 @@ export { DEFAULT_COLORS } from './internal/colors.ts';
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Check } from 'lucide-vue-next';
 import Button from './Button.vue';
 import { COLOR_NAMES, DEFAULT_COLORS } from './internal/colors.ts';
 import Popover from './Popover.vue';

@@ -55,10 +55,7 @@ export interface PackFixtureOptions {
    * Symlinked as the pack's `node_modules`, which is what makes `@apackdev/*` resolve from inside the fixture —
    * every spec that builds or bundles one needs it.
    *
-   * Here because it repeated: four specs wrote the same `mkdtemp` + manifest + `symlinkSync(REPO_ROOT/
-   * node_modules)` preamble (`host-import-guard`, `fe-bundler-proxy-exports`, `fe-bundler-shared-ui`,
-   * `content-runtime-load`), and `preparePack` is that pair with a name. A spec that only reads the tree passes
-   * nothing and gets no symlink.
+   * A spec that only reads the tree passes nothing and gets no symlink.
    */
   readonly nodeModules?: string;
   /**
@@ -123,6 +120,39 @@ export function packFixture({ at, files = {}, manifest, rawManifest, nodeModules
     'src/features/memos/be/system.ts': 'export const system = 1;\n',
     'src/features/memos/fe/contract.ts': 'export type Contract = { state: {} };\n',
     'src/features/memos/be/contract.ts': "export type Contract = { outgoing: { type: 'A' } };\n",
+  };
+  for (const [rel, body] of Object.entries({ ...base, ...files })) {
+    const file = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, body);
+  }
+  if (nodeModules !== undefined) fs.symlinkSync(nodeModules, path.join(dir, 'node_modules'), 'dir');
+  return dir;
+}
+
+/** A pack written as `pack.ts` on disk, complete: one feature with a page. `files` are written over it */
+export function definedPackFixture({ at, files = {}, nodeModules }: Pick<PackFixtureOptions, 'at' | 'files' | 'nodeModules'> = {}): string {
+  const dir = at ?? fs.mkdtempSync(path.join(os.tmpdir(), 'apack-pack-fixture-'));
+  const base: Record<string, string> = {
+    'package.json': JSON.stringify({
+      name: 'demo-pack',
+      version: '1.0.0',
+      type: 'module',
+      imports: { '#generated/*': './src/__generated__/*' },
+    }),
+    'pack.ts': `import { definePack } from '@apackdev/sdk/define';
+import { memos } from './src/features/memos/feature.ts';
+
+export default definePack({ id: 'demo-pack', name: 'Demo', features: { memos } });
+`,
+    'src/features/memos/feature.ts': `import { defineFeature } from '@apackdev/sdk/define';
+
+export const memos = defineFeature({
+  description: 'Fixture memos',
+  surface: { label: 'Memos', icon: 'NotebookPen', page: './page.vue' },
+});
+`,
+    'src/features/memos/page.vue': '<template>Memos</template>\n',
   };
   for (const [rel, body] of Object.entries({ ...base, ...files })) {
     const file = path.join(dir, rel);

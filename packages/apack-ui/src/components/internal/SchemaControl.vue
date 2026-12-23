@@ -81,6 +81,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import type { Shortcut } from '@apackdev/sdk/utils/pure';
 import ColorPicker from '../../design/ColorPicker.vue';
 import DirectoryField from '../../design/DirectoryField.vue';
 import NumberField from '../../design/NumberField.vue';
@@ -92,7 +93,6 @@ import Switch from '../../design/Switch.vue';
 import TagField from '../../design/TagField.vue';
 import TextArea from '../../design/TextArea.vue';
 import TextField from '../../design/TextField.vue';
-import type { Shortcut } from '../../format.ts';
 import type { Choice, ControlField } from './schema-fields.ts';
 import type { ChangeKind } from './use-field-draft.ts';
 

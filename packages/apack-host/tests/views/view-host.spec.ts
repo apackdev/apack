@@ -3,10 +3,12 @@
 // a view's code changing is.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { EarsEngine } from '@elmdb/ears';
+import { state } from '@apackdev/state';
 import { defineViews, type PackRegistration, type ViewUpdate, type WatchedElsewhere } from '@apackdev/sdk/framework';
 import { _createTestEngine } from '@apackdev/sdk/testing';
+import { createBus, type BackendBus } from '../../src/bus/index.ts';
 import { createNativePackTestRegistry } from '../../src/testing/pack-registry.ts';
-import { createViewHost, type ViewHost } from '../../src/views/index.ts';
+import { createViewHost, feedView, type ViewHost } from '../../src/views/index.ts';
 
 let engine: EarsEngine;
 let packs: ReturnType<typeof createNativePackTestRegistry>;
@@ -214,5 +216,161 @@ describe('views', () => {
     expect(missing.last()).toMatchObject({ ok: false, error: expect.stringContaining('its views are') });
     missing.stop();
     list.stop();
+  });
+
+  it('starts a feed once for each request, and lets it say what it shows until nobody follows it', async () => {
+    interface Feed {
+      from: number;
+      show(value: unknown): void;
+      fail(error: unknown): void;
+      isOver: boolean;
+    }
+    const started: Feed[] = [];
+    const counters = (): PackRegistration => ({
+      id: 'notes',
+      features: {
+        notes: {
+          views: defineViews({
+            counter: feedView<{ from: number }>(({ from }, { show, fail }) => {
+              const feed: Feed = { from, show, fail, isOver: false };
+              started.push(feed);
+              return () => {
+                feed.isOver = true;
+              };
+            }),
+          }),
+        },
+      },
+    });
+    packs.registerPack(counters());
+    const [one, beside, other] = [subscribe('counter', { from: 1 }), subscribe('counter', { from: 1 }), subscribe('counter', { from: 5 })];
+    expect(started.map(({ from }) => from)).toEqual([1, 5]);
+    // It may take as long as it likes: an answer that waits for what a window follows doesn't wait for this
+    await other.caughtUp();
+    expect(other.heard).toEqual([]);
+
+    const [first, second] = started as [Feed, Feed];
+    first.show([1]);
+    first.show([1, 2]);
+    first.fail(new Error('the file is gone'));
+    first.show([1, 2, 3]);
+    expect(one.heard).toMatchObject([
+      { ok: true, value: [1] },
+      { ok: true, value: [1, 2] },
+      { ok: false, error: 'the file is gone' },
+      { ok: true, value: [1, 2, 3], commit: engine.lastCommit() },
+    ]);
+    expect(beside.heard).toEqual(one.heard);
+    expect(other.heard).toEqual([]);
+
+    // The pack's code is replaced: its earlier code has nothing to say any more
+    packs.replacePack(counters());
+    expect([first.isOver, second.isOver, started.length]).toEqual([true, true, 4]);
+    first.show('late');
+    started[2]!.show('from the new code');
+    expect(one.last()).toMatchObject({ ok: true, value: 'from the new code' });
+
+    one.stop();
+    expect(started[2]!.isOver).toBe(false);
+    beside.stop();
+    expect(started[2]!.isOver).toBe(true);
+    started[2]!.show('to nobody');
+    expect(one.heard).toHaveLength(5);
+    other.stop();
+    expect(views.stats()).toEqual({ views: 0, subscriptions: 0 });
+  });
+});
+
+describe('what needs the person', () => {
+  /** A bell that rings until it is answered: what it holds is the system's alone, and no row says anything of it */
+  const machine = state<{ data: { ringing: string | null } }, { type: 'RING'; who: string } | { type: 'ANSWER' }>()({
+    data: { ringing: null },
+    on: {
+      RING: ({ who }) => ({ data: { ringing: who } }),
+      ANSWER: () => ({ data: { ringing: null } }),
+    },
+  });
+  let bus: BackendBus;
+
+  const attention = ({ data }: { data: { ringing: string | null } }) => {
+    const names = engine
+      .query('Note')
+      .ids()
+      .map((id) => String(engine.getAttr(id, 'title')));
+    return data.ringing === null ? [] : [{ who: data.ringing, isKnown: names.includes(data.ringing) }];
+  };
+  const doorPack: PackRegistration = {
+    id: 'door',
+    features: {
+      bell: {
+        system: { machine: machine as never, receives: ['RING', 'ANSWER'] },
+        views: { attention, args: (args: unknown) => args ?? 'none' },
+      },
+      post: { views: { attention: (system: object) => [{ system }] } },
+    },
+  };
+  const follow = (ref: string, view = 'attention', args?: unknown) => {
+    const heard: ViewUpdate[] = [];
+    views.watch({ ref, view, ...(args === undefined ? {} : { args }) }, (update) => heard.push(update));
+    return { heard, last: () => (heard.at(-1) as { value?: unknown } | undefined)?.value };
+  };
+
+  beforeEach(() => {
+    views.close();
+    packs.registerPack(doorPack);
+    bus = createBus({ registry: packs, onOutgoing: () => {}, listen: () => () => {} });
+    views = createViewHost({ ears: () => engine, packs, systems: bus });
+    return () => bus.stop();
+  });
+
+  it("is told from its feature's system, again whenever that changes though nothing was written", async () => {
+    bus.start();
+    const bell = follow('door/bell');
+    await settled();
+    expect(bell.last()).toEqual([]);
+
+    const before = engine.lastCommit();
+    bus.getSystem('door/bell')!.send({ type: 'RING', who: 'Ada' });
+    await settled();
+    expect(bell.last()).toEqual([{ who: 'Ada', isKnown: false }]);
+    expect(engine.lastCommit()).toBe(before);
+
+    bus.getSystem('door/bell')!.send({ type: 'ANSWER' });
+    await settled();
+    expect(bell.heard.map((update) => update.ok && update.value)).toEqual([[], [{ who: 'Ada', isKnown: false }], []]);
+  });
+
+  it('is told from the rows too, with the system as it is by then', async () => {
+    bus.start();
+    const bell = follow('door/bell');
+    bus.getSystem('door/bell')!.send({ type: 'RING', who: 'Ada' });
+    await settled();
+    engine.create('Note', { title: 'Ada' });
+    await settled();
+    expect(bell.last()).toEqual([{ who: 'Ada', isKnown: true }]);
+    expect(engine.admin.watchStats().watches, 'one watch, however often the system changed').toBe(1);
+  });
+
+  it('is nothing while the system is not running, and is told once it is', async () => {
+    const bell = follow('door/bell');
+    await settled();
+    expect(bell.last()).toEqual([]);
+
+    bus.start();
+    bus.getSystem('door/bell')!.send({ type: 'RING', who: 'Ada' });
+    await settled();
+    expect(bell.last()).toEqual([{ who: 'Ada', isKnown: false }]);
+
+    bus.send({ type: 'TEARDOWN_PACK', packId: 'door', systemIds: ['door/bell'] });
+    await settled();
+    expect(bell.last()).toEqual([]);
+  });
+
+  it('is asked of a feature without a system as well, and no other view is given one', async () => {
+    bus.start();
+    const [post, args, none] = [follow('door/post'), follow('door/bell', 'args', { id: 1 }), follow('door/bell', 'args')];
+    bus.getSystem('door/bell')!.send({ type: 'RING', who: 'Ada' });
+    await settled();
+    expect([post.last(), args.last(), none.last()]).toEqual([[{ system: {} }], { id: 1 }, 'none']);
   });
 });

@@ -189,7 +189,7 @@ describe('every rule', () => {
   });
 
   /**
-   * `apack pack generate-entries` writes this very cast into every pack's `#generated/repository`, where it is the
+   * Codegen writes this very cast into every pack's `#generated/repository`, where it is the
    * point: the registry is untyped and the facade is what types it. It escapes the rule's shape only by naming
    * its import `earsRepository`, which is a rename away from failing every pack's build, so the exemption is by
    * what the file *is*. The offending spelling outside `__generated__` still fires, or the exemption would be
@@ -717,11 +717,7 @@ describe('source-resolution', () => {
     expect(problems(dir, 'source-resolution')).toHaveLength(1);
   });
 
-  /**
-   * A config the rule cannot read is reported, not passed over. The opposite — `[]` for a pack nobody looked
-   * at — is the shape `findMissingSourceConditions` refuses for the repo's own configs, with the reason that a
-   * rule which guesses is a rule that lets the next one through.
-   */
+  /** A config the rule cannot read is reported, not passed over: `[]` would be a pass for a pack nobody looked at */
   it('reports a tsconfig that does not parse, rather than passing', () => {
     const dir = withSdk({});
     fs.writeFileSync(path.join(dir, 'tsconfig.json'), '{ "compilerOptions": ');

@@ -57,7 +57,7 @@ import {
   DropdownMenuSubTrigger,
 } from 'reka-ui';
 import { ChevronRight } from 'lucide-vue-next';
-import { ariaShortcut } from '../../format.ts';
+import { ariaShortcut } from '@apackdev/sdk/utils/pure';
 import Kbd from '../Kbd.vue';
 import { MENU, type MenuAction, type MenuItem } from './menu-items.ts';
 import MenuRow from './MenuRow.vue';

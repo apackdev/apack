@@ -29,7 +29,6 @@ vocabulary — *content* is the content, *import* is the act — and `src/conten
 | `edited-rows.spec.ts` | an entity the **user edited** survives a content change — the apply skips it and names the part |
 | `edited-flows.spec.ts` | the same for flows, matched by content key rather than label |
 | `notes-change-tracking.spec.ts` | notes' own change-tracking rules (goal-generic-content-compiler Decision 10) |
-| `dependent-pack.spec.ts` | another pack writing through *default-setup's* formats and hooks gets the same rows |
 | `harness.ts` | compiles, runs, and snapshots rows with ids and timestamps normalized |
 
 **Two ways to run the content, and a spec has to pick the right one** (`harness.ts`). `apply()` is an
@@ -97,9 +96,9 @@ and their `-u` could replace that, and don't, because:
   the test. `checkGolden` fails instead, which is what you want when a scenario is added and nobody recorded its
   golden. Keeping that with vitest's takes a flag or a config knob, which is the custom code the swap would be meant to
   delete.
-- **It would be the only one.** No spec in this repo uses vitest snapshots, while its recorded files (`api`,
-  `facade`, `exports`, `schema`, and these) share one shape: a committed file and a `<name>:check`/`:update`
-  script pair. A framework-owned mechanism here would be another thing to learn, not a convention joined.
+- **It would be the only one.** No spec in this repo uses vitest snapshots, while its recorded files (`exports`,
+  `schema`, and these) share one shape: a committed file and a `<name>:check`/`:update` script pair. A
+  framework-owned mechanism here would be another thing to learn, not a convention joined.
 - **The diff is already better than a snapshot's.** These are committed files, so the readable diff is `git diff`
   after re-recording — which is the documented workflow. A failure message only has to point at it, and it does.
 - **The format is load-bearing.** `notes-change-tracking.spec.ts` reads these files as input data, so a swap would

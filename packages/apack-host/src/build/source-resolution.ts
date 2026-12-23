@@ -26,9 +26,9 @@ export const SOURCE_PACKAGES = ['@apackdev/sdk', '@apackdev/ui'] as const;
 export const SOURCE_CONDITION = '@apackdev/source';
 
 /**
- * NODE_OPTIONS without the source condition, for the processes the CLI starts to run pack code: the
- * Playwright runner, the content-runtime check and the app the fixture launches, each of which resolves the
- * @apackdev packages' dist as a pack does. Nothing here adds the condition — a host process that needs it
+ * NODE_OPTIONS without the source condition, for the processes the CLI starts to run pack code: a pack's vitest,
+ * the Playwright runner and the app the fixture launches, each of which resolves the @apackdev packages' dist as a
+ * pack does. Nothing here adds the condition — a host process that needs it
  * gets it from `scripts/with-source.mjs`, which runs before any TypeScript loader and keeps its own copy.
  */
 export function withoutSourceCondition(nodeOptions: string | undefined): string {

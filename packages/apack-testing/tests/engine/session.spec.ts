@@ -5,7 +5,7 @@ import {
   BRIDGE_FLAG,
   BRIDGE_FUNCTION,
   createSession,
-  DATABASE_SYSTEM,
+  DEVELOPER,
   evalSource,
   MAX_SEEN_EVENTS,
   type EngineResult,
@@ -534,14 +534,14 @@ describe('the app log', () => {
 
 describe('asking the app', () => {
   it.each([
-    ['query', 'EXECUTE_QUERY'],
-    ['transact', 'EXECUTE_TRANSACTION'],
-  ] as const)('runs code for %s in the database system, and answers with its result', async (verb, name) => {
+    ['query', 'query'],
+    ['transact', 'transaction'],
+  ] as const)('runs code for %s in the app, for as long as it takes, and answers with its result', async (verb, kind) => {
     const { session, ask } = sessionWith();
     ask.mockResolvedValue({ result: 42 });
 
     expect(await session[verb]('return 42')).toEqual({ ok: true, value: 42 });
-    expect(ask).toHaveBeenCalledWith(DATABASE_SYSTEM, name, { code: 'return 42' });
+    expect(ask).toHaveBeenCalledWith(DEVELOPER, 'runCode', { kind, code: 'return 42', isUnlimited: true });
   });
 
   it('answers with what was wrong with the code, and goes on serving', async () => {

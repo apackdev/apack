@@ -11,7 +11,7 @@ The Vue components, editors and composables every screen is drawn with, the app'
 | `src/monaco/` | What the two code editors run on. Monaco itself loads when the first editor opens |
 | `src/components/` | Larger pieces: a form drawn from a JSON schema (`SchemaForm`), the rich text editor (`tiptap/`), JSON shown and edited, the nodes of the flow canvas |
 | `src/composables/` | What a mouse does, for the keyboard too: moving, dragging, popups, tabs; saving after a pause; what a screen reader is told |
-| `src/format.ts` | Dates, durations, sizes, counts and shortcuts in words |
+| `src/format.ts` | Dates, durations, sizes and counts in words. A shortcut's are `@apackdev/sdk/utils/pure`'s |
 
 `ContextMenuPopup`, `TrackedContextMenuRoot`, `useContextMenu`, `ToastNotification` and `CollapsibleSection` are there for the screens that still use them. Anything new takes `ContextMenu` or `Menu`, `Disclosure` for a row that opens what is under it, and tells or asks the person with `notify`, `confirm` and `ask` of `@apackdev/sdk/fe`, which the window draws.
 
@@ -32,8 +32,8 @@ The app compiles `src/`. Packs and their tests use `dist/`, which `npm run packa
 
 ## Rules
 
-- **Tokens, never the palette.** `bg-raised`, `text-fg-muted`, `border-line`, `z-popover`, `duration-fast`: each follows the theme, where `bg-neutral-800` is right in one of the two. `tests/tokens.spec.ts` holds every text colour to its contrast on what it is written on.
-- **One component for one job.** Look for it here first, and give the one there is what it lacks before writing a second. What is drawn by hand on a screen misses the keys, the focus and the names these have.
+- **Tokens, never the palette.** `bg-raised`, `text-fg-muted`, `border-line`, `z-popover`, `duration-fast`: each follows the theme, where `bg-neutral-800` is right in one of the two. Lint refuses a class of any other colour, and one that makes no CSS at all (`scripts/lint/kit.ts`, at the root of the repository). `tests/tokens.spec.ts` holds every text colour to its contrast on what it is written on.
+- **One component for one job.** Look for it here first, and give the one there is what it lacks before writing a second. What is drawn by hand on a screen misses the keys, the focus and the names these have, so lint refuses a `<button>`, `<input>`, `<select>` or `<textarea>` outside `src/design/`.
 - **No compatibility copies.** A new name or a changed prop changes every user in the same commit: no alias, and no old component beside the new one.
 - **Every control has a name.** `label` is required where the control has no text of its own, and `hideLabel` is for one that is not to be seen.
 - **Importing a module does nothing**, since any screen may be the first to load it: no listener and no registration at the top of a file (`tests/import-side-effects.spec.ts`).

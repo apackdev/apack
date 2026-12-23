@@ -2,8 +2,8 @@
 // Recording a shortcut from the keyboard, where every key is both a way to use the page and a shortcut to record
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import type { KeyboardShortcut } from '@apackdev/sdk/fe';
 import { byRole, mountHeld, press, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
+import type { Shortcut } from '@apackdev/sdk/utils/pure';
 import ShortcutField from '../../src/design/ShortcutField.vue';
 
 let sent: string[];
@@ -28,16 +28,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const draw = (label = 'Previous', modelValue: KeyboardShortcut | null = { modifiers: ['cmd'], key: 'j' }) =>
-  mountHeld(ShortcutField, { label, modelValue });
+const draw = (label = 'Previous', modelValue: Shortcut | null = 'cmd+j') => mountHeld(ShortcutField, { label, modelValue });
 
 /** The control, whatever it shows by now */
 const field = (label = 'Previous') => document.querySelector<HTMLButtonElement>(`button[aria-label^="${label}:"]`)!;
-
-it('shows one that is written as a text as it shows any other', async () => {
-  await mountHeld(ShortcutField, { label: 'Previous', modelValue: 'cmd+shift+j' });
-  expect(byRole('button', 'Previous: ⇧⌘J')).toBeDefined();
-});
 
 it('keeps its shortcut when Tab passes through it', async () => {
   const { changes } = await draw();
@@ -60,28 +54,16 @@ it('records the key pressed after Enter', async () => {
   expect(changes).toEqual([]);
 
   await press('K', { metaKey: true, shiftKey: true });
-  expect(changes).toEqual([['modelValue', { modifiers: ['cmd', 'shift'], key: 'K' }]]);
+  expect(changes).toEqual([['modelValue', 'cmd+shift+k']]);
   expect(byRole('button', 'Previous: ⇧⌘K')).toBe(document.activeElement);
 });
 
-it('takes two arrows held together as one shortcut', async () => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+it('records the key that is on the keyboard, whatever Shift makes it type', async () => {
   const { changes } = await draw();
   field().focus();
   field().click();
-  await press('ArrowUp', { altKey: true });
-  await press('ArrowLeft', { altKey: true });
-  expect(changes).toEqual([]);
-  vi.runAllTimers();
-  expect(changes).toEqual([['modelValue', { modifiers: ['option'], key: 'ArrowLeft+ArrowUp' }]]);
-});
-
-it('keeps one that works everywhere so when it is recorded again', async () => {
-  const { changes } = await draw('Previous', { modifiers: ['cmd'], key: 'j', global: true });
-  field().focus();
-  field().click();
-  await press('k', { metaKey: true });
-  expect(changes).toEqual([['modelValue', { modifiers: ['cmd'], key: 'k', global: true }]]);
+  await press('{', { code: 'BracketLeft', metaKey: true, shiftKey: true });
+  expect(changes).toEqual([['modelValue', 'cmd+shift+[']]);
 });
 
 it('is cleared by the button beside it, and goes on from the field', async () => {

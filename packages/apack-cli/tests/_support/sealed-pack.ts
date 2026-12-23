@@ -2,9 +2,18 @@
 // for: watching, delivering, reporting on it. Those need a build that is accepted, and none of the time one takes.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { _declarationRevision, PACK_LAYOUT, PACK_SNAPSHOT_FORMAT, type PackManifest } from '@apackdev/pack-format';
+import {
+  _declarationRevision,
+  CONTENT_INDEX_FILE,
+  contentFile,
+  PACK_LAYOUT,
+  PACK_SNAPSHOT_FORMAT,
+  type ContentIndex,
+  type PackManifest,
+} from '@apackdev/pack-format';
 import { packBuildInputsHash, readPackBuildInputs, writePackReceipt } from '@apackdev/host/build/pack-receipt';
 import { readPackBuild, sealPackBuild } from '@apackdev/host/packs';
+import type { PackEventContracts } from '@apackdev/sdk/framework';
 import { write } from './pack-builds.ts';
 
 export interface SealedBuild {
@@ -12,15 +21,20 @@ export interface SealedBuild {
   readonly runtime?: string;
   /** What the receipt says the build was told, such as `--dev` */
   readonly options?: readonly string[];
+  /** The events its features take and send */
+  readonly events?: PackEventContracts;
+  /** What it compiled of the content the pack declares, whose records are left out */
+  readonly content?: ContentIndex['entries'];
 }
 
 /** Writes `dist` as a build of the pack's sources as they are now */
-export function sealDist(root: string, { runtime = '', options = [] }: SealedBuild = {}): void {
+export function sealDist(root: string, { runtime = '', options = [], events, content }: SealedBuild = {}): void {
   const manifest: PackManifest = JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf8'));
   const dist = path.join(root, 'dist');
   fs.rmSync(dist, { recursive: true, force: true });
   write(dist, {
     [PACK_LAYOUT.runtimeEntry]: runtime,
+    ...(Object.values(manifest.features ?? {}).some(({ surface }) => surface) && { [PACK_LAYOUT.feEntry]: '' }),
     [PACK_LAYOUT.snapshot]: JSON.stringify({
       format: PACK_SNAPSHOT_FORMAT,
       declarationRevision: _declarationRevision(manifest),
@@ -28,6 +42,11 @@ export function sealDist(root: string, { runtime = '', options = [] }: SealedBui
       types: { entities: {}, relKinds: {}, roles: {} },
       entityDestinations: {},
       facades: {},
+      ...(events && { eventContracts: events }),
+    }),
+    ...(content && {
+      [`${PACK_LAYOUT.contentDir}/${CONTENT_INDEX_FILE}`]: JSON.stringify({ version: 1, packId: manifest.id, entries: content }),
+      ...Object.fromEntries(content.map(({ key }) => [`${PACK_LAYOUT.contentDir}/${contentFile(key)}`, '{}'])),
     }),
   });
   sealPackBuild(dist, manifest);

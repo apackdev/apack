@@ -1,7 +1,7 @@
+import { defineAsyncComponent } from 'vue';
 import { notify, type SurfaceDefinition } from '@apackdev/sdk/fe';
 import { createSettingsMachine, settingsChrome, hostSurfaceDeclarations } from '@apackdev/host/fe';
 import { Settings } from 'lucide-vue-next';
-import canvas from './canvas/index.vue';
 
 /** The Settings surface: the host's machine over what only a window can do */
 export const settingsSurface: SurfaceDefinition = {
@@ -19,5 +19,6 @@ export const settingsSurface: SurfaceDefinition = {
     },
     report: (message) => notify({ kind: 'error', title: message }),
   }),
-  canvas,
+  // Loaded when it is first opened, as a pack's screens are
+  canvas: defineAsyncComponent(() => import('./canvas/index.vue')),
 };

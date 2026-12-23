@@ -11,6 +11,7 @@ import { FIXTURE_DATA, FIXTURE_ENTITY, packFixture } from '@apackdev/sdk/testing
 import { settles } from '@apackdev/sdk/testing/waiting';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { readPackReceipt } from '@apackdev/host/build/pack-receipt';
+import { packBuildLock } from '../../src/build/build-lock.ts';
 import { buildHeld, HELD_COMPILER } from '../_support/held-build.ts';
 import { CLI, write } from '../_support/pack-builds.ts';
 
@@ -93,7 +94,8 @@ it('builds the pack, and again after a save of its code, of its content and of i
     expect(built(made), file).toContain(holds);
   }
 
-  child.kill('SIGTERM');
+  // As it is when the session that started it is gone
+  child.disconnect();
   expect(await once(child, 'exit')).toEqual([null, 'SIGTERM']);
 });
 
@@ -105,4 +107,5 @@ it.skipIf(process.platform === 'win32')('ends the build it is running when it is
   expect(await once(child, 'exit'), output()).toEqual([null, 'SIGTERM']);
   expect(() => process.kill(build, 0)).toThrow('ESRCH');
   expect(fs.existsSync(path.join(root, 'dist'))).toBe(false);
+  expect(fs.existsSync(packBuildLock(root))).toBe(false);
 });

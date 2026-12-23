@@ -94,12 +94,15 @@ The server's `transport/packs.ts` answers the `packs.loaded` Control RPC method 
 ## Boot sequence (in the API's `runtime/index.ts`)
 
 ```
-0. initializeLogCapture()          — console calls become log events, each printed once
-   openAppStore()                  — (runtime/index.ts) createPackRegistry(), the app's registered packs; open the app's
-                                     elmdb database with the packs' schema and the run history's, each with its engine
-                                     (openDatabaseStore, openRunHistory: @apackdev/host/database),
-                                     bindHost(createHostRuntime({ ..., packs })), which binds the engine
-                                     and binds the registry for the SDK's lookups; every step below works on it
+0. startApp()                      — (runtime/index.ts) runs every step here
+   captureConsole()                — console calls become log events, each printed once
+   assertNoDatabaseWriter()        — refuse while a tool replaces the database
+   createPackRegistry()            — the app's registered packs, none yet
+   openDatabaseStore(), openRunHistory() — the app's elmdb database, with the packs' schema, and the run history's,
+                                     each with its engine (@apackdev/host/database)
+   bindHost(createHostRuntime())   — binds the host services, the engine and the registry for the SDK's lookups; every
+                                     step below works on it
+   createAppBus(), createViewHost() — the bus, which runs nothing until step 9, and the views windows follow
 1. prepareHostDataDirs()           — record host version; recover staging in packs/
 2. forwardSecretsChanges()         — the systems that take it hear of API key changes (@apackdev/host/secrets)
 3. installShippedPacks()           — install absent shipped ids unless deliberately removed; refresh only
@@ -117,8 +120,10 @@ The server's `transport/packs.ts` answers the `packs.loaded` Control RPC method 
    runPackMigrations()             — external packs' migrations, each against its pack version
    applyPacks()                     — every pack's compiled content (hash-checked, in dependency order,
                                      every key each pack content)
-9. start the bus                   — createAppBus(registry) (@apackdev/host/bus), which starts every registered system
+9. bus.start()                     — starts every registered system; tellFeaturesTheirSettings() from then on
 ```
+
+What a step opens, binds or starts says there how it stops. Stopping the app goes back through them in the reverse order: the bus, each pack's `onShutdown`, the views, the binding, the databases, the console. A start that fails does the same for what it had started, and throws why.
 
 The engine reads the store from the moment it opens, so there is no load step to order packs before: an entity type is checked when a write or a query by type names it, which is after every pack has registered.
 
@@ -143,7 +148,7 @@ export const registration: PackRegistration = {
 };
 ```
 
-Designations come from the manifest's `features[].designation`, which generate-entries puts on the feature, and `registerPack()` maps each role to the feature's ref, `<packId>/<featureId>`, whether it has a system or none. A designation is a role, not a name, and need not equal the feature id: both registries map the role to the id of the system or surface that plays it. `apack pack validate` rejects one role claimed by two features of a pack; across packs `registerPack` throws.
+Designations come from the manifest's `features[].designation`, which codegen puts on the feature, and `registerPack()` maps each role to the feature's ref, `<packId>/<featureId>`, whether it has a system or none. A designation is a role, not a name, and need not equal the feature id: both registries map the role to the id of the system or surface that plays it. `apack pack validate` rejects one role claimed by two features of a pack; across packs `registerPack` throws.
 
 ## Collision detection
 

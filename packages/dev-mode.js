@@ -7,22 +7,27 @@ const mode = 'development';
 process.env.NODE_ENV = mode;
 process.env.MODE = mode;
 
-// Prepare pack content, codegen and backend before any app process reads them.
-await new Promise((resolve, reject) => {
-  const packBuild = spawn('npm', ['run', 'build:dev', '-w', '@app/default-setup'], {
-    stdio: 'inherit',
-    shell: true,
-  });
-  packBuild.once('error', reject);
-  packBuild.once('exit', (code) => {
-    if (code === 0) resolve();
-    else reject(new Error(`Default-setup build failed with code ${code}`));
-  });
-});
-
+// The pack's watcher finds the app it hands a build to by the data directory both are given, so that comes first
 await prepareCheckoutProfile(process.cwd());
 
-// ── 1. Start the API build, the pack's build watcher and the renderer server concurrently ──
+// ── 1. The shipped pack and the API, built side by side ──
+
+// One build of the pack, then one after every change, each handed to the app once there is one to take it
+const packWatcher = fork(path.resolve('packages/apack-cli/bin/apack.mjs'), ['pack', 'build', '--watch'], {
+  cwd: path.resolve('packages/default-setup'),
+  stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
+});
+process.on('exit', () => packWatcher.kill());
+const packBuilt = new Promise((resolve) => {
+  packWatcher.on('message', (message) => {
+    if (message.type === 'ready') resolve();
+  });
+  packWatcher.on('exit', (code) => {
+    // Without it the app would run on whatever the pack's last build left, and no later edit would reach it
+    console.error(`[dev-mode] the shipped pack's build watcher ended with code ${code}`);
+    process.exit(1);
+  });
+});
 
 // API backend build (skips tsc, single ESM format, no DTS/minify)
 const apiBuild = spawn('npm', ['run', 'build:server:dev'], {
@@ -39,24 +44,8 @@ const apiBuildDone = new Promise((resolve) => {
   });
 });
 
-// The shipped pack's watcher publishes verified dist/ before asking the API to refresh its installed copy.
-const devBuild = fork(path.resolve('packages/apack-cli/bin/apack.mjs'), ['pack', 'build', '--watch'], {
-  cwd: path.resolve('packages/default-setup'),
-  stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
-});
-process.on('exit', () => devBuild.kill());
-const devBuildReady = new Promise((resolve) => {
-  devBuild.on('message', (msg) => {
-    if (msg.type === 'ready') resolve();
-  });
-  devBuild.on('exit', (code) => {
-    if (code !== 0) {
-      console.error(`[dev-mode] default-setup's build watcher failed with code ${code}`);
-      process.exit(1);
-    }
-    resolve();
-  });
-});
+// The renderer serves the pack's frontend from the entry its build generates, which it looks for as it starts
+await packBuilt;
 
 // Renderer dev server (other packages depend on its settings)
 /** @type {import('vite').ViteDevServer} */
@@ -67,9 +56,6 @@ const rendererWatchServer = await createServer({
   root: path.resolve('packages/renderer'),
 });
 await rendererWatchServer.listen();
-
-// Wait for the first verified pack publication before the API boots
-await devBuildReady;
 
 // ── 2. Renderer watch server provider surface ──
 

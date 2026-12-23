@@ -1,31 +1,21 @@
 // The rules oxlint can't check, over every workspace: a Vue template's (oxlint reads only the script), and that no source
 // says `any`, where `unknown` or the value's own type goes. oxlint has the rest (`npm run lint:check` runs both), and eslint
 // leaves to it what both know.
-import type { Rule } from 'eslint';
 import { globalIgnores } from 'eslint/config';
 import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript';
 import pluginVue from 'eslint-plugin-vue';
-import pluginAccessibility from 'eslint-plugin-vuejs-accessibility';
 import pluginVitest from '@vitest/eslint-plugin';
 import pluginOxlint from 'eslint-plugin-oxlint';
-import { buttonHasName } from './scripts/lib/button-has-name.ts';
+import { accessibility } from './scripts/lint/accessibility.ts';
+import { apack } from './scripts/lint/index.ts';
+import { kitLint, NOT_ON_THE_KIT } from './scripts/lint/kit.ts';
 
 const VUE = ['packages/*/src/**/*.vue'];
 const RENDERER = ['packages/renderer/**/*.ts'];
 
-/** A rule about elements, that would take a component for the one of its name: `<Select>` is the kit's, not a `<select>` */
-const onlyOfElements = (rule: Rule.RuleModule): Rule.RuleModule => ({
-  ...rule,
-  create: (context) => {
-    const report = (found: Rule.ReportDescriptor & { node?: { rawName?: string } }) => {
-      if (!/^[A-Z]/.test(found.node?.rawName ?? '')) context.report(found);
-    };
-    return rule.create(Object.create(context, { report: { value: report } }));
-  },
-});
-
 export default defineConfigWithVueTs(
-  { name: 'apack/files', files: [...VUE, ...RENDERER, 'packages/*/src/**/*.ts'] },
+  // Our own plugin over every file, whether a rule of it holds there or not: its version is what a kept result goes by
+  { name: 'apack/files', files: [...VUE, ...RENDERER, 'packages/*/src/**/*.ts'], plugins: { apack } },
   // oxlint has the plain JavaScript, which eslint would add to the files above by default
   globalIgnores([
     '**/*.{js,mjs,cjs}',
@@ -64,18 +54,9 @@ export default defineConfigWithVueTs(
     // and Space. One that only closes on a click outside it, or stops one, is `role="presentation"`: Escape closes it.
     name: 'apack/vue-accessibility',
     files: VUE,
-    plugins: {
-      'vuejs-accessibility': {
-        rules: {
-          ...pluginAccessibility.rules,
-          // A field of the kit can't be written without its `label`: its props ask for one
-          'form-control-has-label': onlyOfElements(pluginAccessibility.rules['form-control-has-label']),
-        },
-      },
-      'apack': { rules: { 'button-has-name': buttonHasName } },
-    },
+    plugins: { 'vuejs-accessibility': accessibility },
     rules: {
-      ...Object.fromEntries(Object.keys(pluginAccessibility.rules).map((rule) => [`vuejs-accessibility/${rule}`, 'error'])),
+      ...Object.fromEntries(Object.keys(accessibility.rules!).map((rule) => [`vuejs-accessibility/${rule}`, 'error'])),
       'apack/button-has-name': 'error',
       // The words of a heading, with those a search found marked
       'vuejs-accessibility/heading-has-content': ['error', { accessibleChildren: ['Highlight'] }],
@@ -98,6 +79,8 @@ export default defineConfigWithVueTs(
     files: ['packages/apack-ui/src/design/{Checkbox,NumberField,Slider,TextArea,TextField}.vue'],
     rules: { 'vuejs-accessibility/form-control-has-label': 'off' },
   },
+
+  ...kitLint(apack, Object.values(NOT_ON_THE_KIT).flat()),
 
   ...pluginOxlint.configs['flat/recommended'],
 );

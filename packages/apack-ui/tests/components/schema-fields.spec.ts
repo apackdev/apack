@@ -285,9 +285,9 @@ describe('a value in what a form holds', () => {
     expect(valueFor(field, shownFor(field, value))).toEqual(value);
   });
 
-  it('is written as a text where the keys that were pressed are held in one', () => {
-    const field = fieldOf({ type: 'string', 'x-control': 'shortcut' });
-    expect(valueFor(field, { modifiers: ['cmd', 'shift'], key: 'p' })).toBe('cmd+shift+p');
+  it('shows no keys for those that are none', () => {
+    expect(shownFor(fieldOf({ type: 'string', 'x-control': 'shortcut' }), 'hyper+q')).toBeUndefined();
+    expect(shownFor(fieldOf({ type: ['string', 'null'], 'x-control': 'shortcut' }), 'hyper+q')).toBeNull();
   });
 });
 

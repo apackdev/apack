@@ -73,6 +73,15 @@ export function isPackLayout(dir: string): boolean {
   return fs.existsSync(path.join(dir, PACK_LAYOUT.integrity));
 }
 
+/**
+ * The file that says what the pack at `packRoot` is: its `apack.json`, which an installed pack has too, or for a pack
+ * defined by a `pack.ts` the one its build wrote. Undefined where neither is, which for the latter means it isn't built.
+ */
+export const packManifestFile = (packRoot: string): string | undefined =>
+  [PACK_LAYOUT.manifest, path.join('dist', PACK_LAYOUT.manifest)]
+    .map((file) => path.join(packRoot, file))
+    .find((file) => fs.existsSync(file));
+
 /** Whether a pack source directory has been built in the pack layout. */
 export function hasBuiltPackSections(packRoot: string): boolean {
   const dist = path.join(packRoot, 'dist');
@@ -161,7 +170,7 @@ function stagedFileHashes(integrity: PackIntegrity): Record<string, string> {
 /** Capture a verified source declaration and its published files without executing or staging it. */
 export function readBuiltPackSource(packRoot: string): { snapshot: PackSnapshot; files: Record<string, string>; sourceRevision: string } {
   const dist = builtPackDirectory(packRoot);
-  const manifest = JSON.parse(fs.readFileSync(path.join(packRoot, PACK_LAYOUT.manifest), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(packManifestFile(packRoot)!, 'utf8'));
   const build = readPackBuild(dist);
   if (sha256(JSON.stringify(manifest, null, 2) + '\n') !== build.integrity.files[PACK_LAYOUT.manifest]) {
     throw new Error('Source declarations do not match the sealed build; rebuild the complete pack');
@@ -195,7 +204,7 @@ function builtPackDirectory(packRoot: string): string {
 
 function readBuiltPackIntegrity(packRoot: string, packFormat?: number): PackIntegrity {
   const dist = builtPackDirectory(packRoot);
-  const manifest: PackManifest = JSON.parse(fs.readFileSync(path.join(packRoot, PACK_LAYOUT.manifest), 'utf8'));
+  const manifest: PackManifest = JSON.parse(fs.readFileSync(packManifestFile(packRoot)!, 'utf8'));
   const { bytes, data } = readSnapshotFile(dist);
   // A foreign format remains opaque: its matching host owns the grammar.
   if (packFormat !== undefined) {
@@ -388,15 +397,11 @@ export function packBuildProblem(
   }
 }
 
-export function packArchiveName(id: string, version: string): string {
-  return `${id}-${version}.tgz`;
-}
-
 /** Write <outDir>/<id>-<version>.tgz (entries prefixed with <id>/) and its .sha256 file. */
 export async function createPackArchive(stageDir: string, outDir: string): Promise<{ file: string; sha256: string; checksumFile: string }> {
   const integrity = readPackIntegrity(stageDir);
   fs.mkdirSync(outDir, { recursive: true });
-  const file = path.join(outDir, packArchiveName(integrity.id, integrity.version));
+  const file = path.join(outDir, `${integrity.id}-${integrity.version}.tgz`);
   // Reproducible archives: no uid/gid or mtimes
   await tar.create(
     { gzip: true, file, cwd: stageDir, prefix: integrity.id, portable: true, noMtime: true },

@@ -5,6 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { FIXTURE_DATA, FIXTURE_ENTITY } from '@apackdev/sdk/testing/pack-fixture';
 import { validate, validatePack } from '../../src/commands/validate.ts';
 import { tsconfig, write } from '../_support/pack-builds.ts';
 import { sealDist } from '../_support/sealed-pack.ts';
@@ -50,6 +51,66 @@ it('says what a pack declares and that it is valid, running and writing nothing'
   expect(output).toContain('+ Pack is valid');
   expect(process.exitCode).toBeUndefined();
   expect(files()).toEqual(before);
+});
+
+it('lists what a current build holds when asked: the events of each feature, and each compiled item with what it uses', async () => {
+  declare({
+    hostVersion: '^1.0.0',
+    data: FIXTURE_DATA,
+    features: {
+      sync: {
+        description: 'Keeps notes in step.',
+        system: { entry: 'src/sync.ts', contract: 'src/contract.ts#Sync' },
+        surface: { label: 'Sync', state: 'src/state.ts', canvas: 'src/canvas.vue' },
+      },
+    },
+    content: {
+      formats: { rows: { compiler: 'src/rows.ts', entity: FIXTURE_ENTITY } },
+      sources: { plans: { path: 'content/plans', format: 'rows' }, steps: { path: 'content/steps', format: 'rows' } },
+    },
+  });
+  sealDist(root, {
+    events: { sync: { system: { incoming: ['START', 'STOP'], outgoing: [] }, surface: { receives: ['STARTED'] } } },
+    content: [
+      { key: 'steps', written: true, count: 1, items: [{ key: 'Sweep', description: 'Sweeps the floor' }] },
+      {
+        key: 'plans',
+        written: true,
+        count: 2,
+        items: [{ key: 'Morning' }, { key: 'Night' }],
+        references: [
+          { item: 'Morning', path: 'steps[0]', kind: 'static', target: { key: 'steps', item: 'Sweep' } },
+          { item: 'Morning', path: 'steps[1]', kind: 'static', target: { key: 'steps', item: 'Sweep' } },
+          { item: 'Morning', path: 'steps[2]', kind: 'static', target: { key: 'steps', item: 'Mop' } },
+          { item: 'Night', path: 'steps[0]', kind: 'dynamic', target: { key: 'steps' } },
+        ],
+      },
+    ],
+  });
+  const brief = await run();
+  expect(brief).toContain('Checked pack (checked-pack) 1.0.0 for apack ^1.0.0, at');
+  expect(brief).toContain('  feature sync: Keeps notes in step.\n');
+  expect(brief).not.toContain('Sweep');
+  const listed = await run('--contents');
+  expect(listed).toContain(`
+feature sync
+  its system takes START, STOP
+  and sends nothing
+  its surface takes STARTED
+
+content steps: 1
+  Sweep: Sweeps the floor
+
+content plans: 2
+  Morning
+    uses steps: Sweep
+    uses steps: Mop, which this pack does not hold
+  Night
+    uses steps: one it picks as it runs
+`);
+  const { build } = JSON.parse(await run('--json'));
+  expect(build).toMatchObject({ events: { sync: { surface: { receives: ['STARTED'] } } }, content: { packId: 'checked-pack' } });
+  await expect(run('--json', '--contents')).rejects.toThrow('--json has the contents already');
 });
 
 it('gives the same report as one line of JSON, and says in its exit code when a pack is not valid', async () => {
@@ -171,7 +232,7 @@ export default state<{ states: { idle: {}; dead: {} } }, never>()({ initial: 'id
 it('says whether dist is a build of what is there now', async () => {
   sealDist(root, { options: ['--dev'] });
   const { build } = await validatePack(root);
-  expect(build).toEqual({ status: 'current', options: ['--dev'], revision: expect.stringMatching(/^[0-9a-f]{64}$/) });
+  expect(build).toEqual({ status: 'current', options: ['--dev'], events: {}, revision: expect.stringMatching(/^[0-9a-f]{64}$/) });
   expect(await run()).toMatch(/Build: current \(--dev\), revision [0-9a-f]{64}/);
 
   fs.appendFileSync(path.join(root, 'dist/runtime/index.cjs'), '// edited');

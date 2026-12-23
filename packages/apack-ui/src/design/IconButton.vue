@@ -21,7 +21,7 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue';
-import { ariaShortcut, type Shortcut } from '../format.ts';
+import { ariaShortcut, type Shortcut } from '@apackdev/sdk/utils/pure';
 import { buttonClasses, swallowPress, type ButtonSize, type ButtonTone, type ButtonVariant } from './internal/button-classes.ts';
 import type { Side } from './internal/place-beside.ts';
 import TooltipBubble from './internal/TooltipBubble.vue';

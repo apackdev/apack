@@ -5,6 +5,7 @@ import {
   inTreeOrder,
   moveProblem,
   placed,
+  placedAsFiled,
   shownUnder,
   taskListOf,
   titleOf,
@@ -153,5 +154,14 @@ describe('moving pages', () => {
     expect(placed(siblings, ['a'], { id: 'c', position: 'after' }), 'one that was there').toEqual(['b', 'c', 'a', 'd']);
     expect(placed(siblings, ['d', 'b'], { id: 'a', position: 'before' }), 'in the order given').toEqual(['d', 'b', 'a', 'c']);
     expect(placed(siblings, ['b'])).toEqual(['a', 'c', 'd', 'b']);
+  });
+
+  it('puts new siblings after the ones they are after elsewhere, and moves none that are there', () => {
+    const from = (siblings: string, filed: string) => placedAsFiled([...siblings], [...filed]).join('');
+    expect(from('', 'abc')).toBe('abc');
+    expect(from('ab', 'xaybz')).toBe('xaybz');
+    expect(from('qb', 'xyb'), 'or before the first that is there').toBe('qxyb');
+    expect(from('ba', 'axb'), 'where the order is another here').toBe('bax');
+    expect(from('q', 'xy'), 'or at the end').toBe('qxy');
   });
 });

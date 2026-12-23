@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { defineFeature, definePack, entity, relation, text, type Pack } from '@apackdev/sdk/define';
 import { frontendModulesOf } from '@apackdev/sdk/framework';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { definitionProblems } from '../../src/pack/checks.ts';
+import { definitionProblems, undefinedParts } from '../../src/pack/checks.ts';
 
 let root: string;
 const write = (files: Record<string, string>) => {
@@ -112,4 +112,17 @@ it('says which file a definition names that is not there, is not a module, or is
     'appExtensions.welcome names ../other/Welcome.vue, which is outside the pack',
     "help names src/help, which doesn't exist",
   ]);
+});
+
+it('says which part is undefined, as one is that comes from a module still being read', () => {
+  const later = undefined as never;
+  const { definition } = notes;
+  const holed = { ...notes, definition: { ...definition, system: later, commands: { add: () => {}, remove: later } } };
+  expect(undefinedParts({ definition: { ...pack, help: undefined, features: { notes: holed, boards: later } } })).toEqual([
+    expect.stringMatching(/^help is undefined/),
+    expect.stringMatching(/^features\.notes\.system is undefined/),
+    expect.stringMatching(/^features\.notes\.commands\.remove is undefined/),
+    expect.stringMatching(/^features\.boards is undefined/),
+  ]);
+  expect(undefinedParts({ definition: { ...pack, features: { notes } } })).toEqual([]);
 });

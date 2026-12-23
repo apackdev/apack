@@ -20,11 +20,11 @@ ways to run it.
 
 ```sh
 npm run spec     # while working: the specs your uncommitted changes affect
+npm run check    # before a commit: those specs, and the types, lint and format of what changed
 npm run chain    # when done: every check, in dependency order; a step whose inputs have not changed is skipped
 ```
 
-`npm run chain -- --dry` says what would run and why. On a Mac the chain's native step runs in a Linux container and
-needs Docker; `npm run chain -- --no-native` leaves it out, for a change that does not touch the pack compiler.
+`npm run chain -- --dry` says what would run and why.
 
 Some changes need a recorded file regenerated and committed with them: the shipped pack's content, and a module added
 to the UI package or taken out of it. [What to run after a change](CLAUDE.md#what-to-run-after-a-change) lists the

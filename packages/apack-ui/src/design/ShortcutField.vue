@@ -14,10 +14,7 @@
         @keydown="onKey"
       >
         <template v-if="isRecording">{{ RECORDING }}</template>
-        <template v-else-if="modelValue">
-          <Kbd :shortcut="modelValue" />
-          <Badge v-if="isGlobal" class="ml-auto">Everywhere</Badge>
-        </template>
+        <Kbd v-else-if="modelValue" :shortcut="modelValue" />
         <span v-else class="text-fg-subtle">{{ NOT_SET }}</span>
       </button>
       <IconButton v-if="clearable && modelValue" :icon="X" :label="`Clear ${label}`" :disabled="disabled" @click="clear" />
@@ -29,23 +26,18 @@
 const RECORDING = 'Press the keys…';
 const NOT_SET = 'Not set';
 
-/** How long after one arrow key another still joins it, so that two held together are one shortcut */
-const ARROWS_TOGETHER_MS = 500;
 /** How long the window's own shortcuts stay off after a recording, for the keys of it to be let go */
 const LET_GO_MS = 100;
-
-const MODIFIER_KEYS = ['Meta', 'Control', 'Alt', 'Shift'];
 
 /** The field of this window that records, which there is one of: pressing another starts that one */
 let recorder: symbol | undefined;
 </script>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useTemplateRef } from 'vue';
+import { onBeforeUnmount, ref, useTemplateRef } from 'vue';
 import { X } from 'lucide-vue-next';
-import { useShell, type KeyboardShortcut } from '@apackdev/sdk/fe';
-import { formatShortcut, type Shortcut } from '../format.ts';
-import Badge from './Badge.vue';
+import { useShell } from '@apackdev/sdk/fe';
+import { formatShortcut, shortcutOf, type Shortcut } from '@apackdev/sdk/utils/pure';
 import IconButton from './IconButton.vue';
 import FieldFrame from './internal/FieldFrame.vue';
 import { fieldBorder, useField, type FieldProps } from './internal/use-field.ts';
@@ -56,7 +48,6 @@ defineOptions({ inheritAttrs: false });
 const props = withDefaults(
   defineProps<
     FieldProps & {
-      /** What a hotkey setting holds, or the same written `cmd+shift+p` */
       modelValue: Shortcut | null | undefined;
       /** Whether there may be none, which a button beside it makes it */
       clearable?: boolean;
@@ -64,18 +55,15 @@ const props = withDefaults(
   >(),
   { clearable: true },
 );
-const emit = defineEmits<{ 'update:modelValue': [shortcut: KeyboardShortcut | null] }>();
+const emit = defineEmits<{ 'update:modelValue': [shortcut: Shortcut | null] }>();
 
 const { frame, control } = useField(props);
-const isGlobal = computed(() => typeof props.modelValue === 'object' && props.modelValue?.global === true);
 const button = useTemplateRef<HTMLButtonElement>('button');
 const focus = () => button.value?.focus();
 const shell = useShell();
 
 const isRecording = ref(false);
 const self = Symbol('shortcut field');
-const arrows = new Set<string>();
-let waiting: ReturnType<typeof setTimeout> | undefined;
 
 function start() {
   if (isRecording.value) return;
@@ -86,8 +74,6 @@ function start() {
 
 function stop() {
   isRecording.value = false;
-  arrows.clear();
-  clearTimeout(waiting);
   // Another field may have begun meanwhile, whose keys the window's shortcuts would answer
   setTimeout(() => {
     if (recorder !== self || isRecording.value) return;
@@ -103,22 +89,11 @@ function onKey(event: KeyboardEvent) {
     return;
   }
   event.preventDefault();
-  if (event.repeat || MODIFIER_KEYS.includes(event.key)) return;
-
-  const modifiers = [
-    ...(event.metaKey ? ['cmd'] : event.ctrlKey ? ['ctrl'] : []),
-    ...(event.altKey ? ['option'] : []),
-    ...(event.shiftKey ? ['shift'] : []),
-  ];
-  if (!event.key.startsWith('Arrow')) return record(modifiers, event.key);
-  arrows.add(event.key);
-  clearTimeout(waiting);
-  waiting = setTimeout(() => record(modifiers, Array.from(arrows).sort().join('+')), ARROWS_TOGETHER_MS);
-}
-
-function record(modifiers: string[], key: string) {
+  // A modifier alone is the beginning of one
+  const shortcut = event.repeat ? undefined : shortcutOf(event);
+  if (!shortcut) return;
   stop();
-  emit('update:modelValue', { modifiers, key, ...(isGlobal.value && { global: true }) });
+  emit('update:modelValue', shortcut);
 }
 
 function clear() {

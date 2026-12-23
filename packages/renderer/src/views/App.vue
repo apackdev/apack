@@ -39,32 +39,10 @@ const isSurfacePopout = new URLSearchParams(window.location.search).get('popout'
     <SurfacePopoutApp v-if="isSurfacePopout" />
     <WebApp v-else />
 
-    <!-- Loading overlay while waiting for backend connection -->
-    <Transition name="fade">
-      <div v-if="isConnecting" class="loading-overlay" />
+    <!-- Over everything while the backend is awaited -->
+    <Transition leave-active-class="transition-opacity duration-normal" leave-to-class="opacity-0">
+      <div v-if="isConnecting" class="fixed inset-0 z-toast bg-base/85" />
     </Transition>
   </template>
   <ShellPrompts />
 </template>
-
-<style>
-/* Import web app styles */
-@import '../style.css';
-
-/* Loading overlay */
-.loading-overlay {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgb(23 23 23 / 0.85);
-  z-index: 9998;
-}
-.fade-leave-active {
-  transition: opacity 0.3s ease;
-}
-.fade-leave-to {
-  opacity: 0;
-}
-</style>
