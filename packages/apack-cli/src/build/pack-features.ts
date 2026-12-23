@@ -179,7 +179,7 @@ export const GENERATED_BEHIND_A_CONTRACT = ['system-specs', 'events', 'fe', 'pac
  * Those two are for the types a contract's state and its events' payload *fields* name, and no further: what
  * codegen reads out of a contract — an event's `type` literal and the union it sits in — may never come from
  * generated code, which codegen writes after reading every contract, so a pack that names one there never builds
- * (`apack-sdk`'s `module-exports.ts` says so in the failure).
+ * (`packages/apack-pack-build/src/module-exports.ts` says so in the failure).
  *
  * **Two harms, and which one a contract gets depends on where the machine's type resolves from.**
  *
@@ -195,7 +195,7 @@ export const GENERATED_BEHIND_A_CONTRACT = ['system-specs', 'events', 'fe', 'pac
  * and nothing else tells the author either.
  *
  * **Codegen's own refusal is not a second guard for this.** `checkResolved`
- * (`apack-sdk/src/build/module-exports.ts`) refuses a type that collapsed to `any` in the four positions a reader
+ * (`packages/apack-pack-build/src/module-exports.ts`) refuses a type that collapsed to `any` in the four positions a reader
  * reads — the contract, `outgoing`, `inbox`, and each member of an event union — and reads a collapse in `state`,
  * `context` or an event's payload as data. It has to: `src/__generated__/` is untracked and codegen computes every
  * generated file before its caller writes any of them, so on a pack's first build nothing under `#generated/`

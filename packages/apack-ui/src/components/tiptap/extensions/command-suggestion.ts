@@ -1,234 +1,125 @@
-import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
+import type { Node } from '@tiptap/pm/model';
 import { Extension, type Editor } from '@tiptap/core';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { getCommands, type PackCommand } from '@apackdev/sdk/commands';
+import { placeAfter } from '../place-after.ts';
 
 export interface CommandSuggestionState {
   active: boolean;
+  /** What is typed of a name so far */
   query: string;
   selectedCommand: PackCommand | null;
+  /** The one that was selected until its name was changed, which undoing that selects again */
   previousCommand: PackCommand | null;
+  /** Where the `/` is that was left as text: it stays so, with what is written after it */
+  closedAt: number | null;
 }
 
 /** The `/` trigger is always at ProseMirror position 1 (start of first-paragraph content). */
 export const COMMAND_TRIGGER_POS = 1;
 
-const defaultState: CommandSuggestionState = {
-  active: false,
-  query: '',
-  selectedCommand: null,
-  previousCommand: null,
-};
+const NONE: CommandSuggestionState = { active: false, query: '', selectedCommand: null, previousCommand: null, closedAt: null };
 
 export const commandSuggestionKey = new PluginKey<CommandSuggestionState>('commandSuggestion');
 
+/** Leaves what the message begins with as text */
+export const closeCommands = ({ tr }: EditorState): Transaction =>
+  tr.setMeta(commandSuggestionKey, { ...NONE, closedAt: COMMAND_TRIGGER_POS });
+
+/** The text of a node, with a letter for each thing in it that is no text, so a place in the one is a place in the other */
+const textOf = (node: Node) => node.textBetween(0, node.content.size, undefined, '\uFFFC');
+
 /**
- * Command Suggestion Plugin — Behavioral Specs
+ * The command a message begins with. While its first paragraph starts with a `/`:
+ *   - the list is open, narrowed by what is typed after the sign (`active && !selectedCommand`)
+ *   - a command that was chosen, or typed in full with a space after it, is selected (`selectedCommand`): its name is
+ *     marked, and what follows is the message. Changing the name opens the list again
  *
- * Lifecycle:
- *   - Activates when the first paragraph starts with `/`
- *   - Two phases: QUERY phase (filtering commands) and SELECTED phase (command chosen)
- *   - Deactivates via Escape, clearing the `/`, or when no command matches
- *
- * Query phase (`active && !selectedCommand`):
- *   - `/` alone → popup shows all commands
- *   - `/gc` → popup filters to matching commands
- *   - `/ ` (slash-space, no match) → deactivates, text stays as regular input
- *   - `/gc ` (slash-query-space, exact match) → transitions to selected phase
- *   - Leading whitespace before `/` is tolerated and auto-stripped
- *   - Trailing whitespace is auto-stripped during query phase (appendTransaction)
- *
- * Selected phase (`active && selectedCommand`):
- *   - `/{commandName} {body}` — prefix is locked, body is free text
- *   - Backspacing into the command name → re-enters query phase with partial text
- *   - Ctrl+Z restoring command text → re-selects via previousCommand tracking
- *
- * Paste / setContent:
- *   - Text like `/command body` pasted in → auto-matches command from known list
- *
- * Decorations:
- *   - `/commandName` (or `/query`) gets `command-segment` inline decoration
- *   - Placeholder shown on the paragraph node when command is selected and body is empty
+ * `/ `, a path, and a name with a space after it that is no command are text. So is what Escape or a press elsewhere closed,
+ * until the `/` is deleted or another one begins the message.
  */
-function plugin(editor: Editor, getCommands: () => PackCommand[]): Plugin<CommandSuggestionState> {
+function plugin(editor: Editor): Plugin<CommandSuggestionState> {
   return new Plugin<CommandSuggestionState>({
     key: commandSuggestionKey,
 
     state: {
-      init() {
-        return { ...defaultState };
-      },
+      init: () => NONE,
 
-      apply(tr, prev) {
-        const deactivateIf = (active: boolean) => (active ? { ...defaultState } : prev);
+      apply(tr, held) {
+        // What the list says: which command was chosen, or that it was closed
+        const said: Partial<CommandSuggestionState> | undefined = tr.getMeta(commandSuggestionKey);
+        if (said) return { ...held, ...said };
+        if (!editor.isEditable) return NONE;
+        if (!tr.docChanged && !tr.selectionSet) return held;
 
-        // Handle explicit meta updates (from popup interactions)
-        const meta = tr.getMeta(commandSuggestionKey);
-        if (meta) {
-          if (meta.deactivate) return { ...defaultState };
-          return { ...prev, ...meta };
-        }
+        const prev = { ...held, closedAt: placeAfter(tr, held.closedAt) };
+        const inactive = { ...NONE, closedAt: prev.closedAt };
 
-        if (!editor.isEditable) return { ...defaultState };
+        const first = tr.doc.firstChild;
+        // Code holds text alone
+        if (!first || first.type.spec.code) return inactive;
+        const text = textOf(first).trimStart();
+        const triggerPos = COMMAND_TRIGGER_POS + textOf(first).length - text.length;
+        if (!text.startsWith('/') || triggerPos === prev.closedAt) return inactive;
 
-        if (!tr.docChanged && !tr.selectionSet) return prev;
-
-        // Use first paragraph text — the `/` and query are always in the first paragraph
-        const firstParagraph = tr.doc.firstChild;
-        if (!firstParagraph) return deactivateIf(prev.active);
-
-        const firstText = firstParagraph.textContent;
-        const trimmedText = firstText.trimStart();
-
-        if (!trimmedText.startsWith('/')) {
-          return deactivateIf(prev.active);
-        }
-
-        // Only activate from the first paragraph — commands live there exclusively
         const { $head } = tr.selection;
         const isFirstParagraph = $head.depth === 1 && $head.index(0) === 0;
-        if (!isFirstParagraph && !prev.active) return prev;
+        if (!isFirstParagraph && !prev.active) return inactive;
 
-        // Selected phase: stay active while the `/{name} ` prefix is intact.
-        // If the user backspaces into the command name, drop back to query phase
-        // and stash the command as previousCommand (enables Ctrl+Z re-selection).
         if (prev.active && prev.selectedCommand) {
-          const requiredPrefix = `/${prev.selectedCommand.name} `;
-          if (trimmedText.startsWith(requiredPrefix)) return prev;
-          const partialQuery = trimmedText.slice(1).split(' ')[0];
-          return { ...prev, active: true, query: partialQuery, selectedCommand: null, previousCommand: prev.selectedCommand };
+          if (text.startsWith(`/${prev.selectedCommand.name} `)) return prev;
+          return { ...prev, query: text.slice(1).split(' ')[0]!, selectedCommand: null, previousCommand: prev.selectedCommand };
         }
 
-        // Query phase: extract text after `/`
-        const query = trimmedText.slice(1);
+        const query = text.slice(1);
+        // A path, as `/Users/foo`
+        if (query.includes('/')) return inactive;
+        if (!query.includes(' ')) return { ...prev, active: true, query };
 
-        // Paths (e.g. `/Users/foo/bar`) contain extra slashes — not commands
-        if (query.includes('/')) {
-          return deactivateIf(prev.active);
-        }
-
-        // `/` alone (length 0) → stay active, show all commands.
-        // `/ ` (length 1, space) → falls through to space check below → deactivates.
-        // Using `query.length` (not `query.trim().length`) avoids a feedback loop
-        // where appendTransaction strips the space and apply re-evaluates as empty.
-        if (query.length === 0) {
-          return { ...prev, active: true, query: '' };
-        }
-
-        // Space in query means one of three things:
-        // 1. Ctrl+Z restored a previously selected command → re-select via previousCommand
-        // 2. Query matches a known command exactly → transition to selected phase
-        // 3. No match → deactivate (e.g., `/ ` or `/foo ` where foo isn't a command)
-        if (query.includes(' ')) {
-          // Path 1: re-select after Ctrl+Z restores command text
-          if (prev.previousCommand) {
-            const requiredPrefix = `${prev.previousCommand.name} `;
-            if (query.startsWith(requiredPrefix)) {
-              return { ...prev, active: true, selectedCommand: prev.previousCommand, previousCommand: null };
-            }
-          }
-
-          // Path 2: exact match against known commands (also handles paste/setContent)
-          const queryName = query.split(' ')[0];
-          const matched = getCommands().find((cmd) => cmd.name === queryName);
-          if (matched) {
-            return { ...prev, active: true, query: '', selectedCommand: matched, previousCommand: null };
-          }
-
-          // Path 3: no command match → deactivate
-          return deactivateIf(prev.active);
-        }
-
-        return {
-          ...prev,
-          active: true,
-          query,
-        };
+        const isNamed = ({ name }: PackCommand) => query.startsWith(`${name} `);
+        const command = prev.previousCommand && isNamed(prev.previousCommand) ? prev.previousCommand : getCommands().find(isNamed);
+        return command ? { ...prev, active: true, query: '', selectedCommand: command, previousCommand: null } : inactive;
       },
     },
 
-    // Normalization pass: strip whitespace to keep `/query` clean, collapse extra
-    // paragraphs (e.g., from paste) into the first paragraph.
-    appendTransaction(transactions, _oldState, newState) {
-      if (!transactions.some((tr) => tr.docChanged)) return null;
+    /** Keeps the `/` at its place: what is blank before it goes, and so does what a paste left blank after a name */
+    appendTransaction(transactions, _before, state) {
+      const { active, selectedCommand } = commandSuggestionKey.getState(state)!;
+      if (!active || !transactions.some((tr) => tr.docChanged)) return null;
 
-      const firstText = newState.doc.firstChild?.textContent ?? '';
-      if (!firstText.trimStart().startsWith('/')) return null;
-
-      const suggestionState = commandSuggestionKey.getState(newState);
-      if (!suggestionState?.active) return null;
-      // Only strip trailing whitespace in query phase — in selected phase the
-      // body after the command prefix is free-form and whitespace is intentional.
-      const inQueryPhase = suggestionState?.active && !suggestionState.selectedCommand;
-
-      // Determine desired text: strip leading whitespace always, trailing in query phase
-      const targetText = inQueryPhase ? firstText.trim() : firstText.trimStart();
-      const needsTrim = targetText !== firstText && targetText.length > 0;
-
-      // Collapse extra paragraphs only in query phase (e.g. pasted multi-line text).
-      // In selected phase, the body supports multiple lines via Shift+Enter.
-      let needsCollapse = false;
-      if (inQueryPhase && newState.doc.childCount > 1) {
-        const rest = newState.doc.textContent.slice(firstText.length);
-        if (rest.trim().length === 0) needsCollapse = true;
+      const { doc, tr } = state;
+      const text = textOf(doc.firstChild!);
+      const end = doc.firstChild!.nodeSize;
+      // From the end on, so the places before it are still right
+      if (!selectedCommand) {
+        if (!textOf(doc).slice(text.length).trim()) tr.delete(end, doc.content.size);
+        tr.delete(COMMAND_TRIGGER_POS + text.trimEnd().length, end - 1);
       }
-
-      if (!needsTrim && !needsCollapse) return null;
-
-      // Single paragraph rebuild
-      const { tr } = newState;
-      const paragraph = newState.schema.nodes.paragraph.create(null, targetText ? newState.schema.text(targetText) : null);
-      const replaceEnd = needsCollapse ? newState.doc.content.size : newState.doc.firstChild!.nodeSize;
-      tr.replaceWith(0, replaceEnd, paragraph);
-      tr.setSelection(TextSelection.atEnd(tr.doc));
-      return tr;
+      tr.delete(COMMAND_TRIGGER_POS, COMMAND_TRIGGER_POS + text.length - text.trimStart().length);
+      return tr.docChanged ? tr : null;
     },
 
     props: {
-      // Escape → deactivate command mode entirely (text remains as regular input)
       handleKeyDown(view, event) {
-        if (event.key !== 'Escape') return false;
-
-        const suggestionState = commandSuggestionKey.getState(view.state);
-        if (!suggestionState?.active) return false;
-
-        const { tr } = view.state;
-        tr.setMeta(commandSuggestionKey, { deactivate: true });
-        view.dispatch(tr);
+        if (event.key !== 'Escape' || !commandSuggestionKey.getState(view.state)!.active) return false;
+        view.dispatch(closeCommands(view.state));
         return true;
       },
 
       decorations(state) {
-        const suggestionState = commandSuggestionKey.getState(state);
-        if (!suggestionState?.active) return DecorationSet.empty;
+        const { active, query, selectedCommand } = commandSuggestionKey.getState(state)!;
+        if (!active) return DecorationSet.empty;
 
-        const docText = state.doc.textContent;
-        const commandPrefix = suggestionState.selectedCommand ? `/${suggestionState.selectedCommand.name}` : `/${suggestionState.query}`;
-
-        const decos: Decoration[] = [];
-
-        // Inline decoration on the /commandName (or /query) text
-        const cmdStart = COMMAND_TRIGGER_POS;
-        const cmdEnd = cmdStart + commandPrefix.length;
-        if (cmdEnd > cmdStart) {
-          decos.push(Decoration.inline(cmdStart, cmdEnd, { class: 'command-segment' }));
+        const { doc } = state;
+        const written = `/${selectedCommand?.name ?? query}`;
+        const decorations = [Decoration.inline(COMMAND_TRIGGER_POS, COMMAND_TRIGGER_POS + written.length, { class: 'command-segment' })];
+        // What it asks for, until something is written
+        if (selectedCommand && !textOf(doc).slice(written.length).replace(/^\s/, '')) {
+          const asks = { 'data-command-placeholder': selectedCommand.placeholder, 'class': 'has-command-placeholder' };
+          decorations.push(Decoration.node(0, doc.firstChild!.nodeSize, asks));
         }
-
-        // Only show placeholder if a command is selected and there's no body text after it
-        const afterCommand = docText.slice(commandPrefix.length).replace(/^\s/, '');
-        if (suggestionState.selectedCommand && !afterCommand) {
-          const firstChild = state.doc.firstChild;
-          if (firstChild) {
-            decos.push(
-              Decoration.node(0, firstChild.nodeSize, {
-                'data-command-placeholder': suggestionState.selectedCommand.placeholder,
-                'class': 'has-command-placeholder',
-              }),
-            );
-          }
-        }
-
-        return DecorationSet.create(state.doc, decos);
+        return DecorationSet.create(doc, decorations);
       },
     },
   });
@@ -238,6 +129,6 @@ export const CommandSuggestion = Extension.create({
   name: 'commandSuggestion',
 
   addProseMirrorPlugins() {
-    return [plugin(this.editor, getCommands)];
+    return [plugin(this.editor)];
   },
 });

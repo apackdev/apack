@@ -1,17 +1,16 @@
 # Where a spec goes
 
 The rules for placing a test, and the vocabulary for judging one. What each `tests/` directory at the repo root owns is
-in the [test placement guide](../../tests/README.md). Nothing here counts specs or prices them: a run of a suite prints
-its files, and `npm run spec:dry` prints what they last cost on this machine.
+in the [test placement guide](../../tests/README.md).
 
 ## Where a spec lives
 
-**A spec's path under `tests/` mirrors the source path it covers.** `src/features/brain/be/trigger-dedupe.ts`
-is covered by `tests/features/brain/be/trigger-dedupe.spec.ts`. Exactly, rather than collapsed, because
-exact is checkable and collapsing is a judgement call per file: `internal-repo-checks/tests/spec-placement.spec.ts`
-fails a directory under `tests/` that names no directory or module under `src/`.
+**A spec's path under `tests/` mirrors the source path it covers.** `src/bus/commands.ts` is covered by
+`tests/bus/commands.spec.ts`. Exactly, rather than collapsed, because exact is checkable and collapsing is a judgement
+call per file: [`spec-placement.spec.ts`](../../packages/internal-repo-checks/tests/spec-placement.spec.ts) fails a
+directory under `tests/` that names no directory or module under `src/`.
 
-- **A directory never denotes a level, a cost half, or a history.** No `unit/`, no `integration/`. Which half a spec
+- **A directory never denotes a level, a cost, or a history.** No `unit/`, no `integration/`. Which suite a spec
   runs in is its filename's suffix and nothing else, since two mechanisms for one fact drift apart.
 - **Support directories carry a `_` prefix**: `_support/` for helpers and fixtures. The prefix is what tells a reader,
   and the guard, that it is not claiming to mirror anything.
@@ -20,30 +19,29 @@ fails a directory under `tests/` that names no directory or module under `src/`.
   [`spec-placement.integration.spec.ts`](../../packages/internal-repo-checks/tests/spec-placement.integration.spec.ts)
   fails for a spec that no suite finds.
 
-**Which half a spec is in is a decision, declared by its filename**, never derived from a measured cost: the same spec
-reads differently in each half's pool.
+**Which suite a spec is in is a decision, declared by its filename**, never derived from a measured cost.
 
-| Suffix | Half | What it is for |
+| Suffix | Suite | What it is for |
 |---|---|---|
-| `.spec.ts` | fast | everything that needs neither of the others; the per-change loop |
+| `.spec.ts` | unit | everything that needs neither of the others; the per-change loop |
 | `.integration.spec.ts` | integration | real builds, installs and child processes |
-| `.native.spec.ts` | native | a captured compiler runtime or a live filesystem watcher, which needs a disposable runner |
+| `.shipped.spec.ts` | shipped | the shipped pack as it is built |
 
-A half exists where a package has its config, which [`scripts/lib/steps.ts`](../../scripts/lib/steps.ts) makes a step
-of, and gives each test a larger CPU budget than the one before it (`apack.testCpuMs` in that config). Slowness decides
-nothing: vitest prints any test over its threshold under its file.
+A package has a suite where it has its configuration (`vitest.config.ts`, `vitest.integration.config.ts`), which
+[`steps.ts`](../../scripts/lib/steps.ts) makes a step of. A test may spend the same CPU in any of them, and one that needs
+more says so (`cpuBudget`, `@apackdev/testing/vitest`).
 
 ## Categories
 
-What a check may read is root `CLAUDE.md`'s [*What a test may read*](../../CLAUDE.md#what-a-test-may-read), and
-`npm run check:tiers` enforces it.
+A suite reads what [`steps.ts`](../../scripts/lib/steps.ts) says it reads: the modules its specs import, and the files one
+opens by its path, which are named in `ALSO_READS`. `npm run chain -- --sealed` refuses the others, on a Mac.
 
 | Category | Where | Reads |
 |---|---|---|
 | **Package unit** | most of every `tests/` | its own package's source, the in-memory runtime, fakes |
 | **Contract over build output** | `apack-cli/tests/build/`, `default-setup/tests/content/` | the built `@apackdev` packages, a pack's `dist` |
 | **Command / process** | `apack-cli/tests/commands/`, `apack-cli/tests/harness/` | real builds, installs and child processes |
-| **Repo tooling** | `@app/internal-repo-checks` | the chain table, `scripts/`, the tracked tree |
+| **Repo tooling** | `@app/internal-repo-checks` | the steps of the chain, `scripts/`, the tracked tree |
 | **App runtime** | `packages/server/tests/runtime/` | the composed runtime over a temp data dir |
 | **Fixture pack** | `tests/packs/*` | a pack built and tested as a third party would |
 | **E2E** | `tests/e2e/` | the built app, real Electron |
@@ -88,13 +86,12 @@ the share of tests carrying a signal is about the same whatever type of commit w
 A guard is what makes a rule survive the next refactor; prose does not. These fail when a placement rule breaks, and
 all of them live in `@app/internal-repo-checks`:
 
-- **`repo-check-boundary.spec.ts`**: a spec whose subject is a repo script lives in `@app/internal-repo-checks`, and
-  that package holds nothing else.
-- **`spec-placement.spec.ts`**: a package with a `src/` has a suite, a spec's directory names one under `src/`, and no
-  spec reads another package's tree by a relative path. Each has its own list of exceptions with their reasons.
-- **`suite-timeouts.spec.ts`**: no config or test buys itself more CPU than its half allows without a listed reason.
-- **`chain-inputs.spec.ts`**: the chain reads every tracked source file, and a pool step and its projects cache on the
-  same inputs.
+- **`spec-placement.spec.ts`**: a package with a `src/` has a suite, a directory of specs is named after the source they
+  are about, and what a spec imports by its path is something its suite reads.
+- **`spec-placement.integration.spec.ts`**: vitest finds every spec.
+- **`spec-waits.spec.ts`**: no test waits by the clock, but for those listed with their reasons.
+- **`steps.spec.ts`**: an edit of a document or of a feature runs what it should and no more, and no step reads a file that
+  is gone.
 
 The survey these rules came from is in
 [the archive](../archive/references/test-inventory-2026-09-25.md).

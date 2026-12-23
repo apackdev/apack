@@ -42,6 +42,20 @@ Three things keep the two apart:
 - **It is pinned by commit and both halves move together.** A change to the engine is a commit there and the
   pin moved in the change here that uses it. There is no version to bump and nothing kept for compatibility.
 
+## What the app adds
+
+- **Git's index is written at a moment chosen for it.** Every read runs with `GIT_OPTIONAL_LOCKS=0`, so git keeps nothing of
+  what it learns of the files, and after a checkout each status reads them all again. The check that follows a terminal
+  command or an agent's turn lets git write it (`refreshSnapshot`'s `refreshIndex`). Never one a window asked for: writing
+  holds git's lock for as long as that status takes, and the person may be on the way to a terminal.
+- **A folder git tracks nothing in is one row**, as git lists it unless the user told it to list every file. A folder of
+  thousands of files nobody ignored is not walked, and the panel lists what is in it when the row is opened.
+- **What a branch was made from is read where it was written down, and guessed otherwise** (`getPRBaseBranch`):
+  `branch.<name>.apack-base`, which is written when a branch is made here, then VS Code's `vscode-merge-base`, then git's own
+  record of the branch's first move, and last the nearest branch by commits.
+- **Every git command can be logged with how long it took**: the Code setting `logGitCommands`, the log source
+  `git-commands`. It is off until asked for, since a status runs for most file events.
+
 ## The door
 
 The engine's entries are `apack-git`, `apack-git/staging` and `apack-git/availability`; the last two import nothing

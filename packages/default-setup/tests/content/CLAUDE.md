@@ -1,10 +1,7 @@
 # Content parity (`tests/content/`)
 
-**`npm run spec` knows these specs cover `src/content/`.** The edge runs `src` -> `apack pack build` ->
-`dist/*.content.json` -> the goldens here, which no module graph can see, so it is a declared route
-(`packBuildEdge`, `scripts/lib/spec-plan.ts`): naming a content item source prints what covers it, and
-`npm run spec:full -- <that file>` builds the pack and runs this directory. An apply *helper* that specs
-import directly is still answered by the walk, with these named beside it.
+**After an edit under `src/content/`, run `npm run chain -- --only test:unit:default-setup`**: it builds the pack and runs
+these. They read what the build made, which no import leads to, so `npm run spec` neither finds them nor says so.
 
 ## What this is
 
@@ -105,6 +102,6 @@ and their `-u` could replace that, and don't, because:
   have to write byte-identical JSON through a pre-serialized string, giving up the serializer that is the reason to
   switch.
 
-One inconsistency is real and forced: the sibling files take a CLI flag (`--check`, `--local`) and this one
+One inconsistency is real and forced: the sibling files take a CLI flag (`--check`) and this one
 takes an environment variable, because vitest owns `argv`. `content-parity:update` hides that, so the flag convention
 holds at the script level where it is read.

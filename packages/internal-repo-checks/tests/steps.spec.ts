@@ -48,6 +48,12 @@ it('reads of a workspace what its importers read, and nothing of what the app st
   expect(readsFile(main, 'packages/apack-cli/src/index.ts')).toBe(false);
 });
 
+it('reads of a package the folder its entries are in, and nothing else that is built of it', () => {
+  const pack = STEPS.find(({ name }) => name === 'typecheck:default-setup')!;
+  expect(readsFile(pack, 'packages/apack-testing/dist/package/dist/harness.d.ts')).toBe(true);
+  expect(readsFile(pack, 'packages/apack-testing/dist/package/package.json')).toBe(false);
+});
+
 it('has a step for the types and for the specs of every workspace that has them', () => {
   for (const [dir, { scripts }] of WORKSPACES) {
     if (scripts?.typecheck) expect(stepsNamed(`typecheck:${dir}`)).toHaveLength(1);

@@ -8,7 +8,7 @@
     label="Reference categories"
     none="No matching categories"
     @choose="nameCategory"
-    @close="drop"
+    @close="close"
   />
   <SuggestionList
     v-else-if="suggestion.active"
@@ -21,7 +21,7 @@
     none="No matching items"
     @choose="insert"
     @back="leaveCategory"
-    @close="drop"
+    @close="close"
   />
 </template>
 
@@ -29,15 +29,15 @@
 import { computed } from 'vue';
 import type { Editor } from '@tiptap/core';
 import { getReferenceCategoryBinding, getReferenceTypeBinding } from '@apackdev/sdk/fe/references';
-import { usePluginState } from '@apackdev/ui/components/tiptap/composables/usePluginState';
+import { useExtensionState } from '@apackdev/ui/components/tiptap/composables/useExtensionState';
 import SuggestionList from '@apackdev/ui/components/tiptap/SuggestionList';
-import { isCategoryMeant, referenceSuggestionKey, writtenCategory } from './reference-suggestion.ts';
+import { closeReferences, isCategoryMeant, referenceSuggestionKey, writtenCategory } from './reference-suggestion.ts';
 import { useReferenceItems, type ReferenceItem } from './useReferenceItems.ts';
 
 /** What a `#` in a text can refer to: first a category, then something that is in it */
 const props = defineProps<{ editor: Editor }>();
 
-const suggestion = usePluginState(props.editor, referenceSuggestionKey);
+const suggestion = useExtensionState(props.editor, referenceSuggestionKey);
 const { categories, items } = useReferenceItems(
   computed(() => suggestion.value.category),
   computed(() => suggestion.value.query),
@@ -67,7 +67,7 @@ const typed = () => ({ from: suggestion.value.triggerPos, to: props.editor.state
 function nameCategory({ category, label }: { category: string; label: string }) {
   const { from, to } = typed();
   const { view, state } = props.editor;
-  view.dispatch(state.tr.insertText(writtenCategory(label), from + 1, to).setMeta(referenceSuggestionKey, category));
+  view.dispatch(state.tr.insertText(writtenCategory(label), from + 1, to).setMeta(referenceSuggestionKey, { category }));
 }
 
 function leaveCategory() {
@@ -75,9 +75,8 @@ function leaveCategory() {
   props.editor.view.dispatch(props.editor.state.tr.delete(from + 1, to));
 }
 
-function drop() {
-  const { from, to } = typed();
-  props.editor.view.dispatch(props.editor.state.tr.delete(from, to));
+function close() {
+  props.editor.view.dispatch(closeReferences(props.editor.state));
 }
 
 function insert({ id, type, shortCode, label }: ReferenceItem) {

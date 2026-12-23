@@ -11,7 +11,12 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
   'rework/agents': [
     'packages/default-setup/src/extensions/artifacts/viewers/claude-session-artifact.vue',
     'packages/default-setup/src/extensions/artifacts/viewers/codex-session-artifact.vue',
-    'packages/default-setup/src/extensions/blocks/input/**',
+    'packages/default-setup/src/extensions/blocks/input/ApprovalButtons.vue',
+    'packages/default-setup/src/extensions/blocks/input/ChoiceInput.vue',
+    'packages/default-setup/src/extensions/blocks/input/FilePickerInput.vue',
+    'packages/default-setup/src/extensions/blocks/input/ProjectSelectInput.vue',
+    'packages/default-setup/src/extensions/blocks/input/QuestionInput.vue',
+    'packages/default-setup/src/extensions/blocks/input/TextInput.vue',
     'packages/default-setup/src/features/threads/**',
   ],
   'rework/code': ['packages/default-setup/src/features/code/**'],
@@ -35,7 +40,6 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
   ],
   'rework/kit': ['packages/renderer/src/views/packs/**'],
   'rework/pages': ['packages/default-setup/src/features/library/**', 'packages/default-setup/src/features/notes/**'],
-  'rework/palette': ['packages/renderer/src/views/layout/**'],
   'rework/sweep': [
     'packages/apack-ui/src/design/ContextMenuPopup.vue',
     'packages/apack-ui/src/design/ToastNotification.vue',

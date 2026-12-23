@@ -8,7 +8,7 @@
     @mouseenter="buttonVisible = true"
     @mouseleave="buttonVisible = isOpen"
   >
-    <Menu :open="isOpen" :items="items" @update:open="$event ? openHere() : (isOpen = false)">
+    <Menu v-model:open="isOpen" :items="items">
       <IconButton :icon="Plus" label="Add block" size="sm" />
     </Menu>
     <IconButton
@@ -35,7 +35,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Editor } from '@tiptap/vue-3';
 import { EXTRA_BLOCK_ITEMS_KEY, type BlockItem } from '@apackdev/sdk/fe';
 import { ChevronDown, GripVertical, Hash, Minus, Plus } from 'lucide-vue-next';
@@ -53,8 +53,6 @@ const {
   buttonTop,
   hoveredBlockEl,
   dropIndicatorTop,
-  resolveBlock,
-  updateButtonPosition,
   onDragHandleMouseDown,
   onDragHandleMouseUp,
   onDragStart,
@@ -65,34 +63,12 @@ const {
 } = useBlockHandle(() => props.editor);
 
 const isOpen = ref(false);
+/** The block it was opened for. Once something is chosen, the pointer may be over another one, and the cursor in a third */
+let openedFor: HTMLElement | null = null;
 watch(isOpen, (open) => {
-  if (!open) buttonVisible.value = false;
+  if (open) openedFor = hoveredBlockEl.value;
+  else buttonVisible.value = false;
 });
-
-/** Opens for an empty line: the one it stands at, or a new one after what is there. The text has the focus again after it */
-async function openHere() {
-  if (!hoveredBlockEl.value) return;
-  const { editor } = props;
-  const { view } = editor;
-  view.focus();
-  const pos = view.posAtDOM(hoveredBlockEl.value, 0);
-  const $pos = view.state.doc.resolve(pos);
-  const { nodeAfter } = $pos;
-
-  if (!nodeAfter?.isAtom && !$pos.parent.textContent.trim()) {
-    editor.commands.setTextSelection(pos);
-  } else {
-    editor.commands.insertContentAt(nodeAfter?.isAtom ? pos + nodeAfter.nodeSize : $pos.end() + 1, { type: 'paragraph' });
-    // Which closes it, the text having changed
-    await nextTick();
-    const line = resolveBlock(view.domAtPos(view.state.selection.from).node, view.dom);
-    if (line) {
-      hoveredBlockEl.value = line;
-      updateButtonPosition(line);
-    }
-  }
-  isOpen.value = true;
-}
 
 const BLOCKS: readonly BlockItem[] = [
   {
@@ -108,9 +84,17 @@ const BLOCKS: readonly BlockItem[] = [
 const more = inject(EXTRA_BLOCK_ITEMS_KEY, []);
 const items = computed(() => [...more, ...BLOCKS].map(({ label, icon, command }) => ({ label, icon, run: () => add(command) })));
 
+/** On the line it stands at if that is empty, and on a new one after it if not */
 function add(command: BlockItem['command']) {
   const { editor } = props;
-  if (hoveredBlockEl.value) editor.commands.setTextSelection(editor.view.posAtDOM(hoveredBlockEl.value, 0));
+  if (!openedFor) return;
+  editor.view.focus();
+  const pos = editor.view.posAtDOM(openedFor, 0);
+  const $pos = editor.state.doc.resolve(pos);
+  // A picture or a rule, which holds nothing
+  const whole = $pos.nodeAfter?.isAtom ? $pos.nodeAfter : undefined;
+  if (!whole && !$pos.parent.textContent.trim()) editor.commands.setTextSelection(pos);
+  else editor.commands.insertContentAt(whole ? pos + whole.nodeSize : $pos.end() + 1, { type: 'paragraph' });
   command(editor);
 }
 
