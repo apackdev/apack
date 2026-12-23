@@ -7,8 +7,7 @@
  *   <id>/runtime/index.cjs      backend: exports `registration` + `setCompiledDir`
  *   <id>/runtime/fe.js, fe.css  frontend
  *   <id>/runtime/content/         compiled content
- *   <id>/build/                 build-time code dependents load (step build facets)
- *   <id>/types/snapshot.json    types + manifest for dependents' codegen
+ *   <id>/types/snapshot.json    the pack's manifest with what its code declares: events, help, editor definitions
  *
  * `apack pack build` seals its output with the manifest and integrity.json. Staging verifies
  * that output and removes source maps. The installer copies a verified stage into
@@ -54,7 +53,7 @@ export type { LoadedPackEntry } from './layout-types.ts';
 export { readPackIntegrity, packBuildRevision, readPackAsset, verifyPack, sha256File, packFileHashes } from './assets.ts';
 
 /** Sections `apack pack build` writes into dist/ and staging copies into the staged pack. */
-const SECTIONS = [PACK_LAYOUT.runtimeDir, PACK_LAYOUT.buildDir, PACK_LAYOUT.typesDir] as const;
+const SECTIONS = [PACK_LAYOUT.runtimeDir, PACK_LAYOUT.typesDir] as const;
 
 /** The accepted installed build: declarations and the complete file inventory verified together. */
 export interface PackBuild {
@@ -322,9 +321,7 @@ function assertRequiredEntries(manifest: PackManifest, integrity: PackIntegrity)
     );
   for (const file of [PACK_LAYOUT.runtimeEntry, ...(frontend ? [PACK_LAYOUT.feEntry] : [])]) {
     if (!Object.hasOwn(integrity.files, file)) {
-      throw new Error(
-        `Pack "${manifest.id}" is missing required ${file}; rebuild the complete pack${file === PACK_LAYOUT.feEntry ? ' without --skip-fe' : ''}`,
-      );
+      throw new Error(`Pack "${manifest.id}" is missing required ${file}; build it again with "apack pack build"`);
     }
   }
 }

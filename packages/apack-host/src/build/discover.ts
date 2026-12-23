@@ -58,7 +58,7 @@ export function discoverDevPackFrontends(
     }
     const feEntry = path.join(dir, 'src', '__generated__', 'pack-entry-fe.ts');
     if (!fs.existsSync(feEntry)) {
-      reject(`has no ${path.relative(dir, feEntry)} — run apack pack generate-entries in it`);
+      reject(`has no ${path.relative(dir, feEntry)} — run apack pack build --codegen in it`);
       continue;
     }
     if (found.some((pack) => pack.id === id)) continue;

@@ -2,16 +2,15 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { inputFiles, REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { CHAIN_STEPS, INTEGRATION_SUITES, NATIVE_SUITES, SUITE_SETUP_FILES, suiteInputs } from '../../../scripts/lib/chain-steps.ts';
+import { CHAIN_STEPS, INTEGRATION_SUITES, SUITE_SETUP_FILES, suiteInputs } from '../../../scripts/lib/chain-steps.ts';
 import { UNIT_SUITES, unitStepName, type UnitSuite } from '../../../scripts/lib/unit-suites.ts';
 import { reachableFrom } from '../../../scripts/lib/module-graph.ts';
 import type { Half } from '../../../scripts/lib/spec-halves.ts';
 
-/** The halves a suite runs in: every suite has a fast one, and the others where it has their config */
+/** The halves a suite runs in: every suite has a fast one, and the integration half where it has its config */
 const halvesOf = (suite: UnitSuite): Half[] => [
   'fast',
   ...(INTEGRATION_SUITES.some((other) => other.dir === suite.dir) ? ['integration' as const] : []),
-  ...(NATIVE_SUITES.some((other) => other.dir === suite.dir) ? ['native' as const] : []),
 ];
 import { population } from '@apackdev/sdk/testing';
 

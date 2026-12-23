@@ -1,7 +1,7 @@
 import { writeManifest } from '../../manifest-writer.ts';
 import * as path from 'node:path';
 import { renderTemplate } from '../../templates.ts';
-import { regenerateAfterScaffold } from '../generate-entries';
+import { regenerateAfterScaffold } from '../../build/codegen.ts';
 import { validateName, writeIfNotExists, logCreated, parseFlag, hasFlag } from './write';
 import { readManifest, addArtifact as addArtifactToManifest } from './manifest';
 

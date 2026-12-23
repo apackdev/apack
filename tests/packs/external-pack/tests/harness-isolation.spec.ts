@@ -51,7 +51,7 @@ describe('a stopped test app', () => {
     await expect(app.connect()).rejects.toThrow('The test app stopped');
     await expect(app.send('memos', { type: 'ADD_MEMO', text: 'too late' })).rejects.toThrow('The test app stopped');
     await expect(app.settle()).rejects.toThrow('The test app stopped');
-    await expect(app.runFlow('Memo Flow')).rejects.toThrow('The test app stopped');
+    await expect(app.runFlow('Stamp Flow')).rejects.toThrow('The test app stopped');
     expect(() => app.system('memos')).toThrow('The test app stopped');
   });
 });

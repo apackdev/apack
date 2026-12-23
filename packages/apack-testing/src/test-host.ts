@@ -75,7 +75,6 @@ export function resolveTestHost(options: TestHostOptions, env: NodeJS.ProcessEnv
 
   throw new Error(
     'Could not find an apack app to test against. Run the tests with `apack pack test`, which '
-      + 'resolves one (--host <path|beta>, or a release matching hostVersion), or set\n'
-      + 'APACK_HOST_ROOT to a built apack checkout.',
+      + 'finds one (--host <path>, or APACK_HOST), or set APACK_HOST_ROOT to a built apack checkout.',
   );
 }

@@ -23,7 +23,7 @@ export type DSLActionNode =
 /**
  * Everything but the primary field, for each helper's `opts`.
  *
- * A mapped type rather than `Omit`, for the reason `generate-entries` gives where it emits the same shape:
+ * A mapped type rather than `Omit`, for the reason codegen gives where it emits the same shape:
  * `DSLNodeBase`'s index signature makes `keyof` every string, so `Omit` collapses to that index signature and
  * takes the declared fields' types with it — `params: 'a string'` would then compile. The external pack's
  * `@ts-expect-error` on exactly that case is what caught it.
