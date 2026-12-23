@@ -29,7 +29,6 @@ vocabulary — *content* is the content, *import* is the act — and `src/conten
 | `edited-rows.spec.ts` | an entity the **user edited** survives a content change — the apply skips it and names the part |
 | `edited-flows.spec.ts` | the same for flows, matched by content key rather than label |
 | `notes-change-tracking.spec.ts` | notes' own change-tracking rules (goal-generic-content-compiler Decision 10) |
-| `dependent-pack.spec.ts` | another pack writing through *default-setup's* formats and hooks gets the same rows |
 | `harness.ts` | compiles, runs, and snapshots rows with ids and timestamps normalized |
 
 **Two ways to run the content, and a spec has to pick the right one** (`harness.ts`). `apply()` is an

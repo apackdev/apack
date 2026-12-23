@@ -43,8 +43,8 @@ const INVENTORY: Record<string, { calls: number; why: string }> = {
     why: 'the bundle the packaged app carries is the subject, and only a process started on its bin loads it rather than the source',
   },
   'packages/apack-cli/tests/commands/scaffold.integration.spec.ts': {
-    calls: 1,
-    why: "the scaffolded pack's own toolchain — the CLI bin and then its vitest — run as a pack author runs them, through the test-signal wrapper around runCommand",
+    calls: 2,
+    why: "the scaffolded pack's own toolchain as its author runs it: the build, whose process loads the pack's modules over the installed packages as the worker can't, and the pack's vitest",
   },
   'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts': {
     calls: 1,

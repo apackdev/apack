@@ -30,44 +30,12 @@ import { repoFiles } from './_support/repo-files.ts';
 import { population } from '@apackdev/sdk/testing';
 
 /**
- * Tests allowed a CPU budget above their size's, and why.
+ * Tests allowed a CPU budget above their size's, by `<file> > <name>`, and why.
  *
- * A reason composes its budget from the phases its test runs, and its figures are what those phases take or are
- * bounded at on the clock. As CPU budgets, each was found to be at least twice what its test spends (forced readings,
- * 2026-11-07).
- *
- * An entry is a claim that one test genuinely needs more than its size gives — not that the default was
- * once 5s and nobody revisited it, which is what the other overrides turned out to be. The check below
- * fails on an entry whose override has gone, so the list shrinks when the reason does.
+ * An entry is a claim that one test needs more than its size gives, so its reason says what the test spends it on. The
+ * check below fails on an entry whose override has gone, so the list shrinks when the reason does.
  */
-const TIMEOUT_EXCEPTIONS: Record<string, string> = {
-  'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > adds a step (declared, shipped in build/steps.build.mjs) and a service that build':
-    'Step generation (60s), service generation (60s), public backend/frontend build (180s + 120s), typecheck (60s) and cleanup (20s) are sequential. Diagnostic 39306120746 measures the build at 116.345s and the two generators at 23.120s/49.270s; Run 39309152812 proves a full public build exceeds the mistaken backend-only 120s limit after emitting its frontend. Match the existing Electron public-build composition; separate command bounds remain cancellable.',
-  'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > adds a feature, builds, typechecks and packs a verified archive':
-    'Feature generation, validate, doctor, typecheck and archive have 60s allowances, the full public build has 180s backend + 120s frontend, and extraction/verification/cleanup have 20s. Commands run asynchronously with independent cancellation.',
-  'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > records the facade dependents compile against, and then reports it up to date':
-    'Three source-facade derivations (60s each) on the pack the preceding case built precede verification/cleanup (20s); keep missing, update and current-report assertions.',
-  'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > keeps unit tests runnable after init-tests adds Playwright specs':
-    "Test scaffolding and the pack's nested Vitest process each retain a 60s operation bound; compose those with 20s verification/cleanup.",
-  'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > refuses to build, pack or generate entries for a manifest the installer would reject':
-    'Three distinct CLI refusals each retain a 60s operation bound; compose them with 20s verification/cleanup rather than timing their sum as one operation.',
-  'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > regenerates entries when a source file codegen reads changes, not only the manifest':
-    'Two separate CLI generation commands prove invalidation and subsequent unchanged reuse.',
-  'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > scaffolds a hyphenated trigger with declared track metadata and checked callbacks':
-    'Pack initialization, trigger scaffolding with code generation and TypeScript checking are three sequential toolchain operations.',
-  'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > scaffolds an artifact viewer taking artifact, declared with its icon and viewer':
-    'Each of two artifact scaffolds regenerates pack entries; declaration and component assertions follow.',
-  'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > scaffolds display blocks taking their props and input blocks taking disabled/response, emitting submit/cancel':
-    'Display and input block scaffolds each regenerate entries before component/manifest verification.',
-  'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > declares each migration under its version line and the version it targets, which the pack entry registers and tsc accepts':
-    'Four migration scaffolds, explicit generation and a real TypeScript program run sequentially.',
-  'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > fails the build on an unresolvable dependency':
-    'Separate public build and archive refusals verify the diagnostic and retained incumbent; their combined case exceeded 60s.',
-  'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > generates flow helpers for the kebab-case step that typecheck with tsc':
-    'Step scaffolding/regeneration, explicit code generation and a separate TypeScript program run sequentially; affected acceptance measured 51.5s against the old 60s aggregate.',
-  'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > refuses a version it already declares on that line, leaving the manifest as it was':
-    'After the immediate duplicate refusal, app-line migration scaffolding/regeneration, explicit generation and a separate typecheck run sequentially.',
-};
+const TIMEOUT_EXCEPTIONS: Record<string, string> = {};
 
 /** Every override in the repo's spec files, with the size it has to fit inside */
 function overrides(): (TimeoutOverride & { size?: Size; budget?: number })[] {
