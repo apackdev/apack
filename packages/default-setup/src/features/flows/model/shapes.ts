@@ -1,6 +1,7 @@
 // What is at each path a step could read, from what the event carries and what the steps before it answer.
 import type { FlowDocument, FlowStep, ParamSchema } from '@apackdev/sdk/define';
 import { kindOf, labelOf, type ParamKind } from '#features/scripts/model/params.ts';
+import { typeOf } from '#features/scripts/model/type-of.ts';
 import { payloadOf, scriptOf, stepInWords, triggerInWords, type FlowCatalog } from './catalog.ts';
 import { findStep, stepsBefore, type EarlierStep } from './document.ts';
 import { formatPath, type PathKeys } from './paths.ts';
@@ -116,38 +117,6 @@ export function sampleOf(schema: ParamSchema, name = 'value'): unknown {
 }
 
 // ── For the code written in a step ───────────────────────────────────────────
-
-/** The TypeScript type of a value, for the editor to complete. What isn't known is `any`, since a script may still use it */
-export function typeOf(schema: ParamSchema): string {
-  if (schema.enum) return schema.enum.map((value) => JSON.stringify(value)).join(' | ');
-  if (schema.anyOf) return schema.anyOf.map(typeOf).join(' | ');
-  const types = Array.isArray(schema.type) ? schema.type : [schema.type];
-  return types.map((type) => typeNamed(type, schema)).join(' | ');
-}
-
-function typeNamed(type: string | undefined, schema: ParamSchema): string {
-  switch (type) {
-    case 'string':
-    case 'number':
-    case 'boolean':
-    case 'null':
-      return type;
-    case 'integer':
-      return 'number';
-    case 'array':
-      return `Array<${schema.items ? typeOf(schema.items) : 'any'}>`;
-    case 'object': {
-      if (typeof schema.additionalProperties === 'object') return `Record<string, ${typeOf(schema.additionalProperties)}>`;
-      const fields = Object.entries(schema.properties ?? {}).map(([name, part]) => {
-        const isAlways = schema.required?.includes(name) || part.default !== undefined;
-        return `${JSON.stringify(name)}${isAlways ? '' : '?'}: ${typeOf(part)}`;
-      });
-      return fields.length > 0 ? `{ ${fields.join('; ')} }` : 'Record<string, any>';
-    }
-    default:
-      return 'any';
-  }
-}
 
 /** What a step's own code, or a condition's, reads: the types of `event`, `steps`, `last` and `flow` */
 export function dataTypes(document: FlowDocument, catalog: FlowCatalog, id: string): Record<'event' | 'steps' | 'last' | 'flow', string> {

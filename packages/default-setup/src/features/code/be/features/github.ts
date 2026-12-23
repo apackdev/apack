@@ -10,7 +10,7 @@ import { createLogger } from '@apackdev/sdk/logger';
 import { GitHubSignInError, type GitHubAccount } from '../services/github.ts';
 import { createGitHubApi, GitHubApiError, sameRepo, type GitHubApi, type GitHubRepo } from '../services/github-api.ts';
 import { gitHubRepoOf } from '../services/ssh-host.ts';
-import type { AppGitRepository } from '../services/app-git-repository.ts';
+import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import { agentChildEnvironment } from '../services/shell-environment.ts';
 import { resolveGitPath } from '../utils/resolve-cli.ts';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
@@ -92,12 +92,20 @@ function clearGitHubRuntime(runtimeId: string | null | undefined): void {
   }
 }
 
+/**
+ * Whether the sign-in could not be read since the secrets last changed. It is not tried again until they do: every git
+ * run wants it, and each try asks the system's credential store, which may put its question to the person each time
+ */
+let isUnreadable = false;
+
 /** Reads the GitHub sign-in directly from `services.secrets.own` without caching. */
 function readStoredSignInDirect(): StoredSignIn | null {
+  if (isUnreadable) return null;
   try {
     const stored = services.secrets.own.get(SECRET);
     return stored === undefined ? null : (JSON.parse(stored) as StoredSignIn);
   } catch (error) {
+    isUnreadable = true;
     logger.warn('The GitHub sign-in could not be read; sign in again', { error: error instanceof Error ? error.message : String(error) });
     return null;
   }
@@ -207,6 +215,7 @@ export const githubSystem = state<{ data: { githubRuntime: string | null } }, Ev
   },
   on: {
     SECRETS_CHANGED: (_event, { data }) => {
+      isUnreadable = false;
       clearGitHubRuntime(data.githubRuntime);
     },
     'github.SIGN_OUT': (_event, { data, broadcast }) => {
@@ -237,6 +246,7 @@ export const githubSystem = state<{ data: { githubRuntime: string | null } }, Ev
         const account = await services.github.fetchAccount(token, signal);
         const signIn: StoredSignIn = { token, scopes, account };
         services.secrets.own.set(SECRET, JSON.stringify(signIn));
+        isUnreadable = false;
         const rt = data.githubRuntime ? githubRuntimes.get(data.githubRuntime) : undefined;
         if (rt) {
           rt.heldSignIn = { signIn };

@@ -37,7 +37,7 @@ const started = () => {
 /** Starts the surface as the shell does, and answers what it asks the code system for with `start` */
 const startOver = async (h: ReturnType<typeof started>, start: { baseDirectory: string; settings?: object }) => {
   h.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
-  await h.latestAsk('GET_CODE_START').answer(start);
+  await h.latestAsk('GET_CODE_START').answer({ openedDirectory: start.baseDirectory, ...start });
   expect(h.read().data.baseDirectory).toBe(start.baseDirectory);
 };
 const dataOf = (h: ReturnType<typeof started>) => h.read().data;
@@ -355,7 +355,7 @@ describe('starting over a folder', () => {
 
     const asked = h.made.map((a) => a.event.type);
     expect(asked, 'the pull request panel asks whether GitHub answers for it').toContain('pr.CHECK_GITHUB_ACCESS');
-    expect(asked, 'the commit panel asks for the repositories under it').toContain('commit.LIST_REPOSITORIES');
+    expect(h.latestAsk('findRepositories').event, 'the commit panel asks for the repositories under it').toMatchObject({ under: '/work' });
   });
 });
 
