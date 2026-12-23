@@ -1,14 +1,17 @@
 // What an author starts from works as it is written: a scaffolded pack with one of everything `apack pack add` can add
-// validates, builds, typechecks, passes the unit tests it came with, and makes an archive that installs. The pack is in a
-// folder of its own, and borrows only the checkout's installed packages. What each `add` writes is
-// `add-extensions.integration.spec.ts` and `add-feature-validate.integration.spec.ts`.
+// validates, builds, typechecks, passes the unit tests it came with, runs in the app, and makes an archive that installs. The
+// pack is in a folder of its own, and borrows only the checkout's installed packages. What each `add` writes is
+// `add-feature.spec.ts`, `add-extensions.integration.spec.ts` and `add-command.spec.ts`.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { parse as parseYaml } from 'yaml';
+import { _appDirOf } from '@apackdev/sdk/env';
+import { startTestRuntime } from '@apackdev/sdk/testing';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { extractPackArchive, PACK_LAYOUT, verifyPack } from '@apackdev/host/packs';
+import { createPackRegistry, extractPackArchive, installPackFromLocal, PACK_LAYOUT, verifyPack } from '@apackdev/host/packs';
+import { loadAppPacks } from '@apackdev/host/packs/runtime';
 import { validatePack } from '../../src/commands/validate.ts';
 import { COMMANDS, type Command } from '../../src/command-tree.ts';
 import { callCli, CLI, typecheckPack } from '../_support/pack-builds.ts';
@@ -71,11 +74,12 @@ it('is valid, and builds what it was given', async () => {
 
   const content = (key: string) => JSON.parse(read(`dist/${PACK_LAYOUT.contentDir}/${key}.content.json`));
   expect(content('examples').records).toEqual([
-    expect.objectContaining({ entity: 'DemoPack', title: 'Hello', content: expect.stringContaining('hello.md') }),
+    expect.objectContaining({ entity: 'DemoPackItem', title: 'Hello', body: expect.stringContaining('hello.md') }),
   ]);
   // Of the trigger and the step added before it, which is what makes it a flow the build takes
   expect(content('flows')).toMatchObject({ Onboarding: { tracks: [{ heartBeat: 'change me', exits: [[{ type: 'ping' }]] }] } });
   expect(JSON.parse(read(`dist/${PACK_LAYOUT.manifest}`)).features).toEqual({
+    demoPack: expect.objectContaining({ surface: expect.objectContaining({ label: 'Demo Pack' }) }),
     notes: expect.objectContaining({ designation: 'notebook', surface: expect.objectContaining({ label: 'Notes' }) }),
     git: expect.not.objectContaining({ surface: expect.anything() }),
   });
@@ -91,10 +95,23 @@ it('passes the unit tests it came with, and leaves the app suite to Playwright',
   const vitest = path.join(REPO_ROOT, 'node_modules', '.bin', 'vitest');
   const { code, output } = await runCommand(vitest, ['run', '--reporter=verbose'], pack);
   expect(code, output).toBe(0);
-  for (const file of ['tests/demo-pack.spec.ts', 'tests/features/notes/be/system.spec.ts', 'tests/features/git/be/system.spec.ts']) {
-    expect(output).toContain(file);
-  }
+  for (const file of ['content', 'features/demoPack', 'features/notes', 'features/git']) expect(output).toContain(`tests/${file}.spec.ts`);
   expect(output).not.toContain('tests/e2e');
+});
+
+it('installs, and the app takes what it defines', async () => {
+  const userDataDir = path.join(parent, 'user-data');
+  vi.stubEnv('APACK_ENV', 'test');
+  vi.stubEnv('APACK_USER_DATA_DIR', userDataDir);
+  // The loader checks a pack's hostVersion against the app's version
+  startTestRuntime({ appVersion: '1.0.0' });
+  await installPackFromLocal(pack, path.join(_appDirOf(userDataDir), 'packs'));
+  const registry = createPackRegistry();
+  expect(loadAppPacks(registry).loaded.map(({ origin }) => origin.name)).toEqual(['Demo Pack']);
+  expect([...registry.surfaceIds()].sort()).toEqual(['demo-pack/demoPack', 'demo-pack/notes']);
+  const { features, steps } = registry.getPackRegistration('demo-pack')!;
+  expect(features?.git?.system).toBeDefined();
+  expect(steps?.map(({ type }) => type).sort()).toEqual(['heart-beat', 'ping']);
 });
 
 it('makes an archive an app verifies, and none of a build its sources moved on from', async () => {
@@ -119,11 +136,10 @@ it('makes an archive an app verifies, and none of a build its sources moved on f
   }
 });
 
-it('says what is wrong with a manifest no app would take, whichever command reads it', async () => {
-  const manifest = read('apack.json');
-  const { git, ...features } = JSON.parse(manifest).features;
-  // A feature id becomes a name in generated code, which this one can't be
-  fs.writeFileSync(path.join(pack, 'apack.json'), JSON.stringify({ ...JSON.parse(manifest), features: { ...features, 'git-tools': git } }));
+it('says what is wrong with a pack no app would take, whichever command reads it', async () => {
+  const definition = read('pack.ts');
+  // A feature's id becomes a name in generated code, which this one can't be
+  fs.writeFileSync(path.join(pack, 'pack.ts'), definition.replace('notes, git }', "notes, 'git-tools': git }"));
   try {
     for (const command of ['build', 'codegen'] as const) {
       const { code, output } = await callCli(pack, command);
@@ -134,7 +150,7 @@ it('says what is wrong with a manifest no app would take, whichever command read
     expect(status).toBe('invalid');
     expect(diagnostics.map(({ message }) => message).join('\n')).toMatch(/git-tools/);
   } finally {
-    fs.writeFileSync(path.join(pack, 'apack.json'), manifest);
+    fs.writeFileSync(path.join(pack, 'pack.ts'), definition);
   }
 });
 
