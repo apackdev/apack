@@ -5,7 +5,7 @@ Vue 3 components, editors (tiptap, Monaco) and UI composables for pack frontends
 ## Layout
 
 ```
-src/design/       general-purpose controls: button, dialog, tag-input, Select, Autocomplete, ColorPicker, EmojiPicker,
+src/design/       general-purpose controls: button, dialog, tag-input, Autocomplete, ColorPicker, EmojiPicker,
                   ConfirmationDialog, ContextMenuPopup, TrackedContextMenuRoot, ToastNotification, CopyButton, ...
 src/layout/       panel-resizer
 src/components/   app-level pieces: BaseForm, BaseNode + node-styles/node-dimensions/node-handles (flow canvas),
@@ -17,7 +17,7 @@ src/components/tiptap/   TiptapEditor, TiptapSearchBar, internal menus (TiptapBu
 src/composables/  useClickOutside, useContextMenu, useDebounce, useExternalFileDrag, useInfiniteScroll, useTabDragDrop,
                   and the keyboard's half of what a mouse does: useGestureKeys (once per window: Shift+F10, Cmd+Enter),
                   usePopupKeys (every hand-drawn popup), useMoveKeys, useTabKeys, announce
-src/utils/        json-detection, path-truncation (pure helpers)
+src/utils/        json-detection (a pure helper)
 scripts/exports.ts         computes the exports map; `--check` mode (the build reads it too)
 tsdown.config.ts           compile config
 ```

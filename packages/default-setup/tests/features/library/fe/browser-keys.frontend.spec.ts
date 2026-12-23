@@ -15,12 +15,12 @@ const document_ = (name: string) => ({
   size: '1 KB',
   kind: 'Document',
 });
-const folder = (name: string) => ({
+const folder = (name: string, isSymlink = false) => ({
   id: `Collection-${name}`,
   type: 'folder',
   name,
   childCount: 1,
-  isSymlink: false,
+  isSymlink,
   updatedAt: '2026-01-01',
   size: '1 item',
   kind: 'Folder',
@@ -37,7 +37,7 @@ const props = reactive({
   currentFolderId: null,
   breadcrumbs: [],
   expandedFolderIds: [] as string[],
-  expandedFolderChildren: {} as Record<string, ReturnType<typeof document_>[]>,
+  expandedFolderChildren: {} as Record<string, (ReturnType<typeof document_> | ReturnType<typeof folder>)[]>,
   loadingFolderIds: [],
   isInSymlinkContext: false,
   onSELECT_ITEMS: ({ itemIds }: { itemIds: string[] }) => {
@@ -167,4 +167,22 @@ it('moves the items selected into a folder from its menu, and out of one from th
   (await menuOf()).find((item) => item.textContent?.trim() === 'Move 1 Selected to Home')!.focus();
   await press('Enter');
   expect(move).toHaveBeenLastCalledWith({ itemIds: ['Document-Inside'], targetFolderId: null });
+});
+
+it('offers a stored document no folder on disk to move into, however deep the list shows one', async () => {
+  props.items = [folder('Notes'), ...props.items];
+  props.expandedFolderIds = ['Collection-Notes'];
+  props.expandedFolderChildren = { 'Collection-Notes': [folder('Disk', true), folder('Plain')] };
+  props.selectedItems = ['Document-Alpha'];
+  await nextTick();
+
+  const moves = async (name: string) => {
+    button(name).focus();
+    const labels = (await menuOf()).map((item) => item.textContent?.trim());
+    await press('Escape');
+    await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+    return labels.filter((label) => label?.startsWith('Move '));
+  };
+  expect(await moves('Plain')).toEqual(['Move 1 Selected to Plain']);
+  expect(await moves('Disk')).toEqual([]);
 });

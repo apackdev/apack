@@ -36,7 +36,6 @@ const { updateSettings } = useSettingsSaveStatus();
 const { state: settings, send } = useHostState('settings');
 
 const providers = [
-  { key: 'copilot', label: 'Copilot CLI', installHint: 'Install via npm', installCmd: 'npm install -g @github/copilot' },
   { key: 'claude-code', label: 'Claude Code CLI', installHint: 'Install via npm', installCmd: 'npm install -g @anthropic-ai/claude-code' },
   { key: 'codex', label: 'Codex CLI', installHint: 'Install via npm', installCmd: 'npm install -g @openai/codex' },
   { key: 'git', label: 'Git', installHint: 'Install from git-scm.com, or via Homebrew', installCmd: 'brew install git' },

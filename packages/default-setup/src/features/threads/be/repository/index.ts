@@ -30,7 +30,6 @@ import type {
 } from '../types.ts';
 import { ThreadRelations } from '../types.ts';
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
-import type { ButtonConfig } from '@apackdev/sdk/blocks';
 
 /**
  * Threads Repository
@@ -1511,15 +1510,7 @@ export const chatCommands = {
     return { threadId: threadData.id, threadData };
   },
 
-  updateMessageBlockResponse: (params: {
-    messageId: EARS.EntityId;
-    response: BlockResponse;
-  }): {
-    messageId: EARS.EntityId;
-    responseTimestamp: number;
-    updatedAt: number;
-    blocks?: StoredBlock[];
-  } => {
+  updateMessageBlockResponse: (params: { messageId: EARS.EntityId; response: BlockResponse }): void => {
     const { messageId, response } = params;
 
     const message = query.ids(messageId).first();
@@ -1527,48 +1518,7 @@ export const chatCommands = {
       throw new RepositoryError(`Message ${messageId} not found`, RepositoryErrorCode.NOT_FOUND);
     }
 
-    const now = Date.now();
-
-    write(messageId).set('blockResponse', response).set('responseTimestamp', now);
-
-    let updatedBlocks: StoredBlock[] | undefined;
-    // Assembled from the rows: `blocks` is not an attribute, and a pick naming it answered `undefined`.
-    // With their ids, because a message may hold two blocks of a type and only one holds this button
-    const storedRows = blocksOf(messageId);
-
-    const pressed = typeof response === 'object' && 'buttonId' in response ? response.buttonId : undefined;
-    if (storedRows.length > 0 && pressed) {
-      const written: EARS.EntityId[] = [];
-      const newRows = storedRows.map((held) => {
-        if (held.type !== 'button-group') return held;
-        let holdsIt = false;
-        const buttons = ((held.props.buttons ?? []) as ButtonConfig[]).map((button) => {
-          if (button.toggleStates && button.id === pressed) {
-            holdsIt = true;
-            return { ...button, state: button.state === 'on' ? 'off' : 'on' };
-          }
-          return button;
-        });
-        if (!holdsIt) return held;
-        written.push(held.id);
-        return { ...held, props: { ...held.props, buttons } };
-      });
-
-      if (written.length > 0) {
-        updatedBlocks = newRows;
-        // By id, and only the rows that changed: a neighbour's row is never rewritten to reach one
-        for (const row of newRows.filter((held) => written.includes(held.id))) {
-          chatCommands.writeMessageBlock({ messageId, block: { type: row.type, props: row.props }, blockId: row.id });
-        }
-      }
-    }
-
-    return {
-      messageId,
-      responseTimestamp: now,
-      updatedAt: now,
-      ...(updatedBlocks && { blocks: updatedBlocks }),
-    };
+    write(messageId).set('blockResponse', response).set('responseTimestamp', Date.now());
   },
 
   updateMessageState: (params: {

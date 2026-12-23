@@ -1,32 +1,117 @@
 <template>
-  <select
-    :value="modelValue"
-    :aria-label="label"
-    @change="$emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
-    class="appearance-none bg-[url('data:image/svg+xml;charset=UTF-8,%3csvg%20xmlns%3d%22http%3a%2f%2fwww.w3.org%2f2000%2fsvg%22%20width%3d%2214%22%20height%3d%228%22%20viewBox%3d%220%200%2014%208%22%3e%3cpath%20d%3d%22M1%201l6%206%206-6%22%20stroke%3d%22%239ca3af%22%20stroke-width%3d%222%22%20fill%3d%22none%22%20stroke-linecap%3d%22round%22%20stroke-linejoin%3d%22round%22%2f%3e%3c%2fsvg%3e')] bg-[length:14px_8px] bg-[position:right_0.75rem_center] bg-no-repeat pr-8"
-    :class="[baseClass, customClass]"
-  >
-    <slot />
-  </select>
+  <FieldFrame v-bind="frame">
+    <SearchableList v-if="searchable" v-model:open="isOpen" :rows="rows" :chosen="chosenKey" :label="label" @choose="choose">
+      <!-- A combobox is named by its label and read out with what it holds, which a button with a label isn't -->
+      <SelectButton
+        role="combobox"
+        v-bind="{ ...control, 'aria-label': label }"
+        :chosen="chosen"
+        :placeholder="placeholder"
+        :size="size"
+        :error="error"
+        @keydown="openOnArrow"
+      />
+    </SearchableList>
+    <SelectRoot v-else v-model:open="isOpen" :model-value="chosenKey" @update:model-value="choose($event as string)">
+      <SelectTrigger as-child>
+        <SelectButton
+          v-bind="{ ...control, 'aria-label': label }"
+          :chosen="chosen"
+          :placeholder="placeholder"
+          :size="size"
+          :error="error"
+        />
+      </SelectTrigger>
+      <!-- reka-ui draws the options of a closed list too, out of sight -->
+      <SelectPortal v-if="isOpen">
+        <SelectContent
+          position="popper"
+          align="start"
+          :side-offset="4"
+          :collision-padding="8"
+          :aria-label="label"
+          :class="[
+            LIST,
+            'max-h-[min(360px,var(--reka-select-content-available-height))] min-w-[var(--reka-select-trigger-width)] max-w-[420px]',
+          ]"
+        >
+          <SelectViewport class="p-1">
+            <template v-for="row in rows" :key="row.key">
+              <div v-if="'heading' in row" class="truncate px-2 pb-0.5 pt-1.5 text-xs text-fg-subtle">{{ row.heading }}</div>
+              <SelectItem v-else :value="row.key" :disabled="row.option.disabled" :text-value="row.option.label" :class="LIST_ROW">
+                <SelectRowContent :option="row.option" :is-chosen="row.key === chosenKey" />
+              </SelectItem>
+            </template>
+          </SelectViewport>
+        </SelectContent>
+      </SelectPortal>
+    </SelectRoot>
+  </FieldFrame>
 </template>
 
-<script setup lang="ts">
-import { computed } from 'vue';
+<script lang="ts">
+export type { SelectItems, SelectOption } from './internal/select-options.ts';
+</script>
 
-const props = defineProps<{
-  modelValue: string | number;
-  class?: string;
-  /** What a screen reader calls the select, where no `<label>` names it */
-  label?: string;
-}>();
+<script setup lang="ts" generic="T">
+import { computed, ref } from 'vue';
+import { SelectContent, SelectItem, SelectPortal, SelectRoot, SelectTrigger, SelectViewport } from 'reka-ui';
+import FieldFrame from './internal/FieldFrame.vue';
+import SearchableList from './internal/SearchableList.vue';
+import { LIST, LIST_ROW, type SelectItems, type SelectRow } from './internal/select-options.ts';
+import SelectButton from './internal/SelectButton.vue';
+import SelectRowContent from './internal/SelectRowContent.vue';
+import { useField, type FieldProps, type FieldSize } from './internal/use-field.ts';
+import { useReportedOpen } from './internal/use-reported-open.ts';
 
-defineEmits<{
-  'update:modelValue': [value: string | number];
-}>();
+defineOptions({ inheritAttrs: false });
 
-// Minimal base styling - just the essentials for the custom chevron
-const baseClass = 'cursor-pointer focus:outline-none';
+const props = withDefaults(
+  defineProps<
+    FieldProps & {
+      modelValue: T | undefined;
+      /** What there is to choose from, under headings where they part it. A value may be anything, `null` too */
+      options: SelectItems<T>;
+      /** What it says while nothing is chosen */
+      placeholder?: string;
+      size?: FieldSize;
+      /** Offers a search over the options, for more of them than fit a glance */
+      searchable?: boolean;
+    }
+  >(),
+  { placeholder: 'Choose…', size: 'md' },
+);
 
-// Allow custom classes to be passed in for form-specific styling
-const customClass = computed(() => props.class || '');
+const emit = defineEmits<{ 'update:modelValue': [value: T] }>();
+
+const { frame, control } = useField(props);
+
+const isOpen = ref(false);
+useReportedOpen(() => isOpen.value);
+
+const rows = computed(() =>
+  props.options.map((item, index): SelectRow =>
+    'heading' in item ? { key: String(index), heading: item.heading } : { key: String(index), option: item },
+  ),
+);
+const chosenKey = computed(() => {
+  const index = props.options.findIndex((item) => !('heading' in item) && item.value === props.modelValue);
+  return index === -1 ? undefined : String(index);
+});
+const chosen = computed(() => {
+  const item = chosenKey.value === undefined ? undefined : props.options[Number(chosenKey.value)];
+  return item && !('heading' in item) ? item : undefined;
+});
+
+function choose(key: string) {
+  const item = props.options[Number(key)];
+  if (item && !('heading' in item)) emit('update:modelValue', item.value);
+}
+
+/** The arrows open it, as they do any select */
+function openOnArrow(event: KeyboardEvent) {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+  event.preventDefault();
+  isOpen.value = true;
+}
 </script>

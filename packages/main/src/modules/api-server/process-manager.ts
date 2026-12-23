@@ -1,5 +1,5 @@
 import type { EventEmitter } from 'node:events';
-import { BrowserWindow, app, type MessagePortMain } from 'electron';
+import { BrowserWindow, type MessagePortMain } from 'electron';
 import type { _ApiStatusEvent } from '@apackdev/sdk/fe';
 import { API_EVENTS } from './config.ts';
 import { logInfo, logError, logWarn } from './logger.ts';
@@ -20,8 +20,6 @@ export interface ProcessHandlers {
   onReady?: (socket?: string) => void;
   onExit?: (code: number | null, signal: NodeJS.Signals | null) => void;
   onError?: (error: Error) => void;
-  onStdout?: (data: string) => void;
-  onStderr?: (data: string) => void;
   /** Override for hard-killing a process by PID on POSIX; defaults to `process.kill(pid, 'SIGKILL')`. */
   forceKillPid?: (pid: number) => void;
 }
@@ -117,28 +115,8 @@ export class ProcessManager {
     // Stdout handling
     if (this.process.stdout) {
       this.process.stdout.on('data', (data) => {
-        const message = data.toString();
-        const isDev = !app.isPackaged;
-
-        // Log all API stdout in production so backend lifecycle context is not lost.
-        if (app.isPackaged && message.trim()) {
-          logInfo(`[API Server stdout]: ${message.trim()}`);
-        }
-
-        // Log and broadcast stdout in development mode.
-        if (isDev) {
-          logInfo(`[API Server]: ${message.trim()}`);
-
-          // Broadcast stdout to renderer in dev mode
-          broadcastEvent({
-            type: API_EVENTS.LOG,
-            stream: 'stdout',
-            message,
-            timestamp: new Date().toISOString(),
-          });
-        }
-
-        this.handlers.onStdout?.(message);
+        const message = data.toString().trim();
+        if (message) logInfo(`[API Server]: ${message}`);
       });
 
       this.process.stdout.on('error', (error) => {
@@ -150,7 +128,6 @@ export class ProcessManager {
     if (this.process.stderr) {
       this.process.stderr.on('data', (data) => {
         const message = data.toString();
-        const isDev = !app.isPackaged;
         this.lastStderr = message.trim();
 
         // Line-buffered parse for structured fatal error JSON lines so long stacks split across pipe chunks are kept intact
@@ -161,20 +138,7 @@ export class ProcessManager {
           this.parseFatalLine(line);
         }
 
-        // Always log errors in production for debugging
         logError(`[API Server Error]: ${message.trim()}`);
-
-        // Broadcast stderr to renderer in dev mode
-        if (isDev) {
-          broadcastEvent({
-            type: API_EVENTS.LOG,
-            stream: 'stderr',
-            message,
-            timestamp: new Date().toISOString(),
-          });
-        }
-
-        this.handlers.onStderr?.(message);
       });
 
       this.process.stderr.on('end', () => {
@@ -324,14 +288,8 @@ export class ProcessManager {
   }
 }
 
-/** What main tells every window about the API: what preload hands on, and two events it does not */
-export type ApiBroadcast =
-  | _ApiStatusEvent
-  | { type: 'api:starting' }
-  | { type: 'api:log'; stream: 'stdout' | 'stderr'; message: string; timestamp: string };
-
-/** Sends an event to every window, on the channel its `type` names */
-export function broadcastEvent(event: ApiBroadcast): void {
+/** Tells every window what became of the API, on the channel the event's `type` names */
+export function broadcastEvent(event: _ApiStatusEvent): void {
   BrowserWindow.getAllWindows().forEach((window) => {
     window.webContents.send(event.type, event);
   });

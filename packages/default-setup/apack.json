@@ -1202,14 +1202,7 @@
       }
     },
     "library": {
-      "description": "Organize documents, collections and indexed content.",
-      "entities": {
-        "SearchIndex": { "indexes": ["folderId"] },
-        "IndexedDoc": {
-          "indexes": ["indexId", "chunkKey", "documentId"],
-          "embed": { "from": ["text"], "model": "openai:text-embedding-3-small", "dims": 1536 }
-        }
-      },
+      "description": "Organize documents and collections.",
       "settings": {
         "schema": {
           "type": "object",
@@ -1701,7 +1694,6 @@
     },
     "logs": {
       "description": "Inspect app logs and diagnostic events.",
-      "designation": "logs",
       "settings": {
         "schema": {
           "type": "object",
@@ -1750,8 +1742,7 @@
         "state": "src/features/logs/fe/state.ts",
         "canvas": "src/features/logs/fe/canvas.vue",
         "isPinned": true
-      },
-      "services": {}
+      }
     }
   },
   "extensions": {
@@ -2326,42 +2317,6 @@
         "icon": "FileText",
         "fe": "src/extensions/artifacts/viewers/text-artifact.vue"
       },
-      "code": {
-        "icon": "Code",
-        "fe": "src/extensions/artifacts/viewers/code-artifact.vue"
-      },
-      "review": {
-        "icon": "CheckSquare",
-        "fe": "src/extensions/artifacts/viewers/review-artifact.vue"
-      },
-      "image": {
-        "icon": "Image",
-        "fe": "src/extensions/artifacts/viewers/image-artifact.vue"
-      },
-      "slack": {
-        "icon": "MessageSquare",
-        "fe": "src/extensions/artifacts/viewers/slack-artifact.vue"
-      },
-      "todo": {
-        "icon": "ListTodo",
-        "fe": "src/extensions/artifacts/viewers/todo-artifact.vue"
-      },
-      "project": {
-        "icon": "Layers",
-        "fe": "src/extensions/artifacts/viewers/project-artifact.vue"
-      },
-      "json": {
-        "icon": "FileText",
-        "fe": "src/extensions/artifacts/viewers/json-artifact.vue"
-      },
-      "graph": {
-        "icon": "Network",
-        "fe": "src/extensions/artifacts/viewers/graph-artifact.vue"
-      },
-      "table": {
-        "icon": "Table",
-        "fe": "src/extensions/artifacts/viewers/table-artifact.vue"
-      },
       "markdown": {
         "icon": "BookText",
         "fe": "src/extensions/artifacts/viewers/markdown-artifact.vue"
@@ -2397,9 +2352,6 @@
       "markdown": {
         "fe": "src/extensions/blocks/display/MarkdownBlock.vue"
       },
-      "link": {
-        "fe": "src/extensions/blocks/display/LinkBlock.vue"
-      },
       "tool-activity": {
         "fe": "src/extensions/blocks/display/ToolActivityBlock.vue"
       },
@@ -2414,10 +2366,6 @@
       },
       "session-list": {
         "fe": "src/extensions/blocks/display/SessionListBlock.vue"
-      },
-      "actions": {
-        "kind": "input",
-        "fe": "src/extensions/blocks/display/ActionButtons.vue"
       },
       "toggles": {
         "kind": "input",
@@ -2438,10 +2386,6 @@
       "approval": {
         "kind": "input",
         "fe": "src/extensions/blocks/input/ApprovalButtons.vue"
-      },
-      "button-group": {
-        "kind": "input",
-        "fe": "src/extensions/blocks/input/ButtonGroupInput.vue"
       },
       "question": {
         "kind": "input",

@@ -75,13 +75,7 @@ describe('a package with source has a suite', () => {
  * spec whose subject genuinely spans packages — not for one that is simply in the wrong place, which is a
  * move rather than an entry here.
  */
-const SPANS_PACKAGES: Record<string, string> = {
-  'packages/apack-cli/tests/build/fe-bundler-ui-theme.spec.ts':
-    "its four tests are a chain across three packages: @apackdev/ui's preset defines the shades its components "
-    + 'name, the renderer applies that preset instead of copying the colours, and a built build.bundleUi pack '
-    + "ships CSS for them. Moving it to @apackdev/ui would put a dependency on the app's tree and a fixture "
-    + "pack's build output into a leaf package's suite; splitting it would lose the chain",
-};
+const SPANS_PACKAGES: Record<string, string> = {};
 
 /**
  * A directory under `tests/` that holds specs and names no directory under `src/`, and why.

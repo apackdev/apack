@@ -323,7 +323,7 @@ function keepExternalsBarePlugin(packDir: string): VitePlugin {
   // mapping after the edit on it claiming a column 5 to the right of where it now is. Whitespace before a
   // module specifier is legal wherever one appears, so the padding costs nothing and the map stays exact.
   //
-  // Longest first, so `@apackdev/ui/design/button` is unwrapped before a prefix of it could be.
+  // Longest first, so `@apackdev/ui/design/Button` is unwrapped before a prefix of it could be.
   const wrapped = packSharedSpecifiers(packDir)
     .map((specifier) => [`"/@id/${specifier}"`, `${' '.repeat('/@id/'.length)}"${specifier}"`] as const)
     .sort((a, b) => b[0].length - a[0].length);
@@ -485,9 +485,46 @@ export function findFEEntry(packDir: string): string | null {
 }
 
 /**
- * PostCSS plugins for the pack's CSS: Tailwind over the pack's own config if it has one, otherwise
- * over a generated one covering `src/`. A pack that bundles @apackdev/ui also generates the classes
- * its components use.
+ * The app's theme, which @apackdev/ui carries as a Tailwind preset: its colours are variables the window sets, so a
+ * pack's classes follow the theme its window is in. A pack that doesn't depend on @apackdev/ui has Tailwind's own.
+ */
+async function appTheme(packDir: string): Promise<Partial<TailwindConfig>[]> {
+  let preset: string;
+  try {
+    preset = createRequire(path.join(packDir, 'package.json')).resolve('@apackdev/ui/tailwind-preset');
+  } catch {
+    return [];
+  }
+  const { uiTailwindPreset } = (await import(pathToFileURL(preset).href)) as { uiTailwindPreset: Partial<TailwindConfig> };
+  return [uiTailwindPreset];
+}
+
+type TailwindContent = Extract<TailwindConfig['content'], { files: unknown }>;
+
+/** A pack's own Tailwind config, with its `content` in the form more files can be added to */
+async function packTailwindConfig(file: string): Promise<TailwindConfig & { content: TailwindContent }> {
+  const loadConfig = (await import('tailwindcss/loadConfig.js')).default;
+  let config: TailwindConfig;
+  try {
+    config = loadConfig(file);
+  } catch (err) {
+    throw new Error(`${path.basename(file)} couldn't be loaded: ${errorMessage(err)}`);
+  }
+  const content = Array.isArray(config.content) ? { files: config.content } : config.content;
+  if (!Array.isArray(content?.files)) {
+    throw new Error(
+      `${path.basename(file)} must set \`content\` to an array of globs or to { files: [...] }, or Tailwind has no file to read this pack's classes from; got ${JSON.stringify(config.content)}`,
+    );
+  }
+  return { ...config, content };
+}
+
+/** A PostCSS plugin as Vite's `css.postcss.plugins` takes one */
+type PostcssPlugin = NonNullable<Exclude<NonNullable<NonNullable<InlineConfig['css']>['postcss']>, string>['plugins']>[number];
+
+/**
+ * PostCSS plugins for the pack's CSS: Tailwind with the app's theme, over the pack's own config if it has one,
+ * otherwise over `src/`. A pack that bundles @apackdev/ui also generates the classes its components use.
  *
  * Nothing here fails quietly. The bundle it produces either has the pack's styles or it doesn't, and
  * an unstyled bundle with no message is the worst outcome — it looks like a successful build and the
@@ -501,35 +538,6 @@ export function findFEEntry(packDir: string): string | null {
  *   classes at all, and a toolchain problem shouldn't stop it building. The reason is still printed,
  *   together with what the bundle is missing.
  */
-/**
- * @apackdev/ui's Tailwind preset, resolved from the pack, or none when its copy is too old to ship one.
- *
- * A pack building against an older @apackdev/ui has no `./tailwind-preset` export. That is not worth
- * failing the build over — it is the behaviour every such pack already had — so it degrades to the
- * warning below and the pack can still ship.
- */
-async function uiTailwindPresets(packDir: string): Promise<Partial<TailwindConfig>[]> {
-  const require = createRequire(path.join(packDir, 'package.json'));
-  let resolved: string;
-  try {
-    resolved = require.resolve('@apackdev/ui/tailwind-preset');
-  } catch {
-    console.warn(
-      "! FE bundle: this @apackdev/ui has no tailwind-preset export, so @apackdev/ui's own theme (primary-*) gets no CSS. Upgrade @apackdev/ui, or define those colours in this pack's tailwind config.",
-    );
-    return [];
-  }
-  const mod = (await import(pathToFileURL(resolved).href)) as {
-    uiTailwindPreset?: Partial<TailwindConfig>;
-    default?: Partial<TailwindConfig>;
-  };
-  const preset = mod.uiTailwindPreset ?? mod.default;
-  return preset ? [preset] : [];
-}
-
-/** A PostCSS plugin as Vite's `css.postcss.plugins` takes one */
-type PostcssPlugin = NonNullable<Exclude<NonNullable<NonNullable<InlineConfig['css']>['postcss']>, string>['plugins']>[number];
-
 async function tailwindPostcssPlugins(packDir: string, compilation?: CompilationInputs): Promise<PostcssPlugin[]> {
   const packTwConfig = [path.join(packDir, 'tailwind.config.ts'), path.join(packDir, 'tailwind.config.js')].find((f) => fs.existsSync(f));
   const bundleUi = bundlesUi(packDir);
@@ -557,44 +565,32 @@ async function tailwindPostcssPlugins(packDir: string, compilation?: Compilation
   }
 
   const uiContent = bundleUi ? uiTailwindContent(packDir, compilation) : [];
-  // Scanning @apackdev/ui's files finds the class names; the theme behind them (primary-*) is defined
-  // only in a Tailwind config, so without its preset those classes match nothing and Tailwind emits
-  // no CSS for them — the component renders with its accent silently missing.
-  const uiPresets = bundleUi ? await uiTailwindPresets(packDir) : [];
-  let twConfig: string | TailwindConfig = {
-    content: [path.join(packDir, 'src/**/*.{vue,js,ts,jsx,tsx}'), ...uiContent],
-    ...(uiPresets.length > 0 && { presets: uiPresets }),
+  const own = packTwConfig
+    ? await packTailwindConfig(packTwConfig)
+    : { content: { files: [path.join(packDir, 'src/**/*.{vue,js,ts,jsx,tsx}')] }, presets: undefined };
+  // The app's theme comes first, so what the pack writes in its own config wins over it. No list at all leaves
+  // Tailwind's own theme, which an empty one would take away.
+  const presets = [...(await appTheme(packDir)), ...(own.presets ?? [])];
+  const config: TailwindConfig = {
+    ...own,
+    content: { ...own.content, files: [...own.content.files, ...uiContent] },
+    presets: presets.length > 0 ? presets : own.presets,
   };
+  const plugins: PostcssPlugin[] = [tailwindcss(config), autoprefixer()];
+  // Tailwind names the config file as an input only when it is the one that loads it
   if (packTwConfig) {
-    // Tailwind loads a config path itself; only a pack that also needs @apackdev/ui's globs merged in
-    // has to be loaded here
-    twConfig = packTwConfig;
-    if (uiContent.length > 0) {
-      const loadConfig = (await import('tailwindcss/loadConfig.js')).default;
-      let config: TailwindConfig;
-      try {
-        config = loadConfig(packTwConfig);
-      } catch (err) {
-        throw new Error(
-          `${path.basename(packTwConfig)} couldn't be loaded, and build.bundleUi needs @apackdev/ui's files added to its \`content\`: ${errorMessage(err)}`,
-        );
-      }
-      const content = Array.isArray(config.content) ? { files: config.content } : (config.content as { files?: unknown } | undefined);
-      if (!content || !Array.isArray(content.files)) {
-        throw new Error(
-          `${path.basename(packTwConfig)} must set \`content\` to an array of globs or to { files: [...] }, so that build.bundleUi can add @apackdev/ui's files to it; got ${JSON.stringify(config.content)}`,
-        );
-      }
-      // The pack's own presets stay first, so it can still override the theme it inherits
-      const presets = Array.isArray(config.presets) ? config.presets : [];
-      twConfig = {
-        ...config,
-        content: { ...content, files: [...content.files, ...uiContent] },
-        ...(uiPresets.length > 0 && { presets: [...uiPresets, ...presets] }),
-      };
-    }
+    plugins.push({
+      postcssPlugin: 'apack-tailwind-config',
+      Once: (root, { result }) =>
+        void result.messages.push({
+          type: 'dependency',
+          plugin: 'apack-tailwind-config',
+          file: packTwConfig,
+          parent: root.source?.input.file,
+        }),
+    });
   }
-  return [tailwindcss(twConfig), autoprefixer()];
+  return plugins;
 }
 
 export async function bundlePackFE(options: BundleFEOptions): Promise<{ success: boolean; error?: string }> {

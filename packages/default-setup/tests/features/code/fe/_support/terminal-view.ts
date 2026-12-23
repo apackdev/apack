@@ -4,7 +4,7 @@
 // host has: what they are about is which session a terminal is drawn from, where it is mounted, and what
 // the host is told. So the stand-in records exactly that — every view made, with the session it was made
 // for and what was asked of it — and lets a case say what a real view would have reported.
-import type { Command, ViewOptions } from '@apackdev/terminal-view';
+import type { Command, Theme, ViewOptions } from '@apackdev/terminal-view';
 
 export interface FakeView {
   readonly session: string;
@@ -26,6 +26,9 @@ export interface FakeView {
   readonly settingChanges: Array<{ setter: 'setCursorInactive' | 'setLinkPreview'; value: string }>;
   setCursorInactive(style: string): void;
   setLinkPreview(mode: string): void;
+  /** The colours it was made in, and each it was given since */
+  readonly themes: Theme[];
+  setTheme(theme: Theme): void;
   /** The element it is mounted in, or `null` while no host has it */
   mountedIn: HTMLElement | null;
   mounts: number;
@@ -163,6 +166,7 @@ export function viewModule(): Record<string, unknown> {
     ) {
       this.copyOnSelect = options.copyOnSelect ?? false;
       this.session = source.session;
+      this.themes.push(options.theme);
       views.push(this);
     }
 
@@ -191,6 +195,10 @@ export function viewModule(): Record<string, unknown> {
     }
     setLinkPreview(mode: string): void {
       this.settingChanges.push({ setter: 'setLinkPreview', value: mode });
+    }
+    readonly themes: Theme[] = [];
+    setTheme(theme: Theme): void {
+      this.themes.push(theme);
     }
     readonly typed: string[] = [];
     readonly copiedCommands: number[] = [];

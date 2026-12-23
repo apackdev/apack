@@ -440,10 +440,8 @@ const EVERY_SOURCE = [
   'scripts',
   '.github/scripts',
   'tests/e2e',
-  'tests/performance',
   'tests/packs',
   'tests/acceptance',
-  'tests/_support',
   'tests/tsconfig.json',
   'playwright.config.ts',
   'types',
@@ -1109,7 +1107,6 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
     inputs: [
       ...ROOT,
       'tests/e2e',
-      'tests/_support',
       'playwright.config.ts',
       ...SOURCE_RUNNER,
       ...APP_ENTRY,

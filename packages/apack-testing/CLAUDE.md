@@ -45,10 +45,8 @@ One helper per kind of run:
 |---|---|---|
 | `definePackE2EConfig` | a pack's suite, run by `apack pack test` | anything Playwright takes; the pack's word is last |
 | `defineDriveConfig` | driving scripts, run by `npm run dev:drive -- <script>` | the same |
-| `definePerformanceConfig` | manual application qualification under `tests/performance`, one owned app and explicit trials | the same; ordinary runs add no retries, trace or screenshot overhead |
 
-A question attaches to an existing app and needs no runner. Performance qualification launches an owned
-app under a separate manual config so ordinary E2E collection does not turn measurements into clock gates.
+A question attaches to an existing app and needs no runner.
 
 - **`timeout` in `definePackE2EConfig` has to stay a literal.** `suite-timeouts.spec.ts` reads a config's
   timeouts as text rather than importing one (importing creates a temp data dir), follows the delegation to
@@ -584,11 +582,3 @@ native sample if the fixture's own Electron process still has not exited five se
 The sample is written beside its `app-<worker>.log`. It changes no bound on the close and no test assertion;
 normal test runs do not invoke the sampler. This distinguishes a live native shutdown stall from an
 application that exited while its driver is waiting for another resource.
-
-
-## Performance reports (`@apackdev/testing/performance`)
-
-Node-only tooling for owned application qualification: bounded recording schemas, completion integrity,
-raw-sample summaries, balanced comparison order, manifest compatibility, source/build/native identity
-and Chrome Trace conversion. The manual scenarios live in the application's `tests/performance/` suite;
-ordinary unit tests enforce these reporting contracts without launching an app or gating on timings.

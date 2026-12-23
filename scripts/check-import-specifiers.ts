@@ -345,8 +345,8 @@ export const LAYERS: {
   // it imported `@apackdev/testing` and didn't declare it until this row existed.
   //
   // `@apackdev/ui` is here as the pack FE bundler's *subject* rather than as a dependency of this code: `src`
-  // only ever resolves it by name — the Tailwind content globs, the host-proxy decision (`build.bundleUi`),
-  // `CHECKOUT_PACKAGES` — and the one real import is a test checking that proxying against the real module.
+  // only ever resolves it by name — its Tailwind preset, the Tailwind content globs, the host-proxy decision
+  // (`build.bundleUi`), `CHECKOUT_PACKAGES` — and the one real import is the spec that holds a pack's CSS to that preset.
   {
     name: '@apackdev/cli',
     dir: 'packages/apack-cli',
@@ -610,9 +610,6 @@ const REPO_FILES_READER = 'packages/internal-repo-checks/tests/_support/repo-fil
  * An entry that stops applying is reported, so the list cannot outlive its reasons.
  */
 const ASKS_GIT_DIRECTLY: Record<string, string> = {
-  'packages/apack-testing/src/performance/identity.ts':
-    '`--others --exclude-standard` asks only for untracked source; tracked changes come from git diff, '
-    + 'so a combined tracked/untracked enumeration would misclassify clean tracked files as dirty',
   'packages/internal-repo-checks/tests/chain-inputs.spec.ts':
     '`--others --ignored --directory` asks which roots are gitignored — a different question, which lists '
     + 'directories and reads none of them',

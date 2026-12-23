@@ -40,7 +40,6 @@ const NOT_OURS: Readonly<Record<string, string>> = {
   keepNames: "esbuild's option, which `tsx` sets",
   showUntrackedFiles: "git's config key",
   ignoreRevsFile: "git's config key",
-  SEARCH_INDEX_FF: "the tag on the library search index's commented-out lines, which its guides say to grep for",
   StrictHostKeyChecking: "ssh's option",
   ComSpec: "Windows' environment variable for its command interpreter",
   NativeCommandError: "PowerShell's error for a program that wrote to stderr",

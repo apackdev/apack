@@ -80,7 +80,7 @@
           -->
           <ContextMenuTrigger as-child>
             <div class="relative w-full h-full" @pointerdown.capture="seenPanelTerminal">
-              <div ref="container" class="w-full h-full bg-[#1e1e1e] py-1 px-2"></div>
+              <div ref="container" class="w-full h-full bg-surface py-1 px-2"></div>
               <TerminalRewind :key="activeTerminalInfo.id" :terminal-info="activeTerminalInfo" />
             </div>
           </ContextMenuTrigger>

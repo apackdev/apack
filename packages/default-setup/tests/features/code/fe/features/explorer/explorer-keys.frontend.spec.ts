@@ -151,7 +151,7 @@ describe('deleting', () => {
   }
   const asked = async () => {
     await press('Delete');
-    return (await vi.waitFor(() => document.querySelector<HTMLElement>('[role="dialog"]')!.textContent))!;
+    return (await vi.waitFor(() => document.querySelector<HTMLElement>('[role="alertdialog"]')!.textContent))!;
   };
 
   it('a folder names the files in it that are open with text nobody saved', async () => {

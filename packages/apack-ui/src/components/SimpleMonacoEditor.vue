@@ -3,7 +3,6 @@
     :modelValue="modelValue"
     :language="language"
     :readOnly="readOnly"
-    :theme="theme"
     :options="options"
     :placeholder="placeholder"
     :functionBody="functionBody"
@@ -31,9 +30,6 @@ export interface SimpleMonacoEditorProps {
   modelValue: string;
   language?: string;
   readOnly?: boolean;
-  minimal?: boolean;
-  theme?: string;
-  height?: string;
   options?: editor.IStandaloneEditorConstructionOptions;
   placeholder?: string;
   functionBody?: boolean;
@@ -46,8 +42,6 @@ export interface SimpleMonacoEditorProps {
 const props = withDefaults(defineProps<SimpleMonacoEditorProps>(), {
   language: 'javascript',
   readOnly: false,
-  minimal: false,
-  theme: 'vs-dark',
   functionBody: false,
 });
 
@@ -62,7 +56,6 @@ const emit = defineEmits<{
 // Compute the preset based on props
 const resolvedPreset = computed(() => {
   if (props.readOnly) return 'readonly';
-  if (props.minimal) return 'minimal';
   if (props.functionBody || props.dslType) return 'dsl';
   return 'default';
 });

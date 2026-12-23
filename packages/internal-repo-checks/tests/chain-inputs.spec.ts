@@ -717,22 +717,22 @@ describe('a step keys on the command it runs', () => {
   });
 });
 
-describe('consumer fingerprints observe runtime and shared test inputs', () => {
-  it.each([
-    ...['test:external-pack:app', 'test:smoke', 'test:e2e'].map((name) => [name, 'packages/default-setup/dist/runtime/fe.js']),
-    ...['typecheck:scripts', 'lint:check', 'test:unit:host', 'test:e2e'].map((name) => [name, 'tests/_support/conversations.ts']),
-  ])('%s invalidates when %s changes', (name, file) => {
-    const step = CHAIN_STEPS.find((step) => step.name === name)!;
-    let bytes = 'original input';
-    const tree: TreeReader = {
-      listInputs: (target) => (covers(repoRelative(path.resolve(REPO_ROOT, target)), file) ? [file] : []),
-      listOutputs: () => [],
-      read: () => Buffer.from(bytes),
-      digest: () => createHash('sha256').update(bytes).digest('hex'),
-    };
-    const unit = { ...step, outputs: step.outputs ?? [] };
-    const before = fingerprintUnit(unit, undefined, tree);
-    bytes = 'changed input';
-    expect(fingerprintUnit(unit, undefined, tree)).not.toBe(before);
-  });
+describe('consumer fingerprints observe runtime inputs', () => {
+  it.each(['test:external-pack:app', 'test:smoke', 'test:e2e'].map((name) => [name, 'packages/default-setup/dist/runtime/fe.js']))(
+    '%s invalidates when %s changes',
+    (name, file) => {
+      const step = CHAIN_STEPS.find((step) => step.name === name)!;
+      let bytes = 'original input';
+      const tree: TreeReader = {
+        listInputs: (target) => (covers(repoRelative(path.resolve(REPO_ROOT, target)), file) ? [file] : []),
+        listOutputs: () => [],
+        read: () => Buffer.from(bytes),
+        digest: () => createHash('sha256').update(bytes).digest('hex'),
+      };
+      const unit = { ...step, outputs: step.outputs ?? [] };
+      const before = fingerprintUnit(unit, undefined, tree);
+      bytes = 'changed input';
+      expect(fingerprintUnit(unit, undefined, tree)).not.toBe(before);
+    },
+  );
 });

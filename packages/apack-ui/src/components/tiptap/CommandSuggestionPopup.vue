@@ -1,6 +1,11 @@
 <template>
   <Teleport to="body">
-    <div v-if="isPopupVisible" ref="popupEl" class="command-suggestion-popup" :style="popupStyle">
+    <div
+      v-if="isPopupVisible"
+      ref="popupEl"
+      class="fixed z-popover max-h-72 min-w-56 max-w-80 overflow-y-auto rounded-lg border border-line-strong bg-overlay p-1 text-sm shadow-popover"
+      :style="popupStyle"
+    >
       <div v-if="filteredCommands.length > 0" :id="listId" role="listbox" aria-label="Commands">
         <div
           v-for="(cmd, index) in filteredCommands"
@@ -9,15 +14,15 @@
           role="option"
           tabindex="-1"
           :aria-selected="index === selectedIndex"
-          class="command-suggestion-item"
-          :class="{ 'is-selected': index === selectedIndex }"
+          class="cursor-pointer truncate rounded px-2.5 py-1.5 font-medium"
+          :class="index === selectedIndex ? 'bg-selected text-fg' : 'text-fg-muted'"
           @mousedown.prevent="selectCommand(cmd)"
           @mouseenter="selectedIndex = index"
         >
-          <span class="command-suggestion-name">/{{ cmd.name }}</span>
+          /{{ cmd.name }}
         </div>
       </div>
-      <div v-else class="command-suggestion-empty"> No matching commands </div>
+      <p v-else class="px-2.5 py-2 text-center text-fg-subtle">No matching commands</p>
     </div>
   </Teleport>
 </template>
@@ -214,50 +219,3 @@ function deactivateAndClean() {
   props.editor.view.dispatch(tr);
 }
 </script>
-
-<style scoped>
-.command-suggestion-popup {
-  position: fixed;
-  z-index: 9999;
-  min-width: 220px;
-  max-width: 320px;
-  max-height: 280px;
-  overflow-y: auto;
-  background: rgb(30 30 30);
-  border: 1px solid rgb(64 64 64);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  padding: 4px;
-}
-
-.command-suggestion-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  font-size: 0.85rem;
-  color: rgb(212 212 212);
-  border-radius: 4px;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.command-suggestion-item.is-selected {
-  background: rgb(55 55 55);
-  color: rgb(245 245 245);
-}
-
-.command-suggestion-name {
-  font-weight: 500;
-  flex-shrink: 0;
-}
-
-.command-suggestion-empty {
-  padding: 8px 10px;
-  font-size: 0.8rem;
-  color: rgb(115 115 115);
-  text-align: center;
-}
-</style>

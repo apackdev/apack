@@ -11,9 +11,9 @@
  * - `ask(host/bus, CLAIM)` manages exclusive connection-scoped participant claims (`host/drive`, `host/e2eConnection`).
  * - Native system `ask(to, name, args)` dispatches through `backendBus.ask(...)` (serialized on the bus queue) with
  *   wire-origin propagation and cancellation (`left`).
- * - `follow(feature, view, args)` binds `views.watch(...)` with diagnostic traceparent propagation via `Sending.cause`.
+ * - `follow(feature, view, args)` binds `views.watch(...)`.
  */
-import { accept, join, type Accepting, type Link, type Port, type Sending } from '@apackdev/link';
+import { accept, join, type Accepting, type Link, type Port } from '@apackdev/link';
 import { HOST, receiveClientEvent, UnknownClientEventError, type BackendBus, type ParticipantClaims } from '@apackdev/host/bus';
 import type { PackRegistry } from '@apackdev/host/packs';
 import { SETTINGS_MUTATIONS } from '@apackdev/host/settings';
@@ -25,25 +25,21 @@ import {
   carryMessageOrigin,
   decodeBusEnvelope,
   decodeBusSendPayload,
-  decodeDiagnosticCause,
   encodeBusEnvelope,
-  encodeDiagnosticSending,
   LINK_CLAIM_CONFLICT,
-  messageOrigin,
+  originSending,
 } from '@apackdev/host/transport/link-protocol';
 import type { ViewHost } from '@apackdev/host/views';
 import type { Message } from '@apackdev/sdk/events';
 import { splitRef } from '@apackdev/sdk/ids';
 import { createLogger } from '@apackdev/sdk/logger';
-import { _withPerformanceCarrier } from '@apackdev/sdk/runtime';
 import { errorMessage, isPlainObject } from '@apackdev/sdk/utils/pure';
-import { createViewSubscriptionDiagnostics } from './diagnostics.ts';
 import type { RootEventEmitter } from './emitter.ts';
 import { safeJsonCodec } from './encoder.ts';
 
 const logger = createLogger('app-events');
 
-export type LinkBusPacks = Pick<PackRegistry, 'getEventValidationMap' | 'getSurfaceEventValidationMap'>;
+export type LinkBusPacks = Pick<PackRegistry, 'getEventValidationMap' | 'getSurfaceEventValidationMap' | 'getPackRegistration'>;
 
 export interface LinkBusDeps {
   readonly packs: () => LinkBusPacks;
@@ -87,8 +83,7 @@ export function createLinkBus(deps: LinkBusDeps): Accepting<string> {
     try {
       const forwarded: Message = { ...message, client: connectionId };
       carryMessageOrigin(message, forwarded);
-      const deliver = () => receiveClientEvent(packs, forwarded);
-      _withPerformanceCarrier(message.diagnostics, deliver);
+      receiveClientEvent(packs, forwarded);
       return { ok: true };
     } catch (error) {
       if (error instanceof UnknownClientEventError) {
@@ -103,8 +98,7 @@ export function createLinkBus(deps: LinkBusDeps): Accepting<string> {
 
     const serverPort: Port = {
       tell: (to, payload, how) => {
-        const diagnostics = decodeDiagnosticCause(how?.cause);
-        const message = decodeBusEnvelope(to, payload, diagnostics);
+        const message = decodeBusEnvelope(to, payload);
         if (!message) {
           logger.warn('Dropped malformed link tell frame', { to, connectionId });
           return;
@@ -122,10 +116,8 @@ export function createLinkBus(deps: LinkBusDeps): Accepting<string> {
       },
 
       ask: (to, name, args, heard, endedCb, how) => {
-        const diagnostics = decodeDiagnosticCause(how?.cause);
-
         if (to === BUS_LINK_TARGET && name === BUS_SEND_ASK) {
-          const message = decodeBusSendPayload(args, diagnostics);
+          const message = decodeBusSendPayload(args);
           if (!message) {
             endedCb({ ok: false, failure: { kind: 'BAD_REQUEST', message: 'Invalid bus send payload' } });
             return () => {};
@@ -187,24 +179,14 @@ export function createLinkBus(deps: LinkBusDeps): Accepting<string> {
           name,
           args,
           client: connectionId,
-          ...(diagnostics ? { diagnostics } : {}),
           ...(how ? { how } : {}),
           onProgress: (update, outHow) => heard(update, outHow),
           onDone: (outcome, outHow) => endedCb(outcome, outHow),
         });
       },
 
-      follow: (feature, view, args, shown, _over, how) => {
-        const diagnostics = decodeDiagnosticCause(how?.cause);
-        const observation = createViewSubscriptionDiagnostics(diagnostics);
-        return observation.within(() =>
-          deps.views().watch({ ref: feature, view, ...(args !== undefined ? { args } : {}) }, (update) => {
-            const observed = observation.update(update);
-            const sending: Sending | undefined = encodeDiagnosticSending(observed.diagnostics?.carrier);
-            shown(observed, sending);
-          }),
-        );
-      },
+      follow: (feature, view, args, shown) =>
+        deps.views().watch({ ref: feature, view, ...(args !== undefined ? { args } : {}) }, (update) => shown(update)),
     };
 
     const remotePort = join(link, serverPort, {
@@ -226,7 +208,7 @@ export function createLinkBus(deps: LinkBusDeps): Accepting<string> {
       if (ended) return;
       if (message.client !== undefined && message.client !== connectionId) return;
       try {
-        remotePort.tell(message.to, encodeBusEnvelope(message), encodeDiagnosticSending(message.diagnostics, messageOrigin(message)));
+        remotePort.tell(message.to, encodeBusEnvelope(message), originSending(message));
       } catch (error) {
         logger.error('Failed to send outgoing bus message over link', {
           to: message.to,

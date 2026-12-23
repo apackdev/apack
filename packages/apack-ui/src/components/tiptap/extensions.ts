@@ -98,7 +98,7 @@ export function createExtensions({ mode, variant = 'full', placeholder, injected
       blockquote: false,
       gapcursor: false,
       horizontalRule: false,
-      dropcursor: { color: 'rgb(96 165 250 / 0.5)', width: 4 },
+      dropcursor: { color: 'rgb(var(--accent-text) / 0.5)', width: 4 },
       code: false,
       listKeymap: {
         listTypes: [

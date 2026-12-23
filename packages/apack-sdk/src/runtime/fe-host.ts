@@ -1,4 +1,3 @@
-import type { PerformanceExecution } from './performance.ts';
 import type { StepFrontendBinding } from '../fe/step-bindings.ts';
 import type { ArtifactFrontendBinding, BlockFrontendBinding } from '../fe/viewer-bindings.ts';
 import type { PackCatalogView } from '../framework/catalog-view.ts';
@@ -55,8 +54,6 @@ export interface FePackRegistryView extends PackExtensionsView {
 
 /** The running app, as the SDK reaches it in the renderer */
 export interface FeHostRuntime {
-  /** Opt-in diagnostics owned by this window; absent in ordinary production operation. */
-  diagnostics?: PerformanceExecution;
   /** Common declarations, independent of the accepted executable frontend registry. */
   catalog: PackCatalogView;
   /** The per-window `@apackdev/state` system running `host/application` and every active surface. */
@@ -71,8 +68,8 @@ export interface FeHostRuntime {
   packs: FePackRegistryView;
   /**
    * Opens a connection to this app's terminal broker, as a view (`terminalViews`, `@apackdev/sdk/fe`). A
-   * resource of the window, so the window binds it: only the process a window runs in can reach the
-   * broker's socket. Absent where there is no broker to reach, which `terminalViews` answers as a
+   * resource of the window, so the window binds it: the connection is the main process's, and it ends with
+   * the page that asked for it. Absent where there is no broker to reach, which `terminalViews` answers as a
    * connection that is already over.
    */
   terminalViews?(target?: string): TerminalViewStream;

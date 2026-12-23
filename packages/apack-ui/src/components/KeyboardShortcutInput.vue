@@ -4,9 +4,9 @@
       :id="id"
       type="button"
       class="relative flex-1 flex items-center px-3 py-2 bg-neutral-800 border rounded-lg text-sm cursor-pointer transition-all min-w-0"
-      :class="[isRecording ? 'border-blue-500/50 ring-2 ring-blue-500/20' : 'border-neutral-700/50 hover:border-neutral-600', inputClass]"
+      :class="isRecording ? 'border-blue-500/50 ring-2 ring-blue-500/20' : 'border-neutral-700/50 hover:border-neutral-600'"
       :title="tooltipValue"
-      :aria-label="`${label ?? 'Shortcut'}: ${isRecording ? recordingPlaceholder : tooltipValue || emptyText}`"
+      :aria-label="`${label ?? 'Shortcut'}: ${isRecording ? RECORDING : tooltipValue || NOT_SET}`"
       @click="startRecording"
       @blur="stopRecording"
       @keydown="recordKeyPress"
@@ -36,14 +36,14 @@
       </span>
 
       <!-- Keyboard icon -->
-      <Keyboard v-if="!isRecording && showIcon && isEmpty" class="ml-2 w-4 h-4 text-neutral-500" />
+      <Keyboard v-if="!isRecording && isEmpty" class="ml-2 w-4 h-4 text-neutral-500" />
     </button>
     <button
       type="button"
       v-if="modelValue && showResetButton && !isEmpty"
       @click="resetShortcut"
       class="px-3 py-2 bg-neutral-800 border border-neutral-700/50 rounded-lg text-neutral-400 hover:text-neutral-300 hover:border-neutral-500 transition-all"
-      :title="resetButtonTitle"
+      title="Clear shortcut"
     >
       <Eraser class="w-4 h-4" />
     </button>
@@ -63,41 +63,28 @@ import type { KeyboardShortcut } from '@apackdev/sdk/types';
 
 const shell = useShell();
 
+const RECORDING = 'Press keys...';
+const NOT_SET = 'Not set';
+/** How long after an arrow key another one still joins it, so two held together record as one shortcut */
+const ARROWS_TOGETHER_MS = 500;
+
 const props = withDefaults(
   defineProps<{
     modelValue?: KeyboardShortcut | null;
     id?: string;
     label?: string;
-    placeholder?: string;
-    recordingPlaceholder?: string;
-    emptyText?: string;
-    showIcon?: boolean;
     showResetButton?: boolean;
-    resetButtonTitle?: string;
     containerClass?: string;
-    inputClass?: string;
-    multiArrowSupport?: boolean;
-    multiArrowTimeout?: number;
   }>(),
   {
-    placeholder: 'Click to set shortcut',
-    recordingPlaceholder: 'Press keys...',
-    emptyText: 'Not set',
-    showIcon: true,
     showResetButton: true,
-    resetButtonTitle: 'Clear shortcut',
     containerClass: '',
-    inputClass: '',
-    multiArrowSupport: true,
-    multiArrowTimeout: 500,
   },
 );
 
 const emit = defineEmits<{
   'update:modelValue': [value: KeyboardShortcut | null];
   'change': [value: KeyboardShortcut | null];
-  'recording-start': [];
-  'recording-end': [];
 }>();
 
 const isRecording = ref(false);
@@ -112,8 +99,8 @@ const isEmpty = computed(() => {
 
 // Format shortcut for display
 const displayValue = computed(() => {
-  if (isRecording.value) return props.recordingPlaceholder;
-  if (isEmpty.value) return props.emptyText;
+  if (isRecording.value) return RECORDING;
+  if (isEmpty.value) return NOT_SET;
 
   const shortcut = props.modelValue!;
   const parts: string[] = [];
@@ -128,7 +115,7 @@ const displayValue = computed(() => {
   const keyDisplay = formatKey(shortcut.key);
   if (keyDisplay) parts.push(keyDisplay);
 
-  return parts.length > 0 ? parts.join(' ') : props.emptyText;
+  return parts.length > 0 ? parts.join(' ') : NOT_SET;
 });
 
 // Format shortcut for tooltip (plain text)
@@ -217,7 +204,6 @@ const startRecording = () => {
   // Notify application state to disable global hotkeys
   recordingInput = self;
   shell.startHotkeyRecording();
-  emit('recording-start');
 };
 
 /** Turns the global hotkeys on again, unless another input has begun to record since, which they would answer the keys of */
@@ -226,7 +212,6 @@ const endRecording = () => {
     recordingInput = undefined;
     shell.endHotkeyRecording();
   }
-  emit('recording-end');
 };
 
 // Stop recording when the button loses focus
@@ -263,7 +248,7 @@ const recordKeyPress = (event: KeyboardEvent) => {
   // Handle arrow keys with multi-key support
   const isArrowKey = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key);
 
-  if (isArrowKey && props.multiArrowSupport) {
+  if (isArrowKey) {
     // Add to pressed keys set
     pressedKeys.value.add(event.key);
 
@@ -292,9 +277,8 @@ const recordKeyPress = (event: KeyboardEvent) => {
       endRecording();
 
       (event.target as HTMLElement).blur();
-    }, props.multiArrowTimeout);
+    }, ARROWS_TOGETHER_MS);
   } else {
-    // For non-arrow keys or when multi-arrow is disabled, save immediately
     const shortcut: KeyboardShortcut = {
       modifiers,
       key: event.key,

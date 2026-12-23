@@ -11,23 +11,15 @@
 //
 // Who subscribes is the caller's: the server link bus holds one subscription per `@apackdev/link` follow, so a window
 // closing its link ends its own, and the test harness one per watch a spec opens.
-import type { Ears, WatchReadContext } from '@elmdb/ears';
+import type { Ears } from '@elmdb/ears';
 import { viewKey, type PackRegistration, type ViewRead, type ViewRequest, type ViewUpdate } from '@apackdev/sdk/framework';
 import { splitRef } from '@apackdev/sdk/ids';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 type ViewObserver = (update: ViewUpdate) => void;
 
-/** Optional observation of one watch; view execution and delivery remain owned by the view host. */
-export interface ViewObservation {
-  read<T>(read: () => T, causes?: WatchReadContext): T;
-  deliver<T>(commit: number, deliver: () => T): T;
-  recordCauses(): boolean;
-}
-
 /** What the views read: the engine, and the packs that declare them */
 export interface ViewHostOptions {
-  observe?: () => ViewObservation;
   /** The engine views run on, asked for at each start, so a test's replaced engine is the one a new watch reads */
   ears: () => Ears;
   packs: {
@@ -73,7 +65,7 @@ interface SharedView {
   caughtUp: (then: () => void, soon: boolean) => void;
 }
 
-export function createViewHost({ ears, packs, observe }: ViewHostOptions): ViewHost {
+export function createViewHost({ ears, packs }: ViewHostOptions): ViewHost {
   const views = new Map<string, SharedView>();
 
   const deliver = (shared: SharedView, update: ViewUpdate) => {
@@ -120,20 +112,13 @@ export function createViewHost({ ears, packs, observe }: ViewHostOptions): ViewH
       return;
     }
     const args = shared.request.args;
-    const observation = observe?.();
-    const runRead = observation
-      ? (causes?: WatchReadContext) => observation.read(() => (read as (args: unknown) => unknown)(args), causes)
-      : () => (read as (args: unknown) => unknown)(args);
-    const deliverRead = observation
-      ? (update: ViewUpdate) => observation.deliver(update.commit, () => deliver(shared, update))
-      : (update: ViewUpdate) => deliver(shared, update);
     const watching = ears().watch(
-      runRead,
+      () => (read as (args: unknown) => unknown)(args),
       {
-        next: (value, commit) => deliverRead({ ok: true, value, commit }),
-        error: (error, commit) => deliverRead({ ok: false, error: errorMessage(error), commit }),
+        next: (value, commit) => deliver(shared, { ok: true, value, commit }),
+        error: (error, commit) => deliver(shared, { ok: false, error: errorMessage(error), commit }),
       },
-      { label: `${shared.request.ref} · ${shared.request.view}`, recordCauses: observation?.recordCauses },
+      { label: `${shared.request.ref} · ${shared.request.view}` },
     );
     shared.stop = () => watching.stop();
     shared.caughtUp = (then, soon) => {

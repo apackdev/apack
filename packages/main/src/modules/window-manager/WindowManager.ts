@@ -1,6 +1,6 @@
 import type { AppModule } from '../../AppModule.ts';
 import { MainModuleScope } from '../../MainModuleScope.ts';
-import { BrowserWindow, ipcMain, app, dialog, shell } from 'electron';
+import { BrowserWindow, ipcMain, app, dialog, shell, type WebPreferences } from 'electron';
 import contextMenu from 'electron-context-menu';
 import type { AppInitConfig } from '../../AppInitConfig.ts';
 import type { ApiServer } from '../api-server/ApiServer.ts';
@@ -12,7 +12,6 @@ import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { getMediaBasePath } from '../media-protocol/paths.ts';
 import { logRenderer, logRendererFatal } from '../api-server/logger.ts';
-import { performanceStartupQuery } from '../performance/startup.ts';
 import { splitRef } from '@apackdev/sdk/ids';
 import { openExternalUrl, openFilePath } from '../shell-access.ts';
 import { registerClipboardHandler } from '../clipboard-access.ts';
@@ -442,11 +441,25 @@ class WindowManager implements AppModule {
     });
   }
 
+  /**
+   * What the page of every app window runs with: Chromium's sandbox, no Node, and the preload as its only way to
+   * anything outside it
+   */
+  #webPreferences(): WebPreferences {
+    const startupId = this.#apiServer?.getStatus().startupId;
+    return {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webviewTag: false,
+      preload: this.#preload.path,
+      additionalArguments: startupId ? [`--startup-id=${startupId}`] : [],
+    };
+  }
+
   async createWindow(): Promise<BrowserWindow> {
     // Determine icon path based on platform (use dev icon in development)
     const iconPath = getWindowIcon();
-
-    const startupId = this.#apiServer?.getStatus().startupId;
 
     const browserWindow = new BrowserWindow({
       show: false,
@@ -463,29 +476,15 @@ class WindowManager implements AppModule {
       transparent: false,
       vibrancy: 'under-window', // macOS: window vibrancy effect
       backgroundColor: '#171717',
-      webPreferences: {
-        nodeIntegration: false,
-        contextIsolation: true,
-        // The preload opens the terminal broker's socket itself (`node:net`), which a sandboxed one cannot
-        sandbox: false,
-        webviewTag: false, // The webview tag is not recommended. Consider alternatives like an iframe or Electron's BrowserView. @see https://www.electronjs.org/docs/latest/api/webview-tag#warning
-        preload: this.#preload.path,
-        additionalArguments: startupId ? [`--startup-id=${startupId}`] : [],
-      },
+      webPreferences: this.#webPreferences(),
     });
 
     contextMenu({ window: browserWindow });
     this.attachRendererDiagnostics(browserWindow);
 
     try {
-      const query = performanceStartupQuery();
-      if (this.#renderer instanceof URL) {
-        const url = new URL(this.#renderer.href);
-        for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value);
-        await browserWindow.loadURL(url.href);
-      } else {
-        await browserWindow.loadFile(this.#renderer.path, { query });
-      }
+      if (this.#renderer instanceof URL) await browserWindow.loadURL(this.#renderer.href);
+      else await browserWindow.loadFile(this.#renderer.path);
     } catch (error) {
       console.error('[MAIN] Failed to load renderer:', error);
       await this.closeSplashWithDelay();
@@ -517,7 +516,6 @@ class WindowManager implements AppModule {
 
   async createPopoutWindow(surfaceId: string, surfaceTitle?: string): Promise<BrowserWindow> {
     const iconPath = getWindowIcon();
-    const startupId = this.#apiServer?.getStatus().startupId;
     const title = `${WINDOW_CONFIG.POPOUT_TITLE_PREFIX}-${surfaceId}`;
 
     const browserWindow = new BrowserWindow({
@@ -534,14 +532,7 @@ class WindowManager implements AppModule {
       frame: false,
       transparent: false,
       vibrancy: 'under-window',
-      webPreferences: {
-        nodeIntegration: false,
-        contextIsolation: true,
-        sandbox: false,
-        webviewTag: false,
-        preload: this.#preload.path,
-        additionalArguments: startupId ? [`--startup-id=${startupId}`] : [],
-      },
+      webPreferences: this.#webPreferences(),
     });
 
     browserWindow.webContents.on('before-input-event', (event, input) => {

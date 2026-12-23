@@ -142,6 +142,13 @@ describe('sharedFeModules', () => {
     expect(Object.keys(modules).length).toBeGreaterThan(0);
   });
 
+  it('serves modules only: a stylesheet of the kit is loaded by the window', () => {
+    const specifiers = Object.keys(sharedFeModules(RENDERER));
+
+    expect(specifiers).toContain('@apackdev/ui/tailwind-preset');
+    expect(specifiers.filter((specifier) => /\.(?:css|json)$/.test(specifier))).toEqual([]);
+  });
+
   // `@tiptap/pm/model` is `export * from 'prosemirror-model'`, so the module is the prosemirror one. Pointing
   // the two spellings at two modules is two copies of ProseMirror, which is what sharing them is for.
   it('sends both spellings of a ProseMirror module to the prosemirror package', () => {
@@ -158,7 +165,7 @@ describe('sharedFeModules', () => {
     expect(modules['@apackdev/state']).toBe('@apackdev/state');
     expect(modules['@apackdev/state/vue']).toBe('@apackdev/state/vue');
     expect(modules['@apackdev/sdk/fe']).toBe('@apackdev/sdk/fe');
-    expect(modules['@apackdev/ui/design/button']).toBe('@apackdev/ui/design/button');
+    expect(modules['@apackdev/ui/design/Button']).toBe('@apackdev/ui/design/Button');
   });
 
   // The mutation: from a directory with none of the packages installed, the subpaths resolve to nothing, so
@@ -171,7 +178,7 @@ describe('sharedFeModules', () => {
 
       expect(modules).not.toHaveProperty(['prosemirror-model']);
       expect(modules).not.toHaveProperty(['@tiptap/pm/model']);
-      expect(modules).not.toHaveProperty(['@apackdev/ui/design/button']);
+      expect(modules).not.toHaveProperty(['@apackdev/ui/design/Button']);
       // What survives is the list that needs no install to be read
       expect(modules['vue']).toBe('vue');
     } finally {

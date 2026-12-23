@@ -103,14 +103,11 @@
     "db:reset": "node scripts/db-dev.mjs reset",
     "db:clear-settings": "node scripts/db-dev.mjs clear-settings",
     "check:advisories": "node scripts/check-advisories.ts",
-    "check:idle": "node scripts/check-idle.ts",
     "measure": "node scripts/measure.ts",
-    "measure:storage": "npm run packages:ensure && npm run generate:entries -w @app/default-setup && node scripts/measure-storage.ts",
     "stress": "node scripts/stress.ts",
     "janitor": "node scripts/janitor.ts",
     "janitor:install": "node scripts/janitor.ts --install",
     "test:linux": "node scripts/linux-runner.ts",
-    "measure:loop": "node scripts/measure-loop.ts",
     "soak:watch": "node scripts/with-source.mjs tsx packages/apack-cli/scripts/soak-watch.ts"
   },
   "devDependencies": {

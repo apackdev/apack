@@ -3,7 +3,6 @@ import { createModuleRunner } from './ModuleRunner.ts';
 import { disallowMultipleAppInstance } from './modules/SingleInstanceApp.ts';
 import { createWindowManagerModule } from './modules/window-manager/index.ts';
 import { terminateAppOnLastWindowClose } from './modules/ApplicationTerminatorOnLastWindowClose.ts';
-import { hardwareAccelerationMode } from './modules/HardwareAccelerationModule.ts';
 // import {autoUpdater} from './modules/AutoUpdater.js';
 import { allowInternalOrigins } from './modules/BlockNotAllowedOrigins.ts';
 import { allowExternalUrls } from './modules/ExternalUrls.ts';
@@ -18,7 +17,6 @@ import { createAppMenu } from './modules/app-menu.ts';
 import { createBrowserModule } from './modules/browser/index.ts';
 import { createProtocolHandler } from './modules/ProtocolHandler.ts';
 import { app } from 'electron';
-import { createPerformanceModule } from './modules/performance/index.ts';
 import { initializeMainLogCapture } from './modules/api-server/logger.ts';
 import { initAppEnvironment } from './app-environment.ts';
 import { holdTerminalSessionsForTheApp } from './modules/terminal-sessions.ts';
@@ -26,6 +24,9 @@ import { holdTerminalSessionsForTheApp } from './modules/terminal-sessions.ts';
 export async function initApp(initConfig: AppInitConfig) {
   initAppEnvironment();
   initializeMainLogCapture();
+
+  // Every page this app shows runs in Chromium's sandbox, whatever the window or view it is in asks for
+  app.enableSandbox();
 
   // Disable Chromium media features that trigger macOS Apple Music permission prompt
   app.commandLine.appendSwitch('disable-features', 'MediaSessionService,HardwareMediaKeyHandling');
@@ -38,7 +39,6 @@ export async function initApp(initConfig: AppInitConfig) {
   const moduleRunner = createModuleRunner()
     .init(disallowMultipleAppInstance())
     .init(createProtocolHandler({ openMainWindow: () => windowManager.openMainWindow() }))
-    .init(hardwareAccelerationMode({ enable: true }))
     .init(createPrivilegedSchemes()) // Before app ready, which Electron requires
     .init(createMediaProtocol())
     .init(createPackProtocol()) // pack:// protocol for external pack assets
@@ -49,7 +49,6 @@ export async function initApp(initConfig: AppInitConfig) {
     // After the API it reloads, and a no-op unless `npm run dev` armed it in a development build
     .init(createDevApiReloader(apiServer))
     .init(createSpeechRecognition())
-    .init(createPerformanceModule())
     .init(windowManager)
     .init(terminateAppOnLastWindowClose())
     .init(createBrowserModule())

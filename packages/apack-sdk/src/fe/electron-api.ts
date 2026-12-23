@@ -1,7 +1,6 @@
 // The preload IPC surface the host exposes to renderer and pack FE code alike.
 // Lives in the SDK because packs consume it; fe/index.ts re-exports this module's type surface so anything
 // importing '@apackdev/sdk/fe' sees the global in source and in declarations.
-import type { _RendererPerformanceResources } from '../runtime/performance.ts';
 import type { SpeechEvent } from './speech-event.ts';
 import type { TerminalViewStream } from './terminal-views.ts';
 
@@ -55,10 +54,6 @@ export type _ApiStatusEvent =
  * @internal
  */
 export interface _HostBridge {
-  performance: {
-    start(mode: 'lightweight' | 'detailed'): Promise<{ id: string }>;
-    stop(id: string): Promise<_RendererPerformanceResources>;
-  };
   windowControls: {
     minimize: () => void;
     maximize: () => void;
@@ -186,8 +181,8 @@ export interface _HostBridge {
   };
   terminal: {
     /**
-     * Connects this window to the terminal broker, as a view. The preload holds the socket, since only it
-     * can open one, and has already exchanged the broker's greeting when the first byte is handed over.
+     * Connects this window to the terminal broker, as a view. The main process holds the socket, since a
+     * sandboxed window can open none, and has exchanged the broker's greeting before the first byte arrives.
      * Reached through `terminalViews` (`@apackdev/sdk/fe`), not from here.
      */
     views: (target?: string) => TerminalViewStream;
@@ -207,10 +202,10 @@ export interface _HostBridge {
 /**
  * The bridge as pack code sees it, which is what `window.electronAPI` is declared as.
  *
- * Host-only members (`performance`, `backendPort`, and `apiStatus.openLogFile`) are omitted so pack
- * authors are not pointed at internal host transport or diagnostics APIs.
+ * Host-only members (`backendPort` and `apiStatus.openLogFile`) are omitted so pack authors are not pointed at
+ * the host's own transport and logs.
  */
-type PackFacingBridge = Omit<_HostBridge, 'performance' | 'backendPort'> & {
+type PackFacingBridge = Omit<_HostBridge, 'backendPort'> & {
   apiStatus: Omit<_HostBridge['apiStatus'], 'openLogFile'>;
 };
 

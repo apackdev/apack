@@ -42,6 +42,17 @@ export function hasOwn(object: object, key: PropertyKey): boolean {
 export const isPlainObject = (val: unknown): val is Record<string, unknown> =>
   typeof val === 'object' && val !== null && !Array.isArray(val);
 
+/** Whether two JSON values are equal, objects key by key whatever their order */
+export function isEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, i) => isEqual(item, b[i]));
+  }
+  if (!isPlainObject(a) || !isPlainObject(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => hasOwn(b, key) && isEqual(a[key], b[key]));
+}
+
 /**
  * `over` on `base`: plain objects merge key by key, an undefined value keeps the base's, anything else replaces it.
  * Only own keys are read and the result is built from entries, so a key such as `__proto__` stays data: it can't

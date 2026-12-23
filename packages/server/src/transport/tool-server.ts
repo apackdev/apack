@@ -13,7 +13,6 @@ import * as fs from 'node:fs';
 import { port as wrapMessagePort, type Accepting } from '@apackdev/link';
 import { HOST, receiveClientEvent, UnknownClientEventError, type ParticipantClaims } from '@apackdev/host/bus';
 import { authorizeDevPackRequest } from '@apackdev/host/features';
-import type { PackRegistry } from '@apackdev/host/packs';
 import { secretsSnapshot, secretsStore } from '@apackdev/host/secrets';
 import { bindSettingsRequest, SETTINGS_MUTATIONS, type createSettingsAccess } from '@apackdev/host/settings';
 import { ControlRpcError, muxTransport, type ControlServer, type MuxedTransport } from '@apackdev/host/transport/mux';
@@ -35,16 +34,10 @@ import {
   type UtilityMessagePort,
   type WindowPortInfo,
 } from '../boot/lifecycle.ts';
-import { appClaims, appPacks, appPerformance, appSettingsAccess, appStartupPerformance, appViews, backendActor } from '../runtime/index.ts';
-import {
-  createHostControlServer,
-  createHostPerformanceControl,
-  type HostControlDevDeps,
-  type HostControlPerformanceDeps,
-  type HostControlServerDeps,
-} from './control-rpc.ts';
+import { appClaims, appPacks, appSettingsAccess, appViews, backendActor } from '../runtime/index.ts';
+import { createHostControlServer, type HostControlDevDeps, type HostControlServerDeps } from './control-rpc.ts';
 import { rootEvents } from './emitter.ts';
-import { createLinkBus, isAddressableRef, type LinkBusDeps } from './link-bus.ts';
+import { createLinkBus, isAddressableRef, type LinkBusDeps, type LinkBusPacks } from './link-bus.ts';
 import { getLoadedPacks, getPackCatalogFrame } from './packs.ts';
 
 const logger = createLogger('backend');
@@ -78,7 +71,7 @@ export interface HostTransport extends Disposable, AsyncDisposable {
  * Builds the `settings` Control RPC deps backed by a `SettingsAccess` lease store, pack registry, and participant claims.
  */
 export function createRuntimeSettingsControlDeps(deps: {
-  readonly packs: Pick<PackRegistry, 'getEventValidationMap' | 'getSurfaceEventValidationMap' | 'askKinds'>;
+  readonly packs: LinkBusPacks;
   readonly claims: ParticipantClaims;
   readonly access: ReturnType<typeof createSettingsAccess>;
 }): HostControlServerDeps['settings'] {
@@ -165,13 +158,9 @@ export function createRuntimeDevControlDeps(deps: {
 
 /**
  * Builds the process-live `HostControlDepsFactory` wired directly to the booted server runtime
- * (`secretsStore`, `appSettingsAccess`, `appPacks`, `appPerformance`, and `HOST.packs` dev asks).
+ * (`secretsStore`, `appSettingsAccess`, `appPacks`, and `HOST.packs` dev asks).
  */
 export function createRuntimeControlDepsFactory(appEnv: AppEnv): HostControlDepsFactory {
-  const performance: HostControlPerformanceDeps | undefined = appPerformance
-    ? createHostPerformanceControl(appPerformance, appStartupPerformance)
-    : undefined;
-
   const devFor = (connectionId: string): HostControlDevDeps | undefined =>
     appEnv === 'development' || appEnv === 'test' ? createRuntimeDevControlDeps({ bus: backendActor, connectionId }) : undefined;
 
@@ -203,7 +192,6 @@ export function createRuntimeControlDepsFactory(appEnv: AppEnv): HostControlDeps
           rootEvents.emitPackClientConnected(packId);
         },
       },
-      ...(performance ? { performance } : {}),
       ...(dev ? { dev } : {}),
     };
   };

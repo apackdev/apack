@@ -2,7 +2,7 @@ import { featureSettings } from '#generated/settings.ts';
 
 import { openGitRepository, type AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
 import { gitHubApiFor } from '#features/code/be/features/github.ts';
-import type { GitStatusFile, GhPullRequest, GhPRComment, GhReviewThread } from '#features/code/be/types.ts';
+import type { GhPullRequest, GhPRComment, GhReviewThread } from '#features/code/be/types.ts';
 import { claudeCode } from './claude-code/index.ts';
 import type {
   QueryOptions,
@@ -36,10 +36,7 @@ export interface CliServiceType {
   /** The folder work that names none runs in: the one last opened in the code panel, then the default one; nothing when neither is set */
   workingFolder(): string | undefined;
   git: {
-    commit(message: string): Promise<void>;
-    readStatus(): Promise<GitStatusFile[]>;
     readCurrentBranch(opts?: GitFolderOptions): Promise<string>;
-    getWorkingDir(): string;
     /**
      * Return the unified diff for the working copy vs HEAD. Pass a list of
      * paths to restrict to specific files, absolute or as the repository names
@@ -79,13 +76,9 @@ export interface CliServiceType {
     getPRDetails(number: number, repo?: { owner: string; name: string }): Promise<GhPullRequest & { comments: GhPRComment[] }>;
     getReviewThreads(number: number, repo?: { owner: string; name: string }): Promise<GhReviewThread[]>;
   };
-  /**
-   * Claude Code wrapper. Highlights only — the full surface (sessions, mcp,
-   * surfaces, skills, …) is available via `import { claudeCode } from
-   * '#features/code/be/services/claude-code/index.ts'`.
-   */
   /** Clear-cache resolve + exec test — same path as the Settings test button. */
   testCli(provider: string): Promise<{ success: true; resolvedPath: string } | { success: false; error: string }>;
+  /** The user's Claude Code CLI */
   claudeCode: {
     query(opts: Omit<QueryOptions, 'cwd'> & { cwd?: string }): Promise<QueryHandle>;
     version(): Promise<string>;
@@ -102,7 +95,6 @@ export interface CliServiceType {
     viewSession(id: string, opts?: Omit<SessionViewOptions, 'cwd'> & { cwd?: string }): Promise<SessionTranscriptEntry[]>;
     /** Parse a JSONL file directly by path (bypasses cwd→bucket lookup). */
     viewSessionByFile(filePath: string, opts?: { limit?: number; offset?: number }): Promise<SessionTranscriptEntry[]>;
-    getWorkingDir(): string;
     /** Takes a thread for a new turn, before anything of it is started; nothing when it has one, starting or running */
     claimTurn(threadId: string): TurnClaim | undefined;
     /** Whether a thread has a turn, starting or running */
@@ -214,17 +206,8 @@ function createCliService(): CliServiceType {
       return testCli(provider, storedPath);
     },
     git: {
-      async commit(message: string): Promise<void> {
-        await withGitRepo((repo) => repo.commit(message));
-      },
-      async readStatus(): Promise<GitStatusFile[]> {
-        return withGitRepo((repo) => repo.readStatus());
-      },
       async readCurrentBranch(opts): Promise<string> {
         return withGitRepo((repo) => repo.readCurrentBranch(), opts?.cwd);
-      },
-      getWorkingDir(): string {
-        return resolveCwd();
       },
       async readDiff(paths?: string[], opts?: GitFolderOptions): Promise<string> {
         if (!paths || paths.length === 0) return withGitRepo((repo) => repo.readDiff(), opts?.cwd);
@@ -310,9 +293,6 @@ function createCliService(): CliServiceType {
       },
       viewSessionByFile(filePath, opts) {
         return claudeCode.sessions.viewByFile(filePath, opts);
-      },
-      getWorkingDir() {
-        return resolveCwd();
       },
       claimTurn,
       hasTurn,

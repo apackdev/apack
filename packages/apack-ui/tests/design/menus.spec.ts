@@ -1,0 +1,320 @@
+// @vitest-environment jsdom
+// What opens over the page: menus from a button and from a right click, popovers and dialogs
+import '../_support/browser.ts';
+import { isAnyMenuOpen } from '@apackdev/sdk/fe';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { h, nextTick } from 'vue';
+import Button from '../../src/design/Button.vue';
+import ContextMenu from '../../src/design/ContextMenu.vue';
+import Dialog from '../../src/design/Dialog.vue';
+import Menu from '../../src/design/Menu.vue';
+import Popover from '../../src/design/Popover.vue';
+import { byRole, mount, mountHeld, press, settle, unmountAll } from '../_support/mount.ts';
+
+afterEach(unmountAll);
+
+const focused = () => document.activeElement;
+const items = () => [...document.querySelectorAll('[role^="menuitem"]')].map((item) => item.textContent!.trim());
+
+describe('a menu', () => {
+  async function openMenu(given: Record<string, unknown>, slots: Record<string, () => unknown> = {}) {
+    await mount(Menu, given, { default: () => h('button', { type: 'button' }, 'More'), ...slots });
+    const button = byRole('button', 'More');
+    button.focus();
+    await press('Enter');
+    await settle();
+    return button;
+  }
+
+  it('opens from its button, and says that a menu is open until it is closed', async () => {
+    const button = await openMenu({ items: [{ label: 'Rename' }] });
+    expect(items()).toEqual(['Rename']);
+    expect(focused()).toBe(byRole('menuitem', 'Rename'));
+    expect(isAnyMenuOpen.value).toBe(true);
+
+    await press('Escape');
+    await settle();
+    expect(items()).toEqual([]);
+    expect(focused()).toBe(button);
+    expect(isAnyMenuOpen.value).toBe(false);
+  });
+
+  it('runs what was chosen once the focus is back, so that it can go where the action takes it', async () => {
+    const focusedWhenRun: (Element | null)[] = [];
+    const run = vi.fn(() => void focusedWhenRun.push(focused()));
+    const other = vi.fn();
+    const button = await openMenu({
+      items: [
+        { heading: 'Note' },
+        { label: 'Open', run: other },
+        { separator: true },
+        { label: 'Move', disabled: true },
+        { label: 'Rename', run },
+      ],
+    });
+    await press('ArrowDown');
+    expect(focused()).toBe(byRole('menuitem', 'Rename'));
+    await press('Enter');
+    await settle();
+    expect(run).toHaveBeenCalledOnce();
+    expect(focusedWhenRun).toEqual([button]);
+    expect(other).not.toHaveBeenCalled();
+  });
+
+  it('says what is on, and what is off', async () => {
+    await openMenu({ items: [{ label: 'Wrap lines', checked: true }, { label: 'Line numbers', checked: false }, { label: 'Copy' }] });
+    const checks = [...document.querySelectorAll('[role="menuitemcheckbox"]')].map((item) => [
+      item.textContent!.trim(),
+      item.getAttribute('aria-checked'),
+    ]);
+    expect(checks).toEqual([
+      ['Wrap lines', 'true'],
+      ['Line numbers', 'false'],
+    ]);
+    expect(byRole('menuitem', 'Copy').hasAttribute('aria-checked')).toBe(false);
+  });
+
+  it('opens a menu of its own beside the row, and runs what is chosen there', async () => {
+    const run = vi.fn();
+    const button = await openMenu({ items: [{ label: 'Open with', items: [{ label: 'Preview' }, { label: 'Editor', run }] }] });
+    await press('ArrowRight');
+    await settle();
+    expect(focused()).toBe(byRole('menuitem', 'Preview'));
+    await press('ArrowLeft');
+    await settle();
+    expect(items()).toEqual(['Open with']);
+
+    await press('ArrowRight');
+    await settle();
+    await press('ArrowDown');
+    await press('Enter');
+    await settle();
+    expect(run).toHaveBeenCalledOnce();
+    expect(items()).toEqual([]);
+    expect(focused()).toBe(button);
+  });
+
+  it('asks what it offers each time it opens', async () => {
+    let name = 'One';
+    const offered = vi.fn(() => [{ label: name }]);
+    await openMenu({ items: offered });
+    expect(items()).toEqual(['One']);
+    await press('Escape');
+    await settle();
+    name = 'Two';
+    await press('Enter');
+    await settle();
+    expect(items()).toEqual(['Two']);
+  });
+
+  it('is open for as long as whoever holds that says so', async () => {
+    const { props, changed } = await mountHeld(Menu, { open: false, items: [{ label: 'Rename' }] }, ['open'], {
+      default: () => h('button', { type: 'button' }, 'More'),
+    });
+    props.open = true;
+    await settle();
+    expect(items()).toEqual(['Rename']);
+    await press('Escape');
+    expect(changed).toHaveBeenCalledExactlyOnceWith('open', false);
+  });
+
+  it('holds a field among its rows, which types what it is given and is left with the arrows', async () => {
+    await openMenu(
+      { items: [{ label: 'Pin' }, { slot: 'name' }, { label: 'Close' }] },
+      { name: () => h('input', { 'aria-label': 'Group name' }) },
+    );
+    await press('ArrowDown');
+    const field = byRole('textbox', 'Group name');
+    expect(focused()).toBe(field);
+    // A letter would look for a row that starts with it, and the space bar would press one
+    expect(await press('c')).toBe(true);
+    expect(await press(' ')).toBe(true);
+    await settle();
+    expect(focused()).toBe(field);
+    await press('ArrowDown');
+    expect(focused()).toBe(byRole('menuitem', 'Close'));
+    await press('ArrowUp');
+    expect(focused()).toBe(field);
+    await press('ArrowUp');
+    expect(focused()).toBe(byRole('menuitem', 'Pin'));
+  });
+});
+
+describe('a context menu', () => {
+  function rightClick(element: Element): boolean {
+    return element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }));
+  }
+  const list = (extra: () => unknown = () => []) =>
+    h('ul', { 'aria-label': 'Files' }, [
+      h('li', { id: 'a', tabindex: 0 }, 'a.txt'),
+      h('li', { id: 'b', tabindex: 0 }, 'b.txt'),
+      extra() as never,
+    ]);
+
+  it('offers what is for the element that was clicked, and for the next one that is', async () => {
+    const opened = vi.fn();
+    const closed = vi.fn();
+    const ran: string[] = [];
+    const offer = (clicked: Element) =>
+      clicked.id ? [{ label: `Delete ${clicked.id}`, danger: true, run: () => ran.push(clicked.id) }] : [];
+    await mount(ContextMenu, { items: offer, label: 'File', onOpen: opened, onClose: closed }, { default: () => list() });
+    const [a, b] = ['a', 'b'].map((id) => document.getElementById(id)!);
+    a.focus();
+
+    expect(rightClick(a)).toBe(false);
+    await settle();
+    expect(items()).toEqual(['Delete a']);
+    expect(document.querySelector('[role="menu"]')!.getAttribute('aria-label')).toBe('File');
+    expect(rightClick(b)).toBe(false);
+    await settle();
+    expect(items()).toEqual(['Delete b']);
+    expect(opened.mock.calls.map(([element]) => element.id)).toEqual(['a', 'b']);
+
+    await press('ArrowDown');
+    await press('Enter');
+    await settle();
+    expect(ran).toEqual(['b']);
+    expect(closed).toHaveBeenCalled();
+    expect(focused()).toBe(a);
+    expect(isAnyMenuOpen.value).toBe(false);
+  });
+
+  it('leaves the click to the system where it has nothing to offer, and over text being edited', async () => {
+    await mount(
+      ContextMenu,
+      { items: (clicked: Element) => (clicked.tagName === 'UL' ? [] : [{ label: 'Delete' }]) },
+      { default: () => list(() => h('input', { id: 'text' })) },
+    );
+    expect(rightClick(document.querySelector('ul')!)).toBe(true);
+    expect(rightClick(document.getElementById('text')!)).toBe(true);
+    await settle();
+    expect(items()).toEqual([]);
+  });
+
+  it('answers once where one is inside another', async () => {
+    await mount(
+      ContextMenu,
+      { items: [{ label: 'Outer' }] },
+      { default: () => h('div', [h(ContextMenu, { items: [{ label: 'Inner' }] }, () => h('p', { id: 'inner' }, 'Text'))]) },
+    );
+    rightClick(document.getElementById('inner')!);
+    await settle();
+    expect(items()).toEqual(['Inner']);
+  });
+});
+
+describe('a popover', () => {
+  const field = () => h('input', { 'aria-label': 'Name' });
+
+  it('takes the focus to its first field, and gives it back', async () => {
+    let close = () => {};
+    await mount(
+      Popover,
+      { label: 'Filters' },
+      {
+        trigger: () => h('button', { type: 'button' }, 'Filter'),
+        default: (scope: { close: () => void }) => {
+          close = scope.close;
+          return [h('button', { type: 'button' }, 'Clear'), field()];
+        },
+      },
+    );
+    const trigger = byRole('button', 'Filter');
+    trigger.focus();
+    trigger.click();
+    await settle();
+    expect(focused()).toBe(byRole('textbox', 'Name'));
+    expect(isAnyMenuOpen.value).toBe(true);
+
+    await press('Escape');
+    await settle();
+    expect(focused()).toBe(trigger);
+    expect(isAnyMenuOpen.value).toBe(false);
+
+    trigger.click();
+    await settle();
+    close();
+    await settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('is named by itself where nothing on the page opened it', async () => {
+    await mount(Popover, { label: 'Link', open: true, anchor: { getBoundingClientRect: () => new DOMRect() } }, { default: field });
+    await settle();
+    expect(document.querySelector('[role="dialog"]')!.getAttribute('aria-label')).toBe('Link');
+  });
+});
+
+describe('a dialog', () => {
+  const dialog = () => document.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]')!;
+  const textOf = (attribute: string) => document.getElementById(dialog().getAttribute(attribute)!)?.textContent?.trim();
+
+  async function openDialog(given: Record<string, unknown> = {}, slots: Record<string, () => unknown> = {}) {
+    const opener = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    const submitted = vi.fn();
+    const held = await mountHeld(Dialog, { open: false, title: 'Rename note', onSubmit: submitted, ...given }, ['open'], slots);
+    held.props.open = true;
+    await settle();
+    return { ...held, opener, submitted };
+  }
+
+  it('is named and described, and gives the focus back to what opened it', async () => {
+    const { opener, changed } = await openDialog({ description: 'Links to it follow.' });
+    expect(textOf('aria-labelledby')).toBe('Rename note');
+    expect(textOf('aria-describedby')).toBe('Links to it follow.');
+    expect(dialog().contains(focused())).toBe(true);
+    await press('Escape');
+    await settle();
+    expect(changed).toHaveBeenCalledExactlyOnceWith('open', false);
+    expect(focused()).toBe(opener);
+  });
+
+  it('is described by nothing when there is no description', async () => {
+    await openDialog();
+    expect(dialog().hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('starts in its field, and does what it is for when the form is sent', async () => {
+    const { submitted, changed } = await openDialog({ action: 'Rename' }, { default: () => h('input', { 'aria-label': 'Name' }) });
+    expect(focused()).toBe(byRole('textbox', 'Name'));
+    byRole('button', 'Rename').click();
+    expect(submitted).toHaveBeenCalledOnce();
+    // Whether it is done, and it can close, is for whoever does it to say
+    expect(changed).not.toHaveBeenCalled();
+    byRole('button', 'Cancel').click();
+    expect(changed).toHaveBeenCalledExactlyOnceWith('open', false);
+  });
+
+  it('starts on its action, or on Cancel when that takes something away', async () => {
+    await openDialog({ action: 'Install' });
+    expect(focused()).toBe(byRole('button', 'Install'));
+    unmountAll();
+    await openDialog({ action: 'Delete', danger: true, role: 'alertdialog' });
+    expect(dialog().getAttribute('role')).toBe('alertdialog');
+    expect(focused()).toBe(byRole('button', 'Cancel'));
+  });
+
+  it('sends nothing while it is at work, or while what it holds is incomplete', async () => {
+    const { props, submitted } = await openDialog({ action: 'Save', busy: true }, { default: () => h('input', { 'aria-label': 'Name' }) });
+    byRole('button', 'Save').click();
+    props.busy = false;
+    props.actionDisabled = true;
+    await nextTick();
+    byRole('button', 'Save').click();
+    dialog().querySelector('form')!.requestSubmit();
+    expect(submitted).not.toHaveBeenCalled();
+    props.actionDisabled = false;
+    await nextTick();
+    dialog().querySelector('form')!.requestSubmit();
+    expect(submitted).toHaveBeenCalledOnce();
+  });
+
+  it('stays where it must be answered', async () => {
+    const { changed } = await openDialog({ dismissible: false }, { footer: () => h(Button, null, () => 'Restart') });
+    await press('Escape');
+    expect(changed).not.toHaveBeenCalled();
+    expect(byRole('button', 'Restart')).toBeTruthy();
+    expect([...dialog().querySelectorAll('button')].map((button) => button.textContent!.trim())).toEqual(['Restart']);
+  });
+});

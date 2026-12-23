@@ -52,6 +52,12 @@ function normalizeContent(content: string | ContentSection[]): ContentSection[] 
   return content;
 }
 
+/** A document's sections as the text a file holds: the ones that are text */
+const textOf = (content: readonly ContentSection[]): string =>
+  content
+    .flatMap((section) => (section.type === 'markdown' || section.type === 'text' || section.type === 'code' ? [section.text] : []))
+    .join('\n');
+
 function makeSymlinkDocumentDTO(id: string, name: string, content: ContentSection[]): DocumentDTO {
   return {
     id,
@@ -120,18 +126,7 @@ export class LibraryService {
 
   async getText(id: EARS.EntityId): Promise<string | undefined> {
     const doc = await this.find(id);
-    if (!doc) return undefined;
-    return doc.content
-      .filter(
-        (
-          s,
-        ): s is
-          | Extract<ContentSection, { type: 'markdown' }>
-          | Extract<ContentSection, { type: 'text' }>
-          | Extract<ContentSection, { type: 'code' }> => s.type === 'markdown' || s.type === 'text' || s.type === 'code',
-      )
-      .map((s) => s.text)
-      .join('\n');
+    return doc && textOf(doc.content);
   }
 
   async list(folderId?: EARS.EntityId): Promise<LibraryItem[]> {
@@ -155,22 +150,7 @@ export class LibraryService {
 
     const resolved = parentId ? symlink.resolveSymlinkPath(parentId) : null;
     if (resolved) {
-      await symlink.createFile(resolved.absolutePath, name);
-      const textContent = content
-        .filter(
-          (
-            s,
-          ): s is
-            | Extract<ContentSection, { type: 'markdown' }>
-            | Extract<ContentSection, { type: 'text' }>
-            | Extract<ContentSection, { type: 'code' }> => s.type === 'markdown' || s.type === 'text' || s.type === 'code',
-        )
-        .map((s) => s.text)
-        .join('\n');
-      if (textContent) {
-        const filePath = path.join(resolved.absolutePath, name);
-        await symlink.writeFile(filePath, textContent);
-      }
+      await symlink.createFile(resolved.absolutePath, name, textOf(content));
       const newId = symlink.buildSymlinkId(
         resolved.collectionId,
         path.relative(
@@ -197,24 +177,12 @@ export class LibraryService {
 
     if (symlink.isSymlinkId(id)) {
       const resolved = symlink.resolveSymlinkPath(id);
-      const currentName = resolved ? path.basename(resolved.absolutePath) : 'unknown';
-      const name = params.name ?? currentName;
-      const content = params.content !== undefined ? normalizeContent(params.content) : [{ type: 'text' as const, text: '' }];
-
-      if (resolved) {
-        const textContent = content
-          .filter(
-            (
-              s,
-            ): s is
-              | Extract<ContentSection, { type: 'markdown' }>
-              | Extract<ContentSection, { type: 'text' }>
-              | Extract<ContentSection, { type: 'code' }> => s.type === 'markdown' || s.type === 'text' || s.type === 'code',
-          )
-          .map((s) => s.text)
-          .join('\n');
-        await symlink.writeFile(resolved.absolutePath, textContent);
-      }
+      if (!resolved) throw new Error(`Document not found: ${id}`);
+      const name = params.name ?? path.basename(resolved.absolutePath);
+      // The file is written only with the text an update brings: one without any leaves what it holds
+      if (params.content === undefined) return { ...(await this.find(id as EARS.EntityId))!, name };
+      const content = normalizeContent(params.content);
+      await symlink.writeFile(resolved.absolutePath, textOf(content));
       return makeSymlinkDocumentDTO(id, name, content);
     }
 
@@ -254,6 +222,7 @@ export class LibraryService {
   async move(ids: string[], targetFolderId: string | null): Promise<void> {
     const symlinkIds = ids.filter((id) => symlink.isSymlinkId(id));
     const regularIds = ids.filter((id) => !symlink.isSymlinkId(id));
+    if (movesStoredOntoDisk(ids, targetFolderId)) throw new Error(STORED_NOT_ON_DISK);
 
     await moveSymlinkItems(symlinkIds, targetFolderId);
 
@@ -338,24 +307,20 @@ export async function removeSymlinkItems(symlinkIds: string[]): Promise<void> {
   }
 }
 
+/** Why a move `movesStoredOntoDisk` finds is refused */
+export const STORED_NOT_ON_DISK = 'A linked folder shows the files on disk, so nothing stored in the library can be moved into it';
+
+/** Whether this would put something the library stores into a folder on disk, which would then show it nowhere */
+export const movesStoredOntoDisk = (ids: readonly string[], targetFolderId: string | null): boolean =>
+  repository.libraryQueries.isDiskFolder(targetFolderId) && ids.some((id) => !symlink.isSymlinkId(id));
+
 /** Disk-only move for symlink library ids (kept outside `LibraryService`'s public facade). */
 export async function moveSymlinkItems(symlinkIds: string[], targetFolderId: string | null): Promise<void> {
   if (symlinkIds.length === 0 || !targetFolderId) return;
-  const targetResolved = symlink.resolveSymlinkPath(targetFolderId);
-  if (!targetResolved) return;
-  for (const id of symlinkIds) {
-    const sourceResolved = symlink.resolveSymlinkPath(id);
-    if (sourceResolved) {
-      await symlink.moveItem(sourceResolved.absolutePath, targetResolved.absolutePath);
-    }
-  }
+  const target = symlink.resolveSymlinkPath(targetFolderId);
+  if (!target) return;
+  const sources = symlinkIds.flatMap((id) => symlink.resolveSymlinkPath(id)?.absolutePath ?? []);
+  await symlink.moveItems(sources, target.absolutePath);
 }
 
 export const libraryService = new LibraryService();
-
-/**
- * What this pack serves under the `commands` designation.
- *
- * A function rather than a list, because the rows are content the user edits: the registry calls it on
- * every read, so there is nothing to invalidate when a command document changes.
- */

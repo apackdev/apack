@@ -1,19 +1,4 @@
-/**
- * Frontend copy of `computeLabel` / `computeBadge` for the tool-activity block.
- *
- * This is a duplicate of the backend helper at
- * `packages/default-setup/src/actions/claude-code/_helpers/tool-activity-label.ts`
- * — the plan explicitly accepts duplication because:
- *   1. The default-setup package uses an esbuild sandbox that can't import
- *      from the renderer package.
- *   2. The label logic is ~30 lines of pure functions with no deps.
- *   3. The backend writer is the source of truth for live labels; the
- *      frontend only re-computes them as a fallback if `props.label`
- *      is missing or to keep tooltips/badges in sync with late-arriving
- *      prop updates.
- *
- * Keep in sync if the copy rules change.
- */
+/** What a tool-activity block says its tools are doing, from the entries it lists: nothing stores it. */
 
 export interface ToolActivityEntry {
   id: string;
@@ -106,14 +91,6 @@ function groupByTool(entries: ToolActivityEntry[]): Array<{ tool: string; count:
   return Array.from(counts.entries()).map(([tool, count]) => ({ tool, count }));
 }
 
-function formatDuration(ms: number): string {
-  if (ms < 1000) return `${(ms / 1000).toFixed(1)}s`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
-  const mins = Math.floor(ms / 60_000);
-  const secs = Math.round((ms % 60_000) / 1000);
-  return `${mins}m ${secs}s`;
-}
-
 export function computeLabel(entries: ToolActivityEntry[], state: 'streaming' | 'done' | 'error', phase?: string): string {
   const streamingLabel = phase === 'plan' ? 'Planning' : 'Working';
   if (entries.length === 0) {
@@ -157,14 +134,4 @@ export function computeLabel(entries: ToolActivityEntry[], state: 'streaming' | 
   }
 
   return streamingLabel;
-}
-
-export function computeBadge(entries: ToolActivityEntry[], state: 'streaming' | 'done' | 'error', totalDurationMs?: number): string | null {
-  if (state === 'streaming') return null;
-  if (entries.length === 0) return null;
-  const count = entries.length;
-  if (totalDurationMs != null && totalDurationMs > 0) {
-    return `${count} · ${formatDuration(totalDurationMs)}`;
-  }
-  return `${count}`;
 }

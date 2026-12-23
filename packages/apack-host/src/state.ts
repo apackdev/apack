@@ -98,7 +98,7 @@ export interface HostNet {
         ref: string;
         event: SurfaceEvent;
         asker?: _Asker;
-        call?: Pick<Message, 'call' | 'answering' | 'diagnostics'>;
+        call?: Pick<Message, 'call' | 'answering'>;
       };
     };
     shellLifecycle: {

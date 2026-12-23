@@ -199,18 +199,17 @@
           <!-- Right side buttons -->
           <div class="flex items-center gap-2 flex-shrink-0">
             <!-- Pause button (only while busy) -->
-            <Button
-              v-if="isBusy"
-              title="Pause agent work (Escape, or Escape twice from the message)"
-              type="button"
-              variant="secondary"
-              class="px-2 @lg:px-4"
-              @click.stop="emit('pause')"
-            >
+            <Button v-if="isBusy" title="Pause agent work (Escape, or Escape twice from the message)" @click.stop="emit('pause')">
               <span class="hidden @lg:inline">Pause</span>
               <PauseIcon :size="22" />
             </Button>
-            <Button type="submit" :disabled="(!hasTextContent && !hasAttachments) || disabled" class="px-2 @lg:px-4">
+            <Button
+              type="submit"
+              variant="solid"
+              tone="accent"
+              aria-label="Send"
+              :disabled="(!hasTextContent && !hasAttachments) || disabled"
+            >
               <span class="hidden @lg:inline">Send</span>
               <CornerDownLeft class="-rotate-45" :size="16" />
             </Button>
@@ -240,7 +239,7 @@ import { DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuPortal, DropdownMenu
 import PauseIcon from './pause-svg.vue';
 import ModePhaseSelector from './ModePhaseSelector.vue';
 import type { Component } from 'vue';
-import Button from '@apackdev/ui/design/button';
+import Button from '@apackdev/ui/design/Button';
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import StatusIndicator from './status-indicator.vue';
 import type { AgentThreadData, AgentMode, MessageReferences, QuickPrompt } from '#generated/types.ts';

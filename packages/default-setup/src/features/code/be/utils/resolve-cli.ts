@@ -1,14 +1,23 @@
-import { featureSettings } from '#generated/settings.ts';
-// Finds the CLIs the code feature runs (Claude Code, Codex, Copilot, git): a path the user set in the code
-// surface's settings (`cliPaths`), known install locations, then PATH.
+// Finds the CLIs the code feature runs (Claude Code, Codex, git): a path the user set in the code surface's settings
+// (`cliPaths`), known install locations, then PATH.
 
+import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { featureSettings } from '#generated/settings.ts';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-export type CliName = 'copilot' | 'claude-code' | 'codex' | 'git';
+const CLI_NAMES = ['claude-code', 'codex', 'git'] as const;
+export type CliName = (typeof CLI_NAMES)[number];
+
+export function isCliName(value: string): value is CliName {
+  return (CLI_NAMES as readonly string[]).includes(value);
+}
+
+/** The agents, each signed in as the user of the machine it is installed on */
+const AGENTS: ReadonlySet<CliName> = new Set<CliName>(['claude-code', 'codex']);
 
 const HOME = os.homedir();
 
@@ -18,7 +27,6 @@ const FALLBACK_PATHS: Record<CliName, string[]> =
         const appData = process.env.APPDATA || path.join(HOME, 'AppData', 'Roaming');
         const localAppData = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local');
         return {
-          copilot: [path.join(appData, 'npm', 'copilot.cmd')],
           'claude-code': [
             path.join(HOME, '.local', 'bin', 'claude.exe'),
             path.join(localAppData, 'Programs', 'claude-code', 'claude.exe'),
@@ -35,7 +43,6 @@ const FALLBACK_PATHS: Record<CliName, string[]> =
         };
       })()
     : {
-        copilot: ['/usr/local/bin/copilot', `${HOME}/.nvm/versions/node/*/bin/copilot`],
         'claude-code': [
           `${HOME}/.claude/local/claude`,
           `${HOME}/.local/bin/claude`,
@@ -52,14 +59,13 @@ const FALLBACK_PATHS: Record<CliName, string[]> =
 const resolvedCache = new Map<string, string>();
 
 const CLI_COMMANDS: Record<CliName, string> = {
-  copilot: 'copilot',
   'claude-code': 'claude',
   codex: 'codex',
   git: 'git',
 };
 
 /**
- * Expand nvm glob patterns (e.g. ~/.nvm/versions/node/* /bin/copilot)
+ * Expand nvm glob patterns (e.g. ~/.nvm/versions/node/* /bin/codex)
  * into actual paths sorted by version descending (newest first).
  */
 function expandGlobPaths(pattern: string): string[] {
@@ -131,6 +137,11 @@ export async function resolveCliPath(cli: CliName, preferredPath?: string): Prom
     }
   }
 
+  // A test run starts the agent its settings name and looks for no other: the one it found would act as whoever runs it
+  if (AGENTS.has(cli) && resolveAppEnvironment().env === 'test') {
+    throw new Error(`A test run starts only the ${cli} set as its path, and ${effective ? `nothing is at ${effective}` : 'none is set'}`);
+  }
+
   // 2. Fast check: known fallback locations (filesystem only)
   const fallbacks = FALLBACK_PATHS[cli] ?? [];
   for (const pattern of fallbacks) {
@@ -158,12 +169,6 @@ export async function resolveCliPath(cli: CliName, preferredPath?: string): Prom
 /** Clear the resolution cache (e.g. when CLI paths are updated in settings). */
 export function clearCliPathCache(): void {
   resolvedCache.clear();
-}
-
-const CLI_NAMES: Set<string> = new Set<string>(['copilot', 'claude-code', 'codex', 'git']);
-
-export function isCliName(value: string): value is CliName {
-  return CLI_NAMES.has(value);
 }
 
 /** Resolve and test a CLI binary. Clears cache first so it always probes fresh. */

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { testCalls } from '@apackdev/sdk/testing';
-import { measureStorage, recordStorageWork, withQueryResults } from '../../../storage-work.ts';
+import { measureStorage, withQueryResults } from '../../../storage-work.ts';
 import { repository } from '#generated/repository.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { EARS, query, transact, write } from '#generated/ears.ts';
@@ -168,7 +168,6 @@ describe('what reading one message costs as its blocks grow', () => {
       const read = counted(() => repository.chatQueries.messageById(message.id));
       expect(read.answer).toMatchObject(message);
       if (!sizes[at]) expect(read.answer?.blocks?.[0]?.props.entries ?? []).toEqual([]);
-      recordStorageWork(`direct.message-tools-${sizes[at]}`, read.work);
       return read.reads;
     });
 
@@ -204,7 +203,6 @@ describe('what reading one message costs as its blocks grow', () => {
         ['data-blocks', aggregate],
       ] as const) {
         const name = `direct.${kind}-${expected.length}`;
-        recordStorageWork(name, result.work);
         expect(result.answer, name).toMatchObject(expected);
         for (const [index, message] of expected.entries()) {
           const props = result.answer?.[index]?.blocks?.[0]?.props;
@@ -238,8 +236,7 @@ describe('what reading one message costs as its blocks grow', () => {
     // verify independently that the full output remains available to the hover.
     const read = (name: string) => {
       const result = counted(() => repository.chatQueries.messageById(message.id));
-      recordStorageWork(name, result.work);
-      // Even without the report's tighter budget, the ordinary suite must catch a full detail read.
+      // A read that fetches every detail to answer the summaries exceeds this
       expect(result.work.readResponseBytes, name).toBeLessThan(entries.length * TOOL_OUTPUT_BYTES);
       expect(result.answer).toMatchObject(message);
       expect(result.answer?.blocks?.[0]?.props.entries).toEqual(entries);
@@ -313,9 +310,6 @@ describe('what a view costs as the data grows', () => {
       expect(data.reads).toBeLessThanOrEqual(5);
       expect(message.reads).toBeLessThanOrEqual(3);
       expect(tab.reads).toBeLessThanOrEqual(2);
-      for (const [name, result] of Object.entries({ page, list, search, notes, transcript, data, message, tab, start })) {
-        recordStorageWork(`direct.${name}-${size}`, result.work);
-      }
     });
   }
 
@@ -332,7 +326,6 @@ describe('what a view costs as the data grows', () => {
       const page = measuredPage(id, messages);
       expect(page.answer, `${size} queued`).toMatchObject({ id, ...expectedPage(messages) });
       expect(page.reads).toBeLessThanOrEqual(3);
-      recordStorageWork(`direct.queue-${size}`, page.work);
     }
     expect(repository.chatQueries.chatPage(id, historySize), 'queued IDs alone do not set hasMore').toMatchObject(
       expectedPage(messages, historySize),

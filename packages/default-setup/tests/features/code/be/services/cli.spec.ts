@@ -35,9 +35,9 @@ describe('cliService repository lifecycle', () => {
       opened.push(this);
       return `main-${this.getWorkingDir()}`;
     });
-    vi.spyOn(AppGitRepository.prototype, 'commit').mockImplementation(async function (this: AppGitRepository) {
+    vi.spyOn(AppGitRepository.prototype, 'readDiff').mockImplementation(async function (this: AppGitRepository) {
       opened.push(this);
-      throw new Error('commit failed');
+      throw new Error('no diff');
     });
     vi.spyOn(AppGitRepository.prototype, 'close').mockImplementation(async function (this: AppGitRepository) {
       closed.push(this);
@@ -74,7 +74,7 @@ describe('cliService repository lifecycle', () => {
 
   it('closes the AppGitRepository even when the git operation throws', async () => {
     baseDirectory = '/repo-fail';
-    await expect(cliService.git.commit('boom')).rejects.toThrow('commit failed');
+    await expect(cliService.git.readDiff()).rejects.toThrow('no diff');
 
     expect(opened.map((repo) => repo.getWorkingDir())).toEqual(['/repo-fail']);
     expect(closed).toEqual(opened);
