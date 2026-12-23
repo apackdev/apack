@@ -97,7 +97,7 @@ the broker sends and interprets nothing, so there is no second core to disagree 
 |---|---|
 | The window's core is not the broker's | the window has no core: `ghostty-web` is not a dependency |
 | Nothing reads the broker's screen | a view that attaches is sent the screen, after a reload or a restart as at first |
-| Drawing is a 2D canvas, and its read of the screen is quadratic | the read went with the emulator: a view paints the rows it was sent. Painting stays on a 2D canvas, since no measurement came out worse than its baseline ([evidence](../../goals/evidence/terminal-view.md)) |
+| Drawing is a 2D canvas, and its read of the screen is quadratic | the read went with the emulator: a view paints the rows it was sent. Painting stays on a 2D canvas, since no measurement came out worse than its baseline ([evidence](../references/evidence/terminal-view.md)) |
 | There is no throughput baseline | `terminal-echo`, and `terminal-output` over 16 MiB, each with a reading before and after |
 | Output and input are text | a window is sent rows and the broker encodes its input, so neither crosses as text. A pack that asks a session for its bytes is still sent text, as decided |
 | The clipboard is read by a scanner in the window | the scanner is deleted; the clipboard, title, bell, notifications and progress come from the core's callbacks as events |

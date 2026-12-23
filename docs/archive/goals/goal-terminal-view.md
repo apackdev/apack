@@ -127,7 +127,7 @@ Each ends in something checked. A phase is not started on a red one.
 
 ## Current handoff
 
-- **Evidence.** [evidence/terminal-view.md](../../goals/evidence/terminal-view.md).
+- **Evidence.** [evidence/terminal-view.md](../references/evidence/terminal-view.md).
 - **Done: phases 0 to 8**, with what was not driven end to end named in the evidence. A terminal in the app
   is drawn from rows the broker sends, over a connection the window opens itself; the emulator, the output
   broadcast and its flow control are gone. Commands are marked, text is found, paths open, a tab shows what
@@ -170,5 +170,5 @@ Each ends in something checked. A phase is not started on a red one.
   one takes, and whether one of them is what stopped the runner.
 - **Resolved: Windows has been run.** The PowerShell hook and the proxy through the real broker, and
   the view's drawing, composition and third-level keys in a browser there
-  ([evidence](../../goals/evidence/terminal-view.md#the-view-in-a-browser-on-windows--2026-11-12)). What it rests
+  ([evidence](../references/evidence/terminal-view.md#the-view-in-a-browser-on-windows--2026-11-12)). What it rests
   on is said there: AltGr was an event built to Chromium's shape, not a key pressed.

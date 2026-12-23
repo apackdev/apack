@@ -352,7 +352,7 @@ machine *had* is itself a finding:
 | Shells found | `powershell.exe`, `cmd.exe` and `wsl.exe` in System32; **`pwsh.exe` and `bash.exe` absent**; `ComSpec` is `cmd.exe`, which is what a default-program pty spawns |
 | What passed | `cargo test --test broker` 12 of 12, `--test parser` 4 of 4; [`channel.rs`](https://github.com/spankyed/apack-terminal/blob/master/tests/channel.rs) and [`candidates.rs`](https://github.com/spankyed/apack-terminal/blob/master/tests/candidates.rs) are POSIX-only, each saying why in its header |
 | What it closed | X1, X2, X9, X12, and X6 by measurement |
-| What remains unproven there | the Electron app itself has never been launched on this machine; the channel's bounds over a named pipe; and this is a retained environment, not a clean snapshot |
+| What remains unproven there | the Electron app itself, which ran on this machine for the first time a day later (below); the channel's bounds over a named pipe; and this is a retained environment, not a clean snapshot |
 
 **Three defects came out of it that no POSIX run could have found**, which is the argument for the machine
 better than any general one: a session emitted ConPTY's cursor-position request and stopped because nothing
@@ -367,8 +367,11 @@ builds the shipped pack and runs the build's own specs on a fresh Windows machin
 Do not relabel a focused VM pass as a final gate, or automatically rerun every previously accepted
 platform case after each edit.
 
-**The app itself is still to be tried on Windows.** It has never been started on this machine, and this machine runs Windows
-Server, where a person's own has Windows 11. [What such a run should show, on which machine and at what
+**The packaged app is still to be tried on Windows.** The app ran on this machine once, on 2026-11-08, from source and with a
+pack built on the Mac, [for the terminal's
+work](../../archive/references/evidence/terminal-ownership.md#the-app-on-windows-end-to-end--2026-11-08). No record says that the
+packaged one was ever installed, started, closed and removed on any Windows, and this machine runs Windows Server, where a
+person's own has Windows 11. [What such a run should show, on which machine and at what
 cost](../../archive/references/windows-11-acceptance.md) is written down; leave out what it says of the compiler.
 
 ## Common problems

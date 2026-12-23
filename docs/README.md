@@ -99,6 +99,11 @@ the code, an open plan or a document of elmdb's points to are here. The rest is 
   [parity and command blocks](archive/goals/goal-terminal-parity.md),
   [the next features](archive/goals/goal-terminal-next-features.md),
   [what a program says it is doing](archive/goals/goal-terminal-program-status.md),
+  and what each of these showed: [the core](archive/references/evidence/one-vt-core.md),
+  [ownership](archive/references/evidence/terminal-ownership.md), [the view](archive/references/evidence/terminal-view.md),
+  [parity](archive/references/evidence/terminal-parity.md),
+  [the next features](archive/references/evidence/terminal-next-features.md),
+  [program status](archive/references/evidence/terminal-program-status.md);
   [version 1](archive/plans/apack-terminal-v1.md), [the package](archive/plans/apack-terminal-as-a-package.md),
   [from xterm.js to Ghostty](archive/plans/xterm-to-ghostty-web.md),
   [the Ghostty review](archive/issues/ISSUE-ghostty-integration-review.md),

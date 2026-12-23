@@ -1,6 +1,6 @@
 # The credential-boundary app test builds a pack on every run
 
-Status: **pointless**, 2026-12-23. The spec is gone, and so is what it tested: a pack no longer depends on another.
+Status: **pointless**, 2026-12-23. The case is gone from its spec, and so is what it tested: a pack no longer depends on another.
 
 `tests/packs/external-pack/tests/e2e/settings-ownership.spec.ts > accepted dependency credentials enforce
 shared, owner-only and reload boundaries` creates a dependent pack in a temporary directory, runs
