@@ -30,7 +30,7 @@ async function changeOf(committed: Buffer | string, now: Buffer | string) {
   await git('commit', '--quiet', '-m', 'first');
   write(now);
   const app = await startApp({ systems: [] });
-  return (staged: boolean): Promise<GitDiff> => answered(app.ask('sourceControl', { type: 'readDiff', directory, path: 'a.txt', staged }));
+  return (staged: boolean): Promise<GitDiff> => answered(app.ask('sourceControl', 'readDiff', { directory, path: 'a.txt', staged }));
 }
 
 it('says that the file of a change is not UTF-8 where what is typed would be saved over it', async () => {

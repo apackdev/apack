@@ -11,7 +11,7 @@ const visited = (url: string, title = '', visits = 1) =>
 async function start() {
   const { app, run } = await startBrowser();
   const search = async (text: string, limit = 10) => {
-    const found = await app.ask('browser', { type: 'search', text, limit });
+    const found = await app.ask('browser', 'search', { text, limit });
     if (!found.ok) throw new Error(found.failure.message);
     return found.value as SearchHit[];
   };

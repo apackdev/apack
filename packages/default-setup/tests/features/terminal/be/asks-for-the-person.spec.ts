@@ -32,7 +32,7 @@ const look = async () => {
 };
 
 it('has a program that waits for them, with what for, and leads to its terminal', async () => {
-  await running.app!.ask('terminal', { type: 'RENAME', terminalId: terminal.terminalId, customTitle: 'Deploys' }, { client: WINDOW });
+  await running.app!.ask('terminal', 'RENAME', { terminalId: terminal.terminalId, customTitle: 'Deploys' }, { client: WINDOW });
   await says({ state: 'blocked', kind: 'permission', title: 'Release', message: 'Push the tag?', sinceMs: 5_000 });
   expect(listed()).toEqual([
     {
@@ -100,7 +100,7 @@ it('has nothing of a terminal that was closed', async () => {
   terminal.broker.endShell(terminal.session, 1);
   await running.app!.settle();
   expect(reasons(), 'its shell failed, and what it finished is still to be looked at').toEqual(['done']);
-  await running.app!.ask('terminal', { type: 'CLOSE', terminalId: terminal.terminalId }, { client: WINDOW });
+  await running.app!.ask('terminal', 'CLOSE', { terminalId: terminal.terminalId }, { client: WINDOW });
   await running.app!.settle();
   expect(reasons()).toEqual([]);
 });
