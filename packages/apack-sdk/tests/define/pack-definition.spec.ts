@@ -348,7 +348,7 @@ describe('describePack', () => {
     const extensions = { extensions: { mention: './mention.ts' } } as const;
     const twin = defineFeature({
       ...notes.definition,
-      settingsLayout: [{ fields: ['greeting'] }, { title: 'Again', fields: ['greeting'] }],
+      settingsLayout: [{ fields: ['greeting'] }, { title: 'Again', component: './Greeting.vue', fields: ['greeting'] }],
       surface: { label: 'Twin', icon: 'Notebook', page: './page.vue', opens: ['Note'], default: true, palette },
     });
     type Answers = { rename: { args: {}; answer: void }; search: { args: {}; answer: void } };

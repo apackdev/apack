@@ -587,6 +587,14 @@
                           "type": "string",
                           "pattern": "^[^#]+$",
                           "description": "Source path of the component that draws this part."
+                        },
+                        "fields": {
+                          "description": "The settings that the component draws, by name, by which a search finds this part.",
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -1287,6 +1295,14 @@
                           "type": "string",
                           "pattern": "^[^#]+$",
                           "description": "Source path of the component that draws this part."
+                        },
+                        "fields": {
+                          "description": "The settings that the component draws, by name, by which a search finds this part.",
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [

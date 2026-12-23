@@ -30,10 +30,13 @@ export type FlowEvents = Readonly<Record<string, Field<object, false, boolean>>>
 /** Settings always have a value, so a field without a default isn't one, unless it may be absent */
 export type SettingFields = Readonly<Record<string, Field<unknown, true, boolean> | Field<unknown, boolean, true>>>;
 
-/** One part of a settings page: some of the fields, or a component of the pack's own for what fields can't draw */
+/**
+ * One part of a settings page: some of the fields, or a component of the pack's own for what fields can't draw. The settings
+ * such a component draws are its `fields`: the page draws them nowhere else, and a search finds the part by them
+ */
 export type SettingsPart<K extends string = string> =
   | { readonly title?: string; readonly fields: readonly K[] }
-  | { readonly title?: string; readonly component: FilePath };
+  | { readonly title?: string; readonly component: FilePath; readonly fields?: readonly K[] };
 
 /** What every surface says, whatever draws it */
 interface SurfaceText {
