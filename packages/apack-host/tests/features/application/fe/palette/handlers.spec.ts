@@ -44,7 +44,7 @@ const STOP: PaletteEntry = { id: 'stop', title: 'Stop everything', everywhere: t
 beforeEach(() => {
   heard = [];
   giveBack.mockClear();
-  shell = fakeShell({ surfaces: [surface('mine/notes'), surface('mine/board')] });
+  shell = fakeShell({ surfaces: [surface('mine/notes'), surface('mine/board'), surface('mine/maps')] });
   shell.offer({ ref: 'mine/board', label: 'Board', palette: [NEW, STOP], isSearched: true });
   app = createShell({ ...shell.options, pageKeys: { setShortcuts() {}, onPressed: () => () => {}, giveBack } }).start();
 });
@@ -179,7 +179,10 @@ it('goes from surface to surface, and shows and hides the side panel, as command
     gone();
     return [shown().activeSurfaceId, shown().panelSizes.inspectionWidth > 0];
   };
+  // With three, going on isn't the way back
   expect(run('Next surface')).toEqual(['mine/board', true]);
+  expect(run('Next surface')).toEqual(['mine/maps', true]);
+  expect(run('Previous surface')).toEqual(['mine/board', true]);
   expect(run('Previous surface')).toEqual(['mine/notes', true]);
   expect(run('Show or hide the side panel')).toEqual(['mine/notes', false]);
   expect(run('Show or hide the side panel')).toEqual(['mine/notes', true]);
