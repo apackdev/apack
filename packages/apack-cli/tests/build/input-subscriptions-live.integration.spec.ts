@@ -16,9 +16,8 @@ afterEach(() => {
 
 const yieldToEvents = () => new Promise((resolve) => setImmediate(resolve));
 
-// What this guards exists only where libuv serves every directory watch in a process from one FSEvents stream, so a
-// Linux pass would show nothing. Runs on the macOS runner: gh workflow run ci.yml --ref <branch> -f compiler_macos=true
-// -f compiler_macos_test='sees every save'.
+// What this guards exists only where libuv serves every directory watch in a process from one FSEvents stream, so on
+// Linux it would show nothing.
 it.runIf(process.platform === 'darwin')('sees every save while watcher passes hold the same set', async () => {
   temporary = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-input-subscriptions-')));
   const watched = path.join(temporary, 'watched');

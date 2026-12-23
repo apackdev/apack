@@ -203,6 +203,8 @@ export interface WatchOptions {
   readonly delivered?: string;
   readonly signal?: AbortSignal;
   readonly place?: AppPlace;
+  /** Builds the pack into its `dist`: `apack pack build --dev`, unless what follows a build is all a caller is after */
+  readonly build?: (signal: AbortSignal) => Promise<void>;
   /** Hands the app a build whose backend changed. Without it the app is asked to reload the pack */
   readonly deliver?: () => Promise<AppDelivery>;
   /** Runs after every build, before anything is delivered */
@@ -231,6 +233,7 @@ export function startPackBuildWatcher(root: string, options: WatchOptions): Pack
   const stopped = new AbortController();
   const signal = options.signal ? AbortSignal.any([options.signal, stopped.signal]) : stopped.signal;
   const { id: packId } = readPackIntegrity(path.join(root, 'dist'));
+  const build = options.build ?? ((stop: AbortSignal) => runPackBuild(root, DEVELOPMENT_BUILD, { signal: stop }));
   const deliver = options.deliver ?? (() => reloadPack(packId, options.place));
   let { built, delivered } = options;
   /** Whether nothing is left to do for `built`: its build succeeded, and an app that is running has its backend */
@@ -240,7 +243,7 @@ export function startPackBuildWatcher(root: string, options: WatchOptions): Pack
   ended.promise.catch(() => {});
 
   async function buildAndDeliver(change: string): Promise<void> {
-    await runPackBuild(root, DEVELOPMENT_BUILD, { signal });
+    await build(signal);
     if (readPackIntegrity(path.join(root, 'dist')).id !== packId) {
       throw new Error("the pack's id changed, so start the development session again");
     }

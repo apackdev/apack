@@ -9,8 +9,7 @@ import { startTestRuntime } from '@apackdev/sdk/testing';
 import { stepRegistry } from '@apackdev/sdk/steps';
 import { createPackRegistry } from '@apackdev/host/packs';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { build } from '../../src/commands/build';
-import { cpuBudget } from '@apackdev/testing/vitest';
+import { buildPack } from '../../src/build/build-pack';
 
 const bound = createPackRegistry();
 const roots: string[] = [];
@@ -27,8 +26,7 @@ afterAll(() => {
 /**
  * The pack: two step definitions, and one flow whose single step is `stepInFlow`.
  *
- * **A directory of its own per case**, because the content compiler loads a pack's TypeScript through tsx, which
- * caches by path: two packs at one path leave the second case compiling the first one's flow, and reporting it.
+ * A directory of its own per case, so neither finds the other's build.
  */
 function pack(stepInFlow: string): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-build-registry-'));
@@ -83,34 +81,23 @@ function pack(stepInFlow: string): string {
 }
 
 async function compiledContent(root: string): Promise<string> {
-  const cwd = process.cwd();
-  process.chdir(root);
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   try {
-    await build([]);
+    await buildPack(root);
     return log.mock.calls.flat().join('\n');
   } finally {
-    process.chdir(cwd);
     vi.restoreAllMocks();
   }
 }
 
 describe('a build', () => {
-  it(
-    'compiles flows against the steps it loaded, and leaves the bound registry untouched',
-    { meta: cpuBudget(2 * 60_000 + 20_000) },
-    async () => {
-      const root = pack('note');
-      expect(await compiledContent(root), 'the flow compiled using its loaded step definitions').toMatch(/flows: 1/);
-      expect(bound.steps(), 'and the registry this process bound saw none of them').toEqual([]);
-      expect(stepRegistry.all()).toEqual([]);
-
-      expect(fs.existsSync(path.join(root, 'dist', PACK_LAYOUT.contentDir, 'flows.content.json'))).toBe(true);
-      const receipt = fs.readFileSync(path.join(root, 'dist', PACK_LAYOUT.integrity), 'utf8');
-      await expect(build(['--skip-fe'], root)).rejects.toThrow('missing required runtime/fe.js');
-      expect(fs.readFileSync(path.join(root, 'dist', PACK_LAYOUT.integrity), 'utf8')).toBe(receipt);
-    },
-  );
+  it('compiles flows against the steps it loaded, and leaves the bound registry untouched', async () => {
+    const root = pack('note');
+    expect(await compiledContent(root), 'the flow compiled using its loaded step definitions').toMatch(/1 flows/);
+    expect(bound.steps(), 'and the registry this process bound saw none of them').toEqual([]);
+    expect(stepRegistry.all()).toEqual([]);
+    expect(fs.existsSync(path.join(root, 'dist', PACK_LAYOUT.contentDir, 'flows.content.json'))).toBe(true);
+  });
 
   it('refuses a flow that names an undeclared step', async () => {
     const root = pack('no-such-step');

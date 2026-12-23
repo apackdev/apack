@@ -12,11 +12,11 @@ export function isSystemFile(name: string): boolean {
 }
 
 /**
- * Names that are never an authored input, wherever in the pack they sit. Each is something a tool writes into a
- * folder without the pack having been touched, so counting it would make a build stale for having been looked at
- * and a watcher rebuild for a file nobody wrote.
+ * Names that are never an input, wherever in the pack they sit. All but the last are what a tool writes into a folder
+ * without the pack having been touched, so counting one would make a build stale for having been looked at and a watcher
+ * rebuild for a file nobody wrote.
  */
-const NEVER_AUTHORED = new Set([
+const NEVER_READ = new Set([
   // Version control's own folders
   '.git',
   '.hg',
@@ -32,13 +32,15 @@ const NEVER_AUTHORED = new Set([
   '.eslintcache',
   '.turbo',
   '.vite',
+  // Guidance for whoever works on the pack. Content and help leave it out as well (`@apackdev/pack-build`)
+  'CLAUDE.md',
 ]);
 
 /**
  * The same, for names that vary: what an editor or the system leaves beside a file while it is open or being
  * saved, and caches named after what they cache. Each is matched against one name, never a path.
  */
-const NEVER_AUTHORED_PATTERNS: readonly RegExp[] = [
+const NEVER_READ_PATTERNS: readonly RegExp[] = [
   /\.sw[op]$/, // Vim's swap files
   /~$/, // an editor's backup of the file before a save
   /^\.#/, // Emacs, while a file has unsaved changes
@@ -49,23 +51,25 @@ const NEVER_AUTHORED_PATTERNS: readonly RegExp[] = [
 ];
 
 /**
- * Folders at the pack's root that hold what a build, the tooling or a test run wrote. Only at the root: a source
- * folder of the same name further in is the author's.
+ * Folders at the pack's root that no build reads: what a build, the tooling or a test run wrote there, and the specs and
+ * driving scripts, which run against a build. Only at the root: a source folder of the same name further in is the pack's.
  */
-const BUILT_AT_ROOT = new Set(['dist', '.apack', 'coverage', 'test-results', 'playwright-report']);
+const NEVER_READ_AT_ROOT = new Set(['dist', '.apack', 'coverage', 'test-results', 'playwright-report', 'tests', 'drive']);
 
-const neverAuthored = (name: string) =>
-  isSystemFile(name) || NEVER_AUTHORED.has(name) || NEVER_AUTHORED_PATTERNS.some((pattern) => pattern.test(name));
+const neverRead = (name: string) => isSystemFile(name) || NEVER_READ.has(name) || NEVER_READ_PATTERNS.some((pattern) => pattern.test(name));
 
-/** Whether a pack-relative path belongs to authored inputs, shared by builds and watchers. */
+/**
+ * Whether a pack-relative path is an input of the pack's build. Builds, watchers and the check runner share the answer,
+ * and a build refuses to use a file it says no to (`untrackedReads`, `./pack-receipt.ts`).
+ */
 export function isPackInputPath(relative: string): boolean {
   const parts = relative.split(/[\\/]/);
-  if (parts.some(neverAuthored)) return false;
-  if (BUILT_AT_ROOT.has(parts[0]!)) return false;
+  if (parts.some(neverRead)) return false;
+  if (NEVER_READ_AT_ROOT.has(parts[0]!)) return false;
   return parts[0] !== 'src' || parts[1] !== '__generated__';
 }
 
-/** Authored files, whatever their extension or source folder: the pack's whole tree but what a tool wrote there */
+/** The pack's input files, whatever their extension or source folder, sorted within each folder */
 export function packInputFiles(root: string, onLink?: (file: string, directory: boolean) => void): string[] {
   const files: string[] = [];
   const ancestors = new Set<string>();
@@ -124,7 +128,7 @@ export function packInputWatchTargets(root: string): PackInputWatchTarget[] {
   return targets;
 }
 
-/** Each authored file with its content's hash */
+/** Each input file with its content's hash */
 export type PackInputHashes = Readonly<Record<string, string>>;
 
 export function packInputHashes(root: string): PackInputHashes {

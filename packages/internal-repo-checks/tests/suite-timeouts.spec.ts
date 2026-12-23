@@ -14,7 +14,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { INTEGRATION_SUITES, NATIVE_SUITES } from '../../../scripts/lib/chain-steps.ts';
+import { INTEGRATION_SUITES } from '../../../scripts/lib/chain-steps.ts';
 import { DEADLINE_FACTOR, SIZE_MS, UNIT_SUITES, type Size } from '../../../scripts/lib/unit-suites.ts';
 import ts from 'typescript';
 import {
@@ -33,34 +33,16 @@ import { population } from '@apackdev/sdk/testing';
  * Tests allowed a CPU budget above their size's, and why.
  *
  * A reason composes its budget from the phases its test runs, and its figures are what those phases take or are
- * bounded at on the clock. As CPU budgets, the integration half's were each found to be at least twice what its test
- * spends (forced readings, 2026-11-07); the native half's have no such reading, and a native test whose compilers
- * run in parallel can spend more CPU than its wall time, so a failure there at its budget is a figure to re-take.
+ * bounded at on the clock. As CPU budgets, each was found to be at least twice what its test spends (forced readings,
+ * 2026-11-07).
  *
  * An entry is a claim that one test genuinely needs more than its size gives — not that the default was
  * once 5s and nobody revisited it, which is what the other overrides turned out to be. The check below
  * fails on an entry whose override has gone, so the list shrinks when the reason does.
  */
 const TIMEOUT_EXCEPTIONS: Record<string, string> = {
-  'packages/apack-cli/tests/build/own-declarations.integration.spec.ts > preserves owned names through authoring, compiled snapshots, source-free discovery and runtime loading':
-    'One explicitly bounded cold backend/frontend build (120s) precedes snapshot checks, source-free inspection and runtime admission (20s). Its registered builder receives test cancellation and drains before inputs are deleted; all declaration/shape/provenance/activation assertions remain.',
-
   'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > adds a step (declared, shipped in build/steps.build.mjs) and a service that build':
     'Step generation (60s), service generation (60s), public backend/frontend build (180s + 120s), typecheck (60s) and cleanup (20s) are sequential. Diagnostic 39306120746 measures the build at 116.345s and the two generators at 23.120s/49.270s; Run 39309152812 proves a full public build exceeds the mistaken backend-only 120s limit after emitting its frontend. Match the existing Electron public-build composition; separate command bounds remain cancellable.',
-  'packages/apack-cli/tests/build/staged-dsl.integration.spec.ts > preserves a verified build on a later failure, then publishes and reuses the current definitions with its frontend':
-    'Five real builds cover publication, refusal, repair, reuse and removal, followed by verification and disposal.',
-  'packages/apack-cli/tests/build/build-output-swap.integration.spec.ts > does not reuse facade files from an incumbent with stamps from a refused replacement':
-    'Three sequential real builds, including refusal and recovery, followed by integrity verification and disposal.',
-  'packages/apack-cli/tests/build/unchanged-build.integration.spec.ts > keeps dist and repeats its warnings, until it is forced or a dependency was built again':
-    'A dependency and its dependent are each built cold, then forced, kept and built again after the dependency moves: five real backend builds (60s each) and one that ends early, in sequence, since what each keeps is what the one before it published, followed by verification and disposal (20s).',
-  'packages/apack-cli/tests/build/build-output-swap.integration.spec.ts > publishes help as snapshot data and retains accepted articles after an invalid edit':
-    'Two successful builds and one refused help edit share the case; retain article, revision and staging assertions.',
-  'packages/apack-cli/tests/build/dependency-inputs.integration.spec.ts > retains the consumer build when a content compiler changes accepted dependency bytes':
-    'Producer and consumer builds precede a refused replacement; dependency bytes and incumbent verification remain required.',
-  'packages/apack-cli/tests/build/build-registry.integration.spec.ts > compiles flows against the steps it loaded, and leaves the bound registry untouched':
-    'One successful compilation and one refused replacement share the scenario; retain registry and receipt assertions.',
-  'packages/apack-cli/tests/build/frontend-resources.integration.spec.ts > rebuilds Vue styles after only an external stylesheet changes':
-    'Initial publication and stylesheet-only rebuild are sequential; verification and disposal follow.',
   'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > adds a feature, builds, typechecks and packs a verified archive':
     'Feature generation, validate, doctor, typecheck and archive have 60s allowances, the full public build has 180s backend + 120s frontend, and extraction/verification/cleanup have 20s. Commands run asynchronously with independent cancellation.',
   'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > records the facade dependents compile against, and then reports it up to date':
@@ -69,14 +51,8 @@ const TIMEOUT_EXCEPTIONS: Record<string, string> = {
     "Test scaffolding and the pack's nested Vitest process each retain a 60s operation bound; compose those with 20s verification/cleanup.",
   'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > refuses to build, pack or generate entries for a manifest the installer would reject':
     'Three distinct CLI refusals each retain a 60s operation bound; compose them with 20s verification/cleanup rather than timing their sum as one operation.',
-  'packages/apack-cli/tests/build/tool-identity.integration.spec.ts > refuses skipped generation after a packaged helper chunk changes at the same CLI version':
-    "Two generations, a refused build and a regeneration from a copied packaged CLI are sequential, each a cold CLI start with its own 60s bound; compose them with 20s verification/cleanup. Strict run 39585955406 measured the four at 62.6s together, past the half's 60s.",
   'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > regenerates entries when a source file codegen reads changes, not only the manifest':
     'Two separate CLI generation commands prove invalidation and subsequent unchanged reuse.',
-  'packages/apack-cli/tests/build/dsl-snapshot.integration.spec.ts > publishes and reuses editor definitions without globals or frontend activation, readable from an installed copy without source':
-    'Two real builds prove editor definition publication and cached reuse; installed source-free discovery, integrity and input-record verification follow.',
-  'packages/apack-cli/tests/build/compiler-esbuild-configuration.integration.spec.ts > publishes captured %s despite a transient live edit restored during bundling':
-    'A complete cold backend build generates and bundles declarations before staging, source-path checks and actual runtime execution; verification follows its 120s build allowance.',
   'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > scaffolds a hyphenated trigger with declared track metadata and checked callbacks':
     'Pack initialization, trigger scaffolding with code generation and TypeScript checking are three sequential toolchain operations.',
   'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > scaffolds an artifact viewer taking artifact, declared with its icon and viewer':
@@ -85,24 +61,12 @@ const TIMEOUT_EXCEPTIONS: Record<string, string> = {
     'Display and input block scaffolds each regenerate entries before component/manifest verification.',
   'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > declares each migration under its version line and the version it targets, which the pack entry registers and tsc accepts':
     'Four migration scaffolds, explicit generation and a real TypeScript program run sequentially.',
-  'packages/apack-cli/tests/build/editor-declarations.integration.spec.ts > builds declared editor members and step presentation, then discovers a copied source-free build':
-    'A cold captured public build precedes source-free inspection, actual frontend loading and disposal.',
-  'packages/apack-cli/tests/build/package-inputs.integration.spec.ts > keeps a captured build current after standalone generation with unchanged generated code':
-    'Cold public build, standalone generation and common-record replays run sequentially.',
-  'packages/apack-cli/tests/commands/info.integration.spec.ts > reports authentic compiled content and cached dependency provenance after producer source removal':
-    'Two actual pack builds and three CLI archive/inspection commands precede source-removal/provenance assertions.',
-  'packages/apack-cli/tests/build/build-output-swap.integration.spec.ts > rebuilds damaged %s data instead of renewing its checksums':
-    'Two sequential captured builds precede checksum, facade restoration and staged-build verification; both variants exceeded the former 60s case limit.',
-  'packages/apack-cli/tests/build/dependency-graph.integration.spec.ts > still fails when two independent packs declare the same entity':
-    'A rival pack build precedes a separate public CLI collision refusal and its diagnostic assertions; the combined case exceeded 60s.',
   'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > fails the build on an unresolvable dependency':
     'Separate public build and archive refusals verify the diagnostic and retained incumbent; their combined case exceeded 60s.',
   'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > generates flow helpers for the kebab-case step that typecheck with tsc':
     'Step scaffolding/regeneration, explicit code generation and a separate TypeScript program run sequentially; affected acceptance measured 51.5s against the old 60s aggregate.',
   'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > refuses a version it already declares on that line, leaving the manifest as it was':
     'After the immediate duplicate refusal, app-line migration scaffolding/regeneration, explicit generation and a separate typecheck run sequentially.',
-  'packages/apack-cli/tests/commands/facade-report.integration.spec.ts > checks the verified current build without changing generated files':
-    'Publishing the newly authored report requires a cold build before passive from-build inspection and unchanged-file assertions.',
 };
 
 /** Every override in the repo's spec files, with the size it has to fit inside */
@@ -126,7 +90,6 @@ function configs(): { file: string; size: Size }[] {
   const found: string[] = [
     ...UNIT_SUITES.map((suite) => path.join('packages', suite.dir, 'vitest.config.ts')),
     ...INTEGRATION_SUITES.map((suite) => path.join('packages', suite.dir, 'vitest.integration.config.ts')),
-    ...NATIVE_SUITES.map((suite) => path.join('packages', suite.dir, 'vitest.native.config.ts')),
     'playwright.config.ts',
   ];
   return found.filter((file) => fs.existsSync(path.join(REPO_ROOT, file))).map((file) => ({ file, size: sizeOf(file) }));

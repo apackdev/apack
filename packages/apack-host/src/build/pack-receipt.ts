@@ -38,6 +38,31 @@ export function packBuildInputsHash({ files, packages }: PackBuildInputs): strin
   return createHash('sha256').update(JSON.stringify(files)).update(packages).digest('hex');
 }
 
+/**
+ * The files among `read` that `inputs` says nothing about, relative to the pack: outside it, or in one of its folders
+ * that holds no sources. A build made of one would still be called current after that file changed, so no build is. A
+ * file reached through a link in the pack is one of its own, wherever the link leads.
+ */
+export function untrackedReads(root: string, { files }: PackBuildInputs, read: Iterable<string>): string[] {
+  const pack = fs.realpathSync.native(root);
+  const linked = [...findPackBuildPackages(root).linked.values()];
+  const tracked = new Set([
+    ...Object.keys(files).map((file) => fs.realpathSync.native(path.join(pack, file))),
+    ...linked.map((directory) => path.join(directory, 'package.json')),
+  ]);
+  const folders = [path.join(pack, 'src', '__generated__'), ...linked.map((directory) => path.join(directory, 'dist'))];
+  const isInstalled = (file: string) => file.split(path.sep).includes('node_modules');
+  const untracked = new Set<string>();
+  for (const file of new Set(read)) {
+    // A bundler also lists the modules it made up, which are no file
+    if (!path.isAbsolute(file) || isInstalled(file) || !fs.existsSync(file)) continue;
+    const real = fs.realpathSync.native(file);
+    if (tracked.has(real) || isInstalled(real) || folders.some((folder) => real.startsWith(folder + path.sep))) continue;
+    untracked.add(path.relative(pack, real).split(path.sep).join('/'));
+  }
+  return [...untracked].sort();
+}
+
 /** What changed between two readings: the pack's files by name, and its packages as one entry */
 export function changedPackBuildInputs(before: PackBuildInputs, after: PackBuildInputs): string[] {
   return [...changedPackInputs(before.files, after.files), ...(before.packages === after.packages ? [] : ['the installed packages'])];

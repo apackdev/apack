@@ -16,6 +16,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
+import type { PackManifest } from '@apackdev/pack-format';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { sharedFeModules } from '@apackdev/host/build/shared-deps';
 import { bundlePackFE } from '../../src/build/fe-bundler';
@@ -35,23 +36,17 @@ const ENTRY = [
   "export { b64Encode } from '@elmdb/ears';", // NOT shared: the renderer keeps no EARS data
 ].join('\n');
 
-async function build(manifest: Record<string, unknown>, entrySource: string) {
+async function buildFE(entrySource = ENTRY, build?: PackManifest['build']): Promise<string[]> {
   const packDir = packFixture({
-    manifest: { id: 'externals-pack', name: 'Externals', ...manifest },
+    manifest: { id: 'externals-pack', name: 'Externals', build },
     nodeModules: path.join(REPO_ROOT, 'node_modules'),
   });
   tmpDirs.push(packDir);
   const entry = path.join(packDir, 'src', 'entry.ts');
   fs.writeFileSync(entry, `${entrySource}\n`);
 
-  const { error } = await bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry });
-  return { error, file: path.join(packDir, 'dist', 'fe.js') };
-}
-
-async function buildFE(manifest: Record<string, unknown> = {}, entrySource = ENTRY): Promise<string[]> {
-  const { error, file } = await build(manifest, entrySource);
-  expect(error, 'the fixture pack did not build, so nothing below is about externals').toBeUndefined();
-  return bundleExternals(file);
+  await bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry, build });
+  return bundleExternals(path.join(packDir, 'dist', 'fe.js'));
 }
 
 it('leaves a specifier from every population the host shares', async () => {
@@ -87,8 +82,8 @@ it('leaves bare only specifiers the host publishes a module for', async () => {
 // to share ProseMirror and tiptap's Vue menus, which is where "two ProseMirror instances" actually comes from.
 it('inlines @apackdev/ui with build.bundleUi, and still shares what @apackdev/ui depends on', async () => {
   const externals = await buildFE(
-    { build: { bundleUi: true } },
     ["export { useDebounce } from '@apackdev/ui/composables/useDebounce';", "export { EditorState } from '@tiptap/pm/state';"].join('\n'),
+    { bundleUi: true },
   );
 
   expect(externals).not.toContain('@apackdev/ui/composables/useDebounce');
@@ -97,12 +92,11 @@ it('inlines @apackdev/ui with build.bundleUi, and still shares what @apackdev/ui
 
 // Monaco is four megabytes that a window loads once an editor opens. A frontend that imports it loads it with the window.
 it('refuses a frontend that loads Monaco with the window, naming what imports it, and takes its types and a later import', async () => {
-  const { error } = await build({}, "import { editor } from 'monaco-editor';\nexport const themes = [editor];");
-  expect(error).toContain('src/entry.ts imports monaco-editor');
-  expect(error).toContain('loadMonaco');
+  await expect(buildFE("import { editor } from 'monaco-editor';\nexport const themes = [editor];")).rejects.toThrow(
+    /src\/entry\.ts imports monaco-editor[\s\S]*loadMonaco/,
+  );
 
   const externals = await buildFE(
-    {},
     "import type { editor } from 'monaco-editor';\nexport const open = (): Promise<{ editor: typeof editor }> => import('monaco-editor');",
   );
   expect(externals).toEqual(['monaco-editor']);
