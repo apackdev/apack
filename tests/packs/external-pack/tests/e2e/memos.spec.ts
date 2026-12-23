@@ -2,7 +2,7 @@
 // host-shared SDK proxies, pack Tailwind, prefixed bus IDs, and the test packs dir.
 // Run via `npm run test:external-pack` from the repo root.
 import { test, expect, waitForAppReady, type AppDriver } from '@apackdev/testing';
-import { acceptedRuntime, frontendAccepted, frontendUnloaded } from './_support/pack-frontend.ts';
+import { acceptedRuntime, frontendAccepted, frontendUnloaded, togglePack } from './_support/pack-frontend.ts';
 import { openSettingsJson } from './_support/settings-json.ts';
 
 test('advanced settings JSON provides offline declared completion, descriptions and validated saves', async ({ appPage, app }) => {
@@ -171,10 +171,7 @@ test("the pack's feature settings are defaults in the app", async ({ appPage, ap
 test("a re-enabled pack's surface gets its startup data again", async ({ appPage, app }) => {
   await app.waitForSurface('memos');
   const surfaceIds = () => appPage.evaluate(() => [...(window as any).applicationState.read().data.surfaceIds] as string[]);
-  const toggle = () =>
-    appPage.evaluate(() =>
-      (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'e2e-fixture' }),
-    );
+  const toggle = () => togglePack(app, 'e2e-fixture');
 
   // Disabled while active: its surface actor must stop, or re-enabling can't spawn it again
   await app.navigate('memos');
@@ -255,10 +252,7 @@ test('same-named pack preferences stay independent through save, disable and res
   await selectFixture();
   await expect(fixture).toHaveValue('Morgan');
 
-  const toggle = () =>
-    appPage.evaluate(() =>
-      (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'e2e-fixture' }),
-    );
+  const toggle = () => togglePack(app, 'e2e-fixture');
   const runtime = await acceptedRuntime(appPage, 'e2e-fixture');
   await toggle();
   await frontendUnloaded(appPage, 'e2e-fixture');
@@ -283,10 +277,10 @@ test('host personal settings follow edits in another window', async ({ appPage, 
   try {
     await second.waitForLoadState('domcontentloaded');
     await second.getByRole('button', { name: 'Personal', exact: true }).click();
-    await appPage.getByLabel('Full Name', { exact: true }).fill('Personal Ada');
-    await expect(second.getByLabel('Full Name', { exact: true })).toHaveValue('Personal Ada');
-    await second.getByLabel('Full Name', { exact: true }).fill('Personal Grace');
-    await expect(appPage.getByLabel('Full Name', { exact: true })).toHaveValue('Personal Grace');
+    await appPage.getByLabel('Full name', { exact: true }).fill('Personal Ada');
+    await expect(second.getByLabel('Full name', { exact: true })).toHaveValue('Personal Ada');
+    await second.getByLabel('Full name', { exact: true }).fill('Personal Grace');
+    await expect(appPage.getByLabel('Full name', { exact: true })).toHaveValue('Personal Grace');
   } finally {
     await second.close();
   }

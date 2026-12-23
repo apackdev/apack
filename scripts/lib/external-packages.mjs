@@ -2,7 +2,7 @@
 // on its default branch packs them and attaches the tarballs to a GitHub release tagged `<tag>-<commit>`. The root
 // `package.json`'s `overrides` name each tarball by URL, which `npm run deps:pin` writes from this table, and the
 // lockfile holds each one's integrity. A workspace manifest names them by version alone, as it would a registry
-// package (`workspace-manifests.spec.ts`).
+// package (`workspace-manifests.tree.spec.ts`).
 //
 // Plain Node, importing nothing outside `node:`: `deps.mjs` runs it before anything is installed, and the janitor
 // runs under launchd with no npm.

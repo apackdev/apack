@@ -3,6 +3,7 @@
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-dialog bg-[rgb(var(--shadow)/0.8)]" />
       <DialogContent
+        data-dialog
         aria-describedby=""
         class="fixed inset-0 z-dialog m-auto flex h-fit w-fit flex-col items-end gap-2 outline-none"
         @open-auto-focus="focusFirstField"

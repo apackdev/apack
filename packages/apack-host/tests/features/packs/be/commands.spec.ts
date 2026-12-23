@@ -300,7 +300,9 @@ describe('a pack the app ships', () => {
       if (kind === 'invalid-source') fs.rmSync(path.join(dir, 'dist'), { recursive: true });
       advertise();
       using packs = await runPacks();
-      expect(await packs.ask('install', { packSlug: packSource('2.0.0'), sourceKind: 'local' })).toMatchObject(refused('Use Replace'));
+      expect(await packs.ask('install', { packSlug: packSource('2.0.0'), sourceKind: 'local' })).toMatchObject(
+        refused('comes with the app'),
+      );
       expect(packs.told).toEqual([]);
       if (absent) expect(fs.existsSync(installedDir())).toBe(false);
       else expect(installedVersion()).toBe('1.0.0');
@@ -346,7 +348,9 @@ describe('a pack the app ships', () => {
     const before = registry.getPackRuntime(PACK_ID);
     const records = readInstalledPacks();
     using packs = await runPacks();
-    expect(await packs.ask('restore', { packId: PACK_ID, sourceRevision: '0'.repeat(64) })).toMatchObject(refused('changed; refresh'));
+    expect(await packs.ask('restore', { packId: PACK_ID, sourceRevision: '0'.repeat(64) })).toMatchObject(
+      refused('has changed. Try again.'),
+    );
     const packSlug = packSource('2.0.0', { id: 'other-pack' });
     expect(await packs.ask('replace', { packId: PACK_ID, packSlug, sourceKind: 'local' })).toMatchObject(refused('received "other-pack"'));
     expect(registry.getPackRuntime(PACK_ID)).toEqual(before);
@@ -406,6 +410,17 @@ describe('a pack the app ships', () => {
     });
     expect(await packs.ask('update', { packId: PACK_ID })).toMatchObject(refused('app-source'));
     expect(fetch).not.toHaveBeenCalled();
+    const restored = await packs.ask('restore', { packId: PACK_ID, sourceRevision: '0'.repeat(64) });
+    expect(restored).toMatchObject(refused(`The app's version of "${PACK_ID}" can't be used: `));
+    expect(restored).toMatchObject(refused('not built'));
+    expect(installedVersion()).toBe('1.0.0');
+  });
+
+  it('can’t be restored once the app has no version of it', async () => {
+    await ownDefault();
+    using packs = await runPacks();
+    const restored = await packs.ask('restore', { packId: PACK_ID, sourceRevision: '0'.repeat(64) });
+    expect(restored).toMatchObject(refused(`The app has no version of "${PACK_ID}"`));
     expect(installedVersion()).toBe('1.0.0');
   });
 
@@ -418,7 +433,7 @@ describe('a pack the app ships', () => {
     const records = readInstalledPacks();
     using packs = await runPacks();
     expect(await packs.ask('updateFromApp', { packId: PACK_ID, sourceRevision: '0'.repeat(64) })).toMatchObject(
-      refused('changed; refresh'),
+      refused('has changed. Try again.'),
     );
     expect(readPackBuild(installedDir()).revision).toBe(before);
     expect(registry.getPackRuntime(PACK_ID)).toEqual(runtime);

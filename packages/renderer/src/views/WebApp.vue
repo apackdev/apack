@@ -2,13 +2,14 @@
   <!-- data-active-surface is the active surface as rendered. Vue writes it in the same flush that swaps the
      canvas below, so a test can wait for a navigation to be on screen rather than sleep after it. -->
   <div class="flex flex-col h-screen" :data-active-surface="shell.data.activeSurfaceId">
-    <InstallLink />
     <div class="flex flex-grow overflow-hidden">
       <!-- Left Toolbar (hidden during onboarding) -->
       <Toolbar
         v-if="!isOnboarding"
         :surfaces="surfaces"
         :active-surface="activeSurface"
+        :search-shortcut="searchShortcut"
+        @search="send({ type: 'OPEN_PALETTE' })"
         @select-surface="(id: string) => send({ type: 'SELECT_SURFACE', surface: id })"
         @open-surface="(id: string) => send({ type: 'OPEN_SURFACE', surface: id, events: [] })"
         @set-visible="(surface: string, visible: boolean) => send({ type: 'SET_SURFACE_VISIBILITY', surface, visible })"
@@ -83,7 +84,7 @@
           @click="handleInspectionClick"
         />
 
-        <!-- Context Panel (hidden during onboarding) -->
+        <!-- The side panel (hidden during onboarding) -->
         <InspectionPanel
           v-if="canShowPanel && shell.data.panelSizes.inspectionWidth > 0 && !isOnboarding"
           data-onboarding-id="inspection-panel"
@@ -109,11 +110,10 @@ import CanvasArea from '@/views/layout/CanvasArea.vue';
 import InspectionPanel from '@/views/layout/InspectionPanel.vue';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import { applicationState } from '@/main';
-import { notifySurfaceActor, useHostState } from '@apackdev/host/fe';
+import { notifySurfaceActor, PALETTE_COMMAND, useHostState } from '@apackdev/host/fe';
 import { openSettings } from '@apackdev/sdk/fe';
 import { useHasSettings } from '@/runtime/settings';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
-import InstallLink from '@/views/packs/InstallLink.vue';
 import { useSurfaceTrail } from '@/views/layout/useSurfaceTrail';
 import { useContextualHelp } from '@/views/settings/contextual-help';
 const { hasHelp, openFeatureHelp } = useContextualHelp();
@@ -123,6 +123,7 @@ const send = applicationState.send;
 
 const { state: shell } = useHostState('application');
 const surfaces = useSurfaceNavigation();
+const searchShortcut = computed(() => shell.value.data.windowCommands.find(({ key }) => key === PALETTE_COMMAND)?.shortcut);
 const hasSettings = useHasSettings();
 const chatMaximized = computed(() => shell.value.data.panelSizes.chatMaximized ?? false);
 const isOnboarding = computed(() => within(shell.value, 'onboarding'));
@@ -181,7 +182,7 @@ const allMenuItems = computed<ContextMenuItem[]>(() => {
       ? [{ label: 'Help', icon: CircleHelp, event: { type: 'APP_OPEN_SURFACE_HELP', surfaceId: currentSurfaceId.value } }]
       : []),
     {
-      label: 'Pop Out Surface',
+      label: 'Pop out',
       icon: ExternalLink,
       event: { type: 'APP_POPOUT_SURFACE', surfaceId: currentSurfaceId.value },
       separator: surfaceItems.length > 0,
@@ -190,7 +191,7 @@ const allMenuItems = computed<ContextMenuItem[]>(() => {
       ? [{ label: 'Settings', icon: SettingsIcon, event: { type: 'APP_OPEN_FEATURE_SETTINGS' } }]
       : []),
     {
-      label: 'Show Canvas',
+      label: 'Canvas',
       icon: PanelTop,
       event: { type: 'APP_TOGGLE_CANVAS' },
       isActive: !chatMaximized.value,
@@ -198,7 +199,7 @@ const allMenuItems = computed<ContextMenuItem[]>(() => {
     ...(canShowPanel.value
       ? [
           {
-            label: 'Context Panel',
+            label: 'Side panel',
             icon: PanelRight,
             event: { type: 'APP_TOGGLE_INSPECTION_PANEL' },
             isActive: isPanelOpen.value,

@@ -23,5 +23,5 @@ test('pack pane and form failures leave other panes and host settings usable', a
   const settings = await openSettingsJson(appPage, app);
   expect(JSON.parse(await settings.text()).features['e2e-fixture/faults']).toEqual({ message: 'Still here' });
   await app.openSettings('personal');
-  await expect(appPage.getByLabel('Full Name', { exact: true })).toBeVisible();
+  await expect(appPage.getByLabel('Full name', { exact: true })).toBeVisible();
 });

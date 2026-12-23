@@ -232,7 +232,7 @@ export default /** @type import('electron-builder').Configuration */
     // redistribution to carry. Nothing excludes `LICENSE*`, and since matching is case-sensitive, the Markdown
     // exclusion spares license, licence, notice and copying files in any case: some packages have their license
     // only as Markdown, esbuild's `LICENSE.md` and `@tiptap/pm`'s `THIRD_PARTY_LICENSES.md` among them
-    // (packaged-app-files.spec.ts)
+    // (packaged-app-files.tree.spec.ts)
     '!**/!(*[Ll][Ii][Cc][Ee][Nn][CcSs][Ee]*|*[Nn][Oo][Tt][Ii][Cc][Ee]*|*[Cc][Oo][Pp][Yy][Ii][Nn][Gg]*).md',
     '!**/.git',
     '!**/*.map',

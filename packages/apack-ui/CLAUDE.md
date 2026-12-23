@@ -14,6 +14,8 @@ The Vue components, editors and composables every screen is drawn with, the app'
 | `src/tabs.ts` | The open tabs a `TabStrip` draws, as plain data for a machine to hold: their order and groups, which one comes up when another closes, what can be opened again, and how they are stored |
 | `src/format.ts` | Dates, durations, sizes and counts in words. A shortcut's are `@apackdev/sdk/utils/pure`'s |
 
+**To see them**, `gallery.html` of the window shows each in its variants, in both themes (`packages/renderer/src/views/gallery/`): on the server `npm run dev` starts, or in the built app, for a script run by `npm run dev:drive`: `await appPage.goto(new URL('gallery.html?theme=light', appPage.url()).href)`.
+
 `TrackedContextMenuRoot`, `ToastNotification` and `CollapsibleSection` are there for the screens that still use them. Anything new takes `ContextMenu` or `Menu`, `Disclosure` for a row that opens what is under it, and tells or asks the person with `notify`, `confirm` and `ask` of `@apackdev/sdk/fe`, which the window draws.
 
 ## Adding a component
@@ -28,6 +30,7 @@ The Vue components, editors and composables every screen is drawn with, the app'
    Others import that module, since TypeScript can't resolve an export that is a `.vue` file. A component without one is this package's own, as is everything in a folder named `internal`.
 2. `npm run exports:update -w @apackdev/ui` writes the `exports` of `package.json` from `src/`. `npm run exports:check -w @apackdev/ui`, which `npm run typecheck` runs too, fails when they differ, and when somebody imports a component that has no such module.
 3. Test what a person can tell in `tests/design/`: the keys, the focus, what a screen reader is told, what is emitted. Not its classes.
+4. Show it in the gallery, in each of its variants, and look at it in both themes. `packages/renderer/tests/views/gallery.spec.ts` fails for one that is missing there.
 
 The app compiles `src/`. Packs and their tests use `dist/`, which `npm run packages:ensure` brings up to date.
 

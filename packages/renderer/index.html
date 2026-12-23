@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="/favicon.ico" />
@@ -38,6 +38,8 @@
         margin: 0 0 1.25rem;
       }
       #error-page .subtitle {
+        display: block;
+        width: 100%;
         color: rgb(var(--danger-text, 248 113 113));
         font-size: 0.75rem;
         margin: 0 0 1.75rem;
@@ -145,9 +147,11 @@
   <body>
     <div id="error-page">
       <div class="content">
-        <div class="icon">&#9888;</div>
-        <h1 id="error-title">Something went wrong</h1>
-        <p id="error-subtitle" class="subtitle">The application encountered an unexpected error.</p>
+        <div role="alert">
+          <div class="icon" aria-hidden="true">&#9888;</div>
+          <h1 id="error-title">Something went wrong</h1>
+          <button class="subtitle" id="error-subtitle" title="Copy">The application encountered an unexpected error.</button>
+        </div>
         <details open>
           <summary
             ><span class="summary-inner">Stack trace <button class="copy-btn" id="copy-stack-btn">Copy</button></span></summary
@@ -156,8 +160,8 @@
         </details>
         <div class="btn-row">
           <button class="reload-btn" id="error-reload">Reload</button>
-          <button class="restart-btn" id="error-restart">Restart App</button>
-          <button class="restart-btn" id="error-logs">View Logs</button>
+          <button class="restart-btn" id="error-restart">Restart the app</button>
+          <button class="restart-btn" id="error-logs">Open the log</button>
         </div>
       </div>
     </div>
