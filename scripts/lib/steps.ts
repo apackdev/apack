@@ -60,7 +60,19 @@ const TOOLS = ['package-lock.json', 'package.json', 'tsconfig.base.json', 'tscon
 
 /** What a workspace takes by its path in the repository, where its manifest cannot say so */
 const BY_PATH: Record<string, readonly string[]> = {
-  ...Object.fromEntries(APP_WORKSPACES.map((dir) => [dir, ['build/build-metadata.ts', 'types']])),
+  // The window's bridge records what its build inlined as the others do, and may not name the host otherwise
+  ...Object.fromEntries(
+    APP_WORKSPACES.map((dir) => [
+      dir,
+      [
+        'build/build-metadata.ts',
+        'types',
+        ...['package.json', 'src/build/bundled-packages.ts'].map((file) => `packages/apack-host/${file}`),
+      ],
+    ]),
+  ),
+  // The generated doors that the SDK's type tests are written over, which it holds to what the generator writes
+  'apack-pack-build': ['packages/apack-sdk/tests/generated/mini'],
   'internal-repo-checks': [
     'scripts',
     'build',
@@ -186,8 +198,6 @@ const ALSO_READS: Record<string, readonly string[]> = {
     // What the packaged app is made with
     'electron-builder.mjs',
   ],
-  // The generated doors that the SDK's type tests are written over, which it holds to what the generator writes
-  'test:unit:apack-pack-build': ['packages/apack-sdk/tests/generated/mini'],
 };
 
 const typechecks: Step[] = [...WORKSPACES].flatMap(([dir, { scripts }]) =>

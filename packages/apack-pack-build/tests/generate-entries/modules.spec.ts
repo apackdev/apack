@@ -226,6 +226,7 @@ describe('generated EARS facade', () => {
           moduleResolution: 'bundler',
           allowImportingTsExtensions: true,
           noEmit: true,
+          customConditions: ['@apackdev/source'],
           paths: { '#generated/*': ['./src/__generated__/*'] },
         },
       }),
