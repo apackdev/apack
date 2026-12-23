@@ -8,8 +8,7 @@ that need a built application, external pack projects, or controlled performance
 | `e2e/smoke/` | Application boot and isolation; the ordinary app gate | `npm run test:e2e -- smoke` |
 | `e2e/ui/` | Rendered behavior that needs Electron | `npm run test:e2e -- ui/<spec>` |
 | `e2e/app-integration/` | Real process, API, filesystem and transport boundaries | `npm run test:e2e -- app-integration/<spec>` |
-| `acceptance/external-pack/` | External fixture contracts, fork preparation and application consumption | `npm run test:external-pack` |
-| `acceptance/packaged-authoring/` | Authoring from published tarballs, then consuming the released pack | `npm run test:packaged-authoring` |
+| `acceptance/external-pack/` | The fixture packs built and checked, then run in the application | `npm run test:external-pack` |
 | `acceptance/pack-dev/` | CLI supervisor, watcher and frontend integration | The app-acceptance workflow |
 | `packs/` | Executable fixture pack projects, including their own tests | Through the acceptance commands |
 | `performance/scenarios/` | Latency measurements and startup seeding | The [performance guide](performance/README.md) |
@@ -30,5 +29,4 @@ affected spec during development and the required chain at a stable checkpoint; 
 [repository validation](../CLAUDE.md#what-to-run-after-a-change).
 
 Generated reports, profiles and producer/consumer handoffs belong under `.apack/`, never beside source.
-Packaged authoring publishes `.apack/tests/authoring-handoff`; its author and app steps declare that
-same output/input. Keep source inputs and output declarations current when moving test code.
+A step declares what it reads and writes: keep both current when moving test code.

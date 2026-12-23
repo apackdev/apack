@@ -505,7 +505,7 @@ bundler config would have to re-implement a mapping no runtime reads
 An unreadable `package.json` is reported rather than passed over in silence, because the failure that
 follows — "can't resolve `#generated/…`" — names neither the file nor the cause.
 
-End-to-end coverage outside this package: `npm run test:external-pack` (`tests/packs`) and `npm run test:packaged-authoring` (packed tarballs, outside the monorepo).
+End-to-end coverage outside this package: `npm run test:external-pack` (`tests/packs`).
 
 App-only launch and automation are repository operations, not public CLI commands. Root npm scripts
 call `scripts/app-dev.mjs` through source resolution; the app-only launch help and entry point live there,

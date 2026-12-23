@@ -58,7 +58,7 @@ export function fixtureEnv(
   delete env.E2E_REPORT_DIR;
   // Cleared when there is none, as APACK_PACK_RELEASE below is: `apack pack test` runs the pack it is in,
   // so an exported PACK_DIR in a directory that holds no manifest would have it build and install a
-  // pack the caller never named. `tests/acceptance/packaged-authoring/test-packaged-authoring.sh` used to `unset` it by hand
+  // pack the caller never named
   if (packDir) env.PACK_DIR = packDir;
   else delete env.PACK_DIR;
   if (options.release) env.APACK_PACK_RELEASE = '1';

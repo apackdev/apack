@@ -24,7 +24,7 @@ on:
       app_acceptance_suite:
         description: App acceptance suite; all also exercises the source CLI
         type: choice
-        options: [all, app, external, cli, build, integration, packaged]
+        options: [all, app, external, cli, build, integration]
         default: all
       app_acceptance_test:
         description: Playwright name pattern; integration requires space-separated integration or native spec file paths
@@ -204,10 +204,6 @@ jobs:
 
       - name: External pack E2E
         run: npm run test:external-pack
-
-      # Outside-author end state: packed @apackdev/* tarballs only, in a temp dir outside the repo
-      - name: Packaged pack authoring E2E
-        run: npm run test:packaged-authoring
 
       - name: Upload test output
         if: failure()

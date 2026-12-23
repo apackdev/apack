@@ -6,10 +6,10 @@
 // time and leaves its CPU where it was, so a CPU ceiling never fires on a run that is only slow. A step's CPU is
 // its whole tree's, so a step that fans out spends several CPU-seconds a second: the rungs below are sized for
 // that, against forced runs on 2026-11-07 (a 10-core Mac at a load of 14 to 23, `chain --all --e2e`). The
-// heaviest of each kind: `quick` 40s (`typecheck:pack`), `suite` 271s (`test:unit:host`), `scenario` 228s
-// (`test:packaged-authoring:author`), `acceptance` 3,640s (`test:integration` at 5 cores). Each rung is
-// several times that, because a reading is a lower bound — a process that starts and exits between two
-// `ps` readings is never seen — and a wider machine spends more on each worker's start.
+// heaviest of each kind: `quick` 40s (`typecheck:pack`), `suite` 271s (`test:unit:host`), `acceptance` 3,640s
+// (`test:integration` at 5 cores). Each rung is several times that, because a reading is a lower bound — a process
+// that starts and exits between two `ps` readings is never seen — and a wider machine spends more on each worker's
+// start.
 //
 // **Inside the Linux test container, CPU time is not a reading of work.** OrbStack's VM accounts no steal
 // time, so a guest's CPU grows with the host's load: one fixed loop read 11.4s of CPU in the VM and 35.6s with
@@ -40,20 +40,20 @@ import { IDLE_MS } from '../../packages/apack-sdk/src/progress.ts';
  * - `quick` — one compiler, one linter, one codegen pass.
  * - `suite` — a test suite or a bundle: it fans out across workers or processes. A step that *builds* is a
  *   bundle and not one compiler.
- * - `scenario` — runs an install: `npm install`, a packed tarball, mostly serial and mostly waiting.
+ * - `scenario` — drives the built app through one pack's suite after another: mostly serial and mostly waiting. No
+ *   fact below tells it from a suite, so a step on it is one of the reviewed exceptions.
  * - `acceptance` — the complete compiler/runtime integration pool, with repeated cold builds, watchers,
  *   archive verification and lifecycle combinations across all its projects.
  *
  * The facts come in rather than being read here, so this module stays underneath `chain-steps.ts`.
- * `chain-graph.spec.ts` gathers them — `installs` from a scan of the step's script text, `fansOut` from
- * whether it declares a `POOL_WIDTH` entry (never what `coresFor` returns, which varies with the machine),
- * `builds` from whether it declares `outputs` — and holds the reviewed exceptions.
+ * `chain-graph.spec.ts` gathers them — `fansOut` from whether the step declares a `POOL_WIDTH` entry (never what
+ * `coresFor` returns, which varies with the machine), `builds` from whether it declares `outputs` — and holds the
+ * reviewed exceptions.
  *
  * It is a check and not the declaration: `ChainStep.budget` stays written down, because deriving a kill
  * deadline from what a step costs would let a cost change silently move when it is killed.
  */
-export const rungForKind = (work: { installs: boolean; fansOut: boolean; builds: boolean }): BudgetClass =>
-  work.installs ? 'scenario' : work.fansOut || work.builds ? 'suite' : 'quick';
+export const rungForKind = (work: { fansOut: boolean; builds: boolean }): BudgetClass => (work.fansOut || work.builds ? 'suite' : 'quick');
 
 /** How long a process tree may go without CPU or output before `boundedSpawn` ends it as stalled */
 export { IDLE_MS };
