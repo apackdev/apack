@@ -27,7 +27,6 @@ export interface OpenFile {
   isVideo?: boolean
   isBinary?: boolean
   isRichText?: boolean
-  _richTextBaselineSet?: boolean
   isPrDiff?: boolean
   isPinned?: boolean
   groupId?: string
