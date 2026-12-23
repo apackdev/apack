@@ -19,7 +19,6 @@ import { createConversationDocument, type ConversationMessage } from './internal
 
 const props = defineProps<{
   messages: readonly ConversationMessage[];
-  openViewerLink?: (href: string) => void;
 }>();
 const slots = defineSlots<{ default(props: { id: string; content: Component }): unknown }>();
 const emit = defineEmits<{
@@ -94,10 +93,7 @@ const { editor, groups, generation, problem } = useContributedEditor((groups) =>
     // Text only shown is not a field, which is what an editor calls itself unless told
     attributes: { role: 'none' },
     handleDOMEvents: {
-      click: createViewerClickHandler({
-        imageClick: (src) => emit('imageClick', src),
-        openLink: props.openViewerLink,
-      }),
+      click: createViewerClickHandler({ imageClick: (src) => emit('imageClick', src) }),
     },
   },
 }));

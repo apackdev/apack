@@ -2,7 +2,7 @@ import { compileSettingsCatalog } from '../features/settings/validation.ts';
 // The host's implementations of the services packs reach through `services` (contracts in @apackdev/sdk/services),
 // and the one place the app's HostRuntime is assembled.
 import { secretRedaction } from '../secrets/redaction.ts';
-import { _installProjections, type HostRuntime, type RootEvents, type PerformanceExecution } from '@apackdev/sdk/runtime';
+import { _installProjections, type HostRuntime, type RootEvents } from '@apackdev/sdk/runtime';
 import { _guardBareWrites } from '@apackdev/sdk/runtime/internals';
 import type { EarsClock, EarsDatabase, EarsEngine } from '@elmdb/ears';
 import type { PackRegistry } from '../packs/registry.ts';
@@ -48,8 +48,6 @@ export interface HostRuntimeOptions {
   appVersion: string;
   /** Whether the runtime offers counting its engines' calls (`HostRuntime.diagnostics`): a development app's choice */
   countCalls?: boolean;
-  /** Development/test context supplied by the composition root, never initialized by services. */
-  performance?: PerformanceExecution;
   /** Host-owned clock driving host timers such as the cross-process refresh debounce (defaults to `setTimeout`). */
   clock?: EarsClock;
 }
@@ -62,7 +60,6 @@ export function createHostRuntime({
   engine: rawEngine,
   packs,
   countCalls,
-  performance,
   clock,
 }: HostRuntimeOptions): HostRuntime & {
   /** Brings the engine's projections up to what changed since each last read: at boot, once the packs have started */
@@ -176,9 +173,8 @@ export function createHostRuntime({
     packs,
     appVersion,
     redaction: secretRedaction,
-    ...((countCalls || performance) && {
+    ...(countCalls && {
       diagnostics: {
-        ...(performance && { performance }),
         calls: {
           start() {
             engine.admin.calls.start();

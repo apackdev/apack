@@ -18,8 +18,6 @@ const ISOLATED = [
   'tests/engine/cdp-page.spec.ts',
   'tests/engine/session.spec.ts',
   'tests/fixture-registration.spec.ts',
-  'tests/performance/markers.spec.ts',
-  'tests/performance/revision.spec.ts',
   'tests/vitest-exit-with-parent.spec.ts',
 ];
 

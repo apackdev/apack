@@ -16,7 +16,7 @@
     </button>
     <Transition name="collapse">
       <div v-if="isExpanded" class="p-3 pt-0">
-        <div :class="['grid gap-4', exampleCategories.length >= 3 ? 'grid-cols-3' : 'grid-cols-2']">
+        <div class="grid gap-4 grid-cols-3">
           <div v-for="category in exampleCategories" :key="category.label">
             <div class="text-xs font-semibold text-neutral-300 mb-2 uppercase tracking-wider">{{ category.label }}</div>
             <div class="space-y-1.5">
@@ -71,35 +71,22 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 
-interface ExampleCategory {
-  label: string;
-  examples: string[];
-}
+const exampleCategories = [
+  {
+    label: 'Common Context',
+    examples: ['$.event.data.payload', '$.event.data', '$.lastStep.result', '$.lastStep.id', '$.steps'],
+  },
+  {
+    label: 'JSONPath Expressions',
+    examples: ['$.event.data.text', '$.lastStep.result', '$.context.userId', '$.items[0].name'],
+  },
+  {
+    label: 'Literal Values',
+    examples: ['"hello"', '123', 'true', '["item1", "item2"]'],
+  },
+];
 
-interface Props {
-  exampleCategories?: ExampleCategory[];
-  startExpanded?: boolean;
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  startExpanded: false,
-  exampleCategories: () => [
-    {
-      label: 'Common Context',
-      examples: ['$.event.data.payload', '$.event.data', '$.lastStep.result', '$.lastStep.id', '$.steps'],
-    },
-    {
-      label: 'JSONPath Expressions',
-      examples: ['$.event.data.text', '$.lastStep.result', '$.context.userId', '$.items[0].name'],
-    },
-    {
-      label: 'Literal Values',
-      examples: ['"hello"', '123', 'true', '["item1", "item2"]'],
-    },
-  ],
-});
-
-const isExpanded = ref(props.startExpanded);
+const isExpanded = ref(false);
 const copiedText = ref<string | null>(null);
 const showCopyFeedback = ref(false);
 let feedbackTimeout: NodeJS.Timeout | null = null;

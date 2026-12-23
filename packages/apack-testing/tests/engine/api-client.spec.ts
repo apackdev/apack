@@ -161,10 +161,6 @@ async function serve(): Promise<{ socket: string; appDir: string }> {
           },
           'packs.loaded': () => [LOADED as never],
           'packs.clientReady': () => undefined,
-          'performance.start': () => undefined,
-          'performance.stop': () => {
-            throw new ControlRpcError('UNIMPLEMENTED', 'unused');
-          },
           'dev.reload': ({ packId }) => {
             behaviour.reloaded?.push(packId);
             return { ok: true };

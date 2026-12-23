@@ -2,21 +2,6 @@ import type { RunTree, RunNode } from '@apackdev/sdk/steps';
 
 import { EARS } from '#generated/ears.ts';
 
-export interface DatabaseQueryResult {
-  nodes: Array<{
-    id: EARS.EntityId;
-    type: EARS.Entity;
-    data: Record<string, unknown>;
-  }>;
-  edges: Array<{
-    id: string;
-    source: EARS.EntityId;
-    target: EARS.EntityId;
-    type: EARS.RelKind;
-    data?: Record<string, unknown>;
-  }>;
-}
-
 export interface DatabaseSchemaInfo {
   entities: Array<{
     type: EARS.Entity;

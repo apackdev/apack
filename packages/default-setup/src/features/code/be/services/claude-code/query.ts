@@ -4,8 +4,8 @@
  * `query()` spawns `claude -p` in stream-json mode, drives the control loop,
  * and exposes two things to the caller:
  *
- *   - an async iterable of parsed stream events (everything except the
- *     control-request traffic, which is handled internally)
+ *   - an async iterable of parsed stream events (with the CLI's control
+ *     requests only when `surfaceControlRequests` asks for them)
  *   - a `result` promise that resolves with the final normalised result
  *
  * Two modes, picked by whether an initial `prompt` is provided:
@@ -15,14 +15,14 @@
  *     `handle.events` in a `for await` and then `await handle.result`.
  *     No cleanup needed — the child unwinds itself.
  *
- *  2. **Multi-turn (opt-in)**: pass `{ keepStdinOpen: true, prompt }` OR
- *     pass no prompt. The wrapper leaves stdin open; the caller drives
- *     follow-up turns via `handle.send(text)` and MUST call `handle.close()`
- *     when done. Forgetting to close hangs the child until process exit.
+ *  2. **Multi-turn (opt-in)**: pass no prompt, or `surfaceControlRequests`.
+ *     The wrapper leaves stdin open; the caller drives follow-up turns via
+ *     `handle.send(text)` and MUST call `handle.close()` when done.
+ *     Forgetting to close hangs the child until process exit.
  *
  * The implementation uses a fan-out: the raw NDJSON stream from the child is
- * consumed once by an internal pump that (a) routes control requests to the
- * control router and (b) pushes everything else into an async queue the
+ * consumed once by an internal pump that (a) refuses the control requests the
+ * caller does not take and (b) pushes everything else into an async queue the
  * public iterable reads from. This is the only way to share a single Readable
  * between "internal logic" and "caller" without races.
  */
@@ -30,13 +30,12 @@
 import { processWork, workSignal } from '@apackdev/sdk/progress';
 import { createLogger } from '@apackdev/sdk/logger';
 import { argsFromOptions } from './args.ts';
-import { createControlRouter } from './control.ts';
 import { ClaudeAbortError, type ClaudeCodeError, ClaudeExitError, ClaudeProtocolError, ClaudeResultError } from './errors.ts';
 import * as runner from './runner.ts';
 import type { StreamHandle } from './runner.ts';
 
 const logger = createLogger('claude-code-query');
-import type { KnownStreamLine, QueryOptions, QueryResult, ResultLine, StreamLine, UserInputMessage } from './types.ts';
+import type { ControlRequestLine, KnownStreamLine, QueryOptions, QueryResult, ResultLine, StreamLine, UserInputMessage } from './types.ts';
 
 export interface QueryHandle {
   /** Resolves with the session id as soon as the CLI emits `system/init`. */
@@ -49,8 +48,8 @@ export interface QueryHandle {
   send(text: string | UserInputMessage): void;
   /**
    * Send a control_response back to the CLI for a surfaced control_request.
-   * Only meaningful when `surfaceControlRequests: true` — in callback mode
-   * the router handles responses internally.
+   * Only meaningful when `surfaceControlRequests: true`: without it, every
+   * request is refused before the caller could see it.
    *
    * For a `can_use_tool` request the CLI parses this against a Zod union, and both branches have a
    * required field: `allow` needs `updatedInput` (an empty object means "run with the original input",
@@ -86,11 +85,6 @@ export async function query(opts: QueryOptions): Promise<QueryHandle> {
     cliPath: opts.cliPath,
   });
 
-  const router = createControlRouter({
-    onPermissionRequest: opts.onPermissionRequest,
-    onControlRequest: opts.onControlRequest,
-  });
-
   // ─── Fan-out plumbing ─────────────────────────────────────────────────────
 
   const eventQueue = new AsyncQueue<StreamLine>();
@@ -109,7 +103,7 @@ export async function query(opts: QueryOptions): Promise<QueryHandle> {
   // `stream.done()` handler below is the single source of truth for
   // "what happened at child exit".
   const surfaceControlRequests = opts.surfaceControlRequests ?? false;
-  const pumpPromise = pump(stream, router, eventQueue, sessionId, resultPromise, surfaceControlRequests).catch((err) => {
+  const pumpPromise = pump(stream, eventQueue, sessionId, resultPromise, surfaceControlRequests).catch((err) => {
     sessionId.reject(err);
     resultPromise.reject(err);
     eventQueue.fail(err);
@@ -164,11 +158,11 @@ export async function query(opts: QueryOptions): Promise<QueryHandle> {
   // (runner.ts guards on `child.stdin.writable`) and wrapped in try/catch
   // as extra belt-and-suspenders for the "child already gone" edge case.
   //
-  // Multi-turn callers (`keepStdinOpen: true`) bypass this entirely and
-  // own the close lifecycle via `handle.close()`.
+  // A caller that answers the CLI's requests (`surfaceControlRequests`) bypasses this entirely and
+  // owns the close lifecycle via `handle.close()`.
   if (opts.prompt !== undefined) {
     writeUserTurn(stream, opts.prompt);
-    if (!opts.keepStdinOpen && !surfaceControlRequests) {
+    if (!surfaceControlRequests) {
       const autoClose = () => {
         try {
           stream.endInput();
@@ -295,9 +289,28 @@ function writeUserTurn(stream: StreamHandle, turn: string | UserInputMessage): v
 }
 
 /**
- * Drain the child's NDJSON stream, dispatching control requests, forwarding
- * everything else to the event queue, and resolving sessionId / result at
- * the appropriate moments.
+ * What the CLI is told when it asks something no caller takes: a tool is denied, and anything else is answered with an
+ * error. It is answered either way, since the turn waits until it is.
+ */
+function refusalOf(line: ControlRequestLine): object {
+  const subtype = line.request?.subtype;
+  return {
+    type: 'control_response',
+    response:
+      subtype === 'can_use_tool'
+        ? {
+            subtype: 'success',
+            request_id: line.request_id,
+            response: { behavior: 'deny', message: 'Nothing here can approve a tool' },
+          }
+        : { subtype: 'error', request_id: line.request_id, error: `unhandled control_request subtype "${subtype}"` },
+  };
+}
+
+/**
+ * Drain the child's NDJSON stream, forwarding every line but the protocol's
+ * own to the event queue, and resolving sessionId / result at the
+ * appropriate moments.
  *
  * Uses a discriminator switch on `KnownStreamLine` so narrowing is exhaustive
  * without casts. Any `line.type` value not in the known set falls through to
@@ -306,7 +319,6 @@ function writeUserTurn(stream: StreamHandle, turn: string | UserInputMessage): v
  */
 async function pump(
   stream: StreamHandle,
-  router: ReturnType<typeof createControlRouter>,
   eventQueue: AsyncQueue<StreamLine>,
   sessionId: Deferred<string>,
   resultPromise: Deferred<QueryResult>,
@@ -327,27 +339,17 @@ async function pump(
     const line = decoded.value as KnownStreamLine;
 
     switch (line.type) {
-      case 'control_request': {
-        const req = line as unknown as { request?: { subtype?: string }; request_id?: string };
+      case 'control_request':
         logger.debug('control_request received', {
-          subtype: req.request?.subtype,
-          request_id: req.request_id,
+          subtype: line.request?.subtype,
+          request_id: line.request_id,
           surfaced: surfaceControlRequests,
         });
-        if (surfaceControlRequests && req.request?.subtype !== 'initialize') {
-          // Push to the event queue so the consumer handles it inline via
-          // handle.respond(). The pump does NOT await a callback — the CLI
-          // blocks on its own until it receives the control_response, so the
-          // consumer's for-await naturally pauses on the next iteration.
-          // `initialize` is always handled internally — it's a handshake,
-          // not a user-facing permission prompt.
-          break; // fall through to eventQueue.push below
-        }
-        // The caller isn't surfacing control requests, so the router answers this one.
-        const response = await router.handle(line);
-        stream.write(response);
+        // Surfaced, it goes on the queue with the rest and the consumer answers it with `handle.respond()`: the CLI
+        // waits for that answer by itself, so nothing here does
+        if (surfaceControlRequests) break;
+        stream.write(refusalOf(line));
         continue;
-      }
 
       case 'control_cancel_request':
         if (surfaceControlRequests) break; // surface to consumer

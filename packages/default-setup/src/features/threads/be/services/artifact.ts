@@ -26,7 +26,7 @@ export interface UpdateArtifactOptions {
 /**
  * Create an artifact, linked to `threadId` when it names one
  * @example
- * const { artifactId } = create({ artifactType: 'todo', title: 'Tasks', content: { tasks: [...] }, threadId });
+ * const { artifactId } = create({ artifactType: 'markdown', title: 'Findings', content: '# Findings', threadId });
  */
 export function create(options: CreateArtifactOptions): { artifactId: EARS.EntityId } {
   return transact(() => repository.chatCommands.createArtifact(options));

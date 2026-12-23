@@ -58,7 +58,7 @@ const frameId = (data: unknown): { id?: string } => {
  * `data` as JSON, with BigInts as digits and loops cut, and **never throwing**.
  *
  * `describeFailure` builds what is written when even the second pass fails (e.g. a throwing getter or
- * throwing `toJSON`), so `app-events.log` and performance byte-size measurements never throw.
+ * throwing `toJSON`), so writing `app-events.log` never throws.
  */
 export function encodeJsonSafely(data: unknown, describeFailure: (reason: string) => unknown): string {
   try {

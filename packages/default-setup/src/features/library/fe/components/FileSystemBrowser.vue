@@ -150,18 +150,6 @@
             <div class="w-px h-5 bg-neutral-700 ml-1" />
           </template>
 
-          <!-- [SEARCH_INDEX_FF] Create Index button — commented out
-          <Button
-            @click="createSearchIndex"
-            variant="transparent"
-            size="sm"
-            data-onboarding-id="library-search-index-button"
-            class="border-blue-500/30 hover:border-blue-500/50 hover:bg-blue-500/10 hover:text-blue-400"
-          >
-            <Search class="w-4 h-4" />
-            <span>Create Index</span>
-          </Button>
-          -->
           <Button
             v-if="isInSymlinkContext"
             @click="emit('REFRESH_FOLDER', { folderId: currentFolderId || currentSymlinkRootId! })"
@@ -303,7 +291,7 @@ import {
   ChevronLeft,
   ChevronDown,
   Home,
-  Trash2, // Search, // [SEARCH_INDEX_FF]
+  Trash2,
   ArrowUp,
   FolderOpen,
   X,
@@ -354,7 +342,6 @@ const emit = defineEmits<{
   DELETE_SELECTED_ITEMS: [];
   BREADCRUMB_CLICK: [{ folderId: string | null }];
   EDIT_DOCUMENT: [{ documentId: string }];
-  CREATE_SEARCH_INDEX: [];
   START_EDITING_ITEM: [{ itemId: string }];
   MOVE_ITEMS: [{ itemIds: string[]; targetFolderId: string | null }];
   REORDER_ITEMS: [{ itemIds: string[]; targetIndex: number; targetFolderId: string | null }];
@@ -598,7 +585,6 @@ function doubleClickItem(item: LibraryItem) {
 
 const sort = (column: 'name' | 'modified' | 'size' | 'kind') => emit('SORT_BY', { column });
 const createDocument = () => emit('CREATE_DOCUMENT');
-// const createSearchIndex = () => emit('CREATE_SEARCH_INDEX')
 const navigateToFolder = (folderId: string | null) => emit('NAVIGATE_TO_FOLDER', { folderId });
 const navigateToBreadcrumb = (crumb: BreadcrumbItem) => emit('BREADCRUMB_CLICK', { folderId: crumb.id });
 

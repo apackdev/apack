@@ -5,7 +5,6 @@
  * local tools, and `@app/server` share one contract without pulling Node-only or backend-only modules
  * into browser bundles.
  */
-import type { PerformanceRecordingReport, RecordingMode } from '../diagnostics/index.ts';
 import type { LoadedPackEntry } from '../packs/layout-types.ts';
 import type { PackCatalogFrame } from '../packs/catalog-types.ts';
 import type { SecretProvider, SecretsSnapshot } from '@apackdev/sdk/services';
@@ -65,11 +64,6 @@ export interface HostControlContract extends ControlContract {
       readonly input: { readonly packId: string; readonly registrationId: string };
       readonly output: void;
     };
-    readonly 'performance.start': {
-      readonly input: { readonly mode: RecordingMode; readonly startup?: boolean };
-      readonly output: void;
-    };
-    readonly 'performance.stop': { readonly input: void; readonly output: PerformanceRecordingReport };
     readonly 'dev.reload': { readonly input: { readonly packId: string }; readonly output: { readonly ok: true } };
     readonly 'dev.install': {
       readonly input: { readonly root: string };

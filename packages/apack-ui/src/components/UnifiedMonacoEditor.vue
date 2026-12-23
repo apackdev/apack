@@ -79,7 +79,7 @@ export interface UnifiedMonacoEditorProps {
   functionBody?: boolean;
 
   // Editor options
-  preset?: 'default' | 'readonly' | 'minimal' | 'dsl' | 'codeEditor' | 'auto';
+  preset?: 'default' | 'readonly' | 'dsl' | 'codeEditor' | 'auto';
   readOnly?: boolean;
   placeholder?: string;
   options?: editor.IStandaloneEditorConstructionOptions;

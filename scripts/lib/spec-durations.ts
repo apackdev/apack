@@ -231,7 +231,7 @@ export const halfTotal = (rows: readonly FileDuration[], half: Half): { ms: numb
  * Which of the two things that can bound a half's run actually does: its slowest file, or its total work
  * spread across the cores.
  *
- * `max(floor, work/cores)` — "the target any change to scheduling is measured against" (`measure-suites.ts`).
+ * `max(floor, work/cores)` is the target any change to scheduling is measured against.
  * Computing it is the whole point of recording overhead, because the figure is worthless without it: measured
  * 2026-10-06 the host pool is 141.4s of tests and 139.6s of overhead, so `work/cores` is 28.1s with it and
  * 14.1s without, against a wall of 29.0s. With overhead the prediction lands within a second; without it,

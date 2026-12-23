@@ -7,12 +7,11 @@
       @keydown="handleKeydown"
       @focus="handleFocus"
       @blur="handleBlur"
-      :type="type"
       :placeholder="placeholder"
       :class="inputClass"
       role="combobox"
       aria-autocomplete="list"
-      :aria-label="label ?? placeholder"
+      :aria-label="placeholder"
       :aria-expanded="isListShown"
       :aria-controls="listId"
       :aria-activedescendant="isListShown && selectedIndex >= 0 ? optionId(selectedIndex) : undefined"
@@ -24,7 +23,7 @@
           :style="dropdownStyle"
           class="fixed z-50 overflow-hidden bg-neutral-900 border border-neutral-700 rounded-md shadow-lg"
         >
-          <ul :id="listId" role="listbox" :aria-label="label ?? placeholder" class="max-h-48 overflow-y-auto">
+          <ul :id="listId" role="listbox" :aria-label="placeholder" class="max-h-48 overflow-y-auto">
             <li
               v-for="(suggestion, index) in filteredSuggestions"
               :id="optionId(index)"
@@ -53,11 +52,9 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick, useId } from 'v
 const props = defineProps<{
   modelValue: string;
   suggestions: string[];
+  /** Shown in the empty input, and what a screen reader calls it */
   placeholder?: string;
-  type?: string;
   inputClass?: string;
-  /** What a screen reader calls the input; the placeholder when absent */
-  label?: string;
 }>();
 
 const emit = defineEmits<{

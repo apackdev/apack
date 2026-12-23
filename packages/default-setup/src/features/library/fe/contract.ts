@@ -4,12 +4,12 @@
 // codegen read the contract without resolving the machine, whose imports cycle back through `#generated/events`.
 // `apack.json` names it at `features[].surface.contract`.
 import type { NavHistory, SurfaceInbox } from '@apackdev/sdk/fe';
-import type { BreadcrumbItem, DocumentDTO, IndexSearchResult, LibraryItem, SearchIndex } from '#generated/types.ts';
+import type { BreadcrumbItem, DocumentDTO, LibraryItem } from '#generated/types.ts';
 import type { EARS } from '#generated/ears.ts';
 
 export interface LibraryContext {
   // Core view state
-  currentView: 'browser' | 'create' | 'edit' | 'create-index' | 'edit-index' | 'test-index';
+  currentView: 'browser' | 'create' | 'edit';
   editingDocument?: DocumentDTO;
   editingDocumentId?: EARS.EntityId;
 
@@ -33,18 +33,6 @@ export interface LibraryContext {
 
   // The folders shown whose contents are on disk, which are fetched rather than watched
   diskFolderIds: (EARS.EntityId | null)[];
-
-  // Search index fields
-  searchIndices: SearchIndex[];
-  editingIndexId?: string;
-  editingIndex?: SearchIndex;
-
-  // Search test fields
-  testingIndexId?: string;
-  testingIndex?: SearchIndex;
-  testQuery: string;
-  testResults: IndexSearchResult[];
-  isSearching: boolean;
 
   // Symlink context
   isInSymlinkContext: boolean;
