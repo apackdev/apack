@@ -21,9 +21,9 @@
       @update:expanded="emit('update:expanded', $event)"
       @open="({ data }) => data && show(data, opens)"
       @rename="({ data }, name) => data && rename(data, name)"
-      @remove="takeAway"
-      @move="({ nodes: given, target }) => target?.data && setParent(threadsOf(given), target.data)"
-      @drag="(event, given) => emit('drag', event, threadsOf(given))"
+      @remove="([node]) => takeAway(meant(node))"
+      @move="({ nodes: [node], target }) => target?.data && setParent(threadsOf(meant(node)), target.data)"
+      @drag="(event, [node]) => emit('drag', event, threadsOf(meant(node)))"
     >
       <template #icon="{ node }">
         <StateDot v-if="node.data" :state="stateOf(node.data)" />
@@ -156,7 +156,8 @@ const branchOf = ({ id, data }: Node) => (id === data?.id ? undefined : id.slice
 const everyNode = (given: readonly Node[]): Node[] => given.flatMap((node) => [node, ...everyNode(node.children ?? [])]);
 const threadsOf = (given: readonly Node[]) => given.flatMap(({ data }) => data ?? []);
 const isThread = ({ data }: Node) => data !== undefined;
-const canMove = (_: unknown, { target }: TreePlace<ThreadRow | undefined>) => props.nests === true && target?.data !== undefined;
+const canMove = ([node]: readonly Node[], { target }: TreePlace<ThreadRow | undefined>) =>
+  props.nests === true && target?.data !== undefined && meant(node).length > 0;
 
 /** What was selected here, until another thread is opened */
 const own = ref<readonly string[]>();
@@ -171,25 +172,31 @@ function select(ids: string[]) {
 
 const renaming = ref<string | null>(null);
 
+/** The rows that something done to one is done to: all that are selected where it is one of them. A heading is no thread, so it is none */
+function meant(node: Node): Node[] {
+  const isSelected = ({ id }: Node) => selected.value.includes(id);
+  return (isSelected(node) ? everyNode(nodes.value).filter(isSelected) : [node]).filter(isThread);
+}
+
 function menuOf(node: Node | undefined): MenuItem[] {
   if (!node?.data) return [];
-  const all = everyNode(nodes.value);
-  const isSelected = ({ id }: Node) => selected.value.includes(id);
-  const nodesMeant = isSelected(node) ? all.filter(isSelected) : [node];
+  const nodesMeant = meant(node);
   const threads = threadsOf(nodesMeant);
   const { out } = props;
   return threadMenu(threads, settings.value, {
     openChat: (threadId) => emit('chat', threadId),
     rename: () => (renaming.value = node.id),
     own: out ? [{ label: out.label, icon: X, run: () => takeAway(nodesMeant) }] : props.menu?.(threads),
-    parents: props.nests ? threadsOf(all) : undefined,
+    parents: props.nests ? threadsOf(everyNode(nodes.value)) : undefined,
   });
 }
 
+/** Takes them out of this list alone where it does that, and deletes them everywhere else */
 function takeAway(given: readonly Node[]) {
   const { out } = props;
-  if (!out) return void remove(threadsOf(given));
-  for (const node of given) if (node.data) out.run(node.data, branchOf(node));
+  if (out) {
+    for (const node of given) if (node.data) out.run(node.data, branchOf(node));
+  } else if (given.length > 0) void remove(threadsOf(given));
 }
 
 function show({ id }: ThreadRow, what: 'chat' | 'details') {

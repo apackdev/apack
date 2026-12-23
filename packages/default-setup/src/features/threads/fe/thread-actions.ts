@@ -58,6 +58,15 @@ export async function remove(threads: readonly Thread[]): Promise<boolean> {
 export const setParent = (threads: readonly Thread[], parent: Thread): Promise<boolean> =>
   told('move', threads, ask('threads', { type: 'setParent', ids: idsOf(threads), parent: parent.id }));
 
+/** Copies their short codes, one to a line */
+export async function copyCodes(threads: readonly ThreadRow[]): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(threads.map(({ shortCode }) => shortCode).join('\n'));
+  } catch (error) {
+    tellFailure(threads.length === 1 ? 'copy the short code of' : 'copy the short codes of', threads, error as Error);
+  }
+}
+
 const idsOf = (threads: readonly Thread[]) => threads.map(({ id }) => id);
 
 /** As a sentence names them */

@@ -18,7 +18,18 @@ import {
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
 import type { ThreadsSettings } from '#generated/types.ts';
 import { dotOf } from './components/dot-of.ts';
-import { archive, bringBack, nameOf, openArtifacts, openDetails, remove, setParent, setPinned, setStatus } from './thread-actions.ts';
+import {
+  archive,
+  bringBack,
+  copyCodes,
+  nameOf,
+  openArtifacts,
+  openDetails,
+  remove,
+  setParent,
+  setPinned,
+  setStatus,
+} from './thread-actions.ts';
 
 export interface ThreadMenuPlace {
   /** Opens a thread's chat, as this place does */
@@ -64,7 +75,7 @@ export function threadMenu(threads: readonly ThreadRow[], settings: Settings | u
         icon: CornerDownRight,
         items: parents.map((parent) => ({ label: nameOf(parent), run: () => void setParent(threads, parent) })),
       },
-      { label: one ? 'Copy short code' : 'Copy short codes', icon: Copy, run: () => copyCodes(threads) },
+      { label: one ? 'Copy short code' : 'Copy short codes', icon: Copy, run: () => void copyCodes(threads) },
     ],
     own,
     [
@@ -89,9 +100,6 @@ export const statusEntries = (threads: readonly ThreadRow[], settings: Pick<Sett
     checked: threads.every(({ status }) => status === label),
     run: () => void setStatus(threads, label),
   }));
-
-const copyCodes = (threads: readonly ThreadRow[]) =>
-  void navigator.clipboard.writeText(threads.map(({ shortCode }) => shortCode).join('\n'));
 
 /** Those entries of each section that apply, with a line between two sections that have any */
 function sections(...all: readonly (readonly (MenuItem | false | undefined)[])[]): MenuItem[] {

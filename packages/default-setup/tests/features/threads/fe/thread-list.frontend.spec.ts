@@ -129,6 +129,29 @@ describe('the menu of a thread', () => {
     expect(await menuOf(await row('C')), 'on another it is about that one').toContain('Rename');
   });
 
+  it('copies short codes, one to a line, and says so where the clipboard takes none', async () => {
+    const codes = [thread('A'), thread('B')].map((id) => stored(id).shortCode);
+    const { prompts } = await openThreads(listOf(), { multiple: true });
+    const writeText = vi.fn<Clipboard['writeText']>().mockResolvedValue();
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    (await row('A')).click();
+    (await row('B')).dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
+    await menuOf(await row('A'));
+    await choose('Copy short codes');
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(codes.toReversed().join('\n'));
+    expect(prompts.notices).toEqual([]);
+
+    writeText.mockRejectedValue(new Error('Write permission denied.'));
+    (await row('A')).click();
+    await menuOf(await row('A'));
+    await choose('Copy short code');
+    await settles(() =>
+      expect(prompts.notices).toMatchObject([
+        { kind: 'error', title: 'Couldn’t copy the short code of “A”', text: 'Write permission denied.' },
+      ]),
+    );
+  });
+
   it('pins, archives once that is asked, and deletes once the person is sure', async () => {
     const id = thread('Release');
     const answers = { confirm: false };
@@ -154,6 +177,35 @@ describe('the menu of a thread', () => {
     await choose('Delete');
     await settles(() => expect(names()).toEqual([]));
     expect(repository.threadQueries.byId(id)).toBeFalsy();
+  });
+});
+
+describe('a heading between threads', () => {
+  /** The list with all its threads under one */
+  const underHeading = defineComponent({
+    inheritAttrs: false,
+    setup: (_props, { attrs }) => {
+      const { threads } = useThreads(() => ({ order: 'created' }), 50);
+      return () => h(ThreadList, { label: 'Threads', items: [{ id: 'work', name: 'Work', items: threads.value }], ...attrs });
+    },
+  });
+
+  it('is no thread to delete, by itself or where it is selected with some', async () => {
+    thread('One');
+    thread('Two');
+    const { prompts } = await openThreads(underHeading, { multiple: true }, { confirm: true });
+    (await row('Work')).click();
+    await settles(() => expect(names()).toEqual(['Work', 'Two', 'One']));
+    document.querySelector<HTMLElement>('[role="tree"]')!.focus();
+    await press('Delete');
+    await press('Backspace');
+    expect(prompts.confirmations).toEqual([]);
+
+    await press('a', { metaKey: true });
+    expect((await row('Work')).getAttribute('aria-selected')).toBe('true');
+    await press('Delete');
+    expect(prompts.confirmations).toMatchObject([{ title: 'Delete 2 threads?' }]);
+    await settles(() => expect(names()).toEqual(['Work']));
   });
 });
 
