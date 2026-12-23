@@ -7,7 +7,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { treeFiles } from './lib/runner.ts';
+import { treePaths } from './lib/runner.ts';
 
 const RETIRED = new RegExp(
   [
@@ -39,7 +39,7 @@ const isRead = (file: string) =>
   && !/^docs\/archive\/|^CHANGELOG\.md$|package-lock\.json$|(^|\/)check-words\.(spec\.)?ts$/.test(file);
 
 if (import.meta.main) {
-  const files = [...treeFiles(REPO_ROOT).keys()].filter(isRead);
+  const files = treePaths(REPO_ROOT).filter(isRead);
   const found = files.flatMap((file) => retiredNames(file, fs.readFileSync(path.join(REPO_ROOT, file), 'utf8')));
   if (found.length > 0) console.log(`A feature's frontend half is a surface, not a plugin:\n${found.join('\n')}`);
   else console.log(`No surface is called a plugin in ${files.length} files`);

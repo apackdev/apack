@@ -6,14 +6,12 @@ import type { WindowCommand } from './commands.ts';
 import { rank, type RankedItem } from './rank.ts';
 import type { SearchSource, SourceAnswer } from './search.ts';
 
-/** What choosing a row does */
+/** What a person chose, which closes the palette */
 export type PaletteChoice =
   | { readonly kind: 'command'; readonly command: WindowCommand }
   | { readonly kind: 'surface'; readonly surface: string }
   | { readonly kind: 'hit'; readonly hit: SearchHit; readonly source: SearchSource }
-  | { readonly kind: 'attention'; readonly item: WindowAttention }
-  /** Lists more of one kind, with the palette still open */
-  | { readonly kind: 'more'; readonly within: SearchSource };
+  | { readonly kind: 'attention'; readonly item: WindowAttention };
 
 export interface PaletteRow {
   /** Its own among all rows, and the same in every list it is in. The use of a command or a surface is counted by it */
@@ -24,7 +22,8 @@ export interface PaletteRow {
   readonly detail?: string;
   readonly detailMarks?: readonly Mark[];
   readonly shortcut?: Shortcut;
-  readonly choice: PaletteChoice;
+  /** What choosing it does. `more` lists the rest of one kind, with the palette still open */
+  readonly choice: PaletteChoice | { readonly kind: 'more'; readonly within: SearchSource };
 }
 
 export interface PaletteGroup {

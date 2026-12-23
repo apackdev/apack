@@ -52,6 +52,31 @@ describe('verify-node-modules.mjs', () => {
     expect(await verify(app, workspace)).toMatchObject({ code: 0 });
   });
 
+  // The bundle has no node_modules of its own beside it, so it runs on whatever esbuild is at the top of the app's: Vite's,
+  // once more packages ask for that one than for the bundle's
+  it('fails when the bundled CLI would run on another version than it was built with', async () => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-node-modules-'));
+    const app = path.join(tmp, 'app');
+    const workspace = path.join(tmp, 'workspace');
+    const bundle = path.join('packages', 'apack-cli', 'dist', 'package');
+    pkg(app, { name: 'app' });
+    pkg(path.join(app, bundle), { name: '@apackdev/cli', dependencies: { ajv: '^8', esbuild: '^0.25' } });
+    pkg(path.join(app, 'node_modules', 'ajv'), { name: 'ajv', version: '8.20.0' });
+    pkg(path.join(app, 'node_modules', 'esbuild'), { name: 'esbuild', version: '0.28.2' });
+    // npm keeps ajv beside the package here, where an older one that a tool asks for is at the top
+    pkg(path.join(workspace, 'node_modules', 'ajv'), { name: 'ajv', version: '6.14.0' });
+    pkg(path.join(workspace, 'packages', 'apack-cli', 'node_modules', 'ajv'), { name: 'ajv', version: '8.20.0' });
+    pkg(path.join(workspace, 'node_modules', 'esbuild'), { name: 'esbuild', version: '0.25.12' });
+
+    const result = await verify(app, workspace);
+    expect(result.code).toBe(1);
+    expect(result.output).toContain('packages/apack-cli/dist/package → esbuild 0.28.2, and it was built with 0.25.12');
+    expect(result.output).not.toContain('ajv');
+
+    pkg(path.join(app, 'node_modules', 'esbuild'), { name: 'esbuild', version: '0.25.12' });
+    expect(await verify(app, workspace)).toMatchObject({ code: 0 });
+  });
+
   // One SDK loads one EARS only if the app holds one: a second copy, here nested under a package that declared its own,
   // fails the packaged app; a link to the one copy does not count as another
   it('fails when the app holds two copies of EARS or of elmdb', async () => {

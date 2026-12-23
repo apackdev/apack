@@ -1,9 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
-import { hash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import {
+  collectDiagnostics,
   packagedOptions,
   selectPackagedApp,
   stopPackagedApp,
@@ -40,45 +38,7 @@ if (args.includes('--help')) {
     process.exitCode = failures.length ? 1 : 0;
   } else {
     const out = path.join(REPO_ROOT, 'diagnostics', app.metadata.channel, stamp);
-    fs.mkdirSync(out, { recursive: true });
-    if (fs.existsSync(app.logsDir)) fs.cpSync(app.logsDir, path.join(out, 'logs'), { recursive: true });
-    fs.copyFileSync(path.join(app.appPath, 'Contents/Info.plist'), path.join(out, 'Info.plist'));
-    fs.copyFileSync(path.join(app.appDir, 'build-manifest.json'), path.join(out, 'build-manifest.json'));
-    const server = path.join(app.appDir, 'packages/server/dist/server.js');
-    fs.writeFileSync(
-      path.join(out, 'summary.json'),
-      JSON.stringify(
-        {
-          appPath: app.appPath,
-          metadata: app.metadata,
-          userDataDir: app.context.userDataDir,
-          logsDir: app.logsDir,
-          apiSha256: hash('sha256', fs.readFileSync(server), 'hex'),
-        },
-        null,
-        2,
-      ),
-    );
-    for (const [name, command, argv] of [
-      ['processes.txt', 'ps', ['-axo', 'pid,ppid,stat,lstart,command']],
-      ['git-status.txt', 'git', ['status', '--short']],
-    ] as const) {
-      try {
-        fs.writeFileSync(path.join(out, name), execFileSync(command, [...argv], { cwd: REPO_ROOT, timeout: 10000 }));
-      } catch (error) {
-        fs.writeFileSync(path.join(out, name), String(error));
-      }
-    }
-    const reports = path.join(os.homedir(), 'Library/Logs/DiagnosticReports');
-    if (fs.existsSync(reports)) {
-      const recent = fs
-        .readdirSync(reports)
-        .filter((name) => name.startsWith(app.metadata.productName + '-') || name.startsWith(app.metadata.productName + '_'))
-        .map((name) => ({ name, time: fs.statSync(path.join(reports, name)).mtimeMs }))
-        .sort((a, b) => b.time - a.time)
-        .slice(0, 10);
-      for (const report of recent) fs.copyFileSync(path.join(reports, report.name), path.join(out, report.name));
-    }
+    collectDiagnostics(app, out);
     console.log(out);
   }
 }

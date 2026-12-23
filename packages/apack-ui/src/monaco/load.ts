@@ -16,6 +16,8 @@ export function loadMonaco(): Promise<Monaco> {
   loading ??= import('monaco-editor').then((monaco) => {
     setUpLanguages(monaco);
     followAppTheme(monaco);
+    // The app's, to find everything by. Shortcuts of the editor's begin with it, for commands its own list has too (F1)
+    monaco.editor.addKeybindingRule({ keybinding: monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyK, command: null });
     return monaco;
   });
   return loading;

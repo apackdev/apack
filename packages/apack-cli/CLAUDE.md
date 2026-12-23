@@ -109,7 +109,7 @@ the stored keys into a new profile's own vault (`profile-secrets.ts`).
 | `pack validate` | `commands/validate.ts` | What the pack declares, every check that needs no build, and whether `dist` is current; `--contents` lists the events of each feature and the compiled items in it. A `pack.ts` is run for it, as a build runs one, and the pack's typed doors are written; of any other pack nothing is run or written. Exit 1 for an error, 2 when a check could not run |
 | `pack test` | `commands/test.ts` | The pack's Playwright suite in an app, or with `--contract` its vitest without one |
 | `pack export` | `commands/archive.ts` | An installable archive of a complete, current build, and its checksum |
-| `pack install` | `commands/pack-install.ts` | From a folder, an archive, a URL or a GitHub release. Refuses a pack the app ships: the app's Packs view replaces those |
+| `pack install` | `commands/pack-install.ts` | From a folder, an archive, a URL or a GitHub release. Refuses a pack the app ships: the app replaces those, under Settings → Installed packs |
 | `db` | `commands/db/` | The app's database without the app. Writing takes a named data dir; what replaces or empties data lists what it would do until `--force`. `target.ts` says which data dir, and goes through a running app's tool socket for row writes |
 | `profiles` | `commands/profiles.ts` | Every data dir on the machine: `new`, `rename`, `rm`, `trim` (the caches Chromium rebuilds) and `stop` |
 | `pack drive`, `npm run dev:drive` | `commands/drive.ts`, `app/drive-attach.ts` | A question (`--eval`, `--query`, `--state`) asks the app that is open and prints one JSON object; exit 3 means none is. A script launches its own |
@@ -143,6 +143,11 @@ starts for one resolve `dist`.
 `npm run packages:build` bundles the CLI (`scripts/bundle-package.ts` at the root) into `dist/package/`, with the SDK, the
 private host package and EARS inlined, so `src/` may import `@apackdev/host`. What `templates/` holds is pack code and may
 not.
+
+In the packaged app the bundle has no `node_modules` of its own beside it, so it finds each package it needs at the top of
+the app's. electron-builder puts there the version that most of what it ships asks for. Where that could be another than the
+CLI's, the root `package.json` names the CLI's in its `dependencies`: `esbuild`, of which Vite and tsx bring a newer one.
+Packaging fails on a version the bundle wasn't built with (`build/prod/verify-node-modules.mjs`).
 
 ## Tests
 

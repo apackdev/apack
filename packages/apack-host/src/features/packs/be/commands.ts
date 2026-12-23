@@ -176,13 +176,11 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
   const appSource = (packId: string, sourceRevision: string): string => {
     registry.refreshCatalog();
     const { appPackSources, appPackSourceProblems } = registry.catalog.getSnapshot();
-    const source = appPackSources.find((candidate) => candidate.id === packId);
-    if (!source || appPackSourceProblems.some((problem) => problem.id === packId)) {
-      throw new Error(`The version of "${packId}" the app ships is unavailable; refresh to see what is wrong with it`);
-    }
-    if (source.sourceRevision !== sourceRevision) {
-      throw new Error(`The version of "${packId}" the app ships changed; refresh and try again`);
-    }
+    const problem = appPackSourceProblems.find(({ id }) => id === packId);
+    if (problem) throw new Error(`The app's version of "${packId}" can't be used: ${problem.message}`);
+    const source = appPackSources.find(({ id }) => id === packId);
+    if (!source) throw new Error(`The app has no version of "${packId}"`);
+    if (source.sourceRevision !== sourceRevision) throw new Error(`The app's version of "${packId}" has changed. Try again.`);
     return source.dir;
   };
 
@@ -235,7 +233,7 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
         registry.refreshCatalog();
         const { appPackSources, appPackSourceProblems } = registry.catalog.getSnapshot();
         if (readPackRecord(id).updatesWith === 'app' || [...appPackSources, ...appPackSourceProblems].some((source) => source.id === id)) {
-          throw new Error(`"${id}" is an app default. Use Replace to install your own version.`);
+          throw new Error(`"${id}" comes with the app. Choose “Replace with your own…” to install your own version.`);
         }
       }),
     ),

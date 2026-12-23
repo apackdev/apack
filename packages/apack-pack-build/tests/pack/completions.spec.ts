@@ -3,10 +3,15 @@
 // of the language service. The doors are those of the SDK's `mini`, which are as a build writes them.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { definePack, type PaletteEntry } from '@apackdev/sdk/define';
+import { describePack, frontendModulesOf } from '@apackdev/sdk/framework';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { notes } from '../../../apack-sdk/tests/generated/mini/src/features/notes/feature.ts';
+import { FRONTEND_ENTRY, frontendModules } from '../../src/pack/frontend.ts';
 
 const SDK = path.join(import.meta.dirname, '../../../apack-sdk');
+const MINI = path.join(SDK, 'tests/generated/mini');
 
 /** `|name|` marks a position, and what is offered there goes by that name below */
 const SOURCE = `
@@ -85,6 +90,19 @@ write(note).link('mentons', note);
 write(note).grant('dialy');
 `;
 
+/** What the notes put in the palette. Their machine hears `TAB.OPEN`, and holds `open` */
+const PALETTE: PaletteEntry[] = [
+  { id: 'again', title: 'Open the first tab', when: 'open', event: { type: 'TAB.OPEN', tab: 'first' } },
+  { id: 'unheld', title: 'Asks after what it does not hold', when: 'opn', event: { type: 'TAB.OPEN', tab: 'first' } },
+  { id: 'unheard', title: 'Sends what it does not hear', event: { type: 'TAB.OPNE' } },
+  {
+    id: 'held',
+    title: 'Sends that once its keys are let go of',
+    event: { type: 'TAB.OPEN', tab: 'first' },
+    released: { type: 'TAB.SHUT' },
+  },
+];
+
 const NAMES = ['query', 'ofType', 'newId', 'created', 'out', 'in', 'both', 'ancestors', 'descendants'];
 const READS = [
   'pick',
@@ -125,9 +143,26 @@ const ROLES = ['withRole', 'grantRole'];
 
 const offered = new Map<string, string[]>();
 let problems: string[];
+/** Those of the frontend's entry alone */
+let entryProblems: string[];
+
+/** The entry of the frontend of a pack with those notes, as a build writes it and the pack's own type check reads it */
+function frontendEntry(): string {
+  const { definition } = notes;
+  const surface = { ...definition.surface!, palette: PALETTE } as typeof definition.surface;
+  const file = path.join(MINI, 'src/features/notes/feature.ts');
+  const pack = definePack({ id: 'mini', name: 'Mini', features: { notes: { definition: { ...definition, surface }, file } } });
+  // The SDK's own specs import its source, which has no package name there
+  return frontendModules(MINI, describePack(pack, { version: '1.0.0' }), frontendModulesOf(pack))[FRONTEND_ENTRY].replaceAll(
+    /'@apackdev\/sdk\/(\w+)'/g,
+    "'../../../../../src/$1/index.ts'",
+  );
+}
 
 beforeAll(() => {
-  const file = path.join(SDK, 'tests/generated/mini/src/completions.ts');
+  const file = path.join(MINI, 'src/completions.ts');
+  const entry = path.join(MINI, FRONTEND_ENTRY);
+  const components = path.join(MINI, 'src/components.d.ts');
   const positions = new Map<string, number>();
   let marks = 0;
   const text = SOURCE.replace(/\|(\w+)\|/g, (mark, name: string, at: number) => {
@@ -140,20 +175,25 @@ beforeAll(() => {
     {},
     { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} },
   )!;
-  const read = (name: string) => (name === file ? text : fs.existsSync(name) ? fs.readFileSync(name, 'utf8') : undefined);
+  const written = new Map([
+    [file, text],
+    [entry, frontendEntry()],
+    [components, "declare module '*.vue' { const component: import('vue').Component; export default component; }"],
+  ]);
+  const read = (name: string) => written.get(name) ?? (fs.existsSync(name) ? fs.readFileSync(name, 'utf8') : undefined);
   const service = ts.createLanguageService({
     ...ts.sys,
     useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
     getCurrentDirectory: () => SDK,
     getCompilationSettings: () => options,
     getDefaultLibFileName: ts.getDefaultLibFilePath,
-    getScriptFileNames: () => [file],
+    getScriptFileNames: () => [...written.keys()],
     getScriptVersion: () => '1',
     getScriptSnapshot: (name) => {
       const source = read(name);
       return source === undefined ? undefined : ts.ScriptSnapshot.fromString(source);
     },
-    fileExists: (name) => name === file || fs.existsSync(name),
+    fileExists: (name) => written.has(name) || fs.existsSync(name),
     readFile: read,
   });
   const named: readonly string[] = [ts.ScriptElementKind.string, ts.ScriptElementKind.memberVariableElement];
@@ -164,7 +204,10 @@ beforeAll(() => {
       entries.filter((entry) => named.includes(entry.kind)).map((entry) => entry.name),
     );
   }
-  problems = service.getSemanticDiagnostics(file).map(({ messageText }) => ts.flattenDiagnosticMessageText(messageText, ' '));
+  const problemsIn = (name: string) =>
+    service.getSemanticDiagnostics(name).map(({ messageText }) => ts.flattenDiagnosticMessageText(messageText, ' '));
+  entryProblems = problemsIn(entry);
+  problems = [...problemsIn(file), ...entryProblems];
 });
 
 /** The positions of `at` that don't offer every one of `names` */
@@ -218,6 +261,13 @@ it.each([
   ['a written field', '"pinnd"', '"pinned"'],
   ['a relation', '"mentons"', '"mentions"'],
   ['a role', '"dialy"', '"daily"'],
+  ['the field an entry of the palette asks after', '"opn"', '"open"'],
+  ['the event an entry of the palette sends', '"TAB.OPNE"', '"TAB.OPEN"'],
+  ['the event it sends once its keys are let go of', '"TAB.SHUT"', '"TAB.OPEN"'],
 ])('says of %s that is misspelled what it could have been', (_what, typo, right) => {
   expect(problems.filter((problem) => problem.includes(typo))).toEqual([expect.stringContaining(right)]);
+});
+
+it('has nothing to say of an entry of the palette whose machine knows all it names', () => {
+  expect(entryProblems).toHaveLength(3);
 });

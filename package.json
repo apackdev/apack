@@ -73,7 +73,7 @@
     "exports:check": "npm run exports:check -w @apackdev/ui",
     "schema:check": "npm run schema:check -w @apackdev/pack-format",
     "schema:update": "npm run schema:update -w @apackdev/pack-format",
-    "test": "node scripts/chain.ts --all --only \"test:*\"",
+    "test": "node scripts/chain.ts --all --only \"test:*,check:tree\"",
     "test:e2e": "npm run build:app && node scripts/with-source.mjs playwright test",
     "test:unit": "node scripts/chain.ts --only \"test:unit:*\"",
     "test:unit:host": "node scripts/chain.ts --only \"test:unit:*,!test:unit:default-setup\"",
@@ -146,7 +146,8 @@
   },
   "dependencies": {
     "@app/server": "*",
-    "@app/main": "*"
+    "@app/main": "*",
+    "esbuild": "^0.25.0"
   },
   "overrides": {
     "dompurify": "^3.5.2",
@@ -167,6 +168,6 @@
     "@apackdev/terminal": "https://github.com/spankyed/apack-terminal/releases/download/bin-cfc498ff12c91af8e19858a9fd69fd4303e7a69a/apackdev-terminal-0.1.0.tgz",
     "@apackdev/terminal-view": "https://github.com/spankyed/apack-terminal/releases/download/bin-cfc498ff12c91af8e19858a9fd69fd4303e7a69a/apackdev-terminal-view-0.1.0.tgz"
   },
-  "//external": "The packages above with URL overrides are the tarballs the CI of the repositories in scripts/lib/external-packages.mjs attaches to the release of a commit, which `npm run deps:pin -- <repo> <commit>` writes. Every workspace manifest names them by the version they publish, as it would any registry package, and these overrides alone say where they come from; no workspace manifest may hold a file: spec (workspace-manifests.spec.ts). `npm run deps:local` points them at a local checkout for working across repositories, which is never committed.",
+  "//external": "The packages above with URL overrides are the tarballs the CI of the repositories in scripts/lib/external-packages.mjs attaches to the release of a commit, which `npm run deps:pin -- <repo> <commit>` writes. Every workspace manifest names them by the version they publish, as it would any registry package, and these overrides alone say where they come from; no workspace manifest may hold a file: spec (workspace-manifests.tree.spec.ts). `npm run deps:local` points them at a local checkout for working across repositories, which is never committed.",
   "//minimatch": "A crafted pattern stalls minimatch >=7 <11.0.8 (`npm run check:advisories` asks npm which releases), so the range override lifts only those copies to 11; the 3.x and 5.x copies eslint, electron-builder and dir-compare depend on are outside the range and stay. typescript-estree is reached through a peer dependency, which npm carries no override across, so it needs its own nested entry; npm ls still calls that edge invalid, since it does not credit the override there either."
 }
