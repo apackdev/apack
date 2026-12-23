@@ -391,8 +391,10 @@ export const WORKSPACE_PARTS = [
   'package.json',
   'tsconfig.json',
   'tsconfig.package.json',
-  // The renderer's page and what it serves beside it, and the tsconfigs a workspace has for its other programs
+  // The renderer's page, the policy its build writes into it and what it serves beside it, and the tsconfigs a
+  // workspace has for its other programs
   'index.html',
+  'content-security-policy.ts',
   'public',
   'tsconfig.app.json',
   'tsconfig.node.json',

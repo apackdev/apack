@@ -6,7 +6,7 @@ The Electron main process. It decides the app environment, spawns the API server
 
 `packages/entry-point.mjs` (the app's `main`) imports main's built `dist/index.js` and calls `initApp({ renderer, preload })` (`src/index.ts`, typed by `src/AppInitConfig.ts`). The entry point passes where the renderer and the preload are; what main imports of `@app/preload` is only what the two share (`port-bytes`):
 
-- `renderer`: `new URL(VITE_DEV_SERVER_URL)` when `MODE=development` and that variable is set (`npm run dev`), else `{ path: renderer/dist/index.html }`.
+- `renderer`: `new URL(VITE_DEV_SERVER_URL)` when `MODE=development` and that variable is set (`npm run dev`), else `{ directory: renderer/dist/ }`. `loadAppPage` (`src/app-page.ts`) loads the page from it: `index.html`, or `index.development.html` in the development environment, whose policy lets a pack's dev server in (`packages/renderer/CLAUDE.md`, Vite).
 - `preload`: `preload/dist/index.cjs`.
 
 The entry point also installs crash handling: `showAndExit` on uncaught errors in development, Playwright and CI, and `electron-log`'s `errorHandler` otherwise (EPIPE ignored). It still starts after the app context exists: `entry-point.mjs` imports `initApp` statically, and evaluating that bundle runs `logger.ts`, which asks for the context.
@@ -37,10 +37,16 @@ Modules, in order (`src/modules/`):
 | `terminateAppOnLastWindowClose` | `ApplicationTerminatorOnLastWindowClose.ts` | Quits on `window-all-closed` except on macOS |
 | `createBrowserModule` | `browser/` | The browser surface's tabs: `WebContentsView`s in the `persist:browser` session, driven by `browser:*` IPC (`BrowserTabManager.ts`). What a site may do unasked is `site-permissions.ts`; reading the clipboard isn't in it |
 | `createAppMenu` | `app-menu.ts` | The application menu, per platform (`appMenuTemplate`, a function of the platform so it is testable from any of them). macOS: the whole menu bar — Cmd+Q hides, Cmd+Shift+Q quits; packaged builds add "Install 'apack' command in PATH" (`cli-command.ts`, symlinks `Resources/cli/apack` into `/usr/local/bin`, `apack-beta` for beta, via `osascript` on EACCES). Everywhere else no menu bar is drawn (every window is `frame: false`), so the menu is only its global accelerators and it carries the two that are not a shell's keys — devtools and fullscreen. Installing *something* is the point: nothing installed means Electron's default, whose Ctrl+R, Ctrl+W and Ctrl+C fire wherever focus is, including a terminal |
-| `allowInternalOrigins` | `BlockNotAllowedOrigins.ts` | Blocks `will-navigate` to origins other than the dev server's |
-| `allowExternalUrls` | `ExternalUrls.ts` | `setWindowOpenHandler` always denies, and sends the URL to the system browser through `shell-access.ts` (see Shell access) |
 
-`allowInternalOrigins` is populated only when `renderer` is a URL (dev server); from a file build the set is empty, so a window navigates nowhere. The last two skip `persist:browser` web contents. The app doesn't update itself.
+The app doesn't update itself.
+
+## What a page may do (`src/modules/page-guards.ts`)
+
+`guardAppPages(app, origin)` runs before anything makes a window, and holds every page made after it, popouts and the splash screen included, except the in-app browser's tabs (the `persist:browser` session, whose own rules are `browser/site-permissions.ts`):
+
+- It goes nowhere: `will-navigate` is refused, unless it is to the dev server the page came from.
+- It opens no window: what asks for one is a link, so `setWindowOpenHandler` denies it and sends the URL to the user's browser through `shell-access.ts` (see Shell access).
+- It has the permissions listed there, each beside what uses it, and is refused the rest. **A feature that needs another, a camera say, adds it to that list.**
 
 ## Shell access (`src/modules/shell-access.ts`)
 
@@ -52,7 +58,7 @@ is untrusted whoever asked, and the two rules live in one module rather than at 
 - `externalUrlProblem(url)` / `openExternalUrl(url)`: the URL must parse, its scheme must be `http:` or `https:`
   (`http:` stays, because the terminal links what a dev server prints), and it may carry no credentials —
   `https://apple.com@evil.example` is a link to evil.example that reads as one to apple.com. Both doors go through it:
-  the `shell:openExternal` IPC and `setWindowOpenHandler` (`ExternalUrls.ts`), which still opens no window.
+  the `shell:openExternal` IPC and `setWindowOpenHandler` (`page-guards.ts`), which still opens no window.
 - `openablePathProblem(path)` / `openFilePath(path)`: the file must exist, and neither its extension nor that of the file
   a link leads to may be one a system runs rather than opens (`RUNS_ON_OPEN`, for every system at once); a file with no
   extension must not be executable, since macOS runs that in Terminal. Behind the `shell:openPath` IPC.
