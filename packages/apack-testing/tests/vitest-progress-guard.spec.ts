@@ -1,4 +1,4 @@
-// What the progress guard sets for every suite that loads it, which is every suite (`suite-timeouts.spec.ts`).
+// What the progress guard sets for every suite that loads it, which is every suite.
 import { expect, it, vi } from 'vitest';
 
 it("gives a poll that names no timeout the guard's stall window rather than Vitest's one second", async () => {
