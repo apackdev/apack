@@ -68,6 +68,7 @@ the code, an open plan or a document of elmdb's points to are here. The rest is 
   [sender-enforced audiences](archive/goals/goal-sender-enforced-audiences.md),
   [decisions not to act](archive/plans/decisions.md),
   [moving the calendar into a pack of its own](archive/issues/postmortem-external-pack-calendar-extraction.md),
+  [what a pack's release needs](archive/plans/external-pack-release-readiness.md),
   [the compiler's input snapshot](archive/references/evidence/build-input-snapshot-proof.md).
 - **State machines, and how the app's processes talk:** [from XState to `@apackdev/state`](archive/plans/apack-state.md),
   [what was hardened before it landed](archive/goals/goal-state-cutover-hardening.md),
@@ -89,6 +90,7 @@ the code, an open plan or a document of elmdb's points to are here. The rest is 
   [persistence and write batching](archive/plans/ears-persistence-and-history.md),
   [an engine that stays in memory](archive/plans/ears-in-memory-path.md),
   [value compression](archive/plans/ears-value-compression.md),
+  [a cheaper sync on macOS](archive/plans/lmdb-barrier-fsync.md),
   [a compacted copy that crashed](archive/references/evidence/lmdb-compacted-copy-crash.md),
   [the review of #274](archive/references/pr-274-review.md).
 - **The terminal:** [one VT core](archive/goals/goal-one-vt-core.md),
@@ -97,6 +99,11 @@ the code, an open plan or a document of elmdb's points to are here. The rest is 
   [parity and command blocks](archive/goals/goal-terminal-parity.md),
   [the next features](archive/goals/goal-terminal-next-features.md),
   [what a program says it is doing](archive/goals/goal-terminal-program-status.md),
+  and what each of these showed: [the core](archive/references/evidence/one-vt-core.md),
+  [ownership](archive/references/evidence/terminal-ownership.md), [the view](archive/references/evidence/terminal-view.md),
+  [parity](archive/references/evidence/terminal-parity.md),
+  [the next features](archive/references/evidence/terminal-next-features.md),
+  [program status](archive/references/evidence/terminal-program-status.md);
   [version 1](archive/plans/apack-terminal-v1.md), [the package](archive/plans/apack-terminal-as-a-package.md),
   [from xterm.js to Ghostty](archive/plans/xterm-to-ghostty-web.md),
   [the Ghostty review](archive/issues/ISSUE-ghostty-integration-review.md),
@@ -116,6 +123,10 @@ the code, an open plan or a document of elmdb's points to are here. The rest is 
   [the unit suites' cost](archive/goals/goal-unit-suite-cost.md),
   [costs across machines](archive/plans/costs-across-machines.md),
   [the validation budget](archive/plans/validation-feedback-budget.md),
+  [only what a change can break](archive/plans/affected-selection.md), [a key for each spec](archive/plans/per-spec-stamps.md),
+  [the native half in two even jobs](archive/plans/native-shard-balance.md),
+  [a test that built a pack on each run](archive/issues/ISSUE-app-step-credentials-prebuild.md),
+  [the app on Windows 11](archive/references/windows-11-acceptance.md),
   [one action cache](archive/plans/one-action-cache.md), [observed inputs](archive/plans/observed-inputs.md),
   [reproducible builds](archive/goals/goal-reproducible-builds.md),
   [the platform roadmap](archive/plans/platform-modernization-roadmap.md),

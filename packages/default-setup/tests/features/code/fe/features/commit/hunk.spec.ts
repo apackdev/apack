@@ -19,10 +19,10 @@ it('has git stage the piece, and is busy with it until git says it is done', asy
 
   h.send(PIECE);
 
-  expect(h.latestAsk('commit.APPLY_HUNK').event).toEqual(PIECE);
+  expect(h.latestAsk('applyHunk').event).toEqual({ ...PIECE, type: 'applyHunk', directory: '/work/one' });
   expect(h.open().pending.hunk).toBe(true);
 
-  await h.latestAsk('commit.APPLY_HUNK').answer({ path: 'a.txt', staged: false, hunk: 'a piece' });
+  await h.latestAsk('applyHunk').answer(undefined);
   expect(h.open().pending.hunk).toBe(false);
 });
 
@@ -30,7 +30,7 @@ it('is no longer busy, and says why, when git refuses the piece', async () => {
   const h = open();
   h.send(PIECE);
 
-  await h.latestAsk('commit.APPLY_HUNK').refuse('The file has changed since this change was read.', { kind: 'git' });
+  await h.latestAsk('applyHunk').refuse('The file has changed since this change was read.', { kind: 'git' });
 
   expect(h.open().pending.hunk).toBe(false);
   expect(h.open().data.gitError).toBe('The file has changed since this change was read.');
@@ -40,10 +40,10 @@ it('holds a piece as done from when git stages it until a diff is read again', a
   const h = open();
   h.send(PIECE);
 
-  await h.latestAsk('commit.APPLY_HUNK').answer({ path: 'a.txt', staged: false, hunk: 'a piece' });
+  await h.latestAsk('applyHunk').answer(undefined);
   expect(h.root().data.appliedHunks).toEqual({ 'diff:a.txt:unstaged': ['a piece'] });
 
   h.send({ type: 'commit.VIEW_DIFF', path: 'a.txt', staged: false });
-  await h.latestAsk('commit.GET_GIT_DIFF').answer({ path: 'a.txt', staged: false, originalContent: '', modifiedContent: '', hunks: [] });
+  await h.latestAsk('readDiff').answer({ path: 'a.txt', staged: false, originalContent: '', modifiedContent: '', hunks: [] });
   expect(h.root().data.appliedHunks).toEqual({});
 });

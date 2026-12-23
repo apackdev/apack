@@ -651,7 +651,7 @@ The current shape is `{ name, directories, color }[]`. Array order controls disp
 working directory; directory order makes the first entry primary. There is no Project entity, stored
 project ID, project relation or independent lifecycle in the audited declarations and consumers.
 
-- [Projects.vue](../../../packages/renderer/src/views/settings/canvas/components/GeneralSettings/Projects.vue)
+- `packages/renderer/src/views/settings/canvas/components/GeneralSettings/Projects.vue`
   and Code's [useProjectActions.ts](../../../packages/default-setup/src/features/code/fe/features/explorer/composables/useProjectActions.ts)
   create, rename, reorder and remove entries and write
   the complete array. Code sometimes removes an entry when its final directory is removed.

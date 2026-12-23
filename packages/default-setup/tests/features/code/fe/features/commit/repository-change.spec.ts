@@ -25,7 +25,7 @@ const asked = (h: CommitHarness) => h.made.map((ask) => ask.event.type);
 const diffsAsked = (h: CommitHarness) =>
   h.made
     .map((ask) => ask.event as { type: string; path: string; staged: boolean })
-    .filter((event) => event.type === 'commit.GET_GIT_DIFF')
+    .filter((event) => event.type === 'readDiff')
     .map((event) => `${event.path}:${event.staged ? 'staged' : 'unstaged'}`);
 
 const told = (changed: Partial<typeof NOTHING> & { files?: string[] }, openDiffs: OpenDiffRef[] = []) => {
@@ -33,20 +33,20 @@ const told = (changed: Partial<typeof NOTHING> & { files?: string[] }, openDiffs
   running.push(h);
   h.send({ type: 'commit.SHOWN' });
   h.reset();
-  h.send({ type: 'commit.REPOSITORY_CHANGED', changed: { ...NOTHING, ...changed } });
+  h.send({ type: 'repository.CHANGED', changed: { ...NOTHING, ...changed } });
   return h;
 };
 
 it('asks for the status alone when only the status changed', () => {
-  expect(asked(told({ status: true }))).toEqual(['commit.GET_GIT_STATUS']);
+  expect(asked(told({ status: true }))).toEqual(['readStatus']);
 });
 
 it('asks for each list whose part changed', () => {
-  expect(asked(told({ history: true }))).toEqual(['commit.LOG_LIST']);
-  expect(asked(told({ stashes: true }))).toEqual(['commit.STASH_LIST']);
-  expect(asked(told({ worktrees: true }))).toEqual(['commit.WORKTREE_LIST']);
+  expect(asked(told({ history: true }))).toEqual(['readHistory']);
+  expect(asked(told({ stashes: true }))).toEqual(['readStashes']);
+  expect(asked(told({ worktrees: true }))).toEqual(['readWorktrees']);
   expect(new Set(asked(told({ status: true, history: true, stashes: true, worktrees: true })))).toEqual(
-    new Set(['commit.GET_GIT_STATUS', 'commit.LOG_LIST', 'commit.STASH_LIST', 'commit.WORKTREE_LIST']),
+    new Set(['readStatus', 'readHistory', 'readStashes', 'readWorktrees']),
   );
 });
 
@@ -62,7 +62,7 @@ it('reads again every diff the window has open when the news names no file', () 
 
 it('reads no diff when none changed', () => {
   const h = told({ status: true, history: true }, OPEN);
-  expect(new Set(asked(h))).toEqual(new Set(['commit.GET_GIT_STATUS', 'commit.LOG_LIST']));
+  expect(new Set(asked(h))).toEqual(new Set(['readStatus', 'readHistory']));
 });
 
 it('reads again an open diff of a file inside a folder the news names', () => {
@@ -74,25 +74,25 @@ it('asks nothing while the window does not show the code surface, and asks for a
   const h = startCommit({ openDiffs: OPEN });
   running.push(h);
 
-  h.send({ type: 'commit.REPOSITORY_CHANGED', changed: { ...NOTHING, status: true, diffs: true, files: ['a.ts'] } });
-  h.send({ type: 'commit.REPOSITORY_CHANGED', changed: { ...NOTHING, history: true, diffs: true, files: ['b.ts'] } });
+  h.send({ type: 'repository.CHANGED', changed: { ...NOTHING, status: true, diffs: true, files: ['a.ts'] } });
+  h.send({ type: 'repository.CHANGED', changed: { ...NOTHING, history: true, diffs: true, files: ['b.ts'] } });
   expect(h.read().at).toBe('open.hidden');
   expect(asked(h), 'not shown').toEqual([]);
 
   h.send({ type: 'commit.SHOWN' });
   expect(h.read().at).toBe('open.shown');
-  expect(new Set(asked(h).filter((type) => type !== 'commit.GET_GIT_DIFF'))).toEqual(new Set(['commit.GET_GIT_STATUS', 'commit.LOG_LIST']));
+  expect(new Set(asked(h).filter((type) => type !== 'readDiff'))).toEqual(new Set(['readStatus', 'readHistory']));
   expect(diffsAsked(h)).toEqual(['a.ts:unstaged', 'a.ts:staged', 'b.ts:unstaged']);
 
   h.reset();
   h.send({ type: 'commit.HIDDEN' });
   expect(h.read().at).toBe('open.hidden');
-  h.send({ type: 'commit.REPOSITORY_CHANGED', changed: { ...NOTHING, status: true } });
+  h.send({ type: 'repository.CHANGED', changed: { ...NOTHING, status: true } });
   expect(asked(h), 'hidden again').toEqual([]);
   h.send({ type: 'commit.SHOWN' });
   h.send({ type: 'commit.SHOWN' });
   expect(h.read().at).toBe('open.shown');
-  expect(asked(h), 'what was missed is asked about once').toEqual(['commit.GET_GIT_STATUS']);
+  expect(asked(h), 'what was missed is asked about once').toEqual(['readStatus']);
 });
 
 it('resets commitMessage and isGeneratingMessage on repo switch and close', () => {
@@ -105,7 +105,7 @@ it('resets commitMessage and isGeneratingMessage on repo switch and close', () =
   expect(h.read().data.isGeneratingMessage).toBe(true);
 
   // Switch to repo B: both message and generating flag must reset
-  h.send({ type: 'CODE_STARTED', directory: '/repo-b' });
+  h.send({ type: 'CODE_STARTED', directory: '/repo-b', openedDirectory: '/repo-b' });
   expect(h.read().at).toBe('open.hidden');
   expect(h.read().data.commitMessage).toBe('');
   expect(h.read().data.isGeneratingMessage).toBe(false);
@@ -113,13 +113,13 @@ it('resets commitMessage and isGeneratingMessage on repo switch and close', () =
   // Staying shown across repo switch enters open.shown directly
   h.send({ type: 'commit.SHOWN' });
   expect(h.read().at).toBe('open.shown');
-  h.send({ type: 'CODE_STARTED', directory: '/repo-c' });
+  h.send({ type: 'CODE_STARTED', directory: '/repo-c', openedDirectory: '/repo-c' });
   expect(h.read().at).toBe('open.shown');
 
   // Set again, then close (no directory): both must reset
   h.send({ type: 'commit.UPDATE_MESSAGE', message: 'fix: repo b draft' });
   h.send({ type: 'commit.MESSAGE_GENERATION', status: 'generating' });
-  h.send({ type: 'CODE_STARTED', directory: '' });
+  h.send({ type: 'CODE_STARTED', directory: '', openedDirectory: '' });
   expect(h.read().at).toBe('closed');
   expect(h.read().data.commitMessage).toBe('');
   expect(h.read().data.isGeneratingMessage).toBe(false);

@@ -17,25 +17,25 @@ afterEach(() => {
 
 it('leaves nothing busy and no write outstanding when the surface starts over another folder', async () => {
   const h = open({ directory: null });
-  h.send({ type: 'CODE_STARTED', directory: '/work/one' });
+  h.send({ type: 'CODE_STARTED', directory: '/work/one', openedDirectory: '/work/one' });
   h.sendRemotes({ type: 'PUSH_BRANCH' });
   h.sendStashes({ type: 'STASH_PUSH' });
   h.sendWorktrees({ type: 'WORKTREE_SWITCH', path: '/work/one-wt' });
   h.send({ type: 'commit.APPLY_HUNK', path: 'a.txt', staged: false, hunk: 'a piece' });
   h.send({ type: 'commit.STAGE_FILES', paths: ['a.txt'] });
 
-  h.send({ type: 'CODE_STARTED', directory: '/work/two' });
+  h.send({ type: 'CODE_STARTED', directory: '/work/two', openedDirectory: '/work/two' });
 
-  for (const ask of ['commit.PUBLISH_BRANCH', 'commit.STASH_PUSH', 'commit.WORKTREE_SWITCH', 'commit.APPLY_HUNK']) {
+  for (const ask of ['push', 'stash', 'switchWorktree', 'applyHunk']) {
     expect(h.latestAsk(ask).stopped, `${ask} is waited on by nobody`).toBe(true);
   }
   expect(h.remotes().pending.push).toBe(false);
   expect(h.stashes().pending.stash).toBe(false);
   expect(h.worktrees().at).toBe('idle');
   expect(h.open().pending.hunk).toBe(false);
-  expect(h.latestAsk('commit.STAGE_FILES').stopped, 'the write made of the folder before is waited on by nobody').toBe(true);
+  expect(h.latestAsk('stage').stopped, 'the write made of the folder before is waited on by nobody').toBe(true);
   // The new folder's status is shown: no write of the folder before is waited on
-  await h.latestAsk('commit.GET_GIT_STATUS').answer({
+  await h.latestAsk('readStatus').answer({
     files: [{ path: 'b.txt', status: 'modified' as const, staged: false }],
     truncated: false,
     branch: 'main',
@@ -51,7 +51,7 @@ it('takes only the answer to the latest ask for an open diff', async () => {
   const h = open({ openDiffs: [{ tab: 'diff:a.txt:unstaged', path: 'a.txt', staged: false }] });
   h.send({ type: 'commit.VIEW_DIFF', path: 'a.txt', staged: false });
   h.send({ type: 'commit.VIEW_DIFF', path: 'a.txt', staged: false });
-  const [older, newer] = h.asksOf('commit.GET_GIT_DIFF');
+  const [older, newer] = h.asksOf('readDiff');
   const diff = (modifiedContent: string) => ({ path: 'a.txt', staged: false, originalContent: '', modifiedContent });
 
   expect(older!.stopped, 'the ask before it is stopped, so its answer is never taken').toBe(true);
@@ -66,19 +66,19 @@ it('takes only the answer to the latest ask for an open diff', async () => {
 it("holds a piece staged from one diff in that diff's tab, through another file's diff being read", async () => {
   const h = open();
   h.send({ type: 'commit.APPLY_HUNK', path: 'a.txt', staged: false, hunk: 'h1' });
-  await h.latestAsk('commit.APPLY_HUNK').answer({ path: 'a.txt', staged: false, hunk: 'h1' });
+  await h.latestAsk('applyHunk').answer(undefined);
 
   h.send({ type: 'commit.VIEW_DIFF', path: 'b.txt', staged: false });
-  await h.latestAsk('commit.GET_GIT_DIFF').answer({ path: 'b.txt', staged: false, originalContent: '', modifiedContent: '' });
+  await h.latestAsk('readDiff').answer({ path: 'b.txt', staged: false, originalContent: '', modifiedContent: '' });
 
   expect(h.root().data.appliedHunks, "and not in the same file's staged diff").toEqual({ 'diff:a.txt:unstaged': ['h1'] });
 });
 
 async function stashesListed(h: CommitHarness, messages: string[]) {
   h.sendStashes({ type: 'STASH_LIST' });
-  await h.latestAsk('commit.STASH_LIST').answer({
-    stashes: messages.map((message, index) => ({ index, ref: `stash@{${index}}`, message, date: `2026-11-1${index}` })),
-  });
+  await h
+    .latestAsk('readStashes')
+    .answer(messages.map((message, index) => ({ index, ref: `stash@{${index}}`, message, date: `2026-11-1${index}` })));
 }
 const files = (path: string) => [{ path, status: 'modified' }] as never;
 
@@ -86,9 +86,9 @@ it("lets go of a stash's files once the list moves, and of an ask made of the li
   const h = open();
   await stashesListed(h, ['first', 'second']);
   h.sendStashes({ type: 'TOGGLE_STASH_FILES', index: 0 });
-  await h.latestAsk('commit.GET_STASH_CHANGES').answer({ index: 0, files: files('first.txt') });
+  await h.latestAsk('readStashChanges').answer(files('first.txt'));
   h.sendStashes({ type: 'TOGGLE_STASH_FILES', index: 1 });
-  const askedBefore = h.latestAsk('commit.GET_STASH_CHANGES');
+  const askedBefore = h.latestAsk('readStashChanges');
 
   // The first stash is dropped: the second is at index 0 now
   await stashesListed(h, ['second']);
@@ -101,7 +101,7 @@ it("keeps a stash's files open when the list is read again unchanged", async () 
   const h = open();
   await stashesListed(h, ['first']);
   h.sendStashes({ type: 'TOGGLE_STASH_FILES', index: 0 });
-  await h.latestAsk('commit.GET_STASH_CHANGES').answer({ index: 0, files: files('first.txt') });
+  await h.latestAsk('readStashChanges').answer(files('first.txt'));
 
   await stashesListed(h, ['first']);
 
@@ -114,12 +114,12 @@ it("asks for a file's history again as that file's when the history moves, and s
   h.sendHistory({ type: 'SHOW_FILE_HISTORY', path: 'a.txt' });
 
   h.send({
-    type: 'commit.REPOSITORY_CHANGED',
+    type: 'repository.CHANGED',
     changed: { status: false, diffs: false, history: true, stashes: false, refs: false, worktrees: false },
   });
 
-  expect(h.latestAsk('commit.LOG_LIST').event).toEqual({ type: 'commit.LOG_LIST', path: 'a.txt' });
+  expect(h.latestAsk('readHistory').event).toEqual({ type: 'readHistory', directory: '/work/one', path: 'a.txt' });
   const commit = { hash: 'abc', parents: [], subject: 'edit a', authorName: 'A', authorEmail: 'a@x', date: '2026-11-14', refs: [] };
-  await h.latestAsk('commit.LOG_LIST').answer({ commits: [commit], path: 'a.txt' });
+  await h.latestAsk('readHistory').answer({ commits: [commit] });
   expect(h.history().data.commitLog).toEqual([commit]);
 });

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { within } from '@apackdev/state';
 import type { GhPullRequest } from '#generated/types.ts';
-import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts';
+import type { GitStatusFile } from '@apackdev/git';
 import { pullRequestState, refKey } from '#features/code/fe/features/pull-request/state.ts';
 import { startMachine } from '../../_support/asks.ts';
 
