@@ -42,7 +42,6 @@ onBeforeUnmount(() => {
   if (at) savedTimes.set(props.filePath, at);
 });
 
-// Mirrors MIME_TYPES in packages/main/src/modules/media-protocol/MediaProtocol.ts.
 // The local-file:// URL carries the path in a query param, so Vidstack cannot
 // infer the media type from the URL extension — it must be set explicitly.
 const MIME_TYPES: Record<string, string> = {

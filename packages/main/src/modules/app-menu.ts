@@ -1,6 +1,4 @@
-import { Menu, app } from 'electron';
-import type { AppModule } from '../AppModule.ts';
-import type { MainModuleScope } from '../MainModuleScope.ts';
+import { app, Menu, type App } from 'electron';
 import { cliCommandName, installCliCommand } from './cli-command.ts';
 
 /** What the template needs to know about this run, so that building one is a function of its inputs */
@@ -103,19 +101,7 @@ export function appMenuTemplate(
   ];
 }
 
-class AppMenu implements AppModule {
-  async enable({ app: electronApp }: MainModuleScope): Promise<void> {
-    await electronApp.whenReady();
-
-    const template = appMenuTemplate(process.platform, {
-      appName: electronApp.getName(),
-      isPackaged: electronApp.isPackaged,
-    });
-
-    Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-  }
-}
-
-export function createAppMenu() {
-  return new AppMenu();
+/** Gives the app its menu, in place of the one Electron makes */
+export function installAppMenu({ name, isPackaged }: Pick<App, 'name' | 'isPackaged'>): void {
+  Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate(process.platform, { appName: name, isPackaged })));
 }
