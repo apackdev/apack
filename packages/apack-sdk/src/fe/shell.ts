@@ -4,9 +4,8 @@ import { getCurrentScope, onScopeDispose, shallowReadonly, shallowRef, type Ref 
 import type { Surface } from './surface.ts';
 import type { PackCommand } from '../commands/index.ts';
 import { boundFeHost } from '../runtime/fe-host.ts';
+import { HOST_APPLICATION_REF } from './navigation.ts';
 import { ask, confirm, notify, type ShellPrompts } from './prompts.ts';
-
-const HOST_APPLICATION_REF = 'host/application';
 
 /** An event for a surface's actor */
 export type SurfaceEvent = { type: string; [key: string]: unknown };

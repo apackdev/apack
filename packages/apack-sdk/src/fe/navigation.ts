@@ -14,7 +14,8 @@ import { createLogger } from '../logger/index.ts';
 
 export type { SurfaceEvent } from './shell.ts';
 
-const HOST_APPLICATION_REF = 'host/application';
+/** The app shell among the surfaces of its window */
+export const HOST_APPLICATION_REF = 'host/application';
 
 function getStateSystem(): System {
   return boundFeHost().stateSystem;
