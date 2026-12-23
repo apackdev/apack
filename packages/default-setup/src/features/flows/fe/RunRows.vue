@@ -21,6 +21,7 @@
 </template>
 
 <script setup lang="ts">
+import { useNow } from '@apackdev/ui/composables/useNow';
 import IconButton from '@apackdev/ui/design/IconButton';
 import RowButton from '@apackdev/ui/design/RowButton';
 import { formatDateTime, formatDuration, formatRelativeTime } from '@apackdev/ui/format';
@@ -29,7 +30,6 @@ import { useFeature } from '#features/scripts/window.ts';
 import { eventInWords, type FlowCatalog } from '../model/catalog.ts';
 import type { RunSummary } from '../run/history.ts';
 import RunState from './RunState.vue';
-import { useNow } from './use-now.ts';
 
 /** Runs, the newest first: how each went, what it started on, when, and for how long. One that goes on can be stopped */
 const props = defineProps<{

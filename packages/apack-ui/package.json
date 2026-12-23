@@ -256,6 +256,11 @@
       "types": "./dist/composables/useMoveKeys.d.ts",
       "default": "./dist/composables/useMoveKeys.js"
     },
+    "./composables/useNow": {
+      "@apackdev/source": "./src/composables/useNow.ts",
+      "types": "./dist/composables/useNow.d.ts",
+      "default": "./dist/composables/useNow.js"
+    },
     "./composables/usePopupKeys": {
       "@apackdev/source": "./src/composables/usePopupKeys.ts",
       "types": "./dist/composables/usePopupKeys.d.ts",
