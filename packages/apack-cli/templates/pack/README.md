@@ -2,6 +2,20 @@
 
 An [apack](https://github.com/spankyed/apack) pack.
 
+## Where things are
+
+| | |
+|---|---|
+| `pack.ts` | What the pack is made of: its features, what they ship for the user, its settings |
+| `src/features/<name>/feature.ts` | One feature: what it stores, what its page shows, what it can be asked |
+| `src/features/<name>/page.vue` | That feature's page |
+| `src/content/` | What the user gets with the pack: documents, prompts, actions, flows |
+| `src/__generated__/` | Written by the build from the files above, so that every name is checked where it is used. Not committed |
+
+`apack pack add feature <name>` adds a feature (with `--system-only`, one that is a machine in the backend and has no
+page). `apack pack add --help` lists what else there is: steps, artifacts, blocks, actions, prompts, flows, services,
+migrations.
+
 ## Commands
 
 | | |
@@ -10,15 +24,11 @@ An [apack](https://github.com/spankyed/apack) pack.
 | `npm test` | Unit tests, against the pack's own runtime in memory |
 | `npm run test:app -- --host <path>` | The Playwright suite in `tests/e2e/`, in an apack checkout or `.app` with this pack installed |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm run validate` | Check the manifest and what the pack's code may say, without building |
+| `npm run validate` | Check what the pack defines and what its code may say, without building |
 | `npm run dev` | Build, install into the development app, and reload it on a change |
-
-`apack pack add feature <name>` scaffolds a feature (pass `--system-only` for a headless backend system with no
-surface); `apack pack add --help` lists the rest (steps, artifacts, blocks, actions, prompts, flows, services,
-migrations).
 
 ## Releasing
 
 `apack pack build --release` and `apack pack export --out release` write `<id>-<version>.tgz` and its `.sha256`. Attach
-both to a GitHub release tagged with the version in `apack.json` (`v1.2.3`): `apack pack install <owner>/<repo>` installs
+both to a GitHub release tagged with the version in `package.json` (`v1.2.3`): `apack pack install <owner>/<repo>` installs
 from there.

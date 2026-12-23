@@ -22,8 +22,8 @@ export interface SettingsManifest {
   /** What the values are checked against, and the page is drawn from */
   readonly schema: SettingsSchema;
   readonly defaults: Readonly<Record<string, unknown>>;
-  /** What the page is called, where no feature names it */
-  readonly title?: string;
+  /** What the page is called: by the surface of the feature, or else by the feature */
+  readonly title: string;
   /** The page in parts. The frontend has each `component` under the path it is named by here */
   readonly layout?: readonly SettingsPart[];
   /** The frontend has a component for the whole page */

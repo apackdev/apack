@@ -1,21 +1,14 @@
-import { writeManifest } from '../../manifest-writer.ts';
-import * as path from 'node:path';
+// `apack pack add service`: functions of a feature that the user's own scripts can call.
 import { regenerateAfterScaffold } from '../../build/codegen.ts';
 import { renderTemplate } from '../../templates.ts';
-import { validateName, toCamelCase, writeIfNotExists, logCreated, parseFlag, hasFlag } from './write';
-import { readManifest, addPackService, addFeatureService } from './manifest';
-
-// apack.json names this object ("path#exportName"): `services.<camel>` is the object itself
-
-function serviceExport(camel: string): string {
-  return `${camel}Service`;
-}
+import { openFeature } from './definition.ts';
+import { hasFlag, logCreated, parseFlag, toCamelCase, validateName, writeNew } from './write';
 
 const HELP = `
 Usage: apack pack add service <name> [options]
 
 Options:
-  --feature <feature>    Create a feature service instead of pack-level
+  --feature <feature>  The feature it belongs to (default: the pack's first)
 
 Example:
   apack pack add service cache
@@ -30,30 +23,17 @@ export async function addService(args: string[], root: string) {
 
   const name = args[0];
   validateName(name, 'Service');
-
-  const feature = parseFlag(args, '--feature');
   const camel = toCamelCase(name);
 
-  const manifest = readManifest(root);
-  const relative = feature ? `src/features/${feature}/be/services/${name}.ts` : `src/extensions/services/${name}.ts`;
-  const target = `${relative}#${serviceExport(camel)}`;
-  if (feature) addFeatureService(manifest, feature, camel, target);
-  else addPackService(manifest, camel, target);
+  const feature = openFeature(root, parseFlag(args, '--feature'));
+  const file = `src/features/${feature.id}/be/services/${name}.ts`;
+  feature.add(['services'], camel, `${camel}Service`);
+  feature.import(`${camel}Service`, file);
+  const created = writeNew(root, { [file]: renderTemplate('pack/src/features/feature/be/services/service.ts', { CAMEL: camel }) });
+  feature.save();
 
-  const created: string[] = [];
-  const filePath = path.join(root, relative);
-  if (
-    writeIfNotExists(
-      filePath,
-      renderTemplate('pack/src/extensions/services/service.ts', { SERVICE_EXPORT: serviceExport(camel), CAMEL: camel }),
-    )
-  )
-    created.push(filePath);
-  writeManifest(root, manifest);
-
-  const regenerated = await regenerateAfterScaffold(root);
-
-  console.log(`\nCreated service "${camel}"${feature ? ` for feature "${feature}"` : ''} (services.${camel}):`);
-  logCreated(root, created);
-  if (regenerated) console.log(`\n  manifest updated + __generated__/ regenerated`);
+  console.log(`\nCreated service "${camel}" of ${feature.id}, for scripts services.${camel}:`);
+  logCreated(created);
+  console.log(`  ~ ${feature.file} (services.${camel})`);
+  await regenerateAfterScaffold(root);
 }

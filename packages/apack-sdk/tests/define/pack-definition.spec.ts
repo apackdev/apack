@@ -18,9 +18,10 @@ import {
   optional,
   relation,
   text,
+  type Pack,
 } from '../../src/define/index.ts';
 import { _withDefinitionFiles } from '../../src/define/source.ts';
-import { describePack, frontendModulesOf } from '../../src/framework/describe.ts';
+import { describePack, frontendModulesOf, PackDefinitionError } from '../../src/framework/describe.ts';
 import { registrationOf } from '../../src/framework/registration.ts';
 import { systemTakes } from '../../src/framework/system-takes.ts';
 
@@ -42,7 +43,7 @@ const stamp = defineStep({
 const notes = defineFeature({
   description: 'Notes',
   entities: { Note },
-  relations: { contains: relation({ acyclic: true }) },
+  relations: { holds: relation({ acyclic: true }) },
   roles: ['daily'],
   settings: { greeting: text({ default: 'Hello', label: 'Greeting' }) },
   settingsLayout: [{ title: 'Words', fields: ['greeting'] }, { component: './Preview.vue' }],
@@ -115,6 +116,17 @@ const pack = definePack({
 });
 const manifest = describePack(pack, { version: '1.2.0', license: 'MIT' });
 
+/** What keeps a pack from being described, each as its author reads it */
+function problemsOf(pack: Pack): readonly string[] {
+  try {
+    describePack(pack, { version: '1.0.0' });
+  } catch (error) {
+    if (error instanceof PackDefinitionError) return error.problems;
+    throw error;
+  }
+  return [];
+}
+
 describe('describePack', () => {
   it('says everything the pack has, with names where there is code', () => {
     expect(manifest).toEqual({
@@ -134,9 +146,10 @@ describe('describePack', () => {
               defaults: { title: 'Untitled' },
             },
           },
-          relations: { contains: { acyclic: true } },
+          relations: { holds: { acyclic: true } },
           roles: ['daily'],
           settings: {
+            title: 'Notes',
             schema: {
               type: 'object',
               required: ['greeting'],
@@ -225,11 +238,11 @@ describe('describePack', () => {
     });
   });
 
-  it('names the settings of a feature that has no surface to name them', () => {
+  it("names a feature's settings after its surface, or else after the feature", () => {
     const sourceControl = defineFeature({ description: 'Git', settings: { autoFetch: bool({ default: true }) } });
     const { features } = describePack(definePack({ id: 'mine', name: 'Mine', features: { notes, sourceControl } }), { version: '1.0.0' });
     expect(features.sourceControl.settings).toMatchObject({ title: 'Source control' });
-    expect(features.notes.settings).not.toHaveProperty('title');
+    expect(features.notes.settings).toMatchObject({ title: 'Notes' });
   });
 
   it('is plain data: what is read back from a file is what was written', () => {
@@ -239,7 +252,9 @@ describe('describePack', () => {
   it('refuses a script whose text would mean something else in the hands of a user who edits it', () => {
     const wrong = defineAction({ id: 'wrong', label: 'Wrong', run: (scope) => scope.params });
     const withWrong = definePack({ id: 'mine', name: 'Mine', features: {}, scripts: [wrong] });
-    expect(() => describePack(withWrong, { version: '1.0.0' })).toThrow('Write the script "wrong" as `run({ params, services }) { … }`');
+    expect(() => describePack(withWrong, { version: '1.0.0' })).toThrow(
+      'The script "wrong" has to be written as `run({ params, services }) { … }`',
+    );
   });
 
   it('refuses two scripts or flows with one id, naming both: asked for by that id, one would never be found', () => {
@@ -257,6 +272,72 @@ describe('describePack', () => {
         '  The flow "greet" is declared twice: flows[0] ("Greet"), flows[1] ("Greet again")',
       ].join('\n'),
     );
+  });
+
+  it('refuses a name that a ref, a file or a script can not hold, saying what one is made of', () => {
+    const named = definePack({
+      id: 'My pack',
+      name: 'Mine',
+      features: {
+        'chat-logs': defineFeature({
+          description: 'x',
+          services: { 'send mail': () => {} },
+          steps: { 'Stamp it': stamp, keep_alive: stamp },
+          artifacts: { 'a/b': { icon: 'File' } },
+          blocks: { '2nd': {} },
+        }),
+      },
+      scripts: [{ ...summary, id: 'Sum_up' }],
+      flows: [{ ...greet, id: 'say/hello' }],
+      content: { 'Old notes': './notes' },
+    });
+    expect(problemsOf(named)).toEqual([
+      'The pack "My pack" has to be named in small letters, digits and dashes, a letter first',
+      'The feature "chat-logs" has to be named in letters and digits, a small letter first',
+      'The service "send mail" has to be named in letters and digits, a letter first',
+      'The step "Stamp it" has to be named in small letters, digits, dashes and underscores, a letter first',
+      'The artifact "a/b" has to be named in small letters, digits, dashes and underscores, a letter first',
+      'The block "2nd" has to be named in small letters, digits, dashes and underscores, a letter first',
+      'The script "Sum_up" has to be named in small letters, digits and dashes, a letter first',
+      'The flow "say/hello" has to be named in small letters, digits and dashes, a letter first',
+      'The kind of content "Old notes" has to be named in small letters, digits and dashes, a letter first',
+    ]);
+  });
+
+  it('refuses what every pack has already, and the id of the app', () => {
+    const taking = defineFeature({
+      description: 'x',
+      entities: { Action: Note },
+      relations: { transitions_to: relation() },
+      roles: ['root_flow'],
+      services: { logger: {}, repository: {} },
+    });
+    expect(problemsOf(definePack({ id: 'host', name: 'Mine', features: { taking } }))).toEqual([
+      'The pack "host" is the app itself: pick another id',
+      'The entity "Action" is the app\'s own, and every pack has it: take it out of features.taking.entities',
+      'The relation "transitions_to" is the app\'s own, and every pack has it: take it out of features.taking.relations',
+      'The role "root_flow" is the app\'s own, and every pack has it: take it out of features.taking.roles',
+      'The service "logger" is the app\'s own, and every pack has it: take it out of features.taking.services',
+    ]);
+  });
+
+  it('refuses a part that speaks of another one which is not there, or can not be used as it says', () => {
+    const References = { Note: { category: 'papers', icon: 'File', svgElements: [] } } as const;
+    const Kept = entity({ title: text() }, { changeOrder: true });
+    const index = { from: ['Note', 'Kept', 'Document'], apply: () => {} };
+    const loose = defineFeature({
+      description: 'x',
+      entities: { Note, Kept },
+      references: { types: References, categories: { notes: { label: 'Notes', icon: 'File', useItems: './items.ts' } } },
+      projections: { index },
+    });
+    const pack = definePack({ id: 'mine', name: 'Mine', features: { loose }, contentWriters: { Note: {}, Nota: {} } });
+    expect(problemsOf(pack)).toEqual([
+      "contentWriters.Nota is for an entity the pack doesn't store",
+      'features.loose.references.types.Note is in the category "papers", which isn\'t there',
+      "features.loose.projections.index is made from Note, whose changes aren't kept in order: give it `changeOrder: true`",
+      "features.loose.projections.index is made from Document, whose changes aren't kept in order: give it `changeOrder: true`",
+    ]);
   });
 
   it('refuses whatever else the parts of a pack share one set of names for', () => {
@@ -284,38 +365,29 @@ describe('describePack', () => {
       },
       textEditor: { first: extensions, second: extensions },
     });
-    const problems = () => {
-      try {
-        return describePack(clashing, { version: '1.0.0' });
-      } catch (error) {
-        return (error as Error).message.split('\n').slice(1);
-      }
-    };
     // Every one of them and nothing else: "greeting" is a setting of both features, and each has its own
-    expect(problems()).toEqual(
-      [
-        'The entity "Note" is declared twice: features.notes.entities, features.twin.entities',
-        'The relation "contains" is declared twice: features.notes.relations, features.twin.relations',
-        'The role "daily" is declared twice: features.notes.roles, features.twin.roles',
-        'The service "count" is declared twice: features.notes.services, features.twin.services',
-        'The flow event "note.added" is declared twice: features.notes.flowEvents, features.twin.flowEvents',
-        'The step "stamp" is declared twice: features.notes.steps, features.twin.steps',
-        'The artifact "page" is declared twice: features.notes.artifacts, features.twin.artifacts',
-        'The artifact "plain" is declared twice: features.notes.artifacts, features.twin.artifacts',
-        'The block "ask" is declared twice: features.notes.blocks, features.twin.blocks',
-        'The block "aside" is declared twice: features.notes.blocks, features.twin.blocks',
-        'The surface that opens first is declared twice: features.notes, features.twin',
-        'The surface that opens a Note is declared twice: features.notes, features.twin',
-        'The palette entry "new" of twin is declared twice: features.twin.surface.palette[0] ("New note"), features.twin.surface.palette[1] ("New list")',
-        'The setting "greeting" of twin is shown twice: features.twin.settingsLayout[0], features.twin.settingsLayout[1]',
-        'The designation "board" is declared twice: features.board, features.other',
-        'The ask "search" of both is answered twice: features.both.search, features.both.commands',
-        'The view "attention" of both is declared twice: features.both.attention, features.both.views',
-        'The text editor\'s extension "mention" is declared twice: textEditor.first.extensions, textEditor.second.extensions',
-        'The ask "rename" of other is answered twice: features.other.commands, features.other.system',
-        'The ask "search" of other is answered twice: features.other.search, features.other.system',
-      ].map((line) => `  ${line}`),
-    );
+    expect(problemsOf(clashing)).toEqual([
+      'The entity "Note" is declared twice: features.notes.entities, features.twin.entities',
+      'The relation "holds" is declared twice: features.notes.relations, features.twin.relations',
+      'The role "daily" is declared twice: features.notes.roles, features.twin.roles',
+      'The service "count" is declared twice: features.notes.services, features.twin.services',
+      'The flow event "note.added" is declared twice: features.notes.flowEvents, features.twin.flowEvents',
+      'The step "stamp" is declared twice: features.notes.steps, features.twin.steps',
+      'The artifact "page" is declared twice: features.notes.artifacts, features.twin.artifacts',
+      'The artifact "plain" is declared twice: features.notes.artifacts, features.twin.artifacts',
+      'The block "ask" is declared twice: features.notes.blocks, features.twin.blocks',
+      'The block "aside" is declared twice: features.notes.blocks, features.twin.blocks',
+      'The surface that opens first is declared twice: features.notes, features.twin',
+      'The surface that opens a Note is declared twice: features.notes, features.twin',
+      'The palette entry "new" of twin is declared twice: features.twin.surface.palette[0] ("New note"), features.twin.surface.palette[1] ("New list")',
+      'The setting "greeting" of twin is shown twice: features.twin.settingsLayout[0], features.twin.settingsLayout[1]',
+      'The designation "board" is declared twice: features.board, features.other',
+      'The ask "search" of both is answered twice: features.both.search, features.both.commands',
+      'The view "attention" of both is declared twice: features.both.attention, features.both.views',
+      'The text editor\'s extension "mention" is declared twice: textEditor.first.extensions, textEditor.second.extensions',
+      'The ask "rename" of other is answered twice: features.other.commands, features.other.system',
+      'The ask "search" of other is answered twice: features.other.search, features.other.system',
+    ]);
   });
 });
 
@@ -403,10 +475,10 @@ describe('registrationOf', () => {
       id: 'mine',
       ears: {
         entities: { Note: 'Note' },
-        relKinds: { contains: 'contains' },
+        relKinds: { holds: 'holds' },
         roles: { daily: 'daily' },
         rowRules: { Note: { required: ['title'], shortCode: 'NTE' } },
-        relationRules: { contains: { acyclic: true } },
+        relationRules: { holds: { acyclic: true } },
         defaults: { Note: { title: 'Untitled' } },
       },
       artifacts: [{ type: 'page' }, { type: 'plain' }],

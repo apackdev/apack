@@ -2,16 +2,18 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { PACK_FILE } from '@apackdev/pack-format';
-import type { Pack } from '@apackdev/sdk/define';
+import type { Pack, ScriptDefinition } from '@apackdev/sdk/define';
 import { describePack, frontendModulesOf, PackDefinitionError, type FrontendModule } from '@apackdev/sdk/framework';
 import type { PackConfig } from '../types.ts';
 import { definitionProblems, undefinedParts } from './checks.ts';
 import { contentConfig } from './content.ts';
+import { databaseProblems } from './database.ts';
 import { typedDoors } from './doors.ts';
 import { frontendModules } from './frontend.ts';
 import { listPack } from './listing.ts';
 import { oldManifest, type OldManifest } from './old-manifest.ts';
 import { packPath } from './paths.ts';
+import { scriptProblems } from './scripts.ts';
 
 export interface PackDescription extends OldManifest {
   /** What is compiled into its content */
@@ -35,6 +37,8 @@ export function describePackSource(root: string, pack: Pack): DescribedPack {
   assertWhole(pack);
   const modules = frontendModulesOf(pack);
   const described = describe(root, pack, modules, definitionProblems(root, pack, modules));
+  const unstorable = databaseProblems(described.manifest.definition!);
+  if (unstorable.length > 0) throw new PackDefinitionError(described.manifest.id, unstorable);
   const listing = listPack(root);
   return {
     ...described,
@@ -51,7 +55,14 @@ export function describeImportedPack(root: string, pack: Pack): PackDescription 
   assertWhole(pack);
   const file = path.join(root, PACK_FILE);
   const modules = frontendModulesOf(pack).map((module): FrontendModule => ({ ...module, file, path: `./${module.at.join('/')}` }));
-  return describe(root, { ...pack, file }, modules, []);
+  const definition = { ...pack.definition, scripts: pack.definition.scripts?.map(asWritten) };
+  return describe(root, { definition, file }, modules, []);
+}
+
+/** A script whose text runs outside vitest's own loader, which has another name for `import()` in all it loads */
+function asWritten({ run, ...script }: ScriptDefinition): ScriptDefinition {
+  const text = run.toString().replaceAll('__vite_ssr_dynamic_import__(', 'import(');
+  return { ...script, run: Object.assign(run.bind(undefined), { toString: () => text }) };
 }
 
 /** Nothing else can read a pack with holes in it */
@@ -65,6 +76,7 @@ function describe(root: string, pack: Pack, modules: readonly FrontendModule[], 
   const manifest = describePack(pack, { version: version ?? '', license }, [
     ...(version ? [] : ['package.json has to say the version of the pack']),
     ...problems,
+    ...scriptProblems(pack),
   ]);
   const { documents } = pack.definition;
   return {

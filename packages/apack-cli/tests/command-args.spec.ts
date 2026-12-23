@@ -90,11 +90,11 @@ describe('refuseUndeclaredArgs', () => {
 });
 
 describe('apack pack add', () => {
-  const manifest = { id: 'demo', name: 'Demo', version: '1.0.0' };
+  const PACK = "export default definePack({ id: 'demo', name: 'Demo', features: {} });\n";
   let root: string;
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-command-args-'));
-    fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify(manifest));
+    fs.writeFileSync(path.join(root, 'pack.ts'), PACK);
     vi.spyOn(process, 'cwd').mockReturnValue(root);
     vi.spyOn(console, 'log').mockImplementation(() => {});
   });
@@ -116,8 +116,8 @@ describe('apack pack add', () => {
     [['migration', '0.2.0', '--ap']],
   ])('refuses %j, leaving the pack as it was', async (args) => {
     await expect(add(args)).rejects.toThrow(/^(?:Unknown option|Unexpected argument)/);
-    expect(fs.readdirSync(root)).toEqual(['apack.json']);
-    expect(JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8'))).toEqual(manifest);
+    expect(fs.readdirSync(root)).toEqual(['pack.ts']);
+    expect(fs.readFileSync(path.join(root, 'pack.ts'), 'utf-8')).toBe(PACK);
   });
 
   it('reads a value written with an equals sign', async () => {
@@ -128,7 +128,7 @@ describe('apack pack add', () => {
   it.each(['feature', 'step', 'artifact', 'block', 'action', 'prompt', 'flow', 'command', 'document', 'service', 'migration'])(
     'prints the help of %s outside a pack',
     async (entity) => {
-      fs.rmSync(path.join(root, 'apack.json'));
+      fs.rmSync(path.join(root, 'pack.ts'));
       await add([entity, '--help']);
       expect(vi.mocked(console.log).mock.calls.flat().join('\n')).toContain(`Usage: apack pack add ${entity}`);
     },
