@@ -16,13 +16,22 @@ it('runs nothing for a document', () => {
     expect(reachedBy(file), file).toEqual([]);
 });
 
-it('runs what a feature is compiled into, and no suite of a package below it', () => {
+it('runs what a feature is compiled into, and nothing of a package below it', () => {
   const reached = reachedBy('packages/default-setup/src/features/notes/fe/canvas.vue');
   expect(reached).toEqual(
     expect.arrayContaining(['build:default-setup', 'test:unit:default-setup', 'typecheck:default-setup', 'test:e2e']),
   );
-  for (const dir of ['apack-sdk', 'apack-host', 'apack-ui', 'apack-pack-build', 'main', 'renderer'])
-    expect(reached, dir).not.toContain(`test:unit:${dir}`);
+  for (const dir of ['apack-sdk', 'apack-host', 'apack-ui', 'apack-pack-build', 'main', 'renderer']) {
+    expect(reached).not.toContain(`test:unit:${dir}`);
+    expect(reached).not.toContain(`typecheck:${dir}`);
+  }
+  for (const own of ['typecheck:scripts', 'typecheck:tests', 'test:external-pack:contract']) expect(reached).not.toContain(own);
+});
+
+it('checks the types of the shipped pack without waiting for its build', () => {
+  const needed = withNeeds(stepsNamed('typecheck:default-setup'), STEPS).map(({ name }) => name);
+  expect(needed).toContain('generate:default-setup');
+  expect(needed).not.toContain('build:default-setup');
 });
 
 it('reads of a workspace what its importers read, and nothing of what the app starts from disk', () => {

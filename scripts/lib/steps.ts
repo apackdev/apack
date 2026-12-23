@@ -11,7 +11,7 @@ import { isPackInputPath } from '@apackdev/host/build/pack-inputs';
 import { BUILD_UNITS, PACKAGES_PREBUILT_ENV, repoRelative, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { APP_WORKSPACES } from '../../build/build-metadata.ts';
 import { Refusal } from './run-steps.ts';
-import type { Step } from './runner.ts';
+import { isUnder, type Step } from './runner.ts';
 
 interface Manifest {
   readonly name: string;
@@ -86,9 +86,12 @@ const compiled = (dir: string) => [
 /** The published packages, each built into its own `dist` */
 const PUBLISHED = [...WORKSPACES].filter(([, { scripts }]) => scripts?.['build:package']).map(([dir]) => `packages/${dir}/dist`);
 
-/** What is generated into the shipped pack's source, and with that all that is built of it */
+/** What the repository's scripts and the end-to-end specs import by name, which have no manifest that says so */
+const LIBRARIES = [...WORKSPACES].filter(([, { name }]) => name.startsWith('@apackdev/')).flatMap(([dir]) => exportedBy(dir, false));
+
+/** What is generated into the shipped pack's source, and what is built of the whole */
 const GENERATED = `packages/${PACK}/src/__generated__`;
-const BUILT_PACK = [`packages/${PACK}/dist`, GENERATED];
+const BUILT_PACK = `packages/${PACK}/dist`;
 const FIXTURE_PACKS = packagesIn('tests/packs').map((name) => `tests/packs/${name}`);
 
 /** Guides for whoever works on the code: nothing runs differently for one, so no step reads them */
@@ -113,8 +116,8 @@ const SUITE_SETUP = [
 
 /** What a suite's specs read from disk besides what they import */
 const ALSO_READS: Record<string, readonly string[]> = {
-  [`test:unit:${PACK}`]: [GENERATED, `packages/${PACK}/dist/runtime/content`],
-  'test:unit:server': [`packages/${PACK}/dist`, `packages/${PACK}/apack.json`],
+  [`test:unit:${PACK}`]: [GENERATED, `${BUILT_PACK}/runtime/content`],
+  'test:unit:server': [BUILT_PACK, `packages/${PACK}/apack.json`],
   // The shipped pack's manifest, as the example of a real one
   'test:unit:apack-cli': [`packages/${PACK}/apack.json`],
   'test:unit:apack-host': [`packages/${PACK}/apack.json`],
@@ -197,9 +200,16 @@ export const PROGRAMS: readonly Step[] = APP_WORKSPACES.map((dir) =>
 );
 
 /** What an end-to-end run starts: the built app with the pack it ships, driven through the published packages */
-const APP = [...PROGRAMS.flatMap((program) => program.outputs!), ...BUILT_PACK, ...PUBLISHED, 'packages/entry-point.mjs'];
+const APP = [...PROGRAMS.flatMap((program) => program.outputs!), BUILT_PACK, ...PUBLISHED, 'packages/entry-point.mjs'];
 
 const EVERY_SOURCE = { inputs: ['.'], reads: (file: string) => !isDocument(file) };
+
+/** What the shipped pack is compiled from */
+const shippedPack = {
+  cwd: `packages/${PACK}`,
+  inputs: [...TOOLS, `packages/${PACK}`, ...PUBLISHED],
+  reads: (file: string) => !isUnder(file, `packages/${PACK}`) || isPackInputPath(file.slice(`packages/${PACK}/`.length)),
+};
 
 const builds: Step[] = [
   {
@@ -215,19 +225,20 @@ const builds: Step[] = [
     outputs: PUBLISHED,
     cores: 2,
   },
+  // Apart from the build, so that a type check waits for no bundler
+  { ...shippedPack, name: `generate:${PACK}`, run: 'apack pack build --codegen', outputs: [GENERATED] },
   {
+    ...shippedPack,
     name: `build:${PACK}`,
     run: 'apack pack build',
-    cwd: `packages/${PACK}`,
-    inputs: [...TOOLS, `packages/${PACK}`, ...PUBLISHED],
-    reads: (file) => !file.startsWith(`packages/${PACK}/`) || isPackInputPath(file.slice(`packages/${PACK}/`.length)),
-    outputs: BUILT_PACK,
+    inputs: [...shippedPack.inputs, GENERATED],
+    outputs: [BUILT_PACK],
     cores: 2,
   },
   {
     name: 'test:external-pack:contract',
     run: 'bash tests/acceptance/external-pack/test-external-pack-contract.sh',
-    inputs: [...TOOLS, 'tests/packs', 'tests/acceptance', ...BUILT_PACK, ...PUBLISHED],
+    inputs: [...TOOLS, 'tests/packs', 'tests/acceptance', ...PUBLISHED],
     outputs: FIXTURE_PACKS.flatMap((pack) => [`${pack}/dist`, `${pack}/src/__generated__`]),
     cores: 2,
   },
@@ -237,8 +248,14 @@ const checks: Step[] = [
   ...typechecks,
   {
     name: 'typecheck:scripts',
-    run: 'tsc -p scripts && tsc -p tests',
-    inputs: [...TOOLS, 'scripts', 'tests', 'build', 'types', 'playwright.config.ts', 'packages'],
+    run: 'tsc -p scripts',
+    inputs: [...TOOLS, 'scripts', 'build', 'types', ...LIBRARIES, 'packages/apack-cli/src', 'packages/apack-ui/scripts'],
+    reads: isCompiled,
+  },
+  {
+    name: 'typecheck:tests',
+    run: 'tsc -p tests',
+    inputs: [...TOOLS, 'tests', 'playwright.config.ts', ...LIBRARIES, 'packages/apack-host/tests', `packages/${PACK}/tests/_support`],
     reads: isCompiled,
   },
   { name: 'lint:check', run: 'npm run lint:check', ...EVERY_SOURCE, cores: 2 },
