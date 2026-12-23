@@ -46,12 +46,8 @@ it('describes the pack its pack.ts defines, from the files it says it read, and 
 
 it('takes a path from the file that names it, wherever in the pack that is', async () => {
   write(root, {
-    'pack.ts': packOf("help: './docs/help', settings: { assistant }", "import { assistant } from './src/extensions/assistant.ts';"),
+    'pack.ts': packOf("help: './docs/help'"),
     'docs/help/start.md': '# Start\n',
-    'src/extensions/assistant.ts': `import { text } from '@apackdev/sdk/define';
-export const assistant = { title: 'Assistant', fields: { name: text({ default: 'Ada' }) } };
-`,
-    'src/settings.ts': "export { assistant } from './extensions/assistant.ts';\n",
     'src/features/memos/feature.ts': `import { defineFeature } from '@apackdev/sdk/define';
 import { memo } from '../../steps/memo.ts';
 export const memos = defineFeature({
@@ -61,14 +57,28 @@ export const memos = defineFeature({
 });
 `,
     'src/steps/memo.ts': `import { defineStep } from '@apackdev/sdk/define';
-export const memo = defineStep({ label: 'Memo', icon: 'NotebookPen', isAsync: false, fe: { components: { form: './memo.vue' } } });
+export const memo = defineStep({
+  node: { label: 'Memo' },
+  fe: {
+    nodeConfig: { icon: 'NotebookPen', category: 'action', connectionRules: { inputs: 1, outputs: 1 } },
+    components: { form: './memo.vue' },
+  },
+});
 `,
     'src/steps/memo.vue': '<template>Memo</template>\n',
   });
-  const { manifest } = await readPackDefinition(root);
+  const { manifest, warnings } = await readPackDefinition(root);
+  expect(warnings).toEqual([]);
   expect(manifest.features?.memos.surface).toMatchObject({ canvas: 'src/features/memos/page.vue' });
   expect(manifest.extensions?.steps?.memo?.fe).toMatchObject({ components: { form: 'src/steps/memo.vue' } });
   expect(manifest.extensions?.help).toEqual({ path: 'docs/help' });
+});
+
+it('says which feature its pack.ts leaves out', async () => {
+  write(root, { 'src/features/boards/feature.ts': "import './nothing.ts';\n" });
+  const { manifest, warnings } = await readPackDefinition(root);
+  expect(Object.keys(manifest.features ?? {})).toEqual(['memos']);
+  expect(warnings).toEqual(["src/features/boards/feature.ts is no part of the pack: pack.ts doesn't list boards"]);
 });
 
 it('reads the pack again after an edit', async () => {

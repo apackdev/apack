@@ -1,10 +1,12 @@
-// `apack pack validate`: what a pack declares, everything about it that can be checked without building it, and whether
-// its `dist` is a build of what is there now. It reads and writes nothing in the pack, and runs none of its code.
+// `apack pack validate`: what a pack is, everything about it that can be checked without building it, and whether its
+// `dist` is a build of what is there now. A pack is what its `pack.ts` defines, so its modules are run, as a build runs
+// them, and the typed doors they import are written. Of one that is declared by an `apack.json` nothing is run or written.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
   generatePackFiles,
   hasDeclaredStateEntries,
+  isDefinedPack,
   validateManifest,
   validatePackGraphs,
   validatePackSources,
@@ -20,6 +22,8 @@ import {
 import { compileSettingsDefinition, readPackBuild, settingsDeclarationDiagnostics } from '@apackdev/host/packs';
 import { readPackReceipt, staleBuildReason } from '@apackdev/host/build/pack-receipt';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { holdPackBuildLock } from '../build/build-lock.ts';
+import { readPackDefinition } from '../build/pack-definition.ts';
 import { packRuleProblems, PACK_RULES } from '../build/pack-rules.ts';
 import { findPackRoot, readManifest } from '../utils';
 
@@ -38,11 +42,64 @@ export interface PackReport extends PackValidation {
   readonly build: PackBuildStatus;
 }
 
+/** What a pack is found to be, before its sources are held to the rules */
+interface CheckedPack {
+  readonly manifest?: PackManifest;
+  readonly diagnostics: PackDiagnostic[];
+  readonly skippedChecks: SkippedPackCheck[];
+}
+
 export async function validatePack(root: string): Promise<PackReport> {
+  const { manifest, diagnostics, skippedChecks } = isDefinedPack(root) ? await checkDefinition(root) : await checkDeclarations(root);
+  // Rules on the source say nothing about the checks above, so they run whatever those found
+  if (!skippedChecks.some(({ check }) => check === 'source-rules')) {
+    for (const [key, found] of packRuleProblems(root)) {
+      const rule = PACK_RULES.find((candidate) => candidate.key === key)?.rule ?? '';
+      for (const problem of found) {
+        const message = `${problem}  (${key}: ${rule})`;
+        diagnostics.push({ code: `rule.${key}`, severity: 'error', packId: manifest?.id, path: [], message });
+      }
+    }
+  }
+  return { root, ...(manifest && { manifest }), ...packValidation(diagnostics, skippedChecks), build: buildStatus(root) };
+}
+
+/** Of a pack that is defined by a `pack.ts`: that it runs and holds together, and what its machines send each other */
+async function checkDefinition(root: string): Promise<CheckedPack> {
+  using _lock = await holdPackBuildLock(root, {
+    what: 'apack pack validate',
+    onWait: (holder) => console.error(`Waiting for ${holder} to finish...`),
+  });
+  try {
+    const { manifest, warnings } = await readPackDefinition(root);
+    const { diagnostics, skippedChecks } = validatePackGraphs(root, manifest);
+    return {
+      manifest,
+      diagnostics: [...warnings.map((message) => ofDefinition('warning', message)), ...diagnostics],
+      skippedChecks: [...skippedChecks],
+    };
+  } catch (error) {
+    return {
+      // One line for each thing that has to change
+      diagnostics: errorMessage(error)
+        .split('\n')
+        .map((message) => ofDefinition('error', message)),
+      skippedChecks: [{ check: 'state-graph', reason: 'Requires a pack that can be read.' }],
+    };
+  }
+}
+
+const ofDefinition = (severity: PackDiagnostic['severity'], message: string): PackDiagnostic => ({
+  code: 'definition',
+  severity,
+  path: [],
+  message,
+});
+
+async function checkDeclarations(root: string): Promise<CheckedPack> {
   const { manifest, diagnostics } = checkManifest(root);
   if (!manifest) {
-    const skipped = CHECKS.map((check) => ({ check, reason: 'Requires a valid manifest.' }));
-    return { root, ...packValidation(diagnostics, skipped), build: buildStatus(root) };
+    return { diagnostics, skippedChecks: CHECKS.map((check) => ({ check, reason: 'Requires a valid manifest.' })) };
   }
   const packId = manifest.id;
   const skippedChecks: SkippedPackCheck[] = [];
@@ -68,14 +125,7 @@ export async function validatePack(root: string): Promise<PackReport> {
       skipGraph('Requires passing codegen.');
     }
   }
-  // Rules on the source say nothing about the checks above, so they run whatever those found
-  for (const [key, found] of packRuleProblems(root)) {
-    const rule = PACK_RULES.find((candidate) => candidate.key === key)?.rule ?? '';
-    for (const problem of found) {
-      diagnostics.push({ code: `rule.${key}`, severity: 'error', packId, path: [], message: `${problem}  (${key}: ${rule})` });
-    }
-  }
-  return { root, manifest, ...packValidation(diagnostics, skippedChecks), build: buildStatus(root) };
+  return { manifest, diagnostics, skippedChecks };
 }
 
 function checkManifest(root: string): { manifest?: PackManifest; diagnostics: PackDiagnostic[] } {

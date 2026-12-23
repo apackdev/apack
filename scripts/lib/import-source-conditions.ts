@@ -11,7 +11,7 @@ import * as path from 'node:path';
 import ts from 'typescript';
 import { SOURCE_CONDITION } from '@apackdev/host/build/source-resolution';
 import { readSource } from '../../packages/apack-cli/src/build/pack-sources.ts';
-import { CLI_TEMPLATE_PACK, readJsonFile, repoRelative, repoRoot, SKIPPED_DIRS } from './import-populations.ts';
+import { CLI_TEMPLATE_PACK, makesPack, readJsonFile, repoRelative, repoRoot, SKIPPED_DIRS } from './import-populations.ts';
 
 /**
  * Config files that compile or bundle workspace source. A tsconfig separates its name with a dot or
@@ -108,7 +108,6 @@ interface ConditionScan {
   packages: readonly string[];
   configs: string[];
   code: string[];
-  /** Every directory holding an `apack.json` */
   packs: string[];
   /** Whether a file imports one of `packages`, by absolute path */
   imports: Map<string, boolean>;
@@ -141,8 +140,8 @@ function walkTree(dir: string, scan: ConditionScan, ancestors: Set<string>): voi
       // A config is code too: a tsconfig that lists `vitest.config.ts` compiles it
       if (CONFIG_FILE.test(entry.name)) scan.configs.push(full);
       if (CODE_FILE.test(entry.name)) scan.code.push(full);
-      // A directory with a manifest is a pack, and a pack resolves the packages' published dist
-      if (entry.name === 'apack.json') scan.packs.push(dir);
+      // A pack resolves the packages' published dist
+      if (makesPack(dir, entry.name)) scan.packs.push(dir);
     }
   }
   ancestors.delete(real);
