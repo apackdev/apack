@@ -267,41 +267,6 @@
   pointer-events: none;
 }
 
-/* Sub-page link (block atom) */
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .sub-document-link {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.15rem 0;
-  cursor: pointer;
-  user-select: none;
-}
-
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .sub-document-link:hover .sub-document-link-title {
-  text-decoration: underline;
-}
-
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .sub-document-link.ProseMirror-selectednode {
-  outline: none;
-  background-color: rgb(var(--selected));
-  border-radius: 3px;
-  margin-left: -0.6rem;
-  padding-left: 0.6rem;
-}
-
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .sub-document-link-icon {
-  flex-shrink: 0;
-  color: rgb(var(--fg-muted));
-  display: flex;
-  margin-left: -0.1rem;
-  align-items: center;
-}
-
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .sub-document-link-title {
-  color: rgb(var(--fg));
-  font-weight: 600;
-}
-
 /* Strong / em */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) strong {
   font-weight: 600;

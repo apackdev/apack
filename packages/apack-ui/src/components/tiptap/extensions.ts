@@ -15,7 +15,6 @@ import { Markdown, type MarkdownStorage } from 'tiptap-markdown';
 import { CodeBlockCopy } from './extensions/code-block-copy.ts';
 import Highlight from '@tiptap/extension-highlight';
 import { ResizableImage } from './extensions/resizable-image.ts';
-import { SubDocumentLink } from './extensions/sub-document-link.ts';
 import { getEditorConfig } from './editor-config.ts';
 import { ListShiftEnter } from './extensions/list-shift-enter.ts';
 import { MarkdownParseFixes } from './extensions/markdown-parse-fixes.ts';
@@ -71,7 +70,6 @@ function createFullExtensions(mode: TiptapMode): AnyExtension[] {
   // unconditionally in createExtensions below so the chat viewer can render
   // `> …` blockquotes (from Claude responses and tool-use annotations).
   return [
-    SubDocumentLink,
     Table.configure({ resizable: mode !== 'viewer' }),
     TableRow,
     TableCell,
