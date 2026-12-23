@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The fields of a form: how each is named and described, what it answers, and what it does with a value it isn't given
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nextTick } from 'vue';
+import { h, nextTick, ref } from 'vue';
 import { byRole, mount, mountHeld, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import Checkbox from '../../src/design/Checkbox.vue';
 import NumberField from '../../src/design/NumberField.vue';
@@ -75,6 +75,20 @@ describe.each([
     await mount(component, { ...value, label: 'Port', disabled: true });
     expect(control().disabled).toBe(true);
   });
+});
+
+it('chooses a part of a text, or puts the cursor in it', async () => {
+  const field = ref<InstanceType<typeof TextField>>();
+  await mount({ render: () => h(TextField, { ref: field, modelValue: 'plan.md', label: 'Name' }) });
+  const chosen = (...place: number[]) => {
+    field.value!.select(...place);
+    return [control().selectionStart, control().selectionEnd];
+  };
+  expect([chosen(), chosen(0, 4), chosen(7)]).toEqual([
+    [0, 7],
+    [0, 4],
+    [7, 7],
+  ]);
 });
 
 it('says each change of a text', async () => {

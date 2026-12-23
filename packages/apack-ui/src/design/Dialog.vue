@@ -23,8 +23,9 @@
 
         <slot v-if="bare" :close="close" />
         <component :is="action ? 'form' : 'div'" v-else class="flex min-h-0 flex-1 flex-col" @submit.prevent="submit">
-          <div v-if="$slots.default" class="min-h-0 flex-1 overflow-y-auto px-5 pt-4 empty:hidden"><slot :close="close" /></div>
-          <footer v-if="$slots.footer || action" class="flex shrink-0 items-center justify-end gap-2 px-5 py-4">
+          <!-- The room under it is for the ring around a field that ends it -->
+          <div v-if="$slots.default" class="min-h-0 flex-1 overflow-y-auto px-5 pb-1 pt-4 empty:hidden"><slot :close="close" /></div>
+          <footer v-if="$slots.footer || action" class="flex shrink-0 items-center justify-end gap-2 px-5 pb-4 pt-3">
             <slot name="footer" :close="close">
               <div v-if="$slots.aside" class="mr-auto"><slot name="aside" /></div>
               <!-- Enter does what was asked for, unless it can't be taken back -->

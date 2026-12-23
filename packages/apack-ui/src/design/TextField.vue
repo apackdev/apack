@@ -47,6 +47,10 @@ const input = useTemplateRef<HTMLInputElement>('input');
 
 defineExpose({
   focus: () => input.value?.focus(),
-  select: () => input.value?.select(),
+  /** Chooses all that is written, or what is between two places in it. The same place twice puts the cursor there */
+  select(from?: number, to = from) {
+    if (from === undefined) input.value?.select();
+    else input.value?.setSelectionRange(from, to!);
+  },
 });
 </script>
