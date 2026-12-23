@@ -38,7 +38,6 @@ const NOT_OURS: Readonly<Record<string, string>> = {
   getOrThrow: "the naming rule's example of a name that says absence throws",
   ERR_PACKAGE_PATH_NOT_EXPORTED: "Node's error code for a specifier an exports map does not list",
   keepNames: "esbuild's option, which `tsx` sets",
-  ModelMessage: "a type of `ai`'s, which a pack imports from there",
   showUntrackedFiles: "git's config key",
   ignoreRevsFile: "git's config key",
   SEARCH_INDEX_FF: "the tag on the library search index's commented-out lines, which its guides say to grep for",
@@ -68,7 +67,7 @@ const WRITTEN = /(^|\/)(dist|node_modules|__generated__|\.apack)(\/|$)/;
  * Guides whose reader is in a pack of their own, where `src/`, `tests/` and `types/` are that pack's: only a path
  * naming one of this repo's own directories is this repo's.
  */
-const FOR_PACK_AUTHORS = /^(docs\/public-facing|packages\/apack-cli\/templates)\//;
+const FOR_PACK_AUTHORS = /^packages\/apack-cli\/templates\//;
 const ONLY_THIS_REPO = /^(packages|docs|scripts)\//;
 
 const WORD = /[A-Za-z_$][\w$]*/g;
@@ -283,7 +282,7 @@ describe('the rules on made-up guides', () => {
     'packages/apack-host/src/bus/bus.ts',
     'packages/apack-host/src/build/discover.ts',
     'packages/apack-host/CLAUDE.md',
-    'docs/public-facing/features.md',
+    'docs/README.md',
     'scripts/chain.ts',
   ]);
   const namesIn = (text: string): string[] => deadNames(guide(text), known).map(({ name, at }) => `${at} ${name}`);
@@ -345,7 +344,7 @@ describe('the rules on made-up guides', () => {
   });
 
   it("take only this repo's directories as its own in a guide for pack authors", () => {
-    expect(pathsOf('`src/features/notes/be/system.ts`, `packages/gone/src`', 'docs/public-facing/features.md')).toEqual([
+    expect(pathsOf('`src/features/notes/be/system.ts`, `packages/gone/src`', 'packages/apack-cli/templates/pack/README.md')).toEqual([
       'packages/gone/src',
     ]);
   });

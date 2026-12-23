@@ -1,6 +1,6 @@
 # @apackdev/cli
 
-The `apack` app and pack CLI: scaffold, generate, build, test, pack, release and install packs. Built-in packs (`packages/default-setup`, `npm run build:default-setup`) and external packs go through the same commands. User-facing reference: `docs/public-facing/cli.md` (flags, build output layout, dependency sources). This file is the contributor map. Paths below are relative to `packages/apack-cli`.
+The `apack` app and pack CLI: scaffold, generate, build, test, pack, release and install packs. Built-in packs (`packages/default-setup`, `npm run build:default-setup`) and external packs go through the same commands. `apack --help`, and `--help` on any command, list the flags. This file is the contributor map. Paths below are relative to `packages/apack-cli`.
 
 Installed-pack mutations share `withPackMutation`, the selected profile's storage lock. `pack replace`
 checks the explicit target id and chooses user-managed updates; plain install requires an explicit/associated offline host and refuses its advertised defaults

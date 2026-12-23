@@ -114,7 +114,7 @@ alias mapping or server build before other workspaces can typecheck them.
 ## Scripts (`package.json`)
 
 - `build`, `build:dev`, `start` (`with-source.mjs node dist/server.js`; needs the env vars from the root `CLAUDE.md`), `dev:serve` (`tsx --watch src/server.ts`), `dev:types` (`tsc --noEmit --watch`), `test`, `test:watch`.
-- No database scripts: `apack db` (`packages/apack-cli/src/commands/db`, `docs/public-facing/cli.md`) reads and changes a data dir's database, and the root `db:*` scripts run it on the development data.
+- No database scripts: `apack db` (`packages/apack-cli/src/commands/db`) reads and changes a data dir's database, and the root `db:*` scripts run it on the development data.
 
 ## Gotchas
 

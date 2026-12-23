@@ -1,6 +1,6 @@
 # @apackdev/ui
 
-Vue 3 components, editors (tiptap, Monaco) and UI composables for pack frontends and the app itself. It is published as compiled ESM with vue-tsc declarations. Packs import it by subpath (`@apackdev/ui/design/button`) and, by default, use the host app's copy at runtime. Pack-facing docs: `docs/public-facing/architecture.md` (`@apackdev/ui` section), `docs/public-facing/manifest.md` (`build.bundleUi`). Paths below are relative to `packages/apack-ui`.
+Vue 3 components, editors (tiptap, Monaco) and UI composables for pack frontends and the app itself. It is published as compiled ESM with vue-tsc declarations. Packs import it by subpath (`@apackdev/ui/design/button`) and, by default, use the host app's copy at runtime. Paths below are relative to `packages/apack-ui`.
 
 ## Layout
 

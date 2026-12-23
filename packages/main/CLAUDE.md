@@ -1,6 +1,6 @@
 # @app/main
 
-The Electron main process. It decides the app environment, spawns the API server as a child process, owns every window, registers the custom protocols and answers the renderer's IPC calls. It holds no app logic: pack systems run in the API process (`packages/server`), surfaces in the renderer. The root `CLAUDE.md` covers environment inference in brief, and `docs/public-facing/architecture.md` covers the data dir layout and the `pack://` protocol from a pack author's side.
+The Electron main process. It decides the app environment, spawns the API server as a child process, owns every window, registers the custom protocols and answers the renderer's IPC calls. It holds no app logic: pack systems run in the API process (`packages/server`), surfaces in the renderer. The root `CLAUDE.md` covers environment inference in brief, and `packages/apack-host/CLAUDE.md` what the data dir holds.
 
 ## Entry
 
