@@ -72,6 +72,18 @@ it('reads the repository once the window trusts it, and remembers that in the co
   expect(featureSettings.forFeature('code').get().trustedRepositories).toEqual([repository]);
 });
 
+// Trusting is a write like any: what the user said stands whether or not the window they said it in is still there
+it('is trusted still when the window that asked has gone', async () => {
+  const { repository } = await sourceControlOverARepositoryThatRunsAProgram();
+  const gone = new AbortController();
+
+  const trusted = app!.ask('sourceControl', { type: 'trustRepository', directory, repository }, { ...asWindow, signal: gone.signal });
+  gone.abort();
+  await expect(trusted, 'nobody is answered').rejects.toThrow('aborted');
+
+  await expect.poll(() => featureSettings.forFeature('code').get().trustedRepositories).toEqual([repository]);
+});
+
 // The path arrives from a window: trust is given to the repository the panel is over, and to no other by name
 it('does not trust a repository other than the one it is showing', async () => {
   const { ran } = await sourceControlOverARepositoryThatRunsAProgram();

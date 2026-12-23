@@ -1,6 +1,6 @@
 // The last write the panel made can be taken back: a commit comes off its branch with what it held left staged, and
-// one already pushed is taken back only once the window says so. Driven through the code system as a window drives
-// it, over a real repository.
+// one already pushed is taken back only once the window says so. Driven through source control's commands as a window
+// drives them, over a real repository.
 import { afterEach, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';

@@ -1632,8 +1632,8 @@ export const commitState = state<CommitShape, CommitEvent>()({
           tell(child('remotes'), { type: 'GET_ALL_BRANCHES' });
           tell(child('history'), { type: 'LOG_LIST' });
           reload('status');
-          reload('repositories');
-          return { data: { statusLoadingShown: true } };
+          if (openedDirectory === data.openedDirectory) reload('repositories');
+          return { data: { statusLoadingShown: true, openedDirectory } };
         },
         'commit.SELECT_FILE': ({ file }) => ({ data: { selectedGitFile: file } }),
         'commit.CLEAR_DIFF': () => ({ data: { selectedGitFile: null } }),

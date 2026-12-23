@@ -42,7 +42,7 @@ async function sourceControlOverRepository() {
 /** What each announcement so far said changed */
 const announced = () =>
   app!
-    .emitted('sourceControl')
+    .emitted('code')
     .filter((event) => event.type === 'repository.CHANGED')
     .map((event) => event.changed as object);
 /** A check as a window that gained focus asks for one: no window here asks for the status each announcement names */

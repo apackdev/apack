@@ -1,6 +1,6 @@
-// The trailers at the end of the message the commit panel commits, driven through source control's commands as a window drives
-// it, over a real repository: what the window is told they are, one taken out when asked, and the ones the code
-// settings name (`trailersRemovedOnCommit`) left out of what is committed or amended.
+// The trailers at the end of the message the commit panel commits: what the window is told they are, one taken out when
+// asked, and the ones the code settings name (`trailersRemovedOnCommit`) left out of what is committed or amended. Driven
+// through source control's commands as a window drives them, over a real repository.
 import { afterEach, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';

@@ -1,6 +1,6 @@
-// A window's blame and history reads, driven through source control's commands as windows drive them: a read stops when whoever
-// asked for it stops waiting, as a panel does that asks for another, a window going stops all of its, and another
-// window's are left running. The repository's reads are stood in for by ones that run until their
+// A window's blame and history reads: a read stops when whoever asked for it stops waiting, as a panel does that asks for
+// another, a window going stops all of its, and another window's are left running. Driven through source control's
+// commands as windows drive them. The repository's reads are stood in for by ones that run until their
 // signal stops them, which is what a blame of a large file or a long history does; that the engine's reads stop on the
 // signal is apack-git's own spec.
 import { afterEach, expect, it, vi } from 'vitest';

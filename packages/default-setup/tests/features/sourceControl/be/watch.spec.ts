@@ -1,39 +1,9 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { state, system, type System } from '@apackdev/state';
-import * as os from 'node:os';
-import { gitWatcherState, type GitWatcherEvent, type GitWatcherSelection } from '../../../../src/features/code/be/git-watcher-actor.ts';
-import {
-  registerRepository,
-  registerWatcher,
-  releaseWatcher,
-  unregisterRepository,
-  watcherOf,
-  type AppGitRepository,
-  type GitWatcherLike,
-} from '../../../../src/features/sourceControl/be/app-git-repository.ts';
-import type { RepositoryHandle, WatcherHandle } from '../../../../src/features/code/be/types.ts';
-import { GitRepository } from '@apackdev/git';
-
-const systems: System[] = [];
-const cleanups: Array<() => void> = [];
-afterEach(() => {
-  systems.splice(0).forEach((sys) => sys.stop());
-  cleanups.splice(0).forEach((cleanup) => cleanup());
-  vi.restoreAllMocks();
-});
-const rawRepository = new GitRepository(os.tmpdir()) as unknown as AppGitRepository;
-
-function makeRepoHandle(): RepositoryHandle {
-  const handle = registerRepository(rawRepository);
-  cleanups.push(() => unregisterRepository(handle));
-  return handle;
-}
-
-function makeWatcherHandle(instance: GitWatcherLike): WatcherHandle {
-  const handle = registerWatcher(instance);
-  cleanups.push(() => releaseWatcher(handle));
-  return handle;
-}
+// A folder's file watches, from when it is shown until it no longer is: a start that is no longer wanted is ended, one
+// folder's are closed before the next folder's are opened, and what is reported after that is nobody's. The watcher is
+// stood in for, so a start and a close take as long as the case says.
+import { expect, it, vi } from 'vitest';
+import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
+import { watchRepository } from '#features/sourceControl/be/watch.ts';
 
 function deferred() {
   let resolve!: () => void;
@@ -44,149 +14,106 @@ function deferred() {
 }
 
 function watcher() {
-  let change: (paths: string[] | null) => void = () => {};
+  let report: (paths: string[] | null) => void = () => {};
   return {
     setGitRepository: vi.fn(),
     setChangeCallback: (callback: (paths: string[] | null) => void) => {
-      change = callback;
+      report = callback;
     },
-    startWatching: vi.fn(async (_signal?: AbortSignal) => {}),
+    startWatching: vi.fn(async (_signal: AbortSignal) => {}),
     stopWatching: vi.fn(async () => {}),
-    change: () => change(null),
+    check: vi.fn(async () => {}),
+    reports: (paths: string[] | null = null) => report(paths),
   };
 }
 
-function start(selected: ReturnType<typeof watcher>) {
-  const onChange = vi.fn();
-  const repoHandle = makeRepoHandle();
-  const initialSelection: GitWatcherSelection = {
-    watcher: makeWatcherHandle(selected),
-    repository: repoHandle,
-  };
-  const owner = state<
-    { starts: { gitWatcher: typeof gitWatcherState } },
-    GitWatcherEvent | { type: 'GIT_WATCHER_CHANGED'; from?: string }
-  >()({
-    starts: (s) => ({
-      gitWatcher: s(gitWatcherState, { given: () => ({ selection: initialSelection }) }),
-    }),
-    on: {
-      WATCH: (event, { tell, child }) => {
-        tell(child('gitWatcher'), event);
-      },
-      GIT_WATCHER_CHANGED: () => {
-        onChange();
-      },
-    },
-  });
-  const sys = system({ side: 'backend' });
-  const handle = sys.start('code', owner);
-  systems.push(sys);
-  return {
-    send: (event: GitWatcherEvent) => sys.send(handle, event),
-    stop: () => sys.stop(),
-    onChange,
-    repoHandle,
-  };
-}
+const repository = () => ({ noteChanged: vi.fn() }) as unknown as AppGitRepository & { noteChanged: ReturnType<typeof vi.fn> };
+const started = (watched: ReturnType<typeof watcher>) => expect.poll(() => watched.startWatching.mock.calls.length).toBe(1);
 
-it('cancels pending startup and closes its resource after the owner stops', async () => {
+it('notes with the repository what changed before it says something did', async () => {
+  const selected = watcher();
+  const over = repository();
+  const noted = vi.fn(() => expect(over.noteChanged).toHaveBeenCalledWith(['a.txt']));
+  watchRepository(selected, over, noted);
+  await started(selected);
+
+  selected.reports(['a.txt']);
+
+  expect(noted).toHaveBeenCalledTimes(1);
+});
+
+it('ends a start that is under way when it is stopped, closes it once, and hears nothing of it after', async () => {
   const ready = deferred();
   const selected = watcher();
   selected.startWatching.mockImplementation(() => ready.promise);
-  const { stop, onChange } = start(selected);
-  await expect.poll(() => selected.startWatching.mock.calls.length).toBe(1);
-  stop();
-  expect(selected.startWatching.mock.calls[0][0]?.aborted).toBe(true);
+  const changed = vi.fn();
+  const watch = watchRepository(selected, repository(), changed);
+  await started(selected);
+
+  watch.stop();
+  expect(selected.startWatching.mock.calls[0]![0].aborted).toBe(true);
   expect(selected.stopWatching).toHaveBeenCalledTimes(1);
-  selected.change();
-  expect(onChange).not.toHaveBeenCalled();
+  selected.reports();
   ready.resolve();
-  await expect.poll(() => selected.stopWatching.mock.calls.length).toBe(1);
-  selected.change();
-  expect(onChange).not.toHaveBeenCalled();
+  await ready.promise;
+  watch.stop();
+
+  selected.reports();
+  expect(changed).not.toHaveBeenCalled();
+  expect(selected.stopWatching).toHaveBeenCalledTimes(1);
 });
 
-it('finishes closing the previous resource before starting the latest selection', async () => {
+it("closes one folder's watches before it opens the next's, and opens none for a folder left meanwhile", async () => {
   const closed = deferred();
-  const first = watcher(),
-    superseded = watcher(),
-    latest = watcher();
+  const first = watcher();
+  const passedBy = watcher();
+  const latest = watcher();
   first.stopWatching.mockImplementation(() => closed.promise);
-  const { send, stop, onChange, repoHandle } = start(first);
-  await expect.poll(() => first.startWatching.mock.calls.length).toBe(1);
-  send({ type: 'WATCH', selection: { watcher: makeWatcherHandle(superseded), repository: repoHandle } });
-  send({ type: 'WATCH', selection: { watcher: makeWatcherHandle(latest), repository: repoHandle } });
-  await expect.poll(() => first.stopWatching.mock.calls.length).toBe(1);
-  first.change();
-  expect(onChange).not.toHaveBeenCalled();
-  expect(latest.startWatching).not.toHaveBeenCalled();
+  const changed = vi.fn();
+  const firstWatch = watchRepository(first, repository(), changed);
+  await started(first);
+
+  firstWatch.stop();
+  watchRepository(passedBy, repository(), changed).stop();
+  const latestWatch = watchRepository(latest, repository(), changed);
+  first.reports();
+  expect(changed, 'the folder left has nothing to say').not.toHaveBeenCalled();
+  expect(latest.startWatching, 'the first is still closing').not.toHaveBeenCalled();
+
   closed.resolve();
-  await expect.poll(() => latest.startWatching.mock.calls.length).toBe(1);
-  expect(superseded.startWatching).not.toHaveBeenCalled();
-  latest.change();
-  expect(onChange).toHaveBeenCalledTimes(1);
-  stop();
-  await expect.poll(() => latest.stopWatching.mock.calls.length).toBe(1);
+  await started(latest);
+  expect(passedBy.startWatching).not.toHaveBeenCalled();
+  latest.reports();
+  expect(changed).toHaveBeenCalledTimes(1);
+  latestWatch.stop();
+  expect(latest.stopWatching).toHaveBeenCalledTimes(1);
 });
 
-it('closes failed startup and accepts a later selection without reviving failed callbacks', async () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
-  const failed = watcher(),
-    next = watcher();
+it('closes a start that failed, and still watches the next folder', async () => {
+  const failed = watcher();
+  const next = watcher();
   failed.startWatching.mockRejectedValue(new Error('Cannot start watching'));
-  const { send, onChange, repoHandle } = start(failed);
+  const changed = vi.fn();
+  watchRepository(failed, repository(), changed);
   await expect.poll(() => failed.stopWatching.mock.calls.length).toBe(1);
-  failed.change();
-  expect(onChange).not.toHaveBeenCalled();
-  send({ type: 'WATCH', selection: { watcher: makeWatcherHandle(next), repository: repoHandle } });
-  await expect.poll(() => next.startWatching.mock.calls.length).toBe(1);
-  next.change();
-  expect(onChange).toHaveBeenCalledTimes(1);
+  failed.reports();
+  expect(changed).not.toHaveBeenCalled();
+
+  watchRepository(next, repository(), changed);
+  await started(next);
+  next.reports();
+
+  expect(changed).toHaveBeenCalledTimes(1);
 });
 
-it('keeps the queued watcher handle alive when WATCH repeats the same handle while stopping, and releases it on stop', async () => {
-  const closed = deferred();
-  const first = watcher();
-  const queued = watcher();
-  first.stopWatching.mockImplementation(() => closed.promise);
-  const { send, stop, onChange, repoHandle } = start(first);
-  await expect.poll(() => first.startWatching.mock.calls.length).toBe(1);
+it('brings the watches in line with the checkout while they are open, and not after', async () => {
+  const selected = watcher();
+  const watch = watchRepository(selected, repository(), () => {});
+  await started(selected);
 
-  const queuedHandle = makeWatcherHandle(queued);
-  send({ type: 'WATCH', selection: { watcher: queuedHandle, repository: repoHandle } });
-  // Repeating the same queued handle while stopping must not prematurely release it
-  send({ type: 'WATCH', selection: { watcher: queuedHandle, repository: repoHandle } });
-  expect(watcherOf(queuedHandle)).not.toBeNull();
+  await watch.check();
+  watch.stop();
+  await watch.check();
 
-  closed.resolve();
-  await expect.poll(() => queued.startWatching.mock.calls.length).toBe(1);
-  queued.change();
-  expect(onChange).toHaveBeenCalledTimes(1);
-
-  // Repeating the active handle while watching is a no-op (no stop/restart)
-  send({ type: 'WATCH', selection: { watcher: queuedHandle, repository: repoHandle } });
-  expect(queued.stopWatching).not.toHaveBeenCalled();
-
-  stop();
-  await expect.poll(() => queued.stopWatching.mock.calls.length).toBe(1);
-  await expect.poll(() => watcherOf(queuedHandle)).toBeNull();
-});
-
-it('releases a queued watcher handle if the owner stops while closing the previous watcher', async () => {
-  const closed = deferred();
-  const first = watcher();
-  const queued = watcher();
-  first.stopWatching.mockImplementation(() => closed.promise);
-  const { send, stop, repoHandle } = start(first);
-  await expect.poll(() => first.startWatching.mock.calls.length).toBe(1);
-
-  const queuedHandle = makeWatcherHandle(queued);
-  send({ type: 'WATCH', selection: { watcher: queuedHandle, repository: repoHandle } });
-  expect(watcherOf(queuedHandle)).not.toBeNull();
-
-  stop();
-  expect(watcherOf(queuedHandle)).toBeNull();
-  expect(queued.startWatching).not.toHaveBeenCalled();
-  closed.resolve();
+  expect(selected.check).toHaveBeenCalledTimes(1);
 });

@@ -90,8 +90,8 @@ async function panel(
   bound.activate();
   settings = bound;
 
-  sys.send(commitHandle, { type: 'CODE_STARTED', directory: '/work/repo' });
-  await askPort.latestAsk('commit.GET_GIT_STATUS').answer({
+  sys.send(commitHandle, { type: 'CODE_STARTED', directory: '/work/repo', openedDirectory: '/work/repo' });
+  await askPort.latestAsk('readStatus').answer({
     files: status.files ?? [],
     truncated: false,
     branch: 'main',
@@ -130,22 +130,20 @@ async function typeMessage(text: string) {
 it('lists the trailers git read under the message, marks those the settings leave out of a commit, and takes one out when asked', async () => {
   await panel({ files: [staged] }, { trailersRemovedOnCommit: ['co-authored-by'] });
   await typeMessage('feat\n\nCo-authored-by: A\nSigned-off-by: B');
-  await askPort!.latestAsk('commit.READ_TRAILERS').answer({
-    message: 'feat\n\nCo-authored-by: A\nSigned-off-by: B',
-    trailers: [
-      { key: 'Co-authored-by', value: 'A' },
-      { key: 'Signed-off-by', value: 'B' },
-    ],
-  });
+  await askPort!.latestAsk('readTrailers').answer([
+    { key: 'Co-authored-by', value: 'A' },
+    { key: 'Signed-off-by', value: 'B' },
+  ]);
   await settle();
 
   const chips = [...document.querySelectorAll<HTMLElement>('[data-commit-trailer]')];
   expect(chips.map((chip) => chip.textContent?.includes('removed on commit'))).toEqual([true, false]);
 
   chips[1]!.querySelector('button')!.click();
-  expect(askPort!.asksOf('commit.REMOVE_TRAILER').map((ask) => ask.event)).toEqual([
+  expect(askPort!.asksOf('removeTrailer').map((ask) => ask.event)).toEqual([
     {
-      type: 'commit.REMOVE_TRAILER',
+      type: 'removeTrailer',
+      directory: '/work/repo',
       message: 'feat\n\nCo-authored-by: A\nSigned-off-by: B',
       trailer: { key: 'Signed-off-by', value: 'B' },
     },
@@ -167,19 +165,21 @@ it('offers to update a submodule on another commit, one at a time, saying how fa
   updates()[0]!.click();
   await settle();
   updates()[0]!.click();
-  askPort!.latestAsk('commit.UPDATE_SUBMODULE').tell({ during: 'submodule', stage: 'Receiving objects', percent: 40 });
+  askPort!.latestAsk('updateSubmodule').tell({ during: 'submodule', stage: 'Receiving objects', percent: 40 });
   await vi.waitFor(() => expect(updates()[0]!.title).toBe('Updating submodule Receiving objects 40%'));
-  expect(askPort!.asksOf('commit.UPDATE_SUBMODULE').map((ask) => ask.event)).toEqual([{ type: 'commit.UPDATE_SUBMODULE', path: 'lib' }]);
+  expect(askPort!.asksOf('updateSubmodule').map((ask) => ask.event)).toEqual([
+    { type: 'updateSubmodule', directory: '/work/repo', path: 'lib' },
+  ]);
   expect(updates()[0]!.disabled).toBe(true);
 
-  await askPort!.latestAsk('commit.UPDATE_SUBMODULE').refuse('lib has local changes', { kind: 'git', code: 'local-changes' });
+  await askPort!.latestAsk('updateSubmodule').refuse('lib has local changes', { kind: 'git', code: 'local-changes' });
   await settle();
   expect(updates()[0]!.disabled, 'a failed update lets go of the button').toBe(false);
   expect(document.body.textContent).toContain('lib has local changes');
 
   updates()[0]!.click();
   await settle();
-  await askPort!.latestAsk('commit.UPDATE_SUBMODULE').answer({ path: 'lib' });
+  await askPort!.latestAsk('updateSubmodule').answer(undefined);
   await settle();
   expect(updates()[0]!.disabled, 'an update answered lets go of the button').toBe(false);
 });
@@ -190,7 +190,7 @@ it('says a push the user stopped was stopped, not pushed', async () => {
   await settle();
 
   commit.sendRemotes({ type: 'STOP_PUSH' });
-  expect(askPort!.latestAsk('commit.PUBLISH_BRANCH').stopped).toBe(true);
+  expect(askPort!.latestAsk('push').stopped).toBe(true);
   await settle();
 
   expect(document.body.textContent).toContain('Push stopped');
@@ -207,7 +207,7 @@ it('shows Push without a Commit beside it when nothing is staged and there are c
 it('shows an untrusted repository the trust request alone, not the error again beneath it', async () => {
   const commit = await panel();
   commit.send({ type: 'commit.REFRESH_STATUS' });
-  await askPort!.latestAsk('commit.GET_GIT_STATUS').refuse('This repository has hooks that make git run programs.', {
+  await askPort!.latestAsk('readStatus').refuse('This repository has hooks that make git run programs.', {
     kind: 'git',
     code: 'untrusted',
     trust: { repository: '/work/repo/.git', asks: [{ kind: 'hook', name: 'pre-commit', file: '/work/repo/.git/hooks/pre-commit' }] },
@@ -228,9 +228,9 @@ it('takes one commit at a time: Commit is off from the click until its answer', 
   await settle();
   expect(button.disabled, 'asked and unanswered').toBe(true);
   button.click();
-  expect(sent().filter((type) => type === 'commit.COMMIT')).toHaveLength(1);
+  expect(sent().filter((type) => type === 'commit')).toHaveLength(1);
 
-  await askPort!.latestAsk('commit.COMMIT').refuse('The hook refused it', { kind: 'git' });
+  await askPort!.latestAsk('commit').refuse('The hook refused it', { kind: 'git' });
   await settle();
   expect(button.disabled, 'refused: it can be asked again').toBe(false);
 });
@@ -251,9 +251,9 @@ it('warns Discard All of a file too large to keep when a row of the list cannot 
   await panel({ files: [unstaged, { path: 'b\\377d', status: 'untracked', staged: false, nameNotText: true }] });
   (document.querySelector('[title="Discard All Changes"]') as HTMLElement).click();
   await settle();
-  expect(sent()).toContain('commit.PREVIEW_DISCARD');
+  expect(sent()).toContain('previewDiscard');
 
-  await askPort!.latestAsk('commit.PREVIEW_DISCARD').answer({ paths: ['b.ts'], notKept: ['b.ts'] });
+  await askPort!.latestAsk('previewDiscard').answer(['b.ts']);
   await settle();
 
   expect(byTestId('discard-not-kept')?.textContent).toContain('b.ts');
@@ -271,7 +271,7 @@ it('keeps Commit off during a conflict, as its title says', async () => {
 it('pushes a tag only once the push is confirmed, shows it busy, and says when it is pushed', async () => {
   const commit = await panel();
   commit.sendRemotes({ type: 'GET_ALL_BRANCHES' });
-  await askPort!.latestAsk('commit.GET_ALL_BRANCHES').answer({ branches: ['main'], tags: [{ name: 'v1', commit: 'abcdef1234' }] });
+  await askPort!.latestAsk('readBranches').answer({ branches: ['main'], standing: {}, tags: [{ name: 'v1', commit: 'abcdef1234' }] });
   document.querySelector<HTMLInputElement>('input[placeholder="main"]')!.dispatchEvent(new FocusEvent('focus'));
   await settle();
   const pushTag = byTestId('push-tag');
@@ -279,15 +279,15 @@ it('pushes a tag only once the push is confirmed, shows it busy, and says when i
 
   pushTag.click();
   await settle();
-  expect(sent(), 'asked first').not.toContain('commit.PUSH_TAG');
+  expect(sent(), 'asked first').not.toContain('pushTag');
   expect(document.body.textContent).toContain('Push the tag v1 to the remote');
 
   buttonNamed('Confirm')!.click();
   await settle();
-  expect(sent()).toContain('commit.PUSH_TAG');
+  expect(sent()).toContain('pushTag');
   expect(byTestId('tag-busy')).not.toBeNull();
 
-  await askPort!.latestAsk('commit.PUSH_TAG').answer({ name: 'v1' });
+  await askPort!.latestAsk('pushTag').answer(undefined);
   await settle();
   expect(byTestId('tag-busy')).toBeNull();
   expect(document.body.textContent).toContain('v1 is on the remote');
@@ -296,9 +296,7 @@ it('pushes a tag only once the push is confirmed, shows it busy, and says when i
 it('opens a stash row to its files on a click, and applies it only from its own button', async () => {
   const commit = await panel();
   commit.sendStashes({ type: 'STASH_LIST' });
-  await askPort!
-    .latestAsk('commit.STASH_LIST')
-    .answer({ stashes: [{ index: 0, ref: 'stash@{0}', message: 'On main: wip', date: '2026-11-14T00:00:00Z' }] });
+  await askPort!.latestAsk('readStashes').answer([{ index: 0, ref: 'stash@{0}', message: 'On main: wip', date: '2026-11-14T00:00:00Z' }]);
   await settle();
   const stashes = [...document.querySelectorAll<HTMLElement>('div.cursor-pointer')].find((d) => d.textContent?.includes('STASHES'));
   stashes?.click();
@@ -306,10 +304,10 @@ it('opens a stash row to its files on a click, and applies it only from its own 
 
   byTestId('stash-row')!.click();
   await settle();
-  expect(sent()).not.toContain('commit.STASH_APPLY');
+  expect(sent()).not.toContain('applyStash');
 
   byTestId('stash-apply')!.click();
-  expect(sent()).toContain('commit.STASH_APPLY');
+  expect(sent()).toContain('applyStash');
 });
 
 it('resets to a commit only once that is confirmed, shows it busy, and says a revert can be taken back', async () => {
@@ -324,7 +322,7 @@ it('resets to a commit only once that is confirmed, shows it busy, and says a re
     date: '2026-11-14T00:00:00Z',
     refs: [],
   });
-  await askPort!.latestAsk('commit.LOG_LIST').answer({ commits: [entry('bbbbbbb2', ['aaaaaaa1']), entry('aaaaaaa1', [])] });
+  await askPort!.latestAsk('readHistory').answer({ commits: [entry('bbbbbbb2', ['aaaaaaa1']), entry('aaaaaaa1', [])] });
   await settle();
   [...document.querySelectorAll<HTMLElement>('div.cursor-pointer')].find((d) => d.textContent?.includes('COMMITS'))!.click();
   await settle();
@@ -338,13 +336,17 @@ it('resets to a commit only once that is confirmed, shows it busy, and says a re
 
   document.querySelectorAll<HTMLElement>('[data-testid="reset-to-commit"]')[1]!.click();
   await settle();
-  expect(sent(), 'asked first').not.toContain('commit.RESET_TO_COMMIT');
+  expect(sent(), 'asked first').not.toContain('resetToCommit');
   buttonNamed('Confirm')!.click();
   await settle();
-  expect(askPort!.latestAsk('commit.RESET_TO_COMMIT').event).toEqual({ type: 'commit.RESET_TO_COMMIT', hash: 'aaaaaaa1' });
+  expect(askPort!.latestAsk('resetToCommit').event).toEqual({
+    type: 'resetToCommit',
+    directory: '/work/repo',
+    hash: 'aaaaaaa1',
+  });
   expect(byTestId('reset-busy')).not.toBeNull();
 
-  await askPort!.latestAsk('commit.RESET_TO_COMMIT').refuse('refused', { kind: 'git' });
+  await askPort!.latestAsk('resetToCommit').refuse('refused', { kind: 'git' });
   await settle();
   expect(byTestId('reset-busy'), 'refused: no longer busy').toBeNull();
 });
@@ -355,7 +357,7 @@ it('commits on Cmd+Enter or Ctrl+Enter in the message box, only where Commit cou
     byTestId('commit-message')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }));
     await settle();
   };
-  const commits = () => sent().filter((type) => type === 'commit.COMMIT').length;
+  const commits = () => sent().filter((type) => type === 'commit').length;
 
   await press({ metaKey: true });
   expect(commits(), 'no message: Commit could not be pressed').toBe(0);
@@ -374,7 +376,7 @@ it('commits on Cmd+Enter or Ctrl+Enter in the message box, only where Commit cou
 it('reaches what can be done with a branch from the branch box: Tab on the branch the arrows are on, and Escape back', async () => {
   const commit = await panel();
   commit.sendRemotes({ type: 'GET_ALL_BRANCHES' });
-  await askPort!.latestAsk('commit.GET_ALL_BRANCHES').answer({ branches: ['main', 'feature'], tags: [] });
+  await askPort!.latestAsk('readBranches').answer({ branches: ['main', 'feature'], standing: {}, tags: [] });
   const box = document.querySelector<HTMLInputElement>('input[aria-label="Branch"]')!;
   box.focus();
   await press('ArrowDown');
@@ -402,7 +404,7 @@ it('closes the stash actions on Escape, and leaves Escape to the rest of the win
 it('goes on renaming a branch after the Enter that asked to, held down or let go', async () => {
   const commit = await panel();
   commit.sendRemotes({ type: 'GET_ALL_BRANCHES' });
-  await askPort!.latestAsk('commit.GET_ALL_BRANCHES').answer({ branches: ['main', 'feature'], tags: [] });
+  await askPort!.latestAsk('readBranches').answer({ branches: ['main', 'feature'], standing: {}, tags: [] });
   document.querySelector<HTMLInputElement>('input[aria-label="Branch"]')!.focus();
   await press('ArrowDown');
   byTestId('rename-branch')!.focus();
@@ -419,6 +421,6 @@ it('goes on renaming a branch after the Enter that asked to, held down or let go
   box.value = 'trunk';
   box.dispatchEvent(new Event('input', { bubbles: true }));
   await press('Enter');
-  expect(askPort!.latestAsk('commit.RENAME_BRANCH').event).toMatchObject({ to: 'trunk' });
+  expect(askPort!.latestAsk('renameBranch').event).toMatchObject({ to: 'trunk' });
   expect(byTestId('branch-name-input')).toBeNull();
 });

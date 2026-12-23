@@ -1,21 +1,21 @@
 // Fetching by itself on a timer, whether or not a window asks: due an interval after the last fetch, or the last
-// time one was considered, never while fetching is off, has stopped or the repository is closed — and the commit
-// system fetches on it with no window asking. Every case runs a real git against a remote on disk.
+// time one was considered, never while fetching is off, has stopped or the repository is closed — and the repository
+// the Code surface shows is fetched on it. Every case runs a real git against a remote on disk.
 import { afterEach, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { system, type Clock } from '@apackdev/state';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { AppGitRepository } from '../../../../src/features/sourceControl/be/app-git-repository.ts';
-import { commitSystem } from '../../../../src/features/code/be/features/commit.ts';
-import { registerRepository, unregisterRepository } from '../../../../src/features/sourceControl/be/app-git-repository.ts';
+import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
+import { featureSettings } from '#generated/settings.ts';
 
 const directories: string[] = [];
 const closing: Array<() => unknown> = [];
 afterEach(async () => {
   vi.useRealTimers();
   for (const close of closing.splice(0)) await close();
+  resetTestData();
   for (const directory of directories.splice(0)) fs.rmSync(directory, { recursive: true, force: true });
 });
 
@@ -136,40 +136,17 @@ it('is due nothing once the repository is closed, or told to stop', async () => 
   expect(due).not.toHaveBeenCalled();
 });
 
-it('fetches on the commit system with no window asking, and announces what it brought', async () => {
+it('fetches the repository that is shown with no window asking, and announces what it brought', async () => {
   const repo = await cloneBehindItsRemote();
-  repo.setFetchConfig(true, 180);
-  let announced!: () => void;
-  const announcement = new Promise<void>((resolve) => {
-    announced = resolve;
-  });
-  const clock: Clock = {
-    now: () => Date.now(),
-    after: (ms, fn) => {
-      const timer = setTimeout(fn, ms);
-      return () => clearTimeout(timer);
-    },
-  };
-  const sys = system({ side: 'backend', clock });
-  sys.attach({
-    tell: (_to, event) => {
-      if ((event as { type?: string }).type === 'commit.REPOSITORY_CHANGED') announced();
-    },
-    ask: (_to, _name, _args, _progress, done) => {
-      done({ ok: false, failure: { kind: 'unavailable', message: 'unused' } });
-      return () => {};
-    },
-    follow: (_feature, _view, _args, _updated, failed) => {
-      failed({ kind: 'unavailable', message: 'unused' });
-      return { stop: () => {} };
-    },
-  });
-  const repoHandle = registerRepository(repo);
-  closing.unshift(() => unregisterRepository(repoHandle));
-  sys.start('default-setup/code/commit', commitSystem, { baseDirectory: null, gitRepository: repoHandle, githubRuntime: null });
-  closing.unshift(() => sys.stop());
+  featureSettings.forFeature('code').set({ path: ['autoFetchRemote'], value: true });
+  const app = await startApp({ systems: ['sourceControl'] });
+  closing.unshift(() => app.stop());
+  await app.connect();
 
-  await announcement;
+  await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory: repo.getWorkingDir() });
 
-  expect(await repo.readSnapshot(), 'the commit the remote had is fetched').toMatchObject({ behind: 1 });
+  await app.nextEmit('code', 'repository.CHANGED');
+  await expect
+    .poll(() => git(repo.getWorkingDir(), 'rev-list', '--count', 'HEAD..origin/main'), { message: 'the commit the remote had' })
+    .toBe('1');
 });

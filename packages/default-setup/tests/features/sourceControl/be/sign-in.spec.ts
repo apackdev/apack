@@ -59,7 +59,8 @@ async function sourceControlOverARemoteWantingASignIn() {
 const signedIn = () =>
   services.secrets.own.set('github', JSON.stringify({ token: 'gho_token', scopes: ['repo'], account: { login: 'octocat' } }));
 
-const ask = (event: { type: string; host?: string; during?: 'push' | 'pull' }) => app!.ask('sourceControl', { directory, ...event }, { client: 'c-main' });
+const ask = (event: { type: string; host?: string; during?: 'push' | 'pull' }) =>
+  app!.ask('sourceControl', { directory, ...event }, { client: 'c-main' });
 
 it('tells the window that pushed why the push failed, that it can be run again, and what sign-in is missing', async () => {
   await sourceControlOverARemoteWantingASignIn();

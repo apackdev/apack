@@ -1,11 +1,11 @@
-// Verifies PR 9 plain-data purity across refactored backend and frontend `@apackdev/state` machines
-// (including every child and grandchild of `codeSystem`), plus `pullRequestSystem` post-write fetch
-// cancellation when stopped or when the active repository switches mid-ask/mid-fetch.
+// The data of the backend's and the windows' machines is plain, in the code system's every child and grandchild too:
+// what cannot be kept as JSON is no part of a state. And the fetch a merge on GitHub leads to is ended when the pull
+// requests stop or move to another folder.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { state, system, type System } from '@apackdev/state';
+import { system, type System } from '@apackdev/state';
 import { manualClock } from '@apackdev/state/testing';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { mockService, resetTestData } from '@apackdev/testing/harness';
@@ -16,9 +16,11 @@ import { explorerState } from '#features/code/fe/features/explorer/state.ts';
 import databaseState from '#features/database/fe/state.ts';
 import codeState from '#features/code/fe/state.ts';
 import codeSystem from '#features/code/be/system.ts';
-import { pullRequestSystem, type PullRequestReport } from '#features/code/be/features/pull-request.ts';
+import { pullRequestSystem } from '#features/code/be/features/pull-request.ts';
 import { createGitHubSignIn } from '#features/code/be/services/github.ts';
-import { registerRepository, unregisterRepository, type AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
+import { holdRepository } from '#features/sourceControl/be/repositories.ts';
+import sourceControlSystem from '#features/sourceControl/be/system.ts';
+import { startInstrumentedSystem } from '../../../_support/instrumented-system.ts';
 import { startGitHubApiStandIn } from './_support/github-api-stand-in.ts';
 
 function assertPlainData(value: unknown, trail = 'root'): void {
@@ -76,22 +78,10 @@ describe('state snapshot plain-data purity', () => {
     const codeSnap = sys.read(codeHandle);
     expect(codeSnap).toBeDefined();
     expect(codeSnap!.data.baseDirectory).toBe(dir);
-    expect(typeof codeSnap!.data.gitRepository).toBe('string');
-    expect(typeof codeSnap!.data.gitWatcher).toBe('string');
     assertPlainData(codeSnap!.data, 'code.data');
     expect(() => JSON.stringify(codeSnap!.data)).not.toThrow();
 
-    const childSlots = [
-      'repositoryOwner',
-      'gitWatcher',
-      'explorer',
-      'search',
-      'commit',
-      'pr',
-      'github',
-      'codeActions',
-      'codePrompts',
-    ] as const;
+    const childSlots = ['repositoryOwner', 'explorer', 'search', 'pr', 'github', 'codeActions', 'codePrompts'] as const;
 
     let inspected = 0;
     for (const slot of childSlots) {
@@ -103,7 +93,7 @@ describe('state snapshot plain-data purity', () => {
       inspected++;
     }
 
-    // Also inspect all grandchildren (`explorer.fileWatcher`, `commit.statusRefresh`, `commit.autoFetch`)
+    // Also inspect the grandchild (`explorer.fileWatcher`)
     const explorerHandle = sys.child(codeHandle, 'explorer');
     const fileWatcherSnap = sys.read(sys.child(explorerHandle, 'fileWatcher'));
     expect(fileWatcherSnap, 'code.explorer.fileWatcher snapshot').toBeDefined();
@@ -111,20 +101,14 @@ describe('state snapshot plain-data purity', () => {
     expect(() => JSON.stringify(fileWatcherSnap!.data)).not.toThrow();
     inspected++;
 
-    const commitHandle = sys.child(codeHandle, 'commit');
-    const statusRefreshSnap = sys.read(sys.child(commitHandle, 'statusRefresh'));
-    expect(statusRefreshSnap, 'code.commit.statusRefresh snapshot').toBeDefined();
-    assertPlainData(statusRefreshSnap!.data, 'code.commit.statusRefresh.data');
-    expect(() => JSON.stringify(statusRefreshSnap!.data)).not.toThrow();
-    inspected++;
+    expect(inspected).toBe(8);
 
-    const autoFetchSnap = sys.read(sys.child(commitHandle, 'autoFetch'));
-    expect(autoFetchSnap, 'code.commit.autoFetch snapshot').toBeDefined();
-    assertPlainData(autoFetchSnap!.data, 'code.commit.autoFetch.data');
-    expect(() => JSON.stringify(autoFetchSnap!.data)).not.toThrow();
-    inspected++;
-
-    expect(inspected).toBe(12);
+    const sourceControlHandle = sys.start('default-setup/sourceControl', sourceControlSystem);
+    sys.send(sourceControlHandle, { type: 'FOLDER_SHOWN', directory: dir });
+    const sourceControlSnap = sys.read(sourceControlHandle);
+    expect(sourceControlSnap!.data).toMatchObject({ directory: dir });
+    assertPlainData(sourceControlSnap!.data, 'sourceControl.data');
+    expect(() => JSON.stringify(sourceControlSnap!.data)).not.toThrow();
   });
 
   it('keeps refactored FE state machine snapshots free of Set, Map, functions, and class instances after populating data', () => {
@@ -210,7 +194,21 @@ describe('state snapshot plain-data purity', () => {
     }
   });
 
-  it('cancels pullRequestSystem postWriteFetch cleanly when stopped mid-fetch', async () => {
+  /** A checkout of `octo/repo` on GitHub, held open as the code system holds the folder's, whose fetch is `fetch` */
+  function checkoutHeld(directory: string, fetch: () => Promise<void>) {
+    const { repository, release } = holdRepository(directory);
+    const origin = { name: 'origin', url: 'https://github.com/octo/repo.git' };
+    Object.assign(repository, {
+      fetch,
+      readRemotes: async () => [origin],
+      readRemote: async () => origin,
+      readCurrentBranch: async () => 'feature/test',
+      refsModel: async () => ({ branches: [], tags: [] }),
+    });
+    return release;
+  }
+
+  it('ends the fetch behind a merge when it is stopped, which announces nothing', async () => {
     let resolveFetch!: () => void;
     const fetch = vi.fn(
       () =>
@@ -223,59 +221,29 @@ describe('state snapshot plain-data purity', () => {
         'PUT /repos/octo/repo/pulls/42/merge': async () => ({ body: { merged: true } }),
       },
     });
-    const fakeRepo = {
-      fetch,
-      readRemotes: async () => [{ name: 'origin', url: 'https://github.com/octo/repo.git' }],
-      readRemote: async () => ({ name: 'origin', url: 'https://github.com/octo/repo.git' }),
-      readCurrentBranch: async () => 'feature/test',
-      refsModel: async () => ({ branches: [], tags: [] }),
-    } as unknown as AppGitRepository;
-
     mockService('github', createGitHubSignIn({ endpoints: { web: 'https://github.com', api: api.endpoints.api }, clientId: 'client-1' }));
     services.secrets.own.set('github', JSON.stringify({ token: 'gho_test', scopes: ['repo'], account: { login: 'octocat' } }));
-
-    const repoHandle = registerRepository(fakeRepo);
-    const reports: PullRequestReport[] = [];
-    const parent = state<{ starts: { pr: typeof pullRequestSystem } }, PullRequestReport & { from?: string }>()({
-      starts: (s) => ({ pr: s(pullRequestSystem, { given: () => ({ gitRepository: repoHandle, githubRuntime: null }) }) }),
-      on: {
-        COMMIT_GIT_STATUS_CHANGED: () => {
-          reports.push({ type: 'COMMIT_GIT_STATUS_CHANGED' });
-        },
-      },
-    });
-    const sys = system({ side: 'backend', clock: manualClock() });
-    systems.push(sys);
-    sys.attach({
-      tell: () => {},
-      ask: (_to, _name, _args, _progress, done) => {
-        done({ ok: false, failure: { kind: 'unavailable', message: 'unused' } });
-        return () => {};
-      },
-      follow: () => ({ stop: () => {} }),
-    });
+    const release = checkoutHeld('/repo', fetch);
+    const pr = startInstrumentedSystem('default-setup/code/pr', pullRequestSystem, { directory: '/repo', githubRuntime: null });
 
     try {
-      const root = sys.start('default-setup/code', parent);
-      const prHandle = sys.child(root, 'pr');
-      assertPlainData(sys.read(prHandle)!.data, 'pr.data');
+      assertPlainData(pr.sys.read(pr.handle)!.data, 'pr.data');
 
-      const merged = await sys.ask(prHandle, 'pr.MERGE_PR', { number: 42 });
-      expect(merged).toEqual({ ok: true, value: { number: 42 } });
+      expect(await pr.ask('pr.MERGE_PR', { number: 42 })).toEqual({ ok: true, value: { number: 42 } });
       await expect.poll(() => fetch.mock.calls.length).toBe(1);
 
-      // Stop while postWriteFetch is still pending; settling the deferred fetch must not report COMMIT_GIT_STATUS_CHANGED
-      sys.stop();
+      // Stopped while the fetch is under way: that it ends then is nobody's news
+      pr.stop();
       resolveFetch();
       await new Promise<void>((resolve) => setImmediate(resolve));
-      expect(reports).toEqual([]);
+      expect(pr.broadcasts).toEqual([]);
     } finally {
-      unregisterRepository(repoHandle);
+      await release();
       await api.close();
     }
   });
 
-  it('cancels in-flight and mid-ask postWriteFetch when pr.UPDATE_BASE_DIRECTORY switches repositories', async () => {
+  it('ends the fetch behind a merge, and starts none, once another folder is shown', async () => {
     let markMergeEntered!: () => void;
     const mergeEntered = new Promise<void>((resolve) => {
       markMergeEntered = resolve;
@@ -303,83 +271,34 @@ describe('state snapshot plain-data purity', () => {
         },
       },
     });
-    const repoA = {
-      fetch: fetchA,
-      readRemotes: async () => [{ name: 'origin', url: 'https://github.com/octo/repo.git' }],
-      readRemote: async () => ({ name: 'origin', url: 'https://github.com/octo/repo.git' }),
-      readCurrentBranch: async () => 'feature/test',
-      refsModel: async () => ({ branches: [], tags: [] }),
-    } as unknown as AppGitRepository;
-    const repoB = {
-      fetch: fetchB,
-      readRemotes: async () => [{ name: 'origin', url: 'https://github.com/octo/repo.git' }],
-      readRemote: async () => ({ name: 'origin', url: 'https://github.com/octo/repo.git' }),
-      readCurrentBranch: async () => 'feature/test',
-      refsModel: async () => ({ branches: [], tags: [] }),
-    } as unknown as AppGitRepository;
-    const repoC = {
-      fetch: fetchC,
-      readRemotes: async () => [{ name: 'origin', url: 'https://github.com/octo/other.git' }],
-      readRemote: async () => ({ name: 'origin', url: 'https://github.com/octo/other.git' }),
-      readCurrentBranch: async () => 'main',
-      refsModel: async () => ({ branches: [], tags: [] }),
-    } as unknown as AppGitRepository;
-
     mockService('github', createGitHubSignIn({ endpoints: { web: 'https://github.com', api: api.endpoints.api }, clientId: 'client-1' }));
     services.secrets.own.set('github', JSON.stringify({ token: 'gho_test', scopes: ['repo'], account: { login: 'octocat' } }));
-
-    const handleA = registerRepository(repoA);
-    const handleB = registerRepository(repoB);
-    const handleC = registerRepository(repoC);
-    const reports: PullRequestReport[] = [];
-    const parent = state<{ starts: { pr: typeof pullRequestSystem } }, PullRequestReport & { from?: string }>()({
-      starts: (s) => ({ pr: s(pullRequestSystem, { given: () => ({ gitRepository: handleA, githubRuntime: null }) }) }),
-      on: {
-        COMMIT_GIT_STATUS_CHANGED: () => {
-          reports.push({ type: 'COMMIT_GIT_STATUS_CHANGED' });
-        },
-      },
-    });
-    const sys = system({ side: 'backend', clock: manualClock() });
-    systems.push(sys);
-    sys.attach({
-      tell: () => {},
-      ask: (_to, _name, _args, _progress, done) => {
-        done({ ok: false, failure: { kind: 'unavailable', message: 'unused' } });
-        return () => {};
-      },
-      follow: () => ({ stop: () => {} }),
-    });
+    const releases = [checkoutHeld('/repo-a', fetchA), checkoutHeld('/repo-b', fetchB), checkoutHeld('/repo-c', fetchC)];
+    const pr = startInstrumentedSystem('default-setup/code/pr', pullRequestSystem, { directory: '/repo-a', githubRuntime: null });
 
     try {
-      const root = sys.start('default-setup/code', parent);
-      const prHandle = sys.child(root, 'pr');
-
-      // 1. In-flight postWriteFetch on repo A is cancelled when switching to repo B
-      expect(await sys.ask(prHandle, 'pr.MERGE_PR', { number: 98 })).toEqual({ ok: true, value: { number: 98 } });
+      // The first folder's fetch is under way when the second is shown
+      expect(await pr.ask('pr.MERGE_PR', { number: 98 })).toEqual({ ok: true, value: { number: 98 } });
       await expect.poll(() => fetchA.mock.calls.length).toBe(1);
-      sys.send(prHandle, { type: 'pr.UPDATE_BASE_DIRECTORY', path: '/repo-b', gitRepository: handleB });
-      unregisterRepository(handleA);
+      pr.sys.send(pr.handle, { type: 'pr.UPDATE_BASE_DIRECTORY', directory: '/repo-b' });
       resolveInFlightFetch();
       await new Promise<void>((resolve) => setImmediate(resolve));
-      expect(reports).toEqual([]);
+      expect(pr.broadcasts).toEqual([]);
 
-      // 2. Mid-ask MERGE_PR on repo B does not launch postWriteFetch after switching to repo C
-      const mergePromise = sys.ask(prHandle, 'pr.MERGE_PR', { number: 99 });
+      // The second folder's merge is under way at GitHub when the third is shown
+      const mergePromise = pr.ask('pr.MERGE_PR', { number: 99 });
       await mergeEntered;
-      sys.send(prHandle, { type: 'pr.UPDATE_BASE_DIRECTORY', path: '/repo-c', gitRepository: handleC });
-      unregisterRepository(handleB);
+      pr.sys.send(pr.handle, { type: 'pr.UPDATE_BASE_DIRECTORY', directory: '/repo-c' });
 
       releaseMerge();
       expect(await mergePromise).toEqual({ ok: true, value: { number: 99 } });
       await new Promise<void>((resolve) => setImmediate(resolve));
       expect(fetchB).not.toHaveBeenCalled();
       expect(fetchC).not.toHaveBeenCalled();
-      expect(reports).toEqual([]);
+      expect(pr.broadcasts).toEqual([]);
     } finally {
-      unregisterRepository(handleA);
-      unregisterRepository(handleB);
-      unregisterRepository(handleC);
+      pr.stop();
+      for (const release of releases) await release();
       await api.close();
     }
   });

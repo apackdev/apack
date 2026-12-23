@@ -64,8 +64,11 @@ type SourceControlShape = {
   };
 };
 
-const shows = (directory: string | null): { at: 'closed' } | { at: 'open'; data: { directory: string } } =>
-  directory === null ? { at: 'closed' } : { at: 'open', data: { directory } };
+/** A folder as it is first shown: nothing is waiting to be checked, and nothing was announced that nobody asked for */
+const firstShown = (directory: string): ShownFolder => ({ directory, next: null, unasked: false, owed: null });
+
+const shows = (directory: string | null): { at: 'closed' } | { at: 'open'; data: ShownFolder } =>
+  directory === null ? { at: 'closed' } : { at: 'open', data: firstShown(directory) };
 
 type Now = { readonly data: Read<ShownFolder>; readonly snapshot: { readonly at: string } };
 type Step = { data: Partial<ShownFolder> } | { at: 'open.checking'; data: Partial<ShownFolder> & { check: Check } };
@@ -103,7 +106,7 @@ export const sourceControlSystem = state<SourceControlShape, IncomingOnlyEventsO
   states: {
     closed: {},
     open: {
-      data: { directory: given, next: null, unasked: false, owed: null },
+      data: { ...firstShown(''), directory: given },
       initial: 'idle',
       setup: ({ data: { directory }, raise }) => {
         const { repository, release } = holdRepository(directory);
@@ -197,8 +200,7 @@ export const sourceControlSystem = state<SourceControlShape, IncomingOnlyEventsO
             );
             raise({ type: 'CHECKED', changed: check.afterWrite ? { ...found, status: true } : found });
           },
-          failed: (_error, { data }) =>
-            data.next ? { at: 'open.checking', data: { check: data.next, next: null } } : { at: 'open.idle' },
+          failed: (_error, { data }) => (data.next ? { at: 'open.checking', data: { check: data.next, next: null } } : { at: 'open.idle' }),
           internal: {
             // What differs, and nothing where nothing does: staging a file moves no commit, so it asks nobody for the
             // log again, and the file event a write causes is not announced a second time
