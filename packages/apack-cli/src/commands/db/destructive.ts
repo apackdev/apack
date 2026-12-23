@@ -214,7 +214,7 @@ export async function dbImport(args: string[], io: DbIo): Promise<void> {
     io.out(`  databases: ${backup.databases.join(', ')}${backup.hasMedia ? ', with media' : ''}`);
     if (backup.unknownDatabases.length > 0) io.out(`  leaving out ${backup.unknownDatabases.join(', ')}, which this apack doesn't have`);
     if (backup.missingDatabases.length > 0)
-      io.out(`  lists ${backup.missingDatabases.join(', ')} but holds nothing for it, so it comes back empty`);
+      io.out(`  lists ${backup.missingDatabases.join(', ')} but holds nothing for it, so what is here of it stays`);
     // A pack that was installed when the backup was made and isn't now: its rows come back, unread until it is
     if (backup.unknownEntityTypes.length > 0) {
       io.out(
