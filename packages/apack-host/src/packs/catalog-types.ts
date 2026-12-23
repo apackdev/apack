@@ -64,6 +64,8 @@ export interface SurfaceCatalogEntry {
   readonly packId: string;
   readonly origin: 'native' | 'installed' | 'source';
   readonly declaration: CatalogData<SurfaceDeclaration>;
+  /** What its feature is for, in its pack's words */
+  readonly description?: string;
   /** Compiled claims; absent on authoring-source previews that have no built contracts. */
   readonly opens?: readonly string[];
   readonly declarationRevision?: string;
