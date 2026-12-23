@@ -2,6 +2,7 @@
 // of the session. The two commands it asks for are carried out here as the agents feature carries them out
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
+import type { IdOf } from '@apackdev/sdk/define';
 import { byRole, fakeSettings, mount, press, settle, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import { claudeSettings } from '../../../../src/features/agents/be/providers/claude-code/settings.ts';
 import { codexSettings } from '../../../../src/features/agents/be/providers/codex/settings.ts';
@@ -52,7 +53,6 @@ const TOWARDS_GOAL: Record<string, Record<string, unknown>> = {
   codex: { approvals: 'auto_review', sandbox: 'workspace-write' },
 };
 
-type ThreadId = Parameters<typeof SessionPanel>[0]['threadId'];
 interface Row extends Omit<SessionInfo, 'settings' | 'fixed'> {
   thread: string;
   /** What the thread has set, which may be less than what holds */
@@ -133,9 +133,9 @@ afterEach(() => {
   for (const door of Object.values(doors)) door.mockReset();
 });
 
-async function open(rows: Row[], given: Record<string, unknown> = {}) {
+async function open(rows: Row[], given: { agent?: string } = {}) {
   app.rows = rows;
-  const props = reactive({ threadId: 'Thread-1' as ThreadId, ...given });
+  const props = reactive<{ threadId: IdOf; agent?: string }>({ threadId: 'Thread-1', ...given });
   await mount(SessionPanel, props);
   return props;
 }
@@ -295,7 +295,7 @@ describe('a setting', () => {
   it('that is still being written goes to the thread it was written for', async () => {
     const props = await open([rowOf('claude-code'), rowOf('claude-code', { thread: 'Thread-2' })]);
     await write('Model', 'opus');
-    props.threadId = 'Thread-2' as ThreadId;
+    props.threadId = 'Thread-2';
     await settle();
     expect(asked()).toMatchObject([{ threadId: 'Thread-1', change: { model: 'opus' } }]);
     expect(byRole('textbox', 'Model')).toHaveProperty('value', '');
