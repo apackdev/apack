@@ -103,6 +103,11 @@ export interface SharedDep {
   target: 'fe' | 'be' | 'both';
 }
 
+/**
+ * What the host shares with packs as a module. A shared module is served whole, since any pack may use any part of it, and
+ * a window reads all of it as its first pack loads. So the list holds what two copies of would break or needlessly
+ * double, and not a library of parts that hold nothing between them: a frontend bundles the icons it draws.
+ */
 export const SHARED_DEPS: Record<string, SharedDep> = {
   'vue': { globalKey: 'vue', target: 'fe' },
   '@apackdev/state': { globalKey: 'apackState', target: 'both' },
@@ -113,7 +118,6 @@ export const SHARED_DEPS: Record<string, SharedDep> = {
   '@tiptap/vue-3': { globalKey: 'tiptapVue3', target: 'fe' },
   '@tiptap/starter-kit': { globalKey: 'tiptapStarterKit', target: 'fe' },
   'reka-ui': { globalKey: 'rekaUi', target: 'fe' },
-  'lucide-vue-next': { globalKey: 'lucideVueNext', target: 'fe' },
   '@vue-flow/core': { globalKey: 'vueFlowCore', target: 'fe' },
   'monaco-editor': { globalKey: 'monacoEditor', target: 'fe', loadedBy: 'loadMonaco (@apackdev/ui/monaco/load)' },
 };
@@ -234,15 +238,6 @@ export function getUiFeModules(fromDir: string): Record<string, SdkFeModule> {
         return [specifier, { globalKey: specifier }];
       }),
   );
-}
-
-/**
- * The packages the host provides to pack backends. Their subpaths come with them: a pack bundle leaves the whole
- * package external (esbuild), so a dependency it bundles may require `zod/v4` where the pack imports `zod`, and the
- * bridge resolves any subpath of these from the host (`withModuleBridge`'s `hostPackages`).
- */
-export function getSharedBeDeps(): string[] {
-  return Object.keys(SHARED_DEPS).filter((name) => SHARED_DEPS[name].target !== 'fe');
 }
 
 export function findSdkVersion(startDir: string): string | undefined {

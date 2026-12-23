@@ -434,7 +434,6 @@ const EVERY_SOURCE = [
   ...Object.values(CONFIG_BY_HALF),
   ...EVERY_WORKSPACE,
   'scripts',
-  '.github/scripts',
   'tests/e2e',
   'tests/packs',
   'tests/acceptance',

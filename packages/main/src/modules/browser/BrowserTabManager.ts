@@ -1,4 +1,6 @@
 import { BrowserWindow, WebContentsView, session, type Session } from 'electron';
+import type { MainTells } from '@app/preload/ipc';
+import { tellWindow } from '../../ipc.ts';
 import { limitSitePermissions } from './site-permissions.ts';
 import type { TabState, TabBounds } from './types.ts';
 
@@ -57,10 +59,8 @@ export class BrowserTabManager {
     });
   }
 
-  #sendToRenderer(channel: string, ...args: unknown[]): void {
-    if (!this.#mainWindow.isDestroyed()) {
-      this.#mainWindow.webContents.send(channel, ...args);
-    }
+  #sendToRenderer<Channel extends keyof MainTells>(channel: Channel, ...told: Parameters<MainTells[Channel]>): void {
+    tellWindow(this.#mainWindow, channel, ...told);
   }
 
   #getTabState(view: WebContentsView): TabState {

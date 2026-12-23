@@ -1,259 +1,129 @@
-import { ipcRenderer, contextBridge, webFrame, webUtils } from 'electron';
-import type { _ApiStatusEvent, _HostBridge, SpeechEvent } from '@apackdev/sdk/fe';
-import { createBackendPortBridge, type BackendPortIpc } from './backend-port.ts';
+import { contextBridge, ipcRenderer, webFrame, webUtils, type IpcRendererEvent } from 'electron';
+import type { _HostBridge } from '@apackdev/sdk/fe';
+import { createBackendPortBridge } from './backend-port.ts';
+import type { MainTells, WindowAsks, WindowPorts, WindowTells } from './ipc.ts';
 import { createTerminalViewStream } from './terminal-views.ts';
 
-function getStartupId(): string | undefined {
-  const startupArg = process.argv.find((arg) => arg.startsWith('--startup-id='));
-  return startupArg?.split('=')[1];
+/** A member of the bridge that asks the main process on `channel` */
+function asks<Channel extends keyof WindowAsks>(channel: Channel): WindowAsks[Channel] {
+  return ((...asked: unknown[]) => ipcRenderer.invoke(channel, ...asked)) as WindowAsks[Channel];
 }
 
-// Window controls API
-const windowControls = {
-  minimize: () => ipcRenderer.send('window:minimize'),
-  maximize: () => ipcRenderer.send('window:maximize'),
-  close: () => ipcRenderer.send('window:close'),
-} satisfies _HostBridge['windowControls'];
-
-const surfaces = {
-  popout: (surfaceId: string, title?: string) => ipcRenderer.invoke('surface:popout', surfaceId, title) as Promise<void>,
-} satisfies _HostBridge['surfaces'];
-
-// File utilities
-const fileUtils = {
-  selectDirectory: () => ipcRenderer.invoke('dialog:select-directory'),
-  selectPath: (options?: { allowMultiple?: boolean; type: 'file' | 'directory' | 'both' }) =>
-    ipcRenderer.invoke('dialog:select-path', options),
-  readFile: (filePath: string) => ipcRenderer.invoke('file:read', filePath),
-  readFileBase64: (filePath: string) => ipcRenderer.invoke('file:read-base64', filePath) as Promise<string>,
-  getPathForFile: (file: File) => webUtils.getPathForFile(file),
-} satisfies _HostBridge['fileUtils'];
-
-const startupId = getStartupId();
-
-// Clipboard: the main process writes it, so no focus is needed (see packages/main/src/modules/clipboard-access.ts)
-const clipboard = {
-  writeText: (text: string) => ipcRenderer.invoke('clipboard:write-text', text) as Promise<boolean>,
-} satisfies _HostBridge['clipboard'];
-
-// System notifications: the main process shows them, since a window cannot while it is not focused (see packages/main/src/modules/notify-access.ts)
-const notify = {
-  show: (title: string, body: string, tag?: string) => ipcRenderer.invoke('notify:show', title, body, tag) as Promise<boolean>,
-} satisfies _HostBridge['notify'];
-
-// Shell utilities
-const shell = {
-  openExternal: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
-  // A link a terminal printed: its own policy in the main process, which asks about schemes other than http, https and mailto
-  openTerminalLink: (url: string) => ipcRenderer.invoke('shell:openTerminalLink', url) as Promise<boolean>,
-  showItemInFolder: (filePath: string) => ipcRenderer.invoke('shell:showItemInFolder', filePath),
-  openPath: (filePath: string) => ipcRenderer.invoke('shell:openPath', filePath),
-} satisfies _HostBridge['shell'];
-
-// Media utilities
-const media = {
-  upload: (entityId: string, base64Data: string, mimeType: string) =>
-    ipcRenderer.invoke('media:upload', entityId, base64Data, mimeType) as Promise<string>,
-  delete: (entityId: string, filename: string) => ipcRenderer.invoke('media:delete', entityId, filename) as Promise<void>,
-  deleteAll: (entityId: string) => ipcRenderer.invoke('media:delete-all', entityId) as Promise<void>,
-} satisfies _HostBridge['media'];
-
-// Speech recognition
-const speechRecognition = {
-  start: (lang?: string) => ipcRenderer.invoke('speech:start', lang),
-  stop: () => ipcRenderer.invoke('speech:stop'),
-  isAvailable: () => ipcRenderer.invoke('speech:isAvailable') as Promise<{ available: boolean }>,
-  onEvent: (callback: (event: SpeechEvent) => void) => {
-    const handler = (_: Electron.IpcRendererEvent, event: SpeechEvent) => callback(event);
-    ipcRenderer.on('speech:event', handler);
-    return () => {
-      ipcRenderer.removeListener('speech:event', handler);
-    };
-  },
-} satisfies _HostBridge['speechRecognition'];
-
-// Zoom utilities
-const zoom = {
-  getZoomFactor: () => webFrame.getZoomFactor(),
-  notifyZoomChanged: (factor: number) => ipcRenderer.send('zoom:changed', factor),
-} satisfies _HostBridge['zoom'];
-
-// API status events (backend crash/restart notifications from main process)
-const apiStatus = {
-  getStatus: () =>
-    ipcRenderer.invoke('api:get-status') as Promise<{
-      running: boolean;
-      error?: { message: string; stack?: string };
-      restartAttempts: number;
-      startupId: string;
-      logPath: string;
-      rendererLogPath: string;
-      appEventsLogPath: string;
-    }>,
-  relaunch: () => ipcRenderer.invoke('app:relaunch'),
-  reload: () => ipcRenderer.invoke('app:reload'),
-  openLogFile: () => ipcRenderer.invoke('api:open-log-file'),
-  onEvent: (callback: (event: _ApiStatusEvent) => void) => {
-    const channels = ['api:stopped', 'api:error', 'api:restarting', 'api:started', 'api:fatal'] satisfies _ApiStatusEvent['type'][];
-    const handler = (_: Electron.IpcRendererEvent, event: _ApiStatusEvent) => callback(event);
-    for (const channel of channels) ipcRenderer.on(channel, handler);
-    return () => {
-      for (const channel of channels) ipcRenderer.removeListener(channel, handler);
-    };
-  },
-} satisfies _HostBridge['apiStatus'];
-
-const rendererLog = {
-  write: (entry: {
-    level?: 'debug' | 'info' | 'warn' | 'error';
-    source?: string;
-    message?: string;
-    stack?: string;
-    meta?: unknown;
-    fatal?: boolean;
-  }) => ipcRenderer.invoke('renderer-log:write', entry),
-} satisfies _HostBridge['rendererLog'];
-
-// Browser API
-interface TabState {
-  id: number;
-  persistedId?: string;
-  url: string;
-  title: string;
-  favicon: string;
-  isLoading: boolean;
-  canGoBack: boolean;
-  canGoForward: boolean;
-  isMuted: boolean;
+/** A member of the bridge that tells the main process something on `channel` */
+function tells<Channel extends keyof WindowTells>(channel: Channel): WindowTells[Channel] {
+  return ((...told: unknown[]) => ipcRenderer.send(channel, ...told)) as WindowTells[Channel];
 }
 
-const browser = {
-  // Tab management
-  createTab: (url?: string, options?: { lazy?: boolean; title?: string; favicon?: string; activate?: boolean; persistedId?: string }) =>
-    ipcRenderer.invoke('browser:create-tab', url, options) as Promise<TabState | null>,
-  loadTab: (tabId: number) => ipcRenderer.invoke('browser:load-tab', tabId),
-  closeTab: (tabId: number) => ipcRenderer.send('browser:close-tab', tabId),
-  selectTab: (tabId: number) => ipcRenderer.send('browser:select-tab', tabId),
-
-  // Navigation
-  navigate: (tabId: number, url: string) => ipcRenderer.send('browser:navigate', tabId, url),
-  goBack: (tabId: number) => ipcRenderer.send('browser:go-back', tabId),
-  goForward: (tabId: number) => ipcRenderer.send('browser:go-forward', tabId),
-  reload: (tabId: number) => ipcRenderer.send('browser:reload', tabId),
-  stop: (tabId: number) => ipcRenderer.send('browser:stop', tabId),
-
-  // Bounds and visibility
-  setBounds: (bounds: { x: number; y: number; width: number; height: number }) => ipcRenderer.send('browser:set-bounds', bounds),
-  show: () => ipcRenderer.send('browser:show'),
-  hide: () => ipcRenderer.send('browser:hide'),
-
-  // Events from main process
-  onTabCreated: (callback: (tab: TabState) => void) => {
-    const handler = (_: Electron.IpcRendererEvent, tab: TabState) => callback(tab);
-    ipcRenderer.on('browser:tab-created', handler);
+/** A member of the bridge that hands a callback what the main process tells on `channel`, and answers how to stop */
+function hears<Channel extends keyof MainTells>(channel: Channel): (callback: MainTells[Channel]) => () => void {
+  return (callback) => {
+    const listener = (_event: IpcRendererEvent, ...heard: unknown[]) => (callback as (...heard: unknown[]) => void)(...heard);
+    ipcRenderer.on(channel, listener);
+    // Answers nothing: what `removeListener` answers is the whole of the window's IPC, which would reach the page
     return () => {
-      ipcRenderer.removeListener('browser:tab-created', handler);
+      ipcRenderer.removeListener(channel, listener);
     };
-  },
-  onTabRemoved: (callback: (tabId: number) => void) => {
-    const handler = (_: Electron.IpcRendererEvent, tabId: number) => callback(tabId);
-    ipcRenderer.on('browser:tab-removed', handler);
-    return () => {
-      ipcRenderer.removeListener('browser:tab-removed', handler);
-    };
-  },
-  onTabUpdated: (callback: (tabId: number, changes: Partial<TabState>) => void) => {
-    const handler = (_: Electron.IpcRendererEvent, tabId: number, changes: Partial<TabState>) => callback(tabId, changes);
-    ipcRenderer.on('browser:tab-updated', handler);
-    return () => {
-      ipcRenderer.removeListener('browser:tab-updated', handler);
-    };
-  },
-  onActiveTabChanged: (callback: (tabId: number) => void) => {
-    const handler = (_: Electron.IpcRendererEvent, tabId: number) => callback(tabId);
-    ipcRenderer.on('browser:active-tab-changed', handler);
-    return () => {
-      ipcRenderer.removeListener('browser:active-tab-changed', handler);
-    };
-  },
-
-  // DevTools
-  toggleDevTools: (tabId: number) => ipcRenderer.send('browser:toggle-devtools', tabId),
-
-  // Address bar focus (from main process keyboard shortcut)
-  onFocusAddressBar: (callback: () => void) => {
-    const handler = () => callback();
-    ipcRenderer.on('browser:focus-address-bar', handler);
-    return () => {
-      ipcRenderer.removeListener('browser:focus-address-bar', handler);
-    };
-  },
-
-  // Tab actions
-  duplicateTab: (tabId: number) => ipcRenderer.invoke('browser:duplicate-tab', tabId) as Promise<TabState | null>,
-  setTabMuted: (tabId: number, muted: boolean) => ipcRenderer.invoke('browser:set-tab-muted', tabId, muted),
-
-  // Cache
-  clearCache: () => ipcRenderer.invoke('browser:clear-cache') as Promise<void>,
-
-  // Query
-  getTabs: () => ipcRenderer.invoke('browser:get-tabs') as Promise<TabState[]>,
-  getActiveTab: () => ipcRenderer.invoke('browser:get-active-tab') as Promise<number | null>,
-} satisfies _HostBridge['browser'];
-
-// Protocol action listener (apack:// deep link handling)
-const protocolAction = {
-  onAction: (callback: (data: { action: string; params: Record<string, string> }) => void) => {
-    const handler = (_: Electron.IpcRendererEvent, data: { action: string; params: Record<string, string> }) => callback(data);
-    ipcRenderer.on('protocol-action', handler);
-    return () => {
-      ipcRenderer.removeListener('protocol-action', handler);
-    };
-  },
-} satisfies _HostBridge['protocolAction'];
-
-const terminal = {
-  // The window makes the channel and keeps this end, so what it sends before the main process has reached the broker
-  // waits in the port rather than here
-  views: (target?: string) => {
-    const { port1, port2 } = new MessageChannel();
-    ipcRenderer.postMessage('terminal:views', target, [port2]);
-    return createTerminalViewStream(port1);
-  },
-} satisfies _HostBridge['terminal'];
-
-const backendPort = createBackendPortBridge(
-  ipcRenderer as unknown as BackendPortIpc,
-  typeof window !== 'undefined' ? window : undefined,
-) satisfies _HostBridge['backendPort'];
+  };
+}
 
 /**
- * **The whole bridge, held to its one declaration.** `satisfies` is the gate in both directions: a member
- * exposed and not declared is an excess property, and one declared and not exposed is missing. Each group
- * above asserts its own slice as well, because these are consts — assigning one here is an ordinary
- * assignment, so an excess property *inside* a group would pass this check alone.
+ * **The whole bridge, held to its one declaration.** `satisfies` is the gate in both directions: a member exposed and
+ * not declared is an excess property, and one declared and not exposed is missing.
  *
- * `_HostBridge` rather than the pack-facing view, since what a window has is the whole of it; which members
- * pack authors are pointed at is `PackFacingBridge`'s business, one declaration away.
+ * `_HostBridge` rather than the pack-facing view, since what a window has is the whole of it; which members pack authors
+ * are pointed at is `PackFacingBridge`'s business, one declaration away.
  */
 const electronAPI = {
-  windowControls,
-  surfaces,
-  fileUtils,
-  shell,
-  clipboard,
-  notify,
-  media,
-  speechRecognition,
-  zoom,
-  apiStatus,
-  rendererLog,
-  startupId,
-  browser,
-  protocolAction,
-  terminal,
-  backendPort,
-  rendererReady: () => ipcRenderer.send('renderer:ready'),
+  windowControls: {
+    minimize: tells('window:minimize'),
+    maximize: tells('window:maximize'),
+    close: tells('window:close'),
+  },
+  surfaces: {
+    popout: asks('surface:popout'),
+  },
+  fileUtils: {
+    selectDirectory: asks('dialog:select-directory'),
+    selectPath: asks('dialog:select-path'),
+    readFile: asks('file:read'),
+    readFileBase64: asks('file:read-base64'),
+    getPathForFile: (file) => webUtils.getPathForFile(file),
+  },
+  shell: {
+    openExternal: asks('shell:open-external'),
+    openTerminalLink: asks('shell:open-terminal-link'),
+    showItemInFolder: asks('shell:show-item-in-folder'),
+    openPath: asks('shell:open-path'),
+  },
+  clipboard: {
+    writeText: asks('clipboard:write-text'),
+  },
+  notify: {
+    show: asks('notify:show'),
+  },
+  media: {
+    upload: asks('media:upload'),
+  },
+  speechRecognition: {
+    isAvailable: asks('speech:is-available'),
+    start: asks('speech:start'),
+    stop: asks('speech:stop'),
+    onEvent: hears('speech:event'),
+  },
+  zoom: {
+    getZoomFactor: () => webFrame.getZoomFactor(),
+    notifyZoomChanged: tells('zoom:changed'),
+  },
+  apiStatus: {
+    getStatus: asks('api:get-status'),
+    openLogFile: asks('api:open-log-file'),
+    reload: asks('app:reload'),
+    relaunch: asks('app:relaunch'),
+    onEvent: hears('api:status'),
+  },
+  rendererLog: {
+    write: asks('renderer-log:write'),
+  },
+  browser: {
+    createTab: asks('browser:create-tab'),
+    loadTab: asks('browser:load-tab'),
+    duplicateTab: asks('browser:duplicate-tab'),
+    setTabMuted: asks('browser:set-tab-muted'),
+    getTabs: asks('browser:get-tabs'),
+    getActiveTab: asks('browser:get-active-tab'),
+    clearCache: asks('browser:clear-cache'),
+    closeTab: tells('browser:close-tab'),
+    selectTab: tells('browser:select-tab'),
+    navigate: tells('browser:navigate'),
+    goBack: tells('browser:go-back'),
+    goForward: tells('browser:go-forward'),
+    reload: tells('browser:reload'),
+    stop: tells('browser:stop'),
+    setBounds: tells('browser:set-bounds'),
+    show: tells('browser:show'),
+    hide: tells('browser:hide'),
+    toggleDevTools: tells('browser:toggle-devtools'),
+    onTabCreated: hears('browser:tab-created'),
+    onTabRemoved: hears('browser:tab-removed'),
+    onTabUpdated: hears('browser:tab-updated'),
+    onActiveTabChanged: hears('browser:active-tab-changed'),
+    onFocusAddressBar: hears('browser:focus-address-bar'),
+  },
+  protocolAction: {
+    onAction: hears('protocol-action'),
+  },
+  terminal: {
+    // The window makes the channel and keeps this end, so what it sends before the main process has reached the broker
+    // waits in the port rather than here
+    views: (target) => {
+      const { port1, port2 } = new MessageChannel();
+      ipcRenderer.postMessage('terminal:views' satisfies keyof WindowPorts, target, [port2]);
+      return createTerminalViewStream(port1);
+    },
+  },
+  backendPort: createBackendPortBridge(ipcRenderer, typeof window === 'undefined' ? undefined : window),
+  rendererReady: tells('renderer:ready'),
+  startupId: process.argv.find((arg) => arg.startsWith('--startup-id='))?.split('=')[1],
 } satisfies _HostBridge;
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI);

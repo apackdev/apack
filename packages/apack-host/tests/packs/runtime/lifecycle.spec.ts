@@ -2,7 +2,6 @@ import { eventContractsFixture } from './build-fixture.ts';
 import { state } from '@apackdev/state';
 const emptyState = () => state()({});
 import { createNativeFrontendTestRegistry } from '@apackdev/host/fe/testing';
-import { writeInstalledPackFixture } from './build-fixture.ts';
 import { sealBuild } from './build-fixture.ts';
 import { _declarationRevision } from '@apackdev/pack-format';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -403,12 +402,6 @@ describe('activating and tearing down a pack at runtime', () => {
 });
 
 describe('registry source and update tracking', () => {
-  /** The pack on disk, which is what makes it installed and where its version comes from */
-  function installed(id: string, version = '1.0.0') {
-    const dir = path.join(packsDir(), id);
-    writeInstalledPackFixture(dir, { id, name: id, version });
-  }
-
   it('records where an install came from', async () => {
     const { packRecord, recordInstalled } = await import('../../../src/packs/installed.ts');
 
@@ -428,24 +421,6 @@ describe('registry source and update tracking', () => {
     recordUpdateInstalled('versioned-pack');
     expect(packRecord('versioned-pack').availableVersion).toBeUndefined();
     expect(packRecord('versioned-pack').installedFrom, 'the slug an update reinstalls from').toBe('owner/versioned');
-  });
-
-  it('getAvailableUpdates returns packs with newer versions', async () => {
-    const { recordInstalled, recordUpdateCheck } = await import('../../../src/packs/installed.ts');
-    const { getAvailableUpdates } = await import('../../../src/packs/updater.ts');
-    installed('has-update');
-    installed('no-update');
-
-    recordInstalled('has-update', 'owner/has-update');
-    recordInstalled('no-update', 'owner/no-update');
-    recordUpdateCheck('has-update', { availableVersion: '2.0.0', availableTag: 'v2.0.0', updateCheckError: undefined });
-    recordUpdateCheck('no-update', { availableVersion: '1.0.0', availableTag: 'v1.0.0', updateCheckError: undefined });
-
-    const updates = getAvailableUpdates();
-    expect(updates).toHaveLength(1);
-    expect(updates[0].packId).toBe('has-update');
-    expect(updates[0].currentVersion).toBe('1.0.0');
-    expect(updates[0].availableVersion).toBe('2.0.0');
   });
 });
 

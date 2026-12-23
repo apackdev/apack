@@ -36,6 +36,7 @@ export function createRegisteredEars(registered: () => Iterable<PackRegistration
         ...[...registered()].flatMap((reg) => Object.entries(reg.ears?.rowRules ?? {})),
       ]),
   );
+  const rowDefaults = derived(() => new Map([...registered()].flatMap((reg) => Object.entries(reg.ears?.defaults ?? {}))));
   const relationRules = derived(
     (): ReadonlyMap<string, RelationRules> =>
       new Map<string, RelationRules>([
@@ -64,6 +65,7 @@ export function createRegisteredEars(registered: () => Iterable<PackRegistration
     getRegisteredRelationKinds: relationKinds,
     getRegisteredRoles: roles,
     getRowRules: (type: string) => rowRules().get(type),
+    getRowDefaults: (type: string) => rowDefaults().get(type),
     getRelationRules: (kind: string) => relationRules().get(kind),
     getRankIndexes: () => rankIndexes(),
     entityTypeOfShortCode: (code: string) => shortCodeTypes()(code),

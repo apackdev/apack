@@ -12,7 +12,8 @@ import type {
 export interface SettingsService {
   get<T = unknown>(target: SettingsTarget): T;
   set(target: SettingsTarget, path: readonly string[], value: unknown, condition?: SettingsWriteCondition): void;
-  reset(target: SettingsTarget): void;
+  /** Forgets what was chosen, so the defaults apply again: in the whole target, or in the one setting at `path` */
+  reset(target: SettingsTarget, path?: readonly string[]): void;
   onChange(listener: (change: SettingsChange) => void): () => void;
 }
 

@@ -215,9 +215,9 @@ export const threadsSystem = state<
         // Stop active processes before soft-deleting (same as revert).
         stopActiveThreadTurns(threadId);
 
-        // Matches Claude Code's native `direction: 'from'` — the pivot and
-        // everything after it disappear from the visible transcript, then a
-        // synthetic `/compact` turn runs against the truncated session.
+        // The message and everything after it disappear from the visible
+        // transcript, then a synthetic `/compact` turn runs against the
+        // truncated session.
         const deletion = repository.chatCommands.softDeleteMessagesAfter({
           threadId: threadId as EARS.EntityId,
           messageId: messageId as EARS.EntityId,

@@ -560,10 +560,6 @@ const createNewGroupWithTab = (tab: OpenFile | TerminalTab | ActionTab | PromptT
 </script>
 
 <style>
-.bg-neutral-850 {
-  background-color: rgb(28, 28, 30);
-}
-
 /* Custom CSS variables for tab group colors */
 :root {
   --color-blue: rgb(59, 130, 246);

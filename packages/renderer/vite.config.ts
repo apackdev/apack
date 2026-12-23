@@ -304,7 +304,8 @@ export default defineConfig(({ command }) => ({
   plugins: [
     devPackFrontendsPlugin(command === 'serve'),
     hostSharedModulesPlugin(),
-    loadedOnDemand('monaco-editor'),
+    // The code editor, and the languages that colour code in a text
+    ...['monaco-editor', 'lowlight'].map(loadedOnDemand),
     vue({
       template: {
         compilerOptions: {
@@ -364,7 +365,7 @@ export default defineConfig(({ command }) => ({
       '@tiptap/extension-color',
       '@tiptap/extension-highlight',
       '@tiptap/extension-image',
-      '@tiptap/extension-code-block-lowlight',
+      '@tiptap/extension-code-block',
       '@tiptap/extension-blockquote',
       '@tiptap/extension-paragraph',
       '@tiptap/extension-horizontal-rule',

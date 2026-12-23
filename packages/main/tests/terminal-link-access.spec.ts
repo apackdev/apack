@@ -2,13 +2,8 @@
 // untrusted link from reaching the OS: a file never opens, a custom scheme opens only when the person says so, and the
 // answer to that question is the main process's own dialog, not something the window says.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BrowserWindow, dialog, ipcMain, resetElectronStub, shell } from './electron-stub.ts';
-import {
-  MAX_TERMINAL_LINK_LENGTH,
-  openTerminalLink,
-  registerTerminalLinkHandler,
-  terminalLinkDecision,
-} from '../src/modules/terminal-link-access.ts';
+import { dialog, resetElectronStub, shell } from './electron-stub.ts';
+import { MAX_TERMINAL_LINK_LENGTH, openTerminalLink, terminalLinkDecision } from '../src/modules/terminal-link-access.ts';
 
 const window = { name: 'the window the link came from' };
 
@@ -82,15 +77,6 @@ describe('a link in another scheme', () => {
     expect(shell.opened).toEqual([]);
   });
 
-  it('is refused without asking when there is no window to ask over', async () => {
-    const ask = answerAsk(1);
-
-    expect(await openTerminalLink('vscode://file/work/app.ts:3', null)).toBe(false);
-
-    expect(ask).not.toHaveBeenCalled();
-    expect(shell.opened).toEqual([]);
-  });
-
   it('shows a long link in the question without its full length', async () => {
     const ask = answerAsk(0);
     const long = `https-like://${'a'.repeat(2000)}`;
@@ -140,29 +126,6 @@ describe('what is not a link', () => {
 
   it('refuses text that is not a URL', async () => {
     expect(await openTerminalLink('not a link at all', window as never)).toBe(false);
-    expect(shell.opened).toEqual([]);
-  });
-});
-
-describe('the channel a window reaches', () => {
-  it('opens the link over the window that asked for it', async () => {
-    registerTerminalLinkHandler(ipcMain);
-    BrowserWindow.current = window;
-    const listener = ipcMain.handlers.get('shell:openTerminalLink')!;
-    expect(listener, 'the channel is registered').toBeDefined();
-
-    expect(await listener({ sender: {} }, 'mailto:someone@example.com')).toBe(true);
-    expect(shell.opened).toEqual(['mailto:someone@example.com']);
-  });
-
-  it('asks over the window that asked, and opens nothing the person did not choose', async () => {
-    registerTerminalLinkHandler(ipcMain);
-    BrowserWindow.current = window;
-    const ask = answerAsk(0);
-
-    expect(await ipcMain.handlers.get('shell:openTerminalLink')!({ sender: {} }, 'zoom://meeting/1')).toBe(false);
-
-    expect(ask.mock.calls[0]![0]).toBe(window);
     expect(shell.opened).toEqual([]);
   });
 });

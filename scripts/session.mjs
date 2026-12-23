@@ -71,7 +71,7 @@ export function settleCandidate(root, candidate) {
   try {
     git(root, ['worktree', 'remove', '--force', candidate.dir]);
   } catch {
-    // Git stops at the first file it cannot remove, and a captured compiler's tree is read-only by design
+    // Git stops at the first file it cannot remove, which one read-only folder a step left is enough for
     makeWritable(candidate.dir);
     rmSync(candidate.dir, { recursive: true, force: true });
     git(root, ['worktree', 'prune']);
