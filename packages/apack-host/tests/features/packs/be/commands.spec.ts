@@ -300,7 +300,9 @@ describe('a pack the app ships', () => {
       if (kind === 'invalid-source') fs.rmSync(path.join(dir, 'dist'), { recursive: true });
       advertise();
       using packs = await runPacks();
-      expect(await packs.ask('install', { packSlug: packSource('2.0.0'), sourceKind: 'local' })).toMatchObject(refused('comes with the app'));
+      expect(await packs.ask('install', { packSlug: packSource('2.0.0'), sourceKind: 'local' })).toMatchObject(
+        refused('comes with the app'),
+      );
       expect(packs.told).toEqual([]);
       if (absent) expect(fs.existsSync(installedDir())).toBe(false);
       else expect(installedVersion()).toBe('1.0.0');
