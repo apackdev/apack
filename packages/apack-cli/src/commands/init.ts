@@ -1,15 +1,27 @@
-import type { PackManifest } from '@apackdev/pack-format';
-import { writeManifest } from '../manifest-writer.ts';
+// `apack pack init`: a new pack in a folder of its own, with one example of content and every test setup a pack uses. In
+// the folder of a pack that has none, those test setups alone.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { renderTemplate } from '../templates.ts';
-import { toLabel, toPascalCase, validateName } from './add/write';
 import * as readline from 'node:readline';
 import { spawnSync } from 'node:child_process';
-import semver from 'semver';
-import { resolveDeps } from './generate';
-import { generateEntries } from './generate-entries';
-import { cliVersion, readManifest, sdkVersion } from '../utils';
+import type { PackManifest } from '@apackdev/pack-format';
+import { regenerateAfterScaffold } from '../build/codegen.ts';
+import { writeManifest } from '../manifest-writer.ts';
+import { renderTemplate } from '../templates.ts';
+import { cliVersion, findPackRootOrNone, sdkVersion } from '../utils';
+import { toLabel, toPascalCase, validateName } from './add/write';
+
+const HELP = `
+Usage: apack pack init [name]
+
+Writes a pack to ./<name>/: its manifest, an example content source, unit tests on the pack's own runtime, a Playwright
+suite that runs in the app, and a GitHub workflow that checks it. Asks for the name when none is given.
+
+In the folder of a pack, and without a name, it writes the test setup that pack lacks and leaves what is there.
+`.trim();
+
+/** The scaffold's example content key */
+const EXAMPLE_CONTENT_KEY = 'examples';
 
 const MANIFEST_TEMPLATE = (name: string): PackManifest => {
   const pascalName = toPascalCase(name);
@@ -21,7 +33,6 @@ const MANIFEST_TEMPLATE = (name: string): PackManifest => {
     hostVersion: '>=0.3.0',
     data: { entities: { [pascalName]: {} }, relations: {} },
     features: {},
-    dependencies: {},
     permissions: [],
     content: {
       sources: {
@@ -45,9 +56,6 @@ const MANIFEST_TEMPLATE = (name: string): PackManifest => {
   };
 };
 
-/** The scaffold's example content key */
-const EXAMPLE_CONTENT_KEY = 'examples';
-
 const EXAMPLE_CONTENT_TEMPLATE = `---
 title: Hello
 ---
@@ -56,8 +64,7 @@ Written from src/content/${EXAMPLE_CONTENT_KEY}/hello.md by the "${EXAMPLE_CONTE
 
 /**
  * The tsconfig `apack pack init` scaffolds, as an object so the test packs can build on it. A test pack that
- * compiles a narrower file set than a real one hides whole classes of bug: a dangling import in generated
- * code stayed invisible for exactly that reason.
+ * compiles a narrower file set than a real one hides whole classes of bug, such as a dangling import in generated code.
  */
 export const PACK_TSCONFIG = {
   compilerOptions: {
@@ -80,50 +87,70 @@ export const PACK_TSCONFIG = {
   include: ['src/**/*.ts', 'tests/**/*.ts'],
 };
 
-const TSCONFIG_TEMPLATE = JSON.stringify(PACK_TSCONFIG, null, 2);
+/**
+ * The Playwright version @apackdev/testing is tested with, exactly, and the repo's own: a range takes whatever was
+ * published last, which can be a release whose other half isn't on the registry yet, and is a version nothing here has
+ * run against
+ */
+export const PLAYWRIGHT_VERSION = '1.55.1';
 
-const PACKAGE_JSON_TEMPLATE = (name: string) =>
-  JSON.stringify(
-    {
-      name: `@apack-pack/${name}`,
-      version: '0.1.0',
-      private: true,
-      type: 'module',
-      imports: {
-        '#generated/*': './src/__generated__/*',
-      },
-      scripts: {
-        prepare: 'apack pack generate-entries',
-        build: 'apack pack build',
-        validate: 'apack pack validate',
-        dev: 'apack pack dev',
-        test: 'vitest run',
-        typecheck: 'tsc --noEmit',
-        // The facade dependents compile against, recorded for review. Either half bundles the facade itself, so
-        // neither needs a build; `etc/pack-types.api.md` appears at the first `facade:update` rather than at init
-        'facade:check': 'apack pack facade-report',
-        'facade:update': 'apack pack facade-report --update',
-      },
-      dependencies: {
-        '@apackdev/sdk': SDK_RANGE(),
-      },
-      devDependencies: {
-        // Pinned per project: a global, Homebrew or app-bundled `apack` hands off to this one
-        '@apackdev/cli': `^${cliVersion()}`,
-        // Unit tests run the pack's content and repositories in memory (@apackdev/testing/harness)
-        ...UNIT_TEST_DEV_DEPENDENCIES(SDK_RANGE()),
-        // The scaffold's tsconfig uses Node types
-        '@types/node': '^24.12.0',
-        typescript: '^5.8.3',
-      },
-    },
-    null,
-    2,
-  );
+/** The files vitest loads its config from, in the order it looks for them */
+export const VITEST_CONFIG_FILES = ['vitest.config', 'vite.config'].flatMap((name) =>
+  ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs'].map((ext) => `${name}.${ext}`),
+);
 
-// One of the four templates that cannot be a file under `templates/` (`src/templates.ts` has the list):
-// electron-builder strips every `.d.ts` from the packaged app whatever its `files` array says — measured, zero
-// remain in app.asar — so a `.d.ts` template would be missing from the CLI the app installs.
+/** The @apackdev range a pack declares: the packages this CLI is released with, at the same version */
+const sdkRange = () => `^${sdkVersion() ?? cliVersion()}`;
+
+/** What the test setups need installed */
+const testPackages = (): Record<string, string> => ({
+  '@apackdev/testing': sdkRange(),
+  '@playwright/test': PLAYWRIGHT_VERSION,
+  // `apack pack drive --eval` attaches with this one's `connectOverCDP`, which npm hoists and pnpm doesn't
+  'playwright-core': PLAYWRIGHT_VERSION,
+  'vitest': '^4.1.12',
+});
+
+/** Vitest on the pack's own runtime, and Playwright in the app */
+const testSetup = (): Record<string, string> => ({
+  'vitest.config.ts': renderTemplate('pack/vitest.config.ts'),
+  'tests/setup.ts': renderTemplate('pack/tests/setup.ts'),
+  'playwright.config.ts': renderTemplate('pack/playwright.config.ts'),
+  'tests/e2e/smoke.spec.ts': renderTemplate('pack/tests/e2e/smoke.spec.ts'),
+});
+
+const packageJson = (name: string) => ({
+  name: `@apack-pack/${name}`,
+  version: '0.1.0',
+  private: true,
+  type: 'module',
+  imports: {
+    '#generated/*': './src/__generated__/*',
+  },
+  scripts: {
+    'prepare': 'apack pack build --codegen',
+    'build': 'apack pack build',
+    'validate': 'apack pack validate',
+    'dev': 'apack pack dev',
+    'test': 'vitest run',
+    'test:app': 'apack pack test',
+    'typecheck': 'tsc --noEmit',
+  },
+  dependencies: {
+    '@apackdev/sdk': sdkRange(),
+  },
+  devDependencies: {
+    // Pinned per project: a global, Homebrew or app-bundled `apack` hands off to this one
+    '@apackdev/cli': `^${cliVersion()}`,
+    // The scaffold's tsconfig uses Node types
+    '@types/node': '^24.12.0',
+    'typescript': '^5.8.3',
+    ...testPackages(),
+  },
+});
+
+// Not a file under `templates/` (`src/templates.ts` has the list and the reasons): electron-builder strips every `.d.ts`
+// from the packaged app, so the CLI the app installs would be without it.
 const ENV_DTS_TEMPLATE = `// Plain \`tsc\` can't read .vue files, so the pack's own single-file components resolve to a
 // generic component here. @apackdev/ui components ship declarations and keep their prop types.
 // Checking inside SFCs needs vue-tsc.
@@ -134,20 +161,15 @@ declare module '*.vue' {
 }
 `;
 
-/** The @apackdev/sdk range the scaffold declares: the SDK this CLI runs against */
-const SDK_RANGE = () => `^${sdkVersion() ?? cliVersion()}`;
-
-/** The first vitest release the harness runs on (its peer range) */
-const VITEST_FLOOR = '3.0.0';
-
-/**
- * What the unit test setup needs installed, for a pack on `sdkRange`. @apackdev/testing is released with @apackdev/sdk at
- * the same version and takes it as a peer dependency (^<version>, one minor before 1.0), so it gets the pack's SDK range.
- */
-const UNIT_TEST_DEV_DEPENDENCIES = (sdkRange: string) => ({ '@apackdev/testing': sdkRange, vitest: '^4.1.12' });
+const GITIGNORE_TEMPLATE = `node_modules/
+dist/
+.apack/
+src/__generated__/
+*.tgz
+`;
 
 /**
- * The first npm that installs that vitest: every npm 10 release crashes resolving vitest 4.1's optional peer
+ * The first npm that installs the scaffold's vitest: every npm 10 release crashes resolving vitest 4.1's optional peer
  * dependencies ("Cannot read properties of null (reading 'edgesOut')") before it reports anything else
  */
 const NPM_FLOOR = 11;
@@ -157,164 +179,93 @@ export function npmUpgradeStep(): string | undefined {
   // npm is a shell script on Windows, which spawn cannot launch without one
   const windows = process.platform === 'win32';
   const { stdout } = spawnSync(windows ? 'npm.cmd' : 'npm', ['--version'], { encoding: 'utf-8', shell: windows });
-  const version = semver.coerce(stdout ?? '');
-  return version && version.major < NPM_FLOOR
-    ? `npm install -g npm@${NPM_FLOOR}   # npm ${version.version} can't install vitest 4.1`
+  const version = (stdout ?? '').trim();
+  return Number.parseInt(version, 10) < NPM_FLOOR
+    ? `npm install -g npm@${NPM_FLOOR}   # npm ${version} can't install vitest 4.1`
     : undefined;
 }
 
-/** The files vitest loads its config from, in the order it looks for them */
-export const VITEST_CONFIG_FILES = ['vitest.config', 'vite.config'].flatMap((name) =>
-  ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs'].map((ext) => `${name}.${ext}`),
-);
-
-export interface UnitTestSetup {
-  /** Files written */
-  created: string[];
-  /** The config vitest already loaded in the pack (vitest.config.* or vite.config.*), kept: it may not load tests/setup.ts */
-  keptConfig?: string;
-  /** devDependencies added to package.json */
-  addedDependencies: string[];
-  /** Packages the pack already has that the harness can't run on, with the range to upgrade to and why */
-  upgrades: Array<{ name: string; range: string; reason: string }>;
-}
-
-/** The pack's @apackdev/sdk range, as npm resolves @apackdev/testing's peer against it */
-function packSdkRange(pkg: PackageJson): string {
-  const declared = pkg.dependencies?.['@apackdev/sdk'] ?? pkg.devDependencies?.['@apackdev/sdk'] ?? pkg.peerDependencies?.['@apackdev/sdk'];
-  return declared && semver.validRange(declared) ? declared : SDK_RANGE();
-}
-
-interface PackageJson {
-  version?: string;
-  exports?: Record<string, unknown>;
-  dependencies?: Record<string, string>;
-  devDependencies?: Record<string, string>;
-  peerDependencies?: Record<string, string>;
-}
-
-/** A package installed where the pack's Node resolution finds it (node_modules at or above the pack) */
-function installedPackage(root: string, name: string): PackageJson | undefined {
-  for (let dir = path.resolve(root); ; dir = path.dirname(dir)) {
-    const file = path.join(dir, 'node_modules', name, 'package.json');
-    if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf-8'));
-    if (path.dirname(dir) === dir) return undefined;
-  }
-}
-
-/** Why the pack's own `name` (declared as `declared`, installed or not) can't run the harness, if it can't */
-function outdatedReason(root: string, name: string, declared: string, wanted: string): string | undefined {
-  const installed = installedPackage(root, name);
-  if (name === '@apackdev/testing') {
-    if (installed && !installed.exports?.['./harness'])
-      return `the installed ${installed.version ?? 'version'} has no @apackdev/testing/harness`;
-    if (semver.validRange(declared) && !semver.intersects(declared, wanted))
-      return `${declared} doesn't match the pack's @apackdev/sdk ${wanted}`;
-  } else {
-    if (installed?.version && semver.valid(installed.version) && semver.lt(installed.version, VITEST_FLOOR))
-      return `the installed ${installed.version} is before ${VITEST_FLOOR}`;
-    if (semver.validRange(declared) && !semver.intersects(declared, `>=${VITEST_FLOOR}`)) return `${declared} is before ${VITEST_FLOOR}`;
-  }
-  return undefined;
-}
-
-/**
- * Writes the unit test setup a pack lacks: vitest.config.ts, tests/setup.ts (the harness) and their devDependencies.
- * Keeps files that exist, and reports dependencies the pack has that the harness can't run on.
- */
-export function scaffoldUnitTestSetup(root: string): UnitTestSetup {
-  const created: string[] = [];
-  const keptConfig = VITEST_CONFIG_FILES.find((file) => fs.existsSync(path.join(root, file)));
-  if (!keptConfig) {
-    const configPath = path.join(root, 'vitest.config.ts');
-    fs.writeFileSync(configPath, renderTemplate('pack/vitest.config.ts'));
-    created.push(configPath);
-  }
-  const setupPath = path.join(root, 'tests', 'setup.ts');
-  if (!fs.existsSync(setupPath)) {
-    fs.mkdirSync(path.dirname(setupPath), { recursive: true });
-    fs.writeFileSync(setupPath, renderTemplate('pack/tests/setup.ts'));
-    created.push(setupPath);
-  }
-  const addedDependencies: string[] = [];
-  const upgrades: UnitTestSetup['upgrades'] = [];
-  const pkgPath = path.join(root, 'package.json');
-  if (fs.existsSync(pkgPath)) {
-    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8')) as PackageJson;
-    const sdkRange = packSdkRange(pkg);
-    for (const [name, range] of Object.entries(UNIT_TEST_DEV_DEPENDENCIES(sdkRange))) {
-      const declared = pkg.dependencies?.[name] ?? pkg.devDependencies?.[name];
-      if (declared) {
-        const reason = outdatedReason(root, name, declared, sdkRange);
-        if (reason) upgrades.push({ name, range, reason });
-        continue;
-      }
-      pkg.devDependencies = { ...pkg.devDependencies, [name]: range };
-      addedDependencies.push(name);
-    }
-    if (addedDependencies.length > 0) fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
-  }
-  return { created, keptConfig, addedDependencies, upgrades };
-}
-
-const GITIGNORE_TEMPLATE = `node_modules/
-dist/
-.apack/
-src/__generated__/
-*.tgz
-`;
-
-async function prompt(question: string, defaultValue?: string): Promise<string> {
+async function prompt(question: string, defaultValue: string): Promise<string> {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-  const suffix = defaultValue ? ` (${defaultValue})` : '';
   return new Promise((resolve, reject) => {
     // The reader re-emits its input's errors on its own, and one with no listener throws rather than rejecting
     rl.once('error', (error) => {
       rl.close();
       reject(error);
     });
-    rl.question(`${question}${suffix}: `, (answer) => {
+    rl.question(`${question} (${defaultValue}): `, (answer) => {
       rl.close();
-      resolve(answer.trim() || defaultValue || '');
+      resolve(answer.trim() || defaultValue);
     });
   });
 }
 
-export async function init(args: string[]) {
-  const name = args[0] || (await prompt('Pack name', 'my-pack'));
+const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 
-  validateName(name, 'Pack');
+function writeFiles(root: string, files: Record<string, string>): void {
+  for (const [file, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), content);
+  }
+}
 
-  const dir = path.resolve(name);
-  if (fs.existsSync(dir)) {
-    throw new Error(`Directory "${name}" already exists`);
+/** Gives the pack at `root` the test setup it lacks: the files that aren't there, and the packages it doesn't name */
+function addTestSetup(root: string): void {
+  const has = (file: string) => fs.existsSync(path.join(root, file));
+  const vitestConfig = VITEST_CONFIG_FILES.find(has);
+  const lacking = Object.entries(testSetup()).filter(([file]) => !has(file) && !(file === 'vitest.config.ts' && vitestConfig));
+  writeFiles(root, Object.fromEntries(lacking));
+  for (const [file] of lacking) console.log(`Wrote ${file}`);
+  if (vitestConfig && lacking.some(([file]) => file === 'tests/setup.ts')) {
+    console.log(`  ${vitestConfig} is the pack's own: what definePackTestConfig (@apackdev/testing/vitest) sets has to be in it, and`);
+    console.log(`  ./tests/setup.ts among its setupFiles.`);
   }
 
-  fs.mkdirSync(path.join(dir, 'src', 'content', 'actions'), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'src', 'content', 'flows'), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'src', 'content', EXAMPLE_CONTENT_KEY), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'tests'), { recursive: true });
+  const packageFile = path.join(root, 'package.json');
+  const declared = JSON.parse(fs.readFileSync(packageFile, 'utf-8')) as Record<'dependencies' | 'devDependencies', Record<string, string>>;
+  const missing = Object.entries(testPackages()).filter(([name]) => !declared.dependencies?.[name] && !declared.devDependencies?.[name]);
+  if (missing.length > 0) {
+    writeFiles(root, {
+      'package.json': json({ ...declared, devDependencies: { ...declared.devDependencies, ...Object.fromEntries(missing) } }),
+    });
+    console.log(`Added ${missing.map(([name]) => name).join(', ')} to devDependencies. Run: npm install`);
+    const upgrade = npmUpgradeStep();
+    if (upgrade) console.log(`  First: ${upgrade}`);
+  }
+  if (lacking.length + missing.length === 0) console.log('This pack has its test setup. Give a name to write a new pack.');
+}
 
+export async function init(args: string[]) {
+  if (args.includes('--help')) {
+    console.log(HELP);
+    return;
+  }
+  const existing = args.length === 0 ? findPackRootOrNone(process.cwd()) : undefined;
+  if (existing) return addTestSetup(existing);
+  const name = args[0] || (await prompt('Pack name', 'my-pack'));
+  validateName(name, 'Pack');
+  const dir = path.resolve(name);
+  if (fs.existsSync(dir)) throw new Error(`Directory "${name}" already exists`);
+
+  for (const folder of ['actions', 'flows']) fs.mkdirSync(path.join(dir, 'src', 'content', folder), { recursive: true });
+  writeFiles(dir, {
+    'package.json': json(packageJson(name)),
+    'tsconfig.json': json(PACK_TSCONFIG),
+    '.gitignore': GITIGNORE_TEMPLATE,
+    // What `init` prints below scrolls away; this is what the author reads in six months
+    'README.md': renderTemplate('pack/README.md', { NAME: name }),
+    '.github/workflows/ci.yml': renderTemplate('pack/github/workflows/ci.yml'),
+    [`src/content/${EXAMPLE_CONTENT_KEY}/hello.md`]: EXAMPLE_CONTENT_TEMPLATE,
+    'src/env.d.ts': ENV_DTS_TEMPLATE,
+    ...testSetup(),
+    [`tests/${name}.spec.ts`]: renderTemplate('pack/tests/example.spec.ts', {
+      NAME: name,
+      CONTENT_KEY: EXAMPLE_CONTENT_KEY,
+      PASCAL: toPascalCase(name),
+    }),
+  });
   writeManifest(dir, MANIFEST_TEMPLATE(name));
-  fs.writeFileSync(path.join(dir, 'src', 'content', EXAMPLE_CONTENT_KEY, 'hello.md'), EXAMPLE_CONTENT_TEMPLATE);
-  fs.writeFileSync(path.join(dir, 'package.json'), PACKAGE_JSON_TEMPLATE(name));
-  fs.writeFileSync(path.join(dir, 'tsconfig.json'), TSCONFIG_TEMPLATE);
-  fs.writeFileSync(path.join(dir, '.gitignore'), GITIGNORE_TEMPLATE);
-  fs.mkdirSync(path.join(dir, '.github', 'workflows'), { recursive: true });
-  fs.writeFileSync(path.join(dir, '.github', 'workflows', 'release.yml'), renderTemplate('pack/github/workflows/release.yml'));
-  fs.writeFileSync(path.join(dir, '.github', 'workflows', 'ci.yml'), renderTemplate('pack/github/workflows/ci.yml'));
-  // What `init` prints below scrolls away; this is what the author reads in six months
-  fs.writeFileSync(path.join(dir, 'README.md'), renderTemplate('pack/README.md', { NAME: name }));
-  fs.writeFileSync(path.join(dir, 'src', 'env.d.ts'), ENV_DTS_TEMPLATE);
-  scaffoldUnitTestSetup(dir);
-  fs.writeFileSync(
-    path.join(dir, 'tests', `${name}.spec.ts`),
-    renderTemplate('pack/tests/example.spec.ts', { NAME: name, CONTENT_KEY: EXAMPLE_CONTENT_KEY, PASCAL: toPascalCase(name) }),
-  );
-
-  const initManifest = readManifest(dir);
-  const dependencies = await resolveDeps(dir, initManifest.dependencies);
-  await generateEntries([], dir, dependencies);
+  await regenerateAfterScaffold(dir);
 
   console.log(`\nCreated pack "${name}" at ./${name}/`);
   console.log(`\nImport types in your content code:`);
@@ -327,6 +278,5 @@ export async function init(args: string[]) {
   console.log(`  npm install`);
   console.log(`  apack pack add feature <name> --description "What the feature does"`);
   console.log(`  apack pack build`);
-  console.log(`  npm run facade:update   # records the types dependents compile against; commit it`);
   console.log(`\nREADME.md has the rest.`);
 }

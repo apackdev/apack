@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { userChangesSince } from '#features/code/be/services/user-changes.ts';
-import { createFile, deleteItems, moveItem, readFile, renameItem, writeFile } from '#features/library/be/repository/symlink.ts';
+import { createFile, deleteItems, moveItems, readFile, renameItem, writeFile } from '#features/library/be/repository/symlink.ts';
 
 let directory: string | undefined;
 afterEach(() => {
@@ -19,10 +19,10 @@ it('notes each file the user changes, wherever it was and is, and none they only
   for (const file of ['written', 'renamed', 'moved', 'deleted', 'read']) fs.writeFileSync(at(file), file);
 
   await readFile(at('read'));
-  await createFile(folder, 'made');
+  await createFile(folder, 'made', '');
   await writeFile(at('written'), 'mine');
   await renameItem(at('renamed'), 'named');
-  await moveItem(at('moved'), at('into'));
+  await moveItems([at('moved')], at('into'));
   await deleteItems([at('deleted')]);
 
   expect(

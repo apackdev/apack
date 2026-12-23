@@ -5,11 +5,9 @@
 // `#generated/events`. `apack.json` names it at `features[].surface.contract`.
 import type { SurfaceInbox } from '@apackdev/sdk/fe';
 import type { MemoDTO } from '#generated/types.ts';
-import type { MemoNoteDTO } from '../be/memo-notes.ts';
 
 export interface MemosContext {
   memos: MemoDTO[];
-  notes: Array<{ text: string; note: MemoNoteDTO | null }>;
   highlighted: string | null;
 }
 

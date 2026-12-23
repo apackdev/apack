@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 
-/** The CLI's source-mode resolve hooks add @apackdev/source only for packages in the checkout */
+/** Which of a checkout's importers the CLI's source-mode resolve hooks give the @apackdev packages' source */
 const HOOKS = pathToFileURL(path.resolve(__dirname, '..', '..', 'bin', 'source-hooks.mjs')).href;
 
 const MANIFEST = JSON.stringify({
@@ -27,8 +27,8 @@ function link(target: string, from: string): void {
   fs.symlinkSync(target, path.join(from, 'node_modules', '@apackdev', 'sdk'), 'dir');
 }
 
-/** What @apackdev/sdk resolves to from `dir` in a Node process with the hooks registered */
-async function resolveWithHooks(dir: string): Promise<string> {
+/** What @apackdev/sdk resolves to for a module in `dir`, in a Node process with the hooks registered */
+async function resolveWithHooks(dir: string, options: { nodeOptions?: string } = {}): Promise<string> {
   const script = [
     "import { register } from 'node:module';",
     `register(${JSON.stringify(HOOKS)}, { data: { checkout: ${JSON.stringify(pathToFileURL(checkout).href + '/')} } });`,
@@ -36,7 +36,7 @@ async function resolveWithHooks(dir: string): Promise<string> {
   ].join('\n');
   const { stdout: url } = await execFileWhileWorking(process.execPath, ['--input-type=module', '-e', script], {
     cwd: dir,
-    env: { PATH: process.env.PATH },
+    env: { PATH: process.env.PATH, ...(options.nodeOptions && { NODE_OPTIONS: options.nodeOptions }) },
   });
   return path.relative(root, new URL(url).pathname);
 }
@@ -49,50 +49,50 @@ beforeAll(() => {
   write(path.join(workspaceSdk, 'src', 'index.js'), 'export {};');
   write(path.join(workspaceSdk, 'dist', 'index.js'), 'export {};');
   link(workspaceSdk, checkout);
-
-  // A pack with its own installed SDK, inside and outside the checkout. The copy has a src too, so
-  // only the package's location keeps it on dist
-  for (const pack of [path.join(root, 'installed-pack'), path.join(checkout, 'tests', 'installed-pack')]) {
-    const installed = path.join(pack, 'node_modules', '@apackdev', 'sdk');
-    write(path.join(installed, 'package.json'), MANIFEST);
-    write(path.join(installed, 'src', 'index.js'), 'export {};');
-    write(path.join(installed, 'dist', 'index.js'), 'export {};');
+  for (const importer of ['packages/apack-cli/src', 'packages/apack-ui/dist', 'packages/shipped-pack/src', 'tests/packs/fixture']) {
+    fs.mkdirSync(path.join(checkout, importer), { recursive: true });
   }
+
+  // A pack with an SDK npm installed, which holds a src too, so only what the hooks do keeps it on dist
+  const installed = path.join(root, 'installed-pack', 'node_modules', '@apackdev', 'sdk');
+  write(path.join(installed, 'package.json'), MANIFEST);
+  write(path.join(installed, 'src', 'index.js'), 'export {};');
+  write(path.join(installed, 'dist', 'index.js'), 'export {};');
   // A pack outside the checkout linked to its workspace SDK
   fs.mkdirSync(path.join(root, 'linked-pack'));
   link(workspaceSdk, path.join(root, 'linked-pack'));
-  // A pack linked to another checkout than the one running the CLI
-  const otherSdk = path.join(root, 'other-checkout', 'packages', 'apack-sdk');
-  write(path.join(otherSdk, 'package.json'), MANIFEST);
-  write(path.join(otherSdk, 'src', 'index.js'), 'export {};');
-  write(path.join(otherSdk, 'dist', 'index.js'), 'export {};');
-  fs.mkdirSync(path.join(root, 'other-linked-pack'));
-  link(otherSdk, path.join(root, 'other-linked-pack'));
 });
 afterAll(() => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
+const SOURCE = 'checkout/packages/apack-sdk/src/index.js';
+const BUILT = 'checkout/packages/apack-sdk/dist/index.js';
+
 describe('CLI source hooks', () => {
-  it('resolve the checkout workspace package to its source', async () => {
-    expect(await resolveWithHooks(checkout)).toBe('checkout/packages/apack-sdk/src/index.js');
+  it("give the CLI's own code the workspace packages' source", async () => {
+    expect(await resolveWithHooks(path.join(checkout, 'packages/apack-cli/src'))).toBe(SOURCE);
   });
 
-  it('resolve a linked pack to the checkout source', async () => {
-    expect(await resolveWithHooks(path.join(root, 'linked-pack'))).toBe('checkout/packages/apack-sdk/src/index.js');
+  it.each(['packages/shipped-pack/src', 'tests/packs/fixture'])('leave a pack of the checkout, in %s, on their dist', async (pack) => {
+    expect(await resolveWithHooks(path.join(checkout, pack))).toBe(BUILT);
   });
 
-  it("leave another checkout's package on its dist", async () => {
-    expect(await resolveWithHooks(path.join(root, 'other-linked-pack'))).toBe('other-checkout/packages/apack-sdk/dist/index.js');
+  it('leave a pack linked to the checkout on their dist', async () => {
+    expect(await resolveWithHooks(path.join(root, 'linked-pack'))).toBe(BUILT);
   });
 
-  it('leave an installed package outside the checkout on its dist', async () => {
+  it('leave a built package on the dist of the others', async () => {
+    expect(await resolveWithHooks(path.join(checkout, 'packages/apack-ui/dist'))).toBe(BUILT);
+  });
+
+  it('leave an installed package on its own dist', async () => {
     expect(await resolveWithHooks(path.join(root, 'installed-pack'))).toBe('installed-pack/node_modules/@apackdev/sdk/dist/index.js');
   });
 
-  it('leave an installed package inside the checkout on its dist', async () => {
-    expect(await resolveWithHooks(path.join(checkout, 'tests', 'installed-pack'))).toBe(
-      'checkout/tests/installed-pack/node_modules/@apackdev/sdk/dist/index.js',
-    );
+  it('keep a pack on dist in a process whose NODE_OPTIONS sets the source condition', async () => {
+    const nodeOptions = '--conditions=@apackdev/source';
+    expect(await resolveWithHooks(path.join(checkout, 'packages/shipped-pack/src'), { nodeOptions })).toBe(BUILT);
+    expect(await resolveWithHooks(path.join(checkout, 'packages/apack-cli/src'), { nodeOptions })).toBe(SOURCE);
   });
 });

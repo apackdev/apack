@@ -42,7 +42,7 @@ const folderItem = (id: string, extra: Partial<FolderItem> = {}): FolderItem => 
   updatedAt: '',
   ...extra,
 });
-const contents = (folderId: string | null, items: FolderItem[]): FolderContents => ({
+const contents = (folderId: string | null, items: FolderContents['items']): FolderContents => ({
   items,
   currentFolderId: folderId as FolderContents['currentFolderId'],
   currentPath: [],
@@ -356,6 +356,35 @@ it('clears loadingFolderIds when an expanded folder view delivers an error updat
       .find((f) => f.view === 'folder' && !f.stopped && (f.args as { folderId?: string | null })?.folderId === 'Collection-err')!;
     sub.updated({ ok: false, failure: { kind: 'failed', message: 'view failed' } });
     expect(ctx.read().data.loadingFolderIds).not.toContain('Collection-err');
+  } finally {
+    ctx.cleanup();
+  }
+});
+
+it('names a new file on disk as nothing in its folder is named', async () => {
+  const ctx = view();
+  const held = (name: string): FolderContents['items'][number] => ({
+    ...document('Document-held'),
+    type: 'document',
+    id: `symlink:Collection-disk/${name}` as DocumentItem['id'],
+    name,
+    parentId: 'Collection-disk',
+    size: '--',
+    kind: 'Document',
+    isSymlinked: true,
+  });
+  try {
+    ctx.pushFolder(null, storedFolder(null, [folderItem('Collection-disk', { isSymlink: true, symlinkPath: '/disk' })]));
+    ctx.send({ type: 'NAVIGATE_TO_FOLDER', folderId: 'Collection-disk' as FolderItem['id'] });
+    ctx.pushFolder('Collection-disk', { onDisk: true });
+    await ctx.end('GET_FOLDER_CONTENTS', {
+      ok: true,
+      value: contents('Collection-disk', [held('new document.TXT'), held('New Document 2.txt'), held('plan.md')]),
+    });
+
+    ctx.send({ type: 'CREATE_DOCUMENT' });
+
+    expect(ctx.sent('CREATE_DOCUMENT')).toEqual([expect.objectContaining({ name: 'New Document 3.txt', collectionId: 'Collection-disk' })]);
   } finally {
     ctx.cleanup();
   }

@@ -26,7 +26,7 @@
  * failed run records a subset and would prune too much.
  *
  * **The number that makes it moot is where the time is.** The 18 legs are 49s of the chain's 423s, and the
- * critical path is 125s through `packages:ensure -> build:default-setup -> build:runtime -> test:packaged-authoring`; none
+ * critical path is 125s through `packages:ensure -> build:default-setup -> build:runtime` and what drives the app; none
  * of the five most expensive steps is a leg. Pruning every leg to zero would leave that path untouched.
  *
  * Do not read "the legs declare far more than they read" as slack: they do (0-21% of declared files are
@@ -51,11 +51,6 @@
  * (`chain-steps.ts`), beside the declaration it is about.
  *
  * Revisit if a leg lands on the critical path, or if the app-dependent steps stop dominating it.
- *
- * `build-reads.ts` is the same kind of evidence for the other tool this repo can ask: `apack pack build`,
- * whose bundlers report their module graphs. The two are kept apart because everything below is shaped by
- * TypeScript — one cache directory, one suffix, a compiler version per workspace, a dep file traced to the
- * tsconfig that named it — and a bundler's record answers none of those questions.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';

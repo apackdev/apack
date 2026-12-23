@@ -16,7 +16,7 @@ import { resolveTestHost, type AppLaunch, type TestHostOptions } from './test-ho
 import { appVersion } from './app-version.ts';
 import { appLaunchEnv, pinsViewport } from './launch-env.ts';
 import { assertCheckoutPackagesFresh } from './checkout-freshness.ts';
-import { assertPrebuiltPackCurrent, packArchiveAcceptance } from './prebuilt-pack.ts';
+import { assertPrebuiltPackCurrent } from './prebuilt-pack.ts';
 import { connectToApp, type AppConnection } from './connection.ts';
 import { readApiRuntimeIn } from './engine/tool-client.ts';
 import {
@@ -882,15 +882,10 @@ export function createTest(options: CreateTestOptions = {}) {
             const packDir = path.resolve(process.env.PACK_DIR);
             const manifest = getPackManifest();
             if (!manifest) throw new Error(`No apack.json found in PACK_DIR: ${packDir}`);
-            // PACK_ARCHIVE names a packed .tgz to install as it is, so a run can exercise the build a
-            // release ships rather than another build of the same source. Everything else — the surface ids
-            // the fixture waits for, the screenshot directory — still comes from PACK_DIR.
-            const archive = process.env.PACK_ARCHIVE ? path.resolve(process.env.PACK_ARCHIVE) : undefined;
-            const acceptArchive = archive ? packArchiveAcceptance(packDir, !!process.env.APACK_PACK_RELEASE) : undefined;
-            if (!archive && process.env.APACK_PACK_PREBUILT) {
+            if (process.env.APACK_PACK_PREBUILT) {
               // Reuse the caller's build without silently testing changed inputs or altered output.
               assertPrebuiltPackCurrent(packDir, !!process.env.APACK_PACK_RELEASE);
-            } else if (!archive) {
+            } else {
               // Always rebuild: installing an existing dist would silently test stale code
               const apackBin = resolveApackBin(appLaunch, packDir);
               // A release run tests what it ships: without this the rebuild below replaces the release
@@ -907,19 +902,13 @@ export function createTest(options: CreateTestOptions = {}) {
             }
             // Install through the same bundle path users get (stage → verify → place)
             const { packsDir } = resolveAppEnvironment({ env: 'test', userDataDir });
-            console.log(`[pack] Installing ${manifest.id} from ${archive ?? packDir} into an isolated test data dir...`);
+            console.log(`[pack] Installing ${manifest.id} from ${packDir} into an isolated test data dir...`);
             // `hostVersion` is the launched app's own (its package.json), so this is that app's answer rather than a
             // second opinion. No `packFormat`: whether this app can read the pack's build is the app's to decide, and
             // it does, at boot, naming which side is older. Nothing here can tell — the CLI that runs the fixture
             // needn't be the app's, and inferring the app's format from a build it ships refuses good packs
             // whenever that build is the stale one. `waitForPackBackend` reports the app's verdict within 15s.
-            await installPackFromLocal(archive ?? packDir, packsDir, {
-              hostVersion: appVersion(appLaunch),
-              accept: acceptArchive,
-              beforePlace: (installed) => {
-                if (installed.id !== manifest.id) throw new Error(`Expected pack ${manifest.id}, received ${installed.id}`);
-              },
-            });
+            await installPackFromLocal(packDir, packsDir, { hostVersion: appVersion(appLaunch) });
           }
 
           // A checkout runs its sources with its own electron, so packs don't need electron installed

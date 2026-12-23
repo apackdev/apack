@@ -7,9 +7,6 @@ on:
 
 jobs:
   checks:
-    # ubuntu is enough while this pack declares no dependencies in apack.json: nothing has to resolve
-    # another pack, so no apack pack install is needed. Add one and this needs what the release workflow
-    # uses — `runs-on: macos-latest` with `APACK_HOST: beta`, so the build can read it from an installed app.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -21,7 +18,7 @@ jobs:
       - name: Install pinned npm
         run: npm install -g npm@11.21.1
 
-      # `prepare` runs `apack pack generate-entries`, so src/__generated__ exists for everything below
+      # `prepare` generates src/__generated__, which everything below reads
       - run: npm ci
 
       - run: npx apack pack validate
@@ -31,7 +28,3 @@ jobs:
       - run: npm test
 
       - run: npx apack pack build
-
-      # After the build, which is what it reads: the facade is what packs depending on this one compile
-      # against, so a change to it should be visible in review rather than only at their next build
-      - run: npm run facade:check

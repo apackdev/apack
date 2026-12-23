@@ -58,9 +58,9 @@ describe('the driving scripts a pack has', () => {
 /**
  * The help text and the behaviour, held together.
  *
- * `USAGE` in `src/index.ts`, this constant, the CLI's `CLAUDE.md` table and `docs/public-facing/cli.md`
- * are four hand-kept copies, and nothing checks any of them. These are the claims a reader acts on
- * directly — the flag, where the address is, and how to end a session — so they are the ones pinned.
+ * This constant and the CLI's `CLAUDE.md` table are two hand-kept copies, and nothing checks either. These are
+ * the claims a reader acts on directly — the flag, where the address is, and how to end a session — so they are
+ * the ones pinned.
  */
 describe('the help text', () => {
   it('offers host selection only in pack help', async () => {

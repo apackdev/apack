@@ -108,12 +108,6 @@ export interface ChainStep {
    */
   readonly forceArgs?: readonly string[];
   /**
-   * That the step runs compiler-runtime, native-fixture or live-watcher suites, which do not run directly on a
-   * daily-use Mac (`compilerTestsRunHere`, @apackdev/host/build/compiler-test-host). There the chain runs it in
-   * the Linux test container (`scripts/linux-runner.ts`); elsewhere it runs as written.
-   */
-  readonly linuxOnMac?: true;
-  /**
    * That it takes the machine as well as its budget: the acceptance pools and the app suites. One chain at a time runs
    * such steps across this machine's checkouts (`scripts/lib/machine-lock.ts`), and the rest stay free to overlap with
    * another chain's.
@@ -319,10 +313,6 @@ export function orderedSteps(given: readonly ChainStep[] = CHAIN_STEPS): readonl
  * `test:external-pack` is split: its contract half runs here, before `build:runtime`, because validating,
  * building and typechecking a pack and running its harness specs needs no app — proved by running it with
  * `packages/renderer/dist` moved aside. Its Playwright half needs the app.
- *
- * `test:packaged-authoring` needs the app whole. It is a linear scenario rather than two halves: step 8
- * needs the archive step 6 produced and step 9 reads the content step 8's app applied, so it takes a mode rather
- * than a split (Phase 2 of the goal).
  */
 /**
  * The files every step really does read: the installed toolchain, because a dependency moving changes what any of
@@ -614,11 +604,9 @@ const SUITE_RUNNER = [
 export const PACK_OUTPUTS = ['packages/default-setup/dist', 'packages/default-setup/src/__generated__'];
 
 /**
- * Authored pack inputs for its build: the pack's whole tree as `apack pack build` scopes it (`isPackInputPath`),
- * tests and their configs included, since the compiler's freshness record covers every authored file under the pack
- * root. Declaring only `src` and the manifests left the chain keeping a build after a test edit that the compiler then
- * refused to replay ("Compiler startup input changed"), failing the steps that consume it. Runtime app checks consume
- * PACK_OUTPUTS instead.
+ * Authored pack inputs for its build: the pack's whole tree as `apack pack build` scopes it (`isPackInputPath`), so
+ * the chain and the build's own receipt (`@apackdev/host/build/pack-receipt`) agree about when a build is current.
+ * Runtime app checks consume PACK_OUTPUTS instead.
  */
 const PACK_DIR = 'packages/default-setup';
 // Dot files are left out as `inputFiles` leaves them out of every directory it walks: editor and OS droppings
@@ -629,36 +617,10 @@ const PACK_SOURCES = fs
   .map((name) => `${PACK_DIR}/${name}`);
 
 /**
- * The root manifest, for a step that runs `apack pack build`: the exception to `ROOT`'s leaving it out.
- *
- * The pack compiler records every file it reads, and Node's package-scope lookup reads this one whole, so a
- * pack build's recorded inputs carry its hash and the build is stale after any edit to it — a new script
- * included. Leaving it out made the chain keep a build that the compiler then refused to replay ("Compiler
- * startup input changed"), failing the step that consumed it rather than rebuilding the one that made it.
- */
-const PACK_BUILD_MANIFEST = ['package.json'];
-
-/**
  * What a step reads to derive something from the pack's sources: those sources, the tsconfig the declaration
- * bundler compiles them with, and the `@apackdev/cli` bundle that does the deriving. Named once because
- * `build:default-setup` and the fork step read the same list.
+ * bundler compiles them with, and the `@apackdev/cli` bundle that does the deriving.
  */
-const PACK_DERIVED_READS = [
-  ...new Set([
-    ...ROOT,
-    ...TSCONFIG_PRESETS,
-    ...PACK_BUILD_MANIFEST,
-    ...PACK_SOURCES,
-    'packages/default-setup/tsconfig.json',
-    // The pack compiler records raw workspace source hashes in `build-inputs.json`, including comments and types
-    // stripped by esbuild when bundling `@apackdev/cli`. Including compiler and pack workspace sources here keeps
-    // `build:default-setup` from staying cached with a stale `build-inputs.json` that fails `test:external-pack:fork`.
-    ...[
-      ...new Set(['apack-host', ...workspaceDeps('apack-host'), ...workspaceDeps('apack-cli'), ...workspaceDeps('default-setup')]),
-    ].flatMap(dependencySource),
-    ...PACKAGE_BUILD_READS,
-  ]),
-];
+const PACK_DERIVED_READS = [...new Set([...ROOT, ...TSCONFIG_PRESETS, ...PACK_SOURCES, ...PACKAGE_BUILD_READS])];
 
 /**
  * What building the fixture packs writes, derived from the fixtures themselves. These sit *inside*
@@ -669,7 +631,6 @@ const FIXTURE_PACKS = fs
   .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(REPO_ROOT, 'tests', 'packs', entry.name, 'apack.json')))
   .map((entry) => entry.name)
   .sort();
-const DEFAULT_FORK_OUTPUT = 'node_modules/.cache/apack-fixtures/default-fork';
 const FIXTURE_OUTPUTS = FIXTURE_PACKS.flatMap((name) => [`tests/packs/${name}/dist`, `tests/packs/${name}/src/__generated__`]);
 
 /**
@@ -711,7 +672,8 @@ export const SUITE_READS: Record<
 > = {
   // `pretest: ensure-packages-built`, `@apackdev/testing`'s bundle, and its own compiled content under `dist/`
   'default-setup': { packages: true, pack: true },
-  // `pretest: ensure-packages-built`; `dependency-runtime` builds a fixture pack against default-setup's `dist`
+  // `pretest: ensure-packages-built`, since every pack a spec builds resolves the packages' `dist`; and
+  // the specs over the pack this app ships read its `dist`
   'apack-cli': { packages: true, pack: true },
   // Resolves the published testing bundle.
   'apack-testing': { packages: true },
@@ -777,8 +739,6 @@ export function suiteInputs(suite: UnitSuite, half: Half): string[] {
     ...(suite.kind === 'pack' ? [] : TSCONFIG_PRESETS),
     // A suite's half runs under one root config, so which projects that config pools is an input to it
     ...rootConfigFor(suite, half),
-    // The native pool's Docker scratch policy is part of both the outer and per-project verdict.
-    ...(half === 'native' ? ['scripts/linux-runner.ts', 'scripts/lib/linux-native-scratch.ts', 'scripts/linux/Dockerfile'] : []),
     ...SUITE_RUNNER,
     ...suiteWorkspace(suite.dir),
     ...workspaceDeps(suite.dir).flatMap(dependencySource),
@@ -799,9 +759,6 @@ export function suiteInputs(suite: UnitSuite, half: Half): string[] {
  * which is the half a derivation cannot do for itself, an npm script being text.
  */
 export const INTEGRATION_SUITES = UNIT_SUITES.filter((suite) => hasHalf(path.join(REPO_ROOT, 'packages', suite.dir), 'integration'));
-
-/** The suites with a native half (`NATIVE_SUFFIX`), derived the same way: one step runs them, `npm run test:native` */
-export const NATIVE_SUITES = UNIT_SUITES.filter((suite) => hasHalf(path.join(REPO_ROOT, 'packages', suite.dir), 'native'));
 
 /**
  * The cache key of a step that runs suites: the union of what each of them reads, and nothing else.
@@ -909,8 +866,8 @@ const TYPECHECK_STEPS: readonly ChainStep[] = TYPECHECK_LEGS.filter((leg) => leg
  * steps unlocatable. The table keeps its literals; this is the reverse lookup, and `unit-pool.spec.ts` holds the two to each other so neither can
  * be renamed alone.
  */
-export const poolStepName = (pool: 'host' | 'pack' | 'integration' | 'native'): string =>
-  pool === 'integration' || pool === 'native' ? `test:${pool}` : `test:unit:${pool}`;
+export const poolStepName = (pool: 'host' | 'pack' | 'integration'): string =>
+  pool === 'integration' ? `test:${pool}` : `test:unit:${pool}`;
 
 const POOL_STEPS: readonly ChainStep[] = (['host', 'pack'] as const).map((kind) => {
   const suites = UNIT_SUITES.filter((suite) => suite.kind === kind);
@@ -945,29 +902,19 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
     inputs: [...PACKAGE_BUILD_INPUTS, 'scripts/ensure-packages-built.ts'],
     outputs: PACKAGE_BUILD_OUTPUTS,
   },
-  // Build the built-in pack before build:runtime reads its outputs.
-  // Includes cold compiler capture, codegen, all bundles and final source/input verification.
+  // The built-in pack, which the app checks and the suites that load it read
   {
     name: 'build:default-setup',
     budget: 'suite',
     outputs: PACK_OUTPUTS,
-    // The pack's whole authored tree, tests included: `apack pack build` records all of it (`PACK_SOURCES`)
-    //
     // The CLI's sources reach here through `PACKAGE_BUILD_OUTPUTS`, since an edit to them makes the
     // `@apackdev/cli` build unit stale and `packages:ensure` rewrites the bundle this declares — and what the
     // bundle does decides what this step writes.
     inputs: PACK_DERIVED_READS,
   },
-  // The fixture packs depend on default-setup, so they need its snapshot from build:default-setup
-  //
-  // The third place in this chain with a cache inside a cached step, and the one that is benign: `apack
-  // build` skips `generate-entries` when its generation stamp matches. It takes no `forceArgs` because a skip
-  // there cannot make the step a no-op — the script runs four commands per fixture (`validate`, `build`,
-  // `tsc --noEmit`, `test --contract`) and only the second caches anything, so the step still validates,
-  // typechecks and runs the harness specs however that hash reads. That is the whole reason, and it is the
-  // condition to re-check: were this step's work ever to become `apack pack build` alone, or were that skip to
-  // grow to cover the typecheck or the specs, it would be stale for a reason its inner layer cannot see, so
-  // it would run, skip everything and stamp green.
+  // It takes no `forceArgs`, though `apack pack build` does nothing for a build that is current: of the commands the
+  // script runs per fixture only that one keeps anything, so the step validates, typechecks and runs the harness
+  // specs whatever the build found.
   {
     name: 'test:external-pack:contract',
     budget: 'suite',
@@ -977,27 +924,11 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
     excludes: FIXTURE_TEST_OUTPUT,
     inputs: [
       ...ROOT,
-      ...PACK_BUILD_MANIFEST,
       ...BOUNDED_RUNNER,
       'tests/packs',
       'tests/acceptance/external-pack/test-external-pack-contract.sh',
       'tests/acceptance/external-pack/support.sh',
       ...PACKAGE_BUILD_READS,
-      ...PACK_OUTPUTS,
-    ],
-  },
-  // A full shipped-pack fork is a separate producer, not work charged to the fixture contract suite. Its build,
-  // archive and housekeeping phases take shares of this step's bound (`DEFAULT_FORK_BUDGET_MS`).
-  {
-    name: 'test:external-pack:fork',
-    budget: 'scenario',
-    outputs: [DEFAULT_FORK_OUTPUT],
-    inputs: [
-      ...PACK_DERIVED_READS,
-      ...BOUNDED_RUNNER,
-      'tests/acceptance/external-pack/prepare-default-pack-fork.ts',
-      ...['apack-host', ...workspaceDeps('apack-host')].flatMap(dependencySource),
-      ...PACK_OUTPUTS,
     ],
   },
   // The widest inputs in the table, and honestly so: it compiles every workspace, the scripts and the
@@ -1006,8 +937,6 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
   ...POOL_STEPS,
   // The CLI specs that run a real build, install or child process. They need the built packages,
   // never the app — which is why they can run before `build` rather than behind it.
-  // Needs `build:default-setup` and not just `packages:ensure`, because `dependency-runtime` builds a pack that depends
-  // on default-setup and so reads its `dist`. Table order promises nothing (`orderedSteps`), so the edge is declared.
   {
     name: 'test:integration',
     budget: 'acceptance',
@@ -1016,22 +945,12 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
     forceArgs: ['--all'],
     ...inputsForSuites(INTEGRATION_SUITES, 'integration'),
   },
-  // Native runtime and live-watcher scenarios, beside integration rather than inside it: same reads, and a
-  // run of its own so it can be scheduled, selected and sharded apart from the ordinary integration specs.
-  {
-    name: 'test:native',
-    budget: 'acceptance',
-    linuxOnMac: true,
-    expensive: true,
-    forceArgs: ['--all'],
-    ...inputsForSuites(NATIVE_SUITES, 'native'),
-  },
-  // build:default-setup owns pack outputs; build:runtime only builds the four app workspaces.
-  // **No pack's `src` here, and that is a property of the build rather than an omission.** Nothing compiles a
+  // The four app workspaces.
+  // **Nothing of any pack here, and that is a property of the build rather than an omission.** Nothing compiles a
   // pack into the app: a pack's backend is loaded at run time from its own `dist/runtime/index.cjs` and its
-  // frontend fetched over `pack://`, so what this reads of a pack is `PACK_OUTPUTS` — its `dist`, which holds
-  // both bundles. A pack source edit reaches this step through `build:default-setup`. `check:tiers` and the
-  // app build's own header keep an app bundle from tracing into a pack's `src`
+  // frontend fetched over `pack://`, and only the renderer's dev server reads a pack's sources. The app checks below
+  // read both, so they declare both. `check:tiers` and the app build's own header keep an app bundle from tracing
+  // into a pack's `src`
   {
     name: 'build:runtime',
     budget: 'suite',
@@ -1046,13 +965,11 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
       'package.json',
       ...APP_ENTRY,
       ...PACKAGE_BUILD_READS,
-      ...PACK_OUTPUTS,
     ],
   },
   // App checks load the shipped pack separately at runtime. Its bytes can change while every
   // app workspace bundle stays identical, so their cache keys must include PACK_OUTPUTS too.
-  // Each fixture pack's Playwright suite on one worker per three cores, with the default-fork lifecycle
-  // beside them where there are cores for it.
+  // Each fixture pack's Playwright suite on one worker per three cores.
   {
     name: 'test:external-pack:app',
     budget: 'scenario',
@@ -1068,9 +985,6 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
       ...BOUNDED_RUNNER,
       'tests/packs',
       'tests/acceptance/external-pack/test-external-pack-app.sh',
-      'tests/acceptance/external-pack/test-default-pack-fork.ts',
-      'tests/acceptance/external-pack/prepare-default-pack-fork.ts',
-      DEFAULT_FORK_OUTPUT,
       'tests/acceptance/external-pack/support.sh',
       'playwright.config.ts',
       ...PACKAGE_BUILD_READS,
@@ -1134,46 +1048,6 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
       'playwright.config.ts',
       ...SOURCE_RUNNER,
       ...APP_ENTRY,
-      ...PACKAGE_BUILD_READS,
-      ...APP_OUTPUTS,
-      ...PACK_OUTPUTS,
-    ],
-  },
-  /**
-   * Two steps, split at the app boundary: only the last of the check's nine phases launches one.
-   *
-   * The author half hands over through `.apack/tests/authoring-handoff`, its output and the app half's input, so
-   * the edge derives like any other. The work dir that names is **outside** the checkout deliberately — a
-   * pack built inside it would resolve `@apackdev/*` by walking up to the workspace `node_modules`, which is
-   * what the check exists to disprove — so the handoff carries a path and the archive's digest instead.
-   *
-   * Neither half deletes that dir: it is the author half's declared output, and a step whose output is gone
-   * reads as never-built. The author half clears the previous run's at its start.
-   */
-  {
-    name: 'test:packaged-authoring:author',
-    budget: 'scenario',
-    outputs: ['.apack/tests/authoring-handoff', '.apack/tests/authoring-handoff/work-ready', '.apack/tests/authoring-handoff/archive'],
-    // APACK_HOST selects default-setup's built snapshot for the external pack's dependency.
-    inputs: [
-      ...ROOT,
-      ...BOUNDED_RUNNER,
-      'tests/acceptance/packaged-authoring/test-packaged-authoring-author.sh',
-      'tests/acceptance/packaged-authoring/support.sh',
-      ...PACKAGE_BUILD_READS,
-      ...PACK_OUTPUTS,
-    ],
-  },
-  {
-    name: 'test:packaged-authoring:app',
-    budget: 'suite',
-    expensive: true,
-    inputs: [
-      ...ROOT,
-      ...BOUNDED_RUNNER,
-      'tests/acceptance/packaged-authoring/test-packaged-authoring-app.sh',
-      'tests/acceptance/packaged-authoring/support.sh',
-      '.apack/tests/authoring-handoff',
       ...PACKAGE_BUILD_READS,
       ...APP_OUTPUTS,
       ...PACK_OUTPUTS,

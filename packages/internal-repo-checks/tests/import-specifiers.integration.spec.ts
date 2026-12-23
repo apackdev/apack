@@ -13,8 +13,6 @@ import {
   findExtensionlessOwnModules,
   findHostImports,
   findJsSpecifiers,
-  findCompilerRunsInFastSpecs,
-  findLiveWatchersInIntegrationSpecs,
   findMissingSourceConditions,
   findPackageScriptImports,
   findPackBackendConsole,
@@ -26,10 +24,6 @@ import {
   findRawTransport,
   findRawWatchesInBuild,
   findReservedEventKeys,
-  findStateTransact,
-  findStateModuleSends,
-  findStateWallClock,
-  findStateUpdateBackdoor,
   findHandWrittenAnswers,
   findInternalPackageImports,
   findElmdbImports,
@@ -424,7 +418,7 @@ describe('findUpwardImports', () => {
       { dependencies: { '@apackdev/host': '*', '@apackdev/sdk': '*', '@apackdev/ui': '*' } },
       {
         'src/main.ts': "import { createFePackRegistry } from '@apackdev/host/fe';\nimport { bindFeHost } from '@apackdev/sdk/runtime';\n",
-        'src/App.vue': '<script setup lang="ts">\nimport Button from \'@apackdev/ui/design/button\';\n</script>\n',
+        'src/App.vue': '<script setup lang="ts">\nimport Button from \'@apackdev/ui/design/Button\';\n</script>\n',
       },
     );
   };
@@ -444,8 +438,8 @@ describe('findUpwardImports', () => {
     [
       'sdk',
       'src/fe/ui.ts',
-      "export type { Button } from '@apackdev/ui/design/button';",
-      'layers/sdk/src/fe/ui.ts:1: @apackdev/ui/design/button',
+      "export type { Button } from '@apackdev/ui/design/Button';",
+      'layers/sdk/src/fe/ui.ts:1: @apackdev/ui/design/Button',
     ],
     [
       'host',
@@ -469,8 +463,8 @@ describe('findUpwardImports', () => {
     [
       'server',
       'src/router.ts',
-      "import Button from '@apackdev/ui/design/button';",
-      'layers/server/src/router.ts:1: @apackdev/ui/design/button',
+      "import Button from '@apackdev/ui/design/Button';",
+      'layers/server/src/router.ts:1: @apackdev/ui/design/Button',
     ],
     [
       'renderer',
@@ -504,13 +498,13 @@ describe('findUpwardImports', () => {
     allowed();
     writeAt(
       'layers/host/src/broker.ts',
-      "import type { Event } from '@apackdev/terminal';\nimport Button from '@apackdev/ui/design/button';\n",
+      "import type { Event } from '@apackdev/terminal';\nimport Button from '@apackdev/ui/design/Button';\n",
     );
     rewriteAt(
       'layers/host/package.json',
       JSON.stringify({ name: 'x', dependencies: { '@elmdb/ears': '*', '@apackdev/sdk': '*', '@apackdev/terminal': '0.1.0' } }),
     );
-    expect(findUpwardImports(layers, root)).toEqual(['layers/host/src/broker.ts:2: @apackdev/ui/design/button']);
+    expect(findUpwardImports(layers, root)).toEqual(['layers/host/src/broker.ts:2: @apackdev/ui/design/Button']);
   });
 
   it.each([
@@ -806,33 +800,6 @@ const FIRES: Record<ImportRuleId, () => string[]> = {
     packFixture({ 'src/f.ts': "export const answer = { type: 'DONE', _call: mine };" });
     return findReservedEventKeys(PACK_SRC, root);
   },
-  findStateTransact: () => {
-    packFixture({
-      'src/features/memos/be/system.ts':
-        "import { state } from '#generated/state.ts';\nimport { transact } from '@apackdev/sdk/ears';\nexport const run = () => { void state; return transact(() => 1); };",
-    });
-    return findStateTransact(PACK_SRC, root);
-  },
-  findStateModuleSends: () => {
-    packFixture({
-      'src/features/memos/be/system.ts':
-        "import { state } from '#generated/state.ts';\nimport { tell } from '#generated/events.ts';\nexport const s = [state, tell];",
-    });
-    return findStateModuleSends(PACK_SRC, root);
-  },
-  findStateWallClock: () => {
-    packFixture({
-      'src/features/memos/fe/state.ts': "import { state } from '#generated/state.ts';\nexport const now = [state, Date.now()];",
-    });
-    return findStateWallClock(PACK_SRC, root);
-  },
-  findStateUpdateBackdoor: () => {
-    packFixture({
-      'src/features/memos/fe/state.ts':
-        "import { state } from '#generated/state.ts';\nexport const on = { UPDATE_STATE: () => { void state; } };\nexport const ask = () => confirm('sure?');",
-    });
-    return findStateUpdateBackdoor(PACK_SRC, root);
-  },
   findPackBackendConsole: () => {
     packFixture({ 'src/features/memos/be/system.ts': "console.log('written');" });
     return findPackBackendConsole(PACK_SRC, root);
@@ -920,35 +887,6 @@ const FIRES: Record<ImportRuleId, () => string[]> = {
       { 'src/gone.ts': 'network' },
     );
     return found.length === 3 && !found.some((line) => line.includes('working')) ? found : [];
-  },
-  findCompilerRunsInFastSpecs: () => {
-    // Called through a namespace and by name, each its own finding, beside a native spec that may
-    write(
-      'namespace.spec.ts',
-      "import * as installation from './compiler-installation.ts'; installation.captureCompilerInstallation('.');",
-    );
-    write('named.spec.ts', "import { createPackBuilder } from './build-process.ts'; createPackBuilder('.');");
-    write('allowed.native.spec.ts', "import { createPackBuilder } from './build-process.ts'; createPackBuilder('.');");
-    const found = findCompilerRunsInFastSpecs(
-      ['namespace.spec.ts', 'named.spec.ts', 'allowed.native.spec.ts'].map((file) => path.join(root, 'src', file)),
-      root,
-      {},
-    );
-    return found.length === 2 && found.every((line) => !line.includes('allowed')) ? found : [];
-  },
-  findLiveWatchersInIntegrationSpecs: () => {
-    // A namespace import, a chokidar call and a watcher factory, each its own finding, beside a native spec that may hold one
-    write('fs.integration.spec.ts', "import fs from 'node:fs'; fs.watch('.');");
-    write('chokidar.integration.spec.ts', "import { watch } from 'chokidar'; watch('.');");
-    write('factory.integration.spec.ts', "import { createFrontendWatcher } from './frontend-watch.ts'; createFrontendWatcher();");
-    write('allowed.native.spec.ts', "import fs from 'node:fs'; fs.watch('.');");
-    const found = findLiveWatchersInIntegrationSpecs(
-      ['fs.integration.spec.ts', 'chokidar.integration.spec.ts', 'factory.integration.spec.ts', 'allowed.native.spec.ts'].map((file) =>
-        path.join(root, 'src', file),
-      ),
-      root,
-    );
-    return found.length === 3 && found.every((line) => !line.includes('allowed')) ? found : [];
   },
   findRawWatchesInBuild: () => {
     write('watcher.ts', "import fs from 'node:fs'; fs.watch('.');");

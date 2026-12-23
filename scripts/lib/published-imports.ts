@@ -117,7 +117,7 @@ export const isDeclaration = (file: string): boolean => file.endsWith('.d.ts') |
  * ordinary JavaScript-to-declaration mapping instead, which needs no special case.
  *
  * Only relative specifiers ending in `.ts` change. `.vue` is left alone: @apackdev/ui's declarations
- * import `./button.vue`, which resolves to the `button.d.vue.ts` beside it.
+ * import `./Button.vue`, which resolves to the `button.d.vue.ts` beside it.
  *
  * The specifiers come from `ts.preProcessFile`, the scanner `fromDeclaration` uses, rather than a
  * regex over the text. A regex matching `from '...'` and `import('...')` reaches neither a bare

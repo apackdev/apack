@@ -805,10 +805,9 @@ export interface MachineHandlerCheckInput {
 }
 
 /**
- * Semantic TypeScript-checker verification of `@apackdev/state` machines discovered from `apack.json`.
- * Complements fast per-file `pack-rules.ts` checks by resolving handler tables and handler functions
- * across module boundaries (even when extracted into helper files that do not import `state`) and
- * inspecting every graph's resolved event list for `UPDATE_STATE`.
+ * What a `@apackdev/state` machine's handlers may not do, checked with types over the machines `apack.json`
+ * declares: handler tables and handler functions are followed across module boundaries, into helper files that
+ * don't import `state` too, and every graph's resolved event list is read for `UPDATE_STATE`.
  */
 export function checkMachineHandlerDiscipline(input: MachineHandlerCheckInput): PackDiagnostic[] {
   const { realPackRoot, packId, files, options, host, byFile, manifestPathByGraph, pathForFinding } = input;

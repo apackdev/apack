@@ -7,7 +7,7 @@ const CLEAN_DIRS = ['dist', '.apack', 'src/__generated__'];
 const HELP = `Usage: apack pack clean
 
 Remove this pack's build output: ${CLEAN_DIRS.join(', ')}.
-Downloaded builds are apack cache clean. Data directories are apack profiles.`;
+Data directories are apack profiles.`;
 
 export async function clean(args: string[]) {
   if (args.includes('--help') || args.includes('-h')) {

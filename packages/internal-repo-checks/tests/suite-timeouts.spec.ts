@@ -42,27 +42,15 @@ import { population } from '@apackdev/sdk/testing';
  * fails on an entry whose override has gone, so the list shrinks when the reason does.
  */
 const TIMEOUT_EXCEPTIONS: Record<string, string> = {
-  'packages/apack-cli/tests/build/watch-package-edit.native.spec.ts > publishes one build when a refresh rewrites what the pack builds against':
-    'One bounded cold watcher build (120s), one watched rebuild and the wait for a second build that must not start are sequential.',
   'packages/apack-cli/tests/build/own-declarations.integration.spec.ts > preserves owned names through authoring, compiled snapshots, source-free discovery and runtime loading':
     'One explicitly bounded cold backend/frontend build (120s) precedes snapshot checks, source-free inspection and runtime admission (20s). Its registered builder receives test cancellation and drains before inputs are deleted; all declaration/shape/provenance/activation assertions remain.',
-  'packages/apack-cli/tests/build/compiler-native-runtime.native.spec.ts > builds and archives a real pack under the %s Electron runtime':
-    'Four sequential commands: init/add/archive retain 60s each; the real Electron build includes captured backend (180s allowance) and cold frontend (120s). Control 39257458780 reaches frontend compilation before the former 180s full-build limit aborts it. The 540s case composes these commands plus 60s verification/disposal, retaining forced-close grace and every runtime/output/retirement/passive-archive assertion.',
 
   'packages/apack-cli/tests/commands/scaffold.integration.spec.ts > adds a step (declared, shipped in build/steps.build.mjs) and a service that build':
     'Step generation (60s), service generation (60s), public backend/frontend build (180s + 120s), typecheck (60s) and cleanup (20s) are sequential. Diagnostic 39306120746 measures the build at 116.345s and the two generators at 23.120s/49.270s; Run 39309152812 proves a full public build exceeds the mistaken backend-only 120s limit after emitting its frontend. Match the existing Electron public-build composition; separate command bounds remain cancellable.',
-  'packages/apack-cli/tests/build/frontend-resources-watch.native.spec.ts > watches initially empty external Tailwind content through nested directory links':
-    'Initial capture precedes two directory-membership/link-retarget builds, with separate request, compiler and notification bounds from watch-builds.',
   'packages/apack-cli/tests/build/staged-dsl.integration.spec.ts > preserves a verified build on a later failure, then publishes and reuses the current definitions with its frontend':
     'Five real builds cover publication, refusal, repair, reuse and removal, followed by verification and disposal.',
   'packages/apack-cli/tests/build/build-output-swap.integration.spec.ts > does not reuse facade files from an incumbent with stamps from a refused replacement':
     'Three sequential real builds, including refusal and recovery, followed by integrity verification and disposal.',
-  'packages/apack-cli/tests/build/watch-external-types.native.spec.ts > rebuilds external contracts and recovers a retargeted missing input without an authored edit':
-    'Initial capture precedes replacement, refusal and recovery builds; watch-builds bounds each request/compiler operation before the unchanged notification checks.',
-  'packages/apack-cli/tests/build/compiler-pe-libraries.native.spec.ts > repairs a failed Vite assembly context through newly discovered watch inputs':
-    'The cold initial build (120s; 118.6s on the two-core Windows runner in 39635524957) precedes four watch phases of up to 60s each: the initial frontend, the refused build, draining a refused build its own edits queued, and the repair build. Cleanup has 20s. Every refusal, subscription, publication and loaded-value assertion remains.',
-  'packages/apack-cli/tests/build/build-worker.native.spec.ts > uses the captured compiler and retains unchanged build/cache identity on repeat builds':
-    'Two independent cold compiler installations/builds plus archive and reuse verification. On the two-core Windows VM, the first build takes 155.705 seconds and 240 seconds expires during the second. Two-worker macOS control 39206807491 completes the second build at 111.034 seconds; the broad pool expires at its former 120s outer bound after the first build. The same sequential scenario gets 360 seconds on every platform. Both builders are teardown-owned and all source-path, cache, output and disposal assertions remain.',
   'packages/apack-cli/tests/build/unchanged-build.integration.spec.ts > keeps dist and repeats its warnings, until it is forced or a dependency was built again':
     'A dependency and its dependent are each built cold, then forced, kept and built again after the dependency moves: five real backend builds (60s each) and one that ends early, in sequence, since what each keeps is what the one before it published, followed by verification and disposal (20s).',
   'packages/apack-cli/tests/build/build-output-swap.integration.spec.ts > publishes help as snapshot data and retains accepted articles after an invalid edit':
@@ -97,24 +85,12 @@ const TIMEOUT_EXCEPTIONS: Record<string, string> = {
     'Display and input block scaffolds each regenerate entries before component/manifest verification.',
   'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts > declares each migration under its version line and the version it targets, which the pack entry registers and tsc accepts':
     'Four migration scaffolds, explicit generation and a real TypeScript program run sequentially.',
-  'packages/apack-cli/tests/build/watch-module-freshness.native.spec.ts > refreshes flow modules loaded through ordinary imports on the next watched build':
-    'Initial capture precedes a real flow rebuild; its request, compiler operation and original notification check have separate bounds.',
-  'packages/apack-cli/tests/build/watch-module-freshness.native.spec.ts > recompiles changed transitive content modules and retains the accepted build on failure':
-    'Initial capture precedes a replacement and a refused content build, each with separate request/compiler bounds and the original notification check.',
-  'packages/apack-cli/tests/build/frontend-workers.native.spec.ts > retains the accepted build after a worker error and publishes its repair':
-    'Initial capture precedes refused and repaired worker builds, bounded separately from their unchanged notification checks.',
-  'packages/apack-cli/tests/build/frontend-resources-watch.native.spec.ts > watches an external %s asset in a separate directory':
-    'Initial capture precedes an asset rebuild; watch-builds separates the request/compiler limits from the original notification check.',
-  'packages/apack-cli/tests/build/package-inputs-watch.native.spec.ts > automatically rebuilds an undeclared runtime imported by $name without a type or authored edit':
-    'Initial capture precedes an imported-runtime rebuild with separate request/compiler bounds and the original notification check.',
   'packages/apack-cli/tests/build/editor-declarations.integration.spec.ts > builds declared editor members and step presentation, then discovers a copied source-free build':
     'A cold captured public build precedes source-free inspection, actual frontend loading and disposal.',
   'packages/apack-cli/tests/build/package-inputs.integration.spec.ts > keeps a captured build current after standalone generation with unchanged generated code':
     'Cold public build, standalone generation and common-record replays run sequentially.',
   'packages/apack-cli/tests/commands/info.integration.spec.ts > reports authentic compiled content and cached dependency provenance after producer source removal':
     'Two actual pack builds and three CLI archive/inspection commands precede source-removal/provenance assertions.',
-  'packages/apack-cli/tests/build/frontend-generation.native.spec.ts > refreshes backend and live frontend together, retains failed incumbents and awaits retirement':
-    'Frontend startup, refused cold replacement and repaired cold replacement are sequential; existing 2s HMR/fetch limits and retirement checks remain.',
   'packages/apack-cli/tests/build/build-output-swap.integration.spec.ts > rebuilds damaged %s data instead of renewing its checksums':
     'Two sequential captured builds precede checksum, facade restoration and staged-build verification; both variants exceeded the former 60s case limit.',
   'packages/apack-cli/tests/build/dependency-graph.integration.spec.ts > still fails when two independent packs declare the same entity':
@@ -127,12 +103,6 @@ const TIMEOUT_EXCEPTIONS: Record<string, string> = {
     'After the immediate duplicate refusal, app-line migration scaffolding/regeneration, explicit generation and a separate typecheck run sequentially.',
   'packages/apack-cli/tests/commands/facade-report.integration.spec.ts > checks the verified current build without changing generated files':
     'Publishing the newly authored report requires a cold build before passive from-build inspection and unchanged-file assertions.',
-  'packages/apack-cli/tests/build/frontend-resources-watch.native.spec.ts > recovers a missing nested stylesheet while retaining the accepted build':
-    'After the separate startup hook, replacement, missing-input refusal and repair each need a bounded request/build followed by the unchanged notification check.',
-  'packages/apack-cli/tests/build/watch-publication.native.spec.ts > publishes source and manifest edits together and retains the incumbent after refusal':
-    'After initial setup, changed, refused and repaired builds each have separate request/compiler/notification bounds, retaining host reload and incumbent assertions.',
-  'packages/apack-cli/tests/build/watch-publication.native.spec.ts > follows retargeted manifest links through refusal, repair and atomic replacement':
-    'A malformed-manifest preflight refusal keeps its original 20s bound; repair and atomic replacement then use separate request/build/notification bounds.',
 };
 
 /** Every override in the repo's spec files, with the size it has to fit inside */
@@ -610,14 +580,6 @@ describe('a file takes the budget of the target it runs in', () => {
       expect(sizeOf(`packages/${suite.dir}/tests/x.spec.ts`), suite.dir).toBe('small');
     }
     expect(SIZE_MS.small, 'and the two budgets really do differ, or none of this matters').not.toBe(SIZE_MS.large);
-  });
-
-  it('calls every native half enormous, the budget its cold builds and watcher cycles take', () => {
-    expect(NATIVE_SUITES.length, 'no native suites derived, so this proves nothing').toBeGreaterThan(0);
-    for (const suite of NATIVE_SUITES) {
-      expect(sizeOf(`packages/${suite.dir}/tests/x.native.spec.ts`), suite.dir).toBe('enormous');
-      expect(sizeOf(`packages/${suite.dir}/vitest.native.config.ts`), suite.dir).toBe('enormous');
-    }
   });
 
   // A package with no second config runs everything in its fast half, whatever a file is called

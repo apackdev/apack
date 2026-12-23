@@ -6,7 +6,7 @@
         <Sparkle class="w-4 h-4 text-neutral-500" />
         <p class="text-sm text-neutral-400">Manage prompt templates</p>
       </div>
-      <Button @click="$emit('create')" variant="primary" data-onboarding-id="prompts-create-button">
+      <Button @click="$emit('create')" variant="solid" tone="accent" data-onboarding-id="prompts-create-button">
         <span>New Prompt</span>
       </Button>
     </div>
@@ -111,7 +111,7 @@
           </div>
           <h3 class="mb-2 text-lg font-semibold text-neutral-100">No prompts yet</h3>
           <p class="mb-6 text-sm text-neutral-400"> Create your first prompt template to get started with reusable AI workflows </p>
-          <Button @click="$emit('create')" variant="primary">
+          <Button @click="$emit('create')" variant="solid" tone="accent">
             <Plus class="w-4 h-4" />
             <span>New Prompt</span>
           </Button>
@@ -123,7 +123,7 @@
 
 <script setup lang="ts">
 import { Trash2, Sparkle, Plus } from 'lucide-vue-next';
-import Button from '@apackdev/ui/design/button';
+import Button from '@apackdev/ui/design/Button';
 import CategoryFilter from '@apackdev/ui/design/CategoryFilter';
 import type { Category } from '#generated/types.ts';
 import { useInfiniteScroll } from '@apackdev/ui/composables/useInfiniteScroll';
