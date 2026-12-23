@@ -14,7 +14,9 @@ let heard: [event: string, surface: string, open: string][];
 const giveBack = vi.fn();
 
 const shown = () => app.read()!.data;
-const listed = () => shown().palette.commands.map(({ title }) => title);
+/** The commands of the surfaces, beside what the window does itself */
+const listed = () => shown().palette.commands.flatMap(({ surface, title }) => (surface.startsWith('host/') ? [] : [title]));
+const command = (title: string) => shown().palette.commands.find((one) => one.title === title)!;
 const choose = (choice: PaletteChoice) => app.send({ type: 'CHOOSE', choice });
 /** What a window says once the dialog has left the screen, and given back the focus */
 const gone = () => app.send({ type: 'PALETTE_CLOSED' });
@@ -42,7 +44,7 @@ const STOP: PaletteEntry = { id: 'stop', title: 'Stop everything', everywhere: t
 beforeEach(() => {
   heard = [];
   giveBack.mockClear();
-  shell = fakeShell({ surfaces: [surface('mine/notes'), surface('mine/board')] });
+  shell = fakeShell({ surfaces: [surface('mine/notes'), surface('mine/board'), surface('mine/maps')] });
   shell.offer({ ref: 'mine/board', label: 'Board', palette: [NEW, STOP], isSearched: true });
   app = createShell({ ...shell.options, pageKeys: { setShortcuts() {}, onPressed: () => () => {}, giveBack } }).start();
 });
@@ -88,7 +90,7 @@ it('lists what applies as it opens: a command that asks after what its surface h
 
 it('opens the surface of the command that was chosen and sends it the event, once the palette is gone', () => {
   open();
-  choose({ kind: 'command', command: shown().palette.commands[0] });
+  choose({ kind: 'command', command: command('New card') });
   expect([shown().palette.isOpen, shown().activeSurfaceId, heard]).toEqual([false, 'mine/notes', []]);
   gone();
   expect(heard).toEqual([['NEW', 'mine/board', 'mine/board']]);
@@ -98,7 +100,7 @@ it('opens the surface of the command that was chosen and sends it the event, onc
 
 it('does what is chosen, of a command that works everywhere, wherever the person is', () => {
   open();
-  choose({ kind: 'command', command: shown().palette.commands[1] });
+  choose({ kind: 'command', command: command('Stop everything') });
   gone();
   expect(heard).toEqual([['STOP', 'mine/board', 'mine/notes']]);
 });
@@ -129,7 +131,7 @@ it('goes to a surface, and counts that and each command chosen, but nothing foun
   gone();
   expect(shown().activeSurfaceId).toBe('mine/board');
   app.send({ type: 'OPEN_PALETTE' });
-  choose({ kind: 'command', command: shown().palette.commands[0] });
+  choose({ kind: 'command', command: command('New card') });
   gone();
   app.send({ type: 'OPEN_PALETTE' });
   choose({
@@ -169,11 +171,28 @@ it('chooses the command whose keys are pressed while it is open, and closes on i
   expect(shown().palette).toEqual({ isOpen: false, commands: [] });
 });
 
+it('goes from surface to surface, and shows and hides the side panel, as commands of the window', () => {
+  connect();
+  const run = (title: string) => {
+    app.send({ type: 'OPEN_PALETTE' });
+    choose({ kind: 'command', command: command(title) });
+    gone();
+    return [shown().activeSurfaceId, shown().panelSizes.inspectionWidth > 0];
+  };
+  // With three, going on isn't the way back
+  expect(run('Next surface')).toEqual(['mine/board', true]);
+  expect(run('Next surface')).toEqual(['mine/maps', true]);
+  expect(run('Previous surface')).toEqual(['mine/board', true]);
+  expect(run('Previous surface')).toEqual(['mine/notes', true]);
+  expect(run('Show or hide the side panel')).toEqual(['mine/notes', false]);
+  expect(run('Show or hide the side panel')).toEqual(['mine/notes', true]);
+});
+
 it('gives the keyboard back to the page of the browser it opened over, before what was chosen is done', () => {
   connect();
   app.send({ type: 'RUN_COMMAND', command: PALETTE_COMMAND, inPage: true });
   giveBack.mockImplementationOnce(() => void heard.push(['gave back', '', shown().activeSurfaceId]));
-  choose({ kind: 'command', command: shown().palette.commands[0] });
+  choose({ kind: 'command', command: command('New card') });
   expect(giveBack).not.toHaveBeenCalled();
   gone();
   expect(heard).toEqual([
@@ -189,7 +208,7 @@ it('gives the keyboard back to the page of the browser it opened over, before wh
 
 it('stays as it is when a window says it is gone while it is open again', () => {
   open();
-  choose({ kind: 'command', command: shown().palette.commands[0] });
+  choose({ kind: 'command', command: command('New card') });
   app.send({ type: 'OPEN_PALETTE' });
   gone();
   expect([shown().palette.isOpen, heard]).toEqual([true, []]);

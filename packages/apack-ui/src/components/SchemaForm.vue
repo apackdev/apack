@@ -23,6 +23,7 @@
           :value="valueAt(held, row.path)"
           :store="(value) => store(row.path, value)"
           :reset="reset && (() => reset!(row.path))"
+          :problem="problemOf?.(row.path)"
           :pause="save && PAUSE_MS"
           :is-beside="isCards"
           :query="query"
@@ -77,12 +78,14 @@ const props = withDefaults(
     save?: (path: FieldPath, value: unknown) => Promise<SettingsWriteResult>;
     /** Makes one field its default again, which a button beside each that isn't then offers */
     reset?: (path: FieldPath) => Promise<SettingsWriteResult>;
+    /** What is wrong with what a field holds that only the owner can tell: something else holds it too */
+    problemOf?: (path: FieldPath) => string | undefined;
     /** Shows only what a search finds, with its words marked */
     query?: string;
     /** `cards` for a page: each part in a frame, and a control beside its name. `plain` for a panel or a dialog */
     variant?: 'plain' | 'cards';
   }>(),
-  { variant: 'plain', layout: undefined, defaults: undefined, save: undefined, reset: undefined, query: undefined },
+  { variant: 'plain', layout: undefined, defaults: undefined, save: undefined, reset: undefined, problemOf: undefined, query: undefined },
 );
 
 const emit = defineEmits<{ 'update:modelValue': [value: Record<string, unknown>] }>();

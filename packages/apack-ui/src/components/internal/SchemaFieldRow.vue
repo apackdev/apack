@@ -68,6 +68,8 @@ const props = defineProps<{
   store: (value: unknown) => Promise<SettingsWriteResult>;
   /** Makes it what the field starts as again */
   reset?: () => Promise<SettingsWriteResult>;
+  /** What its owner finds wrong with what is stored */
+  problem?: string;
   /** How many milliseconds typing rests before what is written is stored. Without it each key stores it */
   pause?: number;
   /** Whether the control goes beside its name where there is room */
@@ -85,7 +87,7 @@ const { shown, problems, isSaved, change, settle, check, goBack } = useFieldDraf
   reset: () => props.reset?.(),
   pause: props.pause,
 });
-const problemOfAll = computed(() => problems.value.find(({ row }) => row === undefined)?.message);
+const problemOfAll = computed(() => problems.value.find(({ row }) => row === undefined)?.message ?? props.problem);
 
 const isSwitch = computed(() => props.field.kind === 'switch');
 const describedby = computed(
@@ -96,12 +98,15 @@ const arrangement = computed(() => {
   if (isSwitch.value) return 'items-start justify-between gap-6';
   return goesBeside.value ? 'flex-col gap-2 @xl:flex-row @xl:items-start @xl:justify-between @xl:gap-6' : 'flex-col gap-1.5';
 });
-/** How wide the control may be: one that is written in takes what there is, and the others are as wide as they are */
+/**
+ * How wide the control may be: one that is written in takes what there is, and the others are as wide as they are. A shortcut
+ * has the same room, so that it stays where it is when something is said under it
+ */
 const room = computed(() => {
   const { field } = props;
   if (isSwitch.value) return 'mt-px shrink-0';
   if (field.kind === 'number' && !field.isSlider) return 'w-32 shrink-0';
-  const isFilled = ['text', 'directory', 'number'].includes(field.kind) || (field.kind === 'choice' && !field.isSegmented);
+  const isFilled = ['text', 'directory', 'number', 'shortcut'].includes(field.kind) || (field.kind === 'choice' && !field.isSegmented);
   if (!goesBeside.value) return undefined;
   return isFilled ? '@xl:w-64 @xl:shrink-0' : '@xl:shrink-0';
 });

@@ -6,20 +6,7 @@ export const appSettingsDefinition: SettingsDefinition = {
   'description': 'Host-owned application preferences.',
   'defaults': {
     'appearance': 'dark',
-    'hotkeys': {
-      'switchSurfaceUp': {
-        'key': 'ArrowUp',
-        'modifiers': ['cmd', 'option'],
-      },
-      'switchSurfaceDown': {
-        'key': 'ArrowDown',
-        'modifiers': ['cmd', 'option'],
-      },
-      'toggleInspectionPanel': {
-        'key': 'b',
-        'modifiers': ['cmd'],
-      },
-    },
+    'shortcuts': {},
     'attention': { 'notifications': true, 'dockBadge': true },
     'personal': {},
     'projects': [],
@@ -35,10 +22,12 @@ export const appSettingsDefinition: SettingsDefinition = {
         'x-labels': { 'system': 'System', 'dark': 'Dark', 'light': 'Light' },
         'x-control': 'segmented',
       },
-      'hotkeys': {
-        '$ref': '#/definitions/ApplicationHotkeys',
-        'title': 'Keyboard shortcuts',
-        'description': 'Keys that work on every surface.',
+      'shortcuts': {
+        'title': 'Shortcuts',
+        'description':
+          'The keys of the commands that have others than they start with, by the name of each: cmd+shift+k, or null for none.',
+        'type': 'object',
+        'additionalProperties': { 'type': ['string', 'null'] },
       },
       'attention': {
         '$ref': '#/definitions/AppAttention',
@@ -56,52 +45,10 @@ export const appSettingsDefinition: SettingsDefinition = {
         },
       },
     },
-    'required': ['appearance', 'hotkeys', 'attention', 'personal', 'projects'],
+    'required': ['appearance', 'shortcuts', 'attention', 'personal', 'projects'],
     'additionalProperties': false,
     '$schema': 'http://json-schema.org/draft-07/schema#',
     'definitions': {
-      'KeyboardShortcut': {
-        'type': 'object',
-        'properties': {
-          'key': {
-            'type': 'string',
-          },
-          'modifiers': {
-            'type': 'array',
-            'items': {
-              'type': 'string',
-            },
-          },
-          'global': {
-            'type': 'boolean',
-          },
-        },
-        'required': ['key', 'modifiers'],
-        'additionalProperties': false,
-        'x-control': 'shortcut',
-      },
-      'ApplicationHotkeys': {
-        'type': 'object',
-        'properties': {
-          'switchSurfaceUp': {
-            '$ref': '#/definitions/KeyboardShortcut',
-            'title': 'Previous surface',
-            'description': 'Open the surface above the open one in the toolbar.',
-          },
-          'switchSurfaceDown': {
-            '$ref': '#/definitions/KeyboardShortcut',
-            'title': 'Next surface',
-            'description': 'Open the surface below the open one in the toolbar.',
-          },
-          'toggleInspectionPanel': {
-            '$ref': '#/definitions/KeyboardShortcut',
-            'title': 'Side panel',
-            'description': 'Show or hide it.',
-          },
-        },
-        'required': [],
-        'additionalProperties': false,
-      },
       'AppAttention': {
         'type': 'object',
         'properties': {

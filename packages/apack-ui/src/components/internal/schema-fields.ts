@@ -163,7 +163,8 @@ function readRows(settled: Settled, root: JsonSchema, start: unknown, at: FieldP
 
 function readField(name: string, settled: Settled, holder: Holder): SchemaField {
   const { schema, takesNull } = settled;
-  const start = valueAt(holder.start, [name]) ?? schema.default;
+  const given = valueAt(holder.start, [name]);
+  const start = given === undefined ? schema.default : given;
   const isRequired = holder.required.includes(name);
   const described: Described = {
     name,

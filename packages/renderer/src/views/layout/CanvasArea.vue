@@ -14,12 +14,12 @@
 <script setup lang="ts">
 import type { BreadcrumbItem } from '@apackdev/host/fe';
 import type { ContextMenuItem } from '@apackdev/sdk/fe';
-import SurfaceHeader from './SurfaceHeader.vue';
+import SurfaceHeader, { type HeaderMenuItem } from './SurfaceHeader.vue';
 
 defineProps<{
   label: string;
   breadcrumbs?: readonly BreadcrumbItem[];
-  menuItems?: readonly ContextMenuItem[];
+  menuItems?: readonly HeaderMenuItem[];
   headerClass?: string;
   /** Only its header is drawn, the chat having the rest of the window */
   headerOnly?: boolean;

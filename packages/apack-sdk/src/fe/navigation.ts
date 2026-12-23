@@ -66,7 +66,7 @@ export function openLink(url: string): void {
 }
 
 /** The app's own pages of Settings */
-export type AppSettingsPage = 'application' | 'providers' | 'projects' | 'personal' | 'data' | 'json' | 'help' | 'packs';
+export type AppSettingsPage = 'application' | 'shortcuts' | 'providers' | 'projects' | 'personal' | 'data' | 'json' | 'help' | 'packs';
 
 /** A page of Settings: one of the app's own, or that of a feature's settings or of a pack's group of them */
 export type SettingsPageTarget = AppSettingsPage | Exclude<SettingsTarget, { kind: 'app' }>;

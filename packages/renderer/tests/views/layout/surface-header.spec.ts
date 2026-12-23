@@ -86,6 +86,14 @@ describe('the menu', () => {
     expect(chosen.mock.calls).toEqual(agreed ? [[{ type: 'DELETE' }]] : []);
   });
 
+  it('says which keys do the same as a row', async () => {
+    await draw({ menuItems: [{ label: 'Side panel', shortcut: 'cmd+b', event: { type: 'TOGGLE' } }] });
+    byRole('button', 'Surface menu').focus();
+    await press('Enter');
+    await settle();
+    expect(document.querySelector('[role="menuitem"]')!.getAttribute('aria-keyshortcuts')).toMatch(/\+B$/);
+  });
+
   it('is opened by a right click on the breadcrumbs too, and shows what is on', async () => {
     await draw();
     byRole('button', 'Groceries').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
