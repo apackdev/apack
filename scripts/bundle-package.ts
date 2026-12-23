@@ -16,10 +16,13 @@ import { SHARED_INSTANCE_PACKAGES } from '@apackdev/host/build/shared-deps';
 import ts from 'typescript';
 import { BareImports } from './lib/published-imports.ts';
 import { repositoryOf } from './lib/external-packages.mjs';
-import { build, type BuildOptions, type Plugin } from 'esbuild';
+import { build, type BuildOptions, type Metafile, type Plugin } from 'esbuild';
 
-interface BundleConfig {
-  /** Entry name (output dist/<name>.js) → source file, relative to the package */
+/** A program and the chunks it is split into: one directory of the bundled package's `dist` */
+interface Bundle {
+  /** That directory, `dist` itself where this doesn't say. It is the entries' directory under `src/`, where their declarations go */
+  into?: string;
+  /** Entry name (output dist/<into>/<name>.js) → source file, relative to the package */
   entries: Record<string, string>;
   /**
    * Entries bundled with the shared-instance packages external instead of inlined: they run inside a
@@ -27,38 +30,46 @@ interface BundleConfig {
    * engine), not carry their own copies: the bundle's manifest declares them as peer dependencies.
    */
   sharedExternalEntries?: Record<string, string>;
+  /** Emit an <entry>.d.ts beside each entry */
+  declarations?: boolean;
+}
+
+interface BundleConfig {
+  bundles: Bundle[];
   /** Extra files copied verbatim into the bundled package */
   copy?: string[];
   /** Extra repo-relative files copied into the bundled package (dest → repo-relative source) */
   copyFromRepo?: Record<string, string>;
-  /** Emit dist/<entry>.d.ts for each entry */
-  declarations?: boolean;
   /** Fields replacing the workspace ones in the bundled package.json: `bin` or `exports` */
   manifest: Record<string, unknown>;
 }
 
 const CONFIGS: Record<string, BundleConfig> = {
   '@apackdev/cli': {
-    entries: { cli: 'src/index.ts' },
+    bundles: [{ entries: { cli: 'src/index.ts' } }],
     copy: ['bin/apack.mjs', 'templates'],
     copyFromRepo: { 'apack.schema.json': 'packages/apack-pack-format/apack.schema.json' },
     manifest: { bin: { apack: 'bin/apack.mjs' } },
   },
   '@apackdev/testing': {
-    // vitest-exit-with-parent, vitest-progress-guard, vitest-git-config, vitest-worker and vitest-teardown are loaded by path from
-    // dist/vitest.js's isolatedDataDir()
-    entries: {
-      index: 'src/index.ts',
-      playwright: 'src/playwright.ts',
-      vitest: 'src/vitest.ts',
-      'vitest-worker': 'src/vitest-worker.ts',
-      'vitest-exit-with-parent': 'src/vitest-exit-with-parent.ts',
-      'vitest-progress-guard': 'src/vitest-progress-guard.ts',
-      'vitest-git-config': 'src/vitest-git-config.ts',
-      'vitest-teardown': 'src/vitest-teardown.ts',
-    },
-    sharedExternalEntries: { harness: 'src/harness.ts' },
-    declarations: true,
+    bundles: [
+      {
+        // vitest-exit-with-parent, vitest-progress-guard, vitest-git-config, vitest-worker and vitest-teardown are
+        // loaded by path from dist/vitest.js's isolatedDataDir()
+        entries: {
+          index: 'src/index.ts',
+          playwright: 'src/playwright.ts',
+          vitest: 'src/vitest.ts',
+          'vitest-worker': 'src/vitest-worker.ts',
+          'vitest-exit-with-parent': 'src/vitest-exit-with-parent.ts',
+          'vitest-progress-guard': 'src/vitest-progress-guard.ts',
+          'vitest-git-config': 'src/vitest-git-config.ts',
+          'vitest-teardown': 'src/vitest-teardown.ts',
+        },
+        sharedExternalEntries: { harness: 'src/harness.ts' },
+        declarations: true,
+      },
+    ],
     manifest: {
       exports: {
         '.': { types: './dist/index.d.ts', default: './dist/index.js' },
@@ -104,21 +115,16 @@ function filesUnder(dir: string): string[] {
 }
 
 /**
- * Every file the bundled package points at is there. Declarations are the fragile half: tsc puts them
- * under the common source directory of the whole program, so one entry importing a file from outside the
- * package moves all of them, and the exports map would point at nothing: a pack would then see an untyped module,
- * so the build fails here instead. `bin` and the copied files are checked with them: the CLI has no exports map, and
- * its bin is how the layout is read.
+ * Every file the bundled package points at is there. A declaration the exports map names and this build did not write
+ * leaves a pack with an untyped module, so the build fails here instead. `bin` and the copied files are checked with
+ * them.
  */
 function assertBundledPathsExist(config: BundleConfig, pkgDir: string, outDir: string, name: string): void {
   const missing = bundledPaths(config, pkgDir)
     .filter(([, target]) => !fs.existsSync(path.join(outDir, target)))
     .map(([names, target]) => `  ${name} ${names}: ${target}`);
   if (missing.length > 0) {
-    throw new Error(
-      `The bundled package names files this build did not write:\n${missing.join('\n')}\n`
-        + 'A declaration emitted somewhere else means an entry reached outside the package: import it through a package specifier instead.',
-    );
+    throw new Error(`The bundled package names files this build did not write:\n${missing.join('\n')}`);
   }
 }
 
@@ -203,6 +209,10 @@ const externalizeAllButHost: Plugin = {
   },
 };
 
+/** A bundle's entries by their names, as esbuild takes them */
+const entryPoints = (entries: Record<string, string>) =>
+  Object.fromEntries(Object.entries(entries).map(([name, src]) => [name, path.join(pkgDir, src)]));
+
 const sharedOptions = {
   bundle: true,
   format: 'esm',
@@ -210,7 +220,9 @@ const sharedOptions = {
   target: 'node24',
   metafile: true,
   logLevel: 'warning',
+  // Inlined workspace packages bundle from source (see their package.json exports)
   conditions: ['@apackdev/source', 'module'],
+  // Bundled CommonJS dependencies may call require(); give ESM chunks one
   banner: {
     js: "import { createRequire as __apackCreateRequire } from 'node:module'; const require = __apackCreateRequire(import.meta.url);",
   },
@@ -247,33 +259,16 @@ async function main(): Promise<void> {
   // The swap renames onto `dist/package`, so its parent has to be there to rename into
   fs.mkdirSync(path.dirname(outDir), { recursive: true });
 
-  const sharedExternal =
-    config.sharedExternalEntries
-    && (await build({
-      ...sharedOptions,
-      entryPoints: Object.fromEntries(Object.entries(config.sharedExternalEntries).map(([name, src]) => [name, path.join(pkgDir, src)])),
-      outdir: path.join(stagedDir, 'dist'),
-      plugins: [externalizeAllButHost],
-    }));
-
-  const result = await build({
-    entryPoints: Object.fromEntries(Object.entries(config.entries).map(([name, src]) => [name, path.join(pkgDir, src)])),
-    outdir: path.join(stagedDir, 'dist'),
-    bundle: true,
-    splitting: true,
-    format: 'esm',
-    platform: 'node',
-    target: 'node24',
-    metafile: true,
-    logLevel: 'warning',
-    // Inlined workspace packages bundle from source (see their package.json exports)
-    conditions: ['@apackdev/source', 'module'],
-    // Bundled CommonJS dependencies may call require(); give ESM chunks one
-    banner: {
-      js: "import { createRequire as __apackCreateRequire } from 'node:module'; const require = __apackCreateRequire(import.meta.url);",
-    },
-    plugins: [externalizeAllButInlined],
-  });
+  const metafiles: Metafile[] = [];
+  for (const { into = '', entries, sharedExternalEntries } of config.bundles) {
+    const outdir = path.join(stagedDir, 'dist', into);
+    if (sharedExternalEntries) {
+      const options = { entryPoints: entryPoints(sharedExternalEntries), outdir, plugins: [externalizeAllButHost] };
+      metafiles.push((await build({ ...sharedOptions, ...options })).metafile);
+    }
+    const options = { entryPoints: entryPoints(entries), outdir, splitting: true, plugins: [externalizeAllButInlined] };
+    metafiles.push((await build({ ...sharedOptions, ...options })).metafile);
+  }
 
   // What the bundle read, for `dep-files.integration.spec.ts` to hold this unit's declaration to. An
   // observation and never a key: see `bundleReadsFile`.
@@ -286,13 +281,13 @@ async function main(): Promise<void> {
   const repoRelative = (input: string): string => path.relative(repoRoot, path.resolve(pkgDir, input));
   recordBundleReads(
     pkg.name,
-    [...new Set([...Object.keys(result.metafile.inputs), ...Object.keys(sharedExternal?.metafile?.inputs ?? {})])]
+    [...new Set(metafiles.flatMap(({ inputs }) => Object.keys(inputs)))]
       .map(repoRelative)
       .filter((file) => !file.startsWith('..') && !file.includes('node_modules/')),
   );
 
   const imported = new Set<string>();
-  for (const output of [...Object.values(result.metafile.outputs), ...Object.values(sharedExternal?.metafile?.outputs ?? {})]) {
+  for (const output of metafiles.flatMap(({ outputs }) => Object.values(outputs))) {
     for (const imp of output.imports) {
       if (imp.external && !builtins.has(imp.path)) imported.add(packageName(imp.path));
     }
@@ -306,8 +301,9 @@ async function main(): Promise<void> {
     if (!peers.has(name) && !SHARED.has(name)) dependencies[name] ??= versionOf(name);
   }
   const peerDependencies: Record<string, string> = { ...pkg.peerDependencies };
+  const onInstalledInstances = config.bundles.some(({ sharedExternalEntries }) => sharedExternalEntries);
   for (const shared of sharedPkgs) {
-    if (config.sharedExternalEntries && imported.has(shared.name)) {
+    if (onInstalledInstances && imported.has(shared.name)) {
       // Those entries run on the pack's installed instances: a peer, so the package never brings its own copy
       delete dependencies[shared.name];
       peerDependencies[shared.name] = `^${shared.version}`;
@@ -335,10 +331,11 @@ async function main(): Promise<void> {
     fs.copyFileSync(path.join(repoRoot, repoRel), dest);
   }
 
-  if (config.declarations) {
+  const declared = config.bundles.filter(({ declarations }) => declarations);
+  if (declared.length > 0) {
     const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
-    const entryFiles = [...Object.values(config.entries), ...Object.values(config.sharedExternalEntries ?? {})].map((src) =>
-      path.join(pkgDir, src),
+    const entryFiles = declared.flatMap(({ entries, sharedExternalEntries = {} }) =>
+      Object.values({ ...entryPoints(entries), ...entryPoints(sharedExternalEntries) }),
     );
     execFileSync(
       process.execPath,
@@ -347,6 +344,9 @@ async function main(): Promise<void> {
         ...entryFiles,
         '--declaration',
         '--emitDeclarationOnly',
+        // Where a declaration goes is where its source is under `src/`: tsc refuses an entry that imports a file outside it
+        '--rootDir',
+        path.join(pkgDir, 'src'),
         '--outDir',
         path.join(stagedDir, 'dist'),
         '--module',
@@ -389,7 +389,7 @@ async function main(): Promise<void> {
   // specifier through untouched where esbuild would have inlined the same import — so a type taken from
   // `@apackdev/host`, which is inlined and deliberately absent from `dependencies` above, resolves at runtime
   // and is `any` to anyone type-checking.
-  if (config.declarations) {
+  if (declared.length > 0) {
     // Reachable from the exports map, not every file tsc emitted. `build-package.ts` walks the whole tree
     // because for @apackdev/sdk every dist module is an export; a bundled package has three entries
     // and tsc writes a declaration per module it compiled, so walking everything reports a module a consumer
