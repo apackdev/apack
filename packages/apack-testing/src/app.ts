@@ -22,10 +22,10 @@ export type SurfaceEvent = Message['event'];
 
 export interface StartAppOptions {
   /**
-   * Registered systems to run, named as `tell` names them: the pack's own by feature id, a
-   * dependency's as `<packId>/<featureId>` (full bus ids work too), or `'*'` for all.
+   * The systems to run, when a test needs only some of those registered, named as `tell` names them: the pack's own by
+   * feature id, another's as `<packId>/<featureId>`
    */
-  systems: readonly string[] | '*';
+  systems?: readonly string[] | '*';
   /** Optional observer invoked after every committed `@apackdev/state` step on the backend bus. */
   onStep?: (step: StepLog) => void;
   /** Optional `@apackdev/state` clock (e.g. `manualClock(...)`) for deterministic timer/schedule tests. */
@@ -371,10 +371,11 @@ function runStep(spawned: RunNodeSpawned): FlowRunStep {
 const SETTLE_LIMIT = 1000;
 
 /** Starts the named registered systems under the bus. The harness stops it after the test. */
-export async function startApp(options: StartAppOptions): Promise<TestApp> {
+export async function startApp(options: StartAppOptions = {}): Promise<TestApp> {
   const registered = packs().getRegisteredSystems();
   // In registration order, as the app spawns them (a pack's settings system before the systems that use it)
-  const named = options.systems === '*' ? undefined : new Set(options.systems.map((id) => resolveSystemId(id, registered)));
+  const { systems: asked = '*' } = options;
+  const named = asked === '*' ? undefined : new Set(asked.map((id) => resolveSystemId(id, registered)));
   const systems = named ? new Map([...registered].filter(([id]) => named.has(id))) : registered;
 
   const emitted: Message[] = [];

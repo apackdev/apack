@@ -36,6 +36,7 @@ export const WORKSPACES: ReadonlyMap<string, Manifest> = new Map(
 );
 
 const dirOf = new Map([...WORKSPACES].map(([dir, manifest]) => [manifest.name, dir]));
+const MANIFESTS = [...WORKSPACES.keys()].map((dir) => `packages/${dir}/package.json`);
 
 /** The pack the app ships */
 const PACK = 'default-setup';
@@ -124,6 +125,8 @@ const SUITE_SETUP = [
 const ALSO_READS: Record<string, readonly string[]> = {
   [`test:unit:${PACK}`]: [GENERATED, `${BUILT_PACK}/runtime/content`],
   'test:unit:server': [BUILT_PACK, `packages/${PACK}/apack.json`],
+  // What finds the packages to build, and the check of what the packaged app carries, which it starts
+  'test:unit:apack-cli': [...MANIFESTS, 'build/prod'],
   // An archive is only made of a build that is current, so what it was built of is read too
   'test:shipped:apack-cli': [BUILT_PACK, ...PACK_SOURCES],
   // The shipped pack's manifest, as the example of a real one
@@ -241,7 +244,7 @@ const builds: Step[] = [
     inputs: [
       'scripts/ensure-packages-built.ts',
       // npm finds the workspace to build in by reading each one's manifest
-      ...[...WORKSPACES.keys()].map((dir) => `packages/${dir}/package.json`),
+      ...MANIFESTS,
       ...Object.values(BUILD_UNITS).flatMap((unit) => unit.inputs.map(repoRelative)),
     ].filter((input) => !input.startsWith('node_modules/')),
     outputs: PUBLISHED,

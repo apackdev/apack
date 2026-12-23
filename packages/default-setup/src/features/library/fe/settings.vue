@@ -5,7 +5,7 @@
       <p class="text-sm text-neutral-500 mb-4"> Manage the tags available for organizing documents </p>
       <div class="space-y-3">
         <div v-for="(tag, index) in tags" :key="`tag-${index}`" class="group flex items-center gap-3">
-          <ColorPicker v-model="tag.color" @change="saveTags" />
+          <ColorPicker v-model="tag.color" :label="`Color of ${tag.name}`" @update:model-value="saveTags" />
 
           <!-- Tag Name -->
           <input

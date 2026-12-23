@@ -28,12 +28,13 @@ describe('the fields of settings', () => {
       loud: bool({ default: false }),
       sort: choice({ options: { created: 'Newest first', visited: 'Last opened' }, default: 'created', control: 'segmented' }),
       size: nullable(choice({ options: ['s', 'l'] }), { default: null }),
-      tags: list(text(), { default: [], control: 'tags' }),
+      tags: list(text({ pattern: '^[a-z.*]+$', suggestions: ['debug.*'] }), { default: ['a'], min: 1, max: 9, control: 'tags' }),
       paths: record(text(), { default: {} }),
+      opened: text({ default: '', readOnly: true }),
     };
     expect(objectSchema(fields)).toEqual({
       type: 'object',
-      required: ['name', 'notes', 'folder', 'limit', 'loud', 'sort', 'size', 'tags', 'paths'],
+      required: ['name', 'notes', 'folder', 'limit', 'loud', 'sort', 'size', 'tags', 'paths', 'opened'],
       additionalProperties: false,
       properties: {
         name: { type: 'string', title: 'Name', description: 'Shown to others', 'x-placeholder': 'Ada' },
@@ -48,8 +49,15 @@ describe('the fields of settings', () => {
           'x-control': 'segmented',
         },
         size: { type: ['string', 'null'], enum: ['s', 'l', null] },
-        tags: { type: 'array', items: { type: 'string' }, 'x-control': 'tags' },
+        tags: {
+          type: 'array',
+          items: { type: 'string', pattern: '^[a-z.*]+$', examples: ['debug.*'] },
+          minItems: 1,
+          maxItems: 9,
+          'x-control': 'tags',
+        },
         paths: { type: 'object', additionalProperties: { type: 'string' } },
+        opened: { type: 'string', readOnly: true },
       },
     });
   });

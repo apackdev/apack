@@ -74,6 +74,38 @@ const names = {
 
 type ThemeColors = { theme: (path: 'colors') => Record<string, string> };
 
+/** From which width of its container on a class applies: `@lg:flex` in a box with `@container` */
+const containers = {
+  xs: '20rem',
+  sm: '24rem',
+  md: '28rem',
+  lg: '32rem',
+  xl: '36rem',
+  '2xl': '42rem',
+  '3xl': '48rem',
+  '4xl': '56rem',
+  '5xl': '64rem',
+};
+
+/** What Tailwind gives a plugin, as far as this one uses it */
+interface PluginTools {
+  addUtilities(utilities: Record<string, Record<string, string>>): void;
+  matchVariant(
+    name: string,
+    rule: (width: string) => string,
+    options: { values: Record<string, string>; sort: (a: { value: string }, b: { value: string }) => number },
+  ): void;
+}
+
+/** A pane is as wide as the person made it, whatever the window is, so what it holds is laid out by its own width */
+function containerQueries({ addUtilities, matchVariant }: PluginTools): void {
+  addUtilities({ '.\\@container': { 'container-type': 'inline-size' } });
+  matchVariant('@', (width) => `@container (min-width: ${width})`, {
+    values: containers,
+    sort: (a, b) => parseFloat(a.value) - parseFloat(b.value),
+  });
+}
+
 export const uiTailwindPreset = {
   // For the screens that still write `dark:`, which is then the window's theme and not the machine's
   darkMode: ['selector', '[data-theme="dark"]'] as ['selector', string],
@@ -88,6 +120,7 @@ export const uiTailwindPreset = {
     },
     borderColor: ({ theme }: ThemeColors) => ({ ...theme('colors'), DEFAULT: color('line') }),
   },
+  plugins: [containerQueries],
 };
 
 export default uiTailwindPreset;

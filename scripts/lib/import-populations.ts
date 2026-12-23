@@ -61,9 +61,13 @@ export function readJsonFile<T>(file: string): T {
  */
 let packsInRepo: string[] | undefined;
 
+/** Whether the file `name` in `dir` makes that a pack: a `pack.ts` beside its `package.json`, or an `apack.json` */
+const makesPack = (dir: string, name: string): boolean =>
+  name === 'apack.json' || (name === 'pack.ts' && fs.existsSync(path.join(dir, 'package.json')));
+
 /**
- * Every pack in this checkout: a directory holding `apack.json`, plus the scaffold's templates — the pack every pack
- * author starts from, which has no manifest because `apack.json` is the one thing the scaffold still builds in code.
+ * Every pack in this checkout, plus the scaffold's templates — the pack every pack author starts from, which has no
+ * manifest because `apack.json` is the one thing the scaffold still builds in code.
  *
  * Derived rather than listed, so a fixture pack added tomorrow is covered by every rule here on the day it
  * lands. `dist`, `node_modules` and dot-directories are skipped, which is what keeps a *built* pack's copy of
@@ -77,7 +81,7 @@ export function packDirs(root = repoRoot): string[] {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (entry.isDirectory()) {
         if (!SKIPPED_DIRS.test(entry.name)) walk(path.join(dir, entry.name));
-      } else if (entry.name === 'apack.json') {
+      } else if (makesPack(dir, entry.name)) {
         found.push(repoRelative(root, dir));
       }
     }

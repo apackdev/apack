@@ -2,7 +2,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { defineFeature, definePack, entity, relation, text, type Pack } from '@apackdev/sdk/define';
+import { defineFeature, definePack, entity, object, relation, text, type Pack } from '@apackdev/sdk/define';
 import { frontendModulesOf } from '@apackdev/sdk/framework';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { definitionProblems, undefinedParts } from '../../src/pack/checks.ts';
@@ -45,7 +45,7 @@ const notes = defineFeature({
   references: { types: {}, categories: { notes: { label: 'Notes', icon: 'Notebook', useItems: './fe/use-notes.ts' } } },
 });
 
-/** The problems of the pack as a build reads it: with the files its definition is in */
+/** The problems of a pack as a build reads it: with the files its definition is in */
 function problems({ definition }: Pack = definePack({ ...pack, features: { notes } })): string[] {
   const features = Object.fromEntries(
     Object.entries(definition.features).map(([id, feature]) => [
@@ -94,6 +94,16 @@ describe('a feature', () => {
       'src/features/notes/be/tags.ts': 'export const Tag = entity({ label: text() });',
     });
     expect(problems()).toEqual([expect.stringMatching(/exports the entity Tag, and src\/features\/notes\/feature\.ts doesn't list it/)]);
+  });
+
+  it('has the events that flows start on in flow-events.ts, and lists them', () => {
+    write({ 'src/features/notes/flow-events.ts': 'export const flowEvents = { noteAdded: object({}) };' });
+    expect(problems()).toEqual(["src/features/notes/feature.ts doesn't list the `flowEvents` of src/features/notes/flow-events.ts"]);
+    const announcing = { ...notes, definition: { ...notes.definition, flowEvents: { noteAdded: object({}) } } };
+    const announced = definePack({ ...pack, features: { notes: announcing } });
+    expect(problems(announced)).toEqual([]);
+    fs.rmSync(path.join(root, 'src/features/notes/flow-events.ts'));
+    expect(problems(announced)).toEqual([expect.stringMatching(/notes\/flow-events\.ts has to export `flowEvents`/)]);
   });
 });
 
