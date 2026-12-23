@@ -22,6 +22,7 @@
     "./build/own-module-specifiers": "./src/build/own-module-specifiers.ts",
     "./build/package-directory": "./src/build/package-directory.ts",
     "./build/packages-built": "./src/build/packages-built.ts",
+    "./build/served-file-watches": "./src/build/served-file-watches.ts",
     "./build/shared-deps": "./src/build/shared-deps.ts",
     "./build/source-resolution": "./src/build/source-resolution.ts",
     "./build/specifiers": "./src/build/specifiers.ts",
