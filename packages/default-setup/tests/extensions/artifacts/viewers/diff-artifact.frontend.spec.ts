@@ -30,7 +30,12 @@ const TURN: Turn = {
 
 /** The viewer over a turn's diff; `show` is the artifact arriving again with the turn, or the files, as they then are */
 async function view(turn?: Turn, files: DiffArtifactContent['files'] = []) {
-  const artifact = (content: DiffArtifactContent) => ({ id: 'Artifact-1', type: 'diff', title: 'Changes', content });
+  const artifact = (content: Omit<DiffArtifactContent, 'summary'>) => ({
+    id: 'Artifact-1',
+    type: 'diff',
+    title: 'Changes',
+    content: { summary: '', ...content },
+  });
   const props = shallowReactive<Record<string, unknown>>({ artifact: artifact({ files, turn }) });
   const root = await mount(DiffArtifact, props);
   return {
