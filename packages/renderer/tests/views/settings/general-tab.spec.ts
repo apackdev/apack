@@ -40,7 +40,7 @@ function form(value: string) {
 }
 vi.mock('@/views/settings/canvas/components/GeneralSettings/Projects.vue', () => form('projects form'));
 vi.mock('@/views/settings/canvas/components/GeneralSettings/PersonalInfo.vue', () => form('personal form'));
-vi.mock('@/views/settings/canvas/components/GeneralSettings/App.vue', () => form('application form'));
+vi.mock('@/views/settings/canvas/components/GeneralSettings/App.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/views/settings/canvas/components/GeneralSettings/Secrets.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/views/settings/canvas/components/GeneralSettings/SettingsJsonEditor.vue', () => ({ default: { render: () => null } }));
 
@@ -54,7 +54,6 @@ afterEach(() => {
 it.each([
   ['projects', 'personal', ['projects', 'at']],
   ['personal', 'projects', ['personal', 'at']],
-  ['application', 'secrets', ['at']],
 ])('saves what the %s form had pending into its own part when %s is opened', async (from, to, path) => {
   nav.state = reactive({ data: { generalNavItem: from } });
   app = createApp(GeneralTab);

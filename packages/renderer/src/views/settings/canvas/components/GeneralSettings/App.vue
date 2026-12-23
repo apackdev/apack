@@ -3,13 +3,10 @@
     <!-- Header Section -->
     <div class="mb-8">
       <h2 class="text-xl font-semibold text-white mb-2">Application</h2>
-      <p class="text-sm text-neutral-500"> Import pack content, configure hotkeys, and manage app data. </p>
+      <p class="text-sm text-neutral-500"> Choose how the app looks, configure shortcuts, import pack content and manage app data. </p>
     </div>
 
-    <!-- Hotkeys Section -->
-    <div class="bg-neutral-900/50 border border-neutral-800 rounded-xl p-6 mb-6">
-      <Hotkeys :settings="props.settings?.hotkeys" @update-setting="onHotkeyUpdate" />
-    </div>
+    <SettingsForm class="mb-6" :target="APP" :fields="['appearance', 'hotkeys']" />
 
     <!-- App Cache Section -->
     <div class="bg-neutral-900/50 border border-neutral-800 rounded-xl p-6 mb-6">
@@ -117,34 +114,16 @@
 import { computed } from 'vue';
 import { HardDrive, PackageOpen, RotateCcw, Trash2 } from 'lucide-vue-next';
 import ImportPackContentPicker from './ImportPackContentPicker.vue';
-import Hotkeys from './Hotkeys.vue';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { useHostState, type SettingsEvents } from '@apackdev/host/fe';
-import type { ApplicationHotkeys } from '@apackdev/sdk/types';
-import { confirm, notify, type SettingUpdate } from '@apackdev/sdk/fe';
+import { confirm, notify } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
+import SettingsForm from '@/views/settings/SettingsForm.vue';
 
 /** The modes the Settings machine takes for a content import, so a widened string cannot reach its event */
 type ContentImportMode = Extract<SettingsEvents, { type: 'PACK_CONTENT.SET_MODE' }>['mode'];
 
-/** The `application` slice this form draws; it passes the hotkeys on to the Hotkeys form */
-interface Props {
-  settings?: { hotkeys?: ApplicationHotkeys };
-}
-
-const props = defineProps<Props>();
-
-const emit = defineEmits<{
-  'update-setting': [SettingUpdate];
-}>();
-
-function onHotkeyUpdate(event: SettingUpdate) {
-  emit('update-setting', {
-    path: ['hotkeys', ...event.path],
-    value: event.value,
-    condition: event.condition,
-  });
-}
+const APP = { kind: 'app' } as const;
 
 const { state: settingsView, send } = useHostState('settings');
 

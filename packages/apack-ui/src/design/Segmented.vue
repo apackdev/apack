@@ -45,7 +45,7 @@ export interface SegmentedOption<T> {
 }
 </script>
 
-<script setup lang="ts" generic="T extends string | number | boolean">
+<script setup lang="ts" generic="T extends string | number | boolean | null">
 import FieldFrame from './internal/FieldFrame.vue';
 import { FIELD_SIZES, useField, type FieldProps, type FieldSize } from './internal/use-field.ts';
 

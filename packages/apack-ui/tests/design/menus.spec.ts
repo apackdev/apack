@@ -190,6 +190,29 @@ describe('a context menu', () => {
     expect(items()).toEqual([]);
   });
 
+  it('is opened under an element, and closed again, by code', async () => {
+    let menu!: InstanceType<typeof ContextMenu>;
+    const closed = vi.fn();
+    await mount(
+      ContextMenu,
+      { ref: (it: typeof menu) => (menu = it ?? menu), items: ({ id }: Element) => [{ label: `Rename ${id}` }], onClose: closed },
+      { default: () => list() },
+    );
+    const a = document.getElementById('a')!;
+    a.focus();
+    menu.openOn(a);
+    await settle();
+    expect(items()).toEqual(['Rename a']);
+    expect(closed).not.toHaveBeenCalled();
+
+    menu.close();
+    await settle();
+    expect(items()).toEqual([]);
+    expect(closed).toHaveBeenCalledOnce();
+    expect(focused()).toBe(a);
+    expect(isAnyMenuOpen.value).toBe(false);
+  });
+
   it('answers once where one is inside another', async () => {
     await mount(
       ContextMenu,
