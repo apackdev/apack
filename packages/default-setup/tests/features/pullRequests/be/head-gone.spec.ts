@@ -1,7 +1,7 @@
 // A pull request whose branch was deleted, as merging or closing one often does: its changes are read from what
 // GitHub keeps of it (`refs/pull/<n>/head`), not from a branch that is no longer there, and a comparison of a
 // branch that is gone says so in words rather than git's. The remote is a real bare repository serving the pull
-// ref as GitHub does; the code system is driven as a window drives it.
+// ref as GitHub does, and is asked about as a window asks.
 import { afterEach, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -43,24 +43,21 @@ it("reads a closed pull request's changes after its branch is deleted, and says 
   await git(author, 'commit', '--quiet', '-m', 'second');
   await git(author, 'push', '--quiet', 'origin', 'feature', 'feature:refs/pull/1/head');
   await git(author, 'push', '--quiet', 'origin', '--delete', 'feature');
-  app = await startApp({ systems: ['code'] });
+  app = await startApp({ systems: ['pullRequests'] });
   await app.connect();
-  await app.send('code', { type: 'SET_BASE_DIRECTORY', path: checkout });
-  await app.settle();
+  const branches = { directory: checkout, baseBranch: 'main', headBranch: 'feature' };
 
-  expect(
-    await app.ask('code', { type: 'pr.GET_BRANCH_DIFF', baseBranch: 'main', headBranch: 'feature', prNumber: 1 }, asWindow),
-  ).toMatchObject({ ok: true, value: { baseBranch: 'main', headBranch: 'feature', files: [{ path: 'b.txt' }] } });
+  expect(await app.ask('pullRequests', { type: 'readBranchDiff', ...branches, prNumber: 1 }, asWindow)).toMatchObject({
+    ok: true,
+    value: [{ path: 'b.txt' }],
+  });
 
-  expect(
-    await app.ask(
-      'code',
-      { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'b.txt', baseBranch: 'main', headBranch: 'feature', prNumber: 1 },
-      asWindow,
-    ),
-  ).toMatchObject({ ok: true, value: { path: 'b.txt', originalContent: '', modifiedContent: 'two\n' } });
+  expect(await app.ask('pullRequests', { type: 'readFileDiff', path: 'b.txt', ...branches, prNumber: 1 }, asWindow)).toMatchObject({
+    ok: true,
+    value: { path: 'b.txt', originalContent: '', modifiedContent: 'two\n' },
+  });
 
-  expect(await app.ask('code', { type: 'pr.GET_BRANCH_DIFF', baseBranch: 'main', headBranch: 'feature' }, asWindow)).toMatchObject({
+  expect(await app.ask('pullRequests', { type: 'readBranchDiff', ...branches }, asWindow)).toMatchObject({
     ok: false,
     failure: { message: 'feature is no longer on the remote, so its changes cannot be compared.' },
   });

@@ -20,16 +20,13 @@ import { services } from '#generated/services.ts';
 import { state, type PackNet } from '#generated/state.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents, StateMatchesContract } from '@apackdev/sdk/framework';
-import { answered, given, state as standaloneState, type Answered, type AskScope, type Outcome, type Read } from '@apackdev/state';
+import { answered, type Answered, type AskScope, type Outcome, type Read } from '@apackdev/state';
 import { clearCliPathCache, isCliName, testCli, type CliName } from './utils/resolve-cli.ts';
 import { createLogger } from '@apackdev/sdk/logger';
-import { holdRepository } from '#features/sourceControl/be/repositories.ts';
 
 // The child systems, whose events and asks the contract declares
 import { explorerSystem } from './features/explorer.ts';
 import { searchSystem } from './features/search.ts';
-import { pullRequestSystem } from './features/pull-request.ts';
-import { createGitHubRuntime, destroyGitHubRuntime, githubSystem } from './features/github.ts';
 import { actionsSystem } from './features/actions.ts';
 import { promptsSystem } from './features/prompts.ts';
 import type { CodeSettings, CodeSystemContext } from './types.ts';
@@ -61,38 +58,9 @@ function resolveInitialDirectory(codeSettings: CodeSettings | undefined, project
   return null;
 }
 
-/** Holds the repository of the folder that is shown, which the pull requests find by that folder (`repositoryOf`) */
-const repositoryOwnerState = standaloneState<
-  {
-    data: { shown: string | null };
-    states: {
-      empty: {};
-      holding: { data: { directory: string } };
-    };
-  },
-  { type: 'HOLD'; directory: string }
->()({
-  data: { shown: given },
-  initial: 'empty',
-  run: ({ data }) => (data.shown === null ? undefined : { at: 'holding', data: { directory: data.shown } }),
-  on: {
-    HOLD: ({ directory }) => ({ at: 'holding', data: { directory } }),
-  },
-  states: {
-    empty: {},
-    holding: {
-      data: { directory: given },
-      setup: ({ data }) => holdRepository(data.directory).release,
-    },
-  },
-});
-
 type CodeStarts = {
-  repositoryOwner: typeof repositoryOwnerState;
   explorer: typeof explorerSystem;
   search: typeof searchSystem;
-  pr: typeof pullRequestSystem;
-  github: typeof githubSystem;
   codeActions: typeof actionsSystem;
   codePrompts: typeof promptsSystem;
 };
@@ -178,56 +146,6 @@ const DELEGATED_CHILD_ASKS: DelegatedAskHandlers = {
       ),
       { data: () => {} },
     ),
-  'pr.GET_BRANCH_DIFF': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_BRANCH_DIFF', args), refuse), { data: () => {} }),
-  'pr.GET_BRANCH_FILE_DIFF': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_BRANCH_FILE_DIFF', args), refuse), { data: () => {} }),
-  'pr.LIST_PRS': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.LIST_PRS', args), refuse), { data: () => {} }),
-  'pr.CHECKOUT_PR': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CHECKOUT_PR', args), refuse), { data: () => {} }),
-  'pr.SELECT_PR': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.SELECT_PR', args), refuse), { data: () => {} }),
-  'pr.CREATE_PR': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CREATE_PR', args), refuse), { data: () => {} }),
-  'pr.MERGE_PR': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.MERGE_PR', args), refuse), { data: () => {} }),
-  'pr.CLOSE_PR': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CLOSE_PR', args), refuse), { data: () => {} }),
-  'pr.TOGGLE_DRAFT': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.TOGGLE_DRAFT', args), refuse), { data: () => {} }),
-  'pr.CHECK_BRANCH_PR': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CHECK_BRANCH_PR', args), refuse), { data: () => {} }),
-  'pr.CHECK_GITHUB_ACCESS': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CHECK_GITHUB_ACCESS', args), refuse), { data: () => {} }),
-  'pr.GET_PR_AUTOFILL': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_PR_AUTOFILL', args), refuse), { data: () => {} }),
-  'pr.GET_SMART_BASE_BRANCH': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_SMART_BASE_BRANCH', args), refuse), { data: () => {} }),
-  'pr.DELETE_BRANCH': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.DELETE_BRANCH', args), refuse), { data: () => {} }),
-  'pr.UPDATE_PR': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.UPDATE_PR', args), refuse), { data: () => {} }),
-  'pr.CREATE_COMMENT': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.CREATE_COMMENT', args), refuse), { data: () => {} }),
-  'pr.EDIT_COMMENT': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.EDIT_COMMENT', args), refuse), { data: () => {} }),
-  'pr.DELETE_COMMENT': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.DELETE_COMMENT', args), refuse), { data: () => {} }),
-  'pr.GET_COMMENTS': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_COMMENTS', args), refuse), { data: () => {} }),
-  'pr.GET_REVIEW_THREADS': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.GET_REVIEW_THREADS', args), refuse), { data: () => {} }),
-  'pr.REPLY_TO_THREAD': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.REPLY_TO_THREAD', args), refuse), { data: () => {} }),
-  'pr.RESOLVE_THREAD': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.RESOLVE_THREAD', args), refuse), { data: () => {} }),
-  'pr.UNRESOLVE_THREAD': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.UNRESOLVE_THREAD', args), refuse), { data: () => {} }),
-  'pr.EDIT_REVIEW_COMMENT': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.EDIT_REVIEW_COMMENT', args), refuse), { data: () => {} }),
-  'pr.DELETE_REVIEW_COMMENT': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('pr'), 'pr.DELETE_REVIEW_COMMENT', args), refuse), { data: () => {} }),
   'codeActions.OPEN_ACTION': async (args, { ask, child, refuse }) =>
     answered(unwrapChildOutcome(await ask(child('codeActions'), 'codeActions.OPEN_ACTION', args), refuse), { data: () => {} }),
   'codeActions.SAVE_ACTION': async (args, { ask, child, refuse }) =>
@@ -236,18 +154,6 @@ const DELEGATED_CHILD_ASKS: DelegatedAskHandlers = {
     answered(unwrapChildOutcome(await ask(child('codePrompts'), 'codePrompts.OPEN_PROMPT', args), refuse), { data: () => {} }),
   'codePrompts.SAVE_PROMPT': async (args, { ask, child, refuse }) =>
     answered(unwrapChildOutcome(await ask(child('codePrompts'), 'codePrompts.SAVE_PROMPT', args), refuse), { data: () => {} }),
-  'github.GET_ACCOUNT': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('github'), 'github.GET_ACCOUNT', args), refuse), { data: () => {} }),
-  'github.SIGN_IN': async (args, { ask, child, progress, refuse }) =>
-    answered(
-      unwrapChildOutcome(
-        await ask(child('github'), 'github.SIGN_IN', args, (updates) => {
-          for (const u of updates) progress(u);
-        }),
-        refuse,
-      ),
-      { data: () => {} },
-    ),
 };
 
 export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
@@ -255,47 +161,31 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
     baseDirectory: null,
     defaultBaseDirectory: null,
     openedDirectory: null,
-    githubRuntime: null,
   },
   initial: 'booting',
   states: {
     booting: {
       run: () => {
-        const githubRuntime = createGitHubRuntime();
-        try {
-          const codeSettings = featureSettings.forFeature('code').get();
-          const projects = services.settings.get<AppSettings>({ kind: 'app' }).projects;
-          const baseDirectory = resolveInitialDirectory(codeSettings, projects);
-          return {
-            at: 'ready',
-            data: {
-              baseDirectory,
-              defaultBaseDirectory: codeSettings.defaultBaseDirectory ?? null,
-              openedDirectory: baseDirectory,
-              githubRuntime,
-            },
-          };
-        } catch (error) {
-          destroyGitHubRuntime(githubRuntime);
-          throw error;
-        }
+        const codeSettings = featureSettings.forFeature('code').get();
+        const projects = services.settings.get<AppSettings>({ kind: 'app' }).projects;
+        const baseDirectory = resolveInitialDirectory(codeSettings, projects);
+        return {
+          at: 'ready',
+          data: {
+            baseDirectory,
+            defaultBaseDirectory: codeSettings.defaultBaseDirectory ?? null,
+            openedDirectory: baseDirectory,
+          },
+        };
       },
     },
     ready: {
       setup: ({ data, tell }) => {
         tell('sourceControl', { type: 'FOLDER_SHOWN', directory: data.baseDirectory });
-        return () => {
-          destroyGitHubRuntime(data.githubRuntime);
-        };
       },
       starts: (start) => ({
-        repositoryOwner: start(repositoryOwnerState, { given: (data) => ({ shown: data.baseDirectory }) }),
         explorer: start(explorerSystem, { given: (data) => ({ baseDirectory: data.baseDirectory }) }),
         search: start(searchSystem, { given: (data) => ({ baseDirectory: data.baseDirectory }) }),
-        pr: start(pullRequestSystem, {
-          given: (data) => ({ directory: data.baseDirectory, githubRuntime: data.githubRuntime }),
-        }),
-        github: start(githubSystem, { given: (data) => ({ githubRuntime: data.githubRuntime }) }),
         codeActions: actionsSystem,
         codePrompts: promptsSystem,
       }),
@@ -383,8 +273,6 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
 
           tell(child('explorer'), { type: 'explorer.UPDATE_BASE_DIRECTORY', path: event.path });
           tell(child('search'), { type: 'search.UPDATE_BASE_DIRECTORY', path: event.path });
-          tell(child('repositoryOwner'), { type: 'HOLD', directory: event.path });
-          tell(child('pr'), { type: 'pr.UPDATE_BASE_DIRECTORY', directory: event.path });
           tell('sourceControl', { type: 'FOLDER_SHOWN', directory: event.path });
 
           // News for every window; each asks again for what it shows of the new directory
@@ -399,10 +287,6 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
           };
         },
 
-        SECRETS_CHANGED: (_event, { tell, child }) => {
-          tell(child('github'), { type: 'SECRETS_CHANGED' });
-        },
-
         SELECT_REPOSITORY: ({ path }, { raise }) => {
           raise({ type: 'SET_BASE_DIRECTORY', path, fromUserNavigation: true, fromPicker: true });
         },
@@ -410,9 +294,6 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
         // Routed incoming events to child systems
         'explorer.CLOSE_FILE': (event, { tell, child }) => {
           tell(child('explorer'), event);
-        },
-        'github.SIGN_OUT': (event, { tell, child }) => {
-          tell(child('github'), event);
         },
       },
       answers: {

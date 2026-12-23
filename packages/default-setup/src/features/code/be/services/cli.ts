@@ -2,8 +2,8 @@ import { featureSettings } from '#generated/settings.ts';
 
 import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import { withRepository } from '#features/sourceControl/be/repositories.ts';
-import { gitHubApiFor } from '#features/code/be/features/github.ts';
-import type { GhPullRequest, GhPRComment, GhReviewThread } from '#features/code/be/types.ts';
+import { gitHubApiFor } from '#features/pullRequests/be/on-github.ts';
+import type { GhPullRequest, GhPRComment, GhReviewThread } from '#features/pullRequests/be/types.ts';
 import { claudeCode } from './claude-code/index.ts';
 import type {
   QueryOptions,

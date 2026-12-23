@@ -1,18 +1,20 @@
-import { within, type HandleOf, type Read } from '@apackdev/state';
+import { given, within, type HandleOf, type Read } from '@apackdev/state';
 import type { BranchCheckout, GitStatusFile } from '@apackdev/git';
-import type { GitHubApiFailure, PRListState } from '#features/code/be/services/github-api.ts';
-import type { PRDetails, PRFileDiffWhere } from '#features/code/be/contract.ts';
+import type { GitHubApiFailure, PRListState } from '#features/pullRequests/be/github-api.ts';
 import type { GitDiff } from '#features/sourceControl/be/types.ts';
 import type { OpenFile } from '../../contract.ts';
 import type { PanelType } from '../../inbox.ts';
-import type { GhPullRequest, GhPRComment, GhReviewThread } from '#generated/types.ts';
+import type { GhPullRequest, GhPRComment, GhReviewThread, PRDetails, PRFileDiffWhere } from '#generated/types.ts';
 import { state, type PackNet } from '#generated/state.ts';
 import { freshKey, openSettings } from '@apackdev/sdk/fe';
+import { folderOf, inFolder, type OverFolder } from '../../utils/in-folder.ts';
 import { getCommentDatabaseId } from './comment-id.ts';
 
 export type { GhPullRequest, GhPRComment };
 
-type CodeAsks = PackNet['systems']['code']['asks'];
+type Asks = PackNet['systems']['pullRequests']['asks'];
+/** What an ask is made with, beside the folder it is about */
+type Input<Name extends keyof Asks> = Omit<Asks[Name]['args'], 'directory'>;
 
 /**
  * What a diff was asked for, as a key: GitHub's own `base...head` compare spelling, with the head absent
@@ -196,6 +198,7 @@ export type PRAuthReport = { type: 'AUTH_ERROR'; failure: AskFailure };
 export type PRAuthEvent = { type: 'CHECK' } | { type: 'ACCESS_FAILED'; reason: GitHubApiFailure; message: string };
 
 type PRAuthShape = {
+  data: OverFolder;
   reports: PRAuthReport;
   states: {
     checking: {
@@ -210,11 +213,14 @@ type PRAuthShape = {
 };
 
 export const prAuthState = state<PRAuthShape, PRAuthEvent>()({
+  data: { directory: given },
   initial: 'checking',
   states: {
     checking: {
       loads: (load) => ({
-        access: load('code', 'pr.CHECK_GITHUB_ACCESS', {
+        access: load('pullRequests', 'checkAccess', {
+          from: ['directory'],
+          args: folderOf,
           done: (outcome, { report }) => {
             if (!outcome.ok) {
               const reason = accessFailureReason(outcome.failure);
@@ -254,7 +260,7 @@ export type PRListEvent =
   | { type: 'pr.LOAD_MORE_PRS' };
 
 type PRListShape = {
-  data: PRList;
+  data: PRList & OverFolder;
   reports: PRListReport;
   states: {
     idle: {};
@@ -269,15 +275,16 @@ type PRListShape = {
 };
 
 export const prListState = state<PRListShape, PRListEvent>()({
-  data: listStart(),
+  data: { directory: given, ...listStart() },
   initial: 'idle',
   states: {
     idle: {},
     loading: {
       loads: (load) => ({
-        page: load('code', 'pr.LIST_PRS', {
-          from: ['state', 'query'],
+        page: load('pullRequests', 'list', {
+          from: ['directory', 'state', 'query'],
           args: (d) => ({
+            directory: d.directory,
             state: d.state,
             ...(d.query.trim() ? { query: d.query.trim() } : {}),
           }),
@@ -301,11 +308,12 @@ export const prListState = state<PRListShape, PRListEvent>()({
     },
     loadingMore: {
       loads: (load) => ({
-        more: load('code', 'pr.LIST_PRS', {
-          from: ['state', 'query', 'next'],
+        more: load('pullRequests', 'list', {
+          from: ['directory', 'state', 'query', 'next'],
           args: (d) =>
             d.next !== null
               ? {
+                  directory: d.directory,
                   state: d.state,
                   ...(d.query.trim() ? { query: d.query.trim() } : {}),
                   after: d.next,
@@ -341,7 +349,7 @@ export const prListState = state<PRListShape, PRListEvent>()({
 // ─── Main Pull Request panel machine ────────────────────────────────────────
 
 export interface CodePullRequestRootData {
-  baseDirectory: string;
+  directory: string;
   isPanelShown: boolean;
   commentTab: 'discussion' | 'reviews';
 }
@@ -443,8 +451,8 @@ export type CodePullRequestEvent =
   | { type: 'pr.OPEN_FILE'; file: GitStatusFile }
   /** The repository's commits or its branches moved, which is all of it a pull request is read from */
   | { type: 'repository.CHANGED' }
-  | { type: 'CODE_STARTED'; baseDirectory?: string }
-  | { type: 'SYNC_BASE_DIRECTORY'; baseDirectory: string }
+  /** The surface started over a folder, or over none (`''`): at first, when it moved to another, and when the backend came back */
+  | { type: 'CODE_STARTED'; directory: string }
   | { type: 'SYNC_PANEL_SHOWN'; isPanelShown: boolean }
   | { type: 'pr.NAVIGATE_TO_HELP' }
   | { type: 'pr.SELECT_PR_BY_NUMBER'; number: number }
@@ -486,14 +494,14 @@ type CodePullRequestShape = {
       };
       calls: {
         branchPR: 'single';
-        diff: { readonly each: CodeAsks['pr.GET_BRANCH_DIFF']['args'] };
+        diff: { readonly each: Input<'readBranchDiff'> };
       };
       states: {
         branchCheck: {
           data: CodePullRequestBranchData;
           calls: {
-            details: { readonly single: CodeAsks['pr.SELECT_PR']['args'] };
-            fileDiff: { readonly each: CodeAsks['pr.GET_BRANCH_FILE_DIFF']['args'] };
+            details: { readonly single: Input<'readDetails'> };
+            fileDiff: { readonly each: Input<'readFileDiff'> };
           };
           states: {
             idle: {};
@@ -511,32 +519,31 @@ type CodePullRequestShape = {
           data: CodePullRequestCreateData;
           loads: { autofill: 'single' };
           calls: {
-            details: { readonly single: CodeAsks['pr.SELECT_PR']['args'] };
-            createPR: { readonly single: CodeAsks['pr.CREATE_PR']['args'] };
+            details: { readonly single: Input<'readDetails'> };
+            createPR: { readonly single: Input<'create'> };
           };
         };
         selected: {
           data: CodePullRequestSelectedData;
           loads: { threads: 'single' };
           calls: {
-            details: { readonly single: CodeAsks['pr.SELECT_PR']['args'] };
-            comments: { readonly single: CodeAsks['pr.GET_COMMENTS']['args'] };
-            fileDiff: { readonly each: CodeAsks['pr.GET_BRANCH_FILE_DIFF']['args'] };
+            details: { readonly single: Input<'readDetails'> };
+            comments: { readonly single: Input<'readComments'> };
+            fileDiff: { readonly each: Input<'readFileDiff'> };
             checkoutBase: { readonly single: string };
-            checkout: { readonly single: CodeAsks['pr.CHECKOUT_PR']['args'] };
-            merge: { readonly single: CodeAsks['pr.MERGE_PR']['args'] };
-            close: { readonly single: CodeAsks['pr.CLOSE_PR']['args'] };
-            toggleDraft: { readonly single: CodeAsks['pr.TOGGLE_DRAFT']['args'] };
-            deleteBranch: { readonly single: CodeAsks['pr.DELETE_BRANCH']['args'] };
-            updatePR: { readonly single: CodeAsks['pr.UPDATE_PR']['args'] };
-            createComment: { readonly many: KeyedCall<CodeAsks['pr.CREATE_COMMENT']['args']> };
-            editComment: { readonly many: KeyedCall<CodeAsks['pr.EDIT_COMMENT']['args']> };
-            deleteComment: { readonly many: KeyedCall<CodeAsks['pr.DELETE_COMMENT']['args']> };
-            replyToThread: { readonly many: KeyedCall<CodeAsks['pr.REPLY_TO_THREAD']['args']> };
-            resolveThread: { readonly many: KeyedCall<CodeAsks['pr.RESOLVE_THREAD']['args']> };
-            unresolveThread: { readonly many: KeyedCall<CodeAsks['pr.UNRESOLVE_THREAD']['args']> };
-            editReviewComment: { readonly many: KeyedCall<CodeAsks['pr.EDIT_REVIEW_COMMENT']['args']> };
-            deleteReviewComment: { readonly many: KeyedCall<CodeAsks['pr.DELETE_REVIEW_COMMENT']['args']> };
+            checkout: { readonly single: Input<'checkout'> };
+            merge: { readonly single: Input<'merge'> };
+            close: { readonly single: Input<'close'> };
+            setDraft: { readonly single: Input<'setDraft'> };
+            deleteBranch: { readonly single: Input<'deleteBranch'> };
+            updatePR: { readonly single: Input<'update'> };
+            createComment: { readonly many: KeyedCall<Input<'addComment'>> };
+            editComment: { readonly many: KeyedCall<Input<'editComment'>> };
+            deleteComment: { readonly many: KeyedCall<Input<'deleteComment'>> };
+            replyToThread: { readonly many: KeyedCall<Input<'replyToThread'>> };
+            resolveThread: { readonly many: KeyedCall<Input<'resolveThread'>> };
+            editReviewComment: { readonly many: KeyedCall<Input<'editReviewComment'>> };
+            deleteReviewComment: { readonly many: KeyedCall<Input<'deleteReviewComment'>> };
           };
           states: {
             files: {};
@@ -561,10 +568,7 @@ const routeFailure = (failure: AskFailure, tell: AuthTell, child: AuthChild): Pa
   return { prError: failure.message };
 };
 
-const requestPRDiff = (
-  pr: Read<GhPullRequest>,
-  call: (name: 'diff', key: string, input: CodeAsks['pr.GET_BRANCH_DIFF']['args']) => void,
-) => {
+const requestPRDiff = (pr: Read<GhPullRequest>, call: (name: 'diff', key: string, input: Input<'readBranchDiff'>) => void) => {
   const diffKey = refKey(pr.baseRefName, pr.headRefName);
   call('diff', diffKey, {
     baseBranch: pr.baseRefName,
@@ -576,7 +580,7 @@ const requestPRDiff = (
 const enterSelectedWithDetails = (
   data: Read<CodePullRequestOpenData>,
   details: PRDetails,
-  call: (name: 'diff', key: string, input: CodeAsks['pr.GET_BRANCH_DIFF']['args']) => void,
+  call: (name: 'diff', key: string, input: Input<'readBranchDiff'>) => void,
 ) => {
   const prNumber = details.pr.number;
   if (details.fetchedAt < (data.latestPrDetailsFetchedAt[prNumber] ?? 0)) return undefined;
@@ -594,7 +598,7 @@ const enterSelectedWithDetails = (
 const applySamePrDetails = (
   data: Read<CodePullRequestOpenData & CodePullRequestSelectedData>,
   details: PRDetails,
-  call: (name: 'diff', key: string, input: CodeAsks['pr.GET_BRANCH_DIFF']['args']) => void,
+  call: (name: 'diff', key: string, input: Input<'readBranchDiff'>) => void,
   reload: (name: 'threads') => void,
 ): Partial<CodePullRequestOpenData & CodePullRequestSelectedData> | undefined => {
   const prNumber = details.pr.number;
@@ -694,7 +698,7 @@ const handleBranchPRResult = (
   incoming: GhPullRequest | null,
   data: Read<CodePullRequestOpenData>,
   snapshot: { readonly at: string; readonly data: unknown; readonly pending: { readonly details: boolean } },
-  call: (name: 'diff', key: string, input: CodeAsks['pr.GET_BRANCH_DIFF']['args']) => void,
+  call: (name: 'diff', key: string, input: Input<'readBranchDiff'>) => void,
   fromBranchCheck: boolean,
 ) => {
   if (within(snapshot as { at: string }, 'open.create')) {
@@ -749,35 +753,23 @@ const handleBranchPRResult = (
 
 export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent | PRAuthReport | PRListReport>()({
   data: {
-    baseDirectory: '',
+    directory: '',
     isPanelShown: false,
     commentTab: 'discussion',
   },
   initial: 'closed',
   states: {
-    closed: {
-      on: {
-        SYNC_BASE_DIRECTORY: ({ baseDirectory }) =>
-          baseDirectory ? { at: 'open', data: { baseDirectory, ...openStart(false) } } : { data: { baseDirectory: '' } },
-        CODE_STARTED: (event, { data }) => {
-          const baseDirectory = event.baseDirectory !== undefined ? event.baseDirectory : data.baseDirectory;
-          if (!baseDirectory) return { data: { baseDirectory: '' } };
-          return {
-            at: 'open',
-            data: { baseDirectory, ...openStart(data.isPanelShown) },
-          };
-        },
-      },
-    },
+    closed: {},
     open: {
       data: openStart(false),
       initial: 'branchCheck',
-      starts: () => ({
-        auth: prAuthState,
-        list: prListState,
+      starts: (start) => ({
+        auth: start(prAuthState, { given: folderOf }),
+        list: start(prListState, { given: folderOf }),
       }),
       calls: ({ single, each }) => ({
-        branchPR: single('code', 'pr.CHECK_BRANCH_PR', {
+        branchPR: single('pullRequests', 'findForBranch', {
+          args: folderOf,
           whenPending: 'restart',
           done: (outcome, { data, snapshot, call, tell, child }) => {
             if (!outcome.ok) {
@@ -786,17 +778,17 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 ? { at: 'open.branchCheck.failed', data: { ...errPatch, missingFileDiff: snapshot.data.missingFileDiff } }
                 : { data: errPatch };
             }
-            return handleBranchPRResult(outcome.value.pr, data, snapshot, call, within(snapshot, 'open.branchCheck'));
+            return handleBranchPRResult(outcome.value, data, snapshot, call, within(snapshot, 'open.branchCheck'));
           },
         }),
-        diff: each('code', 'pr.GET_BRANCH_DIFF', {
+        diff: each('pullRequests', 'readBranchDiff', {
           whenPending: 'restart',
-          args: (_key, input) => input,
+          args: (_key, input, data) => inFolder(input, data),
           done: (outcome, { key, data, tell, child }) => {
             if (!outcome.ok) return { data: routeFailure(outcome.failure, tell, child) };
             return {
               data: {
-                diffsByRef: { ...data.diffsByRef, [key]: outcome.value.files },
+                diffsByRef: { ...data.diffsByRef, [key]: outcome.value },
                 diffStale: false,
               },
             };
@@ -804,20 +796,10 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
         }),
       }),
       on: {
-        CODE_STARTED: (event, { data }) => {
-          const baseDirectory = event.baseDirectory !== undefined ? event.baseDirectory : data.baseDirectory;
-          if (!baseDirectory) return { at: 'closed', data: { baseDirectory: '' } };
-          return {
-            at: 'open',
-            data: { baseDirectory, ...openStart(data.isPanelShown) },
-          };
-        },
-        SYNC_BASE_DIRECTORY: ({ baseDirectory }) =>
-          baseDirectory ? { data: { baseDirectory } } : { at: 'closed', data: { baseDirectory: '' } },
         AUTH_ERROR: ({ failure }) => ({ data: { prError: failure.message } }),
         LIST_FAILED: ({ failure }, { tell, child }) => ({ data: routeFailure(failure, tell, child) }),
         'pr.OPEN_FILE': ({ file }, { data, report }) => {
-          report({ type: 'PR_OPEN_FILE', path: file.path, checkoutOf: data.baseDirectory });
+          report({ type: 'PR_OPEN_FILE', path: file.path, checkoutOf: data.directory });
         },
         'pr.NEW_PR': ({ draft }) => ({
           at: 'open.create',
@@ -846,16 +828,17 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
           data: { missingFileDiff: null },
           initial: (data) => (data.autoCheckBranch ? 'checking' : 'idle'),
           calls: ({ single, each }) => ({
-            details: single('code', 'pr.SELECT_PR', {
+            details: single('pullRequests', 'readDetails', {
               whenPending: 'restart',
+              args: inFolder,
               done: (outcome, { data, call, tell, child }) => {
                 if (!outcome.ok) return { data: routeFailure(outcome.failure, tell, child) };
                 return enterSelectedWithDetails(data, outcome.value, call);
               },
             }),
-            fileDiff: each('code', 'pr.GET_BRANCH_FILE_DIFF', {
+            fileDiff: each('pullRequests', 'readFileDiff', {
               whenPending: 'restart',
-              args: (_key, input) => input,
+              args: (_key, input, data) => inFolder(input, data),
               done: (outcome, { data, tell, child, report }) => handleFileDiffDone(outcome, data, tell, child, report),
             }),
           }),
@@ -894,24 +877,28 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
             idle: {},
             checking: {
               loads: (load) => ({
-                initialBranchCheck: load('code', 'pr.CHECK_BRANCH_PR', {
+                initialBranchCheck: load('pullRequests', 'findForBranch', {
+                  from: ['directory'],
+                  args: folderOf,
                   done: (outcome, { data, snapshot, call, tell, child }) => {
                     if (!outcome.ok) {
                       return { at: 'open.branchCheck.failed', data: routeFailure(outcome.failure, tell, child) };
                     }
-                    return handleBranchPRResult(outcome.value.pr, data, snapshot, call, true);
+                    return handleBranchPRResult(outcome.value, data, snapshot, call, true);
                   },
                 }),
               }),
             },
             resolvingBase: {
               loads: (load) => ({
-                smartBase: load('code', 'pr.GET_SMART_BASE_BRANCH', {
+                smartBase: load('pullRequests', 'suggestBase', {
+                  from: ['directory'],
+                  args: folderOf,
                   done: (outcome, { data, call, tell, child }) => {
                     if (!outcome.ok) {
                       return { at: 'open.branchCheck.empty', data: routeFailure(outcome.failure, tell, child) };
                     }
-                    const newBase = outcome.value.branch;
+                    const newBase = outcome.value;
                     const key = refKey(newBase);
                     if (!data.diffsByRef[key] || data.diffStale) {
                       call('diff', key, { baseBranch: newBase });
@@ -940,7 +927,9 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
         create: {
           data: createStart(),
           loads: (load) => ({
-            autofill: load('code', 'pr.GET_PR_AUTOFILL', {
+            autofill: load('pullRequests', 'suggestText', {
+              from: ['directory'],
+              args: folderOf,
               done: (outcome, { data, tell, child }) =>
                 outcome.ok
                   ? {
@@ -953,25 +942,28 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
             }),
           }),
           calls: ({ single }) => ({
-            details: single('code', 'pr.SELECT_PR', {
+            details: single('pullRequests', 'readDetails', {
               whenPending: 'restart',
+              args: inFolder,
               done: (outcome, { data, call, tell, child }) => {
                 if (!outcome.ok) return { data: routeFailure(outcome.failure, tell, child) };
                 return enterSelectedWithDetails(data, outcome.value, call);
               },
             }),
-            createPR: single('code', 'pr.CREATE_PR', {
+            createPR: single('pullRequests', 'create', {
               whenPending: 'ignore',
+              args: inFolder,
               done: (outcome, { call, tell, child }) => {
                 if (!outcome.ok) return { data: routeFailure(outcome.failure, tell, child) };
+                const created = outcome.value;
                 call('branchPR');
                 return {
                   at: 'open.selected.detail',
                   data: {
-                    branchPR: outcome.value.pr,
-                    prBaseBranch: outcome.value.pr.baseRefName,
-                    ...selectedStart(outcome.value.pr, 'branch'),
-                    lastWriteAnswer: { write: 'create-pr', target: outcome.value.pr.number, ok: true },
+                    branchPR: created,
+                    prBaseBranch: created.baseRefName,
+                    ...selectedStart(created, 'branch'),
+                    lastWriteAnswer: { write: 'create-pr', target: created.number, ok: true },
                   },
                 };
               },
@@ -1052,22 +1044,23 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
           data: selectedStart(null as unknown as GhPullRequest, 'branch'),
           initial: 'files',
           loads: (load) => ({
-            threads: load('code', 'pr.GET_REVIEW_THREADS', {
-              from: ['threadsFor'],
-              args: ({ threadsFor }) => (threadsFor !== null ? { number: threadsFor } : null),
+            threads: load('pullRequests', 'readThreads', {
+              from: ['directory', 'threadsFor'],
+              args: ({ directory, threadsFor }) => (threadsFor !== null ? { directory, number: threadsFor } : null),
               done: (outcome, { data, tell, child }) =>
                 outcome.ok
                   ? {
                       data: withWrites(data, data.writes as Record<string, DiscussionWrite>, {
-                        threads: outcome.value.threads,
+                        threads: outcome.value,
                       }),
                     }
                   : { data: routeFailure(outcome.failure, tell, child) },
             }),
           }),
           calls: ({ single, each, many }) => ({
-            details: single('code', 'pr.SELECT_PR', {
+            details: single('pullRequests', 'readDetails', {
               whenPending: 'restart',
+              args: inFolder,
               done: (outcome, { data, call, reload, tell, child }) => {
                 if (!outcome.ok) return { data: routeFailure(outcome.failure, tell, child) };
                 if (outcome.value.pr.number === data.selectedPR.number) {
@@ -1077,28 +1070,27 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 return enterSelectedWithDetails(data, outcome.value, call);
               },
             }),
-            comments: single('code', 'pr.GET_COMMENTS', {
+            comments: single('pullRequests', 'readComments', {
               whenPending: 'restart',
-              done: (outcome, { data }) =>
+              args: inFolder,
+              done: (outcome, { data, input: { number } }) =>
                 outcome.ok
                   ? {
                       data: {
-                        ...withWrites(data, data.writes as Record<string, DiscussionWrite>, {
-                          comments: outcome.value.comments,
-                        }),
-                        commentsFor: outcome.value.number,
+                        ...withWrites(data, data.writes as Record<string, DiscussionWrite>, { comments: outcome.value }),
+                        commentsFor: number,
                       },
                     }
                   : undefined,
             }),
-            fileDiff: each('code', 'pr.GET_BRANCH_FILE_DIFF', {
+            fileDiff: each('pullRequests', 'readFileDiff', {
               whenPending: 'restart',
-              args: (_key, input) => input,
+              args: (_key, input, data) => inFolder(input, data),
               done: (outcome, { data, tell, child, report }) => handleFileDiffDone(outcome, data, tell, child, report),
             }),
             checkoutBase: single('sourceControl', 'checkout', {
               whenPending: 'ignore',
-              args: (branch, { baseDirectory: directory }) => ({ directory, branch, pull: true }),
+              args: (branch, { directory }) => ({ directory, branch, pull: true }),
               done: (outcome, { tell, child, report }) => {
                 if (outcome.ok) {
                   report({ type: 'PR_SELECT_PANEL', panel: 'commit' });
@@ -1107,14 +1099,18 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 return { data: routeFailure(outcome.failure, tell, child) };
               },
             }),
-            checkout: single('code', 'pr.CHECKOUT_PR', {
+            checkout: single('pullRequests', 'checkout', {
               whenPending: 'ignore',
-              done: (outcome, { tell, child }) =>
-                outcome.ok ? { data: { lastCheckout: outcome.value } } : { data: routeFailure(outcome.failure, tell, child) },
+              args: inFolder,
+              done: (outcome, { input: { number }, tell, child }) =>
+                outcome.ok
+                  ? { data: { lastCheckout: { number, ...outcome.value } } }
+                  : { data: routeFailure(outcome.failure, tell, child) },
             }),
-            merge: single('code', 'pr.MERGE_PR', {
+            merge: single('pullRequests', 'merge', {
               whenPending: 'ignore',
-              done: (outcome, { data, call, reload, tell, child }) => {
+              args: inFolder,
+              done: (outcome, { data, input: { number }, call, reload, tell, child }) => {
                 if (!outcome.ok) {
                   const details = outcome.failure.kind === 'github' && 'details' in outcome.failure ? outcome.failure.details : undefined;
                   const detailsPatch =
@@ -1126,7 +1122,6 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                     },
                   };
                 }
-                const { number } = outcome.value;
                 const donePr = (pr: Read<GhPullRequest> | null) =>
                   pr?.number === number ? { ...(pr as GhPullRequest), state: 'MERGED' as const } : (pr as GhPullRequest | null);
                 call('branchPR');
@@ -1138,11 +1133,11 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 };
               },
             }),
-            close: single('code', 'pr.CLOSE_PR', {
+            close: single('pullRequests', 'close', {
               whenPending: 'ignore',
-              done: (outcome, { data, call, tell, child }) => {
+              args: inFolder,
+              done: (outcome, { data, input: { number }, call, tell, child }) => {
                 if (!outcome.ok) return { data: routeFailure(outcome.failure, tell, child) };
-                const { number } = outcome.value;
                 const donePr = (pr: Read<GhPullRequest> | null) =>
                   pr?.number === number ? { ...(pr as GhPullRequest), state: 'CLOSED' as const } : (pr as GhPullRequest | null);
                 call('branchPR');
@@ -1154,11 +1149,12 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 };
               },
             }),
-            toggleDraft: single('code', 'pr.TOGGLE_DRAFT', {
+            setDraft: single('pullRequests', 'setDraft', {
               whenPending: 'ignore',
-              done: (outcome, { data, call, reload, tell, child }) => {
+              args: inFolder,
+              done: (outcome, { data, input: { number, isDraft }, call, reload, tell, child }) => {
                 if (!outcome.ok) return { data: routeFailure(outcome.failure, tell, child) };
-                const { number, isDraft, details } = outcome.value;
+                const details = outcome.value;
                 const withDraft: Partial<CodePullRequestOpenData & CodePullRequestSelectedData> = {
                   selectedPR:
                     data.selectedPR.number === number
@@ -1173,8 +1169,9 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 return { data: withDraft };
               },
             }),
-            deleteBranch: single('code', 'pr.DELETE_BRANCH', {
+            deleteBranch: single('pullRequests', 'deleteBranch', {
               whenPending: 'ignore',
+              args: inFolder,
               done: (outcome, { cancel, tell, child }) => {
                 if (!outcome.ok) return { data: routeFailure(outcome.failure, tell, child) };
                 cancel('branchPR');
@@ -1187,14 +1184,16 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 };
               },
             }),
-            updatePR: single('code', 'pr.UPDATE_PR', {
+            updatePR: single('pullRequests', 'update', {
               whenPending: 'ignore',
+              args: inFolder,
               done: (outcome, { input, data, call, reload, tell, child }) => {
-                const lastWriteAnswer: WriteAnswer = { write: 'update-pr', target: input.number, ok: outcome.ok };
+                const { number, title, body, base } = input;
+                const lastWriteAnswer: WriteAnswer = { write: 'update-pr', target: number, ok: outcome.ok };
                 if (!outcome.ok) {
                   return { data: { lastWriteAnswer, ...routeFailure(outcome.failure, tell, child) } };
                 }
-                const { number, title, body, base, details } = outcome.value;
+                const details = outcome.value;
                 const withUpdated: Partial<CodePullRequestOpenData & CodePullRequestSelectedData> = {
                   lastWriteAnswer,
                   selectedPR:
@@ -1217,50 +1216,44 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 return { data: withUpdated };
               },
             }),
-            createComment: many('code', 'pr.CREATE_COMMENT', {
-              args: (input) => input.args,
+            createComment: many('pullRequests', 'addComment', {
+              args: (input, data) => inFolder(input.args, data),
               done: (outcome, { input, data, tell, child, call, reload }) => ({
                 data: endDiscussionWrite(data, input.key, outcome, tell, child, call, reload),
               }),
             }),
-            editComment: many('code', 'pr.EDIT_COMMENT', {
-              args: (input) => input.args,
+            editComment: many('pullRequests', 'editComment', {
+              args: (input, data) => inFolder(input.args, data),
               done: (outcome, { input, data, tell, child, call, reload }) => ({
                 data: endDiscussionWrite(data, input.key, outcome, tell, child, call, reload),
               }),
             }),
-            deleteComment: many('code', 'pr.DELETE_COMMENT', {
-              args: (input) => input.args,
+            deleteComment: many('pullRequests', 'deleteComment', {
+              args: (input, data) => inFolder(input.args, data),
               done: (outcome, { input, data, tell, child, call, reload }) => ({
                 data: endDiscussionWrite(data, input.key, outcome, tell, child, call, reload),
               }),
             }),
-            replyToThread: many('code', 'pr.REPLY_TO_THREAD', {
-              args: (input) => input.args,
+            replyToThread: many('pullRequests', 'replyToThread', {
+              args: (input, data) => inFolder(input.args, data),
               done: (outcome, { input, data, tell, child, call, reload }) => ({
                 data: endDiscussionWrite(data, input.key, outcome, tell, child, call, reload),
               }),
             }),
-            resolveThread: many('code', 'pr.RESOLVE_THREAD', {
-              args: (input) => input.args,
+            resolveThread: many('pullRequests', 'resolveThread', {
+              args: (input, data) => inFolder(input.args, data),
               done: (outcome, { input, data, tell, child, call, reload }) => ({
                 data: endDiscussionWrite(data, input.key, outcome, tell, child, call, reload),
               }),
             }),
-            unresolveThread: many('code', 'pr.UNRESOLVE_THREAD', {
-              args: (input) => input.args,
+            editReviewComment: many('pullRequests', 'editReviewComment', {
+              args: (input, data) => inFolder(input.args, data),
               done: (outcome, { input, data, tell, child, call, reload }) => ({
                 data: endDiscussionWrite(data, input.key, outcome, tell, child, call, reload),
               }),
             }),
-            editReviewComment: many('code', 'pr.EDIT_REVIEW_COMMENT', {
-              args: (input) => input.args,
-              done: (outcome, { input, data, tell, child, call, reload }) => ({
-                data: endDiscussionWrite(data, input.key, outcome, tell, child, call, reload),
-              }),
-            }),
-            deleteReviewComment: many('code', 'pr.DELETE_REVIEW_COMMENT', {
-              args: (input) => input.args,
+            deleteReviewComment: many('pullRequests', 'deleteReviewComment', {
+              args: (input, data) => inFolder(input.args, data),
               done: (outcome, { input, data, tell, child, call, reload }) => ({
                 data: endDiscussionWrite(data, input.key, outcome, tell, child, call, reload),
               }),
@@ -1322,9 +1315,9 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
               return { data: { prError: null } };
             },
             'pr.TOGGLE_DRAFT': (_event, { data, snapshot, call }) => {
-              if (snapshot.pending.toggleDraft) return;
+              if (snapshot.pending.setDraft) return;
               const { number, isDraft } = data.selectedPR;
-              call('toggleDraft', { number, isDraft });
+              call('setDraft', { number, isDraft: !isDraft });
               return { data: { prError: null } };
             },
             'pr.DELETE_BRANCH': (_event, { data, snapshot, call }) => {
@@ -1402,7 +1395,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 viewerDidAuthor: true,
               };
               const key = freshKey();
-              call('replyToThread', { key, args: { prNumber, commentId, body } });
+              call('replyToThread', { key, args: { number: prNumber, commentId, body } });
               return {
                 data: recordDiscussionWrite(
                   data,
@@ -1414,7 +1407,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
             },
             'pr.RESOLVE_THREAD': ({ threadId }, { data, call }) => {
               const key = freshKey();
-              call('resolveThread', { key, args: { threadId } });
+              call('resolveThread', { key, args: { threadId, isResolved: true } });
               return {
                 data: recordDiscussionWrite(data, key, {
                   write: 'resolve-thread',
@@ -1425,7 +1418,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
             },
             'pr.UNRESOLVE_THREAD': ({ threadId }, { data, call }) => {
               const key = freshKey();
-              call('unresolveThread', { key, args: { threadId } });
+              call('resolveThread', { key, args: { threadId, isResolved: false } });
               return {
                 data: recordDiscussionWrite(data, key, {
                   write: 'resolve-thread',
@@ -1466,6 +1459,9 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
     },
   },
   on: {
+    // Nothing of one folder is left on the next: it is all read again
+    CODE_STARTED: ({ directory }, { data }) =>
+      directory ? { at: 'open', data: { directory, ...openStart(data.isPanelShown) } } : { at: 'closed', data: { directory } },
     SYNC_PANEL_SHOWN: ({ isPanelShown }) => ({ data: { isPanelShown } }),
     'pr.SET_COMMENT_TAB': ({ tab }) => ({ data: { commentTab: tab } }),
     'pr.NAVIGATE_TO_HELP': () => openSettings('help'),

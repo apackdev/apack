@@ -8,6 +8,7 @@
           <p class="text-xs text-neutral-600">
             Signing out forgets the sign-in here. It stays valid at GitHub until you revoke it under Settings → Applications.
           </p>
+          <p v-if="failure" class="mt-1 text-xs text-red-400">{{ failure.message }}</p>
         </div>
       </div>
       <button
@@ -45,7 +46,7 @@
             account === undefined ? 'Reading the sign-in…' : 'Sign in to open and review pull requests, and to push to GitHub over HTTPS.'
           }}
         </p>
-        <p v-if="github?.data.failure" class="mt-1 text-xs text-red-400">{{ github.data.failure.message }}</p>
+        <p v-if="failure" class="mt-1 text-xs text-red-400">{{ failure.message }}</p>
       </div>
       <button
         :disabled="account === undefined"
@@ -67,6 +68,7 @@ const { state: github, send } = useState(() => child('github'));
 
 const account = computed(() => github.value?.data.account);
 const code = computed(() => github.value?.data.code ?? null);
+const failure = computed(() => github.value?.data.failure ?? null);
 
 /** Whether the code shown now was copied: a new code is not, until it is */
 const copied = ref(false);

@@ -29,6 +29,7 @@ import type {
   StartableOperation,
 } from '#features/sourceControl/be/types.ts';
 import { diffTabPath } from '../../utils/diff-tabs.ts';
+import { folderOf, inFolder, type OverFolder } from '../../utils/in-folder.ts';
 
 /**
  * What the trailers a message ends with are read from: its last paragraph, when it has more than one. A message of
@@ -51,13 +52,6 @@ export type OpenDiffRef = { tab: string; path: string; staged: boolean };
 
 /** What Undo would take back */
 export type Undoable = { id: string; summary: string };
-
-/** The folder a state is over, which every one of its asks names */
-interface OverFolder {
-  readonly directory: string;
-}
-const folderOf = ({ directory }: OverFolder) => ({ directory });
-const inFolder = <Input extends object>(input: Input, { directory }: OverFolder) => ({ ...input, directory });
 
 export type RewriteRequest =
   | { type: 'commit.AMEND'; message?: string; evenIfPublished?: boolean }

@@ -7,7 +7,7 @@
 // answer for it, the stand-in says it is none, as most are.
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { GitHubEndpoints } from '#features/code/be/services/github.ts';
+import type { GitHubEndpoints } from '#features/pullRequests/be/github.ts';
 
 export interface StandInAnswer {
   status?: number;

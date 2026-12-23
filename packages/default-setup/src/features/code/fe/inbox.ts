@@ -3,6 +3,7 @@
 //
 // Beside the contract rather than in it, which may name no other feature's types itself; codegen follows it here.
 import type { EARS } from '#generated/ears.ts';
+import type { PullRequestNews } from '#features/pullRequests/be/types.ts';
 import type { SourceControlNews } from '#features/sourceControl/be/types.ts';
 import type { TerminalNews } from '#features/terminal/be/types.ts';
 
@@ -15,6 +16,7 @@ type MessageGenerationNews =
 
 export type CodeInboxEvent =
   | SourceControlNews
+  | PullRequestNews
   | MessageGenerationNews
   | TerminalNews
   | { type: 'SELECT_PANEL'; panel: PanelType }

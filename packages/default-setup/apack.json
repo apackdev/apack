@@ -1046,8 +1046,7 @@
       },
       "services": {
         "cli": "src/features/code/be/services/cli.ts#cliService",
-        "codex": "src/features/code/be/services/codex/index.ts#codexService",
-        "github": "src/features/code/be/services/github.ts#githubService"
+        "codex": "src/features/code/be/services/codex/index.ts#codexService"
       }
     },
     "sourceControl": {
@@ -1058,6 +1057,18 @@
         "contract": "src/features/sourceControl/be/contract.ts#Contract"
       },
       "commands": "src/features/sourceControl/be/commands.ts#sourceControlCommands"
+    },
+    "pullRequests": {
+      "description": "The pull requests of the repository the Code surface is over, and the sign-in to GitHub they are read with.",
+      "types": "src/features/pullRequests/be/types.ts",
+      "system": {
+        "entry": "src/features/pullRequests/be/system.ts",
+        "contract": "src/features/pullRequests/be/contract.ts#Contract"
+      },
+      "commands": "src/features/pullRequests/be/commands.ts#pullRequestCommands",
+      "services": {
+        "github": "src/features/pullRequests/be/github.ts#githubService"
+      }
     },
     "terminal": {
       "description": "The terminals of the Code surface: their shells, what they say and what is kept of them.",

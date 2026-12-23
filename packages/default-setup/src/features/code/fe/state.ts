@@ -643,7 +643,7 @@ const codeState = state<CodeShape, CodeEvent>()({
           directory: baseDirectory,
           openedDirectory: started.openedDirectory ?? baseDirectory,
         });
-        tell(child('pr'), { type: 'CODE_STARTED', baseDirectory });
+        tell(child('pr'), { type: 'CODE_STARTED', directory: baseDirectory });
 
         return {
           data: {
@@ -990,7 +990,6 @@ const codeState = state<CodeShape, CodeEvent>()({
       if (changed) {
         tell(child('search'), { type: 'search.DIRECTORY_CHANGED', baseDirectory: path });
         tell(child('terminal'), { type: 'SYNC_BASE_DIRECTORY', baseDirectory: path });
-        tell(child('pr'), { type: 'SYNC_BASE_DIRECTORY', baseDirectory: path });
       }
       return {
         data: {

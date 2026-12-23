@@ -20,7 +20,7 @@ const file = (path: string) => ({ path, status: 'modified', staged: false }) as 
 const started = () => {
   const h = startMachine(pullRequestState, { reports: PR_REPORTS });
   running.push(h);
-  h.send({ type: 'SYNC_BASE_DIRECTORY', baseDirectory: '/repo' });
+  h.send({ type: 'CODE_STARTED', directory: '/repo' });
   h.send({ type: 'SYNC_PANEL_SHOWN', isPanelShown: true });
   return h;
 };
@@ -30,12 +30,11 @@ const answerLatest = (h: Harness, type: string, answer: unknown) => h.latestAsk(
 
 const onBranchWithoutPR = async (h: Harness, base: string) => {
   h.send({ type: 'pr.REFRESH_STATUS' });
-  await answerLatest(h, 'pr.CHECK_BRANCH_PR', { pr: null });
-  await answerLatest(h, 'pr.GET_SMART_BASE_BRANCH', { branch: base });
+  await answerLatest(h, 'findForBranch', null);
+  await answerLatest(h, 'suggestBase', base);
 };
 
-const diffAnswer = (h: Harness, nth: number, files: GitStatusFile[], baseBranch: string, headBranch?: string) =>
-  h.asksOf('pr.GET_BRANCH_DIFF')[nth]!.answer({ files, baseBranch, headBranch });
+const diffAnswer = (h: Harness, nth: number, files: GitStatusFile[]) => h.asksOf('readBranchDiff')[nth]!.answer(files);
 
 const openData = (h: Harness) => {
   const snap = h.read();
@@ -55,7 +54,7 @@ const shown = (h: Harness) => {
 
 const selectPR = async (h: Harness, which: GhPullRequest) => {
   h.send({ type: 'pr.SELECT_PR_BY_NUMBER', number: which.number });
-  await answerLatest(h, 'pr.SELECT_PR', { pr: which, comments: [], fetchedAt: Date.now() });
+  await answerLatest(h, 'readDetails', { pr: which, comments: [], fetchedAt: Date.now() });
 };
 
 describe('a branch diff', () => {
@@ -64,7 +63,7 @@ describe('a branch diff', () => {
     await onBranchWithoutPR(h, 'main');
     await selectPR(h, pr(7, 'main', 'feature-b'));
 
-    await diffAnswer(h, 0, [file('branch-only.ts')], 'main');
+    await diffAnswer(h, 0, [file('branch-only.ts')]);
 
     expect(shown(h), "the PR's comparison has no answer yet").toBeUndefined();
     expect(openData(h).diffsByRef[refKey('main')], 'the branch comparison has its own').toEqual([file('branch-only.ts')]);
@@ -73,9 +72,9 @@ describe('a branch diff', () => {
   it('lands in its own comparison when two PRs share a base', async () => {
     const h = started();
     await selectPR(h, pr(1, 'main', 'feature-a'));
-    await diffAnswer(h, 0, [file('a.ts')], 'main', 'feature-a');
+    await diffAnswer(h, 0, [file('a.ts')]);
     await selectPR(h, pr(2, 'main', 'feature-b'));
-    await diffAnswer(h, 1, [file('b.ts')], 'main', 'feature-b');
+    await diffAnswer(h, 1, [file('b.ts')]);
 
     expect(shown(h), 'the PR it is on').toEqual([file('b.ts')]);
     expect(openData(h).diffsByRef[refKey('main', 'feature-a')], 'and the other kept its own').toEqual([file('a.ts')]);
@@ -85,8 +84,8 @@ describe('a branch diff', () => {
     const h = started();
     await selectPR(h, pr(1, 'main', 'feature-a'));
     await selectPR(h, pr(2, 'main', 'feature-b'));
-    await diffAnswer(h, 1, [file('b.ts')], 'main', 'feature-b');
-    await diffAnswer(h, 0, [file('a.ts')], 'main', 'feature-a');
+    await diffAnswer(h, 1, [file('b.ts')]);
+    await diffAnswer(h, 0, [file('a.ts')]);
 
     expect(shown(h), "the older answer did not overwrite the view's").toEqual([file('b.ts')]);
   });
@@ -95,13 +94,9 @@ describe('a branch diff', () => {
     const h = started();
     await selectPR(h, pr(1, 'main', 'feature-a'));
     h.send({ type: 'pr.UPDATE_PR', number: 1, base: 'develop' });
-    await answerLatest(h, 'pr.UPDATE_PR', {
-      number: 1,
-      base: 'develop',
-      details: { pr: pr(1, 'develop', 'feature-a'), comments: [], fetchedAt: Date.now() + 1 },
-    });
+    await answerLatest(h, 'update', { pr: pr(1, 'develop', 'feature-a'), comments: [], fetchedAt: Date.now() + 1 });
 
-    await diffAnswer(h, 0, [file('old.ts')], 'main', 'feature-a');
+    await diffAnswer(h, 0, [file('old.ts')]);
 
     expect(openData(h).prBaseBranch).toBe('develop');
     expect(shown(h), 'the view is on develop, and nothing has answered for it').toBeUndefined();
@@ -110,12 +105,12 @@ describe('a branch diff', () => {
   it('is not asked for twice when the comparison is already held', async () => {
     const h = started();
     await onBranchWithoutPR(h, 'main');
-    await diffAnswer(h, 0, [file('x.ts')], 'main');
+    await diffAnswer(h, 0, [file('x.ts')]);
     h.reset();
 
     await onBranchWithoutPR(h, 'main');
 
-    expect(h.asksOf('pr.GET_BRANCH_DIFF')).toEqual([]);
+    expect(h.asksOf('readBranchDiff')).toEqual([]);
   });
 });
 
@@ -130,7 +125,7 @@ describe('a file diff, whose answer opens a tab', () => {
     await selectPR(h, pr(1, 'main', 'feature-a'));
     ask(h, 'a.ts');
 
-    await answerLatest(h, 'pr.GET_BRANCH_FILE_DIFF', { path: 'a.ts', staged: false, baseBranch: 'main', headBranch: 'feature-a' });
+    await answerLatest(h, 'readFileDiff', { path: 'a.ts', staged: false, baseBranch: 'main', headBranch: 'feature-a' });
 
     const opened = h.reportsOf('PR_OPEN_DIFF_TAB');
     expect(opened).toHaveLength(1);
@@ -141,7 +136,7 @@ describe('a file diff, whose answer opens a tab', () => {
     const h = started();
     await selectPR(h, pr(1, 'main', 'feature-a'));
     ask(h, 'a.ts');
-    const diff = h.latestAsk('pr.GET_BRANCH_FILE_DIFF');
+    const diff = h.latestAsk('readFileDiff');
     await selectPR(h, pr(2, 'main', 'feature-b'));
 
     await diff.answer({ path: 'a.ts', staged: false, baseBranch: 'main', headBranch: 'feature-a' });
@@ -155,7 +150,7 @@ describe('a file diff, whose answer opens a tab', () => {
     ask(h, 'a.ts');
     h.send({ type: 'pr.SELECT_FILE', file: file('b.ts') });
 
-    await answerLatest(h, 'pr.GET_BRANCH_FILE_DIFF', { path: 'a.ts', staged: false, baseBranch: 'main', headBranch: 'feature-a' });
+    await answerLatest(h, 'readFileDiff', { path: 'a.ts', staged: false, baseBranch: 'main', headBranch: 'feature-a' });
 
     expect(h.reportsOf('PR_OPEN_DIFF_TAB')).toEqual([]);
   });
@@ -170,15 +165,15 @@ describe('write cancellation and stale error isolation across repo switches', ()
     h.send({ type: 'pr.MERGE', method: 'squash' });
     h.send({ type: 'pr.CREATE_COMMENT', number: 10, body: 'comment on repo A' });
     h.send({ type: 'pr.CLOSE' });
-    const mergeAsk = h.latestAsk('pr.MERGE_PR');
-    const commentAsk = h.latestAsk('pr.CREATE_COMMENT');
-    const closeAsk = h.latestAsk('pr.CLOSE_PR');
+    const mergeAsk = h.latestAsk('merge');
+    const commentAsk = h.latestAsk('addComment');
+    const closeAsk = h.latestAsk('close');
     expect(mergeAsk.stopped).toBe(false);
     expect(commentAsk.stopped).toBe(false);
     expect(closeAsk.stopped).toBe(false);
 
     // Switch to repo B
-    h.send({ type: 'CODE_STARTED', baseDirectory: '/repo-b' });
+    h.send({ type: 'CODE_STARTED', directory: '/repo-b' });
     expect(mergeAsk.stopped, 'merge call from repo A is cancelled on repo switch').toBe(true);
     expect(commentAsk.stopped, 'comment call from repo A is cancelled on repo switch').toBe(true);
     expect(closeAsk.stopped, 'close call from repo A is cancelled on repo switch').toBe(true);
@@ -189,7 +184,7 @@ describe('write cancellation and stale error isolation across repo switches', ()
 
     // Even if a repo-A failure somehow settled after switching PRs (e.g., comment write on PR 20 then switched to PR 21)
     h.send({ type: 'pr.CREATE_COMMENT', number: 20, body: 'comment on PR 20' });
-    const pr20Comment = h.latestAsk('pr.CREATE_COMMENT');
+    const pr20Comment = h.latestAsk('addComment');
     await selectPR(h, pr(21, 'main', 'repo-b-other'));
     await pr20Comment.refuse('repo/PR 20 write failed');
 

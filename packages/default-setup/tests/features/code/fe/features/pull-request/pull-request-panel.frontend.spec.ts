@@ -63,7 +63,7 @@ async function connect() {
   const pr = sys.child(code, 'pr');
   sys.send(sys.child(code, 'commit'), { type: 'CODE_STARTED', directory: '/work/repo', openedDirectory: '/work/repo' });
   sys.send(pr, { type: 'SYNC_PANEL_SHOWN', isPanelShown: true });
-  sys.send(pr, { type: 'CODE_STARTED', baseDirectory: '/work/repo' });
+  sys.send(pr, { type: 'CODE_STARTED', directory: '/work/repo' });
   await askPort.latestAsk('readStatus').answer({
     files: [],
     truncated: false,
@@ -73,7 +73,7 @@ async function connect() {
     commitsBehind: 0,
     watching: true,
   });
-  await askPort.latestAsk('pr.CHECK_GITHUB_ACCESS').answer({ access: 'ok' });
+  await askPort.latestAsk('checkAccess').answer({ access: 'ok' });
   await noPullRequestYet();
 
   app = createApp({ render: () => h(PullRequestPanel) });
@@ -84,9 +84,9 @@ async function connect() {
 
 /** The branch has no pull request, which is what the panel offers to create one for */
 async function noPullRequestYet() {
-  await askPort.latestAsk('pr.CHECK_BRANCH_PR').answer({ pr: null });
-  await askPort.latestAsk('pr.GET_SMART_BASE_BRANCH').answer({ branch: 'main' });
-  await askPort.latestAsk('pr.GET_BRANCH_DIFF').answer({ files: [], baseBranch: 'main' });
+  await askPort.latestAsk('findForBranch').answer(null);
+  await askPort.latestAsk('suggestBase').answer('main');
+  await askPort.latestAsk('readBranchDiff').answer([]);
   await settle();
 }
 
@@ -129,7 +129,7 @@ async function type(field: HTMLInputElement | HTMLTextAreaElement, text: string)
 it('has the pull request being written after its files were looked at and after a reconnect, until it is created', async () => {
   await connect();
   await click('Create PR');
-  await askPort.latestAsk('pr.GET_PR_AUTOFILL').answer({ title: 'the commit', body: 'what it did' });
+  await askPort.latestAsk('suggestText').answer({ title: 'the commit', body: 'what it did' });
   await settle();
   await type(title(), 'what I call it');
 
@@ -147,21 +147,19 @@ it('has the pull request being written after its files were looked at and after 
   expect(body().value).toBe('and why');
 
   submit().click();
-  expect(askPort.latestAsk('pr.CREATE_PR').event).toMatchObject({ title: 'what I call it', body: 'and why' });
-  await askPort.latestAsk('pr.CREATE_PR').answer({
-    pr: {
-      number: 3,
-      title: 'what I call it',
-      body: 'and why',
-      baseRefName: 'main',
-      headRefName: 'feature',
-      state: 'OPEN',
-      isDraft: false,
-      author: { login: 'me' },
-      createdAt: '',
-      updatedAt: 't',
-      url: 'https://github.com/o/r/pull/3',
-    },
+  expect(askPort.latestAsk('create').event).toMatchObject({ title: 'what I call it', body: 'and why' });
+  await askPort.latestAsk('create').answer({
+    number: 3,
+    title: 'what I call it',
+    body: 'and why',
+    baseRefName: 'main',
+    headRefName: 'feature',
+    state: 'OPEN',
+    isDraft: false,
+    author: { login: 'me' },
+    createdAt: '',
+    updatedAt: 't',
+    url: 'https://github.com/o/r/pull/3',
   });
   await settle();
 

@@ -12,7 +12,7 @@ import { featureSettings } from '#generated/settings.ts';
 import { getDataDirPath } from '#generated/paths.ts';
 import { agentChildEnvironment } from '#features/code/be/services/shell-environment.ts';
 import { services } from '#generated/services.ts';
-import { GITHUB_TOKEN_USERNAME, storedSignIn } from '#features/code/be/features/github.ts';
+import { GITHUB_TOKEN_USERNAME, storedSignIn } from '#features/pullRequests/be/sign-in.ts';
 import { resolveGitPath } from '#features/code/be/utils/resolve-cli.ts';
 import { signInHelpFor, type SignInHelp } from './sign-in-help.ts';
 

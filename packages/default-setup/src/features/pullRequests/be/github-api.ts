@@ -6,7 +6,7 @@
 // A failure is a `GitHubApiError` whose `reason` is what the panel can do something about: sign in, sign in again
 // with the access it lacks, authorise the sign-in for an organisation's single sign-on, wait for the rate limit to
 // reset, look again at a pull request whose head moved since it was shown, or nothing (not found).
-import type { GhPullRequest, GhPRComment, GhReviewComment, GhReviewThread } from '../types.ts';
+import type { GhPullRequest, GhPRComment, GhReviewComment, GhReviewThread } from './types.ts';
 import type { GitHubEndpoints } from './github.ts';
 
 /** A repository on GitHub, as its address names it */

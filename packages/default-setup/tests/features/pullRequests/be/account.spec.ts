@@ -1,4 +1,4 @@
-// Signing in to GitHub as a window does it, through the code system, against a stand-in for GitHub on this machine:
+// Signing in to GitHub as a window asks for it, against a stand-in for GitHub on this machine:
 // the window that asked is told the code and then the account, the token is kept as this pack's own secret, every
 // window is told the account, and signing out forgets it, asking git's credential helpers to forget it too. That no other pack can
 // read the secret is the host's binding, held in `@apackdev/host`'s secrets specs.
@@ -10,8 +10,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { mockService, resetTestData, startApp } from '@apackdev/testing/harness';
-import { createGitHubSignIn } from '#features/code/be/services/github.ts';
-import { forgetInGit, storedSignIn } from '#features/code/be/features/github.ts';
+import { createGitHubSignIn } from '#features/pullRequests/be/github.ts';
+import { forgetInGit, storedSignIn } from '#features/pullRequests/be/sign-in.ts';
 import { startGitHubStandIn, STAND_IN_TOKEN } from './_support/github-stand-in.ts';
 
 /** A home whose git asks one credential helper, which writes down each thing it is asked to `erase` */
@@ -59,17 +59,17 @@ it('tells the asker the code and then the account, keeps the token as its own se
   });
   stops.push(standIn.close);
   mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1', wait: async () => {} }));
-  app = await startApp({ systems: ['code'] });
+  app = await startApp({ systems: ['pullRequests'] });
   await app.connect();
 
-  expect(await app.ask('code', { type: 'github.GET_ACCOUNT' }, asWindow)).toEqual({ ok: true, value: null });
+  expect(await app.ask('pullRequests', { type: 'readAccount' }, asWindow)).toEqual({ ok: true, value: null });
 
   const changed = app.nextEmit('code', 'github.ACCOUNT_CHANGED');
   const heard: unknown[] = [];
   expect(
     await app.ask(
-      'code',
-      { type: 'github.SIGN_IN' },
+      'pullRequests',
+      { type: 'signIn' },
       {
         ...asWindow,
         heard: (update) => {
@@ -84,10 +84,11 @@ it('tells the asker the code and then the account, keeps the token as its own se
   expect((await changed).account).toMatchObject({ login: 'octocat' });
 
   expect(storedSignIn()).toMatchObject({ token: STAND_IN_TOKEN, scopes: ['repo', 'workflow'], account: { login: 'octocat' } });
-  expect(await app.ask('code', { type: 'github.GET_ACCOUNT' }, asWindow)).toMatchObject({ ok: true, value: { login: 'octocat' } });
+  expect(await app.ask('pullRequests', { type: 'readAccount' }, asWindow)).toMatchObject({ ok: true, value: { login: 'octocat' } });
 
-  await app.send('code', { type: 'github.SIGN_OUT' }, asWindow);
-  expect((await app.nextEmit('code', 'github.ACCOUNT_CHANGED')).account).toBeNull();
+  const left = app.nextEmit('code', 'github.ACCOUNT_CHANGED');
+  expect(await app.ask('pullRequests', { type: 'signOut' }, asWindow)).toMatchObject({ ok: true });
+  expect((await left).account).toBeNull();
   expect(storedSignIn()).toBeNull();
 });
 
@@ -105,13 +106,13 @@ it('tells the asker why a sign-in ended without an account, and keeps nothing', 
   const standIn = await startGitHubStandIn({ tokenAnswers: [{ error: 'access_denied' }] });
   stops.push(standIn.close);
   mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1', wait: async () => {} }));
-  app = await startApp({ systems: ['code'] });
+  app = await startApp({ systems: ['pullRequests'] });
   await app.connect();
 
   const heard: unknown[] = [];
   const asked = await app.ask(
-    'code',
-    { type: 'github.SIGN_IN' },
+    'pullRequests',
+    { type: 'signIn' },
     {
       ...asWindow,
       heard: (update) => {
@@ -142,11 +143,11 @@ it('ends a sign-in whose asker stops waiting, and keeps nothing', async () => {
         }),
     }),
   );
-  app = await startApp({ systems: ['code'] });
+  app = await startApp({ systems: ['pullRequests'] });
   await app.connect();
 
   const stopping = new AbortController();
-  const asked = app.ask('code', { type: 'github.SIGN_IN' }, { ...asWindow, signal: stopping.signal });
+  const asked = app.ask('pullRequests', { type: 'signIn' }, { ...asWindow, signal: stopping.signal });
   await vi.waitFor(() => expect(waits).toHaveLength(1));
 
   stopping.abort(new Error('the window cancelled'));

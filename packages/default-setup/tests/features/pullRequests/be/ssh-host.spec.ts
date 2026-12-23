@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { gitHubRepoOf, resolveSshHost } from '#features/code/be/services/ssh-host.ts';
+import { gitHubRepoOf, resolveSshHost } from '#features/pullRequests/be/ssh-host.ts';
 
 const dirs: string[] = [];
 afterEach(() => {

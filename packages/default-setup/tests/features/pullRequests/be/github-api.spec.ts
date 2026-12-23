@@ -2,8 +2,8 @@
 // address names, the shapes the panel takes from GitHub's answers, what each action sends where, and each refusal
 // as the reason the panel acts on.
 import { afterEach, expect, it } from 'vitest';
-import { createGitHubApi, GitHubApiError, repoOfRemote, type Pause } from '#features/code/be/services/github-api.ts';
-import { pullRequestNode, startGitHubApiStandIn, type StandInRoutes } from '../_support/github-api-stand-in.ts';
+import { createGitHubApi, GitHubApiError, repoOfRemote, type Pause } from '#features/pullRequests/be/github-api.ts';
+import { pullRequestNode, startGitHubApiStandIn, type StandInRoutes } from './_support/github-api-stand-in.ts';
 
 const stops: Array<() => Promise<void>> = [];
 afterEach(async () => {

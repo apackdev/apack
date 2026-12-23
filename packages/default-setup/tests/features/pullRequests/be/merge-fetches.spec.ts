@@ -10,7 +10,7 @@ import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { mockService, resetTestData, startApp } from '@apackdev/testing/harness';
 import { services } from '#generated/services.ts';
-import { createGitHubSignIn } from '#features/code/be/services/github.ts';
+import { createGitHubSignIn } from '#features/pullRequests/be/github.ts';
 import { startGitHubApiStandIn } from './_support/github-api-stand-in.ts';
 import { startSmartHttpRemote } from './_support/smart-http-remote.ts';
 
@@ -69,12 +69,12 @@ it('fetches the base a merge moved, and tells every window the repository change
   stops.push(api.close);
   mockService('github', createGitHubSignIn({ endpoints: { web: remote.web, api: api.endpoints.api }, clientId: 'client-1' }));
   services.secrets.own.set('github', JSON.stringify({ token: TOKEN, scopes: ['repo'], account: { login: 'octocat' } }));
-  app = await startApp({ systems: ['code', 'sourceControl'] });
+  app = await startApp({ systems: ['pullRequests', 'sourceControl'] });
   await app.connect();
-  await app.send('code', { type: 'SET_BASE_DIRECTORY', path: checkout });
+  await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory: checkout });
   await app.settle();
 
-  expect(await app.ask('code', { type: 'pr.MERGE_PR', number: 7 }, asWindow)).toEqual({ ok: true, value: { number: 7 } });
+  expect(await app.ask('pullRequests', { type: 'merge', directory: checkout, number: 7 }, asWindow)).toMatchObject({ ok: true });
 
   // Each announcement is a change the windows are told of; the one that matters is the fetch's
   do await app.nextEmit('code', 'repository.CHANGED');
