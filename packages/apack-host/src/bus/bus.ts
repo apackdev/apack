@@ -237,7 +237,7 @@ export function createBus(options: BusOptions): BackendBus {
   const detaches: Array<() => void> = [];
   const handles = new Map<string, RunningSystemRef>();
 
-  const commands = createCommandRunner(registry);
+  const commands = createCommandRunner(registry, options.transact);
 
   const router = createRouter({
     sys,
