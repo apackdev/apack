@@ -110,11 +110,9 @@ describe('apack pack build rejects frontend-only packages in backend code', () =
 
   it('fails a subpath of one too', async () => {
     const dir = pack({
-      'src/__generated__/steps-build.ts': "import * as icons from 'lucide-vue-next/dist/esm/icons';\nexport default icons;\n",
+      'src/__generated__/steps-build.ts': "import * as dates from 'reka-ui/date';\nexport default dates;\n",
     });
-    expect((await bundlePackStepBuild(dir, path.join(dir, 'dist'))).error).toMatch(
-      /lucide-vue-next\/dist\/esm\/icons is only for a pack's frontend/,
-    );
+    expect((await bundlePackStepBuild(dir, path.join(dir, 'dist'))).error).toMatch(/reka-ui\/date is only for a pack's frontend/);
   });
 
   it('still stubs a component a definition names by path', async () => {

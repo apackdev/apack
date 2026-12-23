@@ -554,7 +554,7 @@
   "dependencies": {
     "@tiptap/extension-blockquote": "^3.32.0",
     "@tiptap/extension-code": "^3.32.0",
-    "@tiptap/extension-code-block-lowlight": "^3.32.0",
+    "@tiptap/extension-code-block": "^3.32.0",
     "@tiptap/extension-color": "^3.32.0",
     "@tiptap/extension-details": "^3.32.0",
     "@tiptap/extension-highlight": "^3.32.0",
@@ -569,7 +569,6 @@
     "@tiptap/extension-table-row": "^3.32.0",
     "@tiptap/extension-task-item": "^3.32.0",
     "@tiptap/extension-task-list": "^3.32.0",
-    "highlight.js": "^11.11.1",
     "lowlight": "^3.3.0",
     "prosemirror-markdown": "^1.13.9",
     "tiptap-markdown": "^0.9.0"

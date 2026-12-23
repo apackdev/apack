@@ -22,7 +22,7 @@ Tests live in `tests/`, mirroring `src/`, as in every other package.
 
 ## Boot (`src/main.ts`)
 
-Its static imports are evaluated first, `virtual:host-shared-modules` among them — which has no runtime effect and is imported for the two side effects of its modules being in this window's graph (see the Vite section). The body then runs, in this order:
+Its static imports are evaluated first. The body then runs, in this order:
 
 1. `installGlobalErrorHandling()` (`src/boot/errors.ts`): the Monaco error filter, then this window's `window.error` / `unhandledrejection` reporters (`electronAPI.rendererLog.write`, `fatal: true`). One call, because the filter only works when it is registered first. Reads `?popout=surface&surfaceId=…` (set by main's `surface:popout`).
 2. Sets `window.appVersion` (`__APP_VERSION__`, the root `package.json` version) and runs `runWindowStorageMigrations(localStorage, __APP_VERSION__)` (`@apackdev/host/fe`), which moves what this window keeps in its storage forward before the shell reads those keys. The migrations are the host's (`src/fe/window-storage/`); the window only says where its storage is and which version it is.
@@ -42,6 +42,7 @@ Its static imports are evaluated first, `virtual:host-shared-modules` among them
    - `window.__e2eSystems` is the E2E suite's door to the backend's systems (`src/transport/e2e-door.ts`), which `app.send` and `app.ask` (`@apackdev/testing`) call and specs never touch: `send` over this window's connection, rejecting with the API's refusal, and `ask`, which resolves with the system's answer as the event an asker receives (`ASK_ANSWERED` or `ASK_FAILED`). The link pairs the two, so it claims no name.
 7. Subscribes to `protocolAction`: `apack://install?pack=…&sourceKind=…&sha256=…` → `installFromProtocol` (`@apackdev/host/fe`), which opens the Packs surface on what the link asks for. `views/packs/InstallLink.vue` puts the question to the user (`InstallReview.vue`), and only a yes sends `INSTALL_PACK`. It is mounted by `WebApp.vue`, not by the Packs surface, which isn't drawn during onboarding: there the question comes once the welcome letter is closed, and what went wrong is a toast.
 8. Provides the shell's state system to the components (`provideHostState`), sets a Vue `errorHandler`, mounts `views/App.vue`, then calls `electronAPI.rendererReady()`, which tells main to show the window.
+9. `loadMonacoWhenIdle()` (`src/boot/monaco.ts`), a few seconds later (see [Monaco](#monaco)).
 
 `App.vue` renders `SurfacePopoutApp.vue` (one surface, `PopoutTitlebar`) for popouts, else `WebApp.vue` (toolbar, canvas and chat areas, inspection panel), plus the `welcome` app extension while the shell is at `onboarding.letter`, and an overlay while it is at `running.connecting`. Stored settings the catalog refuses draw `SettingsRecovery.vue` in place of all of it. The error page is `index.html`'s own markup and `public/error-page.js`, a script of its own that runs before the app and loads nothing, so it can say that the app didn't load: `window.__showErrorPage(title, detail)`, and buttons that call `electronAPI.apiStatus.reload/relaunch/openLogFile`.
 
@@ -60,16 +61,20 @@ Its static imports are evaluated first, `virtual:host-shared-modules` among them
     is not something it can crawl.
   - injects `<script type="importmap">` ahead of the app's script (`transformIndexHtml`, `head-prepend`), so
     it is parsed before any module resolves against it. A popout loads this same document and inherits it.
-  - `virtual:host-shared-modules` imports every one of them and does nothing else. It is in the graph for
-    two reasons: in **dev** it is what the map is read from — transforming it hands back the URLs Vite serves
+  - reads the map, in **dev**, from `virtual:host-shared-modules`: transforming it hands back the URLs Vite serves
     each module at, which cannot be derived (measured 2026-10-08, this app's deps carried four different
-    `?v=` hashes at once, and a URL differing by one is a second copy of the module) — and it is how the dep
-    optimizer hears of the ProseMirror subpaths, which nothing else imports.
+    `?v=` hashes at once, and a URL differing by one is a second copy of the module). It is also how the dep
+    optimizer hears of the ProseMirror subpaths, which nothing else imports. No code imports it.
+
+  **A shared module is served whole**, since any pack may use any part of it, and a window reads all of it once a pack
+  names it. A library of many parts that hold nothing between them, the icons for one, is bundled by whoever uses it.
 
   The pack FE bundler leaves those same specifiers external. The two cannot drift because
   `sharedFeModules()` is *derived* from the three lists the bundler checks against rather than written
   beside them — and `fe-bundler-externals.spec.ts` asks the question directly, that every specifier a
   bundle leaves bare is one this map names.
+- **`loadedOnDemand(name)`** (`scripts/start-graph.ts`) fails the build when a window would load that package as it
+  starts, and names the modules it comes through. It holds Monaco and the languages that colour code in a text.
 - **`pagePolicyPlugin`** gives the page its content security policy. `content-security-policy.ts` is the policy, with what
   needs each entry beside it: what no entry allows is refused, so **a feature that loads something new from somewhere new
   adds it there**. The built page is a file, so its policy is a `<meta>`; the dev server's is a response header. No script
@@ -79,7 +84,7 @@ Its static imports are evaluated first, `virtual:host-shared-modules` among them
   the one a built app loads in the development environment (`apack pack dev`). `tests/e2e/smoke/window-sandbox.spec.ts`
   holds the policy in a real window, and fails if opening any surface asks for what it refuses.
 - **Resolution:** conditions include `@apackdev/source`.
-- `base: './'` (loaded from `file://` in builds), `modulePreload: false`, and a long `optimizeDeps.include` list (Monaco, the terminal emulator, tiptap, vidstack, …) for the dev server.
+- `base: './'` (loaded from `file://` in builds), `modulePreload: false`, and a long `optimizeDeps.include` list (Monaco, tiptap, vidstack, …) for the dev server: a package it first hears of while the window is open reloads the window.
 - `tsconfig.app.json` includes `../apack-sdk/src/fe/**/*` (the `Window.electronAPI` declaration, see `packages/preload/CLAUDE.md`) and maps `@/*` → `src/*`.
 
 ## Window transport (`src/transport/index.ts`)
@@ -146,12 +151,15 @@ the store stored it.
   - The shell's specs, the Packs machine's and the pack-frontend loader's live with them, in `packages/apack-host/tests/features/` and `packages/apack-host/tests/fe/`.
 - `npm run typecheck:renderer` (root) runs `vue-tsc --app`. `npm run build -w @app/renderer` type-checks and runs `vite build` in parallel. The root's `npm run lint:check` lints it with the rest of the repo.
 
+## Monaco
 
-## Local editor assets
+`loadMonaco()` (`@apackdev/ui/monaco/load`) loads it, once, for whoever asks first: the first editor to open, or
+`loadMonacoWhenIdle()`, which has it ready some seconds after the window is up. Nothing a window starts with may import
+it: the build refuses that here (`loadedOnDemand`), and a pack's build refuses it in a pack.
 
-`src/boot/monaco.ts` configures the shared Vue editor loader with the bundled Monaco instance and
-Vite-built editor/JSON/CSS/HTML/TypeScript workers before any editor mounts. The renderer supplies
-`window.monaco` for the existing editor components. No editor or worker CDN request is needed.
-Vite gives Monaco its own vendor chunk so recoverable cancellation can be attributed to its origin
-frame; application errors called through Monaco still reach the fatal error reporter. The external
-settings JSON test blocks non-local HTTP and exercises real schema completion, validation and saving.
+`src/boot/monaco.ts` gives it its workers, which Vite builds and the app serves itself, by the language they are for. The
+TypeScript one is the app's own (`typescript.worker.ts`): it also reads the text of a function's body, which is what a
+script of a pack is (`typescript-scripts.ts`).
+
+The chunks that hold it are named `monaco-…`, which is how the errors it makes by cancelling its own work are told from
+the app's (`@apackdev/ui/monaco/errors`). An error of the app that only passed through it still reaches the reporter.

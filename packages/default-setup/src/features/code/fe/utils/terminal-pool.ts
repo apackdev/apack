@@ -1,13 +1,4 @@
-import {
-  BrokerViews,
-  TerminalView,
-  xtermPalette,
-  type Command,
-  type CursorShape,
-  type Detector,
-  type LinkPreview,
-  type Theme,
-} from '@apackdev/terminal-view';
+import type { BrokerViews, Command, CursorShape, Detector, LinkPreview, TerminalView, Theme } from '@apackdev/terminal-view';
 
 /** A command the shell marked, as the view holds it: a host draws its command blocks from these without importing the view */
 export type { Command };
@@ -31,6 +22,25 @@ import { TERMINAL_PALETTES, terminalColors } from '../../be/terminal-colors.ts';
  * mounts it into its container and unmounts it on the way out, and while no host has it mounted the broker
  * sends it nothing at all.
  */
+
+type Drawing = typeof import('@apackdev/terminal-view');
+let drawing: Drawing | undefined;
+let loading: Promise<Drawing> | undefined;
+
+/**
+ * Loads what draws a terminal, which the pool does for the first one it is asked for: the pool itself is in
+ * the window from its start, since the surface describes every terminal to it. After a failure the next call
+ * tries again.
+ */
+export function loadDrawing(): Promise<Drawing> {
+  loading ??= import('@apackdev/terminal-view')
+    .then((loaded) => (drawing = loaded))
+    .catch((error: unknown) => {
+      loading = undefined;
+      throw error;
+    });
+  return loading;
+}
 
 /**
  * How long a fit has to settle before the pty is told.
@@ -95,7 +105,7 @@ const rgb = (color: string): number => Number.parseInt(color.slice(1), 16);
  * session started in that theme was told it has (`terminalColors`), so what a program asks the terminal for and what the
  * person sees are one palette.
  */
-function terminalTheme(): Theme {
+function terminalTheme({ xtermPalette }: Drawing): Theme {
   const light = currentTheme() === 'light';
   const palette = TERMINAL_PALETTES[light ? 'light' : 'dark'];
   return {
@@ -178,7 +188,7 @@ interface PoolEntry {
   folded: Set<number>;
   /** Whether the view was following its output when the last host let go, which the next one starts from */
   following: boolean;
-  /** The connection its view is drawn over ended and was not made again (`lost`) */
+  /** It could not be drawn: the connection for it ended and was not made again (`lost`), or what draws it did not load */
   unreachable: boolean;
   /** Says the find bar's count again, while one is open over this terminal */
   recount: (() => void) | null;
@@ -271,6 +281,8 @@ const exitedNotice = (info: TerminalInfo, code: number | null) =>
 const unreachableNotice =
   'The connection this terminal is drawn over ended and could not be made again. Restart the terminal, or reload the window.';
 
+const undrawnNotice = 'What draws a terminal could not be loaded. Reload the window to try again.';
+
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTERS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g;
 
@@ -326,6 +338,8 @@ class TerminalPool {
   private latest = new Map<string, TerminalInfo>();
   /** The brokers a connection has been made again to since anything last said to try: `lost` tries once */
   private retried = new Set<string>();
+  /** The terminal a host gave the keyboard while what draws it was still loading: the last one, where there were several */
+  private toFocus: PoolEntry | null = null;
   /** By broker: `''` for the app's own, and a target's key for one somewhere else */
   private connections = new Map<string, BrokerConnection>();
   /** Unregisters this pool's renderer teardown hook once all views are gone. */
@@ -337,7 +351,7 @@ class TerminalPool {
    * This window's connection to the broker a terminal's session is on: the app's own, or the one a
    * target's key names. One for each broker, however many of its sessions are drawn.
    */
-  private connection(target: string | undefined): BrokerViews {
+  private connection(target: string | undefined, { BrokerViews }: Drawing): BrokerViews {
     const key = target ?? '';
     const open = this.connections.get(key);
     if (open) return open.views;
@@ -379,7 +393,7 @@ class TerminalPool {
     }
   }
 
-  /** Draws an entry again whose connection could not be made, because something has said to try */
+  /** Draws an entry again that could not be, because something has said to try */
   private reach(entry: PoolEntry): void {
     if (!entry.unreachable) return;
     this.retried.delete(entry.info.target?.key ?? '');
@@ -442,6 +456,20 @@ class TerminalPool {
     entry.notice.dataset.terminalNotice = kind ?? '';
   }
 
+  /** Draws what came to be shown while what draws it was loading, or says on it that it can't be */
+  private async drawOnceLoaded(): Promise<void> {
+    const undrawn = () => [...this.entries.values()].filter((entry) => entry.session !== undefined && !entry.view);
+    try {
+      await loadDrawing();
+      for (const entry of undrawn()) this.draw(entry, entry.info);
+    } catch {
+      for (const entry of undrawn()) {
+        entry.unreachable = true;
+        this.say(entry, undrawnNotice, 'unreachable');
+      }
+    }
+  }
+
   /** Replaces the entry's view with one of the session `info` names, mounted where the old one was */
   private draw(entry: PoolEntry, info: TerminalInfo): void {
     const mounted = entry.attachedContainer !== null;
@@ -452,12 +480,17 @@ class TerminalPool {
     entry.pid = info.pid;
     entry.unreachable = false;
     if (info.session === undefined) return;
+    if (!drawing) {
+      void this.drawOnceLoaded();
+      return;
+    }
 
-    const source = this.connection(info.target?.key).open(info.session);
+    const drawnBy = drawing;
+    const source = this.connection(info.target?.key, drawnBy).open(info.session);
     const clock = hostClock();
-    const view = new TerminalView(source, {
+    const view = new drawnBy.TerminalView(source, {
       font: FONT,
-      theme: terminalTheme(),
+      theme: terminalTheme(drawnBy),
       // A path is opened as a file on this machine, which a path printed on another machine does not name
       detectors: info.target ? [] : [paths],
       // Where each command began, coloured by how it ended
@@ -492,11 +525,19 @@ class TerminalPool {
     entry.view = view;
     this.unregisterDispose ??= onHostDispose(() => this.disposeAll());
     this.unfollowTheme ??= onThemeChange(() => {
-      const theme = terminalTheme();
+      const theme = terminalTheme(drawnBy);
       for (const drawn of this.entries.values()) drawn.view?.setTheme(theme);
     });
     this.applyFolds(entry);
-    if (mounted) view.mount(entry.wrapper);
+    if (!mounted) return;
+    view.mount(entry.wrapper);
+    if (this.toFocus === entry) this.focus(entry);
+  }
+
+  /** Gives the terminal the keyboard, once it is drawn if that is still to come */
+  private focus(entry: PoolEntry): void {
+    this.toFocus = entry.view ? null : entry;
+    entry.view?.focus();
   }
 
   /**
@@ -807,7 +848,7 @@ class TerminalPool {
       rerun: (text) => {
         entry.view?.typeText(`${text}\r`);
       },
-      focus: () => entry.view?.focus(),
+      focus: () => this.focus(entry),
       refit: () => {
         if (!released) entry.view?.fit();
       },
@@ -829,6 +870,7 @@ class TerminalPool {
     entry.view?.unmount();
     entry.wrapper.remove();
     entry.attachedContainer = null;
+    if (this.toFocus === entry) this.toFocus = null;
     entry.handlers = {};
     return true;
   }
