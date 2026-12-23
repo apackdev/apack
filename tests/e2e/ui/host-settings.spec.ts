@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import type * as Monaco from 'monaco-editor';
 import type { Component } from 'vue';
 import type { Editor } from '@tiptap/core';
 import { _declarationRevision, PACK_SNAPSHOT_FORMAT, type PackManifest } from '@apackdev/pack-format';
@@ -299,23 +300,44 @@ test('cold Monaco documents follow source-free declarations and share worker lib
       component.mount(root);
       return { root, component, view, value, updates, model: undefined as unknown };
     });
+    /**
+     * Asks the language worker about an editor's document. The options change as a pack's declarations arrive, for which
+     * Monaco stops its worker and starts another. The one it stopped never answers, so the question is put to the next.
+     */
+    const ask = async <Answer>(
+      index: number,
+      question: (worker: Monaco.typescript.TypeScriptWorker, model: Monaco.editor.ITextModel) => Promise<Answer>,
+    ): Promise<Answer> => {
+      const model: Monaco.editor.ITextModel = editors[index].view.value.getEditor().getModel();
+      const { getTypeScriptWorker, typescriptDefaults } = (window as unknown as { monaco: typeof Monaco }).monaco.typescript;
+      const answering = async () => ({ answer: await question(await (await getTypeScriptWorker())(model.uri), model) });
+      while (true) {
+        let listening: Monaco.IDisposable | undefined;
+        const stopped = new Promise<undefined>((resolve) => {
+          listening = typescriptDefaults.onDidChange(() => resolve(undefined));
+        });
+        try {
+          const answered = await Promise.race([answering(), stopped]);
+          if (answered) return answered.answer;
+        } finally {
+          listening?.dispose();
+        }
+      }
+    };
     return {
       editors,
-      async completions(index = 0) {
-        const model = editors[index].view.value.getEditor().getModel();
-        const monaco = (window as any).monaco;
-        const worker = await (await monaco.typescript.getTypeScriptWorker())(model.uri);
-        return (
-          (await worker.getCompletionsAtPosition(model.uri.toString(), model.getValueLength()))?.entries.map(
-            (entry: { name: string }) => entry.name,
-          ) ?? []
-        );
-      },
-      async diagnostics(index = 0) {
-        const model = editors[index].view.value.getEditor().getModel();
-        const worker = await (await (window as any).monaco.typescript.getTypeScriptWorker())(model.uri);
-        return (await worker.getSemanticDiagnostics(model.uri.toString())).map((diagnostic: { code: number }) => diagnostic.code);
-      },
+      completions: (index = 0) =>
+        ask(
+          index,
+          async (worker, model): Promise<string[]> =>
+            (await worker.getCompletionsAtPosition(model.uri.toString(), model.getValueLength()))?.entries.map(
+              (entry: { name: string }) => entry.name,
+            ) ?? [],
+        ),
+      diagnostics: (index = 0) =>
+        ask(index, async (worker, model) =>
+          (await worker.getSemanticDiagnostics(model.uri.toString())).map((diagnostic) => diagnostic.code),
+        ),
       state(index = 0) {
         const entry = editors[index];
         const editor = entry.view.value.getEditor();
