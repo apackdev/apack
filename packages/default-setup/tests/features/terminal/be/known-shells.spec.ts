@@ -80,7 +80,7 @@ describe('the shell a terminal starts', () => {
       expect(shellToStart('pwsh.exe', withPwsh)).toEqual({ shell: 'pwsh.exe' });
     });
 
-    it('refuses a lookalike beside a real one, which is the stored string S3 is about', () => {
+    it('refuses a lookalike of a real one, at another path', () => {
       expect(shellToStart('C:\\evil\\cmd.exe', windows).refused).toBe('C:\\evil\\cmd.exe');
       expect(shellToStart('C:\\evil.bat', windows).refused).toBe('C:\\evil.bat');
     });

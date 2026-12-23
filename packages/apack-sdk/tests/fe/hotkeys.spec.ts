@@ -85,7 +85,7 @@ describe('the shipped defaults, driven through processHotkeys', () => {
   const hotkeys = { closeTab: CMD_W, openTerminal: CTRL_BACKTICK };
   const actions = { closeTab: 'CLOSE_TAB', openTerminal: 'OPEN_TERMINAL' } as const;
 
-  it('reach their action on Windows and Linux, where none of them used to', () => {
+  it('reach their action on Windows and Linux', () => {
     expect(processHotkeys(pressed('w', { ctrlKey: true }), hotkeys, actions, OFF_A_MAC)).toBe('CLOSE_TAB');
     expect(processHotkeys(pressed('`', { ctrlKey: true }), hotkeys, actions, OFF_A_MAC)).toBe('OPEN_TERMINAL');
   });
