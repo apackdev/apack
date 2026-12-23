@@ -325,8 +325,8 @@ Things worth knowing before changing it:
   `setViewport` sets the emulated viewport rather than moving one somebody is looking at — the right answer
   for a connection that did not open it. And there are **no historical renderer errors**: a listener wired
   on connect sees everything from then on, where the fixture's array goes back to the launch.
-- **`query` and `transact` go over the bus**, to default-setup's `EXECUTE_QUERY`/`EXECUTE_TRANSACTION`,
-  which run against the live engine with every installed pack's entity types. So a write is visible to the
+- **`query` and `transact` go over the bus**, to `runCode` of `host/developer`,
+  which runs against the live engine with every installed pack's entity types. So a write is visible to the
   next read in the same session, where `apack db exec` writes from its own process and tells the app when it ends.
 - **A surface holding what its system sent it does not see a write that went round the system, and `reload` is what
   makes it ask again.** A surface reading through its feature's views does see one, at the commit. For the rest,
@@ -336,7 +336,7 @@ Things worth knowing before changing it:
   nothing.
 - **An answer arrives addressed, and is matched by the call its ask was sent under.** The session
   claims `host/drive` and stamps `sender` on every bus send, so a system's answer comes back on this
-  connection rather than to every window — which is what stops a person querying in the Database surface
+  connection rather than to every window — which is what stops a person querying on the Developer page
   from being mistaken for the session. But addressing answers *which connection*, never *which ask*: the
   call is what tells concurrent asks apart. It rides on the envelope (`Message.call` out,
   `Message.answering` back) and never in the event.

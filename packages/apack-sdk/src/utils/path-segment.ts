@@ -2,7 +2,7 @@
  * Whether a name the app was handed is usable as **one directory**.
  *
  * Two places take such a name from outside: an `apack pack dev` profile (`--profile <name>`) and a pack's own
- * data directory (`getDataDirPath(name)`). Both join it onto a path, and one of them also removes what it
+ * data directory (`packDataDir(packId, name)`). Both join it onto a path, and one of them also removes what it
  * returns, so the rule has to be the same in both — it was written twice, and the copy that governed pack
  * data was missing the filesystem's reserved names.
  *

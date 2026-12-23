@@ -1,0 +1,126 @@
+// How a build reads a `pack.ts`: the pack is bundled and the bundle is run, so what is described is what ships.
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { definedPackFixture } from '@apackdev/sdk/testing/pack-fixture';
+import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
+import { readPackDefinition } from '../../src/build/pack-definition.ts';
+import { write } from '../_support/pack-builds.ts';
+
+packagesBuiltOrRefuse('npm run packages:ensure');
+
+let root: string;
+beforeEach(() => {
+  root = fs.realpathSync(definedPackFixture({ nodeModules: path.join(REPO_ROOT, 'node_modules') }));
+});
+afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+/** `pack.ts` of a pack with `parts` beside its one feature */
+const packOf = (parts: string, imports = '') => `import { definePack } from '@apackdev/sdk/define';
+import { memos } from './src/features/memos/feature.ts';
+${imports}
+export default definePack({ id: 'demo-pack', name: 'Demo', features: { memos }, ${parts} });
+`;
+
+const failure = async (): Promise<string> => {
+  const problem = await readPackDefinition(root).then(
+    () => undefined,
+    (error: Error) => error.message,
+  );
+  expect(problem, 'the pack was read').toBeDefined();
+  return problem!;
+};
+
+it('describes the pack its pack.ts defines, from the files it says it read, and leaves nothing behind', async () => {
+  const { manifest, generated, read } = await readPackDefinition(root);
+  expect(manifest).toMatchObject({
+    id: 'demo-pack',
+    version: '1.0.0',
+    definition: { features: { memos: { description: 'Fixture memos' } } },
+  });
+  expect(Object.keys(generated)).toEqual(expect.arrayContaining(['src/__generated__/ears.ts', 'src/__generated__/pack-entry-fe.ts']));
+  expect(read.map((file) => path.relative(root, file))).toEqual(expect.arrayContaining(['pack.ts', 'src/features/memos/feature.ts']));
+  expect(fs.readdirSync(path.join(root, PACK_WORK_DIR))).toEqual([]);
+});
+
+it('takes a path from the file that names it, wherever in the pack that is', async () => {
+  write(root, {
+    'pack.ts': packOf("help: './docs/help', settings: { assistant }", "import { assistant } from './src/extensions/assistant.ts';"),
+    'docs/help/start.md': '# Start\n',
+    'src/extensions/assistant.ts': `import { text } from '@apackdev/sdk/define';
+export const assistant = { title: 'Assistant', fields: { name: text({ default: 'Ada' }) } };
+`,
+    'src/settings.ts': "export { assistant } from './extensions/assistant.ts';\n",
+    'src/features/memos/feature.ts': `import { defineFeature } from '@apackdev/sdk/define';
+import { memo } from '../../steps/memo.ts';
+export const memos = defineFeature({
+  description: 'Fixture memos',
+  steps: { memo },
+  surface: { label: 'Memos', icon: 'NotebookPen', page: './page.vue' },
+});
+`,
+    'src/steps/memo.ts': `import { defineStep } from '@apackdev/sdk/define';
+export const memo = defineStep({ label: 'Memo', icon: 'NotebookPen', isAsync: false, fe: { components: { form: './memo.vue' } } });
+`,
+    'src/steps/memo.vue': '<template>Memo</template>\n',
+  });
+  const { manifest } = await readPackDefinition(root);
+  expect(manifest.features?.memos.surface).toMatchObject({ canvas: 'src/features/memos/page.vue' });
+  expect(manifest.extensions?.steps?.memo?.fe).toMatchObject({ components: { form: 'src/steps/memo.vue' } });
+  expect(manifest.extensions?.help).toEqual({ path: 'docs/help' });
+});
+
+it('reads the pack again after an edit', async () => {
+  await readPackDefinition(root);
+  write(root, { 'pack.ts': packOf("description: 'Edited'") });
+  expect((await readPackDefinition(root)).manifest.description).toBe('Edited');
+});
+
+it('says which module did something when it was imported, and on which line', async () => {
+  write(root, {
+    'pack.ts': packOf('', "import './src/features/memos/be/load.ts';"),
+    'src/features/memos/be/load.ts': `import { readFileSync } from 'node:fs';
+
+export const memos = JSON.parse(readFileSync('/nowhere/memos.json', 'utf8')) as unknown;
+`,
+  });
+  expect(await failure()).toMatch(/^src\/features\/memos\/be\/load\.ts:3 failed when it was imported: ENOENT/);
+});
+
+it('says so when modules that import each other left a part undefined', async () => {
+  write(root, {
+    'src/features/memos/feature.ts': `import { defineFeature } from '@apackdev/sdk/define';
+import { views } from './be/views.ts';
+export const memos = defineFeature({ description: 'Fixture memos', views });
+`,
+    'src/features/memos/be/views.ts': `import { memos as other } from './more.ts';
+export const views = { list: () => other };
+`,
+    'src/features/memos/be/more.ts': "import { views } from './views.ts';\nexport const memos = [views];\n",
+  });
+  await expect(readPackDefinition(root), 'a cycle nothing is read through').resolves.toBeDefined();
+  write(root, {
+    'src/features/memos/be/views.ts':
+      "import { first } from './more.ts';\nexport const list = () => [];\nexport const views = { first };\n",
+    'src/features/memos/be/more.ts': "import { list } from './views.ts';\nexport const first = list;\n",
+  });
+  expect(await failure()).toContain('features.memos.views.first is undefined');
+});
+
+it.each([
+  ["import { memos } from './src/features/memos/feature.ts';\nexport const pack = memos;\n", 'definePack'],
+  ["export default definePack({ id: 'demo-pack', features: {} });\n", 'definePack is not defined'],
+  ['export default {\n', 'pack.ts:2'],
+])('says what a pack.ts has to be: %s', async (text, problem) => {
+  write(root, { 'pack.ts': text });
+  expect(await failure()).toContain(problem);
+});
+
+it('names everything that has to change at once', async () => {
+  fs.rmSync(path.join(root, 'src/features/memos/page.vue'));
+  write(root, { 'package.json': JSON.stringify({ name: 'demo-pack', type: 'module' }) });
+  const problem = await failure();
+  expect(problem).toContain('package.json has to say the version of the pack');
+  expect(problem).toContain('src/features/memos/page.vue');
+});

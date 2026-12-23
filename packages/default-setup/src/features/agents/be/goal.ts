@@ -46,8 +46,7 @@ export function goOnWithGoal({ session: sessionId, thread, reply }: Turn): void 
 }
 
 /** Adds the next turn towards a goal, which is taken as soon as the thread has none */
-export function takeGoalTurn({ session, thread }: Pick<Turn, 'session' | 'thread'>, { text, turns }: AgentGoal): void {
-  const goal: AgentGoal = { text, state: 'active', turns: turns + 1 };
-  changeSession(session, { goal });
-  addTurn({ thread, session, state: 'queued', requests: [], text: goalPrompt(goal) });
+export function takeGoalTurn({ session, thread }: Pick<Turn, 'session' | 'thread'>, { text, turns, first }: AgentGoal): void {
+  const turn = addTurn({ thread, session, state: 'queued', requests: [], text: goalPrompt({ text, turns: turns + 1 }) });
+  changeSession(session, { goal: { text, state: 'active', turns: turns + 1, first: first ?? turn } });
 }

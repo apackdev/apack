@@ -7,9 +7,10 @@
 import { transact, type EARS } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
-import type { ToolActivityEntry } from '#features/threads/be/types.ts';
+import type { MessageEntity, ToolActivityEntry } from '#features/threads/be/types.ts';
 import type { ToolUse, TurnEnd } from './provider.ts';
 import { changeTurn } from './repository.ts';
+import { closeRequest } from './requests.ts';
 import type { Turn } from './types.ts';
 
 /** Twelve times a second, past which no one can tell it from continuous */
@@ -105,13 +106,13 @@ export function createSummary({ id, thread }: Turn, agent: string): Reply {
   };
 }
 
-/** Completes, in the unit of whoever calls it, what a turn had written when the app went: nothing writes it any more */
-export function completeLeftReply(turn: Turn, how: TurnEnd): void {
-  const { chatQueries, chatCommands } = repository;
-  const unfinished = UNFINISHED[how.outcome];
-  const messages = chatQueries.messagesOfTurn(turn.thread, turn.id);
+/** Completes messages that nothing writes any more, and closes what they ask, in the unit of whoever calls it */
+export function completeMessages(messages: readonly MessageEntity[], outcome: TurnEnd['outcome']): void {
+  const { chatCommands } = repository;
+  const unfinished = UNFINISHED[outcome];
   for (const { id: messageId, blocks = [] } of messages) {
     for (const { id: blockId, type, props } of blocks) {
+      if (type === 'request' && !props.closed) closeRequest({ messageId, blockId });
       if (type === 'thinking' && props.state === 'streaming') {
         chatCommands.compactMessageBlock({ blockId });
         chatCommands.changeBlockProps({ blockId, props: { label: 'Thought', state: 'done' } });
@@ -126,6 +127,13 @@ export function completeLeftReply(turn: Turn, how: TurnEnd): void {
     }
     chatCommands.foldMessageText({ messageId });
   }
+}
+
+/** Completes what a turn had written of its reply when it was cut short, in the unit of whoever calls it */
+export function completeLeftReply(turn: Turn, how: TurnEnd): void {
+  const { chatQueries, chatCommands } = repository;
+  const messages = chatQueries.messagesOfTurn(turn.thread, turn.id);
+  completeMessages(messages, how.outcome);
   if (how.outcome !== 'failed') return;
   const why = `⚠️ ${how.error}`;
   const last = messages.findLast(({ sender, autoHide }) => sender === 'assistant' && !autoHide);

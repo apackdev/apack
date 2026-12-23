@@ -3,10 +3,10 @@
 // a view's code changing is.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { EarsEngine } from '@elmdb/ears';
-import { defineViews, type PackRegistration, type ViewUpdate } from '@apackdev/sdk/framework';
+import { defineViews, type PackRegistration, type ViewUpdate, type WatchedElsewhere } from '@apackdev/sdk/framework';
 import { _createTestEngine } from '@apackdev/sdk/testing';
 import { createNativePackTestRegistry } from '../../src/testing/pack-registry.ts';
-import { createViewHost, type ViewHost } from '../../src/views/index.ts';
+import { createViewHost, feedView, type ViewHost } from '../../src/views/index.ts';
 
 let engine: EarsEngine;
 let packs: ReturnType<typeof createNativePackTestRegistry>;
@@ -128,6 +128,43 @@ describe('views', () => {
     expect(engine.admin.watchStats().watches).toBe(1);
   });
 
+  it('reads every view again when any pack changes, since one may list what they all ship, and delivers what differs', async () => {
+    packs.registerPack({
+      ...notesPack(),
+      features: { ...notesPack().features, shelf: { views: defineViews({ shipped: () => [...packs.flows().keys()] }) } },
+    });
+    const titles = subscribe('titles');
+    const shipped: ViewUpdate[] = [];
+    views.watch({ ref: 'notes/shelf', view: 'shipped' }, (update) => shipped.push(update));
+    await settled();
+
+    packs.registerPack({ id: 'more', flows: [{ id: 'greet', label: 'Greet', triggers: [] }] });
+    await settled();
+    expect(shipped.map((update) => update.ok && update.value)).toEqual([[], ['more/greet']]);
+    expect(titles.heard, 'a view that reads the same as before says nothing').toHaveLength(1);
+  });
+
+  it('reads a view of another database again when that one changes, numbered by the app’s own commits', async () => {
+    const runs = _createTestEngine({ entityTypes: ['Run'] });
+    const labels = () =>
+      runs
+        .query('Run')
+        .pickAll()
+        .map((run) => (run as { label?: string }).label);
+    packs.registerPack({
+      id: 'notes',
+      features: { notes: { views: { labels: Object.assign(labels, { watch: runs.watch } satisfies WatchedElsewhere) } } },
+    });
+    const list = subscribe('labels');
+    await list.caughtUp(true);
+    expect(list.last()).toMatchObject({ ok: true, value: [] });
+
+    engine.create('Note', { title: 'one' });
+    runs.create('Run', { label: 'first' });
+    await list.caughtUp(true);
+    expect(list.last()).toEqual({ ok: true, value: ['first'], commit: engine.lastCommit() });
+  });
+
   it('delivers what a view threw, and why a request names no view, as errors that keep the subscription', async () => {
     packs.registerPack(notesPack());
     const broken = subscribe('broken');
@@ -177,5 +214,67 @@ describe('views', () => {
     expect(missing.last()).toMatchObject({ ok: false, error: expect.stringContaining('its views are') });
     missing.stop();
     list.stop();
+  });
+
+  it('starts a feed once for each request, and lets it say what it shows until nobody follows it', async () => {
+    interface Feed {
+      from: number;
+      show(value: unknown): void;
+      fail(error: unknown): void;
+      isOver: boolean;
+    }
+    const started: Feed[] = [];
+    const counters = (): PackRegistration => ({
+      id: 'notes',
+      features: {
+        notes: {
+          views: defineViews({
+            counter: feedView<{ from: number }>(({ from }, { show, fail }) => {
+              const feed: Feed = { from, show, fail, isOver: false };
+              started.push(feed);
+              return () => {
+                feed.isOver = true;
+              };
+            }),
+          }),
+        },
+      },
+    });
+    packs.registerPack(counters());
+    const [one, beside, other] = [subscribe('counter', { from: 1 }), subscribe('counter', { from: 1 }), subscribe('counter', { from: 5 })];
+    expect(started.map(({ from }) => from)).toEqual([1, 5]);
+    // It may take as long as it likes: an answer that waits for what a window follows doesn't wait for this
+    await other.caughtUp();
+    expect(other.heard).toEqual([]);
+
+    const [first, second] = started as [Feed, Feed];
+    first.show([1]);
+    first.show([1, 2]);
+    first.fail(new Error('the file is gone'));
+    first.show([1, 2, 3]);
+    expect(one.heard).toMatchObject([
+      { ok: true, value: [1] },
+      { ok: true, value: [1, 2] },
+      { ok: false, error: 'the file is gone' },
+      { ok: true, value: [1, 2, 3], commit: engine.lastCommit() },
+    ]);
+    expect(beside.heard).toEqual(one.heard);
+    expect(other.heard).toEqual([]);
+
+    // The pack's code is replaced: its earlier code has nothing to say any more
+    packs.replacePack(counters());
+    expect([first.isOver, second.isOver, started.length]).toEqual([true, true, 4]);
+    first.show('late');
+    started[2]!.show('from the new code');
+    expect(one.last()).toMatchObject({ ok: true, value: 'from the new code' });
+
+    one.stop();
+    expect(started[2]!.isOver).toBe(false);
+    beside.stop();
+    expect(started[2]!.isOver).toBe(true);
+    started[2]!.show('to nobody');
+    expect(one.heard).toHaveLength(5);
+    other.stop();
+    expect(views.stats()).toEqual({ views: 0, subscriptions: 0 });
   });
 });

@@ -32,7 +32,7 @@ describe('a page and its file', () => {
       { ...plain, content: '---' },
       { ...plain, content: '\n' },
     ];
-    for (const page of pages) expect(readPageFile(writePageFile(page), 'file')).toEqual({ page });
+    for (const page of pages) expect(readPageFile(writePageFile(page), 'file').page).toEqual(page);
   });
 });
 
@@ -54,7 +54,10 @@ describe('a file from elsewhere', () => {
       '---',
       'Text',
     ].join('\n');
-    expect(readPageFile(file, 'file')).toEqual({ page: { ...plain, title: 'Trip', tags: ['travel', 'plans'], content: 'Text' } });
+    expect(readPageFile(file, 'file')).toEqual({
+      page: { ...plain, title: 'Trip', tags: ['travel', 'plans'], content: 'Text' },
+      says: ['title', 'content', 'tags'],
+    });
   });
 
   it('starting with a line across keeps it', () => {

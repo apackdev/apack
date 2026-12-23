@@ -36,10 +36,12 @@ interface Refused {
 
 /** Starts the app with the feature in it. `run.move({ … })` asks a command as a window does */
 export async function startPages() {
-  const app = await startApp({ systems: [] });
+  const app = await startApp({ systems: [`${PACK}/pages`] });
   await app.connect();
   const run = new Proxy({} as Answered, {
-    get: (_none, name: string) => (args?: object) => app.ask(`${PACK}/pages`, { ...args, type: name }, { client: 'window' }),
+    // An `await` of something that holds this looks for a `then`, which is no command
+    get: (_none, name: string) =>
+      name === 'then' ? undefined : (args?: object) => app.ask(`${PACK}/pages`, { ...args, type: name }, { client: 'window' }),
   });
   return {
     run,

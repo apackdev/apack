@@ -1639,13 +1639,17 @@ export const chatCommands = {
     return messageIds;
   },
 
-  /** Copies a thread's messages to another, up to and with one of them, and answers each copy by what it is of */
+  /**
+   * Copies a thread's messages to another, up to and with one of them, and answers each copy by what it is of. `turns`
+   * has the turn a copy is of, by the one its message is of; the copy of any other message is of none
+   */
   copyMessagesUpTo: (params: {
     sourceThreadId: EARS.EntityId;
     targetThreadId: EARS.EntityId;
     upToMessageId: string;
+    turns?: ReadonlyMap<EARS.EntityId, EARS.EntityId>;
   }): Map<EARS.EntityId, EARS.EntityId> => {
-    const { sourceThreadId, targetThreadId, upToMessageId } = params;
+    const { sourceThreadId, targetThreadId, upToMessageId, turns } = params;
     const copies = new Map<EARS.EntityId, EARS.EntityId>();
     const sourceData = chatQueries.threadData(sourceThreadId);
     if (!sourceData) return copies;
@@ -1664,7 +1668,6 @@ export const chatCommands = {
       'blockResponse',
       'responseTimestamp',
       'context',
-      'compacted',
     ] as const;
 
     let found = false;
@@ -1678,11 +1681,13 @@ export const chatCommands = {
       // out, and a fork that copied those blocks dropped them
       if (optional.blocks) optional.blocks = chatQueries.blocksForCopy(msg.id as EARS.EntityId);
 
+      const turn = msg.turn && turns?.get(msg.turn);
       const { id: copy } = chatCommands.addMessage({
         threadId: targetThreadId,
         text: msg.text || '',
         sender: msg.sender || 'user',
         ...optional,
+        ...(turn && { turn }),
         // The agent was never sent a cancelled message, which the copy says too
         ...(msg.status === 'cancelled' && { status: msg.status }),
       });
@@ -1700,6 +1705,20 @@ export const chatCommands = {
         text: 'Warning: fork point not found — all messages were copied.',
         sender: 'system',
       });
+    }
+
+    // A marker hides in the copy what it hides here. What one that was not copied hides is shown
+    for (const [source, copy] of copies) {
+      const summedUp = query
+        .ids(source)
+        .out(EARS.RelKind.COMPACTS, EARS.Entity.Message)
+        .pick(['compacted'] as const);
+      for (const { id, compacted } of summedUp) {
+        const hidden = copies.get(id);
+        if (!hidden) continue;
+        write(copy).link(EARS.RelKind.COMPACTS, hidden);
+        if (compacted) write(hidden).set('compacted', true);
+      }
     }
     return copies;
   },
@@ -1726,10 +1745,17 @@ export const chatCommands = {
     // "undoing" their message. The message text is prefilled into the chat
     // input so they can re-send or edit it.
     const toDelete = nonDeleted.slice(targetIndex).flatMap((msg) => (msg.id ? [msg.id as EARS.EntityId] : []));
+    const summedUp = query.ids(toDelete).out(EARS.RelKind.COMPACTS, EARS.Entity.Message).ids();
     for (const messageId of toDelete) {
       discardBlocks(messageId, 'trash');
       discardMessageText(messageId);
       write(messageId).trash();
+    }
+    // What a marker hid is shown once the marker is gone
+    const kept = new Set(nonDeleted.slice(0, targetIndex).map(({ id }) => id));
+    for (const id of new Set(summedUp)) {
+      const isHidden = query.ids(id).in(EARS.RelKind.COMPACTS, EARS.Entity.Message).ids().length > 0;
+      if (kept.has(id) && !isHidden) write(id).set('compacted', false);
     }
     const deletedIds: string[] = toDelete;
 

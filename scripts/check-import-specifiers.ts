@@ -912,7 +912,7 @@ export { GENERATED_BEHIND_A_CONTRACT } from '../packages/apack-cli/src/build/pac
  * A package's own `scripts/` imports that package's `src/` and its declared dependencies, nothing else.
  *
  * Two of the three followed this already — `apack-host/scripts/sdk-modules.ts` reads `../src/build`, and
- * `apack-sdk/scripts/generate-schema.ts` reads `../src` plus a declared dependency. The third,
+ * `apack-pack-format/scripts/generate-schema.ts` reads `../src` plus a declared dependency. The third,
  * `apack-ui/scripts/exports.ts`, reached out to `scripts/lib/published-imports.ts` for a string constant
  * and a five-line directory walk.
  *

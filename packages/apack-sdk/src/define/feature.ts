@@ -24,6 +24,9 @@ type Command = { run(args: object, scope: CommandScope): unknown }['run'];
 export type Views = Readonly<Record<string, View>>;
 export type Commands = Readonly<Record<string, Command>>;
 
+/** What a feature has flows start on, by name, each with what it carries (`object`) */
+export type FlowEvents = Readonly<Record<string, Field<object, false, boolean>>>;
+
 /** Settings always have a value, so a field without a default isn't one, unless it may be absent */
 export type SettingFields = Readonly<Record<string, Field<unknown, true, boolean> | Field<unknown, boolean, true>>>;
 
@@ -203,6 +206,17 @@ export interface FeatureDefinition<E, S, V, C, M, X, Setting extends string = st
   services?: X;
   /** Rows it keeps in step with other rows, whoever writes those */
   projections?: ProjectionDefinitions;
+  /**
+   * What happens here that a user's flows can start on, each by its name in the app and what it carries. `flow-events.ts`
+   * beside this file exports them under this name, and `emitFlowEvent` (`#generated/events`) says that one happened:
+   *
+   * ```ts
+   * export const flowEvents = {
+   *   'thread.created': object({ thread: id('Thread'), title: text() }, { label: 'A thread was created' }),
+   * };
+   * ```
+   */
+  flowEvents?: FlowEvents;
   references?: References;
   /** The kinds of step it adds to flows, and the kinds of artifact and message block it shows */
   steps?: Readonly<Record<string, Step>>;

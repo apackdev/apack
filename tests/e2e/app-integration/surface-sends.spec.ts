@@ -111,7 +111,7 @@ test("the code system's file watcher and a terminal's news reach the code surfac
 test("a reloaded pack's browser surface has its tabs again, following them as it starts", async ({ app, appPage }) => {
   const url = `https://example.com/e2e-surface-sends-${Date.now()}`;
   const opened = await app.ask(builtIn('browser'), { type: 'open', window: 'main', url });
-  expect(opened.type).toBe('ASK_ANSWERED');
+  if (!opened.ok) throw new Error(opened.failure.message);
 
   try {
     // The reload starts the pack's systems anew and replaces its frontend's states, each of which the shell starts.
@@ -130,6 +130,6 @@ test("a reloaded pack's browser surface has its tabs again, following them as it
       )
       .toContain(url);
   } finally {
-    await app.ask(builtIn('browser'), { type: 'close', ids: [opened.answer] });
+    await app.ask(builtIn('browser'), { type: 'close', ids: [opened.value] });
   }
 });

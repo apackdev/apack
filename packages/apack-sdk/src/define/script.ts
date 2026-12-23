@@ -8,7 +8,7 @@ import type { ScriptServices } from './index.ts';
 export interface ScriptScope<P = Readonly<Record<string, unknown>>> {
   /** What it was given, each value as its field says */
   params: P;
-  /** What the app and its packs do for it: `services.inference`, `services.filesystem`, … */
+  /** What the app and its packs do for it: `services.inference`, `services.secrets`, … */
   services: ScriptServices;
   /** Aborted when the run is stopped. Hand it to whatever takes one, so that ends with it */
   signal: AbortSignal;

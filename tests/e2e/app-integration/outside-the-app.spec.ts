@@ -51,6 +51,7 @@ test("a site in the in-app browser can't read the clipboard", async ({ app, elec
   });
   const url = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;
   const opened = await app.ask('default-setup/browser', { type: 'open', window: 'main', url });
+  if (!opened.ok) throw new Error(opened.failure.message);
   await app.navigate('default-setup/browser');
   try {
     const ask = () =>
@@ -60,7 +61,7 @@ test("a site in the in-app browser can't read the clipboard", async ({ app, elec
       }, url);
     await expect.poll(ask).toBe('denied');
   } finally {
-    await app.ask('default-setup/browser', { type: 'close', ids: [opened.answer] });
+    await app.ask('default-setup/browser', { type: 'close', ids: [opened.value] });
     await new Promise((resolve) => {
       site.close(resolve);
       site.closeAllConnections();
