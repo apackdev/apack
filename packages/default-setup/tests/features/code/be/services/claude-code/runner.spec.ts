@@ -201,7 +201,8 @@ describe('spawnStream', () => {
       if (!line.ok) throw line.error;
       if (read.push((line.value as { n: number }).n) > 1) continue;
       await exited;
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      // Far more turns of the event loop than reading what a process left takes, where nothing holds that up
+      for (let turn = 0; turn < 100; turn++) await new Promise((resolve) => setImmediate(resolve));
     }
     expect(read).toEqual(Array.from({ length: 300 }, (_, index) => index + 1));
     expect(await stream.done()).toMatchObject({ exitCode: 0 });
