@@ -148,13 +148,14 @@ export async function createTag(
   { directory, name, commit, message }: { directory: string; name: string; commit?: string; message?: string },
   { refuse }: GitScope,
 ): Promise<void> {
-  await reading(directory, refuse, (repository) => repository.createTag(name, { commit, message }));
+  await writing(directory, refuse, (repository) => repository.createTag(name, { commit, message }));
 }
 
 export async function deleteTag({ directory, name }: { directory: string; name: string }, { refuse }: GitScope): Promise<void> {
-  await reading(directory, refuse, (repository) => repository.deleteTag(name));
+  await writing(directory, refuse, (repository) => repository.deleteTag(name));
 }
 
+/** The remote has the tag then. Nothing changes here, where the tag was already, so there is nothing to announce */
 export async function pushTag({ directory, name }: { directory: string; name: string }, { refuse }: GitScope): Promise<void> {
   await reading(directory, refuse, (repository) => repository.pushTag(name));
 }

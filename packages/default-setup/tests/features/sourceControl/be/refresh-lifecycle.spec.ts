@@ -113,6 +113,25 @@ it('announces a write as the repository changing, and lists nothing itself', asy
   expect(app.emitted('code')).toEqual([{ type: 'repository.CHANGED', directory, changed: { ...NOTHING, status: true } }]);
 });
 
+// Every window lists the tags there are, and what a push of one changes is at the remote
+it('announces a tag made or deleted here, and nothing for one that is pushed', async () => {
+  for (const method of ['createTag', 'deleteTag', 'pushTag'] as const) {
+    vi.spyOn(AppGitRepository.prototype, method).mockResolvedValue(undefined);
+  }
+  const { app, clock, announced } = await sourceControl();
+  const announcedAfter = async (type: string) => {
+    const before = announced().length;
+    await app.ask('sourceControl', { type, directory, name: 'v1' }, asWindow);
+    await clock.run(150);
+    await app.settle();
+    return announced().length - before;
+  };
+
+  expect(await announcedAfter('createTag')).toBe(1);
+  expect(await announcedAfter('deleteTag')).toBe(1);
+  expect(await announcedAfter('pushTag')).toBe(0);
+});
+
 // A file event or a reconcile is a hint: git says which parts of the repository changed, and only those are news
 it('announces a hint as the parts git says changed, one check at a time, and nothing when none did', async () => {
   let release: (changed: RepositoryChange) => void = () => {};
