@@ -8,12 +8,11 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { builtinModules, createRequire } from 'node:module';
-import { execFileSync } from 'node:child_process';
 import { packageName } from '@apackdev/host/build/specifiers';
 import { recordBundleReads, runPackageBuild } from '@apackdev/host/build/packages-built';
 import { replaceDir } from '@apackdev/host/replace-dir';
 import { SHARED_INSTANCE_PACKAGES } from '@apackdev/host/build/shared-deps';
-import { BareImports, reachableDeclarations, rewriteDeclarationExtensions } from './lib/published-imports.ts';
+import { BareImports, emitDeclarations, reachableDeclarations, rewriteDeclarationExtensions } from './lib/published-imports.ts';
 import { repositoryOf } from './lib/external-packages.mjs';
 import { build, type BuildOptions, type Metafile, type Plugin } from 'esbuild';
 
@@ -305,14 +304,12 @@ async function main(): Promise<void> {
 
   const declared = config.bundles.filter(({ declarations }) => declarations);
   if (declared.length > 0) {
-    const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
     const entryFiles = declared.flatMap(({ entries, sharedExternalEntries = {} }) =>
       Object.values({ ...entryPoints(entries), ...entryPoints(sharedExternalEntries) }),
     );
-    execFileSync(
-      process.execPath,
+    emitDeclarations(
+      declared.map(({ into = '' }) => path.join(pkgDir, 'src', into)),
       [
-        tsc,
         ...entryFiles,
         '--declaration',
         '--emitDeclarationOnly',
@@ -338,7 +335,6 @@ async function main(): Promise<void> {
         '--types',
         'node',
       ],
-      { stdio: 'inherit' },
     );
   }
 

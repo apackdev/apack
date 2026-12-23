@@ -105,6 +105,33 @@ export function assertExportTargetsBuilt(pkgDir: string, exportsMap: Record<stri
 export const isDeclaration = (file: string): boolean => file.endsWith('.d.ts') || file.endsWith('.d.vue.ts');
 
 /**
+ * Writes the declarations of the sources in `folders`, as `tsc` would with `args`, which name the entries that lead there.
+ *
+ * An entry may import what stands elsewhere in its package. That is bundled, so whoever installs the package has no
+ * declaration of it: none is written, and no type in it has to be one that another file can name.
+ */
+export function emitDeclarations(folders: readonly string[], args: readonly string[]): void {
+  const { options, fileNames, errors } = ts.parseCommandLine([...args]);
+  const program = ts.createProgram(fileNames, options);
+  const isPublished = ({ fileName }: ts.SourceFile) =>
+    folders.some((folder) => path.resolve(fileName).startsWith(path.join(folder, path.sep)));
+  const problems = [
+    ...errors,
+    ...program.getOptionsDiagnostics(),
+    ...program.getGlobalDiagnostics(),
+    ...program.getSyntacticDiagnostics(),
+    ...program.getSemanticDiagnostics(),
+    ...program
+      .getSourceFiles()
+      .filter(isPublished)
+      .flatMap((file) => program.emit(file, undefined, undefined, true).diagnostics),
+  ];
+  if (problems.length === 0) return;
+  const host = { getCurrentDirectory: () => process.cwd(), getCanonicalFileName: (file: string) => file, getNewLine: () => '\n' };
+  throw new Error(`The declarations can't be written:\n${ts.formatDiagnostics(problems, host)}`);
+}
+
+/**
  * The declarations a consumer can reach: every `types` target the exports map names, and every declaration those import
  * by relative path, transitively. A bundled package has a few entries and tsc writes a declaration per module it
  * compiled, so the rest are files nothing can import, whose types are nobody's to resolve.
