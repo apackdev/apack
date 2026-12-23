@@ -18,16 +18,17 @@
     <template #icon="{ tab }"><SiteIcon :src="rowOf(tab)?.icon ?? ''" /></template>
     <!-- The tab's menu does the same by keyboard -->
     <template #after="{ tab }">
-      <button
+      <IconButton
         v-if="isHeard(tab)"
-        type="button"
+        :icon="rowOf(tab)?.isMuted ? VolumeX : Volume2"
+        :label="rowOf(tab)?.isMuted ? 'Unmute' : 'Mute'"
+        size="sm"
+        side="bottom"
+        class="-mx-1"
         tabindex="-1"
         aria-hidden="true"
-        class="inline-flex shrink-0 rounded p-0.5 text-fg-subtle hover:bg-line-strong hover:text-fg"
         @click.stop="mute(tab)"
-      >
-        <component :is="rowOf(tab)?.isMuted ? VolumeX : Volume2" :size="12" />
-      </button>
+      />
     </template>
   </TabStrip>
 </template>
@@ -36,6 +37,7 @@
 import { computed } from 'vue';
 import { Copy, Volume2, VolumeX } from 'lucide-vue-next';
 import { getNextAvailableColor, type BrowserPage } from '@apackdev/sdk/fe';
+import IconButton from '@apackdev/ui/design/IconButton';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import TabStrip, { moveTab, type StripGroup, type StripTab, type TabMove } from '@apackdev/ui/design/TabStrip';
 import { ask } from '#generated/events.ts';
