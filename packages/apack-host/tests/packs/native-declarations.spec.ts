@@ -154,7 +154,7 @@ it('discovers native lifecycle targets without executing hooks and retains them 
   registry.registerPack({ id: 'hooks', lifecycle: { onInit, onShutdown } });
   expect(onInit).not.toHaveBeenCalled();
   expect(onShutdown).not.toHaveBeenCalled();
-  expect(registry.getLifecycleHooks()).toEqual([{ onInit, onShutdown }]);
+  expect(registry.getLifecycleHooks()).toEqual([{ packId: 'hooks', onInit, onShutdown }]);
   registry.unregisterPack('hooks');
   expect(registry.catalog.getSnapshot()).toBe(before);
   expect(before.native[0].lifecycle).toEqual(lifecycle);
