@@ -1,10 +1,10 @@
 import { readSettingsOverrides } from '@apackdev/host/database';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { hash } from 'node:crypto';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { createPackBuilder } from '../build/build-process.ts';
+import type { ViteDevServer } from 'vite';
+import type { PackManifest } from '@apackdev/pack-format';
 import { findPackRoot, readManifest } from '../utils';
 import {
   debugPortArgsFor,
@@ -15,8 +15,16 @@ import {
   startedByFromEnv,
   type DevSession,
 } from '@apackdev/host/dev-session';
-import { installPackInApp, type AppPlace, type DevDelivery } from '../app/app-api.ts';
-import { startPackBuildWatcher } from '../build/watch.ts';
+import { installPackInApp, type AppDelivery, type AppPlace } from '../app/app-api.ts';
+import { findFEEntry, packDevServerConfig, packDevServerInputs } from '../build/fe-bundler.ts';
+import {
+  backendRevision,
+  readWatchedInputs,
+  runPackBuild,
+  startPackBuildWatcher,
+  type PackBuildWatcher,
+  type WatchedInputs,
+} from '../build/watch.ts';
 import {
   cliDirs,
   parseHostFlags,
@@ -38,14 +46,14 @@ import type { AppEnv } from '@apackdev/sdk/env';
 import { readApiRuntime } from '@apackdev/host/transport/tool-client';
 import { runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 import { withoutSourceCondition } from '@apackdev/host/build/source-resolution';
-import { installPackFromLocal, readHostCompatibility } from '@apackdev/host/packs';
+import { installPackFromLocal, PACK_LAYOUT, readHostCompatibility } from '@apackdev/host/packs';
 import { removeDevServerMarker, writeDevServerMarker, DEV_SERVER_HOST } from '@apackdev/host/packs/dev-server';
 
 const HELP = `
-Usage: apack pack dev [--host <path|beta>]
+Usage: apack pack dev [--host <path>]
 
-Build and install this pack, then watch its authored inputs. Vite serves frontend changes;
-successful staged builds reinstall and reload the verified pack. Requires a pack directory.
+Build this pack, start an app with it and watch its sources. Vite serves the frontend from them, and a
+change to anything the app's backend runs is built and handed to the app. Requires a pack directory.
 
 A development app is launched with a debug port and publishes <dataDir>/session.json, which is
 what lets \`apack pack drive\` ask it questions instead of launching one of its own.
@@ -54,14 +62,14 @@ An app already running on the same data dir is used as it is; otherwise one is l
 closing this command closes the app it started.
 
 Options:
-  --host <path|beta> an explicit checkout or .app bundle; --host beta selects a cached/downloaded host
+  --host <path>       The app to run the pack in: an apack checkout, or an app bundle
 ${PROFILE_USAGE}
   --help, -h          Show this help
 
-With no app named: the apack checkout this pack is built against, if there is one, else the newest
-Beta build its hostVersion accepts. A packaged host requires --profile or --fresh.
-Production bundles are refused. Other packaged hosts never enable development debugging. Nothing is remembered and nothing is asked.
-Named profiles must be custom. A source host also accepts --profile development for its shared data.
+With no app named: the apack checkout this pack's packages are linked from. A packaged app needs
+--profile or --fresh, a production one is refused, and none is ever opened to debugging. Nothing is
+remembered and nothing is asked.
+Named profiles must be custom. A checkout also accepts --profile development for its shared data.
 For a checkout with no profile named, the shared development data dir is used.
 
 A checkout installs each build through its running app. A packaged app cannot be asked to, so
@@ -104,23 +112,6 @@ export function installToApp(root: string, place: AppPlace = { env: 'development
     installedPacksFile,
     settingsOverrides: () => readSettingsOverrides(userDataDir),
   });
-}
-
-/**
- * What a build hands the app's backend: everything in its receipt but the frontend bundle and the build-only
- * records. Vite serves the frontend during development, so a build that moves only that needs no restart.
- */
-export function backendRevision(root: string): string {
-  const { files } = JSON.parse(fs.readFileSync(path.join(root, 'dist', 'integrity.json'), 'utf-8')) as { files: Record<string, string> };
-  const backend = Object.entries(files).filter(
-    ([file]) =>
-      file === 'apack.json'
-      || file === 'runtime/index.cjs'
-      || file.startsWith('runtime/content/')
-      || file.startsWith('build/')
-      || file.startsWith('types/'),
-  );
-  return hash('sha256', JSON.stringify(backend.sort(([a], [b]) => a.localeCompare(b))), 'hex');
 }
 
 /**
@@ -336,7 +327,7 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
   const app =
     target === 'app'
       ? resolveRepositoryHost(process.cwd())
-      : await resolvePackHost({ policy: 'development', flags, hostVersion: pack!.manifest.hostVersion ?? '*', from: pack!.root });
+      : resolvePackHost({ flags, hostVersion: pack!.manifest.hostVersion ?? '*', from: pack!.root });
   const sharedDevelopment = mode.kind === 'named' && mode.name === 'development';
   if (sharedDevelopment && (app.kind !== 'source' || mode.rm || withSecrets))
     throw new Error('The development profile requires a source host and cannot use --rm or --with-secrets.');
@@ -366,17 +357,15 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
       : {}),
   });
   const buildLifetime = new AbortController();
-  const builder = pack ? createPackBuilder(pack.root) : undefined;
-  let building: Promise<void> | undefined;
-  let watching: ReturnType<typeof startPackBuildWatcher> | undefined;
-  // Startup failures are reported by the session; release must still drain their cleanup.
+  /** What runs before there is a watcher: the first build, then the dev server starting */
+  let starting: Promise<void> | undefined;
+  let watcher: PackBuildWatcher | undefined;
+  let devServer: ViteDevServer | undefined;
   hold.holdsWatcher(async () => {
-    await building?.catch(() => {});
-    await watching?.then(
-      (watcher) => watcher.close(),
-      () => {},
-    );
-    await builder?.close();
+    // The session reports what failed; letting go only waits for it to be over
+    await starting?.catch(() => {});
+    await watcher?.close();
+    await devServer?.close();
   });
   const releaseNow = () => {
     buildLifetime.abort();
@@ -388,8 +377,8 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
   };
   /** The app this command started and holds now; a restart replaces it */
   let held: ChildProcess | undefined;
-  /** The backend of the build last copied into a packaged app (`backendRevision`) */
-  let installedBackend: string | undefined;
+  /** The backend the app was given, once it took one (`backendRevision`) */
+  let delivered: string | undefined;
   /** The session ends with the app it holds, unless that app was closed to restart it */
   const endWith = (child: ChildProcess) =>
     child.once('exit', () => {
@@ -478,11 +467,13 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
     console.log(`  apack db --data-dir "${profile.dir}" to read it\n`);
   }
 
+  let built: WatchedInputs | undefined;
   if (pack) {
     console.log('Running initial build...\n');
-    building = builder!.build({ signal: buildLifetime.signal });
-    await building;
-    buildLifetime.signal.throwIfAborted();
+    // Read before the build, so the watcher finds an edit made while it runs or while the app starts
+    built = readWatchedInputs(pack.root);
+    starting = runPackBuild(pack.root, ['--dev'], { signal: buildLifetime.signal });
+    await starting;
   }
 
   /**
@@ -526,7 +517,7 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
       // Before the launch: a packaged app takes no install request, so its build is copied while nothing runs
       console.log(`Installing pack into ${userDataDir}...`);
       console.log(`  ${(await installToApp(pack.root, place)).dir}\n`);
-      installedBackend = backendRevision(pack.root);
+      delivered = backendRevision(pack.root);
     }
     console.log(`Starting ${hostLabel(app)}...`);
     // Before the launch, so the runtime file this waits for is the one this app writes rather than whatever a
@@ -553,7 +544,7 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
     }
   }
 
-  if (!pack) {
+  if (!pack || !built) {
     // The launch and the hold, which is all there is without a pack. Returning here is what makes every
     // step below — install, dev server, watchers, reload — a pack's rather than the command's.
     console.log('Holding the app session. Ctrl-C to close it.\n');
@@ -565,12 +556,9 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
     // The running app installs and starts it, so nothing it does meanwhile loads a half-copied build
     console.log(`Installing pack to the ${env} app...`);
     const installed = await installPackInApp(pack.root, place);
+    if (installed.status === 'delivered') delivered = backendRevision(pack.root);
     // A pack that fails to load is the author's to fix, so the watcher keeps running and the next save retries
-    if (installed.status !== 'delivered') {
-      console.warn(
-        `  The app did not install the pack (${'detail' in installed ? installed.detail : installed.status}). Fix it and save; the watcher keeps running.`,
-      );
-    }
+    else console.warn(`  The app did not install the pack (${installed.detail}). Fix it and save; the watcher keeps running.`);
     console.log('');
   }
 
@@ -578,9 +566,7 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
    * Delivers a packaged app a backend rebuild: close the app this command started, copy the build in, start it
    * again. The relaunch runs even when the copy fails, since a refused install leaves the previous build in place.
    */
-  async function restartWithBuild(): Promise<DevDelivery> {
-    const revision = backendRevision(pack!.root);
-    if (revision === installedBackend) return { status: 'current' };
+  async function restartWithBuild(): Promise<AppDelivery> {
     const previous = held;
     if (!previous) return { status: 'failed', detail: 'this command did not start the app, so it cannot restart it' };
     console.log('[watch] backend rebuilt — restarting the app with it');
@@ -591,7 +577,6 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
     let failure: unknown;
     try {
       await installToApp(pack!.root, place);
-      installedBackend = revision;
     } catch (error) {
       failure = error;
     }
@@ -609,29 +594,54 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
     return { status: 'delivered' };
   }
 
-  const watch = async () => {
-    watching = startPackBuildWatcher(pack.root, {
+  /** What the dev server running was configured from (`packDevServerInputs`) */
+  let served: string | undefined;
+  /**
+   * Serves the frontend of the pack `dist` was built from out of its source, starting again when what the server was
+   * configured from has moved. On the port it had, so a window that is showing the pack finds it there and reloads.
+   */
+  async function serveFrontend(root: string): Promise<void> {
+    const { id: packId, build }: PackManifest = JSON.parse(fs.readFileSync(path.join(root, 'dist', PACK_LAYOUT.manifest), 'utf-8'));
+    const configuredFrom = packDevServerInputs(root, build);
+    if (configuredFrom === served) return;
+    const portOf = (server: ViteDevServer | undefined) => {
+      const address = server?.httpServer?.address();
+      return address && typeof address === 'object' ? address.port : undefined;
+    };
+    const previous = portOf(devServer);
+    await devServer?.close();
+    devServer = undefined;
+    const entry = findFEEntry(root);
+    if (entry) {
+      const { createServer } = await import('vite');
+      devServer = await createServer(await packDevServerConfig(root, entry, build, previous));
+      await devServer.listen();
+      // A session that ended meanwhile has taken its marker back, and closes this server
+      buildLifetime.signal.throwIfAborted();
+      const port = portOf(devServer);
+      if (port === undefined) throw new Error('The dev server has no port, so the app has nowhere to load the frontend from');
+      writeDevServerMarker(userDataDir, packId, { port, pid: process.pid });
+      hold.holdsMarker(packId);
+      console.log(`\nDev server running at http://${DEV_SERVER_HOST}:${port}`);
+    } else removeDevServerMarker(userDataDir, packId);
+    served = configuredFrom;
+  }
+
+  try {
+    starting = serveFrontend(pack.root);
+    await starting;
+    watcher = startPackBuildWatcher(pack.root, {
+      built,
+      delivered,
       place,
       signal: buildLifetime.signal,
-      builder: builder!,
-      ...(app.kind === 'packaged' ? { onBuilt: restartWithBuild } : { onBuilt: () => installPackInApp(pack.root, place) }),
+      onBuilt: () => serveFrontend(pack.root),
+      deliver: app.kind === 'packaged' ? restartWithBuild : () => installPackInApp(pack.root, place),
     });
-    try {
-      await (
-        await watching
-      ).done;
-    } finally {
-      await release();
-    }
-  };
-  const address = await builder!.serveFrontend((address) => {
-    if (address) {
-      writeDevServerMarker(userDataDir, pack.manifest.id, address);
-      hold.holdsMarker(pack.manifest.id);
-    } else removeDevServerMarker(userDataDir, pack.manifest.id);
-  });
-  if (address) console.log(`\nDev server running at http://${DEV_SERVER_HOST}:${address.port}`);
-  console.log('Frontend changes reload through Vite; authored inputs rebuild, reinstall and reload the verified pack.');
-  console.log('Press Ctrl+C to stop.\n');
-  await watch();
+    console.log('Frontend changes go to the app as you save. A change to the backend, content or manifest is built and reloads the pack.');
+    console.log('Press Ctrl+C to stop.\n');
+    await watcher.done;
+  } finally {
+    await release();
+  }
 }

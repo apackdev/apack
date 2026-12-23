@@ -175,7 +175,7 @@ describe('what restarts a packaged app', () => {
   }
 
   it('is a change to what its backend loads, not to the frontend Vite serves', async () => {
-    const { backendRevision } = await import('../../src/commands/dev');
+    const { backendRevision } = await import('../../src/build/watch');
     const root = path.join(userDataDir, 'pack');
     const build = {
       'apack.json': 'm1',

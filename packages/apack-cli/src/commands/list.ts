@@ -11,7 +11,6 @@ export async function list(args: string[]) {
     version: manifest.version,
     updatesWith: record.updatesWith ?? 'user',
     enabled: record.enabled,
-    dependencies: manifest.dependencies ?? {},
     source: record.installedFrom ?? null,
   }));
   if (rest.includes('--json')) {
@@ -24,11 +23,6 @@ export async function list(args: string[]) {
     return;
   }
   console.log(`Installed packs${label}:\n`);
-  for (const pack of packs) {
-    const deps = Object.keys(pack.dependencies);
-    console.log(
-      `  ${pack.id}  v${pack.version}  "${pack.name}"${deps.length ? `  deps: ${deps.join(', ')}` : ''}${pack.enabled ? '' : '  (disabled)'}`,
-    );
-  }
+  for (const pack of packs) console.log(`  ${pack.id}  v${pack.version}  "${pack.name}"${pack.enabled ? '' : '  (disabled)'}`);
   console.log(`\n${packs.length} pack(s) in ${context.packsDir}`);
 }

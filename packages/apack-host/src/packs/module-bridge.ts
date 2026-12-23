@@ -14,11 +14,6 @@ export interface ModuleBridgeOptions {
   hostPackages?: readonly string[];
   /** A file (path or file URL) that host packages resolve from */
   resolveFrom?: string;
-  /**
-   * A package that can't be resolved loads as a module that throws when used, naming it. For tests: a
-   * dependency's runtime keeps its npm packages external, and a pack's tests needn't install them all.
-   */
-  stubMissing?: boolean;
   /** Packages only the bridge provides: a module of one that `modules` lacks throws, rather than loading another copy */
   bridgedPackages?: readonly string[];
   /** Specifiers only the app loads, with what each is: requiring one throws */
@@ -30,20 +25,6 @@ type ModuleInternals = typeof Module & {
 };
 
 const BRIDGE_PREFIX = '__module_bridge__/';
-const STUB_PREFIX = '__missing_module__/';
-
-function missingModule(name: string): unknown {
-  const fail = (use: string) => {
-    throw new Error(
-      `"${name}" isn't installed (${use}). It's a package a dependency's runtime uses; install it, or mock the service that uses it.`,
-    );
-  };
-  return new Proxy(function missing() {}, {
-    get: (_target, property) => (property === '__esModule' ? false : fail(`read ${String(property)}`)),
-    apply: () => fail('called'),
-    construct: () => fail('constructed'),
-  });
-}
 
 const cacheEntry = (id: string, exports: unknown) =>
   ({ id, filename: id, loaded: true, exports, children: [], paths: [] }) as unknown as NodeJS.Module;
@@ -127,10 +108,6 @@ export function keepHostModulesResolvable(options: Pick<ModuleBridgeOptions, 'mo
   };
 }
 
-function isBareSpecifier(request: string): boolean {
-  return !request.startsWith('.') && !request.startsWith('/') && !request.startsWith('node:') && !Module.builtinModules.includes(request);
-}
-
 /**
  * Runs `fn` (typically a `require` of runtime code) with bridged resolution. The bridged modules stay
  * in the require cache, so requires the code makes later, lazily, get them too.
@@ -139,14 +116,13 @@ export function withModuleBridge<T>(options: ModuleBridgeOptions, fn: () => T): 
   const moduleInternals = Module as ModuleInternals;
   const originalResolve = moduleInternals._resolveFilename;
   const hostRequire = createRequire(options.resolveFrom ?? import.meta.url);
-  const cache = hostRequire.cache;
 
   // A host package's own subpaths come from the host too (`zod` and `zod/v4`, whatever a bundled dependency asks
   // for), so nothing has to list them: an installed pack has no node_modules, and a second copy of a package the
   // host provides is exactly what the bridge exists to prevent
   const resolveFromHost = hostPackageResolver(options.hostPackages ?? [], hostRequire);
 
-  primeRequireCache(cache, options.modules, hostRequire);
+  primeRequireCache(hostRequire.cache, options.modules, hostRequire);
 
   moduleInternals._resolveFilename = function resolve(this: unknown, request: string, parent: unknown, ...rest: unknown[]) {
     if (request in options.modules) return `${BRIDGE_PREFIX}${request}`;
@@ -156,16 +132,7 @@ export function withModuleBridge<T>(options: ModuleBridgeOptions, fn: () => T): 
     if (options.bridgedPackages?.some((pkg) => request === pkg || request.startsWith(`${pkg}/`))) {
       throw new Error(`${request} isn't provided by this apack: rebuild the pack with the current @apackdev/cli`);
     }
-    const host = resolveFromHost(request);
-    if (host) return host;
-    try {
-      return originalResolve.call(this, request, parent, ...rest);
-    } catch (err) {
-      if (!options.stubMissing || !isBareSpecifier(request)) throw err;
-      const key = `${STUB_PREFIX}${request}`;
-      cache[key] ??= cacheEntry(key, missingModule(request));
-      return key;
-    }
+    return resolveFromHost(request) ?? originalResolve.call(this, request, parent, ...rest);
   };
 
   try {

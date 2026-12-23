@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { Page } from 'playwright-core';
 import { createAppDriver } from '@apackdev/testing';
 import { defineDriveConfig, definePackE2EConfig } from '@apackdev/testing/playwright';
-import { packInputsHash } from '@apackdev/host/build/pack-inputs';
+import { packInputHashes } from '@apackdev/host/build/pack-inputs';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -18,7 +18,7 @@ it('keeps helper-generated test and drive output out of the authored input ident
   roots.push(root);
   const source = path.join(root, 'module.ts');
   fs.writeFileSync(source, 'export const value = 1;');
-  const authored = packInputsHash(root);
+  const authored = packInputHashes(root);
   vi.stubEnv('PACK_DIR', root);
   vi.stubEnv('E2E_REPORT_DIR', undefined);
   const screenshot = vi.fn<Page['screenshot']>(async (options) => {
@@ -38,8 +38,8 @@ it('keeps helper-generated test and drive output out of the authored input ident
     fs.mkdirSync(output, { recursive: true });
     fs.writeFileSync(path.join(output, 'app-0.log'), 'run output');
   }
-  expect(packInputsHash(root)).toBe(authored);
+  expect(packInputHashes(root)).toEqual(authored);
 
   fs.writeFileSync(source, 'export const value = 2;');
-  expect(packInputsHash(root)).not.toBe(authored);
+  expect(packInputHashes(root)).not.toEqual(authored);
 });
