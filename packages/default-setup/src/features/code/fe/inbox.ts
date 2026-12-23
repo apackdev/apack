@@ -25,5 +25,7 @@ export type CodeInboxEvent =
    */
   | { type: 'terminal.CREATE'; title?: string; cwd?: string; target?: 'tab'; command?: string }
   | { type: 'explorer.SET_BASE_DIRECTORY'; path: string }
+  /** Open the file at a path on the disk, whether or not it is in the folder that is open */
+  | { type: 'explorer.OPEN_FILE'; path: string }
   | { type: 'codeActions.OPEN_ACTION'; actionId: EARS.EntityId }
   | { type: 'codePrompts.OPEN_PROMPT'; promptId: EARS.EntityId };
