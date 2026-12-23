@@ -5,12 +5,18 @@ import { flow, runLog, runToolsFor, steps, trigger, type Does } from '../../../_
 
 const RANG: FlowEvent = { name: 'rang', payload: { times: 2 } };
 
+interface Around {
+  event?: FlowEvent;
+  others?: RunnableFlow[];
+  gate?: Promise<void>;
+}
+
 /** Runs a flow's first trigger. `gate` holds the run before each of its steps until it is opened */
-function start(it: RunnableFlow, does: Does = {}, { others = [], gate }: { others?: RunnableFlow[]; gate?: Promise<void> } = {}) {
+function start(it: RunnableFlow, does: Does = {}, { event = RANG, others = [], gate }: Around = {}) {
   const runs = runLog();
   const stop = new AbortController();
   const tools = { ...runToolsFor(runs.log, does, others), gate: async () => gate };
-  const { id, ended } = startRun(it, it.triggers[0]!, RANG, tools, stop.signal);
+  const { id, ended } = startRun(it, it.triggers[0]!, event, tools, stop.signal);
   // What a spec doesn't wait for is read from the log
   ended.catch(() => {});
   return { ...runs, id, ended, stop: () => stop.abort(new Error('Stopped')) };
@@ -167,6 +173,34 @@ describe('a flow that a step runs', () => {
     const run = start(itself, {}, { others: [itself] });
     await expect(run.ended).rejects.toThrow('Flows can run each other 10 deep, and "Loop" is one more: Loop → Loop');
     expect(run.entries.filter(({ kind }) => kind === 'flow')).toHaveLength(10);
+  });
+});
+
+describe('an event that carries more than data', () => {
+  const holdsItself: Record<string, unknown> = { stop: () => {} };
+  holdsItself.itself = holdsItself;
+
+  it.each([
+    ['a function', { title: 'Milk', call: () => 1 }, '$.event.call (function)'],
+    [
+      'a promise further in',
+      { agents: [{ id: 'a' }, { 'id': 'b', 'is done': Promise.resolve() }] },
+      '$.event.agents[1]["is done"] (Promise)',
+    ],
+    ['a function beside itself', { all: holdsItself }, '$.event.all.stop (function)'],
+    ['nothing but a symbol', Symbol('it'), '$.event (symbol)'],
+  ])('fails the run, saying where: %s', async (_what, payload, where) => {
+    const run = start(flow('Greet', [trigger(steps('a'))]), {}, { event: { name: 'rang', payload } });
+    await expect(run.ended).rejects.toThrow(`"rang" carries something that can't be copied: ${where}`);
+    expect(run.lines()).toEqual(['Greet failed']);
+  });
+
+  it('fails the flow that a step runs with it, and the step', async () => {
+    const greet = flow('Greet', [trigger(steps('hello'))]);
+    const call: FlowStep = { id: 'call', type: 'run-flow', flow: greet.id, event: { tool: '$.last' } };
+    const run = start(flow('Outer', [trigger([...steps('make'), call])]), { make: () => () => 1 }, { others: [greet] });
+    await expect(run.ended).rejects.toThrow('$.event.tool (function)');
+    expect(run.lines()).toEqual(['Outer failed', '  make completed', '  call failed', '    Greet failed']);
   });
 });
 
