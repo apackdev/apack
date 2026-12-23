@@ -73,6 +73,29 @@ describe('a menu', () => {
     expect(byRole('menuitem', 'Copy').hasAttribute('aria-checked')).toBe(false);
   });
 
+  it('stays open for what is turned on and off one after another, and runs it at once', async () => {
+    const run = vi.fn();
+    const done = vi.fn();
+    await openMenu({
+      items: [
+        { label: 'Tests', checked: true, staysOpen: true, run },
+        { label: 'Done', run: done },
+      ],
+    });
+    byRole('menuitemcheckbox', 'Tests').focus();
+    await press('Enter');
+    expect(run).toHaveBeenCalledOnce();
+    await settle();
+    byRole('menuitemcheckbox', 'Tests').click();
+    await settle();
+    expect(run).toHaveBeenCalledTimes(2);
+
+    byRole('menuitem', 'Done').click();
+    await settle();
+    expect(done).toHaveBeenCalledOnce();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
+
   it('opens a menu of its own beside the row, and runs what is chosen there', async () => {
     const run = vi.fn();
     const button = await openMenu({ items: [{ label: 'Open with', items: [{ label: 'Preview' }, { label: 'Editor', run }] }] });
@@ -159,6 +182,7 @@ describe('a context menu', () => {
     await mount(ContextMenu, { items: offer, label: 'File', onOpen: opened, onClose: closed }, { default: () => list() });
     const [a, b] = ['a', 'b'].map((id) => document.getElementById(id)!);
     a.focus();
+    expect(document.querySelector('[data-context-menu]')?.getAttribute('aria-label'), 'how it is found').toBe('Files');
 
     expect(rightClick(a)).toBe(false);
     await settle();
@@ -285,6 +309,28 @@ describe('a popover', () => {
     await press('Escape');
     await settle();
     expect(focusedThen).toHaveBeenCalledOnce();
+  });
+
+  it('gives the focus back to what had it, when a key opened it from there and not its button', async () => {
+    const text = document.body.appendChild(document.createElement('textarea'));
+    const beside = document.body.appendChild(document.createElement('input'));
+    text.focus();
+    const trigger = () => h('button', { type: 'button' }, 'Recent');
+    const held = await mountHeld(Popover, { label: 'Recent', open: false }, ['open'], { trigger, default: field });
+    held.props.open = true;
+    await settle();
+    expect(focused()).toBe(byRole('textbox', 'Name'));
+    await press('Escape');
+    await settle();
+    expect(focused()).toBe(text);
+
+    held.props.open = true;
+    await settle();
+    beside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    beside.focus();
+    await settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(focused()).toBe(beside);
   });
 
   it('is named by itself where nothing on the page opened it', async () => {

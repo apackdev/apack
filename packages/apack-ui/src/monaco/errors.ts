@@ -3,14 +3,13 @@
 // fatal, can filter them before Monaco is there.
 let installed = false;
 
-/** Whether an error is one that Monaco recovers from. Vue hands on those that an editor throws as it goes. */
+/**
+ * Whether an error is one that Monaco recovers from. Vue hands on those that an editor throws as it goes. A cancellation
+ * is known as Monaco knows its own, by its name and its words: only a built window says in a stack which file is Monaco's.
+ */
 export function isRecoverableMonacoError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
-  const origin = error.stack?.split('\n').find((line) => line.trimStart().startsWith('at ')) ?? '';
-  return (
-    error.message.includes('cannot be after endLineNumberExclusive')
-    || (error.name === 'Canceled' && error.message === 'Canceled' && /\/monaco-/.test(origin))
-  );
+  return (error.name === 'Canceled' && error.message === 'Canceled') || error.message.includes('cannot be after endLineNumberExclusive');
 }
 
 /**

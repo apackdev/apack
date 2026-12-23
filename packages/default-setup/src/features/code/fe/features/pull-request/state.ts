@@ -1,10 +1,11 @@
 import { within, type HandleOf, type Read } from '@apackdev/state';
+import type { BranchCheckout, GitStatusFile } from '@apackdev/git';
 import type { GitHubApiFailure, PRListState } from '#features/code/be/services/github-api.ts';
 import type { PRDetails, PRFileDiffWhere } from '#features/code/be/contract.ts';
-import type { GitStatusFile, GitDiff } from '../commit/state.ts';
+import type { GitDiff } from '#features/sourceControl/be/types.ts';
 import type { OpenFile } from '../../contract.ts';
 import type { PanelType } from '../../inbox.ts';
-import type { GhPullRequest, GhPRComment, GhReviewThread, PRBranchCheckout } from '#generated/types.ts';
+import type { GhPullRequest, GhPRComment, GhReviewThread } from '#generated/types.ts';
 import { state, type PackNet } from '#generated/state.ts';
 import { freshKey, openSettings } from '@apackdev/sdk/fe';
 import { getCommentDatabaseId } from './comment-id.ts';
@@ -385,7 +386,7 @@ export interface CodePullRequestSelectedData {
   threadsFor: number | null;
   writes: Record<string, DiscussionWrite>;
   lastWriteAnswer: WriteAnswer | null;
-  lastCheckout: { number: number; branch: string; checkout: PRBranchCheckout } | null;
+  lastCheckout: { number: number; branch: string; checkout: BranchCheckout } | null;
   nextPlaceholderId: number;
 }
 
@@ -440,7 +441,8 @@ export type CodePullRequestEvent =
   | { type: 'pr.VIEW_DIFF'; path: string }
   | { type: 'pr.FETCH_MISSING_DIFF' }
   | { type: 'pr.OPEN_FILE'; file: GitStatusFile }
-  | { type: 'pr.GIT_STATUS_REFRESHED'; data: { timestamp: Date } }
+  /** The repository's commits or its branches moved, which is all of it a pull request is read from */
+  | { type: 'repository.CHANGED' }
   | { type: 'CODE_STARTED'; baseDirectory?: string }
   | { type: 'SYNC_BASE_DIRECTORY'; baseDirectory: string }
   | { type: 'SYNC_PANEL_SHOWN'; isPanelShown: boolean }
@@ -520,7 +522,7 @@ type CodePullRequestShape = {
             details: { readonly single: CodeAsks['pr.SELECT_PR']['args'] };
             comments: { readonly single: CodeAsks['pr.GET_COMMENTS']['args'] };
             fileDiff: { readonly each: CodeAsks['pr.GET_BRANCH_FILE_DIFF']['args'] };
-            checkoutBase: { readonly single: CodeAsks['commit.CHECKOUT_BRANCH']['args'] };
+            checkoutBase: { readonly single: string };
             checkout: { readonly single: CodeAsks['pr.CHECKOUT_PR']['args'] };
             merge: { readonly single: CodeAsks['pr.MERGE_PR']['args'] };
             close: { readonly single: CodeAsks['pr.CLOSE_PR']['args'] };
@@ -880,7 +882,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
               cancel('branchPR');
               return { at: 'open.branchCheck.checking', data: { prError: null } };
             },
-            'pr.GIT_STATUS_REFRESHED': (_event, { data, cancel }) => {
+            'repository.CHANGED': (_event, { data, cancel }) => {
               cancel('branchPR');
               if (!data.isPanelShown) {
                 return { at: 'open.branchCheck.idle', data: { diffStale: true } };
@@ -1039,7 +1041,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
               call('branchPR');
               return { data: { prError: null } };
             },
-            'pr.GIT_STATUS_REFRESHED': (_event, { data, call }) => {
+            'repository.CHANGED': (_event, { data, call }) => {
               if (!data.isPanelShown) return { data: { diffStale: true } };
               call('branchPR');
               return { data: { diffStale: true } };
@@ -1094,8 +1096,9 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
               args: (_key, input) => input,
               done: (outcome, { data, tell, child, report }) => handleFileDiffDone(outcome, data, tell, child, report),
             }),
-            checkoutBase: single('code', 'commit.CHECKOUT_BRANCH', {
+            checkoutBase: single('sourceControl', 'checkout', {
               whenPending: 'ignore',
+              args: (branch, { baseDirectory: directory }) => ({ directory, branch, pull: true }),
               done: (outcome, { tell, child, report }) => {
                 if (outcome.ok) {
                   report({ type: 'PR_SELECT_PANEL', panel: 'commit' });
@@ -1302,7 +1305,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
               call('branchPR');
               return { data: { prError: null } };
             },
-            'pr.GIT_STATUS_REFRESHED': (_event, { data, call }) => {
+            'repository.CHANGED': (_event, { data, call }) => {
               if (!data.isPanelShown) return { data: { diffStale: true } };
               call('branchPR');
               return { data: { diffStale: true } };
@@ -1330,9 +1333,9 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
               return { data: { prError: null } };
             },
             'pr.CHECKOUT_BASE': (_event, { data, snapshot, call }) => {
-              const branchName = data.selectedPR.baseRefName;
-              if (!branchName || snapshot.pending.checkoutBase) return;
-              call('checkoutBase', { branchName, pull: true });
+              const branch = data.selectedPR.baseRefName;
+              if (!branch || snapshot.pending.checkoutBase) return;
+              call('checkoutBase', branch);
               return { data: { prError: null } };
             },
             'pr.CHECKOUT': (_event, { data, snapshot, call }) => {

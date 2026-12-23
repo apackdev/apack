@@ -4,13 +4,14 @@ import { untypedAsk } from '@apackdev/sdk/events';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
 import { startApp } from '@apackdev/testing/harness';
 import { PROVIDERS } from '#features/agents/be/providers/index.ts';
-import { addSession, changeSession, sessionsOf } from '#features/agents/be/repository.ts';
-import type { AgentInfo, SessionInfo, WaitingRequest } from '#features/agents/be/views.ts';
+import { fork } from '#features/agents/be/fork.ts';
+import { addSession, changeSession, removeThreadRows, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
+import type { AgentInfo, SessionInfo, UsageReport, WaitingRequest } from '#features/agents/be/views.ts';
 import { transact, type EARS } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
 import { featureSettings } from '#generated/settings.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, quietIn, toldToFlows } from './_support/chats.ts';
+import { AGENTS, chatWith, quietIn, scope, toldToFlows } from './_support/chats.ts';
 
 const work = agentsAtWork();
 const [claude, codex] = AGENTS;
@@ -265,6 +266,41 @@ describe('what a window reads', () => {
     transact(() => changeSession(one.session().id, { settings: claude.strict, goal: { text: 'All of it', state: 'active', turns: 1 } }));
     const held = claude.provider.towardsGoal!;
     await settles(() => expect(read()[0]).toMatchObject({ settings: held, fixed: Object.keys(held) }));
+  });
+
+  it('is what every agent took over the last days, once where a thread goes on from another', async () => {
+    const app = await openApp();
+    const view = app.watchView<UsageReport>('agents', 'usage', { today: Date.now() });
+    const read = () => {
+      const update = view.updates.at(-1);
+      if (!update?.ok) throw new Error(update?.error ?? 'Nothing was read yet');
+      return update.value;
+    };
+    const one = chatWith(work, claude.provider, claude.free);
+    one.say('say one');
+    await one.quiet();
+    one.say('say two', { agent: codex.provider.id });
+    await one.quiet();
+    const taken = {
+      total: { turns: 2, costed: 1, cost: expect.closeTo(0.01) },
+      agents: [
+        { agent: claude.provider.id, turns: 1, read: 125, cached: 20, written: 1, costed: 1 },
+        { agent: codex.provider.id, turns: 1, costed: 0 },
+      ],
+      threads: [{ thread: one.thread, topic: 'A chat', shortCode: expect.stringMatching(/^THR-\d+$/), turns: 2 }],
+    };
+    await settles(() => expect(read()).toMatchObject(taken));
+
+    const messageId = repository.threadQueries.messages(one.thread).at(-1)!.id;
+    const other = fork({ threadId: one.thread, messageId }, scope).threadId;
+    await quietIn(other);
+    expect(turnsOf(other)).toHaveLength(2);
+    await settles(() => expect(read()).toMatchObject(taken));
+    transact(() => {
+      removeThreadRows(one.thread);
+      repository.threadCommands.delete(one.thread);
+    });
+    await settles(() => expect(read()).toMatchObject({ total: { turns: 2 }, threads: [{ thread: other, turns: 2 }] }));
   });
 
   it('is what waits for the user in every thread, until it is answered', async () => {

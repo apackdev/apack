@@ -18,19 +18,19 @@ const trust = {
 async function held() {
   const h = startCommit({ directory: null });
   running.push(h);
-  h.send({ type: 'CODE_STARTED', directory: '/work/one' });
+  h.send({ type: 'CODE_STARTED', directory: '/work/one', openedDirectory: '/work/one' });
   h.sendRecovery({ type: 'REVERT_FILES', paths: ['a.txt', 'b.txt'] });
-  await h.latestAsk('commit.REVERT_FILES').answer({ paths: ['a.txt', 'b.txt'], kept: { id: 'abc123', notKept: [] } });
+  await h.latestAsk('discard').answer({ id: 'abc123', notKept: [] });
   h.sendRecovery({ type: 'UNDO_DISCARD' });
-  await h.latestAsk('commit.RESTORE_DISCARDED').answer({ id: 'abc123', restored: ['a.txt'], left: ['b.txt'] });
-  await h.latestAsk('commit.GET_GIT_STATUS').refuse('Not trusted.', { kind: 'git', code: 'untrusted', trust });
+  await h.latestAsk('restoreDiscarded').answer({ restored: ['a.txt'], left: ['b.txt'] });
+  await h.latestAsk('readStatus').refuse('Not trusted.', { kind: 'git', code: 'untrusted', trust });
   return h;
 }
 
 it('keeps what it holds when the surface starts again over the same folder', async () => {
   const h = await held();
 
-  h.send({ type: 'CODE_STARTED', directory: '/work/one' });
+  h.send({ type: 'CODE_STARTED', directory: '/work/one', openedDirectory: '/work/one' });
 
   expect(h.recovery().data.discardLeft).toEqual(['b.txt']);
   expect(h.open().data).toMatchObject({ gitError: 'Not trusted.', gitFailure: { trust } });
@@ -39,7 +39,7 @@ it('keeps what it holds when the surface starts again over the same folder', asy
 it('drops the refusal and the discard of one folder when the surface starts over another', async () => {
   const h = await held();
 
-  h.send({ type: 'CODE_STARTED', directory: '/work/two' });
+  h.send({ type: 'CODE_STARTED', directory: '/work/two', openedDirectory: '/work/two' });
 
   expect(h.open().data).toMatchObject({
     gitStatus: [],

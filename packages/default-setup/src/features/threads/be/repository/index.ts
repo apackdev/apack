@@ -289,9 +289,9 @@ export const threadCommands = {
     return query.ids(sourceThreadId).in(EARS.RelKind.FORKED_FROM, EARS.Entity.Thread).count();
   },
 
-  setParent: (parentId: EARS.EntityId, childIds: EARS.EntityId[]): { reparented: string[]; skipped: string[] } => {
-    const reparented: string[] = [];
-    const skipped: string[] = [];
+  setParent: (parentId: EARS.EntityId, childIds: EARS.EntityId[]): { reparented: EARS.EntityId[]; skipped: EARS.EntityId[] } => {
+    const reparented: EARS.EntityId[] = [];
+    const skipped: EARS.EntityId[] = [];
 
     for (const childId of childIds) {
       // Skip if trying to parent to self

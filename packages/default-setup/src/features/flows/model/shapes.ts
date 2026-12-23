@@ -1,6 +1,7 @@
 // What is at each path a step could read, from what the event carries and what the steps before it answer.
 import type { FlowDocument, FlowStep, ParamSchema } from '@apackdev/sdk/define';
-import { kindOf, labelOf, type ParamKind } from '#features/scripts/model/params.ts';
+import { labelOf } from '#features/scripts/model/params.ts';
+import { typeOf } from '#features/scripts/model/type-of.ts';
 import { payloadOf, scriptOf, stepInWords, triggerInWords, type FlowCatalog } from './catalog.ts';
 import { findStep, stepsBefore, type EarlierStep } from './document.ts';
 import { formatPath, type PathKeys } from './paths.ts';
@@ -28,7 +29,8 @@ export interface PathOption {
   label: string;
   /** Where it comes from: the event, or a step by its name */
   from: string;
-  kind: ParamKind;
+  /** What is known of the value. `{}` is anything */
+  schema: ParamSchema;
   description?: string;
   /** The step it is from is in a branch, and may not have run */
   isUnsure?: true;
@@ -58,7 +60,7 @@ export function pathsFor(document: FlowDocument, catalog: FlowCatalog, id: strin
             path: '$.last',
             label: 'The result before',
             from: last.steps.length === 1 ? stepInWords(catalog, last.steps[0]!) : 'Whichever step ran last',
-            kind: last.steps.length === 1 ? kindOf(resultOf(catalog, last.steps[0]!)) : ('any' as const),
+            schema: last.steps.length === 1 ? resultOf(catalog, last.steps[0]!) : {},
             ...(!last.isCertain && { isUnsure: true as const }),
           },
         ]
@@ -74,9 +76,9 @@ function lastBefore(before: readonly EarlierStep[]): { steps: FlowStep[]; isCert
 }
 
 /** A value and what is in it */
-function within(keys: PathKeys, schema: ParamSchema, about: Omit<PathOption, 'path' | 'kind'>, depth = 0): PathOption[] {
+function within(keys: PathKeys, schema: ParamSchema, about: Omit<PathOption, 'path' | 'schema'>, depth = 0): PathOption[] {
   const { description } = schema;
-  const own: PathOption = { path: formatPath(keys), kind: kindOf(schema), ...about, ...(description && { description }) };
+  const own: PathOption = { path: formatPath(keys), schema, ...about, ...(description && { description }) };
   if (depth >= DEPTH) return [own];
   const parts = Object.entries(schema.properties ?? {}).flatMap(([name, part]) =>
     within([...keys, name], part, { ...about, label: labelOf(name, part) }, depth + 1),
@@ -116,38 +118,6 @@ export function sampleOf(schema: ParamSchema, name = 'value'): unknown {
 }
 
 // ── For the code written in a step ───────────────────────────────────────────
-
-/** The TypeScript type of a value, for the editor to complete. What isn't known is `any`, since a script may still use it */
-export function typeOf(schema: ParamSchema): string {
-  if (schema.enum) return schema.enum.map((value) => JSON.stringify(value)).join(' | ');
-  if (schema.anyOf) return schema.anyOf.map(typeOf).join(' | ');
-  const types = Array.isArray(schema.type) ? schema.type : [schema.type];
-  return types.map((type) => typeNamed(type, schema)).join(' | ');
-}
-
-function typeNamed(type: string | undefined, schema: ParamSchema): string {
-  switch (type) {
-    case 'string':
-    case 'number':
-    case 'boolean':
-    case 'null':
-      return type;
-    case 'integer':
-      return 'number';
-    case 'array':
-      return `Array<${schema.items ? typeOf(schema.items) : 'any'}>`;
-    case 'object': {
-      if (typeof schema.additionalProperties === 'object') return `Record<string, ${typeOf(schema.additionalProperties)}>`;
-      const fields = Object.entries(schema.properties ?? {}).map(([name, part]) => {
-        const isAlways = schema.required?.includes(name) || part.default !== undefined;
-        return `${JSON.stringify(name)}${isAlways ? '' : '?'}: ${typeOf(part)}`;
-      });
-      return fields.length > 0 ? `{ ${fields.join('; ')} }` : 'Record<string, any>';
-    }
-    default:
-      return 'any';
-  }
-}
 
 /** What a step's own code, or a condition's, reads: the types of `event`, `steps`, `last` and `flow` */
 export function dataTypes(document: FlowDocument, catalog: FlowCatalog, id: string): Record<'event' | 'steps' | 'last' | 'flow', string> {

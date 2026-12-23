@@ -20,6 +20,8 @@ export interface Confirmation {
   action: string;
   /** It destroys something. The button says so, and Enter alone doesn't press it */
   danger?: boolean;
+  /** Something else to do first, or in its place: `Back up first`. It answers the question with no, and runs */
+  instead?: { label: string; run(): void };
 }
 
 export interface Question {

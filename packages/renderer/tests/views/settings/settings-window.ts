@@ -33,7 +33,7 @@ export function settingsOf(
     revision: 0,
     status: 'ready',
     catalog: { revision: 0, app: appSettingsDefinition, packs, features, dependencies: {} },
-    values: { packs: {}, features: {}, ...values, app: { ...(appSettingsDefinition.defaults as Values['app']), ...values.app } },
+    values: { packs: {}, features: {}, ...values, app: { ...(appSettingsDefinition.defaults as unknown as Values['app']), ...values.app } },
   };
 }
 

@@ -45,7 +45,7 @@ It runs in this order:
 8. Provides the shell's state system to the components (`provideHostState`), sets a Vue `errorHandler`, mounts `views/App.vue`, then calls `electronAPI.rendererReady()`, which tells main to show the window. The error page calls it too, for an app that failed before it got here.
 9. `loadMonacoWhenIdle()` (`src/boot/monaco.ts`), a few seconds later (see [Monaco](#monaco)).
 
-`App.vue` renders `SurfacePopoutApp.vue` (one surface, `PopoutTitlebar`) for popouts, else `WebApp.vue` (toolbar, canvas and chat areas, inspection panel), plus the `welcome` app extension while the shell is at `onboarding.letter`, and an overlay while it is at `running.connecting`. Stored settings the catalog refuses draw `SettingsRecovery.vue` in place of all of it. `ShellPrompts.vue` is drawn over each of them. The error page is `index.html`'s own markup and `public/error-page.js`, a script of its own that runs before the app and loads nothing, so it can say that the app didn't load: `window.__showErrorPage(title, detail)`, and buttons that call `electronAPI.apiStatus.reload/relaunch/openLogFile`.
+`App.vue` renders `SurfacePopoutApp.vue` (one surface, with the window's buttons in its header) for popouts, else `WebApp.vue` (toolbar, canvas, chat, inspection panel), plus the `welcome` app extension while the shell is at `onboarding.letter`, and an overlay while it is at `running.connecting`. Stored settings the catalog refuses draw `SettingsRecovery.vue` in place of all of it. `ShellPrompts.vue` is drawn over each of them. The error page is `index.html`'s own markup and `public/error-page.js`, a script of its own that runs before the app and loads nothing, so it can say that the app didn't load: `window.__showErrorPage(title, detail)`, and buttons that call `electronAPI.apiStatus.reload/relaunch/openLogFile`.
 
 ## Vite (`vite.config.ts`)
 
@@ -141,7 +141,7 @@ view registers there too. Each of the two views loads when it is first opened.
 
 ## Settings view (`src/views/settings/`)
 
-One list of pages with a search, over the host's `createSettingsMachine` (`@apackdev/host/fe`), which holds the page
+One list of pages with a search, over the host's `settingsMachine` (`@apackdev/host/fe`), which holds the page
 that is open and what is searched for. The settings themselves are the app's
 (`packages/apack-host/src/features/settings/`) — this is only what draws them.
 
@@ -153,6 +153,9 @@ that is open and what is searched for. The settings themselves are the app's
   there is one (`forms.ts`). `SettingsSearch.vue` draws what it finds with the same form, so the settings that a page's
   entry names are found one by one, and a page that draws its own is found by its title and its `words`.
 - What a page saves without that form goes through `save.ts`, and `SaveStatus.vue` says whether it was stored.
+- `pages/data/YourData.vue` backs the app's data up, restores a backup and resets the app. What goes on and how it ended is
+  the app's to keep (`dataWork`, the host's `features/settings/be/data.ts`), so it is there for a page that was left or a
+  window that was loaded again; an end that no page shows is told in a notice.
 
 ## Tests and checks
 
@@ -176,5 +179,6 @@ a throw alike). An editor that can't be loaded says so in its place and offers t
 TypeScript one is the app's own (`typescript.worker.ts`): it also reads the text of a function's body, which is what a
 script of a pack is (`typescript-scripts.ts`).
 
-The chunks that hold it are named `monaco-…`, which is how the errors it makes by cancelling its own work are told from
-the app's (`@apackdev/ui/monaco/errors`). An error of the app that only passed through it still reaches the reporter.
+An editor that goes cancels the work it was waiting for, and Monaco throws that at whoever waits. The window knows such an
+error by its name and its words, as Monaco itself does, and drops it (`@apackdev/ui/monaco/errors`): the file it is thrown
+from is named for Monaco (`monaco-…`) in a built window alone. Every other error reaches the reporter.

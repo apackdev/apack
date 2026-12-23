@@ -57,6 +57,13 @@ export const queuedTurnsOf = (thread: EARS.EntityId): Turn[] =>
 
 export const turnsIn = (state: Turn['state']): Turn[] => query(EARS.Entity.Turn).where('state', state).pickAll();
 
+/** The turns of every thread that began at a moment or after it, in the order their rows were made */
+export const turnsSince = (since: number): Turn[] =>
+  query(EARS.Entity.Turn)
+    .where('startedAt', (at) => typeof at === 'number' && at >= since)
+    .orderBy('createdAt')
+    .pickAll();
+
 export function addTurn(turn: Omit<Turn, keyof BaseEntity | 'index'>): EARS.EntityId {
   const last = query(EARS.Entity.Turn).where('thread', turn.thread).orderBy('index', 'desc').pickOne(['index']);
   return create(EARS.Entity.Turn, { ...turn, index: (last?.index ?? -1) + 1 }).id();

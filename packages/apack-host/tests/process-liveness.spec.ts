@@ -1,5 +1,5 @@
 // The two questions asked about a pid on disk, and the opposite way each answers the doubt. Their callers
-// cover them from above (staging recovery, findRunningApp, readApiEndpoint); this pins the contract itself,
+// cover them from above (staging recovery, findRunningApp, readApiRuntimeFile); this pins the contract itself,
 // including the branch no caller can reach on purpose: a record that goes missing under the check.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -38,7 +38,7 @@ describe('lockIsHeld', () => {
   });
 
   // A lock is never cleared by age, because a wrong "free" means two writers. There is no file argument to
-  // clear it by; that the instance lock survives a backdated file is pinned in host's running-app.spec.
+  // clear it by; that `app.lock` survives a backdated file is pinned in running-app.spec.ts.
 
   // `process.kill(1, 0)` raises EPERM, not ESRCH: a process this user doesn't own is still a process
   it('counts a holder this process may not signal', () => {

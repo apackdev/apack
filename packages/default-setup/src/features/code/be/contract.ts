@@ -2,43 +2,20 @@
 // and its context. Its own module, not the feature's types barrel: `#generated/types` star-exports that,
 // and one `Contract` per feature would collide there. Codegen reads this without running anything.
 import type { ActionEntity, PromptEntity } from '@apackdev/sdk';
+import type { BranchCheckout, GitStatusFile } from '@apackdev/git';
+import type { GitDiff } from '#generated/types.ts';
 import type {
   CodeConnectedData,
-  RepositoryUnder,
-  CodeSystemError,
-  CommitFailure,
-  CommitTrailer,
   CodeSystemContext,
+  CodeSystemError,
   DirectoryContent,
-  DiscardKept,
-  DiscardRestored,
   FileContent,
-  PRBranchCheckout,
   GhPRComment,
   GhPullRequest,
   GhReviewThread,
-  GitDiff,
-  GitProgress,
-  GitStatusFile,
-  ProgressDuring,
-  OperationMove,
   QuickOpenResult,
-  RepositoryChange,
-  RepositoryOperation,
   SearchProgress,
-  SignInHelp,
   SearchResult,
-  StashEntry,
-  BranchStandingOf,
-  LineCount,
-  ChangedFile,
-  HistoryCommit,
-  WorktreeEntry,
-  BlameLine,
-  MergePreview,
-  StartableOperation,
-  RewriteAction,
-  SlowStatus,
 } from './types.ts';
 import type { GitHubApiFailure, PRListState } from './services/github-api.ts';
 import type { FileChangeInfo } from './services/open-file-watcher.ts';
@@ -118,227 +95,7 @@ export type SearchAsks = {
   };
 };
 
-// ── commit ─────────────────────────────────────────────────────────
-export type OutgoingCommitEvents =
-  /**
-   * The repository changed, on disk or by a write from any window: news for every window. It says which parts
-   * changed and carries none of them, so a window asks again for what it shows of those and for nothing else —
-   * an edited file is no reason to read the log again
-   */
-  | { type: 'commit.REPOSITORY_CHANGED'; changed: RepositoryChange }
-  /**
-   * Lifecycle update for a commit-message generation flow (`commit.GENERATE_MESSAGE`):
-   * `'generating'` once it starts, `'generated'` with the generated message, or `'failed'` with the reason.
-   */
-  | { type: 'commit.MESSAGE_GENERATION'; status: 'generating' }
-  | { type: 'commit.MESSAGE_GENERATION'; status: 'generated' | 'failed'; data: { message: string } };
-
-/**
- * Why a git command failed, beside the message: what git said of it and what the panel can do about it. Every commit
- * ask may be refused with one (`git`)
- */
-export type GitFailure = Omit<CommitFailure, 'message'>;
-
-/** The ways every commit ask may be refused: git's failure, with what can be done about it */
-type GitFails = { git: GitFailure };
-
-/**
- * What Undo would take back after a write that can be taken back: nothing (`null`) when there is none, and absent
- * when it could not be read
- */
-type UndoableAfter = { undoable?: { id: string; summary: string } | null };
-
-/** What the commit panel shows of the checkout, as `commit.GET_GIT_STATUS` answers it */
-export type CommitStatus = {
-  files: GitStatusFile[];
-  counts?: LineCount[];
-  pullPreview?: MergePreview;
-  hasIdentity?: boolean;
-  slowStatus?: SlowStatus;
-  truncated: boolean;
-  branch: string;
-  hasUpstream: boolean;
-  commitsAhead: number;
-  commitsBehind: number;
-  watching: boolean;
-  watchSilent?: boolean;
-  operation?: RepositoryOperation;
-  fetchSuspended?: boolean;
-  signIn?: SignInHelp;
-};
-
-/** How far along a push, a pull, a checkout or a submodule update is, as git says, told to whoever asked for it while it runs */
-type GitProgressDuring = { during: ProgressDuring } & GitProgress;
-
-/** What a window asks of the repository, answered by the commit child over the repository it holds */
-export type CommitAsks = {
-  /**
-   * What the commit panel shows of the checkout. `watching` is false when its file watches could not be opened or
-   * have failed: the panel then changes only when it is asked again, and says so. `truncated` says there are more
-   * changed files than `files` lists. `operation` is what git is in the middle of there, when it is in the middle
-   * of anything. `fetchSuspended` says fetching by itself has stopped, the remote having asked for a sign-in
-   * nobody was there to give: how far the branch is from its upstream is then as of the last fetch that worked
-   */
-  'commit.GET_GIT_STATUS': { answer: CommitStatus; refuses: GitFails };
-  'commit.GET_GIT_DIFF': { args: { path?: string; staged?: boolean }; answer: GitDiff; refuses: GitFails };
-  'commit.STAGE_FILES': { args: { paths: string[] }; answer: { paths: string[] }; refuses: GitFails };
-  'commit.UNSTAGE_FILES': { args: { paths: string[] }; answer: { paths: string[] }; refuses: GitFails };
-  /** Commits what is staged, answered with the message as committed */
-  'commit.COMMIT': { args: { message: string }; answer: { message: string } & UndoableAfter; refuses: GitFails };
-  'commit.REVERT_FILE': { args: { path: string }; answer: { path: string; kept: DiscardKept }; refuses: GitFails };
-  'commit.REVERT_FILES': { args: { paths: string[] }; answer: { paths: string[]; kept: DiscardKept }; refuses: GitFails };
-  /** Which of what discarding these rows would remove cannot be brought back, for the window about to ask */
-  'commit.PREVIEW_DISCARD': { args: { paths: string[] }; answer: { paths: string[]; notKept: string[] }; refuses: GitFails };
-  /** Puts back what a discard kept, by the id its answer carried */
-  'commit.RESTORE_DISCARDED': { args: { id: string }; answer: { id: string } & DiscardRestored; refuses: GitFails };
-  /** The user trusts the repository to have git run what its own configuration and hooks name */
-  'commit.TRUST_REPOSITORY': { args: { repository: string }; answer: { repository: string }; refuses: GitFails };
-  /** The user trusts the repository git refused for who owns it: added to their safe.directory */
-  'commit.TRUST_OWNERSHIP': { answer: { directory: string }; refuses: GitFails };
-  /** The branches, and how each local one stands against what it follows, by its name */
-  'commit.GET_ALL_BRANCHES': {
-    answer: { branches: string[]; standing?: Record<string, BranchStandingOf>; tags?: { name: string; commit: string }[] };
-    refuses: GitFails;
-  };
-  /** Checks out a branch there is, and with `pull` pulls it from what it follows once it is checked out */
-  'commit.CHECKOUT_BRANCH': {
-    args: { branchName: string; pull?: boolean };
-    progress: GitProgressDuring;
-    answer: { branchName: string };
-    refuses: GitFails;
-  };
-  /** Makes a branch at what is checked out, and checks it out */
-  'commit.CREATE_BRANCH': { args: { branchName: string }; answer: { branchName: string }; refuses: GitFails };
-  /** Pushes what is checked out. Whoever asked stops it by no longer waiting, which ends git and what it started */
-  'commit.PUBLISH_BRANCH': { progress: GitProgressDuring; answer: { branchName: string }; refuses: GitFails };
-  'commit.PULL_BRANCH': { progress: GitProgressDuring; answer: { branchName: string }; refuses: GitFails };
-  /**
-   * Hands the changes to the flow that writes a commit message, answered once it has them: the flow tells the asking
-   * window what it made (`commit.MESSAGE_GENERATION`) or why it made none
-   */
-  'commit.GENERATE_MESSAGE': { refuses: GitFails };
-  /** Stash what is changed: only what is staged, or only `paths`, when asked. Answered with the stash's message */
-  'commit.STASH_PUSH': {
-    args: { message?: string; stagedOnly?: boolean; paths?: string[] };
-    answer: { message: string };
-    refuses: GitFails;
-  };
-  /** Make a tag at `commit` (what is checked out when none), annotated when `message` is given */
-  'commit.CREATE_TAG': { args: { name: string; commit?: string; message?: string }; answer: { name: string }; refuses: GitFails };
-  'commit.DELETE_TAG': { args: { name: string }; answer: { name: string }; refuses: GitFails };
-  /** Push a tag to the remote */
-  'commit.PUSH_TAG': { args: { name: string }; answer: { name: string }; refuses: GitFails };
-  'commit.RENAME_BRANCH': { args: { name: string; to: string }; answer: { name: string; to: string }; refuses: GitFails };
-  /**
-   * Turn on git's own file monitor and untracked cache here, which the user clicked for: it writes the repository's
-   * config. Answered with which of the two were turned on: the file monitor only where git has one for this system
-   */
-  'commit.SPEED_UP_STATUS': { answer: { fileMonitor: boolean; untrackedCache: boolean }; refuses: GitFails };
-  'commit.STASH_LIST': { answer: { stashes: StashEntry[] }; refuses: GitFails };
-  /** A stash applied without a conflict; one that conflicts is refused, and the status shows the conflict */
-  'commit.STASH_APPLY': { args: { index: number }; answer: { index: number; popped: boolean }; refuses: GitFails };
-  /** A stash applied and dropped without a conflict; one that conflicts is refused and kept */
-  'commit.STASH_POP': { args: { index: number }; answer: { index: number; popped: boolean }; refuses: GitFails };
-  'commit.STASH_DROP': { args: { index: number }; answer: UndoableAfter; refuses: GitFails };
-  'commit.STASH_CLEAR': { answer: UndoableAfter; refuses: GitFails };
-  /** The files a stash holds, to look into before applying it */
-  'commit.GET_STASH_CHANGES': { args: { index: number }; answer: { index: number; files: ChangedFile[] }; refuses: GitFails };
-  /**
-   * Who last changed each line of a file, from the top of the folder, for the editor's gutter. Whoever asked stops
-   * the read by no longer waiting, as a panel does that asks for another file's
-   */
-  'commit.GET_BLAME': { args: { path: string }; answer: { path: string; lines: BlameLine[] }; refuses: GitFails };
-  /** Bring a submodule to the commit the repository records for it, setting it up first if it is not */
-  'commit.UPDATE_SUBMODULE': { args: { path: string }; progress: GitProgressDuring; answer: { path: string }; refuses: GitFails };
-  /**
-   * Takes back the last write the engine made here; `evenIfPublished` once the user said to for a commit already
-   * pushed. Refused as `published` when the commit is already on a remote branch, undone only once the user says so
-   */
-  'commit.UNDO_LAST': {
-    args: { evenIfPublished?: boolean };
-    answer: { id: string; summary: string } & UndoableAfter;
-    refuses: GitFails & { published: {} };
-  };
-  'commit.WORKTREE_LIST': { answer: { worktrees: WorktreeEntry[] }; refuses: GitFails };
-  'commit.WORKTREE_ADD': {
-    args: { path: string; branch?: string; createBranch?: boolean };
-    answer: { path: string; branch: string };
-    refuses: GitFails;
-  };
-  'commit.WORKTREE_REMOVE': { args: { path: string; force?: boolean }; answer: { path: string }; refuses: GitFails };
-  'commit.RESOLVE_CONFLICT': { args: { path: string; strategy: 'ours' | 'theirs' }; answer: { path: string }; refuses: GitFails };
-  'commit.MARK_RESOLVED': { args: { path: string }; answer: { path: string }; refuses: GitFails };
-  'commit.RESOLVE_ALL_CONFLICTS': { args: { strategy: 'ours' | 'theirs' }; refuses: GitFails };
-  /**
-   * Carry on with what git is in the middle of, leave out the commit a rebase stopped at, or give it up. Where that
-   * leaves the repository is in its status
-   */
-  'commit.MOVE_OPERATION': { args: { move: OperationMove }; answer: { move: OperationMove }; refuses: GitFails };
-  /** Merge a branch in, rebase onto one, or pick a commit onto what is checked out: `stopped` on a conflict, which the status describes as in progress */
-  'commit.START_OPERATION': {
-    args: { kind: StartableOperation; target: string };
-    answer: { kind: StartableOperation; target: string; stopped: boolean } & UndoableAfter;
-    refuses: GitFails;
-  };
-  /**
-   * Amend the last commit with what is staged, and `message` in place of its own when given. Refused as `published`
-   * when a remote branch already holds it: done only once the user says to go on
-   */
-  'commit.AMEND': { args: { message?: string; evenIfPublished?: boolean }; answer: UndoableAfter; refuses: GitFails & { published: {} } };
-  /** A commit's whole message, for rewording it */
-  'commit.GET_COMMIT_MESSAGE': { args: { hash: string }; answer: { hash: string; message: string }; refuses: GitFails };
-  /** The trailers git reads at the end of the message being written, with the message they were read of */
-  'commit.READ_TRAILERS': { args: { message: string }; answer: { message: string; trailers: CommitTrailer[] }; refuses: GitFails };
-  /** The message being written without one of its trailers, each line of it: `without` is `message` when it had no such trailer */
-  'commit.REMOVE_TRAILER': {
-    args: { message: string; trailer: CommitTrailer };
-    answer: { message: string; without: string };
-    refuses: GitFails;
-  };
-  /**
-   * Reword a commit of what is checked out, fold it into the one before it, or drop it, keeping those after it.
-   * Refused as `published` when a remote branch already holds commits it would change
-   */
-  'commit.REWRITE_COMMIT': {
-    args: { hash: string; action: RewriteAction; message?: string; evenIfPublished?: boolean };
-    answer: { hash: string; action: RewriteAction } & UndoableAfter;
-    refuses: GitFails & { published: {} };
-  };
-  /** What merging a branch in would do, before it is done */
-  'commit.PREVIEW_MERGE': { args: { target: string }; answer: { target: string; preview: MergePreview }; refuses: GitFails };
-  /** The files in an untracked folder that is listed as one row */
-  'commit.LIST_UNTRACKED': { args: { path: string }; answer: { path: string; files: string[]; truncated: boolean }; refuses: GitFails };
-  /** Stage one piece of a file's change, or with `staged` take one piece out of what is staged */
-  'commit.APPLY_HUNK': {
-    args: { path: string; staged: boolean; hunk: string };
-    answer: { path: string; staged: boolean; hunk: string };
-    refuses: GitFails;
-  };
-  /** Git can sign in to this host now the app is signed in to GitHub: fetching starts again, and the window runs again what was refused */
-  'commit.SET_UP_SIGN_IN': {
-    args: { host: string; during?: 'push' | 'pull' };
-    answer: { host: string; during?: 'push' | 'pull' };
-    refuses: GitFails;
-  };
-  /**
-   * A page of history: from what is checked out, or from where `cursor` left off; with `path`, that file's history.
-   * The answer says which file's it is and whether it goes on from a cursor; `cursor` for the next. Whoever asked
-   * stops the read by no longer waiting, as a panel does that asks for the history again
-   */
-  'commit.LOG_LIST': {
-    args: { cursor?: string; path?: string };
-    answer: { commits: HistoryCommit[]; cursor?: string; path?: string; continued?: boolean };
-    refuses: GitFails;
-  };
-  'commit.REVERT_COMMIT': { args: { hash: string }; answer: { hash: string }; refuses: GitFails };
-  'commit.RESET_TO_COMMIT': { args: { hash: string }; answer: { hash: string } & UndoableAfter; refuses: GitFails };
-};
-
 // ── pull-request ─────────────────────────────────────────────────────────
-export type OutgoingPullRequestEvents =
-  /** The repository's commits or branches moved, which is all of it a pull request is read from: news for every window */
-  { type: 'pr.GIT_STATUS_REFRESHED'; data: { timestamp: Date } };
-
 /**
  * A pull request's details once GitHub has worked out whether it can merge.
  *
@@ -382,7 +139,7 @@ export type PullRequestAsks = {
   /** Checks out the pull request's head as a branch here: the branch it became, and what that did to a branch already there */
   'pr.CHECKOUT_PR': {
     args: { number: number };
-    answer: { number: number; branch: string; checkout: PRBranchCheckout };
+    answer: { number: number; branch: string; checkout: BranchCheckout };
     refuses: GitHubRefused;
   };
   /** The pull request's details */
@@ -504,21 +261,21 @@ export type IncomingCodeEvents =
   | IncomingExplorerEvents
   | IncomingGitHubEvents
   | { type: 'SET_BASE_DIRECTORY'; path: string; fromUserNavigation?: boolean; fromPicker?: boolean }
-  /** Works in one of them: it becomes the base directory, and the folder the user opened is still what is listed */
+  /** Works in a repository under the folder the user opened: it becomes the base directory, and that folder is still what the repository picker lists */
   | { type: 'SELECT_REPOSITORY'; path: string }
   /** Settings → Providers: resolve a CLI and store where it was found, in this feature's own settings */
   | { type: 'TEST_CLI_PROVIDER'; provider: string }
   /**
-   * Something may have changed on disk that no file event reported: a window gained focus, a terminal command
-   * finished, an agent's turn ended. The repository and the open files are read again, and what differs is
-   * announced as it would have been.
+   * Something may have changed on disk that no file event reported: a terminal command finished, an agent's turn
+   * ended, or, `by` one, a window gained focus. The repository and the open files are read again, and what differs is
+   * announced as it would have been
    */
-  /** `by` a window that gained focus; without it, a terminal command or an agent's turn has just ended */
-  | { type: 'CHECK_FOR_EXTERNAL_CHANGES'; by?: 'window' };
+  | { type: 'CHECK_FOR_EXTERNAL_CHANGES'; by?: 'window' }
+  /** The repository changed: whatever moved it, a checkout, a pull or a discard, may have written files that are open in an editor */
+  | { type: 'OPEN_FILES_MAY_HAVE_CHANGED' };
+
 export type OutgoingCodeEvents =
   | OutgoingExplorerEvents
-  | OutgoingCommitEvents
-  | OutgoingPullRequestEvents
   | OutgoingGitHubEvents
   /**
    * The code surface's directory moved, for every window, which all show the one directory: each asks again for what
@@ -532,23 +289,13 @@ export type OutgoingCodeEvents =
 export type CodeSystemAsks = {
   /** What a window's code surface starts from: the directory and the settings. Its panels ask for what they show */
   GET_CODE_START: { answer: CodeConnectedData };
-  /**
-   * The repositories under the folder the user opened: its own, nested ones, submodules and linked worktrees, for
-   * the commit panel's picker. `current` is the one the panels show
-   */
-  'commit.LIST_REPOSITORIES': { answer: { repositories: RepositoryUnder[]; truncated: boolean; current: string | null } };
-  /**
-   * Moves the code surface to one of the repository's worktrees, answered with the folder it is over now. A path the
-   * repository does not list as a worktree is refused, and the folder stays where it is
-   */
-  'commit.WORKTREE_SWITCH': { args: { path: string }; answer: { path: string }; refuses: GitFails };
 };
 
 /**
- * Every ask the code system answers. A child's asks are named for it (`commit.*`), which is the panel that takes
+ * Every ask the code system answers. A child's asks are named for it (`explorer.*`), which is the panel that takes
  * their answers; the system answers them all, each child's handlers beside that child's machine
  */
-export type CodeAsks = CodeSystemAsks & ExplorerAsks & SearchAsks & CommitAsks & PullRequestAsks & ActionsAsks & PromptsAsks & GitHubAsks;
+export type CodeAsks = CodeSystemAsks & ExplorerAsks & SearchAsks & PullRequestAsks & ActionsAsks & PromptsAsks & GitHubAsks;
 
 export type Contract = {
   context: CodeSystemContext;

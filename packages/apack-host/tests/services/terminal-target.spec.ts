@@ -10,7 +10,7 @@ import * as fs from 'node:fs';
 import * as net from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { _whenSatisfied } from '@apackdev/sdk/testing/waiting';
+import { settles } from '@apackdev/sdk/testing/waiting';
 import { createTerminalService, findBrokerBinary, terminalViewEndpoint } from '../../src/services/terminal.ts';
 
 const BINARY = findBrokerBinary() ?? '';
@@ -39,27 +39,14 @@ afterEach(async () => {
 /** A session's output, and a wait for it to hold something */
 function reading() {
   let output = '';
-  let notify = () => {};
   return {
     listeners: {
       onOutput(data: string) {
         output += data;
-        notify();
       },
       onExit() {},
     },
-    shows: (text: string) =>
-      _whenSatisfied(
-        (tell) => {
-          notify = tell;
-          return () => {
-            notify = () => {};
-          };
-        },
-        () => (output.includes(text) ? { output } : undefined),
-        `the session to print ${text}`,
-        15_000,
-      ),
+    shows: (text: string) => settles(() => expect(output).toContain(text)),
   };
 }
 
