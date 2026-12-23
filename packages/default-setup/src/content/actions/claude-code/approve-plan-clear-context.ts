@@ -10,7 +10,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
-import { getClaudeState, persistClaudeState, ensureSessionMarker, updateChatState } from './_helpers/thread-context.ts';
+import { getClaudeState, persistClaudeState, ensureSessionMarker, forgetTurn, updateChatState } from './_helpers/thread-context.ts';
 import { resolvePlanDraft, type PlanArtifactContent } from './_helpers/plan-artifact.ts';
 
 export const meta: ActionMeta = {
@@ -44,8 +44,10 @@ export async function action(params: Record<string, unknown>, services: Services
   // 2. End the old thread's turn
   services.cli.claudeCode.endTurn(threadId);
 
-  // 3. Clean up old thread state
+  // 3. Clean up old thread state: nothing runs on it any longer, nor waits to
   persistClaudeState(services, threadId, { pendingControlRequest: undefined });
+  forgetTurn(services, threadId);
+  updateChatState(services, threadId as EntityId, 'idle');
   resolvePlanDraft(services, threadId as EntityId, 'approved');
 
   // 4. Create new thread

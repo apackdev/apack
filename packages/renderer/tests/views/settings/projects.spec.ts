@@ -106,7 +106,7 @@ it('renders a valid project with an empty directory list without mutating it', a
   expect(projects[0].directories).toEqual([]);
 });
 
-it('cancels a pending debounced write when the form is disposed', async () => {
+it('saves what was typed last when the form closes before the keys have rested, and once', async () => {
   vi.useFakeTimers();
   const saves = vi.fn();
   await rename(await render([{ name: 'Original', directories: [], color: 'blue' }], saves));
@@ -114,8 +114,8 @@ it('cancels a pending debounced write when the form is disposed', async () => {
   app?.unmount();
   app = undefined;
   expect(vi.getTimerCount()).toBe(0);
-  vi.advanceTimersByTime(500);
-  expect(saves).not.toHaveBeenCalled();
+  expect(saves).toHaveBeenCalledOnce();
+  expect(saves.mock.calls[0][0]).toMatchObject({ path: [], value: [{ name: 'Edited' }] });
 });
 
 it('retains an unsaved draft and its original comparison when another window changes projects', async () => {

@@ -10,16 +10,22 @@ import InstallLink from '@/views/packs/InstallLink.vue';
 /** The shell as far as this reads it: where it is, moved from place to place as the user gets on */
 const shellState = state<
   {
+    data: { activeSurfaceId: string; pendingSurfaceId: string | null };
     states: { onboarding: { states: { letter: object; wizard: object } }; running: { states: { connecting: object; connected: object } } };
   },
-  { type: 'AT'; place: 'onboarding.letter' | 'onboarding.wizard' | 'running.connected' }
+  | { type: 'AT'; place: 'onboarding.letter' | 'onboarding.wizard' | 'running.connected' }
+  | { type: 'SHOW'; surface: string; pending?: string }
 >()({
+  data: { activeSurfaceId: HOST.packs, pendingSurfaceId: null },
   initial: 'running',
   states: {
     onboarding: { initial: 'letter', states: { letter: {}, wizard: {} } },
     running: { initial: 'connecting', states: { connecting: {}, connected: {} } },
   },
-  on: { AT: ({ place }) => ({ at: place }) },
+  on: {
+    AT: ({ place }) => ({ at: place }),
+    SHOW: ({ surface, pending = null }) => ({ data: { activeSurfaceId: surface, pendingSurfaceId: pending } }),
+  },
 });
 
 const request = { packSlug: 'acme/memos', sourceKind: 'github' as const };
@@ -34,6 +40,10 @@ const send = async (event: Record<string, unknown>) => {
 };
 const at = async (place: string) => {
   sys.send({ ref: HOST.application } as never, { type: 'AT', place } as never);
+  await nextTick();
+};
+const show = async (surface: string, pending?: string) => {
+  sys.send({ ref: HOST.application } as never, { type: 'SHOW', surface, pending } as never);
   await nextTick();
 };
 const packs = () => (sys.read({ ref: HOST.packs }) as { data: Record<string, unknown> }).data;
@@ -114,5 +124,25 @@ describe('what went wrong', () => {
 
     expect(error).not.toHaveBeenCalled();
     expect(packs().error).toContain('it names no pack');
+
+    // Read there already, it isn't said again elsewhere
+    await show('default-setup/threads');
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('is a toast where the surface the user last had open is drawn instead of the Packs one', async () => {
+    await send(refused);
+    await show('default-setup/threads');
+    expect(error, 'the page before there is a connection is drawn over it').not.toHaveBeenCalled();
+    await at('running.connected');
+    expect(error).toHaveBeenCalledExactlyOnceWith("Couldn't install the pack", expect.stringContaining('it names no pack'));
+    expect(packs().error).toBeNull();
+  });
+
+  it('is a toast though the Packs surface shows until the one the user last had open is loaded', async () => {
+    await show(HOST.packs, 'default-setup/threads');
+    await at('running.connected');
+    await send(refused);
+    expect(error).toHaveBeenCalledOnce();
   });
 });

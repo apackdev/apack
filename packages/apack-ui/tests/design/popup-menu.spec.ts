@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 // A menu drawn by hand, from the keyboard: the arrows walk it, Enter runs what is focused, Escape closes it alone
 import { afterEach, expect, it, vi } from 'vitest';
-import { nextTick, reactive } from 'vue';
+import { h, nextTick, reactive } from 'vue';
 import { Copy } from 'lucide-vue-next';
 import ContextMenuPopup from '../../src/design/ContextMenuPopup.vue';
 import CategoryFilter from '../../src/design/CategoryFilter.vue';
+import EmojiPicker from '../../src/design/EmojiPicker.vue';
 import { byRole, mount, press, unmountAll } from '../_support/mount.ts';
 
 afterEach(unmountAll);
@@ -92,4 +93,22 @@ it('says which categories are shown, and toggles one from the keyboard', async (
   byRole('button', 'Notes').focus();
   await press('Enter');
   expect(toggled).toHaveBeenCalledExactlyOnceWith('Notes');
+});
+
+it('gives the focus back when it closes, though it stays on the page while it is animated away', async () => {
+  await mount(CategoryFilter, { categories: [{ name: 'Git', color: '#fff' }], selectedCategories: [], onToggleCategory: vi.fn() });
+  byRole('button', 'Category').focus();
+  await press('Enter');
+  expect(document.activeElement).toBe(byRole('button', 'All'));
+  await press('Escape');
+  expect(document.activeElement).toBe(byRole('button', 'Category'));
+
+  // It scrolls its icons back to the top, which jsdom has nothing to do with
+  Element.prototype.scrollTo ??= () => {};
+  await mount(EmojiPicker, {}, { default: (({ toggle }: { toggle: () => void }) => h('button', { onClick: toggle }, 'Icon')) as never });
+  byRole('button', 'Icon').focus();
+  await press('Enter');
+  await vi.waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Search icons'));
+  await press('Escape');
+  expect(document.activeElement).toBe(byRole('button', 'Icon'));
 });

@@ -398,3 +398,27 @@ it('closes the stash actions on Escape, and leaves Escape to the rest of the win
   expect(more.getAttribute('aria-expanded')).toBe('false');
   expect(await press('Escape')).toBe(false);
 });
+
+it('goes on renaming a branch after the Enter that asked to, held down or let go', async () => {
+  const commit = await panel();
+  commit.sendRemotes({ type: 'GET_ALL_BRANCHES' });
+  await askPort!.latestAsk('commit.GET_ALL_BRANCHES').answer({ branches: ['main', 'feature'], tags: [] });
+  document.querySelector<HTMLInputElement>('input[aria-label="Branch"]')!.focus();
+  await press('ArrowDown');
+  byTestId('rename-branch')!.focus();
+  await press('Enter');
+  await settle();
+  const box = byTestId('branch-name-input') as HTMLInputElement;
+  expect(document.activeElement).toBe(box);
+
+  await press('Enter', { repeat: true });
+  box.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
+  await settle();
+  expect(byTestId('branch-name-input')).toBe(box);
+
+  box.value = 'trunk';
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  await press('Enter');
+  expect(askPort!.latestAsk('commit.RENAME_BRANCH').event).toMatchObject({ to: 'trunk' });
+  expect(byTestId('branch-name-input')).toBeNull();
+});

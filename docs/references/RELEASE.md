@@ -68,7 +68,7 @@ may not start until run with `--no-sandbox` (not yet tried on a desktop, 2026-11
 
 ```
 1. npm run release          (or: npm run release:minor)
-2. Typecheck → version bump → changelog → tag → push
+2. Typecheck and advisories → version bump → changelog → tag → push
 3. GitHub Actions builds, signs, notarizes, publishes
 4. Users download from GitHub Releases
 ```
@@ -76,7 +76,8 @@ may not start until run with `--no-sandbox` (not yet tried on a desktop, 2026-11
 The release script (`build/release/release.sh`) runs these steps:
 
 1. Checks for a clean git working tree, on `master`, at the commit `origin/master` is at
-2. Runs `npm run typecheck` — aborts on failure
+2. Runs `npm run typecheck` and `npm run check:advisories` — aborts on a failure, on a known advisory in a package
+   the app ships, and when npm gives no answer about them, as offline
 3. Bumps the version in `package.json`, and refuses a version whose tag exists
 4. Generates a changelog entry grouped by commit type
 5. Commits, tags, and pushes to origin

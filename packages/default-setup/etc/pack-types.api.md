@@ -1250,6 +1250,7 @@ interface CodexNotifications {
             message: string;
         };
         willRetry?: boolean;
+        turnId: string;
     };
 }
 

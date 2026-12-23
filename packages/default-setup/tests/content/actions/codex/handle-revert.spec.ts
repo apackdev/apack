@@ -20,7 +20,7 @@ function slowRollback() {
   return { codex: standInCodex({ rollback }), rollback, done, fail };
 }
 
-const params = (threadId: EntityId) => ({ threadId, messageId: 'ChatMessage-1', deletedUserMessageCount: 1 });
+const params = (threadId: EntityId) => ({ threadId, messageId: 'ChatMessage-1', deletedTurnCount: 1 });
 
 describe.each([
   ['reverting', revert],
@@ -77,6 +77,7 @@ describe('a summary, while the turns after it are taken off', () => {
     expect(await summarizing).toMatchObject({ success: true, compacting: true });
     expect(codex.started).toEqual([]);
 
+    codex.begin('turn-1');
     codex.say('item/agentMessage/delta', { itemId: 'said-1', delta: 'The summary' });
     codex.complete('turn-1');
     await vi.waitFor(() => expect(codex.started).toHaveLength(1));

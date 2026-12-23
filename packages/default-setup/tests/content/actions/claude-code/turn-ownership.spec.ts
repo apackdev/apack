@@ -53,6 +53,28 @@ it('starts nothing for a turn stopped while it was being started', async () => {
   await vi.waitFor(() => expect(claude.completed()).toHaveLength(1));
 });
 
+it.each([
+  ['fork', { forkFrom: { sessionId: 'session-1', cliUuid: 'reply-1' } }],
+  ['revert', { revertTo: { cliUuid: 'reply-1' } }],
+])('leaves a %s to the next message when the turn it was for is stopped as it starts', async (_what, point) => {
+  const claude = standInClaude();
+  const threadId = claudeThread('/work', { sessionId: 'session-1', ...point });
+  claude.hold();
+  const first = sendToClaude(threadId, 'first');
+  await vi.waitFor(() => expect(claude.turns).toHaveLength(1));
+  await pauseTurn({ threadId }, services);
+  claude.launch();
+  await first;
+  expect(claude.turns[0]!.killed).toBe(true);
+
+  await sendToClaude(threadId, 'second');
+
+  expect(claude.turns[1]!.options).toMatchObject({ resume: 'session-1', forkSession: true, resumeSessionAt: 'reply-1' });
+  expect(Object.keys(claudeState(threadId))).not.toContain(Object.keys(point)[0]);
+  claude.turns[1]!.finish();
+  await vi.waitFor(() => expect(claude.completed()).toHaveLength(1));
+});
+
 it('takes the next message on a thread whose turn ended with the app', async () => {
   const claude = standInClaude();
   const threadId = claudeThread('/work', { isRunning: true, chatState: 'working' });

@@ -98,7 +98,7 @@
 </template>
 
 <script setup lang="ts">
-import { onScopeDispose, ref, watch } from 'vue';
+import { onBeforeUnmount, ref, watch } from 'vue';
 import { Plus, X } from 'lucide-vue-next';
 import { ArrangeableList, type MovingItem } from 'vue-arrange';
 import { moved } from '@apackdev/ui/composables/useMoveKeys';
@@ -166,12 +166,13 @@ function moveProject(from: number, to: number) {
 
 // Debounce helper
 let saveTimeout: number | undefined;
-onScopeDispose(() => clearTimeout(saveTimeout));
+// What was typed last is saved though its form closes before the keys have rested
+onBeforeUnmount(() => {
+  if (saveTimeout) save();
+});
 const debouncedSave = () => {
   if (saveTimeout) clearTimeout(saveTimeout);
-  saveTimeout = window.setTimeout(() => {
-    save();
-  }, 500);
+  saveTimeout = window.setTimeout(save, 500);
 };
 
 // Helper to get directory name from path
@@ -271,6 +272,8 @@ const confirmRemoveDirectory = (pIndex: number, dIndex: number) => {
 
 // Save functions
 const save = () => {
+  clearTimeout(saveTimeout);
+  saveTimeout = undefined;
   emit('update-setting', {
     path: [],
     value: copyProjects(projects.value),

@@ -12,21 +12,21 @@ export const meta: ActionMeta = {
   input: {
     threadId: { type: 'string', required: true },
     messageId: { type: 'string', required: true },
-    deletedUserMessageCount: { type: 'number', required: false },
+    deletedTurnCount: { type: 'number', required: false },
   },
 };
 
 export async function action(params: Record<string, unknown>, services: Services) {
-  const { threadId, deletedUserMessageCount } = params as {
+  const { threadId, deletedTurnCount } = params as {
     threadId: string;
     messageId?: string;
-    deletedUserMessageCount?: number;
+    deletedTurnCount?: number;
   };
   if (!threadId) return { success: false, reason: 'missing threadId' };
 
   const claim = takeThread(services, threadId);
   try {
-    return await rollBackHistory(services, threadId, deletedUserMessageCount);
+    return await rollBackHistory(services, threadId, deletedTurnCount);
   } finally {
     await giveThreadBack(services, claim);
   }

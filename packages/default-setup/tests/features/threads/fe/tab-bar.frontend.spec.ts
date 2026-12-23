@@ -87,3 +87,35 @@ it('says whether a group is folded, on the button that folds it', async () => {
   expect(button('Reviews').getAttribute('aria-expanded')).toBe('true');
   expect(button('Reviews group actions')).toBeInstanceOf(HTMLButtonElement);
 });
+
+it('pins and unpins the thread itself when its tab is let go beside one in the other row', async () => {
+  const written: unknown[] = [];
+  sys.attach({
+    tell: () => {},
+    ask: (_to, _name, args) => {
+      written.push(args);
+      return () => {};
+    },
+    follow: () => ({ stop: () => {} }),
+  });
+  await bar([
+    { id: 'p', label: 'Pinned', pinned: true },
+    { id: 'a', label: 'One' },
+    { id: 'b', label: 'Two' },
+  ]);
+  const tab = (id: string) => document.querySelector<HTMLElement>(`[data-tab-id="${id}"]`)!;
+  const drag = (type: string, on: Element) =>
+    on.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true }), { dataTransfer: { setData() {} } }));
+  const carry = async (id: string, beside: string) => {
+    const row = tab(beside).closest('[data-container]')!;
+    drag('dragstart', tab(id));
+    drag('dragover', row);
+    drag('drop', row);
+    await nextTick();
+  };
+
+  await carry('a', 'p');
+  expect(written).toContainEqual(expect.objectContaining({ threadId: 'a', key: 'pinned', value: true }));
+  await carry('p', 'b');
+  expect(written).toContainEqual(expect.objectContaining({ threadId: 'p', key: 'pinned', value: false }));
+});

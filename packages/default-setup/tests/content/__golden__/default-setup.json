@@ -903,7 +903,7 @@
             "type": "string",
             "required": true
           },
-          "sourceUserMessagesAfterFork": {
+          "sourceTurnsAfterFork": {
             "type": "number",
             "required": false
           }
@@ -924,7 +924,7 @@
             "type": "string",
             "required": true
           },
-          "deletedUserMessageCount": {
+          "deletedTurnCount": {
             "type": "number",
             "required": false
           }
@@ -945,7 +945,7 @@
             "type": "string",
             "required": true
           },
-          "deletedUserMessageCount": {
+          "deletedTurnCount": {
             "type": "number",
             "required": false
           }
@@ -966,7 +966,7 @@
             "type": "string",
             "required": true
           },
-          "deletedUserMessageCount": {
+          "deletedTurnCount": {
             "type": "number",
             "required": false
           }

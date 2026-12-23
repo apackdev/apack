@@ -57,6 +57,8 @@ export async function writeSettings(settings: ClaudeSettings): Promise<void> {
   const written = `${file}.${randomUUID()}.tmp`;
   try {
     await fs.promises.writeFile(written, text, { mode, flush: true });
+    // A new file is made with less than it asks for, by what the process's umask takes away
+    await fs.promises.chmod(written, mode);
     await fs.promises.rename(written, file);
   } catch (error) {
     await fs.promises.rm(written, { force: true });

@@ -6,7 +6,7 @@ import type { MainModuleScope } from '../src/MainModuleScope.ts';
 const fixture = vi.hoisted(() => ({ context: { env: 'test', urlScheme: 'apack' } }));
 vi.mock('../src/app-environment.ts', () => ({ getAppEnvironment: () => fixture.context }));
 
-import { createProtocolHandler } from '../src/modules/ProtocolHandler.ts';
+import { createProtocolHandler, relaunchWithoutLink } from '../src/modules/ProtocolHandler.ts';
 
 const LINK = 'apack://install?pack=fixture%2Fpack%40v1.0.0';
 const ACTION = { action: 'install', params: { pack: 'fixture/pack@v1.0.0' } };
@@ -45,6 +45,15 @@ it('registers the protocol for ordinary app builds', () => {
 it('opens a link a second launch was given', async () => {
   enable().emit('second-instance', {}, ['/apack', '--flag', LINK]);
   await vi.waitFor(() => expect(send).toHaveBeenCalledWith('protocol-action', ACTION));
+});
+
+it('is started again without the link that launched it, which it has opened', () => {
+  process.argv = ['/apack', '--flag', LINK];
+  const relaunch = vi.fn();
+
+  relaunchWithoutLink({ relaunch });
+
+  expect(relaunch.mock.calls).toEqual([[{ args: ['--flag'] }]]);
 });
 
 it('opens the link that launched the app, once its window is there to take it', async () => {

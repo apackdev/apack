@@ -325,7 +325,8 @@ function onKeydown(e: KeyboardEvent) {
     case 'Enter':
       if (e.metaKey || e.ctrlKey) {
         e.preventDefault();
-        openInNewTab(e.target as HTMLInputElement);
+        // One tab, however long the keys are held
+        if (!e.repeat) openInNewTab(e.target as HTMLInputElement);
       }
       break;
 
