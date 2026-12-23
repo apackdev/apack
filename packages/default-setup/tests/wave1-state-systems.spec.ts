@@ -7,7 +7,6 @@ import promptsSystem from '#features/prompts/be/system.ts';
 import flowsSystem from '#features/flows/be/system.ts';
 import notesSystem from '#features/notes/be/system.ts';
 import librarySystem from '#features/library/be/system.ts';
-import logsSystem from '#features/logs/be/system.ts';
 
 const WAVE1_SYSTEMS = [
   ['default-setup/actions', actionsSystem],
@@ -15,7 +14,6 @@ const WAVE1_SYSTEMS = [
   ['default-setup/flows', flowsSystem],
   ['default-setup/notes', notesSystem],
   ['default-setup/library', librarySystem],
-  ['default-setup/logs', logsSystem],
 ] as const;
 
 describe('Wave 1 @apackdev/state backend systems', () => {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick, type Component } from 'vue';
 import { system } from '@apackdev/state';
 import { fakeSettings, population, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import type logsState from '#features/logs/fe/state.ts';
+import type browserState from '#features/browser/fe/state.ts';
 import { provide } from '#generated/state-fe.ts';
 import manifest from '../../apack.json';
 import { mount, unmountAll } from '../_support/page.ts';
@@ -17,7 +17,6 @@ interface Declared {
 
 /** Fields for what is about to be added to a list, which a button or Enter does: typing in one changes no setting */
 const ADDED_BY_HAND = [
-  'Source to exclude',
   'Trailers removed on commit',
   "New target's name",
   "New target's command",
@@ -36,7 +35,7 @@ const components = import.meta.glob<Component>(['../../src/features/*/fe/setting
   eager: true,
 });
 /** Every surface's state, typed as one of them: none takes anything to start with */
-const states = import.meta.glob<typeof logsState>('../../src/features/*/fe/state.ts', { import: 'default', eager: true });
+const states = import.meta.glob<typeof browserState>('../../src/features/*/fe/state.ts', { import: 'default', eager: true });
 
 /** What a form's defaults leave empty: a list a user starts with nothing in has no fields to type in */
 const filled: Record<string, Record<string, unknown>> = {

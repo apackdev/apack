@@ -34,7 +34,7 @@ a running app too, and the app starts over on its default data. import and clear
 warn that it is running, and read what it has committed.
 
 Commands:
-  query <code>          Run read-only query code (the Database console's)
+  query <code>          Run read-only query code (as the Developer page does)
   exec <code>           Run transaction code
   repl [--write]        Run console code line by line
   script <file>         Run a script file against the database (it imports what it likes)
