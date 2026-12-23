@@ -141,13 +141,18 @@ view registers there too. Each of the two views loads when it is first opened.
 
 ## Settings view (`src/views/settings/`)
 
-The Settings tab, laid out as the Packs view is: the canvas, a component per tab (`canvas/tabs/`) and what they are made
-of, over the host's `createSettingsMachine` (`@apackdev/host/fe`). The settings themselves are the app's
-(`packages/apack-host/src/features/settings/`) — this is only what draws them. The General tab edits the app's own; the
-Packs and Features tabs draw every pack group and feature the catalog declares, each through `SettingsEditor.vue`, which
-draws the form its pack registered for it (`forms.ts`) or points at the JSON editor where there is none. `feature-settings.ts` reads a
-feature's slice by its ref from settings in hand, and `save.ts` is the composable the forms use for a change and whether
-the store stored it.
+One list of pages with a search, over the host's `createSettingsMachine` (`@apackdev/host/fe`), which holds the page
+that is open and what is searched for. The settings themselves are the app's
+(`packages/apack-host/src/features/settings/`) — this is only what draws them.
+
+- `page-list.ts` has every page: the app's own (`APP_PAGES`), and one for each feature and each pack group that the
+  catalog declares settings of. One more of the app's own is a component in `pages/`, its entry there, and its name in
+  `AppSettingsPage` (`@apackdev/sdk/fe`), whose `openSettings(page)` opens any page from anywhere.
+- `SettingsForm.vue` draws settings from what their owner declares of them, with the kit's `SchemaForm`, and saves each
+  as it is changed. `pages/Owner.vue`, every feature's and pack group's page, takes the form its pack registered where
+  there is one (`forms.ts`). `SettingsSearch.vue` draws what it finds with the same form, so the settings that a page's
+  entry names are found one by one, and a page that draws its own is found by its title and its `words`.
+- What a page saves without that form goes through `save.ts`, and `SaveStatus.vue` says whether it was stored.
 
 ## Tests and checks
 

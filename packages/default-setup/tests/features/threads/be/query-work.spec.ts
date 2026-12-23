@@ -7,6 +7,7 @@ import { testCalls } from '@apackdev/sdk/testing';
 import { measureStorage, withQueryResults } from '../../../storage-work.ts';
 import { repository } from '#generated/repository.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
+import { listThreads } from '#features/threads/be/thread-list.ts';
 import { EARS, query, transact, write } from '#generated/ears.ts';
 import type { MessageEntity, NoteSummary } from '#generated/types.ts';
 
@@ -263,6 +264,12 @@ describe('what a view costs as the data grows', () => {
       const list = counted(() => repository.threadQueries.listed());
       expect(list.answer.map(({ id, topic, parentId }) => ({ id, topic, parentId }))).toEqual(listed);
       expect(list.reads, 'every parent in one read, not one a thread').toBe(2);
+
+      const roots = counted(() => listThreads({ filter: { archived: false, isRoot: true }, order: 'created', limit: 20 }));
+      const withoutParent = listed.filter(({ parentId }) => parentId === undefined);
+      expect(roots.answer.threads.map(({ id }) => id)).toEqual(withoutParent.slice(0, 20).map(({ id }) => id));
+      expect(roots.answer.total).toBe(withoutParent.length);
+      expect(roots.reads).toBe(1);
 
       const search = counted(() => repository.chatQueries.searchMessages('deploy'));
       const deploys = messages.filter((m) => m.sender !== 'marker' && m.text.includes('deploy'));

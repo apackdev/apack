@@ -19,17 +19,23 @@ export interface KeyboardShortcut {
   global?: boolean;
 }
 export interface AppPersonalInfo {
+  /**
+   * How you'd like to be addressed
+   */
   name?: string;
+  /**
+   * For important notifications
+   */
   phoneNumber?: string;
   address?: AppAddress;
 }
 export interface AppAddress {
-  street: string;
+  street?: string;
   street2?: string;
-  city: string;
-  state: string;
-  postalCode: string;
-  country: string;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+  country?: "US" | "CA" | "MX" | "GB" | "AU" | "DE" | "FR" | "JP" | "CN" | "IN" | "BR" | "other";
 }
 export interface AppProject {
   name: string;

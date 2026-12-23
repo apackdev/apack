@@ -40,14 +40,18 @@ const hidden = (node: TemplateNode): boolean =>
     (attribute) => !attribute.directive && attribute.key.name === 'aria-hidden' && attribute.value?.value !== 'false',
   );
 
-/** Whether anything inside is read out: text, an interpolation, a slot the caller fills, or a named image or element */
+/** What gives an element its words where they aren't inside it: an image's own, and the text the kit marks words in */
+const WORDS: Record<string, ReadonlySet<string>> = { img: new Set(['alt']), Highlight: new Set(['text']) };
+
+/** Whether anything inside is read out: text, an interpolation, a slot the caller fills, or an element with a name or words */
 const saysSomething = (node: TemplateNode): boolean =>
   (node.children ?? []).some((child) => {
     if (child.type === 'VText') return child.value!.trim() !== '';
     if (child.type === 'VExpressionContainer') return true;
     if (child.rawName === 'slot') return true;
     if (hidden(child)) return false;
-    return sets(child, NAMES) || (child.rawName === 'img' && sets(child, new Set(['alt', '*']))) || saysSomething(child);
+    const words = WORDS[child.rawName ?? ''];
+    return sets(child, NAMES) || (words !== undefined && sets(child, words)) || saysSomething(child);
   });
 
 /** The components that draw a `<button>` of their own, unless `as-child` has them take the one inside */

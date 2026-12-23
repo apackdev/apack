@@ -155,11 +155,11 @@ Settings → General → "Import Pack Content" imports a pack's compiled content
 
 ## Content pipeline
 
-At boot, the host content every pack's compiled content (`applyPacks`, `@apackdev/host/packs/runtime`) from its
-`runtime/content` directory, in dependency order so a pack's content can reference what the packs it depends on
+At boot, the host applies every pack's compiled content (`applyPacks`, `@apackdev/host/packs/runtime`) from its
+`runtime/content` directory, in dependency order so a pack's content can reference what the packs it depends on have
 written. A SHA-256 hash of those files is recorded per pack as its applied content's revision
 (`appliedContent`, `@apackdev/host/app-state`). If it matches on the next startup, writing is skipped; changed
-data triggers a re-apply. A pack whose last content failed is retried when a pack it depends on has written since
+data triggers a re-apply. A pack whose last apply failed is retried when a pack it depends on has written since
 (`AppState.failedAgainst` holds what that attempt faced). Beside the revision, that record holds one entry per
 row the pack has written — a hash per part of what was written — which is what makes a boot apply a three-way
 merge: it tells a later run that a row it cannot find was deleted by the user rather than never imported,

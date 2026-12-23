@@ -1,0 +1,90 @@
+// The pages of Settings: the app's own and one for each feature and group a pack declares settings of. One is opened from
+// anywhere in the app by its name or by whose settings it shows, and what stands beside it in the list goes with it.
+import { afterEach, expect, it } from 'vitest';
+import { state } from '@apackdev/state';
+import { openHelp, openSettings, type PackFERegistration } from '@apackdev/sdk/fe';
+import { byRole, press, settle } from '@apackdev/sdk/testing/fe';
+import { openSettingsWindow, settingsOf, textSettings, type SettingsWindow } from './settings-window.ts';
+
+const declared = {
+  features: { 'first/tasks': textSettings('Tasks', 'Order'), 'first/notes': textSettings('Notes'), 'second/notes': textSettings('Notes') },
+  packs: { first: { assistant: textSettings('Assistant', 'Greeting') } },
+};
+const first: PackFERegistration = {
+  id: 'first',
+  features: { tasks: { surface: { label: 'Tasks', icon: {}, state: state<Record<string, never>, never>()({}), canvas: {} } } },
+};
+
+let settingsWindow: SettingsWindow;
+afterEach(() => settingsWindow.close());
+
+const list = () => document.querySelector<HTMLElement>('[data-testid="settings-pages"]')!;
+const rows = () => [...list().querySelectorAll('button')].map((row) => row.textContent!.replace(/\s+/g, ' ').trim()).filter(Boolean);
+const openPage = () => ({
+  heading: document.querySelector('h2')?.textContent,
+  current: list().querySelector('[aria-current]')?.textContent?.trim(),
+});
+
+it('lists the app’s pages and one for all that a pack declares settings of, and says whose two of one title are', async () => {
+  settingsWindow = await openSettingsWindow({ settings: settingsOf(declared) });
+  await settingsWindow.draw();
+  const pages = ['Application', 'Providers', 'Projects', 'Personal', 'JSON', 'Help', 'Tasks', 'Notes first', 'Notes second', 'Assistant'];
+  expect(rows()).toEqual(pages);
+});
+
+it.each([
+  ['a page of the app', () => openSettings('projects'), 'Projects'],
+  ['a feature’s settings', () => openSettings({ kind: 'feature', featureRef: 'first/tasks' }), 'Tasks'],
+  ['the settings of a pack’s group', () => openSettings({ kind: 'pack', packId: 'first', groupId: 'assistant' }), 'Assistant'],
+  ['the guides', () => openHelp(), 'Help'],
+])('opens %s from anywhere, over a search', async (_name, open, title) => {
+  settingsWindow = await openSettingsWindow({ settings: settingsOf(declared) });
+  await settingsWindow.draw();
+  const search = byRole('searchbox', 'Search settings') as HTMLInputElement;
+  search.value = 'greeting';
+  search.dispatchEvent(new Event('input', { bubbles: true }));
+  await settle();
+  expect(openPage().current).toBeUndefined();
+
+  open();
+  await settle();
+  expect(openPage()).toEqual({ heading: title, current: title });
+  expect(search.value).toBe('');
+});
+
+it('opens the first page while the pack of the one that is asked for is not there', async () => {
+  settingsWindow = await openSettingsWindow({ settings: settingsOf() });
+  openSettings({ kind: 'feature', featureRef: 'first/tasks' });
+  await settingsWindow.draw();
+  expect(openPage().heading).toBe('Application');
+  await settingsWindow.showSettings(settingsOf(declared));
+  expect(openPage().heading).toBe('Tasks');
+});
+
+it('has the guides to read while there are no settings, and says so of the rest', async () => {
+  settingsWindow = await openSettingsWindow();
+  await settingsWindow.draw();
+  expect(document.body.textContent).toContain('Loading settings…');
+  openHelp();
+  await settle();
+  expect(byRole('searchbox', 'Search help')).toBeDefined();
+});
+
+it('goes from page to page with the arrows, also from what stands beside one', async () => {
+  settingsWindow = await openSettingsWindow({ settings: settingsOf(declared), packs: [first] });
+  await settingsWindow.draw();
+  byRole('button', 'Help').focus();
+  await press('ArrowDown');
+  expect(document.activeElement).toBe(byRole('button', 'Tasks'));
+  byRole('button', 'Hide Tasks from the toolbar').focus();
+  await press('ArrowUp');
+  expect(document.activeElement).toBe(byRole('button', 'Help'));
+});
+
+it('takes a feature’s surface out of the toolbar beside its page', async () => {
+  settingsWindow = await openSettingsWindow({ settings: settingsOf(declared), packs: [first] });
+  await settingsWindow.draw();
+  byRole('button', 'Hide Tasks from the toolbar').click();
+  expect(settingsWindow.askedOfShell).toEqual([{ type: 'SET_SURFACE_VISIBILITY', surface: 'first/tasks', visible: false }]);
+  expect([...list().querySelectorAll('[aria-label$="toolbar"]')]).toHaveLength(1);
+});

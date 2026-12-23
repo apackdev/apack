@@ -1,5 +1,5 @@
 <template>
-  <ContextMenu :items="menuFor" :label="label" :disabled="!menu" @open="selectForMenu">
+  <ContextMenu ref="context" :items="menuFor" :label="label" :disabled="!menu" @open="selectForMenu">
     <div
       ref="tree"
       role="tree"
@@ -36,6 +36,7 @@
         :query="query"
         :empty-text="emptyText"
         :validate="problemWith"
+        :file-names="fileNames"
         @rename="emit('rename', row.node, $event)"
         @renamed="endRename(row.node, $event)"
       >
@@ -82,10 +83,14 @@ const props = withDefaults(
     /** Enter edits the name, as in a list of files on a Mac, and Space opens */
     enterRenames?: boolean;
     validateName?: (node: TreeNode<T>, name: string) => string | undefined;
+    /** The names are those of files: a new one is typed over the old, but for its extension */
+    fileNames?: boolean;
     /** Lets nodes be dragged to another place, and moved with Alt and the arrow keys when they are `ordered` */
     movable?: boolean;
     /** The order of siblings is the user's own, so something can be put between two of them; else only under a branch */
     ordered?: boolean;
+    /** Anything in it can have others put under it, although nothing shows that it has: threads, whose own are elsewhere */
+    nests?: boolean;
     /** Whether these can go there, when more than a node's own children decides it */
     canMove?: (nodes: readonly TreeNode<T>[], place: TreePlace<T>) => boolean;
     /** Takes files dragged in from outside the app, with `drop-files` */
@@ -147,6 +152,7 @@ defineSlots<{
 }>();
 
 const tree = useTemplateRef<HTMLElement>('tree');
+const context = useTemplateRef('context');
 const treeId = useId();
 const rowId = (index: number) => `${treeId}-${index}`;
 
@@ -299,6 +305,7 @@ function act(event: KeyboardEvent, at: number, row: (typeof rows.value)[number] 
   else if ((key === 'F2' || (key === 'Enter' && props.enterRenames)) && props.renamable) renamingId.value = row.node.id;
   else if (key === 'Enter' || key === ' ') open(row.node, row.isBranch, row.isOpen);
   else if (key === 'Delete' || key === 'Backspace') emit('remove', acted(row.node));
+  else if (key === 'ContextMenu' || (key === 'F10' && event.shiftKey)) return openMenu(at);
   else if (key.length === 1 && !isModified) goToTyped(key.toLowerCase());
   else return false;
   return true;
@@ -308,6 +315,10 @@ function act(event: KeyboardEvent, at: number, row: (typeof rows.value)[number] 
 const acted = (node: TreeNode<T>) => (selected.value.has(node.id) ? topmost(rows.value, selected.value) : [node]);
 
 const rowOfId = (id: string) => rows.value.find((row) => row.node.id === id);
+const isClosedBranch = (id: string) => {
+  const row = rowOfId(id);
+  return row?.isBranch === true && !row.isOpen;
+};
 
 const step = (key: MoveKey) => (id: string) => {
   const node = rowOfId(id)?.node;
@@ -339,6 +350,14 @@ function endRename(node: TreeNode<T>, byKey: boolean) {
   renamingId.value = null;
   emit('rename-end', node);
   if (byKey) tree.value?.focus();
+}
+
+/** The keys that ask for a menu ask it of what has the focus, which is the tree and not the row they are on */
+function openMenu(index: number): boolean {
+  const element = document.getElementById(rowId(index));
+  if (!element || menuFor(element).length === 0) return false;
+  context.value?.openOn(element);
+  return true;
 }
 
 const menuFor = (clicked: Element) => props.menu?.(nodeAt(clicked)) ?? [];
@@ -377,7 +396,7 @@ function placesAt(event: DragEvent, areFiles: boolean): TreePlace<T>[] {
   const row = element && rows.value[Number(element.dataset.index)];
   if (!row) return [{ target: undefined, position: 'inside' }];
   const { node } = row;
-  if (!props.ordered || areFiles) return [{ target: row.isBranch ? node : row.parent, position: 'inside' }];
+  if (!props.ordered || areFiles) return [{ target: row.isBranch || props.nests ? node : row.parent, position: 'inside' }];
   const { top, height } = element.getBoundingClientRect();
   const part = (event.clientY - top) / height;
   // The line under an open branch is over the first of its children
@@ -400,7 +419,7 @@ function dragOver(event: DragEvent) {
   clearTimeout(opening);
   const { target } = place ?? {};
   // Held over a closed branch, it opens, so that something can be put further down
-  if (place?.position === 'inside' && target && !expandedIds.value.includes(target.id)) opening = setTimeout(setOpen, 600, target, true);
+  if (place?.position === 'inside' && target && isClosedBranch(target.id)) opening = setTimeout(setOpen, 600, target, true);
 }
 
 function dragLeave(event: DragEvent) {

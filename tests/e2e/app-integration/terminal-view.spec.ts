@@ -274,13 +274,7 @@ test('a terminal on a target is drawn and typed at like any other', async ({ app
   test.skip(broker === undefined || process.platform === 'win32', 'needs the broker @apackdev/terminal installs');
   const far = path.join(workDir!, 'far.sock');
   // Named where a person names one: in the code feature's settings
-  await app.navigate('host/settings');
-  await appPage.evaluate((code) => {
-    const app = (window as unknown as { applicationState: { sendToSurface(ref: string, event: Record<string, unknown>): void } })
-      .applicationState;
-    app.sendToSurface('host/settings', { type: 'TAB.SELECT', tab: 'features' });
-    app.sendToSurface('host/settings', { type: 'FEATURE.SELECT', featureId: code });
-  }, CODE);
+  await app.openSettings({ kind: 'feature', featureRef: CODE });
   await appPage.getByRole('button', { name: 'Terminal Targets' }).click();
   await appPage.getByLabel("New target's name").fill('elsewhere');
   await appPage.getByLabel("New target's command").fill(`"${broker}" proxy "${far}"`);

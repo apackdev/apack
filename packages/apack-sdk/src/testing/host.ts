@@ -92,7 +92,7 @@ let testSecretCount = 0;
 /** Each pack's own secrets, by pack and then by name: values, unlike the user's keys, since a pack reads its own */
 const ownedSecrets = new Map<string, Map<string, string>>();
 
-/** Stores a key (no value: unit tests never reach a provider) as Settings → Secrets would; returns it */
+/** Stores a key (no value: unit tests never reach a provider) as Settings → Providers would; returns it */
 export function addTestSecret(provider: SecretProvider, label: string): SecretMetadata {
   const id = `Secret-test-${++testSecretCount}`;
   testSecrets = _secretRules.add(testSecrets, { id, provider, label, createdAt: testNow() });

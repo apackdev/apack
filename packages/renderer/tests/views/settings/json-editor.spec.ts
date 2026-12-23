@@ -24,7 +24,7 @@ vi.mock('@apackdev/ui/design/CodeEditor', () => ({
     },
   }),
 }));
-import SettingsJsonEditor from '@/views/settings/canvas/components/GeneralSettings/SettingsJsonEditor.vue';
+import SettingsJson from '@/views/settings/pages/SettingsJson.vue';
 
 const group = {
   schema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: false },
@@ -68,7 +68,7 @@ afterEach(() => {
 });
 function render() {
   const el = document.createElement('div');
-  app = createApp(SettingsJsonEditor);
+  app = createApp(SettingsJson, { title: 'JSON' });
   app.mount(el);
   return el;
 }
