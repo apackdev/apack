@@ -126,9 +126,10 @@ describe('a form that saves by itself', () => {
       interval: { ...interval, default: 300 },
       preview: { type: 'boolean', title: 'Preview', default: true },
       note: { type: 'string', title: 'Note' },
+      trusted: { type: 'array', title: 'Trusted', default: [], items: { type: 'string', readOnly: true } },
     },
   };
-  const defaults: Record<string, unknown> = { path: '', interval: 300, preview: true };
+  const defaults: Record<string, unknown> = { path: '', interval: 300, preview: true, trusted: [] };
 
   /** Over a store that keeps what it is given, unless `refusal` says why it can't */
   async function draw(given: Record<string, unknown> = {}, refusal?: string) {
@@ -217,6 +218,13 @@ describe('a form that saves by itself', () => {
     await click('switch', 'Preview');
     expect(byRole('switch', 'Preview').getAttribute('aria-checked')).toBe('true');
     expect(text()).toContain('Not now');
+  });
+
+  it('shows a name again that was refused to be taken away, and why', async () => {
+    await draw({ trusted: ['/work/a'] }, 'Another window changed it');
+    await click('button', 'Remove /work/a');
+    expect(byRole('button', 'Remove /work/a')).toBeTruthy();
+    expect(text()).toContain('Another window changed it');
   });
 
   it('gives up what couldn’t be saved for what is stored from elsewhere', async () => {
@@ -368,6 +376,27 @@ it('keeps values under the names they are given, each name once', async () => {
   expect(props.modelValue).toEqual({ paths: { git: '/usr/bin/git', node: '/opt/node' } });
   // Names in an object have no order to put them in
   expect(document.querySelector('[aria-label^="Move"]')).toBeNull();
+});
+
+it('only takes away the names that something else puts there, and goes on with the next', async () => {
+  const schema = {
+    type: 'object',
+    properties: { trusted: { type: 'array', title: 'Trusted', description: 'Repositories', items: { type: 'string', readOnly: true } } },
+    required: ['trusted'],
+  };
+  const { props } = await mountHeld(SchemaForm, { schema, modelValue: { trusted: ['/work/a', '/work/b', '/work/c'] } as unknown });
+  expect(document.querySelector('input, label')).toBeNull();
+  const list = document.querySelector('ul[aria-label="Trusted"]')!;
+  expect(document.getElementById(list.getAttribute('aria-describedby')!)?.textContent).toBe('Repositories');
+  await click('button', 'Remove /work/b');
+  expect(props.modelValue).toEqual({ trusted: ['/work/a', '/work/c'] });
+  expect(document.activeElement).toBe(byRole('button', 'Remove /work/c'));
+
+  await click('button', 'Remove /work/c');
+  expect(document.activeElement).toBe(byRole('button', 'Remove /work/a'));
+  await click('button', 'Remove /work/a');
+  expect(props.modelValue).toEqual({ trusted: [] });
+  expect(document.activeElement!.textContent).toBe('None');
 });
 
 describe('the parts of a form', () => {
