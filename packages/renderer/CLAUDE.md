@@ -89,7 +89,7 @@ It runs in this order:
 - **The packages the dev server prepares** (`optimizeDeps`) are found by reading the page and each local pack's frontend
   entry as it starts. One it first hears of from an open window reloads that window, so what neither names is listed in
   `include`: ProseMirror's modules, which only the import map names, and TypeScript's, which only a worker does.
-  `packages/internal-repo-checks/tests/dev-pack-hmr.integration.spec.ts` holds that nothing is found late.
+  `tests/dev-pack-hmr.integration.spec.ts` holds that nothing is found late.
 - `tsconfig.app.json` includes `../apack-sdk/src/fe/**/*` (the `Window.electronAPI` declaration, see `packages/preload/CLAUDE.md`) and maps `@/*` → `src/*`.
 
 ## Window transport (`src/transport/index.ts`)
