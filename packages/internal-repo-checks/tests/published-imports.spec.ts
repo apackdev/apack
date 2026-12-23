@@ -1,10 +1,10 @@
-// What gets published in a package's declarations: the relative specifiers rewritten to `.js`, and the
-// packages those declarations pull in, which the manifest has to declare.
+// What gets published in a package's declarations: the relative specifiers rewritten to `.js`, which of them a consumer
+// can reach, and the packages those pull in, which the manifest has to declare.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BareImports, rewriteDeclarationExtensions } from '../../../scripts/lib/published-imports.ts';
+import { BareImports, reachableDeclarations, rewriteDeclarationExtensions } from '../../../scripts/lib/published-imports.ts';
 
 let dir: string;
 beforeEach(() => {
@@ -57,6 +57,26 @@ describe('rewriteDeclarationExtensions', () => {
     expect(after).toContain("'./aaa.js'");
     expect(after).toContain("'./b.js'");
     expect(after).toContain("'./ccccc.js'");
+  });
+});
+
+describe('reachableDeclarations', () => {
+  const declare = (name: string, contents: string) => fs.writeFileSync(path.join(dir, name), contents);
+  const reached = () => reachableDeclarations(dir, { '.': { types: './index.d.ts' } }).map((file) => path.basename(file));
+
+  it('follows what an entry imports as far as it goes, and leaves out what nothing imports', () => {
+    declare('index.d.ts', "export * from './near.js';\n");
+    declare('near.d.ts', "import type { Far } from './far.js';\nexport type Near = Far;\n");
+    declare('far.d.ts', "export * from './index.js';\nexport type Far = 1;\n");
+    declare('apart.d.ts', "import type { Hidden } from 'some-pkg';\nexport type Apart = Hidden;\n");
+    expect(reached().sort()).toEqual(['far.d.ts', 'index.d.ts', 'near.d.ts']);
+  });
+
+  it('refuses an import of a declaration that is not there, and an entry that is not', () => {
+    declare('index.d.ts', "export * from './gone.ts';\n");
+    expect(reached).toThrow('index.d.ts names gone.ts, a declaration that was not built');
+    fs.rmSync(path.join(dir, 'index.d.ts'));
+    expect(reached).toThrow('the exports map names index.d.ts, a declaration that was not built');
   });
 });
 

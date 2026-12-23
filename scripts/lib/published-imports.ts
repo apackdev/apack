@@ -1,5 +1,5 @@
-// Shared by the package builds of @apackdev/sdk and @apackdev/ui: the guard that every package a
-// shipped module imports is declared in the manifest, and that the exports map was built.
+// Shared by the package builds: the guard that every package a shipped module imports is declared in the manifest, and
+// that the exports map was built.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { builtinModules } from 'node:module';
@@ -103,6 +103,33 @@ export function assertExportTargetsBuilt(pkgDir: string, exportsMap: Record<stri
 
 /** Files whose contents are declarations: tsc's `.d.ts`, and vue-tsc's `.d.vue.ts` for an SFC */
 export const isDeclaration = (file: string): boolean => file.endsWith('.d.ts') || file.endsWith('.d.vue.ts');
+
+/**
+ * The declarations a consumer can reach: every `types` target the exports map names, and every declaration those import
+ * by relative path, transitively. A bundled package has a few entries and tsc writes a declaration per module it
+ * compiled, so the rest are files nothing can import, whose types are nobody's to resolve.
+ *
+ * One that names a file which isn't there is refused: a consumer gets `any` for what it declares, and passed over it
+ * would leave everything behind it unread.
+ */
+export function reachableDeclarations(outDir: string, exportsMap: Record<string, { types?: string }>): string[] {
+  const queue = Object.values(exportsMap).flatMap(({ types }) =>
+    types === undefined ? [] : [{ file: path.join(outDir, types), from: 'the exports map' }],
+  );
+  if (queue.length === 0) throw new Error('The exports map names no declaration');
+  const seen = new Set<string>();
+  while (queue.length > 0) {
+    const { file, from } = queue.pop()!;
+    if (seen.has(file)) continue;
+    if (!fs.existsSync(file)) throw new Error(`${from} names ${path.relative(outDir, file)}, a declaration that was not built`);
+    seen.add(file);
+    for (const { fileName } of ts.preProcessFile(fs.readFileSync(file, 'utf-8'), true, true).importedFiles) {
+      if (!fileName.startsWith('.')) continue;
+      queue.push({ file: path.resolve(path.dirname(file), fileName.replace(/\.js$/, '.d.ts')), from: path.relative(outDir, file) });
+    }
+  }
+  return [...seen];
+}
 
 /**
  * Rewrites relative `./x.ts` specifiers to `./x.js` in emitted declarations.

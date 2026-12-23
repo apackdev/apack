@@ -1,7 +1,8 @@
 <template>
-  <!-- Tab belongs to the text, so what leaves it is Escape and then Tab -->
+  <!-- Tab belongs to the text, so what leaves it is Escape and then Tab. The background is the editors' own (`theme.ts`),
+       for what Monaco leaves unpainted, as it does the strip beside a diff. -->
   <div
-    class="editor-frame relative h-full min-h-[100px] w-full"
+    class="editor-frame relative h-full min-h-[100px] w-full bg-surface"
     role="presentation"
     @keydown.capture="tabExit.keydownCapture"
     @keydown="tabExit.keydown"
