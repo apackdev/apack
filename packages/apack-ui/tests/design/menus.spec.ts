@@ -247,6 +247,29 @@ describe('a context menu', () => {
     await settle();
     expect(items()).toEqual(['Inner']);
   });
+
+  it('is around a button that opens a menu of its own, by a press and by a key', async () => {
+    const onButton = () => h(ContextMenu, { items: [{ label: 'Start with this' }] }, () => h('button', { type: 'button' }, 'Mode'));
+    await mount(Menu, { items: [{ label: 'Plan' }, { label: 'Build' }] }, { default: onButton });
+    const button = byRole('button', 'Mode');
+    expect(button.getAttribute('aria-haspopup')).toBe('menu');
+    const ways: [string, () => unknown, string[]][] = [
+      ['a press', () => button.click(), ['Plan', 'Build']],
+      ['Enter', () => press('Enter'), ['Plan', 'Build']],
+      ['a right click', () => rightClick(button), ['Start with this']],
+    ];
+    for (const [way, open, offered] of ways) {
+      button.focus();
+      await open();
+      await settle();
+      expect(items(), way).toEqual(offered);
+      expect(button.getAttribute('aria-expanded'), way).toBe(String(offered.length === 2));
+      await press('Escape');
+      await settle();
+      expect(items(), way).toEqual([]);
+      expect(focused(), way).toBe(button);
+    }
+  });
 });
 
 describe('a popover', () => {
