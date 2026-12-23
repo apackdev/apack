@@ -1,8 +1,11 @@
 # Goal: one list of what needs the person
 
-**Status: planned, 2026-11-16.** Nothing is started. **Start after Phases 1 to 3 of
-[the terminal program status goal](../archive/goals/goal-terminal-program-status.md) are merged**: Phase 4 here feeds from
-what that goal makes the Code feature hold. Phases 1 to 3 here do not depend on it and may start sooner.
+**Status: in work, 2026-12-23, by a shorter way than D1 and D2.** A feature offers what needs the person as its live view
+`attention` (`defineFeature`), so nothing is raised, settled or replaced by hand, and no service holds a list. The parts
+of the window's list, its order (D4) and its button are built; the window shows none of them yet, no shipped feature
+offers anything (D9, D10), and the notification, the badge and the settings (D5, D6, D8) are not begun. What follows is the
+plan as it was written on 2026-11-16. [The terminal program status
+goal](../archive/goals/goal-terminal-program-status.md), whose Phases 1 to 3 this one waited for, is done.
 Owners: a new host service (`packages/apack-sdk`, `packages/apack-host`), the shell
 (`packages/apack-host/src/features/application`, `packages/renderer/src/views/layout`), Electron main and
 preload, and two feeders in `packages/default-setup` (the Code feature and the Threads feature).
@@ -92,8 +95,8 @@ At monorepo `c7d4ec6ce5`:
 - **Notifications:** `packages/preload/src/index.ts:62` `notify.show(title, body, tag)`.
   `packages/main/src/modules/notify-access.ts`: `showNotification` `:31` shows one with no click handler,
   and the handler at `:54` shows a tag once per `TAG_MEMORY_MS`.
-- **Windows and focus in main:** `packages/main/src/modules/window-manager/WindowManager.ts` uses
-  `BrowserWindow.getFocusedWindow()` (`:128`). Nothing sets a dock badge today.
+- **Windows and focus in main:** `packages/main/src/modules/WindowManager.ts` holds the windows. Nothing asks which of them
+  has the focus: a window asks for a notification only while it has none. Nothing sets a dock badge.
 - **Opening a surface from data:** `untypedOpenSurface(ref, event?)`, `@apackdev/sdk/fe`.
 - **Terminal feeder:** what [the first goal](../archive/goals/goal-terminal-program-status.md) adds to
   `packages/default-setup/src/features/code/be/services/terminal.ts` and `be/features/terminal.ts`: each
