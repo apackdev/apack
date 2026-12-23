@@ -144,6 +144,11 @@ starts for one resolve `dist`.
 private host package and EARS inlined, so `src/` may import `@apackdev/host`. What `templates/` holds is pack code and may
 not.
 
+In the packaged app the bundle has no `node_modules` of its own beside it, so it finds each package it needs at the top of
+the app's. electron-builder puts there the version that most of what it ships asks for. Where that could be another than the
+CLI's, the root `package.json` names the CLI's in its `dependencies`: `esbuild`, of which Vite and tsx bring a newer one.
+Packaging fails on a version the bundle wasn't built with (`build/prod/verify-node-modules.mjs`).
+
 ## Tests
 
 Three suites, and a spec's file name says which it is in:
