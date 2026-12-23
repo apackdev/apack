@@ -1,5 +1,5 @@
 // The file tree used from the keyboard, over the explorer's own state
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing'
 import { bindSettings } from '#generated/settings-fe.ts'
 import { provide } from '#generated/state-fe.ts'
@@ -56,4 +56,39 @@ it('unfolds and folds a folder with Space', async () => {
   await vi.waitFor(() => expect(unfolded()).toBe('true'))
   await press(' ')
   expect(unfolded()).toBe('false')
+})
+
+describe('deleting', () => {
+  /** Opens files and types into the ones in `edited` */
+  async function open(paths: string[], edited: string[]) {
+    for (const path of paths) {
+      h.sys.send(h.childHandle('explorer') as never, { type: 'explorer.OPEN_FILE', path } as never)
+      await h.latestAsk('explorer.READ_FILE').answer({ path, content: 'saved', encoding: 'utf-8', size: 5 })
+      h.send({ type: 'PROMOTE_PREVIEW_TAB', path })
+    }
+    for (const path of edited) h.send({ type: 'UPDATE_TAB_CONTENT', path, content: 'typed' })
+  }
+  const asked = async () => {
+    await press('Delete')
+    return (await vi.waitFor(() => document.querySelector<HTMLElement>('[role="dialog"]')!.textContent))!
+  }
+
+  it('a folder names the files in it that are open with text nobody saved', async () => {
+    await open(['/work/src/a.ts', '/work/src/deep/a.ts', '/work/src/b.ts', '/work/srcs.ts'], ['/work/src/a.ts', '/work/src/deep/a.ts', '/work/srcs.ts'])
+    tree().focus()
+    await press('ArrowDown')
+
+    const question = await asked()
+
+    expect(question).toContain("delete 'src'")
+    expect(question).toContain('2 files are open with changes that are not saved, and they are lost with them: a.ts, deep/a.ts.')
+  })
+
+  it('says nothing of tabs when every one is saved', async () => {
+    await open(['/work/src/a.ts'], [])
+    tree().focus()
+    await press('ArrowDown')
+
+    expect(await asked()).not.toContain('not saved')
+  })
 })
