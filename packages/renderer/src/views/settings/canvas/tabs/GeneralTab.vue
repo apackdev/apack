@@ -88,7 +88,6 @@ const currentSettings = computed(() => {
   const settingsMap = {
     personal: app.personal,
     projects: app.projects,
-    application: { hotkeys: app.hotkeys },
   };
 
   return settingsMap[settings.value.data.generalNavItem as keyof typeof settingsMap];
@@ -127,10 +126,8 @@ const saveInto =
       condition: event.condition,
     });
 
-// Application's form names its hotkeys itself; personal and projects are fields of their own
 const formProps: Record<string, Record<string, ReturnType<typeof saveInto>>> = {
   personal: { saveSetting: saveInto('personal') },
   projects: { onUpdateSetting: saveInto('projects') },
-  application: { onUpdateSetting: saveInto() },
 };
 </script>

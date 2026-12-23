@@ -138,4 +138,17 @@ describe('the preset', () => {
     expect(declarations('.bg-danger')['background-color']).toContain('var(--danger)');
     expect(declarations(String.raw`.bg-danger\/10`)['background-color']).toBe('rgb(var(--danger) / 0.1)');
   });
+
+  // The widest that applies has to come last, whatever order the classes are written in
+  it('lays out by the width of a box, the wider rule over the narrower', async () => {
+    const root = await cssOf(['@container', '@4xl:p-4', '@lg:p-2', '@xl:p-3']);
+    const widths: string[] = [];
+    root.walkAtRules('container', (rule) => void widths.push(`${rule.params} ${String(rule.first)}`.replace(/\s+/g, ' ')));
+    expect(root.toString()).toContain('container-type: inline-size');
+    expect(widths.map((rule) => rule.match(/^\(min-width: (\w+)\).*padding: ([\d.]+rem)/)?.slice(1))).toEqual([
+      ['32rem', '0.5rem'],
+      ['36rem', '0.75rem'],
+      ['56rem', '1rem'],
+    ]);
+  });
 });

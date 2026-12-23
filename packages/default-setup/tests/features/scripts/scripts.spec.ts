@@ -195,7 +195,15 @@ describe('what scripts call', () => {
         throw new Error('Changed my mind');
       }),
     ).toThrow('Changed my mind');
-    expect(mine()).toHaveLength(1);
+    expect(() =>
+      data.write(id, (row) => {
+        row.set('label', 'Half done');
+        throw new Error('Not this either');
+      }),
+    ).toThrow('Not this either');
+    expect(mine()).toMatchObject([{ label: 'Renamed' }]);
+    data.write(id, (row) => row.set('label', 'Done'));
+    expect(mine()).toMatchObject([{ label: 'Done' }]);
     data.remove(id);
     expect(mine()).toEqual([]);
   });

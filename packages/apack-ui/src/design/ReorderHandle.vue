@@ -3,7 +3,7 @@
   <button
     type="button"
     data-handle
-    class="flex-shrink-0 cursor-grab rounded text-neutral-600 hover:text-neutral-400 pointer-events-auto"
+    class="inline-flex shrink-0 cursor-grab items-center justify-center rounded text-fg-subtle hover:text-fg"
     :aria-label="`Move ${name}`"
     :aria-keyshortcuts="shortcuts"
     title="Drag to reorder, or press Alt with the up or down arrow"

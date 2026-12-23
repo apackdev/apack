@@ -93,7 +93,9 @@ export function startRun(
     event,
     ...(within && { parentId: within.parentId }),
   });
-  const data: FlowData = { event: event.payload, steps: {}, last: undefined, flow: { id: flow.id, label: flow.label } };
+  // Its own, since a script may change what it is given: others run on the same event, and whoever sent it goes on with it
+  const payload = structuredClone(event.payload);
+  const data: FlowData = { event: payload, steps: {}, last: undefined, flow: { id: flow.id, label: flow.label } };
   const run: Run = { tools, signal, flows: [...(within?.flows ?? []), flow.label] };
   return { id, ended: recorded(tools.log, id, signal, () => takeSteps(trigger.steps, data, run, id).then(() => data.last)) };
 }

@@ -27,10 +27,17 @@ export const appSettingsDefinition: SettingsDefinition = {
     'type': 'object',
     'properties': {
       'appearance': {
+        'title': 'Appearance',
+        'description': 'Whether the app is dark or light. System follows what this computer is set to',
+        'type': 'string',
         'enum': ['system', 'dark', 'light'],
+        'x-labels': { 'system': 'System', 'dark': 'Dark', 'light': 'Light' },
+        'x-control': 'segmented',
       },
       'hotkeys': {
         '$ref': '#/definitions/ApplicationHotkeys',
+        'title': 'Keyboard Shortcuts',
+        'description': 'Keys that work on every surface',
       },
       'personal': {
         '$ref': '#/definitions/AppPersonalInfo',
@@ -64,18 +71,25 @@ export const appSettingsDefinition: SettingsDefinition = {
         },
         'required': ['key', 'modifiers'],
         'additionalProperties': false,
+        'x-control': 'shortcut',
       },
       'ApplicationHotkeys': {
         'type': 'object',
         'properties': {
           'switchSurfaceUp': {
             '$ref': '#/definitions/KeyboardShortcut',
+            'title': 'Previous Surface',
+            'description': 'Open the surface above the open one in the toolbar',
           },
           'switchSurfaceDown': {
             '$ref': '#/definitions/KeyboardShortcut',
+            'title': 'Next Surface',
+            'description': 'Open the surface below the open one in the toolbar',
           },
           'toggleInspectionPanel': {
             '$ref': '#/definitions/KeyboardShortcut',
+            'title': 'Toggle Inspection Panel',
+            'description': 'Show or hide the inspection panel',
           },
         },
         'required': [],

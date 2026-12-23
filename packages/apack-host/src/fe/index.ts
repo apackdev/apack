@@ -41,7 +41,14 @@ export type { ShellNotify, ShellOptions, ShellParams, ShellStorage } from '../fe
 // What the palette lists and searches, and what needs the person (`features/application/fe/{palette,attention.ts}`)
 export { isWaiting, type WindowAttention } from '../features/application/fe/attention.ts';
 export { type WindowCommand } from '../features/application/fe/palette/commands.ts';
-export { COMMANDS, paletteGroups, searched, type PaletteChoice, type PaletteRow } from '../features/application/fe/palette/groups.ts';
+export {
+  COMMANDS,
+  paletteGroups,
+  searched,
+  type PaletteChoice,
+  type PaletteGroup,
+  type PaletteRow,
+} from '../features/application/fe/palette/groups.ts';
 export { createSearch, type AskSource, type SearchSource, type SourceAnswer } from '../features/application/fe/palette/search.ts';
 export { keepSelection, moveSelection, selectRow, selectTop } from '../features/application/fe/palette/selection.ts';
 
@@ -112,6 +119,7 @@ export const useHostState = hostBinding.useState;
 export type { FollowView } from './followed.ts';
 export { createWindowSettings, type AskSettings, type WindowSettings } from './window-settings.ts';
 export { settingsProblems, isEqual } from '../features/settings/document.ts';
+export { settingsDefinition } from '../features/settings/target.ts';
 
 export type { SecretsAsks } from '../features/secrets/asks.ts';
 export { createWindowPackCatalog } from './pack-catalog.ts';

@@ -35,9 +35,7 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
   ],
   'rework/kit': [
     'packages/apack-ui/src/components/KeyboardShortcutInput.vue',
-    'packages/apack-ui/src/design/ColorPicker.vue',
     'packages/apack-ui/src/design/DirectorySelect.vue',
-    'packages/apack-ui/src/design/ReorderHandle.vue',
     'packages/default-setup/src/extensions/settings/**',
     'packages/renderer/src/views/packs/**',
     'packages/renderer/src/views/settings/**',

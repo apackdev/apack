@@ -166,7 +166,7 @@ describe('the lines shown', () => {
 });
 
 describe('without lines', () => {
-  it('it says why, and leads back to all of them', async () => {
+  it('says why, and leads back to all of them', async () => {
     const { text, messages } = await logs();
     await look('nothing like it');
     await choose('radio', 'Warnings 0');
@@ -176,7 +176,7 @@ describe('without lines', () => {
     expect((byRole('searchbox', 'Find lines') as HTMLInputElement).value).toBe('');
   });
 
-  it('it says that all of them are left out', async () => {
+  it('says that all of them are left out', async () => {
     held = [line('1', { source: 'app-events' })];
     const { text, messages } = await logs();
     expect(text()).toContain('All of it is left out');
@@ -184,7 +184,7 @@ describe('without lines', () => {
     expect(messages()).toEqual(['Line 1']);
   });
 
-  it('it says that nothing was logged, or why the log cannot be read', async () => {
+  it('says that nothing was logged, or why the log cannot be read', async () => {
     held = [];
     expect((await logs()).text()).toContain('Nothing was logged yet');
     unmountAll();

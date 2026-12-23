@@ -1,123 +1,75 @@
 <template>
-  <div ref="rootRef" class="relative inline-block">
-    <button
-      type="button"
-      class="border border-neutral-700 hover:border-neutral-600 transition-colors rounded-md"
-      :class="triggerClass"
-      :style="{ backgroundColor: modelValue || 'transparent' }"
-      :title="title"
-      :aria-expanded="open"
-      @click.stop="open = !open"
-    />
-    <div
-      v-if="open"
-      class="absolute z-20 top-full mt-2 left-0 bg-neutral-800 border border-neutral-700 rounded-lg p-2 w-max grid grid-cols-5 gap-1"
-    >
+  <Popover v-model:open="isOpen" :label="label" content-class="p-2">
+    <template #trigger>
       <button
-        v-for="c in colors"
-        :key="c"
+        v-bind="$attrs"
         type="button"
-        class="w-7 h-7 rounded hover:scale-110 transition-transform"
-        :aria-label="COLOR_NAMES[c] ?? c"
-        :aria-pressed="c === modelValue"
-        :style="{ backgroundColor: c }"
-        @click="select(c)"
+        class="inline-flex shrink-0 rounded-md border border-line-strong transition-[filter] duration-fast hover:brightness-90 disabled:cursor-not-allowed disabled:opacity-50"
+        :class="[size === 'sm' ? 'h-5 w-5' : 'h-7 w-7', !modelValue && 'bg-raised']"
+        :style="{ backgroundColor: modelValue || undefined }"
+        :title="label"
+        :aria-label="modelValue ? `${label}: ${nameOf(modelValue)}` : `${label}: none`"
+        :disabled="disabled"
       />
+    </template>
+    <div role="group" :aria-label="label" class="grid grid-cols-5 gap-2 p-0.5">
       <button
-        v-if="allowClear && modelValue"
+        v-for="color in offered"
+        :key="color"
         type="button"
-        class="col-span-5 mt-1 flex items-center justify-center gap-1.5 py-1 text-xs whitespace-nowrap text-neutral-400 hover:text-white rounded hover:bg-neutral-700 transition-colors"
-        @click="clear"
-      >
-        <X :size="12" />
-        Clear
-      </button>
+        class="h-7 w-7 rounded-md transition-[filter] duration-fast hover:brightness-90 aria-pressed:ring-2 aria-pressed:ring-fg aria-pressed:ring-offset-2 aria-pressed:ring-offset-overlay"
+        :title="nameOf(color)"
+        :aria-label="nameOf(color)"
+        :aria-pressed="isSame(color, modelValue)"
+        :style="{ backgroundColor: color }"
+        @click="choose(color)"
+      />
     </div>
-  </div>
+    <Button v-if="allowClear && modelValue" class="mt-2 w-full" variant="ghost" size="sm" @click="choose(null)">No color</Button>
+  </Popover>
 </template>
 
 <script lang="ts">
-const COLOR_NAMES: Record<string, string> = {
-  '#6B7280': 'Gray',
-  '#EF4444': 'Red',
-  '#F59E0B': 'Amber',
-  '#10B981': 'Emerald',
-  '#3B82F6': 'Blue',
-  '#6366F1': 'Indigo',
-  '#8B5CF6': 'Violet',
-  '#A855F7': 'Purple',
-  '#EC4899': 'Pink',
-  '#14B8A6': 'Teal',
-  '#84CC16': 'Lime',
-  '#F97316': 'Orange',
-  '#06B6D4': 'Cyan',
-  '#0EA5E9': 'Sky',
-  '#78716C': 'Stone',
-};
-
-export const DEFAULT_COLORS = Object.keys(COLOR_NAMES);
+export { DEFAULT_COLORS } from './internal/colors.ts';
 </script>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount } from 'vue';
-import { X } from 'lucide-vue-next';
-import { usePopupKeys } from '../composables/usePopupKeys.ts';
+import { computed, ref } from 'vue';
+import Button from './Button.vue';
+import { COLOR_NAMES, DEFAULT_COLORS } from './internal/colors.ts';
+import Popover from './Popover.vue';
 
-withDefaults(
+// The attributes go to the button, which is the control: an `id` for its label, a description
+defineOptions({ inheritAttrs: false });
+
+const props = withDefaults(
   defineProps<{
-    modelValue?: string | null;
-    colors?: string[];
+    modelValue: string | null | undefined;
+    /** What gets the color: `Color of Urgent` */
+    label: string;
+    colors?: readonly string[];
+    /** Offers to have none */
     allowClear?: boolean;
-    triggerClass?: string;
-    title?: string;
+    size?: 'sm' | 'md';
+    disabled?: boolean;
   }>(),
-  {
-    modelValue: null,
-    colors: () => DEFAULT_COLORS,
-    allowClear: false,
-    triggerClass: 'w-8 h-8',
-    title: 'Change color',
-  },
+  { colors: () => DEFAULT_COLORS, size: 'md' },
 );
 
-const emit = defineEmits<{
-  'update:modelValue': [value: string | null];
-  change: [value: string | null];
-}>();
+const emit = defineEmits<{ 'update:modelValue': [color: string | null] }>();
 
-const rootRef = ref<HTMLElement | null>(null);
-const open = ref(false);
-usePopupKeys({
-  isOpen: () => open.value,
-  close: () => {
-    open.value = false;
-  },
+const isOpen = ref(false);
+const isSame = (a: string, b: string | null | undefined) => a.toLowerCase() === b?.toLowerCase();
+const nameOf = (color: string) => COLOR_NAMES[color.toUpperCase()] ?? color;
+
+/** The one it has is among them, wherever it came from */
+const offered = computed(() => {
+  const { modelValue, colors } = props;
+  return !modelValue || colors.some((color) => isSame(color, modelValue)) ? colors : [...colors, modelValue];
 });
 
-function select(c: string) {
-  emit('update:modelValue', c);
-  emit('change', c);
-  open.value = false;
+function choose(color: string | null) {
+  isOpen.value = false;
+  emit('update:modelValue', color);
 }
-
-function clear() {
-  emit('update:modelValue', null);
-  emit('change', null);
-  open.value = false;
-}
-
-function onDocMousedown(e: MouseEvent) {
-  if (!open.value) return;
-  const root = rootRef.value;
-  if (!root) return;
-  if (!root.contains(e.target as Node)) open.value = false;
-}
-
-onMounted(() => {
-  document.addEventListener('mousedown', onDocMousedown);
-});
-
-onBeforeUnmount(() => {
-  document.removeEventListener('mousedown', onDocMousedown);
-});
 </script>

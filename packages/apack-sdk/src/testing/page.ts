@@ -24,6 +24,18 @@ function fillInBrowser(): void {
   }
 }
 
+/** The most turns a millisecond is waited for. One where the spec holds the clock still never comes */
+const LONGEST_MS = 100_000;
+
+/**
+ * Lets the clock move on. Of an event as old as the listeners that hear it, Vue tells only the first, which a click in the
+ * millisecond a component was drawn in is.
+ */
+async function nextMillisecond(): Promise<void> {
+  const now = Date.now();
+  for (let turn = 0; turn < LONGEST_MS && Date.now() === now; turn++) await nextTick();
+}
+
 /** Draws a component in the page. `props` is read on every render, so a reactive object changes what it is given. */
 export async function mount(
   component: Component,
@@ -36,6 +48,7 @@ export async function mount(
   apps.push(app);
   app.mount(root);
   await nextTick();
+  await nextMillisecond();
   return root;
 }
 
@@ -68,21 +81,12 @@ export function unmountAll(): void {
 }
 
 /**
- * Lets the clock move on. Vue ignores an event as old as the listener that hears it, which a key pressed in the
- * millisecond a component was drawn in is.
- */
-async function nextMillisecond(): Promise<void> {
-  const now = Date.now();
-  while (Date.now() === now) await nextTick();
-}
-
-/**
  * Presses a key on whatever has the focus, and answers whether the browser would still act on it. It does what Chromium
  * does with one that jsdom doesn't: Enter and Space click a button, with Shift when it is held, and not with Cmd or Ctrl.
  */
 export async function press(
   key: string,
-  modifiers: Pick<KeyboardEventInit, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'repeat'> = {},
+  modifiers: Pick<KeyboardEventInit, 'altKey' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'repeat'> = {},
 ): Promise<boolean> {
   await nextMillisecond();
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers });
@@ -112,14 +116,26 @@ const OF_ROLE: Record<string, string> = {
   searchbox: 'input[type="search"]',
   checkbox: 'input[type="checkbox"]',
   radio: 'input[type="radio"]',
+  spinbutton: 'input[type="number"]',
+  slider: 'input[type="range"]',
+  combobox: 'select',
+  link: 'a[href]',
+  heading: 'h1, h2, h3, h4, h5, h6',
 };
 
-/** The element a screen reader finds by its role and name, name being its `aria-label`, its label's text or its own */
-export function byRole(role: string, name: string): HTMLElement {
-  const nameOf = (element: Element) =>
+/** What a screen reader calls an element: what names it from elsewhere, its `aria-label`, its label's text or its own */
+function nameOf(element: Element): string | null | undefined {
+  const named = element.getAttribute('aria-labelledby')?.split(/\s+/);
+  if (named) return named.map((id) => document.getElementById(id)?.textContent?.trim()).join(' ');
+  return (
     element.getAttribute('aria-label')
     ?? (element as HTMLInputElement).labels?.[0]?.textContent?.trim()
-    ?? (element.textContent?.trim() || element.getAttribute('title'));
+    ?? (element.textContent?.trim() || element.getAttribute('title'))
+  );
+}
+
+/** The element a screen reader finds by its role and its name */
+export function byRole(role: string, name: string): HTMLElement {
   const selector = [`[role="${role}"]`, ...(role in OF_ROLE ? [`:is(${OF_ROLE[role]}):not([role])`] : [])].join();
   const found = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter((element) => nameOf(element) === name);
   if (found.length !== 1) throw new Error(`${found.length} elements have the role ${role} and the name "${name}"`);

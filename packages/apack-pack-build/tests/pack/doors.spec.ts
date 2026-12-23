@@ -76,6 +76,14 @@ describe('the listing a door is written from', () => {
     expect(Object.values(typedDoors(listPack(root))).join('')).not.toContain('undefined');
   });
 
+  it('is of a pack whose features have no flow events, and whose compiler may refuse a type that nothing uses', () => {
+    write('pack.ts', "export default definePack({ id: 'my-pack', features: { notes } });");
+    write('src/features/notes/feature.ts');
+    const events = typedDoors(listPack(root))['src/__generated__/events.ts'];
+    expect(events).toContain('interface FlowEvents {}');
+    expect(events).toContain("import type { PackSends } from '@apackdev/sdk/generated';");
+  });
+
   it.each([
     ["{ id: 'mine', features: { 'my-notes': notes } }", '"my-notes"'],
     ['{ id, features: {} }', 'the id written out'],
