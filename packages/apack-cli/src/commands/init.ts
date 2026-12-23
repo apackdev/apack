@@ -1,65 +1,28 @@
-// `apack pack init`: a new pack in a folder of its own, with one example of content and every test setup a pack uses. In
-// the folder of a pack that has none, those test setups alone.
+// `apack pack init`: a new pack in a folder of its own, with a feature that has a page, an example of content, and every
+// test setup a pack uses. In the folder of a pack that has none, those test setups alone.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as readline from 'node:readline';
 import { spawnSync } from 'node:child_process';
-import type { PackManifest } from '@apackdev/pack-format';
-import { regenerateAfterScaffold } from '../build/codegen.ts';
-import { writeManifest } from '../manifest-writer.ts';
+import { PACK_FILE } from '@apackdev/pack-format';
 import { renderTemplate } from '../templates.ts';
 import { cliVersion, findPackRootOrNone, sdkVersion } from '../utils';
-import { toLabel, toPascalCase, validateName } from './add/write';
+import { entityOf, isFreeName, writeFeature } from './add/feature-files.ts';
+import { toCamelCase, toLabel, validateName } from './add/write';
 
 const HELP = `
 Usage: apack pack init [name]
 
-Writes a pack to ./<name>/: its manifest, an example content source, unit tests on the pack's own runtime, a Playwright
-suite that runs in the app, and a GitHub workflow that checks it. Asks for the name when none is given.
+Writes a pack to ./<name>/: a feature with a page, an example of content, unit tests on the pack's own runtime, a
+Playwright suite that runs in the app, and a GitHub workflow that checks it. Asks for the name when none is given.
 
 In the folder of a pack, and without a name, it writes the test setup that pack lacks and leaves what is there.
 `.trim();
 
-/** The scaffold's example content key */
-const EXAMPLE_CONTENT_KEY = 'examples';
-
-const MANIFEST_TEMPLATE = (name: string): PackManifest => {
-  const pascalName = toPascalCase(name);
-  return {
-    $schema: './node_modules/@apackdev/cli/apack.schema.json',
-    id: name,
-    name: toLabel(name),
-    version: '0.1.0',
-    hostVersion: '>=0.3.0',
-    data: { entities: { [pascalName]: {} }, relations: {} },
-    features: {},
-    permissions: [],
-    content: {
-      sources: {
-        actions: 'src/content/actions',
-        flows: 'src/content/flows',
-        // Entities of the pack's own type, from markdown, with the format below: no code needed
-        [EXAMPLE_CONTENT_KEY]: { path: `src/content/${EXAMPLE_CONTENT_KEY}`, format: EXAMPLE_CONTENT_KEY },
-      },
-      formats: {
-        [EXAMPLE_CONTENT_KEY]: {
-          format: 'markdown-tree',
-          entity: pascalName,
-          identity: ['title'],
-          fields: {
-            title: { from: 'frontmatter.title', default: 'filename', type: 'string' },
-            content: { from: 'body' },
-          },
-        },
-      },
-    },
-  };
-};
-
 const EXAMPLE_CONTENT_TEMPLATE = `---
 title: Hello
 ---
-Written from src/content/${EXAMPLE_CONTENT_KEY}/hello.md by the "${EXAMPLE_CONTENT_KEY}" content source and format in apack.json.
+Written from src/content/examples/hello.md, as \`content.examples\` in ${PACK_FILE} says. Change either and build again.
 `;
 
 /**
@@ -84,7 +47,7 @@ export const PACK_TSCONFIG = {
       '#generated/*': ['./src/__generated__/*'],
     },
   },
-  include: ['src/**/*.ts', 'tests/**/*.ts'],
+  include: [PACK_FILE, 'src/**/*.ts', 'tests/**/*.ts'],
 };
 
 /**
@@ -149,6 +112,8 @@ const packageJson = (name: string) => ({
   },
   dependencies: {
     '@apackdev/sdk': sdkRange(),
+    // What pages are made of. The app has its own copy, and a build takes that one
+    '@apackdev/ui': sdkRange(),
   },
   devDependencies: {
     // Pinned per project: a global, Homebrew or app-bundled `apack` hands off to this one
@@ -266,7 +231,10 @@ export async function init(args: string[]) {
   const dir = path.resolve(name);
   if (fs.existsSync(dir)) throw new Error(`Directory "${name}" already exists`);
 
-  for (const folder of ['actions', 'flows']) fs.mkdirSync(path.join(dir, 'src', 'content', folder), { recursive: true });
+  // Its first feature goes by the pack's name, unless code can't
+  const named = toCamelCase(name);
+  const feature = isFreeName(named) ? named : 'main';
+  const ENTITY = entityOf(feature);
   writeFiles(dir, {
     'package.json': json(packageJson(name)),
     'tsconfig.json': json(PACK_TSCONFIG),
@@ -274,27 +242,25 @@ export async function init(args: string[]) {
     // What `init` prints below scrolls away; this is what the author reads in six months
     'README.md': renderTemplate('pack/README.md', { NAME: name }),
     '.github/workflows/ci.yml': renderTemplate('pack/github/workflows/ci.yml'),
-    [`src/content/${EXAMPLE_CONTENT_KEY}/hello.md`]: EXAMPLE_CONTENT_TEMPLATE,
+    [PACK_FILE]: renderTemplate('pack/pack.ts', { NAME: name, LABEL: toLabel(name), ENTITY }),
+    'src/content/examples/hello.md': EXAMPLE_CONTENT_TEMPLATE,
     'src/env.d.ts': ENV_DTS_TEMPLATE,
     ...wholeTestSetup().files,
-    [`tests/${name}.spec.ts`]: renderTemplate('pack/tests/example.spec.ts', {
-      NAME: name,
-      CONTENT_KEY: EXAMPLE_CONTENT_KEY,
-      PASCAL: toPascalCase(name),
-    }),
+    'tests/content.spec.ts': renderTemplate('pack/tests/content.spec.ts', { ENTITY }),
   });
-  writeManifest(dir, MANIFEST_TEMPLATE(name));
-  await regenerateAfterScaffold(dir);
+  writeFeature(dir, { id: feature, label: toLabel(name), description: 'A list to add to, which is what this pack starts as' });
 
   console.log(`\nCreated pack "${name}" at ./${name}/`);
-  console.log(`\nImport types in your content code:`);
-  console.log(`  import type { ActionMeta } from '@apackdev/sdk/build';`);
-  console.log(`  import type { Services } from '#generated/services.ts';`);
+  console.log(`\nWhere to start:`);
+  console.log(`  ${PACK_FILE}: what the pack is made of`);
+  console.log(`  src/features/${feature}/feature.ts: what its feature stores, shows and can be asked`);
+  console.log(`  src/features/${feature}/page.vue: that feature's page`);
   console.log(`\nNext steps:`);
   console.log(`  cd ${name}`);
   const upgrade = npmUpgradeStep();
   if (upgrade) console.log(`  ${upgrade}`);
   console.log(`  npm install`);
+  console.log(`  npm test`);
   console.log(`  apack pack add feature <name> --description "What the feature does"`);
   console.log(`  apack pack build`);
   console.log(`\nREADME.md has the rest.`);

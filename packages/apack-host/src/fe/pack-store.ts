@@ -358,7 +358,11 @@ export function createFePackRegistry(): FePackRegistry {
   function preparePackFE(authority: FrontendAdmission, registration: PackFERegistration, replacing = false): PreparedFrontend {
     const admission = captureFrontendAdmission(authority);
     const captured = captureFrontendBindings(registration, admission.declarations);
-    const problem = frontendIdentityProblem(admission, captured) ?? frontendBindingProblem(admission.declarations, captured);
+    // A pack defined by a `pack.ts` has its registration made from its manifest, so there is nothing to compare
+    const isMadeFromManifest = authority.kind === 'loaded' && !!authority.pack.manifest?.definition;
+    const problem =
+      frontendIdentityProblem(admission, captured)
+      ?? (isMadeFromManifest ? undefined : frontendBindingProblem(admission.declarations, captured));
     if (problem) throw new Error(problem);
     const { id } = captured;
     if (accepted.has(id) !== replacing)
