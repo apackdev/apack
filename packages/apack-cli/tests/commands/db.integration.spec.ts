@@ -485,21 +485,30 @@ describe('naming the data dir', () => {
 });
 
 describe('the lock a change holds', () => {
-  /** What holds the data dir's database while `command` runs, and what holds it after */
+  /** The code of a command that goes on until `writerDuring` has looked */
+  const UNTIL_SEEN = 'globalThis.untilSeen()';
+
+  /** What holds the data dir's database while a command runs `UNTIL_SEEN`, and what holds it after */
   async function writerDuring(args: string[], dir: string) {
+    const started = Promise.withResolvers<void>();
+    const seen = Promise.withResolvers<void>();
+    vi.stubGlobal('untilSeen', () => {
+      started.resolve();
+      return seen.promise;
+    });
     const running = ok(args);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await Promise.race([started.promise, running]);
     const during = findDatabaseWriter(dir);
+    seen.resolve();
     await running;
+    vi.unstubAllGlobals();
     return { during, after: findDatabaseWriter(dir) };
   }
 
-  const slowCode = 'return new Promise((resolve) => setTimeout(() => resolve(1), 60))';
-
   it('is held by a script with --admin and released after, so an app that starts meanwhile refuses to open the database', async () => {
     const dir = await appDataDir();
-    const script = path.join(dir, 'slow.mjs');
-    fs.writeFileSync(script, `export default () => new Promise((resolve) => setTimeout(() => resolve(1), 60));`);
+    const script = path.join(dir, 'held.mjs');
+    fs.writeFileSync(script, `export default () => ${UNTIL_SEEN};`);
     expect(await writerDuring(['script', script, '--admin', '--data-dir', dir], dir)).toEqual({
       during: `apack db script (pid ${process.pid})`,
       after: null,
@@ -508,8 +517,8 @@ describe('the lock a change holds', () => {
 
   it('is held by an offline row writer and released after, while --allow-running-app skips the lock', async () => {
     const dir = await appDataDir();
-    const script = path.join(dir, 'slow.mjs');
-    fs.writeFileSync(script, `export default () => new Promise((resolve) => setTimeout(() => resolve(1), 60));`);
+    const script = path.join(dir, 'held.mjs');
+    fs.writeFileSync(script, `export default () => ${UNTIL_SEEN};`);
     expect(await writerDuring(['script', script, '--data-dir', dir], dir)).toEqual({
       during: `apack db script (pid ${process.pid})`,
       after: null,
@@ -532,7 +541,7 @@ describe('the lock a change holds', () => {
 
   it('is not taken by a command that only reads', async () => {
     const dir = await appDataDir();
-    expect(await writerDuring(['query', slowCode, '--data-dir', dir], dir)).toEqual({ during: null, after: null });
+    expect(await writerDuring(['query', `return ${UNTIL_SEEN}`, '--data-dir', dir], dir)).toEqual({ during: null, after: null });
   });
 
   it('refuses a second command, and is released when one fails', async () => {
@@ -1044,7 +1053,7 @@ describe('apack db script', () => {
     const dir = await appDataDir();
     const file = writeScript(
       dir,
-      'slow.mjs',
+      'held.mjs',
       [
         'export default async ({ db, log }) => {',
         "  log('first');",

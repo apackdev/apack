@@ -10,7 +10,7 @@
  *
  * A worker blocked in synchronous code sees the disconnect when it next turns its event loop, and one still
  * loading when its vitest died finds the channel already closed as this installs. What a launcher started is also
- * reaped by process group (`scripts/lib/bounded-spawn.ts`); this covers a vitest started any other way.
+ * reaped by process group (`scripts/lib/watched-spawn.ts`); this covers a vitest started any other way.
  *
  * Tinypool stops a worker with SIGTERM, which Node's default answers by dying without its `exit` handlers or its native
  * modules' cleanup hooks: a database a spec's temporary runtime holds is never closed, and on macOS each one left open

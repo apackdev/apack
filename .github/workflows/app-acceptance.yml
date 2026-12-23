@@ -33,8 +33,6 @@ jobs:
     runs-on: macos-26
     # Includes the cold builds, the app suites and the bounded source-dev scenario.
     timeout-minutes: 45
-    env:
-      APACK_CHAIN_CORES: 2
     defaults:
       run:
         shell: bash
@@ -59,14 +57,13 @@ jobs:
           if [[ "$APACK_ACCEPTANCE_SUITE" == 'build' ]]; then
             # Diagnostic only: observe build phase costs without running the application suites.
             mkdir -p .apack/tests/results
-            node_modules/.bin/tsx scripts/bounded.ts scenario npm run build:default-setup | tee .apack/tests/results/default-build.log
+            npm run build:default-setup | tee .apack/tests/results/default-build.log
           else
             npm run build:default-setup
           fi
       - name: Build app runtime
         if: ${{ inputs.suite != 'build' && inputs.suite != 'integration' }}
         id: runtime
-        # The renderer leg's heap ceiling is declared on the leg (RUNTIME_BUILD_LEGS).
         run: npm run build:runtime -- --cores 2
       - name: Build fixture contracts
         id: preparation
