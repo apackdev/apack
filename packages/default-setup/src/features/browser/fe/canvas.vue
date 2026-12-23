@@ -98,8 +98,7 @@ import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import { ask } from '#generated/events.ts';
-import { useView } from '#generated/fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useFeature, useState } from '#generated/fe.ts';
 import { isLasting } from '../address.ts';
 import AddressField from './components/AddressField.vue';
 import BookmarksBar from './components/BookmarksBar.vue';
@@ -132,7 +131,7 @@ function control(action: BrowserPageAction) {
 
 const typed = ref('');
 const { debounced: suggestSoon } = useDebounce((text: string) => (typed.value = text), 100);
-const suggestions = useView('browser', 'suggestions', () => (typed.value ? { typed: typed.value, now: Date.now() } : undefined), {
+const suggestions = useFeature('browser').view.suggestions(() => (typed.value ? { typed: typed.value, now: Date.now() } : undefined), {
   keepPrevious: true,
 });
 
@@ -153,7 +152,7 @@ watch(
 
 // --- Bookmarks -------------------------------------------------------------------------------------------------------
 
-const bookmarks = useView('browser', 'bookmarks');
+const bookmarks = useFeature('browser').view.bookmarks();
 const isBookmarked = computed(() => bookmarks.data?.some(({ url }) => url === address.value) ?? false);
 function removeBookmark(url: string) {
   void ask('browser', 'removeBookmark', { url });

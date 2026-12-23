@@ -1,13 +1,14 @@
 // The code surface's contract: the state it publishes and what other surfaces may send it.
 //
-// A leaf: no machine, no other feature, and nothing from `#generated/*` but `types` and `ears` — which is what lets
-// codegen read the contract without resolving the machine, whose imports cycle back through `#generated/events`.
-// The tab shapes live here too, because the published state holds them and the child machines that used to declare
-// them reach `#generated/events`. `apack.json` names it at `features[].surface.contract`.
+// A leaf: it imports no machine and no other feature. `#generated/state` takes it from here, and the type of every machine
+// is worked out from that.
+// The tab shapes live here too, because the published state holds them.
 import type { HotkeysMap, NavHistory, SurfaceInbox, TabGroup } from '@apackdev/sdk/fe';
 import type { ActionEntity, PromptEntity } from '@apackdev/sdk';
 import type { GitStatusFile } from '@apackdev/git';
-import type { CodeSettings, GitDiff, TerminalInfo } from '#generated/types.ts';
+import type { CodeSettings } from '../be/types.ts';
+import type { GitDiff } from '#features/sourceControl/be/types.ts';
+import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import type { CodeInboxEvent, PanelType } from './inbox.ts';
 
 export interface OpenFile {

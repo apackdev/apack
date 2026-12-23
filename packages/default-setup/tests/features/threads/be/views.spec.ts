@@ -7,9 +7,11 @@
 import { describe, expect, it } from 'vitest';
 import { startApp, type TestApp, type TestView } from '@apackdev/testing/harness';
 import { takeSystemErrors, testCalls } from '@apackdev/sdk/testing';
-import { repository } from '#generated/repository.ts';
-import { transact, write, type EARS } from '#generated/ears.ts';
-import type { ChatPage, ChatStart, MessageEntity, ThreadTabView } from '#generated/types.ts';
+import { threadCommands, chatCommands, threadQueries } from '#features/threads/be/repository/index.ts';
+import { transact, write } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { ChatPage, ChatStart, ThreadTabView } from '#features/threads/be/types.ts';
+import type { Message } from '#features/threads/entities.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { artifactService } from '#features/threads/be/services/artifact.ts';
 import { createStreamWriter } from '../../../../src/content/actions/claude-code/_helpers/stream-writer.ts';
@@ -24,9 +26,9 @@ async function untilGone(view: TestView<unknown>) {
     if (update.ok && update.value === null) return update;
   }
 }
-const thread = (topic: string) => repository.threadCommands.create({ topic, instructions: '' }).id as EARS.EntityId;
-const say = (threadId: EARS.EntityId, text: string, sender: 'user' | 'assistant' = 'user') =>
-  repository.chatCommands.addMessage({ threadId, text, sender }).id as EARS.EntityId;
+const thread = (topic: string) => threadCommands.create({ topic, instructions: '' }).id as IdOf;
+const say = (threadId: IdOf, text: string, sender: 'user' | 'assistant' = 'user') =>
+  chatCommands.addMessage({ threadId, text, sender }).id as IdOf;
 
 describe('a streamed reply', () => {
   /**
@@ -41,7 +43,7 @@ describe('a streamed reply', () => {
     const reply = say(id, '', 'assistant');
     const app = await startApp({ systems: ['threads'] });
     const views = {
-      message: app.watchView<MessageEntity | null>('threads', 'message', { id: reply }),
+      message: app.watchView<Message | null>('threads', 'message', { id: reply }),
       chat: app.watchView<ChatPage | null>('threads', 'chat', { threadId: id, limit: 50 }),
       detail: app.watchView('threads', 'detail', { id }),
       threads: app.watchView('threads', 'threads', { order: 'used', limit: 20 }),
@@ -92,7 +94,7 @@ describe('the threads views', () => {
   it('page the chat by its last messages, queued ones last, and say whether older ones exist', async () => {
     const id = thread('Paged');
     const ids = ['one', 'two', 'three'].map((text) => say(id, text));
-    repository.chatCommands.updateMessageState({ messageId: ids[0], updates: { status: 'queued' } });
+    chatCommands.updateMessageState({ messageId: ids[0], updates: { status: 'queued' } });
     const app = await startApp({ systems: ['threads'] });
 
     const page = await app.watchView<ChatPage | null>('threads', 'chat', { threadId: id, limit: 1 }).next();
@@ -155,8 +157,8 @@ describe('what a window asks the threads system', () => {
 
     const created = await app.ask('threads', { type: 'CREATE_THREAD', topic: 'Made', instructions: '' }, window);
     if (!created.ok) throw new Error(created.failure.message);
-    const { id } = created.value as { id: EARS.EntityId };
-    expect(repository.threadQueries.byId(id)?.topic).toBe('Made');
+    const { id } = created.value as { id: IdOf };
+    expect(threadQueries.byId(id)?.topic).toBe('Made');
 
     expect(await app.ask('threads', { type: 'UPDATE_THREAD_FIELD', threadId: id, key: 'topic', value: 'Renamed' }, window)).toEqual({
       ok: true,
@@ -171,7 +173,7 @@ describe('what a window asks the threads system', () => {
   it('answers a link closing a loop to the form alone, and makes no child whose links loop with its parent', async () => {
     const app = await connected();
     const [a, b] = [thread('A'), thread('B')];
-    repository.threadCommands.update(a, { linkedThreads: [{ relation: 'blocks', id: b }] });
+    threadCommands.update(a, { linkedThreads: [{ relation: 'blocks', id: b }] });
 
     expect(
       await app.ask(
@@ -191,7 +193,7 @@ describe('what a window asks the threads system', () => {
     expect(takeSystemErrors(), 'the form shows it, so nothing reports it').toHaveLength(0);
 
     // A child made the parent of its own parent: the thread goes with the refused link
-    const before = repository.threadQueries.listed().length;
+    const before = threadQueries.listed().length;
     expect(
       await app.ask(
         'threads',
@@ -205,7 +207,7 @@ describe('what a window asks the threads system', () => {
         window,
       ),
     ).toMatchObject({ ok: false, failure: { message: expect.stringContaining('already the parent') } });
-    expect(repository.threadQueries.listed()).toHaveLength(before);
+    expect(threadQueries.listed()).toHaveLength(before);
     takeSystemErrors();
   });
 });

@@ -1,11 +1,10 @@
-import type { OutcomeOf, Read, Value } from '@apackdev/state';
+import type { OutcomeOf, Read } from '@apackdev/state';
 import type { OpenEntity } from '@apackdev/sdk/events';
-import { entityIs, type SurfaceChrome, type TrailClickEvent } from '@apackdev/sdk/fe';
+import { entityIs, type TrailClickEvent } from '@apackdev/sdk/fe';
 import type { PromptEntity, TemplateInput } from '@apackdev/sdk';
-import { Trash2 } from 'lucide-vue-next';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { state, type PackNet } from '#generated/state.ts';
-import type { Contract, PromptsContext, PromptsInboxEvent } from './contract.ts';
+import type { PromptsContext, PromptsInboxEvent } from './contract.ts';
 
 export const id = 'prompts' as const;
 
@@ -40,10 +39,10 @@ type UIEvent =
 
 /** What the machine holds: what the surface publishes, the followed views, and how the last import and export ended */
 type PromptsData = Omit<PromptsContext, 'selectedPromptId' | 'selectedLabel' | 'formFor'> & {
-  selectedPromptId: EARS.EntityId | undefined;
+  selectedPromptId: IdOf | undefined;
   selectedPrompt: PromptEntity | undefined;
   selectedLabel: string | undefined;
-  formFor: EARS.EntityId | undefined;
+  formFor: IdOf | undefined;
   listPrompts: PromptEntity[];
   listTotalCount: number;
   listLoading: boolean;
@@ -53,7 +52,7 @@ type PromptsData = Omit<PromptsContext, 'selectedPromptId' | 'selectedLabel' | '
   exported: OutcomeOf<PromptsAsks['EXPORT_PROMPTS']> | undefined;
 };
 
-type PromptsShape = {
+export type PromptsShape = {
   data: PromptsData;
   calls: {
     createPrompt: { readonly many: PromptsAsks['CREATE_PROMPT']['args'] };
@@ -98,7 +97,7 @@ const CREATE_FORM_DATA = {
   outputSchema: undefined,
 };
 
-function selectPromptData(currentId: EARS.EntityId | undefined, promptId: EARS.EntityId) {
+function selectPromptData(currentId: IdOf | undefined, promptId: IdOf) {
   if (currentId === promptId) return undefined;
   return {
     selectedPromptId: promptId,
@@ -110,7 +109,7 @@ function selectPromptData(currentId: EARS.EntityId | undefined, promptId: EARS.E
 }
 
 /** The update that saves the form: each of its fields as it stands, a schema cleared there included */
-const saved = (promptId: EARS.EntityId, formData: Read<PromptsData>['formData']) => ({
+const saved = (promptId: IdOf, formData: Read<PromptsData>['formData']) => ({
   promptId,
   ...formData,
   outputSchema: formData.outputSchema ?? null,
@@ -141,33 +140,6 @@ const formUpdateHandlers = {
   'FORM.UPDATE_CATEGORY': (event: Extract<PromptsEvents, { type: 'FORM.UPDATE_CATEGORY' }>, { data }: { data: Read<PromptsData> }) => ({
     data: { formData: { ...data.formData, category: event.category } },
   }),
-};
-
-export const promptsChrome: SurfaceChrome<Value<PromptsShape>> = {
-  default: { label: 'Prompts', target: 'list' },
-  states: {
-    list: {
-      breadcrumb: { label: 'Prompts', target: 'list' },
-    },
-    create: {
-      breadcrumb: { label: 'New Prompt', target: 'create' },
-    },
-    detail: {
-      breadcrumb: ({ data }) => ({
-        label: data.selectedLabel || data.selectedPromptId || '',
-        target: 'detail',
-      }),
-      menu: ({ data }) => [
-        {
-          label: 'Delete Prompt',
-          icon: Trash2,
-          event: { type: 'PROMPT.DELETE' as const, promptId: data.selectedPromptId! },
-          iconColor: 'text-red-400',
-          confirm: `Are you sure you want to delete "${data.selectedLabel || 'this prompt'}"?`,
-        },
-      ],
-    },
-  },
 };
 
 const promptsState = state<PromptsShape, PromptsEvents>()({
@@ -226,8 +198,8 @@ const promptsState = state<PromptsShape, PromptsEvents>()({
     'PROMPTS.FORGET_EXPORT': () => ({ data: { exported: undefined } }),
     CLEAR_WRITE_ERROR: () => ({ data: { writeError: null } }),
     OPEN_ENTITY: (event, { data }) => {
-      if (!entityIs<Contract['opens']>({ event }, { entity: 'Prompt' })) return;
-      const updates = selectPromptData(data.selectedPromptId, event.id as EARS.EntityId);
+      if (!entityIs<'Prompt'>({ event }, { entity: 'Prompt' })) return;
+      const updates = selectPromptData(data.selectedPromptId, event.id as IdOf);
       return updates ? { at: 'detail', data: updates } : { at: 'detail' };
     },
     'PROMPT.SELECT': (event, { data }) => {

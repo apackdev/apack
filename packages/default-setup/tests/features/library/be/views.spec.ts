@@ -7,17 +7,16 @@ import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { importCompiledContent } from '@apackdev/sdk/utils';
-import { repository } from '#generated/repository.ts';
-import type { EARS } from '#generated/ears.ts';
-import type { DocumentView, FolderContents, FolderView, LibraryIndex } from '#generated/types.ts';
+import { libraryCommands } from '#features/library/be/repository/index.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { DocumentView, FolderContents, FolderView, LibraryIndex } from '#features/library/be/types.ts';
 
 /** Where `apack pack build` writes this pack's compiled content */
 const DIST = path.resolve(import.meta.dirname, '../../../../dist', 'runtime', 'content');
 /** Asked as a window asks, on its connection */
 const window = { client: 'c-main' };
 
-const folder = (name: string, parentId?: EARS.EntityId) =>
-  repository.libraryCommands.createCollection(name, undefined, parentId).id as EARS.EntityId;
+const folder = (name: string, parentId?: IdOf) => libraryCommands.createCollection(name, undefined, parentId).id as IdOf;
 const names = (update: { ok: boolean; value?: unknown }) => {
   const view = update.value as FolderView;
   return update.ok && !view.onDisk ? view.contents.items.map((item) => item.name) : 'not stored contents';
@@ -68,7 +67,7 @@ describe('the library views', () => {
   });
 
   it('end a deleted document with null', async () => {
-    const id = repository.libraryCommands.createDocument('Doomed', [], []).id as EARS.EntityId;
+    const id = libraryCommands.createDocument('Doomed', [], []).id as IdOf;
     const app = await startApp({ systems: ['library'] });
     const open = app.watchView<DocumentView>('library', 'document', { id });
     expect(await open.next()).toMatchObject({ ok: true, value: { onDisk: false, document: { name: 'Doomed' } } });
@@ -80,7 +79,7 @@ describe('the library views', () => {
 
 describe('a symlinked folder', () => {
   it('is on disk: its view says so, and the window fetches its contents', async () => {
-    const linked = repository.libraryCommands.createSymlinkCollection('Linked', diskFolder()).id as EARS.EntityId;
+    const linked = libraryCommands.createSymlinkCollection('Linked', diskFolder()).id as IdOf;
     const app = await startApp({ systems: ['library'] });
     await app.connect();
     expect(await app.watchView('library', 'folder', { folderId: linked }).next()).toEqual({
@@ -95,7 +94,7 @@ describe('a symlinked folder', () => {
 
   it('announces a write under it, which no view can see, and is reported broken once its folder is gone', async () => {
     const dir = diskFolder();
-    const linked = repository.libraryCommands.createSymlinkCollection('Linked', dir).id as EARS.EntityId;
+    const linked = libraryCommands.createSymlinkCollection('Linked', dir).id as IdOf;
     const app = await startApp({ systems: ['library'] });
     await app.connect();
 
@@ -124,7 +123,7 @@ describe('a write to the library', () => {
   });
 
   it('answers each write, a landed one and a refused one alike', async () => {
-    const linked = repository.libraryCommands.createSymlinkCollection('Linked', diskFolder()).id;
+    const linked = libraryCommands.createSymlinkCollection('Linked', diskFolder()).id;
     const app = await startApp({ systems: ['library'] });
     await app.connect();
 

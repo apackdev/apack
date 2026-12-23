@@ -7,7 +7,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { EntityId, Services } from '#generated/services.ts';
+import type { EntityId, Services } from '../../../replaced/services.ts';
 import { getClaudeState, persistClaudeState, updateChatState, type ClaudeCodeThreadState } from './_helpers/thread-context.ts';
 import { threadFolder } from '../_helpers/working-folder.ts';
 import { commandArgs, type CommandParams, type CommandReply } from '../_helpers/slash-command.ts';

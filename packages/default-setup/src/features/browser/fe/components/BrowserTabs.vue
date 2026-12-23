@@ -41,7 +41,7 @@ import IconButton from '@apackdev/ui/design/IconButton';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import TabStrip, { moveTab, type StripGroup, type StripTab, type TabMove } from '@apackdev/ui/design/TabStrip';
 import { ask } from '#generated/events.ts';
-import type { BrowserGroupId, BrowserWindow } from '#generated/types.ts';
+import type { BrowserGroupId, BrowserWindow } from '../../be/types.ts';
 import { nextGroupName, tabId, tabName, type Group, type Tab } from '../tabs.ts';
 import SiteIcon from './SiteIcon.vue';
 

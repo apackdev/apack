@@ -9,7 +9,8 @@
 //
 // Driven on fake timers against a recording `services.chat`, because the subject is which call happens when.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EntityId, Services } from '#generated/services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { Services } from '../../../../../src/replaced/services.ts';
 import { createThinkingWriter } from '../../../../../src/content/actions/claude-code/_helpers/thinking-writer.ts';
 import { recordTurnWrites } from './_support/turn-writes.ts';
 import { ROW_INTERVAL_MS } from '../../../../../src/content/actions/claude-code/_helpers/row-interval.ts';
@@ -41,7 +42,7 @@ function recorder() {
   return { services, feed, writes: shared.writes, written: shared.written, kept: shared.kept, rowAfter: shared.rowAfter };
 }
 
-const writerOn = (services: Services) => createThinkingWriter(services, 'message-one' as EntityId);
+const writerOn = (services: Services) => createThinkingWriter(services, 'message-one' as IdOf);
 
 /** The text a window ends up with: the row it last read, with every delta spliced onto it in turn. */
 const windowText = (row: string, feed: Feed[]) =>

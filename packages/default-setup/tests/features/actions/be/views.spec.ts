@@ -3,10 +3,10 @@
 // import lists each action once. Each `watchView` is one window's `useView`.
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { repository } from '#generated/repository.ts';
+import { actionCommands } from '#features/actions/be/repository/index.ts';
 import type { ActionEntity } from '@apackdev/sdk';
 
-const create = (label: string) => repository.actionCommands.create({ label, input: {}, actionFn: 'return "hi"' });
+const create = (label: string) => actionCommands.create({ label, input: {}, actionFn: 'return "hi"' });
 const labels = (actions: ActionEntity[]) => actions.map((action) => action.label);
 
 describe('the actions views', () => {
@@ -66,8 +66,8 @@ describe('the actions views', () => {
   });
 
   it('filter the list by category, a action in none being in no filter', async () => {
-    repository.actionCommands.create({ label: 'creative', input: {}, actionFn: 'return ""', category: 'Creative' });
-    repository.actionCommands.create({ label: 'technical', input: {}, actionFn: 'return ""', category: 'Technical' });
+    actionCommands.create({ label: 'creative', input: {}, actionFn: 'return ""', category: 'Creative' });
+    actionCommands.create({ label: 'technical', input: {}, actionFn: 'return ""', category: 'Technical' });
     create('uncategorised');
     const app = await startApp({ systems: ['actions'] });
     const creative = app.watchView<{ actions: ActionEntity[]; totalCount: number }>('actions', 'list', {

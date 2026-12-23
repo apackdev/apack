@@ -127,7 +127,7 @@ import type { TerminalInfo } from '#features/code/fe/features/terminal/state.ts'
 import { terminalPool, type TerminalAttachment, type Command } from '#features/code/fe/utils/terminal-pool.ts';
 import TerminalMenuExtras from '#features/code/fe/features/terminal/TerminalMenuExtras.vue';
 import TerminalRewind from '#features/code/fe/features/terminal/TerminalRewind.vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import { useStatusSeen } from '../features/terminal/useStatusSeen.ts';
 import { dropShellOf, dropText } from '../utils/drop-text.ts';
 

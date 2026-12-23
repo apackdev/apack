@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { provide as providePackState } from '#generated/state-fe.ts';
+import { provide as providePackState } from '#generated/fe.ts';
 import type { SearchResult } from '#features/code/be/types.ts';
 import codeState, { setEditorSelectionGetter } from '#features/code/fe/state.ts';
 import { button, input, mount, unmountAll } from '../../../../../_support/page.ts';

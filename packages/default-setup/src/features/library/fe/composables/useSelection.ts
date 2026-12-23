@@ -1,5 +1,5 @@
 import { ref, computed } from 'vue';
-import type { LibraryItem } from '#generated/types.ts';
+import type { LibraryItem } from '../../be/types.ts';
 
 export function useSelection(
   items: () => LibraryItem[],

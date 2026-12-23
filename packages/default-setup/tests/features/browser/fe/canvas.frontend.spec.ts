@@ -4,7 +4,7 @@ import { nextTick } from 'vue';
 import { system } from '@apackdev/state';
 import type { BrowserPage, NoticesCorner } from '@apackdev/sdk/fe';
 import { fakePrompts, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { provide } from '#generated/state-fe.ts';
+import { provide } from '#generated/fe.ts';
 import BrowserCanvas from '#features/browser/fe/canvas.vue';
 import browserState from '#features/browser/fe/state.ts';
 import { tabId, type Bookmark, type Group, type Tab } from '#features/browser/fe/tabs.ts';

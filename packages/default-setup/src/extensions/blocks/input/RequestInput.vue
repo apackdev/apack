@@ -27,7 +27,7 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, type Component } fr
 import { notify } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import CopyButton from '@apackdev/ui/design/CopyButton';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { ask, sendToSurface } from '#generated/events.ts';
 import type { AgentRequest, RequestAnswer } from '#features/agents/be/types.ts';
 import FolderChoices from './request/FolderChoices.vue';
@@ -47,9 +47,9 @@ const { request, threadId, messageId, blockId } = defineProps<{
   answer?: RequestAnswer;
   /** Nothing waits for an answer any more */
   closed?: true;
-  threadId: EARS.EntityId;
-  messageId: EARS.EntityId;
-  blockId: EARS.EntityId;
+  threadId: IdOf;
+  messageId: IdOf;
+  blockId: IdOf;
 }>();
 
 // What the chat gives every block that takes an answer is not for this one, which keeps its own

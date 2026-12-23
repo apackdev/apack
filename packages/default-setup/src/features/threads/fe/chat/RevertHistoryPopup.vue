@@ -61,12 +61,12 @@
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount, nextTick, useId } from 'vue';
 import { Undo2, FileCode2, Sparkles, ChevronRight } from 'lucide-vue-next';
-import type { MessageEntity } from '#generated/types.ts';
+import type { Message } from '../../entities.ts';
 
 // The threads state machine types `currentThread.messages` as
 // `Partial<MessageEntity>[]` — mirror that here so we don't force callers
 // to cast. We only read a handful of fields and null-check them.
-type PartialMessage = Partial<MessageEntity>;
+type PartialMessage = Partial<Message>;
 
 const props = defineProps<{
   open: boolean;

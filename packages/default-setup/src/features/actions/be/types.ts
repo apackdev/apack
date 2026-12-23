@@ -1,4 +1,6 @@
 import type { ActionParameter } from '@apackdev/sdk';
+import type { Held } from '@apackdev/sdk/define';
+import type { settings } from '../settings.ts';
 
 // ── This feature's settings ───────────────────────────────────────────────
 // Its own shape, which the app stores without knowing: the app owns the document, each feature its slice.
@@ -7,7 +9,7 @@ export interface Category {
   color: string; // Hex color value
 }
 
-export type ActionsSettings = import('#generated/settings.ts').SettingsOf<'actions'>;
+export type ActionsSettings = Held<typeof settings>;
 
 /**
  * A window's writes to its actions, each answered once: that it landed, or why it was refused. What a write changed

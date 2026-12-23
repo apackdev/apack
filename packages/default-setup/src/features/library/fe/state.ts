@@ -1,4 +1,4 @@
-import type { OutcomeOf, Read, Value } from '@apackdev/state';
+import type { OutcomeOf, Read } from '@apackdev/state';
 import type { OpenEntity } from '@apackdev/sdk/events';
 import {
   canGoBack,
@@ -9,16 +9,14 @@ import {
   goForward,
   pushNavHistory,
   type NavHistory,
-  type SurfaceChrome,
   type TrailClickEvent,
 } from '@apackdev/sdk/fe';
-import { Trash2 } from 'lucide-vue-next';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { state, type PackNet } from '#generated/state.ts';
-import type { DocumentDTO, DocumentItem, FolderContents, LibraryIndex, LibraryItem } from '#generated/types.ts';
+import type { DocumentDTO, DocumentItem, FolderContents, LibraryIndex, LibraryItem } from '../be/types.ts';
 import type { ContentSection, OutgoingLibraryEvents } from '#features/library/be/types.ts';
 import { pathOnDisk } from './utils/naming.ts';
-import type { Contract, LibraryContext, LibraryInboxEvent } from './contract.ts';
+import type { LibraryContext, LibraryInboxEvent } from './contract.ts';
 
 // The library surface over its views. The machine follows `library/folder` for the current folder (`currentFolder`)
 // and each expanded folder (`expandedFolders`), `library/document` while in `edit`, and `library/index`. What is on disk under a
@@ -66,7 +64,7 @@ function newFileName(items: readonly Read<LibraryItem>[]): string {
 
 function findItemById(
   items: readonly Read<LibraryItem>[],
-  expandedFolderChildren: Read<Record<EARS.EntityId, LibraryItem[]>>,
+  expandedFolderChildren: Read<Record<IdOf, LibraryItem[]>>,
   itemId: string,
 ): Read<LibraryItem> | undefined {
   const top = items.find((i) => i.id === itemId);
@@ -79,7 +77,7 @@ function findItemById(
 }
 
 /** The folders this window shows: the one open, and each one expanded in the tree */
-function shownFolders(data: Read<LibraryData>): (EARS.EntityId | null)[] {
+function shownFolders(data: Read<LibraryData>): (IdOf | null)[] {
   return [data.currentFolderId, ...data.expandedFolderIds.filter((each) => each !== data.currentFolderId)];
 }
 
@@ -89,9 +87,9 @@ function shownFolders(data: Read<LibraryData>): (EARS.EntityId | null)[] {
  */
 function selectionAfter(
   items: readonly Read<LibraryItem>[],
-  expandedFolderChildren: Read<Record<EARS.EntityId, LibraryItem[]>>,
-  newItemId: EARS.EntityId | null | undefined,
-  currentSelected: readonly EARS.EntityId[],
+  expandedFolderChildren: Read<Record<IdOf, LibraryItem[]>>,
+  newItemId: IdOf | null | undefined,
+  currentSelected: readonly IdOf[],
 ): Pick<LibraryContext, 'selectedItems' | 'selectedDocument'> {
   const selectedItems =
     newItemId && findItemById(items, expandedFolderChildren, newItemId)
@@ -109,7 +107,7 @@ function folderShown(context: Read<LibraryData>, data: Read<FolderContents>): Pa
   const items = (data.items || []) as LibraryItem[];
   const folderId = data.currentFolderId || null;
   const shown: Partial<LibraryData> = {};
-  let expandedFolderChildren = context.expandedFolderChildren as Record<EARS.EntityId, LibraryItem[]>;
+  let expandedFolderChildren = context.expandedFolderChildren as Record<IdOf, LibraryItem[]>;
 
   if (folderId && context.expandedFolderIds.includes(folderId)) {
     expandedFolderChildren = { ...expandedFolderChildren, [folderId]: items };
@@ -163,11 +161,11 @@ function folderShown(context: Read<LibraryData>, data: Read<FolderContents>): Pa
 }
 
 /** The symlinked folders among a folder's contents: whether each still reaches its folder on disk no view can see, so it is asked */
-const symlinksIn = (data: Read<FolderContents>): EARS.EntityId[] =>
+const symlinksIn = (data: Read<FolderContents>): IdOf[] =>
   (data.items || []).filter((item) => item.type === 'folder' && item.isSymlink).map((item) => item.id);
 
 /** The key a fetch of a folder on disk is made under: its folder */
-const contentsKey = (folderId: EARS.EntityId | null): string => `${folderId}`;
+const contentsKey = (folderId: IdOf | null): string => `${folderId}`;
 
 export type LibraryEvents =
   | OpenEntity
@@ -176,27 +174,27 @@ export type LibraryEvents =
   // Document events
   | { type: 'CREATE_DOCUMENT' }
   | LibraryInboxEvent
-  | { type: 'DELETE_DOCUMENT'; documentId: EARS.EntityId }
-  | { type: 'SAVE_DOCUMENT'; name: string; content: ContentSection[]; tags: string[]; collectionId?: EARS.EntityId }
+  | { type: 'DELETE_DOCUMENT'; documentId: IdOf }
+  | { type: 'SAVE_DOCUMENT'; name: string; content: ContentSection[]; tags: string[]; collectionId?: IdOf }
   | { type: 'CANCEL_EDIT' }
   // Tree view events
-  | { type: 'EXPAND_FOLDER'; folderId: EARS.EntityId }
-  | { type: 'COLLAPSE_FOLDER'; folderId: EARS.EntityId }
+  | { type: 'EXPAND_FOLDER'; folderId: IdOf }
+  | { type: 'COLLAPSE_FOLDER'; folderId: IdOf }
   // File browser events
   | { type: 'DOUBLE_CLICK_ITEM'; item: LibraryItem }
-  | { type: 'SELECT_ITEMS'; itemIds: EARS.EntityId[] }
-  | { type: 'RENAME_ITEM'; itemId: EARS.EntityId; name: string }
+  | { type: 'SELECT_ITEMS'; itemIds: IdOf[] }
+  | { type: 'RENAME_ITEM'; itemId: IdOf; name: string }
   | { type: 'DELETE_SELECTED_ITEMS' }
   | { type: 'CREATE_FOLDER'; name: string }
   | { type: 'SORT_BY'; column: 'name' | 'modified' | 'size' | 'kind' }
-  | { type: 'MOVE_ITEMS'; itemIds: EARS.EntityId[]; targetFolderId: EARS.EntityId | null }
-  | { type: 'BREADCRUMB_CLICK'; folderId: EARS.EntityId | null }
+  | { type: 'MOVE_ITEMS'; itemIds: IdOf[]; targetFolderId: IdOf | null }
+  | { type: 'BREADCRUMB_CLICK'; folderId: IdOf | null }
   | { type: 'CLEAR_ITEM_TO_EDIT' }
   // Symlink events
   | { type: 'CREATE_SYMLINK'; symlinkPath: string }
-  | { type: 'REFRESH_FOLDER'; folderId: EARS.EntityId }
-  | { type: 'RELINK_SYMLINK'; collectionId: EARS.EntityId; newPath: string }
-  | { type: 'REMOVE_BROKEN_SYMLINK'; collectionId: EARS.EntityId }
+  | { type: 'REFRESH_FOLDER'; folderId: IdOf }
+  | { type: 'RELINK_SYMLINK'; collectionId: IdOf; newPath: string }
+  | { type: 'REMOVE_BROKEN_SYMLINK'; collectionId: IdOf }
   | { type: 'CLEAR_WRITE_ERROR' }
   | { type: 'NAVIGATE_BACK' }
   | { type: 'NAVIGATE_FORWARD' }
@@ -209,10 +207,10 @@ export type LibraryEvents =
 
 type LibraryData = Omit<LibraryContext, 'editingDocument' | 'editingDocumentId' | 'editingItem' | 'itemToEdit' | 'newItemId'> & {
   editingDocument: DocumentDTO | undefined;
-  editingDocumentId: EARS.EntityId | undefined;
+  editingDocumentId: IdOf | undefined;
   editingItem: LibraryItem | undefined;
-  itemToEdit: EARS.EntityId | null;
-  newItemId: EARS.EntityId | null;
+  itemToEdit: IdOf | null;
+  newItemId: IdOf | null;
   /** Latest `library/index` snapshot (documents and folders) */
   index: LibraryIndex;
   /** How the last import ended, until another folder is picked */
@@ -221,7 +219,7 @@ type LibraryData = Omit<LibraryContext, 'editingDocument' | 'editingDocumentId' 
   exported: OutcomeOf<LibraryAsks['EXPORT_LIBRARY']> | undefined;
 };
 
-type LibraryShape = {
+export type LibraryShape = {
   data: LibraryData;
   calls: {
     contents: { readonly each: LibraryAsks['GET_FOLDER_CONTENTS']['args'] };
@@ -249,20 +247,20 @@ type LibraryShape = {
   };
 };
 
-function navigateData(data: Read<LibraryData>, folderId: EARS.EntityId | null): Partial<LibraryData> {
+function navigateData(data: Read<LibraryData>, folderId: IdOf | null): Partial<LibraryData> {
   if (folderId === data.currentFolderId) {
     return { newItemId: null, selectedItems: [], selectedDocument: null };
   }
   return {
     currentFolderId: folderId,
     newItemId: null,
-    navHistory: pushNavHistory(data.navHistory as NavHistory<EARS.EntityId | null>, folderId),
+    navHistory: pushNavHistory(data.navHistory as NavHistory<IdOf | null>, folderId),
     selectedItems: [],
     selectedDocument: null,
   };
 }
 
-function editingDocumentData(data: Read<LibraryData>, documentId: EARS.EntityId): Partial<LibraryData> {
+function editingDocumentData(data: Read<LibraryData>, documentId: IdOf): Partial<LibraryData> {
   const item = findItemById(data.items, data.expandedFolderChildren, documentId);
   // A symlinked document's tree item has no content: the backend reads it from the filesystem
   const symlinked = documentId.startsWith('symlink:') || (item?.type === 'document' && (item as Read<DocumentItem>).isSymlinked);
@@ -274,36 +272,6 @@ function editingDocumentData(data: Read<LibraryData>, documentId: EARS.EntityId)
     selectedDocument: null,
   };
 }
-
-export const libraryChrome: SurfaceChrome<Value<LibraryShape>> = {
-  default: { label: 'Library', target: 'browser' },
-  states: {
-    browser: {
-      breadcrumb: { label: 'Library', target: 'browser' },
-    },
-    create: {
-      breadcrumb: { label: 'New Document', target: 'create' },
-    },
-    edit: {
-      breadcrumb: ({ data }) => ({
-        label: `${data.editingDocument?.name || 'Document'}`,
-        target: 'edit',
-      }),
-      menu: ({ data }) => {
-        if (!data.editingDocument) return [];
-        return [
-          {
-            label: 'Delete Document',
-            icon: Trash2,
-            event: { type: 'DELETE_DOCUMENT' as const, documentId: data.editingDocument.id },
-            iconColor: 'text-red-400',
-            confirm: `Are you sure you want to delete "${data.editingDocument.name || 'this document'}"?`,
-          },
-        ];
-      },
-    },
-  },
-};
 
 export const librarySystem = state<LibraryShape, LibraryEvents>()({
   initial: 'browser',
@@ -335,7 +303,7 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
     index: { documents: [], folders: [] },
     imported: undefined,
     exported: undefined,
-    navHistory: createNavHistory<EARS.EntityId | null>(null),
+    navHistory: createNavHistory<IdOf | null>(null),
   },
   follows: (follow) => ({
     currentFolder: follow('library', 'folder', {
@@ -373,7 +341,7 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
       each: 'expandedFolderIds',
       args: (folderId) => ({ folderId }),
       updated: (update, { key, data, call, cancel }) => {
-        const folderId = key as EARS.EntityId;
+        const folderId = key as IdOf;
         if (!update.ok) {
           if (data.loadingFolderIds.includes(folderId)) {
             return { data: { loadingFolderIds: data.loadingFolderIds.filter((each) => each !== folderId) } };
@@ -491,16 +459,16 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
   }),
   on: {
     OPEN_ENTITY: (event, { data }) => {
-      if (entityIs<Contract['opens']>({ event }, { entity: 'Document' })) {
-        return { at: 'edit', data: editingDocumentData(data, event.id as EARS.EntityId) };
+      if (entityIs<'Document' | 'Collection'>({ event }, { entity: 'Document' })) {
+        return { at: 'edit', data: editingDocumentData(data, event.id as IdOf) };
       }
-      if (entityIs<Contract['opens']>({ event }, { entity: 'Collection' })) {
+      if (entityIs<'Document' | 'Collection'>({ event }, { entity: 'Collection' })) {
         return {
           at: 'browser',
           data: {
             currentView: 'browser',
             editingDocumentId: undefined,
-            ...navigateData(data, event.id as EARS.EntityId),
+            ...navigateData(data, event.id as IdOf),
           },
         };
       }
@@ -542,7 +510,7 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
     }),
     BREADCRUMB_CLICK: (event, { data }) => ({ data: navigateData(data, event.folderId) }),
     NAVIGATE_BACK: (_event, { data }) => {
-      const nav = data.navHistory as NavHistory<EARS.EntityId | null>;
+      const nav = data.navHistory as NavHistory<IdOf | null>;
       if (!canGoBack(nav)) return;
       const result = goBack(nav)!;
       return {
@@ -555,7 +523,7 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
       };
     },
     NAVIGATE_FORWARD: (_event, { data }) => {
-      const nav = data.navHistory as NavHistory<EARS.EntityId | null>;
+      const nav = data.navHistory as NavHistory<IdOf | null>;
       if (!canGoForward(nav)) return;
       const result = goForward(nav)!;
       return {

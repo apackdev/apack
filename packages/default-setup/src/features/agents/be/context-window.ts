@@ -1,6 +1,7 @@
 // How full a session is. The thread is told as it fills, once for each share it reaches; one that is new or was shortened
 // starts again.
-import { type EARS, transact } from '#generated/ears.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
 import { changeSession, sessionById } from './repository.ts';
 import type { ContextWindow } from './types.ts';
@@ -9,7 +10,7 @@ import type { ContextWindow } from './types.ts';
 const TOLD_AT = [25, 50, 75, 90];
 
 /** Keeps how full a session is, as its agent said, and tells the thread where that is news */
-export function noteWindow(id: EARS.EntityId, window: ContextWindow): void {
+export function noteWindow(id: IdOf, window: ContextWindow): void {
   transact(() => {
     const session = sessionById(id);
     if (!session) return;
@@ -19,7 +20,7 @@ export function noteWindow(id: EARS.EntityId, window: ContextWindow): void {
   });
 }
 
-function tellOf(threadId: EARS.EntityId, { percentage, tokens, max }: ContextWindow, reached: number): void {
+function tellOf(threadId: IdOf, { percentage, tokens, max }: ContextWindow, reached: number): void {
   const text = [
     `Context window is ${percentage}% full (${inShort(tokens)} / ${inShort(max)} tokens).`,
     ...(reached >= 90 ? ['Consider starting a new session soon.'] : []),

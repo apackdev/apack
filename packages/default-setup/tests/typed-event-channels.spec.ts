@@ -3,34 +3,37 @@
 import { openSettings } from '@apackdev/sdk/fe';
 import { describe, expectTypeOf, it } from 'vitest';
 import type { HostSurfaceEvents } from '@apackdev/sdk/events';
-import type { EARS } from '#generated/ears.ts';
-import type { Services } from '#generated/services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { Services } from '../src/replaced/services.ts';
 import type { SurfaceInboxOf } from '@apackdev/sdk/events';
-import { ask, broadcast, tell, type SendableSurfaceEvents } from '#generated/events.ts';
+import { ask, broadcast, tell } from '#generated/events.ts';
+import type { PackNet } from '#generated/state.ts';
 import { openSurface } from '#generated/fe.ts';
 import type { OutgoingFlowsEvents } from '#features/flows/be/types.ts';
 import type { OutgoingThreadsEvents } from '#features/threads/be/types.ts';
 import type { Contract as ThreadsContract } from '#features/threads/fe/contract.ts';
 import type { Contract as FlowsContract } from '#features/flows/fe/contract.ts';
 
-// The inbox each surface's contract declares, as codegen reads it
+// The inbox each surface's contract declares
 type ThreadsAccepts = SurfaceInboxOf<ThreadsContract>;
 type FlowsAccepts = SurfaceInboxOf<FlowsContract>;
 
 // What a content action receives
 declare const services: Services;
 
-describe('SendableSurfaceEvents', () => {
+describe('what a surface is sent', () => {
+  type SentTo<Surface extends keyof PackNet['surfaces']> = PackNet['surfaces'][Surface]['events'];
+
   it('maps each surface to exactly the events it receives', () => {
     // A surface receives its own feature's system's events, plus the inbox its `Contract` declares
-    expectTypeOf<SendableSurfaceEvents['threads']>().toEqualTypeOf<OutgoingThreadsEvents | ThreadsAccepts>();
-    expectTypeOf<SendableSurfaceEvents['flows']>().toEqualTypeOf<OutgoingFlowsEvents | FlowsAccepts>();
-    expectTypeOf<SendableSurfaceEvents['host/application']>().toEqualTypeOf<HostSurfaceEvents['host/application']>();
+    expectTypeOf<SentTo<'threads'>>().toEqualTypeOf<OutgoingThreadsEvents | ThreadsAccepts>();
+    expectTypeOf<SentTo<'flows'>>().toEqualTypeOf<OutgoingFlowsEvents | FlowsAccepts>();
+    expectTypeOf<SentTo<'host/application'>>().toEqualTypeOf<HostSurfaceEvents['host/application']>();
   });
 
   it('has no entry for a surface nothing sends to', () => {
     // @ts-expect-error not a surface of this pack, its dependencies or the host
-    expectTypeOf<SendableSurfaceEvents['unknown-surface']>().toBeNever();
+    expectTypeOf<SentTo<'unknown-surface'>>().toBeNever();
   });
 });
 
@@ -38,8 +41,8 @@ describe('broadcast', () => {
   // Wrapped in functions that never run: only their types are checked
   it('accepts an event the surface receives', () => {
     expectTypeOf(() => {
-      broadcast('threads', { type: 'SHOW_THREAD', threadId: 't1' as EARS.EntityId });
-      broadcast('flows', { type: 'FLOW.SELECT', flowId: 'Flow-1' as EARS.EntityId });
+      broadcast('threads', { type: 'SHOW_THREAD', threadId: 't1' as IdOf });
+      broadcast('flows', { type: 'FLOW.SELECT', flowId: 'Flow-1' as IdOf });
       broadcast('host/application', { type: 'COMMANDS_UPDATED', commands: [] });
       broadcast('host/application', { type: 'SURFACE_VISIBILITY_UPDATED', surfaceVisibility: { 'default-setup/notes': false } });
     }).toBeFunction();
@@ -48,7 +51,7 @@ describe('broadcast', () => {
   it('rejects an event the surface does not receive', () => {
     expectTypeOf(() => {
       // @ts-expect-error the threads surface doesn't receive the flows surface's events
-      broadcast('threads', { type: 'FLOW.SELECT', flowId: 'Flow-1' as EARS.EntityId });
+      broadcast('threads', { type: 'FLOW.SELECT', flowId: 'Flow-1' as IdOf });
       // @ts-expect-error not an application event
       broadcast('host/application', { type: 'SETTINGS_LOADED' });
       // @ts-expect-error unknown surface
@@ -123,7 +126,7 @@ describe('services.emitter in actions', () => {
   // Wrapped in functions that never run: only their types are checked
   it('accepts an event the surface or system receives', () => {
     expectTypeOf(() => {
-      services.emitter.broadcast('default-setup/threads', { type: 'SHOW_THREAD', threadId: 't1' as EARS.EntityId });
+      services.emitter.broadcast('default-setup/threads', { type: 'SHOW_THREAD', threadId: 't1' as IdOf });
       services.emitter.tell('default-setup/notes', { type: 'VIEW_NOTE', id: 'Note-1' });
       services.emitter.tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType: 'user.message' });
     }).toBeFunction();
@@ -136,7 +139,7 @@ describe('services.emitter in actions', () => {
       // @ts-expect-error unknown surface
       services.emitter.broadcast('unknown-surface', { type: 'ANYTHING' });
       // @ts-expect-error actions name every pack surface <pack>/<feature>, this pack's own too
-      services.emitter.broadcast('threads', { type: 'SHOW_THREAD', threadId: 't1' as EARS.EntityId });
+      services.emitter.broadcast('threads', { type: 'SHOW_THREAD', threadId: 't1' as IdOf });
       // @ts-expect-error VIEW_NOTE needs an id
       services.emitter.tell('default-setup/notes', { type: 'VIEW_NOTE' });
       // @ts-expect-error actions name every system <pack>/<feature>

@@ -1,24 +1,23 @@
 import { query } from '#generated/ears.ts';
 import * as path from 'node:path';
-import { repository } from '#generated/repository.ts';
+import { noteQueries } from './repository/index.ts';
 
-import { EARS } from '#generated/ears.ts';
 import { ensureDirectoryExists, createExportDir } from '@apackdev/sdk/utils';
 import { extractMediaRefs, rewriteMediaUrls, copyMediaByRef, copyFlatMedia } from '@apackdev/sdk/utils';
 import { toSlug, uniqueFilename, writeExportJson, writeExportFile } from '@apackdev/sdk/utils';
 import type { NotesExportFormat } from './export-types.ts';
 import type { ExportedNote } from '#features/notes/be/export-types.ts';
-import type { NoteEntity } from '#features/notes/be/types.ts';
+import type { Note } from '../entities.ts';
 
 function buildNoteTree(): { notes: ExportedNote[]; itemCount: number } {
-  const allNotes = repository.noteQueries.all();
+  const allNotes = noteQueries.all();
 
   // Build parent→children map
-  const childrenMap = new Map<string, NoteEntity[]>();
+  const childrenMap = new Map<string, Note[]>();
   const hasParent = new Set<string>();
 
   for (const note of allNotes) {
-    const parentIds = query.ids(note.id).in(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids();
+    const parentIds = query.ids(note.id).in('contains', 'Note').ids();
     if (parentIds.length > 0) {
       hasParent.add(note.id);
       const parentId = parentIds[0];
@@ -34,7 +33,7 @@ function buildNoteTree(): { notes: ExportedNote[]; itemCount: number } {
 
   let itemCount = 0;
 
-  function buildNode(note: NoteEntity): ExportedNote {
+  function buildNode(note: Note): ExportedNote {
     itemCount++;
     const children = (childrenMap.get(note.id) || []).map(buildNode);
     return {
@@ -53,9 +52,7 @@ function buildNoteTree(): { notes: ExportedNote[]; itemCount: number } {
   }
 
   // Root notes: no parent
-  const rootNotes = allNotes
-    .filter((n: NoteEntity) => !hasParent.has(n.id))
-    .sort((a: NoteEntity, b: NoteEntity) => a.displayOrder - b.displayOrder);
+  const rootNotes = allNotes.filter((n: Note) => !hasParent.has(n.id)).sort((a: Note, b: Note) => a.displayOrder - b.displayOrder);
 
   const notes = rootNotes.map(buildNode);
   return { notes, itemCount };

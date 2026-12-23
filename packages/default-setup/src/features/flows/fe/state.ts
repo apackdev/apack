@@ -1,4 +1,4 @@
-import type { Read, Value } from '@apackdev/state';
+import type { Read } from '@apackdev/state';
 import type { OpenEntity } from '@apackdev/sdk/events';
 import {
   canGoBack,
@@ -11,18 +11,17 @@ import {
   goForward,
   pushNavHistory,
   type NavHistory,
-  type SurfaceChrome,
   type TrailClickEvent,
 } from '@apackdev/sdk/fe';
-import type { EARS } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 import { computeMaxBottom, type LayoutNodeData } from '@apackdev/ui/components/node-dimensions';
 import { getNodeConfig, isTriggerNode } from '@apackdev/ui/components/node-styles';
-import { Edit, Trash2 } from 'lucide-vue-next';
 import { state, type PackNet } from '#generated/state.ts';
-import type { EdgeEntity, NodeEntity } from '#generated/types.ts';
+import type { EdgeEntity } from '../be/types.ts';
+import type { NodeEntity } from '#extensions/steps/nodes.ts';
 import type { FlowExtendedData } from '#features/flows/be/types.ts';
 import { allNodesHavePositions, calculateLayoutAsync, LAYOUT_CONFIG, layoutComponentAroundSource } from './canvas/layout-utils.ts';
-import type { Contract, FlowsContext, FlowsInboxEvent } from './contract.ts';
+import type { FlowsContext, FlowsInboxEvent } from './contract.ts';
 
 export const flowsId = 'flows' as const;
 export const id = flowsId;
@@ -112,16 +111,16 @@ type UIEvent =
   | { type: 'EDGE.RECONNECT'; edgeId: string; source: string; target: string; sourceHandle?: string; targetHandle?: string }
   | { type: 'NODE.CREATE'; nodeType: string; position?: { x: number; y: number } }
   | { type: 'NODE.CREATE_CONNECTED'; nodeType: string; sourceNodeId: string; sourceHandle?: string }
-  | { type: 'NODE.UPDATE'; nodeId: EARS.EntityId; updates: Partial<NodeEntity> }
+  | { type: 'NODE.UPDATE'; nodeId: IdOf; updates: Partial<NodeEntity> }
   | { type: 'NODE.UPDATE_POSITION'; nodeId: string; position: { x: number; y: number } }
-  | { type: 'FLOW.PREVIEW'; flowId: EARS.EntityId }
+  | { type: 'FLOW.PREVIEW'; flowId: IdOf }
   | { type: 'SELECT_ROOT_FLOW' }
   /** Makes a flow the root flow, or, with null, leaves no flow the root */
   | { type: 'ROOT_FLOW.SET'; flowId: string | null }
   | { type: 'SELECT_AND_EDIT_FIRST_NODE' }
   | { type: 'FLOW.CREATE' }
-  | { type: 'FLOW.DELETE'; flowId: EARS.EntityId }
-  | { type: 'FLOW.UPDATE_LABEL'; flowId: EARS.EntityId; label: string }
+  | { type: 'FLOW.DELETE'; flowId: IdOf }
+  | { type: 'FLOW.UPDATE_LABEL'; flowId: IdOf; label: string }
   | { type: 'GO.BACK' }
   | { type: 'NAVIGATE_BACK' }
   | { type: 'NAVIGATE_FORWARD' }
@@ -168,11 +167,11 @@ type FlowsData = Omit<
   serverGraph: FlowExtendedData | null | undefined;
   /** True when a `follows.graph` update arrived while `pendingGraphWrites` was non-empty. */
   heldServerGraph: boolean;
-  selectedNodeId: EARS.EntityId | undefined;
-  editingNodeId: EARS.EntityId | undefined;
-  selectedFlowId: EARS.EntityId | undefined;
+  selectedNodeId: IdOf | undefined;
+  editingNodeId: IdOf | undefined;
+  selectedFlowId: IdOf | undefined;
   selectedHandle: FlowsContext['selectedHandle'];
-  rootFlowId: EARS.EntityId | undefined;
+  rootFlowId: IdOf | undefined;
   showEditLabelDialog: boolean | undefined;
   showDeleteFlowDialog: boolean | undefined;
   canvasError: string | undefined;
@@ -183,7 +182,7 @@ type LayoutRequest = {
   edges: EdgeEntity[];
 };
 
-type FlowsShape = {
+export type FlowsShape = {
   data: FlowsData;
   calls: {
     layout: { readonly single: LayoutRequest };
@@ -280,7 +279,7 @@ function applyServerGraph(data: Read<FlowsData>, graphData: Read<FlowExtendedDat
       },
     };
   }
-  const kept = (node: EARS.EntityId | undefined) => (node && graphData.nodes.some((each) => each.id === node) ? node : undefined);
+  const kept = (node: IdOf | undefined) => (node && graphData.nodes.some((each) => each.id === node) ? node : undefined);
   return {
     data: {
       selectedNodeId: kept(data.selectedNodeId),
@@ -347,7 +346,7 @@ function selectFlowData(
       pendingFlow: undefined,
       pendingFlowFromList: false,
       ...(options.nodeId && found
-        ? { selectedNodeId: options.nodeId as EARS.EntityId, editingNodeId: options.nodeId as EARS.EntityId, canvasError: undefined }
+        ? { selectedNodeId: options.nodeId as IdOf, editingNodeId: options.nodeId as IdOf, canvasError: undefined }
         : {}),
       ...(!found ? { canvasError: `Node "${options.nodeId}" is no longer in flow "${flowId}".` } : {}),
       ...(options.recordHistory
@@ -359,46 +358,12 @@ function selectFlowData(
   }
   // `follows.pendingGraph` watches `pendingFlow`, and its first result opens the flow
   return {
-    pendingFlow: { flowId: flowId as EARS.EntityId, nodeId: options.nodeId, recordHistory: options.recordHistory },
+    pendingFlow: { flowId: flowId as IdOf, nodeId: options.nodeId, recordHistory: options.recordHistory },
     pendingFlowFromList: Boolean(options.fromList),
     canvasError: undefined,
     ...(options.navHistory ? { navHistory: options.navHistory } : {}),
   };
 }
-
-export const flowsChrome: SurfaceChrome<Value<FlowsShape>> = {
-  default: { label: 'Flows', target: 'list' },
-  states: {
-    list: {
-      breadcrumb: { label: 'Flows', target: 'list' },
-    },
-    view: {
-      breadcrumb: ({ data }) => {
-        if (!data.selectedFlowId) return { label: '', target: 'view' };
-        const label = data.flowLabels[data.selectedFlowId];
-        const text =
-          label !== undefined && data.rootFlowId === data.selectedFlowId ? `${label || 'Flow'} (Root)` : label || data.selectedFlowId;
-        return { label: text, target: 'view' };
-      },
-      menu: ({ data }) => {
-        const isRoot = data.selectedFlowId === data.rootFlowId;
-        return [
-          { label: 'Edit Label', icon: Edit, event: { type: 'FLOW.REQUEST_EDIT_LABEL' } },
-          ...(!isRoot
-            ? [
-                {
-                  separator: true as const,
-                  label: 'Delete Flow',
-                  icon: Trash2,
-                  event: { type: 'FLOW.REQUEST_DELETE' as const },
-                },
-              ]
-            : []),
-        ];
-      },
-    },
-  },
-};
 
 const flowsState = state<FlowsShape, FlowsEvents>()({
   initial: 'list',
@@ -502,8 +467,8 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
             pendingFlow: undefined,
             pendingFlowFromList: false,
             selectedFlowId: flowId,
-            selectedNodeId: found ? (nodeId as EARS.EntityId) : undefined,
-            editingNodeId: found ? (nodeId as EARS.EntityId) : undefined,
+            selectedNodeId: found ? (nodeId as IdOf) : undefined,
+            editingNodeId: found ? (nodeId as IdOf) : undefined,
             selectedHandle: undefined,
             canvasError: nodeId && !found ? `Node "${nodeId}" is no longer in flow "${flowId}".` : undefined,
             graph: layoutGraph(graphData, data.selectedFlowId === flowId ? data.graph.positions : {}, { call, cancel }),
@@ -578,8 +543,8 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
 
         const updatedEdges = data.graph.edges.map((edge) => ({
           ...(edge as EdgeEntity),
-          source: (edge.source === tempId ? permanentId : edge.source) as EARS.EntityId,
-          target: (edge.target === tempId ? permanentId : edge.target) as EARS.EntityId,
+          source: (edge.source === tempId ? permanentId : edge.source) as IdOf,
+          target: (edge.target === tempId ? permanentId : edge.target) as IdOf,
         }));
 
         const updatedPositions = { ...data.graph.positions } as Record<string, { x: number; y: number }>;
@@ -671,7 +636,7 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
           const targetHandleMatches = (targetHandle || null) === (edge.targetHandle || null);
 
           if (sourceMatches && targetMatches && sourceHandleMatches && targetHandleMatches) {
-            return { ...(edge as EdgeEntity), id: relId as EARS.EntityId };
+            return { ...(edge as EdgeEntity), id: relId as IdOf };
           }
           return edge as EdgeEntity;
         });
@@ -768,7 +733,7 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
   }),
   on: {
     OPEN_ENTITY: (event, { data, snapshot }) => {
-      if (!entityIs<Contract['opens']>({ event }, { entity: 'Flow' })) return;
+      if (!entityIs<'Flow'>({ event }, { entity: 'Flow' })) return;
       const updates = selectFlowData(data, event.id, { recordHistory: true, fromList: snapshot.at === 'list' });
       return updates ? { at: 'view', data: updates } : { at: 'view' };
     },
@@ -935,37 +900,37 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
           }
           return {
             data: {
-              selectedNodeId: firstNode.id as EARS.EntityId,
-              editingNodeId: firstNode.id as EARS.EntityId,
+              selectedNodeId: firstNode.id as IdOf,
+              editingNodeId: firstNode.id as IdOf,
             },
           };
         },
         'NODE.CLICK': (event, { data, call }) => {
           const handle = data.selectedHandle;
-          if (!handle) return { data: { selectedNodeId: event.nodeId as EARS.EntityId } };
+          if (!handle) return { data: { selectedNodeId: event.nodeId as IdOf } };
 
           // Don't connect to self — select the node and clear handle instead
           if (handle.nodeId === event.nodeId) {
-            return { data: { selectedNodeId: event.nodeId as EARS.EntityId, selectedHandle: undefined } };
+            return { data: { selectedNodeId: event.nodeId as IdOf, selectedHandle: undefined } };
           }
 
           // Don't create duplicate edge to an already-connected target
           const alreadyConnected = data.graph.edges.some((e) => e.source === handle.nodeId && e.target === event.nodeId);
           if (alreadyConnected) {
-            return { data: { selectedNodeId: event.nodeId as EARS.EntityId, selectedHandle: undefined } };
+            return { data: { selectedNodeId: event.nodeId as IdOf, selectedHandle: undefined } };
           }
 
           // Don't connect to trigger nodes (no inputs)
           const clickedNode = data.graph.nodes.find((n) => n.id === event.nodeId);
           if (isTriggerNode(clickedNode?.nodeType)) {
-            return { data: { selectedNodeId: event.nodeId as EARS.EntityId, selectedHandle: undefined } };
+            return { data: { selectedNodeId: event.nodeId as IdOf, selectedHandle: undefined } };
           }
 
           // Don't connect if source handle already has an outgoing edge (except listeners)
           if (isHandleOccupied(data.graph.edges, data.graph.nodes, handle.nodeId, handle.handleId)) {
             return {
               data: {
-                selectedNodeId: event.nodeId as EARS.EntityId,
+                selectedNodeId: event.nodeId as IdOf,
                 selectedHandle: undefined,
                 canvasError: HANDLE_OCCUPIED_ERROR,
               },
@@ -1006,10 +971,10 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
           };
         },
         'NODE.SELECTION_CHANGE': (event) => ({
-          data: { selectedNodeId: event.selected && event.nodeId ? (event.nodeId as EARS.EntityId) : undefined },
+          data: { selectedNodeId: event.selected && event.nodeId ? (event.nodeId as IdOf) : undefined },
         }),
         'NODE.DOUBLE_CLICK': (event) => ({
-          data: { pendingFlow: undefined, editingNodeId: event.nodeId as EARS.EntityId },
+          data: { pendingFlow: undefined, editingNodeId: event.nodeId as IdOf },
         }),
         'NODE.EDITOR.CLOSE': () => ({ data: { editingNodeId: undefined } }),
         'HANDLE.SELECT': (event) => ({
@@ -1133,8 +1098,8 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
             edge.id === event.edgeId
               ? {
                   ...(edge as EdgeEntity),
-                  source: event.source as EARS.EntityId,
-                  target: event.target as EARS.EntityId,
+                  source: event.source as IdOf,
+                  target: event.target as IdOf,
                   sourceHandle: event.sourceHandle,
                   targetHandle: event.targetHandle,
                 }
@@ -1275,7 +1240,7 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
                 edges: autoEdge ? [...(data.graph.edges as EdgeEntity[]), autoEdge] : (data.graph.edges as EdgeEntity[]),
                 positions: { ...positions, [tempId]: newPosition },
               },
-              selectedNodeId: tempId as EARS.EntityId,
+              selectedNodeId: tempId as IdOf,
               tempIdMap: { ...data.tempIdMap, [tempId]: tempId },
               canvasError: handleBlocked ? HANDLE_OCCUPIED_ERROR : undefined,
             },
@@ -1358,8 +1323,8 @@ const flowsState = state<FlowsShape, FlowsEvents>()({
                 edges: [...(data.graph.edges as EdgeEntity[]), tempEdge],
                 positions: { ...positions, [tempId]: newPosition },
               },
-              selectedNodeId: tempId as EARS.EntityId,
-              editingNodeId: tempId as EARS.EntityId,
+              selectedNodeId: tempId as IdOf,
+              editingNodeId: tempId as IdOf,
               tempIdMap: { ...data.tempIdMap, [tempId]: tempId },
             },
           };

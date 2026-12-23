@@ -9,8 +9,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { mockService, resetTestData, startApp } from '@apackdev/testing/harness';
-import { createGitHubSignIn } from '#features/code/be/services/github.ts';
+import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { signInWith } from './_support/github-sign-in.ts';
 import { forgetInGit, storedSignIn } from '#features/code/be/features/github.ts';
 import { startGitHubStandIn, STAND_IN_TOKEN } from './_support/github-stand-in.ts';
 
@@ -58,7 +58,7 @@ it('tells the asker the code and then the account, keeps the token as its own se
     tokenAnswers: [{ error: 'authorization_pending' }, { access_token: STAND_IN_TOKEN, scope: 'repo,workflow' }],
   });
   stops.push(standIn.close);
-  mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1', wait: async () => {} }));
+  signInWith({ endpoints: standIn.endpoints, clientId: 'client-1', wait: async () => {} });
   app = await startApp({ systems: ['code'] });
   await app.connect();
 
@@ -104,7 +104,7 @@ it('has git forget the token through the helpers of the environment it is given,
 it('tells the asker why a sign-in ended without an account, and keeps nothing', async () => {
   const standIn = await startGitHubStandIn({ tokenAnswers: [{ error: 'access_denied' }] });
   stops.push(standIn.close);
-  mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1', wait: async () => {} }));
+  signInWith({ endpoints: standIn.endpoints, clientId: 'client-1', wait: async () => {} });
   app = await startApp({ systems: ['code'] });
   await app.connect();
 
@@ -130,18 +130,15 @@ it('ends a sign-in whose asker stops waiting, and keeps nothing', async () => {
   stops.push(standIn.close);
   // GitHub is asked again only once the wait between two polls ends, which here is when the asker stops
   const waits: AbortSignal[] = [];
-  mockService(
-    'github',
-    createGitHubSignIn({
-      endpoints: standIn.endpoints,
-      clientId: 'client-1',
-      wait: (_ms, signal) =>
-        new Promise((_resolve, reject) => {
-          waits.push(signal);
-          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-        }),
-    }),
-  );
+  signInWith({
+    endpoints: standIn.endpoints,
+    clientId: 'client-1',
+    wait: (_ms, signal) =>
+      new Promise((_resolve, reject) => {
+        waits.push(signal);
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      }),
+  });
   app = await startApp({ systems: ['code'] });
   await app.connect();
 

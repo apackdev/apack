@@ -9,13 +9,13 @@ import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/answered.ts';
 import { TERMINAL_PALETTES, terminalColors } from '#features/terminal/be/colors.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
-import { services } from '#generated/services.ts';
+import { services } from '@apackdev/sdk/services';
 
 /**
  * **The host's terminal service is what gets mocked, and that is the only thing that works here.**
  *
  * This file used to `vi.mock('#features/terminal/be/sessions.ts')`, which never applied: `tests/setup.ts`
- * is a setup file and imports `pack-entry.ts`, so the pack's modules are in the graph before a test file's
+ * is a setup file and imports `pack.ts`, so the pack's modules are in the graph before a test file's
  * mock registers. The mock was inert and this spec spawned a real pty on every run, passing either way.
  * `mockService` overlays the host service the pack reaches through `services`, which is a seam a test can
  * actually take.

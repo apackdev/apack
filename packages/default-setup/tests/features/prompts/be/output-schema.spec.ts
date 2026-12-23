@@ -2,11 +2,11 @@
 // when the prompt is created, updated or imported
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { repository } from '#generated/repository.ts';
-import type { EARS } from '#generated/ears.ts';
+import { promptQueries, promptCommands } from '#features/prompts/be/repository/index.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
 const schema = { type: 'object', properties: { summary: { type: 'string' } } };
-const byLabel = (label: string) => repository.promptQueries.byLabel(label);
+const byLabel = (label: string) => promptQueries.byLabel(label);
 
 const promptsApp = async () => {
   const app = await startApp({ systems: ['prompts'] });
@@ -23,18 +23,18 @@ describe("a prompt's output schema", () => {
 
     const changed = { type: 'object', properties: { title: { type: 'string' } } };
     await app.ask('prompts', { type: 'UPDATE_PROMPT', promptId: created.id, outputSchema: changed });
-    expect(repository.promptQueries.byId(created.id as EARS.EntityId)!.outputSchema).toEqual(changed);
+    expect(promptQueries.byId(created.id as IdOf)!.outputSchema).toEqual(changed);
   });
 
   it('is gone once an update takes it away, and stays with one that does not name it', async () => {
     const app = await promptsApp();
-    const { id } = repository.promptCommands.create({ label: 'Summarize', templateFn: 'return "hi"', outputSchema: schema });
+    const { id } = promptCommands.create({ label: 'Summarize', templateFn: 'return "hi"', outputSchema: schema });
 
     await app.ask('prompts', { type: 'UPDATE_PROMPT', promptId: id, label: 'Renamed' });
-    expect(repository.promptQueries.byId(id)).toMatchObject({ label: 'Renamed', outputSchema: schema });
+    expect(promptQueries.byId(id)).toMatchObject({ label: 'Renamed', outputSchema: schema });
 
     await app.ask('prompts', { type: 'UPDATE_PROMPT', promptId: id, outputSchema: null });
-    expect(repository.promptQueries.byId(id)).not.toHaveProperty('outputSchema');
+    expect(promptQueries.byId(id)).not.toHaveProperty('outputSchema');
   });
 
   it('is stored when prompts are imported', async () => {

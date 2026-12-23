@@ -1,10 +1,10 @@
 import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
-import type { NodeEntity } from '#generated/types.ts';
-import { EARS } from '@apackdev/sdk';
-import { repository } from '#generated/repository.ts';
+import type { NodeEntity } from '../nodes.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { promptQueries } from '#features/prompts/be/repository/index.ts';
 import { createLogger, reportError } from '@apackdev/sdk/logger';
 import { executeTemplate, createTemplateResolver } from '@apackdev/sdk/templates';
-import { services } from '#generated/services.ts';
+import { services } from '@apackdev/sdk/services';
 import { isModelId } from '@apackdev/sdk/models';
 import { DEFAULT_MODEL } from './model.ts';
 
@@ -30,7 +30,7 @@ function generatePrompt(input: StepInput, node: LLMNode): string {
 
   if (nodeData.promptTemplateId) {
     try {
-      const prompt = repository.promptQueries.byId(nodeData.promptTemplateId as EARS.EntityId);
+      const prompt = promptQueries.byId(nodeData.promptTemplateId as IdOf);
       if (!prompt) {
         brainLogger.error(`Prompt template not found:`, { templateId: nodeData.promptTemplateId });
         return 'Error: Prompt template not found';
@@ -40,7 +40,7 @@ function generatePrompt(input: StepInput, node: LLMNode): string {
 
       brainLogger.debug(`Using resolved params for ${node.label}:`, templateParams);
 
-      const promptContext = createTemplateResolver(executeTemplate, (label: string) => repository.promptQueries.byLabel(label));
+      const promptContext = createTemplateResolver(executeTemplate, (label: string) => promptQueries.byLabel(label));
 
       return executeTemplate(prompt.templateFn, templateParams, promptContext);
     } catch (error) {

@@ -6,7 +6,7 @@
 //
 // **Every case here fails over a terminal that does not exist, which is deliberate: it spawns no process.**
 // A backend spec in this pack cannot stub the terminal service — `tests/setup.ts` is a setup file and imports
-// `pack-entry.ts`, so the real service is in the module graph before any `vi.mock` in a test file registers.
+// `pack.ts`, so the real service is in the module graph before any `vi.mock` in a test file registers.
 import { describe, expect, it } from 'vitest';
 import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
 

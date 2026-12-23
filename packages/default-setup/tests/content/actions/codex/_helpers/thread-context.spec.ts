@@ -7,7 +7,7 @@
 // the subject here: the release has to find a thread that is no longer mid-turn, so that it finalises the
 // writers and stops.
 import { describe, expect, it } from 'vitest';
-import type { Services } from '#generated/services.ts';
+import type { Services } from '../../../../../src/replaced/services.ts';
 import { createTurnSlots } from '#features/agents/be/turn-slots.ts';
 import { getCodexState, killTurn } from '../../../../../src/content/actions/codex/_helpers/thread-context.ts';
 

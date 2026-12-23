@@ -27,7 +27,10 @@ import RequestInput from '../../../src/extensions/blocks/input/RequestInput.vue'
 const doors = vi.hoisted(() => ({ ask: vi.fn(), sendToSurface: vi.fn() }));
 const views = vi.hoisted((): Record<string, unknown> => ({}));
 vi.mock('#generated/events.ts', () => doors);
-vi.mock('#generated/fe.ts', () => ({ useView: (_feature: string, view: string) => ({ data: views[view] }) }));
+vi.mock('#generated/fe.ts', async (load) => ({
+  ...(await load<object>()),
+  useFeature: () => ({ view: { waiting: () => ({ data: views.waiting }), agents: () => ({ data: views.agents }) } }),
+}));
 
 const selectDirectory = vi.fn<() => Promise<string | null>>();
 let prompts: FakePrompts;

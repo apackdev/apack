@@ -1,0 +1,75 @@
+import { bool, choice, entity, id, json, list, number, optional, type RowOf, text } from '@apackdev/sdk/define';
+import type { AgentGoal, ContextWindow, OpenRequest, SessionCut, TurnUsage } from './be/types.ts';
+
+/**
+ * A thread's session with one agent: the conversation as the agent keeps it on its own side, and what the thread
+ * changed of the agent's settings. A thread has one for each agent it has talked to.
+ */
+export const AgentSession = entity(
+  {
+    thread: id(),
+    /** The agent, by its id (`providers/index.ts`) */
+    provider: text(),
+    /** What the agent calls the conversation; absent until it has named one, and once it no longer has it */
+    ref: optional(text()),
+    /** What the agent is still to forget, the thread having been taken back since it took a turn */
+    cut: optional(json<SessionCut>()),
+    /** The folder its turns run in */
+    cwd: optional(text()),
+    /** Where that is a git worktree the agent made for itself: the folder it made it from */
+    worktreeOf: optional(text()),
+    /** Folders beside `cwd` it may use */
+    addDirs: optional(list(text())),
+    /** What the thread changed of the agent's settings, whose schema has the default of each of the others */
+    settings: json<Record<string, unknown>>(),
+    /** The model the agent said its last turn ran on */
+    model: optional(text()),
+    /** How full the conversation is, as the agent last said */
+    window: optional(json<ContextWindow>()),
+    /** How full the thread was last told it is, of the shares it is told at (`context-window.ts`) */
+    alertedAt: optional(number()),
+    goal: optional(json<AgentGoal>()),
+  },
+  {
+    indexed: ['thread'],
+  },
+);
+export type AgentSession = RowOf<typeof AgentSession>;
+
+/** One go of an agent at a thread, from what it was told to its last word */
+export const Turn = entity(
+  {
+    thread: id(),
+    session: id(),
+    /** Its place among the thread's turns */
+    index: number(),
+    state: choice({ options: ['queued', 'running', 'waiting', 'done', 'stopped', 'failed'] }),
+    /** The user's message it answers; absent for one the app started, to go on with a goal or to compact the session */
+    message: optional(id()),
+    /** What the agent is told, where that is not what the user's message says */
+    text: optional(text()),
+    /** It plans, and changes nothing until the plan is approved */
+    plan: optional(bool()),
+    /** It shortens the session to a summary, which is not a reply */
+    compacts: optional(bool()),
+    /** Where that is to sum up only what was said from a message on, and leave the rest as it is: that message */
+    compactsFrom: optional(id()),
+    /** The last message it wrote */
+    reply: optional(id()),
+    /** What it waits for the user to answer */
+    requests: list(json<OpenRequest>()),
+    /** What the agent calls it, for a fork or a revert to cut its session there; only its provider reads it */
+    ref: optional(text()),
+    usage: optional(json<TurnUsage>()),
+    /** What the agent said it cost, in US dollars; absent where the agent does not say */
+    cost: optional(number()),
+    /** Why it failed */
+    error: optional(text()),
+    startedAt: optional(number()),
+    endedAt: optional(number()),
+  },
+  {
+    indexed: ['thread', 'session', 'state'],
+  },
+);
+export type Turn = RowOf<typeof Turn>;

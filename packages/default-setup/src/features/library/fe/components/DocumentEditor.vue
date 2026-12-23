@@ -108,8 +108,8 @@ import { ChevronRight, Plus } from 'lucide-vue-next';
 import NameSaveHeader from '@apackdev/ui/design/NameSaveHeader';
 import ContentSectionEditor from './content-sections/ContentSectionEditor.vue';
 import TagField from '@apackdev/ui/design/TagField';
-import { useSettings } from '#generated/settings-fe.ts';
-import type { DocumentDTO } from '#generated/types.ts';
+import { useSettings } from '#generated/fe.ts';
+import type { DocumentDTO } from '../../be/types.ts';
 import type { ContentSection } from '#features/library/be/types.ts';
 
 const props = defineProps<{

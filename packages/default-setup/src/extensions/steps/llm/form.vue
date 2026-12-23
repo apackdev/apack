@@ -238,7 +238,7 @@ import {
 import BaseForm from '@apackdev/ui/components/BaseForm';
 import TipSection from '@apackdev/ui/components/TipSection';
 import { withDefault, writtenDefault } from '../create/field-default.ts';
-import type { NodeEntity } from '#generated/types.ts';
+import type { NodeEntity } from '../nodes.ts';
 import type { FormResources } from '../form-props.ts';
 import type { LLMNode } from './types.ts';
 import { parseModelId, providerLabels, type ModelCatalogEntry, type ModelId, type ProviderName } from '@apackdev/sdk/models';

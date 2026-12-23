@@ -27,3 +27,5 @@ export const CommandViewerDecoration = Extension.create({
     ];
   },
 });
+
+export default CommandViewerDecoration;

@@ -1,5 +1,5 @@
 // Catalog definitions supply defaults; persisted choices remain separate from navigation visibility.
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SettingsDefinition } from '@apackdev/sdk/framework';
 import { getSettingsCatalog } from '@apackdev/sdk/framework';
@@ -54,7 +54,7 @@ describe("packs' feature settings as defaults", () => {
         },
       }),
     ]);
-    featureSettings.forFeature('threads').set({ path: ['recentThreadsSortOrder'], value: 'created' });
+    settingsOf('threads').set({ path: ['recentThreadsSortOrder'], value: 'created' });
     unregisterPack('memo-pack');
     registered.splice(0);
     expect(getTestSettings().getAll().features).not.toHaveProperty('memo-pack/memos');

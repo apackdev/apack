@@ -30,7 +30,7 @@
 </template>
 
 <script setup lang="ts">
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 import { ref } from 'vue';
 import ExplorerPanel from '#features/code/fe/features/explorer/ExplorerPanel.vue';

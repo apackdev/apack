@@ -9,9 +9,9 @@ import * as path from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { getDesignated } from '@apackdev/sdk/designations';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 
-const cliPaths = () => featureSettings.forFeature('code').get().cliPaths ?? {};
+const cliPaths = () => settingsOf('code').get().cliPaths ?? {};
 
 describe('TEST_CLI_PROVIDER', () => {
   it('refuses a provider that no CLI answers to, and stores nothing', async () => {
@@ -26,7 +26,7 @@ describe('TEST_CLI_PROVIDER', () => {
 
   it('tests a known provider at its stored path, answers with where it is and keeps that', async () => {
     const app = await startApp({ systems: ['code'] });
-    featureSettings.forFeature('code').set({ path: ['cliPaths', 'codex'], value: process.execPath });
+    settingsOf('code').set({ path: ['cliPaths', 'codex'], value: process.execPath });
 
     expect(await app.ask('code', { type: 'TEST_CLI_PROVIDER', provider: 'codex' })).toEqual({
       ok: true,
@@ -41,7 +41,7 @@ describe('TEST_CLI_PROVIDER', () => {
     const broken = path.join(dir, 'codex');
     fs.writeFileSync(broken, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
     const app = await startApp({ systems: ['code'] });
-    featureSettings.forFeature('code').set({ path: ['cliPaths', 'codex'], value: broken });
+    settingsOf('code').set({ path: ['cliPaths', 'codex'], value: broken });
 
     expect(await app.ask('code', { type: 'TEST_CLI_PROVIDER', provider: 'codex' })).toEqual({
       ok: false,
