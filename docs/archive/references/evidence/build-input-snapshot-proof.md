@@ -5244,7 +5244,7 @@ modification was left untouched. No pushes or CI dispatches were needed. VM deal
 after terminal process inspection and evidence export.
 
 
-## Async-loader namespace observation checkpoint — 2026-10-18
+## Async-loader namespace observation checkpoint, 2026-10-18
 
 Sources **`348862f30`** and **`bdfd7f005`** address a reproduced omission in the async loader's own
 ESM dependency lookup. A tiny Windows Node 23.11.1 control uses the real host startup/file view:

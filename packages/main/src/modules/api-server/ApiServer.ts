@@ -1,5 +1,4 @@
 import { powerMonitor, shell, utilityProcess, type App } from 'electron';
-import * as path from 'path';
 import * as fs from 'fs';
 import { randomUUID } from 'crypto';
 import type { WindowAsks } from '@app/preload/ipc';
@@ -7,7 +6,7 @@ import { onAsk, onTell, tellWindows } from '../../ipc.ts';
 import { API_CONFIG, getApiPaths, getEnvironment, getUtilityExecArgv } from './config.ts';
 import { ProcessManager } from './process-manager.ts';
 import { PortBroker } from './port-broker.ts';
-import { logInfo, logError, logWarn, getLogger, logStartupBanner } from './logger.ts';
+import { logInfo, logError, logWarn, logPaths, logStartupBanner } from './logger.ts';
 import { getAppEnvironment } from '../../app-environment.ts';
 import { relaunchWithoutLink } from '../app-links.ts';
 import { answerWhileWorking, processWork, type WorkReading } from '@apackdev/sdk/progress';
@@ -43,7 +42,7 @@ export class ApiServer {
     process.env.APACK_STARTUP_ID = this.startupId;
     this.processManager = new ProcessManager({
       onReady: (socket) => this.handleServerReady(socket),
-      onExit: (code, signal) => this.handleProcessExit(code, signal),
+      onExit: (code) => this.handleProcessExit(code),
       onError: (error) => this.handleProcessError(error),
     });
 
@@ -62,22 +61,14 @@ export class ApiServer {
 
   /** Starts the API, answers what windows ask about it, and has the app's quit wait for it to be gone. Once the app is ready. */
   start(app: App): void {
-    // Log production startup info
-    if (app.isPackaged) {
-      logStartupBanner();
-      logInfo('Startup ID:', this.startupId);
-      logInfo('apack API Server Module Enabled');
-      logInfo('Log file location:', getLogger().getLogPath());
-      logInfo('Renderer log file location:', getLogger().getRendererLogPath());
-      logInfo('App events log file location:', getLogger().getAppEventsLogPath());
-    }
+    if (app.isPackaged) logStartupBanner(this.startupId);
 
     // Direct MessagePort handoff between app windows and the API UtilityProcess
     onTell('api:request-port', (window) => this.portBroker.requestPort(window.webContents));
 
     // A window that opens after the API failed has no event to hear of it
     onAsk('api:get-status', () => this.getStatus());
-    onAsk('api:open-log-file', () => shell.showItemInFolder(getLogger().getLogPath()));
+    onAsk('api:open-log-file', () => shell.showItemInFolder(logPaths().logPath));
 
     // The app refuses every navigation a page starts, its own reload included (`page-guards.ts`)
     onAsk('app:reload', (window) => window.reload());
@@ -127,41 +118,29 @@ export class ApiServer {
     // A launch after the last one settled starts a new startup; a restart after a crash continues the current one
     if (!this.serverReadyResolve) this.serverReady = this.createReadyPromise();
     logInfo('[MAIN] Starting API server...');
-    this.launchApiServer(getApiPaths().apiPath);
+    this.launchApiServer();
   }
 
-  private launchApiServer(apiPath: string): void {
-    // Validate API path exists
-    logInfo(`[MAIN] Checking API path: ${apiPath}`);
-    if (!fs.existsSync(apiPath)) {
-      const error = `API path does not exist: ${apiPath}`;
+  private launchApiServer(): void {
+    const { apiPath, serverFile } = getApiPaths();
+    if (!fs.existsSync(serverFile)) {
+      const error = `The API is not there: ${serverFile}`;
       logError(`[MAIN] ${error}`);
       tellWindows('api:status', { type: 'api:error', error });
       this.serverReadyReject?.(new Error(error));
       return;
     }
-
-    const serverPath = path.join(apiPath, 'dist', 'server.js');
-    logInfo(`[MAIN] Checking server file: ${serverPath}`);
-    if (!fs.existsSync(serverPath)) {
-      const error = `Server file does not exist: ${serverPath}`;
-      logError(`[MAIN] ${error}`);
-      tellWindows('api:status', { type: 'api:error', error });
-      this.serverReadyReject?.(new Error(error));
-      return;
-    }
-    logInfo('[MAIN] Server file found, proceeding with launch...');
 
     // Fork as an Electron UtilityProcess so the API runs on Electron's built-in Node 24 in both dev and production
     // and can receive brokered MessagePortMain channels directly from main.
     const execArgv = getUtilityExecArgv();
 
     logInfo('[MAIN] Forking API server utilityProcess:');
-    logInfo(`[MAIN]   Module: ${serverPath}`);
+    logInfo(`[MAIN]   Bundle: ${serverFile}`);
     logInfo(`[MAIN]   ExecArgv: ${JSON.stringify(execArgv)}`);
     logInfo(`[MAIN]   CWD: ${apiPath}`);
 
-    const apiProcess = utilityProcess.fork(serverPath, [], {
+    const apiProcess = utilityProcess.fork(serverFile, [], {
       cwd: apiPath,
       env: getEnvironment({
         startupId: this.startupId,
@@ -192,8 +171,8 @@ export class ApiServer {
     }
   }
 
-  private handleProcessExit(code: number | null, signal: NodeJS.Signals | null): void {
-    logError(`[MAIN] API server exited with code ${code} and signal ${signal}`);
+  private handleProcessExit(code: number): void {
+    logError(`[MAIN] API server exited with code ${code}`);
     this.portBroker.onBackendStopped();
     // This launch did not stay up, so it forgives nothing
     clearTimeout(this.restartReset);
@@ -306,9 +285,7 @@ export class ApiServer {
       error: this.lastError,
       restartAttempts: this.restartAttempts,
       startupId: this.startupId,
-      logPath: getLogger().getLogPath(),
-      rendererLogPath: getLogger().getRendererLogPath(),
-      appEventsLogPath: getLogger().getAppEventsLogPath(),
+      ...logPaths(),
     };
   }
 

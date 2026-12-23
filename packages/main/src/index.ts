@@ -21,7 +21,8 @@ import { answerWindowRequests } from './modules/window-requests.ts';
 import { WindowManager } from './modules/WindowManager.ts';
 
 /**
- * Starts the app: everything this process is made of, in the order it has to come. Settles once the main window is open.
+ * Starts the app: everything this process is made of, in the order it has to come. Settles once the main window is open,
+ * or the person has been told why it can't be and the app is quitting.
  *
  * What is above `whenReady` has to be: Electron takes the sandbox, the switch and the schemes only before it is ready,
  * and a page, a link or a second launch may come as soon as it is.

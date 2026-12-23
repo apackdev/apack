@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 // Recording a shortcut from the keyboard, where every key is both a way to use the page and a shortcut to record
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing/fe';
+import { byRole, mount, press, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import KeyboardShortcutInput from '../../src/components/KeyboardShortcutInput.vue';
-import { byRole, mount, press, unmountAll } from '../_support/mount.ts';
 
 let sent: string[];
 beforeEach(() => {

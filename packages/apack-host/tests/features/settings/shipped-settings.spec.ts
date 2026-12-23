@@ -3,16 +3,20 @@ import { describe, expect, it } from 'vitest';
 import type { SettingsDefinition } from '@apackdev/sdk/framework';
 import { compileSettingsDefinition } from '../../../src/features/settings/compile.ts';
 
-const features = JSON.parse(readFileSync(new URL('../../../../default-setup/apack.json', import.meta.url), 'utf8')).features as Record<
+const declared = JSON.parse(readFileSync(new URL('../../../../default-setup/apack.json', import.meta.url), 'utf8')).features as Record<
   string,
-  { settings: SettingsDefinition }
+  { settings?: SettingsDefinition }
 >;
+/** The settings of each feature that has any */
+const settingsOf: Record<string, SettingsDefinition> = Object.fromEntries(
+  Object.entries(declared).flatMap(([id, { settings }]) => (settings ? [[id, settings]] : [])),
+);
 
 /** Protect the real constraints preserved when the shipped feature schemas moved out of executable modules. */
 describe('shipped feature settings declarations', () => {
   it('validates every explicit baseline as JSON data', () => {
-    expect(Object.values(features)).not.toEqual([]);
-    for (const { settings } of Object.values(features)) {
+    expect(Object.values(settingsOf)).not.toEqual([]);
+    for (const settings of Object.values(settingsOf)) {
       expect(compileSettingsDefinition(settings).validate(settings.defaults)).toEqual([]);
     }
   });
@@ -35,7 +39,7 @@ describe('shipped feature settings declarations', () => {
     ['threads', ['chat', 'modes'], [{ id: 'x', name: 'X', description: 'Mode', extra: true }]],
     ['library', ['tags'], [{ name: 'Tag', color: false }]],
   ] satisfies Array<[string, string[], unknown]>)('refuses %s.%s = %j', (featureId, path, value) => {
-    const definition = features[featureId].settings;
+    const definition = settingsOf[featureId]!;
     const defaults = structuredClone(definition.defaults);
     let parent = defaults;
     for (const key of path.slice(0, -1)) parent = parent[key] as Record<string, unknown>;
@@ -44,10 +48,10 @@ describe('shipped feature settings declarations', () => {
   });
 
   it('preserves nullable directories and optional tag colors', () => {
-    const code = features.code.settings;
+    const code = settingsOf.code!;
     expect(compileSettingsDefinition(code).validate({ ...code.defaults, baseDirectory: null })).toEqual([]);
     expect(compileSettingsDefinition(code).validate({ ...code.defaults, baseDirectory: '/tmp' })).toEqual([]);
-    const library = features.library.settings;
+    const library = settingsOf.library!;
     expect(compileSettingsDefinition(library).validate({ ...library.defaults, tags: [{ name: 'Tag' }] })).toEqual([]);
   });
 });

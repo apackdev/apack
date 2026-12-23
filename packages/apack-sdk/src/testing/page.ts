@@ -1,7 +1,28 @@
+// A page to draw a component in, used as a person uses it: what is on it is found by the role and the name a screen
+// reader has for it, and a key goes to whatever has the focus. For a spec in jsdom (`// @vitest-environment jsdom`).
 import { createApp, h, nextTick, reactive, type App, type Component } from 'vue';
-import { vi } from 'vitest';
 
 const apps: App[] = [];
+
+/** What jsdom leaves out of a browser and a component calls. Nothing is laid out there, so none of it has anything to do */
+function fillInBrowser(): void {
+  globalThis.ResizeObserver ??= class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  };
+  globalThis.CSS ??= { escape: (text: string) => text.replace(/[^\w-]/g, (letter) => `\\${letter}`) } as typeof CSS;
+  const missing: Partial<Element> = {
+    scrollIntoView() {},
+    scrollTo() {},
+    hasPointerCapture: () => false,
+    setPointerCapture() {},
+    releasePointerCapture() {},
+  };
+  for (const [name, method] of Object.entries(missing)) {
+    if (!(name in Element.prototype)) Object.assign(Element.prototype, { [name]: method });
+  }
+}
 
 /** Draws a component in the page. `props` is read on every render, so a reactive object changes what it is given. */
 export async function mount(
@@ -9,6 +30,7 @@ export async function mount(
   props: Record<string, unknown> = {},
   slots: Record<string, (scope: never) => unknown> = {},
 ): Promise<HTMLElement> {
+  fillInBrowser();
   const root = document.body.appendChild(document.createElement('div'));
   const app = createApp({ render: () => h(component, { ...props }, slots) });
   apps.push(app);
@@ -18,27 +40,28 @@ export async function mount(
 }
 
 /**
- * Draws a component whose models are held for it, as a parent with `v-model` does: `changed` hears each new value of
- * one, by its name, and the component is given it back.
+ * Draws a component whose models are held for it, as a parent with `v-model` does: `changes` has each new value of one,
+ * by its name, in the order they came, and the component is given it back.
  */
 export async function mountHeld<P extends Record<string, unknown>>(
   component: Component,
   given: P,
   models: readonly (keyof P & string)[] = ['modelValue'],
   slots: Record<string, (scope: never) => unknown> = {},
-) {
-  const changed = vi.fn<(model: string, value: unknown) => void>();
+): Promise<{ root: HTMLElement; props: P & Record<string, unknown>; changes: [model: string, value: unknown][] }> {
+  const changes: [model: string, value: unknown][] = [];
   const props = reactive<Record<string, unknown>>({ ...given });
   for (const model of models) {
     props[`onUpdate:${model}`] = (value: unknown) => {
-      changed(model, value);
+      changes.push([model, value]);
       props[model] = value;
     };
   }
   const root = await mount(component, props, slots);
-  return { root, props: props as P & Record<string, unknown>, changed };
+  return { root, props: props as P & Record<string, unknown>, changes };
 }
 
+/** Takes away every component that was drawn, and what it left in the page. A spec does it after each test */
 export function unmountAll(): void {
   for (const app of apps.splice(0)) app.unmount();
   document.body.replaceChildren();
@@ -53,7 +76,10 @@ async function nextMillisecond(): Promise<void> {
   while (Date.now() === now) await nextTick();
 }
 
-/** Presses a key on whatever has the focus, and answers whether the browser would still act on it */
+/**
+ * Presses a key on whatever has the focus, and answers whether the browser would still act on it. It does what Chromium
+ * does with one that jsdom doesn't: Enter and Space click a button, with Shift when it is held, and not with Cmd or Ctrl.
+ */
 export async function press(
   key: string,
   modifiers: Pick<KeyboardEventInit, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'repeat'> = {},
@@ -62,8 +88,10 @@ export async function press(
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers });
   const target = document.activeElement ?? document.body;
   target.dispatchEvent(event);
-  // jsdom presses no button on Enter or Space, which is what a browser does unless the keydown was taken
-  if (!event.defaultPrevented && (key === 'Enter' || key === ' ') && target instanceof HTMLButtonElement) target.click();
+  const isClick = (key === 'Enter' || key === ' ') && !modifiers.metaKey && !modifiers.ctrlKey;
+  if (!event.defaultPrevented && isClick && target instanceof HTMLButtonElement) {
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: modifiers.shiftKey }));
+  }
   await nextTick();
   await nextTick();
   return !event.defaultPrevented;
@@ -94,6 +122,6 @@ export function byRole(role: string, name: string): HTMLElement {
     ?? (element.textContent?.trim() || element.getAttribute('title'));
   const selector = [`[role="${role}"]`, ...(role in OF_ROLE ? [`:is(${OF_ROLE[role]}):not([role])`] : [])].join();
   const found = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter((element) => nameOf(element) === name);
-  if (found.length !== 1) throw new Error(`${found.length} ${role}s named "${name}"`);
-  return found[0];
+  if (found.length !== 1) throw new Error(`${found.length} elements have the role ${role} and the name "${name}"`);
+  return found[0]!;
 }

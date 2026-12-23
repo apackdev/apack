@@ -2,7 +2,7 @@ import { app } from 'electron';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { getAppEnvironment, shippedPacksDir } from '../../app-environment.ts';
+import { getAppEnvironment } from '../../app-environment.ts';
 import type { AppProcessEnv } from '@apackdev/sdk/env';
 
 // API Server Configuration
@@ -13,24 +13,17 @@ export const API_CONFIG = {
   SUCCESS_CHECK_DELAY: 5000,
 } as const;
 
-// Path Configuration
+/**
+ * Where the app's own packages are: a checkout's, or those of an installed app, which is no archive because the API runs
+ * from it. The API is one of them, and installs the packs the app ships from the others.
+ */
+const packagesDir = (): string =>
+  app.isPackaged ? path.join(process.resourcesPath, 'app', 'packages') : path.join(app.getAppPath(), 'packages');
+
+/** The API's own directory, and the bundle in it that runs */
 export const getApiPaths = () => {
-  const isDev = !app.isPackaged;
-
-  if (isDev) {
-    // Development: Use app.getAppPath() to get the project root
-    const appPath = app.getAppPath();
-    return {
-      apiPath: path.join(appPath, 'packages', 'server'),
-      serverFile: 'dist/server.js',
-    };
-  }
-
-  // Production: ASAR disabled for API compatibility
-  return {
-    apiPath: path.join(process.resourcesPath, 'app', 'packages', 'server'),
-    serverFile: 'dist/server.js',
-  };
+  const apiPath = path.join(packagesDir(), 'server');
+  return { apiPath, serverFile: path.join(apiPath, 'dist', 'server.js') };
 };
 
 // Environment Configuration
@@ -94,7 +87,7 @@ export const getEnvironment = (options: { startupId?: string; logDir?: string } 
     NODE_ENV: app.isPackaged ? 'production' : 'development',
     APACK_STARTUP_ID: options.startupId,
     APACK_LOG_DIR: options.logDir,
-    SHIPPED_PACKS_DIR: shippedPacksDir(),
+    SHIPPED_PACKS_DIR: packagesDir(),
     // Identity for the API process; resolveAppEnvironment() there reads these
     APACK_ENV: getAppEnvironment().env,
     APACK_APP_MANIFEST: app.isPackaged ? path.join(app.getAppPath(), 'build-manifest.json') : undefined,

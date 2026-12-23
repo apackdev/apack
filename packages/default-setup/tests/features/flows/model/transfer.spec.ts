@@ -69,6 +69,7 @@ describe('a flow as a file', () => {
     ['a list with something else in it', `[${flowFile(flow)}, 5]`, 'Item 2 should be an object'],
     ['a script', broken((file) => (file.code = 'return 1;')), 'It is a script: import it in Scripts'],
     ['nothing to know it by', broken((file) => delete file.id), 'id is missing'],
+    ['the id of something else', broken((file) => (file.id = 'Script-1')), 'id should be "Flow-…"'],
     ['no name', broken((file) => (file.label = ' ')), 'label is empty'],
     ['no triggers', broken((file) => delete file.triggers), 'triggers is missing'],
     ['a trigger that nothing starts', broken((file) => (file.triggers[1].on = {})), 'triggers[1].on.event is missing'],

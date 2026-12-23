@@ -8,7 +8,7 @@ vi.mock('../src/modules/api-server/logger.ts', () => ({
   logInfo: vi.fn(),
   logError: vi.fn(),
   logWarn: vi.fn(),
-  getLogger: vi.fn(),
+  logPaths: vi.fn(),
   logStartupBanner: vi.fn(),
 }));
 
