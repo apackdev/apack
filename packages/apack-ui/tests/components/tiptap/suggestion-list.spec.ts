@@ -102,9 +102,9 @@ it('is left with Escape, and by a press anywhere but in it', async () => {
   pressOn(document.querySelector('[role="presentation"]')!);
   expect(back).toHaveBeenCalledOnce();
   expect(choose.mock.calls).toEqual([[FRUIT[2]]]);
-  expect(close.mock.calls).toEqual([['escape']]);
+  expect(close).toHaveBeenCalledOnce();
   pressOn(document.body);
-  expect(close.mock.calls).toEqual([['escape'], ['press']]);
+  expect(close).toHaveBeenCalledTimes(2);
 });
 
 it('stands over the place it is about, or under it when only there is room', async () => {

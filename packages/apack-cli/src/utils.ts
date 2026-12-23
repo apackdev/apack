@@ -95,17 +95,15 @@ export function readManifest(root: string): PackManifest {
 /** The pack's manifest, or an error listing why the installer would reject it */
 export function readValidManifest(root: string): PackManifest {
   const manifest = readManifest(root);
-  assertValidManifest(manifest, 'apack.json');
+  const problems = whyRefused(manifest);
+  if (problems.length > 0) throw new Error(`apack.json is invalid:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
   return manifest;
 }
 
-/** Throws, listing why the installer would reject a manifest. `file` is the one its author wrote it in */
-export function assertValidManifest(manifest: PackManifest, file: string): void {
-  const parsed = parseManifest(manifest);
-  const diagnostics = parsed.diagnostics.length > 0 ? parsed.diagnostics : settingsDeclarationDiagnostics(manifest);
-  if (diagnostics.length > 0) {
-    throw new Error(`${file} is invalid:\n${diagnostics.map(({ message }) => `  - ${message}`).join('\n')}`);
-  }
+/** Why the installer would refuse a manifest, if it would */
+export function whyRefused(manifest: PackManifest): string[] {
+  const { diagnostics } = parseManifest(manifest);
+  return (diagnostics.length > 0 ? diagnostics : settingsDeclarationDiagnostics(manifest)).map(({ message }) => message);
 }
 
 const cliRequire = createRequire(import.meta.url);

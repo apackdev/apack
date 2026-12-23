@@ -22,7 +22,7 @@ import {
 } from '@apackdev/pack-format';
 import { compileSettingsDefinition, readPackBuild, settingsDeclarationDiagnostics } from '@apackdev/host/packs';
 import { readPackReceipt, staleBuildReason } from '@apackdev/host/build/pack-receipt';
-import type { PackEventContracts } from '@apackdev/sdk/framework';
+import { PackDefinitionError, type PackEventContracts } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { holdPackBuildLock } from '../build/build-lock.ts';
 import { readPackDefinition } from '../build/pack-definition.ts';
@@ -88,10 +88,9 @@ async function checkDefinition(root: string): Promise<CheckedPack> {
     };
   } catch (error) {
     return {
-      // One line for each thing that has to change
-      diagnostics: errorMessage(error)
-        .split('\n')
-        .map((message) => ofDefinition('error', message)),
+      diagnostics: (error instanceof PackDefinitionError ? error.problems : [errorMessage(error)]).map((problem) =>
+        ofDefinition('error', problem),
+      ),
       skippedChecks: [{ check: 'state-graph', reason: 'Requires a pack that can be read.' }],
     };
   }
