@@ -33,6 +33,7 @@ const data = {
   defaultSurfaceId: surface.id,
   surfaceIds: [surface.id],
   surfaceGenerations: {},
+  windowCommands: [],
   defaultToggles: { canvas: false },
   panelSizes: { canvasHeight: 50, inspectionWidth: 0, chatMaximized: false },
 };

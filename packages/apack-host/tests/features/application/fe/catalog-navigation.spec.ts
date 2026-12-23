@@ -48,6 +48,7 @@ function fixture() {
   const catalog = {
     status: vi.fn<() => 'loading' | 'ready' | 'disconnected'>(() => 'ready'),
     surfaces: () => entries,
+    offers: () => [],
     running: () => running,
     subscribe(listener: () => void) {
       listeners.add(listener);

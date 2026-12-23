@@ -1,6 +1,8 @@
 // What the packs declare, as a window reads it: found in what the host last told it, without one of their modules
 import { describe, expect, it } from 'vitest';
 import { _declarationRevision, PACK_SNAPSHOT_FORMAT, type PackManifest } from '@apackdev/pack-format';
+import { defineFeature, definePack } from '@apackdev/sdk/define';
+import { describePack } from '@apackdev/sdk/framework';
 import { eventContractsFixture } from '../packs/runtime/build-fixture.ts';
 import { createContributionCatalog } from '../../src/packs/catalog.ts';
 import { createWindowPackCatalog } from '../../src/fe/pack-catalog.ts';
@@ -93,6 +95,34 @@ describe('window declaration catalog', () => {
       { featureRef: 'native-pack/memos', origin: 'native', enabled: true },
       { featureRef: 'installed-pack/memos', origin: 'installed', enabled: false, opens: ['Action'] },
       { featureRef: 'source-pack/memos', origin: 'source' },
+    ]);
+  });
+
+  it('lists what the packs that run offer the whole window, by feature', () => {
+    const { reader, catalog, publish } = fixture();
+    const palette = [{ id: 'new', title: 'New card', shortcut: 'cmd+n', event: { type: 'CARD.NEW' } }] as const;
+    const board = defineFeature({
+      description: 'A board',
+      search: () => [],
+      surface: { label: 'Board', icon: 'Kanban', state: './fe/state.ts', canvas: './fe/canvas.vue', palette },
+    });
+    const reminders = defineFeature({ description: 'Reminders', attention: () => [] });
+    const mine = definePack({ id: 'mine', name: 'Mine', features: { board, reminders } });
+    const version = '1.0.0';
+    catalog.replace([
+      installed({ id: 'mine', name: 'Mine', version, definition: describePack(mine, { version }) }),
+      // One written as an `apack.json` has no word for any of it
+      installed({ id: 'older', name: 'Older', version, features: { memos: { description: 'Memos.' } } }),
+    ]);
+    const running = (id: string) => ({ id, name: id, version }) as DeclaredPacksView['running'][number];
+
+    expect(reader.offers()).toEqual([]);
+    publish([running('older')]);
+    expect(reader.offers()).toEqual([]);
+    publish([running('older'), running('mine')]);
+    expect(reader.offers()).toEqual([
+      { ref: 'mine/board', label: 'Board', palette, isSearched: true, hasAttention: false },
+      { ref: 'mine/reminders', label: 'reminders', palette: [], isSearched: false, hasAttention: true },
     ]);
   });
 

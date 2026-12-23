@@ -2,7 +2,7 @@
 // the entry of its bundle. Both need the paths its definition names, so they are written once that has been read.
 import * as path from 'node:path';
 import { iconsOf, type BuiltPackManifest as PackManifest, type FrontendModule } from '@apackdev/sdk/framework';
-import { propertyKey } from '../code-literals.ts';
+import { dataLiteral, propertyKey } from '../code-literals.ts';
 import { HEADER, generatedFile } from './doors.ts';
 import { moduleFile } from './paths.ts';
 
@@ -55,24 +55,46 @@ export const { useFeature, useState, provide, useSettings, usePackSettings, useA
 }
 
 function frontendEntry(manifest: PackManifest, modules: readonly NamedModule[]): string {
-  const imports = modules.flatMap(({ from, onDemand }, index) => (onDemand ? [] : [`import module${index} from ${from};\n`]));
-  const onDemand = modules.some((module) => module.onDemand);
-  const icons = iconsOf(manifest);
+  const icons = iconsOf(manifest).join(', ');
+  const palette = paletteEntries(manifest, modules);
+  const imports = [
+    modules.some(({ onDemand }) => onDemand) && "import { defineAsyncComponent } from 'vue';",
+    "import type { PackFrontend } from '@apackdev/sdk/fe';",
+    palette.length > 0 && "import type { PaletteEntryOf } from '@apackdev/sdk/generated';",
+    icons && `import { ${icons} } from 'lucide-vue-next';`,
+    ...modules.map(({ from, onDemand }, index) => !onDemand && `import module${index} from ${from};`),
+  ];
   const placed: Placed = {};
   modules.forEach(({ at, from, onDemand }, index) =>
     place(placed, at, onDemand ? `defineAsyncComponent(() => import(${from}))` : `module${index}`),
   );
-  return `${onDemand ? "import { defineAsyncComponent } from 'vue';\n" : ''}import type { PackFrontend } from '@apackdev/sdk/fe';
-${icons.length > 0 ? `import { ${icons.join(', ')} } from 'lucide-vue-next';\n` : ''}${imports.join('')}
+  return `${imports.filter(Boolean).join('\n')}
+
 /** The modules the pack's definition names, each where it names it */
 export default {
   id: '${manifest.id}',
-  icons: { ${icons.join(', ')} },
+  icons: { ${icons} },
 ${Object.entries(placed)
   .map(([key, value]) => `  ${key}: ${literal(value, '  ')},\n`)
   .join('')}} satisfies PackFrontend;
-`;
+${palette.length > 0 ? paletteTypes(palette) : ''}`;
 }
+
+const paletteTypes = (entries: readonly string[]) => `
+/** What the palette lists of the surfaces a machine runs, each entry held against the machine that has to know what it names */
+export type Palette = [
+${entries.map((entry) => `  ${entry},\n`).join('')}];
+`;
+
+/** Each of those entries as a type, which is an error where the machine lacks what it names */
+const paletteEntries = ({ features }: PackManifest, modules: readonly NamedModule[]): string[] =>
+  modules.flatMap(({ at: [, id, part, module] }, index) => {
+    if (part !== 'surface' || module !== 'state') return [];
+    return (features[id].surface?.palette ?? []).map(({ event, released, when }) => {
+      const sent = [event, ...(released ? [released] : [])].map(dataLiteral).join(' | ');
+      return `PaletteEntryOf<typeof module${index}, { event: ${sent}${when === undefined ? '' : `; when: ${dataLiteral(when)}`} }>`;
+    });
+  });
 
 /** Expressions, under the names the definition gives them */
 interface Placed {

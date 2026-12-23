@@ -7,6 +7,7 @@ import { blockCatalogEntries } from '../packs/catalog-blocks.ts';
 import { dslCatalogEntries } from '../packs/catalog-dsl.ts';
 import { eventCatalogEntries } from '../packs/catalog-events.ts';
 import { frontendCatalogEntries } from '../packs/catalog-frontend.ts';
+import { offerCatalogEntries } from '../packs/catalog-offers.ts';
 import { referenceCatalogEntries } from '../packs/catalog-references.ts';
 import { stepCatalogEntries } from '../packs/catalog-steps.ts';
 import { nativeSurfaceCatalogEntries, surfaceCatalogEntries } from '../packs/catalog-surfaces.ts';
@@ -16,9 +17,10 @@ import type { LoadedPackEntry } from '../packs/layout-types.ts';
 import { createFollowed, type FollowView } from './followed.ts';
 import { nativeFrontendDeclarationProblem } from './frontend-admission.ts';
 
-const project = (packs: DeclaredPacks) => ({
+const project = (packs: DeclaredPacksView) => ({
   packs,
   surfaces: surfaceCatalogEntries(packs),
+  offers: offerCatalogEntries(packs, packs.running),
   references: referenceCatalogEntries(packs),
   frontend: frontendCatalogEntries(packs),
   steps: stepCatalogEntries(packs),
@@ -66,6 +68,7 @@ export function createWindowPackCatalog(follow: FollowView<DeclaredPacksView>, n
     connect,
     disconnect,
     surfaces: () => projection()?.surfaces ?? local.surfaces,
+    offers: () => projection()?.offers ?? [],
     declared: (): DeclaredPacks | undefined => packs.value(),
     /** The packs the backend runs, the ones the app ships first */
     running: (): readonly LoadedPackEntry[] => packs.value()?.running ?? [],

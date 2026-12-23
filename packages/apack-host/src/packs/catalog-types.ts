@@ -7,6 +7,7 @@ import type {
   SettingsDefinition,
   SurfaceDeclaration,
 } from '@apackdev/sdk/framework';
+import type { PaletteEntry } from '@apackdev/sdk/define';
 import type { FeatureRef } from '@apackdev/sdk/ids';
 import type { PackIntegrity } from '@apackdev/pack-format';
 
@@ -69,6 +70,18 @@ export interface SurfaceCatalogEntry {
   readonly declarationRevision?: string;
   readonly enabled?: boolean;
   readonly buildRevision?: string;
+}
+
+/** What a feature offers outside its own pages (`surface.palette`, `search` and `attention` of its definition) */
+export interface FeatureOffers {
+  readonly ref: FeatureRef;
+  /** Its surface's name, and its own id where it draws none */
+  readonly label: string;
+  readonly palette: readonly PaletteEntry[];
+  /** It answers the command `search` */
+  readonly isSearched: boolean;
+  /** It has the view `attention` */
+  readonly hasAttention: boolean;
 }
 
 /** A visible installed directory whose candidate declarations could not be accepted. */

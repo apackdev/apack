@@ -49,6 +49,7 @@ import type {
 } from './catalog-types.ts';
 
 export type {
+  FeatureOffers,
   PackCatalogEntry,
   PackCatalogProblem,
   PackCatalogSnapshot,
