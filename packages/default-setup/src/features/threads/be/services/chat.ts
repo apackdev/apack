@@ -635,7 +635,7 @@ export function generateAsideText(message: MessageEntity, response: BlockRespons
 
   // Determine the primary interactive block type
   const primaryBlock = message.blocks?.find((b) =>
-    ['approval', 'choice', 'text', 'question', 'file-picker', 'project-select', 'button-group'].includes(b.type),
+    ['approval', 'choice', 'text', 'question', 'file-picker', 'project-select'].includes(b.type),
   );
 
   if (!primaryBlock) {

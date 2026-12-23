@@ -316,11 +316,6 @@
       "types": "./dist/design/CopyButton.d.ts",
       "default": "./dist/design/CopyButton.js"
     },
-    "./design/CopyFeedback": {
-      "@apackdev/source": "./src/design/CopyFeedback.ts",
-      "types": "./dist/design/CopyFeedback.d.ts",
-      "default": "./dist/design/CopyFeedback.js"
-    },
     "./design/DirectorySelect": {
       "@apackdev/source": "./src/design/DirectorySelect.ts",
       "types": "./dist/design/DirectorySelect.d.ts",
@@ -355,11 +350,6 @@
       "@apackdev/source": "./src/design/ScrollToBottomFob.ts",
       "types": "./dist/design/ScrollToBottomFob.d.ts",
       "default": "./dist/design/ScrollToBottomFob.js"
-    },
-    "./design/Select": {
-      "@apackdev/source": "./src/design/Select.ts",
-      "types": "./dist/design/Select.d.ts",
-      "default": "./dist/design/Select.js"
     },
     "./design/ToastNotification": {
       "@apackdev/source": "./src/design/ToastNotification.ts",
@@ -405,11 +395,6 @@
       "@apackdev/source": "./src/utils/json-detection.ts",
       "types": "./dist/utils/json-detection.d.ts",
       "default": "./dist/utils/json-detection.js"
-    },
-    "./utils/path-truncation": {
-      "@apackdev/source": "./src/utils/path-truncation.ts",
-      "types": "./dist/utils/path-truncation.d.ts",
-      "default": "./dist/utils/path-truncation.js"
     },
     "./tokens.css": {
       "@apackdev/source": "./src/tokens.css",

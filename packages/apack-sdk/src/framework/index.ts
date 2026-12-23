@@ -33,7 +33,6 @@ export {
   type ViewArgs,
   type ViewDefinitions,
   type ViewRead,
-  type ViewDiagnostics,
   type ViewRequest,
   type ViewResult,
   type ViewUpdate,

@@ -1,35 +1,13 @@
 /**
- * Integration test — real Claude CLI subprocess + live permission flow.
+ * A tool the installed Claude Code CLI has to ask about, driven through the wrapper as a chat turn drives it.
  *
- * Unlike every other spec in this suite, this test spawns an actual `claude`
- * binary as a child process and drives it through the real stdio
- * permission protocol. It exists to answer one question that unit tests
- * with mocked streams cannot answer:
+ * `query.spec.ts` proves what the wrapper does with a request; only the real CLI can say whether it sends one, given
+ * the arguments and the open stdin the wrapper starts it with, and whether it takes the answer: an answer it cannot
+ * read is a denial to it, and the turn goes on as if nothing were wrong.
  *
- *   "Does the installed Claude CLI actually emit `can_use_tool`
- *    control_requests when stdin is kept open through the turn?"
+ * It talks to the user's own CLI and account, so it runs only when asked for:
  *
- * The wrapper chain (pump → router → handler → stream.write) is already
- * proven correct in isolation by 6 unit tests in `claude-code-query.spec.ts`
- * that mock `spawnStream`. Those tests can't tell us if the real CLI will
- * emit anything on a given argv + stdin lifecycle combination. This test
- * closes that loop by exercising the full stack against a real binary.
- *
- * Gating: requires `RUN_INTEGRATION=1` AND a resolvable `claude` CLI.
- * Skipped otherwise so default `npm test` runs stay fast and offline. Run
- * manually with:
- *
- *   RUN_INTEGRATION=1 npm test -w @app/default-setup -- claude-code-permission-flow
- *
- * Assumptions about the host environment when RUN_INTEGRATION=1:
- *   - `claude` on PATH (or CLAUDE_CLI_PATH env override via resolve-cli)
- *   - Valid `claude auth login` credentials in ~/.claude
- *   - Network connectivity
- *
- * If any of the above is missing, the test fails with a clear signal from
- * the wrapper's error classes — which is still useful, because a failure
- * with `ClaudeCliNotFoundError` is a different diagnosis than a failure
- * with `sawHandlerInvoked === false`.
+ *   RUN_INTEGRATION=1 npx vitest run tests/features/code/be/claude-code-permission-flow.spec.ts
  */
 
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
@@ -37,15 +15,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { resolveForService } from '#features/code/be/utils/resolve-cli.ts';
-import { query } from '#features/code/be/services/claude-code/query.ts';
-import type { PermissionHandler } from '#features/code/be/services/claude-code/types.ts';
+import { query, type QueryHandle } from '#features/code/be/services/claude-code/query.ts';
+import type { ControlRequestLine } from '#features/code/be/services/claude-code/types.ts';
 
-/**
- * Precondition check. Runs at module load. If `claude` isn't resolvable or
- * the env var isn't set, we skip the whole describe — `describe.skipIf`
- * evaluates its argument eagerly, which is fine because resolveForService
- * is a quick filesystem lookup.
- */
 const shouldRun = await (async () => {
   if (process.env.RUN_INTEGRATION !== '1') return false;
   try {
@@ -56,150 +28,52 @@ const shouldRun = await (async () => {
   }
 })();
 
-describe.skipIf(!shouldRun)('claude-code permission flow — real CLI subprocess', () => {
-  it('emits can_use_tool and invokes onPermissionRequest when stdin stays open through the turn', async () => {
-    // Throwaway tmpdir. Any accidental edit from the CLI lands here and
-    // nothing real is touched, even if the deny-after-prompt path races.
-    const cwd = await mkdtemp(join(tmpdir(), 'claude-perm-test-'));
-    const targetPath = join(cwd, 'target.txt');
-    await writeFile(targetPath, 'original\n');
+type Answer = Parameters<QueryHandle['respond']>[1];
 
-    let sawHandlerInvoked = false;
-    let seenToolName: string | null = null;
-    let seenInput: Record<string, unknown> | null = null;
+/** Asks for one edit of a file in a folder of its own, and answers every tool it is asked about with `answer` */
+async function editWith(answer: (input: Record<string, unknown>) => Answer) {
+  const cwd = await mkdtemp(join(tmpdir(), 'claude-permission-'));
+  const target = join(cwd, 'target.txt');
+  await writeFile(target, 'original\n');
 
-    const onPermissionRequest: PermissionHandler = async (req) => {
-      sawHandlerInvoked = true;
-      seenToolName = req.tool_name;
-      seenInput = req.input;
-      // Deny so the turn ends quickly without actually mutating files.
-      // The turn may either resolve (CLI gracefully handles deny and
-      // narrates around it) or reject with ClaudeResultError — either
-      // is acceptable. The test's assertion is on whether the handler
-      // fired, not on the final outcome.
-      return {
-        behavior: 'deny',
-        message: 'integration test — denying to short-circuit the turn',
-      };
-    };
-
-    const handle = await query({
-      prompt:
-        'Please EDIT the file target.txt in the current working directory '
-        + 'and change the word "original" to "replaced". Use the Edit tool.',
-      cwd,
-      permissionMode: 'default',
-      // Edit is intentionally NOT in allowedTools — the CLI should emit
-      // a can_use_tool control_request when it tries to call Edit.
-      allowedTools: ['Read', 'Glob', 'Grep'],
-      maxTurns: 3,
-      onPermissionRequest,
-    });
-
-    // Drain the event stream. Any control_request lines are handled
-    // internally and never surface here (see the leak regression test in
-    // claude-code-query.spec.ts). We loop to completion so resultPromise
-    // can settle and the deferred autoClose can fire.
-    for await (const _ev of handle.events) {
-      /* drain */
-    }
-
-    // Swallow any result-rejection — we're asserting on the permission
-    // flow firing, not on the turn succeeding.
-    await handle.result.catch(() => {});
-
-    // ─── Assertions ─────────────────────────────────────────────────
-    // The core signal: did the CLI emit `can_use_tool` and did it make
-    // it through our wrapper chain to the handler? If this fails with
-    // `sawHandlerInvoked === false`, the F1' fix didn't resolve the
-    // upstream CLI behaviour, or the installed CLI version doesn't
-    // support `--permission-prompt-tool stdio`, or the argv plumbing
-    // regressed somewhere between args.ts and runner.ts. Check the
-    // backend-console logs produced by F2 / F3 instrumentation to
-    // narrow it down.
-    expect(sawHandlerInvoked).toBe(true);
-
-    // Sanity: whatever the CLI asked about should be a file-mutation
-    // tool (Edit/Write/NotebookEdit), because the prompt explicitly
-    // asks to EDIT target.txt.
-    expect(seenToolName).not.toBeNull();
-    expect(seenToolName).toMatch(/^(Edit|Write|NotebookEdit)$/);
-
-    // And the input should reference our target file.
-    expect(seenInput).not.toBeNull();
-    const input = seenInput as unknown as Record<string, unknown>;
-    const inputPath = input?.file_path ?? input?.path;
-    expect(typeof inputPath).toBe('string');
-    expect(inputPath as string).toContain('target.txt');
+  const handle = await query({
+    prompt: 'Change the word "original" to "replaced" in target.txt, in the current directory. Call the Edit tool directly.',
+    cwd,
+    permissionMode: 'default',
+    // Edit is left out, so the CLI has to ask about it
+    allowedTools: ['Read', 'Glob', 'Grep'],
+    maxTurns: 5,
+    surfaceControlRequests: true,
   });
 
-  it('allow-and-execute: approves the tool and the CLI actually mutates the target file on disk', async () => {
-    // This test exists because the existing "deny" test never exercised
-    // the allow path — which was how the { updatedInput } missing-field
-    // Zod bug slipped past every unit test and integration test for
-    // an entire session. The unit-level regression guard in
-    // `claude-code-permission-shape.spec.ts` now pins the shape
-    // contract locally, but this test closes the gap end-to-end by
-    // actually letting the real CLI process an approved Edit and
-    // verifying the target file changed on disk.
-    //
-    // If this test fails with `sawHandlerInvoked === true` but the
-    // file assertion fails, the wrapper is shaping the allow payload
-    // wrong (the symptom the user hit in this session — everything
-    // looked fine until the file never actually got written).
-    const cwd = await mkdtemp(join(tmpdir(), 'claude-perm-allow-test-'));
-    const targetPath = join(cwd, 'target.txt');
-    const originalContent = 'original-content-do-not-match-this-anywhere-else\n';
-    await writeFile(targetPath, originalContent);
+  const asked: Array<{ tool: string; input: Record<string, unknown> }> = [];
+  for await (const line of handle.events) {
+    if (line.type === 'result') break;
+    if (line.type !== 'control_request') continue;
+    const { request_id, request } = line as ControlRequestLine;
+    const input = request.input as Record<string, unknown>;
+    asked.push({ tool: request.tool_name as string, input });
+    handle.respond(request_id, answer(input));
+  }
+  // A denied turn may end either way, and what matters here is what was asked and what the file holds
+  await handle.result.catch(() => undefined);
+  await handle.close();
+  return { asked, target, content: await readFile(target, 'utf-8') };
+}
 
-    let sawHandlerInvoked = false;
-    let seenToolName: string | null = null;
+describe.skipIf(!shouldRun)('the installed CLI, asked for a tool it may not use on its own', () => {
+  it('asks, naming the tool and the file, and leaves the file alone when denied', async () => {
+    const { asked, content } = await editWith(() => ({ behavior: 'deny', message: 'Denied by the test' }));
 
-    const onPermissionRequest: PermissionHandler = async (req) => {
-      sawHandlerInvoked = true;
-      seenToolName = req.tool_name;
-      // Echo req.input back as updatedInput — the CLI's
-      // PermissionPromptToolResultSchema requires this field for
-      // allow. Echoing the original input verbatim means the tool
-      // runs exactly as Claude proposed it.
-      return {
-        behavior: 'allow',
-        updatedInput: req.input,
-      };
-    };
+    expect(asked[0]?.tool).toMatch(/^(Edit|Write|NotebookEdit)$/);
+    expect(String(asked[0]?.input.file_path)).toContain('target.txt');
+    expect(content).toBe('original\n');
+  });
 
-    const handle = await query({
-      prompt:
-        `Please EDIT the file target.txt in the current working directory `
-        + `and change the EXACT string "${originalContent.trim()}" `
-        + `to "replaced-by-integration-test". Use the Edit tool. `
-        + `Do not read the file first; just call Edit directly.`,
-      cwd,
-      permissionMode: 'default',
-      // Edit is not in allowedTools so it must go through
-      // can_use_tool. Read is allowed so Claude can verify the
-      // result without triggering another prompt loop.
-      allowedTools: ['Read', 'Glob', 'Grep'],
-      maxTurns: 5,
-      onPermissionRequest,
-    });
+  it('runs the tool once it is allowed with the input it proposed', async () => {
+    const { asked, content } = await editWith((input) => ({ behavior: 'allow', updatedInput: input }));
 
-    for await (const _ev of handle.events) {
-      /* drain */
-    }
-    await handle.result.catch(() => {});
-
-    // ─── Assertions ─────────────────────────────────────────────────
-    expect(sawHandlerInvoked).toBe(true);
-    expect(seenToolName).toMatch(/^(Edit|Write|NotebookEdit)$/);
-
-    // **The critical assertion**: the file on disk must have actually
-    // changed. If the CLI rejected our control_response with a
-    // ZodError, it would have treated the permission as a deny and
-    // the file would still contain the original content — exactly
-    // the regression this test guards against.
-    const finalContent = await readFile(targetPath, 'utf-8');
-    expect(finalContent).not.toBe(originalContent);
-    expect(finalContent).toContain('replaced-by-integration-test');
+    expect(asked.length).toBeGreaterThan(0);
+    expect(content).toBe('replaced\n');
   });
 });

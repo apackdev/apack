@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect, type AppDriver } from '@apackdev/testing';
-import { richThreadFixture } from '../../_support/conversations.ts';
+
 interface PagingWindow {
   applicationState: {
     system: {
@@ -14,15 +14,40 @@ interface PagingWindow {
   };
 }
 
+/** Two threads of a hundred messages, two pages each. A message holds every kind of block, and says which it is and where it ends */
+function richThreads(name: string) {
+  const start = 1_700_000_000_000;
+  return Array.from({ length: 2 }, (_, thread) => ({
+    id: `Thread-paging-${name}-${thread}`,
+    topic: `Fixture ${thread}`,
+    instructions: '',
+    status: 'Backlog',
+    tags: [],
+    shortCode: '',
+    timestamp: start + thread * 1_000_000,
+    linkedThreads: [],
+    artifacts: [],
+    messages: Array.from({ length: 100 }, (_, message) => ({
+      sender: message % 2 === 0 ? 'user' : 'assistant',
+      timestamp: start + thread * 1_000_000 + message * 1_000,
+      text:
+        (message % 4 === 0 ? '/plan\n\n' : '')
+        + `Fixture thread ${thread} message ${message}. ${'Synthetic representative message body. '.repeat(50).trimEnd()}`
+        + `\n\n## Rich heading\n\n**bold** and *emphasis*\n\n> quoted content\n\n- first\n- second\n\n1. numbered\n2. next`
+        + `\n\n| Name | Value |\n| --- | --- |\n| alpha | beta |\n\n\`\`\`js\nconst value = "safe <text>"\n\`\`\``
+        + `\n\n[Related thread](apack-ref://thread/Thread-paging-${name}-${thread})\n\nRich end ${thread}/${message}.`,
+    })),
+  }));
+}
+
 const rows = (page: Page) => page.locator('[data-message-id]');
 const older = (page: Page) => page.getByRole('button', { name: 'Load older messages', exact: true });
 
 async function prepare(app: AppDriver, page: Page, name: string) {
-  const fixture = richThreadFixture().data;
-  const threads = fixture.threads.map((thread, index) => ({ ...thread, id: `Thread-paging-${name}-${index}` }));
+  const threads = richThreads(name);
   const directory = mkdtempSync(path.join(tmpdir(), 'apack-paging-'));
   try {
-    writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ ...fixture, threads }));
+    writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 2, threads }));
     await app.waitForSurface('default-setup/threads');
     await app.navigate('default-setup/threads');
     await app.send('default-setup/threads', { type: 'IMPORT_THREADS', directory });

@@ -1,4 +1,3 @@
-import type { PerformanceCarrier } from '@apackdev/sdk/runtime';
 import type { Clock, Defect } from '@apackdev/state';
 import type { OpenEntity } from '@apackdev/sdk/events';
 // The app shell's state, events and the I/O it's given. Its machine (machine.ts) reads the rest of the app only
@@ -67,7 +66,6 @@ export type MessageSender = Pick<Message, 'from' | 'via'>;
  * the only thing that can be.
  */
 export interface RequestSender extends MessageSender {
-  diagnostics?: PerformanceCarrier;
   /**
    * Where an answer goes, so the receiving surface's handler is handed a `reply` that reaches whoever asked.
    * Absent for the shell's own sends — a lifecycle event, a hotkey, a navigation — and for an `OPEN_SURFACE`,
@@ -187,7 +185,6 @@ export type ShellEvent =
   /** Hands an opened surface its events, once the shell has selected it */
   | {
       type: 'DELIVER_SURFACE_EVENTS';
-      diagnostics?: PerformanceCarrier;
       surface: string;
       events: SurfaceEvent[];
       asker?: RequestSender['asker'];

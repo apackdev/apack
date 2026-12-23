@@ -19,7 +19,7 @@ import { repoFiles } from './_support/repo-files.ts';
  * watching it, and a serving session has four settings its HTTP handshake depends on.
  */
 
-const HELPERS = ['definePackE2EConfig', 'defineDriveConfig', 'definePerformanceConfig'] as const;
+const HELPERS = ['definePackE2EConfig', 'defineDriveConfig'] as const;
 
 /** The settings a helper owns, which a config restating one has stopped delegating */
 const OWNED_KEYS = ['testDir', 'testMatch', 'workers', 'timeout', 'outputDir'] as const;
@@ -76,23 +76,23 @@ describe('a Playwright config calls its helper', () => {
   });
 
   it('accepts helper arguments while refusing outer and spread overrides', () => {
-    expect(declaresKeyOutsideHelpers("export default definePerformanceConfig({ testMatch: 'search.spec.ts' })", 'testMatch', HELPERS)).toBe(
+    expect(declaresKeyOutsideHelpers("export default defineDriveConfig({ testMatch: 'search.spec.ts' })", 'testMatch', HELPERS)).toBe(
       false,
     );
     expect(
       declaresKeyOutsideHelpers(
-        "export default defineConfig({ ...definePerformanceConfig(), testMatch: 'search.spec.ts' })",
+        "export default defineConfig({ ...defineDriveConfig(), testMatch: 'search.spec.ts' })",
         'testMatch',
         HELPERS,
       ),
     ).toBe(true);
-    expect(
-      declaresKeyOutsideHelpers('const workers = 2; export default { ...definePerformanceConfig(), workers }', 'workers', HELPERS),
-    ).toBe(true);
-    expect(declaresKeyOutsideHelpers("export default { ...definePerformanceConfig(), ['timeout']: 1 }", 'timeout', HELPERS)).toBe(true);
+    expect(declaresKeyOutsideHelpers('const workers = 2; export default { ...defineDriveConfig(), workers }', 'workers', HELPERS)).toBe(
+      true,
+    );
+    expect(declaresKeyOutsideHelpers("export default { ...defineDriveConfig(), ['timeout']: 1 }", 'timeout', HELPERS)).toBe(true);
     expect(
       declaresKeyOutsideHelpers(
-        "// testMatch: 'ignored'\nconst prose = 'testMatch:'; export default definePerformanceConfig()",
+        "// testMatch: 'ignored'\nconst prose = 'testMatch:'; export default defineDriveConfig()",
         'testMatch',
         HELPERS,
       ),
