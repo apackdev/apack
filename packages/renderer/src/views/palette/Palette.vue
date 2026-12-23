@@ -2,32 +2,25 @@
   <Dialog open bare size="lg" :title="NAME" @update:open="emit('close')">
     <div class="flex h-12 shrink-0 items-center gap-2.5 border-b border-line px-4">
       <Search :size="16" class="shrink-0 text-fg-subtle" aria-hidden="true" />
-      <span v-if="within" class="inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-selected pl-2 pr-1 text-sm">
-        {{ within.label }}
-        <button
-          type="button"
-          :aria-label="`Search everything, not only ${within.label}`"
-          class="rounded p-0.5 text-fg-muted hover:bg-hover hover:text-fg"
-          @click="narrow(undefined)"
-        >
-          <X :size="12" aria-hidden="true" />
-        </button>
-      </span>
-      <input
+      <Badge v-if="within" :remove-label="`Search everything, not only ${within.label}`" @remove="narrow(undefined)">{{
+        within.label
+      }}</Badge>
+      <TextField
         ref="field"
-        type="text"
+        :model-value="typed"
+        :label="NAME"
+        hide-label
+        bare
         role="combobox"
         aria-autocomplete="list"
         aria-expanded="true"
-        :aria-label="NAME"
         :aria-controls="listId"
         :aria-activedescendant="selected.row && rowId(selected.row)"
-        :value="typed"
         :placeholder="within ? `Search ${within.label}` : 'Search, or type > for commands'"
         autocomplete="off"
         spellcheck="false"
-        class="h-full min-w-0 flex-1 bg-transparent text-lg text-fg outline-none placeholder:text-fg-subtle"
-        @input="type(($event.target as HTMLInputElement).value)"
+        class="h-full flex-1 text-lg"
+        @update:model-value="type"
         @keydown="onKey"
       />
       <Spinner v-if="isLooking" class="looking text-fg-subtle" />
@@ -35,20 +28,28 @@
 
     <!-- A press on a row leaves the focus in the field, where the keys are heard -->
     <div :id="listId" role="listbox" :aria-label="NAME" class="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5 empty:hidden">
-      <div v-for="group in groups" :key="group.key" role="group" :aria-labelledby="rowId(group.key)">
-        <div :id="rowId(group.key)" class="truncate px-2.5 pb-1 pt-2.5 text-xs text-fg-subtle">{{ group.label }}</div>
-        <button
-          v-for="row in group.rows"
+      <div
+        v-for="group in groups"
+        :key="group.key"
+        role="group"
+        :aria-labelledby="rowId(group.key)"
+        :class="{ 'pt-1.5': isNamedAbove(group) }"
+      >
+        <div :id="rowId(group.key)" :class="isNamedAbove(group) ? 'sr-only' : 'truncate px-2.5 pb-1 pt-2.5 text-xs text-fg-subtle'">
+          {{ group.label }}
+        </div>
+        <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events -- the field has the focus, and Enter there -->
+        <div
+          v-for="(row, index) in group.rows"
           :id="rowId(row.key)"
           :key="row.key"
-          type="button"
           role="option"
           tabindex="-1"
           :aria-selected="row.key === selected.row"
           :aria-label="row.detail ? `${row.title}, ${row.detail}` : row.title"
           :aria-keyshortcuts="row.shortcut && ariaShortcut(row.shortcut)"
-          class="flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-base first-of-type:scroll-mt-8"
-          :class="{ 'bg-selected': row.key === selected.row }"
+          class="flex h-8 cursor-default items-center gap-2.5 rounded-md px-2.5"
+          :class="{ 'bg-selected': row.key === selected.row, 'scroll-mt-8': index === 0 }"
           @mousedown.prevent
           @pointermove="selected = selectRow(groups, row.key)"
           @click="choose(row)"
@@ -69,7 +70,7 @@
             class="min-w-0 flex-1 truncate text-sm text-fg-muted"
           />
           <Kbd v-if="row.shortcut" :shortcut="row.shortcut" />
-        </button>
+        </div>
       </div>
     </div>
     <p v-if="groups.length === 0 && !isLooking" class="px-4 py-8 text-center text-fg-muted">{{ nothing }}</p>
@@ -84,7 +85,7 @@
 // Everything a person can do and find, one keystroke away: commands, places, what needs them, and what every feature
 // finds for what they type.
 import { computed, onScopeDispose, ref, shallowRef, useId, useTemplateRef, watch } from 'vue';
-import { Search, X } from 'lucide-vue-next';
+import { Search } from 'lucide-vue-next';
 import {
   COMMANDS,
   createSearch,
@@ -96,6 +97,7 @@ import {
   selectTop,
   type AskSource,
   type PaletteChoice,
+  type PaletteGroup,
   type PaletteRow,
   type SearchSource,
   type SourceAnswer,
@@ -103,10 +105,12 @@ import {
   type WindowCommand,
 } from '@apackdev/host/fe';
 import { ariaShortcut } from '@apackdev/sdk/utils/pure';
+import Badge from '@apackdev/ui/design/Badge';
 import Dialog from '@apackdev/ui/design/Dialog';
 import Highlight from '@apackdev/ui/design/Highlight';
 import Kbd from '@apackdev/ui/design/Kbd';
 import Spinner from '@apackdev/ui/design/Spinner';
+import TextField from '@apackdev/ui/design/TextField';
 import { formatCount } from '@apackdev/ui/format';
 
 const NAME = 'Search everything';
@@ -130,7 +134,7 @@ const emit = defineEmits<{ choose: [choice: PaletteChoice]; close: [] }>();
 
 defineSlots<{ /** What a row is of, at its start */ icon?(scope: { row: PaletteRow }): unknown }>();
 
-const field = useTemplateRef<HTMLInputElement>('field');
+const field = useTemplateRef('field');
 const listId = useId();
 /** A key may have a space in it, which would end the id */
 const rowId = (key: string) => `${listId}-${encodeURIComponent(key)}`;
@@ -162,6 +166,8 @@ const groups = computed(() => {
   const { commands, surfaces, open, attention, weight } = props;
   return paletteGroups({ text: text.value, within: within.value, commands, surfaces, open, attention, weight, answers: answers.value });
 });
+/** What the palette is narrowed to stands beside its field already */
+const isNamedAbove = ({ key }: PaletteGroup) => key === within.value?.ref;
 const count = computed(() => groups.value.reduce((sum, { rows }) => sum + rows.filter(({ choice }) => choice.kind !== 'more').length, 0));
 const nothing = computed(() => (text.value ? `Nothing found for “${text.value}”` : 'Type what to look for'));
 
