@@ -10,23 +10,13 @@
  * correctly on the harness's in-memory engine.
  */
 import { expectTypeOf, describe, it, expect, beforeEach } from 'vitest';
-import { type QueryBuilder, type WriteBuilder, EARS } from '@apackdev/sdk/ears';
-import { untypedCreate } from '@apackdev/sdk/ears';
-import { query, create, upsert, newId, write, type PackShapes } from '#generated/ears.ts';
+import { untypedCreate, type QueryBuilder, type ShapeOf, type WriteBuilder } from '@apackdev/sdk/ears';
+import { query, create, upsert, newId, write, type PackSchema, type PackShapes } from '#generated/ears.ts';
 import type { Thread, Message } from '../src/features/threads/entities.ts';
-import type { Repositories } from '#generated/repository.ts';
-import { flowsCommands } from '../src/features/flows/be/repository/index.ts';
 import { resetTestData } from '@apackdev/sdk/testing';
 import { createLogger, type Logger } from '@apackdev/sdk/logger';
 import { loadJSON, detectChanges, toIdentifierSet, type ApplyResult, type DiffResult, type ChangeBlock } from '@apackdev/sdk/utils';
 import { breadcrumb, breadcrumbWithParams, breadcrumbList, contextMenuFn, type ContextMenuItem } from '@apackdev/sdk/fe';
-import { services } from './_support/script-services.ts';
-import { services } from '@apackdev/sdk/services';
-import { promptService } from '../src/features/prompts/be/services/prompt.ts';
-import type { Services } from '../src/replaced/services.ts';
-import type { HostServices } from '@apackdev/sdk/services';
-import type { flowRepository } from '@apackdev/sdk/repositories';
-import type { promptService } from '#features/prompts/be/services/prompt.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 
 // ─── Compile-time type assertions ──────────────────────────────────────
@@ -93,12 +83,10 @@ describe('Type inference — typed EARS helpers', () => {
     expectTypeOf(check).toBeFunction();
   });
 
-  it("ShortCodeOf types a numbered entity's code from its manifest entry, a pack's and the SDK's alike", () => {
+  it("a numbered entity's code is typed by its prefix, a pack's and the SDK's alike", () => {
     expectTypeOf<Thread['shortCode']>().toEqualTypeOf<`THR-${number}`>();
     expectTypeOf<PackShapes['Document']['shortCode']>().toEqualTypeOf<`DOC-${number}`>();
-    expectTypeOf<Message['shortCode']>().toBeNever();
-    // A thread's row holds it, though ThreadEntity declares none: the generated shapes add it
-    expectTypeOf<Thread['shortCode']>().toEqualTypeOf<`THR-${number}`>();
+    expectTypeOf<Message>().not.toHaveProperty('shortCode');
     const check = () => {
       create('Thread', { topic: 't', instructions: '', status: 'Open', timestamp: 0, shortCode: 'THR-40' });
       // @ts-expect-error a thread's code is THR-<n>
@@ -159,10 +147,10 @@ describe('Type inference — typed EARS helpers', () => {
       query('Note').rank('references', { seeds: [noteId, { id: noteId, weight: 2 }], weights: false });
       // @ts-expect-error a weight is a weighted kind's, and this pack declares none
       write(noteId).link('references', otherId, { weight: 2 });
-      expectTypeOf<EARS.WeightedKind>().toEqualTypeOf<never>();
+      expectTypeOf<PackSchema['weightedKinds']>().toEqualTypeOf<never>();
       // @ts-expect-error a rank index is one a pack declares, and this pack declares none
       query('Note').ranked('noteRank');
-      expectTypeOf<EARS.RankIndex>().toEqualTypeOf<never>();
+      expectTypeOf<PackSchema['rankIndexes']>().toEqualTypeOf<never>();
       expectTypeOf(
         query('Note')
           .rank('references', { seeds: [noteId] })
@@ -184,11 +172,8 @@ describe('Type inference — typed EARS helpers', () => {
       expectTypeOf(query.ids(noteId).both('contains', 'Message').ids()).toEqualTypeOf<IdOf<'Message'>[]>();
       expectTypeOf(query.ids(noteId).descendants('contains', 'Note', { depth: 2 }).ids()).toEqualTypeOf<IdOf<'Note'>[]>();
       expectTypeOf(query.ids(noteId).degrees('references')).toEqualTypeOf<Map<IdOf<'Note'>, number>>();
-      // @ts-expect-error a kind that arrives as data is narrowed first
+      // @ts-expect-error a kind that arrives as data may be none of them
       write(noteId).link(fromData, otherId);
-      if (EARS.isRelKind(fromData)) write(noteId).link(fromData, otherId);
-      // @ts-expect-error no escape from the pack's facade: an undeclared kind is declared in apack.json
-      EARS.RelKind.Custom('anything');
     };
     expectTypeOf(check).toBeFunction();
   });
@@ -202,11 +187,8 @@ describe('Type inference — typed EARS helpers', () => {
       write(flowId).grant('root_flw');
       // @ts-expect-error in a query by role too
       query.all().withRole('pinned');
-      // @ts-expect-error a role that arrives as data is narrowed first
+      // @ts-expect-error a role that arrives as data may be none of them
       write(flowId).grantExclusive(fromData, []);
-      if (EARS.isRole(fromData)) write(flowId).grantExclusive(fromData, []);
-      // @ts-expect-error no escape from the pack's facade: an undeclared role is declared in apack.json
-      EARS.RoleKind.Custom('anything');
     };
     expectTypeOf(check).toBeFunction();
   });
@@ -299,37 +281,6 @@ describe('Type inference — FE delegate generics', () => {
   });
 });
 
-// ─── Generated facades ───────────────────────────────────────────────
-
-describe('Generated services', () => {
-  it('types feature, host and repository services, never any', () => {
-    expectTypeOf(services).toEqualTypeOf<Services>();
-    // Each member is pinned against its source of truth: the host's contract for `inference`,
-    // the feature's own module for a pack service and a repository.
-    expectTypeOf(services.inference.generateText).toEqualTypeOf<HostServices['inference']['generateText']>();
-    expectTypeOf(promptService.usePrompt).toEqualTypeOf<typeof promptService.usePrompt>();
-    expectTypeOf(createLogger('default-setup')).toEqualTypeOf<Logger>();
-    expectTypeOf<Services['repository']>().toEqualTypeOf<Repositories>();
-  });
-
-  it('rejects a service that is not registered', () => {
-    expect(() => {
-      // @ts-expect-error not a service of this pack, its dependencies or the host
-      void services.notAService;
-    }).toThrow('Pack "default-setup" has not selected service "notAService"; declare its reference in consumes.services');
-  });
-});
-
-describe('Generated repository', () => {
-  it('types each declared repository', () => {
-    // flowsCommands exposes the SDK repository's method by reference, so the facade must carry
-    // exactly that signature (see default-setup/CLAUDE.md, "never a wrapper re-declaring it").
-    expectTypeOf(() => flowsCommands.createFlow).returns.toEqualTypeOf<typeof flowRepository.createFlow>();
-    // @ts-expect-error not a declared repository
-    expectTypeOf(() => repository.notARepository).returns.toBeUnknown();
-  });
-});
-
 // ─── Runtime assertions ────────────────────────────────────────────────
 // These verify that generics flow through the actual delegate chain at runtime.
 
@@ -341,7 +292,7 @@ describe('Generic flow — runtime verification', () => {
     expectTypeOf(entity.actionFn).toEqualTypeOf<string>();
 
     const found = query.ids(entity.id).pickOne();
-    expectTypeOf(found).toEqualTypeOf<PackShapes['Action'] | undefined>();
+    expectTypeOf(found).toEqualTypeOf<ShapeOf<PackShapes, 'Action'> | undefined>();
     expect(found).toEqual(entity);
     // An id with no type in it is narrowed by ofType, which checks the entity's type rather than asserting it
     const plain: IdOf = entity.id;

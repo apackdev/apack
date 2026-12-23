@@ -8,10 +8,10 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { mockService, resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { ownSecrets } from '#generated/settings.ts';
-import { createGitHubSignIn } from '#features/code/be/services/github.ts';
 import { startGitHubApiStandIn } from './_support/github-api-stand-in.ts';
+import { signInWith } from './_support/github-sign-in.ts';
 import { startSmartHttpRemote } from './_support/smart-http-remote.ts';
 
 const asWindow = { client: 'c-main' };
@@ -67,7 +67,7 @@ it('fetches the base a merge moved, and tells every window the repository change
     },
   });
   stops.push(api.close);
-  mockService('github', createGitHubSignIn({ endpoints: { web: remote.web, api: api.endpoints.api }, clientId: 'client-1' }));
+  signInWith({ endpoints: { web: remote.web, api: api.endpoints.api }, clientId: 'client-1' });
   ownSecrets.set('github', JSON.stringify({ token: TOKEN, scopes: ['repo'], account: { login: 'octocat' } }));
   app = await startApp({ systems: ['code'] });
   await app.connect();

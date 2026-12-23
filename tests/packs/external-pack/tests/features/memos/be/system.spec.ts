@@ -20,7 +20,7 @@ describe('memos system', () => {
     const added = await app.nextEmit('memos', 'MEMO_ADDED');
     expect(added.memo).toMatchObject({ text: 'from a unit test' });
     expect(memoQueries.all().map((memo) => memo.text)).toContain('from a unit test');
-    // The manifest numbers Memo MEM (its entry's shortCode), so create numbered it
+    // `entities.ts` numbers a memo, so create did
     expect(
       query('Memo')
         .pickAll()

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { services } from '@apackdev/sdk/services';
 import { resetTestData } from '@apackdev/testing/harness';
 import { commitSystem } from '#features/code/be/features/commit.ts';
 import { registerRepository, unregisterRepository, type AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
@@ -35,14 +36,11 @@ describe('trusting a repository', () => {
     });
     try {
       const trustWritesInTx: boolean[] = [];
-      const origSet = settingsOf('code').set.bind(settingsOf('code'));
-      vi.spyOn(featureSettings, 'forFeature').mockReturnValue({
-        ...settingsOf('code'),
-        set: (input: Parameters<typeof origSet>[0]) => {
-          trustWritesInTx.push(commit.inTransaction());
-          return origSet(input);
-        },
-      } as never);
+      const { set } = services.settings;
+      vi.spyOn(services.settings, 'set').mockImplementation((...input) => {
+        trustWritesInTx.push(commit.inTransaction());
+        set(...input);
+      });
 
       const { cancel } = commit.askCancellable('commit.TRUST_REPOSITORY', { repository: repoPath });
       cancel();

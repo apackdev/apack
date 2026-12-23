@@ -4,19 +4,18 @@
 // 3. Threads (`threadsSystem` — explicit synchronous handle teardown without `thread-teardown.ts`)
 // 4. Brain Scheduler (`flowState` `arms` — per-instance schedule isolation, >24.8-day chunking, no double-fire)
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { system, within } from '@apackdev/state';
+import { system, within, type AsksOf, type EventsOf, type State } from '@apackdev/state';
 import { stepRegistry } from '@apackdev/sdk/steps';
 import { importFlows, manualClock, mockService, resetTestData, startApp } from '@apackdev/testing/harness';
 import { threadCommands, chatCommands } from '../../src/features/threads/be/repository/index.ts';
 import { ownSecrets, settingsOf } from '#generated/settings.ts';
 import { schedule, transform } from '../../src/extensions/steps/flow-helpers.ts';
-import { codeSystem } from '#features/code/be/system.ts';
+import { codeSystem as code, type CodeShape } from '#features/code/be/system.ts';
 import { terminalSystem } from '#features/terminal/be/system.ts';
 import { createGitHubRuntime, destroyGitHubRuntime, gitHubOf, MAX_PARENT_CACHE_ENTRIES } from '#features/code/be/features/github.ts';
-import { createGitHubSignIn } from '#features/code/be/services/github.ts';
 import type { AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
 import { threadsSystem } from '#features/threads/be/system.ts';
-import { brainSystem } from '#features/brain/be/system.ts';
+import { brainSystem as brain, type BrainShape } from '#features/brain/be/system.ts';
 import { MAX_ARM_DELAY_MS } from '#features/brain/be/services/scheduler.ts';
 import {
   claimTurn as claimClaudeTurn,
@@ -34,6 +33,11 @@ import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { recordingBroker } from './terminal/be/_support/recording-broker.ts';
 import { answered } from '../_support/answered.ts';
 import { startGitHubApiStandIn } from './code/be/_support/github-api-stand-in.ts';
+import { signInWith } from './code/be/_support/github-sign-in.ts';
+
+// A machine that starts others leaves what it holds out of its type
+const codeSystem = code as unknown as State<CodeShape, EventsOf<typeof code>, AsksOf<typeof code>>;
+const brainSystem = brain as unknown as State<BrainShape, EventsOf<typeof brain>, AsksOf<typeof brain>>;
 
 function assertPlainJson(value: unknown, path = 'root'): void {
   if (value === null || value === undefined || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
@@ -218,7 +222,7 @@ describe('PR 10 singleton isolation: GitHub runtime & bounded parent LRU', () =>
     });
     try {
       const secretToken = 'gho_super_secret_token_never_in_snapshot';
-      mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1' }));
+      signInWith({ endpoints: standIn.endpoints, clientId: 'client-1' });
       ownSecrets.set('github', JSON.stringify({ token: secretToken, scopes: ['repo'], account: { login: 'octocat' } }));
 
       const fakeForkRepo = {
@@ -310,7 +314,7 @@ describe('PR 10 singleton isolation: GitHub runtime & bounded parent LRU', () =>
     });
     const runtimeId = createGitHubRuntime();
     try {
-      mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1' }));
+      signInWith({ endpoints: standIn.endpoints, clientId: 'client-1' });
       ownSecrets.set('github', JSON.stringify({ token: 'gho_lru', scopes: ['repo'], account: { login: 'octocat' } }));
 
       const repoNamed = (name: string) =>

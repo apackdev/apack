@@ -5,21 +5,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { state, system, type System } from '@apackdev/state';
+import { state, system, type AsksOf, type EventsOf, type State, type System } from '@apackdev/state';
 import { manualClock } from '@apackdev/state/testing';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { mockService, resetTestData } from '@apackdev/testing/harness';
+import { resetTestData } from '@apackdev/testing/harness';
 import { ownSecrets } from '#generated/settings.ts';
 import browserState from '#features/browser/fe/state.ts';
 import flowsState from '#features/flows/fe/state.ts';
 import { explorerState } from '#features/code/fe/features/explorer/state.ts';
 import databaseState from '#features/database/fe/state.ts';
 import codeState from '#features/code/fe/state.ts';
-import codeSystem from '#features/code/be/system.ts';
+import { codeSystem, type CodeShape } from '#features/code/be/system.ts';
 import { pullRequestSystem, type PullRequestReport } from '#features/code/be/features/pull-request.ts';
-import { createGitHubSignIn } from '#features/code/be/services/github.ts';
 import { registerRepository, unregisterRepository, type AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
 import { startGitHubApiStandIn } from './_support/github-api-stand-in.ts';
+import { signInWith } from './_support/github-sign-in.ts';
 
 function assertPlainData(value: unknown, trail = 'root'): void {
   if (value === null || value === undefined) return;
@@ -70,7 +70,9 @@ describe('state snapshot plain-data purity', () => {
       follow: () => ({ stop: () => {} }),
     });
 
-    const codeHandle = sys.start('default-setup/code', codeSystem);
+    // A machine that starts others leaves what it holds out of its type
+    const code = codeSystem as unknown as State<CodeShape, EventsOf<typeof codeSystem>, AsksOf<typeof codeSystem>>;
+    const codeHandle = sys.start('default-setup/code', code);
     sys.send(codeHandle, { type: 'SET_BASE_DIRECTORY', path: dir });
 
     const codeSnap = sys.read(codeHandle);
@@ -215,7 +217,7 @@ describe('state snapshot plain-data purity', () => {
       refsModel: async () => ({ branches: [], tags: [] }),
     } as unknown as AppGitRepository;
 
-    mockService('github', createGitHubSignIn({ endpoints: { web: 'https://github.com', api: api.endpoints.api }, clientId: 'client-1' }));
+    signInWith({ endpoints: { web: 'https://github.com', api: api.endpoints.api }, clientId: 'client-1' });
     ownSecrets.set('github', JSON.stringify({ token: 'gho_test', scopes: ['repo'], account: { login: 'octocat' } }));
 
     const repoHandle = registerRepository(fakeRepo);
@@ -309,7 +311,7 @@ describe('state snapshot plain-data purity', () => {
       refsModel: async () => ({ branches: [], tags: [] }),
     } as unknown as AppGitRepository;
 
-    mockService('github', createGitHubSignIn({ endpoints: { web: 'https://github.com', api: api.endpoints.api }, clientId: 'client-1' }));
+    signInWith({ endpoints: { web: 'https://github.com', api: api.endpoints.api }, clientId: 'client-1' });
     ownSecrets.set('github', JSON.stringify({ token: 'gho_test', scopes: ['repo'], account: { login: 'octocat' } }));
 
     const handleA = registerRepository(repoA);

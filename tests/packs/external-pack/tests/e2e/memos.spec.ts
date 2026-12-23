@@ -140,7 +140,7 @@ test("renders the host's @apackdev/ui editor inside the pack", async ({ appPage,
   await expect(preview.locator('.ProseMirror')).toContainText('typed draft');
 });
 
-test('content memos from apack.json: a markdown entry and a compiler module', async ({ appPage, app }) => {
+test('memos the pack ships: a markdown entry and one of its compiler module', async ({ appPage, app }) => {
   await app.waitForSurface('memos');
   await app.navigate('memos');
 

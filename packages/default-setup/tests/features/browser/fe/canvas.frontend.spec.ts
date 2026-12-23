@@ -15,8 +15,8 @@ import { button, focused, input, mount, press, unmountAll } from '../../../_supp
 const asked = vi.hoisted(() => [] as { type: string }[]);
 vi.mock(import('#generated/events.ts'), async (load) => ({
   ...(await load()),
-  ask: (async (_feature: string, one: { type: string }) => {
-    asked.push(one);
+  ask: (async (_feature: string, type: string, args?: object) => {
+    asked.push({ ...args, type });
     return { ok: true, value: undefined };
   }) as never,
 }));

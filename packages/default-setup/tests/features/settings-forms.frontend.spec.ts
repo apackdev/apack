@@ -1,16 +1,19 @@
 // What is typed in a settings form is saved, though the form goes away at once: another part of the settings is opened,
 // or another surface. Every text field of every form this pack ships, whether the form saves it on input, change or blur.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import * as path from 'node:path';
 import { nextTick, type Component } from 'vue';
 import { system } from '@apackdev/state';
+import { describePack } from '@apackdev/sdk/framework';
 import { fakeSettings, population, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import type logsState from '#features/logs/fe/state.ts';
 import { provide } from '#generated/fe.ts';
-import manifest from '../../apack.json';
+import pack from '../../pack.ts';
 import { mount, unmountAll } from '../_support/page.ts';
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
 interface Declared {
+  /** The form's module, from this file */
   form: string;
   defaults: Record<string, unknown>;
 }
@@ -43,12 +46,22 @@ const filled: Record<string, Record<string, unknown>> = {
   code: { terminalTargets: [{ id: 'target', label: 'Server', command: 'ssh server' }] },
 };
 
+const described = describePack(pack, { version: '0.0.0' });
 const forms = population('the settings forms this pack ships', [
-  ...Object.entries(manifest.features).flatMap(([id, feature]) =>
-    'settings' in feature ? [[id, feature.settings as Declared] as const] : [],
+  ...Object.entries(pack.definition.features).flatMap(([id, { definition }]) =>
+    definition.settingsForm
+      ? [[id, declared(`src/features/${id}`, definition.settingsForm, described.features[id].settings)] as const]
+      : [],
   ),
-  ...Object.entries(manifest.extensions.settings as Record<string, Declared>),
+  ...Object.entries(pack.definition.settings ?? {}).flatMap(([id, { form }]) =>
+    form ? [[id, declared('.', form, described.settings?.[id])] as const] : [],
+  ),
 ]);
+
+/** The form a definition names from the folder `from` */
+function declared(from: string, form: string, settings: { readonly defaults: object } | undefined): Declared {
+  return { form: path.posix.join('../..', from, form), defaults: { ...settings?.defaults } };
+}
 
 let sys: ReturnType<typeof system>;
 
@@ -79,10 +92,8 @@ const names = () => [...new Set(fields().map(nameOf))];
 /** Draws a form over its defaults with every section open, and answers what it saves from then on */
 async function open(id: string, { form, defaults }: Declared) {
   const saved = vi.fn<(update: { value: unknown }) => void>();
-  await mount(
-    components[`../../${form}`],
-    { settings: { ...structuredClone(defaults), ...filled[id] }, 'onUpdate-setting': saved },
-    (app) => provide(app, sys),
+  await mount(components[form], { settings: { ...structuredClone(defaults), ...filled[id] }, 'onUpdate-setting': saved }, (app) =>
+    provide(app, sys),
   );
   for (const section of document.querySelectorAll<HTMLElement>('button[aria-expanded="false"]')) section.click();
   await nextTick();

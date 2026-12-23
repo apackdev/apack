@@ -1,10 +1,8 @@
 import { describe, it } from 'vitest';
 import { expectTypeOf } from 'vitest';
-import type { QueryBuilder } from '@apackdev/sdk/ears';
+import type { QueryBuilder, ShapeOf } from '@apackdev/sdk/ears';
 import { newId, query, type PackSchema, type PackShapes } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import type { Thread } from '../src/features/threads/entities.ts';
-import type { Note } from '../src/features/notes/entities.ts';
 
 // ─── EntityId<E> phantom brand ─────────────────────────────────────────
 
@@ -75,12 +73,12 @@ describe('Branded EntityId — newId overloads', () => {
 describe('Branded EntityId — the row with an id', () => {
   it("pickOne() on a branded id returns that entity's shape", () => {
     const row = (id: IdOf<'Action'>) => query.ids(id).pickOne();
-    expectTypeOf(row).returns.toEqualTypeOf<PackShapes['Action'] | undefined>();
+    expectTypeOf(row).returns.toEqualTypeOf<ShapeOf<PackShapes, 'Action'> | undefined>();
   });
 
   it('an unbranded id is typed by ofType, which checks the entity rather than asserting its shape', () => {
     const row = (id: IdOf) => query.ids(id).ofType('Thread').pickOne();
-    expectTypeOf(row).returns.toEqualTypeOf<Thread | undefined>();
+    expectTypeOf(row).returns.toEqualTypeOf<ShapeOf<PackShapes, 'Thread'> | undefined>();
   });
 });
 
@@ -96,7 +94,7 @@ describe('Branded EntityId — integration with QueryBuilder', () => {
     // Type-level only: never called, since the EARS runtime isn't initialized here
     const check = () => {
       const first = query('Note').first();
-      if (first) expectTypeOf(query.ids(first).pickOne()).toEqualTypeOf<Note | undefined>();
+      if (first) expectTypeOf(query.ids(first).pickOne()).toEqualTypeOf<ShapeOf<PackShapes, 'Note'> | undefined>();
       const row = query('Note').pickAll()[0];
       if (row) expectTypeOf(row.id).toEqualTypeOf<IdOf<'Note'>>();
       const picked = query('Note').pickOne(['title']);

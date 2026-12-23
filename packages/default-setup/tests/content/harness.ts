@@ -1,9 +1,9 @@
-// Applies default-setup's content sources through its real manifest entries and snapshots the entities they
+// Applies default-setup's content sources as its definition declares them and snapshots the entities they
 // produce, with ids and timestamps normalized, so two pipelines can be compared entity for entity.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { buildPackConfigFromManifest, compilePack } from '@apackdev/pack-build';
+import { compilePack, describeImportedPack, type PackConfig } from '@apackdev/pack-build';
 import { createDocumentsApplier } from '@apackdev/sdk/content';
 import {
   applyRecord,
@@ -18,6 +18,7 @@ import type { IdOf } from '@apackdev/sdk/define';
 import { findRelations, untypedQuery as query } from '@apackdev/sdk/ears';
 import { entityIds } from '@apackdev/sdk/testing';
 import { resetTestData, testMediaPath } from '@apackdev/testing/harness';
+import pack from '../../pack.ts';
 
 export const PACK_DIR = path.resolve(import.meta.dirname, '../..');
 export const FIXTURES = path.join(PACK_DIR, 'tests/_support/fixtures/content-parity');
@@ -47,8 +48,8 @@ export const PARITY_KEYS = ['actions', 'prompts', 'documents', 'notes', 'command
 
 /**
  * default-setup ships no documents, so it registers no `documents` applier for the fixtures' documents to be
- * applied with. The harness runs the SDK's own beside the pack's — the one codegen emits for a pack that
- * declares the key — so what the fixtures exercise is what such a pack gets.
+ * applied with. The harness runs the SDK's own beside the pack's, which is the one a pack that declares the
+ * key is given.
  */
 const documentsApplier = createDocumentsApplier();
 
@@ -63,42 +64,38 @@ function importParityContent(options: Parameters<typeof importCompiledContent>[0
 }
 const SNAPSHOT_TYPES = ['Action', 'Prompt', 'Document', 'Collection', 'Note'];
 
-const manifest = JSON.parse(fs.readFileSync(path.join(PACK_DIR, 'apack.json'), 'utf-8'));
+/** How the pack's own content is compiled */
+const own = describeImportedPack(PACK_DIR, pack).content;
 
-type ContentEntry = string | { path?: string; [key: string]: unknown };
+/** The pack's format for its notes */
+export const NOTES_FORMAT = formatOf('notes');
+
+function formatOf(key: string) {
+  const source = own.sources[key];
+  if (source?.kind !== 'format') throw new Error(`The pack has no format of its own for ${key}`);
+  return source.format;
+}
 
 /** The sources a scenario content: a fixture version of every parity key, or the pack's own sources */
 export type SourceSet = 'v1' | 'v2' | 'default-setup';
 
-function withPath(entry: ContentEntry, sourcePath: string): ContentEntry {
-  return typeof entry === 'string' ? sourcePath : { ...entry, path: sourcePath };
-}
-
-/** Compiles the parity keys' sources through the pack's manifest entries into a fresh directory */
-export async function compileContent(sources: SourceSet): Promise<string> {
-  const entries: Record<string, ContentEntry> = {};
+/** Compiles the parity keys' sources, each as the pack compiles its own, into a fresh directory */
+export async function compileContent(from: SourceSet): Promise<string> {
+  const sources: PackConfig['sources'] = {};
   for (const key of PARITY_KEYS) {
-    const entry = manifest.content.sources[key] as ContentEntry | undefined;
-    if (sources === 'default-setup') {
-      if (entry === undefined) continue;
-      entries[key] = withPath(entry, typeof entry === 'string' ? entry : entry.path!);
+    const declared = own.sources[key];
+    if (from === 'default-setup') {
+      if (declared) sources[key] = declared;
       continue;
     }
-    const fixtureDir = path.join(FIXTURES, sources, key);
-    if (!fs.existsSync(fixtureDir)) continue;
+    const folder = path.join(FIXTURES, from, key);
+    if (!fs.existsSync(folder)) continue;
+    const at = path.relative(PACK_DIR, folder);
     // A key the pack doesn't declare is one of the SDK's, which takes a path alone
-    entries[key] = withPath(entry ?? path.relative(PACK_DIR, fixtureDir), path.relative(PACK_DIR, fixtureDir));
+    sources[key] = declared && 'path' in declared ? { ...declared, path: at } : { kind: 'specialty', path: at };
   }
-  const pack = {
-    ...manifest,
-    steps: undefined,
-    artifacts: undefined,
-    blocks: undefined,
-    content: { ...manifest.content, artifacts: undefined, sources: entries },
-  };
   const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'content-parity-'));
-  const packConfig = await buildPackConfigFromManifest(pack, PACK_DIR);
-  await compilePack({ packDir: PACK_DIR, outputDir, packConfig });
+  await compilePack({ packDir: PACK_DIR, outputDir, packConfig: { name: own.name, sources } });
   return outputDir;
 }
 

@@ -19,7 +19,8 @@ import { importCompiledContent } from '@apackdev/sdk/utils';
 import { commandsFromDocuments } from '@apackdev/sdk/commands';
 import { createCommandsApplier, createDocumentsApplier, createFormatApplier } from '@apackdev/sdk/content';
 import { libraryQueries, libraryCommands } from '../../../../src/features/library/be/repository/index.ts';
-import manifest from '../../../../apack.json';
+import { packId } from '#generated/ref.ts';
+import pack from '../../../../pack.ts';
 
 /** Where `apack pack build` writes this pack's compiled content */
 const DIST = path.resolve(import.meta.dirname, '../../../../dist', 'runtime', 'content');
@@ -181,7 +182,7 @@ describe('slash commands from the library commands folder', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unnamed-content-'));
     dependentDirs.push(dir);
     fs.writeFileSync(path.join(dir, 'content.json'), JSON.stringify({ version: 1, entries: [] }));
-    const nothing = Object.fromEntries(Object.keys(manifest.content.sources).map((key) => [key, []]));
+    const nothing = Object.fromEntries(Object.keys(pack.definition.content!).map((key) => [key, []]));
     const app = await startApp({ systems: SYSTEMS });
     await app.connect();
 
@@ -199,7 +200,7 @@ describe('slash commands from the library commands folder', () => {
   it("reports the records a content import couldn't write, with the counts of the rest", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'failing-content-'));
     dependentDirs.push(dir);
-    fs.writeFileSync(path.join(dir, 'content.json'), JSON.stringify({ version: 1, packId: manifest.id, entries: [] }));
+    fs.writeFileSync(path.join(dir, 'content.json'), JSON.stringify({ version: 1, packId, entries: [] }));
     const note = (title: string) => ({ entity: 'Note', title, noteType: 'document', content: 'x', contentHash: `hash-${title}` });
     fs.writeFileSync(path.join(dir, 'notes.content.json'), JSON.stringify({ records: [note(''), note('kept')] }));
     const app = await startApp({ systems: SYSTEMS });

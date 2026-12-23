@@ -8,7 +8,6 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { compileBuiltinFormat } from '@apackdev/pack-build';
-import type { ContentFormatConfig } from '@apackdev/pack-format';
 import type { ContentItem } from '@apackdev/sdk/build';
 import { createFormatApplier } from '@apackdev/sdk/content';
 import type { ApplyRecord, ImportMode, ApplyResult, ContentSelection } from '@apackdev/sdk/utils';
@@ -16,11 +15,7 @@ import { untypedQuery as query, untypedWrite } from '@apackdev/sdk/ears';
 import { dropAttribute, entityIds } from '@apackdev/sdk/testing';
 import type { IdOf } from '@apackdev/sdk/define';
 import { noteCommands } from '../../src/features/notes/be/repository/index.ts';
-import { FIXTURES, PACK_DIR, applyAfter, resetDatabase, snapshot, type Snapshot } from './harness.ts';
-
-const manifest = JSON.parse(fs.readFileSync(path.join(PACK_DIR, 'apack.json'), 'utf-8'));
-/** default-setup's notes format; the test setup registers its Note content writers with the pack */
-const NOTES_FORMAT = manifest.content!.formats.notes as ContentFormatConfig;
+import { FIXTURES, NOTES_FORMAT, PACK_DIR, applyAfter, resetDatabase, snapshot, type Snapshot } from './harness.ts';
 
 const dirs: string[] = [];
 const compiled = new Map<string, { dir: string; records: ContentItem[] }>();

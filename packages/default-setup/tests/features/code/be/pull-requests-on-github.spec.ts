@@ -9,8 +9,8 @@ import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { mockService, resetTestData, startApp } from '@apackdev/testing/harness';
 import { ownSecrets } from '#generated/settings.ts';
-import { createGitHubSignIn } from '#features/code/be/services/github.ts';
 import { pullRequestNode, startGitHubApiStandIn, type StandInRoutes } from './_support/github-api-stand-in.ts';
+import { signInWith } from './_support/github-sign-in.ts';
 
 const asWindow = { client: 'c-main' };
 const dirs: string[] = [];
@@ -53,7 +53,7 @@ async function codeOver(
   await git(directory, 'checkout', '--quiet', '-b', 'feature/thing');
   await git(directory, 'remote', 'add', 'origin', remote(standIn.endpoints.web));
   await prepare?.(directory);
-  mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1' }));
+  signInWith({ endpoints: standIn.endpoints, clientId: 'client-1' });
   if (signedIn)
     ownSecrets.set('github', JSON.stringify({ token: 'gho_token', scopes: ['repo', 'workflow'], account: { login: 'octocat' } }));
   app = await startApp({ systems: ['code'] });

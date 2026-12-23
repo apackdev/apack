@@ -2,7 +2,7 @@
 // and made where no test runs (beforeAll, module scope) it fails instead of silently lapsing after the first test
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
-import { promptService } from '../src/features/prompts/be/services/prompt.ts';
+import { services } from './_support/script-services.ts';
 
 const scripted = { findByLabel: vi.fn() };
 
@@ -13,12 +13,12 @@ describe('mockService in beforeEach', () => {
   });
 
   it('applies to the first test', () => {
-    promptService.findByLabel('test');
+    services.prompt.findByLabel('test');
     expect(scripted.findByLabel).toHaveBeenCalledTimes(1);
   });
 
   it('applies to the next test', () => {
-    promptService.findByLabel('test');
+    services.prompt.findByLabel('test');
     expect(scripted.findByLabel).toHaveBeenCalledTimes(1);
   });
 });
@@ -36,7 +36,7 @@ describe('mockService outside a test', () => {
   it('fails naming where to make the mock', () => {
     expect(String(failure)).toContain("mockService('prompt') ran outside a test");
     scripted.findByLabel.mockClear();
-    promptService.findByLabel('test');
+    services.prompt.findByLabel('test');
     expect(scripted.findByLabel).not.toHaveBeenCalled();
   });
 });

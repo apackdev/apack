@@ -15,7 +15,7 @@ export interface DSLCreateNode extends DSLNodeBase {
 
 export interface CreateNode extends NodeBase {
   nodeType: 'create';
-  // The SDK's open EARS.Entity on purpose: a flow's create step may name any entity type
+  // Any text: a flow may name an entity of another pack
   entityTypeTarget: string;
   params?: Record<string, unknown>;
   fieldMappings?: FieldMapping[];

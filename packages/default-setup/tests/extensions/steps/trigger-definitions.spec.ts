@@ -1,24 +1,17 @@
 import { stepRegistry, type StepDefinition } from '@apackdev/sdk/steps';
 import { testPacks } from '@apackdev/sdk/testing';
-import { steps as buildSteps } from '../../../src/extensions/steps/steps.ts';
-import { readFileSync } from 'node:fs';
-import { registration } from '#generated/pack-entry.ts';
+import { steps } from '../../../src/extensions/steps/steps.ts';
 import { getPorts as firePorts } from '#extensions/steps/fire/layout.ts';
 import { getHeight as switchHeight, getPorts as switchPorts } from '#extensions/steps/switch/layout.ts';
 
-const {
-  listener: { fe: listenerFrontend },
-  schedule: { fe: scheduleFrontend },
-} = JSON.parse(readFileSync(new URL('../../../apack.json', import.meta.url), 'utf8')).extensions.steps;
+const listenerFrontend = steps.listener.fe!;
+const scheduleFrontend = steps.schedule.fe!;
 
-// Each facet is read from the module that declares it. No definition is composed here: a step's facets go
-// to different registrations — `build` and `node` to the backend's, `fe` and `node` to the frontend's — and
-// a literal assembling all of them is a shape no process ever holds, which is what this spec used to assert
-// against. The registry block below reads what the pack really registered instead.
-const listenerTrigger = buildSteps.find((s) => s.type === 'listener')!;
-const scheduleTrigger = buildSteps.find((s) => s.type === 'schedule')!;
-const listenerTriggerNode = registration.steps!.find((step) => step.type === 'listener')!.node!;
-const scheduleTriggerNode = registration.steps!.find((step) => step.type === 'schedule')!.node!;
+// As the pack's backend registers them, without what draws them, which is the window's
+const listenerTrigger = stepRegistry.get('listener')!;
+const scheduleTrigger = stepRegistry.get('schedule')!;
+const listenerTriggerNode = stepRegistry.getNode('listener')!;
+const scheduleTriggerNode = stepRegistry.getNode('schedule')!;
 
 // Steps a test registers go in the test runtime's stand-in, over the pack's registered ones
 const register = (step: StepDefinition) => testPacks.steps.set(step.type, step);

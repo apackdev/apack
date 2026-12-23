@@ -112,12 +112,12 @@ describe('Tier 6 — Utility delegates', () => {
     expect(typeof ensureDirectoryExists).toBe('function');
   });
 
-  // A pack's own data dir is reached through the generated facade, which binds its id — the SDK's
-  // `_packDataDir` takes one and no pack writes its own. The name is checked, so a pack cannot climb out.
+  // The name is checked, so a pack cannot climb out
   it("this pack's data directory is namespaced to it", async () => {
-    const { getDataDirPath } = await import('#generated/paths.ts');
-    expect(getDataDirPath('models-cache')).toMatch(/pack-data[/\\]default-setup[/\\]models-cache$/);
-    expect(() => getDataDirPath('../..')).toThrow(/isn't a usable data directory name/);
+    const { packDataDir } = await import('@apackdev/sdk/utils');
+    const { packId } = await import('#generated/ref.ts');
+    expect(packDataDir(packId, 'models-cache')).toMatch(/pack-data[/\\]default-setup[/\\]models-cache$/);
+    expect(() => packDataDir(packId, '../..')).toThrow(/isn't a usable data directory name/);
   });
 
   it('media utilities are callable', async () => {

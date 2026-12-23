@@ -102,7 +102,7 @@ export function standInCodex({
   } as never);
   mockService<Services, 'action'>('action', {
     executeIfFound: async (label: string, params: Record<string, unknown>) =>
-      label === 'Codex Chat' ? codexChat(params, servicesForAction(label)) : undefined,
+      label === 'Codex Chat' ? codexChat(params, servicesForAction(label) as unknown as Services) : undefined,
   } as never);
   mockService<Services, 'emitter'>('emitter', {
     broadcast: vi.fn(),

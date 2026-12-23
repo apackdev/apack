@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockService, startApp, type TestApp } from '@apackdev/testing/harness';
 import type { Services } from '../../../src/replaced/services.ts';
-import manifest from '../../../apack.json';
+import { settingsOf } from '#generated/settings.ts';
 import { actionLabel, writeDefaultFlows } from '../../_support/flows.ts';
 import { phaseTipPromptLabel } from '../../../src/content/actions/claude-code/chat.ts';
 
-const chat = manifest.features.threads.settings.defaults.chat;
+/** What a user has who set nothing */
+const { chat } = settingsOf('threads').get();
 
 describe('mode name routing', () => {
   it('names the default mode, and the default phase by an id that mode has', () => {

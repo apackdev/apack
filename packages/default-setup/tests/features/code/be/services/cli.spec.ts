@@ -5,31 +5,15 @@ import { settingsOf } from '#generated/settings.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
 
 describe('cliService repository lifecycle', () => {
-  let baseDirectory: string | null = '/repo-a';
-  let defaultBaseDirectory: string | null = null;
+  const setFolder = (folder: string | null) => settingsOf('code').set({ path: ['baseDirectory'], value: folder });
+  const setDefaultFolder = (folder: string | null) => settingsOf('code').set({ path: ['defaultBaseDirectory'], value: folder });
   const opened: AppGitRepository[] = [];
   const closed: AppGitRepository[] = [];
 
   beforeEach(() => {
-    baseDirectory = '/repo-a';
-    defaultBaseDirectory = null;
+    setFolder('/repo-a');
     opened.length = 0;
     closed.length = 0;
-
-    const realForFeature = settingsOf.bind(featureSettings);
-    vi.spyOn(featureSettings, 'forFeature').mockImplementation(((feature: string) => {
-      if (feature === 'code') {
-        return {
-          ...realForFeature('code'),
-          get: () => ({
-            ...realForFeature('code').get(),
-            baseDirectory,
-            defaultBaseDirectory,
-          }),
-        };
-      }
-      return realForFeature(feature as never);
-    }) as typeof featureSettings.forFeature);
 
     vi.spyOn(AppGitRepository.prototype, 'readCurrentBranch').mockImplementation(async function (this: AppGitRepository) {
       opened.push(this);
@@ -50,7 +34,7 @@ describe('cliService repository lifecycle', () => {
 
   it('closes every opened AppGitRepository after each call, including across directory changes', async () => {
     expect(await cliService.git.readCurrentBranch()).toBe('main-/repo-a');
-    baseDirectory = '/repo-b';
+    setFolder('/repo-b');
     expect(await cliService.git.readCurrentBranch()).toBe('main-/repo-b');
 
     expect(opened.map((repo) => repo.getWorkingDir())).toEqual(['/repo-a', '/repo-b']);
@@ -58,22 +42,22 @@ describe('cliService repository lifecycle', () => {
   });
 
   it('works in the folder last opened, then in the default one, unless the work names its own', async () => {
-    defaultBaseDirectory = '/default';
+    setDefaultFolder('/default');
     expect(cliService.workingFolder()).toBe('/repo-a');
     expect(await cliService.git.readCurrentBranch()).toBe('main-/repo-a');
     expect(await cliService.git.readCurrentBranch({ cwd: '/named' })).toBe('main-/named');
 
-    baseDirectory = null;
+    setFolder(null);
     expect(cliService.workingFolder()).toBe('/default');
     expect(await cliService.git.readCurrentBranch()).toBe('main-/default');
 
-    defaultBaseDirectory = null;
+    setDefaultFolder(null);
     expect(cliService.workingFolder()).toBeUndefined();
     await expect(cliService.git.readCurrentBranch()).rejects.toThrow('No project directory configured');
   });
 
   it('closes the AppGitRepository even when the git operation throws', async () => {
-    baseDirectory = '/repo-fail';
+    setFolder('/repo-fail');
     await expect(cliService.git.readDiff()).rejects.toThrow('no diff');
 
     expect(opened.map((repo) => repo.getWorkingDir())).toEqual(['/repo-fail']);

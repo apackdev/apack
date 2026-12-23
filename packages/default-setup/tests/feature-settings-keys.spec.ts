@@ -1,4 +1,4 @@
-// Generated handles resolve local names; raw settings targets require qualified owner identities.
+// A pack names its own features' settings by id; a raw settings target names their owner in full.
 import { describe, expect, it } from 'vitest';
 import type { IdOf } from '@apackdev/sdk/define';
 import { untypedQuery } from '@apackdev/sdk/ears';
@@ -9,11 +9,13 @@ import { ref } from '#generated/ref.ts';
 const stored = () => untypedQuery.ids('Settings-app' as IdOf).pickOne(['data'])?.data;
 
 describe('feature settings identities', () => {
-  it('resolves local and qualified handles to the same owner', () => {
+  it('keeps what a feature sets under its name in the app', () => {
     settingsOf('threads').set({ path: ['recentThreadsSortOrder'], value: 'created' });
 
     expect(stored()).toEqual({ features: { 'default-setup/threads': { recentThreadsSortOrder: 'created' } } });
-    expect(settingsOf('default-setup/threads').get().recentThreadsSortOrder).toBe('created');
+    expect(services.settings.get({ kind: 'feature', featureRef: 'default-setup/threads' })).toMatchObject({
+      recentThreadsSortOrder: 'created',
+    });
   });
 
   it('refuses malformed or unavailable raw targets without writing', () => {

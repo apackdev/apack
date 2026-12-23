@@ -20,10 +20,12 @@ import { exportFlowsToDSL } from '@apackdev/sdk/build';
 import { importFlows } from '@apackdev/testing/harness';
 import { population } from '@apackdev/sdk/testing';
 import { startTestRuntime } from '@apackdev/sdk/testing';
-import { steps as registeredSteps } from '../../../src/extensions/steps/steps.ts';
+import { steps } from '../../../src/extensions/steps/steps.ts';
 import { EVERY_STEP_FLOW } from '../../_support/every-step-flow.ts';
 
 startTestRuntime();
+
+const registeredSteps = Object.entries(steps).map(([type, step]) => ({ type, ...step }));
 
 const GOLDEN = path.join(import.meta.dirname, '__golden__', 'exported-flows.json');
 const UPDATE = process.env.UPDATE_FLOW_EXAMPLE === '1';
@@ -86,11 +88,11 @@ describe('the flow DSL export example', () => {
     // Before the branch below, so an example missing a step cannot be *recorded*
     const shown = shownBy(actual as Record<string, unknown>);
     const expectedSteps = registeredSteps
-      .filter((step) => step.kind !== 'trigger')
+      .filter((step) => !step.trigger)
       .map((step) => step.type)
       .sort();
     const expectedTriggers = registeredSteps
-      .filter((step) => step.kind === 'trigger')
+      .filter((step) => step.trigger)
       .map((step) => step.type)
       .sort();
     population('the step types to expect', expectedSteps, { atLeast: 5 });

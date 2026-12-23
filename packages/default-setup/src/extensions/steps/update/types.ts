@@ -24,6 +24,6 @@ export interface UpdateNode extends NodeBase {
   params?: Record<string, unknown>;
   fieldMappings?: FieldMapping[];
   onMissing?: UpdateOnMissing;
-  // The SDK's open EARS.Entity on purpose, as the create step's: any entity type a flow names
+  // Any text, as the create step's
   entityTypeTarget?: string;
 }

@@ -2,12 +2,13 @@
 import { expect, it } from 'vitest';
 import { system, type EventsOf } from '@apackdev/state';
 import { defectGuard } from '@apackdev/state/testing';
-import manifest from '../../../../apack.json';
+import { settingsOf } from '#generated/settings.ts';
 import threadsState from '#features/threads/fe/state.ts';
 import type { threadsActiveChatState } from '#features/threads/fe/state/active-chat.ts';
 import type { ThreadsSettings } from '../../../../src/features/threads/be/types.ts';
 
-const defaults = manifest.features.threads.settings.defaults;
+/** What a user has who set nothing */
+const defaults = settingsOf('threads').get();
 
 function startChat(settings: unknown) {
   const sent: { name: string; args: any }[] = [];

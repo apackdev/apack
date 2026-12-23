@@ -180,7 +180,7 @@ import { Plus, X, Upload, Download, FolderOpen, CheckCircle, XCircle } from 'luc
 import { useSettingsDraft } from '@apackdev/sdk/fe';
 import { useState } from '#generated/fe.ts';
 import type { Held } from '@apackdev/sdk/define';
-import type { settings } from '../settings.ts';
+import type { settings as settingsOfLibrary } from '../settings.ts';
 import type { SettingUpdate } from '@apackdev/sdk/types';
 
 import { computed, ref } from 'vue';
@@ -195,7 +195,7 @@ interface LibraryTagOption {
 }
 
 interface Props {
-  settings?: Held<typeof settings>;
+  settings?: Held<typeof settingsOfLibrary>;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -203,7 +203,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits<{
-  'update-setting': [SettingUpdate<Held<typeof settings>>];
+  'update-setting': [SettingUpdate<Held<typeof settingsOfLibrary>>];
 }>();
 
 const tags = useSettingsDraft(() => props.settings?.tags ?? []);
