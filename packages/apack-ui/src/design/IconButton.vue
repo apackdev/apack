@@ -36,7 +36,7 @@ withDefaults(
     icon: Component;
     /** What it does: its name for a screen reader, and its tooltip */
     label: string;
-    variant?: ButtonVariant;
+    variant?: Exclude<ButtonVariant, 'link'>;
     tone?: ButtonTone;
     size?: ButtonSize;
     /** For a button that turns something on and off: whether it is on */

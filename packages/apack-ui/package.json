@@ -386,6 +386,11 @@
       "types": "./dist/design/ReorderHandle.d.ts",
       "default": "./dist/design/ReorderHandle.js"
     },
+    "./design/RowButton": {
+      "@apackdev/source": "./src/design/RowButton.ts",
+      "types": "./dist/design/RowButton.d.ts",
+      "default": "./dist/design/RowButton.js"
+    },
     "./design/ScrollToBottomFob": {
       "@apackdev/source": "./src/design/ScrollToBottomFob.ts",
       "types": "./dist/design/ScrollToBottomFob.d.ts",
@@ -525,11 +530,6 @@
       "@apackdev/source": "./src/utils/json-detection.ts",
       "types": "./dist/utils/json-detection.d.ts",
       "default": "./dist/utils/json-detection.js"
-    },
-    "./utils/picture": {
-      "@apackdev/source": "./src/utils/picture.ts",
-      "types": "./dist/utils/picture.d.ts",
-      "default": "./dist/utils/picture.js"
     },
     "./tokens.css": {
       "@apackdev/source": "./src/tokens.css",

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { h } from 'vue';
 import { byRole, mount, mountHeld, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import Disclosure from '../../src/design/Disclosure.vue';
@@ -29,4 +29,14 @@ it('opens and closes by itself where nobody holds whether it is open', async () 
   byRole('button', 'Skills').focus();
   await press('Enter');
   expect(root.textContent).toContain('Two of them');
+});
+
+it('has a button of its own beside the row, which leaves it as it is', async () => {
+  const added = vi.fn();
+  const add = () => h('button', { type: 'button', onClick: added }, 'New tag');
+  const { changes } = await mountHeld(Disclosure, { label: 'Tags', open: true }, ['open'], { default: () => 'One', beside: add });
+  byRole('button', 'New tag').focus();
+  await press('Enter');
+  expect(added).toHaveBeenCalledOnce();
+  expect(changes).toEqual([]);
 });
