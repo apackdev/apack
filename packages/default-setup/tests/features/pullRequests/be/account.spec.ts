@@ -104,8 +104,8 @@ it('has git forget the token through the helpers of the environment it is given,
 
 it.each([
   { error: 'access_denied', kind: 'denied' },
-  { error: 'device_flow_disabled', kind: 'failed' },
-])('tells the asker why a sign-in ended without an account ($error), and keeps nothing', async ({ error, kind }) => {
+  { error: 'unsupported_grant_type', kind: 'failed' },
+] as const)('tells the asker why a sign-in ended without an account ($error), and keeps nothing', async ({ error, kind }) => {
   const standIn = await startGitHubStandIn({ tokenAnswers: [{ error }] });
   stops.push(standIn.close);
   mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1', wait: async () => {} }));
