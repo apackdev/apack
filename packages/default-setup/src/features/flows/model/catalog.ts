@@ -86,7 +86,7 @@ export function scriptOf(catalog: FlowCatalog, step: FlowStep): CatalogScript | 
 
 export const paramsTakenBy = (catalog: FlowCatalog, step: FlowStep): ParamsSchema => scriptOf(catalog, step)?.params ?? NO_PARAMS;
 
-/** What starts a flow, in words: `Every weekday at 09:00`, or an event by its name in the app */
+/** What starts a flow, in words: `Every weekday at 09:00 AM`, or an event by its name in the app */
 export function triggerInWords(catalog: FlowCatalog, on: FlowTrigger['on']): string {
   if ('schedule' in on) return scheduleInWords(on.schedule);
   if (on.event === '') return 'Nothing starts it yet';

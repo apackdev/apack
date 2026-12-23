@@ -247,6 +247,12 @@ describe('the steps', () => {
     await settle();
     expect(names()).toEqual(['Someone rang', 'Two', 'One']);
     expect(focused().textContent).toContain('One');
+    await press('ArrowUp', { altKey: true });
+    await settle();
+    expect(names()).toEqual(['Someone rang', 'One', 'Two']);
+    expect(focused().textContent).toContain('One');
+    await press('ArrowDown', { altKey: true });
+    await settle();
     await press('d', { ctrlKey: true });
     await settle();
     expect(names()).toEqual(['Someone rang', 'Two', 'One', 'One']);
@@ -281,6 +287,25 @@ describe('the steps', () => {
     await write(field('Title'), 'Hello');
     expect(problem()).toBeUndefined();
     expect(page()).not.toContain('is needed');
+  });
+
+  it('are left as they are by the keys that undo what is typed in a field', async () => {
+    await openPage('flows');
+    await add('Mine', NOTE);
+    await open('Mine');
+    const cards = () => page().split('Take a noteIt rang').length - 1;
+    card('Take a noteIt rang').focus();
+    await press('d', { ctrlKey: true });
+    await settle();
+    expect(cards()).toBe(2);
+    field('Name').focus();
+    await press('z', { ctrlKey: true });
+    await settle();
+    expect(cards()).toBe(2);
+    card('Someone rang').focus();
+    await press('z', { ctrlKey: true });
+    await settle();
+    expect(cards()).toBe(1);
   });
 
   it('are given what happened, by name: alone, among words, and with something else where it is missing', async () => {

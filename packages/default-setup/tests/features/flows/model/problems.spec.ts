@@ -85,7 +85,7 @@ describe('a path that leads nowhere is told of', () => {
 
   it('once what starts the flow is something else, which carries other things', () => {
     const steps = [{ type: 'model', text: 'About {{ $.event.title }} on {{ $.event.date }}' }];
-    expect(found(flow(steps, { schedule: '0 9 * * *' }))).toEqual(['step-0: "Every day at 09:00" carries no title']);
+    expect(found(flow(steps, { schedule: '0 * * * *' }))).toEqual(['step-0: "Every hour at :00" carries no title']);
   });
 
   it('wherever it is: in a condition, in an event for another flow, or for want of a step before', () => {
