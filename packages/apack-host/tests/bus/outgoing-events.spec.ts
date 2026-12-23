@@ -151,10 +151,10 @@ describe('a drop whose report produces another droppable send', () => {
     // Stands in for a system that shows the app's log: every log event becomes a send to its surface, which no pack
     // here declares, so each send is dropped and reporting it logs again.
     const stopRelay = onLog(() => {
-      bus.send({ type: 'OUTGOING', message: { to: 'log-pack/log', event: { type: 'LOG_ADDED' } } });
+      bus.send({ type: 'OUTGOING', message: { to: 'log-pack/log', event: { type: 'LINE_LOGGED' } } });
     });
     try {
-      await send({ to: 'log-pack/log', event: { type: 'LOG_ADDED' } });
+      await send({ to: 'log-pack/log', event: { type: 'LINE_LOGGED' } });
       for (let i = 0; i < 5; i++) await flush();
       const errors = takeSystemErrors().filter((e) => e.message?.includes('log-pack/log'));
       expect(errors).toHaveLength(1);

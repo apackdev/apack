@@ -1,12 +1,14 @@
 // A terminal is announced to every window and opened in the one that asked for it, the backend half of that split: what
-// every window hears is news without the terminal, which is in the answer alone. What each window does with the two is
+// every window hears only names the terminal, which is in the answer alone. What each window does with the two is
 // the spec of `code/fe/features/terminal/state.ts`.
 //
 // The host's terminal service is mocked, so no process is spawned and nothing here is about pty.
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
+import { answered } from '../../../_support/answered.ts';
 import { TERMINAL_PALETTES, terminalColors } from '#features/terminal/be/colors.ts';
+import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { services } from '#generated/services.ts';
 
 /**
@@ -33,7 +35,7 @@ describe('creating a terminal', () => {
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    const opened = await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: WINDOW });
+    const opened = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: WINDOW }));
     await app.settle();
 
     // The mock is live, which the inert `vi.mock` it replaced never was: a real session would have spawned
@@ -49,8 +51,10 @@ describe('creating a terminal', () => {
         colors: terminalColors(TERMINAL_PALETTES.dark),
       }),
     ]);
-    expect(app.emitted('code'), 'the news, on which every window asks for its list again').toEqual([{ type: 'terminal.CREATED' }]);
-    expect(opened, 'and the answer, which opens it for the asker').toMatchObject({ ok: true, value: { id: expect.any(String) } });
+    expect(opened, 'the answer, which opens it for the asker').toMatchObject({ id: expect.any(String), title: 'one' });
+    expect(app.emitted('code'), 'the news, on which every window asks for its list again').toEqual([
+      { type: 'terminal.CREATED', data: { terminalId: opened.id } },
+    ]);
   });
 
   // A program that asks the terminal for its colours picks a light or a dark theme from the answer
