@@ -126,6 +126,15 @@ describe('opening again', () => {
     expect(back.groups).toEqual(state.groups);
   });
 
+  it('puts a tab back into the row its group is in by now, where it stays without the group', () => {
+    const unpinned = inGroup(opened('a', 'b', 'c'), 'X', ['a', 'b']);
+    const pinned = changeGroup(unpinned, 'X', { isPinned: true });
+    const backAfter = (state: Tabs<FileTab>, isPinned: boolean) =>
+      drawn(ungroupTabs(reopenTab(changeGroup(closeTabs(state, ['a']), 'X', { isPinned })), 'X'));
+    expect(backAfter(unpinned, true)).toBe('[p] a b | c ^a');
+    expect(backAfter(pinned, false)).toBe('a b c ^a');
+  });
+
   it('leaves out one that was opened otherwise since', () => {
     expect(drawn(reopenTab(openTab(closeTabs(opened('a', 'b'), ['a']), tab('a'))))).toBe('b a ^a');
   });

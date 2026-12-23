@@ -114,13 +114,15 @@ export function dropTabs<T extends OpenTab>(state: Tabs<T>, ids: readonly string
   return { ...without(state, ids, 'beside'), closed: state.closed.filter(({ tab }) => !ids.includes(tab.id)) };
 }
 
-/** Opens what was closed last where it was, to stay, in its group, which is made again where it went */
+/** Opens what was closed last where it was, to stay, in its group as that is by now, which is made again where it went */
 export function reopenTab<T extends OpenTab>(state: Tabs<T>): Tabs<T> {
   const [last, ...closed] = state.closed;
   if (!last) return state;
-  const tabs = state.tabs.toSpliced(last.at, 0, { ...last.tab, isPreview: false });
-  const isGroupGone = last.group && !has(state.groups, last.group.id);
-  return showTab({ ...state, tabs, closed, groups: isGroupGone ? [...state.groups, last.group!] : state.groups }, last.tab.id);
+  const there = state.groups.find((group) => group.id === last.tab.group);
+  const group = there ?? last.group;
+  const tab = { ...last.tab, isPreview: false, ...(group && { isPinned: group.isPinned === true }) };
+  const groups = group && !there ? [...state.groups, group] : state.groups;
+  return showTab({ ...state, tabs: state.tabs.toSpliced(last.at, 0, tab), closed, groups }, tab.id);
 }
 
 /** Moves a tab, or a group with its tabs, as the strip says */
