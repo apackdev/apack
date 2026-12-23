@@ -2,8 +2,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { PACK_DIRS } from '../../../scripts/lib/import-populations.ts';
+import { PACK_FILE, PACK_LAYOUT } from '@apackdev/pack-format';
 import { callsHelper, declaresKey } from './_support/config-code.ts';
+import { repoFiles } from './_support/repo-files.ts';
 
 /**
  * A pack's vitest config is a call to `definePackTestConfig`, not a copy of one.
@@ -34,7 +35,9 @@ const DECLARES_ITS_OWN_TEST_BLOCK: Record<string, string> = {
 
 /** Every pack in the repo that has a vitest config */
 const packConfigs = (): string[] =>
-  PACK_DIRS.map((pack) => path.join(pack, 'vitest.config.ts')).filter((config) => fs.existsSync(path.join(REPO_ROOT, config)));
+  repoFiles('*vitest.config.ts').filter((config) =>
+    [PACK_FILE, PACK_LAYOUT.manifest].some((file) => fs.existsSync(path.join(REPO_ROOT, path.dirname(config), file))),
+  );
 
 /** Whether the code calls the helper, and whether it declares a `test` block of its own */
 const calls = (source: string): boolean => callsHelper(source, HELPER);

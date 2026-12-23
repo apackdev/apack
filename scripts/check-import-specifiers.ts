@@ -903,9 +903,6 @@ export function findContractLeafImports(srcRoots: readonly string[] = PACK_SRC_R
   return packRule('contract-leaves', srcRoots, root);
 }
 
-/** The population `generated-behind-contract.spec.ts` checks against what codegen emits, from the rule that owns it */
-export { GENERATED_BEHIND_A_CONTRACT } from '../packages/apack-cli/src/build/pack-features.ts';
-
 /**
  * A package's own `scripts/` imports that package's `src/` and its declared dependencies, nothing else.
  *

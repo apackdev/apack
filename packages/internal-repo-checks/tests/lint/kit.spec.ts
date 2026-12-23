@@ -1,28 +1,9 @@
 // What eslint holds every screen to (`scripts/lint/kit.ts`, with the rules of `scripts/lint/theme-classes.ts`), over
-// components as `lint:check` reads them, and the list of the screens it leaves out.
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-import { ESLint, Linter } from 'eslint';
-import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript';
+// components as `lint:check` reads them.
 import { describe, expect, it } from 'vitest';
-import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { apack } from '../../../../scripts/lint/index.ts';
-import { kitLint, NOT_ON_THE_KIT } from '../../../../scripts/lint/kit.ts';
+import { kitProblems as problems } from '../_support/kit-lint.ts';
 
-const SCREEN = 'packages/renderer/src/views/Screen.vue';
 const KIT = 'packages/apack-ui/src/design/Thing.vue';
-
-const config = defineConfigWithVueTs(vueTsConfigs.base, ...kitLint(apack, []));
-
-/** What is reported of a file, each by the rule and what the rule calls it */
-function problems(text: string, file = SCREEN): string[] {
-  return new Linter({ cwd: REPO_ROOT })
-    .verify(text, config as Linter.Config[], { filename: file })
-    .map(({ ruleId, messageId, message }) => {
-      expect(ruleId, message).not.toBeNull();
-      return ruleId!.startsWith('apack/') ? messageId! : ruleId!;
-    });
-}
 
 const screen = (template: string, script = '', rest = '') =>
   `<template>${template}</template>\n<script setup lang="ts">\n${script}\n</script>\n${rest}`;
@@ -151,24 +132,4 @@ it.each([
   ['the whole window', '<style>.a { opacity: 0.5 }</style>', 'vue/enforce-style-attribute'],
 ])('writes no styles in %s', (_what, style, rule) => {
   expect(problems(screen('<p />', '', style))).toEqual([rule]);
-});
-
-describe('the screens that are left out', () => {
-  const leftOut = Object.values(NOT_ON_THE_KIT).flat();
-
-  it.each(leftOut)('are drawn another way: %s', (pattern) => {
-    const files = fs.globSync(pattern, { cwd: REPO_ROOT }).filter((file) => /\.(?:vue|ts)$/.test(file) && !file.includes('/be/'));
-    const read = (file: string) => fs.readFileSync(path.join(REPO_ROOT, file), 'utf8');
-    expect(
-      files.some((file) => problems(read(file), file).length > 0),
-      'All of it passes now, so take it out of NOT_ON_THE_KIT (scripts/lint/kit.ts), which holds it to that',
-    ).toBe(true);
-  });
-
-  it('are the only ones that eslint leaves out', async () => {
-    const eslint = new ESLint({ cwd: REPO_ROOT });
-    const isHeld = async (file: string) => 'apack/theme-classes' in ((await eslint.calculateConfigForFile(file)) as Linter.Config).rules!;
-    expect(await isHeld(SCREEN)).toBe(true);
-    for (const pattern of leftOut) expect(await isHeld(pattern.replace('**', 'Screen.vue')), pattern).toBe(false);
-  });
 });

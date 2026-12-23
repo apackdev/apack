@@ -7,7 +7,7 @@ in the [test placement guide](../../tests/README.md).
 
 **A spec's path under `tests/` mirrors the source path it covers.** `src/bus/commands.ts` is covered by
 `tests/bus/commands.spec.ts`. Exactly, rather than collapsed, because exact is checkable and collapsing is a judgement
-call per file: [`spec-placement.spec.ts`](../../packages/internal-repo-checks/tests/spec-placement.spec.ts) fails a
+call per file: [`spec-placement.spec.ts`](../../packages/internal-repo-checks/tests/spec-placement.tree.spec.ts) fails a
 directory under `tests/` that names no directory or module under `src/`.
 
 - **A directory never denotes a level, a cost, or a history.** No `unit/`, no `integration/`. Which suite a spec
@@ -16,7 +16,7 @@ directory under `tests/` that names no directory or module under `src/`.
   and the guard, that it is not claiming to mirror anything.
 - **A spec covering several modules mirrors the entry point it drives**, not a new directory for things that span two.
 - **No package colocates.** No config includes a spec under `src/`, so one there would never run, and
-  [`spec-placement.integration.spec.ts`](../../packages/internal-repo-checks/tests/spec-placement.integration.spec.ts)
+  [`spec-placement.integration.spec.ts`](../../packages/internal-repo-checks/tests/spec-placement.tree.spec.ts)
   fails for a spec that no suite finds.
 
 **Which suite a spec is in is a decision, declared by its filename**, never derived from a measured cost.

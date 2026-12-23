@@ -29,7 +29,7 @@ A branch is one ref, and the HEAD of every worktree on it points there. A `commi
 HEAD of the other and leaves its index and files where they were: that checkout then shows every file that differs
 between the two commits as a staged change, which reads as a reversal nobody made. Git refuses `git checkout <branch>` for
 a branch another worktree holds, and does not refuse `git checkout -B <branch> <start>`. Give each worktree a branch of its
-own or detach it (`git checkout --detach`). [`worktree-refs.spec.ts`](../../packages/internal-repo-checks/tests/worktree-refs.spec.ts)
+own or detach it (`git checkout --detach`). [`worktree-refs.spec.ts`](../../packages/internal-repo-checks/tests/worktree-refs.tree.spec.ts)
 fails while two are on one branch, and names what to detach.
 
 ## App and driver isolation

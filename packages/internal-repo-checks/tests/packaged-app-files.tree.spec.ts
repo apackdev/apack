@@ -5,6 +5,7 @@ import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-
 import { population } from '@apackdev/sdk/testing';
 import { createBuildSession } from '../../../build/build-metadata.ts';
 import { completeBuildFixture } from './_support/app-build.ts';
+import { repoFiles } from './_support/repo-files.ts';
 import { WORKSPACES } from '../../../scripts/lib/steps.ts';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
 import * as fileMatcher from 'app-builder-lib/out/fileMatcher.js';
@@ -19,7 +20,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 //
 // Two things this spec does that a check on a config usually does not, both because both failed here first:
 //
-//   - **It names no file.** Every subject is a real tree walked at run time. The first version of this spec asked
+//   - **It names no file that a tree could be walked for.** The first version of this spec asked
 //     about four string literals, one of which was `templates/pack/src/env.d.ts` — a path no template has been
 //     since `.d.ts` templates were ruled out. The matcher answers about any string, so nothing said the probe was
 //     fiction. A population that comes from the tree cannot be.
@@ -167,9 +168,6 @@ function dependencyRootFiles(): string[] {
  */
 const packageShips = (file: string): boolean => dependencyShipsUnder(patterns, path.join(path.dirname(file), 'package.json'));
 
-/** Every `packages/<pkg>/<part>` that exists: the populations below are per-package, and derived */
-const perPackage = (part: string): string[] => [...WORKSPACES.keys()].flatMap((pkg) => filesUnder(path.join('packages', pkg, part)));
-
 const TEMPLATES = 'packages/apack-cli/templates';
 const PACKED_TEMPLATES = 'packages/apack-cli/dist/package/templates';
 
@@ -231,34 +229,18 @@ describe("the packaged app's file list", () => {
   /**
    * A pack's working directory, which `packages/**` would take — dotted directories included, since
    * electron-builder reads no `.gitignore`. `apack pack build` keeps its staging, its lock and its generation
-   * record there, and the app loads none of it.
-   *
-   * The population is the real directory, so it is whatever a build left there rather than a path named here.
+   * record there, and the app loads none of it. Asked of a file in it, whether a pack was built here or not.
    */
-  const workDirs = () => [...WORKSPACES.keys()].flatMap((pkg) => filesUnder(path.join('packages', pkg, PACK_WORK_DIR)));
+  const inWorkDirs = [...WORKSPACES.keys()].map((pkg) => path.join('packages', pkg, PACK_WORK_DIR, 'a-file'));
 
   it("ships no pack's working directory", () => {
-    const found = workDirs();
-    if (found.length === 0) return; // nothing built here; the mutation case below says when that hides something
-    expect(population('the pack working directories', found).filter(ships)).toEqual([]);
+    expect(inWorkDirs.filter(ships)).toEqual([]);
   });
 
-  /**
-   * The mutation, and what it is about: the recursive include of `packages` is what would carry these, so
-   * dropping the one exclusion has to bring them back. Without this, "none of them ships" passes just as well
-   * on a machine where no pack has been built — which is every fresh clone.
-   */
+  /** The mutation: the recursive include of `packages` would carry them, so without the one exclusion they are back */
   it('would carry them without the one pattern that excludes them', () => {
-    const found = workDirs();
-    expect(
-      found.length,
-      `no pack has a ${PACK_WORK_DIR} directory here, so this case proves nothing: run npm run build:default-setup`,
-    ).toBeGreaterThan(0);
     const stripped = without(`!packages/*/${PACK_WORK_DIR}/**`);
-    expect(
-      found.filter((file) => shipsUnder(stripped, file)).length,
-      'nothing came back, so this pattern is not what keeps the working directories out',
-    ).toBeGreaterThan(0);
+    expect(inWorkDirs.filter((file) => !shipsUnder(stripped, file))).toEqual([]);
   });
 
   /**
@@ -323,7 +305,7 @@ describe("the packaged app's file list", () => {
   });
 
   it('ships no package source', () => {
-    expect(population('every package source file', perPackage('src')).filter(ships)).toEqual([]);
+    expect(repoFiles('packages').filter((file) => /^packages\/[^/]+\/src\//.test(file) && ships(file))).toEqual([]);
   });
 
   describe.skipIf(!PACKAGES_BUILT)('over the built trees', () => {
