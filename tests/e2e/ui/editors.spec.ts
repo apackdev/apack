@@ -109,8 +109,13 @@ test('a script is checked by what the pack declares for it, and a file only for 
   await expect.poll(() => problems(appPage)).toEqual(['3: Expression expected.']);
 });
 
-test('a query runs from its editor', async ({ app, appPage }) => {
+test('a query is offered what there is to ask for, and runs from its editor', async ({ app, appPage }) => {
   await openConsole(app, appPage);
+  await typeOver(appPage, /^Query/, "return query('Thr");
+  await appPage.keyboard.press('Control+Space');
+  await expect(appPage.locator('.suggest-widget').getByRole('option', { name: /^Thread/ })).toBeVisible();
+  await appPage.keyboard.press('Escape');
+
   await typeOver(appPage, /^Query/, 'return 6 * 7;');
   await appPage.keyboard.press('ControlOrMeta+Enter');
   await expect(appPage.getByText('42', { exact: true })).toBeVisible();
