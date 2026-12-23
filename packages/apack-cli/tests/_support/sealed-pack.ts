@@ -19,6 +19,8 @@ import { write } from './pack-builds.ts';
 export interface SealedBuild {
   /** The backend, as text nothing runs */
   readonly runtime?: string;
+  /** The frontend of a pack that has a surface, likewise */
+  readonly frontend?: string;
   /** What the receipt says the build was told, such as `--dev` */
   readonly options?: readonly string[];
   /** The events its features take and send */
@@ -28,13 +30,13 @@ export interface SealedBuild {
 }
 
 /** Writes `dist` as a build of the pack's sources as they are now */
-export function sealDist(root: string, { runtime = '', options = [], events, content }: SealedBuild = {}): void {
+export function sealDist(root: string, { runtime = '', frontend = '', options = [], events, content }: SealedBuild = {}): void {
   const manifest: PackManifest = JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf8'));
   const dist = path.join(root, 'dist');
   fs.rmSync(dist, { recursive: true, force: true });
   write(dist, {
     [PACK_LAYOUT.runtimeEntry]: runtime,
-    ...(Object.values(manifest.features ?? {}).some(({ surface }) => surface) && { [PACK_LAYOUT.feEntry]: '' }),
+    ...(Object.values(manifest.features ?? {}).some(({ surface }) => surface) && { [PACK_LAYOUT.feEntry]: frontend }),
     [PACK_LAYOUT.snapshot]: JSON.stringify({
       format: PACK_SNAPSHOT_FORMAT,
       declarationRevision: _declarationRevision(manifest),

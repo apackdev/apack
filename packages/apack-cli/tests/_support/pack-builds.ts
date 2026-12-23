@@ -17,7 +17,12 @@ const buildPackIn = async (args: string[]): Promise<void> => {
   process.env.NODE_ENV = 'production';
   try {
     const { buildPack: build } = await import('../../src/build/build-pack');
-    await build(process.cwd(), { dev: asked('--dev'), release: asked('--release'), force: asked('--force') });
+    await build(process.cwd(), {
+      dev: asked('--dev'),
+      frontend: asked('--frontend'),
+      release: asked('--release'),
+      force: asked('--force'),
+    });
   } finally {
     process.env.NODE_ENV = NODE_ENV;
   }

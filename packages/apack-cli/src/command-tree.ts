@@ -74,11 +74,12 @@ export const COMMANDS = {
         detailedHelp: true,
       },
       build: {
-        usage: '[--dev | --release | --codegen | --watch] [--force]',
+        usage: '[--dev [--frontend] | --release | --codegen | --watch] [--force]',
         description: 'Build the pack into dist/',
-        takes: { flags: ['--dev', '--release', '--codegen', '--watch', '--force'] },
+        takes: { flags: ['--dev', '--frontend', '--release', '--codegen', '--watch', '--force'] },
         options: [
           ['--dev', "Leave out the checks and what the app's dev server does itself"],
+          ['--frontend', 'With --dev: bundle the frontend all the same, for a packaged app, which has no dev server'],
           ['--release', 'Minify and leave out source maps, as a pack is published'],
           ['--codegen', 'Write src/__generated__/ and nothing else'],
           ['--watch', 'Build with --dev, then again on every change, until stopped'],

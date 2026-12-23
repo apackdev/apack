@@ -50,6 +50,8 @@ import { readValidManifest, sdkVersion } from '../utils';
 export interface PackBuildOptions {
   /** For the development loop: no pack rules, and no frontend bundle for a pack the app's dev server compiles from source */
   dev?: boolean;
+  /** With `dev`: that bundle too, for an app that has no dev server */
+  frontend?: boolean;
   /** Minified and without source maps, as a pack is published */
   release?: boolean;
   /** Build, codegen included, although nothing changed */
@@ -57,8 +59,11 @@ export interface PackBuildOptions {
 }
 
 /** Builds the pack at `root` into its `dist`, unless that is already the build its sources ask for */
-export async function buildPack(root: string, { dev = false, release = false, force = false }: PackBuildOptions = {}): Promise<void> {
-  const options = [...(dev ? ['--dev'] : []), ...(release ? ['--release'] : [])];
+export async function buildPack(
+  root: string,
+  { dev = false, frontend = false, release = false, force = false }: PackBuildOptions = {},
+): Promise<void> {
+  const options = [...(dev ? ['--dev'] : []), ...(frontend ? ['--frontend'] : []), ...(release ? ['--release'] : [])];
   using _lock = await holdPackBuildLock(root, {
     what: ['apack pack build', ...options].join(' '),
     onWait: (holder) => console.log(`Waiting for ${holder} to finish...`),
@@ -155,7 +160,7 @@ export async function buildPack(root: string, { dev = false, release = false, fo
     await attempt(
       'frontend',
       async () => {
-        const fromSource = dev && servedFromSource(root, entryPoint);
+        const fromSource = dev && !frontend && servedFromSource(root, entryPoint);
         if (fromSource) writeFrontendStandIn(outputDir, manifest.id);
         else used(await bundlePackFE({ packDir: root, outputDir, entryPoint, build: manifest.build, release }));
         return fromSource;
@@ -204,8 +209,8 @@ function isBuilt(root: string, inputs: PackBuildInputs, asked: readonly string[]
   if (staleBuildReason(root, inputs) !== undefined) return false;
   const dist = path.join(root, 'dist');
   const { options } = readPackReceipt(dist)!;
-  // A complete build holds everything a development one does
-  const enough = isDeepStrictEqual(options, asked) || (asked.includes('--dev') && options.length === 0);
+  // A complete build holds everything a development one does, and that with the frontend everything one without it does
+  const enough = isDeepStrictEqual(options, asked) || (asked.includes('--dev') && (options.length === 0 || options.includes('--frontend')));
   return enough && readPackIntegrity(dist).sdkVersion === sdkVersion();
 }
 
