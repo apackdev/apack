@@ -90,5 +90,8 @@ export interface PackCatalogSnapshot {
   readonly appPackSourceProblems: readonly CatalogData<AppPackSourceProblem>[];
 }
 
+/** The built text of the types that a script of each kind may name, by pack and kind */
+export type DslDefinitions = Readonly<Record<string, Readonly<Record<string, string>>>>;
+
 /** The declarations everything a window looks up is found in, whichever part of the catalog it came from */
 export type DeclaredPacks = Pick<PackCatalogSnapshot, 'native' | 'packs' | 'problems' | 'sourcePacks'>;
