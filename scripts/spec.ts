@@ -2,7 +2,8 @@
 //
 // Vitest finds them, by what each spec imports, directly or not. What a spec reads in another way it cannot see: a file
 // it opens, a build made from a source, a program it starts. The steps of `npm run chain` say what each suite reads, so
-// a run ends by naming the suites that read something it asked about and were not run for it.
+// a run ends by naming the suites that read something it asked about and were not run for it. Which specs of a suite do
+// that nothing says, so it says where they run.
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -234,6 +235,8 @@ await runCommand(async () => {
   if (files.length === 0) console.log('Nothing changed');
   else if (total('specs') === 0) console.log(`No spec imports ${files.length === 1 ? files[0] : 'any of it'}`);
   else if (total('cases') === 0) console.log('None of their cases ran');
+  if (runs.some(({ related }) => related))
+    console.log('Of a suite, only the specs that import it run here. One that opens or starts it runs in `npm run chain`');
   const left = others.filter((name) => !suites.includes(name));
   if (left.length > 0) console.log(`Not run, though they read it in another way:\n  npm run chain -- --only ${quoted([left.join(',')])}`);
   if (ended.some((each) => !each.passed)) return 1;
