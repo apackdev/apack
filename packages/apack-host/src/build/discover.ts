@@ -40,20 +40,9 @@ export function discoverDevPackFrontends(
     const reject = (why: string) => {
       if (named.includes(dir)) warn(`[dev-pack-frontends] APACK_DEV_PACK_DIRS names ${dir}, which ${why}`);
     };
-    const manifestPath = path.join(dir, 'apack.json');
-    if (!fs.existsSync(manifestPath)) {
-      reject('has no apack.json');
-      continue;
-    }
-    let id: unknown;
-    try {
-      ({ id } = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as { id?: unknown });
-    } catch {
-      reject('has an apack.json this cannot read');
-      continue;
-    }
-    if (typeof id !== 'string' || !id) {
-      reject('has no id in its apack.json');
+    const isDefined = fs.existsSync(path.join(dir, 'pack.ts'));
+    if (!isDefined && !fs.existsSync(path.join(dir, 'apack.json'))) {
+      reject('has no pack.ts');
       continue;
     }
     const feEntry = path.join(dir, 'src', '__generated__', 'pack-entry-fe.ts');
@@ -61,11 +50,25 @@ export function discoverDevPackFrontends(
       reject(`has no ${path.relative(dir, feEntry)} — run apack pack build --codegen in it`);
       continue;
     }
+    let id: unknown;
+    try {
+      id = isDefined ? idInEntry(feEntry) : (JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8')) as { id?: unknown }).id;
+    } catch {
+      reject('has an apack.json this cannot read');
+      continue;
+    }
+    if (typeof id !== 'string' || !id) {
+      reject('has no id');
+      continue;
+    }
     if (found.some((pack) => pack.id === id)) continue;
     found.push({ id, feEntry });
   }
   return found;
 }
+
+/** The pack a generated frontend entry is of, which it says on a line of its own (`FRONTEND_ENTRY`, `@apackdev/pack-build`) */
+const idInEntry = (feEntry: string): string | undefined => /^ {2}id: '([^']+)',$/m.exec(fs.readFileSync(feEntry, 'utf8'))?.[1];
 
 /**
  * The module a dev server's renderer imports to get those frontends: one loader per pack, each a dynamic

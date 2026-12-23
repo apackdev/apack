@@ -49,12 +49,24 @@ describe('the listing a door is written from', () => {
     expect(listPack(root)).toEqual({
       id: 'my-pack',
       settingsGroups: false,
+      workers: [],
       unlisted: ['later'],
       features: [
         { id: 'boards', entities: false, settings: false, systemContract: false, surfaceContract: false },
         { id: 'notes', entities: true, settings: false, systemContract: true, surfaceContract: false },
       ],
     });
+  });
+
+  it('has the workers the pack names, which are a door of their own', () => {
+    write(
+      'pack.ts',
+      "export default definePack({ id: 'my-pack', features: {}, build: { workers: { count: './count.ts', 'sort': './sort.ts' } } });",
+    );
+    expect(listPack(root).workers).toEqual(['count', 'sort']);
+    expect(typedDoors(listPack(root))['src/__generated__/workers.ts']).toContain("WorkerName = 'count' | 'sort'");
+    write('pack.ts', "export default definePack({ id: 'my-pack', features: {} });");
+    expect(typedDoors(listPack(root))).not.toHaveProperty('src/__generated__/workers.ts');
   });
 
   it('is of a pack with no feature yet', () => {

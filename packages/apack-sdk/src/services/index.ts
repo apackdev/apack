@@ -95,6 +95,15 @@ const logger = createLogger('log-service');
  */
 export const entityTypeOfShortCode = (code: string): string | undefined => boundHost().packs.entityTypeOfShortCode(code);
 
+/**
+ * How a pack finds the bundles of its workers, which its build puts beside the backend's. `#generated/workers.ts` is
+ * this, with the names `pack.ts` gives them.
+ */
+export const packWorkers =
+  <Name extends string>(packId: string) =>
+  (name: Name): string =>
+    boundHost().packs.workerFile(packId, name);
+
 /** The bound app's registered packs' repositories, by name; reading one no pack declares throws */
 export const repository: Record<string, unknown> = new Proxy(
   {},

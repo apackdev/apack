@@ -166,6 +166,10 @@ export function testPacksView(registered?: PackRegistryView): PackRegistryView {
     systemIds: () => [...new Set([...(registered?.systemIds() ?? []), ...testPacks.systems])] as FeatureRef[],
     surfaceIds: () => [...new Set([...(registered?.surfaceIds() ?? []), ...testPacks.surfaces])] as FeatureRef[],
     contentWriters: (entity) => testPacks.contentWriters.get(entity) ?? registered?.contentWriters(entity),
+    workerFile: (packId, name) => {
+      if (!registered) throw new Error(`No pack is registered here, so "${packId}" has no worker "${name}"`);
+      return registered.workerFile(packId, name);
+    },
     appliers: (packId) => testPacks.appliers.get(packId) ?? registered?.appliers(packId) ?? [],
     settingsCatalog: () => registered?.settingsCatalog() ?? noSettings,
     onCatalogChanged: (listener) => registered?.onCatalogChanged(listener) ?? (() => {}),

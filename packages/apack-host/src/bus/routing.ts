@@ -237,7 +237,7 @@ export function createRouter({ sys, commands, registry, isRunning, onOutgoing, p
       );
       return;
     }
-    if (!accepted.has(type)) {
+    if (!accepted.has('*') && !accepted.has(type)) {
       reportDrop(
         answering
           ? `Dropped the answer "${type}"${sender} to the "${surfaceId}" surface, which declares no such event. \`reply\` is typed against the answering system's outgoing events and cannot be checked against the asking surface's inbox, so this compiles: either the asking surface must declare "${type}" among what its pack's systems emit to it, or the answer has to be an event it already declares.`

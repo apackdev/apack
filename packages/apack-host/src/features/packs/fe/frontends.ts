@@ -1,7 +1,7 @@
 // External packs' frontends: which URL a pack's files are at, what counts as a registration one exports, and what
 // unloading takes back. The two things only a window can do — import a module and add a stylesheet — arrive as
 // `PackFrontendIO`, so the rules hold wherever this runs and the browser's part stays the renderer's.
-import type { PackFERegistration, Surface } from '@apackdev/sdk/fe';
+import { frontendRegistrationOf, type PackFERegistration, type PackFrontend, type Surface } from '@apackdev/sdk/fe';
 import { captureFrontendBindings } from '../../../fe/binding-snapshot.ts';
 import { frontendBindingProblem } from '../../../fe/declaration-binding.ts';
 import { _packDeclarationProblem, _settingsJsonProblems } from '@apackdev/sdk/framework';
@@ -66,7 +66,7 @@ function packFileUrl(packBaseUrl: string, file: string): string {
 }
 
 /**
- * Imports a pack's FE entry: its registration, or null when it exports none. Throws when the import fails.
+ * Imports a pack's FE entry: what it exports by default, or null when that is nothing. Throws when the import fails.
  *
  * `source` is a loader for the pack's own sources when this window serves them, in which case `url` names
  * nothing that is fetched and only labels the failure.
@@ -76,7 +76,7 @@ export async function loadPackFEEntry(
   entry: string,
   packBaseUrl: string,
   source?: () => Promise<{ default?: unknown }>,
-): Promise<PackFERegistration | null> {
+): Promise<PackFERegistration | PackFrontend | null> {
   const url = source ? `${packBaseUrl} (from source)` : packFileUrl(packBaseUrl, entry);
   let mod: { default?: unknown };
   try {
@@ -104,7 +104,7 @@ export async function loadPackFEEntry(
       `[pack-loader] FE entry ${url} registers nothing (no ${REGISTRATION_KEYS.join('/')}): its default export declares none of them.`,
     );
   }
-  return registration as PackFERegistration;
+  return registration as PackFERegistration | PackFrontend;
 }
 
 /**
@@ -186,8 +186,15 @@ export function createPackFrontends(io: PackFrontendIO, packs: FePackRegistry): 
       const entry = await loadPackFEEntry(io, pack.feEntry ?? '', packBaseUrl, source);
       checkCurrent();
       if (!entry) throw new Error(`Pack "${pack.id}" has no frontend registration`);
-      const registration = captureFrontendBindings(entry, pack.manifest);
-      const problem = _packDeclarationProblem(pack, registration) ?? frontendBindingProblem(pack.manifest, registration);
+      const { definition } = pack.manifest;
+      // The frontend of a pack defined by a `pack.ts` holds modules alone, and its manifest says what each of them is
+      const declared = definition
+        ? { ...frontendRegistrationOf(definition, entry as PackFrontend), declarationRevision: pack.declarationRevision }
+        : (entry as PackFERegistration);
+      const registration = captureFrontendBindings(declared, pack.manifest);
+      const problem = definition
+        ? undefined
+        : (_packDeclarationProblem(pack, registration) ?? frontendBindingProblem(pack.manifest, registration));
       if (problem) throw new Error(problem);
       if (registration.bindSettings && !io.settingsForPack)
         throw new Error(`Pack "${pack.id}" frontend requires host-bound settings access`);

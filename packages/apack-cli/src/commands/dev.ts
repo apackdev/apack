@@ -5,7 +5,8 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
 import type { ViteDevServer } from 'vite';
 import type { PackManifest } from '@apackdev/pack-format';
-import { findPackRoot, readManifest } from '../utils';
+import { packHostVersion } from '../app/host-version';
+import { findPackRoot } from '../utils';
 import {
   debugPortArgsFor,
   lastAttachedAt,
@@ -303,13 +304,7 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
 
   // The command path selects the subject; the current directory never turns an app session into a pack session.
   const root = target === 'pack' ? findPackRoot(process.cwd()) : undefined;
-  const pack =
-    root === undefined
-      ? undefined
-      : {
-          root,
-          manifest: readManifest(root),
-        };
+  const pack = root === undefined ? undefined : { root };
 
   const { mode, withSecrets, rest } = parseProfileFlags(args);
   const flags = parseHostFlags(rest);
@@ -327,7 +322,7 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
   const app =
     target === 'app'
       ? resolveRepositoryHost(process.cwd())
-      : resolvePackHost({ flags, hostVersion: pack!.manifest.hostVersion ?? '*', from: pack!.root });
+      : resolvePackHost({ flags, hostVersion: packHostVersion(pack!.root), from: pack!.root });
   const sharedDevelopment = mode.kind === 'named' && mode.name === 'development';
   if (sharedDevelopment && (app.kind !== 'source' || mode.rm || withSecrets))
     throw new Error('The development profile requires a source host and cannot use --rm or --with-secrets.');
