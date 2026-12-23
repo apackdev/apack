@@ -50,12 +50,15 @@ export interface FlowCatalog {
 /** The event of a flow that nothing starts but a person, or another flow */
 export const BY_HAND = 'flow.run';
 
+/** The event of a run that a schedule started */
+export const SCHEDULED = 'schedule';
+
 export const isPackStep = (step: FlowStep): step is PackStep => step.type.includes('/');
 
 export const eventOf = (catalog: FlowCatalog, on: FlowTrigger['on']): CatalogEvent | undefined =>
   'event' in on ? catalog.events.find(({ name }) => name === on.event) : undefined;
 
-const SCHEDULED: ParamSchema = {
+const SCHEDULE_PAYLOAD: ParamSchema = {
   type: 'object',
   properties: {
     date: { type: 'string', title: 'Date', description: 'The day it runs, as 2026-12-23' },
@@ -67,7 +70,7 @@ const SCHEDULED: ParamSchema = {
 
 /** What a flow that starts this way reads as `$.event`. `{}` is anything, as for an event that no pack declares */
 export const payloadOf = (catalog: FlowCatalog, on: FlowTrigger['on']): ParamSchema =>
-  'schedule' in on ? SCHEDULED : (eventOf(catalog, on)?.payload ?? {});
+  'schedule' in on ? SCHEDULE_PAYLOAD : (eventOf(catalog, on)?.payload ?? {});
 
 /** The script a step runs, or the pack's own step: what its params are of. A step that has none, or names one that is gone, has none */
 export function scriptOf(catalog: FlowCatalog, step: FlowStep): CatalogScript | CatalogStep | undefined {
@@ -83,6 +86,12 @@ export function triggerInWords(catalog: FlowCatalog, on: FlowTrigger['on']): str
   if ('schedule' in on) return scheduleInWords(on.schedule);
   if (on.event === '') return 'Nothing yet';
   return eventOf(catalog, on)?.label ?? on.event;
+}
+
+/** What a run started on, in words */
+export function eventInWords(catalog: FlowCatalog, name: string): string {
+  if (name === SCHEDULED) return 'On its schedule';
+  return name === BY_HAND ? 'Run by hand' : (eventOf(catalog, { event: name })?.label ?? name);
 }
 
 /** What a step is called: by its user, or else after what it does */
