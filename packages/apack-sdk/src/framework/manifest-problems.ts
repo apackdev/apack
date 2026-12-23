@@ -65,6 +65,16 @@ const EVERY_PACK_HAS = {
   services: _HOST_SERVICE_NAMES.filter((name) => name !== 'repository') as readonly string[],
 } satisfies Partial<Record<keyof typeof SHARED, readonly string[]>>;
 
+type OfTheSdk<Names> = Names[keyof Names];
+/**
+ * What the shipped pack's next `flows` and `pages` store, whose specs describe a pack that declares it, while the app still
+ * has it for the features they replace. A name the SDK lets go of doesn't compile here any more, and the list goes with the
+ * last of them
+ */
+const CHANGING_HANDS: ReadonlyArray<OfTheSdk<typeof SDK_ENTITIES> | OfTheSdk<typeof SDK_REL_KINDS>> = ['Flow', 'Document', 'contains'];
+const isTaken = (part: keyof typeof EVERY_PACK_HAS, name: string) =>
+  EVERY_PACK_HAS[part].includes(name) && !CHANGING_HANDS.some((one) => one === name);
+
 function takenNames({ id, features }: PackManifest): string[] {
   const parts = Object.keys(EVERY_PACK_HAS) as Array<keyof typeof EVERY_PACK_HAS>;
   return [
@@ -72,7 +82,7 @@ function takenNames({ id, features }: PackManifest): string[] {
     ...Object.entries(features).flatMap(([featureId, feature]) =>
       parts.flatMap((part) =>
         namesIn(feature[part])
-          .filter((name) => EVERY_PACK_HAS[part].includes(name))
+          .filter((name) => isTaken(part, name))
           .map(
             (name) => `The ${SHARED[part]} "${name}" is the app's own, and every pack has it: take it out of features.${featureId}.${part}`,
           ),

@@ -305,15 +305,15 @@ describe('describePack', () => {
   it('refuses what every pack has already, and the id of the app', () => {
     const taking = defineFeature({
       description: 'x',
-      entities: { Flow: Note },
-      relations: { contains: relation() },
+      entities: { Action: Note },
+      relations: { transitions_to: relation() },
       roles: ['root_flow'],
       services: { logger: {}, repository: {} },
     });
     expect(problemsOf(definePack({ id: 'host', name: 'Mine', features: { taking } }))).toEqual([
       'The pack "host" is the app itself: pick another id',
-      'The entity "Flow" is the app\'s own, and every pack has it: take it out of features.taking.entities',
-      'The relation "contains" is the app\'s own, and every pack has it: take it out of features.taking.relations',
+      'The entity "Action" is the app\'s own, and every pack has it: take it out of features.taking.entities',
+      'The relation "transitions_to" is the app\'s own, and every pack has it: take it out of features.taking.relations',
       'The role "root_flow" is the app\'s own, and every pack has it: take it out of features.taking.roles',
       'The service "logger" is the app\'s own, and every pack has it: take it out of features.taking.services',
     ]);
