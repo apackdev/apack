@@ -701,14 +701,6 @@ describe('findSharedPackageLists', () => {
 });
 
 /**
- * Every rule in `CHECKS` is a gate that fails the build, so every one needs a case that proves it bites.
- *
- * **A sentence cannot hold that, which is why the table below is read rather than described.** A file that
- * imports `CHECKS` and never reads it leaves the convention to whoever remembers it, and two rules reached
- * the tree with no case at all that way (`findPackOwnAliases`, `findPackageScriptImports`). Same shape as
- * `step-build-barrel.spec.ts`: a table and its uses, kept in step by a test.
- */
-/**
  * One offending example per rule in `CHECKS`, and the call that runs the rule over it.
  *
  * Every rule there is a gate that fails the build, so every one needs a case that proves it bites — and the
@@ -1995,15 +1987,14 @@ describe('findCrossFeatureImports', () => {
    * named after something else, and a rewrite of that specifier's spelling took the only case for the optional tail
    * in the rule's own pattern with it.
    *
-   * `fe/public.ts` is a row for the opposite reason: it used to be excepted, a module per feature for exactly this
-   * crossing, in packs and then for a while longer in the host. Nothing is excepted by name now.
+   * No module is excepted by its name, which the row of a `public.ts` says.
    */
   const SHAPES: [shape: string, specifier: string, code?: string][] = [
     ['a # subpath', '#features/actions/fe/state.ts'],
     ['a relative path', '../../actions/fe/state.ts'],
     ['a barrel, with no path after fe', '../../actions/fe'],
     ['a .vue component', '../../actions/fe/canvas/list.vue'],
-    ['the old fe/public module', '#features/actions/fe/public.ts'],
+    ['a module called public', '#features/actions/fe/public.ts'],
     ['a path a call names', '#features/actions/fe/state.ts', "vi.mock('#features/actions/fe/state.ts', () => ({}));"],
   ];
 
