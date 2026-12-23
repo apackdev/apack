@@ -190,6 +190,29 @@ describe('a context menu', () => {
     expect(items()).toEqual([]);
   });
 
+  it('is opened under an element, and closed again, by code', async () => {
+    let menu!: InstanceType<typeof ContextMenu>;
+    const closed = vi.fn();
+    await mount(
+      ContextMenu,
+      { ref: (it: typeof menu) => (menu = it ?? menu), items: ({ id }: Element) => [{ label: `Rename ${id}` }], onClose: closed },
+      { default: () => list() },
+    );
+    const a = document.getElementById('a')!;
+    a.focus();
+    menu.openOn(a);
+    await settle();
+    expect(items()).toEqual(['Rename a']);
+    expect(closed).not.toHaveBeenCalled();
+
+    menu.close();
+    await settle();
+    expect(items()).toEqual([]);
+    expect(closed).toHaveBeenCalledOnce();
+    expect(focused()).toBe(a);
+    expect(isAnyMenuOpen.value).toBe(false);
+  });
+
   it('answers once where one is inside another', async () => {
     await mount(
       ContextMenu,
@@ -235,6 +258,33 @@ describe('a popover', () => {
     close();
     await settle();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('does what was chosen in it once the focus is back, so that it can go where that takes it', async () => {
+    const focusedThen = vi.fn(focused);
+    await mount(
+      Popover,
+      { label: 'Recent' },
+      {
+        trigger: () => h('button', { type: 'button' }, 'Recent'),
+        default: ({ close }: { close: (then?: () => void) => void }) =>
+          h('button', { type: 'button', onClick: () => close(focusedThen) }, 'Groceries'),
+      },
+    );
+    const trigger = byRole('button', 'Recent');
+    trigger.focus();
+    trigger.click();
+    await settle();
+    byRole('button', 'Groceries').click();
+    await settle();
+    expect(focusedThen).toHaveBeenCalledOnce();
+    expect(focusedThen).toHaveReturnedWith(trigger);
+
+    trigger.click();
+    await settle();
+    await press('Escape');
+    await settle();
+    expect(focusedThen).toHaveBeenCalledOnce();
   });
 
   it('is named by itself where nothing on the page opened it', async () => {
@@ -307,6 +357,17 @@ describe('a dialog', () => {
     await nextTick();
     dialog().querySelector('form')!.requestSubmit();
     expect(submitted).toHaveBeenCalledOnce();
+  });
+
+  it('is named by a title that is only said where nothing but its body is drawn', async () => {
+    const { changes, opener } = await openDialog({ bare: true }, { default: () => h('input', { 'aria-label': 'Search' }) });
+    expect(textOf('aria-labelledby')).toBe('Rename note');
+    expect(dialog().querySelector('button')).toBeNull();
+    expect(focused()).toBe(byRole('textbox', 'Search'));
+    await press('Escape');
+    expect(changes).toEqual([['open', false]]);
+    await settle();
+    expect(focused()).toBe(opener);
   });
 
   it('stays where it must be answered', async () => {

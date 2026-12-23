@@ -13,11 +13,11 @@
       </template>
       <TiptapBubbleMenu v-if="cfg.textBubbleMenu" :editor="editor" />
     </template>
-    <p v-if="problem" role="status">{{ problem }}</p>
+    <p v-if="problem" role="status" class="text-sm text-danger">{{ problem }}</p>
     <editor-content v-else :editor="editor" :class="editorClass" />
     <template v-if="editor">
-      <CommandSuggestionPopup v-if="cfg.commandSuggestion" :editor="editor" :variant="variant" />
-      <ContributedEditorPopups :editor="editor" :groups="groups" :generation="generation" :variant="variant" />
+      <CommandSuggestionPopup v-if="cfg.commandSuggestion" :editor="editor" />
+      <ContributedEditorPopups :editor="editor" :groups="groups" :generation="generation" />
     </template>
   </div>
 </template>
@@ -43,6 +43,7 @@ import { createEditorClickHandler, createViewerClickHandler } from './composable
 import { useSubDocumentTracking } from './composables/useSubDocumentTracking.ts';
 import { createKeyboardHandler } from './composables/createEditorKeyboard.ts';
 import { createTabExit, TAB_EXIT_HINT } from './composables/internal/tab-exit.ts';
+import './tiptap-theme.css';
 
 const props = withDefaults(
   defineProps<{
@@ -332,7 +333,3 @@ watch(
 
 defineExpose({ editor });
 </script>
-
-<style>
-@import './tiptap-theme.css';
-</style>

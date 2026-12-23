@@ -11,6 +11,7 @@ import { hostEventContracts } from './event-contracts.ts';
 import { secretsCommands } from './secrets/be/commands.ts';
 import type { SettingsView } from './settings/asks.ts';
 import { settingsCommands } from './settings/be/commands.ts';
+import { backupView, dataCommands } from './settings/be/data.ts';
 
 const settings = (): SettingsView => {
   const recovery = _settingsAdmin().getRecovery();
@@ -35,13 +36,13 @@ export function hostRegistration({
         commands: applicationCommands,
         surface: hostEventContracts.application.surface,
       },
-      developer: { ...developer },
+      developer: { ...developer, surface: hostEventContracts.developer.surface },
       help: { views: { catalog: hostView(getPackHelp, onPackCatalogChanged) } },
       packs: { ...packs, surface: hostEventContracts.packs.surface },
       secrets: { commands: secretsCommands, views: { stored: hostView(secretsSnapshot, (listener) => secretsStore.onChange(listener)) } },
       settings: {
-        commands: settingsCommands,
-        views: { snapshot: hostView(settings, (listener) => _settingsAdmin().onChange(listener)) },
+        commands: { ...settingsCommands, ...dataCommands },
+        views: { snapshot: hostView(settings, (listener) => _settingsAdmin().onChange(listener)), backup: backupView },
         surface: hostEventContracts.settings.surface,
       },
     },

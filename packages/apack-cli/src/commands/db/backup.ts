@@ -50,7 +50,6 @@ export async function dbBackup(args: string[], io: DbIo): Promise<void> {
         stage,
         {
           name: 'backup',
-          databases: runHistory ? ['lmdb', 'runHistory'] : ['lmdb'],
           mediaPath: db.paths.media,
           appVersion: readHostCompatibility(target.userDataDir).version,
           log: { info: (message) => io.err(message), warn: (message) => io.err(message) },

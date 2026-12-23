@@ -36,6 +36,7 @@ export const WORKSPACES: ReadonlyMap<string, Manifest> = new Map(
 );
 
 const dirOf = new Map([...WORKSPACES].map(([dir, manifest]) => [manifest.name, dir]));
+const MANIFESTS = [...WORKSPACES.keys()].map((dir) => `packages/${dir}/package.json`);
 
 /** The pack the app ships */
 const PACK = 'default-setup';
@@ -63,17 +64,32 @@ const BY_PATH: Record<string, readonly string[]> = {
   'internal-repo-checks': ['scripts', 'build', 'types', 'playwright.config.ts', 'packages/apack-cli/src', 'packages/apack-testing/dist'],
 };
 
+/** The directory that holds all of `files`, which is what an import of any of them can read */
+const around = (files: readonly string[]) =>
+  files
+    .map((file) => path.posix.dirname(file))
+    .reduce((dir, other) => {
+      while (!isUnder(other, dir)) dir = path.posix.dirname(dir);
+      return dir;
+    });
+
 /**
- * What an import of a workspace reads: what its `exports` name, and how that is compiled. Of source beside a build a
- * pack takes the build, others the source
+ * What an import of a workspace reads: what its `exports` name, and how that is compiled. Of source beside its build a
+ * pack takes the build, others the source. A bundle (`dist/package`) is no build of the source that is exported beside it
  */
 function exportedBy(dir: string, toPack: boolean): string[] {
   const { exports, main } = WORKSPACES.get(dir)!;
   // A path that a colon follows is the name of an export, and not where it is
-  const named = new Set([...JSON.stringify(exports ?? main ?? '').matchAll(/"\.\/([^/"]+)[^"]*"(?!:)/g)].map(([, name]) => name!));
-  if (named.has('src') && named.has('dist')) named.delete(toPack ? 'src' : 'dist');
+  const named = [...JSON.stringify(exports ?? main ?? '').matchAll(/"\.\/([^"]+)"(?!:)/g)].map(([, file]) => file!);
   const compiledAs = ['package.json', 'tsconfig.json'].filter((name) => fs.existsSync(path.join(REPO_ROOT, 'packages', dir, name)));
-  return [...compiledAs, ...named].map((name) => `packages/${dir}/${name}`);
+  const files = [...compiledAs, ...named.filter((file) => !file.includes('/'))];
+  const folders = Map.groupBy(
+    named.filter((file) => file.includes('/')),
+    (file) => file.split('/')[0]!,
+  );
+  const isBuildOfSource = folders.has('src') && folders.get('dist')?.some((file) => !file.startsWith('dist/package/'));
+  if (isBuildOfSource) folders.delete(toPack ? 'src' : 'dist');
+  return [...files, ...[...folders.values()].map(around)].map((name) => `packages/${dir}/${name}`);
 }
 
 /** A workspace's own files, and what it imports */
@@ -92,6 +108,11 @@ const LIBRARIES = [...WORKSPACES].filter(([, { name }]) => name.startsWith('@apa
 /** What is generated into the shipped pack's source, and what is built of the whole */
 const GENERATED = `packages/${PACK}/src/__generated__`;
 const BUILT_PACK = `packages/${PACK}/dist`;
+/** All in its folder but its specs and what tools write there */
+const PACK_SOURCES = fs
+  .readdirSync(path.join(REPO_ROOT, 'packages', PACK))
+  .filter(isPackInputPath)
+  .map((name) => `packages/${PACK}/${name}`);
 const FIXTURE_PACKS = packagesIn('tests/packs').map((name) => `tests/packs/${name}`);
 
 /** Guides for whoever works on the code: nothing runs differently for one, so no step reads them */
@@ -119,8 +140,11 @@ const SUITE_SETUP = [
 const ALSO_READS: Record<string, readonly string[]> = {
   [`test:unit:${PACK}`]: [GENERATED, `${BUILT_PACK}/runtime/content`],
   'test:unit:server': [BUILT_PACK, `packages/${PACK}/apack.json`],
+  // What finds the packages to build, and the check of what the packaged app carries, which it starts
+  'test:unit:apack-cli': [...MANIFESTS, 'build/prod'],
+  // An archive is only made of a build that is current, so what it was built of is read too
+  'test:shipped:apack-cli': [BUILT_PACK, ...PACK_SOURCES],
   // The shipped pack's manifest, as the example of a real one
-  'test:unit:apack-cli': [`packages/${PACK}/apack.json`],
   'test:unit:apack-host': [`packages/${PACK}/apack.json`],
   'test:unit:apack-pack-format': [`packages/${PACK}/apack.json`],
   // The window's dev server, with the frontends of the shipped pack and of one that is no workspace
@@ -130,6 +154,8 @@ const ALSO_READS: Record<string, readonly string[]> = {
     'tests/packs/external-pack',
     'tests/packs/external-pack/src/__generated__',
   ],
+  // What eslint holds the screens to, and those it leaves out, each asked whether it still has to be
+  'test:unit:internal-repo-checks': ['eslint.config.ts', 'packages/apack-ui/src', `packages/${PACK}/src`, 'packages/renderer/src'],
   // The generated doors that the SDK's type tests are written over, which it holds to what the generator writes
   'test:unit:apack-pack-build': ['packages/apack-sdk/tests/generated/mini'],
 };
@@ -153,7 +179,7 @@ export interface Suite {
   readonly workspace: string;
   readonly cwd: string;
   readonly config: string;
-  /** `unit` for the specs that start nothing, and otherwise what their file names say: `integration` */
+  /** `unit` for the specs that start nothing, and otherwise what their file names say: `integration`, `shipped` */
   readonly half: string;
   /** Whether it resolves the published packages, as a pack's does, rather than their source */
   readonly ofPack: boolean;
@@ -233,7 +259,7 @@ const builds: Step[] = [
     inputs: [
       'scripts/ensure-packages-built.ts',
       // npm finds the workspace to build in by reading each one's manifest
-      ...[...WORKSPACES.keys()].map((dir) => `packages/${dir}/package.json`),
+      ...MANIFESTS,
       ...Object.values(BUILD_UNITS).flatMap((unit) => unit.inputs.map(repoRelative)),
     ].filter((input) => !input.startsWith('node_modules/')),
     outputs: PUBLISHED,
@@ -287,8 +313,11 @@ const checks: Step[] = [
   },
   { name: 'lint:check', run: 'npm run lint:check', ...EVERY_SOURCE, cores: 2 },
   { name: 'format:check', run: 'npm run format:check', ...EVERY_SOURCE, cores: 2 },
-  { name: 'check:specifiers', run: 'node scripts/check-import-specifiers.ts', ...EVERY_SOURCE },
+  // The pack rules it asks as well come with the CLI's source, which takes the SDK by its name
+  { name: 'check:specifiers', run: 'node scripts/check-import-specifiers.ts', ...EVERY_SOURCE, inputs: ['.', ...PUBLISHED] },
   ...recordedFiles,
+  // What holds of the pack's state machines is known from their types, which its build doesn't look at
+  { ...shippedPack, name: `check:${PACK}`, run: 'apack pack validate', inputs: [...shippedPack.inputs, GENERATED] },
   {
     name: 'test:e2e',
     run: 'node scripts/with-source.mjs playwright test',

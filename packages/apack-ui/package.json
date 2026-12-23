@@ -51,6 +51,11 @@
       "types": "./dist/components/RunNodeListItem.d.ts",
       "default": "./dist/components/RunNodeListItem.js"
     },
+    "./components/SchemaForm": {
+      "@apackdev/source": "./src/components/SchemaForm.ts",
+      "types": "./dist/components/SchemaForm.d.ts",
+      "default": "./dist/components/SchemaForm.js"
+    },
     "./components/TipSection": {
       "@apackdev/source": "./src/components/TipSection.ts",
       "types": "./dist/components/TipSection.d.ts",
@@ -75,6 +80,11 @@
       "@apackdev/source": "./src/components/tiptap/ConversationViewer.ts",
       "types": "./dist/components/tiptap/ConversationViewer.d.ts",
       "default": "./dist/components/tiptap/ConversationViewer.js"
+    },
+    "./components/tiptap/SuggestionList": {
+      "@apackdev/source": "./src/components/tiptap/SuggestionList.ts",
+      "types": "./dist/components/tiptap/SuggestionList.d.ts",
+      "default": "./dist/components/tiptap/SuggestionList.js"
     },
     "./components/tiptap/TiptapEditor": {
       "@apackdev/source": "./src/components/tiptap/TiptapEditor.ts",
@@ -110,6 +120,11 @@
       "@apackdev/source": "./src/components/tiptap/composables/useCommandItems.ts",
       "types": "./dist/components/tiptap/composables/useCommandItems.d.ts",
       "default": "./dist/components/tiptap/composables/useCommandItems.js"
+    },
+    "./components/tiptap/composables/useExtensionState": {
+      "@apackdev/source": "./src/components/tiptap/composables/useExtensionState.ts",
+      "types": "./dist/components/tiptap/composables/useExtensionState.d.ts",
+      "default": "./dist/components/tiptap/composables/useExtensionState.js"
     },
     "./components/tiptap/composables/useSubDocumentTracking": {
       "@apackdev/source": "./src/components/tiptap/composables/useSubDocumentTracking.ts",
@@ -195,6 +210,11 @@
       "@apackdev/source": "./src/components/tiptap/extensions/sub-document-link.ts",
       "types": "./dist/components/tiptap/extensions/sub-document-link.d.ts",
       "default": "./dist/components/tiptap/extensions/sub-document-link.js"
+    },
+    "./components/tiptap/place-after": {
+      "@apackdev/source": "./src/components/tiptap/place-after.ts",
+      "types": "./dist/components/tiptap/place-after.d.ts",
+      "default": "./dist/components/tiptap/place-after.js"
     },
     "./composables/announce": {
       "@apackdev/source": "./src/composables/announce.ts",
@@ -316,6 +336,11 @@
       "types": "./dist/design/DiffEditor.d.ts",
       "default": "./dist/design/DiffEditor.js"
     },
+    "./design/DirectoryField": {
+      "@apackdev/source": "./src/design/DirectoryField.ts",
+      "types": "./dist/design/DirectoryField.d.ts",
+      "default": "./dist/design/DirectoryField.js"
+    },
     "./design/DirectorySelect": {
       "@apackdev/source": "./src/design/DirectorySelect.ts",
       "types": "./dist/design/DirectorySelect.d.ts",
@@ -335,6 +360,11 @@
       "@apackdev/source": "./src/design/EmptyState.ts",
       "types": "./dist/design/EmptyState.d.ts",
       "default": "./dist/design/EmptyState.js"
+    },
+    "./design/FindBar": {
+      "@apackdev/source": "./src/design/FindBar.ts",
+      "types": "./dist/design/FindBar.d.ts",
+      "default": "./dist/design/FindBar.js"
     },
     "./design/Highlight": {
       "@apackdev/source": "./src/design/Highlight.ts",
@@ -386,6 +416,16 @@
       "types": "./dist/design/ReorderHandle.d.ts",
       "default": "./dist/design/ReorderHandle.js"
     },
+    "./design/ReorderList": {
+      "@apackdev/source": "./src/design/ReorderList.ts",
+      "types": "./dist/design/ReorderList.d.ts",
+      "default": "./dist/design/ReorderList.js"
+    },
+    "./design/RowButton": {
+      "@apackdev/source": "./src/design/RowButton.ts",
+      "types": "./dist/design/RowButton.d.ts",
+      "default": "./dist/design/RowButton.js"
+    },
     "./design/ScrollToBottomFob": {
       "@apackdev/source": "./src/design/ScrollToBottomFob.ts",
       "types": "./dist/design/ScrollToBottomFob.d.ts",
@@ -405,6 +445,11 @@
       "@apackdev/source": "./src/design/Select.ts",
       "types": "./dist/design/Select.d.ts",
       "default": "./dist/design/Select.js"
+    },
+    "./design/ShortcutField": {
+      "@apackdev/source": "./src/design/ShortcutField.ts",
+      "types": "./dist/design/ShortcutField.d.ts",
+      "default": "./dist/design/ShortcutField.js"
     },
     "./design/Slider": {
       "@apackdev/source": "./src/design/Slider.ts",
@@ -560,7 +605,6 @@
     "@tiptap/extension-blockquote": "^3.32.0",
     "@tiptap/extension-code": "^3.32.0",
     "@tiptap/extension-code-block": "^3.32.0",
-    "@tiptap/extension-color": "^3.32.0",
     "@tiptap/extension-details": "^3.32.0",
     "@tiptap/extension-highlight": "^3.32.0",
     "@tiptap/extension-horizontal-rule": "^3.32.0",

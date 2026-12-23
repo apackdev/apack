@@ -4,11 +4,24 @@ export type BackupDatabase = 'lmdb' | 'runHistory';
 export interface BackupSummary {
   timestamp: number;
   databases: BackupDatabase[];
-  /** Bytes, across the backed-up databases */
+  /** Bytes, of everything in its folder */
   size: number;
   hasMedia: boolean;
   /** The apack that made it; missing from backups made before this was recorded */
   appVersion?: string;
+}
+
+/** What a backup brought back */
+export interface RestoredBackup {
+  databases: BackupDatabase[];
+  /** Stores the backup listed with no folder to restore: the app's own stay as they are */
+  missingDatabases: BackupDatabase[];
+  /**
+   * Entity types the restored data holds that no installed pack declares, with how many rows each has: a pack
+   * that was installed when the backup was made and isn't now. The rows are kept, and nothing reads them until
+   * that pack is installed again.
+   */
+  unknownEntityTypes: Array<[string, number]>;
 }
 
 /**
@@ -23,8 +36,11 @@ export interface AppDataService {
    * installed or changed. Any other error is a reset that began: some of the data is already gone.
    */
   reset(): Promise<void>;
-  /** Copies the chosen databases (and media, with the primary database) into a new backup directory under `targetPath`; returns its path */
-  exportBackup(targetPath: string, name?: string, databases?: BackupDatabase[]): Promise<string>;
+  /**
+   * Copies the database and the media, and the run history when asked, into a new folder in `targetPath`, called `name` or by
+   * the time. Returns its path. Refused with `BackupExistsError` when there is something of that name, which stays as it is.
+   */
+  exportBackup(targetPath: string, options?: { name?: string; withRunHistory?: boolean }): Promise<string>;
   /**
    * Replaces stored data with a backup and reloads the in-memory database from it. On failure the
    * previous data is restored and reloaded, and the error is rethrown.
@@ -33,21 +49,8 @@ export interface AppDataService {
    * `UnknownBackupDatabasesError`, since restoring it would replace the user's data with an incomplete copy.
    * `skipUnknownDatabases` imports it anyway, without those stores, once the user has said so.
    */
-  importBackup(
-    backupPath: string,
-    options?: { skipUnknownDatabases?: boolean },
-  ): Promise<{
-    databases: BackupDatabase[];
-    /** Stores the backup listed with no folder to restore: nothing came back for them */
-    missingDatabases: BackupDatabase[];
-    /**
-     * Entity types the restored data holds that no installed pack declares, with how many rows each has: a pack
-     * that was installed when the backup was made and isn't now. The rows are kept, and nothing reads them until
-     * that pack is installed again.
-     */
-    unknownEntityTypes: Array<[string, number]>;
-  }>;
-  /** A backup's metadata, or null when `backupPath` isn't a backup */
+  importBackup(backupPath: string, options?: { skipUnknownDatabases?: boolean }): Promise<RestoredBackup>;
+  /** What a backup says of itself, or null when `backupPath` isn't one that can be restored */
   readBackupSummary(backupPath: string): Promise<BackupSummary | null>;
 }
 
@@ -60,6 +63,14 @@ export class AppDataBusyError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'AppDataBusyError';
+  }
+}
+
+/** A backup is to be made where there is something already: an earlier backup, which would be mixed with this one */
+export class BackupExistsError extends Error {
+  constructor(path: string) {
+    super(`There is something at ${path} already. Give the backup another name.`);
+    this.name = 'BackupExistsError';
   }
 }
 

@@ -8,8 +8,9 @@
 //
 // A second arrival waits, for as long as the holder works, rather than being refused: two builds are both correct one
 // after the other, and the second builds the sources as they are when it starts.
+import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { holdExclusiveLockWaiting, type ExclusiveLock } from '@apackdev/host/exclusive-lock';
+import { holdExclusiveLockWaiting, readLock, type ExclusiveLock } from '@apackdev/host/exclusive-lock';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
 
 /**
@@ -42,12 +43,21 @@ export interface PackBuildLockOptions {
   idleMs?: number;
 }
 
+/** Removes the lock a build left when it was killed, for the process that started it and saw it end */
+export function clearBuildLockOf(packRoot: string, pid: number): void {
+  const file = packBuildLock(packRoot);
+  if (readLock(file)?.pid === pid) fs.rmSync(file, { force: true });
+}
+
 /** Takes the pack's build lock, once the build that holds it is done. A lock this process holds already is refused at once */
 export async function holdPackBuildLock(packRoot: string, { wait = true, ...options }: PackBuildLockOptions): Promise<ExclusiveLock> {
   options.signal?.throwIfAborted();
   return holdExclusiveLockWaiting({
     file: packBuildLock(packRoot),
     wait,
+    // A build runs modules of the pack, and one that never returns would keep every signal waiting: neither Ctrl-C nor
+    // closing the terminal would end it. So a signal ends a build where it is, and the next one clears up after it.
+    releaseOnSignal: false,
     refuse: (holder) => new PackBuildLockHeld(holder, packRoot),
     ...options,
   });

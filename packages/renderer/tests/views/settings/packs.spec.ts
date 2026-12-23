@@ -1,13 +1,9 @@
 import { createNativeFrontendTestRegistry } from '@apackdev/host/fe/testing';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, onUnmounted, ref, shallowRef, type App } from 'vue';
 import type { SettingsSnapshot } from '@apackdev/sdk/types';
 
-const { update, reset, send } = vi.hoisted(() => ({ update: vi.fn(), reset: vi.fn(), send: vi.fn() }));
-vi.mock('@apackdev/host/fe', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@apackdev/host/fe')>()),
-  useHostState: () => ({ send }),
-}));
+const { update, reset } = vi.hoisted(() => ({ update: vi.fn(), reset: vi.fn() }));
 vi.mock('@/views/settings/save', () => ({
   useSettingsSaveStatus: () => ({
     saveStatus: ref('idle'),
@@ -25,17 +21,23 @@ vi.mock('@/runtime/catalog', () => ({
   },
 }));
 import { fePacks } from '@/runtime/packs';
+import { fakeSettings, startFeTestRuntime } from '@apackdev/sdk/testing/fe';
 import PacksTab from '@/views/settings/canvas/tabs/PacksTab.vue';
 const fixtures = createNativeFrontendTestRegistry([], fePacks);
 
-const definition = { title: 'Preferences', schema: { type: 'object' }, defaults: { name: 'Default' } };
+const definition = {
+  title: 'Preferences',
+  schema: { type: 'object', properties: { name: { type: 'string', title: 'Assistant name' } } },
+  defaults: { name: 'Default' },
+};
+const values = { first: { preferences: { name: 'First' } }, second: { preferences: { name: 'Second' } } };
 const snapshot = shallowRef<SettingsSnapshot>({
   runId: 'forms',
   revision: 0,
   status: 'ready',
   values: {
     app: { appearance: 'dark', hotkeys: {}, personal: {}, projects: [] },
-    packs: { first: { preferences: { name: 'First' } }, second: { preferences: { name: 'Second' } } },
+    packs: values,
     features: {},
   },
   catalog: {
@@ -47,9 +49,14 @@ const snapshot = shallowRef<SettingsSnapshot>({
   },
 });
 let app: App | undefined;
+let stopHost: () => void;
+beforeEach(() => {
+  stopHost = startFeTestRuntime({ settings: fakeSettings({ packs: values }) });
+});
 afterEach(() => {
   app?.unmount();
   app = undefined;
+  stopHost();
   fePacks.unregisterPackFE('first');
   fePacks.unregisterPackFE('second');
   vi.clearAllMocks();
@@ -81,24 +88,20 @@ const form = defineComponent({
   },
 });
 
-it('keeps inactive declarations editable in JSON and reacts to form registration and unload', async () => {
+it('draws the preferences of a pack that brings no form, or whose frontend is not loaded, from what it declares', async () => {
   const el = render();
   expect(el.textContent).toContain('first/preferences');
   expect(el.textContent).toContain('second/preferences');
-  expect(el.textContent).toContain('Edit in JSON');
-  const json = [...el.querySelectorAll('button')].find((button) => button.textContent === 'Edit in JSON')!;
-  json.click();
-  expect(send.mock.calls.map(([event]) => event)).toEqual([
-    { type: 'TAB.SELECT', tab: 'general' },
-    { type: 'GENERAL_NAV.SELECT', item: 'json' },
-  ]);
+  const drawn = () => el.querySelector<HTMLInputElement>('[aria-label="Assistant name"], input');
+  expect(drawn()!.value).toBe('First');
   fixtures.registerFixture({ id: 'first', settingsForms: { preferences: form } });
   await nextTick();
   expect(el.querySelector('[data-form]')?.textContent).toBe('First');
+  expect(drawn()).toBeNull();
   fePacks.unregisterPackFE('first');
   await nextTick();
   expect(el.querySelector('[data-form]')).toBeNull();
-  expect(el.textContent).toContain('Edit in JSON');
+  expect(drawn()!.value).toBe('First');
 });
 
 it('uses the selected qualified owner even when a form emits a different target', async () => {

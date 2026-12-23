@@ -189,7 +189,7 @@ describe('every rule', () => {
   });
 
   /**
-   * `apack pack generate-entries` writes this very cast into every pack's `#generated/repository`, where it is the
+   * Codegen writes this very cast into every pack's `#generated/repository`, where it is the
    * point: the registry is untyped and the facade is what types it. It escapes the rule's shape only by naming
    * its import `earsRepository`, which is a rename away from failing every pack's build, so the exemption is by
    * what the file *is*. The offending spelling outside `__generated__` still fires, or the exemption would be

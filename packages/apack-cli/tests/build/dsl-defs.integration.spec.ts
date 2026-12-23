@@ -77,6 +77,19 @@ describe('bundleDslDefs', () => {
     );
   });
 
+  it.each([
+    ['its own folder', { paths: { '#own/*': ['./src/own/*'] } }],
+    ['a folder its tsconfig sets', { baseUrl: './src', paths: { '#own/*': ['own/*'] } }],
+  ])('inlines a module named by a # subpath, which the tsconfig maps from %s', async (_, mapping) => {
+    const tsconfig = JSON.parse(fs.readFileSync(path.join(dir, 'tsconfig.json'), 'utf8'));
+    write('tsconfig.json', JSON.stringify({ ...tsconfig, compilerOptions: { ...tsconfig.compilerOptions, ...mapping } }));
+    write('src/own/row.ts', 'export interface Row { id: string }\n');
+    write('src/defs/console.ts', "export type { Row } from '#own/row';\n");
+    const defs = await consoleDefs();
+    expect(defs).toMatch(/interface Row \{/);
+    expect(defs).not.toContain('#own');
+  });
+
   it('leaves other packages imports until the entry inlines them', async () => {
     write('src/defs/console.ts', "export type { Nested } from 'nested-dep';\n");
     write('node_modules/nested-dep/package.json', JSON.stringify({ name: 'nested-dep', version: '1.0.0', types: 'index.d.ts' }));
@@ -89,9 +102,10 @@ describe('bundleDslDefs', () => {
     expect(inlined).not.toMatch(/from 'nested-dep'/);
   });
 
-  it('reports which DSL entry failed to bundle', async () => {
-    write('src/defs/console.ts', "export type { Missing } from './gone.ts';\n");
+  it.each(['./gone.ts', '#own/gone', '@apackdev/sdk/gone'])('fails on an import of %s, naming the entry and the module', async (gone) => {
+    write('src/defs/console.ts', `export type { Missing } from '${gone}';\n`);
     await expect(bundleDslDefs(dir, manifest({}))).rejects.toThrow(/^console: /);
+    await expect(bundleDslDefs(dir, manifest({}))).rejects.toThrow(gone);
   });
 
   it('has no definitions for an entry no editor targets', async () => {

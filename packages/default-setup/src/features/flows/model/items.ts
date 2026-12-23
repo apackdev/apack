@@ -1,28 +1,23 @@
 // The flows there are: what the packs ship, and what the user made or changed of those.
 import type { FlowDefinition, FlowDocument } from '@apackdev/sdk/define';
 import { isEqual } from '@apackdev/sdk/utils/pure';
+import type { Flow } from '../entities.ts';
 
 /**
- * A flow of the user's. One made of a shipped one takes its place, and keeps the document it started from: while the two
- * are the same, all the user did was turn it on, and what the pack ships goes on being what runs
+ * What is stored of one. Made of a shipped flow, it takes the place of that, and keeps the document it started from: while the
+ * two are the same, all the user did was turn it on, and what the pack ships goes on being what runs
  */
-export interface FlowRow extends FlowDocument {
-  id: string;
-  enabled: boolean;
-  /** One more with each change, so an editor can tell that what it started from is no longer what is there */
-  revision: number;
-  overrides?: FlowDocument & { id: string };
-}
+export type FlowRow = Pick<Flow, 'id' | 'label' | 'description' | 'triggers' | 'enabled' | 'revision' | 'overrides'>;
 
 export interface FlowItem extends FlowDocument {
   /** What its runs and other flows name it by: a shipped one keeps its id when the user changes it */
   id: string;
   origin: 'shipped' | 'edited' | 'own';
   enabled: boolean;
-  /** 0 where nothing is stored */
+  /** 0 for one as its pack ships it */
   revision: number;
   /** The user's row, where there is one */
-  rowId?: string;
+  rowId?: FlowRow['id'];
   /** Of an edited one: the document the user started from, and what the pack ships now */
   startedFrom?: FlowDocument;
   shipped?: FlowDocument;

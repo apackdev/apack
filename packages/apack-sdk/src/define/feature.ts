@@ -14,7 +14,7 @@ import type { SdkEntityShapes } from '../types/sdk-entities.ts';
 import type { Entity, Relation } from './entity.ts';
 import type { Field, Held, Simplify } from './fields.ts';
 import type { IconName } from './icon.ts';
-import type { AttentionItem, PaletteEntry, SearchHit, SearchQuery } from './offers.ts';
+import type { AttentionItem, PaletteEntry, SearchArgs, SearchHit } from './offers.ts';
 import { definitionFile, type FilePath } from './source.ts';
 
 // Written as methods: a function of any one object is taken then, and one whose argument has no type is told so where
@@ -192,7 +192,7 @@ export interface FeatureDefinition<E, S, V, C, M, X, Setting extends string = st
    * is asked at once and shown as it answers, so a slow one keeps nobody waiting. It is asked as a command is: `signal`
    * aborts once the person has typed on.
    */
-  search?(query: SearchQuery, scope: CommandScope): readonly SearchHit[] | Promise<readonly SearchHit[]>;
+  search?(args: SearchArgs, scope: CommandScope): readonly SearchHit[] | Promise<readonly SearchHit[]>;
   /**
    * What needs the person here, live as a view is: read again after a write that changes its answer and, for a feature with
    * a `system`, after a change to that. An item goes when this no longer lists it, and never because it was opened.
@@ -287,11 +287,20 @@ export function defineFeature<
  * export const threadsSystem: SystemOf<Contract> = state<{ data: ThreadsData }, Events, Asks>()({ … });
  * ```
  *
- * A machine that takes or answers other things than its contract says doesn't compile. Saying it here also means the
- * features this one uses can be typed without reading the machine that uses them. `S` is the machine's own shape, for
- * code that reads its data.
+ * A machine that takes or answers other things than its contract says doesn't compile. What the machines it starts report
+ * to it is the contract's `internal`, which no one else can send. Saying it here also means the features this one uses can
+ * be typed without reading the machine that uses them. `S` is the machine's own shape, for code that reads its data.
  */
-export type SystemOf<C, S extends Shape = Shape> = State<S, IncomingOnlyEventsOf<C> | HostLifecycleEvents, NormalizeAsks<ContractAsks<C>>>;
+export type SystemOf<C, S extends Shape = Shape> = State<
+  S,
+  IncomingOnlyEventsOf<C> | InternalEventsOf<C> | HostLifecycleEvents,
+  NormalizeAsks<ContractAsks<C>>
+> & { readonly [TAKES]?: { readonly events: IncomingOnlyEventsOf<C> } };
+
+/** What others may send a machine, on its type alone: its events are those and what it starts reports */
+declare const TAKES: unique symbol;
+
+type InternalEventsOf<C> = C extends { internal: infer Events extends { type: string } } ? Events : never;
 
 // ── What a feature is, as types ──────────────────────────────────────────────
 //
@@ -315,9 +324,11 @@ export type FeatureAsks<F> = [F] extends [Feature<infer _E, infer _S, infer _V, 
 
 /** The events a feature's system takes from others. Those the app sends every system are its alone to send */
 export type FeatureEvents<F> = [F] extends [Feature<infer _E, infer _S, infer _V, infer _C, infer M, infer _X>]
-  ? M extends State<infer _Shape, infer E, infer _A, infer _G>
-    ? Exclude<E, HostLifecycleEvents>
-    : never
+  ? M extends { readonly [TAKES]?: { readonly events: infer Taken } }
+    ? Taken
+    : M extends State<infer _Shape, infer E, infer _A, infer _G>
+      ? Exclude<E, HostLifecycleEvents>
+      : never
   : never;
 
 /** A feature's views, by name */

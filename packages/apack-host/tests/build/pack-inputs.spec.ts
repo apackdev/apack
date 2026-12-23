@@ -90,6 +90,20 @@ describe('pack input identity', () => {
     expect(packInputFiles(root)).toContain('src/coverage/map.ts');
   });
 
+  it('leaves out the specs and driving scripts, which run against a build, and the guides of whoever works on the pack', () => {
+    const root = pack('entry.ts', 'source');
+    const before = packInputsHash(root);
+    for (const file of ['tests/entry.spec.ts', 'drive/look.ts', 'CLAUDE.md', 'src/feature/CLAUDE.md']) {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), 'written');
+    }
+    expect(packInputsHash(root)).toBe(before);
+
+    fs.mkdirSync(path.join(root, 'src/tests'));
+    fs.writeFileSync(path.join(root, 'src/tests/table.ts'), 'authored');
+    expect(packInputFiles(root)).toEqual(['entry.ts', 'src/tests/table.ts']);
+  });
+
   it('keeps authored files whose names only resemble what a tool leaves', () => {
     const root = pack('entry.ts', 'source');
     const authored = [
@@ -179,4 +193,23 @@ it('derives linked-directory and atomic-file replacement watches from authored i
   expect(targets).toContainEqual({ directory, recursive: true, relative: 'schemas' });
   expect(targets).toContainEqual({ directory, recursive: false, child: 'schema.json', relative: 'schema.json' });
   expect(targets.some((target) => target.relative.startsWith('node_modules'))).toBe(false);
+});
+
+it('takes a file that went while its folder was read, as one being saved does, for a file that is not there', () => {
+  const root = pack('z.ts', 'source');
+  fs.symlinkSync(pack('words', 'linked'), path.join(root, 'a'), 'dir');
+  // A link is told of between the listing of its folder and the turn of the names after it
+  expect(packInputFiles(root, () => fs.rmSync(path.join(root, 'z.ts')))).toEqual(['a/words']);
+});
+
+it('watches each folder of inputs whole, and the pack itself for its entries only', () => {
+  const root = pack('entry.ts', 'source');
+  for (const directory of ['src/feature', 'assets', 'node_modules/package', 'dist/runtime', '.apack/build', 'tests']) {
+    fs.mkdirSync(path.join(root, directory), { recursive: true });
+  }
+  expect(packInputWatchTargets(root)).toEqual([
+    { directory: root, recursive: false, relative: '' },
+    { directory: path.join(root, 'assets'), recursive: true, relative: 'assets' },
+    { directory: path.join(root, 'src'), recursive: true, relative: 'src' },
+  ]);
 });

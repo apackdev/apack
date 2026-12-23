@@ -1,5 +1,6 @@
 // Where the harness finds the pack, and which tests it runs: a pack's unit tests run from anywhere with --root,
-// tests that run concurrently, or test files sharing the harness, fail naming why, and a pack scaffolded before the harness gets its setup from `apack pack add feature`.
+// tests that run concurrently, or test files sharing the harness, fail naming why, and a pack without the setup gets it with
+// the first feature `apack pack add` writes a test for.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -29,7 +30,8 @@ function write(root: string, file: string, content: string): void {
 }
 
 /** A nested vitest or CLI run, off this worker's event loop */
-const run = (command: string, args: string[], cwd: string) => runCommand(command, args, cwd, { env: { CI: '', NO_COLOR: '1' } });
+const run = (command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = {}) =>
+  runCommand(command, args, cwd, { env: { CI: '', NO_COLOR: '1', ...env } });
 
 /** A pack with no dependencies whose unit tests run its data code on the harness */
 function dataPack(spec: string, manifest: Record<string, unknown> = {}): string {
@@ -125,12 +127,31 @@ it('writes nothing', async () => {
       `
 import { definePackTestConfig } from '@apackdev/testing/vitest';
 const base = await definePackTestConfig({ dataDirPrefix: 'harness-setup-' });
-export default { ...base, test: { ...base.test, isolate: false, fileParallelism: false } };`,
+export default { ...base, test: { ...base.test, isolate: false } };`,
     );
-    // inherent: runs a pack's own vitest suite — the nested runner is the thing under test
-    const result = await run(process.execPath, [VITEST, 'run'], root);
+    // inherent: runs a pack's own vitest suite — the nested runner is the thing under test. One process for both files,
+    // by the variable a check of this repository sets, since that wins over what a config says
+    const result = await run(process.execPath, [VITEST, 'run'], root, { VITEST_MAX_WORKERS: '1' });
     expect(result.output).toContain('setupPackTests() already ran in this process');
     expect(result.output).toContain('`isolate` on (the default)');
+  });
+
+  it("fail when a system reported an error the test didn't take", async () => {
+    const root = dataPack(`
+import { expect, it } from 'vitest';
+import { takeSystemErrors } from '@apackdev/testing/harness';
+import { reportError } from '@apackdev/sdk/logger';
+const lose = () => reportError({ error: new Error('lost memo'), source: 'memos' });
+it('leaves it', lose);
+it('takes it', () => {
+  lose();
+  expect(takeSystemErrors()).toEqual([expect.objectContaining({ type: 'SYSTEM_ERROR', source: 'memos', message: 'lost memo' })]);
+});`);
+    // inherent: runs a pack's own vitest suite — the nested runner is the thing under test
+    const { output } = await run(process.execPath, [VITEST, 'run'], root);
+    expect(output).toMatch(/Tests\s+1 failed \| 1 passed/);
+    expect(output).toContain("Systems reported errors the test didn't take (takeSystemErrors()):");
+    expect(output).toContain('memos: lost memo');
   });
 
   it('fail concurrent tests, naming why', async () => {
@@ -161,12 +182,12 @@ describe.concurrent('a concurrent suite', () => {
 
 describe('apack pack add feature in a pack without the unit test setup', () => {
   it('adds the harness setup its system test runs on, and the test passes', async () => {
-    const tmp = tempDir('apack-pre-harness-');
-    // produces: the pre-harness pack the test then strips and re-adds a feature to
-    expect((await callCli(tmp, 'init', ['old-pack'])).code).toBe(0);
-    const pack = path.join(tmp, 'old-pack');
+    const tmp = tempDir('apack-untested-');
+    // produces: the pack the test then takes the setup from
+    expect((await callCli(tmp, 'init', ['untested'])).code).toBe(0);
+    const pack = path.join(tmp, 'untested');
     fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(pack, 'node_modules'), 'dir');
-    // As a pack scaffolded before the harness: no tests/setup.ts, a vitest config of its own, no harness dependency
+    // No tests/setup.ts, a vitest config that is there, and no harness among its packages
     fs.rmSync(path.join(pack, 'tests'), { recursive: true });
     const pkgPath = path.join(pack, 'package.json');
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
@@ -177,9 +198,9 @@ describe('apack pack add feature in a pack without the unit test setup', () => {
     const added = await run(process.execPath, [CLI, 'pack', 'add', 'feature', 'memos', '--description', 'Manage memos.'], pack);
 
     expect(added.code, added.output).toBe(0);
-    expect(added.output).toContain('+ tests/setup.ts');
+    expect(added.output).toContain('Wrote tests/setup.ts');
     expect(added.output).toContain('+ tests/features/memos/be/system.spec.ts');
-    expect(added.output).toContain('vitest.config.ts already exists');
+    expect(added.output).toContain("vitest.config.ts is the pack's own");
     expect(added.output).toContain('Added @apackdev/testing to devDependencies. Run: npm install');
     expect(JSON.parse(fs.readFileSync(pkgPath, 'utf-8')).devDependencies['@apackdev/testing']).toMatch(/^\^/);
     // The kept config is the scaffold's, which loads tests/setup.ts

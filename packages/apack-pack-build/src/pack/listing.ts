@@ -78,12 +78,14 @@ export function readPackText(root: string): PackText {
   const definition = definitionIn(source);
   const id = definition && textOf(part(definition, 'id'));
   if (!definition || id === undefined) {
-    throw new Error(`${PACK_FILE} has to say \`export default definePack({ id: '…' })\`, with the id written out`);
+    throw new Error(
+      syntaxProblem(source.text) ?? `${PACK_FILE} has to say \`export default definePack({ id: '…' })\`, with the id written out`,
+    );
   }
   const build = part(definition, 'build');
   return {
     id,
-    features: namesIn(part(definition, 'features'), 'features: { notes, boards }'),
+    features: namesIn(part(definition, 'features'), 'features: { calendar, boards }'),
     workers: namesIn(
       build && ts.isObjectLiteralExpression(build) ? part(build, 'workers') : undefined,
       "workers: { index: './src/index.worker.ts' }",
@@ -91,6 +93,14 @@ export function readPackText(root: string): PackText {
     hostVersion: textOf(part(definition, 'hostVersion')),
     checks: literal(part(definition, 'checks')),
   };
+}
+
+/** Where the file stops being TypeScript, if it does */
+function syntaxProblem(text: string): string | undefined {
+  const [found] = ts.transpileModule(text, { fileName: PACK_FILE, reportDiagnostics: true }).diagnostics ?? [];
+  if (!found) return undefined;
+  const { line } = ts.getLineAndCharacterOfPosition(found.file!, found.start!);
+  return `${PACK_FILE}:${line + 1}: ${ts.flattenDiagnosticMessageText(found.messageText, ' ')}`;
 }
 
 /** The names an object is written with, which it may not leave to be worked out: `example` is how it says them */

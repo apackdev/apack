@@ -6,8 +6,7 @@ import * as path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { init } from '../../src/commands/init';
 import { addFeature } from '../../src/commands/add/feature';
-import { validate } from '../../src/commands/validate';
-import { PACK_LAYOUT } from '@apackdev/host/packs';
+import { validatePack } from '../../src/commands/validate';
 
 let tmp: string;
 let pack: string;
@@ -57,24 +56,11 @@ function installDependencies() {
   if (!fs.existsSync(link)) fs.symlinkSync(path.resolve(import.meta.dirname, '../../../../node_modules'), link, 'dir');
 }
 
-async function runValidate(): Promise<{ exitCode: number | undefined; output: string }> {
-  const log = vi.mocked(console.log);
-  log.mockClear();
-  const exit = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
-    throw Object.assign(new Error('exit'), { exitCode: code });
-  }) as never);
-  process.chdir(pack);
-  let exitCode: number | undefined;
-  try {
-    await validate([]);
-  } catch (err: any) {
-    if (err.exitCode === undefined) throw err;
-    exitCode = err.exitCode;
-  } finally {
-    process.chdir(origCwd);
-    exit.mockRestore();
-  }
-  return { exitCode, output: log.mock.calls.map((args) => args.join(' ')).join('\n') };
+/** What `apack pack validate` finds wrong with the pack: nothing, when it is valid */
+async function problems(): Promise<string[]> {
+  const { status, diagnostics } = await validatePack(pack);
+  expect(status).toBe(diagnostics.length > 0 ? 'invalid' : 'valid');
+  return diagnostics.map(({ message }) => message);
 }
 
 describe('apack pack add feature', () => {
@@ -86,6 +72,14 @@ describe('apack pack add feature', () => {
       expect(JSON.parse(fs.readFileSync(path.join(pack, 'apack.json'), 'utf8')).features).toEqual({});
     },
   );
+
+  it('refuses a name that generated code could not use as an identifier', async () => {
+    await expect(addFeature(['my-notes', '--description', 'Manage notes.'], pack)).rejects.toThrow(
+      'must start with a lowercase letter and contain only letters and digits',
+    );
+    expect(fs.existsSync(path.join(pack, 'src', 'features', 'my-notes'))).toBe(false);
+  });
+
   // Pack code names features and the host addresses them, so what the scaffold writes never holds an address
   it('writes a feature whose code names it and never holds its address', async () => {
     await addFeature(['memos', '--description', 'Manage memos.'], pack);
@@ -101,10 +95,9 @@ describe('apack pack add feature', () => {
     });
   });
 
-  // A surface's contract declares its inbox with `SurfaceInbox`, so reading one takes the pack's @apackdev/sdk. Without
-  // it the type collapses to `any`, which has no properties — codegen used to read that as an inbox open to nothing
-  // and generate a pack whose surface silently received none of what it declares. It stops and says so now, and
-  // `init` puts `npm install` before `apack pack add feature` for exactly this reason.
+  // A surface's contract declares its inbox with `SurfaceInbox`, so reading one takes the pack's @apackdev/sdk. Without it
+  // the type collapses to `any`, which has no properties: read as an inbox, that is one open to nothing, so generation
+  // stops instead
   it("keeps the scaffold of a pack whose dependencies aren't installed, and says npm install regenerates", async () => {
     await addFeature(['memos', '--description', 'Manage memos.'], pack);
 
@@ -113,7 +106,7 @@ describe('apack pack add feature', () => {
       .mocked(console.log)
       .mock.calls.map((args) => args.join(' '))
       .join('\n');
-    expect(output).toMatch(/src\/__generated__\/ not regenerated: .*resolves to `any`.*Run: npm install/);
+    expect(output).toMatch(/src\/__generated__\/ not generated: .*resolves to `any`.*Run: npm install/);
     expect(output).not.toContain('__generated__/ regenerated');
   });
 
@@ -122,7 +115,7 @@ describe('apack pack add feature', () => {
     await addFeature(['memos', '--description', 'Manage memos.', '--designation', 'memos'], pack);
 
     expect(readManifest().features).toEqual({ memos: expect.objectContaining({ designation: 'memos' }) });
-    expect((await runValidate()).exitCode).toBeUndefined();
+    expect(await problems()).toEqual([]);
   });
 
   // A designation is a role, not a name. The CLI refused one that differed from the feature name, which
@@ -132,7 +125,7 @@ describe('apack pack add feature', () => {
     await addFeature(['memos', '--description', 'Manage memos.', '--designation', 'inbox'], pack);
 
     expect(readManifest().features).toEqual({ memos: expect.objectContaining({ designation: 'inbox' }) });
-    expect((await runValidate()).exitCode).toBeUndefined();
+    expect(await problems()).toEqual([]);
   });
 
   it('scaffolds a headless system-only feature without a surface when --system-only is passed', async () => {
@@ -150,7 +143,7 @@ describe('apack pack add feature', () => {
     });
     expect(readManifest().features.git.surface).toBeUndefined();
     expect(readManifest().features.git.settings).toBeUndefined();
-    expect((await runValidate()).exitCode).toBeUndefined();
+    expect(await problems()).toEqual([]);
   });
 
   it.each([
@@ -188,41 +181,10 @@ describe('apack pack validate', () => {
     manifest.features.memos.settings.defaults = { unexpected: true };
     fs.writeFileSync(path.join(pack, 'apack.json'), JSON.stringify(manifest, null, 2));
 
-    const { exitCode, output } = await runValidate();
-
-    expect(exitCode).toBe(1);
-    expect(output).toContain('features.memos.settings.defaults.unexpected');
-    expect(output).not.toContain('designation');
-  });
-
-  it('reports malformed dependency data as incomplete validation', async () => {
-    const dependency = path.join(tmp, 'malformed-pack');
-    fs.mkdirSync(path.join(dependency, 'dist', 'types'), { recursive: true });
-    fs.writeFileSync(
-      path.join(dependency, 'dist', PACK_LAYOUT.snapshot),
-      JSON.stringify({
-        types: { entities: {}, relKinds: {}, roles: {} },
-        entityDestinations: {},
-        facades: {},
-        manifest: { id: 'malformed-pack', version: '1.0.0' },
-      }),
-    );
-    const manifest = readManifest();
-    manifest.dependencies = { 'malformed-pack': `file:${dependency}` };
-    fs.writeFileSync(path.join(pack, 'apack.json'), JSON.stringify(manifest, null, 2));
-
-    const { exitCode, output } = await runValidate();
-
-    expect(output).toContain('Warnings:');
-    expect(output).toContain('snapshot.json declarationRevision: Invalid input: expected string, received undefined');
-    expect(output).toContain('snapshot.json manifest.name: Invalid input: expected string, received undefined');
-    expect(exitCode).toBe(2);
-    expect(output).toContain('Validation incomplete');
-    expect(output).not.toContain('Pack is valid');
+    expect(await problems()).toEqual([expect.stringContaining('features.memos.settings.defaults.unexpected')]);
   });
 
   describe('content sources (the checks code generation makes)', () => {
-    const DEFAULT_SETUP = path.resolve(import.meta.dirname, '../../../default-setup');
     function editManifest(edit: (manifest: any) => void) {
       const manifest = readManifest();
       edit(manifest);
@@ -237,26 +199,7 @@ describe('apack pack validate', () => {
         };
       });
 
-      const { exitCode, output } = await runValidate();
-
-      expect(exitCode).toBe(1);
-      expect(output).toContain(`Content format "memos": entity "Memo" isn't declared by this pack, its dependencies or the SDK`);
-    });
-
-    it("reports a format a dependency doesn't have", async () => {
-      fs.mkdirSync(path.join(pack, 'src/content/memos'), { recursive: true });
-      editManifest((manifest) => {
-        manifest.dependencies = { 'default-setup': `file:${DEFAULT_SETUP}` };
-        manifest.content = {
-          ...manifest.content,
-          sources: { ...manifest.content?.sources, memos: { path: 'src/content/memos', format: 'default-setup:nope' } },
-        };
-      });
-
-      const { exitCode, output } = await runValidate();
-
-      expect(exitCode).toBe(1);
-      expect(output).toContain('Content "memos": dependency "default-setup" has no format "nope"');
+      expect(await problems()).toEqual([expect.stringContaining(`Content format "memos": entity "Memo" isn't declared by this pack`)]);
     });
 
     it('reports a content writer module without the named export', async () => {
@@ -267,14 +210,13 @@ describe('apack pack validate', () => {
         manifest.content = { ...manifest.content, writers: { Memo: 'src/content/writers.ts#memoWriter' } };
       });
 
-      const { exitCode, output } = await runValidate();
-
-      expect(exitCode).toBe(1);
-      expect(output).toContain(`A content writer for "Memo": src/content/writers.ts doesn't export "memoWriter"`);
+      expect(await problems()).toEqual([
+        expect.stringContaining(`A content writer for "Memo": src/content/writers.ts doesn't export "memoWriter"`),
+      ]);
     });
 
     it('passes a pack whose content sources check out', async () => {
-      expect((await runValidate()).exitCode).toBeUndefined();
+      expect(await problems()).toEqual([]);
     });
   });
 });

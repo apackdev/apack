@@ -1,7 +1,6 @@
 // `apack pack add step|artifact|block|migration` scaffold what the host uses: flow helpers generate valid names
-// and types for a kebab-case step, and components declare the props and emits the host passes
-//
-// @slow: scaffolded packs generated and type-checked with tsc, as an author would
+// and types for a kebab-case step, and components declare the props and emits the host passes. Each pack is generated and
+// type-checked with tsc, as an author would
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -13,7 +12,6 @@ import { runCodegen } from '../../src/build/codegen';
 import { packRuleProblems } from '../../src/build/pack-rules.ts';
 import { callCli, typecheckPack } from '../_support/pack-builds.ts';
 import { runCommand } from '../_support/run-command.ts';
-import { cpuBudget } from '@apackdev/testing/vitest';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
 const BIN = path.join(REPO_ROOT, 'node_modules', '.bin');
@@ -68,7 +66,7 @@ describe('apack pack add step', () => {
     expect(form).toMatch(/'update-node': \[updates: Record<string, unknown>\];/);
   });
 
-  it('generates flow helpers for the kebab-case step that typecheck with tsc', { meta: cpuBudget(3 * 60_000 + 20_000) }, async () => {
+  it('generates flow helpers for the kebab-case step that typecheck with tsc', async () => {
     await add('step', ['my-other-step'], pack);
     const manifest = readManifest();
     manifest.extensions.steps['my-step'].dsl = { primaryField: 'label' };
@@ -128,45 +126,41 @@ describe('apack pack add step in a pack without steps', () => {
     expect(fs.existsSync(path.join(bare, 'src/extensions/steps/ping/build.ts'))).toBe(true);
   });
 
-  it(
-    'scaffolds a hyphenated trigger with declared track metadata and checked callbacks',
-    { meta: cpuBudget(3 * 60_000 + 20_000) },
-    async () => {
-      // Its own scaffolded pack rather than the shared one: `init` is what writes the tsconfig `typecheckPack`
-      // needs, and a trigger added to the shared pack would join the `NodeEntity` union another case pins
-      const triggerPack = path.join(tmp, 'trigger-pack');
-      fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(triggerPack, 'node_modules'), 'dir');
+  it('scaffolds a hyphenated trigger with declared track metadata and checked callbacks', async () => {
+    // Its own scaffolded pack rather than the shared one: `init` is what writes the tsconfig `typecheckPack`
+    // needs, and a trigger added to the shared pack would join the `NodeEntity` union another case pins
+    const triggerPack = path.join(tmp, 'trigger-pack');
+    fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(triggerPack, 'node_modules'), 'dir');
 
-      await add('step', ['heart-beat', '--trigger'], triggerPack);
+    await add('step', ['heart-beat', '--trigger'], triggerPack);
 
-      const manifest = JSON.parse(fs.readFileSync(path.join(triggerPack, 'apack.json'), 'utf-8'));
-      expect(manifest.extensions.steps['heart-beat']).toEqual({
-        kind: 'trigger',
-        node: { label: 'Heart Beat', defaultLabel: 'On heart-beat', defaults: { source: 'change me' } },
-        trigger: {
-          trackField: 'heartBeat',
-          persistent: false,
-          validate: 'src/extensions/steps/heart-beat/trigger.ts#validate',
-          compile: 'src/extensions/steps/heart-beat/trigger.ts#compile',
-          decompile: 'src/extensions/steps/heart-beat/trigger.ts#decompile',
-        },
-        types: 'src/extensions/steps/heart-beat/types.ts',
-        fe: {
-          colorKey: 'blue',
-          nodeConfig: { icon: 'Radio', connectionRules: { inputs: 0, outputs: -1 }, category: 'trigger', isImplemented: true },
-          components: { form: { entry: 'src/extensions/steps/heart-beat/form.vue', load: 'lazy' } },
-        },
-      });
-      expect(fs.existsSync(path.join(triggerPack, 'src/extensions/steps/heart-beat/trigger.ts'))).toBe(true);
-      expect(fs.existsSync(path.join(triggerPack, 'src/extensions/steps/heart-beat/build.ts'))).toBe(false);
+    const manifest = JSON.parse(fs.readFileSync(path.join(triggerPack, 'apack.json'), 'utf-8'));
+    expect(manifest.extensions.steps['heart-beat']).toEqual({
+      kind: 'trigger',
+      node: { label: 'Heart Beat', defaultLabel: 'On heart-beat', defaults: { source: 'change me' } },
+      trigger: {
+        trackField: 'heartBeat',
+        persistent: false,
+        validate: 'src/extensions/steps/heart-beat/trigger.ts#validate',
+        compile: 'src/extensions/steps/heart-beat/trigger.ts#compile',
+        decompile: 'src/extensions/steps/heart-beat/trigger.ts#decompile',
+      },
+      types: 'src/extensions/steps/heart-beat/types.ts',
+      fe: {
+        colorKey: 'blue',
+        nodeConfig: { icon: 'Radio', connectionRules: { inputs: 0, outputs: -1 }, category: 'trigger', isImplemented: true },
+        components: { form: { entry: 'src/extensions/steps/heart-beat/form.vue', load: 'lazy' } },
+      },
+    });
+    expect(fs.existsSync(path.join(triggerPack, 'src/extensions/steps/heart-beat/trigger.ts'))).toBe(true);
+    expect(fs.existsSync(path.join(triggerPack, 'src/extensions/steps/heart-beat/build.ts'))).toBe(false);
 
-      expect(fs.readFileSync(path.join(triggerPack, 'src/__generated__/flow-helpers.ts'), 'utf8')).toContain(
-        'export function heartBeat(heartBeat: string',
-      );
-      const tsc = await typecheckPack(triggerPack);
-      expect(tsc.code, tsc.output).toBe(0);
-    },
-  );
+    expect(fs.readFileSync(path.join(triggerPack, 'src/__generated__/flow-helpers.ts'), 'utf8')).toContain(
+      'export function heartBeat(heartBeat: string',
+    );
+    const tsc = await typecheckPack(triggerPack);
+    expect(tsc.code, tsc.output).toBe(0);
+  });
 
   it('refuses a step type the manifest already declares, leaving the manifest as it was', async () => {
     const bare = path.join(tmp, 'bare-pack');
@@ -177,23 +171,19 @@ describe('apack pack add step in a pack without steps', () => {
 });
 
 describe('apack pack add artifact and block', () => {
-  it(
-    'scaffolds an artifact viewer taking artifact, declared with its icon and viewer',
-    { meta: cpuBudget(2 * 60_000 + 20_000) },
-    async () => {
-      await add('artifact', ['chart'], pack);
-      await add('artifact', ['table', '--icon', 'Table2'], pack);
+  it('scaffolds an artifact viewer taking artifact, declared with its icon and viewer', async () => {
+    await add('artifact', ['chart'], pack);
+    await add('artifact', ['table', '--icon', 'Table2'], pack);
 
-      const viewer = read('src/extensions/artifacts/viewers/chart-artifact.vue');
-      expect(viewer).toContain("import type { ArtifactItem } from '@apackdev/sdk/artifacts';");
-      expect(viewer).toContain('defineProps<{ artifact: ArtifactItem }>();');
+    const viewer = read('src/extensions/artifacts/viewers/chart-artifact.vue');
+    expect(viewer).toContain("import type { ArtifactItem } from '@apackdev/sdk/artifacts';");
+    expect(viewer).toContain('defineProps<{ artifact: ArtifactItem }>();');
 
-      expect(readManifest().extensions.artifacts).toEqual({
-        chart: { icon: 'FileText', fe: 'src/extensions/artifacts/viewers/chart-artifact.vue' },
-        table: { icon: 'Table2', fe: 'src/extensions/artifacts/viewers/table-artifact.vue' },
-      });
-    },
-  );
+    expect(readManifest().extensions.artifacts).toEqual({
+      chart: { icon: 'FileText', fe: 'src/extensions/artifacts/viewers/chart-artifact.vue' },
+      table: { icon: 'Table2', fe: 'src/extensions/artifacts/viewers/table-artifact.vue' },
+    });
+  });
 
   it('refuses an artifact type the manifest already declares, leaving the manifest as it was', async () => {
     const before = readManifest();
@@ -201,27 +191,23 @@ describe('apack pack add artifact and block', () => {
     expect(readManifest()).toEqual(before);
   });
 
-  it(
-    'scaffolds display blocks taking their props and input blocks taking disabled/response, emitting submit/cancel',
-    { meta: cpuBudget(2 * 60_000 + 20_000) },
-    async () => {
-      await add('block', ['rating'], pack);
-      await add('block', ['color-picker', '--input'], pack);
+  it('scaffolds display blocks taking their props and input blocks taking disabled/response, emitting submit/cancel', async () => {
+    await add('block', ['rating'], pack);
+    await add('block', ['color-picker', '--input'], pack);
 
-      const display = read('src/extensions/blocks/display/RatingBlock.vue');
-      expect(display).toContain('defineProps<{ text?: string }>();');
-      expect(display).not.toMatch(/defineEmits/);
+    const display = read('src/extensions/blocks/display/RatingBlock.vue');
+    expect(display).toContain('defineProps<{ text?: string }>();');
+    expect(display).not.toMatch(/defineEmits/);
 
-      const input = read('src/extensions/blocks/input/ColorPickerInput.vue');
-      expect(input).toMatch(/defineProps<\{[\s\S]*label\?: string;/);
-      expect(input).toMatch(/defineEmits<\{[\s\S]*submit: \[response: unknown\];/);
+    const input = read('src/extensions/blocks/input/ColorPickerInput.vue');
+    expect(input).toMatch(/defineProps<\{[\s\S]*label\?: string;/);
+    expect(input).toMatch(/defineEmits<\{[\s\S]*submit: \[response: unknown\];/);
 
-      expect(readManifest().extensions.blocks).toEqual({
-        'rating': { fe: 'src/extensions/blocks/display/RatingBlock.vue' },
-        'color-picker': { kind: 'input', fe: 'src/extensions/blocks/input/ColorPickerInput.vue' },
-      });
-    },
-  );
+    expect(readManifest().extensions.blocks).toEqual({
+      'rating': { fe: 'src/extensions/blocks/display/RatingBlock.vue' },
+      'color-picker': { kind: 'input', fe: 'src/extensions/blocks/input/ColorPickerInput.vue' },
+    });
+  });
 
   it('refuses a block type the manifest already declares, leaving the manifest as it was', async () => {
     const before = readManifest();
@@ -237,74 +223,66 @@ describe('apack pack add artifact and block', () => {
 });
 
 describe('apack pack add migration', () => {
-  it(
-    'declares each migration under its version line and the version it targets, which the pack entry registers and tsc accepts',
-    { meta: cpuBudget(6 * 60_000 + 20_000) },
-    async () => {
-      for (const args of [
-        ['0.2.0'],
-        ['--version', '0.10.1'],
-        // A migration targets a release, so a prerelease files under the release it belongs to.
-        ['0.11.0-beta.1'],
-        ['0.3.16-beta.1', '--app'],
-      ]) {
-        const result = await callCli(pack, 'add', ['migration', ...args]);
-        expect(result.code, result.output).toBe(0);
-      }
+  it('declares each migration under its version line and the version it targets, which the pack entry registers and tsc accepts', async () => {
+    for (const args of [
+      ['0.2.0'],
+      ['--version', '0.10.1'],
+      // A migration targets a release, so a prerelease files under the release it belongs to.
+      ['0.11.0-beta.1'],
+      ['0.3.16-beta.1', '--app'],
+    ]) {
+      const result = await callCli(pack, 'add', ['migration', ...args]);
+      expect(result.code, result.output).toBe(0);
+    }
 
-      const migration = read('src/migrations/0.2.0.ts');
-      expect(migration).toContain('export function up(): void');
-      // The version is the manifest key and the line is the map, so the module restates neither
-      expect(migration).not.toContain('target:');
-      expect(readManifest().migrations).toEqual({
-        pack: {
-          '0.2.0': { description: 'Describe what this migration changes', up: 'src/migrations/0.2.0.ts#up' },
-          '0.10.1': { description: 'Describe what this migration changes', up: 'src/migrations/0.10.1.ts#up' },
-          '0.11.0': { description: 'Describe what this migration changes', up: 'src/migrations/0.11.0.ts#up' },
-        },
-        app: { '0.3.16': { description: 'Describe what this migration changes', up: 'src/migrations/0.3.16.ts#up' } },
-      });
-      expect(fs.existsSync(path.join(pack, 'src/migrations/index.ts'))).toBe(false);
+    const migration = read('src/migrations/0.2.0.ts');
+    expect(migration).toContain('export function up(): void');
+    // The version is the manifest key and the line is the map, so the module restates neither
+    expect(migration).not.toContain('target:');
+    expect(readManifest().migrations).toEqual({
+      pack: {
+        '0.2.0': { description: 'Describe what this migration changes', up: 'src/migrations/0.2.0.ts#up' },
+        '0.10.1': { description: 'Describe what this migration changes', up: 'src/migrations/0.10.1.ts#up' },
+        '0.11.0': { description: 'Describe what this migration changes', up: 'src/migrations/0.11.0.ts#up' },
+      },
+      app: { '0.3.16': { description: 'Describe what this migration changes', up: 'src/migrations/0.3.16.ts#up' } },
+    });
+    expect(fs.existsSync(path.join(pack, 'src/migrations/index.ts'))).toBe(false);
 
-      await runCodegen(pack);
-      const entry = read('src/__generated__/pack-entry.ts');
-      // One array per line, each in version order, each entry with the target its key names
-      expect(entry).toContain(
-        '    app: [\n      { target: \'0.3.16\', description: "Describe what this migration changes", up: __migration_app_0_3_16 },\n    ],',
-      );
-      expect(entry).toContain(
-        '    pack: [\n      { target: \'0.2.0\', description: "Describe what this migration changes", up: __migration_pack_0_2_0 },\n      { target: \'0.10.1\', description: "Describe what this migration changes", up: __migration_pack_0_10_1 },\n      { target: \'0.11.0\', description: "Describe what this migration changes", up: __migration_pack_0_11_0 },\n    ],',
-      );
-      const tsc = await typecheckPack(pack);
-      expect(tsc.code, tsc.output).toBe(0);
-    },
-  );
+    await runCodegen(pack);
+    const entry = read('src/__generated__/pack-entry.ts');
+    // One array per line, each in version order, each entry with the target its key names
+    expect(entry).toContain(
+      '    app: [\n      { target: \'0.3.16\', description: "Describe what this migration changes", up: __migration_app_0_3_16 },\n    ],',
+    );
+    expect(entry).toContain(
+      '    pack: [\n      { target: \'0.2.0\', description: "Describe what this migration changes", up: __migration_pack_0_2_0 },\n      { target: \'0.10.1\', description: "Describe what this migration changes", up: __migration_pack_0_10_1 },\n      { target: \'0.11.0\', description: "Describe what this migration changes", up: __migration_pack_0_11_0 },\n    ],',
+    );
+    const tsc = await typecheckPack(pack);
+    expect(tsc.code, tsc.output).toBe(0);
+  });
 
-  it(
-    'refuses a version it already declares on that line, leaving the manifest as it was',
-    { meta: cpuBudget(3 * 60_000 + 20_000) },
-    async () => {
-      const before = read('apack.json');
-      await expect(add('migration', ['0.2.0'], pack)).rejects.toThrow('Migration "0.2.0" already exists in manifest under "pack"');
-      expect(read('apack.json')).toBe(before);
+  it('refuses a version it already declares on that line, leaving the manifest as it was', async () => {
+    const before = read('apack.json');
+    await expect(add('migration', ['0.2.0'], pack)).rejects.toThrow('Migration "0.2.0" already exists in manifest under "pack"');
+    expect(read('apack.json')).toBe(before);
 
-      // The same version on the *other* line is a different migration, so it is not a collision — and it
-      // lands on a file that is already there, which is the one thing the two lines share. So codegen
-      // imports that module twice under two locals, which is the case the typecheck below is here for
-      await add('migration', ['0.2.0', '--app'], pack);
-      expect(readManifest().migrations?.app?.['0.2.0']).toEqual({
-        description: 'Describe what this migration changes',
-        up: 'src/migrations/0.2.0.ts#up',
-      });
+    // The same version on the *other* line is a different migration, so it is not a collision — and it
+    // lands on a file that is already there, which is the one thing the two lines share. So codegen
+    // imports that module twice under two locals, which is the case the typecheck below is here for
+    await add('migration', ['0.2.0', '--app'], pack);
+    expect(readManifest().migrations?.app?.['0.2.0']).toEqual({
+      description: 'Describe what this migration changes',
+      up: 'src/migrations/0.2.0.ts#up',
+    });
 
-      await runCodegen(pack);
-      const entry = read('src/__generated__/pack-entry.ts');
-      expect(entry).toContain("import { up as __migration_app_0_2_0 } from '../migrations/0.2.0.ts';");
-      expect(entry).toContain("import { up as __migration_pack_0_2_0 } from '../migrations/0.2.0.ts';");
-      const tsc = await typecheckPack(pack);
-      expect(tsc.code, tsc.output).toBe(0);
-    },
-  );
+    await runCodegen(pack);
+    const entry = read('src/__generated__/pack-entry.ts');
+    expect(entry).toContain("import { up as __migration_app_0_2_0 } from '../migrations/0.2.0.ts';");
+    expect(entry).toContain("import { up as __migration_pack_0_2_0 } from '../migrations/0.2.0.ts';");
+    const tsc = await typecheckPack(pack);
+    expect(tsc.code, tsc.output).toBe(0);
+  });
 
   it('refuses a version that is not one a migration can target, before writing anything', async () => {
     const before = read('apack.json');
@@ -344,11 +322,6 @@ describe('what apack pack add scaffolds', () => {
   });
 });
 
-/**
- * The apply scaffolds, which had no test reading their output before their templates became files
- * (`docs/goals/goal-one-rule-set.md`): `apack pack add action`, `add prompt` and `add flow` were covered only by
- * whether they exited 0.
- */
 describe('apack pack add action, prompt and flow', () => {
   it('writes an action under its category, with the label and the typed services import', async () => {
     await add('action', ['analyze-text'], pack);
@@ -367,22 +340,26 @@ describe('apack pack add action, prompt and flow', () => {
     expect(prompt).toContain('export function template(params: Record<string, any>)');
   });
 
-  /**
-   * `add flow` refuses a pack whose dependencies provide no steps, and it decides that by reading the pack's
-   * generated flow helpers for `keepAlive` — so the fixture is that file, which is what a dependency's
-   * codegen would have written.
-   */
-  it('writes a flow whose track uses the helpers the pack generates', async () => {
-    write('src/__generated__/flow-helpers.ts', ['export const entry = 1;', 'export const keepAlive = 2;', ''].join('\n'));
-    await add('flow', ['onboarding'], pack);
-    expect(read('src/content/flows/onboarding.ts')).toBe(
+  it('writes a flow of a trigger and a step the pack declares, and says which one a pack lacks', async () => {
+    const triggerPack = path.join(tmp, 'trigger-pack');
+    const flows = (root: string) => path.join(root, 'src/content/flows');
+    await expect(add('flow', ['onboarding'], pack)).rejects.toThrow(
+      'this pack declares no trigger. Add one first: apack pack add step <type> --trigger',
+    );
+    await expect(add('flow', ['onboarding'], triggerPack)).rejects.toThrow(
+      /this pack declares no step\. Add one first: apack pack add step <type>$/,
+    );
+    for (const root of [pack, triggerPack]) expect(fs.existsSync(flows(root)) && fs.readdirSync(flows(root)).length > 0).toBe(false);
+
+    await add('step', ['my-step'], triggerPack);
+    await add('flow', ['onboarding'], triggerPack);
+    expect(fs.readFileSync(path.join(flows(triggerPack), 'onboarding.ts'), 'utf-8')).toBe(
       [
         "import type { FlowDSL } from '@apackdev/sdk/build';",
-        "import { entry, keepAlive } from '#generated/flow-helpers.ts';",
         '',
         'export default {',
         '  "Onboarding": [',
-        '    entry([keepAlive()]),',
+        '    { "heartBeat": "change me", exits: [[{ type: "my-step" }]] },',
         '  ],',
         '} satisfies FlowDSL;',
         '',

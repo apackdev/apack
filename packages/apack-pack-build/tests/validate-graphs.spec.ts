@@ -134,6 +134,38 @@ describe('validatePackGraphs', () => {
     expect(result.diagnostics[0]?.message).toContain('orphan');
   });
 
+  it('checks the machine a feature.ts is defined with, wherever that is written', () => {
+    const machine = (name: string) => `
+      import { state } from '@apackdev/state';
+      type Shape = { states: { idle: {}; orphan: {} } };
+      export const ${name} = state<Shape, never>()({ initial: 'idle', states: { idle: {}, orphan: {} } });
+    `;
+    const defineFeature = 'const defineFeature = <T>(definition: T) => ({ definition });';
+    const root = makePack({
+      'src/features/notes/be/system.ts': machine('notesSystem'),
+      'src/features/notes/feature.ts': `
+        import { notesSystem } from './be/system.ts';
+        ${defineFeature}
+        export const notes = defineFeature({ description: 'Notes', system: notesSystem });
+      `,
+      'src/features/memos/system.ts': machine('system'),
+      'src/features/memos/feature.ts': `
+        import { system } from './system.ts';
+        ${defineFeature}
+        export const memos = defineFeature({ description: 'Memos', system });
+      `,
+    });
+    const features = { notes: { description: 'Notes', system: true }, memos: { description: 'Memos', system: true } } as const;
+    const entry = { system: { entry: 'pack.ts#default' } };
+    const { status, diagnostics } = validatePackGraphs(root, {
+      id: 'demo',
+      features: { notes: { description: 'Notes', ...entry }, memos: { description: 'Memos', ...entry } },
+      definition: { id: 'demo', name: 'Demo', version: '1.0.0', features },
+    });
+    expect(status).toBe('invalid');
+    expect(diagnostics.map(({ path: at }) => at.join('.')).sort()).toEqual(['features.memos.system', 'features.notes.system']);
+  });
+
   it('reports cross-system composed ask cycles across feature systems with duplicate shape titles', () => {
     const root = makePack({
       'src/features/alpha/be/system.ts': `

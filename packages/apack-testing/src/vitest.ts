@@ -188,7 +188,7 @@ export interface PackTestConfig {
 export async function definePackTestConfig(options: PackTestConfig = {}): Promise<ViteUserConfig> {
   const dataDir = isolatedDataDir(options.dataDirPrefix);
   return {
-    // Test caches must not create a dependency namespace after a pack records its build inputs.
+    // With what else the tooling leaves in a pack, rather than in a `node_modules` the pack may not have
     cacheDir: '.apack/tests/vite',
     plugins: [options.vue === true ? await vueSfcPlugin() : stubSfcPlugin(), ...(options.plugins ?? [])],
     test: {

@@ -156,7 +156,7 @@ function sourceFile(base: string): string | undefined {
  *   module the leaf reaches importing one closes the loop codegen read the contract as a declared type to avoid.
  *   Measured on both packs here, those three are exactly the generated modules that import a contract.
  * - `pack-entry` and `pack-entry-fe` import the actors, which is the cost half: reaching either parses and binds
- *   every machine and its whole closure, and puts the machine's inferred type in the pack's published facade.
+ *   every machine and its whole closure.
  *
  * **Not transitive reach**, deliberately. Twelve of default-setup's sixteen generated modules reach a contract
  * through some hop — `repository` does, through a feature's repository index — and a module the leaf reaches is
@@ -179,31 +179,23 @@ export const GENERATED_BEHIND_A_CONTRACT = ['system-specs', 'events', 'fe', 'pac
  * Those two are for the types a contract's state and its events' payload *fields* name, and no further: what
  * codegen reads out of a contract — an event's `type` literal and the union it sits in — may never come from
  * generated code, which codegen writes after reading every contract, so a pack that names one there never builds
- * (`apack-sdk`'s `module-exports.ts` says so in the failure).
- *
- * The cycle is one of two reasons, and the other is cost: the contracts are
- * in codegen's TypeScript program and the machines are not, so an import that puts one back in reach parses and
- * binds every machine and its whole closure, `@apackdev/state` and Vue included, for nothing.
+ * (`packages/apack-pack-build/src/module-exports.ts` says so in the failure).
  *
  * **Two harms, and which one a contract gets depends on where the machine's type resolves from.**
  *
- * - A contract's `state` or `context` derived from the machine module leaks the machine's full declaration into
- *   the published facade (`dist/types/pack-types.d.ts`) — and a dependent's facade inlines its dependencies'
- *   verbatim, so it travels a hop further. The harm is size and coupling.
+ * - The cost of generating: the contracts are in codegen's TypeScript program and the machines are not, so an import
+ *   that puts one back in reach parses and binds every machine and its whole closure, `@apackdev/state` and Vue
+ *   included, for nothing.
  * - A read position — the surface's `inbox`, the system's `outgoing` — resolving *through the machine's own type
  *   parameters* closes a cycle back through `#generated/events`, which collapses it to `any`, and codegen refuses
  *   an `any` there. It never comes right: the throw means the generated module it needed is never written, so the
  *   next run starts from the same tree.
  *
- * That is why the rule is not switchable and why an external pack needs it: one shape breaks the build for good,
- * the other ships the machine to every dependent, and nothing else tells the author either.
- *
- * Not a *disallowed* import, though, and that is worth knowing before deriving it again: `apack-cli`'s
- * `build/facade-gate.ts` allows a facade to import `@apackdev/*`, Node built-ins and `@apackdev/sdk`'s peers,
- * because every dependent has them. The leak is size and coupling, not resolution.
+ * That is why the rule is not switchable: one shape breaks the build for good, the other slows every build of the pack,
+ * and nothing else tells the author either.
  *
  * **Codegen's own refusal is not a second guard for this.** `checkResolved`
- * (`apack-sdk/src/build/module-exports.ts`) refuses a type that collapsed to `any` in the four positions a reader
+ * (`packages/apack-pack-build/src/module-exports.ts`) refuses a type that collapsed to `any` in the four positions a reader
  * reads — the contract, `outgoing`, `inbox`, and each member of an event union — and reads a collapse in `state`,
  * `context` or an event's payload as data. It has to: `src/__generated__/` is untracked and codegen computes every
  * generated file before its caller writes any of them, so on a pack's first build nothing under `#generated/`

@@ -192,10 +192,10 @@ describe('a test', () => {
     expect(saidOf(report, 'spin.spec.ts', 'spins')).toMatch(/"spins" spent [\d.]+s of CPU, and 2s is its limit/);
   });
 
-  it('may spend what it likes under APACK_CEILING=off, and still fails once it does nothing', async () => {
-    const lifted = await runFixtures('ceiling-off', ['over.spec.ts', 'awaits.spec.ts'], { APACK_CEILING: 'off' });
-    expect(outcome(lifted, 'over.spec.ts', 'spends past its budget')).toMatchObject({ status: 'passed' });
-    expect(outcome(lifted, 'awaits.spec.ts', 'awaits forever')).toMatchObject({ status: 'failed' });
+  it('may spend past its budget under APACK_CEILING=loose, and still fails once it does nothing', async () => {
+    const loose = await runFixtures('ceiling-loose', ['over.spec.ts', 'awaits.spec.ts'], { APACK_CEILING: 'loose' });
+    expect(outcome(loose, 'over.spec.ts', 'spends past its budget')).toMatchObject({ status: 'passed' });
+    expect(outcome(loose, 'awaits.spec.ts', 'awaits forever')).toMatchObject({ status: 'failed' });
   });
 });
 

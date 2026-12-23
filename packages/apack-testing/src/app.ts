@@ -22,10 +22,10 @@ export type SurfaceEvent = Message['event'];
 
 export interface StartAppOptions {
   /**
-   * Registered systems to run, named as `tell` names them: the pack's own by feature id, a
-   * dependency's as `<packId>/<featureId>` (full bus ids work too), or `'*'` for all.
+   * The systems to run, when a test needs only some of those registered, named as `tell` names them: the pack's own by
+   * feature id, another's as `<packId>/<featureId>`
    */
-  systems: readonly string[] | '*';
+  systems?: readonly string[] | '*';
   /** Optional observer invoked after every committed `@apackdev/state` step on the backend bus. */
   onStep?: (step: StepLog) => void;
   /** Optional `@apackdev/state` clock (e.g. `manualClock(...)`) for deterministic timer/schedule tests. */
@@ -220,6 +220,19 @@ interface AppPacks {
 
 const running = new Set<TestApp>();
 const buses = new Set<BackendBus>();
+const systemListeners = new Set<(changed: readonly string[]) => void>();
+/** The systems of every running app, which the test file's one view host reads */
+const runningSystems = {
+  read: (ref: string) =>
+    buses
+      .values()
+      .map((bus) => bus.read(ref))
+      .find((value) => value !== undefined),
+  subscribe(listener: (changed: readonly string[]) => void) {
+    systemListeners.add(listener);
+    return () => void systemListeners.delete(listener);
+  },
+};
 /** Stops telling systems their settings. One teller for the file: what it sends reaches every running app */
 let stopTellingSettings: (() => void) | undefined;
 let registry: AppPacks | undefined;
@@ -238,7 +251,7 @@ export function setAppPacks(packs: AppPacks, id?: string): void {
   registry = packs;
   packId = id;
   // The test file's views, on whichever engine is bound when each starts: a test's reset binds a fresh one
-  views = createViewHost({ ears: boundEars, packs });
+  views = createViewHost({ ears: boundEars, packs, systems: runningSystems });
 }
 
 /**
@@ -358,10 +371,11 @@ function runStep(spawned: RunNodeSpawned): FlowRunStep {
 const SETTLE_LIMIT = 1000;
 
 /** Starts the named registered systems under the bus. The harness stops it after the test. */
-export async function startApp(options: StartAppOptions): Promise<TestApp> {
+export async function startApp(options: StartAppOptions = {}): Promise<TestApp> {
   const registered = packs().getRegisteredSystems();
   // In registration order, as the app spawns them (a pack's settings system before the systems that use it)
-  const named = options.systems === '*' ? undefined : new Set(options.systems.map((id) => resolveSystemId(id, registered)));
+  const { systems: asked = '*' } = options;
+  const named = asked === '*' ? undefined : new Set(asked.map((id) => resolveSystemId(id, registered)));
   const systems = named ? new Map([...registered].filter(([id]) => named.has(id))) : registered;
 
   const emitted: Message[] = [];
@@ -777,6 +791,7 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
     if (running.size === 1) startPacks();
     // Not before: startPacks shuts the packs down again itself when it fails, and stop() must not repeat it
     packsUp = true;
+    bus.subscribe((changed) => systemListeners.forEach((listener) => listener(changed)));
     stopTellingSettings ??= tellFeaturesTheirSettings();
     bus.start();
     buses.add(bus);

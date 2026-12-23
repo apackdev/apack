@@ -7,7 +7,7 @@
         <div v-for="(category, index) in categories" :key="index" class="group">
           <div class="flex items-center gap-3">
             <!-- Color picker -->
-            <ColorPicker v-model="category.color" @change="debouncedSave" />
+            <ColorPicker v-model="category.color" :label="`Color of ${category.name}`" @update:model-value="debouncedSave" />
 
             <!-- Category name input -->
             <input

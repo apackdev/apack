@@ -108,10 +108,10 @@ export function restartApp(): void {
 }
 
 /** Has something an agent does take until it is let go on */
-export function slowly(provider: AgentProvider, what: 'fork' | 'rollBack'): () => void {
+export function slowly(provider: AgentProvider, what: 'fork' | 'rollBack' | 'start'): () => void {
   const { promise, resolve } = Promise.withResolvers<void>();
-  const original = provider[what];
-  const spy = vi.spyOn(provider, what).mockImplementation(async (...args) => {
+  const original = provider[what] as (...args: unknown[]) => Promise<never>;
+  const spy = vi.spyOn(provider, what).mockImplementation(async (...args: unknown[]) => {
     await promise;
     return original(...args);
   });
@@ -120,6 +120,20 @@ export function slowly(provider: AgentProvider, what: 'fork' | 'rollBack'): () =
     spy.mockRestore();
   });
   return resolve;
+}
+
+/** Has an agent say what it calls the turns it takes from here on only once it is let */
+export function namesLate(provider: AgentProvider): { release: () => void } {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const { start } = provider;
+  const spy = vi
+    .spyOn(provider, 'start')
+    .mockImplementation((turn, sink) => start(turn, { ...sink, turn: (ref) => void promise.then(() => sink.turn(ref)) }));
+  onTestFinished(() => {
+    resolve();
+    spy.mockRestore();
+  });
+  return { release: resolve };
 }
 
 /** Has something an agent does fail */

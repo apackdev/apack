@@ -1,5 +1,8 @@
 // Generated from the host app definition. Run npx tsx scripts/app-settings-types.ts.
 export interface AppSettings {
+  /**
+   * Whether the app is dark or light. System follows what this computer is set to
+   */
   appearance: "system" | "dark" | "light";
   hotkeys: ApplicationHotkeys;
   personal: AppPersonalInfo;

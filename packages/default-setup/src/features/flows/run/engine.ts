@@ -8,31 +8,34 @@ import { startRun, untilStopped, type FlowEvent, type RunnableFlow, type RunTool
 import { createScheduler, realClock, type FlowClock } from './scheduler.ts';
 
 export interface FlowEngine {
-  /** The flows that are on, whenever one of them changes. What waits for one that no longer is on is let go; its run goes on */
-  setFlows(flows: readonly RunnableFlow[]): void;
+  /**
+   * Every flow there is, whenever one of them changes. Those that are on start by themselves. What waits for one that was
+   * turned off is let go, and its run goes on; the runs of one that is gone end
+   */
+  setFlows(flows: readonly KnownFlow[]): void;
   /** Something happened: starts every flow that waits for it, or only `flow` */
   emit(event: FlowEvent, flow?: string): void;
   /** Runs a flow as if something had happened, on or off, and answers the id of the run */
   runNow(flow: RunnableFlow, trigger: FlowTrigger, payload: unknown): string;
   /** Ends a run where it is. False for one that isn't going on */
   stop(runId: string): boolean;
-  /** Ends every run of a flow, with what waits for them */
-  stopFlow(flowId: string): void;
-  /** Holds every run before its next step. What happens meanwhile waits, and a schedule that comes is missed */
-  pause(): void;
-  resume(): void;
-  readonly isPaused: boolean;
+  /** Ends every run, with what waits for them */
+  stopAll(): void;
+  /** Paused, every run is held before its next step. What happens meanwhile waits, and a schedule that comes is missed */
+  setPaused(isPaused: boolean): void;
   /** Ends every run and starts no other. Settles once they have all ended */
   close(): Promise<void>;
 }
 
 export interface FlowEngineOptions {
-  tools: Omit<RunTools, 'gate'>;
+  tools: Omit<RunTools, 'gate' | 'flow'>;
   clock?: FlowClock;
   /** Hears what nobody waits for an answer to: a run that failed, an event that was let go */
   warn?: (message: string, details: object) => void;
-  /** Hears that flows were paused or go on */
-  onPause?: (isPaused: boolean) => void;
+}
+
+interface KnownFlow extends RunnableFlow {
+  enabled: boolean;
 }
 
 /** How many events one trigger has waiting, or going on at once. A flow slower than what starts it would fill the memory */
@@ -59,8 +62,10 @@ interface Lane {
   waiting: Fired[];
 }
 
-export function createFlowEngine({ tools, clock = realClock, warn = () => {}, onPause = () => {} }: FlowEngineOptions): FlowEngine {
-  let flows: ReadonlyMap<string, RunnableFlow> = new Map();
+export function createFlowEngine({ tools, clock = realClock, warn = () => {} }: FlowEngineOptions): FlowEngine {
+  /** Runs something as no part of what called it: a run is not in the script whose event started it */
+  const apart = AsyncLocalStorage.snapshot();
+  let flows: ReadonlyMap<string, KnownFlow> = new Map();
   let isClosed = false;
   let pause: PromiseWithResolvers<void> | undefined;
   const lanes = new Map<string, Lane>();
@@ -73,6 +78,7 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {}, on
 
   const runTools: RunTools = {
     ...tools,
+    flow: (id) => flows.get(id),
     async gate(signal) {
       while (pause) {
         const { promise } = pause;
@@ -81,18 +87,19 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {}, on
     },
   };
 
-  const keyOf = (flow: RunnableFlow, trigger: FlowTrigger): string => JSON.stringify([flow.id, trigger.id]);
+  const keyOf = (flowId: string, triggerId: string): string => JSON.stringify([flowId, triggerId]);
 
+  /** A trigger of a flow that is on */
   function findTrigger(key: string): { flow: RunnableFlow; trigger: FlowTrigger } | undefined {
     const [flowId, triggerId] = JSON.parse(key) as [string, string];
     const flow = flows.get(flowId);
-    const trigger = flow?.triggers.find(({ id }) => id === triggerId);
+    const trigger = flow?.enabled ? flow.triggers.find(({ id }) => id === triggerId) : undefined;
     return flow && trigger && { flow, trigger };
   }
 
   function start(flow: RunnableFlow, trigger: FlowTrigger, { event, chain }: Fired): { id: string; ended: Promise<void> } {
     const stop = new AbortController();
-    const { id, ended } = chainOf.run([...chain, flow.label], () => startRun(flow, trigger, event, runTools, stop.signal));
+    const { id, ended } = apart(() => chainOf.run([...chain, flow.label], () => startRun(flow, trigger, event, runTools, stop.signal)));
     const settled = ended
       .then(
         () => {},
@@ -105,9 +112,18 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {}, on
     return { id, ended: settled };
   }
 
+  /** A run from its start to its end. One that couldn't even be started is over, and told of */
+  async function runWhole(flow: RunnableFlow, trigger: FlowTrigger, fired: Fired): Promise<void> {
+    try {
+      await start(flow, trigger, fired).ended;
+    } catch (error) {
+      warn(`"${flow.label}" could not be started: ${errorMessage(error)}`, { error, flowId: flow.id, event: fired.event.name });
+    }
+  }
+
   /** Starts a trigger's steps, or has the event wait for the run that is going on */
   function fire(flow: RunnableFlow, trigger: FlowTrigger, fired: Fired): void {
-    const key = keyOf(flow, trigger);
+    const key = keyOf(flow.id, trigger.id);
     const lane = lanes.get(key) ?? { running: 0, waiting: [] };
     lanes.set(key, lane);
     const { overlap = 'queue' } = trigger;
@@ -121,7 +137,7 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {}, on
       return;
     }
     lane.running++;
-    void start(flow, trigger, fired).ended.then(() => {
+    void runWhole(flow, trigger, fired).then(() => {
       lane.running--;
       const now = findTrigger(key);
       const next = now && !isClosed ? lane.waiting.shift() : undefined;
@@ -130,20 +146,25 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {}, on
     });
   }
 
-  function stopRuns(isMine: (flowId: string) => boolean): Promise<void>[] {
-    const mine = [...runs.values()].filter(({ flowId }) => isMine(flowId));
-    for (const { stop } of mine) stop.abort(new Error('The run was stopped'));
-    return mine.map(({ ended }) => ended);
+  /** Ends the runs of these flows, with what waits for them */
+  function stopRuns(isOne: (flowId: string) => boolean): Promise<void>[] {
+    for (const [key, lane] of lanes) if (isOne((JSON.parse(key) as [string])[0])) lane.waiting = [];
+    const ended = [...runs.values()].filter(({ flowId }) => isOne(flowId));
+    for (const { stop } of ended) stop.abort(new Error('The run was stopped'));
+    return ended.map((run) => run.ended);
   }
 
   return {
     setFlows(next) {
+      if (isClosed) return;
+      const before = flows;
       flows = new Map(next.map((flow) => [flow.id, flow]));
+      stopRuns((id) => before.has(id) && !flows.has(id));
       for (const [key, lane] of lanes) if (!findTrigger(key)) lane.waiting = [];
       const schedules = next.flatMap((flow) =>
-        flow.triggers.flatMap((trigger) => ('schedule' in trigger.on ? [[keyOf(flow, trigger), trigger.on.schedule] as const] : [])),
+        flow.triggers.flatMap(({ id, on }) => (flow.enabled && 'schedule' in on ? [[keyOf(flow.id, id), on.schedule] as const] : [])),
       );
-      if (!isClosed) scheduler.set(new Map(schedules));
+      scheduler.set(new Map(schedules));
     },
     emit(event, only) {
       if (isClosed) return;
@@ -154,7 +175,7 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {}, on
         return;
       }
       for (const flow of flows.values()) {
-        if (only !== undefined && flow.id !== only) continue;
+        if (!flow.enabled || (only !== undefined && flow.id !== only)) continue;
         for (const trigger of flow.triggers) {
           if ('event' in trigger.on && trigger.on.event === event.name) fire(flow, trigger, { event, chain });
         }
@@ -170,28 +191,19 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {}, on
       run?.stop.abort(new Error('The run was stopped'));
       return run !== undefined;
     },
-    stopFlow(flowId) {
-      for (const [key, lane] of lanes) if ((JSON.parse(key) as [string])[0] === flowId) lane.waiting = [];
-      stopRuns((id) => id === flowId);
+    stopAll() {
+      stopRuns(() => true);
     },
-    pause() {
-      if (pause) return;
-      pause = Promise.withResolvers();
-      onPause(true);
-    },
-    resume() {
-      const held = pause;
-      pause = undefined;
-      held?.resolve();
-      if (held) onPause(false);
-    },
-    get isPaused() {
-      return pause !== undefined;
+    setPaused(isPaused) {
+      if (isPaused) pause ??= Promise.withResolvers();
+      else {
+        pause?.resolve();
+        pause = undefined;
+      }
     },
     async close() {
       isClosed = true;
       scheduler.stop();
-      for (const lane of lanes.values()) lane.waiting = [];
       await Promise.all(stopRuns(() => true));
     },
   };

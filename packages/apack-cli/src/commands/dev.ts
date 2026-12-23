@@ -132,7 +132,7 @@ function appLaunchEnv(place: AppPlace): NodeJS.ProcessEnv {
   delete out.PLAYWRIGHT_TEST;
   if (place.userDataDir !== undefined) {
     // Set only for a profile, and deliberately: it is also what tells Electron the run was pointed at
-    // its own dir, which moves the logs inside it (`main/src/app-context.ts`). A plain `apack pack dev` should
+    // its own dir, which moves the logs inside it (`packages/main/src/app-environment.ts`). A plain `apack pack dev` should
     // keep writing to the platform log dir, and should keep honouring an APACK_USER_DATA_DIR the caller
     // exported, which naming one here would override.
     out.APACK_USER_DATA_DIR = place.userDataDir;

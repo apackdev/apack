@@ -84,6 +84,8 @@ export interface Turn extends BaseEntity {
   plan?: true;
   /** It shortens the session to a summary, which is not a reply */
   compacts?: true;
+  /** Where that is to sum up only what was said from a message on, and leave the rest as it is: that message */
+  compactsFrom?: EARS.EntityId;
   /** The last message it wrote */
   reply?: EARS.EntityId;
   /** What it waits for the user to answer */

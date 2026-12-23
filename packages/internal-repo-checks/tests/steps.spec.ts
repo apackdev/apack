@@ -19,17 +19,25 @@ it('runs for a document the two checks that read them, and nothing else', () => 
 it('runs what a feature is compiled into, and nothing of a package below it', () => {
   const reached = reachedBy('packages/default-setup/src/features/notes/fe/canvas.vue');
   expect(reached).toEqual(
-    expect.arrayContaining(['build:default-setup', 'test:unit:default-setup', 'typecheck:default-setup', 'test:e2e']),
+    expect.arrayContaining([
+      'build:default-setup',
+      'check:default-setup',
+      'test:unit:default-setup',
+      'typecheck:default-setup',
+      'test:e2e',
+    ]),
   );
   for (const dir of ['apack-sdk', 'apack-host', 'apack-ui', 'apack-pack-build', 'main', 'renderer']) {
     expect(reached).not.toContain(`test:unit:${dir}`);
     expect(reached).not.toContain(`typecheck:${dir}`);
   }
   for (const own of ['typecheck:scripts', 'typecheck:tests', 'test:external-pack:contract']) expect(reached).not.toContain(own);
+  // Of the CLI's specs, those over the shipped pack
+  expect(reached.filter((name) => /^test:.*:apack-cli$/.test(name))).toEqual(['test:shipped:apack-cli']);
 });
 
-it('checks the types of the shipped pack without waiting for its build', () => {
-  const needed = withNeeds(stepsNamed('typecheck:default-setup'), STEPS).map(({ name }) => name);
+it('checks the shipped pack and its types without waiting for its build', () => {
+  const needed = withNeeds(stepsNamed('typecheck:default-setup,check:default-setup'), STEPS).map(({ name }) => name);
   expect(needed).toContain('generate:default-setup');
   expect(needed).not.toContain('build:default-setup');
 });
@@ -38,6 +46,12 @@ it('reads of a workspace what its importers read, and nothing of what the app st
   const main = STEPS.find(({ name }) => name === 'typecheck:main')!;
   expect(readsFile(main, 'packages/apack-host/src/fs-atomic.ts')).toBe(true);
   expect(readsFile(main, 'packages/apack-cli/src/index.ts')).toBe(false);
+});
+
+it('reads of a package the folder its entries are in, and nothing else that is built of it', () => {
+  const pack = STEPS.find(({ name }) => name === 'typecheck:default-setup')!;
+  expect(readsFile(pack, 'packages/apack-testing/dist/package/dist/harness.d.ts')).toBe(true);
+  expect(readsFile(pack, 'packages/apack-testing/dist/package/package.json')).toBe(false);
 });
 
 it('has a step for the types and for the specs of every workspace that has them', () => {

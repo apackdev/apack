@@ -24,7 +24,7 @@ import { SOURCE_CONDITION, SOURCE_PACKAGES } from '@apackdev/host/build/source-r
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import ts from 'typescript';
 import { readSource } from './pack-sources.ts';
-import { readPackCompilerOptions } from './pack-tsconfig.ts';
+import { readPackTsconfig } from './pack-tsconfig.ts';
 import type { PackWideFinding } from './pack-rules.ts';
 
 /** One package a pack's compiler resolves to source, and the file it landed on */
@@ -70,7 +70,7 @@ function packageRootOf(file: string): string | undefined {
 export function packResolvesSource(packDir: string): PackResolution {
   let options: ts.CompilerOptions | undefined;
   try {
-    options = readPackCompilerOptions(packDir);
+    options = readPackTsconfig(packDir)?.options;
   } catch (error) {
     return { resolved: [], unreadable: `${errorMessage(error)}, so where its imports resolve is not known` };
   }

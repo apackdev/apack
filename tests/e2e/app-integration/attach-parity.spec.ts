@@ -24,9 +24,8 @@ import { createAppDriver, attachToApp, launchApp, waitForAppReady, type Attached
  * The port Chromium picked, read here rather than imported.
  *
  * `--remote-debugging-port=0` means it chooses, and it writes the number into `DevToolsActivePort` in the
- * data dir. Six lines inline, because the production reader belongs to the CLI (`app/session-file.ts`) and
- * its one caller is the command that publishes a session — a test reading a file it just caused to be
- * written needs nothing from that module.
+ * data dir. Six lines inline: what the host's reader does more (`dev-session.ts`) is tell a file an earlier browser left
+ * from this one's, and this data dir is new.
  */
 async function devToolsPort(dataDir: string, timeoutMs = 15_000): Promise<number> {
   const deadline = Date.now() + timeoutMs;

@@ -3,6 +3,7 @@ import { FEATURE_ID_PATTERN, FeatureEntrySchema } from '@apackdev/pack-format';
 import { renderTemplate } from '../../templates.ts';
 import * as path from 'node:path';
 import { regenerateAfterScaffold } from '../../build/codegen.ts';
+import { ensureUnitTestSetup } from '../init';
 import { toPascalCase, toCamelCase, toLabel, writeIfNotExists, logCreated, parseFlag, hasFlag } from './write';
 import { readManifest, addFeature as addFeatureToManifest } from './manifest';
 
@@ -85,6 +86,7 @@ export async function addFeature(args: string[], root: string) {
     settingsForm: `${featureRoot}/fe/settings.vue`,
   };
 
+  ensureUnitTestSetup(root);
   const created: string[] = [];
   const files: [string, string][] = systemOnly
     ? [

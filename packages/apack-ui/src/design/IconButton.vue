@@ -4,11 +4,12 @@
     :disabled="disabled"
     :aria-label="label"
     :aria-pressed="pressed"
+    :aria-current="current ? 'page' : undefined"
     :aria-keyshortcuts="shortcut && ariaShortcut(shortcut)"
     :aria-busy="loading || undefined"
     :aria-disabled="loading || undefined"
     class="relative"
-    :class="[pressed ? buttonClasses('soft', 'accent') : buttonClasses(variant, tone), SIZES[size]]"
+    :class="[pressed || current ? buttonClasses('soft', 'accent') : buttonClasses(variant, tone), SIZES[size]]"
     v-bind="on"
     @click.capture="loading && swallowPress($event)"
   >
@@ -21,26 +22,29 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue';
-import { ariaShortcut, type Shortcut } from '../format.ts';
-import { buttonClasses, swallowPress, type ButtonSize, type ButtonTone, type ButtonVariant } from './internal/button-classes.ts';
+import { ariaShortcut, type Shortcut } from '@apackdev/sdk/utils/pure';
+import { buttonClasses, swallowPress, type ButtonTone, type ButtonVariant } from './internal/button-classes.ts';
 import type { Side } from './internal/place-beside.ts';
 import TooltipBubble from './internal/TooltipBubble.vue';
 import { useTooltip } from './internal/use-tooltip.ts';
 import Spinner from './Spinner.vue';
 
-const SIZES: Record<ButtonSize, string> = { sm: 'h-6 w-6', md: 'h-7 w-7' };
-const ICONS: Record<ButtonSize, number> = { sm: 14, md: 16 };
+const SIZES = { sm: 'h-6 w-6', md: 'h-7 w-7', lg: 'h-10 w-10' };
+const ICONS = { sm: 14, md: 16, lg: 24 };
 
 withDefaults(
   defineProps<{
     icon: Component;
     /** What it does: its name for a screen reader, and its tooltip */
     label: string;
-    variant?: ButtonVariant;
+    variant?: Exclude<ButtonVariant, 'link'>;
     tone?: ButtonTone;
-    size?: ButtonSize;
+    /** `lg` is for the window's toolbar */
+    size?: keyof typeof SIZES;
     /** For a button that turns something on and off: whether it is on */
     pressed?: boolean;
+    /** For a button that leads somewhere: whether that is what is open */
+    current?: boolean;
     /** The keys that do the same, shown in the tooltip */
     shortcut?: Shortcut;
     /** Where the tooltip goes */

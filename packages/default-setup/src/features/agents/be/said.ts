@@ -9,6 +9,8 @@ import type { AgentSession, Turn } from './types.ts';
 interface Line {
   role: string;
   text: string;
+  /** Its message's place in the thread */
+  at: number;
   turn?: Turn;
 }
 
@@ -37,22 +39,29 @@ function linesBefore({ id, thread }: Turn): Line[] {
     .out(EARS.RelKind.CONTAINS, EARS.Entity.Message)
     .pick(['text', 'sender', 'status', 'isCommand', 'autoHide', 'references', 'turn'] as const);
   let lines: Line[] = [];
-  for (const { text, sender, status, isCommand, autoHide, references, turn: turnId } of messages) {
+  for (const [at, { text, sender, status, isCommand, autoHide, references, turn: turnId }] of messages.entries()) {
     if (turnId === id || sender === 'system' || status || isCommand || autoHide) continue;
     const turn = turnId && turns.get(turnId);
-    // A summary takes the place of what the agent whose it is had heard by then
-    if (sender === 'marker') lines = turn ? unheardBy(turn.session, lines) : [];
+    if (sender === 'marker') {
+      // It takes the place of what it sums up: from a message on, or what the agent whose it is had heard by then
+      const from = messages.findIndex((message) => message.id === turn?.compactsFrom);
+      if (from >= 0) lines = lines.filter((line) => line.at < from);
+      else lines = turn ? unheardBy(turn.session, lines) : [];
+      lines.push({ role: 'assistant', text: `(A summary of what was said here)\n${text}`, at, ...(turn && { turn }) });
+      continue;
+    }
     const attached = namesOfAttached(references);
     const said = attached.length > 0 ? `${text}\n[Attached: ${attached.join(', ')}]` : text;
-    if (said.trim()) lines.push({ role: sender === 'user' ? 'user' : 'assistant', text: said, ...(turn && { turn }) });
+    if (said.trim()) lines.push({ role: sender === 'user' ? 'user' : 'assistant', text: said, at, ...(turn && { turn }) });
   }
   return lines;
 }
 
 /** The lines a session was not there for, and was not told since */
 function unheardBy(session: EARS.EntityId, lines: Line[]): Line[] {
-  // A turn that has no name of the agent's never got to it
-  const isHeard = ({ turn }: Line) => turn?.session === session && (turn.ref !== undefined || turn.compacts === true);
+  // A turn that has no name of the agent's never got to it, or was dropped from what it remembers
+  const isHeard = ({ turn }: Line) =>
+    turn?.session === session && (turn.ref !== undefined || (turn.compacts === true && turn.compactsFrom === undefined));
   // What came before the last turn it took was told with that turn; shortening a session tells it nothing
   const last = lines.findLast((line) => isHeard(line) && !line.turn!.compacts)?.turn;
   const from = last ? lines.findIndex(({ turn }) => turn?.id === last.id) : 0;

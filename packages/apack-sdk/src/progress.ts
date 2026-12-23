@@ -16,6 +16,13 @@ const WORK_MS = 1_000;
 /** How many times `idleMs` a party may wait for the machine between two pieces of work: long, and not for ever */
 const MACHINE_ALLOWANCE = 10;
 
+/**
+ * How many times its size a ceiling is under `APACK_CEILING=loose`, which the Linux test container sets: its virtual
+ * machine counts the host's load as the guest's CPU, so a ceiling held to its size there fires on a busy host. Loosened
+ * rather than lifted, because a ceiling is the one bound on a loop that spins, and says where it spun
+ */
+const LOOSE_CEILING_FACTOR = 10;
+
 /** One process, as a listing of all of them has it */
 export interface ListedProcess {
   readonly pid: number;
@@ -193,13 +200,10 @@ const seconds = (ms: number): string => `${Math.round(ms / 100) / 10}s`;
  * times in a row as `idleMs` holds. So the time in which nobody could look doesn't count: a laptop that slept, or a
  * process whose own work kept this timer from running. A reading that finds it waiting for the machine is not counted
  * either, up to `MACHINE_ALLOWANCE` times `idleMs`.
- *
- * `APACK_CEILING=off` lifts every ceiling. The Linux test container sets it, since a virtual machine counts its host's
- * load as its own CPU.
  */
 export function watchWork(options: WatchOptions & { readonly onRefused: (why: string) => void }): Watch {
   const { work, onRefused, idleMs = IDLE_MS, ceilingMs, timers = globalThis } = options;
-  const limitMs = process.env.APACK_CEILING === 'off' ? undefined : ceilingMs;
+  const limitMs = (ceilingMs ?? Infinity) * (process.env.APACK_CEILING === 'loose' ? LOOSE_CEILING_FACTOR : 1);
   const everyMs = Math.min(5_000, idleMs / 4);
   const looks = Math.ceil(idleMs / everyMs);
   /** What the last reading said, what was spent since the first one, and how much of that when it last counted as working */
@@ -226,7 +230,7 @@ export function watchWork(options: WatchOptions & { readonly onRefused: (why: st
     onRefused(why);
   };
   const judge = (wait: string | undefined) => {
-    if (limitMs !== undefined && spent >= limitMs) refuse(`spent ${seconds(spent)} of CPU, and ${seconds(limitMs)} is its limit`);
+    if (spent >= limitMs) refuse(`spent ${seconds(spent)} of CPU, and ${seconds(limitMs)} is its limit`);
     else if (spent - counted >= WORK_MS) worked();
     else if (wait !== undefined && held < looks * MACHINE_ALLOWANCE) {
       held++;

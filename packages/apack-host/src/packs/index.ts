@@ -5,27 +5,20 @@ export type {
   PackRegistryOptions,
   PackRegistration,
   PackLifecycleHooks,
-  PackEARS,
   PackMigration,
   PackExtensions,
   InstalledPackSummary,
   PackOrigin,
 } from './registry.ts';
 
-// Loading pack runtime code on the loader's own @apackdev/sdk
-export { withModuleBridge } from './module-bridge.ts';
+// A pack's code, bound to what its manifest says of it
+export { bindPack } from './bind.ts';
 
 // Discovery
 export { discoverPacks, installedPacks } from './discovery.ts';
 export type { DiscoveredPack, InstalledPack, PackManifest } from './discovery.ts';
 export { createContributionCatalog, readInstalledContributionCatalog } from './catalog.ts';
 export type { PackCatalogEntry, PackCatalogSource, PackCatalogSnapshot, SourcePackDeclaration, SurfaceCatalogEntry } from './catalog.ts';
-export {
-  assertPackServiceRequirements,
-  packServiceContracts,
-  type PackServiceContract,
-  type PackServiceOwner,
-} from './service-requirements.ts';
 
 export { readAppPackSources } from './app-sources.ts';
 export type { AppPackSource, AppPackSourceProblem, AppPackSources } from './app-sources.ts';
@@ -33,7 +26,6 @@ export type { AppPackSource, AppPackSourceProblem, AppPackSources } from './app-
 // Installed packs (JSON file CRUD)
 export {
   readInstalledPacks,
-  writeInstalledPacks,
   packRecord,
   packRecords,
   disabledPackIds,
@@ -61,9 +53,7 @@ export { PACK_LOAD_MESSAGES, packRegistered, packLoadFailed } from './load-messa
 export {
   installPack,
   installPackFromLocal,
-  installPackFromGitHub,
   installShippedPacks,
-  restoreShippedPack,
   updateShippedPack,
   type ShippedPackInstall,
   uninstallPack,
@@ -79,6 +69,7 @@ export { checkForUpdates } from './updater.ts';
 export {
   PACK_LAYOUT_VERSION,
   PACK_LAYOUT,
+  packManifestFile,
   sealPackBuild,
   stagePack,
   verifyPack,
@@ -90,11 +81,10 @@ export {
   readPackAsset,
   createPackArchive,
   extractPackArchive,
-  packArchiveName,
   getLoadedPackEntries,
   getPacksWithClientLoadedFrontends,
 } from './layout.ts';
-export type { PackIntegrity, PackBuild, LoadedPackEntry } from './layout.ts';
+export type { PackArchive, PackIntegrity, LoadedPackEntry } from './layout.ts';
 
 export { assertPackSettings } from './settings-admission.ts';
 export {

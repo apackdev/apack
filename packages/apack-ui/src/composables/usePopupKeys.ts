@@ -6,8 +6,6 @@ export interface PopupKeys {
   close: () => void;
   /** The popup's element when it is a menu, whose buttons the arrow keys move between */
   menu?: () => HTMLElement | null | undefined;
-  /** The popup's element when it is not a menu, for one that stays on the page while it is animated away */
-  popup?: () => HTMLElement | null | undefined;
 }
 
 /** The popups open now, the innermost last */
@@ -22,7 +20,7 @@ const openPopups: PopupKeys[] = [];
  * over another only the one opened last answers. A popup used from the keyboard gives the focus back when it closes.
  */
 export function usePopupKeys(keys: PopupKeys) {
-  const { isOpen, close, menu, popup } = keys;
+  const { isOpen, close, menu } = keys;
   const lastInputWasKey = useLastInputWasKey();
   let focusedBefore: Element | null = null;
   let usedKeys = false;
@@ -62,7 +60,7 @@ export function usePopupKeys(keys: PopupKeys) {
       if (open) {
         focusedBefore = document.activeElement;
         usedKeys = lastInputWasKey();
-        opened = (menu ?? popup)?.();
+        opened = menu?.();
         openPopups.push(keys);
         window.addEventListener('keydown', onKeydown, true);
         if (usedKeys) menuItems()[0]?.focus();

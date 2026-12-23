@@ -1,7 +1,7 @@
-import { entry, type FlowDSL } from '@apackdev/sdk/build';
+import type { FlowDSL } from '@apackdev/sdk/build';
 
 export default {
   "__LABEL__": [
-    entry([{ type: "__STEP__" }]),
+    { "__TRACK__": "change me", exits: [[{ type: "__STEP__" }]] },
   ],
 } satisfies FlowDSL;

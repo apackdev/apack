@@ -11,7 +11,7 @@ import type { UntypedAskOutcome } from '@apackdev/sdk/events';
 import { resolveName } from '@apackdev/sdk/ids';
 import { answerWhileWorking, processWork } from '@apackdev/sdk/progress';
 import type { ShellRuntime } from '@apackdev/host/fe';
-import { installPackFromLocal, PACK_LOAD_MESSAGES } from '@apackdev/host/packs';
+import { installPackFromLocal, PACK_LOAD_MESSAGES, packManifestFile } from '@apackdev/host/packs';
 import { readApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
 import type { PackManifest } from '@apackdev/pack-format';
 import { resolveTestHost, type AppLaunch, type TestHostOptions } from './test-host.ts';
@@ -124,14 +124,15 @@ function resolveApackBin(app: AppLaunch, packDir: string): string {
 }
 
 let _packManifest: { id: string; surfaceIds: string[] } | null | undefined;
+/** The pack under test, once it is built: a pack says what it is in the manifest its build writes */
 function getPackManifest(): { id: string; surfaceIds: string[] } | null {
   if (_packManifest !== undefined) return _packManifest;
   if (!process.env.PACK_DIR) {
     _packManifest = null;
     return null;
   }
-  const manifestPath = path.join(path.resolve(process.env.PACK_DIR), 'apack.json');
-  if (!fs.existsSync(manifestPath)) {
+  const manifestPath = packManifestFile(path.resolve(process.env.PACK_DIR));
+  if (!manifestPath) {
     _packManifest = null;
     return null;
   }
@@ -232,7 +233,7 @@ const packLoads = new WeakMap<ElectronApplication, PackLoad>();
  * The tail below is a ring buffer the fixture reports on its own failures, and `DEBUG_E2E=1` prints
  * everything to the terminal — neither is reachable once a run is over, which is what made
  * "re-run under DEBUG_E2E" the standard next step. Electron's own logs are no better: a run given its own
- * data dir keeps them there (`packages/main/src/app-context.ts`), and an ephemeral drive session deletes
+ * data dir keeps them there (`packages/main/src/app-environment.ts`), and an ephemeral drive session deletes
  * that dir on the way out, taking them with it.
  *
  * Playwright's `outputDir` is the one place that outlives the app and not the run: it is wiped at the start
@@ -884,8 +885,6 @@ export function createTest(options: CreateTestOptions = {}) {
         try {
           if (process.env.PACK_DIR) {
             const packDir = path.resolve(process.env.PACK_DIR);
-            const manifest = getPackManifest();
-            if (!manifest) throw new Error(`No apack.json found in PACK_DIR: ${packDir}`);
             if (process.env.APACK_PACK_PREBUILT) {
               // Reuse the caller's build without silently testing changed inputs or altered output.
               assertPrebuiltPackCurrent(packDir, !!process.env.APACK_PACK_RELEASE);
@@ -895,18 +894,18 @@ export function createTest(options: CreateTestOptions = {}) {
               // A release run tests what it ships: without this the rebuild below replaces the release
               // build with a development one, and the archive is cut from that.
               const buildArgs = process.env.APACK_PACK_RELEASE ? ['pack', 'build', '--release'] : ['pack', 'build'];
-              console.log(`[pack] Building ${manifest.id} from ${packDir}${process.env.APACK_PACK_RELEASE ? ' (release)' : ''}...`);
+              console.log(`[pack] Building ${packDir}${process.env.APACK_PACK_RELEASE ? ' (release)' : ''}...`);
               try {
                 execFileSync(process.execPath, [apackBin, ...buildArgs], { cwd: packDir, stdio: 'pipe' });
               } catch (error) {
                 const { stdout, stderr, message } = error as Error & Partial<SpawnSyncReturns<Buffer>>;
                 const output = [stdout?.toString(), stderr?.toString()].filter(Boolean).join('\n') || message;
-                throw new Error(`Pack build failed for ${manifest.id}:\n${output}`);
+                throw new Error(`The pack in ${packDir} failed to build:\n${output}`);
               }
             }
             // Install through the same bundle path users get (stage → verify → place)
             const { packsDir } = resolveAppEnvironment({ env: 'test', userDataDir });
-            console.log(`[pack] Installing ${manifest.id} from ${packDir} into an isolated test data dir...`);
+            console.log(`[pack] Installing ${packDir} into an isolated test data dir...`);
             // `hostVersion` is the launched app's own (its package.json), so this is that app's answer rather than a
             // second opinion. No `packFormat`: whether this app can read the pack's build is the app's to decide, and
             // it does, at boot, naming which side is older. Nothing here can tell — the CLI that runs the fixture

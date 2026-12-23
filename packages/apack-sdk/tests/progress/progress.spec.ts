@@ -149,26 +149,33 @@ describe('a party that is watched', () => {
     expect(refused).toHaveBeenCalledWith('spent 11s of CPU, and 10s is its limit');
   });
 
-  it('has no ceiling under APACK_CEILING=off, and is still given up on once it does nothing', async () => {
-    vi.stubEnv('APACK_CEILING', 'off');
+  it('may spend ten times its ceiling under APACK_CEILING=loose, and no more', async () => {
+    vi.stubEnv('APACK_CEILING', 'loose');
     const { party, refused } = watched({ ceilingMs: 10_000 });
-    for (let round = 0; round < 10; round++) {
-      party.ms += 60_000;
-      await pass(5_000);
-    }
+    await pass(5_000);
+    party.ms = 99_000;
+    await pass(5_000);
     expect(refused).not.toHaveBeenCalled();
-    await pass(IDLE_MS);
-    expect(refused).toHaveBeenCalledWith('did no work for 120s');
+    party.ms = 100_000;
+    await pass(5_000);
+    expect(refused).toHaveBeenCalledExactlyOnceWith('spent 100s of CPU, and 100s is its limit');
   });
 
-  it('is not told of after the watch was stopped, a reading that was being taken included', async () => {
-    const reading = Promise.withResolvers<Work>();
-    const { refused, watch } = watched({ work: () => reading.promise, idleMs: 4, ceilingMs: 1 });
-    await pass(1);
-    const stopped = watch.stop();
-    reading.resolve({ ms: 1_000 });
-    await stopped;
-    await pass(1_000);
+  it('is not told of once the watch was asked to stop, which is done when the reading being taken is', async () => {
+    const readings = [Promise.resolve<Work>({ ms: 0 })];
+    const { refused, watch } = watched({ work: () => readings.shift()!, ceilingMs: 1_000 });
+    await pass(5_000);
+    const last = Promise.withResolvers<Work>();
+    readings.push(last.promise);
+    await pass(5_000);
+
+    const stopped = vi.fn();
+    void watch.stop().then(stopped);
+    await pass(0);
+    expect(stopped, 'the machine is still being asked what runs').not.toHaveBeenCalled();
+    last.resolve({ ms: 2_000 });
+    await pass(0);
+    expect(stopped).toHaveBeenCalled();
     expect(refused).not.toHaveBeenCalled();
   });
 });
@@ -213,6 +220,14 @@ describe('waiting for another party', () => {
     const vain = expect(pollWhileWorking(() => undefined, bounds)).rejects.toThrow('No port appeared: the app did no work for 120s');
     await pass(IDLE_MS + 100);
     await vain;
+  });
+
+  it('takes what a question found that was answered after the party was given up on', async () => {
+    const slow = Promise.withResolvers<string>();
+    const waiting = pollWhileWorking(() => slow.promise, { work: idle, what: 'No port appeared: the app' });
+    await pass(2 * IDLE_MS);
+    slow.resolve('here');
+    expect(await waiting).toBe('here');
   });
 });
 
@@ -342,6 +357,14 @@ describe('a program run as promisify(execFile) runs one', () => {
     await expect(
       execFileWhileWorking(process.execPath, ['-e', 'console.log(1); console.error(2); process.exitCode = 3']),
     ).rejects.toMatchObject({ code: 3, stdout: '1\n', stderr: '2\n' });
+  });
+
+  it('is ended when the signal it was given aborts, and fails with the reason for that', async () => {
+    const stopping = new AbortController();
+    const run = execFileWhileWorking(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)'], { signal: stopping.signal });
+    const reason = new Error('changed my mind');
+    stopping.abort(reason);
+    await expect(run).rejects.toMatchObject({ name: 'AbortError', cause: reason });
   });
 
   describe('for as long as it works', () => {

@@ -33,10 +33,10 @@ is one process, which does this in order, printing what each stage took:
 |---|---|
 | | Takes the pack's build lock (`build-lock.ts`). A second build says whom it waits for; `export` takes the lock too |
 | `inputs` | Hashes what the build is made from: the pack's own files, npm's record of the install, and the packages a checkout links (`@apackdev/host/build/pack-receipt`). `tests/`, `drive/` and `CLAUDE.md` files are none of it |
-| `codegen` | Writes `src/__generated__/` (`codegen.ts` over `generatePackFiles`), or leaves it when it is what the sources ask for |
+| `codegen` | Writes `src/__generated__/` (`codegen.ts` over `generatePackFiles`), or leaves it when it is what the sources ask for. Of a pack with a `pack.ts` only the typed doors, which its own modules import |
 | | Ends here when `dist` is already this build: its receipt names these inputs, and no output changed |
 | `rules` | The pack's source rules (`pack-rules.ts`) |
-| `backend` | esbuild: `runtime/index.cjs`, and each of `build.workers` whole (`be-bundler.ts`) |
+| `backend` | esbuild: `runtime/index.cjs`, and each of `build.workers` whole (`be-bundler.ts`). A `pack.ts` is known from here on: its bundle is run, in this process, and what it exports is the pack (`pack-definition.ts`), which the rest of `src/__generated__/` and every later stage are made from |
 | `snapshot` | What is known of the pack without running it: its manifest, entity types, event contracts, help |
 | `content` | Runs the pack's flows, steps and content compilers (`pack-modules.ts`) and writes their JSON |
 | `definitions` | The types a code editor in the app completes against (`dsl-defs.ts`) |
@@ -45,6 +45,8 @@ is one process, which does this in order, printing what each stage took:
 
 - **Nothing is written into `dist` before the end.** The stages write into `.apack/build`, and `replaceDir` puts it in
   place. A build that failed, was killed or crashed leaves the `dist` there was, and the next one clears what it left.
+  Nothing listens for a signal in a build, since a module of the pack that never returns, its `pack.ts` included, would
+  keep the process from answering one: Ctrl-C ends it where it is. A build that is done exits, whatever a module left open.
 - **The inputs are read again before the seal.** A file that changed during the build fails it by name, and so does a file
   a stage used that no input covers (`untrackedReads`), since no later build would notice a change to it. An edit made
   and exactly undone while a build runs goes unnoticed.
@@ -102,9 +104,9 @@ the stored keys into a new profile's own vault (`profile-secrets.ts`).
 |---|---|---|
 | `install`, `upgrade`, `uninstall` | `app/app-command.ts`, `app/installed-app.ts`, `app/app-releases.ts` | The desktop app itself: picks the release, checks its download, quits the running app and swaps the bundle. The packaged app carries them |
 | `doctor` | `commands/doctor.ts` | The installed app: its bundle, its data dir, whether it runs (`--json`), or its log (`--logs`, `--follow`) |
-| `pack init` | `commands/init.ts` | A new pack; without a name, in a pack's folder, the test setups that pack lacks |
+| `pack init` | `commands/init.ts` | A new pack; without a name, in a pack's folder, the test setups that pack lacks. `pack add feature` gives a pack without unit tests that half of it |
 | `pack add` | `commands/add/` | `add/write.ts` names and writes files, `add/manifest.ts` edits the declaration. Regenerates `src/__generated__/` after |
-| `pack validate` | `commands/validate.ts` | What the pack declares, every check that needs no build, and whether `dist` is current. Runs none of the pack's code. Exit 1 for an error, 2 when a check could not run |
+| `pack validate` | `commands/validate.ts` | What the pack declares, every check that needs no build, and whether `dist` is current; `--contents` lists the events of each feature and the compiled items in it. A `pack.ts` is run for it, as a build runs one, and the pack's typed doors are written; of any other pack nothing is run or written. Exit 1 for an error, 2 when a check could not run |
 | `pack test` | `commands/test.ts` | The pack's Playwright suite in an app, or with `--contract` its vitest without one |
 | `pack export` | `commands/archive.ts` | An installable archive of a complete, current build, and its checksum |
 | `pack install` | `commands/pack-install.ts` | From a folder, an archive, a URL or a GitHub release. Refuses a pack the app ships: the app's Packs view replaces those |
@@ -144,9 +146,13 @@ not.
 
 ## Tests
 
-`npm test -w @apackdev/cli` runs the fast half and `npm run test:integration -w @apackdev/cli` the specs that run a compiler, a
-whole build or a live watcher (`*.integration.spec.ts`, where a test gets more CPU and the pool half the cores). Which half
-a spec is in is its file name's to say. `npm run spec:dry -- packages/apack-cli/tests` prices both.
+Three suites, and a spec's file name says which it is in:
+
+| `npm run` … `-w @apackdev/cli` | Runs |
+|---|---|
+| `test` | `*.spec.ts`: what starts nothing |
+| `test:integration` | `*.integration.spec.ts`: a compiler, a whole build, a live watcher |
+| `test:shipped` | `*.shipped.spec.ts`: what reads the pack the app ships, so only these wait for its build and run again when it changes. `tests/shipped-pack-reads.spec.ts` holds that no other spec names it |
 
 - `tests/build/pack-build.integration.spec.ts` holds the build as a whole: what is in `dist`, one build at a time, an edit
   during a build, a killed build. `watcher.spec.ts` and `watch.integration.spec.ts` hold the loop.

@@ -256,20 +256,10 @@
         <div :ref="(el) => (scrollContainerRef = el as HTMLElement | null)" class="flex-1 overflow-y-auto pl-1 pr-4">
           <!-- Title row -->
           <div class="flex items-center gap-1 px-4 py-3">
-            <EmojiPicker :model-value="editingNote.icon" @update:model-value="handleIconUpdate">
-              <template #default="{ toggle }">
-                <button
-                  type="button"
-                  aria-label="Note icon"
-                  class="flex items-center justify-center w-8 h-8 rounded hover:bg-neutral-800 transition-colors shrink-0"
-                  @click="toggle"
-                >
-                  <span v-if="editingNote.icon" class="text-xl leading-none">{{ editingNote.icon }}</span>
-                  <ListChecks v-else-if="editingNote.noteType === 'tasklist'" :size="20" class="text-neutral-500" />
-                  <CircleCheck v-else-if="editingNote.noteType === 'task'" :size="20" class="text-neutral-500" />
-                  <FileText v-else :size="20" class="text-neutral-500" />
-                </button>
-              </template>
+            <EmojiPicker :model-value="editingNote.icon" label="Note icon" @update:model-value="handleIconUpdate">
+              <ListChecks v-if="editingNote.noteType === 'tasklist'" :size="20" class="text-neutral-500" />
+              <CircleCheck v-else-if="editingNote.noteType === 'task'" :size="20" class="text-neutral-500" />
+              <FileText v-else :size="20" class="text-neutral-500" />
             </EmojiPicker>
             <input
               ref="titleRef"

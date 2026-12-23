@@ -1,35 +1,29 @@
 // Resetting the app (services.appData.reset()) leaves it as a fresh boot does: an onboarded app whose settings and
-// flows were changed comes back with default settings, the built-in packs' written flows and the migrations applied
+// flows were changed comes back with default settings, the shipped pack's written flows and the migrations applied
 // (its data at the app version, nothing pending; tests/services/host-runtime.spec.ts in @apackdev/host shows the reset's
-// order). Runs the built-in packs' built runtimes (npm run build:default-setup), as the db scripts do.
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+// order). Runs the shipped pack's built runtime (npm run build:default-setup).
+import { appState } from '@apackdev/host/app-state';
+import { HOST } from '@apackdev/host/bus';
+import { transact, untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
+import { getAppVersion } from '@apackdev/sdk/env';
+import { onIncoming } from '@apackdev/sdk/events';
+import { flowRepository } from '@apackdev/sdk/repositories';
 import type { EARS } from '@elmdb/ears';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { startApp, type App } from '../../src/runtime/index.ts';
+import { rootEvents } from '../../src/transport/emitter.ts';
+import { useDataDir } from '../_support/data-dir.ts';
 
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'api-app-reset-'));
-process.env.APACK_ENV = 'test';
-process.env.APACK_USER_DATA_DIR = dataDir;
-const { openAppStore } = await import('../../src/runtime/index.ts');
-const { database: store, packs, leaveTerminals } = openAppStore();
-const { loadAppPacks, startPacks } = await import('@apackdev/host/packs/runtime');
-const { installShippedPacks } = await import('@apackdev/host/packs');
-const { resolveAppEnvironment } = await import('@apackdev/sdk/env');
-const { appState } = await import('@apackdev/host/app-state');
-const { getAppVersion } = await import('@apackdev/sdk/env');
-const { _settingsAdmin } = await import('@apackdev/sdk/services');
-const { boundHost } = await import('@apackdev/sdk/runtime/internals');
-const { services } = boundHost();
-const { flowRepository } = await import('@apackdev/sdk/repositories');
-const { transact, untypedQuery, untypedWrite } = await import('@apackdev/sdk/ears');
-const { onIncoming } = await import('@apackdev/sdk/events');
-const { HOST } = await import('@apackdev/host/bus');
+const dataDir = useDataDir('app-reset', { shipping: true });
 
-const PACKAGES_DIR = path.resolve(__dirname, '..', '..', '..');
+let app: App;
+beforeEach(async () => {
+  app = await startApp();
+});
+afterEach(() => app.stop());
 
 /** What the user changed from the defaults — the whole of what a reset has to undo */
-const storedSettings = () => _settingsAdmin().getOverrides();
+const storedSettings = () => app.services.settings.getOverrides();
 
 /** The flows' ids and labels, sorted */
 const flows = () =>
@@ -37,32 +31,11 @@ const flows = () =>
     .map(({ id, label }) => ({ id, label }))
     .sort((a, b) => a.id.localeCompare(b.id));
 
-let fresh: { settings: unknown; flows: ReturnType<typeof flows> };
-
-beforeAll(async () => {
-  const { hostRegistration, createApplicationSystem, APPLICATION_SYSTEM_EVENTS } = await import('@apackdev/host/features');
-  packs.registerPack(hostRegistration({ application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS } }));
-  // The API's boot, for the built-in packs
-  // The app installs the packs it ships, then loads every installed pack
-  await installShippedPacks(PACKAGES_DIR, resolveAppEnvironment().packsDir, {
-    installedPacksFile: resolveAppEnvironment().installedPacksFile,
-  });
-  loadAppPacks(packs);
-  startPacks(packs);
-  fresh = { settings: storedSettings(), flows: flows() };
-});
-
-afterAll(async () => {
-  // The code feature asks this data dir's broker what shells were left running, which starts one. It ends
-  // when its last client leaves, and this worker — the client — goes on to run other files
-  await leaveTerminals();
-  store.close();
-  fs.rmSync(dataDir, { recursive: true, force: true });
-});
-
 describe('services.appData.reset()', () => {
   it('leaves an onboarded app with default settings, written flows and migrations applied', async () => {
-    // A fresh boot applyed flows, and its data is at the app version
+    const { services } = app;
+    const fresh = { settings: storedSettings(), flows: flows() };
+    // The start applied flows, and its data is at the app version
     expect(fresh.flows.length).toBeGreaterThan(0);
     expect(appState.get()).toMatchObject({ hasOnboarded: false, version: getAppVersion() });
 
@@ -70,7 +43,7 @@ describe('services.appData.reset()', () => {
     services.onboarding.complete();
     transact(() => {
       appState.update({ version: '0.0.1' });
-      _settingsAdmin().set({ kind: 'app' }, ['personal', 'name'], 'Ada');
+      services.settings.set({ kind: 'app' }, ['personal', 'name'], 'Ada');
     });
     expect(storedSettings()).not.toEqual(fresh.settings);
     const [deleted] = fresh.flows;
@@ -93,7 +66,7 @@ describe('services.appData.reset()', () => {
       if (message.event.type === 'DATA_REPLACED') announced.push(message.to);
     });
 
-    await services.appData.reset();
+    await app.services.appData.reset();
     stop();
 
     expect(announced).toEqual([HOST.bus]);
@@ -101,13 +74,11 @@ describe('services.appData.reset()', () => {
 });
 
 it('restores unfinished onboarding and resumes it only after an explicit restart', async () => {
-  const { createAppBus } = await import('@apackdev/host/bus');
-  const { rootEvents } = await import('../../src/transport/emitter.ts');
+  const { bus, services } = app;
   const opened: unknown[] = [];
   const unsubscribe = rootEvents.onOutgoing(({ to, event }) => {
     if (to === 'default-setup/threads' && event.type === 'SHOW_THREAD') opened.push(event);
   });
-  const bus = createAppBus(packs).start();
   const threadId = () => untypedQuery.all().withRole('assistant_birth').ids()[0];
   const context = () => threadId() && untypedQuery.ids(threadId()).pickOne(['context'])?.context;
   // A window has loaded the pack's frontend
@@ -121,7 +92,7 @@ it('restores unfinished onboarding and resumes it only after an explicit restart
     const welcome = context() as { onboarding: Record<string, unknown> };
     const progress = { ...welcome, onboarding: { ...welcome.onboarding, step: 'projects' } };
     transact(() => untypedWrite(id).set('context', progress));
-    const backup = await services.appData.exportBackup(dataDir, 'unfinished-onboarding', ['lmdb']);
+    const backup = await services.appData.exportBackup(dataDir, { name: 'unfinished-onboarding' });
     transact(() => untypedWrite(id).set('context', { onboarding: { step: 'changed after backup' } }));
     services.onboarding.complete();
 
@@ -141,8 +112,6 @@ it('restores unfinished onboarding and resumes it only after an explicit restart
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(opened).toHaveLength(2);
   } finally {
-    bus.stop();
-    packs.runShutdownHooks();
     unsubscribe();
   }
 });

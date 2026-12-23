@@ -7,6 +7,7 @@ import { branchName, OTHERWISE } from '../model/document.ts';
 import { ROOTS, type FlowData } from '../model/paths.ts';
 import { resolveValue } from '../model/values.ts';
 import { holds } from './conditions.ts';
+import { ownCopy } from './own-copy.ts';
 
 /** A flow as it is run: its document as it was when the run began, whatever is saved meanwhile */
 export interface RunnableFlow extends FlowDocument {
@@ -93,9 +94,13 @@ export function startRun(
     event,
     ...(within && { parentId: within.parentId }),
   });
-  const data: FlowData = { event: event.payload, steps: {}, last: undefined, flow: { id: flow.id, label: flow.label } };
-  const run: Run = { tools, signal, flows: [...(within?.flows ?? []), flow.label] };
-  return { id, ended: recorded(tools.log, id, signal, () => takeSteps(trigger.steps, data, run, id).then(() => data.last)) };
+  // Once it is in the log, all it does is part of what is recorded, so whatever goes wrong the run has an end
+  const ended = recorded(tools.log, id, signal, async () => {
+    const data: FlowData = { event: ownCopy(event), steps: {}, last: undefined, flow: { id: flow.id, label: flow.label } };
+    await takeSteps(trigger.steps, data, { tools, signal, flows: [...(within?.flows ?? []), flow.label] }, id);
+    return data.last;
+  });
+  return { id, ended };
 }
 
 /** Does what an entry of the log is about, and records how it ended */

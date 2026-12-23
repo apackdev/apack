@@ -1,0 +1,141 @@
+<template>
+  <div class="flex h-full min-w-0">
+    <div class="flex min-w-0 flex-1 flex-col">
+      <div class="flex h-9 shrink-0 items-center gap-3 border-b border-line px-3">
+        <SearchBox
+          v-model="filter"
+          :label="`Find rows of ${place.type}`"
+          placeholder="Find rows: words, -without, field:word"
+          size="sm"
+          class="max-w-96"
+          :loading="rows.status === 'loading'"
+        />
+        <Checkbox
+          label="In the trash"
+          :model-value="place.isInTrash ?? false"
+          @update:model-value="emit('go', { isInTrash: $event || undefined, from: undefined })"
+        />
+        <span class="flex-1" />
+        <Pager
+          v-if="rows.data"
+          :from="place.from ?? 0"
+          :size="PAGE"
+          :total="rows.data.total"
+          @go="emit('go', { from: $event || undefined })"
+        />
+      </div>
+
+      <EmptyState v-if="rows.error" class="flex-1" title="The rows can't be shown" :text="rows.error" />
+      <DataTable
+        v-else-if="rows.data && rows.data.rows.length > 0"
+        class="min-h-0 flex-1"
+        :label="`Rows of ${place.type}`"
+        :fields="rows.data.fields"
+        :rows="rows.data.rows"
+        :selected="rows.data.rows.findIndex(({ id }) => id === place.id)"
+        sortable
+        :sort="place.sort"
+        :menu="(index) => menuOf(rows.data!.rows[index]!.id)"
+        @open="emit('go', { id: rows.data.rows[$event]!.id })"
+        @follow="emit('go', { id: $event })"
+        @sort="emit('go', { sort: $event, from: undefined })"
+      />
+      <EmptyState v-else-if="nothing" class="flex-1" v-bind="nothing" />
+      <p v-if="rows.data?.searched !== undefined" class="border-t border-line px-3 py-1.5 text-xs text-fg-subtle">
+        Looked through the first {{ formatCount(rows.data.searched) }}. A query looks through all of them.
+      </p>
+    </div>
+
+    <template v-if="place.id !== undefined">
+      <PanelResizer orientation="horizontal" subtle label="Resize the row's details" @resize="width -= $event" />
+      <div class="shrink-0 border-l border-line" :style="{ width: `${width}px` }">
+        <RowDetails
+          :id="place.id"
+          :row="row.data"
+          :error="row.error"
+          :is-type="isType"
+          @follow="emit('go', { id: $event })"
+          @copy-json="copyJson(place.id)"
+          @copy-id="copyId(place.id)"
+          @delete="remove(place.id)"
+          @close="emit('go', { id: undefined })"
+        />
+      </div>
+    </template>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { HOST, type DeveloperFeature } from '@apackdev/host/fe';
+import { useFeature } from '@apackdev/sdk/fe';
+import { useDebounce } from '@apackdev/ui/composables/useDebounce';
+import Checkbox from '@apackdev/ui/design/Checkbox';
+import EmptyState from '@apackdev/ui/design/EmptyState';
+import SearchBox from '@apackdev/ui/design/SearchBox';
+import { formatCount } from '@apackdev/ui/format';
+import PanelResizer from '@apackdev/ui/layout/panel-resizer';
+import { usePanelSize } from '../panel-size.ts';
+import { PAGE, type RowsPlace } from '../places.ts';
+import DataTable from './DataTable.vue';
+import Pager from './Pager.vue';
+import { useRowActions } from './row-actions.ts';
+import RowDetails from './RowDetails.vue';
+
+/** The rows of one type. Another type is another of these */
+const props = defineProps<{ place: RowsPlace; isType: (name: string) => boolean }>();
+
+const emit = defineEmits<{
+  /** Other rows of the type, or another row beside them. `replace` takes the place of where the page is, for going back */
+  go: [changes: Partial<RowsPlace>, options?: { replace: boolean }];
+}>();
+
+const { view } = useFeature<DeveloperFeature>(HOST.developer);
+const rows = view.rows(
+  () => {
+    const { type, sort, filter, isInTrash, from = 0 } = props.place;
+    return { type, sort, filter, isInTrash, from, count: PAGE };
+  },
+  { keepPrevious: true },
+);
+const row = view.row(() => (props.place.id === undefined ? undefined : { id: props.place.id }));
+
+const { copyJson, copyId, remove, menuOf } = useRowActions((id) => {
+  if (id === props.place.id) emit('go', { id: undefined }, { replace: true });
+});
+
+const filter = ref(props.place.filter ?? '');
+const { debounced: find } = useDebounce(
+  (text: string) => emit('go', { filter: text.trim() ? text : undefined, from: undefined }, { replace: true }),
+  200,
+);
+watch(filter, (text) => {
+  if (text !== (props.place.filter ?? '')) find(text);
+});
+// Back and forward change what is asked for as well
+watch(
+  () => props.place.filter ?? '',
+  (asked) => {
+    if (asked.trim() !== filter.value.trim()) filter.value = asked;
+  },
+);
+
+// The last page may go with its rows
+watch(
+  () => rows.data,
+  (now) => {
+    if (!now || now.rows.length > 0 || now.total === 0) return;
+    emit('go', { from: Math.floor((now.total - 1) / PAGE) * PAGE || undefined }, { replace: true });
+  },
+);
+
+const nothing = computed(() => {
+  const { type, filter: asked, isInTrash } = props.place;
+  if (rows.data === undefined || (rows.data && rows.data.total > 0)) return undefined;
+  if (rows.data === null) return { title: `There is no type ${type}`, text: 'The pack that declares it is gone.' };
+  if (asked) return { title: 'No row has that', text: 'Each word is looked for in every field, or in one alone: label:word' };
+  return { title: isInTrash ? 'Nothing in the trash' : 'There are none yet' };
+});
+
+const width = usePanelSize('row-details', { initial: 360, min: 240, max: 720 });
+</script>

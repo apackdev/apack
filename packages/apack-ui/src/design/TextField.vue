@@ -1,11 +1,11 @@
 <template>
   <FieldFrame v-bind="frame">
-    <div :class="[FIELD_BOX, FIELD_SIZES[size], fieldBorder(error)]">
+    <div :class="bare ? 'flex min-w-0 flex-1 items-center' : [FIELD_BOX, FIELD_SIZES[size], fieldBorder(error)]">
       <component :is="icon" v-if="icon" :size="14" class="pointer-events-none ml-2 shrink-0 text-fg-subtle" aria-hidden="true" />
       <input
         ref="input"
         v-bind="control"
-        :class="[FIELD_INPUT, 'h-full px-2']"
+        :class="[FIELD_INPUT, 'h-full', !bare && 'px-2']"
         :type="type"
         :value="modelValue"
         :placeholder="placeholder"
@@ -31,6 +31,8 @@ const props = withDefaults(
       placeholder?: string;
       size?: FieldSize;
       icon?: Component;
+      /** Without a box, in the text of what is around it: a title that is changed where it stands, the field of a bar */
+      bare?: boolean;
     }
   >(),
   { type: 'text', size: 'md' },

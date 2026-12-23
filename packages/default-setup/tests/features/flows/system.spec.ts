@@ -1,0 +1,178 @@
+// The flows as the app runs them: what starts one, what it does, and what a window sees of that.
+import type { FlowDocument, FlowStep, FlowTrigger } from '@apackdev/sdk/define';
+import { onLog } from '@apackdev/sdk/logger';
+import { settles } from '@apackdev/sdk/testing';
+import { registerPack, startApp, unregisterPack, type TestApp } from '@apackdev/testing/harness';
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+import { lastEvent, lastRuns, run, runs } from '#features/flows/run/history.ts';
+import { flows } from '#features/flows/services.ts';
+import { ask, create, settingsOf } from '#features/scripts/doors.ts';
+import { answerOf } from '../../_support/flows-pack.ts';
+
+let app: TestApp;
+beforeEach(async () => {
+  app = await startApp({ systems: ['flows/flows'] });
+});
+
+const code = (id: string, text: string): FlowStep => ({ id, type: 'action', code: text });
+/** Runs until it is stopped */
+const endless = code('wait', "return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));");
+const document = (label: string, steps: FlowStep[], on: FlowTrigger['on'] = { event: 'rang' }): FlowDocument => ({
+  label,
+  triggers: [{ id: 'start', on, steps }],
+});
+/** Makes a flow that is on, and waits until the app has seen it */
+async function on(...flow: Parameters<typeof document>): Promise<string> {
+  const id = create('Flow', { ...document(...flow), enabled: true }).id();
+  await seen();
+  return id;
+}
+/** Waits until the flows that run are those that are stored now: one made last starts on an event */
+async function seen(): Promise<void> {
+  const probe = create('Flow', { ...document('Probe', [], { event: 'seen?' }), enabled: true }).id();
+  await settles(() => {
+    flows.emit('seen?');
+    expect(runs({ flow: probe, limit: 1 })).toHaveLength(1);
+  });
+  await answerOf(ask('flows', 'remove', { ids: [probe] }));
+}
+const of = (flow: string) => runs({ flow, limit: 200 }).map(({ status }) => status);
+
+describe('something that happens', () => {
+  it('starts the flows that wait for it, and what each step did can be read', async () => {
+    const id = await on('Double', [code('twice', 'return { n: params.event.n * 2 };'), code('more', 'return params.last.n + 1;')]);
+    flows.emit('rang', { n: 2 });
+    await settles(() => expect(of(id)).toEqual(['completed']));
+    const [ran] = runs({ flow: id, limit: 1 });
+    expect(ran).toMatchObject({ flow: id, label: 'Double', event: 'rang' });
+    expect(run({ id: ran!.id })).toMatchObject({
+      triggerId: 'start',
+      event: { name: 'rang', payload: { n: 2 } },
+      result: 5,
+      children: [
+        { stepId: 'twice', type: 'action', label: 'Run code', status: 'completed', result: { n: 4 } },
+        { stepId: 'more', status: 'completed', result: 5 },
+      ],
+    });
+  });
+
+  it('may be for one flow alone, by a script', async () => {
+    const one = await on('One', []);
+    const other = await on('Other', []);
+    await on('Caller', [code('call', `services.flows.emit('rang', {}, { flow: '${one}' });`)], { event: 'called' });
+    flows.emit('called');
+    await settles(() => expect(of(one)).toEqual(['completed']));
+    expect(of(other)).toEqual([]);
+  });
+
+  it('that starts flows which start each other ends, and the log says which they were', async () => {
+    const logged: string[] = [];
+    onTestFinished(onLog(({ source, message }) => void (source === 'flows' && logged.push(message))));
+    const ping = await on('Ping', [code('pong', "services.flows.emit('answered');")]);
+    const pong = await on('Pong', [code('ping', "services.flows.emit('rang');")], { event: 'answered' });
+    flows.emit('rang');
+    await settles(() => expect(logged).toEqual(['Flows started each other 100 times over, and "rang" starts no more: Ping, Pong']));
+    expect([of(ping).length, of(pong).length]).toEqual([50, 50]);
+  });
+
+  it('fails a run with why, which is kept with it', async () => {
+    const id = await on('Broken', [code('read', 'return params.event.a.b;')]);
+    flows.emit('rang');
+    await settles(() => expect(of(id)).toEqual(['failed']));
+    expect(runs({ limit: 1 })[0]!.error).toMatch(/^Run code: .*reading 'b'\) \(line 1\)$/);
+  });
+});
+
+it('an event that carries more than data fails what it would start, and the next one starts it again', async () => {
+  const ids = [await on('One', []), await on('Other', [])];
+  flows.emit('rang', { n: 1 });
+  flows.emit('rang', { call: () => 1 });
+  flows.emit('rang', { n: 2 });
+  await settles(() => expect(ids.map(of)).toEqual([1, 2].map(() => ['completed', 'failed', 'completed'])));
+  expect(ids.map((flow) => runs({ flow, limit: 2 })[1]!.error)).toEqual(
+    ids.map(() => `"rang" carries something that can't be copied: $.event.call (function)`),
+  );
+});
+
+it('the app’s start is one, whatever windows open after', async () => {
+  const id = await on('First thing', [], { event: 'app.started' });
+  await app.connect();
+  await app.connect();
+  await settles(() => expect(of(id)).toEqual(['completed']));
+});
+
+describe('a flow that is going on', () => {
+  it('ends when the flow is deleted, and when all the data is replaced', async () => {
+    const one = await on('One', [endless]);
+    const two = await on('Two', [endless]);
+    flows.emit('rang');
+    await settles(() => expect([...of(one), ...of(two)]).toEqual(['active', 'active']));
+    await answerOf(ask('flows', 'remove', { ids: [one] }));
+    await settles(() => expect(of(one)).toEqual(['stopped']));
+    expect(of(two)).toEqual(['active']);
+    app.send('flows/flows', { type: 'DATA_REPLACED' });
+    await settles(() => expect(of(two)).toEqual(['stopped']));
+  });
+
+  it('ends with its pack, which starts nothing more', async () => {
+    registerPack({ id: 'my-pack', flows: [{ id: 'wait', ...document('Wait', [endless]) }] });
+    await answerOf(ask('flows', 'setEnabled', { id: 'my-pack/wait', enabled: true }));
+    await seen();
+    flows.emit('rang');
+    await settles(() => expect(of('my-pack/wait')).toEqual(['active']));
+    unregisterPack('my-pack');
+    app.send('flows/flows', { type: 'PACK_CHANGED', packId: 'my-pack' });
+    flows.emit('rang');
+    await settles(() => expect(of('my-pack/wait')).toEqual(['stopped']));
+  });
+
+  it('is held while flows are paused, until they go on', async () => {
+    const id = await on('Held', [code('a', 'return 1;')]);
+    settingsOf('flows').set({ path: ['isPaused'], value: true });
+    flows.emit('rang');
+    await settles(() => expect(of(id)).toEqual(['active']));
+    expect(run({ id: runs({ flow: id, limit: 1 })[0]!.id })!.children).toEqual([]);
+    settingsOf('flows').set({ path: ['isPaused'], value: false });
+    await settles(() => expect(of(id)).toEqual(['completed']));
+  });
+});
+
+describe('running one now', () => {
+  it('runs what is on the screen, saved or not, and can be stopped', async () => {
+    const id = create('Flow', document('Mine', [])).id();
+    const flow = { id, ...document('Mine', [code('say', 'return params.event.words;'), endless]) };
+    const started = await answerOf(ask('flows', 'runNow', { flow, trigger: 'start', payload: { words: 'hi' } }));
+    await settles(() => expect(run({ id: started })!.children).toMatchObject([{ result: 'hi' }, { status: 'active' }]));
+    expect(await answerOf(ask('flows', 'stop', { run: started }))).toBe(true);
+    await settles(() => expect(of(id)).toEqual(['stopped']));
+    expect(await answerOf(ask('flows', 'stop', { run: started }))).toBe(false);
+    expect(await ask('flows', 'runNow', { flow, trigger: 'gone', payload: {} })).toMatchObject({ failure: { kind: 'not-found' } });
+  });
+});
+
+describe('what a window sees of the runs', () => {
+  it('is the newest of all flows, and of one also those within another’s', async () => {
+    const inner = await on('Inner', [], { event: 'never' });
+    const outer = await on('Outer', [{ id: 'call', type: 'run-flow', flow: inner }]);
+    const list = app.watchView('flows/flows', 'runs', { limit: 2 });
+    flows.emit('rang');
+    await settles(() =>
+      expect(list.updates.at(-1)).toMatchObject({ ok: true, value: [{ flow: outer, status: 'completed' }, { label: 'Probe' }] }),
+    );
+    const [ran] = runs({ flow: outer, limit: 1 });
+    expect(runs({ flow: inner, limit: 5 })).toMatchObject([{ status: 'completed', within: { id: ran!.id, label: 'Outer' } }]);
+    expect(lastRuns({ flows: [outer, inner, 'Flow-none'] })).toMatchObject({ [outer]: { flow: outer }, [inner]: { flow: inner } });
+  });
+
+  it('is also what a trigger last started on, whole again where the history kept a part', async () => {
+    const id = await on('Long', []);
+    expect(lastEvent({ flow: id, trigger: 'start' })).toBeNull();
+    flows.emit('rang', { short: 'yes', long: { text: 'word '.repeat(5000) } });
+    await settles(() => expect(of(id)).toEqual(['completed']));
+    expect(lastEvent({ flow: id, trigger: 'start' })).toEqual({
+      short: 'yes',
+      long: { text: expect.stringMatching(/^word word .*\.\.\.$/) },
+    });
+    expect(lastEvent({ flow: id, trigger: 'other' })).toBeNull();
+  });
+});
