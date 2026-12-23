@@ -6,7 +6,7 @@
         <Play class="w-4 h-4 text-neutral-500" />
         <p class="text-sm text-neutral-400">Manage action templates</p>
       </div>
-      <Button @click="$emit('create')" variant="primary" data-onboarding-id="actions-create-button">
+      <Button @click="$emit('create')" variant="solid" tone="accent" data-onboarding-id="actions-create-button">
         <span>New Action</span>
       </Button>
     </div>
@@ -109,7 +109,7 @@
           <Play class="w-12 h-12 mx-auto mb-4 text-neutral-600" />
           <h3 class="mb-2 text-lg font-medium text-neutral-300">No actions yet</h3>
           <p class="mb-4 text-sm text-neutral-500">Create your first action function to get started</p>
-          <Button @click="$emit('create')" variant="primary" class="justify-self-center">
+          <Button @click="$emit('create')" variant="solid" tone="accent" class="justify-self-center">
             <Plus class="w-4 h-4" />
             <span>New Action</span>
           </Button>
@@ -122,7 +122,7 @@
 <script setup lang="ts">
 import type { Category } from '#generated/types.ts';
 import { Play, Trash2, Plus } from 'lucide-vue-next';
-import Button from '@apackdev/ui/design/button';
+import Button from '@apackdev/ui/design/Button';
 import CategoryFilter from '@apackdev/ui/design/CategoryFilter';
 import { useInfiniteScroll } from '@apackdev/ui/composables/useInfiniteScroll';
 import type { Read } from '@apackdev/state';

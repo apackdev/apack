@@ -26,13 +26,15 @@
 
     <!-- Delete Confirmation Dialog -->
     <Dialog
-      v-model="showDeleteDialog"
+      role="alertdialog"
+      size="sm"
+      :open="showDeleteDialog"
       :title="`Delete ${fileToDelete?.type === 'directory' ? 'Directory' : 'File'}`"
       :description="deleteDescription"
-      show-default-actions
-      confirm-text="Delete"
-      @confirm="handleDelete"
-      @cancel="cancelDelete"
+      action="Delete"
+      danger
+      @update:open="cancelDelete"
+      @submit="handleDelete"
     />
 
     <!-- Files view -->
@@ -89,7 +91,7 @@
 import { useSettings } from '#generated/settings-fe.ts';
 import { useState } from '#generated/state-fe.ts';
 import { ref, computed, provide, nextTick, watch } from 'vue';
-import Dialog from '@apackdev/ui/design/dialog';
+import Dialog from '@apackdev/ui/design/Dialog';
 import { announce } from '@apackdev/ui/composables/announce';
 import ExplorerTreeItem from '#features/code/fe/features/explorer/ExplorerTreeItem.vue';
 import CodePanelHeader from '#features/code/fe/features/CodePanelHeader.vue';

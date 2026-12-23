@@ -191,23 +191,17 @@
       </div>
     </div>
 
-    <ConfirmationDialog
-      v-model="showRevertDialog"
+    <Dialog
+      v-model:open="showRevertDialog"
+      role="alertdialog"
+      size="sm"
       :title="revertDialogCopy.title"
       :description="revertDialogCopy.description"
-      :confirm-text="revertDialogCopy.confirm"
-      variant="warning"
-      @confirm="confirmRevert"
+      :action="revertDialogCopy.confirm"
+      @submit="confirmRevert"
     >
-      <label class="flex items-center gap-2 text-sm text-neutral-400 mt-2">
-        <input
-          type="checkbox"
-          v-model="dontAskAgain"
-          class="rounded border-neutral-600 bg-neutral-700 text-amber-500 focus:ring-amber-500"
-        />
-        Don't ask again
-      </label>
-    </ConfirmationDialog>
+      <Checkbox v-model="dontAskAgain" label="Don't ask again" />
+    </Dialog>
 
     <ImageLightbox v-model="lightboxOpen" :image-src="lightboxSrc" />
     <ToastNotification ref="toast" />
@@ -253,7 +247,8 @@ import AgentCanvas from '#features/threads/fe/canvas/agent/canvas.vue';
 import ThreadSidebar from './thread-sidebar.vue';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import ImageLightbox from '@apackdev/ui/design/ImageLightbox';
-import ConfirmationDialog from '@apackdev/ui/design/ConfirmationDialog';
+import Checkbox from '@apackdev/ui/design/Checkbox';
+import Dialog from '@apackdev/ui/design/Dialog';
 import ScrollToBottomFob from '@apackdev/ui/design/ScrollToBottomFob';
 import { useShell } from '@apackdev/sdk/fe';
 import ToastNotification from '@apackdev/ui/design/ToastNotification';
@@ -574,6 +569,7 @@ function handleSummarize(messageId: string, skipConfirm = false) {
 }
 
 function confirmRevert() {
+  showRevertDialog.value = false;
   if (pendingRevertMessageId.value) {
     if (pendingIsSummarize.value) doSummarize(pendingRevertMessageId.value);
     else doRevert(pendingRevertMessageId.value);

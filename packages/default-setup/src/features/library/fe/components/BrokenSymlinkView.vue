@@ -30,11 +30,11 @@
             @keydown.enter="confirmRelink"
             @keydown.escape="relinkPath = ''"
           />
-          <Button @click="browseRelinkPath" variant="transparent" size="sm">Browse</Button>
+          <Button @click="browseRelinkPath" variant="ghost">Browse</Button>
         </div>
         <div class="flex items-center justify-end gap-3">
           <button @click="emit('remove')" class="text-xs text-neutral-500 hover:text-red-400 transition-colors"> Remove link </button>
-          <Button @click="confirmRelink" variant="primary" size="sm" :disabled="!relinkPath.trim()">Re-link</Button>
+          <Button @click="confirmRelink" variant="solid" tone="accent" :disabled="!relinkPath.trim()">Re-link</Button>
         </div>
       </div>
     </div>
@@ -44,7 +44,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { Link2Off } from 'lucide-vue-next';
-import Button from '@apackdev/ui/design/button';
+import Button from '@apackdev/ui/design/Button';
 
 const props = defineProps<{
   lastKnownPath: string | null;
