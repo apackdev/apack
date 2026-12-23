@@ -64,7 +64,7 @@ import { computed } from 'vue';
 import { Pin, X } from 'lucide-vue-next';
 import type { TagNumber } from '../Badge.vue';
 import Spinner from '../Spinner.vue';
-import RenameField from './RenameField.vue';
+import RenameField from '../RenameField.vue';
 import type { StripTab } from './tab-rows.ts';
 
 const props = defineProps<{

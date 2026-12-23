@@ -11,7 +11,7 @@ import { commandSuggestionKey } from '@apackdev/ui/components/tiptap/extensions/
 
 // Exercise the real host registration and editor; these canvases are outside the editor contract.
 vi.mock('@/views/packs/canvas.vue', () => ({ default: { render: () => null } }));
-vi.mock('@/views/settings/canvas/index.vue', () => ({ default: { render: () => null } }));
+vi.mock('@/views/settings/canvas.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/runtime/settings', () => ({ resetApp: vi.fn() }));
 import { hostFrontend } from '@/views/packs/surface';
 
@@ -411,6 +411,8 @@ it('leaves Escape to the command popup instead of pausing the turn', async () =>
   const editor = () => (mounted.$refs.input as InstanceType<typeof TiptapEditor>).editor!;
   const pressEscape = () => editor().view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await vi.waitFor(() => expect(editor()?.isInitialized).toBe(true));
+  // Nothing is laid out here, and the popup stands beside the text
+  vi.spyOn(editor().view, 'coordsAtPos').mockReturnValue({ left: 0, right: 0, top: 0, bottom: 0 });
 
   editor().commands.insertContent('/');
   await vi.waitFor(() => expect(commandSuggestionKey.getState(editor().state)?.active).toBe(true));

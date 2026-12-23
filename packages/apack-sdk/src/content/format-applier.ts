@@ -631,7 +631,7 @@ function isInside(root: string, file: string): boolean {
 /**
  * Copies media a record links to into the row's media folder and rewrites the links. A link whose file
  * would resolve outside the compiled media folder, or be written outside the row's, is left as it is:
- * a compiled content directory can come from anywhere (Settings → Import Pack Content).
+ * a compiled content directory can come from anywhere (Settings → Application imports one).
  */
 function restoreMedia(
   record: ContentItem,

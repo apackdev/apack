@@ -4,7 +4,7 @@ import { startSettings } from './settings-surface.ts';
 it('opens Help independently of settings loading', () => {
   using settings = startSettings();
   settings.send({ type: 'HELP.OPEN', target: { packId: 'pack', articleId: 'start' } });
-  expect(settings.data()).toMatchObject({ activeTab: 'help', help: { target: { packId: 'pack', articleId: 'start' } } });
+  expect(settings.data()).toMatchObject({ page: 'help', help: { target: { packId: 'pack', articleId: 'start' } } });
 });
 
 it('preserves an unavailable article as the packs it is followed from change', () => {

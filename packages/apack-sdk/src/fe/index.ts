@@ -99,7 +99,18 @@ export {
   type SettingUpdate,
 } from './settings.ts';
 
-export { untypedOpenSurface, openEntity, entityIs, entityTypeOf, openLink, openHelp, type SurfaceEvent } from './navigation.ts';
+export {
+  untypedOpenSurface,
+  openEntity,
+  entityIs,
+  entityTypeOf,
+  openLink,
+  openHelp,
+  openSettings,
+  type AppSettingsPage,
+  type SettingsPageTarget,
+  type SurfaceEvent,
+} from './navigation.ts';
 
 export { getStepFrontendBindings, type StepFrontendBinding } from './step-bindings.ts';
 export { getStepDeclarations, getStepDeclaration, getStepBinding, onStepsChanged, useStepDeclarations } from './step-reader.ts';

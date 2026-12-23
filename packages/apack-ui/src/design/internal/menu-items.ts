@@ -12,6 +12,8 @@ export interface MenuAction {
   /** For what is on or off: whether it is on. Left out, there is nothing to be on */
   checked?: boolean;
   disabled?: boolean;
+  /** The menu stays open, for one of several that are turned on and off one after another. `run` is called at once */
+  staysOpen?: boolean;
   items?: readonly MenuItem[];
   /** Called once the menu has closed and given the focus back, so what it opens or edits can take it */
   run?(): void;

@@ -1,0 +1,118 @@
+// The one question every list of threads asks: which of them, in what order, and how many. The list, the board, the
+// sidebar of the chat, its recent and its archived threads and the tabs are each an answer to it.
+import { EARS, query } from '#generated/ears.ts';
+import type { ThreadEntity } from './types.ts';
+
+/** Which threads: the ones all of this holds for. What is not given holds for every thread */
+export interface ThreadFilter {
+  /** It is one of these */
+  ids?: readonly EARS.EntityId[];
+  /** Whether it was archived */
+  archived?: boolean;
+  /** It has one of these statuses */
+  statuses?: readonly string[];
+  /** It has none of these statuses: with those there are, the threads left in one that is gone */
+  exceptStatuses?: readonly string[];
+  /** It has one of these tags */
+  tags?: readonly string[];
+  /** What goes on in it is one of these */
+  states?: readonly string[];
+  /** This is in its name or its short code */
+  text?: string;
+  /** It stands under no other thread */
+  isRoot?: true;
+}
+
+/** What puts one thread before another, the later one first: when it was made, last visited, last written to, or last used either way */
+export type ThreadOrder = 'created' | 'visited' | 'message' | 'used';
+
+export interface ThreadListArgs {
+  filter?: ThreadFilter;
+  order?: ThreadOrder;
+  pinnedFirst?: boolean;
+  /** How many there may be. All of them where it is not given */
+  limit?: number;
+}
+
+/** A thread as a list shows it */
+export interface ThreadRow extends Pick<ThreadEntity, 'id' | 'shortCode' | 'topic' | 'status' | 'pinned' | 'archived'> {
+  tags: string[];
+  /** What goes on in it, by the id the settings have for that (`chatStates`) */
+  state: string;
+  /** When it was last visited or written to, in milliseconds since the Unix epoch */
+  usedAt: number;
+}
+
+export interface ThreadList {
+  threads: ThreadRow[];
+  /** How many there are, with those that are more than `limit` */
+  total: number;
+}
+
+const FIELDS = [
+  'shortCode',
+  'topic',
+  'status',
+  'tags',
+  'pinned',
+  'archived',
+  'chatState',
+  'timestamp',
+  'lastVisitedTimestamp',
+  'lastMessageTimestamp',
+] as const;
+
+type Stored = Pick<ThreadEntity, 'id' | (typeof FIELDS)[number]>;
+
+export function listThreads({ filter = {}, order = 'used', pinnedFirst = false, limit }: ThreadListArgs): ThreadList {
+  const all = filter.ids ? query.ids(filter.ids).ofType(EARS.Entity.Thread) : query(EARS.Entity.Thread);
+  const found = (filter.isRoot ? all.unlinkedFrom(EARS.RelKind.PARENT_OF) : all).pick(FIELDS).filter(holdsFor(filter));
+  const at = TIMES[order];
+  const isFirst = ({ pinned }: Stored) => Number(pinnedFirst && pinned === true);
+  const ordered = found.toSorted((a, b) => isFirst(b) - isFirst(a) || at(b) - at(a));
+  return { threads: ordered.slice(0, limit).map(rowOf), total: found.length };
+}
+
+/** Every tag that is on a thread, by name */
+export function tagsInUse(): string[] {
+  const tags = query(EARS.Entity.Thread)
+    .pick(['tags'] as const)
+    .flatMap((thread) => thread.tags ?? []);
+  return [...new Set(tags)].toSorted((a, b) => a.localeCompare(b));
+}
+
+const TIMES: Record<ThreadOrder, (thread: Stored) => number> = {
+  created: ({ timestamp }) => timestamp,
+  visited: ({ timestamp, lastVisitedTimestamp }) => lastVisitedTimestamp ?? timestamp,
+  message: ({ timestamp, lastMessageTimestamp }) => lastMessageTimestamp ?? timestamp,
+  used: ({ timestamp, lastVisitedTimestamp = 0, lastMessageTimestamp = 0 }) =>
+    Math.max(timestamp, lastVisitedTimestamp, lastMessageTimestamp),
+};
+
+function holdsFor({ archived, statuses, exceptStatuses, tags, states, text }: ThreadFilter): (thread: Stored) => boolean {
+  const part = text?.trim().toLowerCase();
+  return (thread) =>
+    (archived === undefined || archived === (thread.archived === true))
+    && (!statuses || statuses.includes(thread.status))
+    && !exceptStatuses?.includes(thread.status)
+    && (!tags || tags.some((tag) => thread.tags?.includes(tag)))
+    && (!states || states.includes(stateOf(thread)))
+    && (!part || [thread.topic, thread.shortCode].some((name) => name.toLowerCase().includes(part)));
+}
+
+const stateOf = ({ chatState }: Stored): string => chatState ?? 'idle';
+
+function rowOf(thread: Stored): ThreadRow {
+  const { id, shortCode, topic, status, tags = [], pinned, archived } = thread;
+  return {
+    id,
+    shortCode,
+    topic,
+    status,
+    tags,
+    state: stateOf(thread),
+    usedAt: TIMES.used(thread),
+    ...(pinned && { pinned }),
+    ...(archived && { archived }),
+  };
+}
