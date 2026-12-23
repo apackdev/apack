@@ -6,14 +6,15 @@ import { readCatalog } from '../../../src/features/developer/be/data.ts';
 import { runCode } from '../../../src/features/developer/be/console.ts';
 import type { CodeRequest } from '../../../src/features/developer/data.ts';
 import { codeFor, examplesOf, firstCode } from '../../../src/features/developer/starters.ts';
+import { PAGES } from './pages.ts';
 
-startTestRuntime();
+startTestRuntime(PAGES);
 beforeEach(() => resetTestData());
 
 const run = async (kind: CodeRequest['kind'], code: string) => (await runCode({ kind, code })).result;
 const examples = (kind: CodeRequest['kind']) => new Map(examplesOf(kind, readCatalog()).map(({ title, code }) => [title, code]));
 const runExample = (kind: CodeRequest['kind'], title: string) => run(kind, examples(kind).get(title)!);
-const folders = () => boundEars().query('Collection').where('name', 'Example').count();
+const pages = () => boundEars().query('Document').count();
 
 /** Two flows, the first the root flow and with a node in it */
 function addFlows(): { main: string; node: string } {
@@ -26,7 +27,7 @@ function addFlows(): { main: string; node: string } {
 describe('the first text', () => {
   it('shows rows of the type there are most of', async () => {
     addFlows();
-    boundEars().create('Collection', { name: 'One' });
+    boundEars().create('Document', { title: 'One' });
     for (const kind of ['query', 'transaction'] as const) expect(firstCode(kind, readCatalog())).toContain("query('Flow')");
     await expect(run('query', firstCode('query', readCatalog()))).resolves.toMatchObject([{ label: 'Other' }, { label: 'Main' }]);
     await expect(run('transaction', firstCode('transaction', readCatalog()))).resolves.toMatchObject({ label: 'Other' });
@@ -80,13 +81,22 @@ describe('an example', () => {
   });
 
   it('that writes leaves only what the last one deletes', async () => {
-    await expect(runExample('transaction', 'Add rows and link them')).resolves.toMatchObject({ links: [{ kind: 'parent_of' }] });
-    await expect(runExample('transaction', 'A link that may not be')).resolves.toMatch(/cycle|parent_of/);
-    expect(folders()).toBe(4);
-    await expect(runExample('transaction', 'Change rows')).resolves.toMatchObject({ after: [{}, {}, {}, { description: 'Changed' }] });
+    const { id: own } = boundEars().create('Document', { title: 'Example', content: 'My own' }).row();
+    await expect(runExample('transaction', 'Add rows and link them')).resolves.toMatchObject({ links: [{ kind: 'has_page' }] });
+    await expect(runExample('transaction', 'A link that may not be')).resolves.toMatch(/cycle|has_page/);
+    expect(pages()).toBe(1 + 4);
+    await expect(runExample('transaction', 'Change rows')).resolves.toMatchObject({ after: Array(4).fill({ content: 'Changed' }) });
     await expect(runExample('transaction', 'Undo everything')).rejects.toThrow('Within the transaction there were 5');
-    expect(folders()).toBe(4);
+    expect(pages()).toBe(1 + 4);
     await expect(runExample('transaction', 'Delete rows')).resolves.toEqual({ deleted: 4 });
-    expect(folders()).toBe(0);
+    expect(boundEars().query('Document').pick(['title', 'content'])).toEqual([{ id: own, title: 'Example', content: 'My own' }]);
+  });
+
+  it('is only of what a pack here has: none writes pages where there are none', () => {
+    const { types, ...rest } = readCatalog();
+    const without = { ...rest, types: types.filter(({ name }) => name !== 'Document') };
+    const code = examplesOf('transaction', without).map((example) => example.code);
+    expect(code).toHaveLength(1);
+    expect(code.join()).not.toContain('Document');
   });
 });

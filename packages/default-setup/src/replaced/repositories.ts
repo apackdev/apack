@@ -2,8 +2,6 @@
 import { actionCommands, actionQueries } from '#features/actions/be/repository/index.ts';
 import { brainCommands, brainQueries } from '#features/brain/be/repository/index.ts';
 import { flowsCommands, flowsQueries } from '#features/flows/be/repository/index.ts';
-import { libraryCommands, libraryQueries } from '#features/library/be/repository/index.ts';
-import { noteCommands, noteQueries } from '#features/notes/be/repository/index.ts';
 import { promptCommands, promptQueries } from '#features/prompts/be/repository/index.ts';
 import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
 import { chatCommands, chatQueries, threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
@@ -37,18 +35,6 @@ export const scriptRepositories = {
   },
   get terminalCommands() {
     return inUnits(terminalCommands);
-  },
-  get noteQueries() {
-    return noteQueries;
-  },
-  get noteCommands() {
-    return inUnits(noteCommands);
-  },
-  get libraryQueries() {
-    return libraryQueries;
-  },
-  get libraryCommands() {
-    return inUnits(libraryCommands);
   },
   get flowsQueries() {
     return flowsQueries;

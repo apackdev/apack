@@ -7,13 +7,13 @@ import { untypedAsk } from '@apackdev/sdk/events';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { resetTestData, startTestRuntime, takeSystemErrors } from '@apackdev/sdk/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { HOST_ENTITY_TYPES } from '../../../src/app-state/index.ts';
 import { createAppBus } from '../../../src/bus/index.ts';
 import { createDeveloper, hostRegistration } from '../../../src/features/index.ts';
 import { HOST } from '../../../src/refs.ts';
+import { PAGES } from './pages.ts';
 
 const registry = createNativePackTestRegistry();
-startTestRuntime({ packs: registry, entityTypes: HOST_ENTITY_TYPES });
+startTestRuntime({ packs: registry, ...PAGES });
 
 interface Asked {
   system: string;
@@ -59,10 +59,10 @@ it('is what the agent answered, without the Markdown it may put around it', asyn
 
 describe('the agent is told', () => {
   it('what the database holds: its types with their fields and a row of each', async () => {
-    for (const name of ['Work', 'One', 'Two']) untypedCreate('Collection', { name, description: 'x'.repeat(500) });
+    for (const title of ['Work', 'One', 'Two']) untypedCreate('Document', { title, content: 'x'.repeat(500) });
 
     const system = await told('query');
-    expect(system).toMatch(/^Collection, 3 rows\n {2}fields: .*\bname\b.*\n {2}one of them: \{.*"name":"Work".*\}$/m);
+    expect(system).toMatch(/^Document, 3 rows\n {2}fields: .*\btitle\b.*\n {2}one of them: \{.*"title":"Work".*\}$/m);
     expect(system, 'as much of a long text as shows what it is').not.toContain('x'.repeat(100));
   });
 
@@ -71,24 +71,24 @@ describe('the agent is told', () => {
     expect(await kinds()).toBeNull();
 
     const prompt = (label: string) => untypedCreate('Prompt', { label, inputs: {}, templateFn: '' }).id();
-    const work = untypedCreate('Collection', { name: 'Work' }).id();
-    for (const name of ['One', 'Two']) untypedWrite(work).link('contains', untypedCreate('Document', { name, content: {} }).id());
+    const work = untypedCreate('Document', { title: 'Work' }).id();
+    for (const title of ['One', 'Two']) untypedWrite(work).link('has_page', untypedCreate('Document', { title }).id());
     untypedWrite(work).link('contains', prompt('Summary'));
     const flow = untypedCreate('Flow', { label: 'Morning', flowType: 'sequence' }).id();
     untypedWrite(flow).link('contains', untypedCreate('Node', { nodeType: 'event', label: 'Start' }).id());
-    const contains = 'contains (4): Collection → Document, Flow → Node, Collection → Prompt';
-    expect(await kinds()).toEqual([contains]);
+    const links = ['contains (2): Document → Prompt, Flow → Node', 'has_page (2): Document → Document'];
+    expect(await kinds()).toEqual(links);
 
     // More rows without a link than it looks at, in front of the ones that have it
     for (let at = 0; at < 60; at++) prompt(`Prompt ${at}`);
     untypedWrite(prompt('First')).link('instance_of', prompt('Second'));
-    expect(await kinds()).toEqual([contains, 'instance_of (1)']);
+    expect((await kinds())?.toSorted()).toEqual([...links, 'instance_of (1)']);
   });
 
   it('names that the code can call, and those that write only where it can', async () => {
     const { query, write: writeRow, create } = boundEars();
-    const id = create('Collection', { name: 'Work' }).id();
-    const answers = [query('Collection'), writeRow(id), [] as unknown[]];
+    const id = create('Document', { title: 'Work' }).id();
+    const answers = [query('Document'), writeRow(id), [] as unknown[]];
     const called = (system: string) => {
       const [, names = ''] = /# What the code may call\n([\s\S]*?)\n# Examples/.exec(system)!;
       return { functions: [...names.matchAll(/(?<![.\w])(\w+)\(/g)], methods: [...names.matchAll(/\)?\s?\.(\w+)\(/g)] };

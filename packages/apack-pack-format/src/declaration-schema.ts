@@ -760,9 +760,6 @@ export const DslEntrySchema = z
   })
   .strict();
 
-/** A slash command's name: what the user types after the `/` */
-const COMMAND_NAME = /^[a-z][a-z0-9-]*$/;
-
 const ContentFieldSpecSchema = z
   .object({
     from: z
@@ -1248,7 +1245,7 @@ export const ArtifactEntrySchema = z
 export const ContentConfigSchema = z
   .object({
     sources: ContentSourcesSchema.describe(
-      'Content this pack writes into the database. Keys name the content; the specialty keys (actions, prompts, flows, documents, commands) take a path, other keys an entry object.',
+      'Content this pack writes into the database. Keys name the content; the specialty keys (actions, prompts, flows) take a path, other keys an entry object.',
     ).optional(),
     datasets: ContentDatasetsSchema.describe(
       'Compiled datasets the pack reads back itself, never written to the database. Each names a format declaring no entity.',
@@ -1440,45 +1437,8 @@ function extensionPoint<T extends z.ZodTypeAny>(entry: T, what: string, key: z.Z
  * (`content`). Every entry is a contribution the app registers and some other pack or the shell can
  * reach; a setting that only changes what `apack pack build` produces is `build`, not one of these.
  */
-/**
- * Slash commands declared in the manifest, as a shorthand for a content directory.
- *
- * **It seeds documents; it does not provide commands.** The build desugars this into ordinary content
- * under `DECLARED_COMMANDS_KEY`, so what a user gets is a document they own: they may edit a placeholder
- * or delete the document, and a deleted one is not written again. That is weaker than the declaration
- * this key replaced, which came and went with the pack, and it is the price of commands being content.
- *
- * **`list` is nested rather than the key itself** so that `onUserEdit` has somewhere to sit that is not
- * also a command name. A flat record with a reserved sibling parses (no command name can be spelled
- * `onUserEdit`), but its inferred type is a catchall that every consumer of `PackManifest` then carries.
- */
-const CommandsExtensionSchema = z
-  .object({
-    list: declarationRecord(
-      z.string().regex(COMMAND_NAME, 'A command name must be a lowercase letter, then lowercase letters, digits and hyphens'),
-      z
-        .object({
-          placeholder: z.string().min(1).describe('What the chat shows after the command name, as a hint for what to type.'),
-        })
-        .strict(),
-    ).describe('The commands, keyed by the name typed after the "/".'),
-    onUserEdit: ON_USER_EDIT.optional(),
-  })
-  .strict()
-  .superRefine((commands, ctx) => {
-    if (Object.keys(commands.list).length === 0) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['list'],
-        message: 'extensions.commands declares no command: give it at least one, or leave the key out',
-      });
-    }
-  })
-  .describe('Slash commands this pack seeds. Desugared into ordinary content, so a user owns and may delete what it writes.');
-
 const ExtensionsSchema = z
   .object({
-    commands: CommandsExtensionSchema.optional(),
     settings: declarationRecord(
       z.string().regex(FEATURE_ID_PATTERN, 'A settings group must start with a lowercase letter and contain only letters and digits'),
       SettingsDefinitionSchema,

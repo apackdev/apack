@@ -2,6 +2,7 @@
 // is, and counts what was done in it from here, so that every window knows to read there again.
 import * as path from 'node:path';
 import type { CommandScope } from '@apackdev/sdk/define';
+import { query, transact, update, write } from '#generated/ears.ts';
 import { noteUserChange } from '#features/code/be/services/user-changes.ts';
 import {
   createFile,
@@ -19,7 +20,6 @@ import {
   type DiskProblem,
   type FileText,
 } from './disk.ts';
-import { query, transact, update, write } from './doors.ts';
 import type { PageId } from './entities.ts';
 import { addPage } from './places.ts';
 import type { PagePlace } from './tree.ts';

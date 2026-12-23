@@ -2,11 +2,11 @@
 // own, and the settings in the panel that every feature has for this.
 import { formatCount } from '@apackdev/ui/format';
 import type { TransferResult } from '@apackdev/ui/components/TransferEnd';
+import type { useFeature } from '#generated/fe.ts';
 import type { PageId } from '../entities.ts';
 import type { PagePlace } from '../tree.ts';
-import type { useFeature } from './doors.ts';
 
-type Run = ReturnType<typeof useFeature>['run'];
+type Run = ReturnType<typeof useFeature<'pages'>>['run'];
 
 export const EXPORT_HELP = 'They are written as Markdown files, with their pictures, into a new folder in the one you choose.';
 export const IMPORT_HELP =

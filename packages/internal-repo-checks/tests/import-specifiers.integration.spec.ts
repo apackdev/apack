@@ -626,7 +626,7 @@ describe('findElmdbImports', () => {
   const allowed = () => {
     write('packages/apack-host/src/services/app-data.ts', "import type { DatabaseOptions } from '@elmdb/ears/database';\n");
     write('packages/server/src/setup/backend.ts', "import { openDatabase } from '@elmdb/ears/database';\n");
-    write('packages/default-setup/src/features/notes/be/system.ts', "import { untypedWrite } from '@apackdev/sdk/ears';\n");
+    write('packages/default-setup/src/features/threads/be/system.ts', "import { untypedWrite } from '@apackdev/sdk/ears';\n");
   };
 
   it('allows @elmdb/ears/database to load elmdb, and the host and the API to open a database through it', () => {
@@ -639,7 +639,7 @@ describe('findElmdbImports', () => {
     ['packages/apack-host/tests/store.spec.ts', "const elmdb = await import('elmdb');"],
     ['packages/server/src/setup/backend.ts', "import type { Database } from 'elmdb';"],
     ['packages/server/scripts/db/fix.ts', "const { Database } = require('elmdb/index.js');"],
-    ['packages/default-setup/src/features/notes/be/system.ts', "import { openDatabase } from '@elmdb/ears/database';"],
+    ['packages/default-setup/src/features/threads/be/system.ts', "import { openDatabase } from '@elmdb/ears/database';"],
     ['tests/packs/external-pack/tests/unit/memos.spec.ts', "vi.mock('elmdb');"],
   ])('flags %s', (file, code) => {
     allowed();
@@ -2073,9 +2073,7 @@ describe('findCrossFeatureImports', () => {
    * failed first: the reader is why `apack-cli/CLAUDE.md` records that "a regex literal holding an unbalanced
    * quote made a commented-out import look real and failed a build naming a comment".
    *
-   * Not hypothetical. Three commented-out imports already sit in `default-setup`'s SFCs, in
-   * `features/library/fe/canvas.vue` and `features/threads/fe/chat/input.vue`; they are quiet only because they
-   * point inside their own feature. One pointing at another feature's `fe/` would have failed the build.
+   * A commented-out import is common in an SFC, and one that names another feature's `fe/` would fail the build.
    */
   it('reads code, not comments, templates, template literals or styles', () => {
     manifest();
@@ -2168,8 +2166,8 @@ describe('findRepositoryCasts', () => {
     ],
     ['packages/apack-host/src/settings/index.ts', 'export const settings = (repository as unknown) as Settings;'],
     [
-      'packages/default-setup/src/features/notes/be/system.ts',
-      'const notes = (services.repository as unknown as Record<string, unknown>).noteQueries;',
+      'packages/default-setup/src/features/threads/be/system.ts',
+      'const threads = (services.repository as unknown as Record<string, unknown>).threadQueries;',
     ],
     ['packages/renderer/src/view.vue', '<script setup lang="ts">\nconst r = repository as unknown as Repos;\n</script>'],
   ])('flags %s', (file, code) => {
@@ -2182,11 +2180,11 @@ describe('findRepositoryCasts', () => {
 
   it('allows typed repositories, other casts and mentions in comments', () => {
     write(
-      'packages/default-setup/src/features/notes/be/system.ts',
+      'packages/default-setup/src/features/threads/be/system.ts',
       [
         "import { repository } from '#generated/repository.ts';",
         '// never `repository as unknown as X`',
-        'const notes = repository.noteQueries;',
+        'const threads = repository.threadQueries;',
         'const value = data as unknown as Record<string, unknown>;',
         'const repo = repository as Repositories;',
       ].join('\n'),

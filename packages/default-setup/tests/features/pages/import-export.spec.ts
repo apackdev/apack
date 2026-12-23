@@ -3,7 +3,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { create, query } from '#features/pages/doors.ts';
+import { create, query } from '#generated/ears.ts';
 import type { PageId } from '#features/pages/entities.ts';
 import { filesIn, folderOf } from '../../_support/folders.ts';
 import { answerOf, drawn, refusalOf, startPages } from '../../_support/pages.ts';

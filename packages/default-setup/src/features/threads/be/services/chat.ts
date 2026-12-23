@@ -2,12 +2,13 @@ import { broadcast } from '#generated/events.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { chatCommands, threadCommands, threadQueries } from '../repository/index.ts';
-import { noteQueries } from '#features/notes/be/repository/index.ts';
-import { libraryQueries } from '#features/library/be/repository/index.ts';
+import type { PageId } from '#features/pages/entities.ts';
+import { pagesService } from '#features/pages/service.ts';
 import type {
   BlockConfig,
   BlockQuestion,
   BlockResponse,
+  ContextReference,
   ThreadCreateData,
   MessageReferences,
   ToolActivityEntry,
@@ -498,8 +499,8 @@ export function visitThread(threadId: IdOf, options: { restore?: boolean } = {})
 export type ImageBlock = { type: 'text'; text: string } | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } };
 
 /**
- * Resolve all message reference types (images, files, notes, threads,
- * library docs/folders) into prompt-ready content for the Claude Code CLI.
+ * Resolve all message reference types (images, files, threads, pages)
+ * into prompt-ready content for the Claude Code CLI.
  *
  * Returns:
  * - `textPrefix`  — formatted text for non-image references, prepended to the user message
@@ -527,10 +528,10 @@ export async function resolveReferences(
     }
   }
 
-  // ─── Context references (notes, threads, documents, folders) ───────
+  // ─── Context references (threads, pages) ──────────────────────────
   if (references.context?.length) {
     for (const ref of references.context) {
-      const resolved = await resolveContextRef(ref);
+      const resolved = resolveContextRef(ref);
       if (resolved) parts.push(resolved);
     }
   }
@@ -561,27 +562,15 @@ export async function resolveReferences(
 
 // ─── Per-type context reference resolution ────────────────────────────────
 
-async function resolveContextRef(
-  ref: MessageReferences extends { context?: (infer R)[] } ? NonNullable<R> : never,
-): Promise<string | undefined> {
+function resolveContextRef(ref: ContextReference): string | undefined {
   switch (ref.refType) {
-    case 'note':
-      return resolveNote(ref);
     case 'thread':
       return resolveThread(ref);
-    case 'document':
-      return resolveDocument(ref);
-    case 'folder':
-      return resolveFolder(ref);
+    case 'page':
+      return pagesService.asText(ref.refId as PageId) ?? `[Page: ${ref.label} (not found)]`;
     default:
       return undefined;
   }
-}
-
-function resolveNote(ref: { refId: string; label: string }): string {
-  const note = noteQueries.byIdDTO(ref.refId as IdOf);
-  if (!note) return `[Note: ${ref.label} (not found)]`;
-  return `--- Note: ${note.title} ---\n${note.content}\n---`;
 }
 
 function resolveThread(ref: { refId: string; label: string }): string {
@@ -589,21 +578,6 @@ function resolveThread(ref: { refId: string; label: string }): string {
   if (!thread) return `[Thread: ${ref.label} (not found)]`;
   const sessionId = thread.context?.claudeCode?.sessionId;
   return `[Thread: ${thread.topic}${sessionId ? ` (session: ${sessionId})` : ''}]`;
-}
-
-async function resolveDocument(ref: { refId: string; label: string }): Promise<string> {
-  const resolved = libraryQueries.resolveSymlinkPath(ref.refId);
-  if (resolved) return `[Library doc: ${ref.label} → ${resolved.absolutePath}]`;
-
-  const text = libraryQueries.getText(ref.refId as IdOf);
-  if (!text) return `[Library doc: ${ref.label} (not found)]`;
-  return `--- Doc: ${ref.label} ---\n${text}\n---`;
-}
-
-function resolveFolder(ref: { refId: string; label: string }): string {
-  const resolved = libraryQueries.resolveSymlinkPath(ref.refId);
-  if (resolved) return `[Library folder: ${ref.label} → ${resolved.absolutePath}]`;
-  return `[Library folder: ${ref.label} (id: ${ref.refId})]`;
 }
 
 // ─── Aside text generation ────────────────────────────────────────────────

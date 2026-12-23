@@ -1,6 +1,6 @@
 // The pages a pack ships among the user's own: where they come, what they follow, and how they are had back.
 import { describe, expect, it } from 'vitest';
-import { query } from '#features/pages/doors.ts';
+import { query } from '#generated/ears.ts';
 import type { PageId } from '#features/pages/entities.ts';
 import { pagesIn, type FolderPage } from '#features/pages/folder.ts';
 import { applyShipped, resetShipped, restoreShipped } from '#features/pages/pack-pages.ts';

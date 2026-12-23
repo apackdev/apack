@@ -7,5 +7,5 @@ export const artifacts = defineArtifacts({
   'codex-session': { icon: 'Bot', fe: './viewers/codex-session-artifact.vue' },
   diff: { icon: 'GitBranch', fe: './viewers/diff-artifact.vue' },
   plan: { icon: 'ClipboardList', fe: './viewers/plan-artifact.vue' },
-  note: { icon: 'StickyNote', fe: './viewers/note-artifact.vue' },
+  page: { icon: 'NotebookText', fe: './viewers/page-artifact.vue' },
 });

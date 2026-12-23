@@ -1,6 +1,6 @@
 // What the search across everything finds in Pages.
 import { expect, it } from 'vitest';
-import { create } from '#features/pages/doors.ts';
+import { create } from '#generated/ears.ts';
 import { search } from '#features/pages/offers.ts';
 import { startPages } from '../../_support/pages.ts';
 

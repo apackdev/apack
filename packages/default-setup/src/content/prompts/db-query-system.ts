@@ -39,7 +39,7 @@ API — chain order matters. Use filters/shaping FIRST, then a terminal to get r
 
 Chainable (return query, keep chaining):
   query(EARS.Entity.Thread)                          all of a type (a type name only, never an id)
-  query([EARS.Entity.Thread, EARS.Entity.Note])      all of several types
+  query([EARS.Entity.Thread, EARS.Entity.Document])  all of several types
   query.ids('Thread-1')                              single entity by ID
   query.ids(['Thread-1', 'Thread-2'])                multiple by ID (absent ids are dropped)
   query.all()                                        every entity
@@ -54,7 +54,7 @@ Chainable (return query, keep chaining):
   .linkedTo('contains', otherId)                   filter: has a 'contains' edge to otherId
   .linkedFrom('contains', otherId)                 filter: otherId has a 'contains' edge to it
   .linkedTo('contains') / .linkedFrom('contains')  filter: has any such edge out / in
-  .unlinkedTo(...) / .unlinkedFrom(...)            the negations: .unlinkedFrom('parent_of') is a tree's roots
+  .unlinkedTo(...) / .unlinkedFrom(...)            the negations: .unlinkedFrom('has_page') is a tree's roots
   .linkedWith(otherId)                             filter: any edge, either way, with otherId
   .out('contains', EARS.Entity.Message)            walk outgoing edges → a new query of the targets
   .in('contains', EARS.Entity.X)                   walk incoming edges → a new query of the sources

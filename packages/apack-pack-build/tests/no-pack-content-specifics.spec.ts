@@ -1,29 +1,26 @@
-// The SDK's build and apply modules know no pack's entity types: notes and FAQ applying belong to
-// default-setup (its content entries, format and content writer). A new name here needs a reason in
+// The compiler and what applies compiled content know no pack's entity types. A name that has to be there needs a reason in
 // ALLOWED, not a quiet exception.
-//
-// `Document`, `Collection` and the sections they hold are deliberately absent from the list: they are
-// the SDK's own entities, so its compiler, section syntax and writers name them (`compilers/documents.ts`,
-// `content/document-sections.ts`, `content/document-writers.ts`). What stays forbidden
-// is default-setup's — `Note` and `Symlink`, the FAQ, the export DTOs, the `library`/`notes`/`faqs`
-// content keys and the repositories behind them. Adding a document type name back here would mean the
-// SDK could no longer write its own rows.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
+import { SDK_ENTITIES } from '@apackdev/sdk/types';
 import { population } from '@apackdev/sdk/testing';
 
 const PACKAGES = path.resolve(import.meta.dirname, '../..');
 const SCANNED = ['apack-sdk/src/build', 'apack-sdk/src/content', 'apack-pack-build/src'];
 const DECLARATION_SCHEMA = 'apack-pack-format/src/declaration-schema.ts';
 
-/** default-setup's entity types, their shapes, compiled content formats, repositories and content keys */
-const FORBIDDEN =
-  /\b(Note|Symlink|FAQ|NoteEntity|Exported(Item|Document|Collection|Symlink|Library|Note|Notes)|CompiledFAQ|library(Commands|Queries)|note(Commands|Queries)|(compile|import)(Library|Notes|Faq)\w*|create(Library|Notes)ContentApplier|parseMarkdownSections|library|notes|faqs?)\b/gi;
+/** The entity types of the pack the app ships, but for those that are the SDK's too */
+const ENTITY_TYPES = population(
+  "the shipped pack's entity types",
+  sourceFiles(path.join(PACKAGES, 'default-setup/src/features'))
+    .filter((file) => path.basename(file) === 'entities.ts')
+    .flatMap((file) => [...fs.readFileSync(file, 'utf-8').matchAll(/^export const (\w+) = entity\(/gm)].map(([, name]) => name)),
+).filter((name) => !(name in SDK_ENTITIES));
 
 /** `file:line` substrings that name one of them for another reason */
 const ALLOWED: Record<string, string> = {
-  'apack-pack-format/src/declaration-schema.ts:(e.g. "notes", "calendarEvents")': 'an example feature id',
+  'apack-pack-build/src/generate/ears.ts:ShortCodeOf<': 'an example of what a dependent writes',
 };
 
 /**
@@ -44,13 +41,14 @@ function _sourceFiles(dir: string): string[] {
 
 function findPackContentSpecifics(root: string = PACKAGES): string[] {
   const found: string[] = [];
+  // As code names one: `Message` is what esbuild calls a warning too
+  const named = new RegExp(`(['"\`])(${ENTITY_TYPES.join('|')})\\1`);
   for (const file of [...SCANNED.flatMap((dir) => sourceFiles(path.join(root, dir))), path.join(root, DECLARATION_SCHEMA)]) {
     const relative = path.relative(root, file).split(path.sep).join('/');
     fs.readFileSync(file, 'utf-8')
       .split('\n')
       .forEach((line, index) => {
-        if (!FORBIDDEN.test(line)) return;
-        FORBIDDEN.lastIndex = 0;
+        if (!named.test(line)) return;
         if (
           Object.keys(ALLOWED).some((allowed) => {
             const [allowedFile, text] = [allowed.slice(0, allowed.indexOf(':')), allowed.slice(allowed.indexOf(':') + 1)];
@@ -60,13 +58,10 @@ function findPackContentSpecifics(root: string = PACKAGES): string[] {
           return;
         found.push(`${relative}:${index + 1}: ${line.trim()}`);
       });
-    FORBIDDEN.lastIndex = 0;
   }
   return found;
 }
 
-describe('SDK build and apply modules', () => {
-  it('name no library, notes or FAQ types, formats, repositories or content keys', () => {
-    expect(findPackContentSpecifics()).toEqual([]);
-  });
+it('has the compiler, and what applies what it compiled, name no entity type of a pack', () => {
+  expect(findPackContentSpecifics()).toEqual([]);
 });

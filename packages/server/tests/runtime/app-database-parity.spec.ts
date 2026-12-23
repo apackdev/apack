@@ -11,16 +11,8 @@ import { installPack } from '../_support/installed-pack.ts';
 
 const dataDir = useDataDir('database-parity', { shipping: true });
 
-/** Every field a Note holds beyond its id and title, which the app's schema requires */
-const NOTE = {
-  content: '',
-  icon: null,
-  noteType: 'document',
-  completed: false,
-  hideCompletedChildren: false,
-  displayOrder: 0,
-  lastSeen: 0,
-};
+/** What a page must have beside its title. The app fills it in, and a tool doesn't */
+const PAGE = { content: '', tags: [], favorite: false, hideCompleted: false, links: [] };
 
 /** Every entity with its attributes and roles, and every relation, in a stable order */
 function snapshot(ears: Ears) {
@@ -37,13 +29,13 @@ function snapshot(ears: Ears) {
 
 describe('a data dir opened by the app and by openAppDatabase', () => {
   it('reads the same entities, relations and roles', async () => {
-    // A first run applies the shipped pack's content; the user adds a note with a role and a relation
+    // A first run applies the shipped pack's content, its pages once they are read; the user adds a page with a role and a
+    // relation
     const first = await startApp();
+    await expect.poll(() => first.engine.query('Document').count()).toBeGreaterThan(0);
     transact(() => {
-      untypedCreate('Note', { ...NOTE, id: 'Note-child', title: 'child' });
-      untypedCreate('Note', { ...NOTE, id: 'Note-parity', title: 'mine' })
-        .grant('assistant_birth')
-        .link('parent_of', 'Note-child');
+      untypedCreate('Document', { id: 'Document-child', title: 'child' });
+      untypedCreate('Document', { id: 'Document-parity', title: 'mine' }).grant('assistant_birth').link('has_page', 'Document-child');
     });
     await first.stop();
 
@@ -59,7 +51,7 @@ describe('a data dir opened by the app and by openAppDatabase', () => {
     expect(fromApp.entities.length).toBeGreaterThan(10);
     expect(fromApp.relations.length).toBeGreaterThan(0);
     expect(fromApp.entities.some(({ roles }) => roles.length > 0)).toBe(true);
-    expect(fromApp.entities.find(({ id }) => id === 'Note-parity')).toMatchObject({ roles: ['assistant_birth'] });
+    expect(fromApp.entities.find(({ id }) => id === 'Document-parity')).toMatchObject({ roles: ['assistant_birth'] });
     expect(fromTool).toEqual(fromApp);
     // The tool knows the shipped pack's entity types
     expect(db.schema.getRegisteredEntityTypes()).toEqual(types);
@@ -73,13 +65,13 @@ describe('what the tool writes', () => {
     await (await startApp()).stop();
 
     const db = await openAppDatabase({ env: 'test', userDataDir: dataDir });
-    expect(() => untypedCreate('Note', { id: 'Note-bare' })).toThrow(expect.objectContaining({ code: 'REQUIRED_FIELD' }));
-    untypedCreate('Note', { ...NOTE, id: 'Note-tool', title: 'from the tool' }).grant('assistant_birth');
+    expect(() => untypedCreate('Document', { id: 'Document-bare' })).toThrow(expect.objectContaining({ code: 'REQUIRED_FIELD' }));
+    untypedCreate('Document', { ...PAGE, id: 'Document-tool', title: 'from the tool' }).grant('assistant_birth');
     db.close();
 
     await using app = await startApp();
-    expect(app.engine.getRow('Note-tool')?.title).toBe('from the tool');
-    expect([...app.engine.getRoles('Note-tool')]).toEqual(['assistant_birth']);
+    expect(app.engine.getRow('Document-tool')?.title).toBe('from the tool');
+    expect([...app.engine.getRoles('Document-tool')]).toEqual(['assistant_birth']);
   });
 });
 

@@ -10,7 +10,7 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
 - `@elmdb/ears`' builders: `QueryBuilder`, `WriteBuilder`, `FieldValue`, `FieldValues`
 - `@elmdb/ears`' typed operations: `defineEars` and the `Typed*` helper signatures behind `#generated/ears` (the functions it returns act on the engine its getter returns, `boundEars` for a pack; the engine's own `Ears` is untyped)
 - `packages/apack-sdk/src/types/entities.ts`: the SDK's `EARS`, aliasing the engine's types and adding the SDK's entity types and relation kinds
-- `packages/apack-sdk/src/types/sdk-entities.ts`: `SdkEntityShapes` and the SDK-owned entity shapes (the flow model: Flow, Node, Action, Prompt, and the document model: Document, Collection; a flow run is a run-history record, not an entity). Preferences use the host settings contract, without a pack-owned `Settings` entity; the host's `AppState` isn't in any pack's `EntityName`
+- `packages/apack-sdk/src/types/sdk-entities.ts`: `SdkEntityShapes` and the SDK-owned entity shapes (the flow model: Flow, Node, Action, Prompt; a flow run is a run-history record, not an entity). Preferences use the host settings contract, without a pack-owned `Settings` entity; the host's `AppState` isn't in any pack's `EntityName`
 - `packages/apack-pack-build/src/generate/ears.ts` (`generateEars`): the generated `PackShapes`, `EntityName` and `Node` override
 
 ## The contract

@@ -4,7 +4,6 @@ import type { SpecialtyCompiler, CompilationContext } from '../content-compiler.
 import type { CompiledEntry, CompileResult } from '../compile-utils.ts';
 import { loadFlowsFromDir, validateFlows, hashFlows } from './compile-flows.ts';
 import type { FlowDSL, ValidationResult } from '@apackdev/sdk/build';
-import { documentsCompiler, commandsCompiler } from './documents.ts';
 
 /** Entries from a source directory of DSL functions, with duplicate labels rejected */
 function uniqueEntries(kind: string, compiled: CompileResult): CompiledEntry[] {
@@ -95,6 +94,4 @@ export const SPECIALTY_COMPILERS: Record<string, SpecialtyCompiler> = {
   actions: actionsCompiler as SpecialtyCompiler,
   prompts: promptsCompiler as SpecialtyCompiler,
   flows: flowsCompiler as SpecialtyCompiler,
-  documents: documentsCompiler as SpecialtyCompiler,
-  commands: commandsCompiler as SpecialtyCompiler,
 };

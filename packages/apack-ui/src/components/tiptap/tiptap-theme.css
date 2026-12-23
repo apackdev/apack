@@ -464,6 +464,8 @@
   user-select: none;
   text-decoration: none;
   white-space: nowrap;
+  background: rgb(var(--tag-1) / 0.1);
+  color: rgb(var(--tag-1));
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill:hover {
@@ -476,26 +478,9 @@
   display: none;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='thread'] {
-  background: rgb(var(--tag-1) / 0.1);
-  color: rgb(var(--tag-1));
-}
-
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='document'] {
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='page'] {
   background: rgb(var(--tag-3) / 0.1);
   color: rgb(var(--tag-3));
-}
-
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='folder'] {
-  background: rgb(var(--tag-1) / 0.1);
-  color: rgb(var(--tag-1));
-}
-
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='note'],
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='task'],
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='tasklist'] {
-  background: rgb(var(--tag-4) / 0.1);
-  color: rgb(var(--tag-4));
 }
 
 .tiptap-wrapper .ProseMirror[contenteditable='true'] .reference-pill.ProseMirror-selectednode {

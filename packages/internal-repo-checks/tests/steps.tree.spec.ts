@@ -27,7 +27,7 @@ it('asks what holds for every file again after a change to any that is no docume
 });
 
 it('runs what a feature is compiled into, and nothing of a package below it', () => {
-  const reached = reachedBy('packages/default-setup/src/features/notes/fe/canvas.vue');
+  const reached = reachedBy('packages/default-setup/src/features/pages/page.vue');
   expect(reached).toEqual(
     expect.arrayContaining([
       'build:default-setup',

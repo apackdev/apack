@@ -1,10 +1,12 @@
 // What the windows read of the pages, and which of them hear of a change.
 import { describe, expect, it } from 'vitest';
+import { create, query, write } from '#generated/ears.ts';
 import { linksIn } from '#features/pages/links.ts';
-import { create, query, write } from '#features/pages/doors.ts';
 import type { PageId } from '#features/pages/entities.ts';
+import { pagesService } from '#features/pages/service.ts';
 import { views } from '#features/pages/views.ts';
 import { answerOf, startPages } from '../../_support/pages.ts';
+import { measureStorage } from '../../storage-work.ts';
 
 const linkTo = (id: PageId, label: string) => `[${label}](apack-ref://page/${id})`;
 /** What a view answered last */
@@ -131,15 +133,23 @@ describe('a search', () => {
 });
 
 describe('the slash commands', () => {
-  it('are the pages of that type, by the word they are typed by', async () => {
+  it('are the pages of that type, by the word they are typed by, with what they say and refer to', async () => {
     await startPages();
-    create('Document', { title: '/Sum it up', description: 'In a few lines', content: 'Sum up …', type: 'command' });
+    const style = create('Document', { title: 'Style' }).id();
+    const content = `Sum up … in this ${linkTo(style, 'style')}`;
+    create('Document', { title: '/Sum it up', description: 'In a few lines', content, type: 'command' });
     create('Document', { title: 'greet', type: 'command' });
     create('Document', { title: ' / ', type: 'command' });
     create('Document', { title: 'no command' });
     expect(views.commands()).toEqual([
-      { id: expect.any(String), name: 'greet' },
-      { id: expect.any(String), name: 'Sum-it-up', description: 'In a few lines' },
+      { id: expect.any(String), name: 'greet', content: '', references: [] },
+      {
+        id: expect.any(String),
+        name: 'Sum-it-up',
+        description: 'In a few lines',
+        content,
+        references: [{ type: 'page', id: style, label: 'style' }],
+      },
     ]);
   });
 });
@@ -153,6 +163,18 @@ describe('the tags', () => {
       { name: 'a', count: 2 },
       { name: 'b', count: 1 },
     ]);
+  });
+});
+
+describe('what the pages cost to read', () => {
+  it('is as many reads of the database however many there are', async () => {
+    await startPages();
+    const top = pagesService.add({ title: 'Page of all' });
+    const reads = [10, 60].map((count) => {
+      while (query('Document').count() < count) pagesService.add({ title: 'Page', content: 'text' }, { target: top });
+      return [() => views.tree(), () => views.search({ text: 'page' })].map((read: () => unknown) => measureStorage(read).work.readCalls);
+    });
+    expect(reads[1]).toEqual(reads[0]);
   });
 });
 

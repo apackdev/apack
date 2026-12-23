@@ -75,7 +75,7 @@ describe('relation declarations', () => {
     },
   );
 
-  it.each(['contains', 'transitions_to', 'instance_of', 'parent_of'])(
+  it.each(['contains', 'transitions_to', 'instance_of'])(
     'refuses SDK-owned wires in both installed and native declarations: %s',
     (wire) => {
       for (const result of [

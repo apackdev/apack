@@ -121,8 +121,8 @@ describe('an event a system sends to a surface', () => {
   });
 
   it('delivers to a host surface, whose types the host declares and no pack widens', async () => {
-    await send({ to: 'host/application', event: { type: 'COMMANDS_UPDATED', commands: [] } });
-    expect(delivered().map(({ event }) => event.type)).toContain('COMMANDS_UPDATED');
+    await send({ to: 'host/application', event: { type: 'SURFACE_VISIBILITY_UPDATED', surfaceVisibility: {} } });
+    expect(delivered().map(({ event }) => event.type)).toContain('SURFACE_VISIBILITY_UPDATED');
     expect(takeSystemErrors()).toEqual([]);
   });
 
