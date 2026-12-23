@@ -141,7 +141,7 @@ view registers there too. Each of the two views loads when it is first opened.
 
 ## Settings view (`src/views/settings/`)
 
-One list of pages with a search, over the host's `createSettingsMachine` (`@apackdev/host/fe`), which holds the page
+One list of pages with a search, over the host's `settingsMachine` (`@apackdev/host/fe`), which holds the page
 that is open and what is searched for. The settings themselves are the app's
 (`packages/apack-host/src/features/settings/`) — this is only what draws them.
 
@@ -153,6 +153,9 @@ that is open and what is searched for. The settings themselves are the app's
   there is one (`forms.ts`). `SettingsSearch.vue` draws what it finds with the same form, so the settings that a page's
   entry names are found one by one, and a page that draws its own is found by its title and its `words`.
 - What a page saves without that form goes through `save.ts`, and `SaveStatus.vue` says whether it was stored.
+- `pages/data/YourData.vue` backs the app's data up, restores a backup and resets the app. What goes on and how it ended is
+  the app's to keep (`dataWork`, the host's `features/settings/be/data.ts`), so it is there for a page that was left or a
+  window that was loaded again; an end that no page shows is told in a notice.
 
 ## Tests and checks
 

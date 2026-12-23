@@ -244,19 +244,12 @@
       <!-- Agent Hotkeys -->
       <CollapsibleSection label="Agent Hotkeys" :default-open="true" class="mb-8">
         <p class="text-sm text-neutral-500 mb-4"> Keyboard shortcuts available when the agent surface is active </p>
-        <div class="space-y-6">
-          <div class="group">
-            <KeyboardShortcutInput
-              v-model="hotkeys.textToSpeech"
-              id="text-to-speech"
-              label="Text to Speech"
-              container-class="flex-1"
-              :show-reset-button="true"
-              @change="saveHotkey('textToSpeech')"
-            />
-            <p class="mt-1.5 text-xs text-neutral-600"> Convert agent responses to speech (currently a stub feature) </p>
-          </div>
-        </div>
+        <ShortcutField
+          label="Text to Speech"
+          hint="Convert agent responses to speech (currently a stub feature)"
+          :model-value="textToSpeech"
+          @update:model-value="saveTextToSpeech"
+        />
       </CollapsibleSection>
     </div>
 
@@ -610,14 +603,15 @@
 <script setup lang="ts">
 import { TooltipProvider, TooltipRoot, TooltipTrigger, TooltipPortal, TooltipContent } from 'reka-ui';
 import { Plus, X, Upload, Download, FolderOpen, CheckCircle, XCircle, Eye, EyeOff } from 'lucide-vue-next';
-import { useSettingsDraft } from '@apackdev/sdk/fe';
+import { hotkeyOf, shortcutOfHotkey, useSettingsDraft } from '@apackdev/sdk/fe';
+import type { Shortcut } from '@apackdev/sdk/utils/pure';
 import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
 
 import { ref, computed, nextTick, type Directive } from 'vue';
 
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
-import KeyboardShortcutInput from '@apackdev/ui/components/KeyboardShortcutInput';
 import ColorPicker, { DEFAULT_COLORS } from '@apackdev/ui/design/ColorPicker';
+import ShortcutField from '@apackdev/ui/design/ShortcutField';
 
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import { useState } from '#generated/state-fe.ts';
@@ -652,7 +646,6 @@ const modes = useSettingsDraft(() => props.settings?.chat.modes ?? []);
 const selectedModeName = ref<string>(modes.value.find((m) => !m.hidden)?.name || '');
 const selectedMode = computed(() => modes.value.find((m) => m.name === selectedModeName.value));
 const quickPrompts = useSettingsDraft(() => props.settings?.chat.quickPrompts ?? []);
-const hotkeys = useSettingsDraft(() => props.settings?.chat.hotkeys ?? {});
 const defaultMode = useSettingsDraft(() => props.settings?.chat.defaultMode ?? '');
 const defaultPhase = useSettingsDraft(() => props.settings?.chat.defaultPhase ?? '');
 const modesValidationMessage = ref('');
@@ -782,9 +775,12 @@ const saveQuickPrompts = () => {
   emit('update-setting', { path: ['chat', 'quickPrompts'], value: quickPrompts.value });
 };
 
-const saveHotkey = (key: string) => {
-  emit('update-setting', { path: ['chat', 'hotkeys', key], value: hotkeys.value[key] ?? null });
-};
+const textToSpeech = computed(() => {
+  const hotkey = props.settings?.chat.hotkeys.textToSpeech;
+  return hotkey && shortcutOfHotkey(hotkey);
+});
+const saveTextToSpeech = (shortcut: Shortcut | null) =>
+  emit('update-setting', { path: ['chat', 'hotkeys', 'textToSpeech'], value: shortcut && hotkeyOf(shortcut) });
 
 const saveDefaultMode = () => {
   emit('update-setting', { path: ['chat', 'defaultMode'], value: defaultMode.value });

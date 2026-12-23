@@ -49,6 +49,22 @@ it('copies the stores it is given and the media, and says what it holds and how 
   expect(summary!.size, 'every file in it, those of the folders in it too').toBe(20_000 + 'the runs'.length + 5_000 + metadata);
 });
 
+it('says whose each entity type is, of the packs that are installed', async () => {
+  const folder = tempDir('backups-');
+  const backup = await exportDatabase({ lmdb: store('data') }, folder, {
+    mediaPath: path.join(folder, 'no media'),
+    log,
+    packs: [
+      { name: 'Recipes', data: { entities: { Recipe: {} } }, features: { pantry: { entities: { Ingredient: {} } } } },
+      { name: 'Clock' },
+    ],
+  });
+  expect(JSON.parse(fs.readFileSync(path.join(backup, 'metadata.json'), 'utf8')).entityTypes).toEqual({
+    Recipe: 'Recipes',
+    Ingredient: 'Recipes',
+  });
+});
+
 it('makes a folder called by the time when it is given no name, of one store and no media', async () => {
   const folder = tempDir('backups-');
   const backup = await exportDatabase({ lmdb: store('data') }, folder, { mediaPath: path.join(folder, 'no media'), log });

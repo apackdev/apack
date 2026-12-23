@@ -41,11 +41,6 @@
       "types": "./dist/components/JsonSchemaEditor.d.ts",
       "default": "./dist/components/JsonSchemaEditor.js"
     },
-    "./components/KeyboardShortcutInput": {
-      "@apackdev/source": "./src/components/KeyboardShortcutInput.ts",
-      "types": "./dist/components/KeyboardShortcutInput.d.ts",
-      "default": "./dist/components/KeyboardShortcutInput.js"
-    },
     "./components/RunNodeListItem": {
       "@apackdev/source": "./src/components/RunNodeListItem.ts",
       "types": "./dist/components/RunNodeListItem.d.ts",
@@ -60,6 +55,11 @@
       "@apackdev/source": "./src/components/TipSection.ts",
       "types": "./dist/components/TipSection.d.ts",
       "default": "./dist/components/TipSection.js"
+    },
+    "./components/TransferEnd": {
+      "@apackdev/source": "./src/components/TransferEnd.ts",
+      "types": "./dist/components/TransferEnd.d.ts",
+      "default": "./dist/components/TransferEnd.js"
     },
     "./components/TransferPanel": {
       "@apackdev/source": "./src/components/TransferPanel.ts",
@@ -341,11 +341,6 @@
       "types": "./dist/design/DirectoryField.d.ts",
       "default": "./dist/design/DirectoryField.js"
     },
-    "./design/DirectorySelect": {
-      "@apackdev/source": "./src/design/DirectorySelect.ts",
-      "types": "./dist/design/DirectorySelect.d.ts",
-      "default": "./dist/design/DirectorySelect.js"
-    },
     "./design/Disclosure": {
       "@apackdev/source": "./src/design/Disclosure.ts",
       "types": "./dist/design/Disclosure.d.ts",
@@ -405,6 +400,11 @@
       "@apackdev/source": "./src/design/ParameterRow.ts",
       "types": "./dist/design/ParameterRow.d.ts",
       "default": "./dist/design/ParameterRow.js"
+    },
+    "./design/Picker": {
+      "@apackdev/source": "./src/design/Picker.ts",
+      "types": "./dist/design/Picker.d.ts",
+      "default": "./dist/design/Picker.js"
     },
     "./design/Popover": {
       "@apackdev/source": "./src/design/Popover.ts",

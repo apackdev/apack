@@ -89,7 +89,7 @@ for (const agent of AGENTS) {
       await expect(chat.replies.getByText('All done')).toBeVisible();
       await expect(chat.pause).toBeHidden();
       const reply = chat.replies.filter({ hasText: 'Looking first' });
-      await reply.getByRole('button', { name: 'make test' }).click();
+      await reply.getByRole('button').filter({ hasText: 'make test' }).click();
       await expect(reply.getByText('ran make test')).toBeVisible();
       await expect(reply.getByText('the contents of notes.txt')).toBeVisible();
     });

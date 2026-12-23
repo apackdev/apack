@@ -81,14 +81,14 @@ describe('the environment rows', () => {
  *
  * The live evidence for this was one `development` row, and launching an app on each of the four is not
  * available: `production` is the user's real data. So the `resolve` seam answers for all four here, each
- * with a real session file and a real port file, and the live run covers the one row a person can safely
+ * with a real session file and a real `api-runtime.json`, and the live run covers the one row a person can safely
  * have an app on.
  *
  * It is the same two fields a profile row reads, so a reader learns one rule — which is why the assertion
  * is on the printed line rather than on the row object: the wording is the thing that scrolled away.
  */
 describe('a live app on an environment row', () => {
-  /** What makes a dir look occupied: the API's port file, which is what `dataDirInUse` reads. */
+  /** What makes a dir look occupied: the API's `api-runtime.json`, which is what `dataDirInUse` reads. */
   const occupy = (env: AppEnv, startedBy: 'dev' | 'drive', pid = process.pid) => {
     const dir = resolve(env);
     const appDir = _appDirOf(dir);
@@ -468,9 +468,9 @@ describe('stop', () => {
 });
 
 /**
- * **An app the records lost is still an app**, and the API's port file is not enough to find one.
+ * **An app the records lost is still an app**, and the API's `api-runtime.json` is not enough to find one.
  *
- * Observed 2026-10-10: a development app alive with its port file, app lock and session all gone, so every
+ * Observed 2026-10-10: a development app alive with that file, its app lock and its session all gone, so every
  * verb here reported no app — `trim` would have swept the caches under a running browser and `stop` had
  * nothing to signal. Chromium's own `SingletonLock` is a second signal, and only ever an addition: it is
  * another product's private format, POSIX-only, and fails open, which is why `findRunningApp` refuses it
@@ -487,7 +487,7 @@ describe('a browser holding a data dir', () => {
     singletonLock(dir, `${os.hostname()}-${process.pid}`);
 
     expect(chromiumHolding(dir)).toBe(process.pid);
-    expect(dataDirInUse(dir), 'and the dir reads as in use with no port file at all').toBe(true);
+    expect(dataDirInUse(dir), 'and the dir reads as in use with no record of the app at all').toBe(true);
   });
 
   /** A lock whose process has gone is a crash's leftover, not an app. */

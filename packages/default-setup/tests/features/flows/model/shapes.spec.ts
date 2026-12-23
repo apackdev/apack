@@ -44,8 +44,9 @@ describe('what a step is offered to read', () => {
 
   it('says of each what it is and where it is from', () => {
     const [, page, title] = pathsFor(flow([target]), catalog, 'target');
-    expect(page).toEqual({ path: '$.event.page', label: 'Page', from: 'A page was created', kind: 'text', description: 'Its id' });
-    expect(title).toEqual({ path: '$.event.title', label: 'Title', from: 'A page was created', kind: 'text' });
+    const from = 'A page was created';
+    expect(page).toMatchObject({ path: '$.event.page', label: 'Page', from, schema: { type: 'string' }, description: 'Its id' });
+    expect(title).toMatchObject({ path: '$.event.title', label: 'Title', from, schema: { type: 'string' } });
   });
 
   it.each([{ event: 'page.created' }, { schedule: '0 9 * * *' }])('leads to something in a real run: %o', (on) => {
@@ -82,8 +83,8 @@ describe('what a step is offered to read', () => {
   it('has the result before be that of whichever step ran last', () => {
     const lastOf = (...steps: FlowStep[]) => pathsFor(flow([...steps, target]), catalog, 'target').find(({ path }) => path === '$.last');
     expect(lastOf()).toBeUndefined();
-    expect(lastOf(notify)).toMatchObject({ from: 'Notify me', kind: 'object' });
-    expect(lastOf(notify, branch([ask]))).toMatchObject({ from: 'Whichever step ran last', kind: 'any' });
+    expect(lastOf(notify)).toMatchObject({ from: 'Notify me', schema: { properties: { seen: { type: 'number' } } } });
+    expect(lastOf(notify, branch([ask]))).toMatchObject({ from: 'Whichever step ran last', schema: {} });
     expect(lastOf(notify, branch([ask]))).not.toHaveProperty('isUnsure');
   });
 });

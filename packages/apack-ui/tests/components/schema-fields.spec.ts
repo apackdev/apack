@@ -60,7 +60,7 @@ describe('what a property is asked for with', () => {
       { type: 'array', items: { type: 'string', enum: ['a', 'b'] } },
       { kind: 'names', offered: ['a', 'b'], takesOthers: false },
     ],
-    ['names to take away', { type: 'array', items: { type: 'string', readOnly: true } }, { kind: 'names', isRemoveOnly: true }],
+    ['names to take away', { type: 'array', items: { type: 'string', readOnly: true } }, { kind: 'names-to-remove' }],
     ['values under names', { type: 'object', additionalProperties: { type: 'string' } }, { kind: 'record' }],
   ])('%s', (_what, schema, field) => {
     expect(fieldOf(schema)).toMatchObject(field);
@@ -143,6 +143,15 @@ describe('what a property is asked for with', () => {
         { value: false, label: 'Off' },
       ],
     });
+  });
+
+  it.each<[string, JsonSchema]>([
+    ['one of a few', { type: 'string', enum: ['low', 'high'] }],
+    ['on, off or neither', { type: ['boolean', 'null'] }],
+    ['one of a few that are named', { 'type': 'string', 'enum': ['low', 'high'], 'x-labels': { low: 'A little' } }],
+  ])('calls none of %s what an empty one is said to show', (_what, schema) => {
+    const field = fieldOf({ ...schema, 'x-placeholder': 'Its own choice' }, { isRequired: false });
+    expect(field).toHaveProperty('choices.0', { value: null, label: 'Its own choice' });
   });
 
   it('takes away one that is neither required nor given a default when it is emptied', () => {

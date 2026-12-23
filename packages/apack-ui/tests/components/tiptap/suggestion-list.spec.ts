@@ -17,7 +17,8 @@ beforeEach(() => {
     content: '<p>a # b</p>',
   });
   editor.commands.setTextSelection(4);
-  editor.view.dom.focus();
+  // The element's own `focus` leaves the cursor at the start until later, which a busy machine takes for somebody's choice
+  editor.view.focus();
   // Nothing is laid out here, so where the text is and how large the list is are given
   vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue({ left: 100, right: 100, top: 400, bottom: 420 });
 });

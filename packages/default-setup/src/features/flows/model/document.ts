@@ -1,8 +1,8 @@
 // A flow's document, read: its steps in order, and where each one is. `edits.ts` changes one.
-import type { FlowBranch, FlowDocument, FlowStep, FlowTrigger } from '@apackdev/sdk/define';
+import type { BranchStep, FlowBranch, FlowDocument, FlowStep, FlowTrigger } from '@apackdev/sdk/define';
 
 /** The part of a flow that runs. A document's label and description say nothing about its steps */
-type Triggers = Pick<FlowDocument, 'triggers'>;
+export type Triggers = Pick<FlowDocument, 'triggers'>;
 
 /** A list of steps in a flow: a trigger's, or one branch of a step's */
 export type StepList = { trigger: string } | { step: string; branch: number | 'else' };
@@ -32,7 +32,7 @@ export function listsOf(step: FlowStep): Array<{ list: StepList; steps: FlowStep
 export const branchName = ({ label }: Pick<FlowBranch, 'label'>, index: number): string => label || `Branch ${index + 1}`;
 
 /** What the steps for when no branch is taken are called */
-export const OTHERWISE = 'Otherwise';
+export const elseName = ({ elseLabel }: Pick<BranchStep, 'elseLabel'>): string => elseLabel || 'Otherwise';
 
 /** Every step of a flow in the order it is read: each before what is in its branches, and that before what follows it */
 export function stepsOf({ triggers }: Triggers): PlacedStep[] {
@@ -72,6 +72,12 @@ export function stepsBefore(document: Triggers, id: string): EarlierStep[] {
     (stepsAt(document, place.list) ?? []).slice(0, place.index).flatMap((step) => [{ step, isCertain: true }, ...inside(step)]),
   );
 }
+
+/** A flow as one begins, which nothing starts yet */
+export const newFlow = (): FlowDocument => ({ label: 'New flow', triggers: [{ id: 'start', on: { event: '' }, steps: [] }] });
+
+/** Whether what a trigger's steps do depends on what the event carries, so that trying them takes one. A flow they run is handed it */
+export const readsEvent = ({ steps }: Pick<FlowTrigger, 'steps'>): boolean => /\bevent\b|"run-flow"/.test(JSON.stringify(steps));
 
 /** Every id a flow's triggers and steps have */
 export const idsOf = (document: Triggers): Set<string> =>

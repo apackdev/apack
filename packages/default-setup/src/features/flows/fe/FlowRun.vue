@@ -1,0 +1,102 @@
+<template>
+  <EmptyState v-if="tree.data === null" class="h-full" :icon="History" title="This run is gone" text="What a flow did is kept for 30 days.">
+    <Button @click="emit('close')">All runs</Button>
+  </EmptyState>
+  <section v-else-if="tree.data" :aria-label="tree.data.label" class="flex h-full min-h-0 flex-col">
+    <header class="flex h-header shrink-0 items-center gap-2 border-b border-line px-3">
+      <RunState :status="tree.data.status" :error="tree.data.error" />
+      <h2 class="min-w-0 truncate text-base font-medium text-fg">{{ tree.data.label }}</h2>
+      <span class="min-w-0 flex-1 truncate text-xs text-fg-subtle">
+        {{ [startedOn, formatDateTime(tree.data.startedAt)].filter(Boolean).join(' · ') }}
+      </span>
+      <Button v-if="tree.data.status === 'active'" size="sm" :icon="Square" @click="stop({ run: id })">Stop</Button>
+      <Button v-if="tree.data.flowId" size="sm" :icon="FlowIcon" @click="emit('open-flow', tree.data.flowId)">Open the flow</Button>
+    </header>
+    <div class="@container min-h-0 flex-1 overflow-y-auto @3xl:overflow-hidden">
+      <div class="flex min-h-full flex-col @3xl:h-full @3xl:flex-row">
+        <div class="min-w-0 shrink-0 p-2 @3xl:w-80 @3xl:overflow-y-auto @3xl:border-r @3xl:border-line @4xl:w-96">
+          <Tree
+            :selection="chosen ? [chosen.id] : []"
+            label="Steps"
+            :nodes="nodes"
+            :expanded="expanded"
+            :press-expands="false"
+            :row-height="28"
+            @update:expanded="setExpanded"
+            @update:selection="picked = $event[0]"
+          >
+            <template #icon="{ node: { data } }"><RunState :status="data.status" :error="data.error" /></template>
+            <template #after="{ node: { data } }">
+              <span v-if="data.completedAt" class="ml-auto shrink-0 pl-2 text-xs tabular-nums text-fg-subtle">
+                {{ formatDuration(data.completedAt - data.startedAt) }}
+              </span>
+            </template>
+          </Tree>
+        </div>
+        <div v-if="chosen" class="min-w-0 flex-1 border-t border-line p-4 @3xl:overflow-y-auto @3xl:border-t-0">
+          <h3 class="mb-2 truncate font-medium text-fg">{{ chosen.label }}</h3>
+          <RunResult :key="chosen.id" :run="chosen" />
+        </div>
+      </div>
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { usePlace } from '@apackdev/sdk/fe';
+import type { RunTree } from '@apackdev/sdk/services';
+import Button from '@apackdev/ui/design/Button';
+import EmptyState from '@apackdev/ui/design/EmptyState';
+import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';
+import { formatDateTime, formatDuration } from '@apackdev/ui/format';
+import { History, Square } from 'lucide-vue-next';
+import { useFeature } from '#features/scripts/window.ts';
+import { eventInWords } from '../model/catalog.ts';
+import { FlowIcon } from './icons.ts';
+import RunResult from './RunResult.vue';
+import RunState from './RunState.vue';
+
+/** One run, with every step it took and those of the flows it ran, as it goes on */
+const props = defineProps<{ id: string }>();
+const emit = defineEmits<{ 'close': []; 'open-flow': [id: string] }>();
+
+const { view, run } = useFeature('flows');
+const { stop } = run;
+const tree = view.run(() => ({ id: props.id }));
+const catalog = view.catalog();
+usePlace<{ runs: object }>().breadcrumbs(() => [{ label: 'Runs', to: { name: 'runs', params: {} } }, { label: tree.data?.label }]);
+
+const startedOn = computed(() => {
+  const event = tree.data?.kind === 'flow' ? tree.data.event : undefined;
+  return event && catalog.data && eventInWords(catalog.data, event.name);
+});
+
+const nodeOf = (node: RunTree): TreeNode<RunTree> => ({
+  id: node.id,
+  name: node.label,
+  data: node,
+  ...(node.children.length > 0 && { children: node.children.map(nodeOf) }),
+});
+const nodes = computed(() => (tree.data ? [nodeOf(tree.data)] : []));
+
+const rows = computed(() => {
+  const read = (node: RunTree): RunTree[] => [node, ...node.children.flatMap(read)];
+  return tree.data ? read(tree.data) : [];
+});
+/** Every step is shown as it comes, but for those in one that was closed */
+const closed = ref<ReadonlySet<string>>(new Set());
+const expanded = computed(() => rows.value.map(({ id }) => id).filter((id) => !closed.value.has(id)));
+const setExpanded = (open: string[]) => {
+  closed.value = new Set(rows.value.map(({ id }) => id).filter((id) => !open.includes(id)));
+};
+
+const picked = ref<string>();
+/** The one that was picked, or else the step that failed, or the whole */
+const chosen = computed(
+  () =>
+    rows.value.find(({ id }) => id === picked.value)
+    ?? rows.value.findLast(({ kind, error }) => kind === 'step' && error !== undefined)
+    ?? tree.data,
+);
+</script>

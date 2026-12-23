@@ -143,8 +143,8 @@ describe('services.appData', () => {
     try {
       // Restored without the other pack: the rows come back, and the app is told so it can say why nothing shows them
       const result = await services.appData.importBackup(backup);
-      expect(result.unknownEntityTypes).toContainEqual(['Bookmark', 1]);
-      expect(result.unknownEntityTypes.map(([type]) => type)).not.toContain('Tag');
+      expect(result.unknownEntityTypes).toContainEqual({ type: 'Bookmark', count: 1 });
+      expect(result.unknownEntityTypes.map(({ type }) => type)).not.toContain('Tag');
       // The row is there, found by id: with no pack declaring the type, a query by type is refused
       expect(untypedQuery.ids(bookmark).pickOne(['url'])).toMatchObject({ url: 'https://example.com' });
     } finally {
