@@ -61,7 +61,18 @@ const TOOLS = ['package-lock.json', 'package.json', 'tsconfig.base.json', 'tscon
 /** What a workspace takes by its path in the repository, where its manifest cannot say so */
 const BY_PATH: Record<string, readonly string[]> = {
   ...Object.fromEntries(APP_WORKSPACES.map((dir) => [dir, ['build/build-metadata.ts', 'types']])),
-  'internal-repo-checks': ['scripts', 'build', 'types', 'playwright.config.ts', 'packages/apack-cli/src', 'packages/apack-testing/dist'],
+  'internal-repo-checks': [
+    'scripts',
+    'build',
+    'types',
+    'playwright.config.ts',
+    'packages/apack-cli/src',
+    'packages/apack-cli/tsconfig.json',
+    'packages/apack-testing/dist',
+    // The theme that says which classes there are, for the lint rules in `scripts/lint`
+    'packages/apack-ui/src/tailwind-preset.ts',
+    'packages/apack-ui/tsconfig.json',
+  ],
 };
 
 /** The directory that holds all of `files`, which is what an import of any of them can read */
@@ -114,9 +125,11 @@ const PACK_SOURCES = fs
   .filter(isPackInputPath)
   .map((name) => `packages/${PACK}/${name}`);
 const FIXTURE_PACKS = packagesIn('tests/packs').map((name) => `tests/packs/${name}`);
+/** Which steps there are follows from these, so whoever asks about the steps reads them */
+const EVERY_MANIFEST = [...MANIFESTS, ...FIXTURE_PACKS.map((pack) => `${pack}/package.json`)];
 
 /** Guides for whoever works on the code: nothing runs differently for one, so no step reads them */
-const isGuide = (file: string) => /(^|\/)CLAUDE\.md$|^packages\/[^/]+\/[^/]+\.md$/.test(file);
+const isGuide = (file: string) => /(^|\/)CLAUDE\.md$|^(packages\/[^/]+\/)?[^/]+\.md$/.test(file);
 const withoutGuides = (step: Step): Step => ({ ...step, reads: (file) => !isGuide(file) && (step.reads?.(file) ?? true) });
 
 const isCompiled = (file: string) => /\.([cm]?[jt]s|tsx|vue|json)$/.test(file);
@@ -134,6 +147,21 @@ const SUITE_SETUP = [
   'packages/apack-testing/tsconfig.json',
   'packages/apack-sdk/src/progress.ts',
   'packages/apack-sdk/tsconfig.json',
+];
+
+/** The vitest configurations of each workspace */
+const CONFIGURATIONS = [...WORKSPACES.keys()].flatMap((dir) =>
+  fs
+    .readdirSync(path.join(REPO_ROOT, 'packages', dir))
+    .filter((file) => /^vitest\.(\w+\.)?config\.ts$/.test(file))
+    .map((config) => ({ dir, config })),
+);
+/** What a vitest over all suites that resolve source loads: the root's configurations and each suite's, the window's with its build's */
+const HOST_CONFIGURATIONS = [
+  'vitest.config.ts',
+  'vitest.integration.config.ts',
+  ...CONFIGURATIONS.filter(({ dir }) => dir !== PACK).map(({ dir, config }) => `packages/${dir}/${config}`),
+  ...['vite.config.ts', 'content-security-policy.ts', 'scripts'].map((name) => `packages/renderer/${name}`),
 ];
 
 /** What a suite's specs read from disk besides what they import */
@@ -154,8 +182,19 @@ const ALSO_READS: Record<string, readonly string[]> = {
     'tests/packs/external-pack',
     'tests/packs/external-pack/src/__generated__',
   ],
-  // What eslint holds the screens to, and those it leaves out, each asked whether it still has to be
-  'test:unit:internal-repo-checks': ['eslint.config.ts', 'packages/apack-ui/src', `packages/${PACK}/src`, 'packages/renderer/src'],
+  // `npm run spec`, asked about files of this repository
+  'test:integration:internal-repo-checks': [...EVERY_MANIFEST, ...HOST_CONFIGURATIONS],
+  'test:unit:internal-repo-checks': [
+    ...EVERY_MANIFEST,
+    // What the linters hold the code to, with the stylesheets that say which colours there are
+    'eslint.config.ts',
+    '.oxlintrc.type-aware.json',
+    'packages/apack-ui/src/tokens.css',
+    'packages/apack-ui/src/components/tiptap/tiptap-theme.css',
+    'packages/renderer/src/style.css',
+    // What the packaged app is made with
+    'electron-builder.mjs',
+  ],
   // The generated doors that the SDK's type tests are written over, which it holds to what the generator writes
   'test:unit:apack-pack-build': ['packages/apack-sdk/tests/generated/mini'],
 };
@@ -179,7 +218,7 @@ export interface Suite {
   readonly workspace: string;
   readonly cwd: string;
   readonly config: string;
-  /** `unit` for the specs that start nothing, and otherwise what their file names say: `integration`, `shipped` */
+  /** `unit` for the specs that start nothing, and otherwise what their file names say: `integration`, `shipped`, `tree` */
   readonly half: string;
   /** Whether it resolves the published packages, as a pack's does, rather than their source */
   readonly ofPack: boolean;
@@ -189,29 +228,29 @@ export interface Suite {
 
 /**
  * The suites: `vitest.config.ts` runs a workspace's specs that start nothing, and `vitest.<half>.config.ts` those that
- * build a pack, install one or start a process, which stop at the first failure
+ * build a pack, install one or start a process, which stop at the first failure. The `tree` half asks what holds of the
+ * whole repository, as the lint does, so it reads every file but the documentation and says all that it finds
  */
-export const SUITES: readonly Suite[] = [...WORKSPACES].flatMap(([dir, { name: workspace, scripts }]) =>
-  fs
-    .readdirSync(path.join(REPO_ROOT, 'packages', dir))
-    .filter((file) => /^vitest\.(\w+\.)?config\.ts$/.test(file))
-    .map((config) => {
-      const half = config === 'vitest.config.ts' ? 'unit' : config.split('.')[1]!;
-      const name = `test:${half}:${dir}`;
-      const cwd = `packages/${dir}`;
-      const ofPack = dir === PACK;
-      const besides = [
-        ...TOOLS,
-        ...SUITE_SETUP,
-        ...(scripts?.pretest?.includes('ensure-packages-built') ? PUBLISHED : []),
-        ...(ALSO_READS[name] ?? []),
-      ];
-      const run = `${ofPack ? '' : 'node ../../scripts/with-source.mjs '}vitest run --config ${config}${half === 'unit' ? '' : ' --bail=1'}`;
-      const inputs = [...besides, ...compiled(dir)];
-      const step = withoutGuides({ name, run, cwd, inputs, cores: half === 'unit' ? cores - 1 : Math.ceil(cores / 2) });
-      return { step, workspace, cwd, config, half, ofPack, besides };
-    }),
-);
+export const SUITES: readonly Suite[] = CONFIGURATIONS.map(({ dir, config }) => {
+  const { name: workspace, scripts } = WORKSPACES.get(dir)!;
+  const half = config === 'vitest.config.ts' ? 'unit' : config.split('.')[1]!;
+  const ofTree = half === 'tree';
+  const name = ofTree ? 'check:tree' : `test:${half}:${dir}`;
+  const cwd = `packages/${dir}`;
+  const ofPack = dir === PACK;
+  const besides = [
+    ...TOOLS,
+    ...SUITE_SETUP,
+    ...(scripts?.pretest?.includes('ensure-packages-built') ? PUBLISHED : []),
+    ...(ALSO_READS[name] ?? []),
+  ];
+  const run = `${ofPack ? '' : 'node ../../scripts/with-source.mjs '}vitest run --config ${config}${half === 'unit' || ofTree ? '' : ' --bail=1'}`;
+  const reads = ofTree
+    ? { inputs: ['.', ...besides], reads: (file: string) => !file.startsWith('docs/') }
+    : { inputs: [...besides, ...compiled(dir)] };
+  const step = withoutGuides({ name, run, cwd, ...reads, cores: half === 'unit' ? cores - 1 : Math.ceil(cores / 2) });
+  return { step, workspace, cwd, config, half, ofPack, besides };
+});
 
 /** The suite a spec is in, by the half its name says. None for the app's own specs and the fixture packs' */
 export function suiteOf(spec: string): Suite | undefined {
@@ -219,11 +258,19 @@ export function suiteOf(spec: string): Suite | undefined {
   return inWorkspace.find(({ half }) => spec.endsWith(`.${half}.spec.ts`)) ?? inWorkspace.find(({ half }) => half === 'unit');
 }
 
+const EVERY_SOURCE = { inputs: ['.'], reads: (file: string) => !isDocument(file) };
+
 /** A workspace's `<name>:check` scripts: each derives a file that is committed, and compares. One that runs specs is in their step */
 const recordedFiles: Step[] = [...WORKSPACES].flatMap(([dir, { scripts }]) =>
   Object.entries(scripts ?? {})
     .filter(([name, run]) => name.endsWith(':check') && !run.startsWith('npm test'))
-    .map(([name, run]) => ({ name, run, cwd: `packages/${dir}`, inputs: [...TOOLS, ...compiled(dir)] })),
+    .map(([name, run]) => ({
+      name,
+      run,
+      cwd: `packages/${dir}`,
+      // The one about exports also looks through every other source for a component that has none
+      ...(name === 'exports:check' ? EVERY_SOURCE : { inputs: [...TOOLS, ...compiled(dir)] }),
+    })),
 );
 
 /** The app's four programs, each bundled from source. No pack is compiled into any of them */
@@ -241,8 +288,6 @@ export const PROGRAMS: readonly Step[] = APP_WORKSPACES.map((dir) =>
 
 /** What an end-to-end run starts: the built app with the pack it ships, driven through the published packages */
 const APP = [...PROGRAMS.flatMap((program) => program.outputs!), BUILT_PACK, ...PUBLISHED, 'packages/entry-point.mjs'];
-
-const EVERY_SOURCE = { inputs: ['.'], reads: (file: string) => !isDocument(file) };
 
 /** What the shipped pack is compiled from */
 const shippedPack = {
@@ -297,11 +342,9 @@ const checks: Step[] = [
       ...LIBRARIES,
       'packages/apack-cli/src',
       'packages/apack-ui/scripts',
-      // Each suite's configuration, and what the window's takes from its build's
-      'vitest.config.ts',
-      'vitest.integration.config.ts',
-      ...SUITES.filter(({ ofPack }) => !ofPack).map(({ cwd, config }) => `${cwd}/${config}`),
-      ...['vite.config.ts', 'content-security-policy.ts', 'scripts'].map((name) => `packages/renderer/${name}`),
+      ...HOST_CONFIGURATIONS,
+      // What says that each of those is a module
+      ...MANIFESTS,
     ],
     reads: isCompiled,
   },

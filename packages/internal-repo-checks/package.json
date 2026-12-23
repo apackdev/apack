@@ -13,7 +13,6 @@
   },
   "devDependencies": {
     "@apackdev/host": "*",
-    "@apackdev/pack-build": "*",
     "@apackdev/pack-format": "*",
     "@apackdev/sdk": "*",
     "app-builder-lib": "26.18.1",

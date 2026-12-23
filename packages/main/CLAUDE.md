@@ -77,7 +77,9 @@ outlives a page.
 - **A page lies over the window's own**, so the window takes its place away (`null`) while a menu, a dialog or another
   surface is drawn there. A page that can't be shown is hidden, and the window says why in its stead.
 - **A page has the keyboard to itself.** What is the browser's (`KEYS`) is taken from it and handed to the window
-  (`browser:key`), which gets the focus only when it asks for it (`browser:focus`).
+  (`browser:key`), which gets the focus only when it asks for it (`browser:focus`). So are the shortcuts that work in the
+  window then, which it tells as they change (`browser:set-shortcuts`, `browser:shortcut`). After what one of them opened
+  over the page, the window has the keyboard given back (`browser:give-back-keys`), which waits until the page is drawn.
 - What a site may do unasked is `site-permissions.ts`; reading the clipboard isn't in it. A window a page asks for becomes
   a tab, for the addresses a link may have.
 - Downloads (`downloads.ts`) belong to the session and not to a window, so every window lists them all. Electron asks the

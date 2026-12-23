@@ -1,7 +1,7 @@
 // What was typed finds a command by the words of its name, and what a person uses comes first among equals.
 import { expect, it } from 'vitest';
 import { rank } from '../../../../../src/features/application/fe/palette/rank.ts';
-import { weightOf, withUse, type Uses } from '../../../../../src/features/application/fe/palette/uses.ts';
+import { weightOf, withUse, type Uses } from '../../../../../src/features/application/uses.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 

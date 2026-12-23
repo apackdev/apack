@@ -1,6 +1,7 @@
 // `notify`, `confirm` and `ask` as a pack calls them, over what the window draws for them
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ask, confirm, notify } from '@apackdev/sdk/fe';
+import { reactive } from 'vue';
+import { ask, confirm, noticesCorner, notify } from '@apackdev/sdk/fe';
 import { byRole, mount, press, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import { windowPrompts } from '@/runtime/prompts';
 import ShellPrompts from '@/views/prompts/ShellPrompts.vue';
@@ -19,6 +20,8 @@ beforeEach(async () => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   unmountAll();
   for (const notice of windowPrompts.notices.slice()) windowPrompts.dismiss(notice);
 });
@@ -164,6 +167,50 @@ it('asks one after the other, and gives the focus back after the last', async ()
   expect(focused()).toBe(opener);
 });
 
+describe('while something is drawn over every dialog', () => {
+  const shell = reactive({ covered: true });
+  beforeEach(async () => {
+    unmountAll();
+    opener = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    shell.covered = true;
+    await mount(ShellPrompts, shell);
+  });
+
+  it('asks nothing until it goes, and leaves a question that is open as it is', async () => {
+    const folder = ask({ title: 'Name the folder', action: 'Create' });
+    const tag = ask({ title: 'Name the tag', action: 'Create' });
+    await settle();
+    expect(dialog()).toBeNull();
+    shell.covered = false;
+    await settle();
+    await write('Name the folder', 'Work');
+
+    shell.covered = true;
+    await settle();
+    expect((byRole('textbox', 'Name the folder') as HTMLInputElement).value).toBe('Work');
+    dialog().querySelector('form')!.requestSubmit();
+    await expect(folder).resolves.toBe('Work');
+    await settle();
+    expect(dialog()).toBeNull();
+
+    shell.covered = false;
+    await settle();
+    await press('Escape');
+    await expect(tag).resolves.toBeUndefined();
+  });
+
+  it('keeps what it tells until it was there to be seen', async () => {
+    vi.useFakeTimers();
+    notify({ kind: 'info', title: 'Synced' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(windowPrompts.notices).toHaveLength(1);
+    shell.covered = false;
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(windowPrompts.notices).toHaveLength(0);
+  });
+});
+
 describe('notify', () => {
   const shown = () => [...document.querySelectorAll('section[aria-live] p')].map((line) => line.textContent!.trim());
   const pass = async (milliseconds: number) => {
@@ -222,5 +269,37 @@ describe('notify', () => {
     expect(answered).not.toHaveBeenCalled();
     expect(focused()).toBe(byRole('textbox', 'Name the folder'));
     await press('Escape');
+  });
+
+  it('says which corner of the window its notices take, for a pane that is drawn over the whole of it', async () => {
+    unmountAll();
+    let resized = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(report: () => void) {
+          resized = report;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    // As they are laid out: each 60 high, 16 from both edges
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => {
+      const height = 60 * windowPrompts.notices.length;
+      return new DOMRect(innerWidth - 376, innerHeight - 16 - height, 360, height);
+    });
+    await mount(ShellPrompts);
+    const taken = async (change: () => void) => {
+      change();
+      await settle();
+      resized();
+      return noticesCorner.value;
+    };
+    expect(await taken(() => {})).toBeUndefined();
+    expect(await taken(() => notify({ kind: 'info', title: 'Synced' })), 'with a gap above them').toEqual({ width: 376, height: 84 });
+    expect(await taken(() => notify({ kind: 'info', title: 'Exported' }))).toEqual({ width: 376, height: 144 });
+    unmountAll();
+    expect(noticesCorner.value, 'nothing draws them any more').toBeUndefined();
   });
 });

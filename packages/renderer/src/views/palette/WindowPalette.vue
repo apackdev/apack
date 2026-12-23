@@ -1,0 +1,52 @@
+<template>
+  <Palette
+    v-if="palette.isOpen"
+    :commands="palette.commands"
+    :surfaces="surfaces"
+    :open="shell.data.activeSurfaceId"
+    :attention="[]"
+    :sources="shell.data.searchSources"
+    :ask="askFeature"
+    :uses="shell.data.uses"
+    :start-within="palette.within"
+    @choose="(choice) => send({ type: 'CHOOSE', choice })"
+    @close="send({ type: 'CLOSE_PALETTE' })"
+  >
+    <template #icon="{ row: { choice } }">
+      <span v-if="choice.kind === 'hit' && choice.hit.icon">{{ choice.hit.icon }}</span>
+      <component :is="iconOf(choice)" v-else :size="16" />
+    </template>
+  </Palette>
+</template>
+
+<script setup lang="ts">
+// The palette, over whatever this window draws
+import { computed, watch } from 'vue';
+import { AppWindow, Ellipsis, Puzzle } from 'lucide-vue-next';
+import { HOST, useHostState, type PaletteRow } from '@apackdev/host/fe';
+import { askFeature } from '@/runtime/search';
+import { REASONS } from '@/views/attention/reasons';
+import { useSurfaceNavigation } from '@/views/layout/surface-navigation';
+import Palette from './Palette.vue';
+
+const { state: shell, send } = useHostState('application');
+const palette = computed(() => shell.value.data.palette);
+
+const navigation = useSurfaceNavigation();
+const surfaces = computed(() => navigation.value.map(({ id: ref, label }) => ({ ref, label })));
+
+function iconOf(choice: PaletteRow['choice']) {
+  if (choice.kind === 'more') return Ellipsis;
+  if (choice.kind === 'attention') return REASONS[choice.item.reason].icon;
+  const ref = choice.kind === 'command' ? choice.command.surface : choice.kind === 'surface' ? choice.surface : choice.source.ref;
+  return ref === HOST.application ? AppWindow : (navigation.value.find(({ id }) => id === ref)?.icon ?? Puzzle);
+}
+
+// What was chosen is done, and a page of the browser has the keyboard again, once the dialog is gone: it gives the focus
+// back as it goes, and would take it from where the choice led
+watch(
+  () => !palette.value.isOpen && Boolean(palette.value.chosen || palette.value.inPage),
+  (isLeft) => isLeft && send({ type: 'PALETTE_CLOSED' }),
+  { flush: 'post' },
+);
+</script>

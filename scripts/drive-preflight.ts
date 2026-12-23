@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import path from 'node:path';
 import { assertPackBuildCurrent } from '@apackdev/host/build/pack-receipt';
 import { inputFiles, REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { readsFile, treeFiles } from './lib/runner.ts';
+import { readsFile, treePaths } from './lib/runner.ts';
 import { PROGRAMS } from './lib/steps.ts';
 
 /** The file of `files` that was written last, with when */
@@ -20,7 +20,7 @@ export function stalenessWarnings(): string[] {
   } catch (error) {
     warnings.push(`the pack the app ships: ${error instanceof Error ? error.message : String(error)} (\`npm run build:default-setup\`)`);
   }
-  const files = [...treeFiles(REPO_ROOT).keys()];
+  const files = treePaths(REPO_ROOT);
   for (const program of PROGRAMS) {
     const source = newest(files.filter((file) => readsFile(program, file)));
     const built = newest(program.outputs!.flatMap((dir) => inputFiles(path.join(REPO_ROOT, dir))));

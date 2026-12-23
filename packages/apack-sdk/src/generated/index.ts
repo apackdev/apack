@@ -5,7 +5,7 @@
 // The modules a door reads the types of use that door themselves. That is no circle while nothing is worked out before
 // it is asked for by name, which decides the form of everything here: a door is an interface over mapped types, and no
 // parameter is constrained by what checking it would have to read a feature for.
-import type { AnyState, AskFailure, AskShape, Outcome } from '@apackdev/state';
+import type { AnyState, AskFailure, AskShape, EventsOf, Outcome, ShapeOf as StateShapeOf, Value } from '@apackdev/state';
 import type { vueBinding } from '@apackdev/state/vue';
 import type {
   BaseEntity,
@@ -212,6 +212,17 @@ export type MachinesIn<Modules> = {
     ? Machine
     : never;
 };
+
+type FieldOf<Data> = Data extends unknown ? keyof Data & string : never;
+
+/**
+ * An entry of the palette, once its surface's `Machine` hears what it sends (`event`, and `released`) and holds the field it
+ * asks `when` of. One that doesn't is an error where the entry of the frontend's bundle says so
+ */
+export type PaletteEntryOf<
+  Machine extends AnyState,
+  Entry extends { event: EventsOf<Machine>; when?: FieldOf<Value<StateShapeOf<Machine>>['data']> },
+> = Entry;
 
 /** What each surface may be opened with: those named by `Own`, and the host's that open */
 export type OpenedWith<Own extends string, Net extends AnyNet> = {

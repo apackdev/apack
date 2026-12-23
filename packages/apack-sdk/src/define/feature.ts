@@ -46,7 +46,7 @@ interface SurfaceText {
   defaultVisible?: boolean;
   /** Among the icons at the bottom of the menu */
   isPinned?: boolean;
-  /** What the command palette lists for it. Choosing one opens the surface and sends it the event */
+  /** What the command palette lists for it. Choosing one opens the surface, unless it works `everywhere`, and sends it the event */
   palette?: readonly PaletteEntry[];
   options?: { readonly headerClass?: string };
 }
@@ -55,6 +55,8 @@ interface SurfaceText {
 export interface PageSurface<Opens extends string = string> extends SurfaceText {
   /** The component: `./page.vue` */
   page: FilePath;
+  /** As every surface's, but none can say `when` it applies: what a page holds is its components' */
+  palette?: readonly (PaletteEntry & { readonly when?: never })[];
   /**
    * The entity types it opens, from a link anywhere in the app. Each has the place named after it: with `['Prompt']`, a
    * link to a prompt goes where `place.at('Prompt')` answers its `{ id }`

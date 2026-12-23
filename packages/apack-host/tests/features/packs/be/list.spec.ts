@@ -1,4 +1,4 @@
-// The packs as the Packs view lists them: what each declares, whether it runs, and what is wrong with one that doesn't.
+// The packs as Settings lists them: what each declares, whether it runs, and what is wrong with one that doesn't.
 import fs from 'node:fs';
 import * as path from 'node:path';
 import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
