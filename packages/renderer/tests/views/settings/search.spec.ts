@@ -45,7 +45,7 @@ it('shows the settings with these words, to be changed where they are', async ()
 it.each([
   ['a page by what it is called', 'json', 'JSON'],
   ['a page by what is on it', 'anthropic', 'Providers'],
-  ['a setting of the app', 'inspection', 'Application'],
+  ['a setting of the app', 'side panel', 'Application'],
   ['where a surface is shown that is hidden', 'developer', 'Application'],
   ['a setting of a pack', 'greet', 'Assistant'],
 ])('finds %s, and opens it', async (_name, words, page) => {

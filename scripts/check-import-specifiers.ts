@@ -342,7 +342,7 @@ export const LAYERS: {
   {
     name: '@app/internal-repo-checks',
     dir: 'packages/internal-repo-checks',
-    allowed: ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/pack-build', '@apackdev/host'],
+    allowed: ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/host'],
   },
 ];
 
@@ -582,7 +582,9 @@ const REPO_FILES_READER = 'packages/internal-repo-checks/tests/_support/repo-fil
  *
  * An entry that stops applying is reported, so the list cannot outlive its reasons.
  */
-const ASKS_GIT_DIRECTLY: Record<string, string> = {};
+const ASKS_GIT_DIRECTLY: Record<string, string> = {
+  'packages/internal-repo-checks/tests/spec-placement.tree.spec.ts': 'asks nothing: it finds the specs that do',
+};
 
 /**
  * `file:line: "ls-files"` for each caller that asks git for the repo's files without going through
@@ -901,9 +903,6 @@ export function findCrossFeatureImports(srcRoots: readonly string[] = PACK_SRC_R
 export function findContractLeafImports(srcRoots: readonly string[] = PACK_SRC_ROOTS, root = repoRoot): string[] {
   return packRule('contract-leaves', srcRoots, root);
 }
-
-/** The population `generated-behind-contract.spec.ts` checks against what codegen emits, from the rule that owns it */
-export { GENERATED_BEHIND_A_CONTRACT } from '../packages/apack-cli/src/build/pack-features.ts';
 
 /**
  * A package's own `scripts/` imports that package's `src/` and its declared dependencies, nothing else.

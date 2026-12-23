@@ -9,11 +9,10 @@ import { undoDepth } from '@tiptap/pm/history';
 import { ReferenceNode } from '@apackdev/ui/components/tiptap/extensions/reference-node';
 import { commandSuggestionKey } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
 
-// Exercise the real host registration and editor; these canvases are outside the editor contract.
-vi.mock('@/views/packs/canvas.vue', () => ({ default: { render: () => null } }));
+// Exercise the real host registration and editor; what Settings draws is outside the editor contract.
 vi.mock('@/views/settings/canvas.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/runtime/settings', () => ({ resetApp: vi.fn() }));
-import { hostFrontend } from '@/views/packs/surface';
+import { hostFrontend } from '@/views/host-frontend';
 
 let app: App | undefined;
 afterEach(() => {
@@ -375,8 +374,8 @@ it('leaves Escape to the command popup instead of pausing the turn', async () =>
   const snapshot = {
     at: 'running.connected',
     data: {
-      surfaceIds: ['host/packs'],
-      activeSurfaceId: 'host/packs',
+      surfaceIds: ['host/settings'],
+      activeSurfaceId: 'host/settings',
       surfaceVisibility: {},
       commands: [],
       panelSizes: { canvasHeight: 50, inspectionWidth: 0 },

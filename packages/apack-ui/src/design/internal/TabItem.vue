@@ -18,7 +18,10 @@
       :style="{ background: tag ? `rgb(var(--tag-${tag}))` : 'rgb(var(--accent))' }"
       aria-hidden="true"
     />
-    <span class="relative inline-flex h-4 w-4 shrink-0 items-center justify-center">
+    <span
+      v-if="closable || tab.isBusy || tab.icon || $slots.icon"
+      class="relative inline-flex h-4 w-4 shrink-0 items-center justify-center"
+    >
       <span class="inline-flex" :class="closable && 'group-focus-within/tab:invisible group-hover/tab:invisible'">
         <Spinner v-if="tab.isBusy" size="sm" />
         <slot v-else name="icon" :tab="tab"><component :is="tab.icon" v-if="tab.icon" :size="14" aria-hidden="true" /></slot>

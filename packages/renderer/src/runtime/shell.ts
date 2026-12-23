@@ -2,6 +2,7 @@
 // Every member below is one adapter or one resource, so what the window gives the host is the list in this call.
 import type { Defect } from '@apackdev/state';
 import { createPackFrontends, createShell, type ShellParams, type ShellRuntime } from '@apackdev/host/fe';
+import type { _HostBridge } from '@apackdev/sdk/fe';
 import { windowNotify } from '@/adapters/notify';
 import { packFrontendIO } from '@/adapters/pack-frontends';
 import { windowStorage } from '@/adapters/storage';
@@ -24,6 +25,7 @@ export function createAppShell(params?: ShellParams, onDefect?: (defect: Defect)
       storage: windowStorage,
       notify: windowNotify,
       target: window,
+      pageKeys: (window.electronAPI as _HostBridge | undefined)?.pageKeys,
       ...(onDefect ? { onDefect } : {}),
     },
     params,

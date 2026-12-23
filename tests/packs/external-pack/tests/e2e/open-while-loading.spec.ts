@@ -4,22 +4,17 @@
 // replaces only the pack's backend.
 import type { Page } from '@playwright/test';
 import { test, expect } from '@apackdev/testing';
-import { frontendUnloaded } from './_support/pack-frontend.ts';
+import { frontendUnloaded, togglePack } from './_support/pack-frontend.ts';
 
 const PACK_ID = 'e2e-fixture';
 const MEMOS = `${PACK_ID}/memos`;
 
-/** Enables or disables the pack as its switch in the Packs tab does */
-const togglePack = (page: Page) =>
-  page.evaluate((packId) => {
-    (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId });
-  }, PACK_ID);
 const hasMemos = (page: Page) => page.evaluate((memos) => (window as any).applicationState.read().data.surfaceIds.includes(memos), MEMOS);
 
 test("opens a pack's surface asked for while the pack's frontend loads, once it has loaded", async ({ app, appPage }) => {
   await app.waitForSurface('memos');
   await app.navigate('default-setup/threads');
-  await togglePack(appPage);
+  await togglePack(app, PACK_ID);
   await frontendUnloaded(appPage, PACK_ID);
   expect(await hasMemos(appPage)).toBe(false);
 
@@ -45,7 +40,7 @@ test("opens a pack's surface asked for while the pack's frontend loads, once it 
     { memos: MEMOS },
   );
 
-  await togglePack(appPage);
+  await togglePack(app, PACK_ID);
 
   await expect.poll(() => appPage.evaluate(() => (window as any).__openedWhileLoading)).toBe(true);
   await expect.poll(() => appPage.evaluate(() => (window as any).applicationState.read().data.activeSurfaceId)).toBe(MEMOS);

@@ -60,7 +60,7 @@ const first: OwnersPage = { kind: 'pack', packId: 'first', groupId: 'preferences
 const FORMS = {
   'personal': {
     page: 'personal' as const,
-    field: 'Full Name',
+    field: 'Full name',
     save: { target: app, path: ['personal', 'name'], value: 'Typed last' },
     over: STORED.name,
   },

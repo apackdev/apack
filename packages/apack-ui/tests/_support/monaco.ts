@@ -140,7 +140,10 @@ export function fakeMonaco() {
       },
       create: createEditor,
       createDiffEditor: createEditor,
+      addKeybindingRule() {},
     },
+    KeyMod: {},
+    KeyCode: {},
     typescript: { typescriptDefaults: defaults, javascriptDefaults: defaults },
     html: { htmlDefaults: { options: {}, setOptions() {} } },
   };

@@ -56,8 +56,10 @@
     </template>
 
     <footer class="mt-auto border-t border-line pt-4 text-xs text-fg-subtle">
-      <Button variant="link" @click="openLink(DISCORD_URL)">Join our Discord community</Button>
-      <p class="mt-1"> Developed in memory of <Button variant="link" @click="openLink(MEMORIAL_URL)">Kathie Lovett Ulrich</Button> </p>
+      <Button variant="link" tone="accent" @click="openLink(DISCORD_URL)">Join our Discord community</Button>
+      <p class="mt-1">
+        Developed in memory of <Button variant="link" tone="accent" @click="openLink(MEMORIAL_URL)">Kathie Lovett Ulrich</Button>
+      </p>
     </footer>
   </SettingsPage>
 </template>

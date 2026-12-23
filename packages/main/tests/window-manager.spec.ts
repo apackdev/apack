@@ -17,6 +17,8 @@ interface TestWindow extends EventEmitter {
 const electron = vi.hoisted(() => ({
   windows: [] as TestWindow[],
   handlers: new Map<string, (event: object, ...what: unknown[]) => unknown>(),
+  /** What the menu of a right click was given for each window */
+  menus: [] as { window: TestWindow; shouldShowMenu(): boolean }[],
   /** Settles the load of a window's page */
   load: async (_window: TestWindow): Promise<void> => {},
   /** Whether a page says that it is ready once it has loaded */
@@ -84,7 +86,7 @@ vi.mock('electron', async () => {
     },
   };
 });
-vi.mock('electron-context-menu', () => ({ default: () => {} }));
+vi.mock('electron-context-menu', () => ({ default: (menu: (typeof electron.menus)[number]) => void electron.menus.push(menu) }));
 vi.mock('../src/app-environment.ts', () => ({ getAppEnvironment: () => ({ env: 'test' }) }));
 
 const { WindowManager } = await import('../src/modules/WindowManager.ts');
@@ -107,6 +109,7 @@ beforeEach(() => {
   vi.stubEnv('PLAYWRIGHT_TEST', '');
   Object.assign(electron, { load: async () => {}, says: true, answer: 0, answered: Promise.resolve() });
   electron.windows.length = 0;
+  electron.menus.length = 0;
   electron.asked.length = 0;
   electron.handlers.clear();
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -299,13 +302,16 @@ it('every window’s page is told which launch it belongs to', async () => {
   expect(open().map((window) => window.options.webPreferences.additionalArguments)).toEqual([['--startup-id=1234'], ['--startup-id=1234']]);
 });
 
-it('a test run’s windows stay off the screen unless it asks for them', async () => {
+it('a test run’s windows stay off the screen unless it asks for them, and so does the menu of a right click', async () => {
   vi.stubEnv('PLAYWRIGHT_TEST', 'true');
   const main = await started();
+  const menu = electron.menus.find(({ window }) => window === main)!;
   expect(main.shown).toBe(0);
+  expect(menu.shouldShowMenu()).toBe(false);
   vi.stubEnv('PLAYWRIGHT_VISIBLE', '1');
   await manager.openMainWindow();
   expect(main.shown).toBe(1);
+  expect(menu.shouldShowMenu()).toBe(true);
 });
 
 it('the splash screen goes a moment after the main window is there', async () => {
