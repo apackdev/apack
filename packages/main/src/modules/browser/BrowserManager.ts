@@ -50,6 +50,8 @@ export function installBrowser(): void {
   onAsk('browser:get-state', (window) => ({ pages: pagesOf(window).state(), downloads: start().downloads.list() }));
   onAsk('browser:clear-data', async () => {
     const { session } = start();
-    await Promise.all([session.clearStorageData(), session.clearCache()]);
+    // Each kind by its name: Electron 44 never says that it is done when it is asked for all of them without
+    const storages = ['cookies', 'localstorage', 'indexdb', 'filesystem', 'serviceworkers', 'cachestorage', 'shadercache'] as const;
+    await Promise.all([session.clearStorageData({ storages: [...storages] }), session.clearCache()]);
   });
 }
