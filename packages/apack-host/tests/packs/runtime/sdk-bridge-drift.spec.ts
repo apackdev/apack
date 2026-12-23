@@ -14,12 +14,11 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..', '..');
  */
 const ACCOUNTED_FOR: readonly string[] = [...SHARED_INSTANCE_PACKAGES, '@apackdev/host'];
 const SDK_MODULES_FILE = path.join(REPO_ROOT, 'packages', 'apack-host', 'src', 'packs', 'runtime', 'sdk-modules.ts');
-const RUNTIME_ENTRY = path.join(REPO_ROOT, 'packages', 'default-setup', 'dist', 'runtime', 'index.cjs');
 
 /**
  * Subpaths unbridged by policy: pack runtime code never requires them. These
  * CAN fail under plain Node (relative imports), so their safety rests on the policy
- * holding — the built-runtime test checks the built pack never requires them.
+ * holding: the server's `packaged-boot.spec.ts` checks the built pack never requires them.
  */
 const UNBRIDGED_BY_POLICY = new Map<string, string>([
   // Shared-instance exports the bridge leaves out (the Content DSL, test tooling), with their reasons
@@ -259,19 +258,6 @@ describe('SDK bridge drift', () => {
     const stale = getBridgedSdkSpecifiers().filter((s) => !exported.has(s) && !isFeSpecifier(s));
 
     expect(stale, 'SDK_BRIDGE references specifiers absent from the exports maps').toEqual([]);
-  });
-
-  // The policy-only entries above rely on this check. dist/ is gitignored, so it is skipped until default-setup is
-  // built, which the chain does first
-  it.skipIf(!fs.existsSync(RUNTIME_ENTRY))('bridges every SDK and host specifier the built runtime actually imports', () => {
-    const source = fs.readFileSync(RUNTIME_ENTRY, 'utf8');
-    const required = [...source.matchAll(/['"](@apackdev\/(?:sdk|ears|host|state)(?:\/[a-zA-Z0-9._/-]+)?)['"]/g)].map((m) => m[1]);
-    expect(required.length, 'found no @apackdev/sdk specifiers — regex or bundle shape changed').toBeGreaterThan(0);
-
-    const bridged = new Set(getBridgedSdkSpecifiers());
-    const missing = [...new Set(required)].filter((s) => !isFeSpecifier(s) && !bridged.has(s)).sort();
-
-    expect(missing, 'the built runtime requires subpaths that are not bridged').toEqual([]);
   });
 
   it('has no unbridged-by-design entry for a specifier the packages no longer export', () => {

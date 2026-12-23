@@ -1,24 +1,20 @@
-// A built pack's content runtime (dist/build/content-runtime.mjs) loaded into a bare SDK test runtime: no
-// host, no app. default-setup's is the example: a Note written through it gets default-setup's rows.
+// The content runtime the shipped pack is built with (dist/build/content-runtime.mjs), loaded into a bare SDK test
+// runtime as a dependent pack's tests load it: a Note written through it gets default-setup's rows.
 import { type EARS } from '@elmdb/ears';
-import { boundEars as ears } from '@apackdev/sdk/ears';
+import { createFormatApplier } from '@apackdev/sdk/content';
+import { boundEars as ears, findRelations } from '@apackdev/sdk/ears';
+import type { ContentRuntime, PackManifest } from '@apackdev/sdk/framework';
+import { registerContentRuntime, resetTestData, startTestRuntime } from '@apackdev/sdk/testing';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { registerContentRuntime, resetTestData, startTestRuntime } from '../../src/testing/index.ts';
-import type { ContentRuntime } from '../../src/framework/content-runtime.ts';
-import { createFormatApplier } from '../../src/content/format-applier.ts';
-import { findRelations } from '@apackdev/sdk/ears';
-import type { PackManifest } from '../../src/framework/declaration-types.ts';
 
 const DEFAULT_SETUP = path.resolve(import.meta.dirname, '../../../default-setup');
 const FACET = path.join(DEFAULT_SETUP, 'dist', 'build', 'content-runtime.mjs');
-// dist/ is gitignored: there is nothing to load until default-setup is built, which the chain does first
-const built = fs.existsSync(FACET);
 
-describe.skipIf(!built)("a built pack's content runtime", () => {
+describe("a built pack's content runtime", () => {
   let dir: string;
   beforeAll(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'content-runtime-'));
