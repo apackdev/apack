@@ -1,7 +1,8 @@
 # Time-balanced native shards in the strict gate
 
-Status: deferred by request, 2026-10-22. Designed, not started. Resume when app-and-rest is no longer the next
-limit, or when the native imbalance grows enough to buy more than the figure below.
+Status: **pointless**, 2026-12-23. The native half went with
+[the compiler that needed it](../../references/adr/plain-pack-build.md), and its two jobs with it. This was designed on 2026-10-22
+and never started.
 
 ## Context
 
