@@ -493,7 +493,11 @@ export interface CodeCommitSystemContext {
   githubRuntime: string | null;
 }
 
-export type CommitReport = { type: 'GIT_STATUS_CHANGED' } | { type: 'CHECK_FOR_EXTERNAL_CHANGES' };
+export type CommitReport =
+  | { type: 'GIT_STATUS_CHANGED' }
+  | { type: 'CHECK_FOR_EXTERNAL_CHANGES' }
+  /** Whatever moved the repository, a checkout, a pull or a discard, may have written files that are open in an editor */
+  | { type: 'OPEN_FILES_MAY_HAVE_CHANGED' };
 
 /** What the commit child handles: the repository moving, its hints, and statusRefresh/autoFetch reports */
 export type Event =
@@ -599,6 +603,7 @@ export const commitSystem = state<CommitShape, Event, NormalizeAsks<CommitAsks>>
      */
     REPOSITORY_CHANGED: ({ changed }, { broadcast, report }) => {
       broadcast('code', { type: 'commit.REPOSITORY_CHANGED', changed });
+      report({ type: 'OPEN_FILES_MAY_HAVE_CHANGED' });
       // A pull request's head is a remote's branch, which a fetch moves as news of the refs alone
       if (changed.history || changed.refs) report({ type: 'GIT_STATUS_CHANGED' });
     },
@@ -753,31 +758,21 @@ export const commitSystem = state<CommitShape, Event, NormalizeAsks<CommitAsks>>
         return { paths };
       }),
 
-    'commit.REVERT_FILE': ({ path }, { data, tell, child, broadcast, refuse, now }) =>
+    'commit.REVERT_FILE': ({ path }, { data, tell, child, refuse }) =>
       git(refuse, async () => {
         const handle = data.gitRepository;
         const repository = repositoryIn(handle);
         const kept = await repository.revertFile(path);
         tell(child('statusRefresh'), { type: 'REFRESH', repository: handle });
-        broadcast('code', {
-          type: 'explorer.FILE_CHANGED_EXTERNALLY',
-          data: { path, changeType: 'change', modifiedAt: new Date(now) },
-        });
         return { path, kept };
       }),
 
-    'commit.REVERT_FILES': ({ paths }, { data, tell, child, broadcast, refuse, now }) =>
+    'commit.REVERT_FILES': ({ paths }, { data, tell, child, refuse }) =>
       git(refuse, async () => {
         const handle = data.gitRepository;
         const repository = repositoryIn(handle);
         const kept = await repository.revertFiles(paths);
         tell(child('statusRefresh'), { type: 'REFRESH', repository: handle });
-        for (const path of paths) {
-          broadcast('code', {
-            type: 'explorer.FILE_CHANGED_EXTERNALLY',
-            data: { path, changeType: 'change', modifiedAt: new Date(now) },
-          });
-        }
         return { paths, kept };
       }),
 
@@ -1121,7 +1116,7 @@ export const commitSystem = state<CommitShape, Event, NormalizeAsks<CommitAsks>>
       }),
 
     /** Puts back what a discard kept: a write like the discard it undoes, announced the same way */
-    'commit.RESTORE_DISCARDED': ({ id }, { data, tell, child, broadcast, refuse, now }) =>
+    'commit.RESTORE_DISCARDED': ({ id }, { data, tell, child, refuse }) =>
       git(refuse, async () => {
         const handle = data.gitRepository;
         const repository = repositoryIn(handle);
@@ -1129,12 +1124,6 @@ export const commitSystem = state<CommitShape, Event, NormalizeAsks<CommitAsks>>
         const { discard } = await repository.undo(id);
         const restored = discard ?? { restored: [], left: [] };
         tell(child('statusRefresh'), { type: 'REFRESH', repository: handle });
-        for (const path of restored.restored) {
-          broadcast('code', {
-            type: 'explorer.FILE_CHANGED_EXTERNALLY',
-            data: { path, changeType: 'change', modifiedAt: new Date(now) },
-          });
-        }
         return { id, ...restored };
       }),
 

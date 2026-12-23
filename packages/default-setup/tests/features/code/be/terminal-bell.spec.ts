@@ -1,5 +1,5 @@
-// What a terminal's bell carries to the windows: one id per bell, so a notification asked for by several windows for
-// the same bell is shown once, and two bells on the same terminal are two notifications.
+// What a terminal's bell and its program's notification carry to the windows: an id of their own, so that a system
+// notification asked for by several windows for the same one is shown once, and two on the same terminal are two.
 import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
@@ -8,8 +8,8 @@ import type { TerminalInfo } from '#features/code/be/types.ts';
 
 const WINDOW = 'c-main';
 
-describe('a bell is identified where it is emitted', () => {
-  it('gives each of two bells on the same terminal a different bellId', async () => {
+describe('a bell and a notification are identified where they are emitted', () => {
+  it('gives each of two of either on the same terminal an id no other has', async () => {
     const broker = recordingBroker({ pidBase: 4242 });
     const app = await startApp({ systems: ['code'] });
     await app.connect();
@@ -18,17 +18,19 @@ describe('a bell is identified where it is emitted', () => {
     const terminalId = opened.id;
     const session = broker.opened[0]!.id;
 
+    const notification = { kind: 'notification', title: 'Build', body: 'finished' } as const;
     broker.happens(session, { kind: 'bell' });
+    broker.happens(session, notification);
     broker.happens(session, { kind: 'bell' });
+    broker.happens(session, notification);
     await app.settle();
 
-    const bells = app
+    const sent = app
       .emitted('code')
-      .filter((event) => event.type === 'terminal.BELL')
-      .map((event) => (event as unknown as { data: { terminalId: string; bellId: string } }).data);
-    expect(bells).toHaveLength(2);
-    expect(bells.map((bell) => bell.terminalId)).toEqual([terminalId, terminalId]);
-    expect(bells[0]!.bellId).not.toEqual(bells[1]!.bellId);
+      .filter((event) => event.type === 'terminal.BELL' || event.type === 'terminal.NOTIFIED')
+      .map((event) => (event as unknown as { data: { terminalId: string; bellId?: string; notificationId?: string } }).data);
+    expect(sent.map((one) => one.terminalId)).toEqual([terminalId, terminalId, terminalId, terminalId]);
+    expect(new Set(sent.map((one) => one.bellId ?? one.notificationId)).size).toBe(4);
     await app.stop();
     resetTestData();
   });

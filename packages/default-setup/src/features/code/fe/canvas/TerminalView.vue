@@ -1,14 +1,19 @@
 <template>
   <TrackedContextMenuRoot>
     <ContextMenuTrigger as-child>
-      <div class="relative h-full w-full" @pointerdown.capture="seen">
+      <div
+        role="presentation"
+        class="relative h-full w-full"
+        @pointerdown.capture="seen"
+        @dragenter="keepFileDrag"
+        @dragleave="keepFileDrag"
+        @dragover="onDragOver"
+        @drop="onDrop"
+      >
         <!-- The bell's flash: the terminal's state says when a bell is flashing (it owns the timing), and this only paints it -->
         <div
           ref="container"
-          role="presentation"
           :class="['h-full w-full p-2', bellFlashing ? 'bg-neutral-600' : 'bg-surface']"
-          @dragover="onDragOver"
-          @drop="onDrop"
           :data-bell-flash="bellFlashing ? 'true' : undefined"
         ></div>
         <ScrollToBottomFob :visible="showScrollFob" @click="scrollToBottom()" />
@@ -213,6 +218,11 @@ const selectAll = () => attachment?.selectAll();
  * Files dropped on the terminal insert their paths as a paste, quoted for the shell it runs (D9). Only a
  * drag that carries files is taken: text dragged in is left to the browser, and nothing here takes focus. */
 const carriesFiles = (event: DragEvent): boolean => Array.from(event.dataTransfer?.types ?? []).includes('Files');
+
+/** Files over a terminal are its own to take: the canvas around it, which opens those let go on it, is not told of them */
+const keepFileDrag = (event: DragEvent) => {
+  if (carriesFiles(event)) event.stopPropagation();
+};
 
 const onDragOver = (event: DragEvent) => {
   if (!carriesFiles(event)) return;

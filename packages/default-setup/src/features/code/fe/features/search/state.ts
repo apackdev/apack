@@ -1,30 +1,12 @@
 import { state } from '#generated/state.ts';
-
-// Search types
-export interface SearchMatch {
-  line: number;
-  column: number;
-  lineText: string;
-  matchStart: number;
-  matchEnd: number;
-}
-
-export interface SearchResult {
-  path: string;
-  matches: SearchMatch[];
-  fileSize?: number;
-}
-
-export interface SearchProgress {
-  filesSearched: number;
-  totalFiles: number;
-  currentFile?: string;
-}
+import type { SearchProgress, SearchResult } from '#features/code/be/types.ts';
 
 export interface CodeSearchData {
   baseDirectory: string;
   searchQuery: string;
   searchResults: SearchResult[];
+  /** Whether `searchResults` is every match there is: a search stops once it has found the most it may */
+  searchComplete: boolean;
   searchError: string | null;
   searchProgress: SearchProgress | null;
   searchOptions: {
@@ -63,6 +45,7 @@ export const searchState = state<CodeSearchShape, CodeSearchEvent>()({
     baseDirectory: '',
     searchQuery: '',
     searchResults: [],
+    searchComplete: true,
     searchError: null,
     searchProgress: null,
     searchOptions: {
@@ -81,14 +64,15 @@ export const searchState = state<CodeSearchShape, CodeSearchEvent>()({
         searchQuery: query,
         searchError: null,
         searchResults: [],
+        searchComplete: true,
         searchProgress: null,
       },
     }),
     'search.CANCEL': (_event, { snapshot }) => (snapshot.at === 'searching' ? { at: 'idle', data: { searchProgress: null } } : undefined),
-    'search.CLEAR': (_event, { snapshot }) =>
-      snapshot.at === 'searching'
-        ? { at: 'idle', data: { searchQuery: '', searchResults: [], searchError: null, searchProgress: null } }
-        : { data: { searchQuery: '', searchResults: [], searchError: null, searchProgress: null } },
+    'search.CLEAR': (_event, { snapshot }) => {
+      const data = { searchQuery: '', searchResults: [], searchComplete: true, searchError: null, searchProgress: null };
+      return snapshot.at === 'searching' ? { at: 'idle', data } : { data };
+    },
     'search.UPDATE_OPTIONS': ({ options }, { data }) => ({
       data: { searchOptions: { ...data.searchOptions, ...options } },
     }),
@@ -137,6 +121,7 @@ export const searchState = state<CodeSearchShape, CodeSearchEvent>()({
             at: 'idle',
             data: {
               searchProgress: null,
+              searchComplete: outcome.ok ? outcome.value.complete : true,
               searchError: outcome.ok ? null : outcome.failure.message,
             },
           }),
