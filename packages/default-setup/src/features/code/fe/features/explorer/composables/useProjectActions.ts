@@ -1,8 +1,6 @@
 import { computed } from 'vue';
-import { untypedOpenSurface } from '@apackdev/sdk/fe';
-import { resolveName } from '@apackdev/sdk/ids';
+import { openSettings } from '@apackdev/sdk/fe';
 
-const HOST_SETTINGS = resolveName('settings', 'host');
 import { useAppSettings } from '#generated/settings-fe.ts';
 export interface Project {
   name: string;
@@ -115,12 +113,7 @@ export function useProjectActions() {
   };
 
   // Navigate to projects settings
-  const navigateToProjects = () => {
-    untypedOpenSurface(HOST_SETTINGS, [
-      { type: 'TAB.SELECT', tab: 'general' },
-      { type: 'GENERAL_NAV.SELECT', item: 'projects' },
-    ]);
-  };
+  const navigateToProjects = () => openSettings('projects');
 
   return {
     projects,

@@ -1,5 +1,5 @@
 // The app's services.inference: `provider:model` ids resolve to that provider's AI SDK model, built with
-// the key the user selected for the provider in Settings → Secrets, at the provider's own URL. Local HTTP servers
+// the key the user selected for the provider in Settings → Providers, at the provider's own URL. Local HTTP servers
 // stand in for the providers, injected through `createModelResolver`'s host-internal `baseUrls`.
 import * as fs from 'node:fs';
 import * as http from 'node:http';
@@ -39,7 +39,7 @@ const languageModel = (id: string) => resolveModel('language', id as never);
 
 const PROVIDERS = Object.keys(providerLabels) as ProviderName[];
 
-/** Stores a key for a provider as Settings → Secrets would, replacing the value of one already stored */
+/** Stores a key for a provider as Settings → Providers would, replacing the value of one already stored */
 const secrets = {
   set(provider: string, value: string) {
     const existing = secretsStore.list().find((secret) => secret.provider === provider);
@@ -176,15 +176,15 @@ describe("the app's inference service", () => {
 
   it("names the provider and where to add a key when the user hasn't stored one, whatever the environment holds", async () => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'env-anthropic-key');
-    await expect(languageModel('anthropic:claude-sonnet-4-5')).rejects.toThrow('No Anthropic key: add one in Settings → Secrets');
-    await expect(languageModel('google:gemini-pro-latest')).rejects.toThrow('No Google key: add one in Settings → Secrets');
+    await expect(languageModel('anthropic:claude-sonnet-4-5')).rejects.toThrow('No Anthropic key: add one in Settings → Providers');
+    await expect(languageModel('google:gemini-pro-latest')).rejects.toThrow('No Google key: add one in Settings → Providers');
   });
 
   it('names the keys to choose from when none is selected', async () => {
     const work = secretsStore.add('openai', 'Work', 'sk-work-1234567890');
     secretsStore.add('openai', 'Personal', 'sk-personal-0987654321');
     secretsStore.delete(work.id);
-    await expect(languageModel('openai:gpt-5')).rejects.toThrow('No OpenAI key selected (Personal): choose one in Settings → Secrets');
+    await expect(languageModel('openai:gpt-5')).rejects.toThrow('No OpenAI key selected (Personal): choose one in Settings → Providers');
   });
 
   // The URLs the provider packages call by default: written out, so a wrong constant fails here instead of in the app

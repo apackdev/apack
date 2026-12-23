@@ -98,7 +98,7 @@ import ContextMenu from './ContextMenu.vue';
 import IconButton from './IconButton.vue';
 import Menu from './Menu.vue';
 import type { MenuItem } from './internal/menu-items.ts';
-import RenameField from './internal/RenameField.vue';
+import RenameField from './RenameField.vue';
 import TabGroupLabel from './internal/TabGroupLabel.vue';
 import TabItem from './internal/TabItem.vue';
 import {

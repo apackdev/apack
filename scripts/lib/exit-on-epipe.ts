@@ -5,10 +5,8 @@
  * trace that reads like a chain failure and is not one. Piping is a normal thing to do to these commands —
  * `--dry` output especially — so they end the way `head` expects.
  *
- * One module because it is the one place `process.exit()` is right in an orchestrator: stdout is already
- * closed, so there is nothing left to flush, which is the opposite of the case
- * `orchestrator-exit.spec.ts` exists to prevent. That spec names this file as its single exception rather
- * than matching a comment on a line, which is what it did before this was extracted.
+ * `process.exit()` loses nothing here, because stdout is closed. While it is open, exiting may drop what a pipe has not
+ * taken yet, and `process.exitCode` does not.
  */
 export function exitOnEpipe(): void {
   process.stdout.on('error', (err: NodeJS.ErrnoException) => {

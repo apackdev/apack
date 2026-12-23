@@ -150,7 +150,7 @@ describe('secrets store', () => {
     fs.writeFileSync(filePath, JSON.stringify(file));
 
     expect(() => store.keyFor('openai')).toThrow(
-      'The OpenAI key "Work" can\'t be read on this machine: enter it again in Settings → Secrets',
+      'The OpenAI key "Work" can\'t be read on this machine: enter it again in Settings → Providers',
     );
     expect(store.keyFor('anthropic')).toBe('sk-ant-work-1234567890');
 
@@ -178,11 +178,11 @@ describe('secrets store', () => {
 
   it('names the fix when a provider has no key, or none selected', () => {
     const { store } = setup();
-    expect(() => store.keyFor('openai')).toThrow('No OpenAI key: add one in Settings → Secrets');
+    expect(() => store.keyFor('openai')).toThrow('No OpenAI key: add one in Settings → Providers');
     const work = store.add('openai', 'Work', 'sk-work-1234567890');
     store.add('openai', 'Personal', 'sk-personal-0987654321');
     store.delete(work.id);
-    expect(() => store.keyFor('openai')).toThrow('No OpenAI key selected (Personal): choose one in Settings → Secrets');
+    expect(() => store.keyFor('openai')).toThrow('No OpenAI key selected (Personal): choose one in Settings → Providers');
   });
 
   it('keeps the previous file when a write stopped before its rename', () => {

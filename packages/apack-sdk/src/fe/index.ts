@@ -7,9 +7,7 @@
 export type { _ApiStatusEvent, _BackendPortTransport, _HostBridge } from './electron-api.ts';
 // What the bridge's `browser` says of the in-app browser's pages, for the feature that has them
 export type { BrowserDownload, BrowserKey, BrowserPage, BrowserPageAction, BrowserPagePlace, BrowserPageTab } from './browser-pages.ts';
-// The event type that global's `speech.onEvent` hands back. Exported by name because two host packages need
-// it too — they reached it through a `types/speech.d.ts` at the repo root until 2026-10-02, which no
-// manifest could describe, so nothing could derive that they compile this file
+// The event type that global's `speech.onEvent` hands back, by name because the main process sends it
 export type { SpeechEvent } from './speech-event.ts';
 export type {
   Surface,
@@ -101,7 +99,18 @@ export {
   type SettingUpdate,
 } from './settings.ts';
 
-export { untypedOpenSurface, openEntity, entityIs, entityTypeOf, openLink, openHelp, type SurfaceEvent } from './navigation.ts';
+export {
+  untypedOpenSurface,
+  openEntity,
+  entityIs,
+  entityTypeOf,
+  openLink,
+  openHelp,
+  openSettings,
+  type AppSettingsPage,
+  type SettingsPageTarget,
+  type SurfaceEvent,
+} from './navigation.ts';
 
 export { getStepFrontendBindings, type StepFrontendBinding } from './step-bindings.ts';
 export { getStepDeclarations, getStepDeclaration, getStepBinding, onStepsChanged, useStepDeclarations } from './step-reader.ts';

@@ -71,7 +71,7 @@
   color: rgb(var(--fg));
 }
 
-/* Code block copy button (wrapper rendered via node view) */
+/* What a code block and the button that copies it stand in */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .code-block-wrapper {
   position: relative;
   margin: 0.5em 0;
@@ -79,44 +79,6 @@
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .code-block-wrapper > pre {
   margin: 0;
-}
-
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .code-block-copy-btn {
-  position: absolute;
-  top: 0.4rem;
-  right: 0.4rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  padding: 0;
-  background: rgb(var(--raised));
-  border: 1px solid rgb(var(--line-strong));
-  border-radius: 0.25rem;
-  color: rgb(var(--fg-muted));
-  cursor: pointer;
-  opacity: 0;
-  transition:
-    opacity 0.15s ease,
-    background-color 0.15s ease,
-    color 0.15s ease;
-  z-index: 2;
-}
-
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .code-block-wrapper:hover .code-block-copy-btn,
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .code-block-copy-btn:focus-visible,
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .code-block-copy-btn.is-copied {
-  opacity: 1;
-}
-
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .code-block-copy-btn:hover {
-  background: rgb(var(--hover));
-  color: rgb(var(--fg));
-}
-
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) .code-block-copy-btn.is-copied {
-  color: rgb(var(--success-text));
 }
 
 /* Blockquote */
@@ -219,23 +181,60 @@
   color: rgb(var(--fg-subtle));
 }
 
-/* Table */
+/* Table. The one that is edited stands in a wrapper, which scrolls when it is wider than the text */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) table {
   border-collapse: collapse;
   width: 100%;
   margin: 0.5em 0;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) th,
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) td {
+.tiptap-wrapper .ProseMirror .tableWrapper {
+  margin: 0.5em 0;
+  overflow-x: auto;
+}
+
+.tiptap-wrapper .ProseMirror .tableWrapper > table {
+  margin: 0;
+}
+
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) :is(th, td) {
+  position: relative;
   border: 1px solid rgb(var(--line-strong));
   padding: 0.4rem 0.6rem;
   text-align: left;
+  vertical-align: top;
+}
+
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) :is(th, td) > p {
+  margin: 0;
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) th {
   background: rgb(var(--raised));
   font-weight: 600;
+}
+
+.tiptap-wrapper .ProseMirror .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--accent) / 0.15);
+  pointer-events: none;
+}
+
+/* The edge of a column that is pointed at, which is dragged to make it wider */
+.tiptap-wrapper .ProseMirror .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: 0;
+  width: 3px;
+  background: rgb(var(--accent));
+  pointer-events: none;
+}
+
+.tiptap-wrapper .ProseMirror.resize-cursor {
+  cursor: col-resize;
 }
 
 /* Links */
@@ -264,7 +263,7 @@
   border: 1px solid rgb(var(--line-strong));
   border-radius: 4px;
   white-space: nowrap;
-  z-index: 50;
+  z-index: 60;
   pointer-events: none;
 }
 
@@ -306,6 +305,13 @@
 /* Strong / em */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) strong {
   font-weight: 600;
+}
+
+/* Marked text, which names its own colour where one was chosen for it */
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) mark {
+  border-radius: 2px;
+  background: rgb(var(--tag-7) / 0.25);
+  color: inherit;
 }
 
 /* Placeholder — generic for all empty block types */
@@ -385,33 +391,9 @@
 
 /* Details (collapsible) */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'] {
-  list-style: none;
   display: flex;
   align-items: flex-start;
-  gap: 0.6rem;
-}
-
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'] > button {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  margin-top: 0.3rem;
-  color: rgb(var(--fg-muted));
-  font-size: 0.8rem;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-/* Triangle arrow for toggle */
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'] > button::before {
-  content: '▶';
-  display: inline-block;
-  transition: transform 0.2s ease;
-}
-
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'].is-open > button::before {
-  transform: rotate(90deg);
+  gap: 0.25rem;
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'] > div {
@@ -424,14 +406,12 @@
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'] summary {
-  cursor: pointer;
+  list-style: none;
   font-weight: 600;
-  color: rgb(var(--fg));
-  user-select: none;
 }
 
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'].is-open summary {
-  margin-bottom: 0.5rem;
+.tiptap-viewer :is(.ProseMirror, .tiptap-body) [data-type='details'] summary {
+  cursor: pointer;
 }
 
 /* Mode-specific styles */
@@ -440,44 +420,6 @@
 .tiptap-editor {
   position: relative;
   overflow: visible;
-}
-
-/* Block handle (hover + button) */
-.tiptap-editor .block-handle {
-  position: absolute;
-  left: 0;
-  margin-top: 0.175rem;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-  pointer-events: auto;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  gap: 0;
-}
-
-.tiptap-editor .drag-btn {
-  cursor: grab;
-}
-.tiptap-editor .drag-btn:active {
-  cursor: grabbing;
-}
-
-/* Drop indicator */
-.tiptap-editor .block-drop-indicator {
-  position: absolute;
-  left: 3.25rem;
-  right: 0;
-  height: 2px;
-  background: rgb(var(--accent));
-  pointer-events: none;
-  z-index: 20;
-  border-radius: 1px;
-}
-
-.tiptap-editor .block-handle.is-visible,
-.tiptap-editor .block-handle:has(:focus-visible) {
-  opacity: 1;
 }
 
 .tiptap-editor .ProseMirror {
@@ -604,25 +546,15 @@
   }
 }
 
-/* Floating menu entrance animation */
-.bubble-menu {
-  z-index: 50;
+/* A conversation is one document, whose blocks are its messages: the space between paragraphs is within them */
+.conversation-viewer > .ProseMirror {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  outline: none;
 }
-
-.bubble-menu,
-.animation-bubble-in {
-  animation: bubble-in 0.15s ease-out;
-}
-
-@keyframes bubble-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.conversation-viewer > .ProseMirror > .conversation-message {
+  margin: 0;
 }
 
 /* ─── Chat viewer — breathing room for streamed prose ─────────────────────
@@ -666,6 +598,7 @@
 /* Search highlights */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .search-highlight {
   background: rgb(var(--warning) / 0.3);
+  color: rgb(var(--fg));
   border-radius: 2px;
 }
 

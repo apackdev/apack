@@ -62,6 +62,7 @@ The fixtures, and the scope each is made at:
 app.screenshot(name)             // Save a PNG under .apack/drive/screenshots/ when driving,
                                  // or .apack/tests/screenshots/ under `apack pack test`
 app.navigate(surfaceId)           // Open a surface by ref, and wait until it is the active one and on screen
+app.openSettings(page)           // Open a page of Settings, as openSettings of @apackdev/sdk/fe names it, and wait for it
 app.getState()                   // Returns the shell's state path (e.g. 'running.connected')
 app.getContext()                 // Returns { activeSurfaceId, surfaceIds }
 app.sendEvent(event)             // Send any event to applicationState

@@ -35,7 +35,7 @@ describe('services.appData', () => {
 
     version.current = '0.4.1';
     try {
-      const backup = await services.appData.exportBackup(dir, 'probe', ['lmdb']);
+      const backup = await services.appData.exportBackup(dir, { name: 'probe' });
       expect(backup).toBe(path.join(dir, 'probe'));
       // What made it, so a backup folder says where it came from without opening its databases
       expect(await services.appData.readBackupSummary(backup)).toEqual({
@@ -55,7 +55,7 @@ describe('services.appData', () => {
   it("refuses a backup holding a store this app doesn't have, then imports it without that store when told to", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-data-unknown-db-backup-'));
     dirs.push(dir);
-    const backup = await services.appData.exportBackup(dir, 'unknown', ['lmdb']);
+    const backup = await services.appData.exportBackup(dir, { name: 'unknown' });
     const metadataPath = path.join(backup, 'metadata.json');
     const metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf-8'));
     fs.writeFileSync(metadataPath, JSON.stringify({ ...metadata, databases: ['lmdb', 'unknownLmdb'] }));
@@ -94,7 +94,7 @@ describe('services.appData', () => {
       untypedUpsert('Settings', { id: 'Settings-app', data: settings });
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    const backup = await services.appData.exportBackup(dir, 'current', ['lmdb']);
+    const backup = await services.appData.exportBackup(dir, { name: 'current' });
 
     try {
       transact(() => {
@@ -135,7 +135,7 @@ describe('services.appData', () => {
       return id;
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    const backup = await services.appData.exportBackup(dir, 'with-pack', ['lmdb']);
+    const backup = await services.appData.exportBackup(dir, { name: 'with-pack' });
     packs.unregisterPack('bookmarks');
     // Still installed, so its rows are not reported: only what nothing declares is
     packs.registerPack({ id: 'tags', ears: { entities: { Tag: 'Tag' }, relKinds: {}, roles: {} } });
@@ -161,7 +161,7 @@ describe('services.appData', () => {
       // Bypass live beforeCommit settings validation to create a corrupted backup fixture on disk.
       engine.admin.bulkLoadAttr(settingsId as never, 'data' as never, data);
       await new Promise((resolve) => setTimeout(resolve, 0));
-      const backup = await services.appData.exportBackup(dir, 'invalid', ['lmdb']);
+      const backup = await services.appData.exportBackup(dir, { name: 'invalid' });
       // Seed valid live data independently before testing import refusal.
       engine.admin.bulkLoadAttr(settingsId as never, 'data' as never, {});
       transact(() => settingsAdmin.set({ kind: 'app' }, ['personal', 'name'], 'Keep live'));
@@ -178,21 +178,22 @@ describe('services.appData', () => {
     },
   );
 
-  it('restores a backup whose listed store it holds nothing for, and says which', async () => {
+  it('leaves a store as it is that a backup lists and holds nothing for, and says which', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-data-empty-db-backup-'));
     dirs.push(dir);
-    const backup = await services.appData.exportBackup(dir, 'sparse', ['lmdb', 'runHistory']);
+    const { id } = services.runHistory.start({ kind: 'flow', label: 'Before the import' });
+    const backup = await services.appData.exportBackup(dir, { name: 'sparse', withRunHistory: true });
     fs.rmSync(path.join(backup, 'runHistory'), { recursive: true, force: true });
 
-    // Reported, so the app can tell the user that store came back empty rather than dropping it silently
     expect(await services.appData.importBackup(backup)).toMatchObject({ databases: ['lmdb'], missingDatabases: ['runHistory'] });
+    expect(services.runHistory.get(id)).toMatchObject({ label: 'Before the import' });
   });
 
   it('brings back the run history a backup holds, with what was running then stopped', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-data-history-backup-'));
     dirs.push(dir);
     const { id } = services.runHistory.start({ kind: 'flow', label: 'Running at the backup' });
-    const backup = await services.appData.exportBackup(dir, 'history', ['lmdb', 'runHistory']);
+    const backup = await services.appData.exportBackup(dir, { name: 'history', withRunHistory: true });
     services.runHistory.update(id, { label: 'Changed since' });
 
     await services.appData.importBackup(backup);
