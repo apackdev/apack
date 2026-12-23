@@ -181,6 +181,24 @@ it('refuses a path that does not say where it starts', async () => {
   }
 });
 
+it('refuses one among others or as the place to put a file, and has done nothing then', async () => {
+  const directory = temporaryDirectory();
+  const file = path.join(directory, 'a.txt');
+  const folder = path.join(directory, 'into');
+  fs.writeFileSync(file, '');
+  fs.mkdirSync(folder);
+
+  for (const [name, args] of [
+    ['renameFile', { path: file, to: 'b.txt' }],
+    ['moveFiles', { paths: [file, 'b.txt'], folder }],
+    ['copyFiles', { paths: [file, 'b.txt'], folder }],
+  ] as const) {
+    expect(await refused(ask(name, args)), name).toMatchObject({ kind: 'file', code: 'INVALID_PATH', path: 'b.txt' });
+  }
+  expect(fs.readdirSync(directory).sort()).toEqual(['a.txt', 'into']);
+  expect(fs.readdirSync(folder)).toEqual([]);
+});
+
 it('copies a file under a name that is free: its own, or that with a number', async () => {
   const directory = temporaryDirectory();
   const at = (...parts: string[]) => path.join(directory, ...parts);

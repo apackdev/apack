@@ -2,6 +2,7 @@
 // have the files looked at (`checkOpenFiles`) and never wait on the platform delivering one.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { FSWatcher } from 'chokidar';
@@ -19,6 +20,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const wait of waits.splice(0)) wait.abort();
   vi.restoreAllMocks();
+  syncBuiltinESMExports();
   fs.rmSync(directory, { recursive: true, force: true });
 });
 
@@ -63,6 +65,21 @@ it('is over at once for a file written since it was read', async () => {
   replace('written before anybody waited\n');
 
   expect(await waitFor(read).changed).toBe(versionNow());
+});
+
+it('looks once the watch stands, for what was written while it was made', async () => {
+  // Watches nothing, so it stands when this case says so
+  const add = vi.spyOn(FSWatcher.prototype, 'add').mockReturnThis();
+  const stat = vi.spyOn(fs.promises, 'stat');
+  syncBuiltinESMExports();
+  const { changed } = waitFor(versionNow());
+  const [watcher] = add.mock.contexts as FSWatcher[];
+  await stat.mock.results[0]!.value;
+
+  replace('written after the first look\n');
+  watcher!.emit('ready');
+
+  expect(await changed).toBe(versionNow());
 });
 
 it('looks when the platform reports an event for the file', async () => {

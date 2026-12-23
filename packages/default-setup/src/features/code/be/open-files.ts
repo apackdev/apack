@@ -51,6 +51,8 @@ export async function otherVersion(file: string, version: string, signal: AbortS
       clearTimeout(quiet);
       quiet = setTimeout(look, QUIET_MS);
     })
+    // What is written before the watch stands is what it takes the file to have been, and tells of to no one
+    .on('ready', look)
     .on('error', (error) => logger.warn('A file could not be watched', { file, error: error.message }));
   const stop = () => reject(signal.reason);
   signal.addEventListener('abort', stop);
