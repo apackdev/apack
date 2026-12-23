@@ -4,15 +4,26 @@
  * engine is the one this process bound — the app's (`bindHost`), a test's (`startTestRuntime`) or a tool's
  * (`_bindEars`) — and each function acts on it, throwing naming how to bind one when none is.
  *
- * A pack's typed operations are its `#generated/ears`, which binds `defineEars` to `boundEars`. The `untyped*`
- * functions here are their unchecked twins; the rest have no typed form.
+ * A pack's typed operations are its `#generated/ears`, which is `packEars` over its schema. The `untyped*` functions
+ * here are their unchecked twins; the rest have no typed form.
  *
  * It is also all of `@elmdb/ears`, re-exported: a pack depends on the SDK alone and names EARS through here.
  *
  * @packageDocumentation
  */
-import type { CallSiteNaming, Create, Ears, Query, Upsert, Write } from '@elmdb/ears';
-import { _afterUnitCommit, _ensureUnitTracking, _runSavepoint } from './write-unit-guard.ts';
+import {
+  defineEars,
+  type CallSiteNaming,
+  type Create,
+  type EARS,
+  type Ears,
+  type Query,
+  type Upsert,
+  type Write,
+  type WriteBuilder,
+} from '@elmdb/ears';
+import type { PackEars, PackEarsSchema } from '../generated/index.ts';
+import { _afterUnitCommit, _ensureUnitTracking, _runSavepoint, _updateRow } from './write-unit-guard.ts';
 
 // All of EARS, so that a pack names apack's SDK alone and loads the EARS that SDK was built with. A pack's facade
 // writes any EARS type it infers from here (`THROUGH_SDK`, `@apackdev/host/build/shared-deps`), which holds only
@@ -89,6 +100,12 @@ export const untypedCreate: Create = onBound('create');
 export const untypedUpsert: Upsert = onBound('upsert');
 /** `write` on the bound engine, unchecked against any pack's shapes */
 export const untypedWrite: Write = onBound('write');
+/**
+ * Changes the given fields of an entity on the bound engine, unchecked against any pack's shapes: one that is
+ * `undefined` is left alone, and `null` clears one, unless `null` is a value its field takes
+ */
+export const untypedUpdate = (id: EARS.EntityId, changes: Readonly<Record<string, unknown>>): WriteBuilder<string> =>
+  _updateRow(boundEars(), id, changes);
 
 export const transact = onBound('transact');
 
@@ -127,3 +144,11 @@ export const catalog = onBound('catalog');
 export const getSchemaStats = onBound('getSchemaStats');
 export const nextLabel = onBound('nextLabel');
 export const wouldCreateCycle = onBound('wouldCreateCycle');
+
+/** A pack's operations on the bound engine, typed by its schema: what its `#generated/ears` is */
+export const packEars = <D extends PackEarsSchema>(): PackEars<D> => ({
+  ...defineEars<D>(boundEars),
+  update: untypedUpdate as unknown as PackEars<D>['update'],
+  afterCommit,
+  savepoint,
+});

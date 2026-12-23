@@ -20,6 +20,7 @@ export type {
   ServicesOf,
   SettingsOf,
   SettingsPart,
+  SystemOf,
   ViewsOf,
 } from './feature.ts';
 export { COMPARISONS, defineFlow } from './flow.ts';

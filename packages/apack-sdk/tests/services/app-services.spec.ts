@@ -1,0 +1,59 @@
+// What a pack's own code calls of the app, and what one run of a script is handed as `services`.
+import * as os from 'node:os';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { scriptServices, services } from '../../src/services/index.ts';
+import { addTestSecret, resetTestData, startTestRuntime, testPacks, testRootEvents } from '../../src/testing/index.ts';
+import type { LogEvent } from '../../src/logger/index.ts';
+
+process.env.APACK_ENV ??= 'test';
+process.env.APACK_USER_DATA_DIR ??= os.tmpdir();
+
+it('may be held before an app is there, and says how to bind one when it is used', () => {
+  expect(() => services.onboarding).toThrow('No host is bound');
+});
+
+describe('with an app', () => {
+  beforeEach(() => {
+    startTestRuntime();
+    resetTestData();
+    testPacks.clear();
+  });
+
+  it('is the app as it is now', () => {
+    expect(services.onboarding.isComplete()).toBe(false);
+    services.onboarding.complete();
+    expect(services.onboarding.isComplete()).toBe(true);
+    addTestSecret('anthropic', 'Mine');
+    expect(services.secrets.list().map(({ label }) => label)).toEqual(['Mine']);
+  });
+
+  it('keeps what one pack holds secret from what another does', () => {
+    services.secrets.own('one').set('token', 'gho_one');
+    expect(services.secrets.own('one').get('token')).toBe('gho_one');
+    expect(services.secrets.own('two').get('token')).toBeUndefined();
+  });
+
+  it('gives a script what the features offer beside what the app does, which no feature can stand in for', () => {
+    const threads = { visit: () => 'visited' };
+    testPacks.services.set('threads', threads).set('filesystem', { readFile: () => 'not the app' });
+    const script = scriptServices({ from: 'mini', via: 'script:greet' });
+    expect(script.threads).toBe(threads);
+    expect(script.filesystem).toBe(services.filesystem);
+  });
+
+  it('signs what a script logs and sends with its name', () => {
+    testPacks.surfaces.add('mini/notes');
+    const logged: LogEvent[] = [];
+    const sent: unknown[] = [];
+    const stops = [testRootEvents.onLog((event) => logged.push(event)), testRootEvents.onSurfaceSend((message) => sent.push(message))];
+    const { logger, emitter } = scriptServices({ from: 'mini', via: 'script:greet' }) as {
+      logger: { info(message: string): void };
+      emitter: { broadcast(surface: string, event: { type: string }): void };
+    };
+    logger.info('hello');
+    emitter.broadcast('mini/notes', { type: 'GREETED' });
+    for (const stop of stops) stop();
+    expect(logged).toMatchObject([{ source: 'script:greet', message: 'hello' }]);
+    expect(sent).toMatchObject([{ to: 'mini/notes', from: 'mini', via: 'script:greet' }]);
+  });
+});

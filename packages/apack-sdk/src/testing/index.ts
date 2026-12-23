@@ -55,6 +55,8 @@ export interface TestRuntimeStartOptions {
   roles?: readonly string[];
   /** What each entity type's created row is held to, beyond the SDK's; later calls add theirs */
   rowRules?: Readonly<Record<string, RowRules>>;
+  /** What a new row of an entity type starts with where it doesn't say; later calls add theirs */
+  rowDefaults?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   /** What each relation kind's edges are held to, beyond the SDK's; later calls add theirs */
   relationRules?: Readonly<Record<string, RelationRules>>;
   /** The rank indexes, by name, beyond those of earlier calls */
@@ -89,6 +91,7 @@ const entityTypes = new Set<string>(Object.values(SDK_ENTITIES));
 const relationKinds = new Set<string>(Object.values(SDK_REL_KINDS));
 const roles = new Set<string>(Object.values(SDK_ROLES));
 const rowRules = new Map<string, RowRules>(Object.entries(SDK_ROW_RULES));
+const rowDefaults = new Map<string, Readonly<Record<string, unknown>>>();
 const relationRules = new Map<string, RelationRules>(Object.entries(SDK_RELATION_RULES));
 const ranks = new Map<string, RankDeclaration>();
 let started: Pick<TestRuntimeStartOptions, 'packs' | 'appVersion' | 'onboarding' | 'settings' | 'serviceOverrides' | 'clock'> | undefined;
@@ -115,7 +118,7 @@ function installFreshEngine(): EarsEngine {
   // rather than silently not persisting in the app
   engine = _guardBareWrites(
     createEarsEngine({ database, freeze: true, callSites: _EARS_CALL_SITES, ...(started?.clock && { clock: started.clock }) }),
-    { enforced: false },
+    { enforced: false, rows: { rulesOf: (type) => rowRules.get(type), defaultsOf: (type) => rowDefaults.get(type) } },
   );
   projections = _installProjections(engine);
   _bindEars(engine);
@@ -179,6 +182,7 @@ export function startTestRuntime(options: TestRuntimeStartOptions = {}): void {
   for (const kind of options.relationKinds ?? []) relationKinds.add(kind);
   for (const role of options.roles ?? []) roles.add(role);
   for (const [type, rules] of Object.entries(options.rowRules ?? {})) rowRules.set(type, rules);
+  for (const [type, defaults] of Object.entries(options.rowDefaults ?? {})) rowDefaults.set(type, defaults);
   for (const [kind, rules] of Object.entries(options.relationRules ?? {})) relationRules.set(kind, rules);
   for (const [name, declared] of Object.entries(options.ranks ?? {})) ranks.set(name, declared);
   if (started) {

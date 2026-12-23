@@ -114,6 +114,15 @@ export interface FeSettingsHandle<T> extends ReadonlyFeSettingsHandle<T> {
   reset(): Promise<SettingsWriteResult>;
 }
 
+/** One owner's settings: the value, followed until the calling scope is disposed, and what changes it. A pack's `useSettings` is this over the names it declares. */
+export function untypedUseSettings<T>(target: SettingsTarget): FeSettingsHandle<T> {
+  return {
+    value: following(() => port().get<T>(target)),
+    set: ({ path, value, condition }) => updateSettings(port(), target, path, value, condition),
+    reset: () => port().reset(target),
+  };
+}
+
 /** @internal Generated frontends publish prepared bindings only when the host activates them. */
 export function _createFeSettings() {
   type Binding = { port: SettingsPort; active: boolean; subscriptions: Set<() => void>; previous?: Binding };
