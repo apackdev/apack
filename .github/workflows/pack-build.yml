@@ -59,15 +59,19 @@ jobs:
           packages/apack-cli/tests/build/checkout-packages.spec.ts
           packages/apack-cli/tests/build/codegen.spec.ts
           packages/apack-cli/tests/build/input-subscriptions.spec.ts
+          packages/apack-cli/tests/build/pack-modules.spec.ts
           packages/apack-cli/tests/build/watch-vanished-directory.spec.ts
           packages/apack-cli/tests/build/watcher.spec.ts
           packages/apack-cli/tests/commands/dev-cancellation.spec.ts
           --maxWorkers=2
       - name: Whole builds and the development loop
+        # Whatever the specs above said: a run takes long enough to be told of everything at once
+        if: ${{ !cancelled() }}
         run: >-
           node scripts/with-source.mjs node node_modules/vitest/vitest.mjs run
           --config vitest.integration.config.ts --project '@apackdev/cli'
           packages/apack-cli/tests/build/fe-bundler-dev-server.integration.spec.ts
           packages/apack-cli/tests/build/pack-build.integration.spec.ts
+          packages/apack-cli/tests/build/fe-bundler-host-registry.integration.spec.ts
           packages/apack-cli/tests/build/watch.integration.spec.ts
           --maxWorkers=2

@@ -170,6 +170,12 @@ it('keeps no more cores busy than there are', async () => {
   expect(most(), 'one that wants more cores than there are runs alone').toBe(1);
 });
 
+it('tells a command how many cores it got, by the option its step names', async () => {
+  const root = await repository({ 'src/a.txt': 'good' });
+  await run(root, [{ name: 'suite', run: 'echo', inputs: ['src'], cores: 8, coresOption: '--workers' }], { cores: 3 });
+  expect(fs.readFileSync(path.join(root, '.git/here/logs/suite.log'), 'utf8')).toBe('$ echo --workers=3\n--workers=3\n');
+});
+
 it('refuses steps that need each other', async () => {
   const root = await repository({ 'src/a.txt': 'good' });
   await expect(

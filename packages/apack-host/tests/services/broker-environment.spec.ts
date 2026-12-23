@@ -1,14 +1,11 @@
-// What a user's shell does not inherit from this app, which is S1's second half and G4.
+// What a user's shell does not inherit from this app.
 //
-// The app's identity reaches every process it starts: `@app/main` sets ten variables when it spawns the API,
-// the API starts the broker, and the broker spawns the shells. A shell that inherits `ELECTRON_RUN_AS_NODE=1`
+// The app's identity reaches every process it starts: `@app/main` sets `APP_PROCESS_ENV_VARS` when it spawns the
+// API, the API starts the broker, and the broker spawns the shells. A shell that inherits `ELECTRON_RUN_AS_NODE=1`
 // breaks any Electron app the user launches from it; one that inherits `APACK_USER_DATA_DIR` or
 // `SHIPPED_PACKS_DIR` tells anything they run where the app's data is.
 //
-// **It is checked here because the spawn is here.** The pack had a strip of its own, written for the `spawn`
-// it used to do, and it was left with no caller the moment the broker took that over — so a change that
-// moved a process also moved where this has to be asserted, and for the length of it the shell inherited all
-// ten again.
+// It is checked here because the spawn is here: the broker's environment is its shells'.
 import { describe, expect, it } from 'vitest';
 import { APP_PROCESS_ENV_VARS } from '@apackdev/sdk/env';
 import * as path from 'node:path';
@@ -29,8 +26,7 @@ describe("what the broker's shells inherit", () => {
   it('keeps none of the variables the app set on its own process', () => {
     const shell = brokerEnvironment(asTheApiProcess());
 
-    // Derived, so a variable added to the construction that sets them is stripped without anyone adding it
-    // here — a hand-written deny-list is the shape that rots, and S2 is what that shape cost
+    // Derived, so a variable added to the construction that sets them is stripped without anyone adding it here
     for (const name of APP_PROCESS_ENV_VARS) {
       expect(shell[name], `${name} reached the user's shell`).toBeUndefined();
     }
@@ -53,10 +49,10 @@ describe("what the broker's shells inherit", () => {
   });
 
   it('says what terminal this is, rather than letting the shell inherit an answer', () => {
-    // **X13**: nothing else declares `TERM` — `portable-pty` sets none — so the shell took whatever this
-    // process happened to have, which is the shell the app was launched from in development and nothing at
-    // all in a packaged app opened from the Dock. A shell with no `TERM` gives `less`, `vim` and `top` their
-    // dumb fallbacks, and nothing about that failure names the app
+    // Nothing else declares `TERM` — `portable-pty` sets none — so the shell would take whatever this process
+    // happens to have, which is the shell the app was launched from in development and nothing at all in a packaged
+    // app opened from the Dock. A shell with no `TERM` gives `less`, `vim` and `top` their dumb fallbacks, and
+    // nothing about that failure names the app
     const inheritedSomethingElse = brokerEnvironment({ ...asTheApiProcess(), TERM: 'dumb' });
 
     expect(inheritedSomethingElse.TERM).toBe('xterm-256color');
@@ -77,9 +73,8 @@ describe("what the broker's shells inherit", () => {
 //
 // A Unix socket address holds 104 bytes on macOS, so a data dir under a long home directory or a synced
 // folder cannot be one — which is why the name is derived from a hash rather than carrying the dir. And
-// Windows has no Unix socket in this transport at all: a filesystem path there is refused outright,
-// *expected a named pipe path*, which is what the broker's own suite got on its first Windows run instead
-// of a broker.
+// Windows has no Unix socket in this transport at all: a filesystem path there is refused outright
+// (*expected a named pipe path*).
 describe('where the broker listens', () => {
   // Long enough to make the point about the 104-byte limit, and **not a platform data dir**: naming one
   // here would be this repo deriving an app path outside `@apackdev/sdk/env`, which `identity-guard`

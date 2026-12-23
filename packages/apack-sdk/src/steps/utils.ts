@@ -21,8 +21,8 @@ export function expandRecord(map: Record<string, MapEntry> | undefined): FieldMa
 /**
  * The reverse, writing the short form unless there is a fallback to carry.
  *
- * Lossless in both directions, which it was not: it read two fields and dropped everything else, so a mapping
- * with a `default` came back without one and the flow a user exported was not the flow they had.
+ * Lossless in both directions: a mapping whose `default` it dropped would make the flow a user exports another
+ * one than the flow they have.
  */
 export function collapseRecord(entries: FieldMapping[] | undefined): Record<string, MapEntry> | undefined {
   if (!entries || entries.length === 0) return undefined;
@@ -43,8 +43,8 @@ export function mapProblems(map: unknown, path: string): Array<{ path: string; m
   for (const [key, entry] of Object.entries(map as Record<string, unknown>)) {
     if (typeof entry === 'string') continue;
     // The long form, which is what a `default` needs. Checked rather than cast: `expandRecord` would otherwise
-    // put the whole object in `source`, and the runtime returns an unparseable source as a literal — so the
-    // natural guess at this syntax used to produce a mapping whose value was the object the author wrote
+    // put the whole object in `source`, and the runtime returns an unparseable source as a literal — so a wrong
+    // guess at this syntax would give a mapping whose value is the object the author wrote
     if (typeof entry === 'object' && entry !== null && !Array.isArray(entry) && typeof (entry as { source?: unknown }).source === 'string')
       continue;
     problems.push({

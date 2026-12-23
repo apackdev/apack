@@ -423,10 +423,9 @@ describe('the broker client', () => {
   });
 
   /**
-   * **A refusal is matched, as an answer is.** A call about a session filters the answer it waits for by that
-   * session; the refusal path used to reject `waiting.shift()` instead — whoever was at the head of the
-   * queue. So a refusal about another terminal failed this caller, and this caller's real answer then
-   * matched no waiter and hung until the socket closed.
+   * **A refusal is matched, as an answer is**: by the session it names. Given to whoever is at the head of the
+   * queue, a refusal about another terminal would fail this caller, whose real answer then matches no waiter and
+   * hangs until the socket closes.
    */
   it('lets a refusal about another session pass, and still answers the call that asked', async () => {
     const fake = await broker({
@@ -455,22 +454,13 @@ describe('the broker client', () => {
   });
 
   /**
-   * **A session's listener is registered in the turn its `spawned` frame is read.**
-   *
-   * A promise settles in a microtask and readline emits every buffered line synchronously, so a shell that
-   * dies instantly — a bad `--init-file`, `cmd /K` on a missing script — sends `spawned` and `exited`
-   * microseconds apart and both arrive in one read. Registering after the `await` was too late: the exit
-   * found no listener, `onExit` never fired, and the terminal showed as live behind a dead shell for ever.
-   * That is X2 again, on this side of the socket.
-   */
-  /**
    * **An exit in the same read as its `spawned` is not lost, and does not arrive early either.**
    *
-   * The broker answers both in one read for a shell that dies instantly, and readline delivers them in that
-   * turn — so the listener is registered on the frame, which is what keeps the exit. Delivering it there
-   * called the holder while it was still inside `await`, before it had anywhere to put the news: the
-   * session was then recorded as live over a shell that had already gone. The feed waits for its holder
-   * instead, which is why this asserts the arrival rather than reading it off the next line.
+   * A shell that dies instantly — a bad `--init-file`, `cmd /K` on a missing script — sends both microseconds
+   * apart, and readline delivers every line of a read in one turn, before a promise settles. So the listener is
+   * registered on the frame: after the `await` the exit would find none, and the terminal show as live over a dead
+   * shell. And the feed waits for its holder, which is still inside `await` then and has nowhere to put the news;
+   * that is why this asserts the arrival rather than reading it off the next line.
    */
   it('delivers an exit from the same read once its holder has the session', async () => {
     const fake = await broker({

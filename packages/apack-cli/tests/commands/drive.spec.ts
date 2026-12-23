@@ -20,10 +20,10 @@ const write = (name: string) => {
 };
 
 /**
- * What decides whether `npm run dev:drive --` has anything to do. It used to scaffold the directory and then run
- * Playwright against it regardless, so the first run in any pack ended in `No tests found` and exit 1 —
- * after a full pack build and an app launch. The question is the scripts that exist, not whether this
- * call created the directory: a pack whose author deleted their last script hits the same wall.
+ * What decides whether `npm run dev:drive --` has anything to do. Playwright over a directory without a script ends
+ * in `No tests found` and exit 1, and only after a full pack build and an app launch. The question is the scripts
+ * that exist, not whether this call created the directory: a pack whose author deleted their last script hits the
+ * same wall.
  */
 describe('the driving scripts a pack has', () => {
   it('is empty before anything is written, and when the directory is not there at all', () => {

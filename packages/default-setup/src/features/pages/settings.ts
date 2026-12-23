@@ -7,7 +7,7 @@ export const settings = {
     control: 'segmented',
     default: 'left',
     label: 'Task list',
-    help: 'The side of an open task that its list is on',
+    help: 'The side of an open task that its list is on.',
   }),
   /** The colours of tags. A page may have a tag that isn't here, which has none */
   tags: list(object({ name: text(), color: optional(text({ control: 'color' })) }), {
