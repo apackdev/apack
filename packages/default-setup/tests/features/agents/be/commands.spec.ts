@@ -152,7 +152,7 @@ it('answers, stops and takes back what is under way, and says so where there is 
 });
 
 describe('a short answer', () => {
-  const nameIt = () => untypedAsk({ role: 'agents' }, { type: 'ask', system: 'Name it in a word', text: 'Apples and pears' });
+  const nameIt = () => untypedAsk({ role: 'agents' }, 'ask', { system: 'Name it in a word', text: 'Apples and pears' });
 
   it('comes from the agent chosen for them, to whatever asks the role', async () => {
     await openApp();

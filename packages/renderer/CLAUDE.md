@@ -1,6 +1,6 @@
 # @app/renderer
 
-The Vue 3 app every apack window runs. It hosts surfaces; it doesn't implement them. Every pack's surfaces, the ones the app ships included, load at runtime from `pack://`, or from source under the dev server. The renderer owns the window: the `MessagePort` transport (`@apackdev/link` + Control RPC), the shared-dependency globals packs import through, the layout and Packs views, and the composition that ties them to the host's state machines. What decides anything — the app shell, the Packs surface's machine, pack-frontend loading, the install a deep link asks for — is `@apackdev/host/fe`, as the app runtime behind the API is `@apackdev/host`. What this package renders is a feature's frontend half, which is a **surface**; `plugin` is reserved for a ProseMirror `Plugin` or a bundler plugin, and `packages/internal-repo-checks/tests/surface-vocabulary.spec.ts` is the rule. The root `CLAUDE.md` covers the model, and `packages/apack-host/src/packs/runtime/CLAUDE.md` the backend half of pack loading.
+The Vue 3 app every apack window runs. It hosts surfaces; it doesn't implement them. Every pack's surfaces, the ones the app ships included, load at runtime from `pack://`, or from source under the dev server. The renderer owns the window: its connection to the backend (one `@apackdev/link` link over a `MessagePort`), the shared-dependency globals packs import through, the layout and Packs views, and the composition that ties them to the host's state machines. What decides anything — the app shell, the Packs surface's machine, pack-frontend loading, the install a deep link asks for — is `@apackdev/host/fe`, as the app runtime behind the API is `@apackdev/host`. What this package renders is a feature's frontend half, which is a **surface**; `plugin` is reserved for a ProseMirror `Plugin` or a bundler plugin, and `packages/internal-repo-checks/tests/surface-vocabulary.spec.ts` is the rule. The root `CLAUDE.md` covers the model, and `packages/apack-host/src/packs/runtime/CLAUDE.md` the backend half of pack loading.
 
 ## Layout
 
@@ -11,7 +11,7 @@ found in one is looked for in the same place in the other (`tests/source-layout.
 |---|---|---|
 | `boot/` | what runs before the app exists: error reporting, the window's environment | `boot/` |
 | `runtime/` | this window's resources and the frontend port binding | `runtime/` |
-| `transport/` | the wire to the server: `windowTransport` (`@apackdev/link` + Control RPC), `ShellClient`, the secrets client | `transport/` (the link bus & Control RPC server) |
+| `transport/` | this window's connection to the backend (`windowTransport`), and the shell's client over it | `transport/` (what each connection is served) |
 | `adapters/` | this window's implementations of ports the host defines (`ShellStorage`, `ShellNotify`, `PackFrontendIO`) | `adapters/` |
 | `views/` | Vue: the app's roots, the layout, the Packs and Settings views | — the server renders nothing |
 
@@ -29,18 +29,17 @@ It runs in this order:
 3. The host's own frontend: `fePacks.registerPackFE({ kind: 'native', declaration: hostDeclaration }, hostFrontend)`, native rather than an installed pack's, so it can't be unregistered. **No pack's frontend is registered here** — every one, the app's own included, is loaded by the shell once the bus says which packs are running. `fePacks` (`src/runtime/packs.ts`) is this window's registered pack frontends, `createFePackRegistry()` from `@apackdev/host/fe`: the pack loader registers each pack's in it, `App.vue` reads the `welcome` app extension from it, and the SDK's frontend registries (steps, designations, text editor extensions, DSL types) read it once bound.
 4. Binds the SDK's frontend port, `bindRendererHost(() => …system)` (`src/runtime/index.ts`, over `bindFeHost`), before the shell exists, since creating the shell builds its surfaces' state. The shell's `@apackdev/state` system is handed over as a function, which throws until step 5 has run:
    - `stateSystem` is that system, which `@apackdev/sdk/fe`'s lookups and navigation (`untypedOpenSurface` and its neighbours) read;
-   - `secrets` is `src/transport/secrets.ts`, the `secrets.*` Control RPC calls behind `secretsClient`, so a value never enters the bus;
-   - `settings` is `src/runtime/settings.ts`, the `SettingsPort` behind `@apackdev/sdk/fe`'s settings composables: this window's one settings runtime (`createWindowSettingsRuntime`, `@apackdev/host/fe`), created before the shell, which the Settings view reads and edits as any other subscriber does;
-   - `catalog` is `src/runtime/catalog.ts`, the installed packs' declarations, and `packs` is `fePacks`;
+   - `settings` is `settingsPort` (`src/runtime/settings.ts`), behind `@apackdev/sdk/fe`'s settings composables: this window's one copy of the settings (`createWindowSettings`, `@apackdev/host/fe`), which follows `host/settings` from before the shell exists, and which the Settings view reads and edits as any other subscriber does;
+   - `catalog` is `src/runtime/catalog.ts`, which follows `host/packs`: what the installed packs declare and which of them run. `packs` is `fePacks`;
    - `clock` and `onDispose` are the window's one clock (`src/runtime/clock.ts`), closed when the page goes;
    - `terminalViews` opens a connection to the terminal broker through the preload;
    - `prompts` is `windowPrompts` (`src/runtime/prompts.ts`), what surfaces and the window tell the person and ask them (`notify`, `confirm`, `ask` of `@apackdev/sdk/fe`): the notices shown and the questions waiting, one at a time, which `views/prompts/ShellPrompts.vue` draws. A question still open when the page goes is answered as if the person had backed out;
-   - `client` is `feClient` (`src/transport/client.ts`), the window's one client to the server: the `ShellClient` from `@apackdev/host/fe`, backed by `windowTransport` (`src/transport/index.ts`). Its `send` is how `@apackdev/sdk/events`' `tell` sends here, over `windowTransport.linkSend`, reporting a rejected send to the console, the app's log (`fe-client` source) and the person, in a notice without the payload. The shell (`createAppShell()`) subscribes through it, and reads the loaded packs and asks for packs' startup data through it; `windowTransport` follows the server across a restart automatically whenever preload hands over a fresh `MessagePort` generation. Views do not touch `windowTransport` directly. `runtime/catalog.ts` owns the independent `packs.catalog` Control RPC declaration subscription; the shell client starts/stops its connection lifetime without gating pack activation on it. Surface sends and subscriptions throw (no backend app is bound in the renderer).
+   - `client` is `feClient` (`src/transport/client.ts`): how `@apackdev/sdk/events`' `tell` and `ask` reach the backend here, and what the shell subscribes through (`ShellClient`, `@apackdev/host/fe`). It says that the window is connected once the packs and the settings have been shown over that connection, since the shell starts from both. Views do not touch `windowTransport` directly.
 5. Creates the app shell, `createAppShell()` (`src/runtime/shell.ts`), with `{ initialSurfaceId, ownsLastActiveSurface: !popout }` (a main window opens on the surface last open and records the one it opens; a popout does neither) and what to do with a defect in it, which is the error page. It starts with the surfaces registered in `fePacks` and the default a pack claims, is exported as `applicationState`, and is started here.
 6. Sets the globals:
    - `window.applicationState` is the shell (`ShellRuntime`). The E2E fixture (`@apackdev/testing`) finds the main window by it and drives it.
    - `window.__disableOnboardingUI()` sends `ONBOARDING_COMPLETE`.
-   - `window.__e2eSystems` is the E2E suite's door to the backend's systems (`src/transport/e2e-door.ts`), which `app.send` and `app.ask` (`@apackdev/testing`) call and specs never touch: `send` over this window's connection, rejecting with the API's refusal, and `ask`, which resolves with the system's answer as the event an asker receives (`ASK_ANSWERED` or `ASK_FAILED`). The link pairs the two, so it claims no name.
+   - `window.__e2eSystems` is the E2E suite's door to the backend's systems (`src/transport/e2e-door.ts`), which `app.send` and `app.ask` (`@apackdev/testing`) call and specs never touch: `send` tells a system an event over this window's connection, resolving once it was handled and rejecting with the app's refusal, and `ask` asks a feature, resolving to the `Outcome`.
 7. Subscribes to `protocolAction`: `apack://install?pack=…&sourceKind=…&sha256=…` → `installFromProtocol` (`@apackdev/host/fe`), which opens the Packs surface on what the link asks for. `views/packs/InstallLink.vue` puts the question to the user (`InstallReview.vue`), and only a yes sends `INSTALL_PACK`. It is mounted by `WebApp.vue`, not by the Packs surface, which isn't drawn during onboarding: there the question comes once the welcome letter is closed, and what went wrong is said in a notice.
 8. Provides the shell's state system to the components (`provideHostState`), sets a Vue `errorHandler`, mounts `views/App.vue`, then calls `electronAPI.rendererReady()`, which tells main to show the window. The error page calls it too, for an app that failed before it got here.
 9. `loadMonacoWhenIdle()` (`src/boot/monaco.ts`), a few seconds later (see [Monaco](#monaco)).
@@ -94,11 +93,10 @@ It runs in this order:
 
 ## Window transport (`src/transport/index.ts`)
 
-- Connects over Electron's brokered `MessagePort` (`window.electronAPI.backendPort.connect`), with no loopback TCP port or token header.
-- Multiplexes one `MessagePort` per backend generation with `muxTransport` into two lanes:
-  - `mux.link` → `@apackdev/link` (`dial` + `join`) for bus sends (`linkSend`), direct asks with `AbortSignal` (`linkAsk`), incoming bus messages, and EARS view `follow` subscriptions (`linkFollow`).
-  - `mux.control` → `createHostControlClient` for off-bus Host Control RPC calls (`controlCall`: `secrets.*`, `settings.*`, `packs.*`) and subscriptions (`controlSubscribe`: `packs.catalog`).
-- Eagerly attaches to `window.electronAPI.backendPort` on module load so pre-shell calls await the first port cleanly; whenever the backend restarts or reloads, preload delivers a new `MessagePort` generation and `windowTransport` tears down the prior session, installs the new one, and notifies subscribers (`onDisconnected` / `onConnected`).
+- `windowTransport` is one `Port` (`tell`, `ask`, `follow`) for as long as the window lives, over one `@apackdev/link` link at a time: the main process hands the preload a `MessagePort` for each backend it starts (`window.electronAPI.backendPort`), and there is no TCP port. How the parts of the app talk over it is the comment at the top of `packages/apack-sdk/src/events/index.ts`.
+- **What is asked for while there is no connection waits for the next**, in the order it was made, so nothing before the shell has to know whether the backend is up. An ask ends with the connection it was made over, answered `disconnected`; a view is followed again over the next one.
+- It is what follows the backend's status (`apiStatus`): a backend that will not come back ends what waits, and the shell shows the error page.
+- `changeSecrets` (`src/transport/secrets.ts`) asks for a change to the user's keys. It is marked private, so that nothing which logs or traces the connection holds a value. `askPacks` (`src/transport/packs.ts`) asks `host/packs`, and throws its refusal for the view to show.
 
 ## App shell (`src/runtime/shell.ts`)
 
@@ -107,8 +105,9 @@ The shell's state machine is the host's: `createShell` in `@apackdev/host/fe` (`
 | Option | The renderer's |
 |---|---|
 | `packs` | `fePacks` (`src/runtime/packs.ts`): the surfaces the shell starts with, and its default |
-| `catalog` | `windowCatalog` (`src/runtime/catalog.ts`): the installed packs' declarations |
-| `client` | `feClient` (`src/transport/client.ts`): the bus subscription, sends, views, the loaded packs, `packClientReady`, and the connection's description for the error page (Electron's `apiStatus`) |
+| `catalog` | `windowCatalog` (`src/runtime/catalog.ts`): what the installed packs declare, and which run |
+| `settings` | `windowSettings` (`src/runtime/settings.ts`): the settings as they apply |
+| `client` | `feClient` (`src/transport/client.ts`): what is told, asked and followed, `packClientReady`, and the connection's description for the error page (Electron's `apiStatus`) |
 | `packFrontends` | `createPackFrontends(packFrontendIO, fePacks)` (`@apackdev/host/fe`), over this window's `import()` and stylesheets (`src/adapters/pack-frontends.ts`) |
 | `storage` | `windowStorage` (`src/adapters/storage.ts`): `localStorage`, under `apack-panel-sizes` |
 | `notify` | `windowNotify` (`src/adapters/notify.ts`), over `windowPrompts` (`src/runtime/prompts.ts`) and `window.__showErrorPage` |
@@ -125,11 +124,10 @@ a browser can do, as `PackFrontendIO` (`src/adapters/pack-frontends.ts`):
 - `importModule(url)` is the dynamic `import()` of `pack://<id>/<feEntry>`.
 - `styles.prepare(packId, href)` fetches a pack's stylesheet without applying it and answers a lease: `ready` says it
   has loaded, `commit()` applies it, `dispose()` takes it out. `styles.remove(packId)` disposes all of a pack's.
-- `devFrontends` is `virtual:dev-pack-frontends`, the packs this window serves from source; `settingsForPack` gives a
-  pack's frontend the settings access of the build it came from.
+- `devFrontends` is `virtual:dev-pack-frontends`, the packs this window serves from source.
 
-On `PACK_DEACTIVATED` the Packs machine tells the shell `PACK_SURFACES_UNLOADED`, and the shell unloads the pack's
-frontend and drops its surfaces — it loads them, so it takes them out.
+A pack that no longer runs is gone from what `windowCatalog` follows, and the shell unloads its frontend and drops its
+surfaces: it loads them, so it takes them out.
 
 ## Packs view (`src/views/packs/`)
 

@@ -81,7 +81,7 @@ let pressed: HTMLElement | null = null;
 
 async function send(answer: RequestAnswer, instead?: Instead) {
   if (!begin(answer)) return;
-  const outcome = await ask('agents', { type: 'answer', messageId, blockId, response: answer });
+  const outcome = await ask('agents', 'answer', { messageId, blockId, response: answer });
   if (!outcome.ok) {
     const { kind, message } = outcome.failure;
     if (kind !== 'gone') return again(message);
@@ -94,7 +94,7 @@ async function send(answer: RequestAnswer, instead?: Instead) {
   if (started) sendToSurface('threads', { type: 'OPEN_THREAD_CHAT', threadId: started });
   if (!instead) return;
   // A "no" has ended the turn: what to do instead is the next thing said to the agent
-  const told = await ask('agents', { type: 'send', threadId, ...instead });
+  const told = await ask('agents', 'send', { threadId, ...instead });
   if (told.ok) return;
   unsaid.value = instead.text;
   notify({ kind: 'error', title: "It wasn't told what to do instead", text: told.failure.message });
@@ -103,7 +103,7 @@ async function send(answer: RequestAnswer, instead?: Instead) {
 /** Ends the turn, which has nothing to go on with */
 async function decline() {
   if (!begin('nothing')) return;
-  const outcome = await ask('agents', { type: 'stop', threadId });
+  const outcome = await ask('agents', 'stop', { threadId });
   if (!outcome.ok) await again(outcome.failure.message);
 }
 

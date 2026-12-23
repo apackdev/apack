@@ -1,29 +1,10 @@
-// A query's result goes to the view that ran it, not to every window.
-//
-// Two windows each show the Database surface with their own editor and their own pending request, and a
-// `broadcast` reached both. An ask is answered to its sender, on the connection it came from — so a person querying in one window and an agent driving in another stop seeing each other's
-// results.
-//
-// What this file cannot check is the *delivery narrowing*: the harness has one client, so `emitted` sees
-// whatever the bus put out whether or not it was addressed. The addressing itself is covered where it lives
-// (`@apackdev/host`'s `tests/bus/reply.spec.ts` and `@app/server`'s `tests/transport/sub-scope.spec.ts`). What is
-// covered here is the pack's half: that the handler answers its sender at all.
-//
-// Every case connects first: the bus holds sends to surfaces until a client does, so an answer would otherwise
-// have nowhere to go. The one case that deliberately does not is the last.
+// What the Database surface asks its system: a query's result is its answer, for the window that ran it alone, and what
+// changes the data is refused while another change of it is under way.
 import { describe, expect, it } from 'vitest';
 import { mockService, startApp } from '@apackdev/testing/harness';
 import { AppDataBusyError, UnknownBackupDatabasesError } from '@apackdev/sdk/services';
 
-const DATABASE = 'default-setup/database';
-/**
- * The connection the ask arrived on, which is what makes these asks a *window's*.
- *
- * `reply` routes on it: with a connection the asker is a surface or a driver and the answer goes out to that
- * connection, without one the ask came from the backend and the answer goes to the asking system. A real
- * client's send always carries one, stamped per socket by the API; a send made from a test carries nothing
- * unless it says so. Every case here is a view running a query, so every case names one.
- */
+/** The connection the window that asks is on */
 const WINDOW = 'c-window';
 
 describe('a query run by a surface', () => {
@@ -39,7 +20,7 @@ describe('a query run by a surface', () => {
     });
   });
 
-  it('answers a failing query with why, and only that', async () => {
+  it('answers a failing query with why', async () => {
     const app = await startApp({ systems: ['database'] });
     await app.connect();
 
@@ -47,19 +28,9 @@ describe('a query run by a surface', () => {
       ok: false,
       failure: { kind: 'failed' },
     });
-    expect(
-      app.emitted('database').filter((event) => event.type === 'ASK_ANSWERED'),
-      'and not also a result',
-    ).toEqual([]);
   });
 
-  /**
-   * Two queries in flight, each answered to its own ask.
-   *
-   * The handler is `async` on a state with no re-entry guard, so the second ask is taken while the first is still
-   * awaiting. Nothing in the system stores the call: each answer goes out under the delivery its handler was entered
-   * in, and this is what fails if that were ever the latest delivery instead.
-   */
+  /** The handler is `async` on a state with no re-entry guard, so the second is taken while the first is still awaiting */
   it('answers two overlapping queries each to its own ask', async () => {
     const app = await startApp({ systems: ['database'] });
     await app.connect();
@@ -70,22 +41,6 @@ describe('a query run by a surface', () => {
     ]);
     expect(first).toMatchObject({ ok: true, value: { result: 'first' } });
     expect(second).toMatchObject({ ok: true, value: { result: 'second' } });
-  });
-
-  /**
-   * Why nothing arrived, when the reason is that nobody was listening.
-   *
-   * A handler that ran and answered correctly still fails with an empty `Sent:` list if no client connected,
-   * and nothing distinguishes that from a handler that never ran — so the wait's own message has to say it.
-   *
-   * Deliberately no `app.connect()`. A short timeout because the point is the message, not the wait.
-   */
-  it('says why nothing arrived when no client has connected', async () => {
-    const app = await startApp({ systems: ['database'] });
-
-    await app.send('database', { type: 'EXECUTE_QUERY', code: 'return 1' }, { sender: DATABASE, client: WINDOW });
-
-    await expect(app.nextEmit('database', 'ASK_ANSWERED', { timeoutMs: 200 })).rejects.toThrow(/No client has connected/);
   });
 
   /**

@@ -150,7 +150,7 @@ function appLaunchEnv(place: AppPlace): NodeJS.ProcessEnv {
  * **It is computed from the resolved environment and from nothing else.** Not an argv flag anyone can pass,
  * not a session file's contents, not a variable: `development` only, so a `test` context (every `apack
  * test` run) and a packaged build a user installed never get one. `--remote-debugging-port` is
- * unauthenticated control of the renderer, and the renderer holds the app's API token, so the gate is the
+ * unauthenticated control of the renderer, and the renderer holds a port to the backend, so the gate is the
  * load-bearing part rather than a precaution. Chromium binds it to loopback by default and nothing here
  * widens that.
  *

@@ -124,7 +124,7 @@ describe('slash commands from the library commands folder', () => {
 
   it('adds the commands of a document created in the folder, and sends the chat the new list', async () => {
     const app = await appliedApp();
-    await app.send('library', {
+    await app.ask('library', {
       type: 'CREATE_DOCUMENT',
       name: 'mine',
       content: field('my-command', 'Arguments'),
@@ -142,7 +142,7 @@ describe('slash commands from the library commands folder', () => {
     const app = await appliedApp();
     const document = documentNamed('Chat commands');
 
-    await app.send('library', {
+    await app.ask('library', {
       type: 'UPDATE_DOCUMENT',
       id: document.id,
       name: document.name,
@@ -161,7 +161,7 @@ describe('slash commands from the library commands folder', () => {
 
   it('removes the commands of a deleted document, and sends the chat the new list', async () => {
     const app = await appliedApp();
-    await app.send('library', { type: 'DELETE_ITEMS', ids: [documentNamed('Claude Code commands').id] });
+    await app.ask('library', { type: 'DELETE_ITEMS', ids: [documentNamed('Claude Code commands').id] });
     const afterDelete = commandNames(await app.nextEmit('host/application', 'COMMANDS_UPDATED'));
     expect(afterDelete).not.toContain('cc-resume');
     expect(afterDelete).toContain('pr2md');
@@ -171,7 +171,7 @@ describe('slash commands from the library commands folder', () => {
   it('keeps a command document its commands when it moves', async () => {
     const app = await appliedApp();
     const before = commandsFromDocuments().map((command) => command.name);
-    await app.send('library', { type: 'MOVE_ITEMS', ids: [documentNamed('Codex commands').id], targetFolderId: null });
+    await app.ask('library', { type: 'MOVE_ITEMS', ids: [documentNamed('Codex commands').id], targetFolderId: null });
     await app.settle();
     expect(commandsFromDocuments().map((command) => command.name)).toEqual(before);
   });
@@ -235,7 +235,7 @@ describe('slash commands from the library commands folder', () => {
 
   it("keeps the chat's own commands when the CLI documents are gone", async () => {
     const app = await appliedApp();
-    await app.send('library', {
+    await app.ask('library', {
       type: 'DELETE_ITEMS',
       ids: [documentNamed('Claude Code commands').id, documentNamed('Codex commands').id],
     });
@@ -246,7 +246,7 @@ describe('slash commands from the library commands folder', () => {
   it("sends nothing for a change that doesn't alter the commands", async () => {
     const app = await appliedApp();
     const published = app.emitted('host/application').filter((event) => event.type === 'COMMANDS_UPDATED').length;
-    await app.send('library', { type: 'CREATE_DOCUMENT', name: 'notes', content: field('not-a-command', 'x'), tags: [] });
+    await app.ask('library', { type: 'CREATE_DOCUMENT', name: 'notes', content: field('not-a-command', 'x'), tags: [] });
     await app.settle();
     // The owner compares the list before and after its own write, so a document that is not a command list
     // never reaches the app at all — the one dedupe left, and the only place that can make it

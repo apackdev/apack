@@ -33,7 +33,7 @@ export interface Announcer {
   packClientConnected(packId: string): void;
   fact(fact: BusFact): void;
   /** Systems started while a client is here are told it is and asked to publish */
-  systemsSpawned(systemIds: readonly string[]): void;
+  systemsStarted(systemIds: readonly string[]): void;
   /** A pack's systems are starting again: its frontend is awaited when a client loads it */
   packStarting(packId: string): void;
   /** A pack's systems stopped: its frontend is no longer awaited */
@@ -93,7 +93,7 @@ export function createAnnouncer(options: AnnouncerOptions): Announcer {
       tellRunning(running, fact);
       if (clientSeen) askToPublish(publishable(running));
     },
-    systemsSpawned(systemIds) {
+    systemsStarted(systemIds) {
       if (!clientSeen) return;
       tellRunning(systemIds, { type: 'CLIENT_CONNECTED' });
       askToPublish(systemIds);

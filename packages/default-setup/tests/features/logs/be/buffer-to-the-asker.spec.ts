@@ -13,8 +13,8 @@ it('answers the buffer to the window that asked, and broadcasts only each entry 
   const app = await startApp({ systems: ['logs'] });
   await app.connect();
   const sent: Array<{ type: string; client?: string }> = [];
-  const stop = testRootEvents.onOutgoing((message) => {
-    if (message.to === LOGS) sent.push({ type: message.event.type, client: message.client });
+  const stop = testRootEvents.onOutgoing(({ to, event }, client) => {
+    if (to === LOGS) sent.push({ type: event.type, client });
   });
   try {
     createLogger('buffer-spec').info('logged once');

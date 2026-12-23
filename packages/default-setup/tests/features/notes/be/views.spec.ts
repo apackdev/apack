@@ -7,7 +7,6 @@ import { repository } from '#generated/repository.ts';
 import type { EARS } from '#generated/ears.ts';
 import type { NoteDTO, NoteSummary } from '#generated/types.ts';
 
-const NOTES = 'default-setup/notes';
 const note = (title: string, content = '', parentId?: string) =>
   repository.noteCommands.create({ title, content, parentId }).id as EARS.EntityId;
 const titles = (update: { ok: boolean; value?: unknown }) =>
@@ -25,13 +24,13 @@ describe('the notes views', () => {
     expect(await one.next()).toMatchObject({ ok: true, value: { content: 'one' } });
     expect(await other.next()).toMatchObject({ ok: true, value: { content: 'two' } });
 
-    await app.send('notes', { type: 'UPDATE_NOTE', id: second, content: 'two, typed' });
+    await app.ask('notes', { type: 'UPDATE_NOTE', id: second, content: 'two, typed' });
     expect(await other.next()).toMatchObject({ ok: true, value: { content: 'two, typed' } });
     await app.settle();
     expect(one.updates, "the other note's window heard nothing").toHaveLength(1);
     expect(tree.updates, 'and the tree, which reads no text, nothing either').toHaveLength(1);
 
-    await app.send('notes', { type: 'UPDATE_NOTE', id: second, title: 'Second, renamed' });
+    await app.ask('notes', { type: 'UPDATE_NOTE', id: second, title: 'Second, renamed' });
     expect(titles(await tree.next())).toEqual(['First', 'Second, renamed']);
   });
 
@@ -45,7 +44,7 @@ describe('the notes views', () => {
     await tree.next();
     expect(titles(await trash.next())).toEqual([]);
 
-    await app.send('notes', { type: 'DELETE_NOTE', id: doomed });
+    await app.ask('notes', { type: 'DELETE_NOTE', id: doomed });
     expect(await open.next()).toMatchObject({ ok: true, value: null });
     expect(titles(await tree.next())).toEqual([]);
     expect(titles(await trash.next())).toEqual(['Doomed']);
@@ -60,7 +59,7 @@ describe('the notes views', () => {
     expect(titles(await app.watchView('notes', 'search', { text: 'ga' }).next())).toEqual(['Gardening']);
 
     await app.send('notes', { type: 'VIEW_NOTE', id: seen });
-    await app.send('notes', { type: 'UPDATE_NOTE', id: seen, favorite: true });
+    await app.ask('notes', { type: 'UPDATE_NOTE', id: seen, favorite: true });
     const welcome = await app
       .watchView<{ recent: Array<{ title: string }>; favorites: Array<{ title: string }> }>('notes', 'recent', { limit: 20 })
       .next();
@@ -70,7 +69,7 @@ describe('the notes views', () => {
 });
 
 describe('a write to a note', () => {
-  const asked = { sender: NOTES, client: 'c-main' };
+  const asked = { client: 'c-main' };
 
   it('answers the window that created a note with it, and every tree has it', async () => {
     const app = await startApp({ systems: ['notes'] });
@@ -85,7 +84,7 @@ describe('a write to a note', () => {
     expect(titles(await tree.next())).toEqual(['Fresh']);
   });
 
-  it('answers each write, a landed one and a refused one alike, and runs one nobody asked for', async () => {
+  it('answers each write, a landed one and a refused one alike', async () => {
     const id = note('Note');
     const app = await startApp({ systems: ['notes'] });
     await app.connect();
@@ -95,16 +94,6 @@ describe('a write to a note', () => {
       ok: false,
       failure: { kind: 'not-found', message: expect.stringContaining('Note-missing') },
     });
-
-    await app.send('notes', { type: 'UPDATE_NOTE', id, title: 'Renamed by nobody' });
-    expect(repository.noteQueries.byId(id)?.title).toBe('Renamed by nobody');
-    expect(takeSystemErrors(), "the asked refusal is its window's to show").toEqual([]);
-
-    // A refusal nobody asked for has no window to show it, so it is reported
-    await app.send('notes', { type: 'UPDATE_NOTE', id: 'Note-missing', title: 'Nothing' });
-    await app.settle();
-    expect(takeSystemErrors()).toEqual([
-      expect.objectContaining({ source: 'default-setup/notes', message: expect.stringContaining('Note-missing') }),
-    ]);
+    expect(takeSystemErrors(), "a refusal is its asker's to show").toEqual([]);
   });
 });

@@ -54,8 +54,8 @@ export interface AppDriver {
    * Sends a backend system an event as a surface in this window does, the system named as the pack under test's
    * code names one (its own by feature id, any other as `<packId>/<featureId>`).
    *
-   * Over the window's own connection, so a handler that answers the window it was asked from answers this one.
-   * Resolves once the API accepted the send, and rejects with its refusal: a system nothing provides, or an event
+   * Over the window's own connection, so what a handler sends the window it came from reaches this one.
+   * Resolves once it was handled, and rejects with why no system takes it: a system nothing provides, or an event
    * the system does not take, fails the spec there rather than as a wait for something that never happens.
    */
   send: (system: string, event: SystemEvent) => Promise<void>;

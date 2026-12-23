@@ -6,7 +6,6 @@ import { appState } from '@apackdev/host/app-state';
 import { HOST } from '@apackdev/host/bus';
 import { transact, untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
 import { getAppVersion } from '@apackdev/sdk/env';
-import { onIncoming } from '@apackdev/sdk/events';
 import { flowRepository } from '@apackdev/sdk/repositories';
 import type { EARS } from '@elmdb/ears';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -62,7 +61,7 @@ describe('services.appData.reset()', () => {
   // and the rest rendering the previous database until the app was restarted
   it('tells the bus that every row was replaced', async () => {
     const announced: string[] = [];
-    const stop = onIncoming((message) => {
+    const stop = rootEvents.onSystemSend((message) => {
       if (message.event.type === 'DATA_REPLACED') announced.push(message.to);
     });
 

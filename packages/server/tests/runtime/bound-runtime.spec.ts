@@ -57,7 +57,7 @@ describe('the bound app', () => {
       services: { memoService },
     });
     const incoming: unknown[] = [];
-    const stop = rootEvents.onIncoming((event) => {
+    const stop = rootEvents.onSystemSend((event) => {
       incoming.push(event);
     });
     try {

@@ -1,11 +1,11 @@
 // A test app: the pack's registered systems under the app's bus core, with a client the test drives.
-import type { Clock, StepLog, System } from '@apackdev/state';
+import type { Clock, Port, StepLog, System } from '@apackdev/state';
 import { createBus, findCommand, type BackendBus } from '@apackdev/host/bus';
 import { resolveName, resolveRegistered } from '@apackdev/sdk/ids';
 import type { PackLifecycleHooks, PackRegistration, PackSystemLogic, ViewRequest, ViewUpdate } from '@apackdev/sdk/framework';
 import { createViewHost } from '@apackdev/host/views';
 import { boundEars } from '@apackdev/sdk/ears';
-import { _askOnConnection, newCall, untypedAsk, type Message, type UntypedAskOutcome } from '@apackdev/sdk/events';
+import { _askOver, type Message, type UntypedAskOutcome } from '@apackdev/sdk/events';
 import { testRootEvents, testRunHistory } from '@apackdev/sdk/testing';
 import type { RunNodeId } from '@apackdev/sdk/services';
 import { untypedQuery } from '@apackdev/sdk/ears';
@@ -94,44 +94,16 @@ export interface TestApp {
   /** Sends CLIENT_CONNECTED, as a client connecting does; systems send their startup data */
   connect(): Promise<void>;
   /**
-   * Ends a connection, as a window closing or a socket dropping does, so what the app keyed by it is
-   * released.
-   *
-   * **The counterpart of a `client` on a send.** `send` takes the connection an ask arrived on, which is
-   * what lets a case drive two windows; without this there was no way to make one of them go, so anything
-   * the app held per connection could only be tested by reaching into it.
-   *
-   * In the app this is the per-connection abort signal firing, published by the middleware every procedure
-   * runs through. There is no socket here, so the event is emitted directly.
+   * Ends a connection, as a window closing or a socket dropping does: what was asked on it is stopped and answered
+   * `disconnected`, and what the app keeps for it goes (`onConnectionEnded`).
    */
   endConnection(client: string): Promise<void>;
   /**
-   * Sends a system an event, as a client's `tell` does (the pack's own by feature id, a dependency's as
-   * `<packId>/<featureId>`); the bus routes it whether or not a client connected.
-   *
-   * `sender` is who the system should answer, and a handler that calls `reply` needs it: a real send carries one
-   * because it is made while handling something else (`createSends` reads the delivery in scope), and a send
-   * made from here carries nothing unless it is given. Without it `reply` throws "named no sender", so a pack
-   * test could not drive such a handler at all.
-   *
-   * `client` says the ask arrived on a connection, which is what decides where `reply` sends the answer: with
-   * one, the asker is a surface in a window or a claimed participant and the answer goes to that connection
-   * alone; without one, the ask originated in the backend and the answer goes to the asking *system*. A real
-   * client's send always carries one (the API stamps it per socket), and nothing sent from here does unless it
-   * is given — so a spec standing in for a window or a driver passes one, and a spec standing in for a system
-   * does not. Any non-empty string: nothing here routes on its value, only on whether there is one, and `''`
-   * is refused because it would claim a connection while naming none.
-   *
-   * `call` is the call to ask under, and **the returned value is the call this ask was sent under** — given
-   * one it is that, given none it is the one minted here, exactly as `tell` behaves. Pass it to
-   * `nextEmit`'s `answering` to wait for the answer to *this* ask, which is what a correlation spec asserts;
-   * a test with one ask in flight can ignore both and read the answer by type alone.
+   * Tells a system an event, named as `tell` names it (the pack's own by feature id, a dependency's as
+   * `<packId>/<featureId>`), whether or not a client connected. With `client` it comes on that connection, as from a
+   * window, which any name stands for (`currentClient()` answers it); without, as from another system.
    */
-  send(
-    systemId: string,
-    event: { type: string; [key: string]: unknown },
-    options?: { sender?: string; client?: string; call?: string },
-  ): Promise<string>;
+  send(systemId: string, event: { type: string; [key: string]: unknown }, options?: { client?: string }): Promise<void>;
   /**
    * Asks a feature one of its commands, or its system one of its declared asks, and answers with how it ended — its
    * answer, or why it was not done — as the app answers a window's or a system's ask: through the bus, so an ask the
@@ -154,17 +126,12 @@ export interface TestApp {
    * The next event of `type` sent to `surface` (named as in `emitted`) that no earlier `nextEmit` returned,
    * waiting for it if needed.
    *
-   * With `answering`, only an answer to that call counts — `Message.answering`, which `reply` stamps and
-   * which is on the envelope rather than the event, so this is the only way a pack test can see it. Use it
-   * wherever a spec has two asks in flight, or asserts that an answer named the right one; the timeout
-   * message names what each candidate answered, so a mismatch reads as a mismatch rather than as silence.
-   *
    * **Waited for while the test's processes work, not for a fixed time.** What answers is this process's systems and
    * what they start (`git` above all), so a busy machine makes the event late and never stops it; the wait gives up
    * only once the tree has done nothing for `IDLE_MS`. `timeoutMs` is the clock instead, and is for one case only:
    * asserting that an event does **not** come, where a short window is the claim being made.
    */
-  nextEmit(surface: string, type: string, options?: { timeoutMs?: number; answering?: string }): Promise<SurfaceEvent>;
+  nextEmit(surface: string, type: string, options?: { timeoutMs?: number }): Promise<SurfaceEvent>;
   /** Resolves once the actors have no queued work left (zero-delay raises and settled promises included) */
   settle(): Promise<void>;
   /**
@@ -211,7 +178,7 @@ interface AppPacks {
   getSurfaceEventValidationMap(): Map<string, Set<string>>;
   /** And what each system accepts, so a send a system declares no event for is reported rather than ignored */
   getEventValidationMap(): Map<string, Set<string>>;
-  /** The failure kinds a system declares for one of its asks, so an ask nothing took is answered as the app answers it */
+  /** Whether a system answers an ask, by the kinds it declares it may fail as, so one it doesn't is answered as the app answers it */
   askKinds(ref: string, type: string): readonly string[] | undefined;
   /** What a view's and a command's code is, which the view host and the bus read and follow */
   getPackRegistration(packId: string): PackRegistration | null;
@@ -259,7 +226,7 @@ export function setAppPacks(packs: AppPacks, id?: string): void {
  * published types: a declaration that named the host's bus would have every pack's type check compile the host
  */
 export function sendToRunningApps(event: { type: string }): void {
-  for (const bus of buses) bus.send(event);
+  for (const bus of buses) bus.send(event as Parameters<BackendBus['send']>[0]);
 }
 
 /** @internal The test file's views, which apps and the harness's shell subscribe to as the app's windows do */
@@ -445,12 +412,13 @@ export async function startApp(options: StartAppOptions = {}): Promise<TestApp> 
     systems: () => systems,
     ...(options.clock ? { clock: options.clock } : {}),
     transact: (fn) => boundEars().transact(fn),
-    onOutgoing: (event) => testRootEvents.emitOutgoing(event),
-    listen: (send) => {
+    onOutgoing: (message, client) => testRootEvents.emitOutgoing(message, client),
+    listen: ({ send }) => {
       const unsubscribes = [
         testRootEvents.onConnected(() => send({ type: 'CLIENT_CONNECTED' })),
-        testRootEvents.onIncoming((message) => send({ type: 'INCOMING', message })),
-        testRootEvents.onSurfaceSend((message) => send({ type: 'OUTGOING', message })),
+        testRootEvents.onSystemSend((message, client) => send({ type: 'INCOMING', message, client })),
+        testRootEvents.onSurfaceSend((message, client) => send({ type: 'OUTGOING', message, client })),
+        testRootEvents.onAsk(askingOn(undefined).ask),
       ];
       return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
     },
@@ -466,6 +434,45 @@ export async function startApp(options: StartAppOptions = {}): Promise<TestApp> 
       }
     },
   });
+
+  /** What is asked and not answered yet, by the connection it came on */
+  const unanswered = new Set<{ client: string | undefined; disconnect(): void }>();
+  /** Asks this app's bus as what is on `client`'s connection does, or as the backend does without one */
+  const askingOn = (client: string | undefined): Pick<Port, 'ask'> => ({
+    ask(to, name, args, onProgress, onDone) {
+      activity++;
+      const asking = {
+        client,
+        disconnect: () => {
+          leave();
+          onDone({ ok: false, failure: { kind: 'disconnected', message: 'The link closed' } });
+        },
+      };
+      unanswered.add(asking);
+      const leaveBus = bus.ask({
+        to,
+        name,
+        args,
+        client,
+        onProgress,
+        onDone: (outcome) => {
+          activity++;
+          unanswered.delete(asking);
+          onDone(outcome);
+        },
+      });
+      const leave = () => {
+        unanswered.delete(asking);
+        leaveBus();
+      };
+      return leave;
+    },
+  });
+  /** Refuses a connection nobody could name: `sendToWindow` and `onConnectionEnded` go by the name */
+  const connection = (client: string | undefined): string | undefined => {
+    if (client === '') throw new Error("client: '' names no connection. Pass any other name, or leave it out to stand in for a system.");
+    return client;
+  };
 
   const stoppedError = () => new Error('The test app stopped (its test ended, or app.stop() ran) before this finished');
   /** The view subscriptions this app opened, which its stop ends */
@@ -534,21 +541,10 @@ export async function startApp(options: StartAppOptions = {}): Promise<TestApp> 
     throw new Error(`The app didn't settle after ${SETTLE_LIMIT} event loop turns: a system keeps sending events`);
   };
 
-  /**
-   * The one cause of "Sent: nothing" the failure message cannot otherwise show, appended when it applies.
-   *
-   * The bus handles `OUTGOING` only in `clientSeen`; in `awaitingClient` the event is held/discarded so
-   * correctly fails with an empty `Sent:` list and no way to tell "my handler never ran" from "my handler ran
-   * and nobody was listening".
-   *
-   * Asked of the bus rather than tracked as a flag, because `CLIENT_CONNECTED` reaches every running bus — so
-   * another app's `connect()` in the same test would set a flag on this one. The actor's own state is the
-   * answer, read when the wait fails rather than when it started.
-   */
-  const heldForAClient = (): string =>
+  /** The one cause of "Sent: nothing" that the failure message cannot otherwise show, said when it applies */
+  const beforeAClient = (): string =>
     bus.status === 'awaitingClient'
-      ? ' No client has connected, and the bus holds sends to surfaces until one does, so a reply had nowhere to go:'
-        + ' `await app.connect()` before the send.'
+      ? ' No client has connected, and the bus drops what is sent to surfaces until one does: `await app.connect()` before the send.'
       : '';
 
   const app: TestApp = {
@@ -559,70 +555,40 @@ export async function startApp(options: StartAppOptions = {}): Promise<TestApp> 
       }),
     endConnection: (client) =>
       call(async () => {
+        for (const asking of unanswered) if (asking.client === client) asking.disconnect();
         testRootEvents.emitConnectionEnded(client);
         await settle();
       }),
     send: (systemId, event, options) =>
       call(async () => {
-        // Whether there is a `client` is the whole of what `reply` reads it for, which makes '' the one string
-        // that lies: the field is present, so `reply` answers that connection, while the app delivers only to
-        // the connection whose id matches (`packages/server/src/transport/link-bus.ts`), and none is ever named ''.
-        // Refused rather than passed, because the answer would otherwise be addressed to nobody and dropped in silence.
-        if (options?.client === '') {
-          throw new Error(
-            "app.send was given client: '', which says the ask arrived on a connection and names none, so the "
-              + 'reply would be addressed to nobody. Pass any non-empty name to stand in for a window or a driver, '
-              + 'or leave it out to stand in for a system.',
-          );
-        }
-        const sender = options?.sender === undefined ? {} : { sender: resolveSystemId(options.sender, systems) };
-        // Unresolved: a connection id is not a ref
-        const client = options?.client === undefined ? {} : { client: options.client };
-        // Minted here when the caller gave none, so every ask a test makes carries one as every real send does —
-        // a handler's `reply` then has a call to echo whether or not the spec cares which. Named `sentUnder`
-        // rather than `call`, which is the enclosing helper this body runs inside
-        const sentUnder = options?.call ?? newCall();
-        testRootEvents.emitIncoming({ to: resolveSystemId(systemId, systems), event, call: sentUnder, ...sender, ...client });
+        testRootEvents.emitSystemSend({ to: resolveSystemId(systemId, systems), event }, connection(options?.client));
         await settle();
-        return sentUnder;
       }),
-    ask: (systemId, event, options) =>
+    ask: (systemId, { type, ...args }, { client, ...options } = {}) =>
       call(async () => {
-        if (options?.client === '')
-          throw new Error(
-            "app.ask was given client: '', which names no connection. Pass any non-empty name, or leave it out to ask as a system would.",
-          );
         const ref = resolveName(systemId, packId);
-        const to = findCommand(packs(), ref, event.type) ? ref : resolveSystemId(systemId, systems);
-        const { client, ...asking } = options ?? {};
-        return client === undefined ? untypedAsk(to, event, asking) : _askOnConnection(client, to, event, asking);
+        const to = findCommand(packs(), ref, type) ? ref : resolveSystemId(systemId, systems);
+        return _askOver(askingOn(connection(client)), to, type, args, options);
       }),
     emitted(surface) {
       const id = resolveSurfaceId(surface);
       return emitted.filter((message) => message.to === id).map((message) => message.event);
     },
-    nextEmit: (surface, type, { timeoutMs, answering } = {}) =>
+    nextEmit: (surface, type, { timeoutMs } = {}) =>
       call(async () => {
         const id = resolveSurfaceId(surface);
-        const wanted = answering === undefined ? '' : ` answering ${answering}`;
-        // Named per send, since "an answer arrived but answered something else" is the failure this option
-        // exists to tell apart from "no answer arrived", and only the envelope says which
-        const describeSend = (m: Message) => `${m.to}:${m.event.type}${m.answering === undefined ? '' : ` answering ${m.answering}`}`;
         return waitForEmitted(
           () => {
-            const index = emitted.findIndex(
-              (message, i) =>
-                !taken.has(i)
-                && message.to === id
-                && message.event.type === type
-                && (answering === undefined || message.answering === answering),
-            );
+            const index = emitted.findIndex((message, i) => !taken.has(i) && message.to === id && message.event.type === type);
             if (index === -1) return undefined;
             taken.add(index);
             return emitted[index].event;
           },
           timeoutMs,
-          () => `No ${type}${wanted} sent to ${id}. Sent: ${emitted.map(describeSend).join(', ') || 'nothing'}.${heldForAClient()}`,
+          () => {
+            const sent = emitted.map((message) => `${message.to}:${message.event.type}`).join(', ') || 'nothing';
+            return `No ${type} sent to ${id}. Sent: ${sent}.${beforeAClient()}`;
+          },
         );
       }),
     settle: () => call(() => settle()),
@@ -664,7 +630,7 @@ export async function startApp(options: StartAppOptions = {}): Promise<TestApp> 
               .join(', ') || 'none'
           }.`;
         if (event !== undefined) {
-          testRootEvents.emitIncoming({ to: brainId, event: { type: 'TRIGGER_BRAIN_EVENT', eventType: event, payload: data } });
+          testRootEvents.emitSystemSend({ to: brainId, event: { type: 'TRIGGER_BRAIN_EVENT', eventType: event, payload: data } });
           await settle(deadline, timedOut);
         }
 

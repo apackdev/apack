@@ -142,8 +142,8 @@ function acceptedEventTypes(context: GenerationContext, feature: PackFeature): s
  * of the inbox its contract declares. The bus checks each send against this (`getSurfaceEventValidationMap`).
  *
  * One flat list, deliberately: the audiences are a type-level split, and a passing check here means the event's
- * **shape** was accepted, not that this sender was allowed to send it. `Message.from` is a label the generated
- * sends stamp, not a claim the bus checks — `docs/archive/goals/goal-sender-enforced-audiences.md` says why.
+ * **shape** was accepted, not that this sender was allowed to send it. `Message.by` is a label the generated
+ * sends give, not a claim the bus checks — `docs/archive/goals/goal-sender-enforced-audiences.md` says why.
  */
 function receivedEventTypes(context: GenerationContext, feature: PackFeature): string[] {
   const own = feature.system ? sentEventTypes(context, feature) : [];
@@ -162,12 +162,10 @@ export function eventContracts(context: GenerationContext): PackEventContracts {
             system: (() => {
               const asks = askKinds(context, feature);
               return {
-                // An ask is an event the system receives, so its name is among what a sender may send it
                 incoming: [
                   ...new Set([
                     ...contractTypes(context, feature, 'system', (file, name) => moduleReader(context).incomingEventTypesOf(file, name)),
                     ...(feature.system.events?.incoming ?? []),
-                    ...Object.keys(asks),
                   ]),
                 ].sort(),
                 outgoing: [...new Set(sentEventTypes(context, feature))].sort(),

@@ -1,7 +1,7 @@
 // The notes surface follows `notes/tree`, `notes/note` (for the open note and selected task), and `notes/recent`
 // directly in `@apackdev/state`: no Vue bounce events and no `writes.refreshes` re-subscriptions. While any optimistic
 // write is unanswered, view updates are buffered rather than undoing edits on screen; once the last write settles,
-// buffered updates (delivered before `ASK_ANSWERED` by the server's `caughtUp` barrier) or rollback snapshots on
+// buffered updates (which the server delivers before the answer, its `caughtUp` barrier) or rollback snapshots on
 // refusal are applied immediately.
 import { expect, it } from 'vitest';
 import { system, type EventsOf, type Outcome } from '@apackdev/state';

@@ -4,7 +4,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { ClockController } from '@apackdev/clock';
-import { createAppBus, createParticipantClaims, type BackendBus } from '@apackdev/host/bus';
+import { createAppBus, type BackendBus } from '@apackdev/host/bus';
 import { assertSourceResolution } from '@apackdev/host/build/source-resolution';
 import { assertNoDatabaseWriter, openDatabaseStore, openRunHistory, storedSettings, type RunsDatabase } from '@apackdev/host/database';
 import {
@@ -57,13 +57,6 @@ export interface App extends AsyncDisposable {
    */
   stop(): Promise<void>;
 }
-
-/**
- * Names claimed by a connection rather than registered by a pack: `host/drive`, which an agent driving the app
- * takes so a system can be told to answer *it*. An instance, created here with the rest of this process's
- * resources, written by `bus.claim` and read by the bus when it addresses an outgoing message.
- */
-export const appClaims = createParticipantClaims();
 
 /** The app's version: a packaged app's is in the build manifest main names, and from source it is the checkout's */
 function readAppVersion(): string {
@@ -189,7 +182,7 @@ export async function startApp(): Promise<App> {
   onStop('the bound app', unbindHost);
 
   // What the packs' systems and commands run on, which runs nothing until it is started below, and the views
-  const bus = createAppBus(packs, { claims: appClaims, clock: clock.clock });
+  const bus = createAppBus(packs, { clock: clock.clock });
   bus.onError(reportBusError);
   const views = createViewHost({ ears: () => engine, packs, systems: bus });
   onStop('the views', () => views.close());

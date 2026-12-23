@@ -1,14 +1,13 @@
 // The host's `@apackdev/state` network: flat, concrete `HostNet` and `hostState = forNet<HostNet>(resolve)`.
 //
-// Its own features by their bare names, resolved against `HOST_PACK_ID`, and role-addressed peers for what the packs do
-// (`role:brain`, `role:code`).
+// Its own features by their bare names, resolved against `HOST_PACK_ID`, and as peers what the shell does outside its state
+// (`features/application/fe/shell.ts`).
 import { forNet } from '@apackdev/state';
-import type { HostSurfaceEvents, HostSystemEvents, Message, _Asker } from '@apackdev/sdk/events';
+import type { HostSurfaceEvents, HostSystemEvents } from '@apackdev/sdk/events';
 import type { SurfaceEvent } from '@apackdev/sdk/fe';
 import type { HelpCatalog } from '@apackdev/sdk/framework';
 import { HOST_PACK_ID, resolveName } from '@apackdev/sdk/ids';
 import type { SecretsSnapshot } from '@apackdev/sdk/services';
-import type { ActivatePackEvent, PackChangedEvent, ReloadPackEvent, TeardownPackEvent } from './bus/bus.ts';
 import type { ShellFailure } from './fe/client.ts';
 import type { ApplicationAsks } from './features/application/asks.ts';
 import type { ApplicationClientEvent } from './features/event-contracts.ts';
@@ -67,32 +66,16 @@ export interface HostNet {
     };
   };
   peers: {
-    bus: {
-      events: ReloadPackEvent | TeardownPackEvent | ActivatePackEvent | PackChangedEvent;
-    };
-    'role:brain': {
-      events: { type: 'RESTART_BRAIN' };
-    };
-    'role:code': {
-      events: { type: 'TEST_CLI_PROVIDER'; provider: string };
-    };
     shellNotify: {
       events:
         | { type: 'ERROR'; title: string; detail?: string; warn?: readonly unknown[] }
-        | { type: 'ERROR_PAGE'; title: string; detail: ShellFailure }
-        | { type: 'WARN'; args: readonly unknown[] };
+        | { type: 'ERROR_PAGE'; title: string; detail: ShellFailure };
     };
     shellHost: {
       events: { type: 'ANNOUNCE_PACK_READY'; packId: string; registrationId: string } | { type: 'UNLOAD_PACK'; packId: string };
     };
     shellDeliver: {
-      events: {
-        type: 'DELIVER';
-        ref: string;
-        event: SurfaceEvent;
-        asker?: _Asker;
-        call?: Pick<Message, 'call' | 'answering'>;
-      };
+      events: { type: 'DELIVER'; ref: string; event: SurfaceEvent };
     };
     shellLifecycle: {
       events:

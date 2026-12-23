@@ -79,11 +79,9 @@ describe('the action sandbox', () => {
     expect(logs).toContainEqual(expect.objectContaining({ level: 'info', message: 'ran', source: 'action:Say Hi' }));
   });
 
-  // The last sender that could not say who it was. An action's code is a string from the database, so only the run
-  // itself knows both halves: the pack whose runtime ran it, and which action it was. Both go on every message it
-  // sends, and `action:<label>` is the string its logger is named, so one grep finds the send and the log lines
-  // around it.
-  it('stamps the pack and the action on what the action sends', async () => {
+  // An action's code is a string from the database, so only the run knows the pack whose runtime ran it and which action
+  // it was. `action:<label>` is also what its logger is named, so one search finds the send and the log lines around it
+  it('says the pack and the action of what the action sends', async () => {
     vi.spyOn(repository.actionQueries, 'all').mockReturnValue([{ label: 'Summarise Thread', actionFn: SENDING } as ActionEntity]);
     const sent: unknown[] = [];
     const stop = testRootEvents.onSurfaceSend((message) => sent.push(message));
@@ -97,10 +95,8 @@ describe('the action sandbox', () => {
     expect(sent).toEqual([
       {
         to: 'default-setup/threads',
-        call: expect.any(String),
         event: { type: 'SET_PHASE', phase: 'Edit' },
-        from: packId,
-        via: 'action:Summarise Thread',
+        by: `${packId} (action:Summarise Thread)`,
       },
     ]);
   });

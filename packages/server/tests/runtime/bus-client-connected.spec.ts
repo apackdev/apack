@@ -246,7 +246,7 @@ describe('untypedBroadcast on the bus', () => {
       untypedBroadcast('notes-pack/notes', { type: 'AFTER_CONNECT' });
       await flush();
       expect(outgoing.filter(({ event }) => event.type !== 'CLIENT_CONNECTED' && event.type !== 'SYSTEM_ERROR')).toEqual([
-        { to: 'notes-pack/notes', call: expect.any(String), event: { type: 'AFTER_CONNECT' } },
+        { to: 'notes-pack/notes', event: { type: 'AFTER_CONNECT' } },
       ]);
     } finally {
       stop();
@@ -273,7 +273,7 @@ describe('a bus given a subset of the registered systems', () => {
       registry,
       systems: () => subset,
       onOutgoing: () => {},
-      listen: (send) => {
+      listen: ({ send }) => {
         connect = () => send({ type: 'CLIENT_CONNECTED' });
         packConnect = (packId) => send({ type: 'PACK_CLIENT_CONNECTED', packId });
         return () => {};

@@ -74,7 +74,7 @@ export function useFeature<F = never>(name: [F] extends [never] ? never : string
             ? untypedUseView(ref, view)
             : untypedUseView(ref, view, isCalled(args) ? () => args() || undefined : args, options),
     ),
-    run: byName((ask) => (args?: object, options?: AskOptions) => untypedAsk(ref, { ...plainData(args), type: ask }, options)),
+    run: byName((ask) => (args?: object, options?: AskOptions) => untypedAsk(ref, ask, plainData(args), options)),
     get settings() {
       return (settings ??= settingsOf(ref));
     },

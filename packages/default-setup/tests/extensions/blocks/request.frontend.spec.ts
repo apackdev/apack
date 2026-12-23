@@ -183,9 +183,9 @@ function holdAnswer(): (outcome: unknown) => void {
 
 /** What the block has answered, which is once at most */
 function answered(): unknown {
-  const answers = doors.ask.mock.calls.filter(([, { type }]) => type === 'answer');
+  const answers = doors.ask.mock.calls.filter(([, name]) => name === 'answer');
   expect(answers.length).toBeLessThan(2);
-  return answers[0]?.[1].response;
+  return answers[0]?.[2].response;
 }
 
 describe('a permission', () => {
@@ -196,8 +196,7 @@ describe('a permission', () => {
     expect(buttons().map(({ textContent }) => textContent!.trim())).toEqual(expect.arrayContaining(['Allow', 'Allow all edits', 'Deny']));
 
     await choose('Allow');
-    expect(doors.ask).toHaveBeenCalledExactlyOnceWith('agents', {
-      type: 'answer',
+    expect(doors.ask).toHaveBeenCalledExactlyOnceWith('agents', 'answer', {
       messageId: 'Message-1',
       blockId: props.blockId,
       response: { kind: 'permission', choice: 'allow' },
@@ -230,8 +229,7 @@ describe('a permission', () => {
     await press('Enter');
     await settle();
     expect(answered()).toEqual({ kind: 'permission', choice: 'deny' });
-    expect(doors.ask).toHaveBeenLastCalledWith('agents', {
-      type: 'send',
+    expect(doors.ask).toHaveBeenLastCalledWith('agents', 'send', {
       threadId: 'Thread-1',
       agent: 'coder',
       text: 'Run only the parser’s specs',
@@ -240,8 +238,8 @@ describe('a permission', () => {
 
   it('gives the words back when the agent could not be told them', async () => {
     const { root } = await show(COMMAND);
-    doors.ask.mockImplementation(async (_feature, { type }) =>
-      type === 'answer' ? { ok: true, value: {} } : { ok: false, failure: { kind: 'no-agent', message: 'There is no such agent' } },
+    doors.ask.mockImplementation(async (_feature, name) =>
+      name === 'answer' ? { ok: true, value: {} } : { ok: false, failure: { kind: 'no-agent', message: 'There is no such agent' } },
     );
     await choose('Say what to do instead…');
     await write('What should it do instead?', 'Use the fake');
@@ -450,7 +448,7 @@ it.each([
 ])('ends the turn that asks for %s, which can not go on without', async (_what, request) => {
   await show(request as AgentRequest);
   await choose('Stop without an answer');
-  expect(doors.ask).toHaveBeenCalledExactlyOnceWith('agents', { type: 'stop', threadId: 'Thread-1' });
+  expect(doors.ask).toHaveBeenCalledExactlyOnceWith('agents', 'stop', { threadId: 'Thread-1' });
 });
 
 describe('an answer on its way', () => {

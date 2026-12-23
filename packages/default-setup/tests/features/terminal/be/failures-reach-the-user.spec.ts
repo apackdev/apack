@@ -1,9 +1,8 @@
 // A terminal failure reaches the user once, through whoever can show it.
 //
 // A failed ask is answered to the window that asked, which shows it (the terminal panel's machine keeps it as
-// `failure`, `fe/features/terminal/state.ts`), and is told to nobody else. What nobody asked for has no window to
-// show it, so it is reported: `reportError` is what reaches the user there, the app turning a system error into a
-// toast. Keystrokes are that case, and so is an ask sent with no asker.
+// `failure`, `fe/features/terminal/state.ts`), and is told to nobody else. Keystrokes are told, not asked, so what goes
+// wrong with them is reported: `reportError` reaches the user there, the app turning a system error into a toast.
 //
 // **Every case here fails over a terminal that does not exist, which is deliberate: it spawns no process.**
 // A backend spec in this pack cannot stub the terminal service — `tests/setup.ts` is a setup file and imports
@@ -52,17 +51,5 @@ describe('a terminal failure', () => {
     expect(reported).toHaveLength(1);
     expect(reported[0]).toMatchObject({ source: 'terminal', operation: 'input' });
     expect(app.emitted('code'), 'and nothing is sent to any window').toEqual([]);
-  });
-
-  it('is reported once and not broadcast when nobody asked', async () => {
-    const app = await startApp({ systems: ['terminal'] });
-    await app.connect();
-
-    await app.send('terminal', { type: 'GET', terminalId: 'gone' });
-    await app.settle();
-
-    expect(takeSystemErrors(), 'a failure with no asker still reaches the user, once').toHaveLength(1);
-    // An error is not news: broadcasting it raises a toast in every window, including the ones whose user did nothing
-    expect(app.emitted('code')).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
-// The query a flow generates reaches the window that asked for it, and no other. A flow run is no delivery, so it has
-// no sender to reply to: the database system puts the asking window's connection in the brain event, the flow hands
-// it to the action, and the action answers that connection. An ask no window made has nobody to tell.
+// The query a flow generates reaches the window that asked for it, and no other: the database system puts the asking
+// window's connection in the brain event, the flow hands it to the action, and the action sends to that connection. An
+// ask no window made has nobody to tell.
 import { describe, expect, it, vi } from 'vitest';
 import { state } from '@apackdev/state';
 import { startApp } from '@apackdev/testing/harness';
@@ -55,7 +55,7 @@ describe('a generated query', () => {
       }),
     );
     try {
-      await app.send('database', { type: 'GENERATE_AI_QUERY', prompt: 'every id' }, { sender: 'default-setup/database', client: 'c-main' });
+      await app.ask('database', { type: 'GENERATE_AI_QUERY', prompt: 'every id' }, { client: 'c-main' });
       await app.settle();
       expect(toBrain.map((event) => event.payload?.client)).toEqual(['c-main']);
     } finally {

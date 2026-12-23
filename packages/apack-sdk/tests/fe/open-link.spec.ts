@@ -16,7 +16,7 @@ function bindWith(browserRole: string | undefined) {
     } as never,
     settings: {} as never,
     prompts: {} as never,
-    client: { send() {}, watchView: () => () => {} },
+    client: { tell() {}, ask: () => () => {}, watchView: () => () => {} },
     packs: { designation: (role: string) => (role === 'browser' ? browserRole : undefined) } as never,
   });
   return { received, openExternal };

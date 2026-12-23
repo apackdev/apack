@@ -73,7 +73,7 @@ export interface PackFeatureSystem {
   /** Declared incoming events plus the SDK lifecycle protocol; private machine handlers do not define an inbox. */
   receives: readonly string[];
   /**
-   * The asks among `receives`, each with the failure kinds its contract declares. A pack built by `apack pack build`
+   * The asks it answers, each with the kinds its contract says it may be refused as. A pack built by `apack pack build`
    * carries these in its compiled event contracts, which is what the app reads; a native registration says them here.
    */
   asks?: Readonly<Record<string, readonly string[]>>;
@@ -84,7 +84,7 @@ export interface PackFeatureSurface {
   /**
    * Generated from its own feature's system's outgoing events and every audience of the inbox the surface's
    * `Contract` declares. One flat list: a passing check means the event's shape was accepted, not that this sender
-   * was allowed to send it. `Message.from` is a label the generated sends stamp, not a claim the bus checks —
+   * was allowed to send it. `Message.by` is a label the generated sends give, not a claim the bus checks —
    * `docs/archive/goals/goal-sender-enforced-audiences.md` says why.
    */
   receives: readonly string[];

@@ -1,6 +1,6 @@
 // The main process as a window knows it: what gives the window its ports and says how the backend is. At the other end of
 // each port is a backend, which records what reaches it, and answers and shows what a case has it answer and show.
-import { join, listen, memoryPair, type Failure, type Outcome, type Port } from '@apackdev/link';
+import { join, listen, memoryPair, type Failure, type Outcome, type Port, type Sending } from '@apackdev/link';
 import type { _ApiStatusEvent, _BackendPortTransport } from '@apackdev/sdk/fe';
 
 /** What a case answers. A refusal carries what its ask says of it beside a kind and a message */
@@ -77,7 +77,7 @@ export function mainProcess(
         followed,
         /** Shows the window the one view it follows by this name */
         show: (view: string, update: unknown) => followed.filter((each) => each.view === view && !each.stopped)[0]!.show(update),
-        tell: (to: string, event: unknown) => toWindow.tell(to, event),
+        tell: (to: string, event: unknown, how?: Sending) => toWindow.tell(to, event, how),
         end: () => over.close(),
       };
     },

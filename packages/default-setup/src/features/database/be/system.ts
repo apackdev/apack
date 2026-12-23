@@ -51,9 +51,8 @@ async function ran(what: string, run: () => Promise<unknown>) {
 }
 
 /**
- * What a window asks the database feature, each answered to whoever asked, its replacing the data among them; that
- * the data was replaced is news besides, for every window. A query's answer names the request it is
- * for by the envelope's call, so two in flight from one console answer two requests, and the console tells its own.
+ * What a window asks the database feature, its replacing the data among them; that the data was replaced is news
+ * besides, for every window.
  *
  * Mutating operations (`EXECUTE_TRANSACTION`, `IMPORT_DATABASE`, `RESET_DATABASE`) are mutually exclusive via the
  * `idle` / `busy` states so a backup import, reset, or transaction cannot race over the store.
@@ -121,8 +120,8 @@ export const databaseSystem = state<DatabaseShape, never, NormalizeAsks<Contract
     },
     /**
      * Started, and answered as soon as it is: the query arrives later, from the flow it starts (`db-query`,
-     * `db-transaction`), which sends it to the asking window by its connection. A flow run is no delivery, so the brain
-     * event carries that connection for the action to answer.
+     * `db-transaction`), which sends it to the asking window by its connection. Nothing that a flow runs was asked by a
+     * window, so the brain event carries that connection to the action.
      */
     GENERATE_AI_QUERY: ({ prompt, mode }, { tell, refuse }) => {
       if (!prompt?.trim()) throw refuse('invalid', 'Please provide a valid prompt');

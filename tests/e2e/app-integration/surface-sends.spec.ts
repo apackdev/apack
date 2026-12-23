@@ -104,7 +104,7 @@ test("the code system's file watcher and a terminal's news reach the code surfac
       )
       .toContain('e2e-marker-42');
   } finally {
-    await app.send(builtIn('terminal'), { type: 'CLOSE', terminalId });
+    await app.ask(builtIn('terminal'), { type: 'CLOSE', terminalId });
   }
 });
 

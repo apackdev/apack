@@ -164,7 +164,7 @@ export async function startShell(
       });
       return () => watching.stop();
     },
-    ((type, args) => untypedAsk(HOST.settings, { type, ...args })) as AskSettings,
+    ((name, args) => untypedAsk(HOST.settings, name, args)) as AskSettings,
   );
   stops.defer(() => settings.disconnect());
   // What the systems send while the shell is starting (a surface asking for its data as it's spawned is answered at
@@ -178,7 +178,8 @@ export async function startShell(
     }),
   );
   const client: ShellClient = {
-    send: (message) => testRootEvents.emitIncoming(message),
+    tell: (to, event, how) => testRootEvents.emitSystemSend({ to, event: event as Message['event'], ...(how?.cause && { by: how.cause }) }),
+    ask: testRootEvents.ask,
     subscribe: (next) => {
       // Connected once the shell has started, and told the app's state as a window is on connecting
       void settings.connect().then(() => {

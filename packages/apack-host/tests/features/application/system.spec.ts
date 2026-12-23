@@ -69,15 +69,15 @@ afterEach(() => stop?.());
 
 describe('the host application system', () => {
   it('records a tab shown or hidden, and sends the visibility, defaults included, to the application surface', () => {
-    const app = runApplicationSystem({ 'default-setup/logs': false, 'default-setup/notes': true });
+    const app = runApplicationSystem({ 'default-setup/code': false, 'default-setup/flows': true });
 
-    app.send({ type: 'SET_SURFACE_VISIBILITY', surface: 'default-setup/notes', visible: false });
+    app.send({ type: 'SET_SURFACE_VISIBILITY', surface: 'default-setup/flows', visible: false });
 
-    expect(appState.get().surfaceVisibility).toEqual({ 'default-setup/notes': false });
+    expect(appState.get().surfaceVisibility).toEqual({ 'default-setup/flows': false });
     expect(app.visibilitySent()).toEqual([
       {
         to: 'host/application',
-        event: { type: 'SURFACE_VISIBILITY_UPDATED', surfaceVisibility: { 'default-setup/logs': false, 'default-setup/notes': false } },
+        event: { type: 'SURFACE_VISIBILITY_UPDATED', surfaceVisibility: { 'default-setup/code': false, 'default-setup/flows': false } },
       },
     ]);
   });

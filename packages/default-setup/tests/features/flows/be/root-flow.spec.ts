@@ -34,12 +34,12 @@ describe('the root flow', () => {
     const list = app.watchView('flows', 'list');
     expect(rootOf(await list.next())).toBeDefined();
 
-    await app.send('flows', { type: 'SET_ROOT_FLOW', flowId: second });
+    await app.ask('flows', { type: 'SET_ROOT_FLOW', flowId: second });
     expect(flowRepository.rootFlow()).toBe(second);
     expect(rootOf(await list.next())).toBe(second);
     expect(first).not.toBe(second);
 
-    await app.send('flows', { type: 'SET_ROOT_FLOW', flowId: null });
+    await app.ask('flows', { type: 'SET_ROOT_FLOW', flowId: null });
     expect(flowRepository.rootFlow()).toBeUndefined();
     expect(rootOf(await list.next())).toBeUndefined();
   });

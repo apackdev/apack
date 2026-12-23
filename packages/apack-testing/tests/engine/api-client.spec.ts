@@ -39,6 +39,15 @@ it('asks a feature, and rejects with why it would not', async () => {
   expect(await client.ask('demo/panel', 'EXECUTE', {}), 'one refusal ends nothing').toMatchObject({ name: 'EXECUTE' });
 });
 
+it('tells a system an event, and says so when the app went before that was done', async () => {
+  const told: unknown[] = [];
+  const { client, app } = await connected({ tell: (to, event) => void told.push([to, event]) });
+  await client.send('demo/panel', { type: 'OPEN' });
+  expect(told).toEqual([['demo/panel', { type: 'OPEN' }]]);
+  await app.close();
+  await expect(client.send('demo/panel', { type: 'OPEN' })).rejects.toThrow('closed');
+});
+
 it('reads what a view shows now, and follows it no longer', async () => {
   const following = new Set<string>();
   const { client } = await connected({

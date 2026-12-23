@@ -6,7 +6,7 @@ import type { HostSurfaceEvents } from '@apackdev/sdk/events';
 import type { EARS } from '#generated/ears.ts';
 import type { Services } from '#generated/services.ts';
 import type { SurfaceInboxOf } from '@apackdev/sdk/events';
-import { broadcast, tell, type SendableSurfaceEvents } from '#generated/events.ts';
+import { ask, broadcast, tell, type SendableSurfaceEvents } from '#generated/events.ts';
 import { openSurface } from '#generated/fe.ts';
 import type { OutgoingFlowsEvents } from '#features/flows/be/types.ts';
 import type { OutgoingThreadsEvents } from '#features/threads/be/types.ts';
@@ -61,10 +61,9 @@ describe('tell', () => {
   // Wrapped in functions that never run: only their types are checked
   it('accepts an event the system receives', () => {
     expectTypeOf(() => {
-      tell('notes', { type: 'DELETE_NOTE', id: 'Note-1' });
+      tell('notes', { type: 'VIEW_NOTE', id: 'Note-1' });
       // System to system, as a backend system sends another: the same typed send
       tell('brain', { type: 'TRIGGER_BRAIN_EVENT', eventType: 'thread.fork' });
-      tell('threads', { type: 'GET_CHAT_START' });
       // A role reaches whichever system plays it
       tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType: 'thread.fork' });
       // The host's systems, by ref
@@ -72,22 +71,50 @@ describe('tell', () => {
     }).toBeFunction();
   });
 
-  it('rejects an unknown system, an unknown event type, a missing field and a union system or type', () => {
-    expectTypeOf((systemId: 'notes' | 'settings', brainIsDead: boolean) => {
+  it('rejects an unknown system, an unknown event type, a missing field, an ask and a union system or type', () => {
+    expectTypeOf((systemId: 'notes' | 'threads', brainIsDead: boolean) => {
       // @ts-expect-error not a system of this pack or its dependencies
-      tell('unknown-system', { type: 'GET_SETTINGS' });
-      // @ts-expect-error the settings system doesn't receive this event
-      tell('settings', { type: 'DELETE_NOTE', id: 'Note-1' });
-      // @ts-expect-error the brain doesn't receive what threads does, so a system can't send it one
-      tell('brain', { type: 'GET_CHAT_START' });
-      // @ts-expect-error DELETE_NOTE needs an id
-      tell('notes', { type: 'DELETE_NOTE' });
+      tell('unknown-system', { type: 'VIEW_NOTE', id: 'Note-1' });
+      // @ts-expect-error the brain doesn't receive what notes does, so a system can't send it one
+      tell('brain', { type: 'VIEW_NOTE', id: 'Note-1' });
+      // @ts-expect-error VIEW_NOTE needs an id
+      tell('notes', { type: 'VIEW_NOTE' });
+      // @ts-expect-error a note is deleted when it is asked: `ask('notes', 'DELETE_NOTE', …)`
+      tell('notes', { type: 'DELETE_NOTE', id: 'Note-1' });
       // @ts-expect-error one system per send
-      tell(systemId, { type: 'GET_SETTINGS' });
+      tell(systemId, { type: 'VIEW_NOTE', id: 'Note-1' });
       // @ts-expect-error one event type per send
       tell('brain', { type: brainIsDead ? 'START_BRAIN' : 'RESTART_BRAIN' });
       // @ts-expect-error the bus receives only PACK_CHANGED from pack code
       tell('host/bus', { type: 'CLIENT_CONNECTED' });
+    }).toBeFunction();
+  });
+});
+
+describe('ask', () => {
+  // Wrapped in functions that never run: only their types are checked
+  it("takes a system's ask or a feature's command by name, and answers what it declares", () => {
+    expectTypeOf(async () => {
+      const made = await ask('notes', 'CREATE_NOTE', { title: 'New' });
+      if (made.ok) expectTypeOf(made.value.note?.title).toEqualTypeOf<string | undefined>();
+      await ask('threads', 'GET_CHAT_START');
+      const sent = await ask('agents', 'send', { text: 'Hi' });
+      if (sent.ok) expectTypeOf(sent.value.started).toEqualTypeOf<boolean>();
+    }).toBeFunction();
+  });
+
+  it('rejects an unknown feature, a name it does not answer and wrong arguments', () => {
+    expectTypeOf(async () => {
+      // @ts-expect-error not a feature of this pack or its dependencies
+      await ask('unknown-feature', 'CREATE_NOTE', { title: 'New' });
+      // @ts-expect-error the notes system is told of a visit, and answers nothing
+      await ask('notes', 'VIEW_NOTE', { id: 'Note-1' });
+      // @ts-expect-error DELETE_NOTE needs an id
+      await ask('notes', 'DELETE_NOTE', {});
+      // @ts-expect-error and its arguments can't be left out
+      await ask('notes', 'DELETE_NOTE');
+      // @ts-expect-error what the app does with packs is its windows' to ask
+      await ask('host/packs', 'uninstall', { packId: 'other' });
     }).toBeFunction();
   });
 });
@@ -97,7 +124,7 @@ describe('services.emitter in actions', () => {
   it('accepts an event the surface or system receives', () => {
     expectTypeOf(() => {
       services.emitter.broadcast('default-setup/database', { type: 'AI_QUERY_LOADING' });
-      services.emitter.tell('default-setup/notes', { type: 'DELETE_NOTE', id: 'Note-1' });
+      services.emitter.tell('default-setup/notes', { type: 'VIEW_NOTE', id: 'Note-1' });
       services.emitter.tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType: 'user.message' });
     }).toBeFunction();
   });
@@ -110,10 +137,10 @@ describe('services.emitter in actions', () => {
       services.emitter.broadcast('unknown-surface', { type: 'ANYTHING' });
       // @ts-expect-error actions name every pack surface <pack>/<feature>, this pack's own too
       services.emitter.broadcast('database', { type: 'AI_QUERY_LOADING' });
-      // @ts-expect-error DELETE_NOTE needs an id
-      services.emitter.tell('default-setup/notes', { type: 'DELETE_NOTE' });
+      // @ts-expect-error VIEW_NOTE needs an id
+      services.emitter.tell('default-setup/notes', { type: 'VIEW_NOTE' });
       // @ts-expect-error actions name every system <pack>/<feature>
-      services.emitter.tell('notes', { type: 'DELETE_NOTE', id: 'Note-1' });
+      services.emitter.tell('notes', { type: 'VIEW_NOTE', id: 'Note-1' });
     }).toBeFunction();
   });
 });

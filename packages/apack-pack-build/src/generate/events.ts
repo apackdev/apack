@@ -52,7 +52,7 @@ export function generateEvents(context: GenerationContext): string {
       return `  '${f.id}': ${[...ownSystem, `__accepts_${f.id}`].join(' | ')};`;
     })
     .join('\n');
-  const systemEntries = systemFeatures.map((f) => `  '${f.id}': IncomingEventsOf<__SystemContracts['${f.id}']>;`).join('\n');
+  const systemEntries = systemFeatures.map((f) => `  '${f.id}': IncomingOnlyEventsOf<__SystemContracts['${f.id}']>;`).join('\n');
   const commands = commandEntries(context);
   const commandsImports = commands
     .map(
@@ -89,7 +89,7 @@ export function generateEvents(context: GenerationContext): string {
     'HostSystemAsks',
   ].join(' & ');
   return `${HEADER}
-import { defineEvents${commands.length > 0 ? ', type CommandAsks' : ''}, type ContractAsks, type HostSurfaceEvents, type HostSystemAsks, type HostSystemEvents, type IncomingEventsOf${outgoingAliases ? ', type OutgoingEventsOf' : ''}${contracts.size > 0 ? ', type SurfaceInboxOf, type PublicSurfaceInboxOf' : ''}, type Qualified, type WithOwnNames } from '@apackdev/sdk/events';
+import { defineEvents${commands.length > 0 ? ', type CommandAsks' : ''}, type ContractAsks, type HostSurfaceEvents, type HostSystemAsks, type HostSystemEvents, type IncomingOnlyEventsOf${outgoingAliases ? ', type OutgoingEventsOf' : ''}${contracts.size > 0 ? ', type SurfaceInboxOf, type PublicSurfaceInboxOf' : ''}, type Qualified, type WithOwnNames } from '@apackdev/sdk/events';
 ${hasSystems ? `import type { SystemContracts as __SystemContracts } from './system-specs.ts';\n` : ''}${acceptsImports ? `${acceptsImports}\n` : ''}${commandsImports ? `${commandsImports}\n` : ''}${[...depSurfaces.imports, ...depSystems.imports, ...depAsks.imports].join('\n')}
 ${[outgoingAliases, acceptsAliases].filter(Boolean).join('\n')}
 

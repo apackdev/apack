@@ -1,5 +1,10 @@
-// The backend bus: runs every registered `@apackdev/state` backend system in one shared `System`, routes client
-// and peer events to them, validates outgoing surface sends, and manages pack activation, reload, and teardown.
+// The backend bus: one `@apackdev/state` `System` runs what every pack has as a system, and what reaches the features from
+// outside it (what is told and asked, the facts about the app, a pack that starts or stops) is handled one at a time, in
+// the order it came. How the parts of the app talk is in `@apackdev/sdk/events`.
+//
+// **The line is the bus's own, in front of the kernel's**, since not everything it orders is a step of a machine. What a
+// command says goes out once its write unit has committed, and what a handler told or sent before it answered arrives
+// before the answer: so what is sent while something is handled waits until that is done, and an answer waits behind it.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   system,
@@ -7,30 +12,24 @@ import {
   type Clock,
   type Defect,
   type Handle,
-  type Port,
   type PortOutcome,
-  type PortSending,
   type Shape,
   type State,
   type StepLog,
   type System,
   type Transact,
 } from '@apackdev/state';
-import { newCall, type Message } from '@apackdev/sdk/events';
+import { _serveClient, type Message } from '@apackdev/sdk/events';
 import { isState, type PackSystemLogic } from '@apackdev/sdk/framework';
 import { reportError } from '@apackdev/sdk/logger';
 import { _registerEnforcedWriteUnitReader } from '@apackdev/sdk/ears';
 import type { PackRegistry } from '../packs/registry.ts';
 import { HOST } from '../refs.ts';
-import { attachMessageOrigin } from '../transport/link-protocol.ts';
 import { createAnnouncer } from './announce.ts';
 import { createCommandRunner } from './commands.ts';
-import { deliverAs } from './delivery.ts';
 import { createRouter } from './routing.ts';
 
-type StateEvent = { type: string; [key: string]: unknown };
-
-const ROLE_PEERS = ['role:brain', 'role:code'] as const;
+type StateEvent = Message['event'];
 
 const defaultClock: Clock = {
   now: () => Date.now(),
@@ -40,11 +39,15 @@ const defaultClock: Clock = {
   },
 };
 
-/** A message in for a system (INCOMING) or out for a surface (OUTGOING) */
-export type BusEvent = { type: 'INCOMING'; message: Message } | { type: 'OUTGOING'; message: Message };
+/**
+ * A message in for a system (INCOMING) or out for a surface (OUTGOING). `client` is the one connection it came on or goes
+ * to: absent, the backend sent it, or it goes to every connection
+ */
+export type BusEvent = { type: 'INCOMING'; message: Message; client?: string } | { type: 'OUTGOING'; message: Message; client?: string };
 
 /** Restarts a pack's systems: stops each running one, then starts those still registered */
 export type ReloadPackEvent = { type: 'RELOAD_PACK'; packId: string; systemIds: string[] };
+/** Stops a pack's systems. `afterStop` is called once what they said as they stopped has been handled */
 export type TeardownPackEvent = { type: 'TEARDOWN_PACK'; systemIds: string[]; packId?: string; afterStop?: () => void };
 export type ActivatePackEvent = { type: 'ACTIVATE_PACK'; packId: string; systemIds: string[] };
 /** A client loaded a pack's frontend after connecting: its systems send their startup data */
@@ -59,8 +62,6 @@ export type PackChangedEvent = { type: 'PACK_CHANGED'; packId: string };
 export type DataReplacedEvent = { type: 'DATA_REPLACED' };
 /** Raised when a local tool says it committed to the app's database from its own process */
 export type DataChangedElsewhereEvent = { type: 'DATA_CHANGED_ELSEWHERE' };
-/** Raised after restarting a pack's systems, once they're in the system and can receive events */
-export type SystemsSpawnedEvent = { type: 'SYSTEMS_SPAWNED'; systemIds: string[] };
 
 export type BackendEvents =
   | BusEvent
@@ -71,12 +72,7 @@ export type BackendEvents =
   | PackClientConnectedEvent
   | PackChangedEvent
   | DataReplacedEvent
-  | DataChangedElsewhereEvent
-  | SystemsSpawnedEvent
-  | { type: 'SYSTEMS_STOPPED'; afterStop(): void };
-
-/** The events a bus source can feed it: OUTGOING for sends to surfaces from outside a system (`broadcast`) */
-export type BusSourceEvent = Extract<BackendEvents, { type: 'INCOMING' | 'OUTGOING' | 'CLIENT_CONNECTED' | 'PACK_CLIENT_CONNECTED' }>;
+  | DataChangedElsewhereEvent;
 
 /** Committed snapshot value of a running `@apackdev/state` backend system. */
 export interface StateSystemValue {
@@ -91,7 +87,7 @@ export interface RunningSystemRef {
   readonly handle: Handle<unknown, never, Asks>;
   /** Current committed `@apackdev/state` value (`{ at?, data, pending? }`). */
   read(): StateSystemValue | undefined;
-  /** Sends an event directly to this running system through the bus's `@apackdev/state` kernel. */
+  /** Sends an event to this running system, in its turn. */
   send(event: StateEvent): void;
   /** Subscribes to committed changes for this system; returns an unsubscribe function. */
   subscribe(listener: (snapshot: StateSystemValue) => void): () => void;
@@ -100,38 +96,33 @@ export interface RunningSystemRef {
 /** Running status of the backend bus. */
 export type BusStatus = 'stopped' | 'awaitingClient' | 'clientSeen';
 
-/** Parameters for dispatching a native ask through `BackendBus.ask(...)` (serialized on the bus queue). */
-export interface BusAskRequest {
+/** One ask of a feature: of its command of that name, or else of its running system */
+export interface BusAsk {
   readonly to: string;
   readonly name: string;
   readonly args: unknown;
+  /** The connection that asks; absent when the backend does */
   readonly client?: string;
-  readonly sender?: string;
-  readonly call?: string;
-  readonly how?: PortSending;
-  readonly onProgress: (update: unknown, how?: PortSending) => void;
-  readonly onDone: (outcome: PortOutcome, how?: PortSending) => void;
+  /** Hears what is said before the answer */
+  readonly onProgress: (update: unknown) => void;
+  /** Hears how it ended, once, unless whoever asked had left by then */
+  readonly onDone: (outcome: PortOutcome) => void;
 }
 
 /** The running backend bus hosting all registered `@apackdev/state` systems. */
 export interface BackendBus {
   /** The single shared `@apackdev/state` `System` running all backend systems. */
   readonly system: System;
-  /** The `@apackdev/state` `Port` of `system` (pass directly to `@apackdev/link`'s `accept`). */
-  readonly port: Port;
   /** Current lifecycle status: `'stopped'`, `'awaitingClient'`, or `'clientSeen'`. */
   readonly status: BusStatus;
   /** Starts listening for events and starts all registered backend systems. Returns `this` for chaining. */
   start(): this;
   /** Stops listening and stops all running backend systems. */
   stop(): void;
-  /** Sends a bus event (`INCOMING`, `OUTGOING`, `CLIENT_CONNECTED`, pack lifecycle events, etc.). */
-  send(event: BackendEvents | StateEvent): void;
-  /**
-   * Dispatches a native ask through the bus queue using the same delivery, abort and wire-origin plumbing as
-   * `INCOMING` asks. Returns a cancel function that aborts the ask (or skips it if still queued).
-   */
-  ask(request: BusAskRequest): () => void;
+  /** Handles an event in its turn: at once, unless something is being handled. */
+  send(event: BackendEvents): void;
+  /** Asks a feature, in its turn; what it returns is called when whoever asked has left, and stops what is answering. */
+  ask(request: BusAsk): () => void;
   /** Returns the running system reference for `id`, or `undefined` if not currently running. */
   getSystem(id: string): RunningSystemRef | undefined;
   /** Reads the committed `@apackdev/state` value for a running system, or `undefined`. */
@@ -153,20 +144,13 @@ export interface BusOptions {
     | 'askKinds'
     | 'getPackRegistration'
     | 'onRegistrationChanged'
-  >
-    & Partial<Pick<PackRegistry, 'designation'>>;
+  >;
   /** The systems the bus runs, by id; defaults to every system in `registry` */
   systems?(): ReadonlyMap<string, PackSystemLogic>;
-  /** Delivers a message a system sent to a frontend surface */
-  onOutgoing(message: Message): void;
-  /**
-   * The connection that claimed a ref, for a name no pack registered (`host/drive`). A message addressed to one
-   * is delivered to that connection rather than checked against a surface's declared events, since no pack
-   * describes it. Absent in a bus with no claims, which is every bus but the app's.
-   */
-  participantClient?(ref: string): string | undefined;
-  /** Feeds the bus client events (INCOMING, CLIENT_CONNECTED, PACK_CLIENT_CONNECTED) and sends to surfaces (OUTGOING); returns the unsubscribe */
-  listen(send: (event: BusSourceEvent) => void): () => void;
+  /** Delivers a message to a surface, on the connection it names or on every one */
+  onOutgoing(message: Message, client?: string): void;
+  /** Gives the bus what reaches it from outside, until what this returns is called */
+  listen(bus: Pick<BackendBus, 'send' | 'ask'>): () => void;
   /**
    * Packs whose frontend code a client loads after connecting. A connection's CLIENT_CONNECTED, and a
    * pack's activation, skip their systems: the client sends PACK_CLIENT_CONNECTED for each once it has
@@ -184,25 +168,22 @@ export interface BusOptions {
   onDefect?(defect: Defect): void;
   /** Optional observer invoked after every `@apackdev/state` step commits. */
   onStep?(step: StepLog): void;
-  /** Optional observer invoked for every event dequeued by the bus (including `OUTGOING` before a client connects). */
+  /** Optional observer of every event as its turn comes (including `OUTGOING` before a client connects). */
   onEvent?(event: BackendEvents): void;
 }
 
-interface PendingBusAsk {
-  readonly request: BusAskRequest;
-  cancelled: boolean;
-  cancel?: () => void;
+/** Something waiting for its turn. `dropped` is called instead of `run` when the bus stopped before that came */
+interface Waiting {
+  run(): void;
+  dropped?(): void;
 }
-
-type QueueItem = BackendEvents | { readonly type: 'BUS_ASK'; readonly entry: PendingBusAsk };
 
 /** Creates a backend bus backed by one shared `@apackdev/state` `System`. */
 export function createBus(options: BusOptions): BackendBus {
-  const { registry } = options;
+  const { registry, transact = (unit) => unit() } = options;
   const systems = options.systems ?? registry.getRegisteredSystems;
   const clientLoadedPacks = () => new Set(options.clientLoadedPacks?.() ?? []);
   const errorListeners = new Set<(error: unknown) => void>();
-
   const notifyError = (error: unknown) => {
     for (const listener of errorListeners) {
       try {
@@ -213,11 +194,24 @@ export function createBus(options: BusOptions): BackendBus {
     }
   };
 
+  let started = false;
+  const waiting: Waiting[] = [];
+  let handling = false;
+  /** Whether a system is taking a step, which one does by itself when a wait of its is over or its work has ended */
+  let stepping = false;
+
   const sys = system({
     side: 'backend',
     name: 'backend',
     clock: options.clock ?? defaultClock,
-    ...(options.transact ? { transact: options.transact } : {}),
+    transact: (unit) => {
+      stepping = true;
+      try {
+        return transact(unit);
+      } finally {
+        stepping = false;
+      }
+    },
     ...(options.onStep ? { log: options.onStep } : {}),
     onDefect: (defect) => {
       const error = defect.error ?? new Error(defect.message);
@@ -231,330 +225,196 @@ export function createBus(options: BusOptions): BackendBus {
     },
   });
 
-  let started = false;
-  const isStopped = (): boolean => !started;
-  let stopListening: (() => void) | undefined;
-  let stopCommands: (() => void) | undefined;
-  const detaches: Array<() => void> = [];
+  /** Set for what is done on the bus's behalf, and what that starts, where a row is written only in a write unit */
+  const inBusWork = new AsyncLocalStorage<boolean>();
+
+  /** Has `next` handled in its turn: now, when nothing is being handled and no system is in the middle of a step */
+  function enqueue(next: Waiting): void {
+    if (!started) {
+      next.dropped?.();
+      return;
+    }
+    waiting.push(next);
+    if (handling) return;
+    if (stepping) queueMicrotask(handleWaiting);
+    else handleWaiting();
+  }
+
+  function handleWaiting(): void {
+    if (handling) return;
+    handling = true;
+    let first: { error: unknown } | undefined;
+    inBusWork.run(options.transact !== undefined, () => {
+      for (let next = waiting.shift(); next; next = waiting.shift()) {
+        try {
+          next.run();
+        } catch (error) {
+          notifyError(error);
+          first ??= { error };
+        }
+      }
+    });
+    handling = false;
+    if (first) throw first.error;
+  }
+
   const handles = new Map<string, RunningSystemRef>();
+  const isRunning = (ref: string) => handles.has(ref);
+  /** Tells a system an event, as the handling of what came on `client`'s connection */
+  const tell = (ref: string, event: StateEvent, client?: string) => _serveClient(client, () => sys.port.tell(ref, event));
 
   const commands = createCommandRunner(registry, options.transact);
-
   const router = createRouter({
-    sys,
-    commands,
     registry,
-    isRunning: (ref) => handles.has(ref),
-    onOutgoing: (message) => options.onOutgoing(message),
-    ...(options.participantClient ? { participantClient: options.participantClient } : {}),
-    onFact: (fact) => {
-      queue.push(fact);
-    },
+    commands,
+    systems: { isRunning, tell, ask: sys.port.ask },
+    onOutgoing: (message, client) => options.onOutgoing(message, client),
+    onFact: send,
   });
-
   const announcer = createAnnouncer({
     registry,
     systemIds: () => systems().keys(),
     clientLoadedPacks,
-    isRunning: (ref) => handles.has(ref),
-    tell: (id, event) =>
-      deliverAs({ to: id }, event, () => {
-        sys.port.tell(id, event);
-      }),
+    isRunning,
+    tell,
     ...(options.connectedEvents ? { connectedEvents: options.connectedEvents } : {}),
-    sendOutgoing: (message) => {
-      queue.push({ type: 'OUTGOING', message });
-    },
+    sendOutgoing: (message) => send({ type: 'OUTGOING', message }),
   });
 
-  const queue: QueueItem[] = [];
-  let draining = false;
-  let scheduledDrain = false;
-
-  const scheduleDrain = () => {
-    if (scheduledDrain || isStopped()) return;
-    scheduledDrain = true;
-    queueMicrotask(() => {
-      scheduledDrain = false;
-      if (!isStopped()) drain();
-    });
-  };
-
-  /**
-   * Enqueues a bus event from a `@apackdev/state` flush callback (`down` port or named peer).
-   * During `flush()`, `sys` holds `flushing = true`, so we never re-enter `sys` directly from inside the
-   * callback: if an outer `drain()` is active it will pick the event up synchronously right after `flush()`
-   * finishes; otherwise a microtask drains it immediately after `step()` exits `flushing`.
-   */
-  const enqueueFromFlush = (event: BackendEvents) => {
-    if (isStopped()) return;
-    queue.push(event);
-    if (!draining) scheduleDrain();
-  };
-
-  /**
-   * Delivers an `OUTGOING` broadcast from `@apackdev/state`'s `down` port during `flush()`.
-   * `notifyOutgoing` never re-enters `sys`, so when no outer `drain()` is active we deliver it synchronously
-   * (preserving synchronous broadcast visibility for `setup`-triggered updates such as `onPackCatalogChanged`).
-   * Any non-`OUTGOING` events enqueued by listeners while `sys` is still flushing defer to a microtask.
-   */
-  const deliverOutgoingFromFlush = (event: Extract<BackendEvents, { type: 'OUTGOING' }>) => {
-    if (isStopped()) return;
-    queue.push(event);
-    if (draining) return;
-    draining = true;
-    try {
-      while (queue.length > 0 && !isStopped() && queue[0]!.type === 'OUTGOING') {
-        processEvent(queue.shift()!);
-      }
-      if (queue.length > 0 && !isStopped()) scheduleDrain();
-    } catch (error) {
-      notifyError(error);
-      throw error;
-    } finally {
-      draining = false;
-      if (queue.length > 0 && !isStopped()) scheduleDrain();
-    }
-  };
-
-  const busWriteUnitScope = new AsyncLocalStorage<boolean>();
-  const runBusWork = <T>(fn: () => T): T => (options.transact ? busWriteUnitScope.run(true, fn) : fn());
-
-  const withDrain = (fn: () => void) => {
-    if (draining) {
-      fn();
-      return;
-    }
-    draining = true;
-    try {
-      runBusWork(() => {
-        fn();
-        while (queue.length > 0 && !isStopped()) {
-          const next = queue.shift()!;
-          processEvent(next);
-        }
-      });
-    } catch (error) {
-      notifyError(error);
-      throw error;
-    } finally {
-      draining = false;
-      if (queue.length > 0 && !isStopped()) scheduleDrain();
-    }
-  };
-
-  const drain = () => {
-    if (draining || isStopped()) return;
-    draining = true;
-    try {
-      runBusWork(() => {
-        while (queue.length > 0 && !isStopped()) {
-          const next = queue.shift()!;
-          processEvent(next);
-        }
-      });
-    } catch (error) {
-      notifyError(error);
-      throw error;
-    } finally {
-      draining = false;
-      if (queue.length > 0 && !isStopped()) scheduleDrain();
-    }
-  };
-
-  function readSystem(id: string): StateSystemValue | undefined {
-    const entry = handles.get(id);
-    if (!entry) return undefined;
-    return sys.read(entry.handle) as StateSystemValue | undefined;
-  }
-
   function makeRunningRef(id: string, handle: Handle<unknown, never, Asks>): RunningSystemRef {
+    const isThis = () => handles.get(id)?.handle === handle;
     return {
       ref: id,
       handle,
-      read: () => (handles.get(id)?.handle === handle ? (sys.read(handle) as StateSystemValue | undefined) : undefined),
-      send: (event) => {
-        if (isStopped() || handles.get(id)?.handle !== handle) return;
-        withDrain(() => {
-          deliverAs({ to: id }, event, () => {
-            sys.port.tell(id, event);
-          });
-        });
-      },
+      read: () => (isThis() ? (sys.read(handle) as StateSystemValue | undefined) : undefined),
+      send: (event) =>
+        enqueue({
+          run: () => {
+            if (isThis()) tell(id, event);
+          },
+        }),
       subscribe: (listener) =>
         sys.subscribe((changed) => {
-          if (!changed.includes(id) || handles.get(id)?.handle !== handle) return;
+          if (!changed.includes(id) || !isThis()) return;
           const snap = sys.read(handle) as StateSystemValue | undefined;
           if (snap !== undefined) listener(snap);
         }),
     };
   }
 
-  function spawnSystems(systemIds: readonly string[], registered: ReadonlyMap<string, PackSystemLogic>): string[] {
-    const spawned = systemIds.filter((id) => registered.has(id));
-    for (const id of spawned) {
+  /** Starts those of `systemIds` that are registered, and returns which those are */
+  function startSystems(systemIds: Iterable<string>): string[] {
+    const registered = systems();
+    const starting = [...systemIds].filter((id) => registered.has(id));
+    for (const id of starting) {
       const entry = registered.get(id)!;
       if (!isState(entry)) {
         throw new Error(`Backend system "${id}" must be an @apackdev/state State definition.`);
       }
-      const handle = sys.start(id, entry as State<Shape, StateEvent, Asks>);
-      handles.set(id, makeRunningRef(id, handle));
+      handles.set(id, makeRunningRef(id, sys.start(id, entry as State<Shape, StateEvent, Asks>)));
     }
-    return spawned;
+    return starting;
   }
 
-  function stopSystems(systemIds: readonly string[]): void {
-    for (const id of new Set(systemIds)) {
-      const entry = handles.get(id);
-      if (!entry) continue;
+  function stopSystems(systemIds: Iterable<string>): void {
+    for (const id of systemIds) {
+      const running = handles.get(id);
+      if (!running) continue;
       handles.delete(id);
-      sys.stop(entry.handle);
+      sys.stop(running.handle);
     }
   }
 
-  function processEvent(item: QueueItem): void {
-    if (item.type === 'BUS_ASK') {
-      const { entry } = item;
-      if (entry.cancelled) return;
-      entry.cancel = router.ask(entry.request, () => entry.cancelled);
-      if (entry.cancelled) entry.cancel();
-      return;
-    }
-    const event = item;
-    options.onEvent?.(event);
+  /** Starts a pack's systems, which hear that a client is here before anything that waits for its turn */
+  function startPack(packId: string, systemIds: string[]): void {
+    const starting = startSystems(systemIds);
+    if (starting.length > 0 && !clientLoadedPacks().has(packId)) announcer.systemsStarted(starting);
+  }
 
+  function handle(event: BackendEvents): void {
+    options.onEvent?.(event);
     switch (event.type) {
       case 'INCOMING':
-        router.routeIncoming(event.message);
+        router.tell(event.message, event.client);
         break;
-
       case 'OUTGOING':
-        if (announcer.clientSeen) router.notifyOutgoing(event.message);
+        if (announcer.clientSeen) router.sendToSurface(event.message, event.client);
         break;
-
       case 'CLIENT_CONNECTED':
         announcer.clientConnected();
         break;
-
       case 'PACK_CLIENT_CONNECTED':
         announcer.packClientConnected(event.packId);
         break;
-
       case 'PACK_CHANGED':
-        announcer.fact({ type: 'PACK_CHANGED', packId: event.packId });
-        break;
-
       case 'DATA_REPLACED':
       case 'DATA_CHANGED_ELSEWHERE':
         announcer.fact(event);
         break;
-
-      case 'SYSTEMS_SPAWNED':
-        announcer.systemsSpawned(event.systemIds);
-        break;
-
-      case 'RELOAD_PACK': {
+      case 'RELOAD_PACK':
         announcer.packStarting(event.packId);
         stopSystems(event.systemIds);
-        const spawned = spawnSystems(event.systemIds, systems());
-        if (spawned.length > 0 && !clientLoadedPacks().has(event.packId)) {
-          queue.unshift({ type: 'SYSTEMS_SPAWNED', systemIds: spawned });
-        }
+        startPack(event.packId, event.systemIds);
         break;
-      }
-
-      case 'TEARDOWN_PACK': {
+      case 'ACTIVATE_PACK':
+        announcer.packStarting(event.packId);
+        startPack(event.packId, event.systemIds);
+        break;
+      case 'TEARDOWN_PACK':
         announcer.packStopped(event.packId);
         stopSystems(event.systemIds);
-        if (event.afterStop) {
-          queue.push({ type: 'SYSTEMS_STOPPED', afterStop: event.afterStop });
-        }
+        if (event.afterStop) enqueue({ run: event.afterStop, dropped: event.afterStop });
         break;
-      }
-
-      case 'SYSTEMS_STOPPED': {
-        event.afterStop();
-        break;
-      }
-
-      case 'ACTIVATE_PACK': {
-        announcer.packStarting(event.packId);
-        const spawned = spawnSystems(event.systemIds, systems());
-        if (spawned.length > 0 && !clientLoadedPacks().has(event.packId)) {
-          queue.unshift({ type: 'SYSTEMS_SPAWNED', systemIds: spawned });
-        }
-        break;
-      }
     }
   }
 
-  function settlePendingOnStop(items: readonly QueueItem[]): void {
-    for (const item of items) {
-      if (item.type === 'BUS_ASK') {
-        if (!item.entry.cancelled) {
-          item.entry.cancelled = true;
-          try {
-            item.entry.request.onDone({
-              ok: false,
-              failure: {
-                kind: 'unavailable',
-                message: `No "${item.entry.request.to}" system is running to answer "${item.entry.request.name}"`,
+  function send(event: BackendEvents): void {
+    enqueue({ run: () => handle(event), ...(event.type === 'TEARDOWN_PACK' && { dropped: event.afterStop }) });
+  }
+
+  function ask(request: BusAsk): () => void {
+    let leave: (() => void) | undefined;
+    // Answered, or left by whoever asked
+    let over = false;
+    const end = (outcome: PortOutcome) => {
+      if (over) return;
+      over = true;
+      request.onDone(outcome);
+    };
+    enqueue({
+      run: () => {
+        if (over) return;
+        leave = router.ask({
+          ...request,
+          onProgress: (update) =>
+            enqueue({
+              run: () => {
+                if (!over) request.onProgress(update);
               },
-            });
-          } catch (error) {
-            notifyError(error);
-          }
-        }
-      } else if (item.type === 'TEARDOWN_PACK' && item.afterStop) {
-        try {
-          item.afterStop();
-        } catch (error) {
-          notifyError(error);
-        }
-      } else if (item.type === 'SYSTEMS_STOPPED') {
-        try {
-          item.afterStop();
-        } catch (error) {
-          notifyError(error);
-        }
-      }
-    }
-  }
-
-  function send(event: BackendEvents | StateEvent): void {
-    if (isStopped()) {
-      settlePendingOnStop([event as BackendEvents]);
-      return;
-    }
-    queue.push(event as BackendEvents);
-    drain();
-  }
-
-  function ask(request: BusAskRequest): () => void {
-    if (isStopped()) {
-      request.onDone({
-        ok: false,
-        failure: {
-          kind: 'unavailable',
-          message: `No "${request.to}" system is running to answer "${request.name}"`,
-        },
-      });
-      return () => {};
-    }
-    const entry: PendingBusAsk = { request, cancelled: false };
-    queue.push({ type: 'BUS_ASK', entry });
-    drain();
+            }),
+          onDone: (outcome) => enqueue({ run: () => end(outcome), dropped: () => end(outcome) }),
+        });
+        // Whoever asked left as it started
+        if (over) leave();
+      },
+      dropped: () =>
+        end({
+          ok: false,
+          failure: { kind: 'unavailable', message: `No "${request.to}" system is running to answer "${request.name}"` },
+        }),
+    });
     return () => {
-      if (entry.cancelled) return;
-      entry.cancelled = true;
-      entry.cancel?.();
+      if (over) return;
+      over = true;
+      leave?.();
     };
   }
 
+  const stops: Array<() => void> = [];
+
   const bus: BackendBus = {
     system: sys,
-    port: sys.port,
-    get status(): BusStatus {
+    get status() {
       if (!started) return 'stopped';
       return announcer.clientSeen ? 'clientSeen' : 'awaitingClient';
     },
@@ -562,23 +422,10 @@ export function createBus(options: BusOptions): BackendBus {
       if (started) return bus;
       started = true;
       announcer.reset();
-
-      // Attach down-port for surface broadcasts and named peers for bus/role routing
-      detaches.push(
+      stops.push(
+        // What the systems broadcast. A backend asks nothing of a window and follows nothing there
         sys.attach({
-          tell: (to, event, how) => {
-            if (isStopped()) return;
-            const message: Message = {
-              to,
-              event: event as StateEvent,
-              call: newCall(),
-            };
-            attachMessageOrigin(message, how?.origin);
-            deliverOutgoingFromFlush({
-              type: 'OUTGOING',
-              message,
-            });
-          },
+          tell: (to, event) => send({ type: 'OUTGOING', message: { to, event: event as StateEvent } }),
           ask: (_to, _name, _args, _progress, done) => {
             done({ ok: false, failure: { kind: 'unavailable', message: 'Backend systems cannot ask a window' } });
             return () => {};
@@ -588,66 +435,33 @@ export function createBus(options: BusOptions): BackendBus {
             return { stop: () => {} };
           },
         }),
-        sys.peer('bus', {
-          tell: (_peer, event) => {
-            if (isStopped()) return;
-            enqueueFromFlush(event as BackendEvents);
-          },
-        }),
-        ...ROLE_PEERS.map((peer) =>
-          sys.peer(peer, {
-            tell: (name, event, how) => {
-              if (isStopped()) return;
-              const role = name.slice('role:'.length);
-              const target = registry.designation?.(role);
-              if (!target) return;
-              const message: Message = {
-                to: target,
-                event: event as StateEvent,
-                call: newCall(),
-              };
-              attachMessageOrigin(message, how?.origin);
-              enqueueFromFlush({
-                type: 'INCOMING',
-                message,
-              });
-            },
-          }),
-        ),
       );
-
-      // Listen before starting systems so sends made during startup are captured
-      if (options.transact) {
-        detaches.push(_registerEnforcedWriteUnitReader(() => busWriteUnitScope.getStore() === true));
-      }
-      stopListening = options.listen((event) => send(event));
-      stopCommands = commands.open();
-
-      const machines = systems();
-      withDrain(() => {
-        spawnSystems([...machines.keys()], machines);
-      });
+      if (options.transact) stops.push(_registerEnforcedWriteUnitReader(() => inBusWork.getStore() === true));
+      // Before the systems start, so what they send as they do is heard
+      stops.push(options.listen({ send, ask }), commands.open());
+      enqueue({ run: () => void startSystems(systems().keys()) });
       return bus;
     },
     stop() {
       if (!started) return;
-      // While the bus still delivers, so whoever asked hears that the command stopped
-      stopCommands?.();
-      stopCommands = undefined;
+      // The commands first, while the bus still delivers, so whoever asked hears that theirs stopped
+      for (const stop of stops.splice(0).reverse()) stop();
       started = false;
-      stopListening?.();
-      stopListening = undefined;
-      const pending = queue.splice(0);
+      const left = waiting.splice(0);
       handles.clear();
       sys.stop();
-      for (const detach of detaches) detach();
-      detaches.length = 0;
-      settlePendingOnStop(pending);
+      for (const { dropped } of left) {
+        try {
+          dropped?.();
+        } catch (error) {
+          notifyError(error);
+        }
+      }
     },
     send,
     ask,
     getSystem: (id) => handles.get(id),
-    read: (id) => readSystem(id),
+    read: (id) => handles.get(id)?.read(),
     subscribe: (listener) => sys.subscribe((changed) => listener(changed)),
     onError: (listener) => {
       errorListeners.add(listener);

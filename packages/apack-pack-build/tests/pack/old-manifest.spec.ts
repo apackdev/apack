@@ -129,7 +129,7 @@ it('says what is sent to which feature: each entity a surface opens, and what a 
   expect(eventContracts).toEqual({
     notes: { surface: { receives: ['*'] } },
     board: {
-      system: { incoming: expect.arrayContaining(['RUN', 'count', 'SEND_STATE']), outgoing: [], asks: { count: [] } },
+      system: { incoming: expect.arrayContaining(['RUN', 'SEND_STATE']), outgoing: [], asks: { count: [] } },
       surface: { receives: ['*'] },
     },
   });

@@ -68,8 +68,8 @@ export type OutgoingDatabaseEvents =
    */
   | { type: 'DATABASE_REPLACED' }
   /**
-   * The three a flow sends (`db-query`, `db-transaction`) to the window that asked: a flow run is no delivery, so it
-   * has no sender to reply to, and the ask carries the window's connection for the action to answer instead.
+   * The three a flow sends (`db-query`, `db-transaction`) to the window that asked, by the connection that its ask
+   * handed to the action.
    */
   | { type: 'AI_QUERY_LOADING' }
   | { type: 'AI_QUERY_GENERATED'; query: string }

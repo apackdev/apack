@@ -6,7 +6,8 @@ import { state } from '@apackdev/state';
 
 vi.mock('@/transport/client', () => ({
   feClient: {
-    send: () => {},
+    tell: () => {},
+    ask: () => () => {},
     subscribe: () => () => {},
     packClientReady: () => Promise.resolve(),
     entityExists: () => Promise.resolve(true),

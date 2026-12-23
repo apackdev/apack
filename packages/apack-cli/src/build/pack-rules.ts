@@ -7,8 +7,6 @@ import { ALLOWABLE_PACK_CHECKS, PACK_FILE, PackChecksSchema, _namingRefusedValue
 import { isDefinedPack, readPackText } from '@apackdev/pack-build';
 import { ownModuleFindings, type OwnModuleSpecifier } from '@apackdev/host/build/own-module-specifiers';
 import { readSubpathImports } from '@apackdev/host/build/subpath-imports';
-// The key itself, not a copy of it: one declaration, so a rename there renames what this refuses
-import { _CALL_KEY, ASK_ANSWER_TYPES } from '@apackdev/sdk/events';
 import { moduleOf, readSource, sourceFiles, type SourceView } from './pack-sources.ts';
 import { contractLeafFindings, crossFeatureFindings } from './pack-features.ts';
 import { configsNamingSourceCondition, packResolvesSource } from './pack-resolution.ts';
@@ -116,17 +114,6 @@ export interface PackRule {
 /** Ref-taking sends a pack gets as name-taking ones from `#generated/events`, whichever module exports them */
 const EVENT_SENDS = ['untypedBroadcast', 'untypedTell', '_sendToLocalSurface'];
 
-/**
- * A feature's own component, which uses `useState` from `#generated/state-fe` directly and so has a typed send to its
- * own surface rather than a cross-surface `sendToSurface`.
- *
- * **Extensions are outside it because they address a surface differently.** A viewer, block or step form is
- * rendered by the host wherever it belongs and by no single surface — the same viewer can be shown by several — so
- * it reaches a surface by ref via `sendToSurface` / `#generated/fe`. What a by-ref send does lack is a return
- * address, so the surface it reaches cannot answer it — which costs nothing while every one of them is a notification.
- */
-const FEATURE_COMPONENT = /^features\/[^/]+\/fe\/.*\.vue$/;
-
 /** A pack's backend: where `createLogger` replaces `console`, by the layout every pack has */
 const BACKEND_PATH = /^(features\/[^/]+\/be\/|features\/hooks\.ts$|migrations\/|extensions\/)/;
 const FRONTEND_OR_TEST_PATH =
@@ -168,48 +155,6 @@ const repositoryCast = (node: ts.Node): string[] | undefined => {
   const inner = ts.isParenthesizedExpression(node.expression) ? node.expression.expression : node.expression;
   if (!ts.isAsExpression(inner) || inner.type.kind !== ts.SyntaxKind.UnknownKeyword || !isRepository(inner.expression)) return;
   return [node.getText()];
-};
-
-/**
- * A property named `_call` on anything a pack writes: the reserved key the delivery doors put a call under.
- *
- * **Any property of that name, not only one on an event literal**, because the narrower check cannot be made
- * to hold: a pack builds events through variables, spreads and helpers, so "is this object an event" is not a
- * question the syntax answers. The key is reserved repo-wide for one purpose, so writing it is wrong wherever
- * it appears, and a pack with a legitimate `_call` of its own is told to rename it — which is the trade the
- * reservation is.
- *
- * Both spellings a property name takes, since `{ _call: x }` and `{ '_call': x }` are the same key.
- */
-const reservedEventKey = (node: ts.Node): string[] | undefined => {
-  if (!ts.isPropertyAssignment(node) && !ts.isShorthandPropertyAssignment(node)) return;
-  const name = node.name;
-  const written = ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : undefined;
-  return written === _CALL_KEY ? [`${written}:`] : undefined;
-};
-
-/**
- * `ASK_ANSWERED:`, `ASK_FAILED:` or `ASK_PROGRESS:` for each object a pack writes with one of those as its `type`, and
- * for each it writes with one as a key, which is a machine's transition for it.
- *
- * An ask's answer is built by the asked system's `answers` table, which answers whoever asked however its handler
- * ends — returned, thrown, or thrown as a refusal of a declared kind — and reports a failure nobody asked about. An
- * answer written by hand skips all of it: an action that forgets its failure path leaves the asker waiting, and one
- * that names the wrong ask settles somebody else's. A transition for one is the other half: the ask that was made
- * takes its answer (`ask`, or a state's `calls` / `loads`), so a machine that also routes it has to work out which ask it is about.
- * Source only, since a spec driving an asking machine directly has to hand it the answers a system would.
- */
-const handWrittenAnswer = (node: ts.Node): string[] | undefined => {
-  if (!ts.isObjectLiteralExpression(node)) return;
-  for (const property of node.properties) {
-    if (!ts.isPropertyAssignment(property)) continue;
-    const name = ts.isIdentifier(property.name) || ts.isStringLiteral(property.name) ? property.name.text : undefined;
-    if (name !== undefined && (ASK_ANSWER_TYPES as readonly string[]).includes(name)) return [`${name}:`];
-    if (name !== 'type' || !ts.isStringLiteralLike(property.initializer)) continue;
-    const type = property.initializer.text;
-    if ((ASK_ANSWER_TYPES as readonly string[]).includes(type)) return [`${type}:`];
-  }
-  return undefined;
 };
 
 /**
@@ -367,25 +312,10 @@ const RULE_LIST = [
     },
   },
   {
-    key: 'component-sends',
-    rule:
-      "A feature's component emits to its own surface with useState() from #generated/state-fe rather than sending to another "
-      + 'surface: a component runs in no delivery, so sendToSurface from one carries no Message.sender and the '
-      + 'surface it reaches cannot answer it',
-    check(view, place) {
-      if (!FEATURE_COMPONENT.test(place.inRoot)) return [];
-      return view.visit((node) =>
-        ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'sendToSurface'
-          ? ['sendToSurface(…)']
-          : undefined,
-      );
-    },
-  },
-  {
     key: 'raw-transport',
     rule:
-      'Pack code sends with broadcast, sendToSurface and tell from #generated/events, and '
-      + 'subscribes with onConnected and onIncoming from @apackdev/sdk/events',
+      'Pack code tells and asks with broadcast, sendToSurface, tell and ask from #generated/events, and hears of '
+      + 'connections with onConnected and onConnectionEnded from @apackdev/sdk/events',
     check(view, _place) {
       return view.visit((node) => {
         const module = moduleOf(node);
@@ -462,34 +392,6 @@ const RULE_LIST = [
       // renaming that local in codegen cannot fail every pack's build.
       if (place.generated) return [];
       return view.visit(repositoryCast);
-    },
-  },
-  {
-    key: 'ask-answers',
-    rule:
-      'A system answers its declared asks with its `@apackdev/state` `answers` handlers, which '
-      + 'return the answer and throw a refusal: an `ASK_ANSWERED` or `ASK_FAILED` written by hand is an answer '
-      + 'a failure path can forget and a wrong ask can take. An asker takes the answer as a value (`ask`, `calls`), '
-      + 'so its state has no transition for one either. A spec driving an asking system builds its answers '
-      + 'with askAnswered and askFailed from @apackdev/sdk/testing',
-    check(view, place) {
-      if (place.packRelative.startsWith('tests/')) return [];
-      return view.visit(handWrittenAnswer);
-    },
-  },
-  {
-    key: 'reserved-event-keys',
-    rule:
-      "`_call` is the app's key on a delivered event: the delivery doors write the call an answer "
-      + 'answers under it, so a property a pack writes under that name is overwritten on the way in and read '
-      + 'as a correlation on the way out — ask answersCall or settleCall from @apackdev/sdk/events rather than '
-      + 'reading the key, build an answer in a test with answerTo from @apackdev/sdk/testing, and rename any '
-      + 'field of your own that collides',
-    check(view, place) {
-      // The generated facades never write the key, so there is nothing to exempt; a generated file that
-      // started to would be as wrong as a hand-written one, and is told so
-      void place;
-      return view.visit(reservedEventKey);
     },
   },
 ] as const satisfies readonly Omit<PackRule, 'switchable'>[];

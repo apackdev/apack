@@ -140,9 +140,9 @@ export interface HostServices {
    * quietly meaning the new pack's feature, or nothing — where a ref that no longer fits is wrong visibly, and
    * is refused at the bus rather than doing something else.
    *
-   * What an action sends does say where it came from: the pack running it in `Message.from` and the action in
-   * `Message.via` (`createActionEmitter`). Saying so and resolving names are separate — the first is a label on
-   * the message, the second would change what a name means.
+   * What an action sends does say where it came from: the pack running it and the action, in `Message.by`
+   * (`createActionEmitter`). Saying so and resolving names are separate — the first is a label on the message, the
+   * second would change what a name means.
    */
   emitter: {
     broadcast: typeof untypedBroadcast;
@@ -183,35 +183,31 @@ void _hostServiceNamesMatch;
 const actionRef = (kind: 'system' | 'surface', name: string, registered: readonly string[]) =>
   resolveRegistered(kind, name, { registered, form: `actions name a ${kind} "<packId>/<featureId>"` });
 
-/** Who an action's sends say they are. Both fields are labels: nothing routes or refuses on either. */
+/** Who an action's sends say they are. Both are labels: nothing routes or refuses on either */
 export interface ActionSender {
-  /** The pack whose code is running the action, stamped as `Message.from` */
+  /** The pack whose code is running the action */
   from: string;
-  /**
-   * The running action, as `action:<label>` — the same string that names its logger, so a dropped send and that
-   * action's own log lines share something to grep for. Stamped as `Message.via`.
-   */
+  /** The running action, as `action:<label>`: what names its logger too, so a dropped send and its log lines share a word */
   via: string;
 }
 
 /**
- * The emitter an action runs with: the sends of `HostServices`, stamped with the pack running the action and the
+ * The emitter an action runs with: the sends of `HostServices`, which say the pack running the action and the
  * action itself. The host creates one for each named action view, retaining the accepted pack's lifetime.
  *
- * Without a `sender` it is `services.emitter`: the sends any pack code reaches through `services`, stamping
+ * Without a `sender` it is `services.emitter`: the sends any pack code reaches through `services`, which say
  * nothing, since only the pack that ran the action knows which action it was.
  *
- * Its names stay refs either way. Binding an identity for the stamp must not make a bare name resolve: an action
+ * Its names stay refs either way. Saying who sent something must not make a bare name resolve: an action
  * is content, not source — a row a user edits, exports and copies into another pack, where `'threads'` would
  * quietly mean the new pack's feature, or nothing.
  */
 export function createActionEmitter(sender?: ActionSender): HostServices['emitter'] {
-  const sends = createSends(sender);
+  const sends = createSends({ by: sender && `${sender.from} (${sender.via})` });
   return {
     broadcast: (name, event) => sends.broadcast(actionRef('surface', name, boundHost().packs.surfaceIds()), event),
     sendToWindow: (client, name, event) => sends.sendToWindow(client, actionRef('surface', name, boundHost().packs.surfaceIds()), event),
-    tell: (to, event, options) =>
-      sends.tell(typeof to === 'string' ? actionRef('system', to, boundHost().packs.systemIds()) : to, event, options),
+    tell: (to, event) => sends.tell(typeof to === 'string' ? actionRef('system', to, boundHost().packs.systemIds()) : to, event),
   };
 }
 

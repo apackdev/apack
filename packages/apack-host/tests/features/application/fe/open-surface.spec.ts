@@ -15,7 +15,7 @@ let shell: ReturnType<typeof fakeShell>;
 
 type RecordingEvent =
   | SurfaceLifecycleEvent
-  | { type: 'FEATURE.SELECT'; featureId: string }
+  | { type: 'PAGE.OPEN'; page: string }
   | { type: 'MEMO.OPEN'; id: string }
   | { type: 'MEMO.HIGHLIGHT'; memoId: string };
 
@@ -29,7 +29,7 @@ function recording(id: string): Surface {
       SURFACE_STARTED: record,
       SURFACE_ACTIVATED: record,
       SURFACE_DEACTIVATED: record,
-      'FEATURE.SELECT': record,
+      'PAGE.OPEN': record,
       'MEMO.OPEN': record,
       'MEMO.HIGHLIGHT': record,
     },
@@ -42,7 +42,7 @@ const eventsOf = (surface: string) => heard.filter((h) => h.surface === surface 
 
 beforeEach(() => {
   heard = [];
-  shell = fakeShell({ surfaces: [recording('default-setup/notes'), recording('default-setup/settings')] });
+  shell = fakeShell({ surfaces: [recording('default-setup/flows'), recording('default-setup/settings')] });
   app = createShell(shell.options, { ownsLastActiveSurface: false }).start();
 });
 
@@ -66,11 +66,11 @@ it('opens a registered surface and hands it the events, once it is open', async 
   app.send({
     type: 'OPEN_SURFACE',
     surface: 'default-setup/settings',
-    events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }],
+    events: [{ type: 'PAGE.OPEN', page: 'default-setup/threads' }],
   });
 
   expect(opened()).toBe('default-setup/settings');
-  expect(eventsOf('default-setup/settings')).toEqual([{ surface: 'default-setup/settings', type: 'FEATURE.SELECT', open: true }]);
+  expect(eventsOf('default-setup/settings')).toEqual([{ surface: 'default-setup/settings', type: 'PAGE.OPEN', open: true }]);
 });
 
 it("waits for a surface whose pack's frontend is still loading, and opens it with the events once it arrives", async () => {
@@ -81,7 +81,7 @@ it("waits for a surface whose pack's frontend is still loading, and opens it wit
   await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }], release);
 
   app.send({ type: 'OPEN_SURFACE', surface: 'memo-pack/memos', events: [{ type: 'MEMO.OPEN', id: 'm1' }] });
-  expect(opened()).toBe('default-setup/notes');
+  expect(opened()).toBe('default-setup/flows');
   expect(shell.notify.error).not.toHaveBeenCalled();
 
   loaded();
@@ -98,7 +98,7 @@ it('refuses a surface no pack provides once the window knows the packs, naming i
   await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }]);
   await settle();
 
-  expect(opened()).toBe('default-setup/notes');
+  expect(opened()).toBe('default-setup/flows');
   expect(shell.notify.error).toHaveBeenCalledWith("Couldn't open memo-pack/memoz", 'No surface is declared at "memo-pack/memoz".');
 });
 
@@ -124,7 +124,7 @@ it('drops a request whose pack is unloaded while it waits', async () => {
   await settle();
 
   expect(app.read()!.data.awaitingSurface).toEqual([]);
-  expect(opened()).toBe('default-setup/notes');
+  expect(opened()).toBe('default-setup/flows');
   expect(eventsOf('memo-pack/memos')).toEqual([]);
   expect(shell.notify.error).not.toHaveBeenCalled();
 });
@@ -139,12 +139,12 @@ it('hands a registered surface its events without opening it', async () => {
   app.send({
     type: 'SEND_TO_SURFACE',
     surface: 'default-setup/settings',
-    events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }],
+    events: [{ type: 'PAGE.OPEN', page: 'default-setup/threads' }],
   });
   await settle();
 
-  expect(opened()).toBe('default-setup/notes');
-  expect(eventsOf('default-setup/settings')).toEqual([{ surface: 'default-setup/settings', type: 'FEATURE.SELECT', open: false }]);
+  expect(opened()).toBe('default-setup/flows');
+  expect(eventsOf('default-setup/settings')).toEqual([{ surface: 'default-setup/settings', type: 'PAGE.OPEN', open: false }]);
 });
 
 it("waits for a surface whose pack's frontend is still loading, and delivers once it arrives, still without opening it", async () => {
@@ -161,7 +161,7 @@ it("waits for a surface whose pack's frontend is still loading, and delivers onc
   await settle();
 
   expect(eventsOf('memo-pack/memos')).toEqual([{ surface: 'memo-pack/memos', type: 'MEMO.HIGHLIGHT', open: false }]);
-  expect(opened()).toBe('default-setup/notes');
+  expect(opened()).toBe('default-setup/flows');
   expect(shell.notify.error).not.toHaveBeenCalled();
 });
 
@@ -174,8 +174,7 @@ it('says exactly the same thing whether it refuses at once or after waiting', as
     type: 'SEND_TO_SURFACE',
     surface: 'memo-pack/memoz',
     events: [{ type: 'X' }],
-    from: 'other-pack',
-    via: 'action:Add Memo',
+    by: 'other-pack',
   };
 
   app.send({ ...send });
@@ -194,67 +193,13 @@ it('says exactly the same thing whether it refuses at once or after waiting', as
 
 // Waiting is where naming the sender helps most: by the time it is refused, what sent it is long done
 it('reports a send to a surface no pack provides once the window knows the packs, naming who sent it', async () => {
-  app.send({ type: 'SEND_TO_SURFACE', surface: 'memo-pack/memoz', events: [{ type: 'X' }], from: 'other-pack', via: 'action:Add Memo' });
+  app.send({ type: 'SEND_TO_SURFACE', surface: 'memo-pack/memoz', events: [{ type: 'X' }], by: 'other-pack' });
   await connectLoading([{ id: 'memo-pack', surfaces: [recording('memo-pack/memos')] }]);
   await settle();
 
   expect(shell.notify.error).toHaveBeenCalledWith(
     "Couldn't reach memo-pack/memoz",
-    'No surface is declared at "memo-pack/memoz". Sent by "other-pack" (action:Add Memo).',
-  );
-});
-
-/**
- * **An answer that cannot be delivered is not the user's problem.** A toast exists to tell someone the thing
- * they just did failed; nobody did anything here — a surface asked a question and the pack that would have
- * taken the answer is not loaded. Telling the user interrupts work they are in the middle of with a sentence
- * about plumbing they cannot act on.
- *
- * It is still a loss, so it goes to the console where the bus's undeliverable sends go. Drop the `answering`
- * branch from `refuse` and this is what fails — on the toast, which is the assertion that matters.
- */
-it('logs rather than toasts when an answer reaches no surface', async () => {
-  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-  await connectLoading([]);
-  await settle();
-
-  // What `reply` builds for a `window` asker whose surface has gone
-  app.send({
-    type: 'SEND_TO_SURFACE',
-    surface: 'memo-pack/memoz',
-    events: [{ type: 'ANSWER' }],
-    asker: { kind: 'window', ref: 'default-setup/notes' },
-    answering: 'c-asked',
-    from: 'memo-pack',
-  });
-  await settle();
-
-  expect(shell.notify.error, 'no toast for a machine-to-machine loss').not.toHaveBeenCalled();
-  expect(warn).toHaveBeenCalledWith(expect.stringContaining('Dropped an answer for "memo-pack/memoz"'));
-  expect(warn, 'and it names who was answering').toHaveBeenCalledWith(expect.stringContaining('memo-pack'));
-  warn.mockRestore();
-});
-
-/**
- * The same send without `answering` is the ordinary refusal, so the flag is what decides and not the asker's
- * presence — a surface asking another surface is a command someone gave, and its failure is worth a toast.
- */
-it('still toasts for an ordinary send that carries an asker', async () => {
-  await connectLoading([]);
-  await settle();
-
-  app.send({
-    type: 'SEND_TO_SURFACE',
-    surface: 'memo-pack/memoz',
-    events: [{ type: 'ASK' }],
-    asker: { kind: 'window', ref: 'default-setup/notes' },
-    from: 'memo-pack',
-  });
-  await settle();
-
-  expect(shell.notify.error).toHaveBeenCalledWith(
-    "Couldn't reach memo-pack/memoz",
-    'No surface is declared at "memo-pack/memoz". Sent by "memo-pack".',
+    'No surface is declared at "memo-pack/memoz". Sent by "other-pack".',
   );
 });
 
@@ -274,13 +219,13 @@ describe('a request from the app to open a surface', () => {
       event: {
         type: 'OPEN_SURFACE',
         surface: 'default-setup/settings',
-        events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }],
+        events: [{ type: 'PAGE.OPEN', page: 'default-setup/threads' }],
       },
     });
     await settle();
 
     expect(opened()).toBe('default-setup/settings');
-    expect(eventsOf('default-setup/settings')).toEqual([{ surface: 'default-setup/settings', type: 'FEATURE.SELECT', open: true }]);
+    expect(eventsOf('default-setup/settings')).toEqual([{ surface: 'default-setup/settings', type: 'PAGE.OPEN', open: true }]);
   });
 
   // A pack builds the payload at runtime (an action, a flow), where its types don't reach: events that aren't
@@ -299,7 +244,7 @@ describe('a request from the app to open a surface', () => {
     shell.client.receive({ to: 'host/application', event: { type: 'OPEN_SURFACE', surface: 'default-setup/settings', events } });
     await settle();
 
-    expect(opened()).toBe('default-setup/notes');
+    expect(opened()).toBe('default-setup/flows');
     expect(eventsOf('default-setup/settings')).toEqual([]);
     expect(shell.notify.error).toHaveBeenCalledWith("Couldn't open a surface", expect.stringContaining('default-setup/settings'));
     expect(app.read()).toBeDefined();
@@ -314,12 +259,12 @@ describe('a request from the app to open a surface', () => {
       event: {
         type: 'OPEN_SURFACE',
         surface: 'default-setup/settings',
-        events: [{ type: 'FEATURE.SELECT', featureId: 'default-setup/logs' }],
+        events: [{ type: 'PAGE.OPEN', page: 'default-setup/threads' }],
       },
     });
     await settle();
 
-    expect(opened()).toBe('default-setup/notes');
+    expect(opened()).toBe('default-setup/flows');
     expect(eventsOf('default-setup/settings')).toEqual([]);
   });
 });

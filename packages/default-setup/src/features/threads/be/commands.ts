@@ -1,4 +1,4 @@
-// What is done to threads: by a window, and by the app's own code (`ask('threads', { type: 'pin', … })`).
+// What is done to threads: by a window, and by the app's own code (`ask('threads', 'pin', { … })`).
 import { afterCommit } from '@apackdev/sdk/ears';
 import type { CommandScope, FeatureCommands } from '@apackdev/sdk/framework';
 import { RepositoryError } from '@apackdev/sdk/repositories';

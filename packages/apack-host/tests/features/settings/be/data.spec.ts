@@ -58,7 +58,7 @@ beforeEach(() => {
   [asked, told] = [[], []];
   host = runHostFeatures(registry);
   registry.registerPack({ id: 'brain-pack', features: { brain: { designation: 'brain' } } });
-  stopHearing = testRootEvents.onIncoming(({ to, event }) => told.push(`${to} ${event.type}`));
+  stopHearing = testRootEvents.onSystemSend(({ to, event }) => told.push(`${to} ${event.type}`));
 });
 
 afterEach(() => {

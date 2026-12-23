@@ -16,7 +16,7 @@ test('the running brain gives an external step its own service scope', async ({ 
     () => (window as any).applicationState.readSurface('default-setup/flows').data.rootFlowId as string | undefined,
   );
   try {
-    await app.send('default-setup/flows', { type: 'SET_ROOT_FLOW', flowId });
+    await app.ask('default-setup/flows', { type: 'SET_ROOT_FLOW', flowId });
     await expect
       .poll(() => appPage.evaluate(() => (window as any).applicationState.readSurface('default-setup/flows').data.rootFlowId))
       .toBe(flowId);
@@ -30,7 +30,7 @@ test('the running brain gives an external step its own service scope', async ({ 
       await expect(appPage.getByTestId('memo-list').getByText('step-owner service reached', { exact: true })).toBeVisible();
     }).toPass();
   } finally {
-    await app.send('default-setup/flows', { type: 'SET_ROOT_FLOW', flowId: originalRoot ?? null });
+    await app.ask('default-setup/flows', { type: 'SET_ROOT_FLOW', flowId: originalRoot ?? null });
     await app.send('default-setup/brain', { type: 'RESTART_BRAIN' });
   }
 });

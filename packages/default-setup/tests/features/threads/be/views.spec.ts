@@ -125,7 +125,7 @@ describe('the threads views', () => {
     const message = say(id, 'Hello');
     expect(await chat.next()).toMatchObject({ ok: true, value: { messageIds: [message] } });
 
-    await app.send('threads', { type: 'DELETE_THREAD', threadId: id });
+    await app.ask('threads', { type: 'DELETE_THREAD', threadId: id });
     for (const view of [chat, tab, detail]) await untilGone(view as TestView<unknown>);
   });
 });
@@ -150,7 +150,7 @@ describe('what a window asks the threads system', () => {
     expect(data.settings).toHaveProperty('chat');
   });
 
-  it('answers each write, the thread it made, a landed one and a refused one, and runs one nobody asked for', async () => {
+  it('answers each write, the thread it made, a landed one and a refused one', async () => {
     const app = await connected();
 
     const created = await app.ask('threads', { type: 'CREATE_THREAD', topic: 'Made', instructions: '' }, window);
@@ -166,9 +166,6 @@ describe('what a window asks the threads system', () => {
       await app.ask('threads', { type: 'UPDATE_THREAD_FIELD', threadId: 'Thread-missing', key: 'topic', value: 'Nothing' }, window),
     ).toMatchObject({ ok: false, failure: { kind: 'failed', message: expect.stringContaining('Thread-missing') } });
     expect(takeSystemErrors(), 'and reported, as every thread operation that fails is').toHaveLength(1);
-
-    await app.send('threads', { type: 'UPDATE_THREAD_FIELD', threadId: id, key: 'topic', value: 'Renamed by nobody' });
-    expect(repository.threadQueries.byId(id)?.topic).toBe('Renamed by nobody');
   });
 
   it('answers a link closing a loop to the form alone, and makes no child whose links loop with its parent', async () => {

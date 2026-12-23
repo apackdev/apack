@@ -22,16 +22,16 @@ function diagnosticsFor(source: string): string[] {
 
 describe('tell diagnostics', () => {
   it('names the event a send with a missing field is for', () => {
-    const messages = diagnosticsFor(`import { tell } from '#generated/events.ts';\ntell('notes', { type: 'DELETE_NOTE' });\n`);
+    const messages = diagnosticsFor(`import { tell } from '#generated/events.ts';\ntell('threads', { type: 'DELETE_MESSAGE' });\n`);
     expect(messages).toHaveLength(1);
-    expect(messages[0]).toContain('DELETE_NOTE');
-    // That one event, not the union of everything the notes system receives
-    expect(messages[0]).not.toContain('IncomingNoteEvents');
-    expect(messages[0]).not.toContain('CREATE_NOTE');
+    expect(messages[0]).toContain('DELETE_MESSAGE');
+    // That one event, not the union of everything the threads system receives
+    expect(messages[0]).not.toContain('IncomingThreadsEvents');
+    expect(messages[0]).not.toContain('VIEW_THREAD');
   });
 
   it('accepts a complete send', () => {
-    expect(diagnosticsFor(`import { tell } from '#generated/events.ts';\ntell('notes', { type: 'DELETE_NOTE', id: 'Note-1' });\n`)).toEqual(
+    expect(diagnosticsFor(`import { tell } from '#generated/events.ts';\ntell('notes', { type: 'VIEW_NOTE', id: 'Note-1' });\n`)).toEqual(
       [],
     );
   });

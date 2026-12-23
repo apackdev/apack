@@ -2,7 +2,6 @@ export { _stepBackendParts } from './step-backend-declaration.ts';
 export {
   SYSTEM_EVENT_TYPES,
   type HostLifecycleEvents,
-  type SystemEvents,
   type SystemContract,
   type StateMatchesContract,
   type SystemMatchesContract,

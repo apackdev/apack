@@ -14,14 +14,14 @@ import { featureSettings } from '#generated/settings.ts';
  * Priority on startup:
  *   defaultBaseDirectory > baseDirectory > first workspace project > null
  */
-import type { Contract } from './contract.ts';
+import type { CodeSystemAsks, Contract } from './contract.ts';
 import type { AppSettings } from '@apackdev/sdk/types';
 import { services } from '#generated/services.ts';
 import { state, type PackNet } from '#generated/state.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents, StateMatchesContract } from '@apackdev/sdk/framework';
 import { answered, given, state as standaloneState, type Answered, type AskScope, type Outcome, type Read } from '@apackdev/state';
-import { clearCliPathCache, isCliName, testCli, type CliName } from './utils/resolve-cli.ts';
+import { clearCliPathCache, isCliName, testCli } from './utils/resolve-cli.ts';
 import { createLogger } from '@apackdev/sdk/logger';
 import { holdRepository } from '#features/sourceControl/be/repositories.ts';
 
@@ -97,18 +97,12 @@ type CodeStarts = {
   codePrompts: typeof promptsSystem;
 };
 
-type TestCliCallInput = {
-  readonly provider: CliName;
-  readonly configuredPath?: string;
-};
-
 type CodeShape = {
   data: CodeSystemContext;
   states: {
     booting: {};
     ready: {
       starts: CodeStarts;
-      calls: { testCli: { readonly each: TestCliCallInput } };
     };
   };
 };
@@ -116,7 +110,7 @@ type CodeShape = {
 type CodeEvent = IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'FEATURE_SETTINGS_UPDATED' }>;
 
 type CodeNormalizedAsks = NormalizeAsks<ContractAsks<Contract>>;
-type DelegatedCodeAsks = Omit<CodeNormalizedAsks, 'GET_CODE_START'>;
+type DelegatedCodeAsks = Omit<CodeNormalizedAsks, keyof CodeSystemAsks>;
 type DelegatedAskName = keyof DelegatedCodeAsks & string;
 
 const ASK_ENDS = new Set<string>(['failed', 'abandoned', 'unavailable', 'disconnected']);
@@ -299,46 +293,7 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
         codeActions: actionsSystem,
         codePrompts: promptsSystem,
       }),
-      calls: ({ each }) => ({
-        testCli: each({
-          whenPending: 'restart',
-          args: (_key, input) => input,
-          work: ({ provider, configuredPath }) => testCli(provider, configuredPath),
-          done: (outcome, { input, broadcast }) => {
-            if (outcome.ok) {
-              if (outcome.value.success) {
-                featureSettings.forFeature('code').set({ path: ['cliPaths', input.provider], value: outcome.value.resolvedPath });
-              } else {
-                cliLogger.error(`CLI test failed for "${input.provider}"`, { error: outcome.value.error });
-              }
-              broadcast('host/settings', { type: 'CLI_TEST_RESULT', provider: input.provider, ...outcome.value });
-              return;
-            }
-            cliLogger.error(`CLI test failed for "${input.provider}"`, { error: outcome.failure.message });
-            broadcast('host/settings', {
-              type: 'CLI_TEST_RESULT',
-              provider: input.provider,
-              success: false,
-              error: outcome.failure.message,
-            });
-          },
-        }),
-      }),
       on: {
-        TEST_CLI_PROVIDER: ({ provider }, { call, broadcast }) => {
-          if (!isCliName(provider)) {
-            broadcast('host/settings', {
-              type: 'CLI_TEST_RESULT',
-              provider,
-              success: false,
-              error: `Unknown CLI provider: ${provider}`,
-            });
-            return;
-          }
-          const configuredPath = featureSettings.forFeature('code').get().cliPaths[provider];
-          call('testCli', provider, { provider, configuredPath });
-        },
-
         // The open files and git each say what, if anything, differs
         CHECK_FOR_EXTERNAL_CHANGES: (event, { tell, child }) => {
           tell(child('explorer'), { type: 'explorer.CHECK_OPEN_FILES' });
@@ -421,6 +376,19 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
           openedDirectory: data.openedDirectory,
           settings: featureSettings.forFeature('code').get(),
         }),
+        TEST_CLI_PROVIDER: async ({ provider }, { refuse }) => {
+          if (!isCliName(provider)) throw refuse('not-usable', `Unknown CLI provider: ${provider}`);
+          const tested = await testCli(provider, featureSettings.forFeature('code').get().cliPaths[provider]);
+          if (!tested.success) {
+            cliLogger.error(`CLI test failed for "${provider}"`, { error: tested.error });
+            throw refuse('not-usable', tested.error);
+          }
+          const { resolvedPath } = tested;
+          return answered(
+            { resolvedPath },
+            { data: () => void featureSettings.forFeature('code').set({ path: ['cliPaths', provider], value: resolvedPath }) },
+          );
+        },
         ...DELEGATED_CHILD_ASKS,
       },
     },

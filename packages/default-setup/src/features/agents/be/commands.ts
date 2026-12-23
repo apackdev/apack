@@ -1,4 +1,4 @@
-// What is asked of the agents: by a window, and by the app's own code (`ask('agents', { type: 'send', … })`).
+// What is asked of the agents: by a window, and by the app's own code (`ask('agents', 'send', { … })`).
 import { afterCommit } from '@apackdev/sdk/ears';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';

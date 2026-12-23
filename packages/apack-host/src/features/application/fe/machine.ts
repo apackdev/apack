@@ -91,13 +91,9 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
       packLoader: createPackFrontendLoaderState(catalog, packFrontends),
     }),
     setup: ({ raise }) => {
-      const raiseAndFlush = (event: ShellEvent) => {
-        raise(event);
-        runtime.afterExternalStep();
-      };
-      const stopCatalog = catalog.subscribe(() => raiseAndFlush({ type: 'SURFACE_DECLARATIONS_CHANGED' }));
-      const stopHotkeys = listenHotkeys(target, raiseAndFlush);
-      const stopMouse = listenMouse(target, raiseAndFlush);
+      const stopCatalog = catalog.subscribe(() => raise({ type: 'SURFACE_DECLARATIONS_CHANGED' }));
+      const stopHotkeys = listenHotkeys(target, raise);
+      const stopMouse = listenMouse(target, raise);
       return () => {
         stopMouse();
         stopHotkeys();

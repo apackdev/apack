@@ -42,7 +42,7 @@ beforeEach(() => {
     stateSystem: stateSystem as never,
     settings: {} as never,
     prompts,
-    client: { send() {}, watchView: () => () => {} },
+    client: { tell() {}, ask: () => () => {}, watchView: () => () => {} },
     packs: { surfaces: () => [memoSurface] } as never,
   });
 });

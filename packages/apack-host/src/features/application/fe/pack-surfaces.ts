@@ -149,7 +149,7 @@ export const packSurfaceHandlers = ({ catalog, currentSurface, defaultSurfaceId,
       }
 
       if (newSurfaceIds.length > 0) {
-        // Start new surfaces in `sys` before committing `data.surfaceIds` so every subscriber sees running states.
+        // They run before the shell lists them, so whoever reads the list finds each running
         tell(
           { peer: 'shellLifecycle' },
           {
@@ -225,28 +225,10 @@ export const packSurfaceHandlers = ({ catalog, currentSurface, defaultSurfaceId,
         ...(activeSurfaceId ? { activeSurfaceId } : {}),
       };
 
+      if (replacingActive && activeSurfaceId) {
+        tell({ peer: 'shellDeliver' }, { type: 'DELIVER', ref: activeSurfaceId, event: { type: 'SURFACE_ACTIVATED' } });
+      }
       if (newSurfaceIds.length > 0) {
-        const ownsAppLayout = data.ownsLastActiveSurface;
-        for (const id of newSurfaceIds) {
-          tell(
-            { peer: 'shellDeliver' },
-            {
-              type: 'DELIVER',
-              ref: id,
-              event: { type: 'SURFACE_STARTED', ownsAppLayout },
-            },
-          );
-        }
-        if (replacingActive && activeSurfaceId) {
-          tell(
-            { peer: 'shellDeliver' },
-            {
-              type: 'DELIVER',
-              ref: activeSurfaceId,
-              event: { type: 'SURFACE_ACTIVATED' },
-            },
-          );
-        }
         const added = new Set<string>(newSurfaceIds);
         if (claimed && added.has(claimed)) {
           patch.wantsDefaultSurface = false;
@@ -263,15 +245,6 @@ export const packSurfaceHandlers = ({ catalog, currentSurface, defaultSurfaceId,
           patch.awaitingSurface = data.awaitingSurface.filter((work) => !added.has(work.surface));
           for (const request of arrived) raise(askedAgain(request));
         }
-      } else if (replacingActive && activeSurfaceId) {
-        tell(
-          { peer: 'shellDeliver' },
-          {
-            type: 'DELIVER',
-            ref: activeSurfaceId,
-            event: { type: 'SURFACE_ACTIVATED' },
-          },
-        );
       }
 
       if (packSurfaceIds !== null && data.busSubscribed) {

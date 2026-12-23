@@ -25,7 +25,8 @@ export function fakeClient() {
   };
   const mocks = {
     entityExists: vi.fn<ShellClient['entityExists']>(() => Promise.resolve(true)),
-    send: vi.fn<(message: Message) => void>(),
+    tell: vi.fn<ShellClient['tell']>(),
+    ask: vi.fn<ShellClient['ask']>(() => () => {}),
     packClientReady: vi.fn<(packId: string, registrationId: string) => Promise<void>>(() => Promise.resolve()),
     describeConnection: vi.fn<() => Promise<string>>(() => Promise.resolve('')),
     watchView: vi.fn<ShellClient['watchView']>(() => () => {}),

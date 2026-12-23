@@ -69,7 +69,7 @@ describe('a change no file event reported', () => {
 
   it('is looked for when a terminal command finishes, and not at every prompt', async () => {
     const { directory, broker } = await codeOverPlainDirectory();
-    await app!.send('terminal', { type: 'CREATE', title: 'one' });
+    await app!.ask('terminal', { type: 'CREATE', title: 'one' });
     await app!.nextEmit('code', 'terminal.CREATED');
     const session = broker.opened[0]!.id;
     await execFileWhileWorking('git', ['init', '--quiet', directory]);

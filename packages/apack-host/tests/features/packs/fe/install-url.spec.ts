@@ -65,10 +65,9 @@ describe('a link opened', () => {
 
   const packsData = () => (app.system.read({ ref: 'host/packs' }) as { data: Record<string, unknown> }).data;
   const answer = (type: 'UI.CONFIRM_INSTALL' | 'UI.DECLINE_INSTALL') => app.sendToSurface('host/packs', { type } as never);
+  /** What the packs feature was asked to install */
   const installs = () =>
-    shell.client.send.mock.calls
-      .map(([message]) => (message as { event: Record<string, unknown> }).event)
-      .filter((event) => event.type === 'install');
+    shell.client.ask.mock.calls.filter(([to, name]) => to === 'host/packs' && name === 'install').map(([, , args]) => args);
 
   it('shows what it asks for, on the Packs surface, and installs nothing', () => {
     installFromProtocol({ pack: 'acme/memos@v1.0.0', sha256: SHA });
@@ -82,7 +81,7 @@ describe('a link opened', () => {
     installFromProtocol({ pack: 'acme/memos@v1.0.0', sha256: SHA });
     answer('UI.CONFIRM_INSTALL');
 
-    expect(installs()).toEqual([{ type: 'install', packSlug: 'acme/memos@v1.0.0', sourceKind: 'github', sha256: SHA }]);
+    expect(installs()).toEqual([{ packSlug: 'acme/memos@v1.0.0', sourceKind: 'github', sha256: SHA }]);
     expect(packsData().reviewingInstall).toBeNull();
   });
 

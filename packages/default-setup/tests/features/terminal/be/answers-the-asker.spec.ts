@@ -1,9 +1,6 @@
-// A terminal is announced to every window and opened in one — the backend half of that split.
-//
-// `code/fe/features/terminal/state.ts`'s spec covers what each window does with the two events; this covers
-// which window is sent which. The pair is the same one the flows system makes, and the case that pins it is
-// the second: an ask with nobody to answer must produce the news and no answer at all. Broadcast the terminal
-// instead of answering with it and that case fails.
+// A terminal is announced to every window and opened in the one that asked for it, the backend half of that split: what
+// every window hears is news without the terminal, which is in the answer alone. What each window does with the two is
+// the spec of `code/fe/features/terminal/state.ts`.
 //
 // The host's terminal service is mocked, so no process is spawned and nothing here is about pty.
 import { describe, expect, it } from 'vitest';
@@ -30,10 +27,8 @@ function mockTerminalSessions() {
 /** The connection the ask arrived on, which is what makes it a window's */
 const WINDOW = 'c-main';
 
-const sentToCode = (app: Awaited<ReturnType<typeof startApp>>) => app.emitted('code').map((event) => event.type);
-
 describe('creating a terminal', () => {
-  it('answers the window that asked, and tells every window separately', async () => {
+  it('answers with the terminal, and tells every window only that there is one more', async () => {
     mockTerminalSessions();
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
@@ -41,7 +36,6 @@ describe('creating a terminal', () => {
     const opened = await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: WINDOW });
     await app.settle();
 
-    const types = sentToCode(app);
     // The mock is live, which the inert `vi.mock` it replaced never was: a real session would have spawned
     expect(
       broker.opened.map(({ options }) => options),
@@ -55,8 +49,8 @@ describe('creating a terminal', () => {
         colors: terminalColors(TERMINAL_PALETTES.dark),
       }),
     ]);
-    expect(types, 'the news, on which every window asks for its list again').toContain('terminal.CREATED');
-    expect(opened, 'and the answer, which opens it for the asker alone').toMatchObject({ ok: true, value: { id: expect.any(String) } });
+    expect(app.emitted('code'), 'the news, on which every window asks for its list again').toEqual([{ type: 'terminal.CREATED' }]);
+    expect(opened, 'and the answer, which opens it for the asker').toMatchObject({ ok: true, value: { id: expect.any(String) } });
   });
 
   // A program that asks the terminal for its colours picks a light or a dark theme from the answer
@@ -72,18 +66,5 @@ describe('creating a terminal', () => {
     } finally {
       services.settings.reset({ kind: 'app' });
     }
-  });
-
-  // The case that tells an answer from a broadcast: with nobody asking there is news and no answer
-  it('still tells every window when nobody asked, and opens it for no one', async () => {
-    mockTerminalSessions();
-    const app = await startApp({ systems: ['terminal'] });
-    await app.connect();
-
-    await app.send('terminal', { type: 'CREATE', title: 'two' });
-    await app.nextEmit('code', 'terminal.CREATED');
-    await app.settle();
-
-    expect(sentToCode(app), 'nobody to answer').toEqual(['terminal.CREATED']);
   });
 });

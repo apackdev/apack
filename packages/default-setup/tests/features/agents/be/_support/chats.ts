@@ -145,7 +145,7 @@ export function failing(provider: AgentProvider, what: 'fork' | 'rollBack', why:
 /** What the flows are told while `during` runs */
 export async function toldToFlows(during: () => Promise<unknown>): Promise<Array<{ eventType: string; payload: Record<string, unknown> }>> {
   const told: Array<{ eventType: string; payload: Record<string, unknown> }> = [];
-  const stopListening = testRootEvents.onIncoming(({ event }) => {
+  const stopListening = testRootEvents.onSystemSend(({ event }) => {
     if (event.type === 'TRIGGER_BRAIN_EVENT') told.push(event as unknown as (typeof told)[number]);
   });
   await during();

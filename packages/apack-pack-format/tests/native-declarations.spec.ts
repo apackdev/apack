@@ -146,7 +146,7 @@ describe('native declaration admission', () => {
         name: 'full system, asks, and surface contract',
         input: {
           shell: {
-            system: { incoming: ['START', 'QUERY'], outgoing: ['DONE'], asks: { QUERY: ['NOT_FOUND'] } },
+            system: { incoming: ['START'], outgoing: ['DONE'], asks: { QUERY: ['NOT_FOUND'] } },
             surface: { receives: ['DONE'] },
           },
         },
@@ -154,7 +154,7 @@ describe('native declaration admission', () => {
       },
       {
         name: 'own __proto__ ask preserved with Object.prototype',
-        input: JSON.parse('{"shell":{"system":{"incoming":["__proto__"],"outgoing":[],"asks":{"__proto__":["FAIL"]}}}}'),
+        input: JSON.parse('{"shell":{"system":{"incoming":[],"outgoing":[],"asks":{"__proto__":["FAIL"]}}}}'),
         native: true,
       },
     ];
@@ -200,16 +200,6 @@ describe('native declaration admission', () => {
         name: 'empty ask name',
         input: { shell: { system: { incoming: ['A'], outgoing: [], asks: { '': [] } }, surface: { receives: [] } } },
         match: 'empty ask name',
-      },
-      {
-        name: 'ask not in incoming',
-        input: { shell: { system: { incoming: ['A'], outgoing: [], asks: { MISSING: [] } }, surface: { receives: [] } } },
-        match: 'among the incoming',
-      },
-      {
-        name: 'own __proto__ ask not in incoming',
-        input: JSON.parse('{"shell":{"system":{"incoming":["A"],"outgoing":[],"asks":{"__proto__":[]}}}}'),
-        match: 'among the incoming',
       },
       { name: 'bad feature id', input: { 'Bad-Id': { surface: { receives: [] } } }, match: 'Invalid event contract feature id' },
       {

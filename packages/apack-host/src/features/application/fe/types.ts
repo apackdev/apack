@@ -3,7 +3,7 @@ import type { OpenEntity } from '@apackdev/sdk/events';
 // The app shell's state, events and the I/O it's given. Its machine (machine.ts) reads the rest of the app only
 // through these ports, so it runs the same in the renderer, over the API and the window, and in a pack's tests.
 import type { HotkeyEvent, SurfaceEvent, ShellPanelSizes } from '@apackdev/sdk/fe';
-import type { HostSurfaceEvents, Message, _Asker } from '@apackdev/sdk/events';
+import type { HostSurfaceEvents, Message } from '@apackdev/sdk/events';
 import type { PackCommand } from '@apackdev/sdk/commands';
 import type { ShellClient, ShellFailure } from '../../../fe/client.ts';
 import type { ShellPackFrontends } from '../../../fe/pack-frontends.ts';
@@ -53,52 +53,11 @@ export interface ShellParams {
   ownsLastActiveSurface?: boolean;
 }
 
-/** Who a message says made it */
-export type MessageSender = Pick<Message, 'from' | 'via'>;
-
-/**
- * Who made a request, in the two forms the shell needs — **one declaration rather than one per hop.** Both come
- * off the same `Message`, so they travel together and each survives however long the request waited for its
- * pack's frontend.
- *
- * The two are not the same fact and must not be collapsed into one field: `from` is a pack and `via` is what in
- * it, which is what a refusal can name usefully and what nothing can answer; `asker` is a participant, which is
- * the only thing that can be.
- */
-export interface RequestSender extends MessageSender {
-  /**
-   * Where an answer goes, so the receiving surface's handler is handed a `reply` that reaches whoever asked.
-   * Absent for the shell's own sends — a lifecycle event, a hotkey, a navigation — and for an `OPEN_SURFACE`,
-   * which is a navigation command rather than a question.
-   *
-   * The address whole, not a ref: it is built at the door it arrived through (`deliverInWindow` in the SDK, as
-   * `askerOf` does on the bus) and carried untouched from there to the delivery. It was a ref through four
-   * hops with the channel rebuilt at the end, which read as a fact about this queue and was a guess — right
-   * only while every request in it came from a window, and silently wrong for the first that did not.
-   */
-  asker?: _Asker;
-}
-
-/** Asking for a surface: which one, whether to open it or only hand it its events, and who asked */
-export interface SurfaceRequest {
+/** Asking for a surface: which one, whether to open it or only hand it its events, and who sent those (`Message.by`) */
+export interface SurfaceRequest extends Pick<Message, 'by'> {
   entityToken?: string;
   surface: string;
   select: boolean;
-  sender: RequestSender;
-  /**
-   * Whether this send is an answer to a question rather than something a person asked for. It travels with the
-   * request because the wait is what makes it matter: a reply to a surface whose pack is still loading sits in
-   * the queue, and what tells the user about it when loading settles would be a toast nobody could act on.
-   *
-   * Set only by `reply` (`deliverInWindow`, `@apackdev/sdk/events`). Not a property of the asker: a send *to* an
-   * asker is an answer, a send *from* one is not, and both carry the same `sender`.
-   */
-  answering?: string;
-  /**
-   * The call the send itself is, so the surface's own guards can read `callOf(event)` for a request as well as
-   * for an answer. Forwarded from the envelope by `deliverInWindow`.
-   */
-  call?: string;
 }
 
 /** A request with the events the surface is to be handed, as it waits for the surface's pack to load */
@@ -177,23 +136,15 @@ export type ShellEvent =
   | { type: 'SURFACE_DECLARATIONS_CHANGED' }
   | { type: 'SELECT_SURFACE'; surface: string; historyIndex?: number }
   | { type: 'OPEN_SURFACE'; surface: string; events: SurfaceEvent[]; entityToken?: string }
-  | ({ type: 'SEND_TO_SURFACE'; surface: string; events: SurfaceEvent[]; answering?: string; call?: string } & RequestSender)
+  | { type: 'SEND_TO_SURFACE'; surface: string; events: SurfaceEvent[]; by?: string }
   /** Hands an opened surface its events, once the shell has selected it */
-  | {
-      type: 'DELIVER_SURFACE_EVENTS';
-      surface: string;
-      events: SurfaceEvent[];
-      asker?: RequestSender['asker'];
-      answering?: string;
-      call?: string;
-      entityToken?: string;
-    }
+  | { type: 'DELIVER_SURFACE_EVENTS'; surface: string; events: SurfaceEvent[]; entityToken?: string }
   | { type: 'DEFAULT_TOGGLE'; area: 'canvas' }
   | { type: 'TRAIL_CLICK'; target: string; info?: unknown }
   | { type: 'DELIVER_ENTITY'; surface: string; event: OpenEntity }
   | { type: 'NOTIFY_ERROR'; title: string; detail: string }
-  | { type: '_START_PACK_SURFACES'; packId: string; registrationId: string; surfaceIds: string[] | null }
-  | { type: '_COMMIT_PACK_FRONTEND'; packId: string; registrationId: string; surfaceIds: string[] | null }
+  | { type: '_START_PACK_SURFACES'; packId: string; registrationId: string; surfaceIds: readonly string[] | null }
+  | { type: '_COMMIT_PACK_FRONTEND'; packId: string; registrationId: string; surfaceIds: readonly string[] | null }
   | { type: '_FINISH_PACK_UNLOAD'; packId: string; activateId?: string }
   | { type: 'RESIZE_PANEL'; panel: 'canvas' | 'inspection'; size: number }
   | { type: 'TOGGLE_INSPECTION_PANEL' }

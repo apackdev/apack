@@ -92,7 +92,7 @@ describe('createHostRuntime', () => {
         found = listener;
         return () => {};
       });
-      const stopHearing = testRootEvents.onIncoming((message) => {
+      const stopHearing = testRootEvents.onSystemSend((message) => {
         told.push(`${message.to} ${message.event.type}`);
       });
       const { runHistory } = blockedHistory();

@@ -24,7 +24,7 @@ describe('the flows views', () => {
     expect(labels(await one.next())).toEqual(['Flow Entry']);
     expect(labels(await other.next())).toEqual(['Flow Entry']);
 
-    await app.send('flows', { type: 'UPDATE_NODE', flowId: second.flow.id, nodeId: second.entryNode.id, nodeData: { label: 'Renamed' } });
+    await app.ask('flows', { type: 'UPDATE_NODE', flowId: second.flow.id, nodeId: second.entryNode.id, nodeData: { label: 'Renamed' } });
     expect(labels(await other.next())).toEqual(['Renamed']);
     await app.settle();
     expect(one.updates, 'the other window heard nothing').toHaveLength(1);
@@ -38,7 +38,7 @@ describe('the flows views', () => {
     await graph.next();
     expect((await list.next()).ok).toBe(true);
 
-    await app.send('flows', { type: 'DELETE_FLOW', flowId: flow.id });
+    await app.ask('flows', { type: 'DELETE_FLOW', flowId: flow.id });
     expect(await graph.next()).toMatchObject({ ok: true, value: null });
     const after = await list.next();
     expect(after.ok && after.value.flows.map((each) => each.id)).not.toContain(flow.id);
@@ -59,21 +59,6 @@ describe('a write to a flow', () => {
     expect(listed.ok && listed.value.flows.map((each) => each.id)).toContain(
       opened.ok && (opened.value as { flowId: EARS.EntityId }).flowId,
     );
-  });
-
-  it('opens nothing when nobody asked, and still lists the flow', async () => {
-    const app = await startApp({ systems: ['flows'] });
-    await app.connect();
-    const list = app.watchView<{ flows: Array<{ id: string }> }>('flows', 'list');
-    await list.next();
-
-    await app.send('flows', { type: 'CREATE_FLOW' });
-    const listed = await list.next();
-    expect(listed.ok && listed.value.flows).toHaveLength(1);
-    expect(
-      app.emitted('flows').filter((event) => event.type === 'ASK_ANSWERED'),
-      'nobody to answer',
-    ).toEqual([]);
   });
 
   it('answers each graph write, a landed one and a refused one alike', async () => {
@@ -97,12 +82,7 @@ describe('a write to a flow', () => {
     expect(
       await app.ask('flows', { type: 'CREATE_EDGE', flowId: flow.id, sourceId: 'Node-missing', targetId: entryNode.id }, asked),
     ).toEqual({ ok: false, failure: { kind: 'failed', message: expect.any(String) } });
-    expect(takeSystemErrors(), "the asked refusal is its window's to show").toEqual([]);
-
-    // A refusal nobody asked for has no window to show it, so it is reported
-    await app.send('flows', { type: 'CREATE_EDGE', flowId: flow.id, sourceId: 'Node-missing', targetId: entryNode.id });
-    await app.settle();
-    expect(takeSystemErrors()).toEqual([expect.objectContaining({ source: 'default-setup/flows' })]);
+    expect(takeSystemErrors(), "a refusal is its asker's to show").toEqual([]);
   });
 
   it('answers the model catalog to the window that asks, and publishes nothing', async () => {

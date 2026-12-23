@@ -96,7 +96,7 @@ export function createHostRuntime({
     registry: packs,
     settings,
     projections,
-    onReplaced: () => transport.rootEvents.emitIncoming({ to: HOST.bus, event: { type: 'DATA_REPLACED' } }),
+    onReplaced: () => transport.rootEvents.emitSystemSend({ to: HOST.bus, event: { type: 'DATA_REPLACED' } }),
   });
   let cancelRefresh: (() => void) | undefined;
   /** Runs once a burst of commits from elsewhere has passed. Nothing waits on this timer to catch what it throws, and an uncaught error ends the process */
@@ -137,7 +137,7 @@ export function createHostRuntime({
       }
       // Whatever the answer, since each projection reads from its own cursor
       void projections.catchUp();
-      if (changed) transport.rootEvents.emitIncoming({ to: HOST.bus, event: { type: 'DATA_CHANGED_ELSEWHERE' } });
+      if (changed) transport.rootEvents.emitSystemSend({ to: HOST.bus, event: { type: 'DATA_CHANGED_ELSEWHERE' } });
     };
     if (clock) {
       try {

@@ -49,6 +49,7 @@
   },
   "devDependencies": {
     "@apackdev/host": "*",
+    "@apackdev/orderings": "0.1.0",
     "@apackdev/pack-format": "*",
     "@apackdev/sdk": "*",
     "@types/node": "^24.12.0",

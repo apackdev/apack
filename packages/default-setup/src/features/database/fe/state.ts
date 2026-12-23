@@ -142,7 +142,7 @@ const databaseState = state<DatabaseShape, DatabaseEvents>()({
     backupResult: null,
   },
   follows: (follow) => ({
-    // The schema, followed from the shell's start, in a delivery naming the surface
+    // The schema, followed once the surface has started
     schemaView: follow('database', 'schema', {
       from: ['schemaFollowSeq'],
       args: ({ schemaFollowSeq }) => (schemaFollowSeq > 0 ? {} : null),
@@ -263,7 +263,7 @@ const databaseState = state<DatabaseShape, DatabaseEvents>()({
     TRAIL_CLICK: (event) => {
       if (event.target === 'explorer') return { at: 'explorer' };
     },
-    // Where a surface asks for what it starts from: the shell hands it this in a delivery naming the surface
+    // Where a surface asks for what it starts from
     SURFACE_STARTED: (_event, { data }) => ({ data: { schemaFollowSeq: data.schemaFollowSeq + 1 } }),
     // Any window replaced the data: what this one shows names rows that may be gone, and so would what it asked for
     DATABASE_REPLACED: (_event, { cancel }) => {
