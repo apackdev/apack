@@ -37,6 +37,14 @@ function* claims({ features, settings, scripts, flows, textEditor }: PackManifes
       for (const name of namesIn(feature.references?.[part]))
         yield [`The reference ${kind} "${name}" is declared`, `${at}.references.${part}`];
     }
+    if (feature.search) {
+      yield [`The ask "search" of ${id} is answered`, `${at}.search`];
+      if (feature.commands?.includes('search')) yield [`The ask "search" of ${id} is answered`, `${at}.commands`];
+    }
+    if (feature.attention) {
+      yield [`The view "attention" of ${id} is declared`, `${at}.attention`];
+      if (feature.views?.includes('attention')) yield [`The view "attention" of ${id} is declared`, `${at}.views`];
+    }
     if (feature.designation !== undefined) yield [`The designation "${feature.designation}" is declared`, at];
     if (feature.surface?.default) yield ['The surface that opens first is declared', at];
     for (const type of feature.surface?.opens ?? []) yield [`The surface that opens a ${type} is declared`, at];

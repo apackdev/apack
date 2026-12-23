@@ -32,7 +32,7 @@ afterEach(() => {
 
 async function listTerminals(ctx: ReturnType<typeof startCode>, terminals: unknown[]): Promise<void> {
   ctx.sendTerminal({ type: 'terminal.REFRESH_LIST' });
-  await ctx.h.latestAsk('terminal.REFRESH_LIST').answer(terminals);
+  await ctx.h.latestAsk('LIST').answer(terminals);
 }
 
 describe('the terminal the panel shows next', () => {
@@ -73,7 +73,7 @@ describe('a terminal routed to the panel', () => {
     // No target: the panel is where a create goes unless a tab was asked for
     ctx.sendTerminal({ type: 'terminal.CREATE', cwd: '/repo' });
 
-    await ctx.h.latestAsk('terminal.CREATE_TERMINAL').answer(aTerminal('t-1'));
+    await ctx.h.latestAsk('CREATE').answer(aTerminal('t-1'));
 
     expect(ctx.h.read().data.panelTerminalId).toBe('t-1');
     expect(ctx.h.read().data.panelTerminalExpanded).toBe(true);
@@ -83,7 +83,7 @@ describe('a terminal routed to the panel', () => {
     const ctx = startCode();
     ctx.sendTerminal({ type: 'terminal.CREATE', target: 'tab' });
 
-    await ctx.h.latestAsk('terminal.CREATE_TERMINAL').answer(aTerminal('t-1'));
+    await ctx.h.latestAsk('CREATE').answer(aTerminal('t-1'));
 
     expect(ctx.h.read().data.openFiles.map((f) => f.path)).toContain('terminal:t-1');
     expect(ctx.h.read().data.panelTerminalId).toBeNull();

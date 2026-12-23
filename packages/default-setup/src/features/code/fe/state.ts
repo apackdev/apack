@@ -22,8 +22,10 @@ import { ref as featureRef } from '#generated/ref.ts';
 import { state } from '#generated/state.ts';
 import type { CodeSettings } from '#generated/types.ts';
 import type { OutgoingCodeEvents } from '#features/code/be/contract.ts';
-import type { ActionTab, CodeContext, CodeInboxEvent, OpenFile, PanelType, PromptTab, TerminalTab } from './contract.ts';
-export type { OpenFile, TerminalTab, QuickOpenResult, PanelType, CodeContext } from './contract.ts';
+import type { ActionTab, CodeContext, OpenFile, PromptTab, TerminalTab } from './contract.ts';
+import type { CodeInboxEvent, PanelType } from './inbox.ts';
+export type { OpenFile, TerminalTab, QuickOpenResult, CodeContext } from './contract.ts';
+export type { PanelType } from './inbox.ts';
 export type { TabGroupColor, TabGroup };
 
 import { saveOpenTabs, loadPersistedTabs, sortTabsByPinned } from './utils/persisted-tabs.ts';

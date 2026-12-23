@@ -62,6 +62,7 @@ export {
   type ProgressPayload,
 } from './ask.ts';
 export { _currentDelivery, _runDelivery, type _Delivery, type _Asker, type _AskDelivery } from './delivery.ts';
+export { packSends } from './pack-sends.ts';
 
 /**
  * A message on the bus: the ref of the system or surface it goes to, and the event exactly as the sender wrote it.
@@ -216,9 +217,9 @@ export const newCall = (): string => `c-${PROCESS_TAG}-${++minted}`;
  * The call a delivered event belongs to, or nothing for one that belongs to none.
  *
  * **Why the event and not a handed member.** A correlation is read in a transition guard, and a guard is
- * handed `{ context, event }` and nothing else — `defineHandlers` wraps a machine's *actions*, not its
- * guards. Context cannot be written before a guard runs, so the event is the only channel to one, and a
- * reserved key on it is how a call reaches a guard without every machine declaring a field for it.
+ * handed `{ context, event }` and nothing else. Context cannot be written before a guard runs, so the event
+ * is the only channel to one, and a reserved key on it is how a call reaches a guard without every machine
+ * declaring a field for it.
  *
  * The key is `_call` and the delivery doors inject it. It holds the message's `answering`, so it is present
  * on an answer and absent on anything else — a request's own call is on the envelope for `reply` to echo and
@@ -968,8 +969,8 @@ export type Reply<E extends { type: string } = { type: string; [key: string]: un
  *
  * The host is resolved on each call rather than at binding, so building one costs nothing and needs no app.
  *
- * @internal The SDK builds these for handlers (`defineHandlers`, `@apackdev/sdk/framework`); pack code receives
- * one rather than making it, which is what replaced an exported `reply()` that read the scope itself.
+ * @internal The bus builds one as it hands an ask over (`@apackdev/host/bus`) and sends what the handler
+ * returns or throws through it, so no pack code answers by itself.
  */
 export function _replyTo(delivery: _Delivery | undefined): Reply | undefined {
   if (delivery?.asker === undefined) return undefined;
@@ -1023,8 +1024,7 @@ export function _replyTo(delivery: _Delivery | undefined): Reply | undefined {
  * it was serving. A system knows no other window — nothing holds a registry of them — so this is the whole
  * of what `sendToWindow` can address.
  *
- * @internal The SDK hands these to handlers (`defineHandlers`, `@apackdev/sdk/framework`); pack code receives
- * one rather than asking for it.
+ * @internal Pack code asks `currentClient()`, which reads the delivery being handled.
  */
 export function _clientOf(delivery: _Delivery | undefined): string | undefined {
   const asker = delivery?.asker;

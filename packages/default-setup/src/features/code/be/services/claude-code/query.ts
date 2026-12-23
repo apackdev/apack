@@ -51,15 +51,13 @@ export interface QueryHandle {
    * Only meaningful when `surfaceControlRequests: true`: without it, every
    * request is refused before the caller could see it.
    *
-   * For a `can_use_tool` request the CLI parses this against a Zod union, and both branches have a
-   * required field: `allow` needs `updatedInput` (an empty object means "run with the original input",
-   * but the key must be there) and `deny` needs `message`. Both are optional in the signature below
-   * because one `respond` serves every control request, so nothing here enforces it.
+   * An `allow` needs `updatedInput`, the input the tool runs with: versions 2.1.86 to 2.1.206 of the CLI refuse one
+   * without it (its error reference, "Permission prompt tool returned an invalid result"), and `{}` keeps the input the
+   * tool has. A `deny` needs `message`, which Claude reads. Both are optional in the signature below because one
+   * `respond` serves every control request, so nothing here enforces it.
    *
-   * Sending `{ behavior: 'allow' }` with no `updatedInput` does not fail loudly: the CLI's parse throws,
-   * its own try/catch turns that into `{ behavior: 'deny', message: 'Tool permission request failed:
-   * ZodError: …' }`, and every approved Write, Bash and Edit comes back as a red error on the
-   * tool-activity row having never run. That happened once and took a while to find.
+   * An `allow` that is refused does not fail loudly: the CLI takes it as a denial, and every approved Write, Bash and
+   * Edit comes back as an error having never run.
    */
   respond(requestId: string, response: { behavior: 'allow' | 'deny'; message?: string; updatedInput?: unknown }): void;
   /** Ask the CLI to cancel the current turn (interrupt control request). */
@@ -109,21 +107,10 @@ export async function query(opts: QueryOptions): Promise<QueryHandle> {
     eventQueue.fail(err);
   });
 
-  // SDK handshake. The CLI auto-initializes on the first user message
-  // (see leaked src/cli/print.ts:4059 — "First prompt message implicitly
-  // initializes if not already done"), so this line is technically
-  // redundant for the basic flow. But the canonical SDK host sends an
-  // explicit `initialize` control_request first, and doing the same
-  // closes any subtle code path where the CLI's stdio permission
-  // emission might depend on seeing an explicit init. It's cheap (one
-  // NDJSON line), idempotent (the CLI ignores subsequent initialize
-  // requests once its main loop has flipped `initialized = true`), and
-  // the response comes back as a `control_response` which our pump
-  // swallows silently via the existing `control_response` branch.
-  //
-  // Minimum viable payload: just the subtype. We don't declare hooks,
-  // SDK MCP servers, prompt suggestions, or agent progress summaries
-  // because we don't use those features. Future work may populate them.
+  // The handshake a host of the Agent SDK opens with. A run is observed to start on its first user message without one,
+  // so this only makes the wrapper look like the hosts the CLI is made for, should something in it ask for that. It
+  // declares no hooks, MCP servers or prompt suggestions, since the wrapper offers none, and the pump drops the CLI's
+  // answer with every other `control_response`.
   stream.write({
     type: 'control_request',
     request_id: `wrapper-initialize-${Date.now()}`,
@@ -414,10 +401,8 @@ export function finaliseNoResult(
 }
 
 /**
- * Known `result.subtype` values from the leaked Claude Code source —
- * `src/entrypoints/sdk/coreSchemas.ts`. Anything outside this set is a
- * protocol violation and the caller should know about it rather than
- * silently resolving with empty text.
+ * The ways a turn's result says it ended, as the Agent SDK's reference lists them (`SDKResultMessage`). Any other is
+ * refused: resolved, it would read as a turn that ended well and said nothing.
  */
 const KNOWN_RESULT_SUBTYPES = new Set<string>([
   'success',

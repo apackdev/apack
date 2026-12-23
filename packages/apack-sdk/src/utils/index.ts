@@ -28,6 +28,7 @@ export {
   copyFlatMedia,
   resolveMedia,
   readMediaBuffer,
+  storeMedia,
   extractAndResolveImages,
   extractImageParts,
   stripMediaRefs,

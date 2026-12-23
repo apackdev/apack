@@ -1,4 +1,4 @@
-import type { Ears, EarsEngine, WriteBuilder } from '@elmdb/ears';
+import { entityTypeOf, type EARS, type Ears, type EarsEngine, type RowRules, type WriteBuilder } from '@elmdb/ears';
 
 /**
  * Error code thrown when a row write (`create`, `upsert`, `write.*`, `updateRelation`, `removeRelation`,
@@ -25,7 +25,15 @@ export class WriteOutsideUnitError extends Error {
   }
 }
 
+/** What a program's packs say of an entity type's rows. The engine holds rows to the rules, and tells nobody what they are */
+export interface RowFacts {
+  rulesOf(type: string): RowRules | undefined;
+  /** What a new row starts with, in the fields whoever creates it doesn't give */
+  defaultsOf(type: string): Readonly<Record<string, unknown>> | undefined;
+}
+
 interface GuardControl {
+  rows?: RowFacts;
   setEnforced(enforced: boolean): void;
   isEnforced(): boolean;
   isInUnit(): boolean;
@@ -77,15 +85,17 @@ function guardBuilder<E extends string>(builder: WriteBuilder<E>, assertInUnit: 
  * Guards an `EarsEngine` in place so every row mutation — through any reference to `engine` — requires
  * an open `transact()` (or `admin.transactWithoutHook()`) unit when enforcement is enabled.
  * Preserves `engine` object identity (`runtime.ears === engine`) and prevents callers holding the
- * original reference from bypassing the guard.
+ * original reference from bypassing the guard. Given `rows`, a row it creates starts with its type's defaults,
+ * whoever creates it.
  *
  * @internal
  */
-export function _guardBareWrites(engine: EarsEngine, options: { readonly enforced?: boolean } = {}): EarsEngine {
+export function _guardBareWrites(engine: EarsEngine, options: { readonly enforced?: boolean; readonly rows?: RowFacts } = {}): EarsEngine {
   const target = engine as GuardedEngine;
   const existing = target[GUARD_CONTROL];
   if (existing) {
     if (options.enforced !== undefined) existing.setEnforced(options.enforced);
+    if (options.rows) existing.rows = options.rows;
     return engine;
   }
 
@@ -100,6 +110,7 @@ export function _guardBareWrites(engine: EarsEngine, options: { readonly enforce
   };
 
   const control: GuardControl = {
+    rows: options.rows,
     setEnforced(next: boolean) {
       enforced = next;
     },
@@ -169,14 +180,23 @@ export function _guardBareWrites(engine: EarsEngine, options: { readonly enforce
   const wrappedTransactWithoutHook = (<T>(fn: () => T, opts?: Parameters<typeof origTransactWithoutHook>[1]): T =>
     runUnit(() => origTransactWithoutHook(fn, opts))) as EarsEngine['admin']['transactWithoutHook'];
 
-  const wrappedCreate = ((...args: Parameters<typeof origCreate>) => {
+  /** `row` with its type's defaults where it says nothing */
+  const started = <Row extends object>(type: string, row: Row): Row => {
+    const defaults = control.rows?.defaultsOf(type);
+    if (!defaults) return row;
+    return { ...row, ...Object.fromEntries(Object.entries(defaults).filter(([name]) => row[name as keyof Row] === undefined)) };
+  };
+
+  const wrappedCreate = ((...[type, row = {}]: Parameters<typeof origCreate>) => {
     assertInUnit('create');
-    return guardBuilder(origCreate(...args), assertInUnit);
+    return guardBuilder(origCreate(type, started(type, row)), assertInUnit);
   }) as EarsEngine['create'];
 
-  const wrappedUpsert = ((...args: Parameters<typeof origUpsert>) => {
+  const wrappedUpsert = ((...[type, row]: Parameters<typeof origUpsert>) => {
     assertInUnit('upsert');
-    return guardBuilder(origUpsert(...args), assertInUnit);
+    // The defaults are a new row's: one that is there keeps what it holds
+    const creates = control.rows?.defaultsOf(type) !== undefined && engine.getRow(row.id) === undefined;
+    return guardBuilder(origUpsert(type, creates ? started(type, row) : row), assertInUnit);
   }) as EarsEngine['upsert'];
 
   const wrappedWrite = ((...args: Parameters<typeof origWrite>) => {
@@ -297,4 +317,19 @@ export function _runSavepoint<T>(engine: Ears, fn: () => T): T {
     throw new WriteOutsideUnitError('savepoint');
   }
   return engine.transact(fn);
+}
+
+/**
+ * Changes a row's fields: each as given, one that is `undefined` left alone, and one that is `null` cleared, unless
+ * `null` is a value its field takes.
+ *
+ * @internal
+ */
+export function _updateRow(engine: Ears, id: EARS.EntityId, changes: Readonly<Record<string, unknown>>): WriteBuilder<string> {
+  const fields = (engine as GuardedEngine)[GUARD_CONTROL]?.rows?.rulesOf(entityTypeOf(id))?.fields;
+  const clears = (name: string, value: unknown) => value === null && !fields?.[name]?.nullable;
+  const given = Object.entries(changes).filter(([, value]) => value !== undefined);
+  const row = engine.write(id).setMany(Object.fromEntries(given.filter(([name, value]) => !clears(name, value))));
+  for (const [name, value] of given) if (clears(name, value)) row.delete(name);
+  return row;
 }

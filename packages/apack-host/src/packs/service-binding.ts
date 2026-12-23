@@ -56,8 +56,8 @@ export function createPackServiceBinding({
     set(target, path, value, condition) {
       writeSettings(() => settings.set(target, path, value, condition));
     },
-    reset(target) {
-      writeSettings(() => settings.reset(target));
+    reset(target, path) {
+      writeSettings(() => settings.reset(target, path));
     },
     onChange(listener) {
       assertCaller();

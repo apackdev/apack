@@ -286,15 +286,13 @@ export function terminalViewEndpoint(target?: string): { socket: string; greetin
  * One mapping for both ways of coming to hold a session, because what a pack may do with one does not
  * depend on whether this process started it.
  */
-function expose(held: Broker, session: BrokerSession, target: string | null): TerminalSession {
+function expose(session: BrokerSession, target: string | null): TerminalSession {
   return {
     id: session.id,
     target,
     pid: session.pid,
     recorded: session.recorded,
     restored: session.restored,
-    // The broker's own, from its handshake, rather than a number this process also keeps
-    scrollback: held.history,
     write: (data) => session.write(data),
     resize: (cols, rows, cell) => session.resize(cols, rows, cell),
     setCursorDefaults: (style, blink) => session.setCursorDefaults(style, blink),
@@ -445,11 +443,11 @@ function brokerSessions(
     async open(options: Parameters<TerminalService['open']>[0], listeners: TerminalListeners): Promise<TerminalSession> {
       const held = await running();
       const { colors, ...asked } = options;
-      return expose(held, await held.open(colors ? { ...asked, colors: brokerColors(colors) } : asked, listeners), key);
+      return expose(await held.open(colors ? { ...asked, colors: brokerColors(colors) } : asked, listeners), key);
     },
     async adopt(id: string, listeners: TerminalListeners): Promise<TerminalSession> {
       const held = await running();
-      return expose(held, await held.adopt(id, listeners), key);
+      return expose(await held.adopt(id, listeners), key);
     },
     async sessions() {
       return (await (await alreadyRunning())?.sessions()) ?? [];

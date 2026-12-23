@@ -23,7 +23,7 @@ it('loads and sets up Monaco once, however many editors ask for it', async () =>
   expect(followAppTheme.mock.calls).toEqual([[first]]);
 });
 
-it('tries again after a failure', async () => {
+it('fails for every editor once it has failed', async () => {
   const { monaco } = fakeMonaco();
   followAppTheme.mockImplementationOnce(() => {
     throw new Error('no such file');
@@ -31,7 +31,7 @@ it('tries again after a failure', async () => {
   vi.doMock('monaco-editor', () => monaco);
   const { loadMonaco } = await import('../../src/monaco/load.ts');
 
-  await expect(Promise.all([loadMonaco(), loadMonaco()])).rejects.toThrow('no such file');
+  await expect(loadMonaco()).rejects.toThrow('no such file');
+  await expect(loadMonaco()).rejects.toThrow('no such file');
   expect(followAppTheme).toHaveBeenCalledOnce();
-  await expect(loadMonaco()).resolves.toBeDefined();
 });

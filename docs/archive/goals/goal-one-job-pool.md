@@ -75,7 +75,7 @@ half a spec runs in has stopped being true: it asks whether a spec reaches a chi
 proxy for "slow" only while spawning was the only way to be slow.
 
 **This absorbs [`test-unit-scheduling.md`](../plans/test-unit-scheduling.md) and
-[`cli-suite-spawns-rebase.md`](../plans/cli-suite-spawns-rebase.md)**, which become history once it lands.
+`cli-suite-spawns-rebase.md`**, which become history once it lands.
 They are one goal because they meet in three places: the suite-split predicate, which one breaks and the
 other must fix before it makes more specs slow-in-process; the timeout inventory, which lands in the two
 configs the other's split created; and `generate-entries.spec.ts`, which is the floor file in one and a

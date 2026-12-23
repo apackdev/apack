@@ -2,8 +2,8 @@
 // What still waits when the component that asked for it goes away: a save is made, and anything else is dropped
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
+import { mount, unmountAll } from '@apackdev/sdk/testing/fe';
 import { useDebounce, useDebouncedSave } from '../../src/composables/useDebounce.ts';
-import { mount, unmountAll } from '../_support/mount.ts';
 
 beforeEach(() => {
   vi.useFakeTimers();

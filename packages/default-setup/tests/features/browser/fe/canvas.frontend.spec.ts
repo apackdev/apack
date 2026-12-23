@@ -508,8 +508,14 @@ describe('the tabs', () => {
     await show();
     await say('b', { isAudible: true });
     // The first of its buttons closes it
-    tabs()[1].querySelectorAll('button')[1].click();
+    const speaker = () => tabs()[1].querySelectorAll('button')[1];
+    speaker().click();
     expect(asked).toEqual([{ type: 'mute', id: 'b', isMuted: true }]);
+    // A muted one can be heard again from the same place
+    setRows([tab('a'), tab('b', { isMuted: true })]);
+    await say('b', { isAudible: false });
+    speaker().click();
+    expect(asked.at(-1)).toEqual({ type: 'mute', id: 'b', isMuted: false });
   });
 
   it('are put in a group of the next name and colour', async () => {

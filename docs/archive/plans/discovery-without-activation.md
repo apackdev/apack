@@ -9,7 +9,7 @@ Historical checkpoint status: implementation in progress. Written 2026-10-12 on 
 
 This is the discovery workstream of [manifest maturity](manifest-maturity.md). It builds on the
 [settings extraction](settings-architecture.md) and replaces the older
-[declarative contributions plan](declarative-contributions.md) as the target for complete discovery.
+declarative contributions plan (`plans/declarative-contributions.md`) as the target for complete discovery.
 The older inventory remains historical evidence. This plan owns the current implementation target;
 [manifest maturity](manifest-maturity.md) records decisions transferred from the other archived designs.
 The [naming contracts goal](../goals/goal-naming-conventions.md) is complete. Re-audit code
@@ -66,7 +66,7 @@ Follow [bounded validation](../../../CLAUDE.md#keep-validation-bounded): diagnos
 evidence and focused reproducers; broaden for a named coverage gap or the required converged gate.
 No deadline/assertion change or repeated focused pass substitutes for final acceptance.
 
-**How to read the history:** dated audits, designs and checkpoint handoffs in [the evidence record](../references/evidence/discovery-without-activation.md) record what was known
+**How to read the history:** dated audits, designs and checkpoint handoffs in the evidence record (`references/evidence/discovery-without-activation.md`) record what was known
 at that time. Their “remaining,” “next” and “not yet implemented” statements are superseded for current
 status by this checklist. Preserve their evidence and unresolved acceptance requirements; supersession
 does not waive a requirement. The acceptance section remains normative. An old failure log is neither
@@ -96,7 +96,7 @@ of superseded discovery projections. A passing producer test alone does not esta
 
 Archive creation, prebuilt tests, default-pack fork preparation and drive are **build-freshness
 consumers**, not additional discovery UIs. Their common input/publication contract and migration remain
-required under [content-based source freshness](../references/evidence/discovery-without-activation.md#required-content-based-source-freshness-correction-2026-10-15).
+required under content-based source freshness (`references/evidence/discovery-without-activation.md`).
 Shared authored inputs landed in `882d2a50b`; compiler capture/session reuse landed in `aba660aed`
 after strict checkpoint validation. Captured TypeScript query views and retained read-set validation land
 in `e171b3acf`, with full checkpoint evidence in the evidence record. Whole-build input/output association and passive consumers are implemented as recorded above;
@@ -179,8 +179,8 @@ check; CLI inspection consumes the captured result instead of maintaining its ow
 Applier-only sources intentionally contribute no compiled entry; they still produce the pack index.
 Missing declared specialty source paths now refuse compilation instead of silently disappearing from
 the index. Explicit native imports and source-free installed reads are preserved. Filesystem/compiler
-regressions, installation/refusal and real shipped/external output checks pass; see [content admission
-evidence](../references/evidence/discovery-without-activation.md#compiled-content-admission-2026-10-17). Producer media-byte and missing-output checks are implemented in the content/media checkpoint
+regressions, installation/refusal and real shipped/external output checks pass; see content admission
+evidence (`references/evidence/discovery-without-activation.md`). Producer media-byte and missing-output checks are implemented in the content/media checkpoint
 linked below; declared directories alone cannot establish required file membership.
 
 The common source-build association is now `dist/build-inputs.json`, written only after loader/thread
@@ -253,7 +253,7 @@ Execute the identified gaps in this order:
 2. Compiled endpoint contracts are implemented in `774b0844c`, using the existing TypeScript contract
    reader and checked admission. Preserve static discovery, native partial composition, immutable
    effective receive sets and the shell inbox/UI distinction. Static event names do not authorize a
-   sender or validate payloads. See the [checkpoint evidence](../references/evidence/discovery-without-activation.md#static-endpoint-contracts-2026-10-17)
+   sender or validate payloads. See the checkpoint evidence (`references/evidence/discovery-without-activation.md`)
    for passing checks and the incomplete strict gate; do not restart this implementation.
 3. Close native backend contribution parity for migrations, content writers/appliers and artifact/block
    facets. Reuse shared binding checks instead of growing a second native validator. Any unsupported
@@ -261,16 +261,16 @@ Execute the identified gaps in this order:
    Viewer checkpoint `be5a9344b` shares authored/native backend checks; 705 affected cases, host/SDK
    types and lint pass. Discovery/unload, atomic refusal before authority, callback identity and existing
    frontend lookup coverage pass. No new public grammar or inventory was introduced. Preserve this
-   implementation and its [evidence](../references/evidence/discovery-without-activation.md#native-backend-viewer-parity-2026-10-17);
+   implementation and its evidence (`references/evidence/discovery-without-activation.md`);
    the resource-failed strict gate remains incomplete.
 
    Content checkpoint `2e1701fad` declares native writers/appliers and preserves explicit native
    `importCompiledContent`; 761 affected cases, 46 authored-manifest cases, types, lint, package builds
    and schema/API generation pass. Migration checkpoint `f72cb8756` adds checked native declarations
    and real targeting through the existing runners; 840 affected cases, types, lint, package builds and
-   schema/API generation pass. Preserve app/pack version separation and captured accepted bindings. See [content evidence](../references/evidence/discovery-without-activation.md#native-content-declarations-2026-10-17).
+   schema/API generation pass. Preserve app/pack version separation and captured accepted bindings. See content evidence (`references/evidence/discovery-without-activation.md`).
 4. Display-name cleanup `123efbd6f` and required-entry admission `b916d0e5e` are implemented; preserve
-   their [evidence](../references/evidence/discovery-without-activation.md#required-build-entries-and-display-metadata-2026-10-17).
+   their evidence (`references/evidence/discovery-without-activation.md`).
    Compiled index/data admission is implemented in `3119205be`; reader cleanup in `e6ce3f1e4` removes
    the unused weaker reader. Asset classes are classified in the linked producer audit; complete its
    concrete B1/B4 requirements and remaining consumer checks, then all-kind source-free/external
@@ -281,7 +281,7 @@ No completion is claimed from this table. It identifies inspected implementation
 and the bounded checks needed to close them. Historical checkpoint evidence is not a second backlog.
 
 Native migration checkpoint `f72cb8756` implements this contract; see the
-[migration evidence](../references/evidence/discovery-without-activation.md#native-migration-targeting-2026-10-17).
+migration evidence (`references/evidence/discovery-without-activation.md`).
 
 Native migration checkpoint contract: reuse `migrations.app` / `migrations.pack`, with the same
 keyed target/description/export grammar and shared checked callable bindings as authored packs.
@@ -631,12 +631,12 @@ not become a second coordination layer alongside the old shell actions.
    ownership/migration and schema/default/form contract on this foundation, as the roadmap specifies.
    Do not build separate settings and contribution catalogs.
 3. **Extend the snapshot descriptor.** Resolve facade terminology and required-facade diagnostics from
-   the absorbed [facade goal](../goals/goal-defs-naming.md) in this checkpoint. Add the necessary
+   the absorbed facade goal (`goals/goal-defs-naming.md`) in this checkpoint. Add the necessary
    static metadata and asset indexes, deriving them
    from declarations. Start with surface navigation, reference types and anonymous editor contribution lists.
    Materialize help/step metadata and API/lifecycle contracts until the inventory has no executable reads.
 4. **Extend checked binding and freshness before switching readers.** Audit watch/codegen/snapshot
-   invalidation with [dev-loop freshness](../goals/goal-dev-loop-freshness.md). For each added kind,
+   invalidation with dev-loop freshness (`goals/goal-dev-loop-freshness.md`). For each added kind,
    generate metadata and bindings from the same declaration and build revision; reject added, missing
    or inconsistent bindings. Preserve the last valid catalog on a failed rebuild and report it as stale.
    Do not publish new runtime code against stale metadata. Keep owned binding cleanup and reload checks.
@@ -657,7 +657,7 @@ without changing migration/content execution order here.
 
 Entity navigation consumes catalog identities and readiness, then adds its build-checked `opens`
 contract. Discovery separates reference metadata from executable navigation bindings; it does not delete
-`navigate` callbacks before [entity opening](open-entity.md) migrates their callers. Frontend boundaries
+`navigate` callbacks before entity opening (`plans/open-entity.md`) migrates their callers. Frontend boundaries
 contain runtime component failures; API consumption extends the existing caller-bound facade; replacement
 uses committed build/catalog revisions. None introduces a second contribution inventory. Lazy
 activation is deferred outside the active roadmap; discovery alone does not change when migrations or systems run.
@@ -720,7 +720,7 @@ access or prove that executable pack code is confined.
 ## Checkpoint evidence
 
 Build-input investigations, historical foundation surveys and implementation/validation checkpoints
-live in [the discovery evidence record](../references/evidence/discovery-without-activation.md).
+live in the discovery evidence record (`references/evidence/discovery-without-activation.md`).
 This plan retains the supported contract, current checklist and acceptance requirements. The
 [execution goal](../goals/goal-settings-and-pack-contracts.md) owns the remaining B1–B6 build work
 and checkpoint order. Unresolved requirements in the evidence remain in scope; history is not a

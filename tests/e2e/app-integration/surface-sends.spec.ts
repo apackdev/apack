@@ -80,7 +80,7 @@ test("the code system's file watcher and a terminal's news reach the code surfac
 
   // What a terminal is goes in the answer, to whoever asked; every window hears that one was made, by its id alone,
   // which is the news this test is about
-  const opened = await app.ask(builtIn('code'), { type: 'terminal.CREATE_TERMINAL', title: 'e2e surface sends', cwd: workDir });
+  const opened = await app.ask(builtIn('terminal'), { type: 'CREATE', title: 'e2e surface sends', cwd: workDir });
   expect(opened.type).toBe('ASK_ANSWERED');
   const terminalId = (opened.answer as { id: string }).id;
   await expect
@@ -91,8 +91,8 @@ test("the code system's file watcher and a terminal's news reach the code surfac
   try {
     // What a program prints is drawn by the window from its session and is no event; what it *does* is.
     // This asks for text on the clipboard (OSC 52), which the system hands the surface as a claim
-    await app.send(builtIn('code'), {
-      type: 'terminal.TERMINAL_INPUT',
+    await app.send(builtIn('terminal'), {
+      type: 'INPUT',
       terminalId,
       data: `printf '\\033]52;c;${Buffer.from('e2e-marker-42').toString('base64')}\\007'\r`,
     });
@@ -104,7 +104,7 @@ test("the code system's file watcher and a terminal's news reach the code surfac
       )
       .toContain('e2e-marker-42');
   } finally {
-    await app.send(builtIn('code'), { type: 'terminal.CLOSE_TERMINAL', terminalId });
+    await app.send(builtIn('terminal'), { type: 'CLOSE', terminalId });
   }
 });
 

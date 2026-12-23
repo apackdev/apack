@@ -6,7 +6,7 @@ import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
 import type { BlockParts, MachineSurface, References, SettingsPart, StepParts } from '../define/feature.ts';
 import type { FlowDefinition } from '../define/flow.ts';
 import type { EditorLanguage } from '../define/pack.ts';
-import type { ScriptDefinition } from '../define/script.ts';
+import type { ParamSchema, ParamsSchema, ScriptDefinition } from '../define/script.ts';
 import type { ContentEditPolicy } from './declaration-types.ts';
 import type { SettingsSchema } from './settings-definition.ts';
 
@@ -70,6 +70,9 @@ export interface FeatureManifest {
   readonly views?: readonly string[];
   readonly commands?: readonly string[];
   readonly system?: true;
+  /** It has these for the whole window, which asks for the first as a command and follows the second as a view, by these names */
+  readonly search?: true;
+  readonly attention?: true;
   readonly surface?: SurfaceManifest;
   readonly services?: readonly string[];
   readonly projections?: readonly string[];
@@ -91,6 +94,18 @@ export interface ContentManifest {
   readonly media?: true;
 }
 
+/**
+ * An action or a prompt it ships, whole: the app's lists and forms are drawn from this, and `code` is what the app runs, so
+ * a user who edits one starts from what it did
+ */
+export interface ScriptManifest extends Pick<ScriptDefinition, 'id' | 'kind' | 'label' | 'description'> {
+  readonly category: string;
+  readonly params: ParamsSchema;
+  readonly output?: ParamSchema;
+  /** The body of its `run` (`scriptText`), taken before a release build shortens the pack's code */
+  readonly code: string;
+}
+
 export interface PackManifest {
   readonly id: string;
   readonly name: string;
@@ -103,8 +118,7 @@ export interface PackManifest {
   readonly features: Readonly<Record<string, FeatureManifest>>;
   /** Settings no feature owns, by group */
   readonly settings?: Readonly<Record<string, SettingsManifest>>;
-  /** The actions and prompts it ships, as a list of them shows each */
-  readonly scripts?: ReadonlyArray<Pick<ScriptDefinition, 'id' | 'kind' | 'label' | 'description'>>;
+  readonly scripts?: readonly ScriptManifest[];
   readonly flows?: ReadonlyArray<Pick<FlowDefinition, 'id' | 'label' | 'description'>>;
   readonly content?: Readonly<Record<string, ContentManifest>>;
   /** The entity types it writes from content in a way of its own */

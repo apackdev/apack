@@ -12,6 +12,7 @@
 // Two kinds every ask may fail as, whatever its contract says: `failed`, for anything its handler did not name (a
 // bug, a disk that gave out), and `unavailable`, for an ask nothing took — the system is not running, or the state
 // it is in does not accept the ask — which the bus answers itself.
+import type { CommandAsk } from '../framework/commands.ts';
 import type { Outcome } from '../helpers/outcome.ts';
 
 /** One ask a system answers, as its contract declares it under `asks` */
@@ -44,17 +45,12 @@ export type StandardFailureKind = 'failed' | 'unavailable';
 /** The asks a contract declares, by name; none when it declares none */
 export type ContractAsks<C> = C extends { asks: infer Asks } ? Asks : {};
 
-/**
- * A feature's commands (`FeatureCommands`) as asks: each takes what its `run` does, answers with what that returns or
- * resolves to, and is refused as the kinds it lists
- */
+/** A feature's commands (`FeatureCommands`) as asks, each as its function says (`CommandAsk`), or refused as the kinds it lists */
 export type CommandAsks<Commands> = {
-  [K in keyof Commands & string]: Commands[K] extends { run: (args: infer Args, ...scope: never[]) => infer Answer }
-    ? { args: unknown extends Args ? {} : Args; answer: Awaited<Answer> } & (Commands[K] extends {
-        refuses: readonly (infer Kind extends string)[];
-      }
-        ? { refuses: Record<Kind, {}> }
-        : {})
+  [K in keyof Commands & string]: Commands[K] extends { run: infer Run }
+    ? Commands[K] extends { refuses: readonly (infer Kind extends string)[] }
+      ? Omit<CommandAsk<Run>, 'refuses'> & { refuses: Record<Kind, {}> }
+      : CommandAsk<Run>
     : never;
 };
 

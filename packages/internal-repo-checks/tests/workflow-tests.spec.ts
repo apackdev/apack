@@ -1,6 +1,6 @@
 // What the workflows ask vitest to run is there to be run.
 //
-// The platform workflows start only by hand, so a project or spec they name that is gone is found by whoever needs
+// The workflows start only by hand, so a project or spec they name that is gone is found by whoever needs
 // one of them next. A project no config has stops the run with a startup error. A spec file that isn't there is worse:
 // it is a filter that matches nothing, which vitest passes over as long as another one matches.
 import * as fs from 'node:fs';
@@ -90,8 +90,8 @@ describe('what a workflow asks vitest to run', () => {
     expect(await missingProjects(step("--project '@apackdev/cli:*'") + step('--project @apackdev/cli --project @apackdev/ui'))).toEqual([
       'vitest.config.ts: @apackdev/cli',
     ]);
-    expect(await missingProjects(step('--config vitest.native.config.ts --project @apackdev/cli --project @apackdev/ui'))).toEqual([
-      'vitest.native.config.ts: @apackdev/ui',
+    expect(await missingProjects(step('--config vitest.integration.config.ts --project @apackdev/cli --project @apackdev/ui'))).toEqual([
+      'vitest.integration.config.ts: @apackdev/ui',
     ]);
     expect(missingSpecs(step(''))).toEqual(['packages/gone.spec.ts']);
   });

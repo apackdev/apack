@@ -557,7 +557,7 @@ The compiler checkpoint is now committed. No further broad rerun is needed for i
 commit operation. Design and implement the next coherent input/publication checkpoint with focused
 acceptance first, following the bounded workflow above.
 
-The [cancellation checkpoint](discovery-without-activation.md#build-cancellation-ownership)
+The cancellation checkpoint (`references/evidence/discovery-without-activation.md`)
 is committed as `6641b2c99`, on top of authoring repair `f40158544`. Public one-shot/watch commands own
 signals before startup; development drains initial-build and watcher-startup cleanup before removing
 its profile or exiting. Focused checks and mutation evidence are recorded in the plan.
@@ -2566,7 +2566,7 @@ real composed checks prove replacement without reviving old handles. The missed 
 corrected before the final strict pass: 303.7s, 15 of 30 cached, evidence
 `node_modules/.cache/apack-chain/runs/2026-10-13T15-20-17Z-72081`.
 Detailed contract corrections, mutations and limits are in
-[the discovery checkpoint](discovery-without-activation.md#reconnect-handoff-and-generated-binding-lifecycle-2026-10-13).
+the discovery checkpoint (`references/evidence/discovery-without-activation.md`).
 
 The goal remains active. Live accepted-revision frontend refresh and installed update publication are
 still open, alongside native/all-kind descriptors, static consumers/freshness, navigation, pane boundaries
@@ -2580,7 +2580,7 @@ frontend settings grant issuance/resolution. Identical-byte reload, refused bind
 and real-app reactivation are covered; three guard mutations fail and were restored. Final strict chain
 passes in 182.9s (18 of 30 cached), evidence
 `node_modules/.cache/apack-chain/runs/2026-10-13T15-43-13Z-31425`.
-See [the discovery evidence](discovery-without-activation.md#accepted-runtime-identity-and-grant-freshness-2026-10-13).
+See the discovery evidence (`references/evidence/discovery-without-activation.md`).
 
 Next fix the demonstrated API declaration build prerequisite in the chain, then publish registration IDs
 and use them for targeted live frontend refresh. Those integrations, installed update publication and
@@ -2593,7 +2593,7 @@ all remaining discovery/navigation/boundary/Phase 6 work remain required. No pla
 alias/build glue. The API suite's newly exposed root metadata cache input is declared; removing either
 that input or the source condition fails its guard. Final strict chain passes in 228.7s (18 of 30 cached),
 evidence `node_modules/.cache/apack-chain/runs/2026-10-13T16-12-12Z-81950`.
-See [the discovery evidence](discovery-without-activation.md#source-api-contract-freshness-2026-10-13).
+See the discovery evidence (`references/evidence/discovery-without-activation.md`).
 
 The API freshness follow-up from the previous checkpoint is resolved. Continue runtime state publication
 and targeted live frontend refresh. Installed update publication and every remaining discovery, navigation,
@@ -2607,7 +2607,7 @@ Standard startup requests wait for frontend acceptance. Real dev reload exposed 
 retaining stopped actors; actor scopes and owner forms now remount for their resource lifetime, preserving
 unrelated content. Eleven guard mutations fail and were restored. Final strict validation passes all 30
 gates in 385.9s, evidence `node_modules/.cache/apack-chain/runs/2026-10-13T17-20-14Z-50190`.
-See [the discovery evidence and limits](discovery-without-activation.md#live-frontend-refresh-readiness-and-mounted-lifetimes-2026-10-13).
+See the discovery evidence and limits (`references/evidence/discovery-without-activation.md`).
 
 Ordinary live refresh is delivered. Coordinated installed updates, complete native/static discovery,
 source/dependency freshness, navigation/stale delivery, pane boundaries and all Phase 6 streams remain
@@ -2625,7 +2625,7 @@ Focused checks pass 92 tests and the host typecheck. Omitting the acceptance cal
 refusal tests; the source was restored before strict validation. Initial strict validation failed after
 all 21 external app assertions passed: fixture cleanup raced API shutdown and raised `ENOTEMPTY`.
 The surviving API log and non-awaited child shutdown are recorded in
-[the replacement audit](../../plans/replaceable-shipped-packs.md#installed-publication-audit-2026-10-13).
+the replacement audit (`plans/replaceable-shipped-packs.md`).
 The unchanged-source recheck passes the strict chain in 115.8s (25 cached gates), evidence
 `node_modules/.cache/apack-chain/runs/2026-10-13T17-52-50Z-12522`; the cleanup race remains unresolved.
 All unfinished phases and final strict `--all` acceptance remain required.
@@ -2644,7 +2644,7 @@ All 163 focused tests pass, with four refusal/cache/ownership/enablement mutatio
 Strict checkpoint validation passes all 30 gates in 393.9s (one cached), evidence
 `node_modules/.cache/apack-chain/runs/2026-10-13T18-05-22Z-18099`. The separate API/fixture shutdown
 cleanup race remains unresolved despite passing this run. See
-[the coordinated installation evidence](../../plans/replaceable-shipped-packs.md#coordinated-app-installation-2026-10-13).
+the coordinated installation evidence (`plans/replaceable-shipped-packs.md`).
 
 Next remove the now-unused teardown replacement flag and its registry/bus suppression state, and
 replace teardown's obsolete extension projection with its lifecycle lookup. Explicit shipped update
@@ -2666,7 +2666,7 @@ restored checks pass. The initial strict host unit timeout coincided with 1,454 
 (14:19:10–14:43:24), not a reported test assertion. The unchanged-source awake recheck passes all 30
 gates in 247.3s (21 cached), evidence
 `node_modules/.cache/apack-chain/runs/2026-10-13T18-48-01Z-55317`. Evidence and limits are in
-[the replacement cleanup checkpoint](../../plans/replaceable-shipped-packs.md#removal-of-teardown-first-replacement-glue-2026-10-13).
+the replacement cleanup checkpoint (`plans/replaceable-shipped-packs.md`).
 
 Next implement explicit shipped-pack update ownership and uninstall suppression, then deliberate
 replace/restore operations with restart/reload verification. Every other unfinished discovery,
@@ -2691,7 +2691,7 @@ All 169 focused host tests, seven CLI caller tests and CLI/testing typechecks pa
 suppression, pruning, record-write and rollback mutations fail and were restored. Strict validation
 passes all 30 gates in 356.8s (one cached), evidence
 `node_modules/.cache/apack-chain/runs/2026-10-13T19-24-50Z-88047`. See
-[the selected ownership contract and evidence](../../plans/replaceable-shipped-packs.md#explicit-update-ownership-and-removal-suppression-2026-10-13).
+the selected ownership contract and evidence (`plans/replaceable-shipped-packs.md`).
 
 Next deliver explicit replace/restore operations, app-source update offers, provenance-only controls,
 archive eligibility and the replacement plan's complete restart/reload acceptance. All other unfinished
@@ -2716,7 +2716,7 @@ missing/duplicate ids and cached-only beta selection. Twenty-eight focused CLI a
 five identity/intent/enablement/offline mutations fail and were restored. Host and CLI/testing typechecks
 pass. Strict validation passes all 30 gates in 325.8s (one cached), evidence
 `node_modules/.cache/apack-chain/runs/2026-10-13T20-01-02Z-23338`. See
-[the CLI replacement evidence](../../plans/replaceable-shipped-packs.md#cli-replacerestore-checkpoint-2026-10-13).
+the CLI replacement evidence (`plans/replaceable-shipped-packs.md`).
 
 Next complete the advertised shipped-id/source identity catalog, live app UI controls, app-source update
 offers, archive eligibility and the full restart/reload acceptance matrix. All remaining discovery,
@@ -2738,7 +2738,7 @@ of the freshly rebuilt real default-setup, verifies its checksum, extracts it an
 The controlled SDK report has exactly six obsolete field declarations removed. Strict validation passes
 all 30 gates in 381.0s (none cached), evidence
 `node_modules/.cache/apack-chain/runs/2026-10-13T20-15-31Z-55624`. No release/version metadata changes.
-See [the removal evidence and remaining controls](../../plans/replaceable-shipped-packs.md#manifest-shipping-privilege-removal-2026-10-13).
+See the removal evidence and remaining controls (`plans/replaceable-shipped-packs.md`).
 
 Next complete the app source/advertised-id catalog and provenance contract, live replace/restore and
 uninstall/toggle controls, app-source update offers, optional Threads selection when no pack supplies
@@ -2761,7 +2761,7 @@ the host typecheck pass. A hardcoded default-setup role mutation fails and was r
 extra availability guard was removed because selection already handles absence. Strict validation
 passes all 30 gates in 331.9s (one cached), evidence
 `node_modules/.cache/apack-chain/runs/2026-10-13T20-32-47Z-87954`. See
-[the optional-role evidence](../../plans/replaceable-shipped-packs.md#optional-threads-during-onboarding-2026-10-13).
+the optional-role evidence (`plans/replaceable-shipped-packs.md`).
 
 Next continue the app source/advertised-id catalog and provenance contract, live pack controls and
 app-source update offers, followed by the complete replacement restart/reload acceptance matrix.
@@ -2783,7 +2783,7 @@ revision guard fails its specific assertion; the restored source/catalog suite p
 Strict validation passes all 30 gates in 355.4s (one cached), including actual external-pack app and
 packaged authoring. Evidence: `node_modules/.cache/apack-chain/runs/2026-10-13T20-52-16Z-20954`;
 `/private/tmp/apack-app-sources-strict-chain.log`. See
-[the source contract and remaining consumers](../../plans/replaceable-shipped-packs.md#shipped-source-catalog-prototype-2026-10-13).
+the source contract and remaining consumers (`plans/replaceable-shipped-packs.md`).
 
 Next integrate advertised-id installation guards, live pack replace/restore controls, app-source update
 offers and provenance-only uninstall/toggle decisions, then complete the external fork/restart/reload
@@ -2811,7 +2811,7 @@ three advertisement/id/retirement mutations fail and were restored. Strict valid
 gates in 357.0s (one cached), including the real disable/remove/user-replace/app-restore cycle and
 packaged authoring. Evidence: `node_modules/.cache/apack-chain/runs/2026-10-13T21-28-44Z-84566`;
 `/private/tmp/apack-live-controls-strict-chain-final.log`. Detailed failures, contract corrections and
-limits are in [the replacement plan](../../plans/replaceable-shipped-packs.md#actor-and-binding-retirement-correction-2026-10-13).
+limits are in the replacement plan (`plans/replaceable-shipped-packs.md`).
 
 Next finish app-source update offers, standalone CLI advertised-id/host selection, selected-copy
 provenance cleanup and the full cloned-source edit/build/restart/reload/multiple-window matrix. All
@@ -2835,7 +2835,7 @@ remote-exclusion mutations fail and were restored. Strict validation passes all 
 (one cached), including real app and packaged authoring. Evidence:
 `node_modules/.cache/apack-chain/runs/2026-10-13T21-47-31Z-16865`;
 `/private/tmp/apack-source-updates-strict-chain.log`. See
-[the app-source update contract](../../plans/replaceable-shipped-packs.md#app-source-update-working-implementation-2026-10-13).
+the app-source update contract (`plans/replaceable-shipped-packs.md`).
 
 Next finish standalone CLI host/advertised-id selection, selected-copy provenance cleanup and the full
 cloned-source edit/build/restart/reload/multiple-window matrix. Every remaining all-kind discovery,
@@ -2860,7 +2860,7 @@ now supplies the known build host. Final strict validation passes all 30 gates i
 with fresh packaged authoring/app acceptance. Evidence:
 `node_modules/.cache/apack-chain/runs/2026-10-13T22-12-00Z-78713`;
 `/private/tmp/apack-cli-source-guard-strict-chain-final.log`. See
-[the CLI selection/reservation contract](../../plans/replaceable-shipped-packs.md#cli-source-selection-and-reservation-working-implementation-2026-10-13).
+the CLI selection/reservation contract (`plans/replaceable-shipped-packs.md`).
 
 Next finish selected-copy provenance cleanup and the actual cloned-source edit/build/restart/reload/
 multiple-window acceptance matrix. Every remaining all-kind discovery, navigation/stale delivery,
@@ -3203,7 +3203,7 @@ workstream remains required. Final committed-source --all, full acceptance audit
 ### Editor/provider audit checkpoint (2026-10-13)
 
 Plan commit `e86b89978` records the current consumer audit and migration sequence in
-[discovery without activation](discovery-without-activation.md#editorprovider-consumer-audit-and-migration-sequence-2026-10-13).
+discovery without activation (`references/evidence/discovery-without-activation.md`).
 The audit confirmed construction-time protocol capture, static category/icon readers, a no-op
 Markdown DOM hook, and providers started eagerly for the entire popup component lifetime. Existing
 SDK surface-state composables already dispose subscriptions with effect scopes.
@@ -3303,7 +3303,7 @@ text, so later metadata cannot recover its entity id. Evidence:
 The temporary red assertion was removed by exact byte restoration; source remains at the validated
 consumer checkpoint. The audit also found hardcoded pack schemes in the shared UI Link configuration.
 
-The owning [entity-opening plan](../../plans/open-entity.md#reference-wire-identity-correction-2026-10-14)
+The owning entity-opening plan (`plans/open-entity.md`)
 and discovery plan now specify one internal reference URI carrying encoded reference type and
 canonical entity id. Parse/write identity without metadata; use declarations for presentation and
 accepted bindings for execution. Keep existing node attributes, without a provisional entity or
@@ -3366,7 +3366,7 @@ in this checkpoint. Final committed-source --all, full requirement audit and arc
 ### Original manifest scope reconciliation (2026-10-14)
 
 Documentation commit `7f7c75749` restores concrete manifest outcomes that consolidation had weakened
-to audits/deferrals. [Manifest consolidation](../../plans/manifest-consolidation.md) maps all 17 original
+to audits/deferrals. Manifest consolidation (`plans/manifest-consolidation.md`) maps all 17 original
 decisions, both naming questions, all seven original phases and their checks, plus convention-first,
 declarative-contribution and facade requirements. Current schema/tool/reader inspection corroborates
 unfinished entity/shape maps, relation identity maps, lifecycle root, check sidecar, missing feature
@@ -5250,7 +5250,7 @@ provider, navigation, failure-boundary and all three Phase 6 requirements remain
 ### Declarative frontend step checkpoint (2026-10-15)
 
 Source `cda9fa00e` completes step checkpoint **2A** in the
-[discovery plan](discovery-without-activation.md#frontend-step-declaration-design-2026-10-15).
+discovery plan (`references/evidence/discovery-without-activation.md`).
 Step `fe` now declares presentation, icon/component targets and loading modes, static layout flags and
 named calculated-layout functions. Generated bindings share component grammar with feature surfaces;
 frontend admission checks metadata, slot membership and callable layouts without invoking them.
@@ -5300,7 +5300,7 @@ all three Phase 6 workstreams remain required. This is not phase/goal completion
 ### Native step/catalog foundation checkpoint (2026-10-15)
 
 Source `fdd967ec5` completes **2B.1** in the
-[discovery plan](discovery-without-activation.md#native-stepcatalog-admission-audit-and-execution-order-2026-10-15).
+discovery plan (`references/evidence/discovery-without-activation.md`).
 Native `steps` use the authored `StepEntry` schema/type. `StepCatalogEntry` and `PackCatalogView.steps()`
 share one native/installed/source projection, retaining disabled and unbuilt declarations without code
 loading or manufactured build identities. Window projections stay stable per committed frame and ignore
@@ -5436,7 +5436,7 @@ Evidence:
   its existing working-tree link correction is retained and its staged content is preserved.
 
 Required next: correct the independently reproduced keyed-declaration loss in
-[manifest consolidation](../../plans/manifest-consolidation.md#required-own-key-preservation-correction-2026-10-15),
+manifest consolidation (`plans/manifest-consolidation.md`),
 then checkpoint 3's live palette/style/default/layout readers and permanent-cache removal. A current
 valid `__proto__` entity key disappears during Zod decoding; the opaque-default fix did not cover keyed
 contributions. Audit and preserve all keyed declarations with accurate schema/type/diagnostic behavior;
@@ -6528,7 +6528,7 @@ authoring halves. It fails in integration with `ENOSPC`, unclassified assertions
 existing 600-second aggregate limit; it does not reach the final full external-app step. One actual
 handwritten-harness fixture omission was fixed afterward and its five integration cases pass. No
 full strict success is claimed and no broad rerun follows the resource failure. See the
-[endpoint evidence](discovery-without-activation.md#static-endpoint-contracts-2026-10-17) for the complete
+endpoint evidence (`references/evidence/discovery-without-activation.md`) for the complete
 claims and limits. Continue native backend parity/static assets, then B1–B6 and all three Phase 6
 workstreams; preserve the full goal and final committed-source strict `--all` requirement.
 
@@ -6537,7 +6537,7 @@ workstreams; preserve the full goal and final committed-source strict `--all` re
 `be5a9344b` shares artifact/block backend admission across native and built packs. Native metadata
 already existed; the unchecked binding path is now closed without new grammar or a second validator.
 All 705 affected cases, host/SDK types and lint pass. The prior strict integration resource failure
-remains open and no broad rerun follows it. See [viewer evidence](discovery-without-activation.md#native-backend-viewer-parity-2026-10-17).
+remains open and no broad rerun follows it. See viewer evidence (`references/evidence/discovery-without-activation.md`).
 Native content/migrations are next, followed by the full remaining goal; this is not overall completion.
 
 ### Native content declarations (2026-10-17)
@@ -6545,7 +6545,7 @@ Native content/migrations are next, followed by the full remaining goal; this is
 `2e1701fad` declares native writers/appliers, shares writer ownership and backend binding checks with
 built packs, and preserves explicit native content application. All 761 affected cases, 46 authored
 manifest cases, host/SDK types, lint, package builds and schema/API generation pass. Public docs/reports
-are updated; no broad rerun follows the preserved integration failure. See [content evidence](discovery-without-activation.md#native-content-declarations-2026-10-17).
+are updated; no broad rerun follows the preserved integration failure. See content evidence (`references/evidence/discovery-without-activation.md`).
 Native migration declarations and executable targeting are next, then static assets/readers and the
 rest of the full goal. Final strict `--all` acceptance remains required.
 
@@ -6556,7 +6556,7 @@ normal runner targeting. Native app-line owners need no native version; pack-lin
 own cap. Targets no longer pretend to be manifests, and checked callbacks/version data are captured at
 admission. Inherited-key version lookup and duplicate migration execution with SemVer build metadata
 have reproduced repairs. All 840 affected cases, host/SDK types, lint, package builds and schema/API
-generation pass. See [migration evidence](discovery-without-activation.md#native-migration-targeting-2026-10-17).
+generation pass. See migration evidence (`references/evidence/discovery-without-activation.md`).
 No broad rerun follows the preserved integration resource failure. Static assets/readers and all-kind
 acceptance are next; B1–B6, Phase 6 and final committed-source strict `--all` remain required.
 
@@ -8046,7 +8046,7 @@ console is `/private/tmp/apack-strict-39182963669-failed.log`.
 
 Review baseline `945e80c15`; usable repair checkpoint **`31ed0dcad`**. This is a current-source audit,
 not a declaration of whole-goal completion. The complete 17-decision/two-question inventory remains
-[manifest consolidation](../../plans/manifest-consolidation.md); no phase, check or unfinished requirement
+manifest consolidation (`plans/manifest-consolidation.md`); no phase, check or unfinished requirement
 is removed here.
 
 | Decisions inspected | Current source evidence / result |
@@ -8627,7 +8627,7 @@ surface selection. `_packEntities` preserves flat wire names and both collision 
 `lifecycleBindingProblem` checks declared callable membership without invoking hooks. Init, every
 manifest-writing add command and release use the schema-derived `writeManifest`. Production/source
 searches find no `entityShapes`, `settingsSections`, `typesEntry`, `$manifestVersion` or checks-sidecar
-reader. This supplements the [17-decision audit](../../plans/manifest-consolidation.md#current-source-consolidation-review-2026-10-18),
+reader. This supplements the 17-decision audit (`plans/manifest-consolidation.md`),
 not a replacement for final runtime acceptance.
 
 Compared with that audit's source `a74bbd88a`, the consolidated framework contracts, entry generator,
@@ -8655,13 +8655,13 @@ and prove schema/API report agreement along with every required runtime gate. Ac
 ## Final requirement and source audit — 2026-10-19
 
 **Source scope:** this dated audit closes the historical `1ba85b976` checkpoint. Later PR review and
-repair source commits have separate [verification and acceptance limits](pr-246-repairs.md); the
+repair source commits have separate verification and acceptance limits (`references/evidence/pr-246-repairs.md`); the
 statements below about unchanged implementation do not extend to those commits.
 
 Normal unfiltered integration **39333769307** is accepted on workflow-only **`06638811d`**, whose only
 difference from main **`1ba85b976`** is its acceptance workflow: **831 passes, zero failures, 29
 platform skips**, exit 0, 4896.31s, every normal prerequisite passing. The
-[complete report](integration-deadline-inventory.md#normal-unfiltered-integration-accepted--2026-10-19)
+complete report (`references/evidence/integration-deadline-inventory.md`)
 attributes every skip and preserves raw evidence. The user explicitly waived repeating the entire
 strict gate after this pass; **`2c790624d`** records the revised procedure. This audit retains actual
 prior/focused coverage, not an invented full strict pass.
@@ -8690,7 +8690,7 @@ manifest normalization, generated API contracts and replacement behavior are unc
 documentation change. This acceptance statement is bounded to source `1ba85b976`; subsequent PR review
 and repair commits change production source and are not covered by run `39333769307`. Their focused
 verification and remaining native/application/integration acceptance gaps are recorded in
-[PR #246 repairs](pr-246-repairs.md). The historical pass and the user's aggregate-gate waiver remain
+PR #246 repairs (`references/evidence/pr-246-repairs.md`). The historical pass and the user's aggregate-gate waiver remain
 historical evidence, not a fresh integrated pass over the repaired branch.
 
 The lasting guards remain the strict current schema, shared normalized projections and checked binding

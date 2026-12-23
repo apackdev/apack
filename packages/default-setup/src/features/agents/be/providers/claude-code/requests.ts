@@ -4,7 +4,7 @@ import type { BlockQuestion } from '#features/threads/be/types.ts';
 import type { AskedRequest } from '../../provider.ts';
 import type { RequestAnswer } from '../../types.ts';
 import type { PermissionResult } from './protocol.ts';
-import { asksTheUser, isEdit } from './tools.ts';
+import { asksTheUser, isEdit, summaryOf } from './tools.ts';
 
 /** Whether the settings already allow a tool. `planning`, it may write the plan down, which the CLI has it do in a file */
 export function isAllowed(tool: string, input: Record<string, unknown>, permissionMode: unknown, planning: boolean): boolean {
@@ -17,8 +17,10 @@ export function isAllowed(tool: string, input: Record<string, unknown>, permissi
 const isPlanFile = (file: unknown) => typeof file === 'string' && /(^|[\\/])\.claude[\\/]plans[\\/].+\.md$/i.test(file);
 
 /** What the user is asked for a tool; nothing where it asks a question that has none in it */
-export function requestFor(tool: string, input: Record<string, unknown>): AskedRequest | undefined {
-  if (tool === 'ExitPlanMode') return { kind: 'plan', plan: planIn(input) };
+export function requestFor(tool: string, input: Record<string, unknown>, permissionMode: unknown): AskedRequest | undefined {
+  if (tool === 'ExitPlanMode') {
+    return { kind: 'plan', plan: planIn(input), ...(permissionMode === 'default' && { settings: { permissionMode: 'acceptEdits' } }) };
+  }
   if (tool === 'AskUserQuestion') {
     const questions = questionsIn(input);
     return questions.length > 0 ? { kind: 'question', questions } : undefined;
@@ -26,6 +28,7 @@ export function requestFor(tool: string, input: Record<string, unknown>): AskedR
   return {
     kind: 'permission',
     title: `Claude Code wants to use ${tool}`,
+    about: summaryOf(input) || tool,
     tool,
     input,
     choices: [
@@ -38,23 +41,15 @@ export function requestFor(tool: string, input: Record<string, unknown>): AskedR
 
 /** The user's answer, as the CLI takes it */
 export function resultOf(answer: RequestAnswer, input: Record<string, unknown>): PermissionResult {
-  const allow = (more?: Record<string, unknown>): PermissionResult => ({ behavior: 'allow', updatedInput: { ...input, ...more } });
-  switch (answer.kind) {
-    case 'permission':
-      return answer.choice === 'deny' ? { behavior: 'deny', message: 'The user does not allow it' } : allow();
-    case 'plan':
-      if (answer.decision === 'approve') return allow();
-      return { behavior: 'deny', message: `The user wants the plan changed:\n${answer.words || 'They did not say how'}` };
-    case 'question': {
-      const answers = Object.entries(answer.answers).map(([question, { selected, words }]) => [
-        question,
-        [...selected, ...(words ? [words] : [])].join(', '),
-      ]);
-      return allow({ answers: Object.fromEntries(answers) });
-    }
-    default:
-      return { behavior: 'deny', message: 'The user did not answer that' };
+  if (answer.kind === 'plan' && answer.decision !== 'approve') {
+    return { behavior: 'deny', message: `The user wants the plan changed:\n${answer.words || 'They did not say how'}` };
   }
+  if (answer.kind !== 'question') return { behavior: 'allow', updatedInput: input };
+  const answers = Object.entries(answer.answers).map(([question, { selected, words }]) => [
+    question,
+    [...selected, ...(words ? [words] : [])].join(', '),
+  ]);
+  return { behavior: 'allow', updatedInput: { ...input, answers: Object.fromEntries(answers) } };
 }
 
 /** The plan it hands over, with the commands it says it needs for it */

@@ -3,6 +3,7 @@
 import { state } from '@apackdev/state';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  bool,
   defineAction,
   defineArtifacts,
   defineBlocks,
@@ -24,6 +25,7 @@ import { systemTakes } from '../../src/framework/system-takes.ts';
 const Note = entity({ title: text({ default: 'Untitled' }), body: optional(text()) }, { indexed: ['title'], shortCode: 'NTE' });
 const byId = ({ id }: { id: string }) => id;
 const rename = async ({ title }: { title: string }) => title;
+const search = ({ text }: { text: string }) => [{ id: text, title: text, open: { type: 'OPEN_ENTITY', id: text } }];
 const stamp = defineStep({
   node: { label: 'Stamp', defaults: { count: 1 } },
   build: { compile: () => ({ entity: {}, relations: [] }), validate: () => [], getLabel: () => 'Stamp' },
@@ -44,6 +46,7 @@ const notes = defineFeature({
   settingsLayout: [{ title: 'Words', fields: ['greeting'] }, { component: './Preview.vue' }],
   views: { byId },
   commands: { rename },
+  search,
   surface: { label: 'Notes', icon: 'Notebook', page: './page.vue', opens: ['Note'], default: true },
   services: { count: () => 1 },
   steps: { stamp },
@@ -51,21 +54,37 @@ const notes = defineFeature({
   blocks: defineBlocks({ ask: { kind: 'input', fe: './Ask.vue' }, aside: { generateAsideText: () => 'aside' } }),
 });
 const machine = state<{ data: { n: number } }, { type: 'RUN' }>()({ data: { n: 0 }, on: { RUN: () => undefined } });
+const attention = () => [{ id: 'a', reason: 'question' as const, title: 'A card', since: 0, open: { type: 'SHOW' } }];
+const palette = [
+  { id: 'dictate', title: 'Dictate', shortcut: 'cmd+r', everywhere: true, event: { type: 'START' }, released: { type: 'STOP' } },
+] as const;
 const board = defineFeature({
   description: 'A board',
   system: machine,
+  attention,
   surface: {
     label: 'Board',
     icon: 'Kanban',
     state: './fe/state.ts',
     canvas: { list: './fe/list.vue', card: './fe/card.vue' },
     chrome: './fe/chrome.ts',
+    palette,
     fallbackPanel: { label: 'Inspect', toggle: { type: 'TOGGLE' }, isShown: './fe/is-shown.ts' },
   },
   designation: 'board',
 });
 const onInit = vi.fn();
-const notify = defineAction({ id: 'notify', label: 'Notify', description: 'Shows a notice', params: { title: text() }, run: () => {} });
+const notify = defineAction({
+  id: 'notify',
+  label: 'Notify',
+  description: 'Shows a notice',
+  category: 'Reach me',
+  params: { title: text() },
+  output: { shown: bool() },
+  run({ params }) {
+    return { shown: params.title.length > 0 };
+  },
+});
 const summary = definePrompt({ id: 'summary', label: 'Summary', run: () => 'Summarise this' });
 const greet = defineFlow({ id: 'greet', label: 'Greet', triggers: [{ id: 'start', on: { event: 'app.started' }, steps: [] }] });
 const pack = definePack({
@@ -121,6 +140,7 @@ describe('describePack', () => {
           },
           views: ['byId'],
           commands: ['rename'],
+          search: true,
           surface: { label: 'Notes', icon: 'Notebook', default: true, opens: ['Note'], page: true },
           services: ['count'],
           steps: {
@@ -142,9 +162,11 @@ describe('describePack', () => {
           description: 'A board',
           designation: 'board',
           system: true,
+          attention: true,
           surface: {
             label: 'Board',
             icon: 'Kanban',
+            palette,
             canvas: ['list', 'card'],
             chrome: true,
             fallbackPanel: { label: 'Inspect', toggle: { type: 'TOGGLE' } },
@@ -160,8 +182,24 @@ describe('describePack', () => {
         },
       },
       scripts: [
-        { id: 'notify', kind: 'action', label: 'Notify', description: 'Shows a notice' },
-        { id: 'summary', kind: 'prompt', label: 'Summary' },
+        {
+          id: 'notify',
+          kind: 'action',
+          label: 'Notify',
+          description: 'Shows a notice',
+          category: 'Reach me',
+          params: { type: 'object', properties: { title: { type: 'string' } }, required: ['title'] },
+          output: { type: 'object', properties: { shown: { type: 'boolean' } }, required: ['shown'], additionalProperties: false },
+          code: 'return { shown: params.title.length > 0 };',
+        },
+        {
+          id: 'summary',
+          kind: 'prompt',
+          label: 'Summary',
+          category: 'General',
+          params: { type: 'object', properties: {} },
+          code: expect.stringMatching(/^return .Summarise this.;$/),
+        },
       ],
       flows: [{ id: 'greet', label: 'Greet' }],
       content: { actions: {}, pages: { onUserEdit: 'offer', entities: ['Note'], identity: ['title'], relKind: 'contains' } },
@@ -171,6 +209,12 @@ describe('describePack', () => {
 
   it('is plain data: what is read back from a file is what was written', () => {
     expect(JSON.parse(JSON.stringify(manifest))).toEqual(manifest);
+  });
+
+  it('refuses a script whose text would mean something else in the hands of a user who edits it', () => {
+    const wrong = defineAction({ id: 'wrong', label: 'Wrong', run: (scope) => scope.params });
+    const withWrong = definePack({ id: 'mine', name: 'Mine', features: {}, scripts: [wrong] });
+    expect(() => describePack(withWrong, { version: '1.0.0' })).toThrow('Write the script "wrong" as `run({ params, services }) { … }`');
   });
 
   it('refuses two scripts or flows with one id, naming both: asked for by that id, one would never be found', () => {
@@ -201,7 +245,8 @@ describe('describePack', () => {
       settingsLayout: [{ fields: ['greeting'] }, { title: 'Again', fields: ['greeting'] }],
       surface: { label: 'Twin', icon: 'Notebook', page: './page.vue', opens: ['Note'], default: true, palette },
     });
-    const answering = state<{}, never, { rename: { args: {}; answer: void } }>()({ answers: { rename: () => undefined } });
+    type Answers = { rename: { args: {}; answer: void }; search: { args: {}; answer: void } };
+    const answering = state<{}, never, Answers>()({ answers: { rename: () => undefined, search: () => undefined } });
     const clashing = definePack({
       id: 'mine',
       name: 'Mine',
@@ -209,7 +254,8 @@ describe('describePack', () => {
         notes,
         twin,
         board,
-        other: defineFeature({ description: 'x', designation: 'board', system: answering, commands: { rename } }),
+        other: defineFeature({ description: 'x', designation: 'board', system: answering, commands: { rename }, search }),
+        both: defineFeature({ description: 'x', commands: { search }, views: { attention }, search, attention }),
       },
       textEditor: { first: extensions, second: extensions },
     });
@@ -237,30 +283,67 @@ describe('describePack', () => {
         'The palette entry "new" of twin is declared twice: features.twin.surface.palette[0] ("New note"), features.twin.surface.palette[1] ("New list")',
         'The setting "greeting" of twin is shown twice: features.twin.settingsLayout[0], features.twin.settingsLayout[1]',
         'The designation "board" is declared twice: features.board, features.other',
+        'The ask "search" of both is answered twice: features.both.search, features.both.commands',
+        'The view "attention" of both is declared twice: features.both.attention, features.both.views',
         'The text editor\'s extension "mention" is declared twice: textEditor.first.extensions, textEditor.second.extensions',
         'The ask "rename" of other is answered twice: features.other.commands, features.other.system',
+        'The ask "search" of other is answered twice: features.other.search, features.other.system',
       ].map((line) => `  ${line}`),
     );
   });
 });
 
 describe('frontendModulesOf', () => {
-  it('lists every module by where it is named, and what a window may load late', () => {
-    const named = frontendModulesOf(pack).map(({ at, path, component }) => [at.join('.'), path, component]);
-    expect(named).toEqual([
-      ['features.notes.settings.parts../Preview.vue', './Preview.vue', true],
-      ['features.notes.surface.page', './page.vue', true],
-      ['features.notes.steps.stamp.components.form', './StampForm.vue', true],
-      ['features.notes.steps.stamp.layout', './layout.ts', false],
-      ['features.notes.artifacts.page', './PageArtifact.vue', true],
-      ['features.notes.blocks.ask', './Ask.vue', true],
-      ['features.board.surface.state', './fe/state.ts', false],
-      ['features.board.surface.canvas.list', './fe/list.vue', true],
-      ['features.board.surface.canvas.card', './fe/card.vue', true],
-      ['features.board.surface.chrome', './fe/chrome.ts', false],
-      ['features.board.surface.fallbackPanel.isShown', './fe/is-shown.ts', false],
-      ['settings.shared.form', './shared.vue', true],
+  it('lists every module by where it is named', () => {
+    expect(frontendModulesOf(pack).map(({ at, path }) => [at.join('.'), path])).toEqual([
+      ['features.notes.settings.parts../Preview.vue', './Preview.vue'],
+      ['features.notes.surface.page', './page.vue'],
+      ['features.notes.steps.stamp.components.form', './StampForm.vue'],
+      ['features.notes.steps.stamp.layout', './layout.ts'],
+      ['features.notes.artifacts.page', './PageArtifact.vue'],
+      ['features.notes.blocks.ask', './Ask.vue'],
+      ['features.board.surface.state', './fe/state.ts'],
+      ['features.board.surface.canvas.list', './fe/list.vue'],
+      ['features.board.surface.canvas.card', './fe/card.vue'],
+      ['features.board.surface.chrome', './fe/chrome.ts'],
+      ['features.board.surface.fallbackPanel.isShown', './fe/is-shown.ts'],
+      ['settings.shared.form', './shared.vue'],
     ]);
+  });
+
+  it('has a window load what it draws when it draws it, but for what it draws as it starts', () => {
+    const chat = defineFeature({
+      description: 'A chat',
+      settings: { name: text({ default: '' }) },
+      settingsForm: './settings.vue',
+      surface: {
+        label: 'Chat',
+        icon: 'X',
+        state: './state.ts',
+        chrome: './chrome.ts',
+        canvas: { list: './list.vue' },
+        panel: './panel.vue',
+        chat: './chat.vue',
+      },
+      steps: { stamp: defineStep({ ...stamp, fe: { ...stamp.fe, components: { node: './Node.vue', form: './Form.vue' } } }) },
+      artifacts: defineArtifacts({ page: { icon: 'File', fe: './Artifact.vue' } }),
+      blocks: defineBlocks({ ask: { fe: './Block.vue' } }),
+    });
+    const drawn = definePack({
+      id: 'x',
+      name: 'X',
+      features: { chat, notes: defineFeature({ description: 'x', surface: { label: 'X', icon: 'X', page: './page.vue' } }) },
+      textEditor: { mentions: { extensions: { mention: './mention.ts' }, popups: { list: './popup.vue' } } },
+      appExtensions: { welcome: './Welcome.vue' },
+    });
+    const byLoad = Map.groupBy(frontendModulesOf(drawn), ({ onDemand }) => onDemand);
+    const paths = (onDemand: boolean) => (byLoad.get(onDemand) ?? []).map(({ path }) => path).sort();
+    expect(paths(true)).toEqual(
+      ['./Artifact.vue', './Form.vue', './Node.vue', './Welcome.vue', './list.vue', './page.vue', './panel.vue', './settings.vue'].sort(),
+    );
+    expect(paths(false)).toEqual(
+      ['./Block.vue', './chat.vue', './chrome.ts', './layout.ts', './mention.ts', './popup.vue', './state.ts'].sort(),
+    );
   });
 
   it('says which file each path is from, while a build reads the definition', () => {
@@ -287,7 +370,7 @@ describe('frontendModulesOf', () => {
 describe('registrationOf', () => {
   it('registers what the manifest says with the code of the definition', () => {
     const registration = registrationOf(pack, manifest);
-    expect(registration.scripts).toEqual([notify, summary]);
+    expect(registration.scripts).toEqual(manifest.scripts);
     expect(registration.flows).toEqual([greet]);
     expect(registration).toMatchObject({
       id: 'mine',
@@ -320,11 +403,19 @@ describe('registrationOf', () => {
     expect(features?.notes?.views?.byId).toBe(byId);
   });
 
+  it('has the window ask for what a feature finds as for any command, and follow what needs a person as any view', () => {
+    const { features } = registrationOf(pack, manifest);
+    expect(features?.notes?.commands?.search?.run).toBe(search);
+    expect(features?.board?.views?.attention).toBe(attention);
+  });
+
   it('refuses code that came with the manifest of another build, naming what one has and the other has not', () => {
     const without = { ...manifest, features: { ...manifest.features, notes: { ...manifest.features.notes!, commands: undefined } } };
     expect(() => registrationOf(pack, without)).toThrow("has features.notes.commands.rename, and doesn't say so");
     const withMore = { ...manifest, features: { ...manifest.features, notes: { ...manifest.features.notes!, views: ['byId', 'all'] } } };
     expect(() => registrationOf(pack, withMore)).toThrow("says it has features.notes.views.all, and its code doesn't");
+    const searched = { ...manifest, features: { ...manifest.features, board: { ...manifest.features.board!, search: true as const } } };
+    expect(() => registrationOf(pack, searched)).toThrow("says it has features.board.search, and its code doesn't");
     expect(() => registrationOf(pack, { ...manifest, id: 'other' })).toThrow('"mine" came with the manifest of "other"');
   });
 });

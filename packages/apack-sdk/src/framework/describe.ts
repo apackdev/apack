@@ -4,6 +4,8 @@ import { defaultsOf, objectSchema, type Fields } from '../define/fields.ts';
 import type { Entity } from '../define/entity.ts';
 import type { AnyFeature, Artifact, Block, MachineSurface, References, SettingsPart, Step } from '../define/feature.ts';
 import type { ContentSource, Pack, SettingsGroup } from '../define/pack.ts';
+import { scriptText } from '../define/script-text.ts';
+import { outputSchema, paramsSchema, type ScriptDefinition } from '../define/script.ts';
 import type { FilePath } from '../define/source.ts';
 import { manifestProblems } from './manifest-problems.ts';
 import { systemAnswers } from './system-takes.ts';
@@ -14,6 +16,7 @@ import type {
   FeatureManifest,
   PackManifest,
   ReferencesManifest,
+  ScriptManifest,
   SettingsManifest,
   StepManifest,
   SurfaceManifest,
@@ -26,8 +29,8 @@ export interface FrontendModule {
   readonly path: FilePath;
   /** The file it is named in, which the path is from, when a build is reading the definition */
   readonly file?: string;
-  /** Something drawn, which a window may load when it first shows it */
-  readonly component: boolean;
+  /** A window loads it when it first draws it. The rest it loads as it starts: the code it calls, and what is drawn by then */
+  readonly onDemand: boolean;
 }
 
 /** What a pack's `package.json` says of it, that its definition doesn't */
@@ -46,17 +49,13 @@ export function describePack(pack: Pack, from: PackPackage): PackManifest {
 
 /** What a feature's command and its system would both answer. The command would, and the system never hear of it */
 const asksOfTwo = ({ definition }: Pack): string[] =>
-  Object.entries(definition.features).flatMap(
-    ([
-      id,
-      {
-        definition: { commands = {}, system },
-      },
-    ]) =>
-      (system ? systemAnswers(system) : [])
-        .filter((name) => Object.hasOwn(commands, name))
-        .map((name) => `The ask "${name}" of ${id} is answered twice: features.${id}.commands, features.${id}.system`),
-  );
+  Object.entries(definition.features).flatMap(([id, { definition: feature }]) => {
+    const { commands = {}, search, system } = feature;
+    return (system ? systemAnswers(system) : []).flatMap((name) => {
+      const other = Object.hasOwn(commands, name) ? 'commands' : search && name === 'search' ? 'search' : undefined;
+      return other ? [`The ask "${name}" of ${id} is answered twice: features.${id}.${other}, features.${id}.system`] : [];
+    });
+  });
 
 /** Every frontend module a pack names, each with where it names it */
 export function frontendModulesOf(pack: Pack): FrontendModule[] {
@@ -65,18 +64,30 @@ export function frontendModulesOf(pack: Pack): FrontendModule[] {
   return modules;
 }
 
+/** The icons a manifest names, by their Lucide names. The pack's frontend holds each (`PackFrontend.icons`) */
+export function iconsOf({ features }: PackManifest): string[] {
+  const icons = Object.values(features).flatMap(({ surface, references, steps, artifacts }) => [
+    ...(surface ? [surface] : []),
+    ...Object.values(references?.types ?? {}),
+    ...Object.values(references?.categories ?? {}),
+    ...Object.values(steps ?? {}).map(({ fe }) => fe.nodeConfig),
+    ...Object.values(artifacts ?? {}),
+  ]);
+  return [...new Set(icons.map(({ icon }) => icon))].sort();
+}
+
 type Found = (module: FrontendModule) => void;
 
-/** Takes the modules named at one place: a component each, or with `code` something the frontend calls */
-type Take = (path: FilePath, at: string[], code?: 'code') => true;
+/** Takes the module named at one place: a component a window loads when it draws it, or with `atStart` one it starts with */
+type Take = (path: FilePath, at: string[], atStart?: 'atStart') => true;
 
 function describe({ definition, file }: Pack, { version, license }: PackPackage, found: Found): PackManifest {
   const { id, name, description, hostVersion, features, settings, scripts, flows, content, contentWriters, migrations } = definition;
   const { help, dsl, textEditor } = definition;
   const takeFrom =
     (from: string | undefined): Take =>
-    (path, at, code) => {
-      found({ at, path, ...(from !== undefined && { file: from }), component: code === undefined });
+    (path, at, atStart) => {
+      found({ at, path, ...(from !== undefined && { file: from }), onDemand: atStart === undefined });
       return true;
     };
   const take = takeFrom(file);
@@ -89,7 +100,7 @@ function describe({ definition, file }: Pack, { version, license }: PackPackage,
     hostVersion,
     features: each(features, (feature, featureId) => describeFeature(feature, ['features', featureId], takeFrom)),
     settings: each(settings, (group, groupId) => describeSettings(group, ['settings', groupId], take)),
-    scripts: scripts?.map(({ id, kind, label, description }) => ({ id, kind, label, description })),
+    scripts: scripts?.map(describeScript),
     flows: flows?.map(({ id, label, description }) => ({ id, label, description })),
     content: each(content, describeContent),
     contentWriters: namesOf(contentWriters),
@@ -100,9 +111,10 @@ function describe({ definition, file }: Pack, { version, license }: PackPackage,
     help: help && (true as const),
     dsl: each(dsl, ({ entry: _entry, inline: _inline, ...language }) => language),
     textEditor: each(textEditor, ({ extensions, popups, isSuggestionActive }, editor) => ({
-      extensions: takeEach(extensions, (path, part) => take(path, ['textEditor', editor, 'extensions', part], 'code')),
-      popups: takeEach(popups, (path, part) => take(path, ['textEditor', editor, 'popups', part])),
-      isSuggestionActive: isSuggestionActive && take(isSuggestionActive, ['textEditor', editor, 'isSuggestionActive'], 'code'),
+      extensions: takeEach(extensions, (path, part) => take(path, ['textEditor', editor, 'extensions', part], 'atStart')),
+      // It listens for what is typed from the moment the editor is there
+      popups: takeEach(popups, (path, part) => take(path, ['textEditor', editor, 'popups', part], 'atStart')),
+      isSuggestionActive: isSuggestionActive && take(isSuggestionActive, ['textEditor', editor, 'isSuggestionActive'], 'atStart'),
     })),
     appExtensions: takeEach(definition.appExtensions, (path, place) => take(path, ['appExtensions', place])),
   } satisfies PackManifest);
@@ -122,6 +134,8 @@ function describeFeature({ definition, file }: AnyFeature, at: string[], takeFro
     views: namesOf(definition.views),
     commands: namesOf(definition.commands),
     system: definition.system && true,
+    search: definition.search && true,
+    attention: definition.attention && true,
     surface: definition.surface && describeSurface(definition.surface, [...at, 'surface'], take),
     services: namesOf(definition.services),
     projections: namesOf(definition.projections),
@@ -134,7 +148,8 @@ function describeFeature({ definition, file }: AnyFeature, at: string[], takeFro
     blocks: each(definition.blocks, ({ fe, file: from, kind, generateAsideText }: Block, type) => ({
       kind,
       generateAsideText: generateAsideText && true,
-      fe: fe && takeFrom(from ?? file)(fe, [...at, 'blocks', type]),
+      // A block that arrived after its message would move the conversation
+      fe: fe && takeFrom(from ?? file)(fe, [...at, 'blocks', type], 'atStart'),
     })),
   };
 }
@@ -163,7 +178,8 @@ function describeSurface(surface: NonNullable<AnyFeature['definition']['surface'
   if (surface.page) return { ...shared, page: take(surface.page, [...at, 'page']) };
 
   const { state, canvas, panel, chat, chrome, fallbackPanel, hotkeys } = surface;
-  take(state, [...at, 'state'], 'code');
+  // Every surface's machine starts with the window, and the chat is drawn then
+  take(state, [...at, 'state'], 'atStart');
   return {
     ...shared,
     hotkeys,
@@ -172,14 +188,14 @@ function describeSurface(surface: NonNullable<AnyFeature['definition']['surface'
         ? take(canvas, [...at, 'canvas'])
         : takeEach(canvas, (path, route) => take(path, [...at, 'canvas', route])),
     panel: panel && take(panel, [...at, 'panel']),
-    chat: chat && take(chat, [...at, 'chat']),
-    chrome: chrome && take(chrome, [...at, 'chrome'], 'code'),
+    chat: chat && take(chat, [...at, 'chat'], 'atStart'),
+    chrome: chrome && take(chrome, [...at, 'chrome'], 'atStart'),
     fallbackPanel: fallbackPanel && describeFallback(fallbackPanel, at, take),
   };
 }
 
 function describeFallback({ isShown, ...panel }: NonNullable<MachineSurface['fallbackPanel']>, at: string[], take: Take) {
-  take(isShown, [...at, 'fallbackPanel', 'isShown'], 'code');
+  take(isShown, [...at, 'fallbackPanel', 'isShown'], 'atStart');
   return panel;
 }
 
@@ -187,7 +203,7 @@ function describeReferences({ types, categories }: References, at: string[], tak
   return {
     types,
     categories: each(categories, ({ useItems, ...category }, id) => {
-      take(useItems, [...at, 'categories', id, 'useItems'], 'code');
+      take(useItems, [...at, 'categories', id, 'useItems'], 'atStart');
       return category;
     }),
   };
@@ -203,10 +219,21 @@ function describeStep({ file: _file, fe, ...step }: Step, at: string[], take: Ta
         node: components.node && take(components.node, [...at, 'components', 'node']),
         form: components.form && take(components.form, [...at, 'components', 'form']),
       },
-      layout: layout && take(layout, [...at, 'layout'], 'code'),
+      layout: layout && take(layout, [...at, 'layout'], 'atStart'),
     },
   };
 }
+
+const describeScript = ({ id, kind, label, description, category = 'General', params, output, run }: ScriptDefinition): ScriptManifest => ({
+  id,
+  kind,
+  label,
+  description,
+  category,
+  params: paramsSchema(params),
+  output: output && outputSchema(output),
+  code: scriptText(id, run),
+});
 
 function describeContent(source: FilePath | ContentSource): ContentManifest {
   if (typeof source === 'string') return {};

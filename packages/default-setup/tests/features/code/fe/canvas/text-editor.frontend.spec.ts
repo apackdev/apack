@@ -128,3 +128,11 @@ it('says a text is there to go to a line of, and names who last changed each lin
   await nextTick();
   expect(editor.decorations).toEqual([]);
 });
+
+it('takes its action out of Monaco as it goes, which would keep the editor otherwise', async () => {
+  const { editor } = await open([CODE], CODE.path);
+  expect([...editor.actions]).toEqual(['insert-console-log']);
+  unmountAll();
+  expect(editor.disposed).toBe(true);
+  expect([...editor.actions]).toEqual([]);
+});

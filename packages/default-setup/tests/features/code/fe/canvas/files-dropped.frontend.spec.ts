@@ -14,7 +14,8 @@ vi.mock('@apackdev/terminal-view', async () => (await import('../_support/termin
 
 const { lastView, views } = await import('../_support/terminal-view.ts');
 const { terminalInfo } = await import('../_support/terminal-host.ts');
-const { terminalPool } = await import('#features/code/fe/utils/terminal-pool.ts');
+const { terminalPool, loadDrawing } = await import('#features/code/fe/utils/terminal-pool.ts');
+await loadDrawing();
 const codeState = (await import('#features/code/fe/state.ts')).default;
 const { default: Canvas } = await import('#features/code/fe/canvas/canvas.vue');
 

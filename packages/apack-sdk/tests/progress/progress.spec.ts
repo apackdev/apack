@@ -2,7 +2,7 @@ import { Worker } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   LOOSE_CEILING_FACTOR,
-  STORAGE_ALLOWANCE_FACTOR,
+  MACHINE_ALLOWANCE_FACTOR,
   answerWhileWorking,
   cpuAdded,
   createStallTracker,
@@ -17,6 +17,7 @@ import {
   treeProcessRows,
   treeProcessesIn,
   unmetWaits,
+  waitsForMachine,
   treeCpuMs,
   treeCpuMsFrom,
   watchWork,
@@ -463,7 +464,7 @@ describe('what a caller was still waiting for', () => {
   });
 });
 
-describe('a party that is waiting on storage', () => {
+describe('a party that is waiting for the machine', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -511,7 +512,7 @@ describe('a party that is waiting on storage', () => {
     expect(refused, 'not before a whole window of quiet with nothing holding it').toBeUndefined();
     await vi.advanceTimersByTimeAsync(IDLE / 2);
     expect(refused).toMatchObject({ kind: 'stalled', held: { by: HELD } });
-    expect(describeRefusal(refused!)).toContain(`waiting on storage that was allowed for (${HELD})`);
+    expect(describeRefusal(refused!)).toContain(`waiting for the machine that was allowed for (${HELD})`);
   });
 
   it('is allowed ten idle windows of it and no more, so a disk that never answers still ends the wait', async () => {
@@ -526,11 +527,11 @@ describe('a party that is waiting on storage', () => {
         refused = refusal;
       },
     });
-    await vi.advanceTimersByTimeAsync(STORAGE_ALLOWANCE_FACTOR * IDLE);
+    await vi.advanceTimersByTimeAsync(MACHINE_ALLOWANCE_FACTOR * IDLE);
     expect(refused).toBeUndefined();
     await vi.advanceTimersByTimeAsync(IDLE + IDLE / 2);
     expect(refused).toMatchObject({ kind: 'stalled' });
-    expect((refused as Extract<Refusal, { kind: 'stalled' }>).held!.ms).toBeGreaterThanOrEqual(STORAGE_ALLOWANCE_FACTOR * IDLE);
+    expect((refused as Extract<Refusal, { kind: 'stalled' }>).held!.ms).toBeGreaterThanOrEqual(MACHINE_ALLOWANCE_FACTOR * IDLE);
   });
 
   it('is allowed afresh once it has worked', async () => {
@@ -551,6 +552,18 @@ describe('a party that is waiting on storage', () => {
     await vi.advanceTimersByTimeAsync(8 * IDLE);
     expect(refused, 'sixteen windows of waiting in all, with work between').toBeUndefined();
     watch.stop();
+  });
+
+  it('is told by its state, one that is ready to run by having been given no processor since the listing before', () => {
+    const process = { pid: 7, ppid: 1, pgid: 7, ms: 400 };
+    expect(waitsForMachine({ ...process, state: 'U' }, 100)).toBe('a disk');
+    expect(waitsForMachine({ ...process, state: 'Ds' }, 400)).toBe('a disk');
+    expect(waitsForMachine({ ...process, state: 'RN' }, 400)).toBe('a processor');
+    expect(waitsForMachine({ ...process, state: 'R' }, 390), 'it ran meanwhile').toBeUndefined();
+    // As what lists the processes is itself, each time anew
+    expect(waitsForMachine({ ...process, state: 'R' }, undefined), 'it has only just started').toBeUndefined();
+    expect(waitsForMachine({ ...process, state: 'S' }, 400)).toBeUndefined();
+    expect(waitsForMachine(process, 400), 'a listing without states').toBeUndefined();
   });
 
   it('is told from one waiting on anything else by where its threads sleep', () => {
