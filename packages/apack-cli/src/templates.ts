@@ -5,11 +5,10 @@
 // The tree under `templates/pack/` mirrors a scaffolded pack, which is load-bearing rather than tidy: a
 // template's relative specifiers then resolve against real sibling files, so the own-module rule checks them
 // for real instead of by looking at extensions.
-// **Six of the scaffold's outputs are not template files, each for a reason that is not style:**
+// **Five of the scaffold's outputs are not template files, each for a reason that is not style:**
 //
-// - `MANIFEST_TEMPLATE` and `PACKAGE_JSON_TEMPLATE` are objects with computed keys and runtime-resolved version
-//   ranges, `JSON.stringify`d. As files they would be JSON with placeholders in key position — not valid JSON,
-//   and no rule here reads JSON anyway.
+// - `packageJson` is an object with runtime-resolved version ranges. As a file it would be JSON with placeholders, and no
+//   rule here reads JSON anyway.
 // - `PACK_TSCONFIG` is imported *as an object* by `tests/_support/pack-builds.ts`, which gives it to the packs it writes.
 // - `ENV_DTS_TEMPLATE` is a `.d.ts`, and electron-builder strips every `.d.ts` from the packaged app whatever
 //   its `files` array says — measured on a `--dir` build: zero remain in app.asar.
@@ -17,9 +16,8 @@
 // - `GITIGNORE_TEMPLATE` would be a `templates/pack/.gitignore`, which npm reads as ignore rules for that
 //   subtree when packing — silently dropping template files.
 //
-// Nothing here edits a file that is already there, and nothing needs to: every scaffold declares what it
-// adds in `apack.json` (`add/manifest.ts`), which is a structured write that cannot half-succeed, and
-// codegen carries the declaration into the pack's entries.
+// A template is always a whole new file. What makes that file part of the pack is a line in its `pack.ts` or in a
+// `feature.ts`, which are the author's: `add/definition.ts` writes those.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 

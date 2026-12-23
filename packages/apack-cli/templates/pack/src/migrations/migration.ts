@@ -1,5 +1,7 @@
-// The manifest declares the version line, target and description. This module supplies behavior only.
-// Synchronous and safe to run again: development boots, betas and resets may repeat it.
-export function up(): void {
-  // Check whether the data change is needed before applying it.
-}
+import type { Migration } from '@apackdev/sdk/define';
+
+export const __NAME__: Migration = {
+  description: 'Describe what this migration changes',
+  // Runs again on every start in development, so it changes only what still needs it
+  up() {},
+};

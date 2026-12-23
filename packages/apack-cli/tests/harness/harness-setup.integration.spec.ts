@@ -181,7 +181,7 @@ describe.concurrent('a concurrent suite', () => {
 });
 
 describe('apack pack add feature in a pack without the unit test setup', () => {
-  it('adds the harness setup its system test runs on, and the test passes', async () => {
+  it('adds the harness setup its tests run on, and the tests pass', async () => {
     const tmp = tempDir('apack-untested-');
     // produces: the pack the test then takes the setup from
     expect((await callCli(tmp, 'init', ['untested'])).code).toBe(0);
@@ -199,7 +199,7 @@ describe('apack pack add feature in a pack without the unit test setup', () => {
 
     expect(added.code, added.output).toBe(0);
     expect(added.output).toContain('Wrote tests/setup.ts');
-    expect(added.output).toContain('+ tests/features/memos/be/system.spec.ts');
+    expect(added.output).toContain('+ tests/features/memos.spec.ts');
     expect(added.output).toContain("vitest.config.ts is the pack's own");
     expect(added.output).toContain('Added @apackdev/testing to devDependencies. Run: npm install');
     expect(JSON.parse(fs.readFileSync(pkgPath, 'utf-8')).devDependencies['@apackdev/testing']).toMatch(/^\^/);
@@ -207,7 +207,7 @@ describe('apack pack add feature in a pack without the unit test setup', () => {
     // inherent: runs a pack's own vitest suite — the nested runner is the thing under test
     // Verbose, because which file ran is the question and the default reporter names none of them off a terminal
     const unit = await run(process.execPath, [VITEST, 'run', '--reporter=verbose'], pack);
-    expect(unit.output).toMatch(/tests\/features\/memos\/be\/system\.spec\.ts/);
-    expect(unit.output).toMatch(/Tests\s+1 passed/);
+    expect(unit.output).toMatch(/tests\/features\/memos\.spec\.ts/);
+    expect(unit.output).toMatch(/Tests\s+2 passed/);
   });
 });

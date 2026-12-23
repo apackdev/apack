@@ -1,12 +1,14 @@
 // A pack's definition, read as data. A build writes what `describePack` answers as the pack's manifest, and imports what
 // `frontendModulesOf` lists into its frontend bundle.
-import { defaultsOf, objectSchema, type Fields } from '../define/fields.ts';
+import type { RowRules } from '@elmdb/ears';
+import { defaultsOf, objectSchema } from '../define/fields.ts';
 import type { Entity } from '../define/entity.ts';
 import type { AnyFeature, Artifact, Block, MachineSurface, References, SettingsPart, Step } from '../define/feature.ts';
 import type { ContentSource, Pack, SettingsGroup } from '../define/pack.ts';
-import { scriptText } from '../define/script-text.ts';
+import { SCRIPT_NAMES, scriptText } from '../define/script-text.ts';
 import { outputSchema, paramsSchema, type ParamSchema, type ScriptDefinition } from '../define/script.ts';
 import type { FilePath } from '../define/source.ts';
+import { SDK_ROW_RULES } from '../types/sdk-entities.ts';
 import { inWords } from '../utils/shared.ts';
 import { manifestProblems } from './manifest-problems.ts';
 import { systemAnswers } from './system-takes.ts';
@@ -56,10 +58,19 @@ export class PackDefinitionError extends Error {
  */
 export function describePack(pack: Pack, from: PackPackage, known: readonly string[] = []): PackManifest {
   const manifest = describe(pack, from, () => {});
-  const problems = [...known, ...manifestProblems(manifest), ...asksOfTwo(pack)];
+  const problems = [...known, ...textlessScripts(pack), ...manifestProblems(manifest), ...asksOfTwo(pack), ...orderlessProjections(pack)];
   if (problems.length > 0) throw new PackDefinitionError(manifest.id, problems);
   return manifest;
 }
+
+/** The scripts whose text can't be taken from them, and that is what the app runs */
+const textlessScripts = ({ definition: { scripts = [] } }: Pack): string[] =>
+  scripts
+    .filter(({ run }) => scriptText(run) === undefined)
+    .map(
+      ({ id }) =>
+        `The script "${id}" has to be written as \`run({ params, services }) { … }\`, with any of ${SCRIPT_NAMES.join(', ')} in its brackets`,
+    );
 
 /** What a feature's command and its system would both answer. The command would, and the system never hear of it */
 const asksOfTwo = ({ definition }: Pack): string[] =>
@@ -70,6 +81,26 @@ const asksOfTwo = ({ definition }: Pack): string[] =>
       return other ? [`The ask "${name}" of ${id} is answered twice: features.${id}.${other}, features.${id}.system`] : [];
     });
   });
+
+/** The projections made from an entity whose changes the database doesn't keep in order, which is what they are kept in step by */
+function orderlessProjections({ definition }: Pack): string[] {
+  const features = Object.entries(definition.features);
+  const own = features.flatMap(([, { definition: feature }]) => Object.entries(feature.entities ?? {}));
+  const rules = new Map<string, RowRules>([
+    ...Object.entries(SDK_ROW_RULES),
+    ...own.map(([type, entity]) => [type, entity.rules] as const),
+  ]);
+  return features.flatMap(([id, { definition: feature }]) =>
+    Object.entries(feature.projections ?? {}).flatMap(([name, { from }]) =>
+      from
+        .filter((type) => !rules.get(type)?.changeOrder)
+        .map(
+          (type) =>
+            `features.${id}.projections.${name} is made from ${type}, whose changes aren't kept in order: give it \`changeOrder: true\``,
+        ),
+    ),
+  );
+}
 
 /** Every frontend module a pack names, each with where it names it */
 export function frontendModulesOf(pack: Pack): FrontendModule[] {
@@ -152,8 +183,7 @@ function describeFeature(
     settings:
       settings
       && describeSettings(
-        // A surface's label is what its settings go by
-        { fields: settings, layout: settingsLayout, form: settingsForm, title: definition.surface ? undefined : inWords(featureId) },
+        { fields: settings, layout: settingsLayout, form: settingsForm, title: definition.surface?.label ?? inWords(featureId) },
         [...at, 'settings'],
         take,
       ),
@@ -186,11 +216,7 @@ function describeEntity({ fields, rules }: Entity): EntityManifest {
   return { ...rules, ...(Object.keys(defaults).length > 0 && { defaults }) };
 }
 
-function describeSettings(
-  { title, fields, layout, form }: Partial<SettingsGroup> & { fields: Fields },
-  at: string[],
-  take: Take,
-): SettingsManifest {
+function describeSettings({ title, fields, layout, form }: SettingsGroup, at: string[], take: Take): SettingsManifest {
   for (const part of layout ?? []) takePart(part, at, take);
   return { schema: objectSchema(fields), defaults: defaultsOf(fields), title, layout, form: form && take(form, [...at, 'form']) };
 }
@@ -259,7 +285,7 @@ const describeScript = ({ id, kind, label, description, category = 'General', pa
   category,
   params: paramsSchema(params),
   output: output && outputSchema(output),
-  code: scriptText(id, run),
+  code: scriptText(run) ?? '',
 });
 
 function describeContent(source: FilePath | ContentSource): ContentManifest {

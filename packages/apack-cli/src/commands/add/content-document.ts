@@ -1,40 +1,25 @@
-// Writing a markdown document into a content source, shared by the two scaffolds that do it: a chat slash
-// command and a document. Both are the same act — markdown with `name` frontmatter, compiled by the SDK into
-// Collection and Document records — and differ only in which content key compiles them and what the body
-// holds.
+// Writing a Markdown document into the pack's content, for the two scaffolds that do: a chat slash command and a document.
+// They differ in which content it is and in what the document holds.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { PackManifest } from '@apackdev/pack-format';
-import { contentSourceDir } from './manifest';
-import { logCreated, validateName } from './write';
-
-/** The SDK content keys that compile a directory of markdown documents */
-export type DocumentKey = 'documents' | 'commands';
+import { PACK_FILE } from '@apackdev/pack-format';
+import { contentFolder } from './definition.ts';
+import { logCreated, validateName, writeNew } from './write';
 
 /**
- * Writes `body` as a document under the `key` source, declaring the source when the pack has none, and
- * reports what it did. `folder` nests it, which the compiler reads as a Collection holding the document.
- *
- * Returns the document's path and whether it was written. A caller whose unit is smaller than a document
- * — a command is one line of one — acts on the file itself when it was already there.
+ * Writes `body` as a document among the pack's `kind`, and says so. A `folder` nests it, which the app shows as a folder.
+ * Answers the document's path, and whether it was written: one that is there is the caller's to add to.
  */
 export function writeContentDocument(
   root: string,
-  manifest: PackManifest,
-  key: DocumentKey,
-  options: { name: string; folder?: string; body: string },
-): { wrote: boolean; filePath: string } {
-  if (options.folder) validateName(options.folder, 'Folder');
-  const { dir, declared } = contentSourceDir(root, manifest, key);
-  const filePath = path.join(root, dir, ...(options.folder ? [options.folder] : []), `${options.name}.md`);
-
-  // Silent about a document that is already there: what to do with one is the caller's — a document is
-  // finished and a command is a line that joins its field section
-  if (fs.existsSync(filePath)) return { wrote: false, filePath };
-
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, options.body);
-  logCreated(root, [filePath]);
-  if (declared) console.log(`  ~ apack.json (content.sources.${key})`);
-  return { wrote: true, filePath };
+  kind: 'documents' | 'commands',
+  { name, folder, body }: { name: string; folder?: string; body: string },
+): { wrote: boolean; file: string } {
+  if (folder) validateName(folder, 'Folder');
+  const content = contentFolder(root, kind);
+  const file = path.posix.join(content.folder, folder ?? '', `${name}.md`);
+  const wrote = !fs.existsSync(path.join(root, file));
+  if (wrote) logCreated(writeNew(root, { [file]: body }));
+  if (content.added) console.log(`  ~ ${PACK_FILE} (content.${kind})`);
+  return { wrote, file };
 }
