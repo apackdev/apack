@@ -1,12 +1,17 @@
 // What a pack's tests reach through the test app beyond its systems.
 import { afterEach, expect, it } from 'vitest';
+import { createSettingsStore } from '@apackdev/host/settings';
 import { createNativePackTestRegistry } from '@apackdev/host/testing';
+import { boundEars } from '@apackdev/sdk/ears';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { setAppPacks, startApp, stopRunningApps } from '../src/app.ts';
 
 const registry = createNativePackTestRegistry();
-startTestRuntime({ packs: registry });
+startTestRuntime({
+  packs: registry,
+  settings: createSettingsStore({ ears: boundEars, catalog: registry.settingsCatalog, onCatalogChanged: registry.onCatalogChanged }),
+});
 registry.registerPack({
   id: 'memo-pack',
   features: {

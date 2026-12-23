@@ -1,4 +1,5 @@
 import type { FlowDefinition } from '../define/flow.ts';
+import type { ParamSchema } from '../define/script.ts';
 import { _boundBackendHost } from '../runtime/backend-port.ts';
 import type { ScriptManifest } from './pack-manifest.ts';
 
@@ -8,3 +9,6 @@ export const getShippedScripts = (): ScriptManifest[] =>
 
 /** The flows that the running packs ship, each by `<pack>/<id>` */
 export const getShippedFlows = (): FlowDefinition[] => [..._boundBackendHost().packs.flows()].map(([id, flow]) => ({ ...flow, id }));
+
+/** What the running packs have flows start on, each by its name, with what it carries */
+export const getFlowEvents = (): ReadonlyMap<string, ParamSchema> => _boundBackendHost().packs.flowEvents();

@@ -18,6 +18,7 @@ const SHARED = {
   roles: 'role',
   ranks: 'rank',
   services: 'service',
+  flowEvents: 'flow event',
   steps: 'step',
   artifacts: 'artifact',
   blocks: 'block',

@@ -12,7 +12,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 /**
  * A package's own `scripts/` imports that package's `src/` and its declared dependencies, and nothing
- * else — as `apack-host/scripts/sdk-modules.ts` and `apack-sdk/scripts/generate-schema.ts` do, and as
+ * else — as `apack-host/scripts/sdk-modules.ts` and `apack-pack-format/scripts/generate-schema.ts` do, and as
  * `check:specifiers` now enforces. These two came from `scripts/lib/published-imports.ts`, out of this
  * package's tree entirely, which is how a build script came to depend on repo tooling it cannot name.
  *

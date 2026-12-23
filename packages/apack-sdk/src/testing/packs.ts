@@ -159,6 +159,7 @@ export function testPacksView(registered?: PackRegistryView): PackRegistryView {
     blocks: () => withOwn(registered?.blocks(), testPacks.blocks),
     scripts: () => registered?.scripts() ?? new Map(),
     flows: () => registered?.flows() ?? new Map(),
+    flowEvents: () => registered?.flowEvents() ?? new Map(),
     projections: () => [...(registered?.projections() ?? []), ...testPacks.projections],
     getRegisteredServices: () => ({ ...registered?.getRegisteredServices(), ...Object.fromEntries(testPacks.services) }),
     repository: (name) => testPacks.repositories.get(name) ?? registered?.repository(name),
@@ -166,6 +167,10 @@ export function testPacksView(registered?: PackRegistryView): PackRegistryView {
     systemIds: () => [...new Set([...(registered?.systemIds() ?? []), ...testPacks.systems])] as FeatureRef[],
     surfaceIds: () => [...new Set([...(registered?.surfaceIds() ?? []), ...testPacks.surfaces])] as FeatureRef[],
     contentWriters: (entity) => testPacks.contentWriters.get(entity) ?? registered?.contentWriters(entity),
+    workerFile: (packId, name) => {
+      if (!registered) throw new Error(`No pack is registered here, so "${packId}" has no worker "${name}"`);
+      return registered.workerFile(packId, name);
+    },
     appliers: (packId) => testPacks.appliers.get(packId) ?? registered?.appliers(packId) ?? [],
     settingsCatalog: () => registered?.settingsCatalog() ?? noSettings,
     onCatalogChanged: (listener) => registered?.onCatalogChanged(listener) ?? (() => {}),

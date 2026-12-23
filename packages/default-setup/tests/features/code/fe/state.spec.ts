@@ -396,6 +396,20 @@ describe('toggling quick open', () => {
   });
 });
 
+it('closes the tab that is up by its key, and leaves the key to the window when there is none', () => {
+  const h = started();
+  h.send({ type: 'FEATURE_SETTINGS_UPDATED', settings: { hotkeys: { closeTab: { key: 'w', modifiers: ['ctrl'] } } } as never });
+  h.send({ type: 'ADD_TAB', tab: { path: '/repo/a.ts', content: '', modified: false } });
+  const press = () => {
+    const preventDefault = vi.fn();
+    h.send({ type: 'HOTKEY_PRESSED', key: 'w', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, preventDefault });
+    return preventDefault;
+  };
+  expect(press()).toHaveBeenCalledOnce();
+  expect(dataOf(h).openFiles).toEqual([]);
+  expect(press()).not.toHaveBeenCalled();
+});
+
 describe('closing a terminal tab without blocking confirm()', () => {
   const terminalTab = (id = 'term-1') => ({
     path: `terminal:${id}`,

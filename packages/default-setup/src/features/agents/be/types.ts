@@ -14,6 +14,8 @@ export interface AgentSession extends BaseEntity {
   provider: string;
   /** What the agent calls the conversation; absent until it has named one, and once it no longer has it */
   ref?: string;
+  /** What the agent is still to forget, the thread having been taken back since it took a turn */
+  cut?: SessionCut;
   /** The folder its turns run in */
   cwd?: string;
   /** Where that is a git worktree the agent made for itself: the folder it made it from */
@@ -29,6 +31,12 @@ export interface AgentSession extends BaseEntity {
   /** How full the thread was last told it is, of the shares it is told at (`context-window.ts`) */
   alertedAt?: number;
   goal?: AgentGoal;
+}
+
+/** Where a session is cut, by what its agent calls its turns: those it keeps and those it drops, each oldest first */
+export interface SessionCut {
+  kept: string[];
+  dropped: string[];
 }
 
 /** How much of what the model can hold a session has filled */
@@ -50,6 +58,8 @@ export interface AgentGoal {
   state: 'active' | 'paused' | 'reached' | 'ended';
   /** The turns it has had since it was set, or gone on with */
   turns: number;
+  /** The first turn it had. Taking the thread back past that takes the goal back too */
+  first?: EARS.EntityId;
 }
 
 /**

@@ -241,10 +241,13 @@ export function setAppPacks(packs: AppPacks, id?: string): void {
   views = createViewHost({ ears: boundEars, packs });
 }
 
-/** @internal Sends the bus of every running app what became of a pack, as the app's own packs feature sends its bus */
-export const sendToRunningApps: BackendBus['send'] = (event) => {
+/**
+ * @internal Sends the bus of every running app what became of a pack, as the app's own packs feature sends its bus. In
+ * published types: a declaration that named the host's bus would have every pack's type check compile the host
+ */
+export function sendToRunningApps(event: { type: string }): void {
   for (const bus of buses) bus.send(event);
-};
+}
 
 /** @internal The test file's views, which apps and the harness's shell subscribe to as the app's windows do */
 export function testViews(): TestViews {
@@ -550,8 +553,8 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
       call(async () => {
         // Whether there is a `client` is the whole of what `reply` reads it for, which makes '' the one string
         // that lies: the field is present, so `reply` answers that connection, while the app delivers only to
-        // the connection whose id matches (`api/src/transport/bus.ts`) and none is ever named ''. Refused rather
-        // than passed, because the answer would otherwise be addressed to nobody and dropped in silence.
+        // the connection whose id matches (`packages/server/src/transport/link-bus.ts`), and none is ever named ''.
+        // Refused rather than passed, because the answer would otherwise be addressed to nobody and dropped in silence.
         if (options?.client === '') {
           throw new Error(
             "app.send was given client: '', which says the ask arrived on a connection and names none, so the "

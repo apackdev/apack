@@ -717,11 +717,7 @@ describe('source-resolution', () => {
     expect(problems(dir, 'source-resolution')).toHaveLength(1);
   });
 
-  /**
-   * A config the rule cannot read is reported, not passed over. The opposite — `[]` for a pack nobody looked
-   * at — is the shape `findMissingSourceConditions` refuses for the repo's own configs, with the reason that a
-   * rule which guesses is a rule that lets the next one through.
-   */
+  /** A config the rule cannot read is reported, not passed over: `[]` would be a pass for a pack nobody looked at */
   it('reports a tsconfig that does not parse, rather than passing', () => {
     const dir = withSdk({});
     fs.writeFileSync(path.join(dir, 'tsconfig.json'), '{ "compilerOptions": ');
