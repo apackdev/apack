@@ -7,23 +7,38 @@ import { eventContractsFixture } from '../packs/runtime/build-fixture.ts';
 import { createContributionCatalog } from '../../src/packs/catalog.ts';
 import { createWindowPackCatalog } from '../../src/fe/pack-catalog.ts';
 import type { DeclaredPacksView } from '../../src/features/packs/asks.ts';
+import { dslDefinitions } from '../../src/packs/catalog-dsl.ts';
+import type { DslDefinitions } from '../../src/packs/catalog-types.ts';
 
-/** The host's catalog, and a window's read of it: `publish` tells the window what it holds, as the wire carries it */
+const unfollowed = () => () => {};
+
+/**
+ * The host's catalog, and a window's read of it: `publish` tells the window what it holds, as the wire carries it, and
+ * the definitions to each follow of them that `definitions` has going
+ */
 function fixture() {
   const catalog = createContributionCatalog({ schema: { type: 'object' }, defaults: {} });
   let next: ((packs: DeclaredPacksView) => void) | undefined;
-  const reader = createWindowPackCatalog((told) => {
-    next = told;
-    return () => {};
+  const definitions = new Set<(told: DslDefinitions) => void>();
+  const reader = createWindowPackCatalog({
+    catalog(told) {
+      next = told;
+      return () => {};
+    },
+    dslDefinitions(told) {
+      definitions.add(told);
+      return () => definitions.delete(told);
+    },
   });
   reader.connect().catch(() => {});
   const publish = (running: DeclaredPacksView['running'] = []) => {
     const { native, packs, problems, sourcePacks } = catalog.getSnapshot();
     const frame: DeclaredPacksView = JSON.parse(JSON.stringify({ native, packs, problems, sourcePacks, running }));
     next!(frame);
+    for (const told of definitions) told(dslDefinitions(catalog.getSnapshot()));
     return frame;
   };
-  return { reader, catalog, publish };
+  return { reader, catalog, definitions, publish };
 }
 
 /** An installed pack's build, of a directory that holds none of its modules */
@@ -83,6 +98,7 @@ describe('window declaration catalog', () => {
     const manifest = { id: 'installed-pack', name: 'Installed', version: '1.0.0', extensions, features };
     catalog.replace([installed(manifest, { dslDefinitions, entityDestinations: { Action: 'memos' } })]);
     catalog.setSources([source({ ...manifest, id: 'source-pack' })]);
+    reader.catalog.dsl();
     publish();
 
     expect(reader.surfaces()).toEqual(catalog.surfaces());
@@ -145,6 +161,46 @@ describe('window declaration catalog', () => {
     expect(artifacts[0]!.declaration.icon).toBe('FileText');
   });
 
+  it('is sent the definitions of scripts from the first time something asks for them, and again on each connection', () => {
+    const { reader, catalog, definitions, publish } = fixture();
+    const build = (...texts: [memos: string, notes: string]) => {
+      const extensions = { dsl: { memo: { entry: 'types.ts', targets: ['monaco' as const] } } };
+      catalog.replace(
+        ['memos', 'notes'].map((id, i) =>
+          installed({ id, name: id, version: '1.0.0', extensions }, { dslDefinitions: { memo: texts[i] } }),
+        ),
+      );
+    };
+    const known = () => reader.catalog.dsl().map((entry) => [entry.packId, entry.definitions]);
+    let told = 0;
+    reader.catalog.subscribe(() => told++);
+    build('first', 'other');
+    publish();
+    expect([definitions.size, told]).toEqual([0, 1]);
+
+    expect(known()).toEqual([
+      ['memos', undefined],
+      ['notes', undefined],
+    ]);
+    expect([definitions.size, told]).toEqual([1, 1]);
+    publish();
+    const first = [
+      ['memos', 'first'],
+      ['notes', 'other'],
+    ];
+    expect(known()).toEqual(first);
+    expect([definitions.size, told]).toEqual([1, 3]);
+
+    reader.disconnect();
+    expect([definitions.size, told]).toEqual([0, 4]);
+    expect(known()).toEqual(first);
+    build('second', 'other');
+    reader.connect().catch(() => {});
+    publish();
+    expect(known()[0]).toEqual(['memos', 'second']);
+    expect(definitions.size).toBe(1);
+  });
+
   it('keeps what it holds while disconnected, and says it is', () => {
     const { reader, catalog, publish } = fixture();
     catalog.setNative([{ id: 'native', blocks: { reply: { kind: 'input' } } }]);
@@ -161,7 +217,7 @@ describe('window declaration catalog', () => {
       features: { settings: { description: 'Host settings.', surface: { label: 'Settings', state: 'never.ts' } } },
       eventContracts: { settings: { surface: { receives: ['OPENED'] } } },
     };
-    const reader = createWindowPackCatalog(() => () => {}, [native]);
+    const reader = createWindowPackCatalog({ catalog: unfollowed, dslDefinitions: unfollowed }, [native]);
     native.features.settings.surface.label = 'mutated';
     expect(reader.status()).toBe('loading');
     expect(reader.surfaces()).toMatchObject([
@@ -175,19 +231,18 @@ describe('window declaration catalog', () => {
 
   it("refuses the host's own declarations when they are invalid", () => {
     expect(() =>
-      createWindowPackCatalog(
-        () => () => {},
-        [
-          {
-            id: 'host',
-            features: { shell: { description: 'Shell.' } },
-            eventContracts: { shell: { system: { incoming: ['A', 'A'], outgoing: [] } } },
-          },
-        ],
-      ),
+      createWindowPackCatalog({ catalog: unfollowed, dslDefinitions: unfollowed }, [
+        {
+          id: 'host',
+          features: { shell: { description: 'Shell.' } },
+          eventContracts: { shell: { system: { incoming: ['A', 'A'], outgoing: [] } } },
+        },
+      ]),
     ).toThrow('unique');
-    expect(() => createWindowPackCatalog(() => () => {}, [{ id: 'host', entityDestinations: { Action: 'missing' } }])).toThrow(
-      'Entity destination "Action" names feature "missing"',
-    );
+    expect(() =>
+      createWindowPackCatalog({ catalog: unfollowed, dslDefinitions: unfollowed }, [
+        { id: 'host', entityDestinations: { Action: 'missing' } },
+      ]),
+    ).toThrow('Entity destination "Action" names feature "missing"');
   });
 });

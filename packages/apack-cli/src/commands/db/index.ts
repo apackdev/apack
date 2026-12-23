@@ -34,7 +34,7 @@ a running app too, and the app starts over on its default data. import and clear
 warn that it is running, and read what it has committed.
 
 Commands:
-  query <code>          Run read-only query code (the Database console's)
+  query <code>          Run read-only query code (as the Developer page does)
   exec <code>           Run transaction code
   repl [--write]        Run console code line by line
   script <file>         Run a script file against the database (it imports what it likes)
@@ -44,7 +44,7 @@ Commands:
   backup verify <dir>   Check backup readability and completeness
   export --out <dir>    Each entity type's entities to a file
   import <backup-dir>   Replace the database with a backup (lists the change; --force makes it)
-  reset                 Delete all data, as Reset Database does (lists it; --force deletes)
+  reset                 Delete all data, as Reset app in Settings does (lists it; --force deletes)
   clear-settings        Destroy the Settings rows, so defaults come back (lists them; --force destroys)
 
 Every command takes one of these; a command that changes the database says which data dir it means, and a command

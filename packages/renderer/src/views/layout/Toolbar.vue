@@ -1,5 +1,5 @@
 <template>
-  <!-- A right click offers which surfaces are shown, as the settings' Surfaces tab does -->
+  <!-- A right click offers which surfaces are shown, as the app's own page of the settings does -->
   <ContextMenu label="Surfaces in the toolbar" :items="shown">
     <div
       class="flex h-full w-[72px] shrink-0 flex-col border-r border-line bg-base"

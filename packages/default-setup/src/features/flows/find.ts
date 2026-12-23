@@ -15,7 +15,7 @@ export function findCatalog(): FlowCatalog {
   return {
     events: [
       // Whoever runs it hands it what they like
-      { name: BY_HAND, label: 'Only when it is run, by you or by another flow', payload: {} },
+      { name: BY_HAND, label: 'By hand, or by another flow', payload: {} },
       ...[...getFlowEvents()].map(([name, payload]) => ({
         name,
         label: payload.title ?? name,

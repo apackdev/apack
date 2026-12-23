@@ -83,6 +83,8 @@ const Frame = defineComponent({
   },
 });
 
+const unfollowed = () => () => {};
+
 beforeEach(async () => {
   vi.stubGlobal('navigator', { platform: 'MacIntel' });
   [heard, act, over.value] = [[], () => {}, () => null];
@@ -103,7 +105,7 @@ beforeEach(async () => {
   shell = createShell({
     packs,
     catalog: {
-      ...createWindowPackCatalog(() => () => {}, [declaration]),
+      ...createWindowPackCatalog({ catalog: unfollowed, dslDefinitions: unfollowed }, [declaration]),
       offers: () => [offer('board', 'Board', BOARD), offer('chat', 'Chat', CHAT)],
     },
     client: {

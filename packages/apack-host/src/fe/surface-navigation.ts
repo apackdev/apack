@@ -7,6 +7,8 @@ import type { SurfaceFrontendBinding } from './pack-store.ts';
 export interface SurfaceNavigationItem {
   id: Surface['id'];
   label: string;
+  /** What it is for, in its pack's words */
+  description?: string;
   icon?: Surface['icon'];
   isPinned?: boolean;
   visible: boolean;
@@ -31,6 +33,7 @@ export function surfaceNavigationItems(
       {
         id: owner.featureRef,
         label: declaration.label,
+        description: owner.description,
         icon: accepted?.icon,
         loaded: accepted !== undefined,
         isPinned: declaration.isPinned,

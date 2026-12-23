@@ -3,7 +3,7 @@
 // (EARS' guide, `docs/architecture/ears.md` in elmdb, the naming rule). This holds that over every name the three
 // packages export (EARS through its built declarations, the SDK and the host through their source),
 // and every member of an exported type, since a member is where the other meanings lived — and over the names the
-// Database console injects, which are the library's own rather than a shorter second set.
+// console injects, which are the library's own rather than a shorter second set.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';

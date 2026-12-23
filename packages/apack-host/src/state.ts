@@ -16,6 +16,7 @@ import type { ApplicationClientEvent } from './features/event-contracts.ts';
 import type { DeclaredPacksView, PackListView, PacksAsks } from './features/packs/asks.ts';
 import type { SecretsAsks } from './features/secrets/asks.ts';
 import type { SettingsAsks, SettingsView } from './features/settings/asks.ts';
+import type { DslDefinitions } from './packs/catalog-types.ts';
 
 /** Flat, concrete network for host states — zero mapped-type intersections for O(1) TS lookup. */
 export interface HostNet {
@@ -62,6 +63,7 @@ export interface HostNet {
     packs: {
       list: { args: {}; result: PackListView };
       catalog: { args: {}; result: DeclaredPacksView };
+      dslDefinitions: { args: {}; result: DslDefinitions };
     };
     secrets: {
       stored: { args: {}; result: SecretsSnapshot };
