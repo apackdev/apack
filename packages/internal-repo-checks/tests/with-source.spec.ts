@@ -75,8 +75,7 @@ describe('with-source', () => {
    * **Resolved on `close`, not `exit`, because the process being watched is not the one that writes.** The
    * wrapper spawns with `stdio: 'inherit'`, so the command's output reaches this pipe through an inherited
    * fd; `exit` fires on the wrapper's own SIGCHLD and claims nothing about whether those bytes arrived,
-   * where `close` fires only once every stdio stream has ended. `bounded-spawn.ts` resolves on `close` for
-   * this reason.
+   * where `close` fires only once every stdio stream has ended.
    *
    * **`stderr` and `signal` come back whether a case asserts on them or not.** The wrapper reports a spawn
    * failure on stderr, and a command killed by a signal is only visible in `signal` — a run that read

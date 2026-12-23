@@ -1,15 +1,14 @@
 // What a hotkey does: the app's own first, then the open surface's, and any other surface's global ones.
 import { processHotkeys } from '@apackdev/sdk/fe';
+import type { AppSettings } from '@apackdev/sdk/types';
 import type { ShellHandlers, ShellScope } from './shell-scope.ts';
 
-export const hotkeyHandlers = ({ packs }: ShellScope) =>
+export const hotkeyHandlers = ({ packs, settings }: ShellScope) =>
   ({
-    APPLICATION_HOTKEYS: (event) => ({ data: { hotkeys: event.hotkeys } }),
-
     PROCESS_GLOBAL_HOTKEY: (event, { data, raise }) => {
       if (data.hotkeysDisabled) return;
       const { hotkeyEvent, originalEvent } = event;
-      const actionType = processHotkeys(hotkeyEvent, data.hotkeys, {
+      const actionType = processHotkeys(hotkeyEvent, settings.port.get<AppSettings>({ kind: 'app' })?.hotkeys ?? {}, {
         toggleInspectionPanel: 'TOGGLE_INSPECTION_PANEL',
         switchSurfaceUp: 'SWITCH_SURFACE_UP',
         switchSurfaceDown: 'SWITCH_SURFACE_DOWN',

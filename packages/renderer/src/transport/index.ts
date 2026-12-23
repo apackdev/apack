@@ -1,482 +1,207 @@
-/**
- * Single-port renderer transport over Electron's brokered `MessagePort` (`window.electronAPI.backendPort`).
- *
- * Multiplexes `@apackdev/link` (`mux.link`) and the off-bus Host Control RPC lane (`mux.control`) onto
- * one `MessagePort` per backend generation. Requests the window port on module load, so a call made before the
- * port arrives waits for it, and notifies the shell whenever the backend restarts or reloads with a fresh port
- * generation.
- */
-import { dial, join, type Following, type Link, type Outcome, type Port } from '@apackdev/link';
-import { createHostControlClient, type HostControlContract } from '@apackdev/host/transport/control-contract';
-import {
-  attachMessageOrigin,
-  BUS_LINK_TARGET,
-  BUS_SEND_ASK,
-  decodeBusEnvelope,
-  encodeBusSendPayload,
-  originSending,
-} from '@apackdev/host/transport/link-protocol';
-import {
-  ControlRpcError,
-  muxTransport,
-  type ControlCallOptions,
-  type ControlClient,
-  type ControlSubscribeOptions,
-  type ControlSubscriptionHandle,
-  type ControlSubscriptionHandlers,
-  type MuxedTransport,
-} from '@apackdev/host/transport/mux';
+// This window's connection to the backend: one link (`@apackdev/link`) over the port the main process brokers for it,
+// and a new one over the port that follows when the backend has started again.
+//
+// It is one `Port` for as long as the window lives. What is told, asked or followed while there is no connection waits
+// for the next, in the order it was made. An ask ends with the connection it was made over, answered `disconnected`; a
+// view is followed again over the next.
+import { dial, join, type Failure, type Link, type Port } from '@apackdev/link';
+import type { ShellFailure } from '@apackdev/host/fe';
+import { clientEnd } from '@apackdev/host/transport/client-end';
+import { decodeBusEnvelope } from '@apackdev/host/transport/link-protocol';
 import type { Message } from '@apackdev/sdk/events';
-import type { _BackendPortTransport, _HostBridge } from '@apackdev/sdk/fe';
-import type { ViewUpdate } from '@apackdev/sdk/framework';
-
-interface TransportSession {
-  readonly generation: number;
-  readonly mux: MuxedTransport;
-  readonly control: ControlClient<HostControlContract>;
-  readonly link: Link;
-  readonly remote: Port;
-  closed: boolean;
-}
-
-interface SessionWaiter {
-  readonly resolve: (session: TransportSession) => void;
-  readonly reject: (error: Error) => void;
-}
+import type { _ApiStatusEvent, _BackendPortTransport, _HostBridge } from '@apackdev/sdk/fe';
 
 export interface TransportSubscriber {
   onConnected(): void;
+  /** The connection ended: `onConnected` follows when there is another, and `onFailed` when there will be none */
   onDisconnected(): void;
+  onFailed(why: ShellFailure): void;
+  /** What a system told a surface */
   onMessage(message: Message): void;
 }
 
-export interface LinkAskOptions {
-  readonly signal?: AbortSignal;
-  readonly heard?: (update: unknown) => void;
+export interface WindowTransport extends Port {
+  subscribe(subscriber: TransportSubscriber): () => void;
 }
 
-type ControlRequests = HostControlContract['requests'];
-type ControlSubscriptions = HostControlContract['subscriptions'];
-
-type ApiStatusBridge = Pick<NonNullable<_HostBridge['apiStatus']>, 'getStatus' | 'onEvent'>;
 type TransportBridge = {
   readonly backendPort?: _HostBridge['backendPort'];
-  readonly apiStatus?: ApiStatusBridge;
+  readonly apiStatus?: Pick<_HostBridge['apiStatus'], 'getStatus' | 'onEvent'>;
 };
 
-function apiFailureMessage(event: {
-  readonly type: string;
-  readonly error?: unknown;
-  readonly message?: string;
-  readonly source?: string;
-}): string {
-  if (event.type === 'api:fatal') {
-    if (event.message) return `[${event.source ?? 'api'}] ${event.message}`;
-    return 'Backend process encountered a fatal error.';
-  }
-  const error = event.error as { message?: string } | string | undefined;
-  if (typeof error === 'string' && error.length > 0) return error;
-  if (typeof error === 'object' && error !== null && typeof error.message === 'string' && error.message.length > 0) {
-    return error.message;
-  }
-  return 'The backend process stopped unexpectedly.';
+/** What waits for a connection */
+interface Waiting {
+  start(backend: Port): void;
+  fail(why: Failure): void;
 }
 
+/** Why the API process stopped or failed: its message and stack apart, which the error page lays out */
+function failureOf(event: Extract<_ApiStatusEvent, { type: 'api:fatal' | 'api:stopped' | 'api:error' }>): ShellFailure {
+  if (event.type === 'api:fatal') return { message: `[${event.source ?? 'api'}] ${event.message}`, stack: event.stack };
+  const { message, stack } = typeof event.error === 'string' ? { message: event.error } : event.error;
+  return { message: message || 'The backend process stopped unexpectedly.', stack };
+}
+
+const unavailable = (why: ShellFailure): Failure => ({ kind: 'unavailable', message: typeof why === 'string' ? why : why.message });
+
 export function createWindowTransport(
-  getBridge: () => TransportBridge | undefined = () =>
-    typeof window !== 'undefined' ? (window.electronAPI as _HostBridge | undefined) : undefined,
-) {
-  let activeSession: TransportSession | undefined;
-  let bridgeAttached = false;
-  let statusAttached = false;
-  let permanentFailure: Error | undefined;
+  getBridge: () => TransportBridge | undefined = () => window.electronAPI as _HostBridge | undefined,
+): WindowTransport {
+  let connection: { readonly link: Link; readonly backend: Port } | undefined;
+  /** Why there will be no connection, until the main process starts the backend again */
+  let failure: ShellFailure | undefined;
+  let bridged = false;
   const subscribers = new Set<TransportSubscriber>();
-  const sessionWaiters = new Set<SessionWaiter>();
+  const waiting = new Set<Waiting>();
+  const thrown = (error: unknown) => console.error('[transport]', error);
 
-  function failPendingWaiters(error: Error): void {
-    permanentFailure = error;
-    for (const waiter of Array.from(sessionWaiters)) {
-      sessionWaiters.delete(waiter);
-      waiter.reject(error);
-    }
+  function lose(): void {
+    if (!connection) return;
+    const { link } = connection;
+    connection = undefined;
+    link.close();
+    for (const subscriber of subscribers) subscriber.onDisconnected();
   }
 
-  function teardownSession(session: TransportSession, notifyDisconnect: boolean): void {
-    if (session.closed) return;
-    session.closed = true;
-    if (activeSession === session) {
-      activeSession = undefined;
-    }
-    try {
-      session.control.dispose();
-    } catch {
-      /* best-effort teardown */
-    }
-    try {
-      session.link.close();
-    } catch {
-      /* best-effort teardown */
-    }
-    try {
-      session.mux.close();
-    } catch {
-      /* best-effort teardown */
-    }
-    if (notifyDisconnect) {
-      for (const sub of Array.from(subscribers)) {
-        try {
-          sub.onDisconnected();
-        } catch (error) {
-          console.error('[transport] onDisconnected failed:', error);
-        }
-      }
-    }
-  }
-
-  function attachPort(raw: _BackendPortTransport, generation: number): void {
-    permanentFailure = undefined;
-    const previous = activeSession;
-    if (previous) {
-      teardownSession(previous, true);
-    }
-
-    const mux = muxTransport(raw);
-    const control = createHostControlClient(mux.control);
-    const link = dial(mux.link, {
-      thrown: (error) => {
-        console.error('[transport] Link error:', error);
-      },
+  function connect(over: _BackendPortTransport): void {
+    lose();
+    failure = undefined;
+    const link = dial(over, { thrown });
+    let ended = false;
+    // Ahead of `join`, which tells the asks and views of a link that ended: what one of them does then finds no connection
+    link.onEnd(() => {
+      ended = true;
+      if (connection?.link === link) lose();
     });
-
-    const localPort: Port = {
-      tell: (to, payload, how) => {
+    const backend = join(
+      link,
+      clientEnd((to, payload) => {
         const message = decodeBusEnvelope(to, payload);
-        if (!message) return;
-        attachMessageOrigin(message, how?.origin);
-        for (const sub of Array.from(subscribers)) {
-          try {
-            sub.onMessage(message);
-          } catch (error) {
-            console.error('[transport] onMessage failed:', error);
-          }
-        }
-      },
-      ask: (_to, _name, _args, _heard, ended) => {
-        ended({ ok: false, failure: { kind: 'unavailable', message: 'Renderer does not answer backend asks' } });
-        return () => {};
-      },
-      follow: (_feature, _view, _args, _shown, over) => {
-        over({ kind: 'unavailable', message: 'Renderer does not serve backend views' });
-        return { stop: () => {} };
-      },
-    };
-
-    const remote = join(link, localPort, {
-      thrown: (error) => {
-        console.error('[transport] Peer callback error:', error);
-      },
-    });
-
-    const session: TransportSession = { generation, mux, control, link, remote, closed: false };
-    activeSession = session;
-
-    const onClosed = (): void => {
-      teardownSession(session, true);
-    };
-    raw.onClose(onClosed);
-    link.onEnd(onClosed);
-
-    for (const waiter of Array.from(sessionWaiters)) {
-      sessionWaiters.delete(waiter);
-      waiter.resolve(session);
-    }
-    for (const sub of Array.from(subscribers)) {
+        if (message) for (const subscriber of subscribers) subscriber.onMessage(message);
+      }),
+      { thrown },
+    );
+    if (ended) return;
+    connection = { link, backend };
+    const starting = [...waiting];
+    waiting.clear();
+    for (const { start } of starting) {
       try {
-        sub.onConnected();
+        start(backend);
       } catch (error) {
-        console.error('[transport] onConnected failed:', error);
+        // An event the link can't carry (an ask or a view is answered so): what told it has gone on, and what waits behind it goes
+        thrown(error);
       }
     }
+    // Ended by what waited, which was more than a link may hold
+    if (connection?.link !== link) return;
+    for (const subscriber of subscribers) subscriber.onConnected();
   }
 
-  function ensureBridgeConnected(): void {
-    const bridge = getBridge();
-    if (!bridge) return;
-
-    if (!statusAttached && bridge.apiStatus) {
-      statusAttached = true;
-      bridge.apiStatus.onEvent((event: { type: string; restarting?: boolean; error?: unknown; message?: string; source?: string }) => {
-        if (event.type === 'api:started' || event.type === 'api:restarting') {
-          permanentFailure = undefined;
-          return;
-        }
-        if (event.type === 'api:stopped' && event.restarting) return;
-        if (event.type === 'api:fatal' || event.type === 'api:stopped' || event.type === 'api:error') {
-          failPendingWaiters(new Error(apiFailureMessage(event)));
-        }
-      });
-      void bridge.apiStatus
-        .getStatus()
-        .then((status) => {
-          if (activeSession && !activeSession.closed) return;
-          if (status.error && !status.running && status.restartAttempts >= 3) {
-            const msg =
-              typeof status.error === 'string' ? status.error : status.error.message || 'The backend process stopped unexpectedly.';
-            failPendingWaiters(new Error(msg));
-          }
-        })
-        .catch(() => {});
-    }
-
-    if (!bridgeAttached && bridge.backendPort) {
-      bridgeAttached = true;
-      bridge.backendPort.connect((raw, info) => {
-        attachPort(raw, info.generation);
-      });
-    }
+  function giveUp(why: ShellFailure): void {
+    lose();
+    failure = why;
+    const failing = [...waiting];
+    waiting.clear();
+    for (const { fail } of failing) fail(unavailable(why));
+    for (const subscriber of subscribers) subscriber.onFailed(why);
   }
 
-  function waitForSession(signal?: AbortSignal): Promise<TransportSession> {
-    ensureBridgeConnected();
-    if (activeSession && !activeSession.closed) {
-      return Promise.resolve(activeSession);
-    }
-    if (permanentFailure) {
-      return Promise.reject(permanentFailure);
-    }
-    if (signal?.aborted) {
-      return Promise.reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
-    }
-    return new Promise<TransportSession>((resolve, reject) => {
-      const waiter: SessionWaiter = {
-        resolve: (session) => {
-          signal?.removeEventListener('abort', onAbort);
-          resolve(session);
-        },
-        reject: (error) => {
-          signal?.removeEventListener('abort', onAbort);
-          reject(error);
-        },
-      };
-      const onAbort = (): void => {
-        sessionWaiters.delete(waiter);
-        reject(signal!.reason ?? new DOMException('Aborted', 'AbortError'));
-      };
-      sessionWaiters.add(waiter);
-      signal?.addEventListener('abort', onAbort, { once: true });
+  function bridge(): void {
+    const main = bridged ? undefined : getBridge();
+    if (!main) return;
+    bridged = true;
+    main.apiStatus?.onEvent((event) => {
+      if (event.type === 'api:started' || event.type === 'api:restarting') failure = undefined;
+      else if (event.type !== 'api:stopped' || !event.restarting) giveUp(failureOf(event));
     });
+    // The backend may have failed for good before this window started listening
+    void main.apiStatus?.getStatus().then(({ error, running, restartAttempts }) => {
+      if (!connection && error && !running && restartAttempts >= 3) giveUp(error);
+    });
+    main.backendPort?.connect(connect);
   }
 
-  const transport = {
-    /** Subscribes to window transport session lifecycle and incoming bus messages. */
-    subscribe(subscriber: TransportSubscriber): () => void {
-      ensureBridgeConnected();
+  /** Runs `start` over the connection there is, else over the next. Answers what takes it back, started or not */
+  function connected(start: (backend: Port) => () => void, fail: (why: Failure) => void): () => void {
+    bridge();
+    if (connection) return start(connection.backend);
+    if (failure !== undefined) {
+      fail(unavailable(failure));
+      return () => {};
+    }
+    let undo: (() => void) | undefined;
+    const wait: Waiting = {
+      start: (backend) => {
+        undo = start(backend);
+      },
+      fail,
+    };
+    waiting.add(wait);
+    return () => (undo ? undo() : void waiting.delete(wait));
+  }
+
+  // The one subscriber the preload bridge takes: asked for a port as soon as there is a window to give it to
+  bridge();
+
+  return {
+    subscribe(subscriber) {
       subscribers.add(subscriber);
-      if (activeSession && !activeSession.closed) {
-        queueMicrotask(() => {
-          if (subscribers.has(subscriber) && activeSession && !activeSession.closed) {
-            subscriber.onConnected();
-          }
-        });
-      }
+      bridge();
+      const already = connection;
+      const why = failure;
+      // As it stood before anybody was told, once the caller has what unsubscribes it
+      if (already) queueMicrotask(() => connection === already && subscribers.has(subscriber) && subscriber.onConnected());
+      else if (why !== undefined) queueMicrotask(() => failure === why && subscribers.has(subscriber) && subscriber.onFailed(why));
       return () => {
         subscribers.delete(subscriber);
       };
     },
 
-    /** Calls a Host Control RPC method over `mux.control`, waiting for the initial port if still booting. */
-    async controlCall<M extends keyof ControlRequests & string>(
-      method: M,
-      ...args: [ControlRequests[M]['input']] extends [void]
-        ? [input?: ControlRequests[M]['input'], options?: ControlCallOptions]
-        : [input: ControlRequests[M]['input'], options?: ControlCallOptions]
-    ): Promise<ControlRequests[M]['output']> {
-      const [input, options] = args as [ControlRequests[M]['input'], ControlCallOptions | undefined];
-      const session = await waitForSession(options?.signal);
-      return await (session.control.call as (m: string, i: unknown, o?: ControlCallOptions) => Promise<ControlRequests[M]['output']>)(
-        method,
-        input,
-        options,
+    tell: (to, event, how) => {
+      connected(
+        (backend) => {
+          backend.tell(to, event, how);
+          return () => {};
+        },
+        () => {},
       );
     },
 
-    /** Calls a Host Control RPC method only when an open session already exists; returns `undefined` without waiting otherwise. */
-    tryControlCall<M extends keyof ControlRequests & string>(
-      method: M,
-      ...args: [ControlRequests[M]['input']] extends [void]
-        ? [input?: ControlRequests[M]['input'], options?: ControlCallOptions]
-        : [input: ControlRequests[M]['input'], options?: ControlCallOptions]
-    ): Promise<ControlRequests[M]['output'] | undefined> {
-      const session = activeSession;
-      if (!session || session.closed) return Promise.resolve(undefined);
-      const [input, options] = args as [ControlRequests[M]['input'], ControlCallOptions | undefined];
-      return (session.control.call as (m: string, i: unknown, o?: ControlCallOptions) => Promise<ControlRequests[M]['output']>)(
-        method,
-        input,
-        options,
-      );
-    },
+    ask: (to, name, args, heard, ended, how) =>
+      connected(
+        (backend) => backend.ask(to, name, args, heard, ended, how),
+        (why) => ended({ ok: false, failure: why }),
+      ),
 
-    /** Opens a Host Control RPC subscription on the active `mux.control` lane. */
-    controlSubscribe<M extends keyof ControlSubscriptions & string>(
-      method: M,
-      input: ControlSubscriptions[M]['input'],
-      handlers: ControlSubscriptionHandlers<ControlSubscriptions[M]['output']>,
-      options?: ControlSubscribeOptions,
-    ): ControlSubscriptionHandle {
-      ensureBridgeConnected();
-      const session = activeSession;
-      if (!session || session.closed) {
-        let stopped = false;
-        const waitController = new AbortController();
-        const waitSignal = options?.signal ? AbortSignal.any([options.signal, waitController.signal]) : waitController.signal;
-        const wait = waitForSession(waitSignal);
-        let inner: ControlSubscriptionHandle | undefined;
-        void wait.then(
-          (readySession) => {
-            if (stopped) return;
-            if (readySession.closed) {
-              handlers.onEnd?.(new ControlRpcError('CLOSED', 'Transport session closed before subscription started'));
-              return;
-            }
-            inner = readySession.control.subscribe(method, input, handlers, options);
-          },
-          (error) => {
-            if (stopped) return;
-            const rpcError =
-              error instanceof ControlRpcError
-                ? error
-                : new ControlRpcError('CLOSED', error instanceof Error ? error.message : String(error));
-            handlers.onEnd?.(rpcError);
-          },
-        );
-        return {
-          unsubscribe: () => {
-            if (stopped) return;
-            stopped = true;
-            waitController.abort();
-            inner?.unsubscribe();
-          },
-          get closed() {
-            return stopped || (inner?.closed ?? false);
-          },
-        };
-      }
-      return session.control.subscribe(method, input, handlers, options);
-    },
-
-    /** Sends a validated bus message over `@apackdev/link` and settles once the server accepts or refuses it. */
-    async linkSend(message: Message): Promise<void> {
-      const session = await waitForSession();
-      const outcome = await new Promise<Outcome>((resolve) => {
-        session.remote.ask(BUS_LINK_TARGET, BUS_SEND_ASK, encodeBusSendPayload(message), () => {}, resolve, originSending(message));
-      });
-      if (!outcome.ok) {
-        throw new Error(outcome.failure.message);
-      }
-    },
-
-    /** Executes a native `@apackdev/link` ask against a backend system, propagating `AbortSignal` via `left`. */
-    async linkAsk(to: string, name: string, args: unknown, options: LinkAskOptions = {}): Promise<Outcome> {
-      const { signal, heard } = options;
-      if (signal?.aborted) {
-        throw signal.reason ?? new DOMException('Aborted', 'AbortError');
-      }
-      const session = await waitForSession(signal);
-      return await new Promise<Outcome>((resolve, reject) => {
-        if (signal?.aborted) {
-          reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
-          return;
-        }
-        let settled = false;
-        const cancel = session.remote.ask(
-          to,
-          name,
-          args,
-          (update) => {
-            if (!settled) heard?.(update);
-          },
-          (outcome) => {
-            if (settled) return;
-            settled = true;
-            signal?.removeEventListener('abort', onAbort);
-            resolve(outcome);
-          },
-        );
-        const onAbort = (): void => {
-          if (settled) return;
-          settled = true;
-          cancel();
-          reject(signal!.reason ?? new DOMException('Aborted', 'AbortError'));
-        };
-        if (!settled && signal) {
-          if (signal.aborted) {
-            onAbort();
-          } else {
-            signal.addEventListener('abort', onAbort, { once: true });
-          }
-        }
-      });
-    },
-
-    /** Follows a backend EARS view over `@apackdev/link`, delivering `ViewUpdate` frames until stopped. */
-    linkFollow(
-      feature: string,
-      view: string,
-      args: unknown,
-      handlers: {
-        onUpdate(update: ViewUpdate): void;
-        onError(error: Error): void;
-      },
-    ): { stop(): void } {
-      ensureBridgeConnected();
+    follow(feature, view, args, shown, over, how) {
       let stopped = false;
-      let following: Following | undefined;
-      const waitController = new AbortController();
-
-      const startOn = (session: TransportSession): void => {
-        if (stopped) return;
-        if (session.closed) {
-          handlers.onError(new Error('Transport session closed'));
-          return;
-        }
-        following = session.remote.follow(
-          feature,
-          view,
-          args,
-          (update) => {
-            if (!stopped) handlers.onUpdate(update as ViewUpdate);
-          },
-          (failure) => {
-            if (!stopped) handlers.onError(new Error(failure.message));
-          },
-        );
+      let leave: () => void;
+      const start = () => {
+        leave = connected((backend) => {
+          const following = backend.follow(
+            feature,
+            view,
+            args,
+            shown,
+            (why) => {
+              if (why.kind !== 'disconnected') over(why);
+              else if (!stopped) start();
+            },
+            how,
+          );
+          return () => following.stop();
+        }, over);
       };
-
-      if (activeSession && !activeSession.closed) {
-        startOn(activeSession);
-      } else {
-        void waitForSession(waitController.signal).then(startOn, (error) => {
-          if (!stopped) handlers.onError(error instanceof Error ? error : new Error(String(error)));
-        });
-      }
-
+      start();
       return {
         stop: () => {
-          if (stopped) return;
           stopped = true;
-          waitController.abort();
-          following?.stop();
-          following = undefined;
+          leave();
         },
       };
     },
   };
-
-  // Eagerly attach the single preload `backendPort` subscriber when running in a real Electron window.
-  ensureBridgeConnected();
-
-  return transport;
 }
 
 export const windowTransport = createWindowTransport();

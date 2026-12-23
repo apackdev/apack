@@ -1,13 +1,7 @@
 <template>
-  <div class="text-sm font-medium text-neutral-300">
-    {{ content }}
-  </div>
+  <p class="text-base font-medium text-fg">{{ content }}</p>
 </template>
 
 <script setup lang="ts">
-interface Props {
-  content: string;
-}
-
-defineProps<Props>();
+defineProps<{ content: string }>();
 </script>

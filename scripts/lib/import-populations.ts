@@ -1,9 +1,7 @@
 /**
  * Where the import rules look: the packs, the packages, and the files under a given path.
  *
- * The definition, not the rules — `scripts/check-import-specifiers.ts` is the command over it, the same split
- * as `scripts/spec.ts` over `scripts/lib/spec-plan.ts`. These were four separate regions of that file, far
- * enough apart that `PACK_CODE_DIRS` was declared after seven functions that take it as a default.
+ * The definition, not the rules — `scripts/check-import-specifiers.ts` is the command over it.
  *
  * **It walks the filesystem, and cannot ask git.** Every function here takes a `root`, and the rules' own specs
  * pass one from `mkdtempSync` — a fixture tree that is no git repository, where `git ls-files` answers nothing.

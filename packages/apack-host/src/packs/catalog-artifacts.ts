@@ -1,8 +1,8 @@
-import type { PackCatalogSnapshot } from './catalog-types.ts';
+import type { DeclaredPacks } from './catalog-types.ts';
 import type { ArtifactCatalogEntry, ArtifactDeclaration, DeclarationData } from '@apackdev/sdk/framework';
 
 /** Icon and viewer declarations remain readable without activating or importing their owner. */
-export function artifactCatalogEntries(snapshot: PackCatalogSnapshot): readonly ArtifactCatalogEntry[] {
+export function artifactCatalogEntries(snapshot: DeclaredPacks): readonly ArtifactCatalogEntry[] {
   const collect = (
     packId: string,
     entries: DeclarationData<Record<string, ArtifactDeclaration>> | undefined,

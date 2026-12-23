@@ -6,7 +6,6 @@ import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { pathToFileURL } from 'node:url';
 import { createFePackRegistry, createPackFrontends } from '@apackdev/host/fe';
-import { fakeSettings } from '@apackdev/sdk/testing';
 import { readPackBuild } from '@apackdev/host/packs';
 import { buildPack } from '../_support/pack-builds.ts';
 
@@ -86,7 +85,6 @@ export const getHeight: NonNullable<StepLayoutDescriptor['getHeight']> = node =>
         },
         remove() {},
       },
-      settingsForPack: async () => ({ port: fakeSettings(), dispose() {} }),
     },
     packs,
   );

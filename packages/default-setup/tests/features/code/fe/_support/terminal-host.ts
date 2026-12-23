@@ -3,7 +3,6 @@
 import { ref, createApp, h, nextTick, type App, type Component, type Ref } from 'vue';
 import { state, system, type AnyEvent } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { bindSettings } from '#generated/settings-fe.ts';
 import { provide as providePackState } from '#generated/state-fe.ts';
 import type { CodeSettings } from '#generated/types.ts';
 import type { TerminalActivity, TerminalInfo, TerminalRewindView } from '#features/code/fe/features/terminal/state.ts';
@@ -186,13 +185,11 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
   const codeHandle = sys.start(CODE_SURFACE, fakeCode);
   const terminalHandle = sys.child(codeHandle, 'terminal');
 
-  const stopRuntime = startFeTestRuntime({});
-  const settings = bindSettings(
-    fakeSettings({
+  const stopRuntime = startFeTestRuntime({
+    settings: fakeSettings({
       features: { [CODE_SURFACE]: { confirmTerminalClose: false, terminalScripts: [], ...options.settings } },
     }),
-  );
-  settings.activate();
+  });
 
   const root = document.createElement('div');
   document.body.appendChild(root);
@@ -250,7 +247,6 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
       app?.unmount();
       app = undefined;
       root.remove();
-      settings.dispose();
       sys.stop();
       stopRuntime();
       stopFeTestRuntime();

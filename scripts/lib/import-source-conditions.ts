@@ -1,8 +1,8 @@
 /**
  * The source-condition rule: which workspace configs must declare `@apackdev/source`, and which must not.
  *
- * The definition, not the command — `scripts/check-import-specifiers.ts` is the command over it, the same
- * split as `scripts/spec.ts` over `scripts/lib/spec-plan.ts`. It is one rule with private machinery no other
+ * The definition, not the command — `scripts/check-import-specifiers.ts` is the command over it. It is one rule with
+ * private machinery no other
  * rule calls into: a walk of the tree, a config reader that follows `extends` and `projects`, and the two
  * exception tables. Nothing here is reachable from another rule, and nothing here reaches one.
  */

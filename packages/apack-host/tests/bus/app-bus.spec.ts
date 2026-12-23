@@ -112,7 +112,7 @@ describe('createAppBus', () => {
       event: expect.objectContaining({ type: 'CLIENT_CONNECTED', hasOnboarded: true }),
     });
 
-    testRootEvents.emitPackClientConnected('fe-pack');
+    bus.send({ type: 'PACK_CLIENT_CONNECTED', packId: 'fe-pack' });
     await flush();
     expect(received).toEqual(['local-pack', 'fe-pack']);
   });

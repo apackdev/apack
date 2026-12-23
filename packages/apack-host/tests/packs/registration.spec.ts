@@ -1,6 +1,6 @@
 import { createNativePackTestRegistry } from '@apackdev/host/testing';
-import { _createPackServices } from '@apackdev/sdk/services';
-import { createSettingsStore, createSettingsService } from '../../src/features/settings/be/index.ts';
+import { _createPackServices, type SettingsAdmin } from '@apackdev/sdk/services';
+import { createSettingsStore } from '../../src/features/settings/be/store.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _createTestEngine } from '@apackdev/sdk/testing';
 import { _bindEars, boundEars } from '@apackdev/sdk/ears';
@@ -18,7 +18,13 @@ import { HOST } from '../../src/refs.ts';
 import { HOST_PACK_ID } from '@apackdev/sdk/ids';
 
 const registry = createNativePackTestRegistry();
-startTestRuntime({ packs: registry });
+/** The app's settings, which "registered settings authority" gives a store for the packs it registers */
+let appSettings: ReturnType<typeof createSettingsStore>;
+const settings: Pick<SettingsAdmin, 'get' | 'set'> = {
+  get: (target) => appSettings.get(target),
+  set: (target, path, value) => appSettings.set(target, path, value),
+};
+startTestRuntime({ packs: registry, settings: settings as SettingsAdmin });
 const {
   getPackRegistration,
   getRegisteredEntityTypes,
@@ -510,10 +516,9 @@ describe('registered settings authority', () => {
     _bindEars(previousEngine);
   });
 
-  it('binds the accepted pack and revokes retained access when it unregisters', () => {
-    const scoped = vi.fn((id: string) => admin.forPack(id));
-    const packs = createNativePackTestRegistry({ settingsForPack: scoped });
-    const admin = createSettingsService(createSettingsStore({ ears: boundEars, catalog: packs.settingsCatalog }));
+  it("gives the accepted pack the app's settings and revokes retained access when it unregisters", () => {
+    const packs = createNativePackTestRegistry();
+    appSettings = createSettingsStore({ ears: boundEars, catalog: packs.settingsCatalog });
     const generated = _createPackServices();
     const target = { kind: 'feature', featureRef: 'caller-pack/widget' } as const;
     packs.registerPack({
@@ -523,14 +528,13 @@ describe('registered settings authority', () => {
     });
 
     const retained = generated.services;
-    expect(scoped).toHaveBeenCalledWith('caller-pack');
     expect(generated.services.settings.get(target)).toEqual({ count: 1 });
     generated.services.settings.set(target, ['count'], 2);
-    expect(admin.getOverrides()).toEqual({ features: { 'caller-pack/widget': { count: 2 } } });
+    expect(appSettings.getOverrides()).toEqual({ features: { 'caller-pack/widget': { count: 2 } } });
     packs.unregisterPack('caller-pack');
 
     expect(() => generated.services.settings.set(target, ['count'], 3)).toThrow('until the host accepts');
-    expect(admin.getOverrides()).toEqual({ features: { 'caller-pack/widget': { count: 2 } } });
+    expect(appSettings.getOverrides()).toEqual({ features: { 'caller-pack/widget': { count: 2 } } });
     expect(() => retained.settings.get(target)).toThrow('revoked');
     packs.registerPack({
       id: 'caller-pack',
@@ -544,44 +548,16 @@ describe('registered settings authority', () => {
     packs.unregisterPack('caller-pack');
   });
 
-  it('enforces dependency and owner policies through the injected runtime service', () => {
-    const packs = createNativePackTestRegistry({ settingsForPack: (id) => admin.forPack(id) });
-    const admin = createSettingsService(createSettingsStore({ ears: boundEars, catalog: packs.settingsCatalog }));
-    const generated = _createPackServices();
-    const definition = { defaults: { count: 1 }, schema: { type: 'object' } };
-    packs.registerPack({
-      id: 'owner-pack',
-      settings: {
-        shared: definition,
-        private: { ...definition, access: 'owner' },
-      },
-    });
-    packs.registerPack({ id: 'consumer-pack', dependencies: { 'owner-pack': '*' }, bindServices: generated.bindServices });
-    const shared = { kind: 'pack', packId: 'owner-pack', groupId: 'shared' } as const;
-    const restricted = { kind: 'pack', packId: 'owner-pack', groupId: 'private' } as const;
-
-    expect(generated.services.settings.get(restricted)).toEqual({ count: 1 });
-    generated.services.settings.set(shared, ['count'], 2);
-    expect(generated.services.settings.get(shared)).toEqual({ count: 2 });
-    generated.services.settings.reset(shared);
-    expect(generated.services.settings.get(shared)).toEqual({ count: 1 });
-    expect(() => generated.services.settings.set(restricted, ['count'], 2)).toThrow('Only pack "owner-pack"');
-    expect(() => generated.services.settings.reset(restricted)).toThrow('Only pack "owner-pack"');
-    expect(admin.getOverrides().packs?.['owner-pack']).not.toHaveProperty('private');
-  });
-
-  it('does not supply authority to a refused registration', () => {
-    const scoped = vi.fn();
+  it('gives a refused registration nothing', () => {
     const bindServices = vi.fn();
-    const packs = createNativePackTestRegistry({ settingsForPack: scoped });
+    const packs = createNativePackTestRegistry();
     expect(() => packs.registerPack({ id: 'refused-pack', services: { settings: {} }, bindServices })).toThrow('Service collision');
-    expect(scoped).not.toHaveBeenCalled();
     expect(bindServices).not.toHaveBeenCalled();
   });
 
-  it('revokes injected authority if catalog publication refuses the declaration', () => {
-    const packs = createNativePackTestRegistry({ settingsForPack: (id) => admin.forPack(id) });
-    const admin = createSettingsService(createSettingsStore({ ears: boundEars, catalog: packs.settingsCatalog }));
+  it('gives a pack whose declaration the catalog refuses nothing', () => {
+    const packs = createNativePackTestRegistry();
+    appSettings = createSettingsStore({ ears: boundEars, catalog: packs.settingsCatalog });
     const generated = _createPackServices();
     expect(() =>
       packs.registerPack({

@@ -321,6 +321,11 @@
       "types": "./dist/design/DirectorySelect.d.ts",
       "default": "./dist/design/DirectorySelect.js"
     },
+    "./design/Disclosure": {
+      "@apackdev/source": "./src/design/Disclosure.ts",
+      "types": "./dist/design/Disclosure.d.ts",
+      "default": "./dist/design/Disclosure.js"
+    },
     "./design/EmojiPicker": {
       "@apackdev/source": "./src/design/EmojiPicker.ts",
       "types": "./dist/design/EmojiPicker.d.ts",

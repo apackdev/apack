@@ -9,7 +9,6 @@ vi.mock('@/transport/client', () => ({
     send: () => {},
     subscribe: () => () => {},
     packClientReady: () => Promise.resolve(),
-    loadedPacks: () => Promise.resolve([]),
     entityExists: () => Promise.resolve(true),
     describeConnection: () => Promise.resolve(''),
     watchView: () => () => {},

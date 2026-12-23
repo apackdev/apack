@@ -86,8 +86,7 @@ export type FeatureEventCatalogEntry = {
 
 /** Typed projections of the common declaration inventory; reading never activates a pack. */
 export interface PackCatalogView {
-  status(): 'loading' | 'ready' | 'disconnected' | 'error' | 'disposed';
-  problem(): string | undefined;
+  status(): 'loading' | 'ready' | 'disconnected';
   references(): readonly ReferenceCatalogEntry[];
   frontend(): readonly FrontendCatalogEntry[];
   steps(): readonly StepCatalogEntry[];

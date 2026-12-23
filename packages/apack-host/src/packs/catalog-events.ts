@@ -1,10 +1,10 @@
 import type { FeatureEventCatalogEntry, PackEventContracts } from '@apackdev/sdk/framework';
 import { _parseEventContracts } from '@apackdev/sdk/framework';
 import { resolveName } from '@apackdev/sdk/ids';
-import type { PackCatalogSnapshot } from './catalog-types.ts';
+import type { DeclaredPacks } from './catalog-types.ts';
 
-/** Validate a window's incoming frame before replacing its accepted declaration data. */
-export function assertEventContracts(snapshot: Pick<PackCatalogSnapshot, 'native' | 'packs' | 'sourcePacks'>): void {
+/** Validates the event contracts of a candidate catalog before it is accepted. */
+export function assertEventContracts(snapshot: Pick<DeclaredPacks, 'native' | 'packs' | 'sourcePacks'>): void {
   for (const pack of snapshot.native) _parseEventContracts(pack.eventContracts ?? {}, pack.features, true);
   for (const { snapshot: pack } of snapshot.packs) _parseEventContracts(pack.eventContracts ?? {}, pack.manifest.features);
   for (const pack of snapshot.sourcePacks) {
@@ -14,7 +14,7 @@ export function assertEventContracts(snapshot: Pick<PackCatalogSnapshot, 'native
 
 /** Static endpoint inventory; runtime validation maps describe bound endpoints separately. */
 export function eventCatalogEntries(
-  snapshot: Pick<PackCatalogSnapshot, 'native' | 'packs' | 'sourcePacks'>,
+  snapshot: Pick<DeclaredPacks, 'native' | 'packs' | 'sourcePacks'>,
 ): readonly FeatureEventCatalogEntry[] {
   const collect = (
     packId: string,

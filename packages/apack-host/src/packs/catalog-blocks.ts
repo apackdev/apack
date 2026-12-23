@@ -1,8 +1,8 @@
-import type { PackCatalogSnapshot } from './catalog-types.ts';
+import type { DeclaredPacks } from './catalog-types.ts';
 import type { BlockCatalogEntry, BlockDeclaration, DeclarationData } from '@apackdev/sdk/framework';
 
 /** Input kind and facet references are data; resolving them does not load a component or backend. */
-export function blockCatalogEntries(snapshot: PackCatalogSnapshot): readonly BlockCatalogEntry[] {
+export function blockCatalogEntries(snapshot: DeclaredPacks): readonly BlockCatalogEntry[] {
   const collect = (
     packId: string,
     entries: DeclarationData<Record<string, BlockDeclaration>> | undefined,

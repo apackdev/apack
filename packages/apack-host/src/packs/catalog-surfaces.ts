@@ -1,7 +1,7 @@
 import { SDK_ENTITIES } from '@apackdev/sdk/types';
 import { _entityDestinationsProblem, _packEntityTypes } from '@apackdev/sdk/framework';
 import { resolveName } from '@apackdev/sdk/ids';
-import type { PackCatalogSnapshot, SurfaceCatalogEntry } from './catalog-types.ts';
+import type { DeclaredPacks, SurfaceCatalogEntry } from './catalog-types.ts';
 import { referenceNameConflicts } from './catalog-references.ts';
 import type { DeclarationData, SurfaceDeclaration, NativePackDeclaration } from '@apackdev/sdk/framework';
 
@@ -45,7 +45,7 @@ export function nativeSurfaceCatalogEntries(
 }
 
 /** Surface metadata is independent of frontend delivery and actor readiness. */
-export function surfaceCatalogEntries(snapshot: PackCatalogSnapshot): readonly SurfaceCatalogEntry[] {
+export function surfaceCatalogEntries(snapshot: DeclaredPacks): readonly SurfaceCatalogEntry[] {
   return Object.freeze([
     ...nativeSurfaceCatalogEntries(snapshot.native),
     ...snapshot.packs.flatMap((pack) =>
@@ -68,7 +68,7 @@ export function surfaceCatalogEntries(snapshot: PackCatalogSnapshot): readonly S
 }
 
 /** Refuse the whole candidate before publication; disabled claims remain discoverable. */
-export function assertCatalogClaims(snapshot: PackCatalogSnapshot): void {
+export function assertCatalogClaims(snapshot: DeclaredPacks): void {
   const entities = new Set([
     ...Object.values(SDK_ENTITIES),
     ...snapshot.packs.flatMap((pack) => Object.keys(pack.snapshot.types.entities)),
@@ -95,7 +95,7 @@ export function assertCatalogClaims(snapshot: PackCatalogSnapshot): void {
  * Every pack whose global claims compete with another's, with the reason: entity destinations and reference
  * names. All competing owners are refused; discovery never chooses a winner by directory order.
  */
-export function catalogClaimConflicts(snapshot: PackCatalogSnapshot): ReadonlyMap<string, string> {
+export function catalogClaimConflicts(snapshot: DeclaredPacks): ReadonlyMap<string, string> {
   return new Map([...referenceNameConflicts(snapshot), ...surfaceDestinationConflicts(surfaceCatalogEntries(snapshot))]);
 }
 
