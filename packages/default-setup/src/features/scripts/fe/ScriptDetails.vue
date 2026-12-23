@@ -14,7 +14,7 @@
       :searchable="categories.length > 10"
       @update:model-value="setCategory"
     />
-    <ScriptParams v-model="params" label="What it takes" hint="Asked for where it is used, and read as params.name" />
+    <ScriptParams v-model="params" label="What it takes" hint="Asked for where it is used, and read as params.name." />
     <ScriptParams
       v-model="answer"
       label="What it answers"

@@ -5,8 +5,8 @@
     :surfaces="surfaces"
     :open="shell.data.activeSurfaceId"
     :attention="[]"
-    :sources="shell.data.searchSources"
-    :ask="askFeature"
+    :sources="sources"
+    :ask="ask"
     :uses="shell.data.uses"
     :start-within="palette.within"
     @choose="(choice) => send({ type: 'CHOOSE', choice })"
@@ -23,7 +23,7 @@
 // The palette, over whatever this window draws
 import { computed, watch } from 'vue';
 import { AppWindow, Ellipsis, Puzzle } from 'lucide-vue-next';
-import { HOST, useHostState, type PaletteRow } from '@apackdev/host/fe';
+import { HOST, useHostState, type AskSource, type PaletteRow, type SearchSource } from '@apackdev/host/fe';
 import { askFeature } from '@/runtime/search';
 import { REASONS } from '@/views/attention/reasons';
 import { useSurfaceNavigation } from '@/views/layout/surface-navigation';
@@ -31,6 +31,16 @@ import Palette from './Palette.vue';
 
 const { state: shell, send } = useHostState('application');
 const palette = computed(() => shell.value.data.palette);
+
+/** Settings answers in the window, where its pages are and what is on each. They come after what the features find */
+const SETTINGS: SearchSource = { ref: HOST.settings, label: 'Settings' };
+const features = computed(() => shell.value.data.searchSources);
+const sources = computed(() => [...features.value, SETTINGS]);
+const ask: AskSource = async (source, args, signal) => {
+  if (source.ref !== SETTINGS.ref) return askFeature(source, args, signal);
+  const { searchSettings } = await import('@/views/settings/search');
+  return { ok: true, value: searchSettings(args) };
+};
 
 const navigation = useSurfaceNavigation();
 const surfaces = computed(() => navigation.value.map(({ id: ref, label }) => ({ ref, label })));
