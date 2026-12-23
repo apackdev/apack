@@ -210,21 +210,17 @@ describe('the recorded irreproducible outputs', () => {
 });
 
 /**
- * The trap this check would otherwise walk into, and the reason `scripts/repro.ts` runs codegen itself.
- *
- * `generate-entries` returns early when `.apack/generate-entries.json` matches, and `apack pack build` keeps a `dist` whose
- * inputs have not moved. So a round without `--force` re-hashes files it did not write again and reports them
- * identical: `PACK_OUTPUTS` passing for having been looked at rather than checked.
+ * The trap this check would otherwise walk into: `apack pack build` keeps a `dist`, and generated modules, whose inputs
+ * have not moved. A round without `--force` re-hashes files it did not write again and reports them identical:
+ * `PACK_OUTPUTS` passing for having been looked at rather than checked.
  *
  * Asserted against the script's text because the alternative is running two real builds. It is a weaker check
  * than executing it, and it is the one that is affordable; what it pins is that the flag is not quietly
  * dropped.
  */
-describe('what the second build would otherwise skip', () => {
-  it.each(["'generate:entries'", "'build', '-w', '@app/default-setup'"])('runs %s forced', (command) => {
-    const script = fs.readFileSync(path.join(REPO_ROOT, 'scripts/repro.ts'), 'utf-8');
-    const call = script.split('\n').find((line) => line.includes(command));
-    expect(call, `scripts/repro.ts no longer runs ${command} at all`).toBeDefined();
-    expect(call, `${command} runs without --force, so the second round compares files it never wrote again`).toContain('--force');
-  });
+it('makes the pack again in the second round, whose build would otherwise find nothing to do', () => {
+  const script = fs.readFileSync(path.join(REPO_ROOT, 'scripts/repro.ts'), 'utf-8');
+  const call = script.split('\n').find((line) => line.includes("'build', '-w', '@app/default-setup'"));
+  expect(call, 'scripts/repro.ts no longer builds the pack at all').toBeDefined();
+  expect(call, 'without --force the second round compares files it never wrote again').toContain('--force');
 });

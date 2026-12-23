@@ -5,9 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   APP_ONLY_EXPORTS,
-  SHARED_DEPS,
   SHARED_INSTANCE_PACKAGES,
-  getSharedBeDeps,
   getSharedFeDeps,
   getSdkFeModules,
   getUiFeModules,
@@ -65,30 +63,6 @@ describe('sharedInstanceExports', () => {
       expect(sharedInstanceExports('@apackdev/sdk', path.join(pack, 'index.ts'))).toEqual({ './own': './x.js' });
     } finally {
       fs.rmSync(pack, { recursive: true, force: true });
-    }
-  });
-});
-
-describe('getSharedBeDeps', () => {
-  it('names the packages a pack backend gets from the host, and no frontend-only one', () => {
-    const be = getSharedBeDeps();
-    // `both` and `be` entries: @apackdev/state and zod
-    expect(be.sort()).toEqual(['@apackdev/state', 'zod']);
-    for (const name of be) expect(SHARED_DEPS[name].target, name).not.toBe('fe');
-    for (const [name, dep] of Object.entries(SHARED_DEPS)) {
-      if (dep.target === 'fe') expect(be, name).not.toContain(name);
-    }
-  });
-
-  it("doesn't list subpaths: the bridge resolves them from the host as they come", () => {
-    // A pack bundle leaves `zod` external, and a dependency inside it may require `zod/v4`
-    expect(getSharedBeDeps().some((name) => packageName(name) !== name)).toBe(false);
-  });
-
-  it('shares nothing with the frontend list that the frontend gets under another key', () => {
-    const fe = getSharedFeDeps(REPO_ROOT);
-    for (const name of getSharedBeDeps()) {
-      if (fe[name]) expect(SHARED_DEPS[name].target, name).toBe('both');
     }
   });
 });

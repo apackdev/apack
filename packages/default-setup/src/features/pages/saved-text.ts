@@ -45,6 +45,7 @@ const RETRY = 1000;
 const NEVER_GOT_THERE = new Set(['disconnected', 'unavailable', 'abandoned']);
 
 interface Draft {
+  readonly name: string;
   /** What is shown */
   text: string;
   /** What `text` was typed over. The two are the same when nothing typed is waiting */
@@ -72,24 +73,21 @@ const drafts = new Map<string, Draft>();
 /** The text `source` answers, to type in, until the calling scope ends. While it answers nothing there is no text */
 export function useSavedText(source: () => StoredText | undefined): SavedText {
   const shown = shallowRef<Draft>();
-  let name: string | undefined;
 
   const leave = () => {
-    if (shown.value) {
-      shown.value.shown -= 1;
-      void send(shown.value);
-      forget(name!, shown.value);
-    }
-    shown.value = name = undefined;
+    const left = shown.value;
+    if (!left) return;
+    shown.value = undefined;
+    left.shown -= 1;
+    void send(left);
   };
   watch(
     source,
     (now) => {
-      if (now?.name !== name) leave();
+      if (now?.name !== shown.value?.name) leave();
       if (!now) return;
       if (!shown.value) {
-        name = now.name;
-        shown.value = drafts.get(name) ?? startDraft(now);
+        shown.value = drafts.get(now.name) ?? startDraft(now);
         shown.value.shown += 1;
       }
       hear(shown.value, now.text);
@@ -137,6 +135,7 @@ export function useSavedText(source: () => StoredText | undefined): SavedText {
 
 function startDraft({ name, text, save }: StoredText): Draft {
   const draft: Draft = shallowReactive({
+    name,
     text,
     base: text,
     stored: text,
@@ -155,15 +154,6 @@ function startDraft({ name, text, save }: StoredText): Draft {
 
 const isWaiting = (draft: Draft): boolean => draft.text !== draft.base;
 const isAtOdds = (draft: Draft): boolean => draft.failure?.kind === 'changed';
-
-/** Lets a text go that nobody shows once all of it is stored */
-function forget(name: string, draft: Draft): void {
-  const settle = () => {
-    if (draft.shown === 0 && draft.sent === undefined && !isWaiting(draft) && drafts.get(name) === draft) drafts.delete(name);
-  };
-  if (draft.sent === undefined) settle();
-  else watch(() => draft.sent, settle, { once: true });
-}
 
 function type(draft: Draft, text: string): void {
   draft.text = text;
@@ -198,11 +188,15 @@ function saveIn(draft: Draft, delay: number): void {
   draft.timer = setTimeout(() => void send(draft), delay);
 }
 
-/** Saves what is waiting, one save at a time, until nothing is */
+/** Saves what is waiting, one save at a time, until nothing is. A text that nobody shows is let go then */
 async function send(draft: Draft): Promise<void> {
   clearTimeout(draft.timer);
   draft.isAskedAgain = draft.sent !== undefined;
-  if (draft.isAskedAgain || !isWaiting(draft) || isAtOdds(draft)) return;
+  if (draft.isAskedAgain || isAtOdds(draft)) return;
+  if (!isWaiting(draft)) {
+    if (draft.shown === 0) drafts.delete(draft.name);
+    return;
+  }
   const { text: sent, heard } = draft;
   draft.sent = sent;
   const outcome = await draft.save(sent, draft.base);

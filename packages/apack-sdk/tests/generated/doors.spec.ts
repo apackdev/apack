@@ -40,6 +40,7 @@ startTestRuntime({
           create('Memo', { label: 'written beside the setting' });
           settingsWrites.push({ target, path, value });
         },
+        reset: (target: SettingsTarget, path?: readonly string[]) => settingsWrites.push({ target, reset: path ?? 'all' }),
       })[member as string],
   }),
 });
@@ -253,10 +254,22 @@ describe('settings', () => {
     expect(query('Memo').count()).toBe(1);
   });
 
+  it('resets all of them, or the one a path names', () => {
+    const target = { kind: 'feature', featureRef: 'mini/notes' };
+    settingsOf('notes').reset();
+    settingsOf('notes').reset(['chat', 'quick']);
+    expect(settingsWrites).toEqual([
+      { target, reset: 'all' },
+      { target, reset: ['chat', 'quick'] },
+    ]);
+  });
+
   it('refuses what no feature declares', () => {
     const wrong = () => {
       // @ts-expect-error no such setting
       void settingsOf('notes').get().recentLimt;
+      // @ts-expect-error no such setting
+      settingsOf('notes').reset(['recentLimt']);
       // @ts-expect-error a wrong value
       settingsOf('notes').set({ path: ['chat', 'quick'], value: 1 });
       // @ts-expect-error no such feature
