@@ -1,7 +1,6 @@
 // What the app does with its settings when it is asked to: each change is stored, or refused with what is wrong with it.
-import { boundHost } from '@apackdev/sdk/runtime/internals';
 import type { CommandScope } from '@apackdev/sdk/framework';
-import { AppDataBusyError, _settingsAdmin as settings } from '@apackdev/sdk/services';
+import { AppDataBusyError, services, _settingsAdmin as settings } from '@apackdev/sdk/services';
 import type { CommandsFor } from '../../commands.ts';
 import { restartBrain } from '../../restart-brain.ts';
 import type { SettingsAsks } from '../asks.ts';
@@ -30,7 +29,7 @@ export const settingsCommands: CommandsFor<SettingsAsks> = {
     refuses: ['busy'],
     async run(_args, { refuse }) {
       try {
-        await boundHost().services.appData.reset();
+        await services.appData.reset();
       } catch (error) {
         if (error instanceof AppDataBusyError) throw refuse('busy', error.message);
         throw error;
