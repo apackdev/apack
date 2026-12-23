@@ -111,8 +111,8 @@ function planRuns(files: readonly string[]): Run[] {
 function vitestOf({ suites }: Run): { cwd: string; choice: string[]; withSource: boolean } {
   const [first] = suites;
   if (first!.half !== 'unit' || first!.ofPack) return { cwd: first!.cwd, choice: ['--config', first!.config], withSource: !first!.ofPack };
-  // The root's configuration has the unit specs of every workspace that resolves source, each a project or a few
-  return { cwd: '.', choice: suites.flatMap(({ workspace }) => ['--project', workspace, '--project', `${workspace}:*`]), withSource: true };
+  // The root's configuration has the unit specs of every workspace that resolves source, each a project of its name
+  return { cwd: '.', choice: suites.flatMap(({ workspace }) => ['--project', workspace]), withSource: true };
 }
 
 /** How a run ended: whether it passed, how many specs it had, and how many of their cases ran */

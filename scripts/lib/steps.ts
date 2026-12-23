@@ -107,6 +107,7 @@ const cores = os.availableParallelism();
 /** What starts every suite and sets it up, each by its path */
 const SUITE_SETUP = [
   'scripts/with-source.mjs',
+  'scripts/lib/host-suite.ts',
   'packages/apack-host/src/build/node-options.js',
   'packages/apack-testing/src',
   'packages/apack-testing/tsconfig.json',
@@ -262,7 +263,20 @@ const checks: Step[] = [
   {
     name: 'typecheck:scripts',
     run: 'tsc -p scripts',
-    inputs: [...TOOLS, 'scripts', 'build', 'types', ...LIBRARIES, 'packages/apack-cli/src', 'packages/apack-ui/scripts'],
+    inputs: [
+      ...TOOLS,
+      'scripts',
+      'build',
+      'types',
+      ...LIBRARIES,
+      'packages/apack-cli/src',
+      'packages/apack-ui/scripts',
+      // Each suite's configuration, and what the window's takes from its build's
+      'vitest.config.ts',
+      'vitest.integration.config.ts',
+      ...SUITES.filter(({ ofPack }) => !ofPack).map(({ cwd, config }) => `${cwd}/${config}`),
+      ...['vite.config.ts', 'content-security-policy.ts', 'scripts'].map((name) => `packages/renderer/${name}`),
+    ],
     reads: isCompiled,
   },
   {

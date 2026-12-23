@@ -82,11 +82,10 @@ export default defineConfig({
 **A test is bounded by its progress, never by the clock.** `definePackTestConfig` turns vitest's clock off
 (`testTimeout: 0`, `hookTimeout: 0`), and `isolatedDataDir`'s setup files include the progress guard
 (`src/vitest-progress-guard.ts`, a bundle entry loaded by path like the worker), which fails a test or a file's hooks
-whose process tree goes `IDLE_MS` without CPU, and a test that spends its CPU budget: the config's
-`apack.testCpuMs`, or the test's own `{ meta: cpuBudget(ms) }` from this entry. A busy machine stretches a test's
-wall time and leaves its CPU alone, so a slow test is never failed for it. Each test's spend is written to its
-`meta.cpuMs`, which the repo's reporter reads. The guard reads the worker's own CPU from `process.cpuUsage()` and
-its children's from `ps`, the reading `boundedSpawn` takes, and holds the budget at ten times its size under `APACK_CEILING=loose`.
+whose process tree goes `IDLE_MS` without CPU, and a test that spends five minutes of CPU, or what it declares with
+`{ meta: cpuBudget(ms) }` from this entry. A busy machine stretches a test's
+wall time and leaves its CPU alone, so a slow test is never failed for it. The guard reads the worker's own CPU from
+`process.cpuUsage()` and its children's from `ps`, and holds the budget at ten times its size under `APACK_CEILING=loose`.
 `cpuBudget` is a function rather than a typed `meta` field because vitest declares `TaskMeta` in `@vitest/runner`,
 which this package does not depend on. `@app/internal-repo-checks`' `progress-guard.integration.spec.ts` is the guard over
 a real run.
@@ -95,7 +94,7 @@ a real run.
 and every host config's): `GIT_CONFIG_GLOBAL` is the null device, `GIT_CONFIG_NOSYSTEM=1`, and an inherited
 `GIT_CONFIG_PARAMETERS`/`GIT_CONFIG_COUNT` is dropped. A spec needing an identity, a branch name or a setting gives it
 to its own repository or command; one testing what git does with a user's config writes that file and points
-`GIT_CONFIG_GLOBAL` at it, which outranks `HOME`. A new vitest config lists it beside the progress guard.
+`GIT_CONFIG_GLOBAL` at it, which outranks `HOME`. `scripts/lib/host-suite.ts` is where every host config gets both.
 
 **A file fails when it ends with a process it started running on out of its worker's reach**
 (`src/leftover-processes.ts`, read by the guard from one `ps` listing as each file ends). Two shapes: a descendant
