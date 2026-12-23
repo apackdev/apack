@@ -233,7 +233,7 @@ const packLoads = new WeakMap<ElectronApplication, PackLoad>();
  * The tail below is a ring buffer the fixture reports on its own failures, and `DEBUG_E2E=1` prints
  * everything to the terminal — neither is reachable once a run is over, which is what made
  * "re-run under DEBUG_E2E" the standard next step. Electron's own logs are no better: a run given its own
- * data dir keeps them there (`packages/main/src/app-context.ts`), and an ephemeral drive session deletes
+ * data dir keeps them there (`packages/main/src/app-environment.ts`), and an ephemeral drive session deletes
  * that dir on the way out, taking them with it.
  *
  * Playwright's `outputDir` is the one place that outlives the app and not the run: it is wiped at the start

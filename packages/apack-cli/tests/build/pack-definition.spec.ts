@@ -1,7 +1,9 @@
 // How a build reads a `pack.ts`: the pack is bundled and the bundle is run, so what is described is what ships.
 import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import type { ContentCompilerModule } from '@apackdev/sdk/build';
 import { definedPackFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
@@ -72,6 +74,36 @@ export const memo = defineStep({
   expect(manifest.features?.memos.surface).toMatchObject({ canvas: 'src/features/memos/page.vue' });
   expect(manifest.extensions?.steps?.memo?.fe).toMatchObject({ components: { form: 'src/steps/memo.vue' } });
   expect(manifest.extensions?.help).toEqual({ path: 'docs/help' });
+});
+
+it("runs with the packages the pack's own imports find, those a module asks for later included", async () => {
+  write(root, {
+    'pack.ts': packOf(
+      `content: {
+    memos: { path: './src/content', format: { entity: 'Memo', identity: ['title'], compile: async () => [{ name: (await import('./src/later.ts')).name }] } },
+  }`,
+    ),
+    'src/content/first.txt': 'First\n',
+    'src/later.ts': "import { createInspector } from '@apackdev/state/inspect';\nexport const { name } = createInspector;\n",
+    'src/features/memos/feature.ts': `import { state } from '@apackdev/state';
+import { defineFeature, entity, text } from '@apackdev/sdk/define';
+export const Memo = entity({ title: text() });
+export const memos = defineFeature({
+  description: 'Fixture memos',
+  entities: { Memo },
+  system: state<{ states: { idle: {} } }, { type: 'START' }>()({ initial: 'idle', states: { idle: {} } }),
+});
+`,
+  });
+  const { content } = await readPackDefinition(root);
+  const { compiler } = content.sources!.memos as { compiler: ContentCompilerModule };
+  const from = { key: 'memos', path: root, packDir: root, format: { entity: 'Memo', identity: ['title'] }, compileMarkdownTree: () => [] };
+  expect(await compiler(from)).toEqual([{ name: 'createInspector' }]);
+
+  // The suite's runner has the process read this repository's source, and a pack is still built against what is published
+  const required = Object.keys(createRequire(import.meta.url).cache).filter((file) => file.includes('/apack-sdk/'));
+  expect(required).toContain(path.join(REPO_ROOT, 'packages/apack-sdk/dist/define/index.js'));
+  expect(required.filter((file) => file.includes('/apack-sdk/src/'))).toEqual([]);
 });
 
 it('says which feature its pack.ts leaves out', async () => {

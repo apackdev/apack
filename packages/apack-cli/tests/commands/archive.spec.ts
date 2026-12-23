@@ -19,14 +19,17 @@ beforeEach(() => {
 });
 afterEach(() => fs.rmSync(parent, { recursive: true, force: true }));
 
-it('makes one file an app verifies, with its checksum beside it', async () => {
+it('makes one file an app verifies, with what a release attaches beside it', async () => {
   sealedPack(root, { files: { 'src/source.ts': 'first' }, runtime: 'module.exports = {};' });
-  const { file, checksumFile, sha256 } = await buildPackArchive(root, out);
-  expect(fs.readdirSync(out).sort()).toEqual(['sealed-pack-1.0.0.tgz', 'sealed-pack-1.0.0.tgz.sha256']);
+  const { file, checksumFile, integrityFile, sha256 } = await buildPackArchive(root, out);
+  expect(fs.readdirSync(out).sort()).toEqual([file, checksumFile, integrityFile].map((made) => path.basename(made)).sort());
+  expect(path.basename(file)).toBe('sealed-pack-1.0.0.tgz');
   expect(fs.readFileSync(checksumFile, 'utf8')).toContain(sha256);
 
   const extracted = await extractPackArchive(file, path.join(parent, 'extracted'), sha256);
-  expect(verifyPack(extracted).id).toBe('sealed-pack');
+  const integrity = verifyPack(extracted);
+  expect(integrity.id).toBe('sealed-pack');
+  expect(JSON.parse(fs.readFileSync(integrityFile, 'utf8'))).toEqual(integrity);
   expect(fs.readFileSync(path.join(extracted, 'runtime/index.cjs'), 'utf8')).toBe('module.exports = {};');
 });
 

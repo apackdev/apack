@@ -12,11 +12,9 @@ import {
   type SettingsWriteResult,
 } from '@apackdev/sdk/types';
 import type { AskOutcome } from '../features/commands.ts';
-import type { SettingsAsks, SettingsView } from '../features/settings/asks.ts';
+import type { SettingsChanges, SettingsView } from '../features/settings/asks.ts';
 import { getIn, isEqual } from '../features/settings/document.ts';
 import { createFollowed, type FollowView } from './followed.ts';
-
-type SettingsChanges = Omit<SettingsAsks, 'resetApp'>;
 
 /** Asks the backend's settings for a change. Always answered: `disconnected` when the connection ends first */
 export type AskSettings = <K extends keyof SettingsChanges>(

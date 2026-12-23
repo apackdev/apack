@@ -1,7 +1,7 @@
 <template>
-  <p v-if="problem || contentProblem" role="status">{{ problem || contentProblem }}</p>
+  <p v-if="problem || contentProblem" role="status" class="text-sm text-danger">{{ problem || contentProblem }}</p>
   <EditorContent v-show="!problem && !contentProblem" :editor="editor" class="conversation-viewer" />
-  <ContributedEditorPopups v-if="editor && !contentProblem" :editor="editor" :groups="groups" :generation="generation" variant="chat" />
+  <ContributedEditorPopups v-if="editor && !contentProblem" :editor="editor" :groups="groups" :generation="generation" />
 </template>
 
 <script setup lang="ts">
@@ -16,6 +16,7 @@ import { createViewerClickHandler } from './composables/createEditorClickHandler
 import { useContributedEditor } from './internal/use-contributed-editor.ts';
 import ContributedEditorPopups from './internal/ContributedEditorPopups.vue';
 import { createConversationDocument, type ConversationMessage } from './internal/conversation-document.ts';
+import './tiptap-theme.css';
 
 const props = defineProps<{
   messages: readonly ConversationMessage[];
@@ -130,18 +131,3 @@ watch(editor, (value, _previous, onCleanup) => {
   });
 });
 </script>
-
-<style>
-@import './tiptap-theme.css';
-
-/* Paragraph spacing belongs to message bodies, not the conversation's structural nodes. */
-.conversation-viewer > .ProseMirror > .conversation-message {
-  margin: 0;
-}
-.conversation-viewer > .ProseMirror {
-  outline: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-</style>

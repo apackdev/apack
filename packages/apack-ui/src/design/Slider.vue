@@ -30,5 +30,5 @@ const props = withDefaults(defineProps<FieldProps & { modelValue: number; min: n
 const emit = defineEmits<{ 'update:modelValue': [value: number] }>();
 
 const { id, frame, control } = useField(props);
-const written = computed(() => (props.unit ? `${props.modelValue} ${props.unit}` : String(props.modelValue)));
+const written = computed(() => [props.modelValue, props.unit].filter((part) => part !== undefined).join(props.unit === '%' ? '' : ' '));
 </script>

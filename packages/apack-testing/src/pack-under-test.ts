@@ -7,23 +7,6 @@ import { describeImportedPack, GENERATED_EVENT_CONTRACTS_FILE, resolveContentSou
 import { _declarationRevision, ManifestSchema, PACK_FILE, type PackManifest, type PackSnapshot } from '@apackdev/pack-format';
 import type { Pack } from '@apackdev/sdk/define';
 import { _parseEventContracts, type ContentRuntime, type PackEventContracts, type PackRegistration } from '@apackdev/sdk/framework';
-import type { ContentApplier } from '@apackdev/sdk/utils';
-
-/** What the tests of a pack that is declared by an `apack.json` import of its generated modules */
-export interface DeclaredPack {
-  /** The pack's own content runtime: `import { contentRuntime } from '#generated/content-runtime'` */
-  contentRuntime: ContentRuntime;
-  /**
-   * The pack's runtime registration, `import { registration } from '#generated/pack-entry'`: registers
-   * its systems, services, steps and designations, for `startApp`.
-   */
-  registration?: PackRegistration;
-  /**
-   * Without `registration`, the pack's appliers, `import { appliers } from '#generated/appliers'`, which `importContent` runs
-   * (a registration carries its own)
-   */
-  appliers?: ContentApplier[];
-}
 
 export interface PackUnderTest {
   readonly manifest: PackManifest;
@@ -46,7 +29,11 @@ export function definedPack(packDir: string, pack: Pack): PackUnderTest {
   return { manifest, ...described, declarationRevision, registration, dir: path.join(packDir, 'dist') };
 }
 
-export function declaredPack(packDir: string, { contentRuntime, registration }: DeclaredPack): PackUnderTest {
+/** The pack an `apack.json` declares, by what its build generated */
+export function declaredPack(
+  packDir: string,
+  { contentRuntime, registration }: { contentRuntime: ContentRuntime; registration?: PackRegistration },
+): PackUnderTest {
   const manifest = assertValid(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')), 'apack.json');
   const declarationRevision = _declarationRevision(manifest);
   const generated = registration ? [contentRuntime, registration] : [contentRuntime];

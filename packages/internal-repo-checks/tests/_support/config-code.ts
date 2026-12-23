@@ -8,10 +8,8 @@
  * start. A check on what code says has to read only the code.
  *
  * **`@apackdev/cli`'s `src/build/config-text.ts` is the same reading, for the scaffolder that reports a
- * config it kept.** The two are separate on purpose and not by oversight: `@app/internal-repo-checks` may import
- * `@apackdev/sdk` and `@apackdev/host` and nothing else (`LAYERS`, `scripts/check-import-specifiers.ts`), and
- * `repo-check-boundary.spec.ts` refuses the cross-package import that would share one copy. The checks
- * below are what keep this copy honest.
+ * config it kept.** The two are separate on purpose: these specs may not import the CLI (`LAYERS`,
+ * `scripts/check-import-specifiers.ts`).
  */
 import ts from 'typescript';
 

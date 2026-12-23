@@ -13,8 +13,7 @@ import { packageName } from '@apackdev/host/build/specifiers';
 import { recordBundleReads, runPackageBuild } from '@apackdev/host/build/packages-built';
 import { replaceDir } from '@apackdev/host/replace-dir';
 import { SHARED_INSTANCE_PACKAGES } from '@apackdev/host/build/shared-deps';
-import ts from 'typescript';
-import { BareImports } from './lib/published-imports.ts';
+import { BareImports, reachableDeclarations, rewriteDeclarationExtensions } from './lib/published-imports.ts';
 import { repositoryOf } from './lib/external-packages.mjs';
 import { build, type BuildOptions, type Metafile, type Plugin } from 'esbuild';
 
@@ -40,8 +39,8 @@ interface BundleConfig {
   copy?: string[];
   /** Extra repo-relative files copied into the bundled package (dest → repo-relative source) */
   copyFromRepo?: Record<string, string>;
-  /** Fields replacing the workspace ones in the bundled package.json: `bin` or `exports` */
-  manifest: Record<string, unknown>;
+  /** Fields replacing the workspace ones in the bundled package.json */
+  manifest: { bin?: Record<string, string>; exports?: Record<string, { types: string; default: string }> };
 }
 
 const CONFIGS: Record<string, BundleConfig> = {
@@ -228,31 +227,6 @@ const sharedOptions = {
   },
 } satisfies BuildOptions;
 
-/**
- * The declarations a consumer can reach: every `types` target the exports map names, and every declaration
- * those import by relative path, transitively. What lies outside is a file nothing can import, which this check
- * would otherwise report.
- */
-function reachableDeclarations(outDir: string, manifest: { exports?: unknown }): string[] {
-  const exports = (manifest.exports ?? {}) as Record<string, { types?: string }>;
-  const queue = Object.values(exports)
-    .map((target) => target?.types)
-    .filter((types): types is string => typeof types === 'string')
-    .map((types) => path.join(outDir, types));
-  const seen = new Set<string>();
-  while (queue.length > 0) {
-    const file = queue.pop()!;
-    if (seen.has(file) || !fs.existsSync(file)) continue;
-    seen.add(file);
-    const info = ts.preProcessFile(fs.readFileSync(file, 'utf-8'), true, true);
-    for (const { fileName } of info.importedFiles) {
-      if (!fileName.startsWith('.')) continue;
-      queue.push(path.resolve(path.dirname(file), fileName.replace(/\.js$/, '.d.ts')));
-    }
-  }
-  return [...seen];
-}
-
 async function main(): Promise<void> {
   fs.rmSync(stagedDir, { recursive: true, force: true });
   fs.mkdirSync(stagedDir, { recursive: true });
@@ -390,13 +364,9 @@ async function main(): Promise<void> {
   // `@apackdev/host`, which is inlined and deliberately absent from `dependencies` above, resolves at runtime
   // and is `any` to anyone type-checking.
   if (declared.length > 0) {
-    // Reachable from the exports map, not every file tsc emitted. `build-package.ts` walks the whole tree
-    // because for @apackdev/sdk every dist module is an export; a bundled package has three entries
-    // and tsc writes a declaration per module it compiled, so walking everything reports a module a consumer
-    // cannot name — `checkout-freshness.d.ts` takes a host type in an options bag only this package's own
-    // spec passes, and no entry's declaration mentions it.
+    rewriteDeclarationExtensions(stagedDir);
     const bareImports = new BareImports(stagedDir);
-    for (const file of reachableDeclarations(stagedDir, config.manifest)) {
+    for (const file of reachableDeclarations(stagedDir, config.manifest.exports ?? {})) {
       bareImports.fromDeclaration(fs.readFileSync(file, 'utf-8'), file);
     }
     bareImports.assertDeclared(
