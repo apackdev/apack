@@ -123,7 +123,6 @@ export function acceptInstalledPack(registry: PackRegistry, packId: string, busA
   const packDir = path.join(resolveAppEnvironment().packsDir, packId);
   const previous = registry.getPackRegistration(packId);
   const previousSystemIds = previous ? packSystemIds(previous) : undefined;
-  clearPackRequireCache(packDir);
   let pack: LoadedPack;
   let cleanupProblems: string[] = [];
   try {

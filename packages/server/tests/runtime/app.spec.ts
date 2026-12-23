@@ -104,7 +104,7 @@ function errorsLogged(): Array<{ message: string; why: unknown }> {
   const stopHearing = rootEvents.onLog(({ level, message, meta }) => {
     if (level === 'error') logged.push({ message, why: (meta?.error as Error | undefined)?.message });
   });
-  onTestFinished(stopHearing);
+  onTestFinished(() => void stopHearing());
   return logged;
 }
 

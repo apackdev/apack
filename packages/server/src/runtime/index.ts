@@ -1,11 +1,9 @@
 // The running app: what the API's process opens, what it makes over that, and how it stops. `server.ts` starts one and
 // serves it; a spec starts one in a directory of its own. Importing this module starts nothing.
 import { readFileSync, statSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { ClockController } from '@apackdev/clock';
 import { createAppBus, createParticipantClaims, type BackendBus } from '@apackdev/host/bus';
-import { assertSourceResolution } from '@apackdev/host/build/source-resolution';
 import { assertNoDatabaseWriter, openDatabaseStore, openRunHistory, storedSettings, type RunsDatabase } from '@apackdev/host/database';
 import {
   APPLICATION_SYSTEM_EVENTS,
@@ -198,11 +196,6 @@ export async function startApp(): Promise<App> {
   bus.onError(reportBusError);
   const views = createViewHost({ ears: () => engine, packs, systems: bus });
   onStop('the views', () => views.close());
-
-  // Packs require workspace @apackdev/* packages at runtime: from a checkout they must get source, not a stale dist
-  // (main starts the API with the condition; manual boots must pass it). The packaged app runs the API on Electron's
-  // runtime and ships no workspace source.
-  if (!process.versions.electron) assertSourceResolution(createRequire(import.meta.url).resolve, 'The API server');
 
   // Before discovery: a pack an interrupted install left only as its moved-aside copy is restored,
   // and apack pack install learns which apack uses this data dir

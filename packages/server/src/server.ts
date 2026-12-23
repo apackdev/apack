@@ -1,4 +1,6 @@
 // The API's process: it starts the app, serves it to the app's windows and tools, and stops it however the process ends
+import { createRequire } from 'node:module';
+import { assertSourceResolution } from '@apackdev/host/build/source-resolution';
 import { loadEnvFile } from './boot/env.ts';
 import { installFatalErrorHandling, writeFatalError } from './boot/errors.ts';
 import { installShutdownBridge, isShutdownRequested, notifyServerReady, registerGracefulShutdown } from './boot/lifecycle.ts';
@@ -13,6 +15,9 @@ loadEnvFile();
 (async () => {
   let app: App;
   try {
+    // From a checkout packs must get the source of the @apackdev packages, not a stale dist. Electron main starts this process
+    // with the condition for it, and whoever starts it by hand with Node has to pass it
+    if (!process.versions.electron) assertSourceResolution(createRequire(import.meta.url).resolve, 'The API server');
     app = await startApp();
   } catch (error) {
     writeFatalError(error, 'startApp');

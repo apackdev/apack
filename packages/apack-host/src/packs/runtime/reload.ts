@@ -8,7 +8,7 @@ import type { PackRegistry } from '../registry.ts';
 import { installShippedPacks } from '../installer.ts';
 import { readPackRecord } from '../installed.ts';
 import { activationProblem } from './activation-outcome.ts';
-import { loadSingleExternalPack, clearPackRequireCache, registerExternalPacks } from './loader.ts';
+import { loadSingleExternalPack, registerExternalPacks } from './loader.ts';
 import { initializePack, replacePackRuntime, type PackBusTarget } from './lifecycle.ts';
 import { beginPlacement } from './placement.ts';
 
@@ -69,7 +69,6 @@ function reloadInPlace(registry: PackRegistry, packId: string, packDir: string, 
   const previous = registry.getPackRegistration(packId);
   const oldSystemIds = previous ? packSystemIds(previous) : [];
   logger.info(`Reloading pack: ${packId}`);
-  clearPackRequireCache(packDir);
   const loaded = loadSingleExternalPack(registry, packDir);
   if ('problem' in loaded) {
     if (!previous) registry.recordLoadProblem(packId, loaded.problem);
