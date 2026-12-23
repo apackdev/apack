@@ -116,7 +116,7 @@ async function awaitRestore(restoreReady: Promise<void> | null, signal: AbortSig
   if (signal.aborted) throw new Error('Cancelled');
 }
 
-interface TerminalSystemContext {
+export interface TerminalSystemContext {
   runtimeId: string;
   /** Bells and notifications sent by this instance, which numbers each: unique within an instance, and from 1 after a restart. */
   signalCount: number;

@@ -14,7 +14,7 @@ import { watchRepository, type RepositoryWatch } from './watch.ts';
 import type { SystemOf } from '@apackdev/sdk/define';
 
 /** One check of the repository for what differs from the last */
-interface Check {
+export interface Check {
   /** It follows a write made here. Its status is announced whatever the check finds: the window that wrote waits to show it */
   afterWrite: boolean;
   /** Nothing says what changed, as a file event does, so the whole repository is read again */
@@ -32,7 +32,7 @@ const both = (one: Read<Check>, other: Read<Check> | null): Check => ({
   mayWriteIndex: one.mayWriteIndex || (other?.mayWriteIndex ?? false),
 });
 
-interface ShownFolder {
+export interface ShownFolder {
   directory: string;
   /** What follows the check that is running */
   next: Check | null;

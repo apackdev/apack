@@ -106,9 +106,10 @@ async function bringIn({ path: directory, found }: { path: string; found: PackCo
   });
   return {
     done: errors.length ? 'Imported, but for what is listed here' : 'Imported',
-    details: Object.entries(result).map(
-      ([key, { created, updated, skipped }]) => `${inWords(key)}: ${created} added, ${updated} replaced, ${skipped} skipped`,
-    ),
+    // It says how each kind there is went, those that nothing was chosen of too
+    details: Object.entries(result)
+      .filter(([, { created, updated, skipped }]) => created + updated + skipped > 0)
+      .map(([key, { created, updated, skipped }]) => `${inWords(key)}: ${created} added, ${updated} replaced, ${skipped} skipped`),
     problems: errors,
   };
 }

@@ -10,7 +10,7 @@ import type {
   TypedTell,
 } from '@apackdev/sdk/events';
 import type { Logger } from '@apackdev/sdk/logger';
-import { type AppServices, scriptServices } from '@apackdev/sdk/services';
+import { type AppServices, scriptServices, type SecretsService } from '@apackdev/sdk/services';
 import type { Contract as ActionsSystem } from '#features/actions/be/contract.ts';
 import type { actionService } from '#features/actions/be/services/action.ts';
 import type { Contract as BrainSystem } from '#features/brain/be/contract.ts';
@@ -100,7 +100,9 @@ type Shown = HostSurfaceEvents & {
 };
 
 /** What a script is handed as `services` */
-export type Services = AppServices & {
+export type Services = Omit<AppServices, 'secrets'> & {
+  /** The pack's own are among them, under `own` */
+  secrets: SecretsService;
   logger: Logger;
   emitter: {
     broadcast: TypedSendToSurface<Shown>;

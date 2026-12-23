@@ -133,15 +133,26 @@ describe('a form that saves by itself', () => {
 
   /** Over a store that keeps what it is given, unless `refusal` says why it can't */
   async function draw(given: Record<string, unknown> = {}, refusal?: string) {
+    /** Makes something else what is stored, as another window does */
+    const put = (values: Record<string, unknown>) => {
+      props.modelValue = { ...(props.modelValue as object), ...values };
+    };
     const store = (name: string, value: unknown): Promise<SettingsWriteResult> => {
       if (refusal) return Promise.resolve({ status: 'refused', problems: [refusal] });
-      props.modelValue = { ...(props.modelValue as object), [name]: value };
+      put({ [name]: value });
       return Promise.resolve({ status: 'saved' });
     };
     const save = vi.fn((path: readonly string[], value: unknown) => store(path[0], value));
     const reset = vi.fn((path: readonly string[]) => store(path[0], defaults[path[0]]));
     const { props, changes } = await mountHeld(SchemaForm, { schema, modelValue: { ...defaults, ...given } as unknown, save, reset });
-    return { save, reset, props, changes };
+    return { save, reset, put, changes };
+  }
+
+  /** Writes a text and rests, which saves it */
+  async function typeAndRest(element: HTMLElement, text: string) {
+    await type(element, text);
+    vi.advanceTimersByTime(PAUSE);
+    await answered();
   }
 
   it('saves a text once the typing rests', async () => {
@@ -213,6 +224,16 @@ describe('a form that saves by itself', () => {
     expect(text()).toContain('There is no such file');
   });
 
+  it('saves a text again that was refused, since it may be right by now', async () => {
+    const { save } = await draw({}, 'There is no such file');
+    await typeAndRest(field('Path'), '/new');
+    expect(text()).toContain('There is no such file');
+    save.mockResolvedValueOnce({ status: 'saved' });
+    await press('Enter');
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(text()).not.toContain('There is no such file');
+  });
+
   it('shows what is stored again when a choice was refused', async () => {
     await draw({}, 'Not now');
     await click('switch', 'Preview');
@@ -228,13 +249,78 @@ describe('a form that saves by itself', () => {
   });
 
   it('gives up what couldn’t be saved for what is stored from elsewhere', async () => {
-    const { props } = await draw({}, 'There is no such file');
+    const { put } = await draw({}, 'There is no such file');
     await type(field('Path'), '/nowhere');
     await leave();
-    props.modelValue = { ...(props.modelValue as object), path: '/usr/bin/git' };
+    put({ path: '/usr/bin/git' });
     await answered();
     expect(field('Path').value).toBe('/usr/bin/git');
     expect(text()).not.toContain('There is no such file');
+  });
+
+  it('gives up what it saved for what is stored from elsewhere, and doesn’t save it again', async () => {
+    const { save, put } = await draw();
+    await typeAndRest(field('Path'), '/opt');
+    put({ path: '/usr/bin/git' });
+    await answered();
+    expect(field('Path').value).toBe('/usr/bin/git');
+
+    await leave();
+    expect(field('Path').value).toBe('/usr/bin/git');
+    expect(save).toHaveBeenCalledExactlyOnceWith(['path'], '/opt');
+  });
+
+  it('gives up a text that says what was stored already in the same way', async () => {
+    const { save, put } = await draw({ path: '/opt' });
+    await type(field('Path'), '/op');
+    await typeAndRest(field('Path'), '/opt');
+    put({ path: '/usr/bin/git' });
+    await answered();
+    await leave();
+    expect(field('Path').value).toBe('/usr/bin/git');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('goes on with a text that was written on when another is stored from elsewhere', async () => {
+    const { save, put } = await draw();
+    await typeAndRest(field('Path'), '/opt');
+    await type(field('Path'), '/opt/git');
+    put({ path: '/usr/bin/git' });
+    await answered();
+    expect(field('Path').value).toBe('/opt/git');
+
+    await leave();
+    expect(save.mock.lastCall).toEqual([['path'], '/opt/git']);
+  });
+
+  it('leaves a text as it is written while the store has it in another form, and saves it once', async () => {
+    const { save, put } = await draw();
+    save.mockImplementation((_path, value) => {
+      put({ note: String(value).replace(/^(\d{3})(\d{4})$/, '$1-$2') });
+      return Promise.resolve({ status: 'saved' });
+    });
+    await typeAndRest(field('Note'), '5550123');
+    expect(field('Note').value).toBe('5550123');
+
+    await leave();
+    expect(field('Note').value).toBe('555-0123');
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('keeps what is written back to what it was while the save is on its way', async () => {
+    const { save, put } = await draw({ path: '/opt' });
+    const answer = Promise.withResolvers<SettingsWriteResult>();
+    save.mockImplementationOnce(() => answer.promise);
+    await typeAndRest(field('Path'), '/opt/git');
+    await type(field('Path'), '/opt');
+    put({ path: '/opt/git' });
+    answer.resolve({ status: 'saved' });
+    await answered();
+    expect(field('Path').value).toBe('/opt');
+
+    vi.advanceTimersByTime(PAUSE);
+    await answered();
+    expect(save.mock.lastCall).toEqual([['path'], '/opt']);
   });
 
   it('offers to reset only what isn’t its default, and goes on from its control', async () => {

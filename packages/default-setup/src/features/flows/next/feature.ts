@@ -1,5 +1,5 @@
 import { defineFeature, type ServicesOf } from '@apackdev/sdk/define';
-import { add, duplicate, exportTo, importFiles, remove, reset, save, setEnabled } from '#features/flows/commands.ts';
+import { add, duplicate, exportTo, importFiles, remove, rename, save, setEnabled } from '#features/flows/commands.ts';
 import { Flow } from './entities.ts';
 import { flowEvents } from './flow-events.ts';
 import { lastEvent, lastRuns, run, runs } from '#features/flows/run/history.ts';
@@ -15,7 +15,7 @@ export const flows = defineFeature({
   settings,
   flowEvents,
   views: { all, byId, catalog, runs, run, lastRuns, lastEvent },
-  commands: { add, save, setEnabled, duplicate, remove, reset, importFiles, exportTo },
+  commands: { add, save, rename, setEnabled, duplicate, remove, importFiles, exportTo },
   system: flowsSystem,
   services: { flows: flowsService },
   surface: { label: 'Flows', icon: 'Workflow', page: './page.vue', opens: ['Flow'] },

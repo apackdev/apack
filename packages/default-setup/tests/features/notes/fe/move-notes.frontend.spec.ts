@@ -117,7 +117,7 @@ it('opens the menu of the focused note, on its first item, and gives the focus b
   await pressMenuKey();
   await vi.waitFor(() => expect(focused()).toBe('Add Document'));
   await press('Escape');
-  expect(focused()).toBe('Build');
+  await vi.waitFor(() => expect(focused()).toBe('Build'));
 });
 
 it('moves and selects notes in the tree of all of them', async () => {

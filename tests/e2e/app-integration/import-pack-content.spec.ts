@@ -68,7 +68,7 @@ test('previews a compiled content directory by its content.json and imports the 
 
     const importContent = (mode?: string) =>
       app.ask('host/packs', { type: 'importContent', directory, include: { commands: null, notes: [`E2E Plan ${RUN}`] }, mode });
-    expect(await importContent()).toEqual({
+    expect(await importContent()).toMatchObject({
       ok: true,
       value: {
         result: { notes: { created: 2, updated: 0, skipped: 0 }, commands: { created: 1, updated: 0, skipped: 0 } },

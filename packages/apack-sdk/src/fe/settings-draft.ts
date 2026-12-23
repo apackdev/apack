@@ -40,21 +40,23 @@ export function useSavedSetting<T>(
 ): {
   value: Readonly<Ref<T>>;
   change: (value: T) => void;
+  /** Whether a change is on its way. While it is, what `read` answers anew may be that change, and else it is somebody else's */
+  isSaving: Readonly<Ref<boolean>>;
 } {
   if (!getCurrentScope()) throw new Error('useSavedSetting runs in a component or an effect scope: disposal stops it following settings');
   const stored = () => serialize(read());
   const value = shallowRef(deserialize<T>(stored()));
-  let isSaving = false;
+  const isSaving = shallowRef(false);
   let isUnsaved = false;
   // What is drawn from an object stays drawn from it until the field is another
   const showStored = () => {
     const now = stored();
-    if (!isSaving && now !== serialize(value.value)) value.value = deserialize(now);
+    if (!isSaving.value && now !== serialize(value.value)) value.value = deserialize(now);
   };
   watch(stored, showStored);
 
   async function saveInTurn(): Promise<void> {
-    isSaving = true;
+    isSaving.value = true;
     while (isUnsaved) {
       isUnsaved = false;
       const { status } = await save(value.value);
@@ -62,7 +64,7 @@ export function useSavedSetting<T>(
       // The settings the save was answered with reach a component's props as it is drawn again
       await nextTick();
     }
-    isSaving = false;
+    isSaving.value = false;
     showStored();
   }
 
@@ -71,7 +73,8 @@ export function useSavedSetting<T>(
     change(next) {
       value.value = next;
       isUnsaved = true;
-      if (!isSaving) void saveInTurn();
+      if (!isSaving.value) void saveInTurn();
     },
+    isSaving,
   };
 }
