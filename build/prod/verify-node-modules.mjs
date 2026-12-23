@@ -6,9 +6,10 @@
 //   node build/prod/verify-node-modules.mjs "dist/mac-arm64/apack.app/Contents/Resources/app" [workspace]
 //
 // Also checked: the published packages bundled in the app (packages/*/dist/package, e.g. the
-// CLI behind Resources/cli/apack), optional dependencies the build workspace installed
-// for this platform (e.g. esbuild's native binary) but the app doesn't ship, and that the app
-// holds one copy of each package it must load once (`single-copy.mjs`).
+// CLI behind Resources/cli/apack) and that each finds the versions it was built with, optional
+// dependencies the build workspace installed for this platform (e.g. esbuild's native binary)
+// but the app doesn't ship, and that the app holds one copy of each package it must load once
+// (`single-copy.mjs`).
 import fs from 'node:fs';
 import path from 'node:path';
 import { extraCopies } from './single-copy.mjs';
@@ -35,13 +36,14 @@ function* packages(nodeModules) {
   }
 }
 
-/** Node's lookup: node_modules/<name> in the package dir, then each parent up to the app. */
-function resolvable(fromDir, name) {
-  for (let dir = fromDir; dir.startsWith(appDir); dir = path.dirname(dir)) {
-    if (fs.existsSync(path.join(dir, 'node_modules', name, 'package.json'))) return true;
-    if (dir === appDir) break;
+/** Node's lookup: node_modules/<name> in the package dir, then each parent up to `top`. The manifest it finds, if any. */
+function findManifest(fromDir, name, top = appDir) {
+  for (let dir = fromDir; dir.startsWith(top); dir = path.dirname(dir)) {
+    const manifest = path.join(dir, 'node_modules', name, 'package.json');
+    if (fs.existsSync(manifest)) return manifest;
+    if (dir === top) break;
   }
-  return false;
+  return undefined;
 }
 
 const missing = [];
@@ -53,14 +55,32 @@ function check(dir) {
   const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf-8'));
   for (const name of Object.keys(pkg.dependencies ?? {})) {
     if (typesOnly(name)) continue;
-    if (!resolvable(dir, name)) missing.push(`${path.relative(appDir, dir)} → ${name}`);
+    if (!findManifest(dir, name)) missing.push(`${path.relative(appDir, dir)} → ${name}`);
   }
   for (const name of Object.keys(pkg.optionalDependencies ?? {})) {
     if (typesOnly(name)) continue;
     // Installed for this platform when the app was built, so the app needs it too
     const installed = fs.existsSync(path.join(workspaceDir, 'node_modules', name, 'package.json'));
-    if (installed && !resolvable(dir, name))
+    if (installed && !findManifest(dir, name))
       missing.push(`${path.relative(appDir, dir)} → ${name} (optional, installed for this platform)`);
+  }
+}
+
+const otherVersions = [];
+/**
+ * A bundle runs from its folder under packages/, so it finds each package it needs at the top of the app's node_modules.
+ * electron-builder puts there the version that most of what it ships asks for, whichever the bundle does, so what the
+ * bundle finds in the app is held to what it finds in the workspace it was built and tested in. A package the root
+ * package.json names in its `dependencies` is at the top in the version that names.
+ */
+function checkVersions(bundled) {
+  const { dependencies = {} } = JSON.parse(fs.readFileSync(path.join(bundled, 'package.json'), 'utf-8'));
+  const folder = path.relative(appDir, bundled);
+  for (const name of Object.keys(dependencies)) {
+    const [shipped, built] = [findManifest(bundled, name), findManifest(path.join(workspaceDir, folder), name, workspaceDir)].map(
+      (manifest) => manifest && JSON.parse(fs.readFileSync(manifest, 'utf-8')).version,
+    );
+    if (shipped && built && shipped !== built) otherVersions.push(`${folder} → ${name} ${shipped}, and it was built with ${built}`);
   }
 }
 
@@ -75,7 +95,9 @@ for (const root of [path.join(appDir, 'node_modules'), ...workspacePackages.map(
   }
 }
 for (const bundled of workspacePackages.map((p) => path.join(p, 'dist', 'package'))) {
-  if (fs.existsSync(path.join(bundled, 'package.json'))) check(bundled);
+  if (!fs.existsSync(path.join(bundled, 'package.json'))) continue;
+  check(bundled);
+  checkVersions(bundled);
 }
 
 const duplicated = extraCopies(installed);
@@ -84,5 +106,11 @@ if (missing.length > 0) {
 }
 if (duplicated.length > 0)
   console.error(`Packaged app holds more than one copy of a package it loads once:\n${duplicated.map((m) => `  ${m}`).join('\n')}`);
-if (missing.length > 0 || duplicated.length > 0) process.exit(1);
-console.log('Packaged node_modules: every declared dependency is present, and one copy of each package loaded once');
+if (otherVersions.length > 0)
+  console.error(
+    `A bundle in the packaged app finds another version than it was built with. Name the bundle's in the root package.json's \`dependencies\`:\n${otherVersions.map((m) => `  ${m}`).join('\n')}`,
+  );
+if (missing.length > 0 || duplicated.length > 0 || otherVersions.length > 0) process.exit(1);
+console.log(
+  'Packaged node_modules: every declared dependency is present, at the version each bundle was built with, and one copy of each package loaded once',
+);

@@ -22,10 +22,12 @@ import { HOST } from '../../../refs.ts';
 import type { HostNet } from '../../../state.ts';
 import { wallClock } from './clock.ts';
 import type { EntityOpeningShape, EntityOpeningState } from './entity-opening.ts';
+import { pageShortcuts } from './keys.ts';
 import { initialPanelSizes } from './layout.ts';
 import { createShellState } from './machine.ts';
 import { announcePackClientReady, type PackFrontendLoaderState } from './pack-frontends.ts';
-import type { ShellShape } from './shell-scope.ts';
+import { offered } from './palette/handlers.ts';
+import type { ShellRuntimeBridge, ShellShape } from './shell-scope.ts';
 import { withHostLast } from './surfaces.ts';
 import type { ShellEvent, ShellOptions, ShellParams } from './types.ts';
 
@@ -66,7 +68,7 @@ type ShellHandle = Handle<Value<ShellShape>, ShellEvent, Asks, { entityOpening: 
  * frontend host (`bindFeHost` / `startFeTestRuntime`).
  */
 export function createShell(options: ShellOptions, params: ShellParams = {}): ShellRuntime {
-  const { packs, catalog, client, settings, packFrontends, storage, notify } = options;
+  const { packs, catalog, client, settings, packFrontends, storage, notify, pageKeys } = options;
   const { ownsLastActiveSurface = true } = params;
 
   const cleanups: Array<() => void> = [];
@@ -206,10 +208,16 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
     }),
   );
 
-  const shellState = createShellState(options, {
-    isConnected: () => (shellHandle && !stopped ? (sys.read(shellHandle)?.data.busSubscribed ?? false) : false),
+  const readShell = () => (shellHandle && !stopped ? sys.read(shellHandle) : undefined);
+
+  const bridge: ShellRuntimeBridge = {
+    data: () => readShell()?.data,
+    isConnected: () => readShell()?.data.busSubscribed ?? false,
     hasSurface: isRunning,
-  });
+    surfaceData: (ref) => (stopped ? undefined : (sys.read({ ref }) as { data: Record<string, unknown> } | undefined)?.data),
+  };
+
+  const shellState = createShellState(options, bridge);
 
   const selectedDefaultSurfaceId = (surfaceIds: readonly string[]): string | undefined => {
     const declaration = selectDefaultSurfaceDeclaration(catalog);
@@ -242,10 +250,29 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
         panelSizes: initialPanelSizes(storage),
         ownsLastActiveSurface,
         pendingSurfaceId: initialSurfaceId ? null : (params.initialSurfaceId ?? null),
+        ...offered(catalog),
       });
 
       startSurfaces(surfaceIds);
       deliver(initialActiveSurfaceId, { type: 'SURFACE_ACTIVATED' });
+
+      if (pageKeys) {
+        let told: string | undefined;
+        const tellShortcuts = () => {
+          const now = readShell();
+          const shortcuts = now ? pageShortcuts(now.data, bridge.surfaceData) : [];
+          if (shortcuts.join() === told) return;
+          told = shortcuts.join();
+          pageKeys.setShortcuts(shortcuts);
+        };
+        tellShortcuts();
+        cleanups.push(
+          sys.subscribe((changed) => {
+            const isAsked = (ref: string) => readShell()?.data.windowCommands.some(({ when, surface }) => when && surface === ref);
+            if (changed.some((ref) => ref === HOST.application || isAsked(ref))) tellShortcuts();
+          }),
+        );
+      }
 
       cleanups.push(
         // Each window tells its own surfaces of their settings: the ones it follows are the ones they read
@@ -284,12 +311,12 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
       if (shellHandle) sys.send(shellHandle, event);
     },
 
-    read: () => (shellHandle && !stopped ? sys.read(shellHandle) : undefined),
+    read: readShell,
 
     surface: resolveSurface,
 
-    surfaces() {
-      const ids = runtime.read()?.data.surfaceIds ?? [];
+    surfaces(): readonly Surface[] {
+      const ids = readShell()?.data.surfaceIds ?? [];
       return ids.flatMap((id) => {
         const surface = resolveSurface(id);
         return surface ? [surface] : [];

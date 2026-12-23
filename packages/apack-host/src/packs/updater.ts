@@ -94,7 +94,7 @@ function updateChannelIncludesPrereleases(): boolean {
 /**
  * Checks each installed pack's source for a newer release this apack (hostVersion) can run, and
  * records what it found on the installed-packs entry (`availableVersion`/`availableTag`, or `updateCheckError`
- * saying why there's nothing to offer). Nothing is cached: the Packs view runs this when asked.
+ * saying why there's nothing to offer). Nothing is cached: it runs when somebody asks for it.
  */
 export async function checkForUpdates(options: { hostVersion?: string } = {}): Promise<UpdateCheckResult[]> {
   const updatable = installedPacks().filter((p) => p.record.updatesWith !== 'app' && p.record.installedFrom && p.record.enabled);

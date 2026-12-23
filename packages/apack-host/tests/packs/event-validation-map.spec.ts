@@ -139,20 +139,20 @@ describe('a host surface', () => {
   it('is checked with the event types its registration declares', () => {
     const registry = createNativePackTestRegistry();
     registry.registerPack(hostRegistration());
-    // Nothing is told to the Packs view: what it shows it follows, and what it does it asks
-    expect(registry.getSurfaceEventValidationMap().get('host/packs')).toEqual(receives());
+    // Nothing is told to the Developer page: what it shows it follows, and what it does it asks
+    expect(registry.getSurfaceEventValidationMap().get('host/developer')).toEqual(receives());
     expect(registry.getSurfaceEventValidationMap().get('host/settings')).toEqual(receives(...HOST_SURFACE_EVENT_TYPES['host/settings']));
     expect(registry.getSurfaceEventValidationMap().get('host/application')).toEqual(
       receives('CLIENT_CONNECTED', 'SURFACE_VISIBILITY_UPDATED', 'COMMANDS_UPDATED', 'ONBOARDING_COMPLETE', 'OPEN_SURFACE'),
     );
   });
 
-  // The host is the pack `host`, so a pack with a `packs` feature of its own is not a contest
+  // The host is the pack `host`, so a pack with a `developer` feature of its own is not a contest
   it('keeps its ref whatever a pack names its own feature', () => {
     const registry = createNativePackTestRegistry();
-    registry.registerPack({ id: 'owner-pack', features: { packs: surface(['NOT_THE_HOSTS']) } });
+    registry.registerPack({ id: 'owner-pack', features: { developer: surface(['NOT_THE_HOSTS']) } });
     registry.registerPack(hostRegistration());
-    expect(registry.getSurfaceEventValidationMap().get('host/packs')).toEqual(receives());
-    expect(registry.getSurfaceEventValidationMap().get('owner-pack/packs')).toEqual(receives('NOT_THE_HOSTS'));
+    expect(registry.getSurfaceEventValidationMap().get('host/developer')).toEqual(receives());
+    expect(registry.getSurfaceEventValidationMap().get('owner-pack/developer')).toEqual(receives('NOT_THE_HOSTS'));
   });
 });

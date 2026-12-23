@@ -43,7 +43,7 @@ import Section from '@apackdev/ui/design/Section';
 import TransferEnd from '@apackdev/ui/components/TransferEnd';
 import SettingsPage, { type PageHeading } from '@/views/settings/SettingsPage.vue';
 import { restartApp } from '@/views/settings/restart';
-import BackUp from './BackUp.vue';
+import BackUp, { type Refusal } from './BackUp.vue';
 import RestoreBackup from './RestoreBackup.vue';
 import { useFolder } from './folder';
 import { aboutRestored, resultOf, whatRestoringLoses, WORDS, type Job } from './words';
@@ -66,7 +66,7 @@ const folder = useFolder('backup-folder');
 const name = useSurfaceDraft(HOST.settings, 'backup-name', '');
 const withRunHistory = useSurfaceDraft(HOST.settings, 'backup-with-run-history', false);
 /** What is wrong with a field of the backup, until one of them changes */
-const refusal = ref<{ field: string; message: string }>();
+const refusal = ref<Refusal>();
 watch([folder, name], () => (refusal.value = undefined));
 
 async function ask<End extends Outcome<unknown, { kind: string; message: string }>>(job: Job, asking: () => Promise<End>): Promise<End> {
@@ -78,21 +78,21 @@ async function ask<End extends Outcome<unknown, { kind: string; message: string 
   }
 }
 
-/** Says how it ended in a notice, where the page can't: nobody is on it any more, or the app keeps no end of it */
-function tell(job: Job, outcome: Outcome<unknown, { kind: string; message: string }>, text?: string) {
+/** Says how it ended in a notice, where the page can't: nobody is looking there, or the app keeps no end of it */
+function tell(job: Job, outcome: Outcome<unknown, { kind: string; message: string }>, text?: string, isSeen = !isGone) {
   if (outcome.ok) {
-    if (isGone) notify({ kind: 'success', title: WORDS[job].done, text });
+    if (!isSeen) notify({ kind: 'success', title: WORDS[job].done, text });
     return;
   }
   const { kind, message } = outcome.failure;
-  if (kind === 'failed' && !isGone) return;
+  if (kind === 'failed' && isSeen) return;
   const why =
     kind === 'disconnected' ? 'The app’s backend stopped before it was done. Look at what is there before you try again.' : message;
   notify({ kind: 'error', title: WORDS[job].failed, text: why });
 }
 
-/** Answers the folder of the backup, once it is made */
-async function backUp(what: { name?: string; withRunHistory: boolean }): Promise<string | undefined> {
+/** Answers the folder of the backup, once it is made. `isFirst` for one that a question offered */
+async function backUp(what: { name?: string; withRunHistory: boolean }, isFirst = false): Promise<string | undefined> {
   if (!folder.value.trim()) return undefined;
   refusal.value = undefined;
   const outcome = await ask('backup', () => run.exportBackup({ folder: folder.value, ...what }));
@@ -102,7 +102,9 @@ async function backUp(what: { name?: string; withRunHistory: boolean }): Promise
     refusal.value = { field: kind, message };
     return undefined;
   }
-  tell('backup', outcome, outcome.ok ? outcome.value : undefined);
+  // Whoever was asked something further down doesn't see the end of it under "Back up"
+  const isSeen = !isGone && (outcome.ok || !isFirst);
+  tell('backup', outcome, outcome.ok ? outcome.value : undefined, isSeen);
   return outcome.ok ? outcome.value : undefined;
 }
 
@@ -111,7 +113,7 @@ const backUpFirst = (askAgain: (madeIn: string) => void) => ({
   label: 'Back up first',
   async run() {
     if (!folder.value.trim()) folder.value = (await window.electronAPI?.fileUtils.selectDirectory()) ?? '';
-    const madeIn = await backUp({ withRunHistory: true });
+    const madeIn = await backUp({ withRunHistory: true }, true);
     if (madeIn && !isGone) askAgain(madeIn);
   },
 });

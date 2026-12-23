@@ -4,7 +4,7 @@
 import { vi } from 'vitest';
 import { state } from '@apackdev/state';
 import type { FeatureRef } from '@apackdev/sdk/ids';
-import type { SurfaceCatalogEntry } from '../../../../src/packs/catalog.ts';
+import type { FeatureOffers, SurfaceCatalogEntry } from '../../../../src/packs/catalog.ts';
 import type { SurfaceFrontendBinding } from '../../../../src/fe/pack-store.ts';
 import type { Message } from '@apackdev/sdk/events';
 import type { Surface, ShellPanelSizes } from '@apackdev/sdk/fe';
@@ -97,9 +97,11 @@ export function fakeShell(start: { surfaces: Surface[]; defaultSurface?: Surface
   start.surfaces.forEach(accept);
   const catalogListeners = new Set<() => void>();
   let running: LoadedPackEntry[] = [];
+  let offers: FeatureOffers[] = [];
   const catalog = {
     status: vi.fn<() => 'loading' | 'ready' | 'disconnected'>(() => 'loading'),
     surfaces: () => [...declarations.values()],
+    offers: () => offers,
     running: () => running,
     subscribe(listener: () => void) {
       catalogListeners.add(listener);
@@ -167,6 +169,18 @@ export function fakeShell(start: { surfaces: Surface[]; defaultSurface?: Surface
     run(...packs: Array<Partial<LoadedPackEntry> & { id: string }>) {
       running = packs.map((pack) => ({ registrationId: 'runtime', ...pack }) as LoadedPackEntry);
       if (catalog.status() === 'ready') publishCatalog();
+    },
+    /** The packs that run offer the window this, and nothing else any more. A test gives only what it is about */
+    offer(...next: Array<Partial<Omit<FeatureOffers, 'ref'>> & { ref: string }>) {
+      offers = next.map((offer) => ({
+        label: offer.ref,
+        palette: [],
+        isSearched: false,
+        hasAttention: false,
+        ...offer,
+        ref: offer.ref as FeatureRef,
+      }));
+      publishCatalog();
     },
     settings,
     /** The settings of the feature at `ref` changed */

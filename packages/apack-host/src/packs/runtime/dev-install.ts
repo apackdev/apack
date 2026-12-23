@@ -8,8 +8,8 @@ import { beginPlacement } from './placement.ts';
 
 /**
  * Installs a development build from a pack's source directory and starts it, for `apack pack dev`. The app copies the
- * files and loads the runtime itself, under its claim on the pack id, so no install, toggle or reload in the Packs view
- * can load a half-copied build.
+ * files and loads the runtime itself, under its claim on the pack id, so no install, toggle or reload that
+ * a window asks for can load a half-copied build.
  *
  * The install is the user's own copy, as a CLI install is: an app default installed this way becomes a
  * user-managed fork. A disabled pack's files and declarations are replaced without starting it.

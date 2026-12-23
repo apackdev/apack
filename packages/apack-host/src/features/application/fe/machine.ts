@@ -8,10 +8,12 @@ import { createEntityOpeningState } from './entity-opening.ts';
 import { errorHandlers } from './errors.ts';
 import { hotkeyHandlers } from './hotkeys.ts';
 import { listenHotkeys, listenMouse } from './input.ts';
+import { listenKeys, listenPageKeys } from './keys.ts';
 import { chatRestored } from './layout.ts';
 import { navigationHandlers } from './navigation.ts';
 import { createPackFrontendLoaderState } from './pack-frontends.ts';
 import { packSurfaceHandlers } from './pack-surfaces.ts';
+import { CLOSED, openPalette, paletteHandlers } from './palette/handlers.ts';
 import { panelHandlers, saved } from './panels.ts';
 import { createShellScope, type ShellHandlerScope, type ShellRuntimeBridge, type ShellShape } from './shell-scope.ts';
 import { surfaceRequestHandlers } from './surface-requests.ts';
@@ -57,7 +59,7 @@ function onFirstConnection(event: Connected, scope: Pick<ShellHandlerScope, 'dat
  * Exported directly so `apack-state-graph` can analyze the shell state graph and `HostSurfaces` can type it.
  */
 export function createShellState(options: ShellOptions, runtime: ShellRuntimeBridge) {
-  const { packs, catalog, packFrontends, client, storage, notify, target } = options;
+  const { packs, catalog, packFrontends, client, storage, notify, target, pageKeys } = options;
   const scope = createShellScope(options, runtime);
 
   return hostState<ShellShape, ShellEvent>()({
@@ -66,6 +68,10 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
       surfaceIds: given,
       surfaceVisibility: {},
       commands: [],
+      windowCommands: given,
+      searchSources: given,
+      palette: CLOSED,
+      uses: {},
       activeSurfaceId: given,
       defaultSurfaceId: given,
       wantsDefaultSurface: given,
@@ -90,13 +96,27 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
       entityOpening: createEntityOpeningState(scope.entityOpening),
       packLoader: createPackFrontendLoaderState(catalog, packFrontends),
     }),
+    follows: (follow) => ({
+      uses: follow('application', 'uses', {
+        updated: (update) => {
+          if (update.ok) return { data: { uses: update.value } };
+        },
+      }),
+    }),
+    // One that isn't counted is only listed later the next time
+    calls: ({ many }) => ({ countUse: many('application', 'countUse', { done: () => {} }) }),
     setup: ({ raise }) => {
       const stopCatalog = catalog.subscribe(() => raise({ type: 'SURFACE_DECLARATIONS_CHANGED' }));
+      const keys = { data: runtime.data, surfaceData: runtime.surfaceData, send: raise };
+      const stopKeys = listenKeys(target, keys);
+      const stopPageKeys = listenPageKeys(pageKeys, keys);
       const stopHotkeys = listenHotkeys(target, raise);
       const stopMouse = listenMouse(target, raise);
       return () => {
         stopMouse();
         stopHotkeys();
+        stopPageKeys();
+        stopKeys();
         stopCatalog();
       };
     },
@@ -150,6 +170,7 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
             on: {
               // The backend reconnected (after a crash and restart, say)
               CLIENT_CONNECTED: (event, scope) => ({ at: 'running.connected', data: applicationState(event, scope) }),
+              OPEN_PALETTE: openPalette(scope),
             },
           },
         },
@@ -162,6 +183,7 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
       ...packSurfaceHandlers(scope),
       ...navigationHandlers(scope),
       ...hotkeyHandlers(scope),
+      ...paletteHandlers(scope),
       ...panelHandlers(scope),
       ...errorHandlers,
       COMMANDS_UPDATED: (event) => ({ data: { commands: event.commands } }),

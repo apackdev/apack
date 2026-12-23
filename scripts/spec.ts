@@ -9,7 +9,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { Refusal, runCommand } from './lib/run-steps.ts';
-import { isUnder, readsFile, treeFiles, withBinariesOf, withNeeds, type Step } from './lib/runner.ts';
+import { isUnder, readsFile, treePaths, withBinariesOf, withNeeds, type Step } from './lib/runner.ts';
 import { STEPS, suiteOf, SUITES, type Suite } from './lib/steps.ts';
 import { runWatched } from './lib/watched-spawn.ts';
 
@@ -195,7 +195,7 @@ await runCommand(async () => {
     console.log(HELP);
     return 0;
   }
-  const all = [...treeFiles(REPO_ROOT).keys()];
+  const all = treePaths(REPO_ROOT);
   const files = targets.length > 0 ? [...new Set(targets.flatMap((target) => resolveTarget(target, all)))] : changedSince(since ?? 'HEAD');
   const runs = planRuns(files);
   // One of the app's own specs runs when it is named, not when it was only changed: it starts the app

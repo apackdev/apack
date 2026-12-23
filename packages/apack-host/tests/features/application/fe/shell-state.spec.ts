@@ -105,12 +105,12 @@ it('sends the host the surface opened, to open on next time', () => {
   expect(told()).toEqual([{ type: 'SET_LAST_ACTIVE_SURFACE', surface: 'default-setup/threads' }]);
 });
 
-// A pack's frontend loads after the window starts, and its surfaces join before the app's own (the Packs tab)
+// A pack's frontend loads after the window starts, and its surfaces join before the app's own
 it("keeps the host's surfaces after every pack's, each group in its order", () => {
-  expect(withHostLast([flows.id, 'host/packs', threads.id, 'memo-pack/memos'])).toEqual([
+  expect(withHostLast([flows.id, 'host/settings', threads.id, 'memo-pack/memos'])).toEqual([
     'default-setup/flows',
     'default-setup/threads',
     'memo-pack/memos',
-    'host/packs',
+    'host/settings',
   ]);
 });

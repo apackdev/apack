@@ -88,7 +88,7 @@ const OFFER_SENTENCE: Record<ContentOffer['kind'], string> = {
 
 /**
  * One line per kind of decision the user now has, so an apply says what it left outstanding even when
- * nobody opens the Packs view.
+ * nobody opens the page that asks for them.
  *
  * Named rather than keyed, because a content key is `%5B%22Action%22...` and nobody reads that: the key
  * holds the entity type and the item's identity, and `describeContentKey` is what renders them. The keys

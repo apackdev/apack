@@ -167,6 +167,7 @@ describe('backing up', () => {
     await open();
     await press('Back up');
     expect(problemOf(name)).toContain(message);
+    expect(document.activeElement, 'where it is put right').toBe(field(name));
     expect(prompts.notices).toEqual([]);
     write('Name', 'monthly');
     await settle();
@@ -432,6 +433,7 @@ describe('a backup first', () => {
     expect(asked('exportBackup')).toEqual([{ folder: '/backups', withRunHistory: true }]);
     expect(questions()).toHaveLength(2);
     expect(questions()[1]).toContain('What there is now is backed up in /backups/by the time.');
+    expect(prompts.notices, 'the question says it').toEqual([]);
     expect(prompts.confirmations[1]!.instead).toBeUndefined();
     expect(asked(ask)).toHaveLength(1);
   });
@@ -456,6 +458,19 @@ describe('a backup first', () => {
     await open();
     await press('Reset app…');
     expect(problemOf('Back up to')).toContain('Give the whole path of the folder.');
+    expect(document.activeElement, 'far from what was pressed').toBe(field('Back up to'));
+    expect([questions().length, asked('resetApp')]).toEqual([1, []]);
+  });
+
+  it('that failed is told where the person is, who doesn’t see how backing up ended', async () => {
+    localStorage.setItem('host/settings:backup-folder', '/backups');
+    does.exportBackup = async () => {
+      throw new Refusal('failed', 'The disk is full');
+    };
+    answers = ['instead', true];
+    await open();
+    await press('Reset app…');
+    expect(prompts.notices).toEqual([{ kind: 'error', title: 'The backup failed', text: 'The disk is full' }]);
     expect([questions().length, asked('resetApp')]).toEqual([1, []]);
   });
 

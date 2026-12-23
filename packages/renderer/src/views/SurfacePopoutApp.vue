@@ -72,7 +72,7 @@ const allMenuItems = computed<ContextMenuItem[]>(() => [
   ...(canShowPanel.value
     ? [
         {
-          label: 'Context Panel',
+          label: 'Side panel',
           icon: PanelRight,
           event: { type: 'APP_TOGGLE_INSPECTION_PANEL' },
           isActive: isPanelOpen.value,

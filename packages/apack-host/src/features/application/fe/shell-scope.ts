@@ -6,8 +6,10 @@ import type { Surface } from '@apackdev/sdk/fe';
 import { senderSuffix } from '@apackdev/sdk/events';
 import { getEligibleSurface, selectDefaultSurfaceDeclaration, selectSurfaceDeclaration } from '../../../fe/surface-selection.ts';
 import type { HostNet } from '../../../state.ts';
+import type { ApplicationAsks } from '../asks.ts';
 import type { EntityOpeningOptions, EntityOpeningState } from './entity-opening.ts';
 import type { PackFrontendLoaderState } from './pack-frontends.ts';
+import type { SurfaceData } from './palette/commands.ts';
 import type { ShellContext, ShellEvent, ShellOptions, SurfaceRequest } from './types.ts';
 
 export type ShellShape = {
@@ -15,6 +17,9 @@ export type ShellShape = {
   starts: {
     entityOpening: EntityOpeningState;
     packLoader: PackFrontendLoaderState;
+  };
+  calls: {
+    countUse: { readonly many: ApplicationAsks['countUse']['args'] };
   };
   states: {
     onboarding: {
@@ -42,8 +47,11 @@ export type ShellHandlerScope = EventScope<ShellShape, '', ShellEvent, HostNet>;
 
 /** What the state asks of the runtime around it (`shell.ts`), which holds the surfaces it runs */
 export interface ShellRuntimeBridge {
+  /** What the shell holds; nothing once it is stopped */
+  data(): Read<ShellContext> | undefined;
   isConnected(): boolean;
   hasSurface(ref: string): boolean;
+  surfaceData: SurfaceData;
 }
 
 /** The surfaces a window has: which are registered, and which of their packs' frontends this window accepted */
