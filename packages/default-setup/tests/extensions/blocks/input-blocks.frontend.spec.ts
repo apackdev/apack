@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 async function show(block: Component, given: Record<string, unknown> = {}) {
-  const props = reactive({
+  const props = reactive<{ disabled?: boolean; [name: string]: unknown }>({
     blockId: 'Block-1',
     onSubmit: (answer: unknown) => void answers.push(answer),
     onCancel: () => void cancelled++,
