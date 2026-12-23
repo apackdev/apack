@@ -211,6 +211,11 @@
       "types": "./dist/components/tiptap/extensions/sub-document-link.d.ts",
       "default": "./dist/components/tiptap/extensions/sub-document-link.js"
     },
+    "./components/tiptap/place-after": {
+      "@apackdev/source": "./src/components/tiptap/place-after.ts",
+      "types": "./dist/components/tiptap/place-after.d.ts",
+      "default": "./dist/components/tiptap/place-after.js"
+    },
     "./composables/announce": {
       "@apackdev/source": "./src/composables/announce.ts",
       "types": "./dist/composables/announce.d.ts",
