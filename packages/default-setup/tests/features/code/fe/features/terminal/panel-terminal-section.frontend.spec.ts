@@ -15,7 +15,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@apackdev/terminal-view', async () => (await import('../../_support/terminal-view.ts')).viewModule());
 
 const { startCodeSurface, terminalInfo } = await import('../../_support/terminal-host.ts');
-const { terminalPool } = await import('#features/code/fe/utils/terminal-pool.ts');
+const { terminalPool, loadDrawing } = await import('#features/code/fe/utils/terminal-pool.ts');
+await loadDrawing();
 const PanelTerminalSection = (await import('#features/code/fe/features/terminal/PanelTerminalSection.vue')).default;
 
 let surface: ReturnType<typeof startCodeSurface> | undefined;

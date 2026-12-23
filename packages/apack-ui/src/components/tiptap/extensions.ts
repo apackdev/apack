@@ -11,7 +11,6 @@ import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import Placeholder from '@tiptap/extension-placeholder';
 import { Markdown, type MarkdownStorage } from 'tiptap-markdown';
-import { common, createLowlight } from 'lowlight';
 import { CodeBlockCopy } from './extensions/code-block-copy.ts';
 import Color from '@tiptap/extension-color';
 import Highlight from '@tiptap/extension-highlight';
@@ -30,13 +29,11 @@ import { SearchAndFind } from './extensions/search.ts';
 import { CommandSuggestion } from './extensions/command-suggestion.ts';
 
 declare module '@tiptap/core' {
-  // `Markdown` keeps this on every editor made here, and its package doesn't declare it
+  // `Markdown` keeps this on every editor made here. Its package doesn't declare it, nor the parser that is part of it
   interface Storage {
-    markdown: MarkdownStorage;
+    markdown: MarkdownStorage & { parser: { parse(markdown: string): string } };
   }
 }
-
-const lowlight = createLowlight(common);
 
 // Custom Code extension: don't trigger inline code when backtick is followed by a space.
 // Default regex: /(^|[^`])`([^`]+)`(?!`)$/
@@ -121,7 +118,7 @@ export function createExtensions({ mode, variant = 'full', placeholder, injected
       transformPastedText: true,
     }),
     MarkdownParseFixes,
-    CodeBlockCopy.configure({ lowlight }),
+    CodeBlockCopy,
     Link.configure({
       openOnClick: false,
       autolink: true,

@@ -19,8 +19,7 @@ export interface _BackendPortTransport {
 }
 
 /**
- * What the main process tells every window about the API process, each on the channel its `type` names
- * (`broadcastEvent`, `packages/main`).
+ * What the main process tells every window about the API process.
  *
  * @internal
  */
@@ -104,9 +103,8 @@ export interface _HostBridge {
     show: (title: string, body: string, tag?: string) => Promise<boolean>;
   };
   media: {
+    /** Keeps a picture with an entity, answering the address to show it by: `media://<entity id>/<file>` */
     upload: (entityId: string, base64Data: string, mimeType: string) => Promise<string>;
-    delete: (entityId: string, filename: string) => Promise<void>;
-    deleteAll: (entityId: string) => Promise<void>;
   };
   speechRecognition: {
     start: (lang?: string) => Promise<void>;

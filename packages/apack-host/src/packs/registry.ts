@@ -238,6 +238,8 @@ export interface PackRegistry extends PackRegistryView {
   getRegisteredRoles(): ReadonlySet<string>;
   /** What an entity type's created row is held to, by its shape: the SDK's and the registered packs' */
   getRowRules(type: string): RowRules | undefined;
+  /** What a new row of this type starts with, in the fields whoever creates it doesn't give */
+  getRowDefaults(type: string): Readonly<Record<string, unknown>> | undefined;
   /** What a relation kind's edges are held to, as the SDK or the registered pack declaring it says; none when it declares no rule */
   getRelationRules(kind: string): RelationRules | undefined;
   /** The rank indexes the registered packs declare, by name */

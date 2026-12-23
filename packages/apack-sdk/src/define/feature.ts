@@ -1,10 +1,12 @@
 // Features: what a pack does, each in one file. A feature's file says what it stores, what its pages read and what they
 // may ask it to do, so an editor completes the names wherever they are used and a wrong one doesn't compile.
-import type { AnyState, State } from '@apackdev/state';
+import type { AnyState, Shape, State } from '@apackdev/state';
 import type { RankDeclaration } from '@elmdb/ears';
 import type { BlockBEFacet } from '../blocks/types.ts';
+import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '../events/index.ts';
 import type { CommandScope } from '../framework/commands.ts';
 import type { StepDSLMeta } from '../framework/declaration-types.ts';
+import type { HostLifecycleEvents } from '../framework/define-system.ts';
 import type { ProjectionDefinitions } from '../framework/projections.ts';
 import type { ReferenceSvgElement } from '../framework/reference-declaration.ts';
 import type { StepBuildFacet, StepNodeConfig, StepNodeFacet, StepRuntimeFacet, TriggerFacet } from '../steps/types.ts';
@@ -253,6 +255,20 @@ export function defineFeature<
   return { definition, file: definitionFile() };
 }
 
+/**
+ * The machine of a feature that has one, typed by its `Contract`: what it takes from others, and what it answers.
+ *
+ * ```ts
+ * // src/features/threads/be/system.ts
+ * export const threadsSystem: SystemOf<Contract> = state<{ data: ThreadsData }, Events, Asks>()({ … });
+ * ```
+ *
+ * A machine that takes or answers other things than its contract says doesn't compile. Saying it here also means the
+ * features this one uses can be typed without reading the machine that uses them. `S` is the machine's own shape, for
+ * code that reads its data.
+ */
+export type SystemOf<C, S extends Shape = Shape> = State<S, IncomingOnlyEventsOf<C> | HostLifecycleEvents, NormalizeAsks<ContractAsks<C>>>;
+
 // ── What a feature is, as types ──────────────────────────────────────────────
 //
 // No parameter here is constrained, and none is indexed before it is matched: either would have TypeScript work out every
@@ -267,18 +283,21 @@ type CommandAsk<F> = F extends (args: infer A, scope: infer Scope) => infer R
       : { refuses: never })
   : never;
 
+/** The settings a feature declares, as fields */
+export type SettingFieldsOf<F> = [F] extends [Feature<infer _E, infer S, infer _V, infer _C, infer _M, infer _X>] ? S : {};
+
 /** What a feature's settings hold: `SettingsOf<typeof prompts>` */
-export type SettingsOf<F> = [F] extends [Feature<infer _E, infer S, infer _V, infer _C, infer _M, infer _X>] ? Held<S> : never;
+export type SettingsOf<F> = Held<SettingFieldsOf<F>>;
 
 /** What a feature can be asked, by name: its commands, and what its system answers */
 export type FeatureAsks<F> = [F] extends [Feature<infer _E, infer _S, infer _V, infer C, infer M, infer _X>]
   ? Simplify<SystemAsks<M> & { [N in keyof Given<C>]: CommandAsk<Given<C>[N]> }>
   : never;
 
-/** The events a feature's system takes from others */
+/** The events a feature's system takes from others. Those the app sends every system are its alone to send */
 export type FeatureEvents<F> = [F] extends [Feature<infer _E, infer _S, infer _V, infer _C, infer M, infer _X>]
   ? M extends State<infer _Shape, infer E, infer _A, infer _G>
-    ? E
+    ? Exclude<E, HostLifecycleEvents>
     : never
   : never;
 

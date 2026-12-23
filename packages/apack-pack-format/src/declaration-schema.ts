@@ -1223,9 +1223,8 @@ export const BlockEntrySchema = z
 
 /**
  * One artifact type: the icon the chat lists it under, and the viewer that opens it. `icon` is the name of
- * a `lucide-vue-next` export, which is the icon set the host provides every pack's frontend
- * (`SHARED_DEPS`), so a pack names one rather than shipping a component; a name lucide does not export
- * fails the pack's own typecheck on the generated frontend entry.
+ * a `lucide-vue-next` export, which the generated frontend entry imports; a name lucide does not export
+ * fails the pack's own typecheck there.
  */
 export const ArtifactEntrySchema = z
   .object({

@@ -30,6 +30,7 @@ function builtPack(options: string[] = []) {
       manifest,
       types: { entities: {}, relKinds: {}, roles: {} },
       entityDestinations: {},
+      facades: {},
     }),
   );
   const dist = path.join(root, 'dist');
@@ -46,7 +47,7 @@ it('takes a build of the sources as they are, and refuses it once one moved, wha
 
   fs.writeFileSync(source, 'OTHER');
   fs.utimesSync(source, atime, mtime);
-  expect(() => assertPrebuiltPackCurrent(root, false)).toThrow(/out of date.*Run "apack pack build"/);
+  expect(() => assertPrebuiltPackCurrent(root, false)).toThrow(/out of date.*Run "apack pack build"/s);
 
   fs.writeFileSync(source, 'FIRST');
   expect(() => assertPrebuiltPackCurrent(root, false)).not.toThrow();
@@ -57,9 +58,9 @@ it('refuses output that changed, output that is gone, and a pack that was never 
   const runtime = path.join(dist, 'runtime/index.cjs');
   const built = fs.readFileSync(runtime);
   fs.appendFileSync(runtime, 'altered');
-  expect(() => assertPrebuiltPackCurrent(root, false)).toThrow(/out of date.*Run "apack pack build"/);
+  expect(() => assertPrebuiltPackCurrent(root, false)).toThrow(/out of date.*Run "apack pack build"/s);
   fs.rmSync(runtime);
-  expect(() => assertPrebuiltPackCurrent(root, false)).toThrow(/out of date.*Run "apack pack build"/);
+  expect(() => assertPrebuiltPackCurrent(root, false)).toThrow(/out of date.*Run "apack pack build"/s);
   fs.writeFileSync(runtime, built);
   expect(() => assertPrebuiltPackCurrent(root, false)).not.toThrow();
 

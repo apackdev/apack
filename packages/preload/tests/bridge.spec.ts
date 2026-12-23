@@ -2,10 +2,9 @@
 //
 // **Why this package has a suite at all.** It is the narrowest layer in the repo and the only one a
 // renderer — and every pack's frontend, which runs in the same window — can reach directly, so a mistake
-// here is reachable by code the app did not write. The three claims below are the ones nothing else holds:
-// where the API token comes from, that a port argument is a port, and that every subscription can be
-// undone. Everything else about this module is a list of channels, which `CLAUDE.md` tables and a spec
-// could only restate.
+// here is reachable by code the app did not write. The claims below are the ones nothing else holds: what
+// the window is never given, that what is said crosses as it was said, and that every subscription can be
+// undone. Which channel carries what is `src/ipc.ts`, held by the compiler on both sides.
 import { describe, expect, it, vi } from 'vitest';
 import type { _ApiStatusEvent, TerminalViewStream } from '@apackdev/sdk/fe';
 import type { contextBridge as Bridge, ipcRenderer as Renderer } from '../tests/electron-stub';
@@ -45,14 +44,46 @@ describe('host transport isolation', () => {
   });
 });
 
+describe('what is said between the window and the main process', () => {
+  it('goes to main as the page gave it, and main’s answer comes back', async () => {
+    const { api, renderer } = await load();
+    const invoke = vi.spyOn(renderer, 'invoke').mockResolvedValue(true);
+
+    expect(await api.notify.show('Terminal', 'Rang the bell', 'bell:1')).toBe(true);
+    api.windowControls.close();
+    api.browser.navigate(3, 'https://example.com');
+
+    expect(invoke.mock.calls).toEqual([['notify:show', 'Terminal', 'Rang the bell', 'bell:1']]);
+    expect(renderer.sent).toEqual([
+      { channel: 'window:close', args: [] },
+      { channel: 'browser:navigate', args: [3, 'https://example.com'] },
+    ]);
+  });
+
+  it('reaches the page as main said it, and without the event that carried it', async () => {
+    const { api, renderer } = await load();
+    const heard: unknown[][] = [];
+    api.apiStatus.onEvent((...each: unknown[]) => heard.push(each));
+    api.browser.onTabUpdated((...each: unknown[]) => heard.push(each));
+    const say = (channel: string, ...told: unknown[]) => {
+      for (const listener of renderer.listeners.get(channel) ?? []) listener({ sender: renderer }, ...told);
+    };
+
+    const failed: _ApiStatusEvent = { type: 'api:fatal', message: 'database unreadable', source: 'setupBackend' };
+    say('api:status', failed);
+    say('browser:tab-updated', 3, { title: 'Example' });
+
+    expect(heard).toEqual([[failed], [3, { title: 'Example' }]]);
+  });
+});
+
 describe('every subscription', () => {
   /**
-   * The guide says each `on*` returns an unsubscribe; this is what holds it. A listener left behind after
-   * its component has gone is a leak that only shows as a callback into a dead view — and the two that
-   * register *several* listeners for one subscription (`apiStatus.onEvent` takes five channels) are where
-   * a partial unsubscribe would hide.
+   * A listener left behind after its component has gone is a leak that only shows as a callback into a dead view.
+   * What `ipcRenderer` answers to a listener's removal is itself, the window's whole reach into the main process, so
+   * an unsubscribe answers nothing.
    */
-  it('can be undone, and leaves no listener behind', async () => {
+  it('can be undone, which leaves no listener behind and answers the page nothing', async () => {
     const { api, renderer } = await load();
     const listening = (): number => [...renderer.listeners.values()].reduce((total, each) => total + each.length, 0);
     const subscriptions: [string, () => void][] = [
@@ -72,29 +103,10 @@ describe('every subscription', () => {
 
     for (const [name, unsubscribe] of subscriptions) {
       expect(typeof unsubscribe, name).toBe('function');
-      unsubscribe();
+      expect(unsubscribe(), name).toBeUndefined();
     }
 
     expect(listening()).toBe(0);
-  });
-});
-
-describe('an API status event', () => {
-  /** Main sends the whole event on the channel its `type` names, and the window's callback is handed that event */
-  it.each([
-    { type: 'api:started', startupId: 's1', reloaded: true },
-    { type: 'api:stopped', error: { message: 'exited', stack: 'at api' }, restarting: true },
-    { type: 'api:restarting', attempt: 1, maxAttempts: 3, startupId: 's1' },
-    { type: 'api:error', error: 'no server file' },
-    { type: 'api:fatal', message: 'database unreadable', stack: 'at boot', source: 'setupBackend' },
-  ] satisfies _ApiStatusEvent[])('reaches the window as main sent it: $type', async (event) => {
-    const { api, renderer } = await load();
-    const heard: _ApiStatusEvent[] = [];
-    api.apiStatus.onEvent((each: _ApiStatusEvent) => heard.push(each));
-
-    for (const listener of renderer.listeners.get(event.type) ?? []) listener({}, event);
-
-    expect(heard).toEqual([event]);
   });
 });
 

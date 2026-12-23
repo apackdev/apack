@@ -30,6 +30,7 @@ export type {
 export { isState } from '../state-guard.ts';
 export type { PackFEFeature, PackFERegistration } from './pack-fe-registration.ts';
 export { useFeature, type FeatureClient } from './feature.ts';
+export { packWindow } from './pack-window.ts';
 export { usePlace, type Place } from './place.ts';
 export { useDraft, type Draft, type Edits } from './draft.ts';
 export { pageSurface, type PageSurfaceOptions } from './page-surface.ts';
@@ -85,6 +86,7 @@ export { terminalViews, type TerminalViewStream } from './terminal-views.ts';
 export { useSavedSetting, useSettingsDraft } from './settings-draft.ts';
 export {
   _createFeSettings,
+  untypedUseSettings,
   useFeatureSettings,
   useSettingsSave,
   useSettingsStatus,

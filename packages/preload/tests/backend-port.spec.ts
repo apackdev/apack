@@ -7,6 +7,7 @@ import {
   type BackendPortLike,
   type PageHideTarget,
 } from '../src/backend-port.ts';
+import type { ApiGeneration } from '../src/ipc.ts';
 
 function fakeDomPort() {
   const listeners = new Set<(event: { readonly data: unknown }) => void>();
@@ -46,7 +47,7 @@ function fakeDomPort() {
 
 function fakeHarness() {
   const sent: Array<{ channel: string; args: unknown[] }> = [];
-  const ipcListeners = new Map<string, Array<(event: BackendPortIpcEvent, data?: unknown) => void>>();
+  const ipcListeners = new Map<string, Array<Parameters<BackendPortIpc['on']>[1]>>();
   const pageHideListeners = new Set<() => void>();
 
   const ipc: BackendPortIpc = {
@@ -73,8 +74,8 @@ function fakeHarness() {
     },
   };
 
-  const emitIpc = (channel: string, event: BackendPortIpcEvent, data?: unknown) => {
-    for (const listener of (ipcListeners.get(channel) ?? []).slice()) listener(event, data);
+  const emitIpc = (channel: string, event: BackendPortIpcEvent, sent: ApiGeneration) => {
+    for (const listener of (ipcListeners.get(channel) ?? []).slice()) listener(event, sent);
   };
 
   const emitPageHide = () => {

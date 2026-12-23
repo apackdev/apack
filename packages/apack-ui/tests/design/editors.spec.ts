@@ -6,7 +6,7 @@ import CodeEditor from '../../src/design/CodeEditor.vue';
 import DiffEditor from '../../src/design/DiffEditor.vue';
 import { scriptScopePath } from '../../src/monaco/script-paths.ts';
 import { byRole, mount, press, unmountAll } from '../_support/mount.ts';
-import { fakeMonaco, FakeModel } from '../_support/monaco.ts';
+import { fakeMonaco } from '../_support/monaco.ts';
 
 const load = vi.hoisted(() => ({ monaco: vi.fn<() => Promise<unknown>>() }));
 vi.mock('../../src/monaco/load.ts', () => ({ loadMonaco: load.monaco }));
@@ -16,7 +16,11 @@ beforeEach(() => {
   fake = fakeMonaco();
   load.monaco.mockReset().mockImplementation(async () => fake.monaco);
 });
-afterEach(unmountAll);
+afterEach(() => {
+  unmountAll();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 /** Draws an editor and waits for Monaco. `props` can be changed afterwards. */
 async function open(component: typeof CodeEditor | typeof DiffEditor, given: Record<string, unknown>) {
@@ -124,19 +128,17 @@ describe('DiffEditor', () => {
 });
 
 describe('while Monaco is not there', () => {
-  it('says why it failed in the place of the editor, and tries again when asked to', async () => {
+  it('says why it failed in the place of the editor, and offers the window loaded again', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reload = vi.fn();
+    vi.stubGlobal('electronAPI', { apiStatus: { reload } });
     load.monaco.mockRejectedValueOnce(new Error('no such file'));
     await mount(CodeEditor, { value: 'one' });
-    await vi.waitFor(() => expect(byRole('alert', 'The editor could not be loaded: no such fileTry again')).toBeDefined());
+    await vi.waitFor(() => expect(byRole('alert', 'The editor could not be loaded: no such fileReload the window')).toBeDefined());
     expect(fake.editors).toEqual([]);
 
-    byRole('button', 'Try again').click();
-    await vi.waitFor(() => expect(fake.editors).toHaveLength(1));
-    await nextTick();
-    expect(document.querySelector('[role="alert"]')).toBeNull();
-    expect((fake.editors[0].model as FakeModel).getValue()).toBe('one');
-    vi.restoreAllMocks();
+    byRole('button', 'Reload the window').click();
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('makes no editor for a component that went in the meantime', async () => {

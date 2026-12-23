@@ -14,8 +14,8 @@ The preload script every apack window loads (`packages/main`'s `WindowManager` p
 
 **This is the narrowest layer in the repo and the only one a renderer can reach directly** — every pack's
 frontend runs in the same window, so what is exposed here is reachable by code the app did not write. The
-suite holds what nothing else does, and the IPC table below is deliberately not part of it: a case
-per channel would restate this file rather than test it.
+suite holds what nothing else does, and the channels are deliberately not part of it: a case per channel would
+restate `src/ipc.ts`, which the compiler holds on both sides.
 
 - **A window reaches the API through `backendPort` and is handed no address and no credential.** The case
   offers a port and a token on the command line and expects neither on the bridge: `process.argv` is readable
@@ -24,8 +24,8 @@ per channel would restate this file rather than test it.
   (`tests/backend-port.spec.ts`): what arrives before the first listener is held for it, a port is closed when the
   page goes, when main says the API has gone or when a newer one arrives, and an unsubscribe leaves the bridge ready
   for the next.
-- **Every `on*` unsubscribe leaves no listener behind**, counted across all of them, which is where a partial
-  unsubscribe would hide: `apiStatus.onEvent` registers a listener per channel for one subscription.
+- **Every `on*` unsubscribe leaves no listener behind, and answers the page nothing**, counted across all of them.
+  `ipcRenderer.removeListener` answers `ipcRenderer`, which is the window's whole reach into the main process.
 - **One global and no second one**, since a second name is a second surface every pack frontend can reach.
 - **A window's connection to the terminal broker is a port, and the page is told once that it is over**, whoever
   ended it. The socket behind it is main's, and so are its cases (`packages/main/tests/terminal-views.spec.ts`).
@@ -41,6 +41,7 @@ the bridge just called — every assertion reads an empty map.
 ## Files
 
 - `src/index.ts` — the whole surface: builds the API objects and calls `contextBridge.exposeInMainWorld('electronAPI', …)`.
+- `src/ipc.ts` — every channel between a window and main, typed (`@app/preload/ipc` for main; see IPC).
 - `src/backend-port.ts` — `createBackendPortBridge`: the window's end of the `MessagePort` main brokers to the API, wrapped as the `Transport` `@apackdev/link` takes.
 - `src/terminal-views.ts` — `createTerminalViewStream`: the window's end of its connection to the terminal broker, as the `TerminalViewStream` a page is handed.
 - `src/port-bytes.ts` — `createPortBytes`: bytes both ways over a port, no faster than the other end takes them in. Main's end of the terminal connection is this module too (`@app/preload/port-bytes`).
@@ -51,51 +52,31 @@ the bridge just called — every assertion reads an empty map.
 
 - `startupId` — from `--startup-id=<id>`: the id main generates per launch and also passes to the API as `APACK_STARTUP_ID`.
 
-## IPC surface
+## IPC (`src/ipc.ts`)
 
-`invoke` calls a main `ipcMain.handle`; `send` is fire-and-forget to `ipcMain.on`; `on` listens for main's `webContents.send`. Handlers live in `packages/main/src/modules/`.
+One module holds every channel: `WindowAsks` (a window asks, main answers), `WindowTells`, `WindowPorts` (a message with
+a port beside it), and `MainTells` and `MainPorts` the other way. Each is typed by the member of the bridge it serves, the
+preload speaks through `asks`, `tells` and `hears` over them, and main through `onAsk`, `onTell`, `onPort`, `tellWindow`
+and `tellWindows` (`packages/main/src/ipc.ts`). A channel that isn't there compiles on neither side.
 
-| `electronAPI.` | Channel(s) | Kind | Main handler |
-|---|---|---|---|
-| `windowControls.minimize/maximize/close` | `window:minimize` / `window:maximize` / `window:close` | send | `window-manager` (acts on the focused window) |
-| `surfaces.popout(surfaceId, title?)` | `surface:popout` | invoke | `window-manager` |
-| `fileUtils.selectDirectory()` / `selectPath(opts)` | `dialog:select-directory` / `dialog:select-path` | invoke | `window-manager` |
-| `fileUtils.readFile` / `readFileBase64` | `file:read` / `file:read-base64` | invoke | `window-manager` (reads any path) |
-| `fileUtils.getPathForFile(file)` | — | local | `webUtils.getPathForFile` |
-| `shell.openExternal` / `showItemInFolder` / `openPath` | `shell:*` | invoke | `window-manager`, under the rules of `shell-access.ts` |
-| `shell.openTerminalLink(url)` | `shell:openTerminalLink` | invoke | `terminal-link-access`: a terminal's own policy, which asks the user about an unusual scheme |
-| `clipboard.writeText(text)` | `clipboard:write-text` | invoke | `clipboard-access`: written by main, so the window needs no focus |
-| `notify.show(title, body, tag?)` | `notify:show` | invoke | `notify-access`: shown by main, since a window that isn't focused can't |
-| `media.upload` / `delete` / `deleteAll` | `media:upload` / `media:delete` / `media:delete-all` | invoke | `window-manager`; `upload` returns `media://<entityId>/<file>` |
-| `speechRecognition.start` / `stop` / `isAvailable` | `speech:start` / `speech:stop` / `speech:isAvailable` | invoke | `speech-recognition` |
-| `speechRecognition.onEvent(cb)` | `speech:event` | on | `speech-recognition` (to the window that started) |
-| `zoom.getZoomFactor()` | — | local | `webFrame.getZoomFactor` |
-| `zoom.notifyZoomChanged(f)` | `zoom:changed` | send | `window-manager` (moves the macOS traffic lights) |
-| `apiStatus.getStatus()` | `api:get-status` | invoke | `api-server` |
-| `apiStatus.relaunch` / `reload` / `openLogFile` | `app:relaunch` / `app:reload` / `api:open-log-file` | invoke | `api-server` |
-| `apiStatus.onEvent(cb)` | `api:stopped`, `api:error`, `api:restarting`, `api:started`, `api:fatal` | on | `api-server` `broadcastEvent`; `cb` gets the `_ApiStatusEvent` main sent, whose `type` is its channel |
-| `rendererLog.write(entry)` | `renderer-log:write` | invoke | `window-manager` → `renderer.log` |
-| `browser.createTab` / `loadTab` / `duplicateTab` / `setTabMuted` / `clearCache` / `getTabs` / `getActiveTab` | `browser:*` | invoke | `browser` |
-| `browser.closeTab` / `selectTab` / `navigate` / `goBack` / `goForward` / `reload` / `stop` / `setBounds` / `show` / `hide` / `toggleDevTools` | `browser:*` | send | `browser` |
-| `browser.onTabCreated` / `onTabRemoved` / `onTabUpdated` / `onActiveTabChanged` / `onFocusAddressBar` | `browser:tab-created` / `-removed` / `-updated` / `active-tab-changed` / `focus-address-bar` | on | `BrowserTabManager` |
-| `protocolAction.onAction(cb)` | `protocol-action` | on | `ProtocolHandler` (`apack://<action>?…` deep links) |
-| `backendPort.connect(onPort)` (host-only) | `api:request-port` out, `api:port` and `api:port-closed` in | send, then on | `api-server`'s `PortBroker`: a `MessagePort` straight to the API process, and a fresh one each time the API is replaced |
-| `terminal.views(target?)` | `terminal:views` | a message with a port | `terminal-views`: joins the port to the broker's socket, once the broker has answered its greeting |
-| `rendererReady()` | `renderer:ready` | send | `window-manager`: shows the main window and closes the splash (15 s fallback) |
-
-Every `on*` subscription returns an unsubscribe function.
+- **Main acts on the window that asked.** Its handlers are given that window, and only the page of an app window is heard.
+- **The types end at the process boundary.** A page can send main anything, so main checks what it hands to the system or
+  makes part of a path (`packages/main/CLAUDE.md`).
+- `backendPort` and `terminal.views` are the two that carry a port: main hands a window its end of the first, and the
+  window hands main an end of the second.
+- `fileUtils.getPathForFile` and `zoom.getZoomFactor` are answered here (`webUtils`, `webFrame`), without a channel.
 
 ## The type contract lives in the SDK
 
 The renderer and packs don't import this package's types. `Window.electronAPI` is declared in `packages/apack-sdk/src/fe/electron-api.ts`, a published contract re-exported by `@apackdev/sdk/fe`, so pack authors see it too (`packages/renderer/src/electron.d.ts` only points there). `SpeechEvent`, the event type that global's `speech.onEvent` hands back, is published from `@apackdev/sdk/fe` beside it, which is what this package and `@app/main` both import. When you change the surface here:
 
-1. Add the main handler (`ipcMain.handle` for `invoke`, `ipcMain.on` for `send`).
-2. Declare it on `_HostBridge` in `electron-api.ts`, and leave it out of `PackFacingBridge`'s `Omit`s unless pack authors should not be pointed at it.
-3. Expose it in `src/index.ts`. The typecheck fails until steps 2 and 3 agree, in either direction.
+1. Declare it on `_HostBridge` in `electron-api.ts`, and leave it out of `PackFacingBridge`'s `Omit`s unless pack authors should not be pointed at it.
+2. Give it a channel in `src/ipc.ts`, and expose it in `src/index.ts`. The typecheck fails until these agree.
+3. Answer it in main (`onAsk`, `onTell` or `onPort`), in the module whose work it is.
 
 The declaration marks `electronAPI` optional, because it is missing outside Electron (vitest/jsdom). Callers use `window.electronAPI?.…`.
 
-**The surface and the declaration are one thing, and the compiler holds them to each other.** `_HostBridge` (`apack-sdk/src/fe/electron-api.ts`) is the whole bridge; `src/index.ts` asserts its exposed object `satisfies` it, so a member exposed and not declared is an excess property and one declared and not exposed is missing. **Each group asserts its own slice too** (`satisfies _HostBridge['shell']`, and so on), because the groups are consts: assigning one into the final literal is an ordinary assignment, so an excess property *inside* a group passes the outer check alone.
+**The surface and the declaration are one thing, and the compiler holds them to each other.** `_HostBridge` (`apack-sdk/src/fe/electron-api.ts`) is the whole bridge; `src/index.ts` writes it as one literal that `satisfies` it, so a member exposed and not declared is an excess property and one declared and not exposed is missing. It has to stay one literal: a group taken out into a const of its own is assigned rather than written there, and an excess property inside it would pass.
 
 `window.electronAPI` is declared as `PackFacingBridge`, which is `_HostBridge` minus the host-only members selected by its `Omit`s: the backend port and `apiStatus.openLogFile`. The `Omit`s are the only place that list is written; a parallel array of member names beside them would be the same declaration twice.
 

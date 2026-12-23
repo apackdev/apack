@@ -17,7 +17,9 @@ import { _settingsHandle } from './settings-handle.ts';
 import type { _HOST_SERVICE_NAMES } from '../framework/service-consumption.ts';
 import type { PackServiceAccess } from './pack-service-access.ts';
 export type { PackServiceAccess } from './pack-service-access.ts';
+import { services } from './app-services.ts';
 
+export { packSettings, services, type AppServices } from './app-services.ts';
 export type { AppDataService, BackupDatabase, BackupSummary } from './app-data.ts';
 export type { OnboardingService } from './onboarding.ts';
 export { AppDataBusyError, UnknownBackupDatabasesError } from './app-data.ts';
@@ -243,6 +245,21 @@ function createActionRepository(
       },
     },
   );
+}
+
+/**
+ * What one run of a script calls as `services`: the app's, each feature's own by the name the feature gives it, and a
+ * logger and sends that say which script it is (`via`) and which pack ran it (`from`).
+ */
+export function scriptServices(sender: ActionSender): Readonly<Record<string, unknown>> {
+  const { packs, ears } = boundHost();
+  return {
+    ...packs.getRegisteredServices(),
+    ...services,
+    logger: createLogger(sender.via),
+    emitter: createActionEmitter(sender),
+    repository: createActionRepository(packs, () => ears),
+  };
 }
 
 /** @internal Capture the host behind an accepted service binding, without ambient redirection. */
