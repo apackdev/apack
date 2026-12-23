@@ -45,6 +45,8 @@ is one process, which does this in order, printing what each stage took:
 
 - **Nothing is written into `dist` before the end.** The stages write into `.apack/build`, and `replaceDir` puts it in
   place. A build that failed, was killed or crashed leaves the `dist` there was, and the next one clears what it left.
+  Nothing listens for a signal in a build, since a module of the pack that never returns would keep the process from
+  answering one: Ctrl-C ends it where it is. A build that is done exits, whatever such a module left open.
 - **The inputs are read again before the seal.** A file that changed during the build fails it by name, and so does a file
   a stage used that no input covers (`untrackedReads`), since no later build would notice a change to it. An edit made
   and exactly undone while a build runs goes unnoticed.
@@ -102,9 +104,9 @@ the stored keys into a new profile's own vault (`profile-secrets.ts`).
 |---|---|---|
 | `install`, `upgrade`, `uninstall` | `app/app-command.ts`, `app/installed-app.ts`, `app/app-releases.ts` | The desktop app itself: picks the release, checks its download, quits the running app and swaps the bundle. The packaged app carries them |
 | `doctor` | `commands/doctor.ts` | The installed app: its bundle, its data dir, whether it runs (`--json`), or its log (`--logs`, `--follow`) |
-| `pack init` | `commands/init.ts` | A new pack; without a name, in a pack's folder, the test setups that pack lacks |
+| `pack init` | `commands/init.ts` | A new pack; without a name, in a pack's folder, the test setups that pack lacks. `pack add feature` gives a pack without unit tests that half of it |
 | `pack add` | `commands/add/` | `add/write.ts` names and writes files, `add/manifest.ts` edits the declaration. Regenerates `src/__generated__/` after |
-| `pack validate` | `commands/validate.ts` | What the pack declares, every check that needs no build, and whether `dist` is current. Runs none of the pack's code. Exit 1 for an error, 2 when a check could not run |
+| `pack validate` | `commands/validate.ts` | What the pack declares, every check that needs no build, and whether `dist` is current; `--contents` lists the events of each feature and the compiled items in it. Runs none of the pack's code. Exit 1 for an error, 2 when a check could not run |
 | `pack test` | `commands/test.ts` | The pack's Playwright suite in an app, or with `--contract` its vitest without one |
 | `pack export` | `commands/archive.ts` | An installable archive of a complete, current build, and its checksum |
 | `pack install` | `commands/pack-install.ts` | From a folder, an archive, a URL or a GitHub release. Refuses a pack the app ships: the app's Packs view replaces those |
