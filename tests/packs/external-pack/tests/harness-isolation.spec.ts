@@ -1,9 +1,10 @@
-// Service mocks last one test: the harness restores services after each, and inference fails until a test mocks it.
+// Service mocks last one test, for what a script is handed too: the harness restores services after each, and inference fails until a test mocks it.
 // A test app's waits and calls end when it stops, and its systems get events before a client connects, while their sends to surfaces wait for one.
 import { describe, expect, it } from 'vitest';
 import { mockInference, mockService, startApp } from '@apackdev/testing/harness';
-import { services } from '@apackdev/sdk/services';
+import { scriptServices, services } from '@apackdev/sdk/services';
 import { tell } from '#generated/events.ts';
+import { memoStamp } from '../src/features/memos/be/stamp-service.ts';
 
 describe('harness isolation between tests', () => {
   it('mocks a service and inference for this test', async () => {
@@ -11,6 +12,16 @@ describe('harness isolation between tests', () => {
     mockInference('scripted');
     expect(services.onboarding.isComplete()).toBe(true);
     expect((await services.inference.generateText({ model: 'openai:gpt-5', prompt: 'hi' })).text).toBe('scripted');
+  });
+
+  it('hands a script the mock of a service of the pack, and of what it logs with, for this test', () => {
+    const mocks = { memoStamp: { write: () => 'mocked' }, logger: { info: () => {} } };
+    for (const [name, mock] of Object.entries(mocks)) mockService(name, mock);
+    expect(scriptServices({ from: 'external-pack', via: 'script:stamp' })).toMatchObject(mocks);
+  });
+
+  it('hands a script the pack’s own service in the next test', () => {
+    expect(scriptServices({ from: 'external-pack', via: 'script:stamp' }).memoStamp).toBe(memoStamp);
   });
 
   it('has the real service, and inference that fails naming the fix, in the next test', async () => {

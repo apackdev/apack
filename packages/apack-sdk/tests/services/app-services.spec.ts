@@ -38,12 +38,18 @@ describe('with an app', () => {
     expect(Object.keys(services.secrets).sort()).toEqual(['delete', 'list', 'rename', 'select', 'status']);
   });
 
-  it('gives a script what the features offer beside what the app does, which no feature can stand in for', () => {
+  it('gives a script what the features offer beside what the app does', () => {
     const threads = { visit: () => 'visited' };
-    testPacks.services.set('threads', threads).set('filesystem', { readFile: () => 'not the app' });
+    testPacks.services.set('threads', threads);
     const script = scriptServices({ from: 'mini', via: 'script:greet' });
     expect(script.threads).toBe(threads);
     expect(script.filesystem).toBe(services.filesystem);
+  });
+
+  it('gives a script what a test puts in the place of one of them, its logger and its sends too', () => {
+    const [filesystem, logger, emitter] = [{ readFile: () => 'not the app' }, { info() {} }, { broadcast() {} }];
+    testPacks.services.set('filesystem', filesystem).set('logger', logger).set('emitter', emitter);
+    expect(scriptServices({ from: 'mini', via: 'script:greet' })).toMatchObject({ filesystem, logger, emitter });
   });
 
   it('gives a script what a pack gathers as its `repository`, which is where scripts read its rows', () => {
