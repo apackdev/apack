@@ -9,7 +9,7 @@ import { computed, ref } from 'vue';
 import { CircleHelp, ExternalLink, EyeOff, Settings as SettingsIcon } from 'lucide-vue-next';
 import type { Surface } from '@/types';
 import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup';
-import { untypedOpenSurface } from '@apackdev/sdk/fe';
+import { openSettings } from '@apackdev/sdk/fe';
 import { HOST, useHostState } from '@apackdev/host/fe';
 import { useContextMenu, type MenuItem } from '@apackdev/ui/composables/useContextMenu';
 
@@ -65,11 +65,7 @@ const menuItems = computed<MenuItem[]>(() => {
       icon: SettingsIcon,
       class: 'text-neutral-200',
       iconClass: 'text-neutral-500',
-      action: () =>
-        untypedOpenSurface(HOST.settings, [
-          { type: 'TAB.SELECT', tab: 'features' },
-          { type: 'FEATURE.SELECT', featureId: surface.id },
-        ]),
+      action: () => openSettings({ kind: 'feature', featureRef: surface.id }),
     },
   ];
 });

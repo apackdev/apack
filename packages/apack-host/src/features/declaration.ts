@@ -28,7 +28,7 @@ export const hostSurfaceDeclarations = {
     isPinned: true,
     state: '@apackdev/host/fe#createSettingsMachine',
     chrome: '@apackdev/host/fe#settingsChrome',
-    canvas: 'packages/renderer/src/views/settings/canvas/index.vue',
+    canvas: 'packages/renderer/src/views/settings/canvas.vue',
   },
 } satisfies Record<string, SurfaceDeclaration>;
 

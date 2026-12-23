@@ -1,0 +1,623 @@
+// The block in which an agent asks the user something: how each kind of request is answered, and what it says afterwards
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick, reactive } from 'vue';
+import {
+  byRole,
+  fakePrompts,
+  fakeSettings,
+  mount,
+  press,
+  settle,
+  startFeTestRuntime,
+  stopFeTestRuntime,
+  unmountAll,
+  type FakePrompts,
+} from '@apackdev/sdk/testing/fe';
+import type {
+  AgentRequest,
+  FolderRequest,
+  InputRequest,
+  PermissionRequest,
+  PlanRequest,
+  QuestionRequest,
+  RequestAnswer,
+} from '../../../src/features/agents/be/types.ts';
+import RequestInput from '../../../src/extensions/blocks/input/RequestInput.vue';
+
+const doors = vi.hoisted(() => ({ ask: vi.fn(), sendToSurface: vi.fn() }));
+const views = vi.hoisted((): Record<string, unknown> => ({}));
+vi.mock('#generated/events.ts', () => doors);
+vi.mock('#generated/fe.ts', () => ({ useView: (_feature: string, view: string) => ({ data: views[view] }) }));
+
+const selectDirectory = vi.fn<() => Promise<string | null>>();
+let prompts: FakePrompts;
+/** Whether the person is on the keyboard, whom a browser shows where the focus is. jsdom only guesses at that */
+let isOnKeys: boolean;
+
+beforeEach(() => {
+  isOnKeys = true;
+  const { matches } = Element.prototype;
+  vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector) {
+    return selector === ':focus-visible' ? isOnKeys && this === document.activeElement : matches.call(this, selector);
+  });
+  prompts = fakePrompts();
+  const projects = [
+    { name: 'apack', color: '#3b82f6', directories: ['/work/apack', '/work/state'] },
+    { name: 'Site', color: '#22c55e', directories: ['/work/site'] },
+  ];
+  startFeTestRuntime({ prompts, settings: fakeSettings({ app: { projects } }) });
+  vi.stubGlobal('electronAPI', { fileUtils: { selectDirectory } });
+  // Nothing is ever in view in jsdom, so a tool's input stays the text that stands in for its editor
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  doors.ask.mockResolvedValue({ ok: true, value: {} });
+});
+afterEach(() => {
+  // A window remembers that its last request was answered with the keys, until the pointer is used
+  document.dispatchEvent(new Event('pointerdown'));
+  unmountAll();
+  stopFeTestRuntime();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  doors.ask.mockReset();
+  doors.sendToSurface.mockReset();
+  selectDirectory.mockReset();
+});
+
+const COMMAND: PermissionRequest = {
+  kind: 'permission',
+  title: 'It wants to use Bash',
+  about: 'npm test -- --run',
+  reason: 'To see whether the fix holds',
+  tool: 'Bash',
+  input: { command: 'npm test -- --run', timeout: 60_000 },
+  choices: [
+    { id: 'allow', label: 'Allow', allows: true },
+    { id: 'allow-edits', label: 'Allow all edits', allows: true, settings: { permissionMode: 'acceptEdits' } },
+    { id: 'deny', label: 'Deny', allows: false },
+  ],
+};
+const PLAN: PlanRequest = { kind: 'plan', plan: '# Move the cache', artifactId: 'Artifact-7' };
+const DATABASE = {
+  id: 'db',
+  question: 'Which database?',
+  options: [
+    { id: 'pg', label: 'Postgres', description: 'A server of its own' },
+    { id: 'lite', label: 'SQLite' },
+  ],
+};
+const ONE: QuestionRequest = { kind: 'question', questions: [DATABASE] };
+const SEVERAL: QuestionRequest = {
+  kind: 'question',
+  questions: [
+    { ...DATABASE, header: 'Storage' },
+    {
+      id: 'parts',
+      question: 'Which parts?',
+      multiSelect: true,
+      allowCustom: false,
+      options: [
+        { id: 'api', label: 'API' },
+        { id: 'docs', label: 'Docs' },
+      ],
+    },
+    { id: 'name', question: 'What is it called?', options: [] },
+  ],
+};
+const KEYS: InputRequest = {
+  kind: 'input',
+  title: 'The registry needs a sign-in',
+  fields: [
+    { id: 'user', label: 'User', description: 'As the registry knows you', required: true },
+    { id: 'token', label: 'Token', secret: true },
+    {
+      id: 'region',
+      label: 'Region',
+      options: [
+        { id: 'eu', label: 'Europe' },
+        { id: 'us', label: 'America' },
+      ],
+    },
+  ],
+};
+const FOLDER: FolderRequest = { kind: 'folder', worktree: true };
+
+let blocks = 0;
+
+interface Shown {
+  request: AgentRequest;
+  threadId: string;
+  messageId: string;
+  blockId: string;
+  answer?: RequestAnswer;
+  closed?: true;
+}
+
+/** Draws a request in the chat, whose row says what becomes of it. Each has a block of its own, unless one is named */
+async function show(request: AgentRequest, given: Partial<Shown> = {}) {
+  const props = reactive<Shown>({ request, threadId: 'Thread-1', messageId: 'Message-1', blockId: `Block-${++blocks}`, ...given });
+  views.waiting = [{ blockId: props.blockId, agent: 'coder' }];
+  views.agents = [
+    {
+      id: 'coder',
+      settings: { type: 'object', properties: { permissionMode: { title: 'Permissions', 'x-labels': { acceptEdits: 'Edits' } } } },
+    },
+  ];
+  const root = await mount(RequestInput, props as unknown as Record<string, unknown>);
+  return { root, props };
+}
+
+const buttons = () => [...document.querySelectorAll('button')];
+const canBePressed = () => buttons().filter((button) => !button.disabled && button.getAttribute('aria-disabled') !== 'true');
+
+/** Presses a button by its name, from the keyboard */
+async function choose(name: string, role = 'button') {
+  byRole(role, name).focus();
+  await press('Enter');
+}
+
+/** Writes in the field that has this name, and stays in it */
+async function write(name: string, text: string) {
+  const field = byRole('textbox', name) as HTMLTextAreaElement;
+  field.focus();
+  await enter(field, text);
+}
+
+async function enter(field: HTMLInputElement | HTMLTextAreaElement, text: string) {
+  field.value = text;
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  await nextTick();
+}
+
+/** Has the next answer stay on its way until the function this returns says how it went */
+function holdAnswer(): (outcome: unknown) => void {
+  let settled!: (outcome: unknown) => void;
+  doors.ask.mockReturnValueOnce(new Promise((resolve) => (settled = resolve)));
+  return settled;
+}
+
+/** What the block has answered, which is once at most */
+function answered(): unknown {
+  const answers = doors.ask.mock.calls.filter(([, { type }]) => type === 'answer');
+  expect(answers.length).toBeLessThan(2);
+  return answers[0]?.[1].response;
+}
+
+describe('a permission', () => {
+  it('says what it is for, and is given or refused by the choices of the agent', async () => {
+    const { root, props } = await show(COMMAND);
+    expect(root.textContent).toContain('npm test -- --run');
+    expect(root.textContent).toContain('To see whether the fix holds');
+    expect(buttons().map(({ textContent }) => textContent!.trim())).toEqual(expect.arrayContaining(['Allow', 'Allow all edits', 'Deny']));
+
+    await choose('Allow');
+    expect(doors.ask).toHaveBeenCalledExactlyOnceWith('agents', {
+      type: 'answer',
+      messageId: 'Message-1',
+      blockId: props.blockId,
+      response: { kind: 'permission', choice: 'allow' },
+    });
+  });
+
+  it('opens all that the tool would be given', async () => {
+    const { root } = await show(COMMAND);
+    expect(root.textContent).not.toContain('60000');
+    await choose('All that Bash is given (2 fields)');
+    expect(root.textContent).toContain('"timeout": 60000');
+  });
+
+  it('shows the text it would write without being asked to', async () => {
+    const { root } = await show({ ...COMMAND, tool: 'Write', about: '/work/a.md', input: { file_path: '/work/a.md', content: 'Hello' } });
+    expect(root.textContent).toContain('Hello');
+  });
+
+  it('says what a choice changes for the turns that follow', async () => {
+    await show(COMMAND);
+    const note = byRole('button', 'Allow all edits').getAttribute('aria-describedby')!;
+    expect(document.getElementById(note)!.textContent).toBe('“Allow all edits”: from now on, Permissions is “Edits”');
+    expect(byRole('button', 'Allow').hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('is refused with what to do instead, which the agent is told next', async () => {
+    await show(COMMAND);
+    await choose('Say what to do instead…');
+    await write('What should it do instead?', ' Run only the parser’s specs ');
+    await press('Enter');
+    await settle();
+    expect(answered()).toEqual({ kind: 'permission', choice: 'deny' });
+    expect(doors.ask).toHaveBeenLastCalledWith('agents', {
+      type: 'send',
+      threadId: 'Thread-1',
+      agent: 'coder',
+      text: 'Run only the parser’s specs',
+    });
+  });
+
+  it('gives the words back when the agent could not be told them', async () => {
+    const { root } = await show(COMMAND);
+    doors.ask.mockImplementation(async (_feature, { type }) =>
+      type === 'answer' ? { ok: true, value: {} } : { ok: false, failure: { kind: 'no-agent', message: 'There is no such agent' } },
+    );
+    await choose('Say what to do instead…');
+    await write('What should it do instead?', 'Use the fake');
+    await press('Enter');
+    await settle();
+    expect(prompts.notices).toEqual([{ kind: 'error', title: "It wasn't told what to do instead", text: 'There is no such agent' }]);
+    expect(root.textContent).toContain('You wrote: Use the fake');
+  });
+
+  it('goes back from the words to the choices, with the focus where it was', async () => {
+    await show(COMMAND);
+    await choose('Say what to do instead…');
+    expect(document.activeElement).toBe(byRole('textbox', 'What should it do instead?'));
+    await press('Escape');
+    expect(document.activeElement).toBe(byRole('button', 'Say what to do instead…'));
+    expect(doors.ask).not.toHaveBeenCalled();
+  });
+});
+
+describe('a plan', () => {
+  it.each([
+    ['Approve', 'approve'],
+    ['Approve with a fresh start', 'approve-afresh'],
+    ['Deny', 'deny'],
+  ])('is answered with %s', async (name, decision) => {
+    await show(PLAN);
+    await choose(name);
+    expect(answered()).toEqual({ kind: 'plan', decision });
+  });
+
+  it('is sent back with what should be different', async () => {
+    await show(PLAN);
+    await choose('Ask for a change…');
+    await write('What should be different?', 'Keep the old key');
+    await choose('Ask for the change');
+    expect(answered()).toEqual({ kind: 'plan', decision: 'revise', words: 'Keep the old key' });
+  });
+
+  it('opens beside the chat', async () => {
+    await show(PLAN);
+    await choose('Open the plan');
+    expect(doors.sendToSurface).toHaveBeenCalledExactlyOnceWith('threads', { type: 'SELECT_ARTIFACT', artifactId: 'Artifact-7' });
+  });
+
+  it('leads to the thread that carries it out afresh', async () => {
+    doors.ask.mockResolvedValue({ ok: true, value: { threadId: 'Thread-2' } });
+    await show(PLAN);
+    await choose('Approve with a fresh start');
+    await settle();
+    expect(doors.sendToSurface).toHaveBeenCalledExactlyOnceWith('threads', { type: 'OPEN_THREAD_CHAT', threadId: 'Thread-2' });
+  });
+
+  it('says what approving it changes', async () => {
+    await show({ ...PLAN, settings: { permissionMode: 'acceptEdits' } });
+    const notes = byRole('button', 'Approve').getAttribute('aria-describedby')!;
+    expect(document.getElementById(notes)!.textContent).toBe('Once it is approved, Permissions is “Edits”');
+  });
+});
+
+describe('a question', () => {
+  it('is answered by one press, which the arrows only lead to', async () => {
+    await show(ONE);
+    byRole('radio', 'Postgres').focus();
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(byRole('radio', 'SQLite'));
+    expect(doors.ask).not.toHaveBeenCalled();
+    await press(' ');
+    expect(answered()).toEqual({ kind: 'question', answers: { db: { selected: ['lite'] } } });
+  });
+
+  it('takes words alone, or with what was chosen', async () => {
+    await show(ONE);
+    await write('In your own words', 'Whatever is there already');
+    await press('Enter');
+    expect(answered()).toEqual({ kind: 'question', answers: { db: { selected: [], words: 'Whatever is there already' } } });
+
+    unmountAll();
+    doors.ask.mockClear();
+    await show(ONE);
+    await write('In your own words', 'But in memory');
+    await choose('SQLite', 'radio');
+    expect(answered()).toBeUndefined();
+    await choose('Answer');
+    expect(answered()).toEqual({ kind: 'question', answers: { db: { selected: ['lite'], words: 'But in memory' } } });
+  });
+
+  it('goes with the others in one answer, without those left open', async () => {
+    const { root } = await show(SEVERAL);
+    expect(byRole('button', 'Answer')).toHaveProperty('disabled', true);
+    await choose('Docs', 'checkbox');
+    await choose('API', 'checkbox');
+    await choose('Postgres', 'radio');
+    await choose('SQLite', 'radio');
+    expect(root.textContent).toContain('2 of 3 answered');
+    expect(doors.ask).not.toHaveBeenCalled();
+    await choose('Answer');
+    expect(answered()).toEqual({
+      kind: 'question',
+      answers: { db: { selected: ['lite'] }, parts: { selected: ['docs', 'api'] } },
+    });
+  });
+
+  it('is left for the next that has no answer by Enter, which sends them after the last', async () => {
+    await show(SEVERAL);
+    await write('In your own words: Which database?', 'The one there is');
+    await press('Enter');
+    expect(document.activeElement).toBe(byRole('checkbox', 'API'));
+    await press('Enter');
+    await write('In your own words: What is it called?', 'Atlas');
+    expect(doors.ask).not.toHaveBeenCalled();
+    await press('Enter');
+    expect(answered()).toEqual({
+      kind: 'question',
+      answers: { db: { selected: [], words: 'The one there is' }, parts: { selected: ['api'] }, name: { selected: [], words: 'Atlas' } },
+    });
+  });
+
+  it('takes back a choice that is pressed again', async () => {
+    await show(SEVERAL);
+    await choose('SQLite', 'radio');
+    await choose('SQLite', 'radio');
+    expect(byRole('radio', 'SQLite').getAttribute('aria-checked')).toBe('false');
+    expect(byRole('button', 'Answer')).toHaveProperty('disabled', true);
+  });
+
+  it('offers no words where the agent takes none', async () => {
+    await show({ kind: 'question', questions: [{ ...DATABASE, allowCustom: false }] });
+    expect(document.querySelector('textarea')).toBeNull();
+  });
+
+  it('keeps what was chosen and written when the window connects again', async () => {
+    const { props } = await show(SEVERAL);
+    await choose('SQLite', 'radio');
+    await write('In your own words: What is it called?', 'Atlas');
+    unmountAll();
+    await show(SEVERAL, { blockId: props.blockId });
+    await choose('Answer');
+    expect(answered()).toEqual({
+      kind: 'question',
+      answers: { db: { selected: ['lite'] }, name: { selected: [], words: 'Atlas' } },
+    });
+  });
+});
+
+describe('values to type in', () => {
+  const secret = () => document.querySelector<HTMLInputElement>('input[type="password"]')!;
+
+  it('are sent once those that are needed are there', async () => {
+    await show(KEYS);
+    expect(byRole('button', 'Send')).toHaveProperty('disabled', true);
+    await write('User', 'ada');
+    await enter(secret(), 'hunter2');
+    byRole('combobox', 'Region').focus();
+    await press('Enter');
+    await settle();
+    await press('ArrowDown');
+    await settle();
+    await press('Enter');
+    await choose('Send');
+    expect(answered()).toEqual({ kind: 'input', values: { user: 'ada', token: 'hunter2', region: 'eu' } });
+  });
+
+  it('leave out what was not given', async () => {
+    await show(KEYS);
+    await write('User', 'ada');
+    await choose('Send');
+    expect(answered()).toEqual({ kind: 'input', values: { user: 'ada' } });
+  });
+
+  it('hold a secret no longer than the form that asks for it', async () => {
+    const { props } = await show(KEYS);
+    await write('User', 'ada');
+    await enter(secret(), 'hunter2');
+    unmountAll();
+    await show(KEYS, { blockId: props.blockId });
+    expect(byRole('textbox', 'User')).toHaveProperty('value', 'ada');
+    expect(secret().value).toBe('');
+  });
+});
+
+describe('a folder', () => {
+  it('is one of a project, with a worktree of its own where one is wanted', async () => {
+    const { root } = await show(FOLDER);
+    expect(root.textContent).toContain('Site');
+    await choose('In a worktree of its own', 'switch');
+    await choose('apack/work/state');
+    expect(answered()).toEqual({ kind: 'folder', path: '/work/state', worktree: true });
+  });
+
+  it('is any other, and stays open when none was picked', async () => {
+    await show({ kind: 'folder' });
+    selectDirectory.mockResolvedValueOnce(null).mockResolvedValueOnce('/elsewhere');
+    await choose('Another folder…');
+    await settle();
+    expect(answered()).toBeUndefined();
+    await choose('Another folder…');
+    await settle();
+    expect(answered()).toEqual({ kind: 'folder', path: '/elsewhere' });
+  });
+});
+
+it.each([
+  ['a question', ONE],
+  ['values', KEYS],
+  ['a folder', FOLDER],
+])('ends the turn that asks for %s, which can not go on without', async (_what, request) => {
+  await show(request as AgentRequest);
+  await choose('Stop without an answer');
+  expect(doors.ask).toHaveBeenCalledExactlyOnceWith('agents', { type: 'stop', threadId: 'Thread-1' });
+});
+
+describe('an answer on its way', () => {
+  it('is said by the button that was pressed, and no other is sent before the block is closed', async () => {
+    const settled = holdAnswer();
+    const { root, props } = await show(COMMAND);
+    await choose('Allow');
+    expect(byRole('button', 'Allow').getAttribute('aria-busy')).toBe('true');
+    expect(canBePressed().map(({ textContent }) => textContent!.trim())).toEqual(['All that Bash is given (2 fields)']);
+    await press('Enter');
+
+    settled({ ok: true, value: {} });
+    await settle();
+    await press('Enter');
+    expect(doors.ask).toHaveBeenCalledTimes(1);
+
+    Object.assign(props, { closed: true, answer: { kind: 'permission', choice: 'allow' } });
+    await nextTick();
+    expect(root.textContent).toContain('Your answerAllow');
+    expect(canBePressed()).toHaveLength(1);
+  });
+
+  it('says so when it came too late, and asks no more', async () => {
+    doors.ask.mockResolvedValue({ ok: false, failure: { kind: 'gone', message: 'Nothing waits for this answer any more' } });
+    const { root, props } = await show(ONE);
+    await choose('SQLite', 'radio');
+    await settle();
+    expect(prompts.notices).toEqual([
+      { kind: 'warning', title: 'Your answer came too late', text: 'Nothing waits for this answer any more' },
+    ]);
+    expect(buttons()).toEqual([]);
+
+    // Somebody answered it in another window, and the row says what
+    Object.assign(props, { closed: true, answer: { kind: 'question', answers: { db: { selected: ['pg'] } } } });
+    await nextTick();
+    expect(root.textContent).toContain('Postgres');
+  });
+
+  it('gives back what was written when it came too late', async () => {
+    doors.ask.mockResolvedValue({ ok: false, failure: { kind: 'gone', message: 'Nothing waits for this answer any more' } });
+    const { root } = await show(PLAN);
+    await choose('Ask for a change…');
+    await write('What should be different?', 'Keep the old key');
+    await press('Enter');
+    await settle();
+    expect(root.textContent).toContain('You wrote: Keep the old key');
+    unmountAll();
+
+    const { root: other } = await show(ONE);
+    await write('In your own words', 'The one there is');
+    await press('Enter');
+    await settle();
+    expect(other.textContent).toContain('You wrote: The one there is');
+  });
+
+  it('can be given again from where it was when it did not arrive', async () => {
+    const settled = holdAnswer();
+    await show(ONE);
+    await write('In your own words', 'The one there is');
+    await press('Enter');
+    // A browser takes the focus from a field that can't be used, which jsdom doesn't
+    byRole('textbox', 'In your own words').blur();
+    settled({ ok: false, failure: { kind: 'unavailable', message: 'The app is starting again' } });
+    await settle();
+    expect(document.querySelector('[role="alert"]')!.textContent).toBe('The app is starting again');
+    expect(document.activeElement).toBe(byRole('textbox', 'In your own words'));
+
+    doors.ask.mockClear();
+    await press('Enter');
+    expect(answered()).toEqual({ kind: 'question', answers: { db: { selected: [], words: 'The one there is' } } });
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+  });
+});
+
+describe('once it is closed', () => {
+  it.each<[string, AgentRequest, RequestAnswer, string[]]>([
+    ['the choice', COMMAND, { kind: 'permission', choice: 'deny' }, ['Deny']],
+    ['the decision and its words', PLAN, { kind: 'plan', decision: 'revise', words: 'Keep it' }, ['Asked for a change: Keep it']],
+    [
+      'each question with its answer',
+      SEVERAL,
+      { kind: 'question', answers: { db: { selected: ['pg'], words: 'On 5433' }, parts: { selected: ['api', 'docs'] } } },
+      ['Which database?Postgres — On 5433', 'Which parts?API, Docs', 'What is it called?No answer'],
+    ],
+    [
+      'what was typed, but for a secret',
+      KEYS,
+      { kind: 'input', values: { user: 'ada', region: 'us' } },
+      ['Userada', 'TokenA secret, which is not kept', 'RegionAmerica'],
+    ],
+    ['the folder', FOLDER, { kind: 'folder', path: '/work/site', worktree: true }, ['/work/site, in a worktree of its own']],
+  ])('says %s', async (_what, request, answer, texts) => {
+    const { root } = await show(request, { closed: true, answer });
+    for (const text of texts) expect(root.textContent).toContain(text);
+    expect(root.querySelector('form, input, textarea, [role="radio"], [role="checkbox"], [role="switch"]')).toBeNull();
+  });
+
+  it.each([COMMAND, PLAN, ONE, KEYS, FOLDER])('says of a $kind that the turn ended without an answer', async (request) => {
+    const { root } = await show(request, { closed: true });
+    expect(root.textContent).toContain('The turn ended without an answer');
+    expect(() => byRole('button', 'Deny')).toThrow();
+  });
+});
+
+describe('the focus', () => {
+  /** What the chat has around a message, and the field it is answered in */
+  function chat() {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div data-message-id="Message-0"><button>Copy</button></div><textarea aria-label="Message"></textarea>',
+    );
+  }
+
+  it('stays where the person writes', async () => {
+    chat();
+    byRole('textbox', 'Message').focus();
+    await show(COMMAND);
+    expect(document.activeElement).toBe(byRole('textbox', 'Message'));
+  });
+
+  it('stays in the chat where the person is there with the pointer', async () => {
+    chat();
+    isOnKeys = false;
+    byRole('button', 'Copy').focus();
+    await show(COMMAND);
+    expect(document.activeElement).toBe(byRole('button', 'Copy'));
+  });
+
+  it('stays outside the chat, and nowhere', async () => {
+    await show(COMMAND);
+    expect(document.activeElement).toBe(document.body);
+    document.body.insertAdjacentHTML('beforeend', '<button>Elsewhere</button>');
+    byRole('button', 'Elsewhere').focus();
+    await show(ONE);
+    expect(document.activeElement).toBe(byRole('button', 'Elsewhere'));
+  });
+
+  it('is on the first thing to press for who goes about the chat with the keys', async () => {
+    chat();
+    byRole('button', 'Copy').focus();
+    await show(COMMAND);
+    expect(document.activeElement).toBe(byRole('button', 'Allow'));
+  });
+
+  it('goes from one request that was answered with the keys to the next, which the same press does not answer', async () => {
+    const { props } = await show(PLAN);
+    await choose('Approve');
+    props.closed = true;
+    await nextTick();
+    expect(document.activeElement).toBe(document.body);
+
+    doors.ask.mockClear();
+    await show(COMMAND);
+    expect(document.activeElement).toBe(byRole('button', 'Allow'));
+    await press('Enter', { repeat: true });
+    expect(doors.ask).not.toHaveBeenCalled();
+    await press('Enter');
+    expect(answered()).toEqual({ kind: 'permission', choice: 'allow' });
+  });
+
+  it('is not taken once the person went on with the pointer', async () => {
+    const { props } = await show(PLAN);
+    await choose('Approve');
+    props.closed = true;
+    await nextTick();
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await show(COMMAND);
+    expect(document.activeElement).toBe(document.body);
+  });
+});

@@ -63,7 +63,7 @@ export const RESET_USAGE = [
   'Usage: apack db reset [--force] [options]',
   '',
   "Deletes all of the app's data, as Reset Database in the Database settings does: both database partitions and the",
-  'stored API keys, which no backup holds: each is entered again in Settings → Secrets.',
+  'stored API keys, which no backup holds: each is entered again in Settings → Providers.',
   'apack creates its default data again on its next start, and shows onboarding. A running apack does that as soon as it hears.',
   '',
   'Options:',

@@ -110,8 +110,8 @@ import ChatArea from '@/views/layout/ChatArea.vue';
 import InspectionPanel from '@/views/layout/InspectionPanel.vue';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import { applicationState } from '@/main';
-import { HOST, notifySurfaceActor, useHostState } from '@apackdev/host/fe';
-import { untypedOpenSurface } from '@apackdev/sdk/fe';
+import { notifySurfaceActor, useHostState } from '@apackdev/host/fe';
+import { openSettings } from '@apackdev/sdk/fe';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
 import InstallLink from '@/views/packs/InstallLink.vue';
 import { useSurfaceTrail } from '@/views/layout/useSurfaceTrail';
@@ -251,10 +251,7 @@ const handleMenuAction = (event: ContextMenuItem['event']) => {
   }
 
   if (event.type === 'APP_OPEN_FEATURE_SETTINGS') {
-    untypedOpenSurface(HOST.settings, [
-      { type: 'TAB.SELECT', tab: 'features' },
-      { type: 'FEATURE.SELECT', featureId: event.featureId },
-    ]);
+    openSettings({ kind: 'feature', featureRef: event.featureId });
     return;
   }
 

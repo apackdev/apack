@@ -1,4 +1,6 @@
 import { onScopeDispose, shallowRef } from 'vue';
+import { settingsDefinition } from '@apackdev/host/fe';
+import type { SettingsCatalog } from '@apackdev/sdk/framework';
 import { HOST_PACK_ID, splitRef } from '@apackdev/sdk/ids';
 import type { SettingsTarget } from '@apackdev/sdk/types';
 import { fePacks } from '@/runtime/packs';
@@ -13,6 +15,22 @@ export function ownerOf(target: SettingsTarget): { packId: string; name: string 
     case 'pack':
       return { packId: target.packId, name: `${target.packId}/${target.groupId}` };
   }
+}
+
+/** Settings of one owner that are drawn together */
+export interface DrawnSettings {
+  target: SettingsTarget;
+  /** Only these of them, by name */
+  fields?: readonly string[];
+}
+
+/** What such settings are drawn from: what their owner declares of them. Nothing for an owner that is gone */
+export function declarationOf(catalog: SettingsCatalog | undefined, { target, fields }: DrawnSettings) {
+  const definition = catalog && settingsDefinition(catalog, target);
+  if (!definition || !fields) return definition;
+  const properties = definition.schema.properties as Record<string, unknown>;
+  const schema = { ...definition.schema, properties: Object.fromEntries(fields.map((name) => [name, properties[name]])) };
+  return { ...definition, schema, layout: undefined };
 }
 
 /**
