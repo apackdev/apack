@@ -1,0 +1,227 @@
+// Taking a thread back to an earlier message: what is left of the thread and of its files, and what its agent remembers.
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { settles } from '@apackdev/sdk/testing';
+import { changeSession } from '#features/agents/be/repository.ts';
+import { revert, summarize } from '#features/agents/be/turn-back.ts';
+import { transact, type EARS } from '#generated/ears.ts';
+import { repository } from '#generated/repository.ts';
+import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
+import { AGENTS, chatWith, failing, scope, slowly, toldToFlows } from './_support/chats.ts';
+
+const work = agentsAtWork();
+
+describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free }) => {
+  const chat = () => {
+    const one = chatWith(work, provider, free);
+    const { thread, say, quiet } = one;
+    return {
+      ...one,
+      /** Says things one after another, and answers the message each is */
+      async converse(...texts: string[]): Promise<EARS.EntityId[]> {
+        const messages: EARS.EntityId[] = [];
+        for (const text of texts) {
+          messages.push(say(text).messageId);
+          await quiet();
+        }
+        return messages;
+      },
+      revert: (messageId: EARS.EntityId, restoreFiles?: boolean) => revert({ threadId: thread, messageId, restoreFiles }, scope),
+      summarize: (messageId: EARS.EntityId) => summarize({ threadId: thread, messageId }, scope),
+      /** What its agent remembers it was told */
+      async recalled(): Promise<string> {
+        say('recall');
+        await quiet();
+        return one.shown().at(-1)!;
+      },
+      hidden: () => repository.threadQueries.messages(thread).flatMap(({ compacted, text }) => (compacted ? [text] : [])),
+    };
+  };
+
+  describe('a revert', () => {
+    it('takes a message off the thread and all after it, which its agent forgets', async () => {
+      const one = chat();
+      const [, second] = await one.converse('say one', 'say two', 'say three');
+      one.revert(second);
+      expect(one.shown()).toEqual(['user: say one', 'assistant: one']);
+      expect(one.turns()).toMatchObject([{ state: 'done' }]);
+      expect(await one.recalled()).toBe('assistant: I was told: say one | recall');
+    });
+
+    it('may be done again before the agent has taken a turn', async () => {
+      const one = chat();
+      const [, second, third] = await one.converse('say one', 'say two', 'say three');
+      one.revert(third);
+      one.revert(second);
+      expect(await one.recalled()).toBe('assistant: I was told: say one | recall');
+    });
+
+    it('to the first message leaves an agent that knows nothing', async () => {
+      const one = chat();
+      const [first] = await one.converse('say one', 'say two');
+      one.revert(first);
+      expect(one.shown()).toEqual([]);
+      expect(await one.recalled()).toBe('assistant: I was told: recall');
+    });
+
+    it('is done again over what was said since', async () => {
+      const one = chat();
+      const [, second] = await one.converse('say one', 'say two');
+      one.revert(second);
+      const [, third] = await one.converse('say one and a half', 'say three');
+      one.revert(third);
+      expect(await one.recalled()).toBe('assistant: I was told: say one | say one and a half | recall');
+    });
+
+    it('ends the turn under way, and what is said meanwhile goes once it is over', async () => {
+      const one = chat();
+      await one.converse('say one');
+      const { messageId } = one.say('say two then wait for-ever');
+      await settles(() => expect(one.shown()).toContain('assistant: two'));
+      one.revert(messageId);
+      one.say('recall');
+      expect(one.shown()).toEqual(['user: say one', 'assistant: one', 'user: (queued) recall']);
+      await one.quiet();
+      expect(one.shown().slice(2)).toEqual(['user: recall', 'assistant: I was told: say one | recall']);
+    });
+
+    it('keeps what is said while the agent is at it for after', async () => {
+      const one = chat();
+      const [, second] = await one.converse('say one', 'say two');
+      const goOn = slowly(provider, 'rollBack');
+      one.revert(second);
+      one.say('say here');
+      await settles(() => expect(one.turns()).toMatchObject([{}, { state: 'running' }]));
+      one.say('recall');
+      expect(one.shown().at(-1)).toBe('user: (queued) recall');
+      goOn();
+      await one.quiet();
+      expect(one.shown().at(-1)).toBe('assistant: I was told: say one | say here | recall');
+    });
+
+    it('takes back what waits to be said, too', async () => {
+      const one = chat();
+      const { messageId } = one.say('wait for-ever');
+      one.say('say next');
+      one.revert(messageId);
+      await one.quiet().catch(() => {});
+      expect([one.shown(), one.turns()]).toEqual([[], []]);
+    });
+
+    it('that the agent can not follow has it start again, told what is left', async () => {
+      const one = chat();
+      const [, second] = await one.converse('say one', 'say two');
+      const { ref } = one.session();
+      failing(provider, 'rollBack', 'It lost its notes');
+      one.revert(second);
+      await one.converse('say three');
+      expect(one.session().ref).not.toBe(ref);
+      expect(one.shown().slice(2)).toEqual([
+        'user: say three',
+        `system: ⚠️ ${provider.name} could not take its session back, so it starts a new one and is told what is left here. It lost its notes`,
+        'assistant: three',
+      ]);
+      expect(toldTo(work.fakes)).toMatch(/You go on with a conversation the user had before.*say one/);
+    });
+
+    it('takes back a goal that was set since, and leaves one from before', async () => {
+      const one = chat();
+      const [first, second] = await one.converse('say one', 'say two');
+      const [before] = one.turns();
+      transact(() => changeSession(one.session().id, { goal: { text: 'All of it', state: 'reached', turns: 1, first: before.id } }));
+      one.revert(second);
+      expect(one.session().goal).toMatchObject({ text: 'All of it' });
+      one.revert(first);
+      expect(one.session().goal).toBeUndefined();
+    });
+
+    it('is refused for a message the thread has no more', async () => {
+      const one = chat();
+      const [, second] = await one.converse('say one', 'say two');
+      one.revert(second);
+      expect(() => one.revert(second)).toThrow('That message is not in the thread any more');
+      expect(one.shown()).toEqual(['user: say one', 'assistant: one']);
+    });
+
+    it('is told to the flows', async () => {
+      const one = chat();
+      const [, second] = await one.converse('say one', 'say two');
+      const told = await toldToFlows(async () => one.revert(second));
+      expect(told).toMatchObject([
+        {
+          eventType: 'thread.revert',
+          payload: { threadId: one.thread, messageId: second, kind: 'revert', deletedMessageIds: [second, {}] },
+        },
+      ]);
+    });
+  });
+
+  describe('the files', () => {
+    it('stay as they are, or go back where the user asks for it and the agent can', async () => {
+      const file = join(work.folder, 'notes.txt');
+      await writeFile(file, 'before');
+      const one = chat();
+      const [, second, third] = await one.converse('say one', 'write notes.txt then', 'write notes.txt now');
+      one.revert(third);
+      await one.quiet();
+      expect(await readFile(file, 'utf8')).toBe('now\n');
+
+      one.revert(second, true);
+      one.say('recall');
+      expect(one.shown().at(-1)).toBe('user: (queued) recall');
+      await one.quiet();
+      expect(one.shown().at(-1)).toBe('assistant: I was told: say one | recall');
+      const kept = provider.rewindFiles !== undefined;
+      expect(await readFile(file, 'utf8')).toBe(kept ? 'before' : 'now\n');
+      const why = `system: ⚠️ The files could not be put back. ${provider.name} keeps no copies of them.`;
+      expect(one.shown().includes(why)).toBe(!kept);
+    });
+  });
+
+  describe('a summary', () => {
+    it('is made of what is left, and takes its place', async () => {
+      const one = chat();
+      const [, , third] = await one.converse('say one', 'say two', 'say three');
+      one.summarize(third);
+      await one.quiet();
+      expect(one.turns()).toMatchObject([{ state: 'done' }, { state: 'done' }, { state: 'done', compacts: true }]);
+      expect(await one.recalled()).toBe('assistant: I was told: A summary of 2 messages | recall');
+      expect(one.shown().join(' | ')).not.toContain('three');
+    });
+
+    it('is not made where no agent has answered yet', async () => {
+      const one = chat();
+      const [first] = await one.converse('say one');
+      one.summarize(first);
+      await one.quiet();
+      expect(one.shown()).toEqual(['system: ⚠️ There is nothing to summarize: no agent has answered before this.']);
+    });
+
+    it('that is stopped hides nothing, and what is said next goes on from what is left', async () => {
+      const one = chat();
+      const [, second] = await one.converse('say one', 'say two');
+      const goOn = slowly(provider, 'rollBack');
+      one.summarize(second);
+      await settles(() => expect(one.turns()).toMatchObject([{}, { state: 'running' }]));
+      one.stop();
+      goOn();
+      await one.quiet();
+      expect(one.turns()).toMatchObject([{ state: 'done' }, { state: 'stopped', compacts: true }]);
+      expect([one.shown(), one.hidden()]).toEqual([['user: say one', 'assistant: one'], []]);
+      expect(await one.recalled()).toBe('assistant: I was told: say one | recall');
+    });
+
+    it('is taken back by a revert to before it, which shows what it hid', async () => {
+      const one = chat();
+      const [, second, third] = await one.converse('say one', 'say two', 'say three');
+      one.summarize(third);
+      await one.quiet();
+      // Only an agent that says what it made of it has something to show in place of what was said
+      const isShown = one.shown().some((line) => line.startsWith('marker'));
+      expect(one.hidden()).toHaveLength(isShown ? 4 : 0);
+      one.revert(second);
+      expect([one.shown(), one.hidden()]).toEqual([['user: say one', 'assistant: one'], []]);
+    });
+  });
+});

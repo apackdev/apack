@@ -11,9 +11,9 @@ import { STEPS, stepsNamed, WORKSPACES } from '../../../scripts/lib/steps.ts';
 const reachedBy = (file: string) =>
   STEPS.filter((step) => withNeeds([step], STEPS).some((each) => readsFile(each, file))).map(({ name }) => name);
 
-it('runs nothing for a document', () => {
+it('runs for a document the two checks that read them, and nothing else', () => {
   for (const file of ['docs/references/cache-layers.md', 'CLAUDE.md', 'packages/default-setup/src/content/CLAUDE.md'])
-    expect(reachedBy(file), file).toEqual([]);
+    expect(reachedBy(file), file).toEqual(['check:links', 'check:words']);
 });
 
 it('runs what a feature is compiled into, and nothing of a package below it', () => {

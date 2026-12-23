@@ -7,7 +7,6 @@ import { builtinModules } from 'node:module';
 import ts from 'typescript';
 import { SHARED_INSTANCE_PACKAGES } from '@apackdev/host/build/shared-deps';
 import { packageName } from '@apackdev/host/build/specifiers';
-import { SOURCE_CONDITION } from '@apackdev/host/build/source-resolution';
 import { ownModuleFindings } from '@apackdev/host/build/own-module-specifiers';
 import { packRuleProblems, type PackRuleKey } from '../packages/apack-cli/src/build/pack-rules.ts';
 import { moduleOf, readSource, sourceFiles } from '../packages/apack-cli/src/build/pack-sources.ts';
@@ -31,12 +30,6 @@ import {
 } from './lib/import-populations.ts';
 import { STARTED_FROM_DISK, WORKSPACES } from './lib/steps.ts';
 import { repositoryOf } from './lib/external-packages.mjs';
-import {
-  DECLARES_SOURCE_BY_DESIGN,
-  findMissingSourceConditions,
-  RESOLVES_DIST_BY_DESIGN,
-  sourceConditionPackages,
-} from './lib/import-source-conditions.ts';
 import { backed, type ImportRule, type PackParity, packRule } from './lib/import-rules.ts';
 import { importedCallsIn } from './lib/imported-calls.ts';
 import { syncSpawnImportsIn, tsFilesUnder } from './lib/process-spawns.ts';
@@ -44,11 +37,9 @@ import { clockedDeadlines } from './lib/test-timeouts.ts';
 import { listLines, ruleRows as rowsOf, type RuleRow, ruleTable } from './lib/import-list.ts';
 
 // Re-exported so the consumers of this file keep importing from it: it is the command, and the command is the
-// name everything else knows. `scripts/lib/import-populations.ts` and `./lib/import-source-conditions.ts` are
-// where they are defined.
+// name everything else knows. `scripts/lib/import-populations.ts` is where they are defined.
 export { checkedDirs, packCodeDirs, packDirs, packageSourceDirs };
 export { type ImportRule, type PackParity, packRule };
-export { DECLARES_SOURCE_BY_DESIGN, findMissingSourceConditions, RESOLVES_DIST_BY_DESIGN, sourceConditionPackages };
 
 /** The name of every workspace */
 const WORKSPACE_NAMES = new Set([...WORKSPACES.values()].map(({ name }) => name));
@@ -888,15 +879,7 @@ export function findRepositoryCasts(dirs: readonly string[] = packageSourceDirs(
   return packRule('repository-casts', dirs, root);
 }
 
-/** The export condition under which @apackdev/* workspace packages resolve their TypeScript source */
-// Re-exported rather than declared: `@apackdev/host/build/source-resolution` owns it beside the packages it
-// applies to, and internal-repo-checks' integration spec imports the name from here
-export { SOURCE_CONDITION };
-
 /** What a pack author's own `apack pack build` reports, for the spec that holds the two runners to agreeing */
-// Same reason as above: internal-repo-checks may not reach into another package's tree, and this script is already
-// where it reads the rules from. The property it buys is the one this file's header claims — one rule,
-// two entry points — which nothing could check while only one of them was reachable
 export { packRuleProblems };
 
 /**
@@ -929,7 +912,7 @@ export { GENERATED_BEHIND_A_CONTRACT } from '../packages/apack-cli/src/build/pac
  * A package's own `scripts/` imports that package's `src/` and its declared dependencies, nothing else.
  *
  * Two of the three followed this already — `apack-host/scripts/sdk-modules.ts` reads `../src/build`, and
- * `apack-sdk/scripts/generate-schema.ts` reads `../src` plus a declared dependency. The third,
+ * `apack-pack-format/scripts/generate-schema.ts` reads `../src` plus a declared dependency. The third,
  * `apack-ui/scripts/exports.ts`, reached out to `scripts/lib/published-imports.ts` for a string constant
  * and a five-line directory walk.
  *
@@ -1163,16 +1146,6 @@ const RULE_LIST = [
     repoOnly: { kind: 'inapplicable', note: 'Worktrees nested in this checkout, which is a property of the checkout and not of any pack' },
     find: findCrossCheckoutResolution,
     rule: 'Workspace packages resolve inside this checkout, so a worktree nested in the repository never typechecks against the parent checkout',
-  },
-  {
-    id: 'findMissingSourceConditions',
-    repoOnly: {
-      kind: 'covered',
-      by: 'source-resolution',
-      note: "What is left here is the repo's own configs, which declare the condition where a pack's must not",
-    },
-    find: findMissingSourceConditions,
-    rule: "The repo's own configs declare the @apackdev/source condition when they compile or bundle code importing @apackdev/sdk or @apackdev/ui, so they read TypeScript source instead of a stale dist; a pack's configs declare none, because a pack resolves the published dist",
   },
 ] as const satisfies readonly ImportRule[];
 

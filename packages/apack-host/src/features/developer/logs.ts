@@ -48,6 +48,8 @@ export interface LogLine {
 }
 
 export interface LogPage {
+  /** Where the log is */
+  readonly file: string;
   /** The newest first */
   readonly lines: readonly LogLine[];
   /** How many lines match. `lines` holds the newest of them */

@@ -1,6 +1,6 @@
 // The threads repository's update: a null clears a field, since no field of the shape holds one, which is how an
 // action (code no compiler checks) clears a thread's forced mode when onboarding ends
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { repository } from '#generated/repository.ts';
 import { query, EARS } from '#generated/ears.ts';
 
@@ -32,6 +32,57 @@ it('copies a cancelled message into a fork as cancelled, being one the agent was
     ['withdrawn', 'cancelled'],
     ['sent after it', undefined],
   ]);
+});
+
+describe('a marker, which hides what it sums up', () => {
+  const { chatCommands, threadQueries } = repository;
+  const say = (threadId: EARS.EntityId, text: string) => chatCommands.addMessage({ threadId, text, sender: 'user' }).id;
+  const hiddenIn = (threadId: EARS.EntityId) =>
+    threadQueries.messages(threadId).flatMap(({ text, compacted }) => (compacted ? [text] : []));
+  const summedUp = () => {
+    const threadId = thread();
+    const first = say(threadId, 'one');
+    const second = say(threadId, 'two');
+    const { id: marker } = chatCommands.createMarkerMessage({ threadId, text: 'one and two' });
+    return { threadId, first, second, marker, last: say(threadId, 'three') };
+  };
+
+  it('shows it again once the marker is taken back', () => {
+    const { threadId, second, last } = summedUp();
+    chatCommands.softDeleteMessagesAfter({ threadId, messageId: last });
+    expect(hiddenIn(threadId)).toEqual(['one', 'two']);
+    chatCommands.softDeleteMessagesAfter({ threadId, messageId: second });
+    expect(threadQueries.messages(threadId).map(({ text }) => text)).toEqual(['one']);
+    expect(hiddenIn(threadId)).toEqual([]);
+  });
+
+  it('leaves hidden what an earlier one hides as well', () => {
+    const { threadId, marker, last } = summedUp();
+    // Shown, and so summed up by the next one too
+    chatCommands.toggleMarkerCompacted(marker, false);
+    chatCommands.createMarkerMessage({ threadId, text: 'all three' });
+    expect(hiddenIn(threadId)).toEqual(['one', 'two', 'three']);
+    chatCommands.softDeleteMessagesAfter({ threadId, messageId: last });
+    expect(hiddenIn(threadId)).toEqual(['one', 'two']);
+  });
+
+  it('hides it in a copy of the thread too, and is what shows it there', () => {
+    const { threadId, last } = summedUp();
+    const copy = thread();
+    const copies = chatCommands.copyMessagesUpTo({ sourceThreadId: threadId, targetThreadId: copy, upToMessageId: last });
+    expect(hiddenIn(copy)).toEqual(['one', 'two']);
+    const [, , marker] = threadQueries.messages(copy);
+    chatCommands.toggleMarkerCompacted(marker.id as EARS.EntityId, false);
+    expect([hiddenIn(copy), hiddenIn(threadId)]).toEqual([[], ['one', 'two']]);
+    expect(copies.size).toBe(4);
+  });
+
+  it('that is not copied hides nothing in the copy', () => {
+    const { threadId, second } = summedUp();
+    const copy = thread();
+    chatCommands.copyMessagesUpTo({ sourceThreadId: threadId, targetThreadId: copy, upToMessageId: second });
+    expect(hiddenIn(copy)).toEqual([]);
+  });
 });
 
 /**

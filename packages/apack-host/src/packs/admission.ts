@@ -103,7 +103,7 @@ export function checkAdmission({
     throw new Error(`Pack "${id}" runtime event contracts do not match its accepted source declarations`);
   }
 
-  if (origin?.manifest) {
+  if (origin?.manifest && !origin.manifest.definition) {
     const { settings = {} } = registration;
     if (
       !isDeepStrictEqual(settingsOf(registration.features), settingsOf(origin.manifest.features))
@@ -113,7 +113,7 @@ export function checkAdmission({
     }
     const problem = checkBinding(origin.manifest, registration, origin.eventContracts);
     if (problem) throw new Error(problem);
-  } else if (origin && isBackend) {
+  } else if (origin && !origin.manifest && isBackend) {
     const migrationProblem = migrationBindingProblem(undefined, registration.migrations);
     if (migrationProblem) throw new Error(`Pack "${id}" runtime ${migrationProblem} has no accepted migration declarations`);
     const problem = eventBindingProblem(origin.eventContracts, registration.features ?? {});

@@ -247,14 +247,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(toldTo(work.fakes)).toContain('Someone said: one, two');
     });
 
-    it('is copied whole, or up to a turn, and stays as it was itself', async () => {
+    it('is copied as it is then, or up to a turn, and goes on by itself', async () => {
       const { ref, turns } = await converse('say one', 'say two');
       const whole = await provider.fork(sessionAt(ref), { kept: turns, dropped: [] });
       const first = await provider.fork(sessionAt(ref), { kept: turns.slice(0, 1), dropped: turns.slice(1) });
 
+      expect(await recalled(ref)).toBe('I was told: say one | say two | recall');
       expect(await recalled(first)).toBe('I was told: say one | recall');
       expect(await recalled(whole)).toBe('I was told: say one | say two | recall');
-      expect(await recalled(ref)).toBe('I was told: say one | say two | recall');
     });
 
     it('is without the turns that are dropped from it, also once the agent was started again', async () => {

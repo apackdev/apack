@@ -107,6 +107,7 @@ const cores = os.availableParallelism();
 /** What starts every suite and sets it up, each by its path */
 const SUITE_SETUP = [
   'scripts/with-source.mjs',
+  'scripts/lib/host-suite.ts',
   'packages/apack-host/src/build/node-options.js',
   'packages/apack-testing/src',
   'packages/apack-testing/tsconfig.json',
@@ -129,6 +130,8 @@ const ALSO_READS: Record<string, readonly string[]> = {
     'tests/packs/external-pack',
     'tests/packs/external-pack/src/__generated__',
   ],
+  // What eslint holds the screens to, and those it leaves out, each asked whether it still has to be
+  'test:unit:internal-repo-checks': ['eslint.config.ts', 'packages/apack-ui/src', `packages/${PACK}/src`, 'packages/renderer/src'],
   // The generated doors that the SDK's type tests are written over, which it holds to what the generator writes
   'test:unit:apack-pack-build': ['packages/apack-sdk/tests/generated/mini'],
 };
@@ -262,7 +265,20 @@ const checks: Step[] = [
   {
     name: 'typecheck:scripts',
     run: 'tsc -p scripts',
-    inputs: [...TOOLS, 'scripts', 'build', 'types', ...LIBRARIES, 'packages/apack-cli/src', 'packages/apack-ui/scripts'],
+    inputs: [
+      ...TOOLS,
+      'scripts',
+      'build',
+      'types',
+      ...LIBRARIES,
+      'packages/apack-cli/src',
+      'packages/apack-ui/scripts',
+      // Each suite's configuration, and what the window's takes from its build's
+      'vitest.config.ts',
+      'vitest.integration.config.ts',
+      ...SUITES.filter(({ ofPack }) => !ofPack).map(({ cwd, config }) => `${cwd}/${config}`),
+      ...['vite.config.ts', 'content-security-policy.ts', 'scripts'].map((name) => `packages/renderer/${name}`),
+    ],
     reads: isCompiled,
   },
   {
@@ -297,6 +313,9 @@ export const STEPS: readonly Step[] = [
   ...PROGRAMS,
   ...SUITES.map((suite) => suite.step),
   ...checks.map(withoutGuides),
+  // Documents too, which nothing else reads, and every other file: one that moves can be what a document leads to
+  { name: 'check:links', run: 'node scripts/check-links.ts', inputs: ['.'] },
+  { name: 'check:words', run: 'node scripts/check-words.ts', inputs: ['.'] },
 ];
 
 /** The steps `--only` names, each rule applied to what those before it chose */

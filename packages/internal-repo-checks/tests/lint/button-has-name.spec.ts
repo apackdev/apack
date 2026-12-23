@@ -1,9 +1,9 @@
-// The lint rule `apack/button-has-name` (`scripts/lib/button-has-name.ts`), run as `lint:check` runs it: by eslint, over a
+// The lint rule `apack/button-has-name` (`scripts/lint/button-has-name.ts`), run as `lint:check` runs it: by eslint, over a
 // template `vue-eslint-parser` read.
 import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
 import * as vueParser from 'vue-eslint-parser';
-import { buttonHasName } from '../../../scripts/lib/button-has-name.ts';
+import { apack } from '../../../../scripts/lint/index.ts';
 
 const reports = (template: string): number =>
   new Linter()
@@ -12,7 +12,7 @@ const reports = (template: string): number =>
       {
         files: ['**/*.vue'],
         languageOptions: { parser: vueParser as Linter.Parser },
-        plugins: { apack: { rules: { 'button-has-name': buttonHasName } } },
+        plugins: { apack },
         rules: { 'apack/button-has-name': 'error' },
       },
       'Panel.vue',

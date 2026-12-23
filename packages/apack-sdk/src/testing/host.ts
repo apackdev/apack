@@ -1,5 +1,5 @@
-// The app a pack's systems, services and steps reach in unit tests, in memory: what the app binds at boot
-// (openAppStore() in api/src/setup/backend.ts), minus persistence, clients and the filesystem.
+// The app a pack's systems, services and steps reach in unit tests, in memory: what the app binds when it starts
+// (`startApp()` in packages/server/src/runtime/index.ts), minus persistence, clients and the filesystem.
 import { EventEmitter } from 'node:events';
 import type { SettingsAdmin } from '../services/settings.ts';
 import { bindHost, type HostRuntime } from '../runtime/host-runtime.ts';

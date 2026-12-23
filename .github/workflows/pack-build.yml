@@ -50,7 +50,7 @@ jobs:
       - name: Inputs, receipts, watches and publishing
         run: >-
           node scripts/with-source.mjs node node_modules/vitest/vitest.mjs run
-          --project '@apackdev/cli:*' --project '@apackdev/host:*' --project '@apackdev/ui'
+          --project '@apackdev/cli' --project '@apackdev/host' --project '@apackdev/ui'
           packages/apack-host/tests/build/pack-inputs.spec.ts
           packages/apack-host/tests/replace-dir.spec.ts
           packages/apack-ui/tests/exports.spec.ts
