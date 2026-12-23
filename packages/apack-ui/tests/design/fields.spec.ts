@@ -131,6 +131,14 @@ describe('a search', () => {
   });
 });
 
+it('has the class it is given on the box around it, and all else on what is written in', async () => {
+  await mount(SearchBox, { 'modelValue': 'note', 'class': 'mine', 'style': { order: 2 }, 'data-testid': 'search' });
+  const input = byRole('searchbox', 'Search');
+  expect([input.dataset.testid, input.classList.contains('mine'), input.style.order]).toEqual(['search', false, '']);
+  const box = document.querySelector<HTMLElement>('.mine')!;
+  expect([box.contains(input), box.style.order]).toEqual([true, '2']);
+});
+
 describe('a switch and a checkbox', () => {
   it.each([
     { name: 'Switch', component: Switch, isOn: (element: HTMLInputElement) => element.getAttribute('aria-checked') === 'true' },

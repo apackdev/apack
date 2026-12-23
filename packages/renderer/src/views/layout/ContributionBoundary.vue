@@ -1,20 +1,20 @@
 <template>
   <div class="h-full min-h-0" :data-contribution-owner="owner" :data-contribution-area="area">
-    <div v-if="failure" key="failure" role="alert" class="p-4 text-sm text-neutral-300">
-      <p class="font-medium">{{ owner }}: {{ area }} couldn't be displayed.</p>
-      <p class="mt-2 text-neutral-400">{{ failure.message }}</p>
-      <button class="mt-3 underline disabled:opacity-50" :disabled="!eligible" @click="retry">Retry</button>
+    <EmptyState v-if="failure" key="failure" role="alert" :title="`${owner}: ${area} couldn't be displayed.`" :text="failure.message">
+      <Button :disabled="!eligible" @click="retry">Retry</Button>
       <!-- For one that could not be loaded, which a page has no second try at -->
-      <button class="ml-4 underline" @click="reloadWindow">Reload the window</button>
-    </div>
+      <Button variant="ghost" @click="reloadWindow">Reload the window</Button>
+    </EmptyState>
     <div v-else-if="eligible" :key="`view-${attempt}`" class="h-full min-h-0"><slot /></div>
-    <p v-else class="p-4 text-sm text-neutral-400">This contribution is no longer available.</p>
+    <EmptyState v-else title="This contribution is no longer available." />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onErrorCaptured, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { hostDeclaration } from '@apackdev/host/fe';
+import Button from '@apackdev/ui/design/Button';
+import EmptyState from '@apackdev/ui/design/EmptyState';
 import { isRecoverableMonacoError } from '@apackdev/ui/monaco/errors';
 import { fePacks } from '@/runtime/packs';
 import { windowCatalog } from '@/runtime/catalog';

@@ -598,6 +598,7 @@
 /* Search highlights */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .search-highlight {
   background: rgb(var(--warning) / 0.3);
+  color: rgb(var(--fg));
   border-radius: 2px;
 }
 

@@ -1,12 +1,5 @@
 <template>
-  <BubbleMenu
-    :editor="editor"
-    :should-show="({ editor: { state } }) => pictureIn(state) !== undefined"
-    role="toolbar"
-    aria-label="Image"
-    :class="FLOATING_BAR"
-    @keydown.esc.prevent="editor.commands.focus()"
-  >
+  <FloatingBar :editor="editor" label="Image" :should-show="({ state }) => pictureIn(state) !== undefined" @leave="editor.commands.focus()">
     <div class="flex gap-px p-px">
       <IconButton :icon="Eye" label="View image" @click="emit('viewImage', src)" />
       <CopyButton :picture="src" label="Copy image" size="md" />
@@ -26,12 +19,11 @@
         @change="commit"
       />
     </div>
-  </BubbleMenu>
+  </FloatingBar>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { BubbleMenu } from '@tiptap/vue-3/menus';
 import type { Editor } from '@tiptap/vue-3';
 import { NodeSelection, type EditorState } from '@tiptap/pm/state';
 import { Eye, Scaling, Trash2 } from 'lucide-vue-next';
@@ -39,7 +31,7 @@ import CopyButton from '../../design/CopyButton.vue';
 import IconButton from '../../design/IconButton.vue';
 import Slider from '../../design/Slider.vue';
 import { getWidthFromSrc, setSrcWidth } from './extensions/resizable-image.ts';
-import { FLOATING_BAR } from './internal/floating-bar.ts';
+import FloatingBar from './internal/FloatingBar.vue';
 import { onEditor } from './internal/on-editor.ts';
 
 /** What can be done with the picture that is selected, over it */

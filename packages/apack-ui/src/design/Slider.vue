@@ -1,10 +1,11 @@
 <template>
   <FieldFrame v-bind="frame">
     <div class="flex items-center gap-3">
+      <!-- The accent that is made to be read on the page: for the darker one a browser draws a white track in the dark theme -->
       <input
         v-bind="control"
         type="range"
-        class="h-4 min-w-0 flex-1 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+        class="h-4 min-w-0 flex-1 cursor-pointer accent-[rgb(var(--accent-text))] disabled:cursor-not-allowed disabled:opacity-50"
         :min="min"
         :max="max"
         :step="step"

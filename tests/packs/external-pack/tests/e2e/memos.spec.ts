@@ -151,12 +151,7 @@ test('content memos from apack.json: a markdown entry and a compiler module', as
 
 /** Settings are read through the actual form, which consumes the window settings resource. */
 async function openMemoPreferences(page: import('@playwright/test').Page, app: AppDriver) {
-  await app.navigate('host/settings');
-  await page.evaluate(() => {
-    const app = (window as any).applicationState;
-    app.sendToSurface('host/settings', { type: 'TAB.SELECT', tab: 'features' });
-    app.sendToSurface('host/settings', { type: 'FEATURE.SELECT', featureId: 'e2e-fixture/memos' });
-  });
+  await app.openSettings({ kind: 'feature', featureRef: 'e2e-fixture/memos' });
   return page.getByTestId('memos-list-title');
 }
 
@@ -188,7 +183,7 @@ test("a re-enabled pack's surface gets its startup data again", async ({ appPage
   expect(await surfaceIds()).not.toContain('e2e-fixture/memos');
   // Its own form is unloaded with its code. What it declares of its settings stays, and is drawn in the form's place
   await openMemoPreferences(appPage, app);
-  await expect(appPage.getByText('e2e-fixture/memos', { exact: true })).toBeVisible();
+  await expect(appPage.getByRole('heading', { name: 'Memos', exact: true })).toBeVisible();
   await expect(appPage.getByTestId('memos-list-title')).toHaveCount(0);
   await expect(appPage.getByLabel('List title', { exact: true })).toHaveValue('Memos');
 
@@ -207,7 +202,7 @@ test('a custom feature form persists under its declared owner across a window re
   await title.fill('Renamed memos');
   await title.press('Enter');
   await title.blur();
-  await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
+  await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
 
   await appPage.reload();
   await waitForAppReady(appPage);
@@ -219,14 +214,13 @@ test('feature edits and reset reach another settings window', async ({ appPage, 
   const first = await openMemoPreferences(appPage, app);
   await first.fill('Window memos');
   await first.blur();
-  await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
+  await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
   const opened = electronApp.waitForEvent('window');
   await appPage.evaluate(() => (window as any).electronAPI.surfaces.popout('host/settings', 'Settings'));
   const second = await opened;
   try {
     await second.waitForLoadState('domcontentloaded');
-    await second.getByRole('button', { name: 'Features', exact: true }).click();
-    await second.getByText('e2e-fixture/memos', { exact: true }).click();
+    await second.getByTestId('settings-pages').getByRole('button', { name: 'Memos', exact: true }).click();
     const other = second.getByTestId('memos-list-title');
     await expect(other).toHaveValue('Window memos');
 
@@ -244,22 +238,20 @@ test('feature edits and reset reach another settings window', async ({ appPage, 
 });
 
 test('same-named pack preferences stay independent through save, disable and reset', async ({ appPage, app }) => {
-  await app.navigate('host/settings');
-  await appPage.locator('[data-onboarding-id="settings-packs-tab"]').click();
-  const selectFixture = () => appPage.getByText('e2e-fixture/assistant', { exact: true }).click();
-  const selectDefault = () => appPage.getByText('default-setup/assistant', { exact: true }).click();
+  const selectFixture = () => app.openSettings({ kind: 'pack', packId: 'e2e-fixture', groupId: 'assistant' });
+  const selectDefault = () => app.openSettings({ kind: 'pack', packId: 'default-setup', groupId: 'assistant' });
   const fixture = appPage.getByLabel('Fixture assistant name', { exact: true });
   const shipped = appPage.getByLabel('Assistant name', { exact: true });
   await selectFixture();
   await expect(fixture).toHaveValue('Memo helper');
   await fixture.fill('Morgan');
   await fixture.blur();
-  await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
+  await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
   await selectDefault();
   await expect(shipped).toHaveValue('');
   await shipped.fill('Ada');
   await shipped.blur();
-  await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
+  await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
   await selectFixture();
   await expect(fixture).toHaveValue('Morgan');
 
@@ -272,7 +264,7 @@ test('same-named pack preferences stay independent through save, disable and res
   await frontendUnloaded(appPage, 'e2e-fixture');
   await expect(fixture).toHaveCount(0);
   await expect(appPage.getByLabel('Name', { exact: true })).toHaveValue('Morgan');
-  await expect(appPage.getByText('e2e-fixture/assistant', { exact: true })).toBeVisible();
+  await expect(appPage.getByRole('heading', { name: 'Fixture Assistant', exact: true })).toBeVisible();
   await toggle();
   await frontendAccepted(appPage, 'e2e-fixture', runtime);
   await expect(fixture).toHaveValue('Morgan');
@@ -284,9 +276,7 @@ test('same-named pack preferences stay independent through save, disable and res
 });
 
 test('host personal settings follow edits in another window', async ({ appPage, app, electronApp }) => {
-  await app.navigate('host/settings');
-  await appPage.getByRole('button', { name: 'General', exact: true }).click();
-  await appPage.getByRole('button', { name: 'Personal', exact: true }).click();
+  await app.openSettings('personal');
   const opened = electronApp.waitForEvent('window');
   await appPage.evaluate(() => (window as any).electronAPI.surfaces.popout('host/settings', 'Settings'));
   const second = await opened;

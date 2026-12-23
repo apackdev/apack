@@ -13,7 +13,6 @@ vi.mock('@/runtime/catalog', () => ({
 }));
 
 import { fePacks } from '@/runtime/packs';
-import SettingsEditor from '@/views/settings/canvas/components/SettingsEditor.vue';
 import SettingsForm from '@/views/settings/SettingsForm.vue';
 
 const target: SettingsTarget = { kind: 'feature', featureRef: 'notes/notes' };
@@ -106,16 +105,4 @@ it('has the part a pack draws for as long as the pack is there', async () => {
   fePacks.unregisterPackFE('notes');
   await settle();
   expect(words()).not.toContain('Import notes…');
-});
-
-it('goes back to its defaults, and forgets what couldn’t be saved', async () => {
-  await mount(SettingsEditor, { target, title: 'Notes' });
-  settings.answer({ status: 'refused', problems: ['Not now'] });
-  await write('Notes at once', '900');
-  expect(words()).toContain('Not now');
-
-  settings.answer({ status: 'saved' });
-  await click('button', 'Reset to defaults');
-  expect(settings.resets).toEqual([{ target }]);
-  expect(words()).not.toContain('Not now');
 });

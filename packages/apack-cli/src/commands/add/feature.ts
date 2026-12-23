@@ -83,7 +83,6 @@ export async function addFeature(args: string[], root: string) {
     surfaceContract: `${featureRoot}/fe/contract.ts`,
     state: `${featureRoot}/fe/state.ts`,
     canvas: `${featureRoot}/fe/canvas/list.vue`,
-    settingsForm: `${featureRoot}/fe/settings.vue`,
   };
 
   ensureUnitTestSetup(root);
@@ -140,7 +139,6 @@ export async function addFeature(args: string[], root: string) {
           path.join(root, layout.canvas),
           renderTemplate('pack/src/features/feature/fe/canvas/list.vue', { NAME: v.NAME, CAMEL: v.CAMEL, LABEL: label }),
         ],
-        [path.join(root, layout.settingsForm), renderTemplate('pack/src/features/feature/fe/settings.vue')],
         [
           path.join(root, 'tests', 'features', name, 'be', 'system.spec.ts'),
           renderTemplate('pack/tests/features/feature/be/system.spec.ts', { NAME: v.NAME, CONNECTED_EVENT: v.CONNECTED_EVENT }),
@@ -155,7 +153,7 @@ export async function addFeature(args: string[], root: string) {
   addFeatureToManifest(manifest, name, {
     description: purpose.data,
     ...(designation !== undefined && { designation }),
-    ...(!systemOnly && { settings: { schema: { type: 'object', additionalProperties: false }, defaults: {}, form: layout.settingsForm } }),
+    ...(!systemOnly && { settings: { schema: { type: 'object', additionalProperties: false }, defaults: {} } }),
     system: { entry: layout.system, contract: `${layout.systemContract}#Contract` },
     ...(!systemOnly && {
       surface: {
