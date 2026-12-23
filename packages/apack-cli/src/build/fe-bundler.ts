@@ -200,7 +200,10 @@ export function packExternalsPlugin(packDir: string, build: PackBuildSettings): 
 
     async generateBundle(_options, bundle) {
       const packRoot = fs.realpathSync.native(packDir);
-      const fromPack = (id: string) => path.relative(packRoot, id).split(path.sep).join('/');
+      const fromPack = (id: string) => {
+        const file = path.relative(packRoot, moduleFile(id) ?? id);
+        return file.split(path.sep).join('/');
+      };
       const imported = new Set(Object.values(bundle).flatMap((out) => (out.type === 'chunk' ? out.imports : [])));
       for (const [specifier, { loadedBy }] of Object.entries(feDeps)) {
         if (loadedBy === undefined || !imported.has(specifier)) continue;
