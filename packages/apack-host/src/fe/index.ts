@@ -38,6 +38,20 @@ export {
 } from '../features/application/fe/chrome.ts';
 export type { ShellNotify, ShellOptions, ShellParams, ShellStorage } from '../features/application/fe/types.ts';
 
+// What the palette lists and searches, and what needs the person (`features/application/fe/{palette,attention.ts}`)
+export { isWaiting, type WindowAttention } from '../features/application/fe/attention.ts';
+export { type WindowCommand } from '../features/application/fe/palette/commands.ts';
+export {
+  COMMANDS,
+  paletteGroups,
+  searched,
+  type PaletteChoice,
+  type PaletteGroup,
+  type PaletteRow,
+} from '../features/application/fe/palette/groups.ts';
+export { createSearch, type AskSource, type SearchSource, type SourceAnswer } from '../features/application/fe/palette/search.ts';
+export { keepSelection, moveSelection, selectRow, selectTop } from '../features/application/fe/palette/selection.ts';
+
 // The Packs surface, the pack-frontend loader the shell is given, and the install a deep link asks for
 // (`features/packs/fe/`)
 export {
@@ -68,6 +82,26 @@ export {
   type SettingsState,
 } from '../features/settings/fe/machine.ts';
 
+// The Developer page: what it asks and follows, and what it makes of rows, code and log lines (`features/developer/`)
+export type { DeveloperFeature } from '../features/developer/asks.ts';
+export {
+  cellOf,
+  shapeOf,
+  type Cell,
+  type CodeAnswer,
+  type CodeRequest,
+  type DataCatalog,
+  type DataRow,
+  type DataRows,
+  type ResultShape,
+  type RowsRequest,
+  type SavedQuery,
+  type Stage,
+} from '../features/developer/data.ts';
+export { codeFor, examplesOf, firstCode, type CatalogItem, type CodeExample } from '../features/developer/starters.ts';
+export { filterMatches, parseFilter, type TextFilter } from '../features/developer/filter.ts';
+export { LOG_FIELDS, LOG_LEVELS, type LogLine, type LogName, type LogPage, type LogRequest } from '../features/developer/logs.ts';
+
 export type HostSurfaces = {
   application: ShellState;
   packs: typeof packsMachineRef;
@@ -84,6 +118,7 @@ export const useHostState = hostBinding.useState;
 export type { FollowView } from './followed.ts';
 export { createWindowSettings, type AskSettings, type WindowSettings } from './window-settings.ts';
 export { settingsProblems, isEqual } from '../features/settings/document.ts';
+export { settingsDefinition } from '../features/settings/target.ts';
 
 export type { SecretsAsks } from '../features/secrets/asks.ts';
 export { createWindowPackCatalog } from './pack-catalog.ts';

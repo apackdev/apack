@@ -190,6 +190,29 @@ describe('a context menu', () => {
     expect(items()).toEqual([]);
   });
 
+  it('is opened under an element, and closed again, by code', async () => {
+    let menu!: InstanceType<typeof ContextMenu>;
+    const closed = vi.fn();
+    await mount(
+      ContextMenu,
+      { ref: (it: typeof menu) => (menu = it ?? menu), items: ({ id }: Element) => [{ label: `Rename ${id}` }], onClose: closed },
+      { default: () => list() },
+    );
+    const a = document.getElementById('a')!;
+    a.focus();
+    menu.openOn(a);
+    await settle();
+    expect(items()).toEqual(['Rename a']);
+    expect(closed).not.toHaveBeenCalled();
+
+    menu.close();
+    await settle();
+    expect(items()).toEqual([]);
+    expect(closed).toHaveBeenCalledOnce();
+    expect(focused()).toBe(a);
+    expect(isAnyMenuOpen.value).toBe(false);
+  });
+
   it('answers once where one is inside another', async () => {
     await mount(
       ContextMenu,
@@ -307,6 +330,17 @@ describe('a dialog', () => {
     await nextTick();
     dialog().querySelector('form')!.requestSubmit();
     expect(submitted).toHaveBeenCalledOnce();
+  });
+
+  it('is named by a title that is only said where nothing but its body is drawn', async () => {
+    const { changes, opener } = await openDialog({ bare: true }, { default: () => h('input', { 'aria-label': 'Search' }) });
+    expect(textOf('aria-labelledby')).toBe('Rename note');
+    expect(dialog().querySelector('button')).toBeNull();
+    expect(focused()).toBe(byRole('textbox', 'Search'));
+    await press('Escape');
+    expect(changes).toEqual([['open', false]]);
+    await settle();
+    expect(focused()).toBe(opener);
   });
 
   it('stays where it must be answered', async () => {

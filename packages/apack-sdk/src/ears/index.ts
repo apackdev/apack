@@ -25,9 +25,7 @@ import {
 import type { PackEars, PackEarsSchema } from '../generated/index.ts';
 import { _afterUnitCommit, _ensureUnitTracking, _runSavepoint, _updateRow } from './write-unit-guard.ts';
 
-// All of EARS, so that a pack names apack's SDK alone and loads the EARS that SDK was built with. A pack's facade
-// writes any EARS type it infers from here (`THROUGH_SDK`, `@apackdev/host/build/shared-deps`), which holds only
-// while this is `export *`: a name EARS exports and this entry doesn't would be a facade naming nothing
+// All of EARS, so that a pack names apack's SDK alone and loads the EARS that SDK was built with
 export * from '@elmdb/ears';
 export {
   _afterUnitCommit,

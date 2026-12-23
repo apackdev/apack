@@ -1,6 +1,6 @@
 // Claude Code, by its command line: a process for each turn, which goes on with a session it keeps in a file.
 import { runAgent } from '../../agent-process.ts';
-import type { AgentProvider, SessionAt } from '../../provider.ts';
+import type { AgentProvider, SessionAt, SessionLeft } from '../../provider.ts';
 import type { SessionCut } from '../../types.ts';
 import { windowIn } from './context.ts';
 import { claude, claudeEnv } from './program.ts';
@@ -29,7 +29,7 @@ export const claudeCode: AgentProvider = {
   async rewindFiles({ ref, cwd }, turnRef) {
     const [message] = turnRef.split('/');
     if (!message) throw new Error('Claude Code never said what it calls this message');
-    const said = await runAgent(claude, ['--resume', idOf(ref), '--rewind-files', message], { cwd, env: claudeEnv });
+    const said = await runAgent(claude, ['-p', '--resume', idOf(ref), '--rewind-files', message], { cwd, env: claudeEnv });
     // Where it does not find the session it ends all the same, and says nothing
     if (!said.includes('Files rewound to state at message')) throw new Error('Claude Code kept no copy of the files as they were then');
   },
@@ -55,10 +55,12 @@ export const claudeCode: AgentProvider = {
 };
 
 /**
- * The session up to the last reply that is kept, where it still has that. By name, for the session itself may have gone on
- * when the copy is made
+ * The session up to the last reply that is kept, where it still has that: it can be cut at a reply alone, so what the
+ * user said after that is lost to it. By name, for the session itself may have gone on when the copy is made
  */
-async function cutTo({ ref, cwd }: SessionAt, { kept }: SessionCut): Promise<string | undefined> {
-  const reply = kept.map((turn) => turn.split('/')[1]).findLast(Boolean);
-  return reply && (await hasReply({ ref: idOf(ref), cwd }, reply)) ? copyOf(ref, reply) : undefined;
+async function cutTo({ ref, cwd }: SessionAt, { kept }: SessionCut): Promise<SessionLeft | undefined> {
+  const replies = kept.map((turn) => turn.split('/')[1]);
+  const last = replies.findLastIndex(Boolean);
+  if (last < 0 || !(await hasReply({ ref: idOf(ref), cwd }, replies[last]))) return undefined;
+  return { ref: copyOf(ref, replies[last]), kept: kept.slice(0, last + 1) };
 }

@@ -164,9 +164,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     summarize({ threadId: one.thread, messageId }, scope);
     await one.quiet();
     const other = one.fork();
-    const hidden = (thread: EARS.EntityId) => repository.threadQueries.messages(thread).map(({ compacted }) => compacted === true);
-    expect(hidden(other.thread)).toEqual(hidden(one.thread));
-    expect(turnsOf(other.thread)).toMatchObject([{}, {}, { compacts: true, state: 'done' }]);
+    const messages = (thread: EARS.EntityId) => repository.threadQueries.messages(thread);
+    const hidden = (thread: EARS.EntityId) => messages(thread).flatMap(({ compacted, text }) => (compacted ? [text] : []));
+    expect(hidden(other.thread)).toEqual(['say three', 'three']);
+    const summary = turnsOf(other.thread).at(-1)!;
+    expect(summary).toMatchObject({ compacts: true, state: 'done' });
+    expect(messages(other.thread).find(({ id }) => id === summary.compactsFrom)).toMatchObject({ text: 'say three' });
+    await converse(other, 'recall');
+    expect(other.shown().at(-1)).toBe('assistant: I was told: say one | say two | recall');
   });
 
   it('is refused from a message the thread has no more', async () => {

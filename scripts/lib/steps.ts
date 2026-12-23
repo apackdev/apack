@@ -36,6 +36,7 @@ export const WORKSPACES: ReadonlyMap<string, Manifest> = new Map(
 );
 
 const dirOf = new Map([...WORKSPACES].map(([dir, manifest]) => [manifest.name, dir]));
+const MANIFESTS = [...WORKSPACES.keys()].map((dir) => `packages/${dir}/package.json`);
 
 /** The pack the app ships */
 const PACK = 'default-setup';
@@ -92,6 +93,11 @@ const LIBRARIES = [...WORKSPACES].filter(([, { name }]) => name.startsWith('@apa
 /** What is generated into the shipped pack's source, and what is built of the whole */
 const GENERATED = `packages/${PACK}/src/__generated__`;
 const BUILT_PACK = `packages/${PACK}/dist`;
+/** All in its folder but its specs and what tools write there */
+const PACK_SOURCES = fs
+  .readdirSync(path.join(REPO_ROOT, 'packages', PACK))
+  .filter(isPackInputPath)
+  .map((name) => `packages/${PACK}/${name}`);
 const FIXTURE_PACKS = packagesIn('tests/packs').map((name) => `tests/packs/${name}`);
 
 /** Guides for whoever works on the code: nothing runs differently for one, so no step reads them */
@@ -107,6 +113,7 @@ const cores = os.availableParallelism();
 /** What starts every suite and sets it up, each by its path */
 const SUITE_SETUP = [
   'scripts/with-source.mjs',
+  'scripts/lib/host-suite.ts',
   'packages/apack-host/src/build/node-options.js',
   'packages/apack-testing/src',
   'packages/apack-testing/tsconfig.json',
@@ -118,8 +125,11 @@ const SUITE_SETUP = [
 const ALSO_READS: Record<string, readonly string[]> = {
   [`test:unit:${PACK}`]: [GENERATED, `${BUILT_PACK}/runtime/content`],
   'test:unit:server': [BUILT_PACK, `packages/${PACK}/apack.json`],
+  // What finds the packages to build, and the check of what the packaged app carries, which it starts
+  'test:unit:apack-cli': [...MANIFESTS, 'build/prod'],
+  // An archive is only made of a build that is current, so what it was built of is read too
+  'test:shipped:apack-cli': [BUILT_PACK, ...PACK_SOURCES],
   // The shipped pack's manifest, as the example of a real one
-  'test:unit:apack-cli': [`packages/${PACK}/apack.json`],
   'test:unit:apack-host': [`packages/${PACK}/apack.json`],
   'test:unit:apack-pack-format': [`packages/${PACK}/apack.json`],
   // The window's dev server, with the frontends of the shipped pack and of one that is no workspace
@@ -154,7 +164,7 @@ export interface Suite {
   readonly workspace: string;
   readonly cwd: string;
   readonly config: string;
-  /** `unit` for the specs that start nothing, and otherwise what their file names say: `integration` */
+  /** `unit` for the specs that start nothing, and otherwise what their file names say: `integration`, `shipped` */
   readonly half: string;
   /** Whether it resolves the published packages, as a pack's does, rather than their source */
   readonly ofPack: boolean;
@@ -234,7 +244,7 @@ const builds: Step[] = [
     inputs: [
       'scripts/ensure-packages-built.ts',
       // npm finds the workspace to build in by reading each one's manifest
-      ...[...WORKSPACES.keys()].map((dir) => `packages/${dir}/package.json`),
+      ...MANIFESTS,
       ...Object.values(BUILD_UNITS).flatMap((unit) => unit.inputs.map(repoRelative)),
     ].filter((input) => !input.startsWith('node_modules/')),
     outputs: PUBLISHED,
@@ -264,7 +274,20 @@ const checks: Step[] = [
   {
     name: 'typecheck:scripts',
     run: 'tsc -p scripts',
-    inputs: [...TOOLS, 'scripts', 'build', 'types', ...LIBRARIES, 'packages/apack-cli/src', 'packages/apack-ui/scripts'],
+    inputs: [
+      ...TOOLS,
+      'scripts',
+      'build',
+      'types',
+      ...LIBRARIES,
+      'packages/apack-cli/src',
+      'packages/apack-ui/scripts',
+      // Each suite's configuration, and what the window's takes from its build's
+      'vitest.config.ts',
+      'vitest.integration.config.ts',
+      ...SUITES.filter(({ ofPack }) => !ofPack).map(({ cwd, config }) => `${cwd}/${config}`),
+      ...['vite.config.ts', 'content-security-policy.ts', 'scripts'].map((name) => `packages/renderer/${name}`),
+    ],
     reads: isCompiled,
   },
   {
@@ -277,6 +300,8 @@ const checks: Step[] = [
   { name: 'format:check', run: 'npm run format:check', ...EVERY_SOURCE, cores: 2 },
   { name: 'check:specifiers', run: 'node scripts/check-import-specifiers.ts', ...EVERY_SOURCE },
   ...recordedFiles,
+  // What holds of the pack's state machines is known from their types, which its build doesn't look at
+  { ...shippedPack, name: `check:${PACK}`, run: 'apack pack validate', inputs: [...shippedPack.inputs, GENERATED] },
   {
     name: 'test:e2e',
     run: 'node scripts/with-source.mjs playwright test',
@@ -299,6 +324,9 @@ export const STEPS: readonly Step[] = [
   ...PROGRAMS,
   ...SUITES.map((suite) => suite.step),
   ...checks.map(withoutGuides),
+  // Documents too, which nothing else reads, and every other file: one that moves can be what a document leads to
+  { name: 'check:links', run: 'node scripts/check-links.ts', inputs: ['.'] },
+  { name: 'check:words', run: 'node scripts/check-words.ts', inputs: ['.'] },
 ];
 
 /** The steps `--only` names, each rule applied to what those before it chose */

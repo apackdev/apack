@@ -161,7 +161,7 @@ A window draws and types at a terminal over a connection of its own to the broke
 ## Build and dev
 
 - `vite build` (`vite.config.js`) produces a single SSR ES bundle `dist/index.js`. `@apackdev/sdk`, `@apackdev/host` and what it shares with `@app/preload` are bundled in (`ssr.noExternal`), because packaged builds strip `.ts`. They resolve under `@apackdev/source`. Splash assets and `resources/logo.svg` are copied to `dist/assets`.
-- `npm run dev` (`packages/dev-mode.js`) builds the shipped pack, then starts the API build, the pack's build watcher and the renderer dev server, and once the pack is published builds preload and main in watch mode, handing both the dev server through a Vite plugin (`rendererWatchServerProvider`). Main's `handleHotReload` restarts Electron after each rebuild (`ELECTRON_INSPECT=true`, via `npm run dev:inspect`, adds `--inspect`).
+- `npm run dev` (`packages/dev-mode.js`) starts the shipped pack's build watcher and the API build, starts the renderer's dev server once the pack's first build is there, and once the API's is too builds preload and main in watch mode, handing both the dev server through a Vite plugin (`rendererWatchServerProvider`). Main's `handleHotReload` restarts Electron after each rebuild (`ELECTRON_INSPECT=true`, via `npm run dev:inspect`, adds `--inspect`).
 - `npm run typecheck -w @app/main` runs `tsc --noEmit`. Root `npm run typecheck` runs it as `typecheck:main`.
 
 ## Tests

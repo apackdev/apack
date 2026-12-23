@@ -7,8 +7,10 @@ import type { SessionAt } from '#features/agents/be/provider.ts';
 import { windowIn } from '#features/agents/be/providers/claude-code/context.ts';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
+import { revert } from '#features/agents/be/turn-back.ts';
 import { featureSettings } from '#generated/settings.ts';
 import { agentsAtWork, listener, takeTurn } from '../_support/agents-at-work.ts';
+import { chatWith, scope } from '../_support/chats.ts';
 
 const work = agentsAtWork();
 
@@ -284,11 +286,26 @@ describe('a session', () => {
     await first.ended;
     const session = sessionAt(first.ref);
     const cut = { kept: [first.turn], dropped: ['a/b'] };
-    expect(await claudeCode.fork(session, cut)).toBe(`${first.ref}@${first.turn.split('/')[1]}`);
+    expect(await claudeCode.fork(session, cut)).toEqual({ ref: `${first.ref}@${first.turn.split('/')[1]}`, kept: [first.turn] });
 
     const file = join(process.env.CLAUDE_CONFIG_DIR!, 'projects', work.folder.replace(/[^a-zA-Z0-9]/g, '-'), `${first.ref}.jsonl`);
     await writeFile(file, `${await readFile(file, 'utf8')}${JSON.stringify({ type: 'system', subtype: 'compact_boundary' })}\n`);
     expect(await claudeCode.fork(session, cut)).toBeUndefined();
+  });
+
+  it('is cut at a reply alone, so it is told again what had none by then', async () => {
+    const chat = chatWith(work, claudeCode);
+    for (const text of ['say one', 'fail at it', 'say three']) {
+      chat.say(text);
+      await chat.quiet();
+    }
+    const { thread } = chat;
+    revert({ threadId: thread, messageId: chat.turns()[2].message! }, scope);
+    chat.say('recall');
+    await chat.quiet();
+    expect(chat.shown().at(-1)).toBe('assistant: I was told: say one | recall');
+    const heard = work.fakes.journal().findLast(({ told }) => told?.type === 'user')!.told as Told;
+    expect(heard.message?.content).toMatch(/this was said here without you:\n\nUser:\nfail at it/);
   });
 
   it('puts the files back as they were before a turn, or says that it can not', async () => {

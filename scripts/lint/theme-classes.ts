@@ -19,6 +19,10 @@ const { generateRules } = require('tailwindcss/lib/lib/generateRules.js') as {
   generateRules(names: Set<string>, context: unknown): [unknown, { toString(): string }][];
 };
 
+const TOKENS_FILE = 'packages/apack-ui/src/tokens.css';
+/** What says which classes and which colours there are: the imported preset, and the tokens it is made of */
+export const THEME_FILES = ['packages/apack-ui/src/tailwind-preset.ts', TOKENS_FILE];
+
 const readRepoFile = (file: string) => readFileSync(fileURLToPath(new URL(`../../${file}`, import.meta.url)), 'utf8');
 
 /** What CSS a theme makes of a class, asked once for each: none of one it doesn't know */
@@ -47,7 +51,7 @@ const byTheApp = cssBy({ ...theme, ...scales, extend: { height } });
 const byTailwind = cssBy(uiTailwindPreset.theme);
 
 /** The names of `tokens.css`: the colours there are */
-const TOKENS = new Set(Array.from(readRepoFile('packages/apack-ui/src/tokens.css').matchAll(/^\s*--([\w-]+):/gm), ([, name]) => name));
+const TOKENS = new Set(Array.from(readRepoFile(TOKENS_FILE).matchAll(/^\s*--([\w-]+):/gm), ([, name]) => name));
 
 /** But `#0000`, which Tailwind writes for no shadow */
 const OWN_COLOR =

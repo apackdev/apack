@@ -102,21 +102,32 @@ export const VITEST_CONFIG_FILES = ['vitest.config', 'vite.config'].flatMap((nam
 /** The @apackdev range a pack declares: the packages this CLI is released with, at the same version */
 const sdkRange = () => `^${sdkVersion() ?? cliVersion()}`;
 
-/** What the test setups need installed */
-const testPackages = (): Record<string, string> => ({
-  '@apackdev/testing': sdkRange(),
-  '@playwright/test': PLAYWRIGHT_VERSION,
-  // `apack pack drive --eval` attaches with this one's `connectOverCDP`, which npm hoists and pnpm doesn't
-  'playwright-core': PLAYWRIGHT_VERSION,
-  'vitest': '^4.1.12',
+/** What a pack's tests of one kind run on */
+interface TestSetup {
+  readonly files: Record<string, string>;
+  /** The packages those files need, for the pack's devDependencies */
+  readonly packages: Record<string, string>;
+}
+
+/** Vitest on the pack's own runtime */
+const unitTestSetup = (): TestSetup => ({
+  files: { 'vitest.config.ts': renderTemplate('pack/vitest.config.ts'), 'tests/setup.ts': renderTemplate('pack/tests/setup.ts') },
+  packages: { '@apackdev/testing': sdkRange(), 'vitest': '^4.1.12' },
 });
 
-/** Vitest on the pack's own runtime, and Playwright in the app */
-const testSetup = (): Record<string, string> => ({
-  'vitest.config.ts': renderTemplate('pack/vitest.config.ts'),
-  'tests/setup.ts': renderTemplate('pack/tests/setup.ts'),
-  'playwright.config.ts': renderTemplate('pack/playwright.config.ts'),
-  'tests/e2e/smoke.spec.ts': renderTemplate('pack/tests/e2e/smoke.spec.ts'),
+/** Playwright in the app, with the unit tests' setup */
+const wholeTestSetup = (): TestSetup => ({
+  files: {
+    ...unitTestSetup().files,
+    'playwright.config.ts': renderTemplate('pack/playwright.config.ts'),
+    'tests/e2e/smoke.spec.ts': renderTemplate('pack/tests/e2e/smoke.spec.ts'),
+  },
+  packages: {
+    ...unitTestSetup().packages,
+    '@playwright/test': PLAYWRIGHT_VERSION,
+    // `apack pack drive --eval` attaches with this one's `connectOverCDP`, which npm hoists and pnpm doesn't
+    'playwright-core': PLAYWRIGHT_VERSION,
+  },
 });
 
 const packageJson = (name: string) => ({
@@ -145,7 +156,7 @@ const packageJson = (name: string) => ({
     // The scaffold's tsconfig uses Node types
     '@types/node': '^24.12.0',
     'typescript': '^5.8.3',
-    ...testPackages(),
+    ...wholeTestSetup().packages,
   },
 });
 
@@ -209,11 +220,11 @@ function writeFiles(root: string, files: Record<string, string>): void {
   }
 }
 
-/** Gives the pack at `root` the test setup it lacks: the files that aren't there, and the packages it doesn't name */
-function addTestSetup(root: string): void {
+/** Gives the pack at `root` what it lacks of a test setup, the files and the packages, and answers whether that was anything */
+function addTestSetup(root: string, setup: TestSetup): boolean {
   const has = (file: string) => fs.existsSync(path.join(root, file));
   const vitestConfig = VITEST_CONFIG_FILES.find(has);
-  const lacking = Object.entries(testSetup()).filter(([file]) => !has(file) && !(file === 'vitest.config.ts' && vitestConfig));
+  const lacking = Object.entries(setup.files).filter(([file]) => !has(file) && !(file === 'vitest.config.ts' && vitestConfig));
   writeFiles(root, Object.fromEntries(lacking));
   for (const [file] of lacking) console.log(`Wrote ${file}`);
   if (vitestConfig && lacking.some(([file]) => file === 'tests/setup.ts')) {
@@ -223,7 +234,7 @@ function addTestSetup(root: string): void {
 
   const packageFile = path.join(root, 'package.json');
   const declared = JSON.parse(fs.readFileSync(packageFile, 'utf-8')) as Record<'dependencies' | 'devDependencies', Record<string, string>>;
-  const missing = Object.entries(testPackages()).filter(([name]) => !declared.dependencies?.[name] && !declared.devDependencies?.[name]);
+  const missing = Object.entries(setup.packages).filter(([name]) => !declared.dependencies?.[name] && !declared.devDependencies?.[name]);
   if (missing.length > 0) {
     writeFiles(root, {
       'package.json': json({ ...declared, devDependencies: { ...declared.devDependencies, ...Object.fromEntries(missing) } }),
@@ -232,7 +243,12 @@ function addTestSetup(root: string): void {
     const upgrade = npmUpgradeStep();
     if (upgrade) console.log(`  First: ${upgrade}`);
   }
-  if (lacking.length + missing.length === 0) console.log('This pack has its test setup. Give a name to write a new pack.');
+  return lacking.length + missing.length > 0;
+}
+
+/** For what is about to write a unit test: gives a pack that has none the setup such a test runs on */
+export function ensureUnitTestSetup(root: string): void {
+  if (!fs.existsSync(path.join(root, 'tests', 'setup.ts'))) addTestSetup(root, unitTestSetup());
 }
 
 export async function init(args: string[]) {
@@ -241,7 +257,10 @@ export async function init(args: string[]) {
     return;
   }
   const existing = args.length === 0 ? findPackRootOrNone(process.cwd()) : undefined;
-  if (existing) return addTestSetup(existing);
+  if (existing) {
+    if (!addTestSetup(existing, wholeTestSetup())) console.log('This pack has its test setup. Give a name to write a new pack.');
+    return;
+  }
   const name = args[0] || (await prompt('Pack name', 'my-pack'));
   validateName(name, 'Pack');
   const dir = path.resolve(name);
@@ -257,7 +276,7 @@ export async function init(args: string[]) {
     '.github/workflows/ci.yml': renderTemplate('pack/github/workflows/ci.yml'),
     [`src/content/${EXAMPLE_CONTENT_KEY}/hello.md`]: EXAMPLE_CONTENT_TEMPLATE,
     'src/env.d.ts': ENV_DTS_TEMPLATE,
-    ...testSetup(),
+    ...wholeTestSetup().files,
     [`tests/${name}.spec.ts`]: renderTemplate('pack/tests/example.spec.ts', {
       NAME: name,
       CONTENT_KEY: EXAMPLE_CONTENT_KEY,

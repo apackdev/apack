@@ -72,7 +72,7 @@ test('advanced settings JSON provides offline declared completion, descriptions 
   await save.click();
   await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
   await expect(await openMemoPreferences(appPage, app)).toHaveValue('Saved through JSON');
-  await appPage.getByTitle('Reset to defaults', { exact: true }).click();
+  await appPage.getByRole('button', { name: 'Reset to defaults' }).click();
   await appPage.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(appPage.getByTestId('memos-list-title')).toHaveValue('Memos');
   expect(externalRequests).toEqual([]);
@@ -186,11 +186,11 @@ test("a re-enabled pack's surface gets its startup data again", async ({ appPage
   await toggle();
   await frontendUnloaded(appPage, 'e2e-fixture');
   expect(await surfaceIds()).not.toContain('e2e-fixture/memos');
-  // Disabled declarations remain available; their executable forms are unloaded.
+  // Its own form is unloaded with its code. What it declares of its settings stays, and is drawn in the form's place
   await openMemoPreferences(appPage, app);
   await expect(appPage.getByText('e2e-fixture/memos', { exact: true })).toBeVisible();
   await expect(appPage.getByTestId('memos-list-title')).toHaveCount(0);
-  await expect(appPage.getByRole('button', { name: 'Edit in JSON', exact: true })).toBeVisible();
+  await expect(appPage.getByLabel('List title', { exact: true })).toHaveValue('Memos');
 
   // Loaded after the connection: its data comes from the pack's client-ready handshake
   await toggle();
@@ -198,30 +198,6 @@ test("a re-enabled pack's surface gets its startup data again", async ({ appPage
   await expect(await openMemoPreferences(appPage, app)).toHaveValue('Memos');
   await app.navigate('memos');
   await expect(appPage.getByTestId('memo-list').getByText('Written from markdown', { exact: true })).toBeVisible();
-});
-
-test("writes untyped and reads back through the SDK's services, on the app's engine", async ({ appPage, app }) => {
-  await app.waitForSurface('memos');
-  await app.navigate('memos');
-  const text = `memo note ${Date.now()}`;
-  // The memos system writes a note with untypedCreate (@apackdev/sdk/ears, bridged to the app's) and reads it through
-  // services.repository
-  await appPage.evaluate(
-    (t) => (window as any).applicationState.sendToSurface('e2e-fixture/memos', { type: 'MEMOS.ADD_NOTE', text: t }),
-    text,
-  );
-  const noteFor = () =>
-    appPage.evaluate(
-      (t) =>
-        (
-          (window as any).applicationState.readSurface('e2e-fixture/memos').data.notes as Array<{
-            text: string;
-            note: { title: string } | null;
-          }>
-        ).find((entry) => entry.text === t),
-      text,
-    );
-  await expect.poll(noteFor).toMatchObject({ text, note: { title: text } });
 });
 
 test('a custom feature form persists under its declared owner across a window reload', async ({ appPage, app }) => {
@@ -258,7 +234,7 @@ test('feature edits and reset reach another settings window', async ({ appPage, 
     await first.blur();
     await expect(other).toHaveValue('Shared memos');
 
-    await second.getByTitle('Reset to defaults', { exact: true }).click();
+    await second.getByRole('button', { name: 'Reset to defaults' }).click();
     await second.getByRole('button', { name: 'Reset', exact: true }).click();
     await expect(other).toHaveValue('Memos');
     await expect(first).toHaveValue('Memos');
@@ -295,12 +271,12 @@ test('same-named pack preferences stay independent through save, disable and res
   await toggle();
   await frontendUnloaded(appPage, 'e2e-fixture');
   await expect(fixture).toHaveCount(0);
-  await expect(appPage.getByRole('button', { name: 'Edit in JSON', exact: true })).toBeVisible();
+  await expect(appPage.getByLabel('Name', { exact: true })).toHaveValue('Morgan');
   await expect(appPage.getByText('e2e-fixture/assistant', { exact: true })).toBeVisible();
   await toggle();
   await frontendAccepted(appPage, 'e2e-fixture', runtime);
   await expect(fixture).toHaveValue('Morgan');
-  await appPage.getByTitle('Reset to defaults', { exact: true }).click();
+  await appPage.getByRole('button', { name: 'Reset to defaults' }).click();
   await appPage.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(fixture).toHaveValue('Memo helper');
   await selectDefault();

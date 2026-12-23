@@ -4,9 +4,9 @@
 import { globalIgnores } from 'eslint/config';
 import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript';
 import pluginVue from 'eslint-plugin-vue';
-import pluginAccessibility from 'eslint-plugin-vuejs-accessibility';
 import pluginVitest from '@vitest/eslint-plugin';
 import pluginOxlint from 'eslint-plugin-oxlint';
+import { accessibility } from './scripts/lint/accessibility.ts';
 import { apack } from './scripts/lint/index.ts';
 import { kitLint, NOT_ON_THE_KIT } from './scripts/lint/kit.ts';
 
@@ -14,7 +14,8 @@ const VUE = ['packages/*/src/**/*.vue'];
 const RENDERER = ['packages/renderer/**/*.ts'];
 
 export default defineConfigWithVueTs(
-  { name: 'apack/files', files: [...VUE, ...RENDERER, 'packages/*/src/**/*.ts'] },
+  // Our own plugin over every file, whether a rule of it holds there or not: its version is what a kept result goes by
+  { name: 'apack/files', files: [...VUE, ...RENDERER, 'packages/*/src/**/*.ts'], plugins: { apack } },
   // oxlint has the plain JavaScript, which eslint would add to the files above by default
   globalIgnores([
     '**/*.{js,mjs,cjs}',
@@ -53,10 +54,12 @@ export default defineConfigWithVueTs(
     // and Space. One that only closes on a click outside it, or stops one, is `role="presentation"`: Escape closes it.
     name: 'apack/vue-accessibility',
     files: VUE,
-    plugins: { 'vuejs-accessibility': pluginAccessibility, apack },
+    plugins: { 'vuejs-accessibility': accessibility },
     rules: {
-      ...Object.fromEntries(Object.keys(pluginAccessibility.rules).map((rule) => [`vuejs-accessibility/${rule}`, 'error'])),
+      ...Object.fromEntries(Object.keys(accessibility.rules!).map((rule) => [`vuejs-accessibility/${rule}`, 'error'])),
       'apack/button-has-name': 'error',
+      // The words of a heading, with those a search found marked
+      'vuejs-accessibility/heading-has-content': ['error', { accessibleChildren: ['Highlight'] }],
       // A label names its control by holding it or by `for`; the default asks for both
       'vuejs-accessibility/label-has-for': ['error', { required: { some: ['nesting', 'id'] } }],
       // Hovering a row only moves the highlight the arrow keys already move, or shows what focusing the button would

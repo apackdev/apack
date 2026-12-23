@@ -4,7 +4,7 @@ import type { ESLint, Linter } from 'eslint';
 import pluginVue from 'eslint-plugin-vue';
 
 /**
- * The screens that are still drawn another way, by the branch that replaces them. `internal-repo-checks`' `kit-lint.spec.ts`
+ * The screens that are still drawn another way, by the branch that replaces them. `internal-repo-checks`' `lint/kit.spec.ts`
  * holds each to be so: one that is converted leaves this list with the change that converts it. A new screen never enters it.
  */
 export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
@@ -39,9 +39,7 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
   ],
   'rework/kit': [
     'packages/apack-ui/src/components/KeyboardShortcutInput.vue',
-    'packages/apack-ui/src/design/ColorPicker.vue',
     'packages/apack-ui/src/design/DirectorySelect.vue',
-    'packages/apack-ui/src/design/ReorderHandle.vue',
     'packages/default-setup/src/extensions/settings/**',
     'packages/renderer/src/views/packs/**',
     'packages/renderer/src/views/settings/**',
@@ -77,7 +75,7 @@ const EVERY_ICON = { name: 'lucide-vue-next', importNames: ['icons'], message: '
 const REKA = { name: 'reka-ui', message: 'The kit is what is built on it: take its component (@apackdev/ui/design).' };
 
 /** The stylesheets of the repository that name classes a component may write */
-const STYLESHEETS = ['packages/apack-ui/src/components/tiptap/tiptap-theme.css', 'packages/renderer/src/style.css'];
+export const STYLESHEETS = ['packages/apack-ui/src/components/tiptap/tiptap-theme.css', 'packages/renderer/src/style.css'];
 
 /**
  * The blocks of `eslint.config.ts` that hold every screen to the kit but those `except` names. `apack` is the plugin of our

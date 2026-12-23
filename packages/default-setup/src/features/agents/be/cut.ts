@@ -3,8 +3,8 @@
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { EARS, query, transact } from '#generated/ears.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
-import type { AgentProvider } from './provider.ts';
-import { changeSession, sessionById, turnsOf } from './repository.ts';
+import type { AgentProvider, SessionLeft } from './provider.ts';
+import { changeSession, changeTurn, sessionById, sessionsOf, turnsOf } from './repository.ts';
 import { inputOf } from './session-settings.ts';
 import type { AgentSession, SessionCut, Turn } from './types.ts';
 
@@ -35,17 +35,37 @@ export function cutSession({ id, cut }: AgentSession, { kept, dropped }: ThreadC
   return { kept: namesOf(kept), dropped: [...namesOf(dropped), ...(cut?.dropped ?? [])] };
 }
 
+/** Has the agents forget the turns a cut drops (`forgetDropped`). Answers what it leaves each session that has any of them */
+export function dropTurns(thread: EARS.EntityId, cut: ThreadCut): Array<{ session: AgentSession; left: SessionCut }> {
+  return sessionsOf(thread).flatMap((session) => {
+    // One that was started may be in the session, though the agent never said what it calls it
+    const isIn = (turn: Turn) => turn.session === session.id && (turn.ref !== undefined || turn.startedAt !== undefined);
+    if (session.ref === undefined || !cut.dropped.some(isIn)) return [];
+    const left = cutSession(session, cut);
+    changeSession(session.id, { cut: left });
+    return [{ session, left }];
+  });
+}
+
+/** Has an agent forget a turn that is no part of its thread, by what it calls it, which may change while it takes the turn */
+export function dropTurn(id: EARS.EntityId, ref: string): void {
+  const session = sessionById(id);
+  if (!session) return;
+  const { kept, dropped } = cutSession(session, { kept: turnsOf(session.thread), dropped: [] });
+  changeSession(id, { cut: { kept, dropped: [ref, ...dropped] } });
+}
+
 /**
- * Has an agent forget what its thread was taken back past, which is done as it takes its next turn: by then the thread
- * may have been taken back further. Where it can't, it starts again, and is told what is left.
+ * Has an agent forget what was dropped from its session, which is done as it takes its next turn: by then the thread may
+ * have been taken back further. Where it can't, it starts again, and is told what is left.
  */
 export async function forgetDropped(id: EARS.EntityId, provider: AgentProvider): Promise<void> {
   const session = sessionById(id);
   if (!session?.cut) return;
   const { thread, ref, cut } = session;
-  let left: string | undefined;
+  let left: SessionLeft | undefined;
   try {
-    left = ref && (await provider.rollBack({ ...inputOf(session), ref }, cut));
+    left = ref === undefined ? undefined : await provider.rollBack({ ...inputOf(session), ref }, cut);
   } catch (error) {
     const text = `⚠️ ${provider.name} could not take its session back, so it starts a new one and is told what is left here. ${errorMessage(error)}`;
     chat.sendSystemMessage({ threadId: thread, text });
@@ -55,6 +75,19 @@ export async function forgetDropped(id: EARS.EntityId, provider: AgentProvider):
     if (!now) return;
     // Taken back further while the agent was at it
     const dropped = now.dropped.filter((turn) => !cut.dropped.includes(turn));
-    changeSession(id, { ref: left, cut: dropped.length > 0 ? { ...now, dropped } : undefined });
+    // How full it is now, it has yet to say
+    changeSession(id, { cut: dropped.length > 0 ? { ...now, dropped } : undefined, window: undefined });
+    goOnWithLeft(id, cut, left);
   });
+}
+
+/** Has a session go on with what its agent left of it. The turns it was to keep and does not have, it is told again */
+export function goOnWithLeft(id: EARS.EntityId, { kept }: SessionCut, left: SessionLeft | undefined): void {
+  const session = sessionById(id);
+  if (!session) return;
+  changeSession(id, { ref: left?.ref });
+  const lost = new Set(kept.filter((ref) => !left?.kept.includes(ref)));
+  for (const turn of turnsOf(session.thread)) {
+    if (turn.session === id && turn.ref !== undefined && lost.has(turn.ref)) changeTurn(turn.id, { ref: undefined });
+  }
 }

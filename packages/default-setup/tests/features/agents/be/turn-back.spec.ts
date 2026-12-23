@@ -8,7 +8,7 @@ import { revert, summarize } from '#features/agents/be/turn-back.ts';
 import { transact, type EARS } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, failing, scope, slowly, toldToFlows } from './_support/chats.ts';
+import { AGENTS, chatWith, failing, namesLate, scope, slowly, toldToFlows } from './_support/chats.ts';
 
 const work = agentsAtWork();
 
@@ -109,6 +109,18 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect([one.shown(), one.turns()]).toEqual([[], []]);
     });
 
+    it('takes back a message the agent has no name for yet', async () => {
+      const one = chat();
+      await one.converse('say one');
+      const { release } = namesLate(provider);
+      const { messageId } = one.say('say two then wait for-ever');
+      await settles(() => expect(one.shown()).toContain('assistant: two'));
+      one.revert(messageId);
+      release();
+      await one.quiet();
+      expect(await one.recalled()).toBe('assistant: I was told: say one | recall');
+    });
+
     it('that the agent can not follow has it start again, told what is left', async () => {
       const one = chat();
       const [, second] = await one.converse('say one', 'say two');
@@ -180,48 +192,84 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   });
 
   describe('a summary', () => {
-    it('is made of what is left, and takes its place', async () => {
+    it('takes the place of what was said from a message on, and leaves what was said before', async () => {
       const one = chat();
-      const [, , third] = await one.converse('say one', 'say two', 'say three');
-      one.summarize(third);
+      const [, second] = await one.converse('say one', 'say two', 'say three');
+      one.summarize(second);
       await one.quiet();
-      expect(one.turns()).toMatchObject([{ state: 'done' }, { state: 'done' }, { state: 'done', compacts: true }]);
-      expect(await one.recalled()).toBe('assistant: I was told: A summary of 2 messages | recall');
-      expect(one.shown().join(' | ')).not.toContain('three');
+      expect(one.turns().at(-1)).toMatchObject({ state: 'done', compacts: true, compactsFrom: second });
+      expect(one.shown().at(-1)).toBe('marker: two');
+      expect(one.hidden()).toEqual(['say two', 'two', 'say three', 'three']);
+      expect(toldTo(work.fakes)).toContain('<message>\\nsay two\\n</message>');
+
+      expect(await one.recalled()).toBe('assistant: I was told: say one | recall');
+      expect(toldTo(work.fakes)).toContain('(A summary of what was said here)\\ntwo');
     });
 
-    it('is not made where no agent has answered yet', async () => {
+    it('of all that was said is all its agent then knows of it', async () => {
       const one = chat();
-      const [first] = await one.converse('say one');
+      const [first] = await one.converse('say one', 'say two');
       one.summarize(first);
       await one.quiet();
-      expect(one.shown()).toEqual(['system: ⚠️ There is nothing to summarize: no agent has answered before this.']);
+      expect(one.hidden()).toHaveLength(4);
+      expect(await one.recalled()).toBe('assistant: I was told: recall');
+      expect(toldTo(work.fakes)).toMatch(/You go on with a conversation the user had before.*\(A summary of what was said here\)\\none/);
     });
 
-    it('that is stopped hides nothing, and what is said next goes on from what is left', async () => {
+    it('ends the turn under way, and is of what that did by then', async () => {
       const one = chat();
-      const [, second] = await one.converse('say one', 'say two');
-      const goOn = slowly(provider, 'rollBack');
-      one.summarize(second);
-      await settles(() => expect(one.turns()).toMatchObject([{}, { state: 'running' }]));
+      await one.converse('say one');
+      const { messageId } = one.say('say two then wait for-ever');
+      await settles(() => expect(one.shown()).toContain('assistant: two'));
+      const goOn = slowly(provider, 'start');
+      one.summarize(messageId);
+      await settles(() => expect(one.turns()).toMatchObject([{}, { state: 'stopped' }, { state: 'running', compacts: true }]));
       one.stop();
       goOn();
-      await one.quiet();
-      expect(one.turns()).toMatchObject([{ state: 'done' }, { state: 'stopped', compacts: true }]);
-      expect([one.shown(), one.hidden()]).toEqual([['user: say one', 'assistant: one'], []]);
-      expect(await one.recalled()).toBe('assistant: I was told: say one | recall');
+      expect(await one.quiet()).toMatchObject({ state: 'stopped' });
     });
 
-    it('is taken back by a revert to before it, which shows what it hid', async () => {
+    it('that is stopped hides nothing, and that it was asked for is forgotten', async () => {
+      const one = chat();
+      const [, second] = await one.converse('say one', 'say two');
+      const goOn = slowly(provider, 'start');
+      one.summarize(second);
+      await settles(() => expect(one.turns().at(-1)).toMatchObject({ state: 'running', compacts: true }));
+      one.stop();
+      goOn();
+      expect(await one.quiet()).toMatchObject({ state: 'stopped' });
+      expect([one.shown().at(-1), one.hidden()]).toEqual(['assistant: two', []]);
+      expect(await one.recalled()).toBe('assistant: I was told: say one | say two | recall');
+    });
+
+    it('that fails says why, hides nothing and is forgotten', async () => {
+      const one = chat();
+      const [, second] = await one.converse('say one', 'say two then fail at it');
+      one.summarize(second);
+      expect(await one.quiet()).toMatchObject({ state: 'failed', compacts: true });
+      expect([one.shown().at(-1), one.hidden()]).toEqual(['system: ⚠️ at it', []]);
+      expect(await one.recalled()).toBe('assistant: I was told: say one | say two then fail at it | recall');
+    });
+
+    it('is refused where no agent has answered since', async () => {
+      const one = chat();
+      await one.converse('say one');
+      const { id } = transact(() =>
+        repository.chatCommands.addMessage({ threadId: one.thread, text: '/status', sender: 'user', isCommand: true }),
+      );
+      expect(() => one.summarize(id)).toThrow('There is nothing to sum up');
+      expect(one.turns()).toHaveLength(1);
+    });
+
+    it('is taken back by a revert to before it, which shows what it hid and has it told again', async () => {
       const one = chat();
       const [, second, third] = await one.converse('say one', 'say two', 'say three');
-      one.summarize(third);
+      one.summarize(second);
       await one.quiet();
-      // Only an agent that says what it made of it has something to show in place of what was said
-      const isShown = one.shown().some((line) => line.startsWith('marker'));
-      expect(one.hidden()).toHaveLength(isShown ? 4 : 0);
-      one.revert(second);
-      expect([one.shown(), one.hidden()]).toEqual([['user: say one', 'assistant: one'], []]);
+      one.revert(third);
+      expect([one.shown().slice(2), one.hidden()]).toEqual([['user: say two', 'assistant: two'], []]);
+      expect(await one.recalled()).toBe('assistant: I was told: say one | recall');
+      expect(toldTo(work.fakes)).toMatch(/this was said here without you:.*say two/);
     });
   });
 });
