@@ -4,16 +4,16 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { getTestSettings, resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { cursorDefaultsOf } from '../../../../src/features/code/be/services/terminal.ts';
+import { cursorDefaultsOf } from '../../../../src/features/terminal/be/sessions.ts';
 import { featureSettings } from '#generated/settings.ts';
-import { answered } from './_support/answered.ts';
-import type { TerminalInfo } from '#features/code/be/types.ts';
+import { answered } from '../../../_support/answered.ts';
+import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 const CODE = 'default-setup/code';
 const WINDOW = 'c-main';
 
 async function openATerminal(app: Awaited<ReturnType<typeof startApp>>) {
-  const opened = answered<TerminalInfo>(await app.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'one' }, { client: WINDOW }));
+  const opened = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: WINDOW }));
   await app.settle();
   return opened.id;
 }
@@ -39,7 +39,7 @@ describe('the cursor default a terminal is given', () => {
     featureSettings.forFeature('code').set({ path: ['cursorStyle'], value: 'underline' });
     featureSettings.forFeature('code').set({ path: ['cursorBlink'], value: 'off' });
     const broker = recordingBroker({ pidBase: 4242 });
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     await openATerminal(app);
 
@@ -52,7 +52,7 @@ describe('the cursor default a terminal is given', () => {
   it("sends a blink a person chose as it is, where one left alone is the program's", async () => {
     featureSettings.forFeature('code').set({ path: ['cursorBlink'], value: 'on' });
     const broker = recordingBroker({ pidBase: 4242 });
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     await openATerminal(app);
 
@@ -62,7 +62,7 @@ describe('the cursor default a terminal is given', () => {
 
   it('reaches a terminal that is already open when the setting changes', async () => {
     const broker = recordingBroker({ pidBase: 4242 });
-    const app = await startApp({ systems: ['code', 'host/settings'] });
+    const app = await startApp({ systems: ['terminal', 'code', 'host/settings'] });
     await app.connect();
     await openATerminal(app);
     const before = broker.cursors.length;

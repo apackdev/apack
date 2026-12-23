@@ -16,10 +16,10 @@ const WINDOW = 'c-main';
 
 describe('a terminal failure', () => {
   it('refuses the window that asked, which shows it, and is reported to nobody else', async () => {
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    expect(await app.ask('code', { type: 'terminal.CLOSE_TERMINAL', terminalId: 'gone' }, { client: WINDOW })).toMatchObject({
+    expect(await app.ask('terminal', { type: 'CLOSE', terminalId: 'gone' }, { client: WINDOW })).toMatchObject({
       ok: false,
       failure: { kind: 'not-found', message: expect.stringContaining('not found') },
     });
@@ -30,11 +30,11 @@ describe('a terminal failure', () => {
   });
 
   it('says what failed in the refusal, so two failures are not one message', async () => {
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    const tab = await app.ask('code', { type: 'terminal.OPEN_TERMINAL_TAB', terminalId: 'gone' }, { client: WINDOW });
-    const keep = await app.ask('code', { type: 'terminal.KEEP_TERMINAL', terminalId: 'gone', kept: true }, { client: WINDOW });
+    const tab = await app.ask('terminal', { type: 'GET', terminalId: 'gone' }, { client: WINDOW });
+    const keep = await app.ask('terminal', { type: 'KEEP', terminalId: 'gone', kept: true }, { client: WINDOW });
 
     expect(tab).toMatchObject({ ok: false, failure: { kind: 'not-found', message: 'Terminal not found' } });
     expect(keep).toMatchObject({ ok: false, failure: { kind: 'not-found', message: expect.stringContaining('gone') } });
@@ -42,10 +42,10 @@ describe('a terminal failure', () => {
 
   // Keystrokes are answered by nothing: there are too many of them, and a terminal that is not there is the user's to hear of
   it('is reported for input that went to no terminal', async () => {
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    await app.send('code', { type: 'terminal.TERMINAL_INPUT', terminalId: 'gone', data: 'ls\n' }, { client: WINDOW });
+    await app.send('terminal', { type: 'INPUT', terminalId: 'gone', data: 'ls\n' }, { client: WINDOW });
     await app.settle();
 
     const reported = takeSystemErrors();
@@ -55,10 +55,10 @@ describe('a terminal failure', () => {
   });
 
   it('is reported once and not broadcast when nobody asked', async () => {
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    await app.send('code', { type: 'terminal.OPEN_TERMINAL_TAB', terminalId: 'gone' });
+    await app.send('terminal', { type: 'GET', terminalId: 'gone' });
     await app.settle();
 
     expect(takeSystemErrors(), 'a failure with no asker still reaches the user, once').toHaveLength(1);

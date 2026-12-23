@@ -4,9 +4,9 @@ import { afterEach } from 'vitest';
 import { state, type StepLog } from '@apackdev/state';
 import { resetTestData, startApp, type TestApp } from '@apackdev/testing/harness';
 import type { ProgramStatusRecord } from '@apackdev/sdk/services';
-import type { TerminalStatus } from '#features/code/be/types.ts';
+import type { TerminalStatus } from '#features/terminal/be/types.ts';
 import { recordingBroker } from './recording-broker.ts';
-import { answered } from './answered.ts';
+import { answered } from '../../../../_support/answered.ts';
 
 export const WINDOW = 'c-main';
 
@@ -38,8 +38,8 @@ export const record = (over: Partial<ProgramStatusRecord> = {}): ProgramStatusRe
   ...over,
 });
 
-/** The code system with one terminal a window opened, and the session its shell runs in */
-export async function aTerminal(systems: string[] = ['code']) {
+/** The terminal system with one terminal a window opened, and the session its shell runs in */
+export async function aTerminal(systems: string[] = ['terminal']) {
   const broker = recordingBroker();
   const app = (running.app = await startApp({
     systems,
@@ -48,7 +48,7 @@ export async function aTerminal(systems: string[] = ['code']) {
     },
   }));
   await app.connect();
-  const opened = answered<{ id: string }>(await app.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'one' }, { client: WINDOW }));
+  const opened = answered<{ id: string }>(await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: WINDOW }));
   await app.settle();
   return { app, broker, terminalId: opened.id, session: broker.opened[0]!.id };
 }

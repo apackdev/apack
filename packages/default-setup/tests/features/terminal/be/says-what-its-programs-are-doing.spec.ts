@@ -3,22 +3,22 @@
 //
 // The host keeps the records and sends them whole, so what is held here is this feature's half: what a window
 // is told, what the person has seen of it, and what a terminal starts from. What follows from a change — the
-// repository check and the flow event — is `terminal-status-tells-the-repository-and-flows.spec.ts`.
+// repository check and the flow event — is `status-tells-the-repository-and-flows.spec.ts`.
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { repository } from '#generated/repository.ts';
 import { EARS, newId } from '#generated/ears.ts';
-import { defaultShell } from '#features/code/be/services/known-shells.ts';
-import type { TerminalStatus } from '#features/code/be/types.ts';
+import { defaultShell } from '#features/terminal/be/known-shells.ts';
+import type { TerminalStatus } from '#features/terminal/be/types.ts';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { answered } from './_support/answered.ts';
-import { aTerminal, lastTold, record, running, stopsAfterEach, WINDOW } from './_support/terminal-statuses.ts';
+import { answered } from '../../../_support/answered.ts';
+import { aTerminal, lastTold, record, running, stopsAfterEach, WINDOW } from './_support/statuses.ts';
 
 stopsAfterEach();
 
 const listed = async (terminalId: string) => {
   const terminals = answered<Array<{ id: string; statuses?: TerminalStatus[] }>>(
-    await running.app!.ask('code', { type: 'terminal.REFRESH_LIST' }, { client: WINDOW }),
+    await running.app!.ask('terminal', { type: 'LIST' }, { client: WINDOW }),
   );
   return terminals.find((terminal) => terminal.id === terminalId);
 };
@@ -63,7 +63,7 @@ describe("what a terminal's programs say they are doing", () => {
     await running.app!.settle();
     expect(lastTold()?.statuses[0]?.seen).toBe(false);
 
-    await running.app!.send('code', { type: 'terminal.STATUS_SEEN', terminalId }, { client: WINDOW });
+    await running.app!.send('terminal', { type: 'STATUS_SEEN', terminalId }, { client: WINDOW });
     await running.app!.settle();
     expect(lastTold()?.statuses[0]?.seen).toBe(true);
     expect(repository.terminalQueries.byId(terminalId as EARS.EntityId)).toMatchObject({
@@ -73,7 +73,7 @@ describe("what a terminal's programs say they are doing", () => {
 
     // Looking again at nothing new tells nobody
     const told = running.app!.emitted('code').filter((event) => event.type === 'terminal.STATUS').length;
-    await running.app!.send('code', { type: 'terminal.STATUS_SEEN', terminalId }, { client: WINDOW });
+    await running.app!.send('terminal', { type: 'STATUS_SEEN', terminalId }, { client: WINDOW });
     await running.app!.settle();
     expect(running.app!.emitted('code').filter((event) => event.type === 'terminal.STATUS')).toHaveLength(told);
 
@@ -93,7 +93,7 @@ describe("what a terminal's programs say they are doing", () => {
       expect.objectContaining({ id: 'build', state: 'done' }),
     ]);
 
-    answered(await running.app!.ask('code', { type: 'terminal.RESTART_TERMINAL', terminalId }, { client: WINDOW }));
+    answered(await running.app!.ask('terminal', { type: 'RESTART', terminalId }, { client: WINDOW }));
     await running.app!.nextEmit('code', 'terminal.RESTARTED');
     expect(await listed(terminalId), 'the new shell has said nothing').not.toHaveProperty('statuses');
   });
@@ -120,7 +120,7 @@ describe('a terminal whose session outlived this process', () => {
     });
     repository.terminalCommands.recordStatusSeen(id, survivor.id, 6);
 
-    const app = (running.app = await startApp({ systems: ['code'] }));
+    const app = (running.app = await startApp({ systems: ['terminal'] }));
     await app.connect();
 
     expect((await listed(id))?.statuses).toEqual([
@@ -147,7 +147,7 @@ describe('a terminal whose session outlived this process', () => {
     // A count starts again with each session, so one from the shell before says nothing of this one
     repository.terminalCommands.recordStatusSeen(id, 'the-session-before', 50);
 
-    const app = (running.app = await startApp({ systems: ['code'] }));
+    const app = (running.app = await startApp({ systems: ['terminal'] }));
     await app.connect();
     expect((await listed(id))?.statuses?.[0]?.seen).toBe(false);
   });

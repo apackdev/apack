@@ -13,7 +13,7 @@ import { tmpdir } from 'os';
 import * as path from 'path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { integrationFor, MARKS_KEY_VARIABLE } from '#features/code/be/services/shell-integration.ts';
+import { integrationFor, MARKS_KEY_VARIABLE } from '#features/terminal/be/shell-integration.ts';
 
 /** The key these sessions are started with, and one no session here was */
 const KEY = '0123456789abcdef0123456789abcdef';

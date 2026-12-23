@@ -9,7 +9,7 @@
 // row-level validation. "Import a backup someone sent you" is enough to turn a stored string into an
 // executable at the next boot.
 import { describe, expect, it } from 'vitest';
-import { defaultShell, listedShells, shellIsKnown, shellToStart, submitFor } from '#features/code/be/services/known-shells.ts';
+import { defaultShell, listedShells, shellIsKnown, shellToStart, submitFor } from '#features/terminal/be/known-shells.ts';
 
 const POSIX: NodeJS.Platform = 'darwin';
 const LISTED = ['/bin/sh', '/bin/zsh', '/opt/homebrew/bin/fish'];

@@ -2,7 +2,7 @@ import { featureSettings } from '#generated/settings.ts';
 import * as path from 'path';
 import { randomBytes } from 'node:crypto';
 import type { Read } from '@apackdev/state';
-import type { CodeSettings, TerminalInfo, TerminalStatus } from '../types.ts';
+import type { TerminalInfo, TerminalSettings, TerminalStatus } from './types.ts';
 import { EARS, transact } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
 import { createLogger } from '@apackdev/sdk/logger';
@@ -19,10 +19,10 @@ import type {
 } from '@apackdev/sdk/services';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import type { AppSettings } from '@apackdev/sdk/types';
-import { TERMINAL_PALETTES, terminalColors } from '../terminal-colors.ts';
+import { TERMINAL_PALETTES, terminalColors } from './colors.ts';
 import { directoryToStart, shellToStart } from './known-shells.ts';
-import { cwdAsReported } from '../utils/osc-cwd.ts';
-import { toldStatuses } from '../utils/terminal-status.ts';
+import { cwdAsReported } from './osc-cwd.ts';
+import { toldStatuses } from './statuses.ts';
 import { integrationDirectory, integrationFor, MARKS_KEY_VARIABLE } from './shell-integration.ts';
 
 const logger = createLogger('terminal');
@@ -140,7 +140,7 @@ export interface OpenedRewind {
 /**
  * The cursor a session starts with and returns to on a reset, from the code settings.
  */
-export function cursorDefaultsOf(settings: CodeSettings | undefined): {
+export function cursorDefaultsOf(settings: TerminalSettings | undefined): {
   style: TerminalCursorStyle;
   blink: TerminalCursorBlink;
 } {
@@ -248,7 +248,7 @@ export function sanitizeTitle(title: string): string {
 }
 
 /** Sends a session the cursor default the settings give (`SetCursorDefaults`). */
-export async function arrangeCursor(session: TerminalSession, settings: CodeSettings | undefined): Promise<void> {
+export async function arrangeCursor(session: TerminalSession, settings: TerminalSettings | undefined): Promise<void> {
   const { style, blink } = cursorDefaultsOf(settings);
   await session
     .setCursorDefaults(style, blink)
@@ -288,7 +288,7 @@ export async function openTerminalSession(
   id: string,
   where: { shell: string; cwd: string; cols: number; rows: number; target?: { command: string[] } },
   restore: boolean,
-  settings: CodeSettings | undefined,
+  settings: TerminalSettings | undefined,
   listeners: { onEvent(event: TerminalEvent): void; onExit(code: number | null): void },
 ): Promise<TerminalSession> {
   const { shell, cwd, cols, rows, target } = where;

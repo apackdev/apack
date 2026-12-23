@@ -2,7 +2,7 @@
 //
 // Restoring is best-effort — what it restores is a convenience, and the previous run's processes are gone
 // either way — so a restore failure must be reported while the terminal system transitions to `ready`
-// and goes on serving `terminal.CREATE_TERMINAL` and `terminal.REFRESH_LIST`.
+// and goes on serving `terminal.CREATE` and `terminal.LIST`.
 //
 // **What this case covers is the failure that can happen**, an open that fails, which `restoreAll` already
 // survives per terminal. The `onError` branch that was added beside it has no firing case, and the source
@@ -13,9 +13,9 @@ import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/har
 import { recordingBroker } from './_support/recording-broker.ts';
 import { repository } from '#generated/repository.ts';
 import { EARS, newId } from '#generated/ears.ts';
-import { defaultShell } from '#features/code/be/services/known-shells.ts';
-import { answered } from './_support/answered.ts';
-import type { TerminalInfo } from '#features/code/be/types.ts';
+import { defaultShell } from '#features/terminal/be/known-shells.ts';
+import { answered } from '../../../_support/answered.ts';
+import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 const WINDOW = 'c-main';
 
@@ -26,14 +26,12 @@ describe('a restore that fails', () => {
     const id = newId(EARS.Entity.Terminal);
     repository.terminalCommands.create({ id, title: 'from last time', shell: defaultShell(), cwd: process.cwd(), cols: 80, rows: 24 });
 
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     await app.settle();
 
     // The system is past initializing and answers the window that asks
-    const opened = answered<TerminalInfo>(
-      await app.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'after the failure' }, { client: WINDOW }),
-    );
+    const opened = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', title: 'after the failure' }, { client: WINDOW }));
     await app.settle();
 
     expect(opened, 'the system never left initializing, so nothing answered').toBeDefined();
@@ -53,7 +51,7 @@ describe('a restore that fails', () => {
       return id;
     });
 
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     try {
       await app.connect();
       await app.settle();
@@ -64,12 +62,12 @@ describe('a restore that fails', () => {
           .map((row) => row.id)
           .sort(),
       ).toEqual([first, second].sort());
-      const shown = async () => answered<TerminalInfo[]>(await app.ask('code', { type: 'terminal.REFRESH_LIST' }, { client: WINDOW }));
+      const shown = async () => answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }, { client: WINDOW }));
       expect((await shown()).map(({ id, active, exited }) => ({ id, active, exited }))).toEqual(
         expect.arrayContaining([first, second].map((id) => ({ id, active: false, exited: { code: null, unreached: true } }))),
       );
 
-      answered(await app.ask('code', { type: 'terminal.RESTART_TERMINAL', terminalId: first }, { client: WINDOW }));
+      answered(await app.ask('terminal', { type: 'RESTART', terminalId: first }, { client: WINDOW }));
       expect((await shown()).find(({ id }) => id === first)).toMatchObject({ title: 'first', active: true });
       expect(broker.opened.map(({ options }) => options.cwd)).toEqual([process.cwd()]);
     } finally {

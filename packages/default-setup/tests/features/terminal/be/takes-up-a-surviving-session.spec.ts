@@ -13,12 +13,12 @@
 import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { answered } from './_support/answered.ts';
+import { answered } from '../../../_support/answered.ts';
 import { repository } from '#generated/repository.ts';
 import { services } from '#generated/services.ts';
 import { EARS, newId } from '#generated/ears.ts';
-import { defaultShell } from '#features/code/be/services/known-shells.ts';
-import type { TerminalInfo } from '#features/code/be/types.ts';
+import { defaultShell } from '#features/terminal/be/known-shells.ts';
+import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 /** A row naming a session, as the run before this one would have left it */
 function aRowNaming(session: string | undefined) {
@@ -43,9 +43,9 @@ describe('restoring a terminal whose session is still running', () => {
     const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
     const id = aRowNaming(survivor.id);
 
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const listed = answered<TerminalInfo[]>(await app.ask('code', { type: 'terminal.REFRESH_LIST' }));
+    const listed = answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }));
 
     expect(broker.adopted, 'the stored session was never offered to the broker').toEqual([survivor.id]);
     expect(broker.opened, 'a second shell was started for a terminal that already had one').toHaveLength(1);
@@ -62,9 +62,9 @@ describe('restoring a terminal whose session is still running', () => {
     const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
     const id = aRowNaming(survivor.id);
 
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const listed = answered<TerminalInfo[]>(await app.ask('code', { type: 'terminal.REFRESH_LIST' }));
+    const listed = answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }));
 
     // A window tells one shell from the next by the pid, and draws a seam where it changes. This is the
     // shell it was already watching, so there is nothing to draw — and any number here would draw it
@@ -80,9 +80,9 @@ describe('restoring a terminal whose session is still running', () => {
     // What every row looks like after a full app restart: the hold closed, so the broker ended them all
     const id = aRowNaming('broker-from-a-run-that-ended');
 
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const listed = answered<TerminalInfo[]>(await app.ask('code', { type: 'terminal.REFRESH_LIST' }));
+    const listed = answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }));
 
     expect(broker.adopted, 'the id was not offered, so the refusal never happened').toEqual(['broker-from-a-run-that-ended']);
     expect(broker.opened, 'a refused adoption has to fall back to one shell, and only one').toHaveLength(1);
@@ -94,10 +94,10 @@ describe('restoring a terminal whose session is still running', () => {
 
   it('records the session of every shell it starts, so the next restart can take it up', async () => {
     recordingBroker({ pidBase: 7300 });
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    const info = answered<TerminalInfo>(await app.ask('code', { type: 'terminal.CREATE_TERMINAL', cols: 80, rows: 24 }));
+    const info = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', cols: 80, rows: 24 }));
 
     // Unrecorded, this whole mechanism is inert: every row would fall through to a fresh shell for ever
     const row = repository.terminalQueries.byId(info.id);

@@ -1,14 +1,14 @@
 import * as path from 'path';
-import { answered, given, type Read } from '@apackdev/state';
+import { answered, type Read } from '@apackdev/state';
 import { afterCommit } from '@apackdev/sdk/ears';
 import { EARS, newId } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
 import { services } from '#generated/services.ts';
 import { featureSettings } from '#generated/settings.ts';
 import { state } from '#generated/state.ts';
-import type { TerminalAsks } from '../contract.ts';
-import type { CodeSettings, TerminalInfo, TerminalStatus } from '../types.ts';
-import type { TerminalEntity } from '../repository/index.ts';
+import type { Contract } from './contract.ts';
+import type { TerminalInfo, TerminalStatus } from './types.ts';
+import type { TerminalEntity } from './repository/index.ts';
 import {
   applyTerminalDbWrite,
   arrangeCursor,
@@ -30,16 +30,18 @@ import {
   type TerminalClose,
   type TerminalDbWrite,
   type TerminalRecord,
-} from '../services/terminal.ts';
-import { submitFor } from '../services/known-shells.ts';
-import { cwdAsReported } from '../utils/osc-cwd.ts';
-import { statusMoves } from '../utils/terminal-status.ts';
+} from './sessions.ts';
+import { submitFor } from './known-shells.ts';
+import { cwdAsReported } from './osc-cwd.ts';
+import { statusMoves } from './statuses.ts';
 import type { TerminalCellSize, TerminalEvent, TerminalRewind, TerminalSession, TerminalSessionSummary } from '@apackdev/sdk/services';
+import type { StateMatchesContract } from '@apackdev/sdk/framework';
 import { createLogger, reportError } from '@apackdev/sdk/logger';
-import { currentClient, onConnectionEnded, type NormalizeAsks } from '@apackdev/sdk/events';
+import { currentClient, onConnectionEnded, type ContractAsks, type IncomingOnlyEventsOf, type NormalizeAsks } from '@apackdev/sdk/events';
 
 const logger = createLogger('terminal');
 
+/** The surface the terminals are shown on, whose windows hear their news */
 const surfaceId = 'code' as const;
 
 interface TerminalRuntime {
@@ -49,7 +51,7 @@ interface TerminalRuntime {
   readonly sessions: Map<string, TerminalSession>;
   /** View-only recording rewind handles, by `rewind.id`. Closed & cleared on teardown. */
   readonly rewinds: Map<string, TerminalRewind>;
-  /** Coalesces concurrent `RESTART_TERMINAL` asks for the same terminal within this instance. */
+  /** Coalesces concurrent `RESTART` asks for the same terminal within this instance. */
   readonly restarting: Map<string, Promise<TerminalInfo | null>>;
   /** Pending `dispatchStep` resolvers cancelled cleanly if the system stops before the internal step runs. */
   readonly pendingSteps: Set<() => void>;
@@ -114,8 +116,7 @@ async function awaitRestore(restoreReady: Promise<void> | null, signal: AbortSig
   if (signal.aborted) throw new Error('Cancelled');
 }
 
-export interface CodeTerminalSystemContext {
-  baseDirectory: string | null;
+interface TerminalSystemContext {
   runtimeId: string;
   /** Bells and notifications sent by this instance, which numbers each: unique within an instance, and from 1 after a restart. */
   signalCount: number;
@@ -126,17 +127,6 @@ export interface CodeTerminalSystemContext {
   /** Plain serializable client-ownership metadata for open recording rewinds. */
   rewinds: Record<string, { readonly client?: string }>;
 }
-
-/** What the terminal child handles: a window's input that nobody answers, and the code system's own */
-export type Event =
-  | { type: 'terminal.TERMINAL_INPUT'; terminalId: string; data: string }
-  | { type: 'terminal.STOPPED_FITTING'; terminalId: string }
-  | { type: 'terminal.STATUS_SEEN'; terminalId: string }
-  | { type: 'terminal.REWIND_CLOSE'; session: string }
-  /** The window looking back through a recording measured how many cells fit where it draws it */
-  | { type: 'terminal.REWIND_RESIZE'; session: string; cols: number; rows: number }
-  | { type: 'terminal.UPDATE_BASE_DIRECTORY'; path: string }
-  | { type: 'terminal.APPLY_CURSOR_DEFAULTS'; settings: CodeSettings };
 
 const failTerminal = (operation: string, error: unknown): void => {
   reportError({ error, title: 'Terminal error', source: 'terminal', operation });
@@ -252,7 +242,7 @@ type TerminalInternalEvent =
   | { type: 'REMOVE_REWIND'; session: string };
 
 type TerminalShape = {
-  data: CodeTerminalSystemContext;
+  data: TerminalSystemContext;
   internal: TerminalInternalEvent;
   calls: {
     forgetClient: { readonly many: string };
@@ -690,9 +680,8 @@ async function restartTerminalOnce(runtime: TerminalRuntime, terminalId: string)
   }
 }
 
-export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<TerminalAsks>>()({
+export const terminalSystem = state<TerminalShape, IncomingOnlyEventsOf<Contract>, NormalizeAsks<ContractAsks<Contract>>>()({
   data: {
-    baseDirectory: given,
     runtimeId: '',
     signalCount: 0,
     openings: 0,
@@ -1301,24 +1290,21 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
     },
   },
   on: {
-    'terminal.TERMINAL_INPUT': ({ terminalId, data: text }, { data, call }) => {
+    INPUT: ({ terminalId, data: text }, { data, call }) => {
       const terminalName = data.terminals[terminalId]?.info.title ?? 'Terminal';
       call('writeInput', { terminalId, data: text, terminalName });
     },
 
-    'terminal.STOPPED_FITTING': ({ terminalId }, { call }) => {
+    STOPPED_FITTING: ({ terminalId }, { call }) => {
       const client = currentClient();
       if (client === undefined) return;
       call('stoppedFitting', { terminalId, client });
     },
 
-    'terminal.UPDATE_BASE_DIRECTORY': ({ path: nextPath }) => ({
-      data: { baseDirectory: nextPath },
-    }),
-
-    'terminal.APPLY_CURSOR_DEFAULTS': ({ settings }, { data }) => {
+    SETTINGS_CHANGED: (_event, { data }) => {
       const runtime = terminalRuntimes.get(data.runtimeId);
       if (!runtime) return;
+      const settings = featureSettings.forFeature('code').get();
       for (const terminal of Object.values(data.terminals)) {
         if (terminal.state.kind !== 'live') continue;
         const session = runtime.sessions.get(terminal.state.sessionId);
@@ -1327,7 +1313,7 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
     },
   },
   answers: {
-    'terminal.CREATE_TERMINAL': async (args, scope) => {
+    CREATE: async (args, scope) => {
       const runtime = terminalRuntimes.get(scope.data.runtimeId);
       await awaitRestore(runtime?.restoreReady ?? null, scope.signal);
       if (!runtime?.isActive()) throw scope.refuse('not-ready', 'Terminal system is not initialized');
@@ -1346,9 +1332,8 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
         if (error instanceof TerminalTargetError) throw scope.refuse('invalid', error.message);
         throw error;
       }
-      const requestedCwd = args.cwd || scope.data.baseDirectory;
       const shell = target ? '' : shellFor(args.shell);
-      const cwd = target ? '' : directoryFor(requestedCwd && requestedCwd.trim() ? requestedCwd : undefined);
+      const cwd = target ? '' : directoryFor(args.cwd?.trim() ? args.cwd : undefined);
       const cols = Math.max(1, Math.min(args.cols || 80, 500));
       const rows = Math.max(1, Math.min(args.rows || 24, 200));
       const title = sanitizeTitle(args.title || (target ? target.label : path.basename(cwd)) || 'root');
@@ -1408,7 +1393,7 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
       return publishedTerminal(record);
     },
 
-    'terminal.RESTART_TERMINAL': async ({ terminalId }, scope) => {
+    RESTART: async ({ terminalId }, scope) => {
       const runtime = terminalRuntimes.get(scope.data.runtimeId);
       await awaitRestore(runtime?.restoreReady ?? null, scope.signal);
       if (!runtime?.isActive()) throw scope.refuse('not-ready', 'Terminal system is not initialized');
@@ -1424,7 +1409,7 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
       if (!info) throw scope.refuse('not-found', `No terminal ${terminalId}`);
     },
 
-    'terminal.CLOSE_TERMINAL': async ({ terminalId }, scope) => {
+    CLOSE: async ({ terminalId }, scope) => {
       const runtime = terminalRuntimes.get(scope.data.runtimeId);
       await awaitRestore(runtime?.restoreReady ?? null, scope.signal);
       if (!runtime?.isActive()) throw scope.refuse('not-ready', 'Terminal system is not initialized');
@@ -1467,7 +1452,7 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
       }
     },
 
-    'terminal.RESIZE_TERMINAL': async (args, scope) => {
+    RESIZE: async (args, scope) => {
       const client = currentClient();
       const cell = args.cellWidth && args.cellHeight ? { width: args.cellWidth, height: args.cellHeight } : undefined;
       const runtime = terminalRuntimes.get(scope.data.runtimeId);
@@ -1487,7 +1472,7 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
       return accepted.cols !== args.cols || accepted.rows !== args.rows ? grid : null;
     },
 
-    'terminal.RENAME_TERMINAL': ({ terminalId, customTitle }, { data, broadcast, refuse }) => {
+    RENAME: ({ terminalId, customTitle }, { data, broadcast, refuse }) => {
       const terminal = data.terminals[terminalId];
       if (!terminal) throw refuse('not-found', 'Terminal not found');
       const sanitizedTitle = sanitizeTitle(customTitle);
@@ -1504,19 +1489,19 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
       });
     },
 
-    'terminal.REFRESH_LIST': async (_args, scope) => {
+    LIST: async (_args, scope) => {
       await awaitRestore(terminalRuntimes.get(scope.data.runtimeId)?.restoreReady ?? null, scope.signal);
       return Object.values(scope.data.terminals).map(publishedTerminal);
     },
 
-    'terminal.OPEN_TERMINAL_TAB': async ({ terminalId }, scope) => {
+    GET: async ({ terminalId }, scope) => {
       await awaitRestore(terminalRuntimes.get(scope.data.runtimeId)?.restoreReady ?? null, scope.signal);
       const record = scope.data.terminals[terminalId];
       if (!record) throw scope.refuse('not-found', 'Terminal not found');
       return publishedTerminal(record);
     },
 
-    'terminal.KEEP_TERMINAL': async ({ terminalId, kept }, scope) => {
+    KEEP: async ({ terminalId, kept }, scope) => {
       const runtime = terminalRuntimes.get(scope.data.runtimeId);
       await awaitRestore(runtime?.restoreReady ?? null, scope.signal);
       if (!runtime?.isActive()) throw scope.refuse('not-found', `No running terminal ${terminalId}`);
@@ -1534,7 +1519,7 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
       runtime.dispatch({ type: 'COMMIT_KEPT', terminalId, kept });
     },
 
-    'terminal.REWIND': async ({ terminalId, cols, rows }, scope) => {
+    REWIND: async ({ terminalId, cols, rows }, scope) => {
       const client = currentClient();
       const runtime = terminalRuntimes.get(scope.data.runtimeId);
       await awaitRestore(runtime?.restoreReady ?? null, scope.signal);
@@ -1570,7 +1555,7 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
       return opened;
     },
 
-    'terminal.REWIND_SEEK': async ({ session, at }, scope) => {
+    REWIND_SEEK: async ({ session, at }, scope) => {
       const runtime = terminalRuntimes.get(scope.data.runtimeId);
       await awaitRestore(runtime?.restoreReady ?? null, scope.signal);
       const rewind = runtime?.rewinds.get(session);
@@ -1624,7 +1609,7 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
         terminalRuntimes.get(data.runtimeId)?.openRestore();
       },
       on: {
-        'terminal.STATUS_SEEN': ({ terminalId }, { data, broadcast }) => {
+        STATUS_SEEN: ({ terminalId }, { data, broadcast }) => {
           const terminal = data.terminals[terminalId];
           const status = terminal?.status;
           if (!terminal || !status) return;
@@ -1643,13 +1628,18 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
             },
           };
         },
-        'terminal.REWIND_CLOSE': ({ session }, { call }) => {
+        REWIND_CLOSE: ({ session }, { call }) => {
           call('closeRewind', session);
         },
-        'terminal.REWIND_RESIZE': ({ session, cols, rows }, { call }) => {
+        REWIND_RESIZE: ({ session, cols, rows }, { call }) => {
           call('resizeRewind', { session, cols, rows });
         },
       },
     },
   },
 });
+
+const _contractMatches: StateMatchesContract<typeof terminalSystem, Contract> = true;
+void _contractMatches;
+
+export default terminalSystem;
