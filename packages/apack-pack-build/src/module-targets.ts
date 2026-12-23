@@ -52,6 +52,7 @@ export function _packModuleTargets(manifest: Partial<PackManifest>): ModuleTarge
     for (const [name, target] of Object.entries(feature.services ?? {})) field(`services.${name}`, target);
     for (const [name, target] of Object.entries(feature.repositories ?? {})) field(`repositories.${name}`, target);
     field('views', feature.views);
+    field('commands', feature.commands);
     field('projections', feature.projections);
     for (const [name, target] of feature.surface ? _surfaceTargets(feature.surface) : []) {
       field(

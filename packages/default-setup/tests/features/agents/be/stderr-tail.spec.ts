@@ -4,7 +4,7 @@
 // retained in an array. It is kept for one reason — a post-mortem when the child exits badly — and the
 // useful part of that is the end, so the tail is bounded and what falls off is counted rather than hidden.
 import { describe, expect, it } from 'vitest';
-import { createStderrTail } from '#features/code/be/services/claude-code/stderr-tail.ts';
+import { createStderrTail } from '#features/agents/be/stderr-tail.ts';
 
 describe("a long-lived child's stderr", () => {
   it('keeps everything that fits, and says nothing was lost', () => {

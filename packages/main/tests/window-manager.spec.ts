@@ -77,6 +77,7 @@ vi.mock('electron', async () => {
   };
 });
 vi.mock('electron-context-menu', () => ({ default: () => {} }));
+vi.mock('../src/app-environment.ts', () => ({ getAppEnvironment: () => ({ env: 'test' }) }));
 vi.mock('../src/modules/api-server/logger.ts', () => ({
   logRenderer: () => {},
   logRendererFatal: (summary: string, detail: unknown) => {
@@ -104,7 +105,7 @@ beforeEach(() => {
   backendReady = backend.resolve;
   app = Object.assign(new EventEmitter(), { isPackaged: false, whenReady: () => Promise.resolve() });
   manager = createWindowManagerModule({
-    initConfig: { preload: { path: '/preload.js' }, renderer: { path: '/index.html' } },
+    initConfig: { preload: { path: '/preload.js' }, renderer: { directory: '/' } },
     apiServer: { waitForReady: () => backend.promise, getStatus: () => ({}) } as unknown as ApiServer,
   });
 });

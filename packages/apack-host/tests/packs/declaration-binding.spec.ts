@@ -16,7 +16,7 @@ const manifest = ManifestSchema.parse({
       services: { notes: 'notes.ts#notes' },
       repositories: { noteQueries: 'notes.ts#queries' },
     },
-    preferences: { description: 'Feature declaration fixture.' },
+    preferences: { description: 'Feature declaration fixture.', commands: 'preferences.ts#commands' },
   },
   extensions: { services: { shared: 'shared.ts#shared' } },
 });
@@ -25,7 +25,7 @@ function binding() {
   return {
     features: {
       notes: { designation: 'notes', system: { machine: {}, receives: [] }, surface: { receives: [] }, services: ['notes'] },
-      preferences: {},
+      preferences: { commands: { rename: { run: (): void => {} } } },
     },
     services: { notes: {}, shared: {} },
     repositories: { noteQueries: {} },
@@ -65,6 +65,16 @@ it.each([
       value.features.notes.services = ['notes', 'notes'];
     },
     'features.notes.services',
+  ],
+  [
+    'set of commands',
+    (value: ReturnType<typeof binding>) => Reflect.deleteProperty(value.features.preferences, 'commands'),
+    'features.preferences.commands',
+  ],
+  [
+    'command that runs nothing',
+    (value: ReturnType<typeof binding>) => Reflect.deleteProperty(value.features.preferences.commands.rename, 'run'),
+    'features.preferences.commands',
   ],
   ['extra service', (value: ReturnType<typeof binding>) => Object.assign(value.services, { ghost: {} }), 'services'],
   ['missing service', (value: ReturnType<typeof binding>) => Reflect.deleteProperty(value.services, 'shared'), 'services'],

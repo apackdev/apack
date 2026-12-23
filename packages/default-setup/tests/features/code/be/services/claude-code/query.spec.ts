@@ -20,7 +20,7 @@
 import { ClaudeAbortError, ClaudeExitError, ClaudeProtocolError } from '#features/code/be/services/claude-code/errors.ts';
 import { finaliseNoResult, query } from '#features/code/be/services/claude-code/query.ts';
 import type { StreamHandle } from '#features/code/be/services/claude-code/runner.ts';
-import type { DecodedLine } from '#features/code/be/services/claude-code/ndjson.ts';
+import type { DecodedLine } from '#features/code/be/utils/ndjson.ts';
 import type { ControlRequestLine } from '#features/code/be/services/claude-code/types.ts';
 
 import * as runner from '#features/code/be/services/claude-code/runner.ts';

@@ -912,6 +912,11 @@
             "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
             "description": "The feature's views: \"path#exportName\" of the object `defineViews` returns, from @apackdev/sdk/framework. A window subscribes to one with `useView` from #generated/fe; each is a pure read of the engine, run again after every commit that could change its result."
           },
+          "commands": {
+            "type": "string",
+            "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
+            "description": "The feature's commands: \"path#exportName\" of an object of them by name, each `{ run, refuses? }` (`FeatureCommands`, from @apackdev/sdk/framework). `ask` from #generated/events asks for one as `{ type: <name>, …args }`."
+          },
           "projections": {
             "type": "string",
             "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
