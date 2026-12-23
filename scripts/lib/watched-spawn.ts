@@ -1,24 +1,31 @@
 // Runs a command to its end, bounded by what it does and never by the clock.
 //
-// - It is ended when its process tree has used no CPU and written nothing for `IDLE_MS`, and the output then says
-//   what each process was waiting on. A command that is only slow, on a busy machine or a slow disk, is waited for.
-// - It is ended when its tree has spent `CEILING_CPU_MS`, which only a loop that spins reaches.
+// - It is ended when its process tree has used no CPU and written nothing for `IDLE_MS`. A command that is only slow, on
+//   a busy machine or a slow disk, is waited for.
+// - It is ended when its tree has spent `CEILING_CPU_MS`, which only a loop that spins reaches. Either way the output
+//   says what each of its processes was doing.
 // - It leads a process group of its own, and the group ends with it: `npm run x` is a shell that starts node that
 //   starts workers, and killing the first alone leaves the rest running. An interrupt here ends every group too.
 // - A command that exits and leaves something running has failed, and the output names what it left.
 //
 // `APACK_WATCHDOG=off` lifts both bounds, for a run someone has paused in a debugger.
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { describeRefusal, describeTree, processWork, watchWork } from '../../packages/apack-sdk/src/progress.ts';
+import {
+  _describeProcesses,
+  _listProcesses,
+  _treeOf,
+  pollWhileWorking,
+  processWork,
+  watchWork,
+} from '../../packages/apack-sdk/src/progress.ts';
 
 /** The CPU one command's process tree may spend: one hour, several times what the largest suite does */
 const CEILING_CPU_MS = 3_600_000;
 
 /**
- * How long a group gets to end by itself, once its leader has exited or it was asked to: a worker that ends after its
- * pool, a test runner closing the app it drives. Waited out only when something does not end
+ * How long a group that is to end may do nothing about it, once its leader has exited or it was asked to: a worker that
+ * ends after its pool, a test runner closing the app it drives
  */
 const GRACE_MS = 5_000;
 
@@ -76,32 +83,14 @@ let groupsEndHere = (): void => {
   }
 };
 
-/** Whether what is left of a group whose leader has exited ends by itself */
+/** Whether what is left of a group whose leader has exited ends by itself. One that goes on working does not */
 async function groupEnds(leader: number): Promise<boolean> {
   if (process.platform === 'win32') return true;
-  for (let waited = 0; signalGroup(leader, 0); waited += 50) {
-    if (waited >= GRACE_MS) return false;
-    await sleep(50);
-  }
-  return true;
+  const bounds = { work: processWork(leader), idleMs: GRACE_MS, ceilingMs: 2 * GRACE_MS };
+  return pollWhileWorking(() => (signalGroup(leader, 0) ? undefined : true), { ...bounds, what: '', pollMs: 50 }).catch(() => false);
 }
 
-/** What still runs of a group, a line each */
-async function describeGroup(leader: number): Promise<string> {
-  const listing = await new Promise<string>((resolve) => {
-    execFile('ps', ['-A', '-o', 'pgid=,pid=,command='], { maxBuffer: 64 * 1024 * 1024 }, (_error, stdout) => resolve(stdout));
-  });
-  const members = listing.split('\n').filter((line) => Number(line.trim().split(/\s+/)[0]) === leader);
-  return members
-    .map(
-      (line) =>
-        `  pid ${line
-          .trim()
-          .replace(/^\d+\s+/, '')
-          .slice(0, 300)}\n`,
-    )
-    .join('');
-}
+const describeGroup = async (leader: number): Promise<string> => _describeProcesses(_treeOf((await _listProcesses()) ?? [], leader));
 
 /** Runs a program with its arguments, or a string as a shell's command line, as npm runs a script */
 export async function runWatched(command: string | readonly [string, ...string[]], options: WatchedOptions = {}): Promise<Outcome> {
@@ -121,24 +110,25 @@ export async function runWatched(command: string | readonly [string, ...string[]
   groups.add(leader);
   const closed = once(child, 'close');
 
+  const treeWork = processWork(leader);
+  let cpuMs = 0;
+  const work = async () => {
+    const found = await treeWork();
+    cpuMs = found?.ms ?? cpuMs;
+    return found;
+  };
   let refused = false;
+  const onRefused = async (why: string) => {
+    refused = true;
+    // Read before any of it is ended: a disk that does not answer and an event that never came look alike from here
+    say(`\n[ended] it ${why}\n${await describeGroup(leader)}`);
+    signalGroup(leader, 'SIGTERM');
+    setTimeout(() => signalGroup(leader, 'SIGKILL'), GRACE_MS).unref();
+  };
   const watch =
     process.env.APACK_WATCHDOG === 'off'
       ? undefined
-      : watchWork({
-          work: processWork(leader),
-          idleMs,
-          watchesOutput: true,
-          ceilingMs: CEILING_CPU_MS,
-          onRefused: async (refusal) => {
-            refused = true;
-            say(`\n[ended] it ${describeRefusal(refusal)}\n`);
-            // Read before any of it is ended: a disk that does not answer and an event that never came look alike from here
-            if (refusal.kind === 'stalled') say((await describeTree(leader)) ?? '');
-            signalGroup(leader, 'SIGTERM');
-            setTimeout(() => signalGroup(leader, 'SIGKILL'), GRACE_MS).unref();
-          },
-        });
+      : watchWork({ work, idleMs, ceilingMs: CEILING_CPU_MS, onRefused: (why) => void onRefused(why) });
   for (const stream of [child.stdout, child.stderr]) {
     stream?.on('data', (chunk: Buffer) => {
       watch?.output();
@@ -147,7 +137,7 @@ export async function runWatched(command: string | readonly [string, ...string[]
   }
 
   const [exitCode] = (await once(child, 'exit')) as [number | null];
-  watch?.stop();
+  void watch?.stop();
   const leftRunning = !(await groupEnds(leader)) && !refused && !endingBy;
   if (leftRunning) say(`\n[failed] it exited and left this running, which is now killed:\n${await describeGroup(leader)}`);
   signalGroup(leader, 'SIGKILL');
@@ -161,6 +151,6 @@ export async function runWatched(command: string | readonly [string, ...string[]
   return {
     code: refused || leftRunning ? exitCode || 1 : (exitCode ?? 1),
     seconds: (Date.now() - startedAt) / 1000,
-    cpuSeconds: (watch?.spentMs() ?? 0) / 1000,
+    cpuSeconds: cpuMs / 1000,
   };
 }

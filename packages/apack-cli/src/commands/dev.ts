@@ -42,7 +42,7 @@ import { copySecretsInto } from '../app/profile-secrets.ts';
 import { createDevHold, exited } from '../app/dev-hold.ts';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { describeRefusal, processWork, watchWork } from '@apackdev/sdk/progress';
+import { pollWhileWorking, processWork } from '@apackdev/sdk/progress';
 import type { AppEnv } from '@apackdev/sdk/env';
 import { readApiRuntimeFile, runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 import { withoutSourceCondition } from '@apackdev/host/build/source-resolution';
@@ -227,50 +227,24 @@ export function idleVerdict(lastAttachedMs: number, nowMs: number, idleMs: numbe
 }
 
 /**
- * Waits for the app to publish its port file, which is what says the API is up and so what says the pack
- * can be installed and reloaded. One waiter, bounded: a crashed launch must report that rather than hang.
- */
-/**
- * Waits for an API on the data dir, and says **whose** — which is the half that matters.
+ * Waits for an API on the data dir, which is what says that the pack can be installed and reloaded, and says **whose**.
  *
- * The child is checked first, and that order is the point: a port file appearing says an API is up, not
- * that it is ours. Another app can take the data dir between the check above and this launch, and Electron's
- * single-instance lock — scoped to the data dir — then refuses ours and exits. Reading the port file first
- * made that look like a successful start, and what followed published a session carrying this process's pid
- * and the other app's port.
- *
- * `other` is not a failure: one app per data dir, so the app that got there first is the one to use. Only
- * both — no child and no API — is.
+ * Whether the child runs is asked first: a port file appearing says an API is up, not that it is ours. Another app can
+ * take the data dir between the check above and this launch, and Electron's single-instance lock, scoped to the data
+ * dir, then refuses ours and exits. `other` is not a failure: one app per data dir, so the app that got there first is
+ * the one to use. Only both, no child and no API, is.
  */
-function apiIsLive(appDir: string): boolean {
-  return readApiRuntimeFile(appDir) !== undefined;
-}
-
-async function waitForApi(appDir: string, child: ChildProcess): Promise<'ours' | 'other'> {
+function waitForApi(appDir: string, child: ChildProcess): Promise<'ours' | 'other'> {
   // For as long as the app is working to start: a cold start on a busy machine is slow, and only a stall is a failure
-  let stalled: string | undefined;
-  const watch =
-    child.pid === undefined
-      ? undefined
-      : watchWork({
-          work: processWork(child.pid),
-          onRefused: (refusal) => {
-            stalled = describeRefusal(refusal);
-          },
-        });
-  try {
-    for (;;) {
-      if (child.exitCode !== null || child.signalCode !== null) {
-        if (apiIsLive(appDir)) return 'other';
-        throw new Error(`The app exited (${child.exitCode ?? child.signalCode}) before its API came up`);
-      }
-      if (apiIsLive(appDir)) return 'ours';
-      if (stalled !== undefined) throw new Error(`The app did not publish ${runtimeFilePath(appDir)}: it ${stalled}`);
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-  } finally {
-    watch?.stop();
-  }
+  return pollWhileWorking(
+    () => {
+      const exited = child.exitCode ?? child.signalCode;
+      if (readApiRuntimeFile(appDir) !== undefined) return exited === null ? 'ours' : 'other';
+      if (exited !== null) throw new Error(`The app exited (${exited}) before its API came up`);
+      return undefined;
+    },
+    { work: processWork(child.pid), pollMs: 200, what: `The app did not publish ${runtimeFilePath(appDir)}: it` },
+  );
 }
 
 /** What a session hands back so `dev` can tear it down on the way out of a throw. */
@@ -503,7 +477,7 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
 
   // An app already on this data dir is the one to use: a second Electron over the same database is not a
   // choice anyone wants. Only an app this command started is one it may close.
-  if (apiIsLive(appDir)) {
+  if (readApiRuntimeFile(appDir) !== undefined) {
     verifyRunningSession();
     console.log(`Using the ${env} app already running.\n`);
   } else {

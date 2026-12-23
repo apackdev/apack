@@ -1,718 +1,374 @@
-import { Worker } from 'node:worker_threads';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  LOOSE_CEILING_FACTOR,
-  MACHINE_ALLOWANCE_FACTOR,
+  _describeProcesses,
+  _listProcesses,
+  _parseListing,
+  _treeOf,
   answerWhileWorking,
-  cpuAdded,
-  createStallTracker,
-  describeRefusal,
   execFileWhileWorking,
-  fromNow,
-  parseCpuTime,
+  IDLE_MS,
+  pollWhileWorking,
   processWork,
-  sleepsInStorage,
-  threadWork,
-  trackWait,
-  treeProcessRows,
-  treeProcessesIn,
-  unmetWaits,
-  waitsForMachine,
-  treeCpuMs,
-  treeCpuMsFrom,
   watchWork,
-  win32Rows,
-  type Refusal,
+  type ListedProcess,
+  type WatchOptions,
+  type Work,
 } from '../../src/progress.ts';
+import { settles } from '../../src/testing/waiting.ts';
 
-/** A reading that adds `step` milliseconds of work each time it is taken */
-const working = (step: number) => {
-  let total = 0;
-  return async () => (total += step);
-};
-const IDLE = 20_000;
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
 
-describe('waiting for an answer while the party works', () => {
+/** A party that does what a case says it does, and what its watch said of it */
+function watched(options: Partial<WatchOptions> = {}) {
+  const party: Work & { ms: number; heldBy?: string } = { ms: 0 };
+  const refused = vi.fn<(why: string) => void>();
+  const watch = watchWork({ work: async () => ({ ...party }), onRefused: refused, ...options });
+  return { party, refused, watch };
+}
+
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+describe('a party that is watched', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
-  afterEach(() => {
-    vi.useRealTimers();
+
+  it('is given up on once it has done nothing for the whole window, and told of once', async () => {
+    const { refused } = watched();
+    await pass(IDLE_MS - 1);
+    expect(refused).not.toHaveBeenCalled();
+    await pass(1);
+    expect(refused).toHaveBeenCalledExactlyOnceWith('did no work for 120s');
+    await pass(10 * IDLE_MS);
+    expect(refused).toHaveBeenCalledTimes(1);
   });
 
-  it('waits past any fixed time for a party that keeps working, and takes its answer', async () => {
-    let answer!: (value: string) => void;
-    const waiting = answerWhileWorking(
-      new Promise<string>((resolve) => {
-        answer = resolve;
-      }),
-      { work: working(2_000), what: 'The worker', idleMs: IDLE },
-    );
-    // Ten idle windows of a party that is computing throughout: late, never stuck
-    await vi.advanceTimersByTimeAsync(10 * IDLE);
-    answer('done');
-    await expect(waiting).resolves.toBe('done');
-  });
-
-  it('refuses a party that does no work for the idle window, naming it', async () => {
-    const waiting = answerWhileWorking(new Promise<never>(() => {}), { work: async () => 5_000, what: 'The worker', idleMs: IDLE });
-    const refused = expect(waiting).rejects.toThrow(`The worker did not answer, and did no work for ${IDLE / 1000}s`);
-    await vi.advanceTimersByTimeAsync(IDLE + IDLE / 4);
-    await refused;
-  });
-
-  it('bounds a party nothing can read by its silence', async () => {
-    const waiting = answerWhileWorking(new Promise<never>(() => {}), { work: async () => undefined, what: 'The helper', idleMs: IDLE });
-    const refused = expect(waiting).rejects.toThrow('did no work');
-    await vi.advanceTimersByTimeAsync(IDLE + IDLE / 4);
-    await refused;
-  });
-
-  it('counts a reading that cannot be taken as no work, so one between two good ones adds none', async () => {
-    // A party stuck at 5s of CPU whose every other reading fails: read as 0 then 5s, the gap would be new work each time
-    let readable = false;
-    const work = async () => {
-      readable = !readable;
-      return readable ? 5_000 : undefined;
-    };
-    const waiting = answerWhileWorking(new Promise<never>(() => {}), { work, what: 'The helper', idleMs: IDLE });
-    const refused = expect(waiting).rejects.toThrow('did no work');
-    await vi.advanceTimersByTimeAsync(IDLE + IDLE / 4);
-    await refused;
-  });
-
-  it('reads a reader that throws as one giving no reading, and keeps reading', async () => {
-    const waiting = answerWhileWorking(new Promise<never>(() => {}), {
-      work: async () => {
-        throw new Error('ps went away');
-      },
-      what: 'The helper',
-      idleMs: IDLE,
-    });
-    const refused = expect(waiting).rejects.toThrow('did no work');
-    await vi.advanceTimersByTimeAsync(IDLE + IDLE / 4);
-    await refused;
-  });
-
-  it('refuses a party that keeps working and never answers, at its CPU ceiling, counted from the wait', async () => {
-    // Its lifetime total starts high, and a reading from now counts only what it spends during the wait
-    let total = 100_000;
-    const waiting = answerWhileWorking(new Promise<never>(() => {}), {
-      work: fromNow(async () => (total += 2_000)),
-      what: 'The worker',
-      idleMs: IDLE,
-      ceilingMs: 10_000,
-    });
-    const refused = expect(waiting).rejects.toThrow('The worker did not answer, and spent its 10s CPU budget: 10s of CPU');
-    await vi.advanceTimersByTimeAsync(6 * (IDLE / 4));
-    await refused;
-  });
-
-  it("passes the answer's own failure through", async () => {
-    await expect(
-      answerWhileWorking(Promise.reject(new Error('refused')), { work: working(2_000), what: 'x', idleMs: IDLE }),
-    ).rejects.toThrow('refused');
-  });
-});
-
-describe('the readings', () => {
-  it("sums a process tree's work across readings, keeping what a process did before it exited", async () => {
-    const trees = [
-      new Map([
-        [1, 1_000],
-        [2, 3_000],
-      ]),
-      new Map([[1, 1_500]]),
-      new Map([
-        [1, 1_500],
-        [3, 700],
-      ]),
-    ];
-    const read = vi.fn(async () => trees.shift());
-    const work = processWork(1, read);
-    expect(await work()).toBe(4_000);
-    expect(await work()).toBe(4_500);
-    expect(await work()).toBe(5_200);
-    expect(await work()).toBeUndefined();
-  });
-
-  it("reads a worker thread's own CPU from the first reading, which grows while it computes", async () => {
-    // It burns only when told and says when it is done, so one reading is before the work and one after it. What
-    // it burns is counted in its own CPU: on a busy machine a thread gets a fraction of the clock's time
-    const worker = new Worker(
-      `const { parentPort } = require('node:worker_threads');
-      const spent = () => { const { user, system } = process.threadCpuUsage(); return (user + system) / 1000; };
-      parentPort.once('message', () => { const from = spent(); while (spent() - from < 400) {} parentPort.postMessage('burnt'); });
-      setInterval(() => {}, 1000);`,
-      { eval: true },
-    );
-    try {
-      const work = threadWork(worker);
-      await new Promise((resolve) => worker.once('online', resolve));
-      expect(await work()).toBe(0);
-      worker.postMessage('go');
-      await new Promise((resolve) => worker.once('message', resolve));
-      expect(await work()).toBeGreaterThan(200);
-    } finally {
-      await worker.terminate();
+  it('goes on for as long as it adds a second of CPU within each window', async () => {
+    const { party, refused } = watched();
+    for (let round = 0; round < 20; round++) {
+      await pass(IDLE_MS - 10_000);
+      party.ms += 1_000;
     }
+    expect(refused).not.toHaveBeenCalled();
   });
 
-  it('reads nothing for a thread whose runtime has no per-thread usage', async () => {
-    expect(await threadWork({})()).toBeUndefined();
-  });
-});
-
-describe('a process bounded by its work, as promisify(execFile) is by the clock', () => {
-  it('resolves with what it printed, and rejects a failing exit with what it printed', async () => {
-    await expect(execFileWhileWorking(process.execPath, ['-e', 'console.log("out"); console.error("err")'])).resolves.toEqual({
-      stdout: 'out\n',
-      stderr: 'err\n',
-    });
-    await expect(execFileWhileWorking(process.execPath, ['-e', 'console.error("refused"); process.exit(3)'])).rejects.toMatchObject({
-      code: 3,
-      stderr: 'refused\n',
-    });
+  it('does not work by running its timers', async () => {
+    const { party, refused } = watched();
+    for (let at = 0; at < IDLE_MS; at += 5_000) {
+      party.ms += 30;
+      await pass(5_000);
+    }
+    expect(refused).toHaveBeenCalled();
   });
 
-  it('leaves a process alone that outlives its timeout on the clock while spending no CPU', async () => {
-    // Twice its timeout in wall time: the clock would have ended it, and its CPU is nowhere near the ceiling
-    const started = Date.now();
-    await expect(
-      execFileWhileWorking(process.execPath, ['-e', 'setTimeout(() => console.log("waited"), 2_000)'], { timeout: 1_000 }),
-    ).resolves.toMatchObject({ stdout: 'waited\n' });
-    expect(Date.now() - started).toBeGreaterThan(1_000);
+  it('works by writing', async () => {
+    const { watch, refused } = watched();
+    for (let round = 0; round < 20; round++) {
+      await pass(IDLE_MS - 10_000);
+      watch.output();
+    }
+    expect(refused).not.toHaveBeenCalled();
+    await pass(IDLE_MS);
+    expect(refused).toHaveBeenCalled();
   });
 
-  it('ends a process that spins at its CPU ceiling, saying so', async () => {
-    await expect(execFileWhileWorking(process.execPath, ['-e', 'for (;;) {}'], { timeout: 1_500 })).rejects.toThrow(
-      /was ended: it spent its 1\.5s CPU budget/,
+  it('is not charged for time in which nobody could look, as when a laptop slept', async () => {
+    const { refused } = watched();
+    await pass(IDLE_MS / 2);
+    vi.setSystemTime(Date.now() + 3_600_000);
+    await pass(IDLE_MS / 2 - 1);
+    expect(refused).not.toHaveBeenCalled();
+  });
+
+  it('is given ten windows more while it waits for the machine, and then says what it waited for', async () => {
+    const { party, refused } = watched();
+    party.heldBy = 'pid 7 waited for a disk';
+    await pass(11 * IDLE_MS - 1);
+    expect(refused).not.toHaveBeenCalled();
+    await pass(1);
+    expect(refused).toHaveBeenCalledExactlyOnceWith(
+      'did no work for 120s, besides 1200s of waiting for the machine (pid 7 waited for a disk)',
     );
   });
-});
 
-describe('reading a process tree for the watchdog', () => {
+  it('is given them again once it has worked', async () => {
+    const { party, refused } = watched();
+    party.heldBy = 'pid 7 waited for a processor';
+    await pass(9 * IDLE_MS);
+    party.ms += 1_000;
+    await pass(10 * IDLE_MS);
+    expect(refused).not.toHaveBeenCalled();
+  });
+
+  it('waits for the machine while a reading of it does not come back', async () => {
+    const { refused } = watched({ work: () => new Promise(() => {}) });
+    await pass(10 * IDLE_MS);
+    expect(refused).not.toHaveBeenCalled();
+    await pass(IDLE_MS + 5_000);
+    expect(refused).toHaveBeenCalledWith(expect.stringContaining('its processes were not listed'));
+  });
+
   it.each([
-    ['0:00.03', 30],
-    ['1:02.50', 62_500],
-    ['00:01:02', 62_000],
-    ['01:00:00', 3_600_000],
-    ['2-00:00:01', 172_801_000],
-  ])('reads ps time %s', (text, ms) => {
-    expect(parseCpuTime(text)).toBe(ms);
+    ['answers nothing', async () => undefined],
+    ['fails', () => Promise.reject(new Error('no such process'))],
+  ])('does nothing, as far as anyone can tell, when a reading of it %s', async (_how, work) => {
+    const { refused } = watched({ work });
+    await pass(IDLE_MS);
+    expect(refused).toHaveBeenCalledWith('did no work for 120s');
   });
 
-  it('sums the group and every descendant, and nothing else', () => {
-    // pid ppid pgid time: 100 leads the group; 200 left it (its own group) and 300 is its child; 400 and
-    // 500 are unrelated, 500 a child of another process with 100's number as neither parent nor group
-    const listing = [
-      '  100     1   100   0:01.00',
-      '  101   100   100   0:02.00',
-      '  200   101   200   0:04.00',
-      '  300   200   200   0:08.00',
-      '  400     1   400   0:16.00',
-      '  500   400   400   0:32.00',
-    ].join('\n');
-    expect(treeCpuMs(listing, 100)).toEqual(
-      new Map([
-        [100, 1_000],
-        [101, 2_000],
-        [200, 4_000],
-        [300, 8_000],
-      ]),
-    );
+  it('is ended at its ceiling, counted from when the watch began', async () => {
+    const { party, refused } = watched({ ceilingMs: 10_000 });
+    party.ms = 50_000;
+    await pass(5_000);
+    party.ms += 9_000;
+    await pass(5_000);
+    expect(refused).not.toHaveBeenCalled();
+    party.ms += 1_500;
+    await pass(5_000);
+    expect(refused).toHaveBeenCalledExactlyOnceWith('spent 10.5s of CPU, and 10s is its limit');
   });
 
-  it('reads nothing for a group that has gone', () => {
-    expect(treeCpuMs('  400     1   400   0:16.00\n', 100).size).toBe(0);
+  it('counts on when another process takes its place', async () => {
+    const { party, refused } = watched({ ceilingMs: 10_000 });
+    await pass(5_000);
+    party.ms = 9_000;
+    await pass(5_000);
+    party.ms = 0;
+    await pass(5_000);
+    party.ms = 2_000;
+    await pass(5_000);
+    expect(refused).toHaveBeenCalledWith('spent 11s of CPU, and 10s is its limit');
   });
 
-  it("reads Windows's listing, in 100ns units, skipping a process with no CPU to report", () => {
-    // PowerShell's lines end in CRLF, and the System Idle Process reports an empty sum
-    expect(win32Rows('100 4 12500000 900\r\n101 100 30000 950\r\n0 0  0\r\n')).toEqual([
-      { pid: 100, ppid: 4, pgid: 100, ms: 1_250, createdAt: 900 },
-      { pid: 101, ppid: 100, pgid: 101, ms: 3, createdAt: 950 },
-    ]);
+  it('has no ceiling under APACK_CEILING=off, and is still given up on once it does nothing', async () => {
+    vi.stubEnv('APACK_CEILING', 'off');
+    const { party, refused } = watched({ ceilingMs: 10_000 });
+    for (let round = 0; round < 10; round++) {
+      party.ms += 60_000;
+      await pass(5_000);
+    }
+    expect(refused).not.toHaveBeenCalled();
+    await pass(IDLE_MS);
+    expect(refused).toHaveBeenCalledWith('did no work for 120s');
   });
 
-  /**
-   * Windows keeps a process's parent id after its parent exits, and reuses ids: a service started by some long-gone
-   * process 100 names 100 as its parent, and once this tree's leader is a new 100 it would read as a child, adding a
-   * stranger's lifetime of CPU at once. A process older than the one its parent id names is not its child.
-   */
-  it('counts no process its parent could not have started', () => {
-    const rows = win32Rows('100 4 10000000 5000\r\n101 100 20000000 6000\r\n200 100 9990000000 1000\r\n');
-    expect(treeCpuMsFrom(rows, 100)).toEqual(
-      new Map([
-        [100, 1_000],
-        [101, 2_000],
-      ]),
-    );
-  });
-
-  it('counts what each process added, a new one whole and one that exited as nothing', () => {
-    const before = new Map([
-      [100, 1_000],
-      [101, 9_000],
-    ]);
-    // 101 exited with 9s; 102 is new with 0.5s; 100 added 0.25s. The totals fell from 10s to 1.75s
-    const after = new Map([
-      [100, 1_250],
-      [102, 500],
-    ]);
-    expect(cpuAdded(before, after)).toBe(750);
+  it('is not told of after the watch was stopped, a reading that was being taken included', async () => {
+    const reading = Promise.withResolvers<Work>();
+    const { refused, watch } = watched({ work: () => reading.promise, idleMs: 4, ceilingMs: 1 });
+    await pass(1);
+    const stopped = watch.stop();
+    reading.resolve({ ms: 1_000 });
+    await stopped;
+    await pass(1_000);
+    expect(refused).not.toHaveBeenCalled();
   });
 });
 
-describe('the stall decision', () => {
-  const IDLE = 120_000;
-  const tree = (ms: number) => new Map([[100, ms]]);
-
-  it('stalls a tree that adds no CPU for the idle window, and not before', () => {
-    const stall = createStallTracker(IDLE, 0);
-    expect(stall.reading(tree(5_000), 5_000)).toBe(false);
-    expect(stall.reading(tree(5_000), IDLE - 1)).toBe(false);
-    expect(stall.reading(tree(5_000), IDLE)).toBe(true);
-  });
-
-  it('keeps a tree that adds a second of CPU within each window', () => {
-    const stall = createStallTracker(IDLE, 0);
-    for (let at = 0, cpu = 0; at <= 10 * IDLE; at += IDLE / 2, cpu += 1_000) {
-      expect(stall.reading(tree(cpu), at)).toBe(false);
-    }
-  });
-
-  it('does not count timer ticks as progress', () => {
-    // A wedged Node process ticking a timer: 10ms of CPU every reading
-    const stall = createStallTracker(IDLE, 0);
-    let stalled = false;
-    for (let at = 0, cpu = 0; at <= IDLE; at += 5_000, cpu += 10) stalled = stall.reading(tree(cpu), at);
-    expect(stalled).toBe(true);
-  });
-
-  it('counts output as progress', () => {
-    const stall = createStallTracker(IDLE, 0);
-    stall.reading(tree(0), 0);
-    stall.output(IDLE - 1);
-    expect(stall.reading(tree(0), IDLE)).toBe(false);
-    expect(stall.reading(tree(0), 2 * IDLE - 1)).toBe(true);
-  });
-
-  it('counts processes that come and go, though the total keeps falling', () => {
-    const stall = createStallTracker(IDLE, 0);
-    stall.reading(
-      new Map([
-        [100, 0],
-        [101, 60_000],
-      ]),
-      0,
-    );
-    // 101 exited; each reading a new short build has spent 2s, and the live total never reaches 60s again
-    for (let i = 1; i <= 10; i++) {
-      expect(
-        stall.reading(
-          new Map([
-            [100, 0],
-            [101 + i, 2_000],
-          ]),
-          (i * IDLE) / 2,
-        ),
-      ).toBe(false);
-    }
-  });
-});
-
-describe('what a watch says it spent, which a ceiling measures', () => {
+describe('waiting for another party', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
-  afterEach(() => {
-    vi.useRealTimers();
+  const idle = async (): Promise<Work> => ({ ms: 0 });
+
+  it('takes its answer however late that is, while it works', async () => {
+    let ms = 0;
+    const answer = Promise.withResolvers<string>();
+    setTimeout(answer.resolve, 50 * IDLE_MS, 'late');
+    const waiting = answerWhileWorking(answer.promise, { work: async () => ({ ms: (ms += 1_000) }), what: 'The worker' });
+    await pass(50 * IDLE_MS);
+    expect(await waiting).toBe('late');
   });
 
-  it('counts what a reading counts: from its start for a child, from now for a party that was already running', async () => {
-    // A thread or this process: a lifetime of 100s before the watch, 3s while it ran
-    const totals = [100_000, 101_000, 103_000];
-    const watch = watchWork({ work: fromNow(async () => totals.shift()), idleMs: IDLE, onRefused: () => {} });
-    await vi.advanceTimersByTimeAsync(3 * (IDLE / 4));
-    expect(watch.spentMs()).toBe(3_000);
-    watch.stop();
+  it('fails naming it once it does nothing', async () => {
+    const waiting = expect(answerWhileWorking(new Promise(() => {}), { work: idle, what: 'The worker' })).rejects.toThrow(
+      'The worker did not answer, and did no work for 120s',
+    );
+    await pass(IDLE_MS);
+    await waiting;
   });
 
-  /**
-   * The container's VM counts host load as guest CPU, so there a ceiling held to its size fires on a busy host; held at
-   * ten times it, a spin is still ended, which a dropped ceiling never did. A stall still means a stall
-   */
-  it('holds a ceiling at ten times its size under APACK_CEILING=loose, and still ends a party that stops working', async () => {
-    vi.stubEnv('APACK_CEILING', 'loose');
-    try {
-      let refused: Refusal | undefined;
-      let total = 0;
-      const spinning = watchWork({
-        work: async () => (total += 2_000),
-        idleMs: IDLE,
-        ceilingMs: 5_000,
-        onRefused: (refusal) => {
-          refused = refusal;
-        },
-      });
-      await vi.advanceTimersByTimeAsync(6 * (IDLE / 4));
-      expect(refused, 'a ceiling held to its size under APACK_CEILING=loose').toBeUndefined();
-      await vi.advanceTimersByTimeAsync(20 * (IDLE / 4));
-      expect(refused).toMatchObject({ kind: 'ceiling', ceilingMs: 5_000 * LOOSE_CEILING_FACTOR });
-      spinning.stop();
-      refused = undefined;
-      const idle = watchWork({
-        work: async () => 0,
-        idleMs: IDLE,
-        ceilingMs: 5_000,
-        onRefused: (refusal) => {
-          refused = refusal;
-        },
-      });
-      await vi.advanceTimersByTimeAsync(IDLE + IDLE / 4);
-      expect(refused).toMatchObject({ kind: 'stalled' });
-      idle.stop();
-    } finally {
-      vi.unstubAllEnvs();
-    }
+  it("passes the answer's own failure on", async () => {
+    const answer = Promise.reject(new Error('No such file'));
+    await expect(answerWhileWorking(answer, { work: idle, what: 'The worker' })).rejects.toThrow('No such file');
   });
 
-  it('refuses at its ceiling with what it spent against how long it took, and how long since its output', async () => {
-    let refused: Refusal | undefined;
-    let total = 0;
-    const watch = watchWork({
-      work: async () => (total += 2_000),
-      idleMs: IDLE,
-      ceilingMs: 5_000,
-      watchesOutput: true,
-      onRefused: (refusal) => {
-        refused = refusal;
-      },
-    });
-    watch.output();
-    await vi.advanceTimersByTimeAsync(3 * (IDLE / 4));
-    expect(refused).toMatchObject({
-      kind: 'ceiling',
-      ceilingMs: 5_000,
-      spentMs: 6_000,
-      wallMs: 3 * (IDLE / 4),
-      sinceOutputMs: 3 * (IDLE / 4),
-    });
+  it('asks until there is something, and fails saying what never came', async () => {
+    let found: string | undefined;
+    const bounds = { work: idle, what: 'No port appeared: the app' };
+    const waiting = pollWhileWorking(async () => found, bounds);
+    await pass(60_000);
+    found = 'here';
+    await pass(100);
+    expect(await waiting).toBe('here');
+
+    const vain = expect(pollWhileWorking(() => undefined, bounds)).rejects.toThrow('No port appeared: the app did no work for 120s');
+    await pass(IDLE_MS + 100);
+    await vain;
   });
 });
 
-describe('how a refusal reads', () => {
-  it('says each kind as the end of a sentence about the party', () => {
-    expect(describeRefusal({ kind: 'stalled', idleMs: 120_000 })).toBe('did no work for 120s');
-    expect(describeRefusal({ kind: 'clock', fallbackMs: 60_000 })).toBe('ran past 60s on the clock, its work unreadable');
-    expect(describeRefusal({ kind: 'ceiling', ceilingMs: 600_000, spentMs: 600_200, wallMs: 612_400, sinceOutputMs: 540_000 })).toBe(
-      'spent its 600s CPU budget: 600s of CPU in 612s of wall time, its last output 540s ago',
-    );
-    expect(describeRefusal({ kind: 'ceiling', ceilingMs: 10_000, spentMs: 10_000, wallMs: 11_000, sinceOutputMs: null })).toContain(
-      'with no output at all',
-    );
-    expect(describeRefusal({ kind: 'ceiling', ceilingMs: 10_000, spentMs: 10_000, wallMs: 11_000 })).not.toContain('output');
-  });
-});
-
-describe('what a tree that stopped working was doing', () => {
-  // pid ppid pgid stat etime time wchan args, as `ps` on Linux prints them
-  const listing = [
-    '    1     0     1 Ss   02:10:00 00:00:01 do_epoll_wait /sbin/init',
-    '  100     1   100 Sl      12:00 00:00:40 do_epoll_wait node vitest run',
-    '  140   100   100 Sl      11:58 00:01:12 futex_wait    node worker.js --pool forks',
-    '  201   140   201 D       00:31 00:00:02 io_schedule   node cli.js pack build --out "a b"',
-    '  202   201   201 Z       00:30 00:00:00 -             [sh] <defunct>',
-    '  300     1   300 R       05:00 00:04:59 -             node unrelated.js',
+describe('the processes of a machine', () => {
+  const PS = [
+    '    1     0     1   0:03.27 Ss   Wed Dec 23 08:00:01 2026    ',
+    ' 4242     1  4242  12:01.50 R+   Wed Dec 23 09:00:00 2026    ',
+    '  900     1   900 2-03:04:05 D    Sat Dec  5 09:00:00 2026',
+    '  901   900   900   01:02:03 Sl   Sat Dec  5 09:00:02 2026',
   ].join('\n');
 
-  it('reads each process with its state, where it sleeps, and its command whole', () => {
-    expect(treeProcessRows(listing).find((row) => row.pid === 201)).toEqual({
-      pid: 201,
-      ppid: 140,
-      pgid: 201,
-      state: 'D',
-      elapsed: '00:31',
-      cpu: '00:00:02',
-      waitingIn: 'io_schedule',
-      command: 'node cli.js pack build --out "a b"',
-    });
+  it('are read from what ps prints on macOS and on Linux', () => {
+    const at = (text: string) => Date.parse(text);
+    expect(_parseListing(PS, false)).toEqual([
+      { pid: 1, ppid: 0, pgid: 1, cpuMs: 3_270, startedAt: at('Dec 23 2026 08:00:01'), state: 'Ss' },
+      { pid: 4242, ppid: 1, pgid: 4242, cpuMs: 721_500, startedAt: at('Dec 23 2026 09:00:00'), state: 'R+' },
+      { pid: 900, ppid: 1, pgid: 900, cpuMs: 183_845_000, startedAt: at('Dec 5 2026 09:00:00'), state: 'D' },
+      { pid: 901, ppid: 900, pgid: 900, cpuMs: 3_723_000, startedAt: at('Dec 5 2026 09:00:02'), state: 'Sl' },
+    ]);
   });
 
-  it('takes the tree as the watchdog counts it: the group, and what its members started in groups of their own', () => {
-    const tree = treeProcessesIn(treeProcessRows(listing), 100);
-    expect(tree.map((each) => each.pid)).toEqual([100, 140, 201, 202]);
+  it('are read from what Windows prints, in units of 100ns', () => {
+    expect(_parseListing('4 0 0 0\r\n5120 4 15000000 134112000000000000\r\n', true)).toEqual([
+      { pid: 4, ppid: 0, pgid: 4, cpuMs: 0, startedAt: 0, state: '' },
+      { pid: 5120, ppid: 4, pgid: 5120, cpuMs: 1_500, startedAt: 13_411_200_000_000, state: '' },
+    ]);
   });
 
-  it('leaves out a process the tree did not start', () => {
-    expect(treeProcessesIn(treeProcessRows(listing), 100).some((each) => each.pid === 300)).toBe(false);
-  });
-});
-
-describe('what a caller was still waiting for', () => {
-  it('lists a wait from its first failure until it is met, with what it last failed with', () => {
-    const wait = trackWait();
-    expect(unmetWaits()).toEqual([]);
-    wait.unmet(new Error('expected 0 to be greater than 0\n    at somewhere'));
-    wait.unmet(new Error('the watcher started no rebuild'));
-    const [line, ...others] = unmetWaits(Date.now() + 61_000);
-    expect(others).toEqual([]);
-    expect(line).toMatch(/^the watcher started no rebuild \(tried 2 times over 6[01]s\)$/);
-    wait.met();
-    expect(unmetWaits()).toEqual([]);
+  it('are listed, this one among them, with what each is doing', async () => {
+    const own = (await _listProcesses())!.find(({ pid }) => pid === process.pid)!;
+    expect(own).toMatchObject({ pid: process.pid, ppid: process.ppid });
+    expect(own.cpuMs).toBeGreaterThan(0);
+    if (process.platform !== 'win32') expect(await _describeProcesses([own])).toMatch(new RegExp(`\\b${process.pid}\\b.*node`));
+    expect(await _describeProcesses([])).toBe('');
   });
 });
 
-describe('a party that is waiting for the machine', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
+/** A process of a listing: in its parent's group and started after it, unless a case says otherwise */
+const listed = (pid: number, ppid: number, more: Partial<ListedProcess> = {}): ListedProcess => ({
+  pid,
+  ppid,
+  pgid: 10,
+  cpuMs: 0,
+  startedAt: pid * 60_000,
+  state: 'S',
+  ...more,
+});
 
-  const HELD = 'pid 7 sleeps in btrfs_sync_log';
-  /** A party whose work is `total()` and which is held by whatever `by()` answers */
-  const party = (total: () => number, by: () => string | undefined) => Object.assign(async () => total(), { held: async () => by() });
-
-  it('is not refused for the time it waits, over several idle windows of doing nothing', async () => {
-    let refused: Refusal | undefined;
-    const watch = watchWork({
-      work: party(
-        () => 0,
-        () => HELD,
-      ),
-      idleMs: IDLE,
-      onRefused: (refusal) => {
-        refused = refusal;
-      },
-    });
-    await vi.advanceTimersByTimeAsync(5 * IDLE);
-    expect(refused).toBeUndefined();
-    watch.stop();
+describe('a process tree', () => {
+  it('is its leader, what is in its group, and what any of them started', () => {
+    const processes = [
+      listed(1, 0, { pgid: 1 }),
+      listed(10, 1),
+      listed(11, 10),
+      listed(12, 11, { pgid: 12 }),
+      listed(13, 12, { pgid: 12 }),
+      // Its own parent has ended, and its group is the leader's
+      listed(14, 1),
+      listed(20, 1, { pgid: 20 }),
+    ];
+    expect(_treeOf(processes, 10).map(({ pid }) => pid)).toEqual([10, 11, 14, 12, 13]);
   });
 
-  it('is refused one idle window after it stops waiting, if it then does nothing, saying what it had waited on', async () => {
-    let refused: Refusal | undefined;
-    let waiting = true;
-    watchWork({
-      work: party(
-        () => 0,
-        () => (waiting ? HELD : undefined),
-      ),
-      idleMs: IDLE,
-      onRefused: (refusal) => {
-        refused = refusal;
-      },
-    });
-    await vi.advanceTimersByTimeAsync(3 * IDLE);
-    waiting = false;
-    await vi.advanceTimersByTimeAsync(IDLE - IDLE / 4);
-    expect(refused, 'not before a whole window of quiet with nothing holding it').toBeUndefined();
-    await vi.advanceTimersByTimeAsync(IDLE / 2);
-    expect(refused).toMatchObject({ kind: 'stalled', held: { by: HELD } });
-    expect(describeRefusal(refused!)).toContain(`waiting for the machine that was allowed for (${HELD})`);
+  it('leaves out one that is older than the process its parent’s id names now', () => {
+    const processes = [listed(10, 1, { startedAt: 600_000 }), listed(5, 10, { pgid: 5, startedAt: 300_000 })];
+    expect(_treeOf(processes, 10).map(({ pid }) => pid)).toEqual([10]);
   });
 
-  it('is allowed ten idle windows of it and no more, so a disk that never answers still ends the wait', async () => {
-    let refused: Refusal | undefined;
-    watchWork({
-      work: party(
-        () => 0,
-        () => HELD,
-      ),
-      idleMs: IDLE,
-      onRefused: (refusal) => {
-        refused = refusal;
-      },
-    });
-    await vi.advanceTimersByTimeAsync(MACHINE_ALLOWANCE_FACTOR * IDLE);
-    expect(refused).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(IDLE + IDLE / 2);
-    expect(refused).toMatchObject({ kind: 'stalled' });
-    expect((refused as Extract<Refusal, { kind: 'stalled' }>).held!.ms).toBeGreaterThanOrEqual(MACHINE_ALLOWANCE_FACTOR * IDLE);
+  it('keeps counted what a process did before it ended', async () => {
+    const listings = [
+      [listed(10, 1, { cpuMs: 100 }), listed(11, 10, { cpuMs: 4_000 })],
+      [listed(10, 1, { cpuMs: 150 }), listed(12, 10, { cpuMs: 500 })],
+      [listed(10, 1, { cpuMs: 150 })],
+    ];
+    const work = processWork(10, async () => listings.shift());
+    expect([(await work())?.ms, (await work())?.ms, (await work())?.ms]).toEqual([4_100, 4_650, 4_650]);
+    expect(await work(), 'a machine that lists nothing').toBeUndefined();
   });
 
-  it('is allowed afresh once it has worked', async () => {
-    let refused: Refusal | undefined;
-    let total = 0;
-    const watch = watchWork({
-      work: party(
-        () => total,
-        () => HELD,
-      ),
-      idleMs: IDLE,
-      onRefused: (refusal) => {
-        refused = refusal;
-      },
-    });
-    await vi.advanceTimersByTimeAsync(8 * IDLE);
-    total += 2_000;
-    await vi.advanceTimersByTimeAsync(8 * IDLE);
-    expect(refused, 'sixteen windows of waiting in all, with work between').toBeUndefined();
-    watch.stop();
+  it.each([
+    ['D', 0, 'waited for a disk'],
+    ['U+', 0, 'waited for a disk'],
+    ['R', 0, 'waited for a processor'],
+    ['R', 10, undefined],
+    ['S', 0, undefined],
+  ])('in state %s, having spent %i ms more, %s', async (state, more, wait) => {
+    let cpuMs = 70;
+    const work = processWork(10, async () => [listed(10, 1), listed(11, 10, { state, cpuMs })]);
+    await work();
+    cpuMs += more;
+    expect((await work())?.heldBy).toBe(wait && `pid 11 ${wait}`);
   });
 
-  it('is told by its state, one that is ready to run by having been given no processor since the listing before', () => {
-    const process = { pid: 7, ppid: 1, pgid: 7, ms: 400 };
-    expect(waitsForMachine({ ...process, state: 'U' }, 100)).toBe('a disk');
-    expect(waitsForMachine({ ...process, state: 'Ds' }, 400)).toBe('a disk');
-    expect(waitsForMachine({ ...process, state: 'RN' }, 400)).toBe('a processor');
-    expect(waitsForMachine({ ...process, state: 'R' }, 390), 'it ran meanwhile').toBeUndefined();
-    // As what lists the processes is itself, each time anew
-    expect(waitsForMachine({ ...process, state: 'R' }, undefined), 'it has only just started').toBeUndefined();
-    expect(waitsForMachine({ ...process, state: 'S' }, 400)).toBeUndefined();
-    expect(waitsForMachine(process, 400), 'a listing without states').toBeUndefined();
+  it('is nothing to read for one that never started', async () => {
+    expect(await processWork(undefined)()).toBeUndefined();
   });
 
-  it('is told from one waiting on anything else by where its threads sleep', () => {
-    const filesystems = ['btrfs', 'ext4'];
-    expect(sleepsInStorage('btrfs_sync_log', filesystems)).toBe(true);
-    expect(sleepsInStorage('io_schedule_timeout', filesystems)).toBe(true);
-    expect(sleepsInStorage('futex_wait_queue', filesystems)).toBe(false);
-    expect(sleepsInStorage('do_epoll_wait', filesystems)).toBe(false);
-    expect(sleepsInStorage('pipe_read', filesystems)).toBe(false);
-    // A filesystem this kernel does not keep on a disk is not one a process can be waiting on a disk in
-    expect(sleepsInStorage('xfs_log_force', filesystems)).toBe(false);
+  it('works while a process it started does', async () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'progress-'));
+    const enough = path.join(directory, 'enough');
+    const spin = `const fs = require('node:fs'); while (!fs.existsSync(${JSON.stringify(enough)}));`;
+    const start = `require('node:child_process').spawnSync(process.execPath, ['-e', ${JSON.stringify(spin)}])`;
+    const child = spawn(process.execPath, ['-e', start], { stdio: 'ignore' });
+    const ended = once(child, 'exit');
+    try {
+      const work = processWork(child.pid);
+      const first = await settles(async () => {
+        const found = await work();
+        expect(found?.ms).toBeGreaterThan(0);
+        return found!.ms;
+      });
+      await settles(async () => expect((await work())!.ms).toBeGreaterThan(first + 500));
+    } finally {
+      fs.writeFileSync(enough, '');
+      await ended;
+      fs.rmSync(directory, { recursive: true });
+    }
   });
 });
 
-describe('a party that held its watcher off while it worked', () => {
-  /** A clock a case moves by hand, and the one reading a watch takes on it */
-  const held = () => {
-    let now = 0;
-    let tick: (() => void) | undefined;
-    const clock = {
-      now: () => now,
-      every: (run: () => void) => {
-        tick = run;
-        return 0 as unknown as ReturnType<typeof setInterval>;
-      },
-      stopEvery: () => {},
-    };
-    return {
-      clock,
-      move: (ms: number) => {
-        now += ms;
-      },
-      read: async () => {
-        tick!();
-        await new Promise((resolve) => {
-          setImmediate(resolve);
-        });
-      },
-    };
-  };
-
-  it('is not refused at a first reading that comes late, when the reading counts the work it did meanwhile', async () => {
-    const { clock, move, read } = held();
-    let refused: Refusal | undefined;
-    // Three minutes of synchronous work: no reading until it ends, and then one that says three minutes of CPU
-    watchWork({
-      work: async () => 180_000,
-      idleMs: IDLE,
-      countsFromWatch: true,
-      clock,
-      onRefused: (refusal) => {
-        refused = refusal;
-      },
+describe('a program run as promisify(execFile) runs one', () => {
+  it('answers what it printed, and fails with what it printed', async () => {
+    expect(await execFileWhileWorking(process.execPath, ['-e', 'console.log(1); console.error(2)'])).toEqual({
+      stdout: '1\n',
+      stderr: '2\n',
     });
-    move(180_000);
-    await read();
-    expect(refused).toBeUndefined();
+    await expect(
+      execFileWhileWorking(process.execPath, ['-e', 'console.log(1); console.error(2); process.exitCode = 3']),
+    ).rejects.toMatchObject({ code: 3, stdout: '1\n', stderr: '2\n' });
   });
 
-  it('is still refused when that first reading says it did nothing, and so do the ones after it', async () => {
-    const { clock, move, read } = held();
-    let refused: Refusal | undefined;
-    watchWork({
-      work: async () => 0,
-      idleMs: IDLE,
-      countsFromWatch: true,
-      clock,
-      onRefused: (refusal) => {
-        refused = refusal;
-      },
+  describe('for as long as it works', () => {
+    // Its watch looks every five seconds, which these cases make pass at once. What the program does takes its own time
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     });
-    move(180_000);
-    await read();
-    for (let reading = 0; reading < 3; reading += 1) {
-      move(IDLE / 4);
-      await read();
-    }
-    expect(refused).toMatchObject({ kind: 'stalled' });
-  });
+    const lookUntil = (done: () => boolean) =>
+      settles(() => {
+        vi.advanceTimersByTime(5_000);
+        expect(done()).toBe(true);
+      });
 
-  it('has a first reading over a lifetime taken as a baseline, which is what it is', async () => {
-    const { clock, move, read } = held();
-    let refused: Refusal | undefined;
-    // A process that had spent an hour before anyone watched it, and nothing since
-    watchWork({
-      work: async () => 3_600_000,
-      idleMs: IDLE,
-      clock,
-      onRefused: (refusal) => {
-        refused = refusal;
-      },
+    it.skipIf(process.platform === 'win32')('is left alone past its `timeout` on the clock, which is the CPU it may spend', async () => {
+      let printed: string | undefined;
+      const run = execFileWhileWorking('/bin/sh', ['-c', 'sleep 1; echo done'], { timeout: 500 }).then(({ stdout }) => (printed = stdout));
+      // It looks at it a few times only: twenty four looks that find nothing are the idle window
+      for (let looks = 0; looks < 5; looks++) await vi.advanceTimersByTimeAsync(5_000);
+      await run;
+      expect(printed).toBe('done\n');
     });
-    for (let reading = 0; reading < 4; reading += 1) {
-      move(IDLE / 4);
-      await read();
-    }
-    expect(refused).toMatchObject({ kind: 'stalled' });
-  });
 
-  /**
-   * What the machine does to a watch, rather than the party: the listing of processes waits minutes on a process
-   * the kernel holds, a virtual machine is paused under its host, a laptop sleeps. The party did nothing in that
-   * time because nothing could.
-   */
-  it('is not refused for the minutes one reading took to arrive, and carries on when it works again', async () => {
-    const { clock, move, read } = held();
-    let refused: Refusal | undefined;
-    let total = 5_000;
-    watchWork({
-      work: async () => total,
-      idleMs: IDLE,
-      clock,
-      onRefused: (refusal) => {
-        refused = refusal;
-      },
+    it('is ended once it has spent that, saying so', async () => {
+      let failure: Error | undefined;
+      void execFileWhileWorking(process.execPath, ['-e', 'for (;;);'], { timeout: 200 }).catch((error: Error) => (failure = error));
+      await lookUntil(() => failure !== undefined);
+      expect(failure!.message).toMatch(/for \(;;\); was ended: it spent [\d.]+s of CPU, and 0\.2s is its limit/);
     });
-    move(IDLE / 4);
-    await read();
-    move(3 * IDLE);
-    await read();
-    expect(refused, 'one late reading that found nothing').toBeUndefined();
-    for (let reading = 0; reading < 8; reading += 1) {
-      move(IDLE / 4);
-      total += 2_000;
-      await read();
-    }
-    expect(refused, 'working again after it').toBeUndefined();
-  });
-
-  it('is refused after such a reading once a window of readings on time has found nothing either', async () => {
-    const { clock, move, read } = held();
-    let refused: Refusal | undefined;
-    watchWork({
-      work: async () => 5_000,
-      idleMs: IDLE,
-      clock,
-      onRefused: (refusal) => {
-        refused = refusal;
-      },
-    });
-    move(IDLE / 4);
-    await read();
-    move(3 * IDLE);
-    await read();
-    move(IDLE / 4);
-    await read();
-    expect(refused, 'three quarters of a window seen quiet').toBeUndefined();
-    move(IDLE / 4);
-    await read();
-    expect(refused).toMatchObject({ kind: 'stalled' });
   });
 });

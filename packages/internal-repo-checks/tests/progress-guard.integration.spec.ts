@@ -1,10 +1,10 @@
 // The progress guard (`@apackdev/testing`'s `vitest-progress-guard.ts`) over a real vitest run: what it fails and
-// what it leaves alone, read from vitest's own JSON report. Every config in the repo turns vitest's clock off and
-// loads it, so this is the whole of what bounds a test.
+// what it leaves alone, read from vitest's own JSON report. The configuration of every suite here (`hostSuite`) turns
+// vitest's clock off and loads it, so this is the whole of what bounds a test.
 //
 // Each fixture file acts out one shape. The idle window is the config's (`apack.idleMs`), shortened for these specs
-// alone: the guard counts a tree as working once it adds a second of CPU in a window, so a window much shorter than
-// this would fail a test starved below a fraction of a core, which is the load this exists to survive.
+// alone, and no shorter: a test works once it adds a second of CPU within a window, and on a busy machine it has a
+// fraction of a core.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -13,15 +13,10 @@ import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { runWatched } from '../../../scripts/lib/watched-spawn.ts';
 
 const IDLE_MS = 15_000;
-const GUARD = path.join(REPO_ROOT, 'packages/apack-testing/src/vitest-progress-guard.ts');
-// Every fixture that burns means work done, so the burn counts the process's CPU, never the clock: on a busy machine
-// a stretch of clock buys a fraction of the CPU, and a test meant to spend past a budget, or to keep its tree
-// working, would then pass without having done either. The work is a plain loop between readings, so a profile
-// charges it to the function the burn is written into rather than to `process.cpuUsage`, which `churns` reads
+// By the process's CPU and never by the clock: on a busy machine a stretch of clock buys a fraction of the CPU, and a test
+// meant to spend past a budget, or to keep its tree working, would then pass without having done either
 const burn = (ms: number) =>
-  `{ const from = process.cpuUsage(); let spun = 0;
-    for (;;) { const { user, system } = process.cpuUsage(from); if (user + system >= ${ms * 1000}) break; for (let i = 0; i < 100_000; i++) spun ^= i; }
-    if (spun === -1) throw new Error('unreachable'); }`;
+  `{ const from = process.cpuUsage(); for (;;) { const { user, system } = process.cpuUsage(from); if (user + system >= ${ms * 1000}) break; } }`;
 
 const FIXTURES: Record<string, string> = {
   'awaits.spec.ts': `import { it } from 'vitest';
@@ -33,21 +28,18 @@ const FIXTURES: Record<string, string> = {
   'hook.spec.ts': `import { beforeAll, it } from 'vitest';
     beforeAll(async () => { await new Promise(() => {}); });
     it('never reached', () => {});`,
+  // The child reads what the worker never writes, and so ends with it
   'child.spec.ts': `import { it } from 'vitest';
     import { spawn } from 'node:child_process';
     it('waits on a child that sleeps', async () => {
-      const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
-      try { await new Promise((resolve) => child.on('exit', resolve)); } finally { child.kill('SIGKILL'); }
+      const child = spawn(process.execPath, ['-e', 'process.stdin.resume()']);
+      await new Promise((resolve) => child.on('exit', resolve));
     });`,
   // A wait with no clock of its own, for something that never happens: what the test says it is waiting for is
   // the one sentence a stall would otherwise leave out
   'unmet.spec.ts': `import { expect, it } from 'vitest';
     import { settles } from ${JSON.stringify(path.join(REPO_ROOT, 'packages/apack-sdk/src/testing/waiting.ts'))};
     it('waits for what never happens', async () => { await settles(() => expect(0, 'the watcher started no rebuild').toBe(1)); });`,
-  // Works for a while in a function with a name, then waits for ever: what it was waiting on says nothing of the work
-  'churns.spec.ts': `import { it } from 'vitest';
-    function spinForAWhile() { ${burn(2_500)} }
-    it('works and then waits', async () => { spinForAWhile(); await new Promise(() => {}); });`,
   // Works without once yielding for longer than the idle window: the guard's timer cannot run until it is done
   'blocks.spec.ts': `import { it } from 'vitest';
     it('works synchronously for longer than the idle window', async () => {
@@ -64,15 +56,14 @@ const FIXTURES: Record<string, string> = {
     it('spins', { meta: { cpuBudgetMs: 2_000 } }, async () => {
       for (;;) { ${burn(200)} await new Promise((r) => setImmediate(r)); }
     });`,
-  // Two tests running together, each inside its own budget and past it together: charged each other's CPU, both
-  // would be killed for work neither did
+  // Two tests running together, each inside its own budget and past it together. What each spent can't be told apart
   'concurrent.spec.ts': `import { describe, it } from 'vitest';
     const share = async () => { for (let i = 0; i < 40; i++) { ${burn(100)} await new Promise((r) => setImmediate(r)); } };
     describe.concurrent('together', () => {
       it('one', { meta: { cpuBudgetMs: 5_000 } }, share);
       it('two', { meta: { cpuBudgetMs: 5_000 } }, share);
     });`,
-  // Past its budget and finite: the ceiling's case for a run whose CPU is not a reading of work
+  // Past its budget, and then done
   'over.spec.ts': `import { it } from 'vitest';
     it('spends past its budget', { meta: { cpuBudgetMs: 1_000 } }, () => { ${burn(3_000)} });`,
   // Started to outlive its starter, and nothing ends it. Each of these sleeps ends by itself, so none outlives
@@ -80,12 +71,14 @@ const FIXTURES: Record<string, string> = {
   'detaches.spec.ts': `import { it } from 'vitest';
     import { spawn } from 'node:child_process';
     it('detaches a process and ends', () => { spawn('sleep', ['20'], { detached: true, stdio: 'ignore' }).unref(); });`,
-  // What a git hook left in the background is: its parent exits and it runs on in the worker's process group
-  'orphans.spec.ts': `import { it } from 'vitest';
+  // What a git hook left in the background is: its parent exits and it runs on in the worker's process group. The timers
+  // stay faked, and how long the guard looks at that process is still a matter of the real ones
+  'orphans.spec.ts': `import { it, vi } from 'vitest';
     import { spawn } from 'node:child_process';
     it('starts a process whose parent exits', async () => {
       const shell = spawn('sh', ['-c', 'sleep 21 &'], { stdio: 'ignore' });
       await new Promise((resolve) => shell.on('exit', resolve));
+      vi.useFakeTimers();
     });`,
   // One signalled and not waited for, and one that ends by itself moments after its file does
   'ends.spec.ts': `import { it } from 'vitest';
@@ -110,9 +103,10 @@ async function runFixtures(name: string, include: readonly string[], env: NodeJS
   for (const file of include) fs.writeFileSync(path.join(root, file), FIXTURES[file]!);
   fs.writeFileSync(
     path.join(root, 'vitest.config.ts'),
-    `export default { cacheDir: ${JSON.stringify(path.join(root, '.cache'))}, test: {
-    include: ${JSON.stringify(include)}, testTimeout: 0, hookTimeout: 0, provide: { 'apack.idleMs': ${IDLE_MS} },
-    setupFiles: [${JSON.stringify(GUARD)}] } };`,
+    `import { hostSuite } from ${JSON.stringify(path.join(REPO_ROOT, 'scripts/lib/host-suite.ts'))};
+    export default hostSuite(import.meta.filename, {
+      test: { include: ${JSON.stringify(include)}, provide: { 'apack.idleMs': ${IDLE_MS} } },
+    });`,
   );
   const out = path.join(root, 'report.json');
   let output = '';
@@ -136,10 +130,13 @@ async function runFixtures(name: string, include: readonly string[], env: NodeJS
 const outcome = (report: Report, file: string, test: string) =>
   report.testResults.find((result) => result.name.endsWith(file))?.assertionResults.find((each) => each.title === test);
 
-describe('with the CPU ceiling on', () => {
+const saidOf = (report: Report, file: string, test: string) => outcome(report, file, test)!.failureMessages.join('\n');
+const STALLED = `did no work for ${IDLE_MS / 1000}s`;
+
+describe('a test', () => {
   let report: Report;
   beforeAll(async () => {
-    report = await runFixtures('ceiling', [
+    report = await runFixtures('bounds', [
       'awaits.spec.ts',
       'faked.spec.ts',
       'hook.spec.ts',
@@ -152,81 +149,53 @@ describe('with the CPU ceiling on', () => {
     ]);
   });
 
-  it('fails a test that awaits forever, as itself, and runs the next one', () => {
+  it('that awaits forever fails, as itself, and the next one runs', () => {
     expect(outcome(report, 'awaits.spec.ts', 'awaits forever')).toMatchObject({ status: 'failed' });
-    expect(outcome(report, 'awaits.spec.ts', 'awaits forever')!.failureMessages.join('\n')).toContain(
-      `"awaits forever" stalled: its worker's process tree used no CPU for ${IDLE_MS / 1000}s`,
-    );
+    expect(saidOf(report, 'awaits.spec.ts', 'awaits forever')).toContain(`"awaits forever" ${STALLED}`);
     expect(outcome(report, 'awaits.spec.ts', 'runs after the stalled one')).toMatchObject({ status: 'passed' });
   });
 
-  it('fails a test that fakes timers and hangs, the guard keeping the real clock', () => {
-    expect(outcome(report, 'faked.spec.ts', 'fakes timers and awaits forever')!.failureMessages.join('\n')).toContain('stalled');
+  it('that hangs with its timers faked fails too', () => {
+    expect(saidOf(report, 'faked.spec.ts', 'fakes timers and awaits forever')).toContain(STALLED);
   });
 
-  it('fails a file whose hook awaits forever, naming the file', () => {
+  it('whose hook awaits forever fails with its file, which is named', () => {
     const file = report.testResults.find((result) => result.name.endsWith('hook.spec.ts'))!;
-    expect(file.message).toMatch(/hook\.spec\.ts \(its beforeAll, afterAll and the time between tests\) stalled/);
-  });
-
-  it('counts a child that sleeps as no progress', () => {
-    expect(outcome(report, 'child.spec.ts', 'waits on a child that sleeps')!.failureMessages.join('\n')).toContain('stalled');
+    expect(file.message).toMatch(new RegExp(`hook\\.spec\\.ts, in its hooks or between its tests, ${STALLED}`));
   });
 
   // Unix alone: Windows has no listing that says what state a process is in
-  it.skipIf(process.platform === 'win32')('says what each process the stalled test started was doing', () => {
-    const said = outcome(report, 'child.spec.ts', 'waits on a child that sleeps')!.failureMessages.join('\n');
-    // The child the test is waiting on, asleep rather than waiting on a disk, with the command it was started as. On a
-    // busy machine its timer can have woken it and left it waiting for a core, which `ps` reads as R
-    expect(said).toMatch(/pid \d+ \(parent \d+\) [SR]\S*, \S+ CPU in \S+.*: .*setInterval/);
+  it.skipIf(process.platform === 'win32')('that waits on a child that sleeps fails, saying what that one was doing', () => {
+    const said = saidOf(report, 'child.spec.ts', 'waits on a child that sleeps');
+    expect(said).toContain(STALLED);
+    // Asleep, or ready to run on a busy machine, with the command it was started as
+    expect(said).toMatch(/^ +\d+ +\d+ +[SR]\S* .*process\.stdin/m);
   });
 
-  it('says what a stalled test was still waiting for, in the words the test gave it', () => {
-    const file = report.testResults.find((result) => result.name.endsWith('unmet.spec.ts'))!;
-    expect(file.assertionResults, `the fixture did not load: ${file.message}`).not.toEqual([]);
-    const said = outcome(report, 'unmet.spec.ts', 'waits for what never happens')!.failureMessages.join('\n');
-    expect(said).toContain('stalled');
-    expect(said).toMatch(/Still waiting for:\n {2}the watcher started no rebuild.*\(tried \d+ times over \d+s\)/);
+  it('that waits for what never happens fails, saying so in its own words', () => {
+    expect(saidOf(report, 'unmet.spec.ts', 'waits for what never happens')).toMatch(
+      /It waited for: the watcher started no rebuild.* \(asked \d+ times\)/,
+    );
   });
 
-  it('says so when a stalled test had no wait of its own', () => {
-    expect(outcome(report, 'awaits.spec.ts', 'awaits forever')!.failureMessages.join('\n')).toContain('No wait of its own was unmet');
-  });
-
-  it('leaves a test alone that worked the whole time and never let the guard read it', () => {
+  it('that works the whole time is left alone, when it never lets the guard look and when it is slow on the clock', () => {
     expect(outcome(report, 'blocks.spec.ts', 'works synchronously for longer than the idle window')).toMatchObject({ status: 'passed' });
-  });
-
-  it('leaves a test alone that is slow on the clock and working', () => {
     expect(outcome(report, 'slow.spec.ts', 'is slow and working')).toMatchObject({ status: 'passed' });
   });
 
-  it('holds tests running together to no budget of their own, since their CPU cannot be split', () => {
+  it('that runs beside others is not charged for what they spend', () => {
     expect(outcome(report, 'concurrent.spec.ts', 'one')).toMatchObject({ status: 'passed' });
     expect(outcome(report, 'concurrent.spec.ts', 'two')).toMatchObject({ status: 'passed' });
   });
 
-  it('fails a test that spins, at its CPU budget, saying what it spent', () => {
-    expect(outcome(report, 'spin.spec.ts', 'spins')!.failureMessages.join('\n')).toMatch(
-      /"spins" spent its 2s CPU budget: [\d.]+s of CPU in [\d.]+s of wall time/,
-    );
+  it('that spins fails at the CPU it may spend', () => {
+    expect(saidOf(report, 'spin.spec.ts', 'spins')).toMatch(/"spins" spent [\d.]+s of CPU, and 2s is its limit/);
   });
-});
 
-describe('under APACK_STALL_PROFILE=1', () => {
-  it("says where a stalled test's worker spent its CPU before it stopped", async () => {
-    const report = await runFixtures('profiled', ['churns.spec.ts'], { APACK_STALL_PROFILE: '1' });
-    const said = outcome(report, 'churns.spec.ts', 'works and then waits')!.failureMessages.join('\n');
-    expect(said).toContain('stalled');
-    expect(said).toMatch(/Where this worker's own CPU went \(\d+ samples\):\n[^]*spinForAWhile/);
-  });
-});
-
-describe('under APACK_CEILING=loose', () => {
-  it('lets a test spend past its budget within ten times it, the stall still judged', async () => {
-    const report = await runFixtures('ceiling-loose', ['over.spec.ts', 'awaits.spec.ts'], { APACK_CEILING: 'loose' });
-    expect(outcome(report, 'over.spec.ts', 'spends past its budget')).toMatchObject({ status: 'passed' });
-    expect(outcome(report, 'awaits.spec.ts', 'awaits forever')).toMatchObject({ status: 'failed' });
+  it('may spend what it likes under APACK_CEILING=off, and still fails once it does nothing', async () => {
+    const lifted = await runFixtures('ceiling-off', ['over.spec.ts', 'awaits.spec.ts'], { APACK_CEILING: 'off' });
+    expect(outcome(lifted, 'over.spec.ts', 'spends past its budget')).toMatchObject({ status: 'passed' });
+    expect(outcome(lifted, 'awaits.spec.ts', 'awaits forever')).toMatchObject({ status: 'failed' });
   });
 });
 
@@ -238,9 +207,7 @@ describe.skipIf(process.platform === 'win32')('a file that ends with a process s
     const report = await runFixtures('detached', ['detaches.spec.ts', 'ends.spec.ts']);
 
     expect(outcome(report, 'detaches.spec.ts', 'detaches a process and ends'), 'its tests passed').toMatchObject({ status: 'passed' });
-    expect(file(report, 'detaches.spec.ts').message).toMatch(
-      /detaches\.spec\.ts left a process running:\n {2}pid \d+: sleep 20 .*started by this file, detached from it/,
-    );
+    expect(file(report, 'detaches.spec.ts').message).toMatch(/detaches\.spec\.ts left this running:\n[^]*sleep 20/);
     expect(file(report, 'ends.spec.ts')).toMatchObject({ status: 'passed', message: '' });
   });
 
@@ -249,6 +216,6 @@ describe.skipIf(process.platform === 'win32')('a file that ends with a process s
   it('fails a file whose process lost its parent and ran on', async () => {
     const report = await runFixtures('orphaned', ['orphans.spec.ts']);
 
-    expect(file(report, 'orphans.spec.ts').message).toMatch(/pid \d+: sleep 21 .*lost its parent while this file ran/);
+    expect(file(report, 'orphans.spec.ts').message).toMatch(/orphans\.spec\.ts left this running:\n[^]*sleep 21/);
   });
 });

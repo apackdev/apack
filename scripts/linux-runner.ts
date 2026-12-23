@@ -226,8 +226,8 @@ const script = ['set -e', run].join('\n');
 
 /**
  * The one bound on a run as a whole, on the clock: a backstop like a CI job's own limit, which no run that is working
- * reaches however busy the machine is. Inside the container CPU time over-reads work (`APACK_CEILING`), so its ceilings
- * are loose and a spin is caught late.
+ * reaches however busy the machine is. It is what ends a loop that spins: inside the container CPU time says more than
+ * was done, so nothing there is held to a ceiling (`APACK_CEILING`).
  *
  * The container is stopped by the name it was given here, not by its client: a `docker run` killed outright leaves its
  * container running.
@@ -260,7 +260,7 @@ const child = spawn(
     // Set here and never forwarded: the VM counts the host's load as its CPU, so a ceiling held to its size there fires
     // on a busy host, whatever the Mac's own setting is
     '-e',
-    'APACK_CEILING=loose',
+    'APACK_CEILING=off',
     '-e',
     `APACK_CHAIN_STORE=${STORE}`,
     IMAGE,

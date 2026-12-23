@@ -9,8 +9,7 @@
 // A second arrival waits, for as long as the holder works, rather than being refused: two builds are both correct one
 // after the other, and the second builds the sources as they are when it starts.
 import * as path from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
-import { holdExclusiveLockWaiting, type ExclusiveLock, type HolderWatchOptions } from '@apackdev/host/exclusive-lock';
+import { holdExclusiveLockWaiting, type ExclusiveLock } from '@apackdev/host/exclusive-lock';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
 
 /**
@@ -39,28 +38,17 @@ export interface PackBuildLockOptions {
   /** Whether to wait for a running build at all; without it a held lock is refused at once */
   wait?: boolean;
   onWait?: (holder: string) => void;
-  idleMs?: HolderWatchOptions['idleMs'];
-  readWork?: HolderWatchOptions['readWork'];
-  /** The clock a wait is counted on, which a spec replaces: a case that waits on real time is a guess about duration */
-  now?: () => number;
-  pause?: (ms: number) => Promise<void>;
+  /** How long the holder may do nothing before it is given up on: a minute without it */
+  idleMs?: number;
 }
 
 /** Takes the pack's build lock, once the build that holds it is done. A lock this process holds already is refused at once */
-export async function holdPackBuildLock(
-  packRoot: string,
-  { signal, pause = (ms) => delay(ms, undefined, { signal }), wait = true, ...options }: PackBuildLockOptions,
-): Promise<ExclusiveLock> {
-  signal?.throwIfAborted();
+export async function holdPackBuildLock(packRoot: string, { wait = true, ...options }: PackBuildLockOptions): Promise<ExclusiveLock> {
+  options.signal?.throwIfAborted();
   return holdExclusiveLockWaiting({
     file: packBuildLock(packRoot),
     wait,
     refuse: (holder) => new PackBuildLockHeld(holder, packRoot),
-    pause: async (ms) => {
-      signal?.throwIfAborted();
-      await pause(ms);
-      signal?.throwIfAborted();
-    },
     ...options,
   });
 }

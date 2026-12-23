@@ -19,7 +19,7 @@
 
 import { createStderrTail } from '#features/agents/be/stderr-tail.ts';
 import { spawn, type ChildProcessByStdio, type ChildProcess } from 'child_process';
-import { describeRefusal, runProcess } from '@apackdev/sdk/progress';
+import { runProcess } from '@apackdev/sdk/progress';
 import type { Readable, Writable } from 'stream';
 
 import { resolveForService } from '../../utils/resolve-cli.ts';
@@ -170,7 +170,7 @@ export async function execOnce(args: readonly string[], opts: ExecOnceOptions = 
     case 'aborted':
       throw failure.reason === deadline.reason ? new ClaudeTimeoutError(timeoutMs, args) : new ClaudeAbortError(failure.reason);
     case 'refused':
-      throw new ClaudeStalledError(describeRefusal(failure.refusal), args);
+      throw new ClaudeStalledError(failure.why, args);
   }
 }
 

@@ -120,7 +120,7 @@ describe('a process stopped by its caller', () => {
     // Announced only once the handler is in place, so the request cannot arrive before the child ignores it
     const run = node(`process.on('SIGTERM', () => {}); ${announcing(marker, `setTimeout(() => {}, ${SELF_EXIT_MS});`)}`, {
       signal: stopping.signal,
-      stopIdleMs: 400,
+      idleMs: 400,
     });
     const pid = await announced(marker);
     stopping.abort();
@@ -135,7 +135,7 @@ describe('a process that stops working', () => {
     const run = node(announcing(marker, `setTimeout(() => {}, ${SELF_EXIT_MS});`), { idleMs: 400 });
     const pid = await announced(marker);
     const failure = failureOf(await run, 'refused');
-    expect(failure.refusal).toMatchObject({ kind: 'stalled', idleMs: 400 });
+    expect(failure.why).toMatch(/^did no work for 0\.4s/);
     expect(isRunning(pid)).toBe(false);
   });
 });

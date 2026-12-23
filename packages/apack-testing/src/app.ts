@@ -12,7 +12,7 @@ import { untypedQuery } from '@apackdev/sdk/ears';
 import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
 import { stepRegistry } from '@apackdev/sdk/steps';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { describeRefusal, processWork, watchWork } from '@apackdev/sdk/progress';
+import { processWork, watchWork, type Watch } from '@apackdev/sdk/progress';
 import { tellFeaturesTheirSettings } from '@apackdev/host/settings';
 
 export type { Message };
@@ -465,10 +465,10 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
     new Promise<T>((resolve, reject) => {
       if (stopped) return reject(stoppedError());
       let timer: ReturnType<typeof setTimeout> | undefined;
-      let watch: ReturnType<typeof watchWork> | undefined;
+      let watch: Watch | undefined;
       const end = (settleWait: () => void) => {
         clearTimeout(timer);
-        watch?.stop();
+        void watch?.stop();
         waits.delete(wait);
         settleWait();
       };
@@ -489,8 +489,7 @@ export async function startApp(options: StartAppOptions): Promise<TestApp> {
       }
       watch = watchWork({
         work: processWork(process.pid),
-        onRefused: (refusal) =>
-          wait.end(new Error(`${describe()} Waited while the test's processes worked, until they ${describeRefusal(refusal)}.`)),
+        onRefused: (why) => wait.end(new Error(`${describe()} Waited while the test's processes worked, until they ${why}.`)),
       });
     });
 

@@ -9,7 +9,7 @@ import { createRequire } from 'module';
 import { _appDirOf, resolveAppEnvironment } from '@apackdev/sdk/env';
 import type { UntypedAskOutcome } from '@apackdev/sdk/events';
 import { resolveName } from '@apackdev/sdk/ids';
-import { answerWhileWorking, fromNow, processWork } from '@apackdev/sdk/progress';
+import { answerWhileWorking, processWork } from '@apackdev/sdk/progress';
 import type { ShellRuntime } from '@apackdev/host/fe';
 import { installPackFromLocal, PACK_LOAD_MESSAGES } from '@apackdev/host/packs';
 import { readApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
@@ -531,7 +531,7 @@ export async function closeApp(app: ElectronApplication, { userDataDir, keepProf
   // Waited for while the app works: its quit stops the API, and a kept profile takes Chromium as long to write as the
   // machine lets it. An app that has stopped working without closing is ended with its API, and the close fails saying so
   try {
-    await (pid === undefined ? closed : answerWhileWorking(closed, { work: fromNow(processWork(pid)), what: 'Electron, asked to close,' }));
+    await (pid === undefined ? closed : answerWhileWorking(closed, { work: processWork(pid), what: 'Electron, asked to close,' }));
   } catch (error) {
     // It settles when the kills below end the app, and nothing waits for it any more
     closed.catch(() => {});
@@ -849,7 +849,7 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
         { to, event, missing: E2E_DOOR_MISSING },
       );
       if (appPid === undefined) return answer;
-      return answerWhileWorking(answer, { work: fromNow(processWork(appPid)), what: `${to}, asked ${event.type},` });
+      return answerWhileWorking(answer, { work: processWork(appPid), what: `${to}, asked ${event.type},` });
     },
 
     reloadPack: async (packId) => {
