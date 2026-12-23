@@ -5,6 +5,7 @@ import type { editor } from 'monaco-editor';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { followAppTheme } from '../src/monaco/internal/theme.ts';
 import { currentTheme, onThemeChange, tokenColor } from '../src/theme.ts';
+import { AA, contrast, over, type Rgb } from './_support/contrast.ts';
 
 /** The window's colours as values, and Monaco drawn in them */
 const root = document.documentElement;
@@ -82,6 +83,36 @@ describe("Monaco's theme", () => {
     await setTheme('light');
     expect(defined.at(-1)).toMatchObject({ base: 'vs', colors: { 'editor.background': '#ffffff' } });
     expect(defined).toHaveLength(2);
+  });
+
+  it.each(['dark', 'light'])('writes code that reads where it is selected, found or changed, in the %s theme', async (theme) => {
+    await setTheme(theme);
+    stop?.();
+    stop = followAppTheme(monaco);
+    const { rules, colors } = defined.at(-1)!;
+    const channels = (hex: string) => [0, 2, 4].map((at) => parseInt(hex.replace('#', '').slice(at, at + 2), 16)) as Rgb;
+    const laid = (name: string, ground: Rgb) => over(channels(colors[name]), parseInt(colors[name].slice(7) || 'ff', 16) / 255, ground);
+    const surface = channels(colors['editor.background']);
+    const grounds = Object.keys(colors)
+      .filter((name) => /^editor\..*(?:election|ighlight|Match).*Background$|^diffEditor\.(?:inserted|removed)LineBackground$/.test(name))
+      .map((name) => [name, laid(name, surface)] as const);
+    // What changed within a line is marked over the mark of the line
+    for (const side of ['inserted', 'removed'])
+      grounds.push([`${side} text`, laid(`diffEditor.${side}TextBackground`, laid(`diffEditor.${side}LineBackground`, surface))]);
+    expect(grounds.map(([name]) => name)).toEqual(
+      expect.arrayContaining(['editor.selectionBackground', 'editor.findMatchBackground', 'inserted text']),
+    );
+
+    const written = [
+      ...rules.map(({ token, foreground }) => [token || 'text', channels(foreground!)] as const),
+      ...Object.keys(colors)
+        .filter((name) => name.startsWith('editorBracketHighlight.'))
+        .map((name) => [name, channels(colors[name])] as const),
+    ];
+    const faint = grounds.flatMap(([mark, ground]) =>
+      written.filter(([, color]) => contrast(color, ground) < AA).map(([name]) => `${name} on ${mark}`),
+    );
+    expect(faint).toEqual([]);
   });
 
   // Monaco throws for a rule that isn't six digits, and paints a colour it can't read in red

@@ -16,12 +16,20 @@ Its three halves are owned separately now:
   `unknown`, completion events — has no goal. This document remains its design authority and that work is
   unowned, not dropped.
 
+  Two things it can stand on have come since. A program can [say what it is
+  doing](../archive/goals/goal-terminal-program-status.md) with a sequence of its own, which Claude Code and Codex
+  send, so an agent that reports needs no rule for its screen. And [one list of what waits for the
+  person](../goals/goal-needs-you.md) is in work, which is where such an agent would be shown. What reading a hidden
+  screen needs is there only in the broker: it answers `screen`, `search` and `wait`, and the host's client asks for
+  none of them, since nothing called them. A `wait` also needs a name for the call in the protocol first, or two of
+  them on one session can take each other's answer.
+
 ## Recommendation
 
 Build a host-owned terminal service with a small Rust broker that owns processes, a headless Ghostty
 terminal core, bounded I/O and attach/recovery. Give it a first-class agent-observation pipeline that
 can explain whether an interactive Claude/Codex session is working, waiting for input or back at its
-prompt. Keep application policy, agent workflows, persistence relationships and Vue/XState
+prompt. Keep application policy, agent workflows, persistence relationships and Vue
 presentation in apack.
 
 The main product gain from herdr is **observable agent sessions that remain meaningful when hidden**.
@@ -134,7 +142,7 @@ creation and applies session/resource limits to both create and restore. Exited 
 readable until retention policy removes it. Restart changes the process epoch and keeps the logical
 session's presentation identity, so tab position/group/pin do not depend on close-and-recreate races.
 
-The host/XState machine owns service connectivity and application requests. Pure lifecycle reducers
+The host's own state machine owns service connectivity and application requests. Pure lifecycle reducers
 choose effects; platform implementations perform spawn/resize/signal/wait. Do not mirror every broker
 internal state into a second app state machine or put actor dispatch on the per-byte parsing path.
 
@@ -274,8 +282,8 @@ orchestrator to type into a session. Screen heuristics cannot make automated app
 
 Recommend an independently buildable crate/binary, provisionally `apack-terminal`, in a separate
 repository if that matches elmdb maintenance. Its reusable core accepts executable/argv, environment,
-cwd, dimensions, resource policy and opaque IDs. It has no dependency on EARS schemas, Vue, XState,
-provider SDKs or apack's workspace graph. Keep apack-specific adapters in this monorepo.
+cwd, dimensions, resource policy and opaque IDs. It has no dependency on EARS schemas, Vue, a state
+machine library, provider SDKs or apack's workspace graph. Keep apack-specific adapters in this monorepo.
 
 Start from upstream `portable-pty` as a candidate substrate and libghostty-vt's public C ABI for
 terminal semantics. Validate process containment, cancellation, ConPTY resize/exit behavior and

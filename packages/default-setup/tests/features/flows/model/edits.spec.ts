@@ -1,13 +1,15 @@
 import type { FlowDocument, FlowStep } from '@apackdev/sdk/define';
 import { describe, expect, it } from 'vitest';
-import { findStep, idsOf, stepsBefore, stepsOf } from '#features/flows/model/document.ts';
+import { findStep, idsOf, readsEvent, stepsBefore, stepsOf } from '#features/flows/model/document.ts';
 import {
   addBranch,
   addStep,
   addTrigger,
+  duplicateCard,
   duplicateStep,
   duplicateTrigger,
   moveBranch,
+  moveCard,
   moveStep,
   moveTrigger,
   patchBranch,
@@ -16,6 +18,7 @@ import {
   placeBeside,
   placeInBranchBeside,
   removeBranch,
+  removeCard,
   removeStep,
   removeTrigger,
 } from '#features/flows/model/edits.ts';
@@ -115,8 +118,6 @@ describe('a step', () => {
     ['into else', 'b', { list: { step: 'choose', branch: 'else' }, index: 0 }, 'start: first choose[a|c|else b d] after; daily: other'],
     ['out of a branch', 'c', { list: { trigger: 'start' }, index: 1 }, 'start: first c choose[a b||else d] after; daily: other'],
     ['to another trigger', 'choose', { list: { trigger: 'daily' }, index: 0 }, 'start: first after; daily: choose[a b|c|else d] other'],
-    ['where it is', 'a', { list: { step: 'choose', branch: 0 }, index: 0 }, START],
-    ['just after itself', 'a', { list: { step: 'choose', branch: 0 }, index: 1 }, START],
   ] as const)('is moved %s', (_where, id, place, expected) => {
     expect(drawn(moveStep(flow, id, place))).toBe(expected);
   });
@@ -125,6 +126,10 @@ describe('a step', () => {
     expect(moveStep(flow, 'choose', { list: { step: 'choose', branch: 0 }, index: 0 })).toBe(flow);
     expect(moveStep(flow, 'first', { list: { step: 'choose', branch: 7 }, index: 0 })).toBe(flow);
     expect(moveStep(flow, 'first', { list: { trigger: 'gone' }, index: 0 })).toBe(flow);
+  });
+
+  it('that would go where it is leaves nothing to undo', () => {
+    for (const index of [1, 2]) expect(moveStep(flow, 'choose', { list: { trigger: 'start' }, index })).toBe(flow);
   });
 
   it('is copied after itself, and what reads a step in the copy reads the copy', () => {
@@ -209,6 +214,35 @@ describe('a trigger', () => {
       branches: [{ when: { all: [{ path: '$.steps.first-2.ok' }] } }, { when: { code: 'event.n > 1' } }],
     });
   });
+});
+
+describe('a card', () => {
+  it('is moved, copied and taken away the same, whether it is a trigger or a step', () => {
+    expect(drawn(moveCard(flow, 'daily', 'up')!)).toBe('daily: other; start: first choose[a b|c|else d] after');
+    expect(drawn(moveCard(flow, 'a', 'right')!)).toBe('start: first choose[b|a c|else d] after; daily: other');
+    expect(drawn(moveCard(flow, 'first', 'down')!)).toBe('start: choose[first a b|c|else d] after; daily: other');
+    expect(['daily', 'other'].map((id) => duplicateCard(flow, id)!.id)).toEqual(['daily-2', 'other-2']);
+    expect(drawn(removeCard(removeCard(flow, 'daily'), 'choose'))).toBe('start: first after');
+  });
+
+  it.each([
+    ['daily', 'down'],
+    ['start', 'up'],
+    ['daily', 'left'],
+    ['first', 'up'],
+    ['first', 'right'],
+  ] as const)('%s has nowhere to go %s', (id, direction) => expect(moveCard(flow, id, direction)).toBeUndefined());
+});
+
+it('what an event carries is read by the steps that name it, and by a flow they run', () => {
+  const reads = (...steps: FlowStep[]) => readsEvent({ steps });
+  expect(reads(action('a', { of: '$.event.title' }))).toBe(true);
+  expect(
+    reads({ id: 'a', type: 'branch', branches: [{ when: { all: [] }, steps: [{ id: 'b', type: 'action', code: 'return event' }] }] }),
+  ).toBe(true);
+  expect(reads({ id: 'a', type: 'run-flow' })).toBe(true);
+  expect(reads(action('a', { of: '$.steps.b.text', why: 'Eventually' }))).toBe(false);
+  expect(reads()).toBe(false);
 });
 
 describe('the steps before a step', () => {

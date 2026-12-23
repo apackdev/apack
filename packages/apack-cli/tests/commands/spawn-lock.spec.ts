@@ -3,8 +3,8 @@
 // This is the case Phase 5's Done-when asked for and the plan's files table specified — `--spawn` under
 // `holdExclusiveLock` with the re-read after acquiring — and the failure without it is not a wasted
 // process but a corrupt record: both spawn, the second Electron is refused the data dir by the
-// single-instance lock, and its `dev` can still see the *first* app's port file appear and publish a
-// session carrying its own pid and the other app's port. A reclaim then signals a supervisor holding
+// single-instance lock, and its `dev` can still see the *first* app's API come up and publish a
+// session carrying its own pid and the other app's debug port. A reclaim then signals a supervisor holding
 // nothing while the real app survives with its session gone.
 //
 // **It is asked in one process**, because `holdExclusiveLock` has no re-entrancy: a second take in this

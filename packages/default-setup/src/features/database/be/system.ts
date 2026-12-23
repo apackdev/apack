@@ -178,7 +178,7 @@ export const databaseSystem: SystemOf<Contract, DatabaseShape> = state<DatabaseS
         // Rows of a type no installed pack declares: kept, but nothing reads them until that pack is back
         const fromMissingPacks =
           unknownEntityTypes.length > 0
-            ? ` It also holds ${unknownEntityTypes.map(([type, count]) => `${count} ${type}`).join(', ')} that no installed pack declares;`
+            ? ` It also holds ${unknownEntityTypes.map(({ type, count }) => `${count} ${type}`).join(', ')} that no installed pack declares;`
               + ' those stay until the pack that declared them is installed again.'
             : '';
         broadcast('database', { type: 'DATABASE_REPLACED' });

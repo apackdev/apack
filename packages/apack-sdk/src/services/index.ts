@@ -21,7 +21,7 @@ import { services } from './app-services.ts';
 
 export { _packSettings, services, type AppServices } from './app-services.ts';
 export { historyView } from './history-view.ts';
-export type { AppDataService, BackupDatabase, BackupSummary, RestoredBackup } from './app-data.ts';
+export type { AppDataService, BackupDatabase, BackupSummary, RestoredBackup, UnknownEntityType } from './app-data.ts';
 export type { OnboardingService } from './onboarding.ts';
 export { AppDataBusyError, BackupExistsError, UnknownBackupDatabasesError } from './app-data.ts';
 export {

@@ -310,7 +310,8 @@ const checks: Step[] = [
   },
   { name: 'lint:check', run: 'npm run lint:check', ...EVERY_SOURCE, cores: 2 },
   { name: 'format:check', run: 'npm run format:check', ...EVERY_SOURCE, cores: 2 },
-  { name: 'check:specifiers', run: 'node scripts/check-import-specifiers.ts', ...EVERY_SOURCE },
+  // The pack rules it asks as well come with the CLI's source, which takes the SDK by its name
+  { name: 'check:specifiers', run: 'node scripts/check-import-specifiers.ts', ...EVERY_SOURCE, inputs: ['.', ...PUBLISHED] },
   ...recordedFiles,
   // What holds of the pack's state machines is known from their types, which its build doesn't look at
   { ...shippedPack, name: `check:${PACK}`, run: 'apack pack validate', inputs: [...shippedPack.inputs, GENERATED] },

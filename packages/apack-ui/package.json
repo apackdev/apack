@@ -406,6 +406,11 @@
       "types": "./dist/design/ParameterRow.d.ts",
       "default": "./dist/design/ParameterRow.js"
     },
+    "./design/Picker": {
+      "@apackdev/source": "./src/design/Picker.ts",
+      "types": "./dist/design/Picker.d.ts",
+      "default": "./dist/design/Picker.js"
+    },
     "./design/Popover": {
       "@apackdev/source": "./src/design/Popover.ts",
       "types": "./dist/design/Popover.d.ts",

@@ -26,7 +26,7 @@ import { SHARED_INSTANCE_PACKAGES } from './shared-deps.ts';
 import { INTERRUPTS } from '../exclusive-lock.ts';
 // By path, as the chain's own runner does: this module runs before any package is built, and `@apackdev/sdk`
 // resolves to its `dist` outside a host build
-import { createStallTracker, describeRefusal, IDLE_MS, readTreeCpuMsSync } from '../../../apack-sdk/src/progress.ts';
+import { _listProcessesSync, _treeOf, IDLE_MS } from '../../../apack-sdk/src/progress.ts';
 
 /**
  * The file whose presence says a directory is an apack checkout, not an installed package: this
@@ -1066,29 +1066,34 @@ function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-/**
- * Waits, synchronously, while `holder()` names a process and that process keeps working, and answers why it stopped
- * waiting: `released`, or the stall that ended it. The watch `watchWork` keeps, for a caller that cannot await: the
- * same stall decision over the same tree readings, taken every few seconds between short polls of `holder`. A new
- * holder is watched from its own start, so a waiter never charges one holder's silence to the next.
- */
 /** What a holder's process tree has spent, per process: the wait's one reading of whether it works */
 type ReadTreeCpu = (pid: number) => ReadonlyMap<number, number> | undefined;
 
+const readTreeCpuSync: ReadTreeCpu = (pid) => new Map(_treeOf(_listProcessesSync() ?? [], pid).map((each) => [each.pid, each.cpuMs]));
+
+/**
+ * Waits while `holder()` names a process and that process keeps working, and answers why it stopped waiting: `released`,
+ * or what the holder did not do. What `pollWhileWorking` does, for a caller that cannot await. A new holder is watched from
+ * its own start, so one holder's silence is never charged to the next.
+ */
 function waitWhileHolderWorks(
   holder: () => number | undefined,
   idleMs: number,
   pollMs = LOCK_POLL_MS,
-  readTreeCpu: ReadTreeCpu = readTreeCpuMsSync,
+  readTreeCpu: ReadTreeCpu = readTreeCpuSync,
 ): 'released' | string {
-  let watching: { pid: number; tracker: ReturnType<typeof createStallTracker>; readAt: number } | undefined;
+  let watched: number | undefined;
+  let before: ReadonlyMap<number, number> = new Map();
+  let [added, readAt, workedAt] = [0, 0, 0];
   for (let pid = holder(); pid !== undefined; pid = holder()) {
     const now = Date.now();
-    if (watching?.pid !== pid) watching = { pid, tracker: createStallTracker(idleMs, now), readAt: Number.NEGATIVE_INFINITY };
-    if (now - watching.readAt >= Math.min(HOLDER_READ_MS, idleMs / 4)) {
-      watching.readAt = now;
-      // A tree that cannot be read adds no work, so a holder nothing can read is bounded by its silence
-      if (watching.tracker.reading(readTreeCpu(pid) ?? new Map(), now)) return describeRefusal({ kind: 'stalled', idleMs });
+    if (pid !== watched || now - readAt >= Math.min(HOLDER_READ_MS, idleMs / 4)) {
+      const tree = readTreeCpu(pid) ?? new Map<number, number>();
+      if (pid !== watched) [watched, before, added, workedAt] = [pid, tree, 0, now];
+      for (const [each, ms] of tree) added += Math.max(0, ms - (before.get(each) ?? 0));
+      [before, readAt] = [tree, now];
+      if (added >= 1_000) [added, workedAt] = [0, now];
+      else if (now - workedAt >= idleMs) return `did no work for ${idleMs / 1000}s`;
     }
     sleepSync(pollMs);
   }

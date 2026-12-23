@@ -36,7 +36,7 @@ it('says there is no git where the user set it, and what to do about it', async 
   const data = await refused(asked);
   expect(data).toMatchObject({ code: 'git-not-found' });
   expect((data as { message: string }).message).toContain(nowhere);
-  expect((data as { message: string }).message).toContain('Settings, CLI providers');
+  expect((data as { message: string }).message).toContain('Settings → Providers');
 });
 
 it('takes the path the user set as it is, and otherwise one that is there', () => {

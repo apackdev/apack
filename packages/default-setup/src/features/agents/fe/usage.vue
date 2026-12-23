@@ -11,7 +11,7 @@ import { openEntity } from '@apackdev/sdk/fe';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import Spinner from '@apackdev/ui/design/Spinner';
 import { useFeature } from '#generated/fe.ts';
-import { useAgentName } from './agent-name.ts';
+import { useAgentName } from '../agent-name.ts';
 import UsageReport from './usage/UsageReport.vue';
 
 const startOfToday = () => new Date().setHours(0, 0, 0, 0);

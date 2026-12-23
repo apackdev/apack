@@ -55,7 +55,7 @@ import type { UsageSum } from '#features/agents/be/usage.ts';
 import type { UsageReport } from '#features/agents/be/views.ts';
 import UsageChart from './UsageChart.vue';
 import UsageTable, { type UsageRow } from './UsageTable.vue';
-import { formatCost, formatTokens, partOf } from './words.ts';
+import { formatCost, formatTokens, partOf } from '../../words.ts';
 
 /** How many threads are listed until all are asked for */
 const FIRST = 10;

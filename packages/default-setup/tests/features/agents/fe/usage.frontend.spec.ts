@@ -3,12 +3,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { system } from '@apackdev/state';
-import { fakeSettings, startFeTestRuntime } from '@apackdev/sdk/testing';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { byRole, mount, unmountAll } from '@apackdev/sdk/testing/fe';
 import { formatDate } from '@apackdev/ui/format';
 import Usage from '#features/agents/fe/usage.vue';
 import { marksTo } from '#features/agents/fe/usage/scale.ts';
-import { formatCost, formatTokens } from '#features/agents/fe/usage/words.ts';
+import { formatCost, formatTokens } from '#features/agents/words.ts';
 import { usageOf, type AgentTurn } from '#features/agents/be/usage.ts';
 import type { UsageReport } from '#features/agents/be/views.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -42,6 +42,7 @@ async function open(turns: AgentTurn[], names: Record<string, { name?: string }>
   const stateSystem = system({ side: 'window' });
   stateSystem.attach({ tell: () => {}, ask: () => () => {}, follow: () => ({ stop: () => {} }) });
   vi.spyOn(stateSystem, 'send').mockImplementation((_to, event) => void opened.push(event));
+  stopFeTestRuntime();
   startFeTestRuntime({
     stateSystem,
     settings: fakeSettings({ features: { 'default-setup/agents': { agents: names } } }),

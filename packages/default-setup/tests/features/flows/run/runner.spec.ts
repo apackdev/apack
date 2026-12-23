@@ -91,6 +91,9 @@ describe('a branch', () => {
     const otherwise = start(flow('Choose', [trigger([...steps('a'), branch({ branches: never, else: steps('other') })])]));
     expect(await otherwise.ended).toBe('other');
     expect(otherwise.step('choose')!.result).toEqual({ taken: 'Otherwise' });
+    const named = start(flow('Choose', [trigger([branch({ branches: never, else: steps('other'), elseLabel: 'All the rest' })])]));
+    await named.ended;
+    expect(named.step('choose')!.result).toEqual({ taken: 'All the rest' });
 
     const nothing = start(flow('Choose', [trigger([...steps('a'), branch({ branches: never })])]));
     expect(await nothing.ended).toBe('a');

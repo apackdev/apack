@@ -20,27 +20,30 @@ const Section = defineComponent(() => {
   return () => h(ContextMenu, { items: items.value, label: 'Sections' }, () => h('div', [h('button', 'Changes')]));
 });
 
-/** Opens the menu of the section, and answers its rows with whether each is on */
-async function openMenu() {
-  button('Changes').focus();
-  await pressMenuKey();
-  return Object.fromEntries(
+/** The rows of the open menu, each with whether it is on */
+const rows = () =>
+  Object.fromEntries(
     [...document.querySelectorAll('[role="menuitemcheckbox"]')].map((row) => [row.textContent?.trim(), row.getAttribute('aria-checked')]),
   );
-}
 
-it('says which sections are shown, and shows or hides the one chosen', async () => {
+it('says which sections are shown, and shows and hides one after another', async () => {
   await mount(Section);
-  expect(await openMenu()).toEqual({ Commits: 'true', Stashes: 'false', Worktrees: 'true' });
+  button('Changes').focus();
+  await pressMenuKey();
+  expect(rows()).toEqual({ Commits: 'true', Stashes: 'false', Worktrees: 'true' });
 
   await press('ArrowDown');
   expect(focused()).toBe('Stashes');
   await press('Enter');
-  await expect.poll(focused).toBe('Changes');
-  expect(await openMenu()).toEqual({ Commits: 'true', Stashes: 'true', Worktrees: 'true' });
+  await expect.poll(rows).toEqual({ Commits: 'true', Stashes: 'true', Worktrees: 'true' });
 
   // Commits are shown until somebody hides them, so nothing kept for them means shown
+  await press('ArrowUp');
+  expect(focused()).toBe('Commits');
   await press('Enter');
+  await expect.poll(rows).toEqual({ Commits: 'false', Stashes: 'true', Worktrees: 'true' });
+
+  await press('Escape');
   await expect.poll(focused).toBe('Changes');
-  expect(await openMenu()).toEqual({ Commits: 'false', Stashes: 'true', Worktrees: 'true' });
+  expect(rows()).toEqual({});
 });

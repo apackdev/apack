@@ -81,10 +81,11 @@ export default defineConfig({
 **A test is bounded by its progress, never by the clock.** `definePackTestConfig` turns vitest's clock off
 (`testTimeout: 0`, `hookTimeout: 0`), and `isolatedDataDir`'s setup files include the progress guard
 (`src/vitest-progress-guard.ts`, a bundle entry loaded by path like the worker), which fails a test or a file's hooks
-whose process tree goes `IDLE_MS` without CPU, and a test that spends five minutes of CPU, or what it declares with
-`{ meta: cpuBudget(ms) }` from this entry. A busy machine stretches a test's
-wall time and leaves its CPU alone, so a slow test is never failed for it. The guard reads the worker's own CPU from
-`process.cpuUsage()` and its children's from `ps`, and holds the budget at ten times its size under `APACK_CEILING=loose`.
+once their process tree has done nothing for `IDLE_MS`, and a test that spends five minutes of CPU, or what it declares
+with `{ meta: cpuBudget(ms) }` from this entry. A busy machine stretches a test's wall time and leaves its CPU alone, so a
+slow test is never failed for it, and a process that waits for a disk or a processor is not taken for one that stopped
+(`watchWork`, `@apackdev/sdk/progress`). `APACK_CEILING=loose` holds what a test may spend at ten times its size: the Linux
+test container sets it, since its virtual machine counts the host's load as the guest's CPU.
 `cpuBudget` is a function rather than a typed `meta` field because vitest declares `TaskMeta` in `@vitest/runner`,
 which this package does not depend on. `@app/internal-repo-checks`' `progress-guard.integration.spec.ts` is the guard over
 a real run.
@@ -100,13 +101,13 @@ to its own repository or command; one testing what git does with a user's config
 of the worker in a process group of its own (a broker started detached), and a process in the worker's group whose
 parent exited while the file ran (the loop a git hook left in the background). The second has no ancestry left, so
 a file running beside the one that started it is failed for it too, and run alone only the one that did fails. A
-process on its way out is given a few seconds to go, in looks further apart, since nothing reports a process that
-is not this one's child exiting. A child still attached to the worker is not judged: a bundler's service process
+process on its way out is waited for until it has done nothing about that for five seconds. A child still attached to the
+worker is not judged: a bundler's service process
 ends when the worker's pipe closes, and nothing read from outside tells that one from a child that will run on.
 Windows has no process groups to read, so nothing is judged there, nor in a pool of threads, whose one process's
 descendants are every file's.
 
-The run's dir is named `<prefix><pid>-XXXXXX`; `isolatedDataDir` first removes dirs with its prefix whose process is gone, left by runs that crashed before their teardown. The per-worker split matters when spec files run in parallel: without it, a spec resetting the media store deletes another worker's files mid-test. The entry uses only Node built-ins (`src/vitest.ts`, `vitest-worker.ts`, `vitest-teardown.ts`), so it loads without the `@apackdev/source` condition; the guard inlines `@apackdev/host`'s process reading. The bundle ships them as separate entries, since vitest loads the worker, guard and teardown modules by path. The global setup also `provide`s the vitest project's root (`PROJECT_ROOT_KEY`), which the harness `inject`s to find the pack. A pack's config sets no `resolve.conditions`: a pack resolves the `@apackdev` packages' built `dist`, so there is nothing to select, and `check:specifiers` fails a pack config that declares the `@apackdev/source` condition. This is the config `apack pack init` scaffolds (`apack-cli/src/commands/init.ts`). default-setup's `vitest.config.ts` uses `isolatedDataDir` and is a pack config too: it also declares no condition, and `npm run typecheck:pack` and `npm run test:external-pack` run `packages:ensure` first so the `dist` it reads is current.
+The run's dir is named `<prefix><pid>-XXXXXX`; `isolatedDataDir` first removes dirs with its prefix whose process is gone, left by runs that crashed before their teardown. The per-worker split matters when spec files run in parallel: without it, a spec resetting the media store deletes another worker's files mid-test. The entry uses only Node built-ins (`src/vitest.ts`, `vitest-worker.ts`, `vitest-teardown.ts`), so it loads without the `@apackdev/source` condition; the guard inlines `@apackdev/sdk/progress`. The bundle ships them as separate entries, since vitest loads the worker, guard and teardown modules by path. The global setup also `provide`s the vitest project's root (`PROJECT_ROOT_KEY`), which the harness `inject`s to find the pack. A pack's config sets no `resolve.conditions`: a pack resolves the `@apackdev` packages' built `dist`, so there is nothing to select, and `check:specifiers` fails a pack config that declares the `@apackdev/source` condition. This is the config `apack pack init` scaffolds (`apack-cli/src/commands/init.ts`). default-setup's `vitest.config.ts` uses `isolatedDataDir` and is a pack config too: it also declares no condition, and `npm run typecheck:pack` and `npm run test:external-pack` run `packages:ensure` first so the `dist` it reads is current.
 
 ## Keeping a checkout's packages current
 

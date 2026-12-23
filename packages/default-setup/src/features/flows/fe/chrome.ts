@@ -20,7 +20,7 @@ const flowsChrome: SurfaceChrome<Value<FlowsShape>> = {
       menu: ({ data }) => {
         const isRoot = data.selectedFlowId === data.rootFlowId;
         return [
-          { label: 'Edit Label', icon: Edit, event: { type: 'FLOW.REQUEST_EDIT_LABEL' }, iconColor: 'text-primary-400' },
+          { label: 'Edit Label', icon: Edit, event: { type: 'FLOW.REQUEST_EDIT_LABEL' } },
           ...(!isRoot
             ? [
                 {
@@ -28,7 +28,6 @@ const flowsChrome: SurfaceChrome<Value<FlowsShape>> = {
                   label: 'Delete Flow',
                   icon: Trash2,
                   event: { type: 'FLOW.REQUEST_DELETE' as const },
-                  iconColor: 'text-red-400',
                 },
               ]
             : []),
