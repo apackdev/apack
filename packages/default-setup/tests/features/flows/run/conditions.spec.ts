@@ -1,7 +1,8 @@
 import { COMPARISONS } from '@apackdev/sdk/define';
 import { describe, expect, it } from 'vitest';
-import { compare, holds, type Comparison } from '#features/flows/model/conditions.ts';
+import type { Comparison } from '#features/flows/model/comparisons.ts';
 import type { FlowData } from '#features/flows/model/paths.ts';
+import { compare, holds, isMatch } from '#features/flows/run/conditions.ts';
 
 const data = (event: unknown): FlowData => ({ event, steps: {}, last: undefined, flow: { id: 'f', label: 'F' } });
 
@@ -50,7 +51,11 @@ describe('comparing two values', () => {
 
   it('says what is wrong with a pattern rather than answering for it', () => {
     expect(() => compare('matches', 'a', '(')).toThrow('"(" is not a pattern');
-    expect(() => compare('matches', 'a', 'a'.repeat(501))).toThrow('A pattern may have 500 characters');
+  });
+
+  it('gives up on a pattern that would hold up the app', () => {
+    // Tried to its end, this takes longer than anyone lives
+    expect(() => isMatch(`${'a'.repeat(100)}!`, '(a+)+$', 50)).toThrow('The pattern "(a+)+$" takes too long to try on this text');
   });
 });
 

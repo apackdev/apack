@@ -3,7 +3,7 @@
 import type { FlowComparison, FlowCondition, FlowDocument, FlowStep, FlowTrigger } from '@apackdev/sdk/define';
 import { labelOf } from '#features/scripts/model/params.ts';
 import { paramsTakenBy, payloadOf, scriptOf, triggerInWords, type FlowCatalog } from './catalog.ts';
-import { COMPARISON_WORDS } from './conditions.ts';
+import { COMPARISON_WORDS } from './comparisons.ts';
 import { branchName, findStep, stepsBefore, stepsOf } from './document.ts';
 import { problemWithCron } from './schedule.ts';
 import { mayHold } from './shapes.ts';

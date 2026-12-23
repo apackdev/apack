@@ -1,31 +1,10 @@
-// Whether a branch is taken: what a person builds from a value, a comparison and what it is compared with.
+// Whether a branch is taken: what a person built from a value, a comparison and what it is compared with.
+import { runInNewContext } from 'node:vm';
 import type { FlowComparison, FlowCondition } from '@apackdev/sdk/define';
 import { isEqual } from '@apackdev/sdk/utils/pure';
-import { readPath, type FlowData } from './paths.ts';
-import { pathIn, resolveValue } from './values.ts';
-
-export type Comparison = FlowComparison['op'];
-
-/** What each comparison is called between the two values, and whether there is a second one */
-export const COMPARISON_WORDS: Readonly<Record<Comparison, { label: string; alone?: true }>> = {
-  'equals': { label: 'is' },
-  'not-equals': { label: 'is not' },
-  'greater': { label: 'is more than' },
-  'less': { label: 'is less than' },
-  'at-least': { label: 'is at least' },
-  'at-most': { label: 'is at most' },
-  'contains': { label: 'contains' },
-  'not-contains': { label: 'does not contain' },
-  'starts-with': { label: 'starts with' },
-  'ends-with': { label: 'ends with' },
-  'matches': { label: 'matches the pattern' },
-  'empty': { label: 'is empty', alone: true },
-  'not-empty': { label: 'is not empty', alone: true },
-  'missing': { label: 'is missing', alone: true },
-};
-
-/** Longer patterns are refused: one can be written that takes the app minutes to try */
-const LONGEST_PATTERN = 500;
+import type { Comparison } from '../model/comparisons.ts';
+import { readPath, type FlowData } from '../model/paths.ts';
+import { pathIn, resolveValue } from '../model/values.ts';
 
 /** Whether a condition holds. One that says nothing doesn't, so a branch still being written is never taken */
 export function holds(condition: Exclude<FlowCondition, { code: string }>, data: FlowData): boolean {
@@ -59,7 +38,7 @@ export function compare(op: Comparison, actual: unknown, expected: unknown): boo
     case 'ends-with':
       return isScalar(actual) && isScalar(expected) && String(actual).endsWith(String(expected));
     case 'matches':
-      return isScalar(actual) && isScalar(expected) && patternOf(String(expected)).test(String(actual));
+      return isScalar(actual) && isScalar(expected) && isMatch(String(actual), String(expected));
     case 'empty':
       return isEmpty(actual);
     case 'not-empty':
@@ -102,13 +81,24 @@ function contains(holder: unknown, part: unknown): boolean {
   return isScalar(holder) && isScalar(part) && String(holder).includes(String(part));
 }
 
-function patternOf(pattern: string): RegExp {
-  if (pattern.length > LONGEST_PATTERN)
-    throw new Error(`A pattern may have ${LONGEST_PATTERN} characters, and this one has ${pattern.length}`);
+/** How long a pattern may be tried, in ms. The app does nothing else meanwhile */
+const PATTERN_TIME = 1000;
+
+/**
+ * Whether a pattern is found in a text. One that takes too long is an error: `(a+)+$` takes twice as long with each letter
+ * of a text that it nearly fits, and the text may come from anywhere
+ */
+export function isMatch(text: string, pattern: string, time = PATTERN_TIME): boolean {
+  let tried: RegExp;
   try {
-    return new RegExp(pattern);
+    tried = new RegExp(pattern);
   } catch {
     throw new Error(`"${pattern}" is not a pattern (a regular expression)`);
+  }
+  try {
+    return runInNewContext('pattern.test(text)', { pattern: tried, text }, { timeout: time }) as boolean;
+  } catch {
+    throw new Error(`The pattern "${pattern}" takes too long to try on this text`);
   }
 }
 
