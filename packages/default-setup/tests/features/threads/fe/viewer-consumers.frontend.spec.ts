@@ -77,21 +77,24 @@ it('updates an already-mounted artifact list and viewer across independent decla
   });
   app.mount(f.root);
   expect(f.root.textContent).toContain('Saved text');
-  expect(f.root.querySelector('.lucide-folder')).not.toBeNull();
+  expect(f.root.querySelector('.lucide-file-text')).not.toBeNull();
+  const icon = { render: () => h('svg', { class: 'custom-icon' }) };
   const component = { render: () => h('div', { class: 'custom-viewer' }, 'Custom card') };
   f.artifacts.set('card', {
     packId: 'external',
     declaration: f.artifact.declaration,
-    binding: { type: 'card', fe: { icon: {}, component } },
+    binding: { type: 'card', fe: { icon, component } },
   });
   f.publish(f.bindingListeners);
   await nextTick();
   expect(f.root.querySelector('.custom-viewer')).not.toBeNull();
+  expect(f.root.querySelector('.custom-icon')).not.toBeNull();
   f.state.artifacts = [{ ...f.artifact, declaration: { icon: 'FileText', fe: 'src/new-card.vue' } }];
   f.publish();
   await nextTick();
   expect(f.root.querySelector('.custom-viewer')).toBeNull();
   expect(f.root.textContent).toContain('Saved text');
+  expect(f.root.querySelector('.custom-icon')).toBeNull();
   expect(f.root.querySelector('.lucide-file-text')).not.toBeNull();
   app.unmount();
   app = undefined;

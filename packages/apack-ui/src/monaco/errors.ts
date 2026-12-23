@@ -9,7 +9,7 @@ export function isRecoverableMonacoError(error: unknown): boolean {
   const origin = error.stack?.split('\n').find((line) => line.trimStart().startsWith('at ')) ?? '';
   return (
     error.message.includes('cannot be after endLineNumberExclusive')
-    || (error.name === 'Canceled' && error.message === 'Canceled' && /\/monaco(?:-editor|-[A-Za-z0-9_-]+\.js)/.test(origin))
+    || (error.name === 'Canceled' && error.message === 'Canceled' && /\/monaco-/.test(origin))
   );
 }
 

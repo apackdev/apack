@@ -138,7 +138,7 @@ export const rejectHostImportsPlugin = (): Plugin =>
 
 /**
  * Fails the bundle when backend code imports a package the host shares with pack frontends only (`SHARED_DEPS`,
- * `target: 'fe'`: Vue, Tiptap, the icon set). Those are host externals, so without this the import would be left for the
+ * `target: 'fe'`: Vue, Tiptap, Reka). Those are host externals, so without this the import would be left for the
  * backend loader, which provides none of them, and the pack would build and then fail as it loads. A component or a
  * style imported by path is a different case, stubbed below, since a definition names one for the renderer.
  */

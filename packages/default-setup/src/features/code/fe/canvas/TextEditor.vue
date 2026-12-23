@@ -50,10 +50,12 @@ const tabAt = (path: string | undefined) => props.tabs.find((tab) => tab.path ==
 function create(monaco: Monaco, element: HTMLElement) {
   const frame = getCurrentScope()!;
   const editor = monaco.editor.create(element, { ...editorOptions({}), model: null });
-  editor.addAction(insertConsoleLog(monaco));
+  // Monaco lists an editor's actions for the whole window, and one that stays listed keeps its editor
+  const action = editor.addAction(insertConsoleLog(monaco));
   instance.value = editor;
   onScopeDispose(() => {
     instance.value = undefined;
+    action.dispose();
     editor.dispose();
   });
 
