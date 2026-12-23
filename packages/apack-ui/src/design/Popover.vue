@@ -12,7 +12,8 @@
         class="z-popover flex max-h-[var(--reka-popover-content-available-height)] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-lg border border-line-strong bg-overlay text-fg shadow-popover outline-none"
         :class="contentClass"
         @open-auto-focus="focusFirstField"
-        @close-auto-focus="goOn"
+        @interact-outside="focusedBefore = null"
+        @close-auto-focus="giveFocusBack"
       >
         <slot :close="close" />
       </PopoverContent>
@@ -21,6 +22,7 @@
 </template>
 
 <script setup lang="ts">
+import { watch } from 'vue';
 import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger, type ReferenceElement } from 'reka-ui';
 import type { Side } from './internal/place-beside.ts';
 import { focusFirstField } from './internal/first-field.ts';
@@ -59,13 +61,28 @@ const isOpen = useHeld(
 
 useReportedOpen(() => isOpen.value);
 
+// A key may have opened it from elsewhere than its button, such as from the text being written. Pressed beside it, it leaves
+// the focus where that press puts it
+let focusedBefore: Element | null = null;
+watch(
+  isOpen,
+  (open) => {
+    if (open) focusedBefore = document.activeElement;
+  },
+  { flush: 'sync', immediate: true },
+);
+
 let next: (() => void) | undefined;
 function close(then?: () => void) {
   next = then;
   isOpen.value = false;
 }
-function goOn() {
-  // It is given back once every listener has heard that it will be
+function giveFocusBack(event: Event) {
+  if (focusedBefore instanceof HTMLElement && focusedBefore !== document.body && focusedBefore.isConnected) {
+    event.preventDefault();
+    focusedBefore.focus({ preventScroll: true });
+  }
+  // With nothing else to have it, its button does, once every listener has heard that it is closed
   if (next) queueMicrotask(next);
   next = undefined;
 }

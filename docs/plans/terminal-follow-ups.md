@@ -1,7 +1,12 @@
 # Terminal follow-ups: the hand-off plan
 
-Status: planned, 2026-11-12. Nothing in it is started. Written to be carried out by an agent that has
-not seen the conversation it came from, so everything it needs is here or is a file this names.
+Status: planned 2026-11-12 and not carried out; other work has answered three of its tasks since, and the table of
+Pile 1 says which. Written to be carried out by an agent that has not seen the conversation it came from, so
+everything it needs is here or is a file this names.
+
+**The broker is being rewritten**, on the branch `v2-cutover` of its repository. The app installs `cfc498f`, the newest
+commit of its `master`, whose files Stage A and task C3 name; the rewrite has moved nearly all of them into `crates/`.
+Do those two on whichever the app installs by then, and look for the same question in the new files first.
 
 ## Read this first (for whoever hands this off)
 
@@ -10,17 +15,17 @@ before handing off if you disagree; the agent is told not to.
 
 **Pile 1: work for the agent (this plan's stages).**
 
-| Item | Where it is done |
-|---|---|
-| Control characters 0x80–0x9F in a marker | Stage A, task A1. Measured on 2026-11-12: they do **not** break a marker. The work is the test that pins it. |
-| `Rendering::look`'s unused return value | Stage A, task A2 |
-| The pre-push check runs mutants one at a time | Stage A, task A3 |
-| The broker repository tracks a `.DS_Store` (found while planning) | Stage A, task A4 |
-| The app's pin is behind the broker's `master` | Stage B, task B1 |
-| No committed end-to-end test for vouched marks | Stage C, task C1 |
-| bash 5.1, 5.3 and bash-preexec untested | Stage C, task C2 |
-| No mutation pass since the orphan fix | Stage C, task C3 |
-| The full chain never run on the vouched-marks change | Stage C, task C4 |
+| Item | Where it is done | On 2026-12-23 |
+|---|---|---|
+| Control characters 0x80–0x9F in a marker | Stage A, task A1. Measured on 2026-11-12: they do **not** break a marker. The work is the test that pins it. | Open, on `master` and in the rewrite |
+| `Rendering::look`'s unused return value | Stage A, task A2 | Open on `master`; the rewrite has no such function |
+| The pre-push check runs mutants one at a time | Stage A, task A3 | Open, on `master` and in the rewrite |
+| The broker repository tracks a `.DS_Store` (found while planning) | Stage A, task A4 | **Done**: it tracks none |
+| The app's pin is behind the broker's `master` | Stage B, task B1 | **Done**: the app installs its newest commit |
+| No committed end-to-end test for vouched marks | Stage C, task C1 | Open |
+| bash 5.1, 5.3 and bash-preexec untested | Stage C, task C2 | Open |
+| No mutation pass since the orphan fix | Stage C, task C3 | Open |
+| The full chain never run on the vouched-marks change | Stage C, task C4 | **Done**: [the strict chain passed](../archive/references/evidence/terminal-program-status.md#the-strict-runs-passed) on 2026-11-19 on `8a303d0e9d`, which has the change. The rest of C4 merges this plan's own branch |
 
 **Pile 2: closed with no code, each for a reason.** The agent is told to leave these alone.
 
@@ -40,11 +45,11 @@ before handing off if you disagree; the agent is told not to.
 - **Nothing consumes command outcomes yet.** That first consumer (a flow or an agent that acts on
   "the build passed") is a product decision. When it is built it must use `commandSucceeded`
   (`@apackdev/sdk/services`) and treat `unknown` and `claimed` as *not* a success.
-- **The shell hooks have never run on Windows.** Needs the Azure Windows VM.
-- **The elmdb checkout is 123 commits past its pin** on a working branch. Not terminal work.
+- **The keyed shell hooks have never run in the app on Windows.** The PowerShell one has run there against the real broker,
+  [typed at in a session of it](../archive/references/evidence/terminal-view.md#windows-over-ssh-to-the-development-vm),
+  which found one defect, fixed since. Needs the Azure Windows VM.
 
-**Done since this was first written, outside the hand-off.** Both are merged on the broker and reach
-the app with the pin in Stage B:
+**Done since this was first written, outside the hand-off.** Both are in the broker that the app installs:
 
 - **The broker's event queue and its one writer**: `spankyed/apack-terminal#11`. Each client has a
   bounded queue and a writer of its own; one that reads nothing is hung up on past 64 MiB, and the
@@ -82,14 +87,11 @@ ESC ] 633 ; V ; S ; <number> ; <key> ; <command line> BEL      a command started
 ESC ] 633 ; V ; F ; <number> ; <key> ; <status> ; <directory> BEL   it ended
 ```
 
-State on 2026-11-12, to check rather than trust:
+State on 2026-12-23, to check rather than trust:
 
-- The broker's `master` is `f3e7346` or later. It includes `spankyed/apack-terminal#10` (a watcher that
+- The broker's `master` is `cfc498f`. It includes `spankyed/apack-terminal#10` (a watcher that
   ends brokers the proxy tests start), which task C3 depends on and checks for, and `#11` and `#12`.
-  The suite is about 435 cases.
-- The app's `master` pins the broker at `efe5d84`.
-- A strict CI run on the app, `43155648309`, was queued on commit `14bec84`, which includes the
-  vouched-marks change. Task C4 reads its result.
+- The app installs that commit.
 
 ## Rules. Every one is a hard rule.
 
@@ -275,7 +277,7 @@ setting measured to be reliable; CI runs two per runner.
 
 **Commit:** `fix(xtask): pre-push tests the change's mutants several at a time`
 
-### A4. The repository does not track a `.DS_Store`
+### A4. The repository does not track a `.DS_Store` (done)
 
 `git ls-files | grep DS_Store` prints one file. Remove it from the index and ignore it:
 
@@ -329,6 +331,8 @@ gh pr checks <number> --watch --fail-fast
 
 ## Stage B: the app's pin (straight after you merge the Stage A PR)
 
+Task B1 is done, and nothing of Stage A changes what the app installs. Stage C needs the setup below.
+
 ### Setup
 
 Confirm the merge first: `git -C /Users/spankyed/Develop/Projects/apack/apack-terminal fetch origin`
@@ -356,7 +360,7 @@ It prints the new directory, `../monorepo-worktrees.noindex/terminal-follow-ups`
 `session/terminal-follow-ups`. Everything below runs there. Check
 `git log --oneline origin/master..HEAD` prints nothing before you start.
 
-### B1. The app is built against the broker's `master`
+### B1. The app is built against the broker's `master` (done)
 
 1. Move the pin to the commit from `git rev-parse HEAD` above, once the broker's CI has released it:
 
@@ -368,8 +372,7 @@ It prints the new directory, `../monorepo-worktrees.noindex/terminal-follow-ups`
 2. To build against the broker worktree before its release exists, point the overrides at it instead
    (`npm run deps:local -- apack-terminal /Users/spankyed/Develop/Projects/apack/apack-terminal-worktrees.noindex/follow-ups`),
    and run `npm run deps:pin` before committing.
-3. Check: `npm run typecheck`, then `npm run chain -- --no-native` (run it in the background; it can
-   take 20 to 40 minutes cold). Both must pass. The chain prints one result line; quote it.
+3. Check: `npm run chain`, in the background. It must pass. It ends in one result line; quote it.
 
 **Commit:** `chore(deps): the broker at its master`, adding only `package.json` and `package-lock.json`. Say in
 the message what the broker gained since `efe5d84`, from
@@ -425,31 +428,27 @@ Name it as a sentence, for example
 `'a finish a program prints ends nothing, and the shell\'s own does'`, with a doc comment that
 says what is true: a command is over when the shell that ran it says so with the key it was given.
 
-**Run it.** The suite drives the *built* app, so build first (each build is a few minutes; one at a
-time):
+**Run it.** The suite drives the *built* app, and the command builds it first:
 
 ```bash
-npm run build:default-setup && npm run build:runtime
 npm run test:e2e -- terminal-view
 ```
 
 **Prove it can fail.** Once it passes, make the app stop giving shells a key and see the case fail:
 
-1. In `packages/default-setup/src/features/code/be/services/terminal.ts` find
+1. In `packages/default-setup/src/features/terminal/be/sessions.ts` find
    `const marksKey = integration?.keyed ? randomBytes(16).toString('hex') : undefined` and
    temporarily make it `const marksKey = undefined`.
-2. `npm run build:default-setup && npm run build:runtime`, then run the case. It must fail at step 4.
-3. Restore the line with `git checkout -- packages/default-setup/src/features/code/be/services/terminal.ts`,
-   rebuild both, and run the case again. It must pass.
+2. Run the case. It must fail at step 4.
+3. Restore the line with `git checkout -- packages/default-setup/src/features/terminal/be/sessions.ts`
+   and run the case again. It must pass.
 
 If it does not fail at step 4 with the key removed, the case proves nothing: stop and report.
 
-**Also run** `npm run typecheck`. Every clock-based wait in a test file is checked against a list
-(`scripts/lib/test-timeouts.ts`); if the check refuses your new waits, do what its message says.
-Reuse the timeouts the neighbouring cases already use.
+**Also run** `npm run typecheck`. Reuse the timeouts the neighbouring cases already use.
 
 **Commit:** `test(e2e): a finish a program prints ends nothing in a real terminal`, adding only the
-spec file (and the timeouts list if the check required it).
+spec file.
 
 ### C2. The bash hook on bash 5.1 and 5.3, and with bash-preexec
 
@@ -457,7 +456,7 @@ spec file (and the timeouts list if the check required it).
 5.3, and not with bash-preexec loaded (a common add-on that takes over bash's hooks; the hook has a
 branch for it that has never run).
 
-`packages/default-setup/tests/features/code/be/services/shell-marks.spec.ts` runs every bash it finds
+`packages/default-setup/tests/features/terminal/be/shell-marks.spec.ts` runs every bash it finds
 in its `BASHES` list. This machine has only `/bin/bash` (3.2). The other versions were reached by a
 small script that *is* a bash as far as the spec can tell, and runs the real one in a container.
 
@@ -485,7 +484,7 @@ small script that *is* a bash as far as the spec can tell, and runs the real one
    ```
 
 2. Temporarily add the script's full path to the `BASHES` list in the spec.
-3. `npm run spec -- packages/default-setup/tests/features/code/be/services/shell-marks.spec.ts`
+3. `npm run spec -- packages/default-setup/tests/features/terminal/be/shell-marks.spec.ts`
 4. Write down, per version: how many cases passed, failed and skipped, and the name of any failure.
    On a bash with `PS0` (4.4 and later) the three cases that skip under 3.2 should run.
 5. Remove your line from `BASHES` (`git checkout --` the spec file) before going on.
@@ -553,26 +552,16 @@ Report the pass's own totals (caught, missed, timeout, unviable) and the names i
 Add two sentences to the evidence doc section from C2 saying the pass ran, on which commit, and that
 it left no broker. Amend the C2 commit or add `docs: a mutation pass over the exit rules leaves no broker`.
 
-### C4. The strict chain on the change
+### C4. The strict chain, and the merge
 
-**Why.** The vouched-marks change reached `master` with the full typecheck and the affected specs
-run, and not the chain.
-
-1. Read the result of the run that was queued on a commit that includes it:
-
-   ```bash
-   gh run view 43155648309 --repo spankyed/apack --json status,conclusion,headSha
-   ```
-
-   Report it as it is. If it is still queued or running, say so and go on.
-2. Push your app branch and open its PR:
+1. Push your app branch and open its PR:
 
    ```bash
    git push -u origin session/terminal-follow-ups
-   gh pr create --base master --title "Terminal follow-ups: the broker at its master, an end-to-end case for vouched marks, and the bash hook on two more versions" --body "<each commit, the check that passed, and what was not run>"
+   gh pr create --base master --title "Terminal follow-ups: an end-to-end case for vouched marks, and the bash hook on two more versions" --body "<each commit, the check that passed, and what was not run>"
    ```
 
-3. Dispatch the strict chain once, on that branch. The app's CI does not run by itself on a pull
+2. Dispatch the strict chain once, on that branch. The app's CI does not run by itself on a pull
    request, so this run is the gate for the merge:
 
    ```bash
@@ -587,9 +576,8 @@ run, and not the chain.
    gh run watch <run-id> --repo spankyed/apack --exit-status
    ```
 
-4. **Merge it yourself when both of these are true:** the local `npm run chain -- --no-native` from B1
-   passed on the branch's final commit (run it again if you committed after it), and the strict run
-   above ended in success.
+3. **Merge it yourself when both of these are true:** `npm run chain` passed on the branch's final
+   commit, and the strict run above ended in success.
 
    ```bash
    gh pr merge <number> --repo spankyed/apack --merge

@@ -1,6 +1,7 @@
 // What the editor does to a flow, each a function from one document to the next. A document is never changed in place, so
 // undoing an edit is showing the document before it, and a step that wasn't touched is the same object in both.
 import type { BranchStep, FlowBranch, FlowDocument, FlowStep, FlowTrigger } from '@apackdev/sdk/define';
+import type { Direction } from './cards.ts';
 import { findStep, idsOf, isSameList, listsOf, newId, stepsAt, type StepList, type StepPlace } from './document.ts';
 import { formatPath, parsePath } from './paths.ts';
 import { mapPaths } from './values.ts';
@@ -29,13 +30,14 @@ export const removeStep = (document: FlowDocument, id: string): FlowDocument => 
   return found ? changeList(document, found.place.list, (steps) => steps.filter((step) => step.id !== id)) : document;
 };
 
-/** Puts a step elsewhere, with what is in its branches. Not into itself: then the document stays as it is */
+/** Puts a step elsewhere, with what is in its branches. Not into itself, nor where it is: then the document stays as it is */
 export function moveStep(document: FlowDocument, id: string, place: StepPlace): FlowDocument {
   const found = findStep(document, id);
   if (!found || isInside(found.step, place.list) || !stepsAt(document, place.list)) return document;
   // Taking it out moves up what comes after it in its own list
-  const shift = isSameList(found.place.list, place.list) && found.place.index < place.index ? 1 : 0;
-  return insert(removeStep(document, id), { ...place, index: place.index - shift }, found.step);
+  const past = isSameList(found.place.list, place.list) ? place.index - found.place.index : undefined;
+  if (past === 0 || past === 1) return document;
+  return insert(removeStep(document, id), { ...place, index: place.index - (past !== undefined && past > 1 ? 1 : 0) }, found.step);
 }
 
 const isInside = (step: FlowStep, list: StepList): boolean =>
@@ -138,6 +140,26 @@ export const moveTrigger = (document: FlowDocument, id: string, to: number): Flo
     to,
   ),
 });
+
+// ── A card, whether it is a trigger or a step ────────────────────────────────
+
+/** Moves it where an arrow points, or answers nothing where there is no place that way */
+export function moveCard(document: FlowDocument, id: string, direction: Direction): FlowDocument | undefined {
+  const isAcross = direction === 'left' || direction === 'right';
+  const at = document.triggers.findIndex((trigger) => trigger.id === id);
+  if (at !== -1) {
+    const to = at + (direction === 'up' ? -1 : 1);
+    return isAcross || !document.triggers[to] ? undefined : moveTrigger(document, id, to);
+  }
+  const place = isAcross ? placeInBranchBeside(document, id, direction) : placeBeside(document, id, direction);
+  return place && moveStep(document, id, place);
+}
+
+export const removeCard = (document: FlowDocument, id: string): FlowDocument =>
+  findStep(document, id) ? removeStep(document, id) : removeTrigger(document, id);
+
+export const duplicateCard = (document: FlowDocument, id: string): Made | undefined =>
+  duplicateStep(document, id) ?? duplicateTrigger(document, id);
 
 // ── What they are made of ────────────────────────────────────────────────────
 

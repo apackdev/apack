@@ -1,8 +1,19 @@
 # Five tests that pass only on a quiet machine
 
-Status: **open**, found 2026-11-09 while running the gate for
-[goal-one-vt-core](../archive/goals/goal-one-vt-core.md). None of them is in that goal's code; they are
+Status: **closed**, 2026-12-23: see [the outcome](#outcome-2026-12-23). Found 2026-11-09 while running the gate for
+[goal-one-vt-core](../goals/goal-one-vt-core.md). None of them is in that goal's code; they are
 recorded here because a closed goal's evidence is not where someone with a red chain will look.
+
+## Outcome (2026-12-23)
+
+None of the five is left as it was, and one of them had found a defect of the broker.
+
+| Test | What became of it |
+|---|---|
+| `broker::killing_a_session_takes_the_whole_tree_with_it` | **The broker was wrong and the test was right.** A shell on a busy machine was gone before it had passed its hang-up on, and its job ran on under nobody. The broker hangs up everything in a session itself since 2026-11-11 (`40a8c19` in its repository). [The terminal's follow-ups](../../plans/terminal-follow-ups.md) say what to capture if the case ever fails again |
+| `channel::a_saturating_producer_…` | It reads slower than any shell writes, so a busy machine can't decide it, and stops at the first report: 2026-11-17 (`b6047b6`, `48551e3` there) |
+| *reads a worker thread's own CPU from the first reading* | The thread counts the CPU it burns itself, where it used to burn for a time by the clock: 2026-11-11 (`8306096023`) |
+| The two of `internal-repo-checks` | Gone on 2026-12-23 with the runner they tested. What its successor does about a command that leaves something running is in `watched-spawn.integration.spec.ts` |
 
 **The rule they are against is the repository's own:** *a test that passes only on a quiet machine is a
 defect*, and *re-running until green is not a fix*. Each of these failed once under the concurrency of a

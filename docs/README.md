@@ -126,6 +126,7 @@ the code, an open plan or a document of elmdb's points to are here. The rest is 
   [only what a change can break](archive/plans/affected-selection.md), [a key for each spec](archive/plans/per-spec-stamps.md),
   [the native half in two even jobs](archive/plans/native-shard-balance.md),
   [a test that built a pack on each run](archive/issues/ISSUE-app-step-credentials-prebuild.md),
+  [five tests that failed on a busy machine](archive/issues/ISSUE-load-sensitive-timing-tests.md),
   [the app on Windows 11](archive/references/windows-11-acceptance.md),
   [one action cache](archive/plans/one-action-cache.md), [observed inputs](archive/plans/observed-inputs.md),
   [reproducible builds](archive/goals/goal-reproducible-builds.md),

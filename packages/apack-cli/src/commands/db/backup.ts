@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { findRunningApp, holdDatabaseWriteLock, openRunHistory } from '@apackdev/host/database';
 import { databaseBackupStore, exportDatabase } from '@apackdev/host/backup';
 import { readHostCompatibility } from '@apackdev/host/packs';
-import { openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target';
+import { installedPacksOf, openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target';
 
 export const BACKUP_USAGE = [
   'Usage: apack db backup --out <dir> [options]',
@@ -52,6 +52,9 @@ export async function dbBackup(args: string[], io: DbIo): Promise<void> {
           name: 'backup',
           mediaPath: db.paths.media,
           appVersion: readHostCompatibility(target.userDataDir).version,
+          packs: installedPacksOf(target)
+            .getSnapshot()
+            .packs.map(({ snapshot }) => snapshot.manifest),
           log: { info: (message) => io.err(message), warn: (message) => io.err(message) },
         },
       );

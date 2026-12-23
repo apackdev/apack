@@ -61,6 +61,11 @@
       "types": "./dist/components/TipSection.d.ts",
       "default": "./dist/components/TipSection.js"
     },
+    "./components/TransferEnd": {
+      "@apackdev/source": "./src/components/TransferEnd.ts",
+      "types": "./dist/components/TransferEnd.d.ts",
+      "default": "./dist/components/TransferEnd.js"
+    },
     "./components/TransferPanel": {
       "@apackdev/source": "./src/components/TransferPanel.ts",
       "types": "./dist/components/TransferPanel.d.ts",
@@ -405,6 +410,11 @@
       "@apackdev/source": "./src/design/ParameterRow.ts",
       "types": "./dist/design/ParameterRow.d.ts",
       "default": "./dist/design/ParameterRow.js"
+    },
+    "./design/Picker": {
+      "@apackdev/source": "./src/design/Picker.ts",
+      "types": "./dist/design/Picker.d.ts",
+      "default": "./dist/design/Picker.js"
     },
     "./design/Popover": {
       "@apackdev/source": "./src/design/Popover.ts",

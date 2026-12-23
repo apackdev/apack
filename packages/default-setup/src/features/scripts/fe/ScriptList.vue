@@ -152,8 +152,8 @@ const newItems: MenuItem[] = [
   { label: 'Prompt', icon: KIND_ICONS.prompt, run: () => void add('prompt') },
 ];
 const moreItems = (): MenuItem[] => [
-  { label: 'Import…', icon: Download, run: () => void importChosen('script', run.importFiles) },
-  { label: query.value || kind.value !== 'all' ? 'Export these…' : 'Export all…', icon: Upload, run: () => exportThese(shown.value) },
+  { label: 'Import…', icon: Upload, run: () => void importChosen('script', run.importFiles) },
+  { label: query.value || kind.value !== 'all' ? 'Export these…' : 'Export all…', icon: Download, run: () => exportThese(shown.value) },
 ];
 
 function menuOf(node: TreeNode<Row> | undefined): MenuItem[] {
@@ -174,7 +174,7 @@ function menuOf(node: TreeNode<Row> | undefined): MenuItem[] {
           { label: 'Colour', icon: Palette, items: colorItems(category) },
         ]
       : []),
-    { label: 'Export…', icon: Upload, run: () => exportThese(meant) },
+    { label: 'Export…', icon: Download, run: () => exportThese(meant) },
     ...(removal ? [{ separator: true } as const, removal] : []),
   ];
 }

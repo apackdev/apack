@@ -145,8 +145,8 @@ const HELD = new Error('another spawn holds this data dir');
  *
  * Two concurrent `--spawn`s both see no session and both spawn `dev`. The second `dev`'s Electron is
  * refused by the single-instance lock — which is scoped to the data dir — and exits, but by then its own
- * `waitForApi` can have seen the *first* app's port file appear and published a session carrying its own
- * pid and the other app's port. A later reclaim then signals a supervisor holding nothing while the real
+ * `waitForApi` can have seen the *first* app's API come up and published a session carrying its own
+ * pid and the other app's debug port. A later reclaim then signals a supervisor holding nothing while the real
  * app survives with its session deleted. The mtime bound on the debug port cannot separate two launches
  * that started together; only a lock can, which is why the plan asked for one here.
  *

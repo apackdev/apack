@@ -12,10 +12,24 @@ import type { HostFeature } from '../commands.ts';
 /** `follow('host/settings', 'snapshot')`: the settings as they apply, or, while the stored ones are invalid, what is wrong with them */
 export type SettingsView = { snapshot: SettingsSnapshot } | { recovery: SettingsRecovery };
 
+/** When something that was done with all of the data ended, and what came of it: nothing when there was a `problem` */
+export type DataEnd<Result> = { readonly at: number } & ({ readonly result: Result } | { readonly problem: string });
+
+/** What is done with all of the app's data at once, which every window shows: one thing at a time, and how the last of each ended */
+export interface DataWork {
+  readonly doing?: 'backup' | 'restore' | 'reset';
+  /** The last backup since the app started, by its folder */
+  readonly backup?: DataEnd<string>;
+  readonly restore?: DataEnd<RestoredBackup>;
+  /** Only one that failed is seen: the app starts over after another */
+  readonly reset?: DataEnd<undefined>;
+}
+
 export type SettingsViews = {
   snapshot(): SettingsView;
   /** What the backup in a folder says of itself, or null when there is none in it that can be restored */
   backup(args: { folder: string }): BackupSummary | null;
+  dataWork(): DataWork;
 };
 
 /** A change that stored nothing, and why: the store's reasons, each the user's to fix */
@@ -33,20 +47,23 @@ export type SettingsChanges = {
   recover: { args: { request: SettingsRecoveryRequest } } & Refusable;
 };
 
-/** What is done with all of the app's data at once. A `folder` is as a person writes one, with `~` for their own */
+/**
+ * What is done with all of the app's data at once, refused as `busy` while something else is (`DataWork`). A `folder` is as a
+ * person writes one, with `~` for their own
+ */
 export type DataAsks = {
-  /** Empties the app: its data, its settings and its keys. The app starts over once it is answered */
+  /** Empties the app: its data, its settings, its media and its keys. The app starts over once it is answered */
   resetApp: { args: {}; answer: void; refuses: 'busy' };
   /**
    * Copies the app's data into a new folder in `folder`, called `name` or by the time, and answers its path. The history of
    * its runs goes along when asked for, and the API keys never do
    */
-  exportBackup: { args: { folder: string; name?: string; withRunHistory?: boolean }; answer: string; refuses: 'folder' | 'name' };
+  exportBackup: { args: { folder: string; name?: string; withRunHistory?: boolean }; answer: string; refuses: 'busy' | 'folder' | 'name' };
   /** Puts a backup in the place of the app's data. One that holds what this apack has no store for has to be asked for without that */
   importBackup: {
     args: { folder: string; skipUnknownDatabases?: boolean };
     answer: RestoredBackup;
-    refuses: { 'folder': {}; 'busy': {}; 'unknown-databases': { databases: string[] } };
+    refuses: { 'busy': {}; 'folder': {}; 'unknown-databases': { databases: string[] } };
   };
 };
 

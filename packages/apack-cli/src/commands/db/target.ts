@@ -10,6 +10,7 @@ import {
   type AppDatabase,
   type RunningApp,
 } from '@apackdev/host/database';
+import { disabledPackIds, readInstalledContributionCatalog } from '@apackdev/host/packs';
 import { connectToolClient, type ToolClient } from '@apackdev/host/transport/tool-client';
 import { inspectApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
 import { consoleEars, type ConsoleScope } from '@apackdev/sdk/database-console';
@@ -159,6 +160,12 @@ export interface OpenOptions {
   command: string;
   /** Explicit unsafe override allowing `changes: 'rows'` direct file writes while an app runs */
   allowRunningApp?: boolean;
+}
+
+/** The packs installed in the target's data dir, those that are turned off too, as their manifests declare them */
+export function installedPacksOf({ env, userDataDir }: DbTarget) {
+  const { packsDir, installedPacksFile } = resolveAppEnvironment({ env, userDataDir });
+  return readInstalledContributionCatalog(packsDir, disabledPackIds(installedPacksFile));
 }
 
 /**

@@ -1,7 +1,8 @@
 <template>
   <DropdownMenuRoot v-model:open="isOpen">
-    <!-- The page takes no pointer while a menu is open, but here a second right click asks for the menu of another place -->
-    <Slot v-bind="$attrs" :style="isOpen ? { pointerEvents: 'auto' } : undefined" @contextmenu="ask"><slot /></Slot>
+    <!-- The page takes no pointer while a menu is open, but here a second right click asks for the menu of another place.
+      Nothing else says that there is a menu, so a script that looks for them goes by "data-context-menu" -->
+    <Slot v-bind="$attrs" data-context-menu :style="isOpen ? { pointerEvents: 'auto' } : undefined" @contextmenu="ask"><slot /></Slot>
     <MenuPanel :open="isOpen" :items="shown" side="right" align="start" :reference="place" :label="label">
       <template v-for="name in rows" :key="name" #[name]><slot :name="name" /></template>
     </MenuPanel>
