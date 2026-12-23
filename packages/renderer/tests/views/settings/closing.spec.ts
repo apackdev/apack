@@ -59,7 +59,7 @@ const SNAPSHOT: SettingsSnapshot = {
   revision: 0,
   status: 'ready',
   values: {
-    app: { projects: STORED.projects, personal: STORED.personal, hotkeys: STORED.hotkeys },
+    app: { appearance: 'dark', projects: STORED.projects, personal: STORED.personal, hotkeys: STORED.hotkeys },
     packs: { first: { preferences: { name: STORED.name } }, second: { preferences: { name: STORED.name } } },
     features: { 'default-setup/code': { cliPaths: STORED.cliPaths } },
   },

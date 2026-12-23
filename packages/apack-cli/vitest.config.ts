@@ -43,7 +43,6 @@ const PURE_SPECS = [
   'tests/build/declaration-text.spec.ts',
   'tests/build/dependency-inputs.spec.ts',
   'tests/build/fe-bundler-externals.spec.ts',
-  'tests/build/fe-bundler-ui-theme.spec.ts',
   'tests/build/generated-declarations.spec.ts',
   'tests/build/host-import-guard.spec.ts',
   'tests/build/node-support.spec.ts',

@@ -53,7 +53,7 @@ async function render(settings: AppProject[], save = vi.fn()) {
     runId: 'project-run',
     revision: 0,
     status: 'ready',
-    values: { app: { projects: settings, hotkeys: {}, personal: {} }, packs: {}, features: {} },
+    values: { app: { appearance: 'dark', projects: settings, hotkeys: {}, personal: {} }, packs: {}, features: {} },
     catalog: { revision: 0, app: { schema: { type: 'object' }, defaults: {} }, packs: {}, features: {}, dependencies: {} },
   };
   const ready = connectWindowSettings();

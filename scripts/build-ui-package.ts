@@ -15,7 +15,13 @@ import { isDeepStrictEqual } from 'node:util';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { BareImports, assertExportTargetsBuilt, isDeclaration, rewriteDeclarationExtensions, walk } from './lib/published-imports.ts';
-import { computeExports, findComponentsWithoutEntry, missingEntriesMessage, pkgDir } from '../packages/apack-ui/scripts/exports.ts';
+import {
+  computeExports,
+  findComponentsWithoutEntry,
+  missingEntriesMessage,
+  pkgDir,
+  publicStylesheets,
+} from '../packages/apack-ui/scripts/exports.ts';
 import { runPackageBuild } from '@apackdev/host/build/packages-built';
 import { replaceDir } from '@apackdev/host/replace-dir';
 import { stagePublishTree } from '@apackdev/host/build/published-manifest';
@@ -56,6 +62,8 @@ async function main(): Promise<void> {
 
   // rewriteRelativeImportExtensions rewrites the emitted JS but not the declarations beside it
   rewriteDeclarationExtensions(stagedDir);
+
+  for (const name of publicStylesheets()) fs.copyFileSync(path.join(pkgDir, 'src', name), path.join(stagedDir, name));
 
   // Every package the compiled modules import must be installable by a pack that uses them —
   // declarations included, since a type-only import is erased from the JS and would ship unseen

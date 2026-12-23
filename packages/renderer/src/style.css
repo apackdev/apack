@@ -2,16 +2,19 @@
 @tailwind components;
 @tailwind utilities;
 
-#root {
-}
-
 @layer base {
   html {
     @apply antialiased;
+    /* Checkboxes, radios and sliders the browser draws itself */
+    accent-color: rgb(var(--accent));
   }
 
   body {
-    @apply text-neutral-100 bg-neutral-900;
+    @apply bg-base text-base text-fg;
+  }
+
+  ::selection {
+    background-color: rgb(var(--accent) / 0.35);
   }
 }
 
@@ -29,80 +32,171 @@
   [role='treeitem'],
   [tabindex='0']:not([contenteditable='true'], input, textarea)
 ):focus-visible {
-  outline: 2px solid theme('colors.blue.300') !important;
+  outline: 2px solid rgb(var(--accent-text)) !important;
   outline-offset: -1px !important;
   opacity: 1 !important;
 }
 
-/* Scrollbar styling */
+/* Scrollbars, the browser's and Monaco's */
 ::-webkit-scrollbar {
   width: 1rem;
   height: 1rem;
 }
 
 ::-webkit-scrollbar-track {
-  @apply bg-transparent;
+  background-color: transparent;
   border: 0.3rem solid transparent;
-
-  /* @apply bg-neutral-800; */
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-neutral-600 rounded-full;
-  border: 0.3rem solid transparent;
+  background-color: rgb(var(--fg-subtle) / 0.45);
   background-clip: padding-box;
+  border: 0.3rem solid transparent;
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-neutral-500;
+  background-color: rgb(var(--fg-subtle) / 0.7);
 }
 
 ::-webkit-scrollbar-corner {
-  @apply bg-transparent;
+  background-color: transparent;
 }
 
 /* Thin scrollbar utility — subtle horizontal/vertical scrollbar */
 .scrollbar-thin {
   scrollbar-width: thin;
-  scrollbar-color: rgb(82 82 82) transparent;
-}
-
-.scrollbar-thin::-webkit-scrollbar {
-  height: 4px;
-  width: 4px;
-}
-
-.scrollbar-thin::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.scrollbar-thin::-webkit-scrollbar-thumb {
-  @apply bg-neutral-600 rounded-full;
-}
-
-.scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  @apply bg-neutral-500;
+  scrollbar-color: rgb(var(--fg-subtle) / 0.45) transparent;
 }
 
 /* Hide native scrollbars while preserving wheel/trackpad scrolling. */
 .scrollbar-none {
   scrollbar-width: none;
-  -ms-overflow-style: none;
 }
 
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
 
+/* highlight.js's classes, which the app's Markdown and the Tiptap code block both write, in the colours of code. They
+   are the window's alone: from @apackdev/ui they would ship again in every `build.bundleUi` pack. */
+.hljs {
+  background-color: rgb(var(--sunken));
+  color: rgb(var(--fg));
+}
+
+code.hljs {
+  padding: 3px 5px;
+}
+
+pre code.hljs {
+  display: block;
+  overflow-x: auto;
+  padding: 1em;
+}
+
+.hljs-comment,
+.hljs-quote,
+.hljs-code,
+.hljs-formula {
+  color: rgb(var(--syntax-comment));
+}
+
+.hljs-keyword,
+.hljs-literal,
+.hljs-name,
+.hljs-selector-tag,
+.hljs-template-tag,
+.hljs-variable.language_,
+.hljs-doctag {
+  color: rgb(var(--syntax-keyword));
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-link,
+.hljs-meta .hljs-string {
+  color: rgb(var(--syntax-string));
+}
+
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet {
+  color: rgb(var(--syntax-number));
+}
+
+.hljs-type,
+.hljs-built_in,
+.hljs-title.class_,
+.hljs-title.class_.inherited__ {
+  color: rgb(var(--syntax-type));
+}
+
+.hljs-title,
+.hljs-title.function_,
+.hljs-section {
+  color: rgb(var(--syntax-function));
+}
+
+.hljs-attr,
+.hljs-attribute,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-property,
+.hljs-params,
+.hljs-selector-attr,
+.hljs-selector-class,
+.hljs-selector-id,
+.hljs-selector-pseudo {
+  color: rgb(var(--syntax-variable));
+}
+
+.hljs-meta,
+.hljs-meta .hljs-keyword,
+.hljs-operator {
+  color: rgb(var(--syntax-meta));
+}
+
+.hljs-subst {
+  color: rgb(var(--fg));
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 600;
+}
+
+.hljs-addition {
+  background-color: rgb(var(--success) / 0.15);
+  color: rgb(var(--success-text));
+}
+
+.hljs-deletion {
+  background-color: rgb(var(--danger) / 0.15);
+  color: rgb(var(--danger-text));
+}
+
+/* Vue Flow reads its colours from these, set on its own element so they win over the `:root` ones it ships */
+.vue-flow {
+  --vf-node-bg: rgb(var(--raised));
+  --vf-node-text: rgb(var(--fg));
+  --vf-node-color: rgb(var(--line-strong));
+  --vf-connection-path: rgb(var(--fg-subtle));
+  --vf-handle: rgb(var(--fg-subtle));
+}
+
 /* Mosaic thinking-state animation (status indicator dot) */
 .mosaic-dot {
-  background: conic-gradient(from var(--thinking-angle, 0deg), #a3e635, #a855f7, #3b82f6, #a3e635);
+  background: conic-gradient(from var(--thinking-angle, 0deg), rgb(var(--tag-4)), rgb(var(--tag-3)), rgb(var(--tag-1)), rgb(var(--tag-4)));
   animation: thinking-rotate 3s linear infinite;
   filter: saturate(1.5) brightness(1.2);
 }
 
 .mosaic-glow {
-  background: conic-gradient(from var(--thinking-angle, 0deg), #a3e635, #a855f7, #3b82f6, #a3e635);
+  background: conic-gradient(from var(--thinking-angle, 0deg), rgb(var(--tag-4)), rgb(var(--tag-3)), rgb(var(--tag-1)), rgb(var(--tag-4)));
   animation: thinking-rotate 3s linear infinite;
   filter: blur(3px) saturate(2) brightness(1.3);
   opacity: 0.7;
