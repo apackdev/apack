@@ -733,9 +733,6 @@ const codeState = state<CodeShape, CodeEvent>()({
       // The commits and the branches are all of a repository a pull request is read from
       if (event.changed.history || event.changed.refs) tell(child('pr'), { type: 'repository.CHANGED' });
     },
-    'commit.MESSAGE_GENERATION': (event, { tell, child }) => {
-      tell(child('commit'), event);
-    },
     'terminal.CREATED': (event, { tell, child }) => {
       tell(child('terminal'), event);
     },

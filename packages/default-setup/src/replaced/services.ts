@@ -58,7 +58,6 @@ interface Asked {
   threads: 'SELECT_ARTIFACT' | 'OPEN_THREAD_CHAT' | 'VIEW_THREAD' | 'SELECT_THREAD' | 'VIEW_DASHBOARD';
   code:
     | 'repository.CHANGED'
-    | 'commit.MESSAGE_GENERATION'
     | 'terminal.CREATED'
     | 'terminal.CLIPBOARD'
     | 'terminal.BELL'

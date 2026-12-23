@@ -1,5 +1,6 @@
 // A turn of Claude Code: a process of its own, told one message, and read line by line until it is gone.
 import { describeEnd, startAgent, type AgentProcess } from '../../agent-process.ts';
+import { findPrompt } from '../../prompts.ts';
 import type { RunningTurn, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
 import { claude, claudeEnv } from './program.ts';
 import type { AssistantLine, ClaudeLine, ControlRequestLine, PermissionResult, ResultLine, UserLine } from './protocol.ts';
@@ -27,12 +28,6 @@ const READ_ONLY_TOOLS = [
   'SyntheticOutput',
 ];
 
-/** What it is told beside the thread's instructions, as it plans and as it builds */
-const PLANNING =
-  "If the user's message is unrelated to the planning task, handle it directly. Take the user's request literally before reinterpreting "
-  + "through prior context. Use the simplest tool for the job — don't launch agents when a single Read/Grep suffices.";
-const BUILDING = 'Implement only what the plan specifies. If something unexpected comes up, flag it instead of working around it.';
-
 /** What it says of a session it can't go on with, or not from where it is told to */
 const SESSION_GONE = /No conversation found with session ID|No message found with message\.uuid|Failed to resume session/i;
 
@@ -49,6 +44,8 @@ interface Opening {
 export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<RunningTurn> {
   const { ref, cwd, images, text } = turn;
   const { model, effort, permissionMode, worktree } = turn.settings();
+  const advice = findPrompt(turn.plan ? 'Plan Phase Tips System' : 'Edit Phase Tips System');
+  const instructions = [turn.instructions, advice].filter(Boolean).join('\n\n');
   const args = [
     ...(model ? ['--model', String(model)] : []),
     ...(effort ? ['--effort', String(effort)] : []),
@@ -56,8 +53,7 @@ export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<Runnin
     turn.plan ? 'plan' : String(permissionMode),
     '--allowed-tools',
     ...READ_ONLY_TOOLS,
-    '--append-system-prompt',
-    [turn.instructions, turn.plan ? PLANNING : BUILDING].filter(Boolean).join('\n\n'),
+    ...(instructions ? ['--append-system-prompt', instructions] : []),
     ...(turn.addDirs.length > 0 ? ['--add-dir', ...turn.addDirs] : []),
   ];
   const afresh: Opening = {

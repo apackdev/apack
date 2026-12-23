@@ -323,6 +323,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       // Where one that was read is cut, as one that was had here is
       const cut = await provider.fork(sessionAt(ref), { kept: [read!.turns[0].ref], dropped: [read!.turns[1].ref] });
       expect(await recalled(cut?.ref)).toBe('I was told: say one | recall');
+      expect(provider.sessions.nameOf(ref)).toBe(ref);
+      expect(provider.sessions.commandFor(ref)).toContain(ref);
 
       await provider.sessions.rename(ref, 'The one about one');
       expect((await provider.sessions.read(ref))?.title).toBe('The one about one');
@@ -331,19 +333,32 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   });
 
   describe('beside any thread', () => {
-    it('answers one question, with its system prompt', async () => {
+    it('answers one question, with its system prompt, however long what it is given is', async () => {
       work.fakes.answerOneShotsWith('feat: a thing');
-      const answer = await provider.ask({ system: 'Write one line', text: 'What changed?', cwd: work.folder });
-      expect(answer).toBe('feat: a thing');
-      expect(toldTo(work.fakes)).toContain('Write one line');
-      expect(toldTo(work.fakes)).toContain('What changed?');
+      // More than a system takes on a command line
+      const text = `What changed? ${'all of it '.repeat(200_000)}`;
+      expect(await provider.ask({ system: 'Write one line', text, cwd: work.folder })).toBe('feat: a thing');
+      const told = JSON.stringify(work.fakes.journal());
+      expect(told).toContain('Write one line');
+      expect(told).toContain(text);
     });
 
-    it('says that it is signed in, and what is wrong where it can not be asked', async () => {
-      expect(await provider.signedIn()).toBe(true);
+    it('says who is signed in, and what is wrong where it can not be asked', async () => {
+      expect(await provider.account()).toBe('user@example.com');
       provider.close?.();
       writeFileSync(work.fakes.paths[provider.id as 'codex'], '#!/bin/sh\necho out of order >&2\nexit 9\n');
-      await expect(provider.signedIn()).rejects.toThrow(`${provider.name} ended with exit code 9: out of order`);
+      await expect(provider.account()).rejects.toThrow(`${provider.name} ended with exit code 9: out of order`);
+    });
+
+    it("reads and changes the user's configuration by key, and leaves the rest of it", async () => {
+      const { read, write } = provider.config;
+      expect(await read('one.other')).toBeUndefined();
+      await write('one.thing', 'first');
+      await write('one.other', { deep: [1] });
+      expect(await read('one')).toEqual({ thing: 'first', other: { deep: [1] } });
+      expect(await read('one.other.deep')).toEqual([1]);
+      await write('one.other', false);
+      expect(await read('one')).toEqual({ thing: 'first', other: false });
     });
   });
 });

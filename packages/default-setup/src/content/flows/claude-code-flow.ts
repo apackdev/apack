@@ -517,35 +517,6 @@ export default {
       ],
       'CC command',
     ),
-    // ─── Commit message generation ────────────────────────────────────
-    on(
-      'commit.generate',
-      [
-        [
-          branch(
-            [
-              {
-                if: "$.event.data.payload.provider == 'Claude Code'",
-                steps: [
-                  action('CC: Commit Message', {
-                    label: 'commit-message',
-                    map: {
-                      diff: '$.event.data.payload.diff',
-                      branch: '$.event.data.payload.branch',
-                      repoName: '$.event.data.payload.repoName',
-                      client: '$.event.data.payload.client',
-                    },
-                  }),
-                ],
-              },
-            ],
-            undefined,
-            'CC Commit Gate',
-          ),
-        ],
-      ],
-      'Commit message generation',
-    ),
     on(
       'thread.fork',
       [

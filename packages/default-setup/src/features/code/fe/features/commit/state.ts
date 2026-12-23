@@ -77,6 +77,7 @@ export type CommitChildReport =
   | { type: 'CLEAR_COMMIT_MESSAGE'; usedMessage: string; clearSelection?: boolean }
   | { type: 'SET_COMMIT_MESSAGE'; message: string; expectedMessage?: string }
   | { type: 'GENERATE_MESSAGE_STARTED' }
+  | { type: 'GENERATE_MESSAGE_DONE'; message: string }
   | { type: 'GENERATE_MESSAGE_FAILED' }
   | { type: 'REQUEST_STATUS_REFRESH' }
   | { type: 'REQUEST_LOG_REFRESH' }
@@ -250,10 +251,12 @@ export const composerState = state<ComposerShape, ComposerEvent>()({
     generateMessage: many('sourceControl', 'generateMessage', {
       args: folderOf,
       done: (outcome, { report }) => {
-        if (!outcome.ok) {
-          report({ type: 'CHILD_ERROR', failure: outcome.failure });
-          report({ type: 'GENERATE_MESSAGE_FAILED' });
+        if (outcome.ok) {
+          report({ type: 'GENERATE_MESSAGE_DONE', message: outcome.value });
+          return;
         }
+        report({ type: 'CHILD_ERROR', failure: outcome.failure });
+        report({ type: 'GENERATE_MESSAGE_FAILED' });
       },
     }),
   }),
@@ -1268,8 +1271,6 @@ export type CommitEvent =
   | { type: 'commit.DISMISS_ERROR' }
   | { type: 'commit.CONFIRM_REWRITE' }
   | { type: 'commit.DISMISS_REWRITE' }
-  | { type: 'commit.MESSAGE_GENERATION'; status: 'generating' }
-  | { type: 'commit.MESSAGE_GENERATION'; status: 'generated' | 'failed'; data: { message: string } }
   // Reports from the 6 children
   | (CommitChildReport & { from?: string });
 
@@ -1369,11 +1370,6 @@ export const commitState = state<CommitShape, CommitEvent>()({
     },
     'commit.SELECT_REPOSITORY': ({ path }, { tell }) => {
       tell('code', { type: 'SELECT_REPOSITORY', path });
-    },
-    'commit.MESSAGE_GENERATION': (event) => {
-      if (event.status === 'generating') return { data: { isGeneratingMessage: true } };
-      if (event.status === 'generated') return { data: { isGeneratingMessage: false, commitMessage: event.data.message } };
-      return { data: { isGeneratingMessage: false } };
     },
   },
   states: {
@@ -1641,14 +1637,6 @@ export const commitState = state<CommitShape, CommitEvent>()({
           tell(child('composer'), { type: 'MESSAGE_CHANGED', message });
           return { data: { commitMessage: message } };
         },
-        'commit.MESSAGE_GENERATION': (event, { tell, child }) => {
-          if (event.status === 'generating') return { data: { isGeneratingMessage: true } };
-          if (event.status === 'generated') {
-            tell(child('composer'), { type: 'MESSAGE_CHANGED', message: event.data.message });
-            return { data: { isGeneratingMessage: false, commitMessage: event.data.message } };
-          }
-          return { data: { gitError: event.data.message, gitFailure: {}, isGeneratingMessage: false } };
-        },
         'commit.REFRESH_STATUS': (_event, { reload }) => {
           reload('status');
           return { data: { statusLoadingShown: true } };
@@ -1753,6 +1741,10 @@ export const commitState = state<CommitShape, CommitEvent>()({
           return { data: { commitMessage: message } };
         },
         GENERATE_MESSAGE_STARTED: () => ({ data: { isGeneratingMessage: true } }),
+        GENERATE_MESSAGE_DONE: ({ message }, { tell, child }) => {
+          tell(child('composer'), { type: 'MESSAGE_CHANGED', message });
+          return { data: { isGeneratingMessage: false, commitMessage: message } };
+        },
         GENERATE_MESSAGE_FAILED: () => ({ data: { isGeneratingMessage: false } }),
         REQUEST_STATUS_REFRESH: (_event, { reload }) => {
           reload('status');

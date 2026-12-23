@@ -1204,6 +1204,8 @@ export const chatCommands = {
     context?: Record<string, unknown>;
     status?: Message['status'];
     turn?: IdOf;
+    /** When it was said, for one that was said elsewhere (epoch ms); absent for one that is said now */
+    timestamp?: number;
     skipRelink?: boolean;
   }): {
     id: IdOf;
@@ -1233,6 +1235,7 @@ export const chatCommands = {
       context,
       status,
       turn,
+      timestamp = Date.now(),
       skipRelink,
     } = params;
 
@@ -1246,7 +1249,6 @@ export const chatCommands = {
       throw new RepositoryError(`Invalid sender type. Must be one of: ${validSenders.join(', ')}`, RepositoryErrorCode.VALIDATION_ERROR);
     }
 
-    const timestamp = Date.now();
     const messageTx = create('Message', { text: text.trim(), timestamp, sender, createdAt: timestamp });
 
     if (forkable !== undefined) messageTx.set('forkable', forkable);

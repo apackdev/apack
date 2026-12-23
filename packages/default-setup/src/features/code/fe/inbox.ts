@@ -8,14 +8,8 @@ import type { TerminalNews } from '#features/terminal/be/types.ts';
 
 export type PanelType = 'explorer' | 'search' | 'commit' | 'pr' | 'actions' | 'prompts';
 
-/** What the flow that writes a commit message tells the window that asked for one: that it has begun, and what it made, or why it made nothing */
-type MessageGenerationNews =
-  | { type: 'commit.MESSAGE_GENERATION'; status: 'generating' }
-  | { type: 'commit.MESSAGE_GENERATION'; status: 'generated' | 'failed'; data: { message: string } };
-
 export type CodeInboxEvent =
   | SourceControlNews
-  | MessageGenerationNews
   | TerminalNews
   | { type: 'SELECT_PANEL'; panel: PanelType }
   /**
