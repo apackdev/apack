@@ -229,10 +229,10 @@ export function idleVerdict(lastAttachedMs: number, nowMs: number, idleMs: numbe
 /**
  * Waits for an API on the data dir, which is what says that the pack can be installed and reloaded, and says **whose**.
  *
- * Whether the child runs is asked first: a port file appearing says an API is up, not that it is ours. Another app can
- * take the data dir between the check above and this launch, and Electron's single-instance lock, scoped to the data
- * dir, then refuses ours and exits. `other` is not a failure: one app per data dir, so the app that got there first is
- * the one to use. Only both, no child and no API, is.
+ * Whether the child runs is asked first: an API that has published itself (`api-runtime.json`) is up, and not necessarily
+ * ours. Another app can take the data dir between the check above and this launch, and Electron's single-instance lock,
+ * scoped to the data dir, then refuses ours and exits. `other` is not a failure: one app per data dir, so the app that
+ * got there first is the one to use. Only both, no child and no API, is.
  */
 function waitForApi(appDir: string, child: ChildProcess): Promise<'ours' | 'other'> {
   // For as long as the app is working to start: a cold start on a busy machine is slow, and only a stall is a failure
