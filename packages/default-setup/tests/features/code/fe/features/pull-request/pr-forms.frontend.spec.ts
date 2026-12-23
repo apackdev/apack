@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, reactive, type App } from 'vue';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import type { GhPullRequest, GhPRComment, GhReviewThread } from '#features/code/be/types.ts';
+import type { GhPullRequest, GhPRComment, GhReviewThread } from '#features/pullRequests/be/types.ts';
 import type { WriteAnswer } from '#features/code/fe/features/pull-request/state.ts';
 
 // The editor is a textarea here: what matters is the text the form holds, not how it is edited

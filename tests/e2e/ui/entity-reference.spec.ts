@@ -60,25 +60,27 @@ test('a reference in a stored thread message opens its note in another feature',
         ],
       }),
     );
-    await app.ask('default-setup/threads', 'IMPORT_THREADS', { directory });
+    expect(await app.ask('default-setup/threads', 'import', { directory })).toEqual({ ok: true, value: { count: 1, errors: [] } });
     imported = true;
-    await app.sendEvent({ type: 'OPEN_ENTITY', id: threadId });
-    await expect(appPage.getByPlaceholder('Enter thread topic')).toHaveValue(`Stored reference ${unique}`);
-    await appPage.getByText('Messages (1)', { exact: true }).click();
-    const reference = appPage.locator('.messages-container .reference-pill').filter({ hasText: label });
-    await expect(reference).toBeVisible();
+    const reference = appPage.locator('.reference-pill').filter({ hasText: label });
+    const openMessage = async () => {
+      await app.sendEvent({ type: 'OPEN_ENTITY', id: threadId });
+      await expect(appPage.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(`Stored reference ${unique}`);
+      await appPage.getByRole('button', { name: 'Messages', exact: true }).click();
+      await appPage.getByRole('button', { name: label, exact: true }).click();
+      await expect(reference).toBeVisible();
+    };
+    await openMessage();
 
-    // Reload the view from the backend before clicking: a preview or optimistic message is insufficient.
+    // Reload the view from the backend before clicking: a preview is insufficient.
     await app.navigate('default-setup/notes');
-    await app.sendEvent({ type: 'OPEN_ENTITY', id: threadId });
-    await expect(appPage.getByPlaceholder('Enter thread topic')).toHaveValue(`Stored reference ${unique}`);
-    await appPage.getByText('Messages (1)', { exact: true }).click();
+    await openMessage();
     await reference.click();
     const canvas = appPage.getByTestId('notes-canvas');
     await expect(canvas.getByPlaceholder('Untitled', { exact: true })).toHaveValue(title);
     await expect(canvas.locator('.tiptap')).toContainText(body);
   } finally {
-    if (imported) await app.ask('default-setup/threads', 'DELETE_THREAD', { threadId });
+    if (imported) await app.ask('default-setup/threads', 'delete', { ids: [threadId] });
     if (noteId) await app.ask('default-setup/notes', 'DELETE_NOTE', { id: noteId });
     fs.rmSync(directory, { recursive: true, force: true });
   }

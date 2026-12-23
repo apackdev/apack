@@ -51,7 +51,8 @@ export function untrackedReads(root: string, { files }: PackBuildInputs, read: I
     ...linked.map((directory) => path.join(directory, 'package.json')),
   ]);
   const folders = [path.join(pack, 'src', '__generated__'), ...linked.map((directory) => path.join(directory, 'dist'))];
-  const isInstalled = (file: string) => file.split(path.sep).includes('node_modules');
+  // Either separator: Vite's ids have `/` on Windows too
+  const isInstalled = (file: string) => file.split(/[\\/]/).includes('node_modules');
   const untracked = new Set<string>();
   for (const file of new Set(read)) {
     // A bundler also lists the modules it made up, which are no file

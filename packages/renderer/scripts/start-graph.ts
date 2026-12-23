@@ -1,5 +1,8 @@
 import type { Plugin, Rollup } from 'vite';
 
+/** Whether a module is the package's own code. A `?worker` import of one is a line of ours: it only names the worker's file. */
+export const isFromPackage = (id: string, name: string): boolean => id.includes(`/node_modules/${name}/`) && !id.includes('?');
+
 /**
  * Refuses a build in which a window loads the package `name` as it starts, and names the modules it comes through.
  *
@@ -7,8 +10,7 @@ import type { Plugin, Rollup } from 'vite';
  * import. Only a static import counts, since an `import()` is what loads the package later.
  */
 export function loadedOnDemand(name: string): Plugin {
-  // A `?worker` import is one line that names the worker's file
-  const isOf = (id: string) => id.includes(`/node_modules/${name}/`) && !id.includes('?');
+  const isOf = (id: string) => isFromPackage(id, name);
   const refuse = (context: Rollup.PluginContext, reason: string) =>
     context.error(`${name} would load as a window starts: ${reason}. Load it with an import() where it is first needed.`);
 

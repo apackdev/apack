@@ -55,6 +55,7 @@ type SourceControlShape = {
       calls: {
         checkWatches: { many: { directory: string; byWindow: boolean } };
         fetchIfDue: { single: string };
+        fetch: { single: string };
       };
       states: {
         idle: {};
@@ -151,6 +152,16 @@ export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state
           },
           done: (outcome, now) => (outcome.ok && outcome.value ? checksIfSeen(HINT, false, now) : undefined),
         }),
+        // Fetched or not, the windows are shown the repository as after a write here, one of theirs having asked for it
+        fetch: single({
+          whenPending: 'restart',
+          work: async (directory, { signal }) => {
+            await repositoryOf(directory)?.fetch(signal);
+          },
+          done: (_outcome, { arm }) => {
+            arm('written');
+          },
+        }),
       }),
       on: {
         FOLDER_SHOWN: ({ directory }, { data }) => (directory === data.directory ? undefined : shows(directory)),
@@ -168,6 +179,9 @@ export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state
         },
         FETCH_IF_DUE: ({ directory }, { data, call }) => {
           if (directory === data.directory) call('fetchIfDue', directory);
+        },
+        FETCH: ({ directory }, { data, call }) => {
+          if (directory === data.directory) call('fetch', directory);
         },
         SETTINGS_CHANGED: (_event, { data, snapshot, call }) => {
           logCommandsAsSet();

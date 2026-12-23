@@ -15,7 +15,6 @@ import { _createTestEngine, _openTestRunHistory, _openTestDatabase, testRootEven
 import { createHostRuntime } from '../../src/services/index.ts';
 import { inference } from '../../src/services/inference.ts';
 import { secrets } from '../../src/services/secrets.ts';
-import { filesystem } from '../../src/services/filesystem.ts';
 import { secretsStore } from '../../src/secrets/index.ts';
 import { startPacks } from '../../src/packs/runtime/start.ts';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
@@ -77,6 +76,12 @@ const externalOrigin = (id: string, name: string) => ({
   manifest: { id, name, version: '1.0.0' },
 });
 
+/** A pack's `onShutdown` that ends a turn after it was called */
+const endingLate = (ended: () => void) => async () => {
+  await new Promise((resolve) => setImmediate(resolve));
+  ended();
+};
+
 describe('createHostRuntime', () => {
   describe('hearing another process committed', () => {
     const SETTINGS_ROW = 'Settings-app' as EARS.EntityId;
@@ -101,16 +106,18 @@ describe('createHostRuntime', () => {
         told.push('run history watches');
         return true;
       });
+      const packs = createNativePackTestRegistry();
       const runtime = createHostRuntime({
         runHistory,
         database: mockDatabase(),
         engine,
         transport: { rootEvents: testRootEvents },
         appVersion: '1.2.3',
-        packs: createNativePackTestRegistry(),
+        packs,
       });
       return {
         engine,
+        packs,
         runHistoryEngine: runHistory.engine,
         runtime,
         found: () => found(),
@@ -199,15 +206,15 @@ describe('createHostRuntime', () => {
       stop();
     });
 
-    it('starts over when another process replaced the data, instead of refreshing', async () => {
-      const { engine, found, told, stop } = running();
+    it('starts over once its packs have ended when another process replaced the data, instead of refreshing', async () => {
+      const { engine, packs, found, told, stop } = running();
       vi.spyOn(engine.admin, 'replacedElsewhere').mockImplementation(() => 1);
-      const adopted = vi.spyOn(engine.admin, 'adoptReplacement').mockImplementation(() => true);
+      vi.spyOn(engine.admin, 'adoptReplacement').mockImplementation((epoch) => told.push(`adopted ${epoch}`) > 0);
+      packs.registerShutdownHook(endingLate(() => told.push('a pack ended')));
       found();
-      await vi.advanceTimersByTimeAsync(250);
-      expect(adopted).toHaveBeenCalledWith(1);
-      expect(told).toContain('host/bus DATA_REPLACED');
-      expect(told).not.toContain('host/bus DATA_CHANGED_ELSEWHERE');
+      // The end of the burst, and then of the pack
+      await vi.advanceTimersByTimeAsync(300);
+      expect(told).toEqual(['a pack ended', 'adopted 1', 'host/bus DATA_REPLACED']);
       vi.restoreAllMocks();
       stop();
     });
@@ -369,7 +376,6 @@ describe('createHostRuntime', () => {
     expect(runtime.packs).toBe(packs);
     expect(Object.keys(runtime.services).sort()).toEqual([
       'appData',
-      'filesystem',
       'inference',
       'onboarding',
       'runHistory',
@@ -379,7 +385,6 @@ describe('createHostRuntime', () => {
     ]);
     expect(runtime.services.inference).toBe(inference);
     expect(runtime.services.secrets).toBe(secrets);
-    expect(runtime.services.filesystem).toBe(filesystem);
     expect(Object.keys(runtime.services.onboarding).sort()).toEqual(['complete', 'isComplete']);
     expect(Object.keys(runtime.services.appData).sort()).toEqual(['exportBackup', 'importBackup', 'readBackupSummary', 'reset']);
 
@@ -450,7 +455,7 @@ describe('createHostRuntime', () => {
         order.push(`onInit (${secretsStore.list().length} keys)`);
         fs.mkdirSync(path.join(media, 'Welcome'), { recursive: true });
       },
-      onShutdown: () => order.push('onShutdown'),
+      onShutdown: endingLate(() => order.push('onShutdown')),
     };
     const origin = externalOrigin('reset-pack', 'Reset');
     packs.registerPack(

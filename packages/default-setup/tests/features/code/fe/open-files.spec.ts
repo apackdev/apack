@@ -13,7 +13,7 @@ vi.mock('#features/code/fe/utils/terminal-events.ts', () => ({
   terminalEventBus: { emit: vi.fn(), clearOutput: vi.fn(), prunePersistedOutputs: vi.fn() },
 }));
 
-const codeState = (await import('#features/code/fe/state.ts')).default;
+const { default: codeState, isEditableDiff } = await import('#features/code/fe/state.ts');
 
 const FOLDER = '/work/packages/app';
 
@@ -82,6 +82,80 @@ it('counts the first thing typed into a file as a change, however it is edited, 
     type(path, '# One typed again');
     expect(tab(path)).toMatchObject({ content: '# One typed again', originalContent: '# One typed', modified: true });
   }
+});
+
+describe('saving a tab that does not hold the text of a file', () => {
+  const IMAGE = 'data:image/png;base64,AA==';
+  const save = () => h.send({ type: 'SAVE_ACTIVE_FILE' });
+
+  it.each([
+    { of: 'an image', file: { path: '/work/logo.png', content: IMAGE, encoding: 'base64', size: 1 } },
+    {
+      of: 'an image of a rarer kind',
+      file: { path: '/work/scan.bmp', content: 'data:image/bmp;base64,AA==', encoding: 'base64', size: 1 },
+    },
+    { of: 'a video', file: { path: '/work/film.mp4', content: '', encoding: 'utf-8', size: 1, isVideo: true } },
+    { of: 'another binary file', file: { path: '/work/program', content: '', encoding: 'utf-8', size: 1, isBinary: true } },
+    { of: 'a binary file named as Markdown', file: { path: '/work/odd.md', content: '', encoding: 'utf-8', size: 1, isBinary: true } },
+  ])('writes nothing over $of, and takes no typing into it', async ({ file }) => {
+    click(file.path, { editorMode: 'richText' });
+    await readOf(file.path).answer(file);
+    expect(data().activeFilePath).toBe(file.path);
+
+    save();
+
+    expect(h.asksOf('explorer.WRITE_FILE')).toEqual([]);
+    expect(tab(file.path)).toMatchObject({ isRichText: false });
+  });
+
+  it('writes nothing over a file that was text and has been given the name of an image', async () => {
+    await open('/work/logo.txt', 'text\n');
+    explorer({ type: 'explorer.RENAME_FILE', oldPath: '/work/logo.txt', newPath: '/work/logo.png' });
+    await h.latestAsk('explorer.RENAME_FILE').answer({ oldPath: '/work/logo.txt', newPath: '/work/logo.png' });
+    await readOf('/work/logo.png').answer({ path: '/work/logo.png', content: IMAGE, encoding: 'base64', size: 1 });
+    expect(data().activeFilePath).toBe('/work/logo.png');
+
+    save();
+
+    expect(h.asksOf('explorer.WRITE_FILE')).toEqual([]);
+  });
+
+  it.each([
+    { of: 'an image', diff: { path: 'logo.png', modifiedContent: IMAGE, isImage: true } },
+    { of: 'another binary file', diff: { path: 'program', modifiedContent: 'a\0\uFFFD' } },
+  ])('writes nothing over $of from the change of it that is not staged, which is only read', ({ diff }) => {
+    h.send({ type: 'OPEN_DIFF_TAB', diff: { staged: false, originalContent: '', ...diff } });
+    const path = `diff:${diff.path}:unstaged`;
+    expect(data().activeFilePath).toBe(path);
+
+    save();
+
+    expect(h.asksOf('explorer.WRITE_FILE')).toEqual([]);
+    expect(isEditableDiff(tab(path))).toBe(false);
+  });
+
+  it('makes no file of a terminal, nor of one that was deleted', async () => {
+    h.send({ type: 'TERMINAL_OPEN_TAB_REQUEST', terminalInfo: { id: 'Terminal-1', title: 'app', cwd: FOLDER } } as never);
+    expect(data().activeFilePath).toBe('terminal:Terminal-1');
+    save();
+    h.send({ type: 'OPEN_FILE_TAB', file: { path: 'a.ts', status: 'deleted', staged: false } });
+    expect(data().activeFilePath).toBe('deleted:a.ts');
+    save();
+
+    expect(h.asksOf('explorer.WRITE_FILE')).toEqual([]);
+  });
+
+  it('writes what was typed over a file that is text no longer, which is asked about as any other change on disk', async () => {
+    await open('/work/a.ts', 'one\n');
+    type('/work/a.ts', 'one\ntwo\n');
+    changedOnDisk('/work/a.ts');
+    await readOf('/work/a.ts').answer({ path: '/work/a.ts', content: '', encoding: 'utf-8', size: 1, isBinary: true });
+    expect(tab('/work/a.ts')).toMatchObject({ content: 'one\ntwo\n', pendingSaveConflict: true });
+
+    save();
+
+    expect(h.asksOf('explorer.WRITE_FILE').map(({ event }) => event)).toMatchObject([{ path: '/work/a.ts', content: 'one\ntwo\n' }]);
+  });
 });
 
 describe('opening a file that is open already', () => {

@@ -11,7 +11,7 @@ describe("the pack's boot hooks", () => {
     const app = await startApp({ systems: ['memos'] });
     expect(journal.isOpen).toBe(true);
 
-    app.stop();
+    await app.stop();
     expect(journal.isOpen).toBe(false);
   });
 
@@ -21,9 +21,9 @@ describe("the pack's boot hooks", () => {
     const applicationApp = await startApp({ systems: ['host/application'] });
     expect(journal.timesOpened).toBe(before + 1);
 
-    memosApp.stop();
+    await memosApp.stop();
     expect(journal.isOpen).toBe(true);
-    applicationApp.stop();
+    await applicationApp.stop();
     expect(journal.isOpen).toBe(false);
   });
 });

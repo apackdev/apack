@@ -282,13 +282,13 @@ describe('ProcessManager readiness, fatal stderr, and error handling', () => {
     const manager = new ProcessManager({});
     manager.setProcess(child);
 
-    const firstFatal = JSON.stringify({ __fatal: true, message: 'boom', stack: 'Error: boom\n  at boot', source: 'setupBackend' });
+    const firstFatal = JSON.stringify({ __fatal: true, message: 'boom', stack: 'Error: boom\n  at boot', source: 'startApp' });
     const splitAt = Math.floor(firstFatal.length / 2);
     stderr.emit('data', Buffer.from(`some warning\n${firstFatal.slice(0, splitAt)}`));
     expect(manager.getFatalErrors()).toEqual([]);
 
     stderr.emit('data', Buffer.from(`${firstFatal.slice(splitAt)}\n`));
-    expect(manager.getFatalErrors()).toEqual([{ message: 'boom', stack: 'Error: boom\n  at boot', source: 'setupBackend' }]);
+    expect(manager.getFatalErrors()).toEqual([{ message: 'boom', stack: 'Error: boom\n  at boot', source: 'startApp' }]);
 
     // Trailing unterminated fatal line flushed on process exit
     const trailingFatal = JSON.stringify({ __fatal: true, message: 'trailing', source: 'exit' });
@@ -297,7 +297,7 @@ describe('ProcessManager readiness, fatal stderr, and error handling', () => {
 
     child.emit('exit', 1);
     expect(manager.getFatalErrors()).toEqual([
-      { message: 'boom', stack: 'Error: boom\n  at boot', source: 'setupBackend' },
+      { message: 'boom', stack: 'Error: boom\n  at boot', source: 'startApp' },
       { message: 'trailing', stack: undefined, source: 'exit' },
     ]);
   });

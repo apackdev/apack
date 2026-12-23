@@ -1,5 +1,5 @@
 // The app a pack's systems, services and steps reach in unit tests, in memory: what the app binds when it starts
-// (`startApp()` in packages/server/src/runtime/index.ts), minus persistence, clients and the filesystem.
+// (`startApp()` in packages/server/src/runtime/index.ts), minus persistence and clients.
 import type { SettingsAdmin } from '../services/settings.ts';
 import { bindHost, type HostRuntime } from '../runtime/host-runtime.ts';
 import type { PackRegistryView } from '../runtime/packs-view.ts';
@@ -112,13 +112,6 @@ export function takeSystemErrors(): SystemErrorEvent[] {
 const unmockedInference = () =>
   Promise.reject(new Error('No models in unit tests: mock inference with mockInference(reply) from @apackdev/testing/harness'));
 
-const unmockedFilesystem = () =>
-  Promise.reject(
-    new Error(
-      "No disk access through services in unit tests: mock it with mockService('filesystem', { ... }) from @apackdev/testing/harness",
-    ),
-  );
-
 const UNMOCKED_TERMINAL =
   "No terminal sessions in unit tests: they are the broker's processes. Mock it with mockService('terminal', { ... }) from @apackdev/testing/harness";
 const unmockedTerminal = () => Promise.reject(new Error(UNMOCKED_TERMINAL));
@@ -226,17 +219,6 @@ export function bindTestRuntime({
         rerank: unmockedInference,
       },
       secrets: memorySecrets,
-      // Code reading or writing files through services fails until the test mocks filesystem
-      filesystem: {
-        writeFile: unmockedFilesystem,
-        readFile: unmockedFilesystem,
-        exists: unmockedFilesystem,
-        mkdir: unmockedFilesystem,
-        readDir: unmockedFilesystem,
-        remove: unmockedFilesystem,
-        rename: unmockedFilesystem,
-        stat: unmockedFilesystem,
-      },
       terminal: {
         open: unmockedTerminal,
         adopt: unmockedTerminal,

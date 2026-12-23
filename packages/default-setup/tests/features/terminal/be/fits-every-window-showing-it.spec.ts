@@ -1,23 +1,19 @@
-// A pty's grid is the smallest fit of the windows showing it — M2, answered a second time.
+// A pty's grid is the smallest fit of the windows showing it.
 //
 // A pty has one `(cols, rows)` and emits one stateful stream — the alternate screen, the cursor, the scroll
 // regions all live in it — so two windows fitting the same session to their own widths is not a race to
-// resolve but a contradiction. The first answer was ownership: the window that opened a terminal sized it
-// and every other window's fit was refused.
+// resolve but a contradiction.
 //
-// **That could not survive a reconnect, and a reconnect is ordinary.** The owner was a `client`, which the
-// API mints per WebSocket connection, and a window that reloads, sleeps or drops its socket comes back as a
-// different connection. Nothing released the old id — the bus has no client-left event — so the terminal
-// was owned by a connection that no longer existed, the window that had been sizing it was refused its own
-// terminal, and it stayed refused for the life of the API process. Dev reloads do this every time.
+// **No window owns a terminal's size, since an owner could not survive a reconnect, and a reconnect is ordinary.**
+// A window that reloads comes back as another connection, so the terminal would be owned by one that is gone, and
+// the window that had been sizing it would be refused its own terminal.
 //
-// So nothing is owned. Every window's fit is recorded against the connection it arrived on, the pty runs at
-// the smallest of them, and an entry leaves when its window stops showing the terminal or its connection
-// ends. The smallest fit is the one every window can draw whole; a window drawing at a bigger grid would
-// draw columns the program cannot write to.
+// Every window's fit is recorded against the connection it arrived on, the pty runs at the smallest of them, and
+// an entry leaves when its window stops showing the terminal or its connection ends. The smallest fit is the one
+// every window can draw whole; a window drawing at a bigger grid would draw columns the program cannot write to.
 //
-// What a window asked for is still not always what it gets, so the announcement half of the old contract is
-// unchanged: a grid that moved is news, and a fit that was not honoured is answered to its asker alone.
+// So what a window asked for is not always what it gets: a grid that moved is news, and a fit that was not
+// honoured is answered to its asker alone.
 import { describe, expect, it, vi } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
@@ -37,7 +33,7 @@ const announced = (app: Awaited<ReturnType<typeof startApp>>) =>
       return { cols, rows };
     });
 
-/** Two connections: the API mints one per WebSocket, so two windows are two of these */
+/** Two connections: each window has one of its own, so two windows are two of these */
 const BIG = 'c-big';
 const SMALL = 'c-small';
 
@@ -85,8 +81,8 @@ describe('the grid a terminal runs at', () => {
   });
 
   it('is not held down by a window whose connection has ended', async () => {
-    // **The defect this replaced.** The small window goes; the big one is still showing the terminal and
-    // has already said what it fits, so the pty grows back to it without anything being asked again
+    // The small window goes; the big one is still showing the terminal and has already said what it fits, so the
+    // pty grows back to it without anything being asked again
     const { broker, app, terminalId } = await aTerminal();
     await app.ask('terminal', 'RESIZE', { terminalId, cols: 120, rows: 40 }, { client: BIG });
     await app.ask('terminal', 'RESIZE', { terminalId, cols: 60, rows: 20 }, { client: SMALL });
@@ -101,9 +97,8 @@ describe('the grid a terminal runs at', () => {
   });
 
   it('lets the same window fit it again after reconnecting as a new connection', async () => {
-    // **The case that makes this daily.** A reload, a sleep or a dropped socket brings the same window back
-    // as a different `client`. Under ownership that window was refused its own terminal for the life of the
-    // process, because nothing could release the id it used to hold
+    // **The daily case.** A reload brings the same window back as a different `client`, whose fit counts like any
+    // other's
     const { broker, app, terminalId } = await aTerminal();
     await app.ask('terminal', 'RESIZE', { terminalId, cols: 120, rows: 40 }, { client: BIG });
     await app.settle();
@@ -118,9 +113,8 @@ describe('the grid a terminal runs at', () => {
   });
 
   it('is not held down by a window that has stopped showing it', async () => {
-    // **Detaching is not disconnecting**, and leaving this out would have traded one freeze for another: a
-    // popped-out window that fitted a terminal small and then switched to a different one would hold every
-    // other window to that grid for as long as its connection lived
+    // **Detaching is not disconnecting**: a popped-out window that fitted a terminal small and then switched to a
+    // different one would otherwise hold every other window to that grid for as long as its connection lived
     const { broker, app, terminalId } = await aTerminal();
     await app.ask('terminal', 'RESIZE', { terminalId, cols: 120, rows: 40 }, { client: BIG });
     await app.ask('terminal', 'RESIZE', { terminalId, cols: 60, rows: 20 }, { client: SMALL });
@@ -178,7 +172,7 @@ describe('the grid a terminal runs at', () => {
   });
 
   /**
-   * **A window renders the accepted grid, so it has to be told what was accepted** (F18).
+   * **A window renders the accepted grid, so it has to be told what was accepted.**
    *
    * Each window builds its emulator from the `TerminalInfo` it holds, so one that keeps the creation size
    * draws at a grid nothing agreed to. News, because nobody asked and every window needs it.
@@ -203,9 +197,9 @@ describe('the grid a terminal runs at', () => {
   /**
    * **A fit that was not honoured is answered, and is nobody else's business.**
    *
-   * A window that asked for 200 columns and got 60 goes on rendering at 200 unless it is told, which is
-   * F18. It is the answer to its fit rather than news because nothing moved: broadcasting it would tell every
-   * other window a thing that had not happened.
+   * A window that asked for 200 columns and got 60 goes on rendering at 200 unless it is told. It is the answer
+   * to its fit rather than news because nothing moved: broadcasting it would tell every other window a thing that
+   * had not happened.
    */
   it('answers a window whose fit it did not honour with the grid in force, and tells no other', async () => {
     recordingBroker();

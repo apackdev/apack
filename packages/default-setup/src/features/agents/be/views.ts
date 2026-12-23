@@ -5,6 +5,7 @@ import { PROVIDERS, providerOf } from './providers/index.ts';
 import { sessionById, sessionsOf, turnsIn, turnsOf, turnsSince } from './repository.ts';
 import { settingsNow } from './session-settings.ts';
 import type { SettingsSchema } from './settings-schema.ts';
+import { commandsOf } from './slash-commands.ts';
 import type { OpenRequest, TurnUsage } from './types.ts';
 import type { AgentSession } from '../entities.ts';
 import { usageOf, usageSince, type Usage, type UsageSum } from './usage.ts';
@@ -15,6 +16,8 @@ export interface AgentInfo {
   name: string;
   /** What a thread may set for it */
   settings: SettingsSchema;
+  /** What may be typed for it after a slash */
+  commands: Array<{ name: string; description: string; usage?: string }>;
   /** How to install its program */
   install: string;
 }
@@ -29,10 +32,16 @@ export interface SessionInfo extends Pick<AgentSession, 'id' | 'ref' | 'cwd' | '
   /** The settings that hold for as long as it works towards its goal, whatever the thread has set */
   fixed: string[];
   turns: number;
+  /** Why the thread's last turn failed, where that was one of its */
+  error?: string;
   /** The tokens of all its turns */
   usage: Required<TurnUsage>;
   /** What the agent said they cost, in US dollars; absent where it does not say */
   cost?: number;
+  /** How long those that are over took, in ms */
+  took: number;
+  /** What goes on with it in a terminal, once the agent has it */
+  terminal?: string;
 }
 
 /** Something an agent waits for the user to answer */
@@ -53,15 +62,24 @@ export interface UsageReport extends Omit<Usage, 'threads'> {
 }
 
 export const agentViews = {
-  agents: (): AgentInfo[] => PROVIDERS.map(({ id, name, settings, program }) => ({ id, name, settings, install: program.install })),
+  agents: (): AgentInfo[] =>
+    PROVIDERS.map((agent) => ({
+      id: agent.id,
+      name: agent.name,
+      settings: agent.settings,
+      commands: Object.entries(commandsOf(agent)).map(([name, { description, usage }]) => ({ name, description, usage })),
+      install: agent.program.install,
+    })),
 
   /** A thread's session with each agent it has talked to, the first it talked to first */
   sessions: ({ threadId }: { threadId: IdOf }): SessionInfo[] => {
     const turns = turnsOf(threadId);
+    const last = turns.at(-1);
     return sessionsOf(threadId)
       .toSorted((a, b) => a.createdAt - b.createdAt)
       .map((session) => {
         const { id, provider, ref, cwd, worktreeOf, addDirs = [], model, window, goal } = session;
+        const agent = providerOf(provider);
         const own = turns.filter((turn) => turn.session === id);
         const costs = own.flatMap(({ cost }) => (cost === undefined ? [] : [cost]));
         return {
@@ -75,10 +93,13 @@ export const agentViews = {
           window,
           goal,
           settings: settingsNow(session),
-          fixed: goal?.state === 'active' ? Object.keys(providerOf(provider).towardsGoal ?? {}) : [],
+          fixed: goal?.state === 'active' ? Object.keys(agent.towardsGoal ?? {}) : [],
           turns: own.length,
+          ...(last?.session === id && last.error !== undefined && { error: last.error }),
           usage: totalOf(own.map(({ usage }) => usage)),
           ...(costs.length > 0 && { cost: costs.reduce((sum, cost) => sum + cost) }),
+          took: own.reduce((sum, { startedAt, endedAt }) => (startedAt && endedAt ? sum + endedAt - startedAt : sum), 0),
+          ...(ref !== undefined && { terminal: agent.sessions.commandFor(ref) }),
         };
       });
   },
@@ -111,13 +132,14 @@ export const agentViews = {
 };
 
 function totalOf(usages: Array<TurnUsage | undefined>): Required<TurnUsage> {
-  const total = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+  const total = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 };
   for (const usage of usages) {
     if (!usage) continue;
     total.input += usage.input;
     total.output += usage.output;
     total.cacheRead += usage.cacheRead ?? 0;
     total.cacheWrite += usage.cacheWrite ?? 0;
+    total.reasoning += usage.reasoning ?? 0;
   }
   return total;
 }

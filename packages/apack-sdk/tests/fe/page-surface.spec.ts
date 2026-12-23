@@ -4,11 +4,11 @@
 // shell sends a surface.
 import { system, type AnyEvent, type Asks, type Shape, type State, type System } from '@apackdev/state';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue';
+import { createApp, defineComponent, h, nextTick, ref, useTemplateRef, type App } from 'vue';
 import type { FeatureRef } from '../../src/ids/index.ts';
 import type { BreadcrumbItem } from '../../src/fe/chrome.ts';
 import { pageSurface } from '../../src/fe/page-surface.ts';
-import { usePlace, type Place } from '../../src/fe/place.ts';
+import { usePageCommands, usePlace, type Place } from '../../src/fe/place.ts';
 import { startFeTestRuntime } from '../../src/testing/fe-runtime.ts';
 
 type Places = { Note: { id: string }; archive: { year?: number } };
@@ -19,6 +19,17 @@ let stop: () => void;
 let app: App | undefined;
 let place: Place<Places>;
 let title: ReturnType<typeof ref<string | undefined>>;
+/** What the page did of what it was asked for */
+let done: string[];
+
+/** What is drawn of a note, and can be searched in */
+const Text = defineComponent({
+  setup() {
+    const text = useTemplateRef<HTMLElement>('text');
+    usePageCommands({ find: () => done.push(`find in ${text.value?.textContent}`) });
+    return () => h('span', { ref: 'text' }, place.at('Note')?.id);
+  },
+});
 
 const Page = defineComponent({
   setup() {
@@ -29,15 +40,21 @@ const Page = defineComponent({
         ? [{ label: title.value }]
         : [{ label: 'Archive', to: { name: 'archive', params: {} } }, { label: String(year) }];
     });
-    return () => h('p', place.at('Note')?.id ?? 'home');
+    return () => (place.at('Note') ? h(Text) : h('p', 'home'));
   },
 });
 const surface = pageSurface({ ref: REF, label: 'Notes', page: Page, opens: ['Note'] });
 
 /** Starts the surface and draws it, as the shell does on opening a window and after every reconnect */
 function open(ownsAppLayout = true): HTMLElement {
+  start(ownsAppLayout);
+  return draw();
+}
+function start(ownsAppLayout = true): void {
   sys.start(REF, surface.state as State<Shape, AnyEvent, Asks>);
   sys.send({ ref: REF }, { type: 'SURFACE_STARTED', ownsAppLayout } as never);
+}
+function draw(): HTMLElement {
   const element = document.createElement('div');
   app = createApp(surface.canvas as never);
   app.mount(element);
@@ -54,6 +71,7 @@ const trail = (): BreadcrumbItem[] =>
 
 beforeEach(() => {
   localStorage.clear();
+  done = [];
   title = ref<string>();
   sys = system({ side: 'window' });
   stop = startFeTestRuntime({ stateSystem: sys });
@@ -94,6 +112,46 @@ describe('usePlace', () => {
 
   it('is for a page: anywhere else it says so', () => {
     expect(() => createApp(Page).mount(document.createElement('div'))).toThrow('in no surface with a `page`');
+  });
+});
+
+describe('what a page is asked to do', () => {
+  const find = async () => {
+    shell({ type: 'PAGE.RUN', name: 'find' });
+    await nextTick();
+  };
+
+  it('is done by the component that can, each time it is asked', async () => {
+    open();
+    place.go('Note', { id: 'Note-1' });
+    await nextTick();
+    await find();
+    await find();
+    expect(done).toEqual(['find in Note-1', 'find in Note-1']);
+  });
+
+  it('is done once, as soon as that is drawn, when the surface was opened for it', async () => {
+    open();
+    place.go('Note', { id: 'Note-1' });
+    close();
+    start();
+    await find();
+    expect(done).toEqual([]);
+    draw();
+    await nextTick();
+    expect(done).toEqual(['find in Note-1']);
+    app?.unmount();
+    draw();
+    await nextTick();
+    expect(done, 'drawn again').toHaveLength(1);
+  });
+
+  it('is not done elsewhere, when nothing could where it was asked', async () => {
+    open();
+    await find();
+    place.go('Note', { id: 'Note-1' });
+    await nextTick();
+    expect(done).toEqual([]);
   });
 });
 

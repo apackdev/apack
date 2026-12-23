@@ -32,7 +32,7 @@ describe('typed backend answer refusals', () => {
         ok: false,
         failure: { kind: 'invalid' },
       });
-      expect(await app.ask('threads', 'IMPORT_THREADS', { directory: emptyDir })).toMatchObject({
+      expect(await app.ask('threads', 'import', { directory: emptyDir })).toMatchObject({
         ok: false,
         failure: { kind: 'invalid' },
       });

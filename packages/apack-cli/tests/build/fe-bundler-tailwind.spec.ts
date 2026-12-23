@@ -71,6 +71,14 @@ describe('pack FE Tailwind setup', () => {
     expect(emittedCss(packDir)).toContain('#abc123');
   });
 
+  // A disk that ignores case answers to a folder's name however someone types it, and Vite names a module as the disk does
+  it.runIf(fs.existsSync(import.meta.filename.toUpperCase()))('generates them wherever the folder was typed in another case', async () => {
+    const packDir = makePack({});
+    const typed = path.join(path.dirname(packDir), path.basename(packDir).toUpperCase());
+    await build(typed);
+    expect(emittedCss(packDir)).toContain('#abc123');
+  });
+
   it("makes a class of every colour of the app's theme, and leaves what the colour is to the window", async () => {
     const names = Object.entries(uiTailwindPreset.theme.extend.colors).flatMap(([name, value]) =>
       typeof value === 'string' ? [name] : Object.keys(value).map((shade) => (shade === 'DEFAULT' ? name : `${name}-${shade}`)),

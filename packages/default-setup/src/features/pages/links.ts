@@ -1,9 +1,6 @@
 // The links a page's text makes to other pages, as the editor writes them: `[Its title](apack-ref://page/Document-…)`.
 import { parseReferenceHref } from '@apackdev/sdk/framework';
-import type { PageId } from './entities.ts';
-
-/** What a reference to a page is called, beside those to threads, files and the rest */
-export const PAGE_REFERENCE = 'page';
+import { PAGE_REFERENCE, type PageId } from './entities.ts';
 
 // Code first, so a link written in it is taken with it as the plain text it is. A label may hold escaped brackets
 const CODE_OR_REFERENCE =

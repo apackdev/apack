@@ -1,14 +1,12 @@
 // The broker, stood in for: one double every backend terminal spec opens its sessions through.
 //
-// **It was seven copies, and six of them lied the same way.** `terminate: async () => {}` ended no shell,
-// where the real broker's kill is a signal — `portable-pty` sends SIGHUP and reports a signal death as a
-// non-zero code; Windows is `TerminateProcess(…, 127)`. A double that reports nothing means the service's
-// own "was this a close or a crash?" decision is never exercised, which is why two defects of exactly that
-// shape (an exit from a replaced session, and a close read as a crash) could not be caught by any case in
-// this directory until one copy was made faithful.
+// **One, so that being faithful is done once.** The real broker's kill is a signal and an exit follows it, so a
+// double whose `terminate` ends no shell leaves the service's own "was this a close or a crash?" decision
+// unexercised, and no case in this directory could catch an exit from a replaced session, or a close read as a
+// crash.
 //
-// So fidelity lives here once. A case records what it cares about by reading the slice it wants off the
-// returned object; nothing is per-spec except which slice it reads.
+// A case records what it cares about by reading the slice it wants off the returned object; nothing is per-spec
+// except which slice it reads.
 import { mockService } from '@apackdev/testing/harness';
 import type {
   ProgramStatusRecord,
@@ -51,8 +49,8 @@ export interface OpenedSession {
   pid: number;
   options: OpenOptions;
   /**
-   * Whether the listeners arrived *with* the open, which is F8: there is no window in which output has
-   * nowhere to go. A service that registered them afterwards hands this `false`.
+   * Whether the listeners arrived *with* the open, so there is no moment in which output has nowhere to go. A
+   * service that registers them afterwards hands this `false`.
    */
   listenersGivenAtOpen: boolean;
   /** Whether the session was opened to be sent its bytes, which one a window draws is not */

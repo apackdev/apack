@@ -137,7 +137,7 @@ describe('moving pages', () => {
   });
 
   it('stays out of a folder on disk, though a page may stand beside one', () => {
-    expect(problem(['d'], 'inside', 'disk')).toContain('"disk" is a folder on disk');
+    expect(problem(['d'], 'inside', 'disk')).toContain('“disk” is a folder on disk');
     expect(problem(['d'], 'after', 'disk')).toBeUndefined();
     expect(problem(['disk'], 'inside', 'a'), 'the folder itself is a page like any other').toBeUndefined();
   });

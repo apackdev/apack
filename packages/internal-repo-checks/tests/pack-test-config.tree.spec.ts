@@ -9,15 +9,12 @@ import { repoFiles } from './_support/repo-files.ts';
 /**
  * A pack's vitest config is a call to `definePackTestConfig`, not a copy of one.
  *
- * There were three of these and they had drifted: the built-in pack, the repo's fixture pack and the config
- * `apack pack init` scaffolds each restated the same settings, and one ran without `globals` while another set
- * it. Nobody decided that; it is what three copies do, and a fourth copy is a `cp` away — which is why this
- * is a check and not a convention.
+ * Copies of the same settings drift, as in one pack running with `globals` and another without, and nobody decides it.
+ * A copy is a `cp` away, which is why this is a check and not a convention.
  *
- * The rule is deliberately blunt: **call the helper, and declare no `test` block of your own.** Everything a
- * pack needs is an option (`dataDirPrefix`, `exclude`, `surfaces`, `setupFiles`, `vue`), so a `test` block
- * means the pack has stopped delegating — and an exception below then records which pack had to escape and
- * why, which is the part worth knowing.
+ * The rule is deliberately blunt: **call the helper, and declare no `test` block of your own.** What a pack needs on
+ * top is an option of the helper's (`PackTestConfig`), so a `test` block means the pack has stopped delegating — and an
+ * exception below then records which pack had to escape and why, which is the part worth knowing.
  */
 
 const HELPER = 'definePackTestConfig';
@@ -81,8 +78,6 @@ describe("a pack's vitest config calls definePackTestConfig", () => {
    * starts as a copy of it, so a template that assembled its own would put the drift back at the source.
    */
   it('is what apack pack init scaffolds', () => {
-    // The template is a file now, so this reads the file rather than a literal out of init.ts
-    // (`docs/goals/goal-one-rule-set.md`) — the same two assertions over a stronger subject.
     const template = read(path.join('packages', 'apack-cli', 'templates', 'pack', 'vitest.config.ts'));
     expect(
       calls(template),

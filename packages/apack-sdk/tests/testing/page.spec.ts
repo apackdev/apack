@@ -34,7 +34,8 @@ it('holds what a component changes, as its parent does', async () => {
 });
 
 describe('what was drawn a moment ago', () => {
-  // The clock stands still, as it does for a machine that draws and clicks within one millisecond
+  // The clock stands still, as it does for a machine that draws and clicks within one millisecond. That what is new hears it
+  // all the same is what every suite sets up (`vitest-fresh-listeners.ts`)
   beforeEach(() => void vi.spyOn(Date, 'now').mockReturnValue(5));
 
   it('hears a click with every listener there is, at once and after a change', async () => {

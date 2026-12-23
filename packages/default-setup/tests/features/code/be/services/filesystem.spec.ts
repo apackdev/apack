@@ -27,6 +27,14 @@ const write = (relative: string, content: string) => {
 };
 const read = (relative: string) => fs.readFileSync(at(relative), 'utf-8');
 
+it('reads an image as the URL a window draws it from, and one that no window draws as the binary file it is', async () => {
+  fs.writeFileSync(at('a.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+  fs.writeFileSync(at('a.tiff'), Buffer.from('II*\0'));
+
+  expect(await files.readFile(at('a.png'))).toMatchObject({ content: 'data:image/png;base64,iVBORw==', encoding: 'base64' });
+  expect(await files.readFile(at('a.tiff'))).toMatchObject({ content: '', isBinary: true });
+});
+
 describe('a rename or a move onto a name that is taken', () => {
   it('refuses the rename, naming the file, and leaves both as they were', async () => {
     write('a.txt', 'a');

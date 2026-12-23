@@ -85,6 +85,8 @@ export interface _HostBridge {
     openTerminalLink: (url: string) => Promise<boolean>;
     showItemInFolder: (filePath: string) => Promise<void>;
     openPath: (filePath: string) => Promise<void>;
+    /** Moves a file or a folder to the system's trash. Answers whether it is there: not every disk has one */
+    trashItem: (filePath: string) => Promise<boolean>;
   };
   clipboard: {
     /**

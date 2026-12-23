@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { effectScope } from 'vue';
-import { _createTestEngine } from '../../src/testing/index.ts';
+import { _createTestEngine, testRootEvents } from '../../src/testing/index.ts';
 import { untypedQuery, untypedCreate } from '@apackdev/sdk/ears';
 import { repository } from '@apackdev/sdk/services';
 import { bindHost, unbindHost, boundHost, type HostRuntime } from '../../src/runtime/host-runtime.ts';
@@ -69,16 +69,6 @@ const runtime: HostRuntime = {
       rerank: unused,
     },
     secrets: { status: unused, list: unused, select: unused, rename: unused, delete: unused, forPack: unused },
-    filesystem: {
-      writeFile: unused,
-      readFile: unused,
-      exists: unused,
-      mkdir: unused,
-      readDir: unused,
-      remove: unused,
-      rename: unused,
-      stat: unused,
-    },
     terminal: { open: unused, adopt: unused, sessions: unused, rewind: unused, at: unused },
     settings: {
       get: unused,
@@ -119,7 +109,6 @@ describe('with no app bound', () => {
       ['services.onboarding', () => boundHost().services.onboarding.isComplete()],
       ['services.runHistory', () => boundHost().services.runHistory.findRuns()],
       ['services.secrets', () => boundHost().services.secrets.list()],
-      ['services.filesystem', () => boundHost().services.filesystem.readFile('/tmp/x')],
       ['repository', () => repository.memoQueries],
     ];
     for (const [name, use] of [
@@ -196,9 +185,27 @@ describe('bindHost', () => {
     expect(preferences.set).toHaveBeenCalledWith(target, ['name'], 'Grace', condition);
   });
 
-  it('binds once: binding again throws', () => {
+  it('binds one app at a time: binding another while it runs throws', () => {
     bindHost(runtime);
     expect(getAppVersion()).toBe('1.2.3');
+    expect(() => bindHost(runtime)).toThrow('already bound');
+  });
+
+  it('keeps an app that has stopped bound, for what still reports, logs or sends, until the next takes its place', () => {
+    const stopped = bindHost({ ...runtime, transport: { rootEvents: testRootEvents } });
+    stopped();
+
+    const reported: unknown[] = [];
+    onTestFinished(testRootEvents.onOutgoing(({ event }) => void reported.push(event)));
+    reportError({ error: new Error('its work was cut short'), source: 'memos' });
+    createLogger('memos').warn('late');
+    untypedTell('memos', { type: 'ADD_MEMO' });
+    expect(reported).toEqual([expect.objectContaining({ type: 'SYSTEM_ERROR', message: 'its work was cut short' })]);
+
+    bindHost({ ...runtime, appVersion: '2.0.0' });
+    expect(getAppVersion()).toBe('2.0.0');
+    // The first one's word that it has stopped is about itself
+    stopped();
     expect(() => bindHost(runtime)).toThrow('already bound');
   });
 

@@ -95,12 +95,13 @@ it('asks nothing while the window does not show the code surface, and asks for a
   expect(asked(h), 'what was missed is asked about once').toEqual(['readStatus']);
 });
 
-it('resets commitMessage and isGeneratingMessage on repo switch and close', () => {
+it('resets commitMessage and isGeneratingMessage on repo switch and close', async () => {
   const h = startCommit({ directory: '/repo-a' });
   running.push(h);
 
   h.send({ type: 'commit.UPDATE_MESSAGE', message: 'feat: repo a draft' });
-  h.send({ type: 'commit.MESSAGE_GENERATION', status: 'generating' });
+  h.sendComposer({ type: 'GENERATE_MESSAGE' });
+  const asked = h.latestAsk('generateMessage');
   expect(h.read().data.commitMessage).toBe('feat: repo a draft');
   expect(h.read().data.isGeneratingMessage).toBe(true);
 
@@ -109,6 +110,9 @@ it('resets commitMessage and isGeneratingMessage on repo switch and close', () =
   expect(h.read().at).toBe('open.hidden');
   expect(h.read().data.commitMessage).toBe('');
   expect(h.read().data.isGeneratingMessage).toBe(false);
+  // What was being written was for the other one
+  await asked.answer('feat: repo a');
+  expect(h.read().data.commitMessage).toBe('');
 
   // Staying shown across repo switch enters open.shown directly
   h.send({ type: 'commit.SHOWN' });
@@ -118,7 +122,7 @@ it('resets commitMessage and isGeneratingMessage on repo switch and close', () =
 
   // Set again, then close (no directory): both must reset
   h.send({ type: 'commit.UPDATE_MESSAGE', message: 'fix: repo b draft' });
-  h.send({ type: 'commit.MESSAGE_GENERATION', status: 'generating' });
+  h.sendComposer({ type: 'GENERATE_MESSAGE' });
   h.send({ type: 'CODE_STARTED', directory: '', openedDirectory: '' });
   expect(h.read().at).toBe('closed');
   expect(h.read().data.commitMessage).toBe('');

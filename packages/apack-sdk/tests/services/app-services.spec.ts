@@ -43,7 +43,7 @@ describe('with an app', () => {
     testPacks.services.set('threads', threads);
     const script = scriptServices({ from: 'mini', via: 'script:greet' });
     expect(script.threads).toBe(threads);
-    expect(script.filesystem).toBe(services.filesystem);
+    expect(script.terminal).toBe(services.terminal);
   });
 
   it('gives a script the secrets of the pack that runs it, and of no other', () => {
@@ -61,9 +61,9 @@ describe('with an app', () => {
   });
 
   it('gives a script what a test puts in the place of one of them, its logger and its sends too', () => {
-    const [filesystem, logger, emitter] = [{ readFile: () => 'not the app' }, { info() {} }, { broadcast() {} }];
-    testPacks.services.set('filesystem', filesystem).set('logger', logger).set('emitter', emitter);
-    expect(scriptServices({ from: 'mini', via: 'script:greet' })).toMatchObject({ filesystem, logger, emitter });
+    const [terminal, logger, emitter] = [{ open: () => 'not the app' }, { info() {} }, { broadcast() {} }];
+    testPacks.services.set('terminal', terminal).set('logger', logger).set('emitter', emitter);
+    expect(scriptServices({ from: 'mini', via: 'script:greet' })).toMatchObject({ terminal, logger, emitter });
   });
 
   it('gives a script what a pack gathers as its `repository`, which is where scripts read its rows', () => {

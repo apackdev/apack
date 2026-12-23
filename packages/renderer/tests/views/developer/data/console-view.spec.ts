@@ -49,6 +49,8 @@ beforeEach(() => {
 afterEach(() => {
   unmountAll();
   stop();
+  localStorage.clear();
+  vi.restoreAllMocks();
 });
 
 const catalog: DataCatalog = { types: [{ name: 'Thread', rows: 3, fields: ['label'] }], relations: [], roles: [] };
@@ -253,6 +255,19 @@ describe('what came back is shown', () => {
     expect(root.querySelector('tbody tr')!.textContent!.trim()).toBe('Thread-0');
     expect(root.querySelector('section')).toBeNull();
   });
+});
+
+it('is as high an editor as it was made, from the height it was seen in', async () => {
+  const heightOf = (editor: HTMLElement) => editor.parentElement!.style.flexBasis;
+  const { editor } = await console();
+  expect(heightOf(editor())).toBe('260px');
+  // The window is too low for all of it
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200);
+  byRole('separator', 'Resize the editor').focus();
+  await press('ArrowDown');
+  expect(heightOf(editor())).toBe('216px');
+  unmountAll();
+  expect(heightOf((await console()).editor())).toBe('216px');
 });
 
 describe('code for the editor', () => {

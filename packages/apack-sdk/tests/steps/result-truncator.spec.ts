@@ -1,10 +1,8 @@
-// What a step records on its run node, and the two conditions that used to cost it the whole row.
+// What a step records on its run node.
 //
 // `truncateResult`'s output is written to the run history (`services.runHistory`), which is the only record of what a
-// step returned — so a value JSON cannot hold must be described rather than allowed to fail the result. A
-// bare `JSON.stringify` used to measure the object's size, and its throw discarded everything: a row holding
-// a BigInt became `{ value: '[Object with circular reference]', _error: 'serialization_failed' }`, which is
-// both lossy and the wrong diagnosis, and it was persisted.
+// step returned — so a value JSON cannot hold must be described rather than allowed to fail the result: one BigInt, or
+// one loop, must not cost the whole row.
 //
 // The size estimate and the walk answer different questions and are allowed to differ: the estimate counts a
 // repeated object once because it only needs a length, while the walk keeps it twice because it is building

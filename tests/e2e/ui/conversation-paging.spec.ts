@@ -43,21 +43,15 @@ function richThreads(name: string) {
 const rows = (page: Page) => page.locator('[data-message-id]');
 const older = (page: Page) => page.getByRole('button', { name: 'Load older messages', exact: true });
 
-async function prepare(app: AppDriver, page: Page, name: string) {
+async function prepare(app: AppDriver, name: string) {
   const threads = richThreads(name);
   const directory = mkdtempSync(path.join(tmpdir(), 'apack-paging-'));
   try {
     writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 2, threads }));
     await app.waitForSurface('default-setup/threads');
     await app.navigate('default-setup/threads');
-    await app.ask('default-setup/threads', 'IMPORT_THREADS', { directory });
-    await page.waitForFunction((id) => {
-      const sys = (window as unknown as PagingWindow).applicationState.system;
-      const catalog = sys.read(sys.child({ ref: 'default-setup/threads' }, 'catalog'))?.data as
-        | { threadMap?: Record<string, unknown> }
-        | undefined;
-      return !!catalog?.threadMap?.[id];
-    }, threads[1].id);
+    const imported = await app.ask('default-setup/threads', 'import', { directory });
+    expect(imported).toEqual({ ok: true, value: { count: threads.length, errors: [] } });
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -180,7 +174,7 @@ test.afterEach(async ({ appPage }, info) => {
 });
 
 test('manual paging prepends complete rows without moving the reading position', async ({ app, appPage }, info) => {
-  const [thread] = await prepare(app, appPage, 'manual');
+  const [thread] = await prepare(app, 'manual');
   await open(app, appPage, thread);
   await expect(older(appPage)).toHaveCount(1);
   const anchor = await rows(appPage).last().evaluate(measureAnchor, false);
@@ -192,7 +186,7 @@ test('manual paging prepends complete rows without moving the reading position',
 });
 
 test('scrolling to the top automatically prepends one page and preserves its anchor', async ({ app, appPage }, info) => {
-  const [thread] = await prepare(app, appPage, 'automatic');
+  const [thread] = await prepare(app, 'automatic');
   await open(app, appPage, thread);
   const anchor = await rows(appPage).first().evaluate(measureAnchor, true);
   await expectRows(appPage, 0, 100);
@@ -201,7 +195,7 @@ test('scrolling to the top automatically prepends one page and preserves its anc
 });
 
 test('cross-thread search focus survives paging for loaded and older targets', async ({ app, appPage }) => {
-  const [thread, other] = await prepare(app, appPage, 'focus');
+  const [thread, other] = await prepare(app, 'focus');
   await open(app, appPage, thread);
   const loadedId = await rows(appPage).first().getAttribute('data-message-id');
   await older(appPage).evaluate((button: HTMLButtonElement) => button.click());

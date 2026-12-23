@@ -23,9 +23,10 @@ await setupPackTests({
 });
 await import('./flows-pack.ts');
 
+// Loaded here rather than by the first test that opens one: what a page is made of takes a while to be compiled
 const PAGES = {
-  scripts: { opens: ['Script'], page: () => import('#features/scripts/page.vue') },
-  flows: { opens: ['Flow'], page: () => import('#features/flows/page.vue') },
+  scripts: { opens: ['Script'], page: (await import('#features/scripts/page.vue')).default },
+  flows: { opens: ['Flow'], page: (await import('#features/flows/page.vue')).default },
 };
 
 type Answers = NonNullable<Parameters<typeof fakePrompts>[0]>;
@@ -33,7 +34,7 @@ type Answers = NonNullable<Parameters<typeof fakePrompts>[0]>;
 /** Opens the page of a feature as the app does, with who answers what it asks */
 export async function openPage(feature: keyof typeof PAGES, answers: Answers = {}) {
   const { page, opens } = PAGES[feature];
-  const surface = pageSurface({ ref: resolveName(feature, SHOWN_AS), label: feature, page: (await page()).default, opens });
+  const surface = pageSurface({ ref: resolveName(feature, SHOWN_AS), label: feature, page, opens });
   const app = await startApp({ systems: ['flows/flows'] });
   const prompts = fakePrompts(answers);
   const shell = await startShell({ surfaces: { [feature]: surface }, prompts });

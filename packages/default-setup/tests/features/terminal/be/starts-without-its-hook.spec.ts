@@ -9,22 +9,27 @@
 // The trade is stated in the code and asserted here: a shell that starts without its hook is a terminal that
 // does not follow `cd`; a shell that does not start is not a terminal. So the write failing must cost the
 // facts and nothing else.
-import { describe, expect, it } from 'vitest';
-import { mockService, resetTestData, startApp } from '@apackdev/testing/harness';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { integrationDirectory } from '#features/terminal/be/shell-integration.ts';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/answered.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 const WINDOW = 'c-main';
 
+const removeHooks = () => fs.rmSync(integrationDirectory(), { recursive: true, force: true });
+afterEach(removeHooks);
+
 describe('a shell whose integration could not be written', () => {
   it('still starts, carrying no arrangement', async () => {
     const broker = recordingBroker({ pidBase: 3000 });
-    mockService('filesystem', {
-      writeFile: async () => {
-        throw new Error('read-only file system');
-      },
-    });
+    // Something else is where the hooks' folder goes, so none can be written
+    removeHooks();
+    fs.mkdirSync(path.dirname(integrationDirectory()), { recursive: true });
+    fs.writeFileSync(integrationDirectory(), '');
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
@@ -43,21 +48,16 @@ describe('a shell whose integration could not be written', () => {
   });
 
   it('starts with its arrangement when the write succeeds', async () => {
-    // The refusal has to be about the failure and not about this path: the same open with a working
-    // filesystem must carry the arrangement, or the case above would pass with the feature switched off
+    // The refusal has to be about the failure and not about this path: the same open with a folder it can
+    // write must carry the arrangement, or the case above would pass with the feature switched off
     const broker = recordingBroker({ pidBase: 3000 });
-    const written: string[] = [];
-    mockService('filesystem', {
-      writeFile: async (file: string) => {
-        written.push(file);
-      },
-    });
+    removeHooks();
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
     answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { cols: 80, rows: 24 }, { client: WINDOW }));
 
-    expect(written, 'the rc file was written').not.toHaveLength(0);
+    expect(fs.readdirSync(integrationDirectory()), 'the rc file was written').not.toHaveLength(0);
     const arranged = (broker.opened[0]!.options.args?.length ?? 0) > 0 || Object.keys(broker.opened[0]!.options.env ?? {}).length > 0;
     expect(arranged, 'and the shell was told how to read it').toBe(true);
 

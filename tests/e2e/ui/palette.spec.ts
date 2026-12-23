@@ -37,6 +37,16 @@ test('goes to a surface by its name, and lists what was chosen before first', as
   await expect.poll(openSurface).toBe('host/settings');
 });
 
+test('finds a page of Settings, and opens it', async ({ app, appPage }) => {
+  await app.navigate('default-setup/notes');
+  await appPage.keyboard.press('ControlOrMeta+k');
+  await expect(fieldOf(appPage)).toBeFocused();
+  await appPage.keyboard.type('packs');
+  await expect(appPage.getByRole('option').first()).toHaveAccessibleName(/^Installed packs,/);
+  await appPage.keyboard.press('Enter');
+  await expect(appPage.locator('[data-settings-page="packs"]')).toBeVisible();
+});
+
 test('opens from a code editor, which then goes on with its own keys', async ({ app, appPage }) => {
   await app.navigate('host/developer');
   await appPage.getByRole('radio', { name: 'Query', exact: true }).check();

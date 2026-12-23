@@ -3,8 +3,7 @@
 //   import { definePackTestConfig } from '@apackdev/testing/vitest';
 //   export default definePackTestConfig();
 //
-// `isolatedDataDir` is the half a pack used to assemble by hand; it is still exported for a pack that needs
-// a config `definePackTestConfig` cannot express.
+// `isolatedDataDir` is exported beside it for a pack that needs a config `definePackTestConfig` cannot express.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -20,8 +19,8 @@ export interface IsolatedDataDir {
   /** `test.globalSetup`: removes the run's data dir when the run ends */
   globalSetup: string[];
   /**
-   * `test.setupFiles`, first: ends a worker whose vitest is gone, keeps the machine's git config from its git, and
-   * points the worker at its own subdir before anything opens a store
+   * `test.setupFiles`, first: ends a worker whose vitest is gone, keeps the machine's git config from its git, has an event
+   * reach every listener however fresh it is, and points the worker at its own subdir before anything opens a store
    */
   setupFiles: string[];
 }
@@ -103,6 +102,7 @@ export function isolatedDataDir(prefix = 'apack-tests-'): IsolatedDataDir {
       sibling('vitest-exit-with-parent'),
       sibling('vitest-progress-guard'),
       sibling('vitest-git-config'),
+      sibling('vitest-fresh-listeners'),
       sibling('vitest-worker'),
     ],
   };
@@ -111,16 +111,12 @@ export function isolatedDataDir(prefix = 'apack-tests-'): IsolatedDataDir {
 /**
  * What a pack's SFCs become in its tests, and why they are not compiled.
  *
- * A pack's specs drive machines, systems, content and repositories; **one spec in the whole apack repo
- * mounts a Vue component**. What every pack needs instead is a module graph that *resolves*, because
- * `vitest related` and `--changed` walk it from the file you edited — and without this they die on the first
- * `.vue` they reach, which is any pack with a surface.
+ * A spec of a pack's backend renders nothing. What it needs is a module graph that *resolves*: a backend
+ * module may name a component (a step's node is one), and `vitest related` and `--changed` walk the graph from
+ * the file you edited. Without this they die on the first `.vue` they reach.
  *
- * This is the third place the toolchain answers that question the same way, so it is the convention rather
- * than a shortcut: `apack pack init`'s `env.d.ts` declares `*.vue` as a generic component for `tsc` (*"Plain
- * `tsc` can't read .vue files"*), and `apack pack build` stubs `.vue` and `.css` for the backend bundle (*"The
- * backend runtime never renders them"*). A stubbed SFC is also never *parsed*, which is why a pack's own path
- * aliases need no handling here: nothing inside one is resolved.
+ * `apack pack init`'s `env.d.ts` answers the same question for `tsc`, which can't read one either, by declaring
+ * `*.vue` as a generic component. A stubbed SFC is also never *parsed*, so nothing inside one has to resolve.
  *
  * It throws when rendered rather than returning an empty component, because a component test that silently
  * asserts against nothing is worse than one that fails.
@@ -175,11 +171,8 @@ export interface PackTestConfig {
 }
 
 /**
- * A pack's vitest config.
- *
- * It exists because there were three of these and they had drifted: the built-in pack, the repo's fixture
- * pack and the config `apack pack init` scaffolds each restated the same settings, and one of them ran without
- * `globals` while another set it. Nobody decided that; it is what three copies do.
+ * A pack's vitest config: the settings every pack's suite has, held here so that a change to one reaches a pack
+ * with its next update of this package.
  *
  * **No `resolve.conditions`, ever.** A pack resolves the `@apackdev` packages' published `dist`, which is the
  * one layout a pack author has, and `check:specifiers` refuses a pack config that declares the source

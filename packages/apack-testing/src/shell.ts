@@ -16,6 +16,7 @@ import { boundEars } from '@apackdev/sdk/ears';
 import { untypedAsk, type Message } from '@apackdev/sdk/events';
 import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
 import type { HostShellEvent, HostShellState, ShellPrompts, SurfaceDefinition, SurfaceEvent, PackFERegistration } from '@apackdev/sdk/fe';
+import type { PackCatalogView } from '@apackdev/sdk/framework';
 import { fakePrompts, nativeFrontendDeclarationFixture, startFeTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
 import { _isFeHostBound, type FePackRegistryView, type PackExtensionsView } from '@apackdev/sdk/runtime';
 import { testViews } from './app.ts';
@@ -35,6 +36,8 @@ export interface StartShellOptions {
   designations?: Record<string, string>;
   /** Who answers `confirm` and `ask`: `fakePrompts({ confirm: true })`. Without it the person backs out of each */
   prompts?: ShellPrompts;
+  /** What the packs declare, for a component that draws what one of them has a viewer for. Without it, reading it throws */
+  catalog?: PackCatalogView;
 }
 
 export interface TestShell {
@@ -252,6 +255,7 @@ export async function startShell(
       client,
       settings: settings.port,
       packs: backendFirst(packs, backend),
+      ...(options.catalog && { catalog: options.catalog }),
       prompts: {
         ...prompts,
         notify: (notice) => {

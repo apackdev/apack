@@ -15,7 +15,6 @@ import type {
   ToolActivityEntry,
   ThreadCreateData,
   ThreadExtendedData,
-  ThreadExtended,
   AgentThreadData,
   ArtifactType,
   ThreadLinkRelation,
@@ -24,10 +23,10 @@ import type {
   ChatStart,
   MessageSearchResult,
   ThreadDetailView,
-  ThreadTabView,
 } from '../types.ts';
 import type { Message, Artifact } from '../../entities.ts';
 import { ThreadRelations } from '../types.ts';
+import { listThreads } from '../thread-list.ts';
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
 
 /**
@@ -99,27 +98,6 @@ export const threadQueries = {
       lastMessageTimestamp: thread?.lastMessageTimestamp,
       tags: thread?.tags as string[] | undefined,
     };
-  },
-
-  /** The archived threads, in the order the chat's settings sort recent threads */
-  archivedThreads: (sortOrder: RecentThreadsSortOrder): Partial<ThreadEntity>[] => getArchivedThreads(sortOrder),
-
-  /** The threads the list and the board show: every one not archived, newest first, each with its parent's id */
-  listed: (): ThreadExtended[] => {
-    const threads = query('Thread')
-      .pickAll()
-      .filter((t) => !t.archived);
-    // A thread's parent is the one linking to it with 'parent_of': every thread's, in one read, the first kept
-    const parents = new Map<string, string>();
-    for (const { source, target } of query.ids(threads.map((t) => t.id)).inEdges('parent_of', 'Thread')) {
-      if (!parents.has(target)) parents.set(target, source);
-    }
-    return threads
-      .map((thread) => {
-        const parentId = parents.get(thread.id);
-        return { ...thread, ...(parentId !== undefined ? { parentId } : {}) } as ThreadExtended;
-      })
-      .sort((a, b) => ((b.timestamp as number) || 0) - ((a.timestamp as number) || 0));
   },
 
   /** A thread as its detail page shows it, or `null` once it is gone */
@@ -373,79 +351,6 @@ export const threadCommands = {
 // ---- Chat queries & commands (merged from agent system) ----
 
 const THREAD_TOPIC_MAX_LENGTH = 40;
-const RECENT_THREADS_FALLBACK_LIMIT = 7;
-
-/** How the chat's settings order recent and archived threads */
-export type RecentThreadsSortOrder = 'created' | 'visited' | 'message';
-
-/** The recent-thread limit and order the threads settings hold, read where no view is asking */
-function configuredRecentThreads(): { limit: number; sortOrder: RecentThreadsSortOrder } {
-  const settings = settingsOf('threads').get();
-  const limit = settings?.recentThreadsLimit;
-  const sortOrder = settings?.recentThreadsSortOrder;
-  return {
-    limit: typeof limit === 'number' && limit > 0 ? limit : RECENT_THREADS_FALLBACK_LIMIT,
-    sortOrder: sortOrder === 'visited' || sortOrder === 'message' ? sortOrder : 'created',
-  };
-}
-
-function getSortTimestamp(thread: Partial<ThreadEntity>, sortOrder: RecentThreadsSortOrder): number {
-  switch (sortOrder) {
-    case 'visited':
-      return thread.lastVisitedTimestamp || thread.timestamp || 0;
-    case 'message':
-      return thread.lastMessageTimestamp || thread.timestamp || 0;
-    case 'created':
-    default:
-      return thread.timestamp || 0;
-  }
-}
-
-function getRecentThreads(limit: number, sortOrder: RecentThreadsSortOrder): Partial<ThreadEntity>[] {
-  const threadFields = [
-    'shortCode',
-    'topic',
-    'instructions',
-    'status',
-    'timestamp',
-    'lastMessageTimestamp',
-    'lastVisitedTimestamp',
-    'forcedMode',
-    'pinned',
-    'archived',
-    'chatState',
-    'context',
-  ] as const;
-
-  const allThreads = query('Thread')
-    .pick(threadFields)
-    .filter((t) => !t.archived);
-
-  return allThreads.sort((a, b) => getSortTimestamp(b, sortOrder) - getSortTimestamp(a, sortOrder)).slice(0, limit);
-}
-
-function getArchivedThreads(sortOrder: RecentThreadsSortOrder): Partial<ThreadEntity>[] {
-  const threadFields = [
-    'shortCode',
-    'topic',
-    'instructions',
-    'status',
-    'timestamp',
-    'lastMessageTimestamp',
-    'lastVisitedTimestamp',
-    'forcedMode',
-    'pinned',
-    'archived',
-    'chatState',
-    'context',
-  ] as const;
-
-  return query('Thread')
-    .pick(threadFields)
-    .filter((t) => t.archived)
-    .sort((a, b) => getSortTimestamp(b, sortOrder) - getSortTimestamp(a, sortOrder));
-}
-
 function getThreadArtifacts(threadId: IdOf): ArtifactItem[] {
   const artifacts = query('Artifact')
     .linkedWith(threadId)
@@ -1085,42 +990,11 @@ export const chatQueries = {
     return { ...thread, id: threadId as ThreadEntity['id'], messageIds: [...page, ...queued].map((m) => m.id), hasMore };
   },
 
-  /** An open tab's thread, or `null` once it is gone */
-  tab: (threadId: IdOf): ThreadTabView | null => {
-    const thread = query
-      .ids(threadId)
-      .ofType('Thread')
-      .pickOne(['topic', 'pinned'] as const);
-    if (!thread) return null;
-    return { topic: thread.topic || '', ...(thread.pinned && { pinned: true }), artifacts: getThreadArtifacts(threadId) };
-  },
-
-  /** The recent threads, at most \`limit\`, in \`sortOrder\` */
-  recentThreads: (limit: number, sortOrder: RecentThreadsSortOrder): Partial<ThreadEntity>[] => getRecentThreads(limit, sortOrder),
-
-  /** The recent-thread limit and order the settings hold now */
-  configuredRecentThreads,
-
-  /**
-   * What a window's chat starts from: the most recent thread, opened; the tabs every window opens — that thread's
-   * and each pinned one's; and the threads settings
-   */
+  /** What a window's chat starts from: the thread to open where the window has none of its own, and the threads settings */
   chatStart: (): ChatStart => {
-    const { limit, sortOrder } = configuredRecentThreads();
-    const current = getRecentThreads(limit, sortOrder)[0];
-    const pinned = query('Thread')
-      .where('pinned', true)
-      .pick(['topic', 'archived'] as const)
-      .filter((t) => !t.archived);
-    const tabs: ChatStart['tabs'] = pinned.map((t) => ({ id: t.id as ThreadEntity['id'], label: t.topic || 'No topic', pinned: true }));
-    if (current?.id && !tabs.some((t) => t.id === current.id)) {
-      tabs.push({ id: current.id as ThreadEntity['id'], label: current.topic || `Thread ${current.shortCode || ''}` });
-    }
-    return {
-      currentThreadId: (current?.id as ThreadEntity['id'] | undefined) ?? null,
-      tabs,
-      settings: settingsOf('threads').get(),
-    };
+    const settings = settingsOf('threads').get();
+    const [current] = listThreads({ filter: { archived: false }, order: settings.recentThreadsSortOrder, limit: 1 }).threads;
+    return { currentThreadId: current?.id ?? null, settings };
   },
 
   /** A message's blocks, assembled from their rows: what an export carries and `messageById` folds in */
@@ -1204,6 +1078,8 @@ export const chatCommands = {
     context?: Record<string, unknown>;
     status?: Message['status'];
     turn?: IdOf;
+    /** When it was said, for one that was said elsewhere (epoch ms); absent for one that is said now */
+    timestamp?: number;
     skipRelink?: boolean;
   }): {
     id: IdOf;
@@ -1233,6 +1109,7 @@ export const chatCommands = {
       context,
       status,
       turn,
+      timestamp = Date.now(),
       skipRelink,
     } = params;
 
@@ -1246,7 +1123,6 @@ export const chatCommands = {
       throw new RepositoryError(`Invalid sender type. Must be one of: ${validSenders.join(', ')}`, RepositoryErrorCode.VALIDATION_ERROR);
     }
 
-    const timestamp = Date.now();
     const messageTx = create('Message', { text: text.trim(), timestamp, sender, createdAt: timestamp });
 
     if (forkable !== undefined) messageTx.set('forkable', forkable);

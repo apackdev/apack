@@ -742,9 +742,8 @@ export function findSyncSpawnsInSpecs(
 const CLOCK_BY_DESIGN: Record<string, string> = {
   'packages/apack-host/src/packs/github.ts': "a fetch from GitHub's API: network, which no CPU reading describes",
   'packages/apack-host/src/packs/installer.ts': 'a pack download: network, which no CPU reading describes',
-  'packages/default-setup/src/features/code/be/services/github-api.ts':
-    "a request to GitHub's API: network, which no CPU reading describes",
-  'packages/default-setup/src/features/code/be/services/github.ts':
+  'packages/default-setup/src/features/pullRequests/be/github-api.ts': "a request to GitHub's API: network, which no CPU reading describes",
+  'packages/default-setup/src/features/pullRequests/be/github.ts':
     "a request to GitHub's sign-in or API: network, which no CPU reading describes",
   'packages/default-setup/src/features/agents/be/agent-process.ts':
     "an agent asked one thing waits on its model's API, during which it is idle by design, and a kill's grace",

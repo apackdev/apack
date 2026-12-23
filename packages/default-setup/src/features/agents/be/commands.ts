@@ -4,7 +4,7 @@ import type { CommandScope } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { query, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { broadcast, tell } from '#generated/events.ts';
+import { broadcast } from '#generated/events.ts';
 import {
   answer,
   changeSettings,
@@ -17,8 +17,10 @@ import {
   type SendArgs,
   type Sent,
 } from './agents.ts';
+import { tellFlows } from './flow-events.ts';
 import { fork, type ForkArgs } from './fork.ts';
 import { askOnce } from './one-off.ts';
+import { slash, type SlashArgs } from './slash.ts';
 import { revert, summarize, type TurnBackArgs } from './turn-back.ts';
 
 export interface ChooseArgs {
@@ -34,7 +36,15 @@ export const agentCommands = {
   send(args: SendArgs, scope: CommandScope<'gone' | 'no-agent'>): Sent {
     const sent = send(args, scope);
     if (sent.started) showUnlessAsked(sent.threadId, scope);
+    // What a flow says is not told, or one that answers would answer itself
     if (scope.client) tellFlowsOfMessage(sent, args);
+    return sent;
+  },
+
+  /** Carries out a slash command in a thread, or starts one with it. What comes of it is said there */
+  slash(args: SlashArgs, scope: CommandScope<'gone' | 'no-agent'>): Sent {
+    const sent = slash(args, scope);
+    if (sent.started) showUnlessAsked(sent.threadId, scope);
     return sent;
   },
 
@@ -88,9 +98,8 @@ function showUnlessAsked(threadId: IdOf, { client }: Pick<CommandScope, 'client'
   if (!client) afterCommit(() => broadcast('threads', { type: 'SHOW_THREAD', threadId }));
 }
 
-/** Tells the flows what the user said. What a flow says is not told, or one that answers would answer itself */
+/** Tells the flows what the user said */
 function tellFlowsOfMessage({ threadId, messageId }: Sent, { text, references }: SendArgs): void {
   const { agent, plan } = query.ids(threadId).ofType('Thread').pickOne(['agent', 'plan'])!;
-  const payload = { threadId, messageId, text, agent, plan, ...(references && { references }) };
-  afterCommit(() => tell('brain', { type: 'TRIGGER_BRAIN_EVENT', eventType: 'user.message', payload }));
+  tellFlows('user.message', { threadId, messageId, text, agent: agent!, plan: plan!, ...(references && { references }) });
 }

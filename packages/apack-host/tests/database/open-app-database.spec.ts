@@ -53,11 +53,9 @@ describe('readInstalledSchema', () => {
     expect(schema.packs).toEqual([{ id: 'bookmarks' }, { id: 'core' }, { id: 'listed' }]);
   });
 
-  // It used to throw, which is wrong for a tool whose job is looking at a data dir something is already wrong
-  // with. It reports instead, and the caller decides: a dir with no published snapshots still opens and every
-  // row is still reachable by id — what is lost is naming a pack's entity type in a query.
-  // A data dir with nothing installed knows the app's own types and no pack's, which is the truth about it
-  // rather than an incomplete reading of it — every pack that is there has its manifest there
+  // Reported rather than thrown, for a tool whose job is looking at a data dir something is already wrong with,
+  // and the caller decides: the dir still opens and every row is still reachable by id — what is lost is naming a
+  // pack's entity type in a query
   it("knows only the app's own types for a data dir with no packs installed", () => {
     const dir = tempDir('host-database-');
     const schema = readInstalledSchema(schemaContext(dir));
@@ -108,12 +106,11 @@ describe('findAppDataPaths', () => {
     expect(() => findAppDataPaths(dir)).toThrow(`No apack database in ${dir}`);
   });
 
-  // The stores live under `appDir`, not beside Chromium's files. A dir holding only the old layout reads as
-  // empty rather than as a database, which is the honest answer: nothing here writes there any more.
+  // The stores live under `appDir`, not beside Chromium's files: a database anywhere else in the data dir is none of
+  // the app's, and a dir that holds only such a one reads as empty
   it('does not read the layout the app wrote before it had a directory of its own', async () => {
     const dir = dataDirWithPacks();
-    // Deliberately the two places the app wrote before `appDir`, spelled out rather than derived: the point
-    // is that neither is read any more, which a helper that knows the current layout could not express
+    // Spelled out rather than derived: a helper that knows the layout couldn't name a place it doesn't have
     fs.mkdirSync(path.join(dir, 'ears-db'), { recursive: true });
     fs.mkdirSync(path.join(dir, '.data', 'ears-db'), { recursive: true });
     expect(() => findAppDataPaths(dir)).toThrow(`No apack database in ${dir}`);

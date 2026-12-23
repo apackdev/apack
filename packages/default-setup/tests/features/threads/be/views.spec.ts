@@ -3,15 +3,16 @@
 // **The characters do not reach a view at all** (G1): a reply streams to the windows as a feed and the row is written
 // on a slower clock, so a flush re-runs nothing and a durable write re-runs the one view that reads the message's
 // content — its own. The chat page and the detail page list messages by id and read no message's text, so the rest of
-// what a window shows (the list, the recent threads, the open tab) hears nothing until the turn ends.
-import { describe, expect, it } from 'vitest';
+// what a window shows (its lists of threads, what was made in the open one) hears nothing until the turn ends.
+import { describe, expect, it, vi } from 'vitest';
 import { startApp, type TestApp, type TestView } from '@apackdev/testing/harness';
-import { takeSystemErrors, testCalls } from '@apackdev/sdk/testing';
-import { threadCommands, chatCommands, threadQueries } from '#features/threads/be/repository/index.ts';
+import { testCalls } from '@apackdev/sdk/testing';
+import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import { transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import type { ChatPage, ChatStart, ThreadTabView } from '#features/threads/be/types.ts';
+import type { ChatPage, ChatStart } from '#features/threads/be/types.ts';
 import type { Message } from '#features/threads/entities.ts';
+import type { ArtifactRow } from '#features/threads/be/artifacts.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { artifactService } from '#features/threads/be/services/artifact.ts';
 import { createStreamWriter } from '../../../../src/content/actions/claude-code/_helpers/stream-writer.ts';
@@ -47,9 +48,9 @@ describe('a streamed reply', () => {
       chat: app.watchView<ChatPage | null>('threads', 'chat', { threadId: id, limit: 50 }),
       detail: app.watchView('threads', 'detail', { id }),
       threads: app.watchView('threads', 'threads', { order: 'used', limit: 20 }),
-      list: app.watchView('threads', 'list'),
-      recent: app.watchView('threads', 'recent', { limit: 7, sortOrder: 'message' }),
-      tab: app.watchView('threads', 'tab', { threadId: id }),
+      open: app.watchView('threads', 'threads', { filter: { ids: [id] } }),
+      tags: app.watchView('threads', 'tags'),
+      artifacts: app.watchView('threads', 'artifacts', { threadId: id }),
     };
     for (const view of Object.values(views)) await view.next();
 
@@ -66,9 +67,9 @@ describe('a streamed reply', () => {
       chat: 0,
       detail: 0,
       threads: 0,
-      list: 0,
-      recent: 0,
-      tab: 0,
+      open: 0,
+      tags: 0,
+      artifacts: 0,
     });
 
     writer.finalize();
@@ -81,9 +82,9 @@ describe('a streamed reply', () => {
       chat: 0,
       detail: 0,
       threads: 0,
-      list: 0,
-      recent: 0,
-      tab: 0,
+      open: 0,
+      tags: 0,
+      artifacts: 0,
     });
     const last = views.message.updates.at(-1)!;
     expect(last.ok && last.value?.text).toBe('x'.repeat(FLUSHES));
@@ -103,20 +104,46 @@ describe('the threads views', () => {
     expect(whole.ok && whole.value).toMatchObject({ messageIds: [ids[1], ids[2], ids[0]], hasMore: false });
   });
 
-  it("give a new message to the open thread's page, and end a deleted thread's page, tab and detail with null", async () => {
+  it('say what was made in a thread, the latest first and without what is in it, and give one of them whole', async () => {
+    const id = thread('Maker');
+    const app = await startApp({ systems: ['threads'] });
+    const made = app.watchView<ArtifactRow[]>('threads', 'artifacts', { threadId: id });
+    expect(await made.next()).toMatchObject({ ok: true, value: [] });
+
+    vi.useFakeTimers({ now: Date.UTC(2026, 9, 1), toFake: ['Date'] });
+    const { artifactId: plan } = artifactService.create({ artifactType: 'markdown', title: 'Plan', content: '# One', threadId: id });
+    const listed = await made.next();
+    expect(listed.ok && listed.value).toEqual([{ id: plan, type: 'markdown', title: 'Plan' }]);
+    vi.setSystemTime(Date.UTC(2026, 9, 2));
+    artifactService.create({ artifactType: 'code', title: 'Script', content: 'run', color: 'blue', threadId: id });
+    vi.useRealTimers();
+    const both = await made.next();
+    expect(both.ok && both.value.map(({ title, color }) => [title, color])).toEqual([
+      ['Script', 'blue'],
+      ['Plan', undefined],
+    ]);
+
+    const whole = app.watchView('threads', 'artifact', { id: plan });
+    expect(await whole.next()).toMatchObject({ ok: true, value: { id: plan, title: 'Plan', content: '# One' } });
+    write(plan).destroy();
+    await untilGone(whole);
+  });
+
+  it("give a new message to the open thread's page, and end a deleted thread's page and detail with null", async () => {
     const id = thread('Doomed');
     const app = await startApp({ systems: ['threads'] });
+    await app.connect();
     const chat = app.watchView<ChatPage | null>('threads', 'chat', { threadId: id, limit: 50 });
-    const tab = app.watchView<ThreadTabView | null>('threads', 'tab', { threadId: id });
+    const made = app.watchView<ArtifactRow[]>('threads', 'artifacts', { threadId: id });
     const detail = app.watchView('threads', 'detail', { id });
     await chat.next();
-    await tab.next();
+    await made.next();
     await detail.next();
 
     testCalls().start();
     thread('Unrelated');
     transact(() => artifactService.create({ artifactType: 'markdown', title: 'Tasks', content: '', threadId: id }));
-    expect(await tab.next()).toMatchObject({ ok: true, value: { artifacts: [expect.objectContaining({ title: 'Tasks' })] } });
+    expect(await made.next()).toMatchObject({ ok: true, value: [{ title: 'Tasks' }] });
     const { watches } = testCalls().stop();
     expect(watches.length).toBeGreaterThan(0);
     expect(
@@ -127,8 +154,8 @@ describe('the threads views', () => {
     const message = say(id, 'Hello');
     expect(await chat.next()).toMatchObject({ ok: true, value: { messageIds: [message] } });
 
-    await app.ask('threads', 'DELETE_THREAD', { threadId: id });
-    for (const view of [chat, tab, detail]) await untilGone(view as TestView<unknown>);
+    expect(await app.ask('threads', 'delete', { ids: [id] }, window)).toMatchObject({ ok: true });
+    for (const view of [chat, detail]) await untilGone(view as TestView<unknown>);
   });
 });
 
@@ -139,75 +166,16 @@ describe('what a window asks the threads system', () => {
     return app;
   }
 
-  it('answers what its chat starts from: the thread to open, the tabs every window opens, the settings', async () => {
-    const pinned = thread('Pinned');
-    write(pinned).set('pinned', true);
+  it('answers what its chat starts from: the thread to open, the settings', async () => {
+    const [visited, last] = [thread('Visited last'), thread('Made last')];
+    write(last).set('timestamp', Date.now() - 1000);
+    threadCommands.markAsVisited(visited);
     const app = await connected();
 
     const started = await app.ask('threads', 'GET_CHAT_START', {}, window);
     if (!started.ok) throw new Error(started.failure.message);
     const data = started.value as ChatStart;
-    expect(data.currentThreadId).toBe(pinned);
-    expect(data.tabs).toEqual([{ id: pinned, label: 'Pinned', pinned: true }]);
+    expect(data.currentThreadId).toBe(visited);
     expect(data.settings).toHaveProperty('chat');
-  });
-
-  it('answers each write, the thread it made, a landed one and a refused one', async () => {
-    const app = await connected();
-
-    const created = await app.ask('threads', 'CREATE_THREAD', { topic: 'Made', instructions: '' }, window);
-    if (!created.ok) throw new Error(created.failure.message);
-    const { id } = created.value as { id: IdOf };
-    expect(threadQueries.byId(id)?.topic).toBe('Made');
-
-    expect(await app.ask('threads', 'UPDATE_THREAD_FIELD', { threadId: id, key: 'topic', value: 'Renamed' }, window)).toEqual({
-      ok: true,
-      value: undefined,
-    });
-    expect(
-      await app.ask('threads', 'UPDATE_THREAD_FIELD', { threadId: 'Thread-missing', key: 'topic', value: 'Nothing' }, window),
-    ).toMatchObject({ ok: false, failure: { kind: 'failed', message: expect.stringContaining('Thread-missing') } });
-    expect(takeSystemErrors(), 'and reported, as every thread operation that fails is').toHaveLength(1);
-  });
-
-  it('answers a link closing a loop to the form alone, and makes no child whose links loop with its parent', async () => {
-    const app = await connected();
-    const [a, b] = [thread('A'), thread('B')];
-    threadCommands.update(a, { linkedThreads: [{ relation: 'blocks', id: b }] });
-
-    expect(
-      await app.ask(
-        'threads',
-        'UPDATE_THREAD_FIELD',
-        {
-          threadId: b,
-          key: 'linkedThreads',
-          value: [
-            { relation: 'blocked by', id: a },
-            { relation: 'blocks', id: a },
-          ],
-        },
-        window,
-      ),
-    ).toMatchObject({ ok: false, failure: { message: expect.stringContaining('already blocks') } });
-    expect(takeSystemErrors(), 'the form shows it, so nothing reports it').toHaveLength(0);
-
-    // A child made the parent of its own parent: the thread goes with the refused link
-    const before = threadQueries.listed().length;
-    expect(
-      await app.ask(
-        'threads',
-        'CREATE_THREAD',
-        {
-          topic: 'Child',
-          instructions: '',
-          parentThreadId: a,
-          linkedThreads: [{ relation: 'parent_of', id: a }],
-        },
-        window,
-      ),
-    ).toMatchObject({ ok: false, failure: { message: expect.stringContaining('already the parent') } });
-    expect(threadQueries.listed()).toHaveLength(before);
-    takeSystemErrors();
   });
 });

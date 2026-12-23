@@ -5,14 +5,16 @@
 // command is handed over as the arguments it is, that nothing of this machine's — a shell, a directory, a
 // startup file, a recording — is asked of the far side, and that a target which is not there is refused
 // rather than quietly becoming a shell here.
+import * as fs from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { mockService, resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
+import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
 import { newId } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { commandArguments } from '#features/terminal/be/sessions.ts';
+import { integrationDirectory } from '#features/terminal/be/shell-integration.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { answered } from '../../../_support/answered.ts';
 
@@ -21,19 +23,13 @@ const DEVBOX = { id: 'tt_devbox', label: 'devbox', command: 'ssh -p 2222 "dev bo
 const DEVBOX_ARGV = ['ssh', '-p', '2222', 'dev box', 'apack-terminal', 'proxy', '/tmp/t.sock'];
 
 async function started(beforeStart?: (broker: ReturnType<typeof recordingBroker>) => Promise<void> | void) {
-  const written: string[] = [];
-  mockService('filesystem', {
-    writeFile: async (file: string) => {
-      written.push(file);
-    },
-    remove: async () => {},
-  });
+  fs.rmSync(integrationDirectory(), { recursive: true, force: true });
   const broker = recordingBroker({ pidBase: 8000 });
   settingsOf('code').set({ path: ['terminalTargets'], value: [DEVBOX] });
   await beforeStart?.(broker);
   const app = await startApp({ systems: ['terminal'] });
   await app.connect();
-  return { app, broker, written };
+  return { app, broker };
 }
 
 afterEach(() => {
@@ -57,7 +53,7 @@ const rowOn = (target: string, session?: string) => {
 
 describe('a terminal on a target', () => {
   it("is opened through the target's command, with nothing of this machine's asked of it", async () => {
-    const { app, broker, written } = await started();
+    const { app, broker } = await started();
     const opened = answered<TerminalInfo>(
       await app.ask('terminal', 'CREATE', { target: DEVBOX.id, cwd: '/Users/me/project' }, { client: WINDOW }),
     );
@@ -66,7 +62,7 @@ describe('a terminal on a target', () => {
     expect(broker.opened.map(({ target }) => target)).toEqual([DEVBOX_ARGV]);
     const asked = broker.opened[0]!.options;
     expect(asked, 'a path on this machine was handed to another').toEqual({ cols: 80, rows: 24, colors: expect.anything(), images: true });
-    expect(written, 'a startup file was written for a shell that cannot read it').toEqual([]);
+    expect(fs.existsSync(integrationDirectory()), 'a startup file was written for a shell that cannot read it').toBe(false);
     expect(opened).toMatchObject({ title: 'devbox', target: { id: DEVBOX.id, label: 'devbox', key: `key:${DEVBOX_ARGV.join(' ')}` } });
     expect(terminalQueries.byId(opened.id)?.target).toBe(DEVBOX.id);
     await app.stop();

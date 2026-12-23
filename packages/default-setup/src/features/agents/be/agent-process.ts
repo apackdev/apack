@@ -30,11 +30,11 @@ function environmentOf(env: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   return { ...inherited, ...env };
 }
 
-/** Runs the agent once and gives what it printed. Rejects with what went wrong, in words for the user */
+/** Runs the agent once, on `input` where it reads any, and gives what it printed. Rejects with what went wrong, in words for the user */
 export async function runAgent(
   agent: AgentIdentity,
   args: readonly string[],
-  { cwd, env, signal, timeoutMs = 30_000 }: AgentRunOptions & { signal?: AbortSignal; timeoutMs?: number } = {},
+  { cwd, env, input, signal, timeoutMs = 30_000 }: AgentRunOptions & { input?: string; signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<string> {
   const program = await programOf(agent);
   // The one clock here, and the caller's: an answer that is asked of a model waits on the network, which no reading of
@@ -43,6 +43,7 @@ export async function runAgent(
   const outcome = await runProcess(program, args, {
     cwd,
     env: environmentOf(env),
+    input,
     signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
   });
   if (outcome.ok) return outcome.stdout.trim();

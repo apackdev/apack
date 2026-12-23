@@ -1,7 +1,6 @@
 // A step's `map` is written in the DSL and read by the runtime, and these two carry it between those shapes.
 // What they owe is that the trip is lossless: a mapping that goes out comes back, so a flow a user exports is
-// the flow they had. `collapseRecord` used to read two fields and drop the rest, which is how a `default`
-// could be applied at runtime and yet be impossible to write down.
+// the flow they had
 import { describe, expect, it } from 'vitest';
 import { collapseRecord, expandRecord, mapProblems } from '../../src/steps/utils.ts';
 
@@ -16,8 +15,7 @@ describe('expandRecord', () => {
     ]);
   });
 
-  // An absent fallback is absent, not `undefined`: the runtime tests `default !== undefined`, and two of the
-  // editor's forms used to write the key explicitly as `undefined`, which is what made it look vestigial
+  // An absent fallback is absent, not `undefined`
   it('writes no default key when the long form gives none', () => {
     expect(expandRecord({ text: { source: '$.x' } })).toEqual([{ target: 'text', source: '$.x' }]);
   });

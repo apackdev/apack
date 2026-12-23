@@ -10,7 +10,6 @@ import { createAppData } from './app-data.ts';
 import { createOnboarding } from './onboarding.ts';
 import { HOST } from '../refs.ts';
 import { createLogger } from '@apackdev/sdk/logger';
-import { filesystem } from './filesystem.ts';
 import { createTerminalService, holdTerminalSessions, terminalViewEndpoint } from './terminal.ts';
 
 /** The app's own process holds every terminal session open; see the function's own note for why it is here */
@@ -189,7 +188,6 @@ export function createHostRuntime({
       runHistory: runHistoryService,
       inference,
       secrets,
-      filesystem,
       terminal,
       // All owners use the accepted declaration catalog.
       settings,

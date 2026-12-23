@@ -26,6 +26,7 @@ import { _registerEnforcedWriteUnitReader } from '@apackdev/sdk/ears';
 import type { PackRegistry } from '../packs/registry.ts';
 import { HOST } from '../refs.ts';
 import { createAnnouncer } from './announce.ts';
+import { createCleanups } from './cleanups.ts';
 import { createCommandRunner } from './commands.ts';
 import { createRouter } from './routing.ts';
 
@@ -117,8 +118,11 @@ export interface BackendBus {
   readonly status: BusStatus;
   /** Starts listening for events and starts all registered backend systems. Returns `this` for chaining. */
   start(): this;
-  /** Stops listening and stops all running backend systems. */
-  stop(): void;
+  /**
+   * Stops listening and stops all running backend systems, at once. What it returns settles when their cleanups have
+   * ended, those of systems that were stopped earlier too: a cleanup that returned a promise, when that settles.
+   */
+  stop(): Promise<void>;
   /** Handles an event in its turn: at once, unless something is being handled. */
   send(event: BackendEvents): void;
   /** Asks a feature, in its turn; what it returns is called when whoever asked has left, and stops what is answering. */
@@ -199,19 +203,19 @@ export function createBus(options: BusOptions): BackendBus {
   let handling = false;
   /** Whether a system is taking a step, which one does by itself when a wait of its is over or its work has ended */
   let stepping = false;
-
+  const cleanups = createCleanups();
   const sys = system({
     side: 'backend',
     name: 'backend',
     clock: options.clock ?? defaultClock,
-    transact: (unit) => {
+    transact: cleanups.heardIn((unit) => {
       stepping = true;
       try {
         return transact(unit);
       } finally {
         stepping = false;
       }
-    },
+    }),
     ...(options.onStep ? { log: options.onStep } : {}),
     onDefect: (defect) => {
       const error = defect.error ?? new Error(defect.message);
@@ -443,7 +447,7 @@ export function createBus(options: BusOptions): BackendBus {
       return bus;
     },
     stop() {
-      if (!started) return;
+      if (!started) return cleanups.ended();
       // The commands first, while the bus still delivers, so whoever asked hears that theirs stopped
       for (const stop of stops.splice(0).reverse()) stop();
       started = false;
@@ -457,6 +461,7 @@ export function createBus(options: BusOptions): BackendBus {
           notifyError(error);
         }
       }
+      return cleanups.ended();
     },
     send,
     ask,

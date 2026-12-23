@@ -9,7 +9,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { withGitHubSignIn } from '#features/sourceControl/be/app-git-repository.ts';
-import { startSmartHttpRemote } from '../../code/be/_support/smart-http-remote.ts';
+import { startSmartHttpRemote } from '../../pullRequests/be/_support/smart-http-remote.ts';
 
 const dirs: string[] = [];
 const stops: Array<() => Promise<void>> = [];

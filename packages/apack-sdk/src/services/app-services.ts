@@ -5,7 +5,6 @@ import { resolveName } from '../ids/refs.ts';
 import { boundHost } from '../runtime/host-runtime.ts';
 import type { SettingsHandle, SettingsTarget } from '../types/settings.ts';
 import type { AppDataService } from './app-data.ts';
-import type { FilesystemService } from './filesystem.ts';
 import type { InferenceService } from './inference.ts';
 import type { OnboardingService } from './onboarding.ts';
 import type { RunHistory } from './run-history.ts';
@@ -17,8 +16,6 @@ import type { TerminalService } from './terminal.ts';
 export interface AppServices {
   /** Model calls (text, agents, embeddings, images, speech, transcription, reranking) with the user's provider keys */
   readonly inference: InferenceService;
-  /** Files and folders on the user's disk */
-  readonly filesystem: FilesystemService;
   readonly terminal: TerminalService;
   /** Any settings by who owns them. A pack's own are nearer in `#generated/settings`, which knows what they hold */
   readonly settings: SettingsService;
@@ -43,7 +40,7 @@ const settings: SettingsService = {
 };
 
 /**
- * What the app does for a pack: `services.inference.generateText(…)`, `services.filesystem.writeFile(…)`. Each is looked
+ * What the app does for a pack: `services.inference.generateText(…)`, `services.terminal.open(…)`. Each is looked
  * up when it is used, so a module may import this before the app runs.
  *
  * What the pack does itself is imported from where it is. Logging is `createLogger`, and messages are `#generated/events`.
@@ -52,9 +49,6 @@ export const services: AppServices = {
   settings,
   get inference() {
     return bound().inference;
-  },
-  get filesystem() {
-    return bound().filesystem;
   },
   get terminal() {
     return bound().terminal;

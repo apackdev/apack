@@ -1,84 +1,43 @@
 <template>
+  <!-- Drawn over the page, since the chat cuts off what stands over its edge -->
   <Teleport to="body">
-    <div
-      v-if="stateConfig && pos && isAnchorVisible"
-      class="flex items-center gap-2 text-sm text-neutral-300 max-w-[80%] pointer-events-none"
-      :class="$style['status-indicator']"
-      :style="positionStyle"
-    >
-      <!-- dot + glow -->
-      <span class="relative inline-block">
-        <!-- solid dot -->
-        <span
-          :class="['block h-3 w-3 rounded-full transition-colors duration-300 ease-in-out', isAnimated ? 'mosaic-dot' : '']"
-          :style="!isAnimated ? { backgroundColor: stateConfig.color } : undefined"
-        />
-        <!-- glow -->
-        <span
-          :class="[
-            'absolute inset-0 rounded-full scale-[2] transition-colors duration-300 ease-in-out',
-            isAnimated ? 'mosaic-glow' : 'blur-[1px] opacity-40',
-          ]"
-          :style="!isAnimated ? { backgroundColor: stateConfig.color } : undefined"
-        />
-      </span>
-    </div>
+    <StateDot
+      v-if="state && place && isVisible"
+      :state="state"
+      class="pointer-events-none !fixed z-panel !h-3 !w-3"
+      :style="{ top: `${place.top}px`, left: `${place.left}px` }"
+    />
   </Teleport>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useState } from '#generated/fe.ts';
+import StateDot from '../components/StateDot.vue';
+import { useThreadStates } from '../thread-states.ts';
 import { useAnchorTracking } from './composables/useAnchorTracking.ts';
 
-const props = defineProps<{
-  anchor?: HTMLElement | null;
-}>();
+/** What goes on in the thread that is open, at the corner of the box its messages are written in */
+const props = defineProps<{ anchor?: HTMLElement | null }>();
 
 const { child } = useState('threads');
 const { state: activeChat } = useState(() => child('activeChat'));
-const { state: catalog } = useState(() => child('catalog'));
-
-const chatState = computed(() => catalog.value?.data.chatStates[activeChat.value?.data.currentThread?.id ?? ''] || 'idle');
-
-const stateConfig = computed(() => {
-  const configs = catalog.value?.data.settings?.chatStates;
-  const threadId = activeChat.value?.data.currentThread?.id ?? '';
-  const override = catalog.value?.data.chatStateOverrides[threadId];
-  const activeId = override && override.expiresAt > Date.now() ? override.id : chatState.value;
-  return configs?.find((c) => c.id === activeId);
+const stateOf = useThreadStates();
+const state = computed(() => {
+  const thread = activeChat.value?.data.currentThread;
+  return stateOf({ id: thread?.id ?? '', state: thread?.chatState ?? 'idle' });
 });
 
-const isAnimated = computed(() => stateConfig.value?.busy ?? false);
-
-const pos = ref<{ top: number; left: number } | null>(null);
-
-const positionStyle = computed(
-  () =>
-    pos.value && {
-      position: 'fixed' as const,
-      top: `${pos.value.top}px`,
-      left: `${pos.value.left}px`,
-      zIndex: 40,
-    },
-);
-
-const { isVisible: isAnchorVisible } = useAnchorTracking(
+const place = ref<{ top: number; left: number }>();
+const { isVisible } = useAnchorTracking(
   () => props.anchor,
-  (el) => {
-    const r = el.getBoundingClientRect();
-    pos.value = { top: r.top - 6.4, left: r.left - 6.4 };
+  (anchor) => {
+    const { top, left } = anchor.getBoundingClientRect();
+    // Asked with every frame, and drawn anew only when the box has moved
+    if (place.value?.top !== top - 6 || place.value.left !== left - 6) place.value = { top: top - 6, left: left - 6 };
   },
   () => {
-    pos.value = null;
+    place.value = undefined;
   },
 );
 </script>
-
-<style lang="scss" module>
-.status-indicator {
-  // Positioning lives on the element's inline :style — fixed to the input
-  // card's top-left via the anchor prop so the dot renders outside the chat
-  // area's overflow-clipped tree.
-}
-</style>

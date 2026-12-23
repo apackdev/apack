@@ -1,18 +1,24 @@
 // What is done to threads: by a window, and by the app's own code (`ask('threads', 'pin', { … })`).
+import type { SearchArgs, IdOf } from '@apackdev/sdk/define';
 import { afterCommit } from '@apackdev/sdk/ears';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { RepositoryError } from '@apackdev/sdk/repositories';
 import { removeThreadRows } from '#features/agents/be/repository.ts';
 import { endTurn } from '#features/agents/be/turn.ts';
 import { query } from '#generated/ears.ts';
-import type { IdOf } from '@apackdev/sdk/define';
 import { tell } from '#generated/events.ts';
 import { threadCommands, threadQueries } from './repository/index.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
 import { codexService } from '#features/code/be/services/codex/index.ts';
 import { exportThreads } from './export-threads.ts';
+import { searchThreads, type ThreadHit } from './find.ts';
 import { importThreads } from './import-threads.ts';
 import type { ThreadLinkRelation } from './types.ts';
+
+export interface ThreadLink {
+  relation: ThreadLinkRelation;
+  id: IdOf;
+}
 
 /** What a thread says of itself */
 export interface ThreadFields {
@@ -22,7 +28,7 @@ export interface ThreadFields {
   status: string;
   tags: string[];
   /** The threads it leads to, and those that block it. Which one it stands under is that one's to say */
-  linkedThreads: Array<{ relation: ThreadLinkRelation; id: IdOf }>;
+  linkedThreads: ThreadLink[];
 }
 
 export interface NewThread extends Partial<ThreadFields> {
@@ -85,6 +91,9 @@ export const threadsCommands = {
     }
   },
 
+  /** What the search across everything finds here */
+  search: (args: SearchArgs): ThreadHit[] => searchThreads(args),
+
   /** Writes every thread that isn't archived to a folder, with all that was said in it */
   export({ directory }: { directory: string }): { filePath: string; threadCount: number } {
     const { filePath, threadCount } = exportThreads(directory);
@@ -111,8 +120,7 @@ function hasName({ topic }: { topic?: string }, refuse: Refuse): void {
   if (topic !== undefined && !topic.trim()) throw refuse('invalid', 'A thread needs a name');
 }
 
-const link = (id: IdOf, links: ThreadFields['linkedThreads'], refuse: Refuse): void =>
-  orRefuse(refuse, () => threadCommands.addLinks(id, links));
+const link = (id: IdOf, links: readonly ThreadLink[], refuse: Refuse): void => orRefuse(refuse, () => threadCommands.addLinks(id, links));
 
 /** Tells whoever asked what the repository says no to: a link that closes a loop, by the threads it goes through */
 function orRefuse(refuse: Refuse, act: () => void): void {

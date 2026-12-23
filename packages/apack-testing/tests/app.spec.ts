@@ -1,5 +1,5 @@
 // What a pack's tests reach through the test app beyond its systems.
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createSettingsStore } from '@apackdev/host/settings';
 import { state } from '@apackdev/state';
 import { createNativePackTestRegistry } from '@apackdev/host/testing';
@@ -47,6 +47,22 @@ registry.registerPack({
     },
   },
 });
+// A pack that has something left to do when it stops: what its system and it have done of that is in `done`
+const done: string[] = [];
+const inATurn = async (what: string) => {
+  await new Promise((resolve) => setImmediate(resolve));
+  done.push(what);
+};
+let onShutdown: () => void | Promise<void>;
+beforeEach(() => {
+  onShutdown = () => inATurn('its pack');
+  done.length = 0;
+});
+registry.registerPack({
+  id: 'diary-pack',
+  lifecycle: { onShutdown: () => onShutdown() },
+  features: { pages: { system: { machine: state<{}, never>()({ setup: () => () => inATurn('its system') }) as never, receives: [] } } },
+});
 setAppPacks(registry, 'memo-pack');
 
 afterEach(() => stopRunningApps());
@@ -84,6 +100,35 @@ it('runs nothing that a system is told to do and has to be asked, and says so', 
   expect(takeSystemErrors()).toMatchObject([{ message: expect.stringContaining('when it is asked') }]);
   expect(await app.ask('reminders', 'clear')).toMatchObject({ ok: true });
   expect(cleared).toEqual(['all']);
+});
+
+it('has stopped once what its systems and packs had left to do is done', async () => {
+  const app = await startApp({ systems: ['diary-pack/pages'] });
+  await app.stop();
+  expect(done).toEqual(['its system', 'its pack']);
+});
+
+it('is waited for by the harness when the test that stopped it did not wait', async () => {
+  const app = await startApp({ systems: ['diary-pack/pages'] });
+  void app.stop();
+  expect(done).toEqual([]);
+  await stopRunningApps();
+  expect(done).toEqual(['its system', 'its pack']);
+});
+
+it.each([
+  [
+    'throws',
+    () => {
+      throw new Error('the disk is full');
+    },
+  ],
+  ['returns a promise that rejects', () => Promise.reject(new Error('the disk is full'))],
+])('fails to stop when a pack’s onShutdown %s, once its systems are done', async (_how, failing) => {
+  const app = await startApp({ systems: ['diary-pack/pages'] });
+  onShutdown = failing;
+  await expect(app.stop()).rejects.toThrow('onShutdown failed when the test app stopped:\n  the disk is full');
+  expect(done).toEqual(['its system']);
 });
 
 it('tells what needs the person from the system of the app that runs it', async () => {

@@ -7,6 +7,7 @@
  *   <id>/runtime/index.cjs      backend: exports `registration` + `setCompiledDir`
  *   <id>/runtime/fe.js, fe.css  frontend
  *   <id>/runtime/content/         compiled content
+ *   <id>/runtime/documents/       the pages it ships, as they are in its sources
  *   <id>/types/snapshot.json    the pack's manifest with what its code declares: events, help, editor definitions
  *
  * `apack pack build` seals its output with the manifest and integrity.json. Staging verifies

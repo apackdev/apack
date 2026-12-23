@@ -2,11 +2,11 @@
 // still be saved, and turned on: a step that can't run says the same thing when it is reached.
 import type { FlowComparison, FlowCondition, FlowDocument, FlowStep, FlowTrigger } from '@apackdev/sdk/define';
 import { labelOf } from '#features/scripts/model/params.ts';
-import { paramsTakenBy, payloadOf, scriptOf, triggerInWords, type FlowCatalog } from './catalog.ts';
+import { paramsTakenBy, payloadOf, scriptOf, stepInWords, triggerInWords, type FlowCatalog } from './catalog.ts';
 import { COMPARISON_WORDS } from './comparisons.ts';
 import { branchName, findStep, stepsBefore, stepsOf } from './document.ts';
 import { problemWithCron } from './schedule.ts';
-import { mayHold } from './shapes.ts';
+import { mayHold, resultOf } from './shapes.ts';
 import { pathIn, pathsIn } from './values.ts';
 
 export interface FlowProblem {
@@ -105,9 +105,13 @@ function problemWithPath(path: string, at: string, document: FlowDocument, catal
       const { on } = findStep(document, at)!.trigger;
       return mayHold(payloadOf(catalog, on), rest) ? undefined : `"${triggerInWords(catalog, on)}" carries no ${rest.join('.')}`;
     }
-    case 'steps':
-      if (rest.length === 0 || before.some(({ step }) => step.id === rest[0])) return undefined;
-      return `No step called ${rest[0]} runs before this one`;
+    case 'steps': {
+      const [id, ...within] = rest;
+      if (id === undefined) return undefined;
+      const read = before.find(({ step }) => step.id === id)?.step;
+      if (!read) return `No step called ${id} runs before this one`;
+      return mayHold(resultOf(catalog, read), within) ? undefined : `"${stepInWords(catalog, read)}" answers no ${within.join('.')}`;
+    }
     case 'last':
       return before.length > 0 ? undefined : 'No step runs before this one';
     case 'flow':
