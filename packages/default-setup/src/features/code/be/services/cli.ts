@@ -264,14 +264,9 @@ function createCliService(): CliServiceType {
     claudeCode: {
       query(opts) {
         const cwd = opts.cwd ?? resolveCwd();
-        // Default replayUserMessages=true so the CLI emits post-persistence
-        // user replay events (SDKUserMessageReplay) carrying the canonical
-        // `uuid`. Without this flag, only the input-echo user event is
-        // emitted — which has no uuid — and stream-consumer's live
-        // `context.cliUuid` write for user messages never fires. Gated
-        // in Claude at src/main.tsx:1944-1950 (cliArgs.replayUserMessages
-        // || UDS_INBOX feature). Callers can still override by passing
-        // `replayUserMessages: false` explicitly (spread order honors it).
+        // Asks the CLI to write each user message back (`--replay-user-messages`): that copy carries the `uuid` the
+        // message is saved under, by which a session is rewound or forked at it (Agent SDK, file checkpointing). The
+        // turn as it was sent has none. A caller's own `replayUserMessages` wins.
         return claudeCode.query({ replayUserMessages: true, ...opts, cwd });
       },
       version() {

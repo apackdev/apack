@@ -182,48 +182,17 @@ const getFolderName = (path: string): string => {
   return segments[segments.length - 1] || path;
 };
 
+/** The most of a path a row has room for */
+const LONGEST_PATH = 50;
+
+/** A directory's path for its row: of a long one its start and its last two folders, which are what tell it from the rest */
 const formatFullPath = (path: string): string => {
-  if (!path) return '';
-
-  // Replace home directory with ~
-  const homeDir = '/Users/spankyed';
-  const displayPath = path.replace(homeDir, '~');
-
-  // If path is short enough, return as-is
-  if (displayPath.length <= 50) return displayPath;
-
-  // Split path into segments (~ will be first segment)
-  const segments = displayPath.split('/').filter(Boolean);
-
-  // If we have few segments, just truncate from start
-  if (segments.length <= 2) {
-    return '...' + displayPath.slice(-47);
-  }
-
-  // Always keep: ~ + last 2 segments
-  const last = segments[segments.length - 1];
-  const secondLast = segments[segments.length - 2];
-  const tail = `/${secondLast}/${last}`;
-
-  // Try to fit as many leading segments as possible
-  let result = segments[0]; // Start with ~
-  let remaining = 50 - result.length - tail.length - 2; // 2 for /…
-
-  for (let i = 1; i < segments.length - 2; i++) {
-    const seg = segments[i];
-    if (remaining >= seg.length + 1) {
-      // +1 for /
-      result += '/' + seg;
-      remaining -= seg.length + 1;
-    } else {
-      // Can't fit more, use ellipsis
-      result += '/…';
-      return result + tail;
-    }
-  }
-
-  // If we fit all middle segments, no ellipsis needed
-  return result + tail;
+  if (path.length <= LONGEST_PATH) return path;
+  const folders = path.split('/');
+  const end = `…/${folders.splice(-2).join('/')}`;
+  let start = '';
+  while (folders.length > 0 && start.length + folders[0].length + 1 + end.length <= LONGEST_PATH) start += `${folders.shift()}/`;
+  return folders.length > 0 ? start + end : path;
 };
 
 const toggleDropdown = () => {

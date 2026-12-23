@@ -21,10 +21,8 @@ import { getClaudeState } from './_helpers/thread-context.ts';
 import { backfillUserCliUuids } from './_helpers/jsonl-backfill.ts';
 import { truncateSession, withThreadHeld } from './_helpers/revert.ts';
 
-/** Claude prints this on a successful `--rewind-files` run. See
- * `claude-code/src/cli/print.ts:766-768` — any other exit-0 path (notably
- * the session-not-found early return) produces no stdout, so the marker's
- * presence is the only reliable success signal. */
+/** What a `--rewind-files` run that restored files is observed to print. One that found no session exits with 0 as well
+ * and prints nothing, so only this says that files were restored. */
 const REWIND_SUCCESS_MARKER = 'Files rewound to state at message';
 
 export const meta: ActionMeta = {
@@ -129,13 +127,12 @@ async function rewind(services: Services, threadId: string, messageId: string, u
   // One-shot rewind. exec() keeps this light — query() would spin up
   // full pump/event-queue plumbing for a CLI that exits immediately.
   //
-  // Pass the session's recorded cwd — Claude's `--resume` looks under
-  // `~/.claude/projects/<sanitize(cwd)>/<sessionId>.jsonl`, so spawning
-  // from the default repo cwd when the session was recorded in a worktree
-  // path causes `loadConversationForResume()` to return null and the CLI
-  // exits 0 with no output and no work done. The cwd on thread context is
-  // reported by the CLI's own `system/init` event on turn 1 —
-  // authoritative regardless of whether the thread uses a worktree.
+  // Pass the session's recorded cwd: sessions are kept per project folder,
+  // and a run in another folder than the session's (the repository's, for a
+  // session of one of its worktrees) is observed to exit with 0, print
+  // nothing and restore nothing. The cwd on the thread's context is the one
+  // the CLI reported in the `system/init` event of the first turn, whether or
+  // not the thread uses a worktree.
   const sessionCwd = getClaudeState(services, threadId as string)?.cwd;
   log.debug('restoring files via --rewind-files', { threadId, userCliUuid, cwd: sessionCwd ?? '(default)' });
   let filesRestored = false;
@@ -146,11 +143,9 @@ async function rewind(services: Services, threadId: string, messageId: string, u
       sessionCwd ? { cwd: sessionCwd } : undefined,
     );
 
-    // Claude's ONLY exit-0-with-no-stdout path is the session-not-found
-    // early return in print.ts — everything else either writes the
-    // success marker to stdout or an error to stderr + exits non-zero.
-    // Treat "exit 0 but no marker" as silent no-op so we don't claim
-    // files were restored when nothing happened on disk.
+    // A run that exits with 0 without the marker restored nothing (see
+    // `REWIND_SUCCESS_MARKER`), and is told as that: a failure writes to
+    // stderr and exits non-zero.
     if (result.exitCode === 0 && result.stdout.includes(REWIND_SUCCESS_MARKER)) {
       filesRestored = true;
       log.debug('files restored successfully', { stdout: result.stdout.trim() });
