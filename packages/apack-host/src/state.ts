@@ -11,6 +11,7 @@ import type { SecretsSnapshot } from '@apackdev/sdk/services';
 import type { ActivatePackEvent, PackChangedEvent, ReloadPackEvent, TeardownPackEvent } from './bus/bus.ts';
 import type { ShellFailure } from './fe/client.ts';
 import type { ApplicationAsks } from './features/application/asks.ts';
+import type { Uses } from './features/application/uses.ts';
 import type { ApplicationClientEvent } from './features/event-contracts.ts';
 import type { DeclaredPacksView, PackListView, PacksAsks } from './features/packs/asks.ts';
 import type { SecretsAsks } from './features/secrets/asks.ts';
@@ -53,6 +54,9 @@ export interface HostNet {
     };
   };
   views: {
+    application: {
+      uses: { args: {}; result: Uses };
+    };
     help: {
       catalog: { args: {}; result: HelpCatalog };
     };
