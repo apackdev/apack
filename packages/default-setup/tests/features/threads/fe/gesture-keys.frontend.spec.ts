@@ -8,13 +8,11 @@ import QuickPromptsPopup from '#features/threads/fe/chat/QuickPromptsPopup.vue';
 import Kanban from '#features/threads/fe/canvas/kanban.vue';
 import ThreadList from '#features/threads/fe/canvas/list.vue';
 import threadsState from '#features/threads/fe/state.ts';
-import { bindSettings } from '#generated/settings-fe.ts';
 import { provide } from '#generated/state-fe.ts';
 import { announced, button, focused, mount, press, pressMenuKey, unmountAll } from '../../../_support/page.ts';
 
 let sys: ReturnType<typeof system>;
 let threads: ReturnType<typeof start>;
-let settings: ReturnType<typeof bindSettings>;
 let asked: [name: string, args: unknown][];
 let answer: () => void;
 let pushThreads: (threads: { id: string; topic: string; status: string; timestamp: number }[]) => void;
@@ -34,9 +32,7 @@ beforeEach(() => {
     },
   );
   Element.prototype.scrollIntoView = () => {};
-  startFeTestRuntime();
-  settings = bindSettings(fakeSettings());
-  settings.activate();
+  startFeTestRuntime({ settings: fakeSettings() });
   asked = [];
   sys = system({ side: 'window' });
   sys.attach({
@@ -58,7 +54,6 @@ beforeEach(() => {
 afterEach(() => {
   unmountAll();
   sys.stop();
-  settings.dispose();
   stopFeTestRuntime();
   vi.unstubAllGlobals();
 });

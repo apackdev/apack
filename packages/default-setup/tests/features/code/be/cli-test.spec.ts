@@ -15,7 +15,7 @@ const cliPaths = () => featureSettings.forFeature('code').get().cliPaths ?? {};
 describe('TEST_CLI_PROVIDER', () => {
   // A name no CLI answers to is the user's to fix, so it is answered rather than reported as a system error
   it('answers an unknown provider on the settings surface, and stores nothing', async () => {
-    const app = await startApp({ systems: ['code', 'host/settings'] });
+    const app = await startApp({ systems: ['code'] });
     await app.connect();
 
     await app.send('code', { type: 'TEST_CLI_PROVIDER', provider: 'not-a-cli' });
@@ -31,7 +31,7 @@ describe('TEST_CLI_PROVIDER', () => {
 
   // The code system takes the event, and its answer reaches the settings surface rather than its own
   it('tests a known provider at its stored path, answers the settings surface and keeps the path', async () => {
-    const app = await startApp({ systems: ['code', 'host/settings'] });
+    const app = await startApp({ systems: ['code'] });
     await app.connect();
     featureSettings.forFeature('code').set({ path: ['cliPaths', 'codex'], value: process.execPath });
 

@@ -1,8 +1,8 @@
-import type { PackCatalogSnapshot } from './catalog-types.ts';
+import type { DeclaredPacks } from './catalog-types.ts';
 import type { DeclarationData, DslCatalogEntry, DslDeclaration } from '@apackdev/sdk/framework';
 
 /** Built type text and authoring metadata are data; discovery never imports DSL or runtime modules. */
-export function dslCatalogEntries(snapshot: PackCatalogSnapshot): readonly DslCatalogEntry[] {
+export function dslCatalogEntries(snapshot: DeclaredPacks): readonly DslCatalogEntry[] {
   const collect = (
     packId: string,
     declarations: Readonly<Record<string, DeclarationData<DslDeclaration>>> | undefined,

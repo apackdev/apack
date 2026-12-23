@@ -1,6 +1,6 @@
 // Features: what a pack does, each in one file. A feature's file says what it stores, what its pages read and what they
 // may ask it to do, so an editor completes the names wherever they are used and a wrong one doesn't compile.
-import type { AnyState, Shape, State } from '@apackdev/state';
+import type { AnyState, Shape, ShapeOf, State, Value } from '@apackdev/state';
 import type { RankDeclaration } from '@elmdb/ears';
 import type { BlockBEFacet } from '../blocks/types.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '../events/index.ts';
@@ -14,6 +14,7 @@ import type { SdkEntityShapes } from '../types/sdk-entities.ts';
 import type { Entity, Relation } from './entity.ts';
 import type { Field, Held, Simplify } from './fields.ts';
 import type { IconName } from './icon.ts';
+import type { AttentionItem, PaletteEntry, SearchHit, SearchQuery } from './offers.ts';
 import { definitionFile, type FilePath } from './source.ts';
 
 // Written as methods: a function of any one object is taken then, and one whose argument has no type is told so where
@@ -42,13 +43,8 @@ interface SurfaceText {
   defaultVisible?: boolean;
   /** Among the icons at the bottom of the menu */
   isPinned?: boolean;
-  /** What the command palette lists for it. Choosing one sends its event to the surface */
-  palette?: readonly {
-    readonly id: string;
-    readonly title: string;
-    readonly shortcut?: string;
-    readonly event: { readonly type: string };
-  }[];
+  /** What the command palette lists for it. Choosing one opens the surface and sends it the event */
+  palette?: readonly PaletteEntry[];
   options?: { readonly headerClass?: string };
 }
 
@@ -154,6 +150,9 @@ function inThisFile<K extends string, T extends object>(parts: Readonly<Record<K
   return Object.fromEntries(Object.entries<T>(parts).map(([name, part]) => [name, { ...part, file }])) as Record<K, T & Defined>;
 }
 
+/** Where its system is and what it holds, for a feature that has one */
+type SystemValue<M> = M extends AnyState ? Value<ShapeOf<M>> : {};
+
 /** Everything a feature may be made of. Only `description` is asked for */
 export interface FeatureDefinition<E, S, V, C, M, X, Setting extends string = string, Opens extends string = string> {
   /** What it is for, in a few words */
@@ -165,7 +164,7 @@ export interface FeatureDefinition<E, S, V, C, M, X, Setting extends string = st
   roles?: readonly string[];
   /** Orders entities by how linked they are, for `query(type).ranked(name)` */
   ranks?: Readonly<Record<string, RankDeclaration>>;
-  /** What the user can set, each with what it starts as. The settings page is drawn from these */
+  /** What the user can set, each with what it starts as. The settings page is drawn from these, and goes by the surface's label */
   settings?: S;
   /** The settings page in parts, in this order. Without one, every setting in the order it is declared */
   settingsLayout?: readonly SettingsPart<Setting>[];
@@ -185,6 +184,17 @@ export interface FeatureDefinition<E, S, V, C, M, X, Setting extends string = st
   commands?: C;
   /** A machine, for what goes on over time: its `answers` are asked exactly as commands are */
   system?: M;
+  /**
+   * What the search across everything finds here, best first; with no text yet, what was used last, or nothing. Every feature
+   * is asked at once and shown as it answers, so a slow one keeps nobody waiting. It is asked as a command is: `signal`
+   * aborts once the person has typed on.
+   */
+  search?(query: SearchQuery, scope: CommandScope): readonly SearchHit[] | Promise<readonly SearchHit[]>;
+  /**
+   * What needs the person here, live as a view is: read again after a write that changes its answer and, for a feature with
+   * a `system`, after a change to that. An item goes when this no longer lists it, and never because it was opened.
+   */
+  attention?(system: SystemValue<M>): readonly AttentionItem[];
   /** Its place in the app's menu, and what draws it */
   surface?: AnySurface<Opens>;
   /** The part it plays for the app, which finds it by this rather than by name: `{ role: 'brain' }` */

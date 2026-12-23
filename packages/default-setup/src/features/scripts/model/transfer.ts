@@ -1,7 +1,7 @@
 // A script as a file: its JSON, whole, under the id that flows know it by.
 import type { ParamSchema, ParamsSchema } from '@apackdev/sdk/define';
 import { fieldsOf, type ScriptFields } from './items.ts';
-import { nameAt, objectAt, objectsIn, oneOf, optionalAt, textAt } from './parse.ts';
+import { idAt, nameAt, objectAt, objectsIn, oneOf, optionalAt, textAt } from './parse.ts';
 
 export interface ScriptFile extends ScriptFields {
   id: string;
@@ -14,7 +14,7 @@ export const scriptsIn = (text: string): ScriptFile[] =>
   objectsIn(text).map((script) => {
     if (script.triggers !== undefined) throw new Error('It is a flow: import it in Flows');
     return {
-      id: nameAt(script.id, 'id'),
+      id: idAt('Script')(script.id, 'id'),
       kind: oneOf(['action', 'prompt'])(script.kind, 'kind'),
       label: nameAt(script.label, 'label'),
       category: nameAt(script.category, 'category'),

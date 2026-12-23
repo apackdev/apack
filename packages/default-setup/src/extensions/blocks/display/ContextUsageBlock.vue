@@ -1,151 +1,90 @@
 <template>
-  <div class="rounded-lg bg-neutral-850 border border-neutral-800 animate-fade-in min-w-[480px]">
-    <!-- Header -->
-    <div class="px-4 pt-4 pb-3">
-      <div class="flex items-baseline justify-between mb-3">
-        <span class="text-xs text-neutral-500 font-mono">{{ data.model || '—' }}</span>
-        <span class="text-xs tabular-nums" :class="usageColor">{{ data.percentage }}%</span>
+  <div class="w-[480px] max-w-full overflow-hidden rounded-lg border border-line bg-surface text-xs">
+    <div class="space-y-3 p-3">
+      <div>
+        <p class="flex items-baseline justify-between gap-3">
+          <span class="text-base font-medium tabular-nums" :class="fullness">{{ data.percentage }}%</span>
+          <span class="truncate text-fg-subtle">{{ data.model || '—' }}</span>
+        </p>
+        <p class="mt-0.5 tabular-nums text-fg-muted">{{ tokens(data.totalTokens) }} of {{ tokens(data.maxTokens) }} tokens used</p>
       </div>
-
-      <!-- Overall usage bar — stacked segments per category -->
-      <div class="h-2 bg-neutral-800 rounded-full overflow-hidden flex">
-        <div
-          v-for="cat in visibleCategories"
-          :key="'bar-' + cat.name"
-          class="h-full first:rounded-l-full last:rounded-r-full transition-all duration-300"
-          :class="getCategoryColor(cat.name)"
-          :style="{ width: `${cat.percentage}%` }"
-        />
+      <div class="flex h-2 gap-px overflow-hidden rounded-full bg-hover">
+        <div v-for="{ name, percentage } in used" :key="name" :class="colorOf(name)" :style="{ width: `${percentage}%` }" />
       </div>
-      <div class="flex justify-between mt-1.5 text-[11px] tabular-nums text-neutral-500">
-        <span>{{ fmt(data.totalTokens) }} used</span>
-        <span>{{ fmt(data.maxTokens) }} limit</span>
-      </div>
+      <ul class="space-y-1.5">
+        <li v-for="category in used" :key="category.name" class="flex items-center gap-2">
+          <span class="h-2 w-2 shrink-0 rounded-sm" :class="colorOf(category.name)" />
+          <span class="truncate text-fg">{{ category.name }}</span>
+          <span class="ml-auto tabular-nums text-fg-muted">{{ tokens(category.tokens) }}</span>
+          <span class="w-12 text-right tabular-nums text-fg-subtle">{{ category.percentage.toFixed(1) }}%</span>
+        </li>
+      </ul>
     </div>
 
-    <!-- Category breakdown -->
-    <div class="px-4 pb-4 pt-1">
-      <p class="text-[10px] uppercase tracking-wide text-neutral-500 mb-2.5">Breakdown</p>
-      <div class="space-y-2.5">
-        <div v-for="cat in visibleCategories" :key="cat.name" class="space-y-1">
-          <div class="flex items-baseline justify-between">
-            <div class="flex items-center gap-2">
-              <span class="w-2 h-2 rounded-sm shrink-0" :class="getCategoryColor(cat.name)" />
-              <span class="text-xs text-neutral-300">{{ cat.name }}</span>
-            </div>
-            <div class="flex items-baseline gap-3">
-              <span class="text-xs tabular-nums text-neutral-400">{{ fmt(cat.tokens) }}</span>
-              <span class="text-[11px] tabular-nums text-neutral-600 w-10 text-right">{{ cat.percentage.toFixed(1) }}%</span>
-            </div>
-          </div>
-          <div class="h-1 bg-neutral-800 rounded-full overflow-hidden">
-            <div
-              class="h-full rounded-full transition-all duration-300"
-              :class="getCategoryColor(cat.name)"
-              :style="{ width: barWidth(cat.percentage) }"
-            />
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Memory Files -->
-    <details v-if="data.memoryFiles?.length" class="border-t border-neutral-800 group">
-      <summary
-        class="px-4 py-2.5 text-[10px] uppercase tracking-wide text-neutral-500 cursor-pointer select-none hover:text-neutral-400 flex items-center gap-1.5"
-      >
-        <ChevronRight :size="14" class="transition-transform group-open:rotate-90 shrink-0" />
-        Memory Files
-        <span class="text-neutral-600 ml-auto tabular-nums normal-case tracking-normal">{{ data.memoryFiles.length }}</span>
-      </summary>
-      <div class="px-4 pb-3 space-y-1.5">
-        <div v-for="f in data.memoryFiles" :key="f.path" class="flex items-center gap-3 text-xs">
-          <span class="text-neutral-500 shrink-0 w-14">{{ f.type }}</span>
-          <span class="text-neutral-300 font-mono truncate flex-1 text-[11px]" :title="f.path">{{ shortenPath(f.path) }}</span>
-          <span class="text-neutral-500 tabular-nums shrink-0">{{ fmt(f.tokens) }}</span>
-        </div>
-      </div>
-    </details>
-
-    <!-- Skills -->
-    <details v-if="data.skills?.length" class="border-t border-neutral-800 group">
-      <summary
-        class="px-4 py-2.5 text-[10px] uppercase tracking-wide text-neutral-500 cursor-pointer select-none hover:text-neutral-400 flex items-center gap-1.5"
-      >
-        <ChevronRight :size="14" class="transition-transform group-open:rotate-90 shrink-0" />
-        Skills
-        <span class="text-neutral-600 ml-auto tabular-nums normal-case tracking-normal">{{ data.skills.length }}</span>
-      </summary>
-      <div class="px-4 pb-3 space-y-1.5">
-        <div v-for="s in data.skills" :key="s.name" class="flex items-center gap-3 text-xs">
-          <span class="text-neutral-300 truncate flex-1">{{ s.name }}</span>
-          <span class="text-neutral-500 tabular-nums shrink-0">{{ fmt(s.tokens) }}</span>
-        </div>
-      </div>
-    </details>
+    <Disclosure v-if="data.memoryFiles?.length" label="Memory files" class="border-t border-line">
+      <template #about>{{ data.memoryFiles.length }}</template>
+      <ul class="space-y-1.5 px-3 pb-3 pt-1">
+        <li v-for="file in data.memoryFiles" :key="file.path" class="flex items-center gap-2">
+          <span class="w-14 shrink-0 text-fg-subtle">{{ file.type }}</span>
+          <Tooltip :text="file.path" repeats>
+            <span class="truncate font-mono text-fg">{{ endOf(file.path) }}</span>
+          </Tooltip>
+          <span class="ml-auto shrink-0 tabular-nums text-fg-muted">{{ tokens(file.tokens) }}</span>
+        </li>
+      </ul>
+    </Disclosure>
+    <Disclosure v-if="data.skills?.length" label="Skills" class="border-t border-line">
+      <template #about>{{ data.skills.length }}</template>
+      <ul class="space-y-1.5 px-3 pb-3 pt-1">
+        <li v-for="skill in data.skills" :key="skill.name" class="flex items-center gap-2">
+          <span class="truncate text-fg">{{ skill.name }}</span>
+          <span class="ml-auto shrink-0 tabular-nums text-fg-muted">{{ tokens(skill.tokens) }}</span>
+        </li>
+      </ul>
+    </Disclosure>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { ChevronRight } from 'lucide-vue-next';
+import Disclosure from '@apackdev/ui/design/Disclosure';
+import Tooltip from '@apackdev/ui/design/Tooltip';
 
-interface ContextCategory {
-  name: string;
-  tokens: number;
-  percentage: number;
-}
+/** How full an agent's context window is, and with what */
+const props = defineProps<{
+  data: {
+    model: string;
+    totalTokens: number;
+    maxTokens: number;
+    percentage: number;
+    categories: { name: string; tokens: number; percentage: number }[];
+    memoryFiles?: { type: string; path: string; tokens: number }[];
+    skills?: { name: string; source: string; tokens: number }[];
+  };
+}>();
 
-interface ContextUsageData {
-  model: string;
-  totalTokens: number;
-  maxTokens: number;
-  percentage: number;
-  categories: ContextCategory[];
-  memoryFiles?: Array<{ type: string; path: string; tokens: number }>;
-  skills?: Array<{ name: string; source: string; tokens: number }>;
-}
+const used = computed(() => props.data.categories.filter(({ name }) => name !== 'Free space' && name !== 'Autocompact buffer'));
 
-const props = defineProps<{ data: ContextUsageData }>();
+const fullness = computed(() => (props.data.percentage >= 90 ? 'text-danger' : props.data.percentage >= 75 ? 'text-warning' : 'text-fg'));
 
-const visibleCategories = computed(() => props.data.categories.filter((c) => c.name !== 'Free space' && c.name !== 'Autocompact buffer'));
-
-const usageColor = computed(() => {
-  const p = props.data.percentage;
-  if (p >= 90) return 'text-red-400';
-  if (p >= 75) return 'text-yellow-400';
-  return 'text-neutral-200';
-});
-
-const CATEGORY_COLORS: Record<string, string> = {
-  'System prompt': 'bg-neutral-500',
-  'System tools': 'bg-blue-500',
-  'MCP tools': 'bg-cyan-500',
-  'Memory files': 'bg-orange-500',
-  'Skills': 'bg-yellow-500',
-  'Messages': 'bg-purple-500',
-  'Custom Agents': 'bg-emerald-500',
+/** By the names the agent gives them */
+const COLORS: Partial<Record<string, string>> = {
+  'System prompt': 'bg-tag-9',
+  'System tools': 'bg-tag-1',
+  'MCP tools': 'bg-tag-6',
+  'Custom Agents': 'bg-tag-4',
+  'Memory files': 'bg-tag-2',
+  'Skills': 'bg-tag-7',
+  'Messages': 'bg-tag-3',
 };
+const colorOf = (name: string) => COLORS[name] ?? 'bg-tag-8';
 
-function getCategoryColor(name: string): string {
-  return CATEGORY_COLORS[name] ?? 'bg-neutral-500';
-}
+const short = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+const tokens = (count: number) => short.format(count);
 
-function barWidth(pct: number): string {
-  if (pct <= 0) return '0%';
-  return `${Math.max(pct, 0.5)}%`;
-}
-
-function fmt(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-  return String(n);
-}
-
-function shortenPath(path: string): string {
-  if (!path) return '';
-  const segments = path.split('/').filter(Boolean);
-  if (segments.length <= 3) return path;
-  return `…/${segments.slice(-3).join('/')}`;
-}
+/** The last names of a path, which tell it from the others */
+const endOf = (path: string) => {
+  const names = path.split('/').filter(Boolean);
+  return names.length > 3 ? `…/${names.slice(-3).join('/')}` : path;
+};
 </script>

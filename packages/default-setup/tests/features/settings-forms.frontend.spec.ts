@@ -5,7 +5,6 @@ import { nextTick, type Component } from 'vue';
 import { system } from '@apackdev/state';
 import { fakeSettings, population, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import type logsState from '#features/logs/fe/state.ts';
-import { bindSettings } from '#generated/settings-fe.ts';
 import { provide } from '#generated/state-fe.ts';
 import manifest from '../../apack.json';
 import { mount, unmountAll } from '../_support/page.ts';
@@ -52,15 +51,13 @@ const forms = population('the settings forms this pack ships', [
 ]);
 
 let sys: ReturnType<typeof system>;
-let settings: ReturnType<typeof bindSettings>;
 
 beforeEach(() => {
   startFeTestRuntime({
+    settings: fakeSettings(),
     client: { watchView: () => () => {} },
     stateSystem: { read: () => SHELL, subscribe: () => () => {}, send() {} } as never,
   });
-  settings = bindSettings(fakeSettings());
-  settings.activate();
   sys = system({ side: 'window' });
   sys.attach({ tell: () => {}, ask: () => () => {}, follow: () => ({ stop: () => {} }) });
   for (const [path, state] of Object.entries(states)) sys.start(`default-setup/${path.split('/').at(-3)}`, state);
@@ -68,7 +65,6 @@ beforeEach(() => {
 afterEach(() => {
   unmountAll();
   sys.stop();
-  settings.dispose();
   stopFeTestRuntime();
 });
 

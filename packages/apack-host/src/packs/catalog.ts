@@ -50,7 +50,6 @@ import type {
 
 export type {
   PackCatalogEntry,
-  PackCatalogFrame,
   PackCatalogProblem,
   PackCatalogSnapshot,
   PackCatalogSource,

@@ -61,7 +61,6 @@ function fixture() {
     packs: registry,
     catalog: {
       status: () => state.status,
-      problem: () => undefined,
       artifacts: () => state.artifacts,
       blocks: () => state.blocks,
       events: () => [],

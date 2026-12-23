@@ -254,11 +254,11 @@ function createActionRepository(
 export function scriptServices(sender: ActionSender): Readonly<Record<string, unknown>> {
   const { packs, ears } = boundHost();
   return {
+    repository: createActionRepository(packs, () => ears),
     ...packs.getRegisteredServices(),
     ...services,
     logger: createLogger(sender.via),
     emitter: createActionEmitter(sender),
-    repository: createActionRepository(packs, () => ears),
   };
 }
 

@@ -37,13 +37,8 @@ export interface WindowAsks {
   'app:relaunch': _HostBridge['apiStatus']['relaunch'];
   'renderer-log:write': _HostBridge['rendererLog']['write'];
 
-  'browser:create-tab': _HostBridge['browser']['createTab'];
-  'browser:load-tab': _HostBridge['browser']['loadTab'];
-  'browser:duplicate-tab': _HostBridge['browser']['duplicateTab'];
-  'browser:set-tab-muted': _HostBridge['browser']['setTabMuted'];
-  'browser:get-tabs': _HostBridge['browser']['getTabs'];
-  'browser:get-active-tab': _HostBridge['browser']['getActiveTab'];
-  'browser:clear-cache': _HostBridge['browser']['clearCache'];
+  'browser:get-state': _HostBridge['browser']['getState'];
+  'browser:clear-data': _HostBridge['browser']['clearData'];
 }
 
 /** What a window tells, and hears nothing back */
@@ -57,17 +52,14 @@ export interface WindowTells {
   /** It wants a port to the API, on `api:port`, now and each time the API starts */
   'api:request-port': () => void;
 
-  'browser:close-tab': _HostBridge['browser']['closeTab'];
-  'browser:select-tab': _HostBridge['browser']['selectTab'];
+  'browser:set-tabs': _HostBridge['browser']['setTabs'];
+  'browser:set-place': _HostBridge['browser']['setPlace'];
   'browser:navigate': _HostBridge['browser']['navigate'];
-  'browser:go-back': _HostBridge['browser']['goBack'];
-  'browser:go-forward': _HostBridge['browser']['goForward'];
-  'browser:reload': _HostBridge['browser']['reload'];
-  'browser:stop': _HostBridge['browser']['stop'];
-  'browser:set-bounds': _HostBridge['browser']['setBounds'];
-  'browser:show': _HostBridge['browser']['show'];
-  'browser:hide': _HostBridge['browser']['hide'];
-  'browser:toggle-devtools': _HostBridge['browser']['toggleDevTools'];
+  'browser:control': _HostBridge['browser']['control'];
+  'browser:set-zoom': _HostBridge['browser']['setZoom'];
+  'browser:find': _HostBridge['browser']['find'];
+  'browser:focus': _HostBridge['browser']['focus'];
+  'browser:remove-download': _HostBridge['browser']['removeDownload'];
 }
 
 /** What a window tells with a port beside it, keeping the other end */
@@ -85,11 +77,11 @@ export interface MainTells {
   /** A link from outside the app, which the window acts on */
   'protocol-action': Heard<_HostBridge['protocolAction']['onAction']>;
 
-  'browser:tab-created': Heard<_HostBridge['browser']['onTabCreated']>;
-  'browser:tab-removed': Heard<_HostBridge['browser']['onTabRemoved']>;
-  'browser:tab-updated': Heard<_HostBridge['browser']['onTabUpdated']>;
-  'browser:active-tab-changed': Heard<_HostBridge['browser']['onActiveTabChanged']>;
-  'browser:focus-address-bar': Heard<_HostBridge['browser']['onFocusAddressBar']>;
+  'browser:page': Heard<_HostBridge['browser']['onPage']>;
+  'browser:open': Heard<_HostBridge['browser']['onOpen']>;
+  'browser:close': Heard<_HostBridge['browser']['onClose']>;
+  'browser:key': Heard<_HostBridge['browser']['onKey']>;
+  'browser:downloads': Heard<_HostBridge['browser']['onDownloads']>;
 }
 
 /** What the main process tells a window with a port beside it */

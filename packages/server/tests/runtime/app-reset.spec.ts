@@ -40,14 +40,8 @@ const flows = () =>
 let fresh: { settings: unknown; flows: ReturnType<typeof flows> };
 
 beforeAll(async () => {
-  const { hostRegistration, createApplicationSystem, APPLICATION_SYSTEM_EVENTS, createSettingsSystem, settingsEvents } =
-    await import('@apackdev/host/features');
-  packs.registerPack(
-    hostRegistration({
-      application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
-      settings: { machine: createSettingsSystem(), receives: [...settingsEvents] },
-    }),
-  );
+  const { hostRegistration, createApplicationSystem, APPLICATION_SYSTEM_EVENTS } = await import('@apackdev/host/features');
+  packs.registerPack(hostRegistration({ application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS } }));
   // The API's boot, for the built-in packs
   // The app installs the packs it ships, then loads every installed pack
   await installShippedPacks(PACKAGES_DIR, resolveAppEnvironment().packsDir, {
@@ -116,9 +110,11 @@ it('restores unfinished onboarding and resumes it only after an explicit restart
   const bus = createAppBus(packs).start();
   const threadId = () => untypedQuery.all().withRole('assistant_birth').ids()[0];
   const context = () => threadId() && untypedQuery.ids(threadId()).pickOne(['context'])?.context;
+  // A window has loaded the pack's frontend
+  const clientReady = () => bus.send({ type: 'PACK_CLIENT_CONNECTED', packId: 'default-setup' });
   try {
     rootEvents.emitConnected();
-    rootEvents.emitPackClientConnected('default-setup');
+    clientReady();
     await expect.poll(() => opened.length).toBe(1);
     const id = threadId();
     expect(id).toBeDefined();
@@ -134,14 +130,14 @@ it('restores unfinished onboarding and resumes it only after an explicit restart
     expect(brain.read()?.at).toBe('stopped');
     expect(context()).toEqual(progress);
     expect(services.onboarding.isComplete()).toBe(false);
-    rootEvents.emitPackClientConnected('default-setup');
+    clientReady();
     expect(opened).toHaveLength(1);
 
     brain.send({ type: 'START_BRAIN' });
     await expect.poll(() => opened.length).toBe(2);
     expect(threadId()).toBe(id);
     expect(context()).toEqual(progress);
-    rootEvents.emitPackClientConnected('default-setup');
+    clientReady();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(opened).toHaveLength(2);
   } finally {

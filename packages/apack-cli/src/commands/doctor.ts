@@ -8,8 +8,7 @@ import { connect } from 'node:net';
 import { parseArgs } from 'node:util';
 import { resolveAppEnvironment, appDataDirFor, type AppChannel } from '@apackdev/sdk/env';
 import { findRunningApp } from '@apackdev/host/database';
-import { inspectApiRuntime } from '@apackdev/host/transport/tool-client';
-import { runtimeFilePath } from '@apackdev/host/transport/tool-socket';
+import { inspectApiRuntimeFile, runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { parseAppChannel } from '../utils';
 import { PRODUCT_NAMES } from '../app/channels';
@@ -80,7 +79,7 @@ export async function inspectApp(
   });
   const running = findRunningApp(context);
   await check('Runtime', async () => {
-    const runtime = inspectApiRuntime(context.appDir);
+    const runtime = inspectApiRuntimeFile(context.appDir);
     if (runtime.status === 'live') {
       const { pid, socket } = runtime.record;
       if (socket !== undefined) {

@@ -57,7 +57,7 @@ function onFirstConnection(event: Connected, scope: Pick<ShellHandlerScope, 'dat
  * Exported directly so `apack-state-graph` can analyze the shell state graph and `HostSurfaces` can type it.
  */
 export function createShellState(options: ShellOptions, runtime: ShellRuntimeBridge) {
-  const { packs, catalog, client, packFrontends, storage, notify, target } = options;
+  const { packs, catalog, packFrontends, client, storage, notify, target } = options;
   const scope = createShellScope(options, runtime);
 
   return hostState<ShellShape, ShellEvent>()({
@@ -75,7 +75,6 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
       defaultToggles: { canvas: false },
       panelSizes: given,
       hotkeysDisabled: false,
-      hotkeys: {},
       ownsLastActiveSurface: given,
       pendingSurfaceId: given,
       awaitingSurface: [],
@@ -85,12 +84,11 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
       packFrontendsNeedRefresh: false,
       acceptedPackRuntimes: {},
       packsWithFrontend: [],
-      packsUnloadedWhileLoading: [],
-      loadedPacksRead: false,
+      packFrontendsLoaded: false,
     },
     starts: () => ({
       entityOpening: createEntityOpeningState(scope.entityOpening),
-      packLoader: createPackFrontendLoaderState(client, packFrontends),
+      packLoader: createPackFrontendLoaderState(catalog, packFrontends),
     }),
     setup: ({ raise }) => {
       const raiseAndFlush = (event: ShellEvent) => {
