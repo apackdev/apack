@@ -1,5 +1,5 @@
 import { within, type Read } from '@apackdev/state';
-import type { EARS } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 import { state, type PackNet } from '#generated/state.ts';
 import type {
   AgentMode as AgentModeConfig,
@@ -7,10 +7,10 @@ import type {
   AgentThreadData,
   BlockResponse,
   ChatPage,
-  MessageEntity,
   MessageReferences,
   ThreadsSettings,
-} from '#generated/types.ts';
+} from '../../be/types.ts';
+import type { Message } from '../../entities.ts';
 import { finishedRun } from '../message-text.ts';
 import type { ChatState } from '../contract.ts';
 import {
@@ -33,7 +33,8 @@ export interface ActiveChatRootData {
   phase: string;
   phaseByModeName: Record<string, string | undefined>;
   modes: AgentModeConfig[];
-  chatSettings: AgentSettings;
+  /** With no setting but these two until they have come */
+  chatSettings: Pick<AgentSettings, 'modes' | 'hotkeys'> & Partial<AgentSettings>;
   quickPromptCursor: { x: number; y: number } | null;
   pendingThreadCwd: string | undefined;
   pendingForceDirectoryPicker: boolean | undefined;
@@ -47,7 +48,7 @@ export interface ActiveChatOpenData {
   threadId: string;
   openedThreadId: string | null;
   chatMessageIds: string[];
-  messageContents: Record<string, Partial<MessageEntity>>;
+  messageContents: Record<string, Partial<Message>>;
   messageStreams: Record<string, MessageStreamRun>;
   messageBlockStreams: Record<string, MessageBlockStreamRun>;
   messageViews: string[];
@@ -71,8 +72,8 @@ export type ActiveChatEvent =
   | { type: 'CLOSE_IF_MATCHING'; threadId: string }
   | { type: 'SET_WRITES_LOCKED'; locked: boolean; refused?: boolean }
   | { type: 'OPTIMISTIC_FIELD'; threadId: string; key: string; value: unknown }
-  | { type: 'MESSAGE_TEXT_APPENDED'; messageId: EARS.EntityId; at: number; text: string; done?: true }
-  | { type: 'MESSAGE_BLOCK_TEXT_APPENDED'; messageId: EARS.EntityId; blockId: EARS.EntityId; at: number; text: string; done?: true }
+  | { type: 'MESSAGE_TEXT_APPENDED'; messageId: IdOf; at: number; text: string; done?: true }
+  | { type: 'MESSAGE_BLOCK_TEXT_APPENDED'; messageId: IdOf; blockId: IdOf; at: number; text: string; done?: true }
   | { type: 'TOGGLE_QUICK_PROMPTS'; cursor: { x: number; y: number } }
   | { type: 'CLOSE_QUICK_PROMPTS' }
   | { type: 'SET_MODE'; mode: string }
@@ -300,7 +301,7 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
             if (!update.ok || !data.messageViews.includes(messageId)) return;
             const next = applyMessageUpdate(
               messageId,
-              update.value as MessageEntity | null,
+              update.value as Message | null,
               data.messageContents,
               data.messageStreams,
               data.messageBlockStreams,
@@ -515,7 +516,7 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
       }
       const nextThread: AgentThreadData = {
         ...defaultChatThread,
-        id: threadId as EARS.EntityId,
+        id: threadId as IdOf,
         messages: [],
       };
       return {

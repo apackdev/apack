@@ -3,8 +3,10 @@
 import * as fs from 'node:fs';
 import { vi } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
-import { services, type EntityId, type Services } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { services } from '../../../_support/script-services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { Services } from '../../../../src/replaced/services.ts';
+import { threadCommands, chatCommands, threadQueries, chatQueries } from '#features/threads/be/repository/index.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
 import type { QueryHandle } from '#features/code/be/services/claude-code/query.ts';
 import { action as claudeChat } from '../../../../src/content/actions/claude-code/chat.ts';
@@ -172,20 +174,19 @@ export function standInClaude({
 }
 
 /** A thread whose chat works in `cwd` */
-export function claudeThread(cwd: string, state: Record<string, unknown> = {}): EntityId {
-  const { id } = repository.threadCommands.create({ topic: 'Claude', instructions: '', tags: [] });
-  repository.threadCommands.update(id, { context: { claudeCode: { cwd, ...state } } });
+export function claudeThread(cwd: string, state: Record<string, unknown> = {}): IdOf {
+  const { id } = threadCommands.create({ topic: 'Claude', instructions: '', tags: [] });
+  threadCommands.update(id, { context: { claudeCode: { cwd, ...state } } });
   return id;
 }
 
 /** The user's message on a thread, sent to the chat as the flow sends it */
-export async function sendToClaude(threadId: EntityId, text: string, params: Record<string, unknown> = {}) {
-  const { id: messageId } = repository.chatCommands.addMessage({ threadId, sender: 'user', text });
+export async function sendToClaude(threadId: IdOf, text: string, params: Record<string, unknown> = {}) {
+  const { id: messageId } = chatCommands.addMessage({ threadId, sender: 'user', text });
   return { messageId, result: (await claudeChat({ threadId, text, messageId, ...params }, services)) as Record<string, any> };
 }
 
-export const claudeState = (threadId: EntityId) =>
-  (repository.threadQueries.byId(threadId) as any)?.context?.claudeCode as Record<string, any>;
+export const claudeState = (threadId: IdOf) => (threadQueries.byId(threadId) as any)?.context?.claudeCode as Record<string, any>;
 
-export const messageOf = (threadId: EntityId, messageId: string) =>
-  repository.chatQueries.threadData(threadId)?.messages?.find((message: any) => message.id === messageId) as any;
+export const messageOf = (threadId: IdOf, messageId: string) =>
+  chatQueries.threadData(threadId)?.messages?.find((message: any) => message.id === messageId) as any;

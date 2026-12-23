@@ -1,5 +1,5 @@
 import type { FlowDSL } from '@apackdev/sdk/build';
-import { entry, on, keepAlive, subflow, action, branch } from '#generated/flow-helpers.ts';
+import { entry, on, keepAlive, subflow, action, branch } from '#extensions/steps/flow-helpers.ts';
 
 export default {
   'Root Flow': {

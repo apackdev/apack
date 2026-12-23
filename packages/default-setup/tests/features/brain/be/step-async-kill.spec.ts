@@ -6,7 +6,7 @@ import { system } from '@apackdev/state';
 import { defectGuard } from '@apackdev/state/testing';
 import { testPacks } from '@apackdev/sdk/testing';
 import { state } from '#generated/state.ts';
-import { services } from '#generated/services.ts';
+import { services } from '@apackdev/sdk/services';
 import { stepState } from '#features/brain/be/step-system.ts';
 
 describe('stepState async self-kill safety', () => {

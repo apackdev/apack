@@ -23,7 +23,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { NodeEntity } from '#generated/types.ts';
+import type { NodeEntity } from '../nodes.ts';
 import BaseForm from '@apackdev/ui/components/BaseForm';
 import type { CreateNode } from './types.ts';
 import Fields from './fields.vue';

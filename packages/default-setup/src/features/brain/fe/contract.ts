@@ -1,9 +1,9 @@
 // The brain surface's contract. It declares no inbox: nothing outside the feature sends it events, and its own
 // system's outgoing union already reaches it. What it publishes is its state.
 //
-// A leaf: no machine, no other feature, and nothing from `#generated/*` but `types` and `ears`.
-// `apack.json` names it at `features[].surface.contract`.
-import type { EventListenerEntity } from '#generated/types.ts';
+// A leaf: it imports no machine and no other feature. `#generated/state` takes it from here, and the type of every machine
+// is worked out from that.
+import type { EventListenerEntity } from '../be/types.ts';
 import type { StepRuntimeError, RunNode, RunTree } from '@apackdev/sdk/steps';
 import type { NormalizedRunNodeTree } from './run-tree.ts';
 

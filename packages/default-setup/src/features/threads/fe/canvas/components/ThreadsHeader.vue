@@ -102,8 +102,8 @@ import { ref, computed, watch } from 'vue';
 import { Search, Filter, List, Columns3, PanelLeft, History, Archive, X } from 'lucide-vue-next';
 import Button from '@apackdev/ui/design/Button';
 import FilterPopover from './FilterPopover.vue';
-import { useState } from '#generated/state-fe.ts';
-import type { ThreadTagOption } from '#generated/types.ts';
+import { useState } from '#generated/fe.ts';
+import type { ThreadTagOption } from '../../../be/types.ts';
 
 const { state: threads, send, child } = useState('threads');
 const { state: catalog, send: sendCatalog } = useState(() => child('catalog'));

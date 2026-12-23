@@ -2,7 +2,8 @@
 // written in a real repository, as the agent's tools and its shell would write them.
 import * as path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { services, type EntityId } from '#generated/services.ts';
+import { services } from '../../../_support/script-services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { action as denyTool } from '../../../../src/content/actions/claude-code/deny-tool.ts';
 import { action as pauseTurn } from '../../../../src/content/actions/claude-code/pause-turn.ts';
 import { action as turnCompleted } from '../../../../src/content/actions/claude-code/turn-completed.ts';
@@ -26,7 +27,7 @@ async function seenTo(claude: Claude, turns = 1) {
   for (const completed of claude.completed()) await turnCompleted(completed, services);
 }
 
-const onlyDiffOf = (threadId: EntityId) => {
+const onlyDiffOf = (threadId: IdOf) => {
   const diffs = diffsOf(threadId);
   expect(diffs).toHaveLength(1);
   return diffs[0]!;

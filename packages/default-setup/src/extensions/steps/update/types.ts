@@ -1,6 +1,5 @@
 import type { NodeBase } from '@apackdev/sdk';
 import type { DSLNodeBase } from '@apackdev/sdk/build';
-import type { EARS } from '@apackdev/sdk';
 import type { FieldMapping, MapEntry } from '@apackdev/sdk/steps';
 
 export type UpdateOnMissing = 'fail' | 'ignore' | 'create';
@@ -25,6 +24,6 @@ export interface UpdateNode extends NodeBase {
   params?: Record<string, unknown>;
   fieldMappings?: FieldMapping[];
   onMissing?: UpdateOnMissing;
-  // The SDK's open EARS.Entity on purpose, as the create step's: any entity type a flow names
-  entityTypeTarget?: EARS.Entity;
+  // Any text, as the create step's
+  entityTypeTarget?: string;
 }

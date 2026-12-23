@@ -9,7 +9,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import TerminalActivityBadge from './TerminalActivityBadge.vue';
 import { statusToShow } from './status.ts';
 

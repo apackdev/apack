@@ -187,7 +187,7 @@
 
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue';
-import type { NodeEntity } from '#generated/types.ts';
+import type { NodeEntity } from '../nodes.ts';
 import BaseForm from '@apackdev/ui/components/BaseForm';
 import { validateCronExpression } from '@apackdev/sdk/cron';
 import type { ScheduleNode } from './types.ts';

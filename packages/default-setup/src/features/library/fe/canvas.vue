@@ -19,12 +19,12 @@
 </template>
 
 <script setup lang="ts">
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
 import { computed } from 'vue';
-import type { LibraryItem } from '#generated/types.ts';
+import type { LibraryItem } from '../be/types.ts';
 import type { ContentSection } from '#features/library/be/types.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import DocumentEditor from './components/DocumentEditor.vue';
 import FileSystemBrowser from './components/FileSystemBrowser.vue';
 
@@ -86,45 +86,45 @@ const currentEvents = computed(() => {
   const coreEvents = {
     // Document management
     CREATE_DOCUMENT: () => send({ type: 'CREATE_DOCUMENT' }),
-    EDIT_DOCUMENT: (payload: { documentId: EARS.EntityId }) => send({ type: 'EDIT_DOCUMENT', ...payload }),
-    DELETE_DOCUMENT: (payload: { documentId: EARS.EntityId }) => send({ type: 'DELETE_DOCUMENT', ...payload }),
-    SAVE_DOCUMENT: (payload: { name: string; content: ContentSection[]; tags: string[]; collectionId?: EARS.EntityId }) =>
+    EDIT_DOCUMENT: (payload: { documentId: IdOf }) => send({ type: 'EDIT_DOCUMENT', ...payload }),
+    DELETE_DOCUMENT: (payload: { documentId: IdOf }) => send({ type: 'DELETE_DOCUMENT', ...payload }),
+    SAVE_DOCUMENT: (payload: { name: string; content: ContentSection[]; tags: string[]; collectionId?: IdOf }) =>
       send({ type: 'SAVE_DOCUMENT', ...payload }),
     CANCEL_EDIT: () => send({ type: 'CANCEL_EDIT' }),
   };
 
   const fileBrowserEvents = {
-    NAVIGATE_TO_FOLDER: (payload: { folderId: EARS.EntityId | null }) => send({ type: 'NAVIGATE_TO_FOLDER', ...payload }),
+    NAVIGATE_TO_FOLDER: (payload: { folderId: IdOf | null }) => send({ type: 'NAVIGATE_TO_FOLDER', ...payload }),
     DOUBLE_CLICK_ITEM: (payload: { item: LibraryItem }) => send({ type: 'DOUBLE_CLICK_ITEM', ...payload }),
-    SELECT_ITEMS: (payload: { itemIds: EARS.EntityId[] }) => send({ type: 'SELECT_ITEMS', ...payload }),
+    SELECT_ITEMS: (payload: { itemIds: IdOf[] }) => send({ type: 'SELECT_ITEMS', ...payload }),
     SORT_BY: (payload: { column: 'name' | 'modified' | 'size' | 'kind' }) => send({ type: 'SORT_BY', ...payload }),
     CREATE_FOLDER: (payload: { name: string }) => send({ type: 'CREATE_FOLDER', ...payload }),
-    RENAME_ITEM: (payload: { itemId: EARS.EntityId; name: string }) => send({ type: 'RENAME_ITEM', ...payload }),
+    RENAME_ITEM: (payload: { itemId: IdOf; name: string }) => send({ type: 'RENAME_ITEM', ...payload }),
     DELETE_SELECTED_ITEMS: () => send({ type: 'DELETE_SELECTED_ITEMS' }),
-    BREADCRUMB_CLICK: (payload: { folderId: EARS.EntityId | null }) => send({ type: 'BREADCRUMB_CLICK', ...payload }),
+    BREADCRUMB_CLICK: (payload: { folderId: IdOf | null }) => send({ type: 'BREADCRUMB_CLICK', ...payload }),
     START_EDITING_ITEM: () => {
       // Clear the itemToEdit flag once editing has started
       send({ type: 'CLEAR_ITEM_TO_EDIT' });
     },
-    MOVE_ITEMS: (payload: { itemIds: EARS.EntityId[]; targetFolderId: EARS.EntityId | null }) => {
+    MOVE_ITEMS: (payload: { itemIds: IdOf[]; targetFolderId: IdOf | null }) => {
       send({ type: 'MOVE_ITEMS', ...payload });
     },
-    EXPAND_FOLDER: (payload: { folderId: EARS.EntityId }) => {
+    EXPAND_FOLDER: (payload: { folderId: IdOf }) => {
       send({ type: 'EXPAND_FOLDER', ...payload });
     },
-    COLLAPSE_FOLDER: (payload: { folderId: EARS.EntityId }) => {
+    COLLAPSE_FOLDER: (payload: { folderId: IdOf }) => {
       send({ type: 'COLLAPSE_FOLDER', ...payload });
     },
     CREATE_SYMLINK: (payload: { symlinkPath: string }) => {
       send({ type: 'CREATE_SYMLINK', ...payload });
     },
-    REFRESH_FOLDER: (payload: { folderId: EARS.EntityId }) => {
+    REFRESH_FOLDER: (payload: { folderId: IdOf }) => {
       send({ type: 'REFRESH_FOLDER', ...payload });
     },
-    RELINK_SYMLINK: (payload: { collectionId: EARS.EntityId; newPath: string }) => {
+    RELINK_SYMLINK: (payload: { collectionId: IdOf; newPath: string }) => {
       send({ type: 'RELINK_SYMLINK', ...payload });
     },
-    REMOVE_BROKEN_SYMLINK: (payload: { collectionId: EARS.EntityId }) => {
+    REMOVE_BROKEN_SYMLINK: (payload: { collectionId: IdOf }) => {
       send({ type: 'REMOVE_BROKEN_SYMLINK', ...payload });
       send({ type: 'NAVIGATE_TO_FOLDER', folderId: null });
     },

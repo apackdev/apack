@@ -1,4 +1,4 @@
-import type { Read, Value } from '@apackdev/state';
+import type { Read } from '@apackdev/state';
 import {
   canGoBack,
   canGoForward,
@@ -13,14 +13,13 @@ import {
   surfaceStorage,
   type HotkeyEvent,
   type HotkeysMap,
-  type SurfaceChrome,
   type TabGroup,
   type TabGroupColor,
 } from '@apackdev/sdk/fe';
 import type { KeyboardShortcut } from '@apackdev/sdk/types';
 import { ref as featureRef } from '#generated/ref.ts';
 import { state } from '#generated/state.ts';
-import type { CodeSettings } from '#generated/types.ts';
+import type { CodeSettings } from '../be/types.ts';
 import type { OutgoingCodeEvents } from '#features/code/be/contract.ts';
 import type { ActionTab, CodeContext, OpenFile, PromptTab, TerminalTab } from './contract.ts';
 import type { CodeInboxEvent, PanelType } from './inbox.ts';
@@ -458,7 +457,7 @@ export type CodeEvent =
   | { type: 'NAVIGATE_BACK' }
   | { type: 'NAVIGATE_FORWARD' };
 
-type CodeShape = {
+export type CodeShape = {
   data: CodeContext;
   arms: {
     restorePersistedTabsSettle: 'single';
@@ -479,15 +478,6 @@ type CodeShape = {
   states: {
     canvas: {};
   };
-};
-
-export const codeChrome: SurfaceChrome<Value<CodeShape>> = {
-  default: { label: 'Code', target: 'canvas' },
-  states: {
-    canvas: {
-      breadcrumb: { label: 'Code', target: 'canvas' },
-    },
-  },
 };
 
 const codeState = state<CodeShape, CodeEvent>()({
