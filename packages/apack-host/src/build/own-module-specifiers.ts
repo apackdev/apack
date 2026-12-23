@@ -2,41 +2,40 @@
  * The rule: an own-module specifier a pack wrote, and the file it should have named.
  *
  * A pack names its own modules two ways — the `#` subpath imports in its `package.json`, and a relative path
- * to a sibling — and either names the file that is there: `#generated/services.ts`, not
- * `#generated/services`; `./contract.ts`, not `./contract`.
+ * to a sibling — and either names the file that is there: `#generated/events.ts`, not
+ * `#generated/events`; `./contract.ts`, not `./contract`.
  *
  * **No runtime resolves an extensionless specifier in ESM.** Node's resolver does no extension guessing and
  * no directory-index resolution, deliberately, and esbuild follows it — given a pack's mapping it finds the
- * target and then refuses the path, naming the file it wanted. So an extensionless `#` import works only
- * while a build guesses the suffix, and this one stopped guessing
- * (`docs/archive/goals/goal-pack-imports-name-the-file.md`): one convention for hand-written code, generated
- * code and the scaffold, where there were three.
+ * target and then refuses the path, naming the file it wanted. So an extensionless `#` import would work only
+ * where a build guesses the suffix, and none here does
+ * (`docs/archive/goals/goal-pack-imports-name-the-file.md`): hand-written code, generated code and the
+ * scaffold follow one convention.
  *
  * The extension is `.ts` rather than `.js` because that is the file that exists: a pack is bundled rather
  * than emitted as individual modules, its tsconfig sets `allowImportingTsExtensions`, and `tsc`, `vue-tsc`,
- * Vite and esbuild all resolve it. The `@apackdev` packages have named their `.ts` sources for as long
+ * Vite and esbuild all resolve it. The `@apackdev` packages name their `.ts` sources too
  * (`check:specifiers`, `findJsSpecifiers`).
  *
  * **The rule is here; finding the specifiers is the caller's.** `npm run check:specifiers` applies this to
  * the packs in this checkout and `apack pack build` to every pack outside it, and each already parses a pack's
- * sources for other rules — so each hands its specifiers over and neither reimplements the rule. It was
- * briefly the other way round, with a regex and a hand-written comment stripper in here: that reported a
- * commented-out import as a real one whenever a regex literal earlier in the file held an unbalanced quote,
- * and read no `vi.mock('./x')` at all. A syntax tree has neither problem, and both callers had one already.
+ * sources for other rules — so each hands its specifiers over and neither reimplements the rule. A regex in
+ * here would do worse than their syntax trees: it reports a commented-out import as a real one wherever a regex
+ * literal earlier in the file holds an unbalanced quote, and reads no `vi.mock('./x')` at all.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { readSubpathImports } from './subpath-imports.ts';
 
 /**
- * The extensions a pack's module may have, source first, and the only place left that looks for one.
+ * The extensions a pack's module may have, source first.
  *
- * This is a diagnostic, not a resolver: nothing resolves an extensionless specifier any more, and the search
- * is here so the message can name the file the author meant instead of leaving them a bundler's error.
- * `.vue` is in the list for the same reason — Vite's default extensions leave it out, so an extensionless SFC
- * import never resolved anywhere, and naming it is more use than passing over it. `.json` is last, so a
- * `data.ts` beside a `data.json` wins: naming the file is right for every bundler in a pack's toolchain, and
- * what Node additionally wants for JSON — an import attribute — is past what this rule is about.
+ * This is a diagnostic, not a resolver: nothing resolves an extensionless specifier, and the search is here so
+ * the message can name the file the author meant instead of leaving them a bundler's error. `.vue` is in the
+ * list for the same reason: Vite's default extensions leave it out, and naming it is more use than passing over
+ * an import that resolves nowhere. `.json` is last, so a `data.ts` beside a `data.json` wins: naming the file is
+ * right for every bundler in a pack's toolchain, and what Node additionally wants for JSON — an import attribute —
+ * is past what this rule is about.
  */
 const MODULE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.vue', '.js', '.mjs', '.cjs', '.json'];
 

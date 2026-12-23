@@ -153,7 +153,6 @@ async function backupOf(
   }
 }
 
-/** Records another storage format in a database's own files, as a newer apack would have written them */
 /** Replaces a database's files with bytes no database holds, as files of a format this version can't read are to it */
 function writeUnreadableFiles(databaseDir: string): void {
   fs.writeFileSync(path.join(databaseDir, 'data.mdb'), Buffer.alloc(16384, 7));
@@ -878,10 +877,9 @@ describe('apack db script', () => {
     return file;
   }
 
-  // A script that awaits anything must finish before the command reports success: it used to exit early
-  // and say it worked, so an export wrote a truncated file and a prompt was never answered. Driven
-  // through the binary on purpose — in-process the command is just awaited, and a premature
-  // `process.exit` is exactly what an in-process call cannot catch.
+  // A script that awaits anything must finish before the command reports success: an early exit would say it
+  // worked over a truncated file or an unanswered prompt. Driven through the binary on purpose — in-process the
+  // command is just awaited, and a premature `process.exit` is exactly what an in-process call cannot catch.
   it('waits for a script that awaits, before the process exits', async () => {
     const dir = await appDataDir();
     const marker = path.join(dir, 'finished.txt');

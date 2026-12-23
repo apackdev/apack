@@ -34,10 +34,8 @@ function rendered(): { name: string; from: string }[] {
  * arrived, not by reading the config.
  *
  * Whether the packaging config *does* carry the templates is `internal-repo-checks/tests/packaged-app-files.tree.spec.ts`,
- * which asks electron-builder's own matcher. There used to be a second case here, comparing two string offsets to
- * pin one include's position — and measured, two patterns carry the templates independently, so that case failed
- * on an edit to either and not on the thing that breaks the app. The matcher case fails when no pattern reaches
- * them, which is the condition. This file is about the templates themselves.
+ * which asks electron-builder's own matcher and fails when no pattern reaches them. The text of the config can't say:
+ * two patterns carry the templates, each without the other. This file is about the templates themselves.
  */
 describe('what the scaffold ships', () => {
   /**

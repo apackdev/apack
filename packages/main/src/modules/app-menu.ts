@@ -19,8 +19,8 @@ export interface AppMenuEnvironment {
  * accelerators — which fire wherever focus is, so a terminal cannot refuse them. Electron's *default* menu's
  * are a shell's keys: Ctrl+R reloads the window where a shell searches its history, Ctrl+W closes the window
  * where a shell deletes a word, and Ctrl+C, Ctrl+A, Ctrl+Z and Ctrl+Q are interrupt, line-start, suspend and
- * flow control. So off macOS this is the two accelerators worth having and nothing else, and Electron's
- * default never gets installed (X3 in the terminal integration review).
+ * flow control. So off macOS this is the few accelerators worth having and nothing else, and Electron's
+ * default never gets installed.
  *
  * The editing keys need no entry: Chromium runs cut, copy, paste, select-all and undo itself in whatever is
  * focused, and a menu item would only take them from the terminal to do it. App commands are the renderer's
@@ -39,9 +39,8 @@ export function appMenuTemplate(
           { role: 'togglefullscreen', accelerator: 'F11' },
           // **Page zoom is kept, because `+`, `-` and `0` are not a shell's keys** — the rule above is about
           // the accelerators a terminal cannot refuse, and these are not among them. Installing a menu
-          // replaces Electron's default, which is where Ctrl+0 / Ctrl+Plus / Ctrl+Minus came from off macOS,
-          // and nothing else in the app binds them: without these entries page zoom simply became
-          // unreachable there, where the macOS menu beside them keeps all three.
+          // replaces Electron's default, and nothing else in the app binds Ctrl+0, Ctrl+Plus and Ctrl+Minus:
+          // without these entries page zoom would be out of reach there, where the macOS menu keeps all three.
           { role: 'resetZoom', accelerator: 'Control+0' },
           { role: 'zoomIn', accelerator: 'Control+Plus' },
           { role: 'zoomOut', accelerator: 'Control+-' },

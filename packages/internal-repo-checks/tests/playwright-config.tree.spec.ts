@@ -8,15 +8,12 @@ import { repoFiles } from './_support/repo-files.ts';
 /**
  * A Playwright config is a call to a helper, not a copy of one.
  *
- * The sibling of `pack-test-config.tree.spec.ts`, and it exists because the vitest half of this question was
- * answered and the Playwright half was not. There were six of these: the repo's own E2E config, the one
- * `apack pack init` scaffolds, both fixture packs', and the drive layer's two — and the repo's own had
- * already drifted to a `use` block giving it screenshots and traces that the three packs' lacked. Nobody
- * decided that; it is what six copies do.
+ * The sibling of `pack-test-config.tree.spec.ts`, for the other runner and for the same reason: copies of the same
+ * settings drift, as in one suite taking traces and another none, and nobody decides it.
  *
  * One helper per kind of run (`@apackdev/testing/playwright`), because a setting means something different
- * to each: an E2E suite has a budget to hold, a driving run has no timeout at all because someone is
- * watching it, and a serving session has four settings its HTTP handshake depends on.
+ * to each: an E2E suite has a budget to hold, and a driving run has no timeout at all because someone is
+ * watching it.
  */
 
 const HELPERS = ['definePackE2EConfig', 'defineDriveConfig'] as const;
@@ -37,7 +34,7 @@ const read = (file: string): string => fs.readFileSync(path.join(REPO_ROOT, file
 /**
  * Every Playwright config this repo tracks, derived from the tree rather than listed.
  *
- * A listed population is the failure this check is here to prevent — a seventh copy is a `cp` away, and a
+ * A listed population is the failure this check is here to prevent: one more copy is a `cp` away, and a
  * hand-written list would not see it.
  */
 const playwrightConfigs = (): string[] => [...repoFiles('*playwright.config.ts')].sort();
@@ -46,7 +43,7 @@ const delegates = (file: string): boolean => HELPERS.some((helper) => callsHelpe
 
 describe('a Playwright config calls its helper', () => {
   it('there are configs to check, so this is not vacuous', () => {
-    // Six at the time of writing: the root, the scaffolded template, two fixture packs, and drive's pair
+    // The root's, the two scaffolded templates', the two fixture packs' and the drive layer's
     expect(playwrightConfigs().length).toBeGreaterThan(4);
   });
 
@@ -109,9 +106,8 @@ describe('a Playwright config calls its helper', () => {
    * And the configs a pack author is *given*, which matter most: every pack outside this repo starts as a
    * copy of one, so a template that assembled its own would put the drift back at the source.
    *
-   * All three are files under `templates/`, which is the stronger subject — the drive pair were string
-   * literals in the command until this check wanted to read them. `scaffold-templates.spec.ts` holds the
-   * other half, that each one is still rendered by a call site.
+   * Both are files under `templates/`. `scaffold-templates.spec.ts` holds the other half, that each one is rendered
+   * by a call site.
    */
   it.each([
     ['pack/playwright.config.ts', 'definePackE2EConfig'],

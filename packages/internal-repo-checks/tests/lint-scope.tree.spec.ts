@@ -1,15 +1,12 @@
 // The lint gate's one exclusion, and whether anything holds it there.
 //
-// `lint:check` lints `packages/` since 8549f81a5, with a single exclusion: the CLI's scaffold templates. Their
-// parameter names are what a pack author reads when they open their first action, so `params`, `services`, `z`
-// and `flowId` are documentation there rather than unused bindings.
+// `lint:check` lints `packages/` with a single exclusion: the CLI's scaffold templates. Their parameter names are what
+// a pack author reads when they open their first action, so `params`, `services`, `z` and `flowId` are documentation
+// there rather than unused bindings.
 //
-// That exclusion is a pattern in `package.json`, and before this spec nothing read it. The failure it prevents is
-// not hypothetical — it happened, in this order: the templates' four parameters were renamed to `_params`,
-// `_services`, `_z`, `_flowId`, taking oxlint's own advice ("Unused parameters should start with a '_'"); that
-// broke `add-extensions.integration.spec.ts` and the chain, and shipped a scaffold whose whole API surface was
-// underscore-prefixed in a repo where `_` means @internal and host-only; it was reverted; then the exclusion was
-// added.
+// That exclusion is a pattern in `package.json`. Without it, oxlint's own advice ("Unused parameters should start with
+// a '_'") renames the four to `_params`, `_services`, `_z` and `_flowId`, and the scaffold then teaches every pack
+// author names that in this repo mean @internal and host-only.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { ESLint } from 'eslint';
@@ -47,7 +44,7 @@ const ignorePatterns = (script: string): string[] =>
 /**
  * The files oxlint reports on, run exactly as the gate runs it: from the repo root, over `.`. Linting the
  * template directory directly would report nothing about the exclusion, because oxlint resolves an ignore
- * pattern against the *linted root* — the reason the gate lints `.` at all (7080ebfe7).
+ * pattern against the *linted root* — the reason the gate lints `.` at all.
  *
  * A non-zero exit is what a finding looks like, so the output is read either way and only an unparseable one
  * fails here.
@@ -109,9 +106,7 @@ describe("the lint gate's scaffold exclusion", () => {
 
 /**
  * Every oxlint invocation here is `-D correctness`, so a disable naming a rule outside that category suppresses
- * nothing — and reads as protection while doing it. `sdk-bridge-drift.spec.ts` carried an
- * `eslint-disable-next-line no-console` that had never suppressed anything, and a commit message claimed widening
- * the gate had given it teeth; both were wrong, and the comment was removed rather than the claim weakened.
+ * nothing — and reads as protection while doing it, as an `eslint-disable-next-line no-console` would.
  *
  * The other linter is eslint, which has the rules oxlint has no notion of. Which of them it runs over a file is asked of
  * `eslint.config.ts` itself, so a rule turned off there leaves its disables inert here.

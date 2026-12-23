@@ -1,13 +1,12 @@
-// Where a terminal's shell is, asked of the broker rather than parsed a second time — X5.
+// Where a terminal's shell is, asked of the broker rather than parsed a second time.
 //
 // **The markers are read where the bytes arrive.** The broker scans every byte of the pty's output for
 // OSC 7, 633 and 1337 and holds what it read; asking it is one request over a socket the app already has
-// open. The app scanned the same bytes again with its own patterns over the highest-frequency feed it has,
-// and that copy could not see a sequence split across two reads, which is exactly what a prompt hook
-// writing a long path produces.
+// open. A second scan in the app, with patterns of its own over the highest-frequency feed it has, could not see a
+// sequence split across two reads, which is exactly what a prompt hook writing a long path produces.
 //
 // What the broker answers is decoded but not shaped: an OSC 7 URL gives `/C:/Users/...`, which nothing on
-// Windows can open. So the platform reader stays — over the authority's value instead of a second capture.
+// Windows can open. So the platform reader works on the broker's value.
 import { describe, expect, it } from 'vitest';
 import { system } from '@apackdev/state';
 import { resetTestData } from '@apackdev/testing/harness';

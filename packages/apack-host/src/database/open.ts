@@ -72,12 +72,6 @@ export interface DatabaseStoreOptions {
   clock?: EarsClock;
 }
 
-/**
- * The elmdb database at `path` and a new engine reading and writing it. The database keeps the schema it was last
- * held to; opened to write, it is held to what `schema` names too (`admin.declare`), and again each time those names
- * change (`onRegistrationChanged`: the app's registry, as packs register), so a declaration another pack made stays
- * while that pack registers. Nothing is installed.
- */
 /** Whether `next` adds or changes any declaration beyond what has already been monotonically declared in `declared`. */
 function hasNewDeclarations(declared: EngineSchema, next: EngineSchema): boolean {
   const prevTypes = declared.types ?? {};
@@ -108,6 +102,12 @@ function mergeDeclared(declared: EngineSchema, next: EngineSchema): EngineSchema
   };
 }
 
+/**
+ * The elmdb database at `path` and a new engine reading and writing it. The database keeps the schema it was last
+ * held to; opened to write, it is held to what `schema` names too (`admin.declare`), and again each time those names
+ * change (`onRegistrationChanged`: the app's registry, as packs register), so a declaration another pack made stays
+ * while that pack registers. Nothing is installed.
+ */
 export function openDatabaseStore({ path, schema, readOnly, warn, clock }: DatabaseStoreOptions): {
   database: EarsDatabase;
   engine: EarsEngine;

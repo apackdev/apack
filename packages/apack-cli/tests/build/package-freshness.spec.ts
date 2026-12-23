@@ -62,7 +62,6 @@ afterEach(() => {
   for (const dir of temps.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-/** A watched source tree plus its output tree, as a build unit sees them */
 /** A temp package to build: its sources, its output tree, and the unit that ties them together */
 interface Fixture {
   readonly root: string;
@@ -182,12 +181,12 @@ describe('the watched input set', () => {
 });
 
 /**
- * `buildScriptFor` reads a workspace's own `build:package` to answer how it is built — which is what the
- * exemption above turns on, and what nothing tested.
+ * `buildScriptFor` reads a workspace's own `build:package` to answer how it is built, which is what the exemption
+ * in `does not watch the code that decides freshness` below turns on.
  *
  * Against a fixture rather than the repo, because the repo cannot be used: `build:package` lives in a
  * `package.json` that is one of the unit's declared inputs, so editing it to see the answer change makes the
- * unit stale, and this file then refused to run. That is why it takes a `root`.
+ * unit stale. That is why it takes a `root`.
  */
 describe('buildScriptFor', () => {
   /** A tree with one workspace in it, as `buildScriptFor` walks one */
@@ -220,9 +219,8 @@ describe('buildScriptFor', () => {
 
 describe('refusing an unbuilt tree', () => {
   /**
-   * Gated on `CI` this never fired, because this repo's CI is off by design — and thirteen spec files sit
-   * behind the `false` it used to return. Put `process.env.CI`
-   * back in place of the escape and the first case below passes on an unbuilt tree, which is the bug.
+   * On every machine, not only where `CI` is set: this repo's CI is off by design, so a refusal that asked for it
+   * would never fire, and the specs that need the packages would pass over an unbuilt tree
    */
   it('refuses, naming the build command and the way to run anyway', () => {
     const refusal = unbuiltRefusal(false, 'npm run packages:build', {});
@@ -276,17 +274,15 @@ describe('the stamp protocol', () => {
 
   // These modules decide whether to build; none can change what a build emits (`NOT_A_BUILD_INPUT`).
   //
-  // Asked over **resolved** files rather than the declared strings, because an input may be a directory. This
-  // compared declarations until 2026-09-27, and a declaration of the whole `apack-host/src/build` then
-  // satisfied it while violating it: the directory contains `packages-built.ts` without equalling it, so the
-  // refusal and the guard demanding the same file coexisted for two commits. `inputFiles` carries the rule.
+  // Asked over **resolved** files rather than the declared strings, because an input may be a directory: one that
+  // declares the whole `apack-host/src/build` contains `packages-built.ts` without equalling it. `inputFiles`
+  // carries the rule.
   it('does not watch the code that decides freshness', () => {
     expect(Object.keys(NOT_A_BUILD_INPUT).length, 'an empty list makes this case vacuous').toBeGreaterThan(0);
     // A bundle that inlines @apackdev/host emits that source, so watching it is right — derived from the
     // workspace's own `build:package` rather than naming the two units, which is a fact about how they build.
-    // What `buildScriptFor` makes of a manifest is covered by `describe('buildScriptFor')` below, against a
-    // fixture: editing a real `build:package` to test it makes that unit stale, and a stale unit used to stop
-    // this file running at all.
+    // What `buildScriptFor` makes of a manifest is covered above, against a fixture: editing a real `build:package`
+    // to test it makes that unit stale.
     const inlinesHost = (workspace: string) => buildScriptFor(workspace) === 'scripts/bundle-package.ts';
     // A listed file in a package's own tree is that package's source, and so an input of its own build
     const packageDirs = new Map(
@@ -317,10 +313,8 @@ describe('the stamp protocol', () => {
 
 describe('covers', () => {
   /**
-   * The one thing this must not get wrong, and the reason the separator is in the comparison. Three questions
-   * about declared paths used to each write it out — is this file excluded, whose output is it, does one step's
-   * input tree hold another's — and a prefix match without the separator answers all three wrongly for a
-   * sibling whose name starts with the same letters.
+   * The one thing this must not get wrong, and the reason the separator is in the comparison: a prefix match
+   * without it takes a sibling whose name starts with the same letters for a path under the directory
    */
   it('covers a path under it, and not a sibling whose name merely starts the same', () => {
     expect(covers('src/build', 'src/build/packages-built.ts')).toBe(true);
@@ -333,10 +327,10 @@ describe('covers', () => {
 /**
  * The other half of `covers`: both sides of every comparison it makes have to be spelled the same way.
  *
- * One side is always a hand-written POSIX literal, such as a unit's declared `packages/apack-sdk/dist`,
- * and the other came from `path.relative`, which is backslash-separated on Windows, where nothing matched and a
- * unit hashed its own declared outputs into its own fingerprint. Neither case below can fail on this platform,
- * because here `path.sep` is already `/`; what they hold is the thing that makes the other platform correct.
+ * One side is always a hand-written POSIX literal, such as a unit's declared `packages/apack-sdk/dist`, and a bare
+ * `path.relative` gives backslashes on Windows, where nothing would match and a unit would hash its own declared
+ * outputs into its own fingerprint. Neither case below can fail on this platform, because here `path.sep` is already
+ * `/`; what they hold is the thing that makes the other platform correct.
  */
 describe('repoRelative', () => {
   it('is what path.relative already gives on a platform whose separator is a slash', () => {
@@ -368,11 +362,8 @@ describe('repoRelative', () => {
 });
 
 describe('the input fingerprint', () => {
-  // A unit's own output is never its own input, however broadly its inputs are declared. Two chain steps
-  // declare a whole tree and then write into it — `build:default-setup` writes `src/__generated__` under the `src` it
-  // reads, the fixture-pack check writes each pack's `dist` under the `tests/packs` it reads — and both
-  // were self-invalidating in waiting: the only thing keeping them cached was those builds happening to be
-  // byte-identical, and the pack build already is not (union ordering in its emitted declarations).
+  // A unit's own output is never its own input, however broadly its inputs are declared: one that declares a whole
+  // tree and then writes into it would make itself stale with every build whose bytes differ from the last
   it("ignores a change under the unit's own output, and still sees one under its inputs", () => {
     const f = fixture();
     // The output tree sits inside the input tree, which is the shape that caused this
@@ -440,7 +431,7 @@ describe('the input fingerprint', () => {
   });
 
   it('does not throw when a watched file disappears mid-walk', () => {
-    // The pretest reported this ENOENT as "npm run packages:build failed" though the build never ran
+    // Thrown, the ENOENT would read as a build that failed though none ran
     const f = fixture();
     const gone = path.join(f.src, 'gone.ts');
     fs.writeFileSync(gone, 'export const gone = true;\n');
@@ -457,9 +448,9 @@ describe('the staleness verdict', () => {
   });
 
   it('is stale without a stamp, even when the output tree looks complete', () => {
-    // A failed build leaves exactly this, and the complete tree is no longer a lie about it: the build stages
-    // its work and renames it into place, so what a reader finds is the *previous* build whole, with its
-    // stamp dropped on the throw. Unstamped is the only thing left saying don't trust it
+    // A failed build leaves exactly this: the build stages its work and renames it into place, so what a reader
+    // finds is the *previous* build whole, with its stamp dropped on the throw. The missing stamp is the only thing
+    // that says don't trust it
     const f = fixture();
     expect(unitStaleReason(f.unit, path.join(f.root, 'stamp.json'))).toMatch(/no stamp/);
   });
@@ -496,7 +487,7 @@ describe('the staleness verdict', () => {
   });
 
   it('becomes stale when something else writes into the output tree', () => {
-    // A stray file, .DS_Store or another tool's output used to raise the "built at" baseline
+    // A stray file, .DS_Store or another tool's output is none of the build's
     const f = fixture();
     const stamp = stampFor(f);
     fs.writeFileSync(path.join(f.out, '.DS_Store'), 'junk');
@@ -505,8 +496,8 @@ describe('the staleness verdict', () => {
   });
 
   it('stays fresh when a source is dated in the future, so the check cannot loop', () => {
-    // An output can never be newer than a future-dated source: the old check rebuilt every run and
-    // still reported stale afterwards, telling the user to run what they had just run
+    // An output can never be newer than a future-dated source: a check that compared times would rebuild every run
+    // and still report stale afterwards, telling the user to run what they had just run
     const f = fixture();
     const stamp = stampFor(f);
     const future = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -538,11 +529,8 @@ describe('the staleness verdict', () => {
 /**
  * Which input moved, for a report that has to name it rather than say a write happened.
  *
- * The shipped version of that report walked mtimes of its own, and the two answers disagreed the first time
- * it mattered: it named a compiled content that `tests/e2e/app-integration/dev-reload.spec.ts` rewrites with the bytes it already
- * had, and the diagnosis that followed was about the wrong file. Every case here is the pair of questions those
- * two walks answer differently — `it names nothing when only an mtime moved` is the one that fails on an mtime
- * walk, and is why this exists.
+ * It asks what the verdict asked, the digests, and never a walk of mtimes: a file rewritten with the bytes it
+ * already had moved no input, and naming it would send the reader to the wrong file.
  */
 describe('which inputs changed', () => {
   /** What a successful run records beside the fingerprint: the half that lets the next run explain itself */
@@ -661,10 +649,10 @@ describe('which inputs changed', () => {
 /**
  * Asking about many units at one moment, over one reading of the tree.
  *
- * Units overlap: twelve chain steps declare 18,001 files between them and 3,518 distinct ones, so the primitive
- * reads the shared trees five times over. A sweep reads each once. What it buys is I/O, not a different
- * derivation — the fingerprints are the same ones — so the first case here is the equivalence everything else
- * rests on, and the rest are about the lifetime that equivalence depends on.
+ * Units overlap: the bundles inline the source other units build, so asked one by one they read the shared trees
+ * several times over. A sweep reads each once. What it buys is I/O, not a different derivation — the fingerprints
+ * are the same ones — so the first case here is the equivalence everything else rests on, and the rest are about
+ * the lifetime that equivalence depends on.
  */
 describe('a freshness sweep', () => {
   it('gives the verdict an unshared check gives, for every unit it is asked about', () => {
@@ -804,9 +792,8 @@ describe('diffableStamp', () => {
   });
 
   /**
-   * One predicate, asked twice. These two answered differently for a non-string fingerprint — `has not run yet`
-   * from the explainer and `another format` from the verdict — which is the self-contradicting line this whole
-   * block exists to prevent, reachable through a door the version clause was standing beside rather than in.
+   * One predicate, asked twice: the explainer and the verdict that answered differently for a fingerprint that is no
+   * string would print the self-contradicting line this whole block exists to prevent
    */
   it('agrees with unitStaleReason about what a fingerprint is', () => {
     const f = fixture();
@@ -832,9 +819,8 @@ describe('the stale message', () => {
 
   /**
    * The reason is the same sentence for every healthy unit — `its inputs changed since the last successful run`
-   * is the only verdict one can have — so it is the file that tells the five callers of this message apart. Four
-   * of them are a refusal someone is stopped by, including the one a pack author reads about a checkout that may
-   * not be theirs.
+   * is the only verdict one can have — so it is the file that tells one report from another. Most who read it are
+   * stopped by it, the pack author among them whose pack is linked to a checkout that may not be theirs.
    */
   it('names what moved, after the reason that is the same for all of them', () => {
     const message = staleMessage([
@@ -845,7 +831,7 @@ describe('the stale message', () => {
 
   /**
    * A suffix rather than a line of its own, because a reader counts these against the "Rebuilding N of M" printed
-   * under them — which is what the case above pins, and why it needed no edit when this arrived.
+   * under them
    */
   it('keeps one line per unit whether or not it can say what moved', () => {
     const message = staleMessage([
@@ -890,11 +876,11 @@ describe('a stamped build', () => {
   /**
    * The other half of the atomic swap, and without it the swap buys nothing. A build that renames its output
    * into place never publishes a half-built tree — but a reader mid-build asks the *stamp*, and a stamp removed
-   * before the run reads as `'no stamp'`, which is stale, which is the wait the rename was meant to remove.
+   * before the run reads as `'no stamp'`, which is stale, which is the wait the rename is there to spare.
    *
    * So this is the one a reader cares about: throughout the build, the previous build is **fresh**, not merely
-   * present. The build that mutates its output in place keeps the opposite contract, which is why the option is
-   * the caller's — `stampedRunAll`'s comment has the two kills side by side.
+   * present. A run that writes over its output in place keeps the opposite contract, which is why `atomic` is the
+   * caller's to say (`stampedRunAll`).
    */
   it('leaves the previous build fresh while an atomic build runs, since there is no half-built tree to disown', async () => {
     const f = fixture();
@@ -952,12 +938,11 @@ describe('a stamped build', () => {
 /**
  * That the build lock is hung on an interrupt at all.
  *
- * Node runs no `exit` handler for a signal, so without these a Ctrl-C'd `packages:build` left its lock behind
- * for the next arrival to take over — which works, and costs that arrival the wait plus a message about a
- * holder that is gone. **What is asked here is the registration, not the release**: that a `SIGINT` handler
- * removes the file is `exclusive-lock.ts`'s behaviour, and `apack-host/tests/database/write-lock.spec.ts`
- * already proves it with a real spawned holder per signal. Counting listeners is the part that is this
- * lock's own, and it is cheap.
+ * Node runs no `exit` handler for a signal, so without these a Ctrl-C'd `packages:build` would leave its lock for
+ * the next arrival to take over, which costs that one the wait and a message about a holder that is gone. **What is
+ * asked here is the registration, not the release**: that a lock is gone after each signal is proven with a real
+ * spawned holder for `exclusive-lock.ts`, whose shape this one has (`apack-host/tests/database/write-lock.spec.ts`).
+ * Counting listeners is the part that is this lock's own, and it is cheap.
  */
 describe('the build lock on the way out', () => {
   const listeners = () => ({
@@ -1142,8 +1127,7 @@ describe('the build lock', () => {
 });
 
 // The write side of the protocol. The read side is above; these are the two functions that put a stamp on
-// disk, and nothing tested them — including the ordering `stampedRunAll` exists for, which is the whole
-// reason it is not a loop over `stampedRun`.
+// disk, with the ordering `stampedRunAll` exists for, which is the whole reason it is not a loop over `stampedRun`.
 describe('recording that something ran', () => {
   it('leaves the unit fresh, and clears the stamp first so an interrupted run reads as never run', async () => {
     const f = fixture();
@@ -1238,18 +1222,6 @@ describe('recording that something ran', () => {
 });
 
 /**
- * What a caller that has already built the packages does when one is stale anyway.
- *
- * The refusal exists because building here would race whatever is rewriting that dist, and the failure would
- * then be about the race — `building @apackdev/sdk failed` — rather than about the tree having moved. Both halves
- * were checked by hand when it was written (2026-09-24) and neither became a case, next to a flag nothing set,
- * so for eight days the branch could not run at all: the `@apackdev/source` condition, the chain, and every
- * suite's pretest all went through the other side of it.
- *
- * Driven through `EnsurePackagesOptions` rather than by making a real package stale, which would mean deleting
- * a cache stamp every other suite in the checkout is reading.
- */
-/**
  * The middle arm of `packageWriter`: a lock still on disk. None of the three states that produces is the
  * ordinary case — a crashed writer, one wedged past the wait's bound, or one that arrived between the wait
  * returning and the stamps being read — and whether it is still running is what tells them apart.
@@ -1274,7 +1246,7 @@ describe('a lock still on disk when the packages went stale', () => {
     expect(writer).toContain('is still running');
   });
 
-  // A crashed writer's record outlives it, and before this nothing read it
+  // A crashed writer's record outlives it
   it('names a holder that is gone, and says its lock was left behind', () => {
     const file = lockAt({
       pid: process.pid,
@@ -1305,6 +1277,14 @@ describe('a lock still on disk when the packages went stale', () => {
   });
 });
 
+/**
+ * What a caller that has already built the packages gets when one is stale anyway: a refusal, since building here
+ * would race whatever is rewriting that dist, and the failure would then be about the race — `building
+ * @apackdev/sdk failed` — rather than about the tree having moved.
+ *
+ * Driven through `EnsurePackagesOptions` rather than by making a real package stale, which would mean deleting
+ * a cache stamp every other suite in the checkout is reading.
+ */
 describe('ensurePackagesBuilt, where the caller says the packages are already built', () => {
   const moved: StaleUnit[] = [{ workspace: '@apackdev/sdk', reason: INPUTS_CHANGED, moved: 'src/index.ts' }];
 
@@ -1350,9 +1330,8 @@ describe('ensurePackagesBuilt, where the caller says the packages are already bu
   });
 
   /**
-   * **Who** moved it, which is the half that used to be a guess: the message named `packages:build` as "the
-   * usual cause" whatever had happened, so a reader chasing it had nothing to check. The three arms are the
-   * three states the evidence can be in, and each says only what it has.
+   * **Who** moved it, from evidence and never from a guess at a usual cause, which would give a reader nothing
+   * to check. The three arms are the three states the evidence can be in, and each says only what it has.
    *
    * The first is the ordinary one and the only one that can answer it. By the time staleness is read the
    * writer has finished — that is what let this run past the wait — so the lock is gone and what the wait
@@ -1366,8 +1345,8 @@ describe('ensurePackagesBuilt, where the caller says the packages are already bu
     expect(refusal, 'the guess it replaces').not.toMatch(/usual cause/);
   });
 
-  // Nothing took the lock, so it was something that does not take it. A fact, not a shrug — and the
-  // 2026-10-07 case, where two sessions shared a checkout and an editor was the writer
+  // Nothing took the lock, so it was something that does not take it. A fact, not a shrug: two sessions that share a
+  // checkout are this case, with an editor as the writer
   it('says so when nothing took the build lock', () => {
     const { refusal } = refusalWith(() => undefined);
 
@@ -1391,9 +1370,7 @@ describe('ensurePackagesBuilt, where the caller says the packages are already bu
    * And the wait comes first, which is the reason it is injectable at all.
    *
    * Reading the stamps while another process is rewriting them is the race `waitForPackageBuild` exists to
-   * avoid, so the order is the behaviour, not an implementation detail. It was unreachable from a test until
-   * `wait` joined the options: the three injected answers were consulted only after this had taken the repo's
-   * real lock.
+   * avoid, so the order is the behaviour, not an implementation detail
    */
   it('waits for a build already in flight before it reads any stamp', () => {
     const order: string[] = [];

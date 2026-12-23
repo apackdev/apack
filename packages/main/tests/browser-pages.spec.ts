@@ -1,7 +1,7 @@
 // The in-app browser's pages as the main process has them, driven as a window drives them: it says which tabs it has,
 // which one is up and where that is drawn, and hears what each page says of itself.
 import { EventEmitter } from 'node:events';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { BrowserPage } from '@apackdev/sdk/fe';
 import { installBrowser } from '../src/modules/browser/BrowserManager.ts';
 import { openAppWindow } from './app-window.ts';
@@ -229,23 +229,38 @@ describe('what a page says of itself', () => {
     expect(said('a').title).toBe('A');
   });
 
-  it('has the icon said last once it has loaded, for the same one is not said again', () => {
+  it('has the icon that was said last when it says none itself, for the same one is not said again', () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
     const { site, said } = opened();
-    site.emit('did-navigate', {}, 'https://a.example/');
-    site.emit('did-finish-load');
-    site.emit('page-favicon-updated', {}, ['icon']);
-
-    site.emit('did-navigate', {}, 'https://shares-it.example/');
-    expect(said('a').icon, 'it may have one of its own').toBe('');
-    site.emit('did-finish-load');
-    expect(said('a').icon).toBe('icon');
+    /** Goes to `url`, which says `icon` a moment after it has loaded if that is another than the last */
+    const load = (url: string, icon?: string) => {
+      site.emit('did-navigate', {}, url);
+      site.emit('did-stop-loading');
+      vi.advanceTimersByTime(20);
+      const before = said('a').icon ?? '';
+      if (icon) site.emit('page-favicon-updated', {}, [icon]);
+      vi.advanceTimersByTime(1_000);
+      return [before, said('a').icon];
+    };
+    expect(load('https://a.example/', 'a')).toEqual(['', 'a']);
+    expect(load('https://b.example/', 'b'), 'never the icon of the site before').toEqual(['', 'b']);
+    expect(load('https://shares-it.example/')).toEqual(['', 'b']);
 
     site.emit('did-fail-load', {}, -106, 'ERR_INTERNET_DISCONNECTED', 'https://gone.example/', true);
-    site.emit('did-finish-load');
+    site.emit('did-stop-loading');
+    vi.advanceTimersByTime(1_000);
     expect(said('a').icon, 'what Chromium draws of the problem is no page of a site').toBe('');
-    site.emit('did-navigate', {}, 'https://shares-it.example/');
-    site.emit('did-finish-load');
-    expect(said('a').icon, 'back from there').toBe('icon');
+    expect(load('https://b.example/'), 'back from there').toEqual(['', 'b']);
+    expect(load('about:blank')).toEqual(['', '']);
+
+    load('https://b.example/');
+    // It loaded something more meanwhile, and stopped again
+    site.emit('did-stop-loading');
+    site.emit('did-stop-loading');
+    site.emit('did-navigate', {}, 'https://a.example/');
+    vi.advanceTimersByTime(1_000);
+    expect(said('a').icon, 'gone on before it was sure').toBe('');
   });
 
   it('is why it can’t be drawn when its address can’t be reached, until it can', () => {

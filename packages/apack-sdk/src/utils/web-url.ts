@@ -3,8 +3,8 @@
  *
  * **Two doors open a link and both are reached by untrusted text** — a note the user pasted, a model's
  * answer, a pack's UI. The system browser is one (`openExternalUrl`, `@app/main`); a tab inside the app is
- * the other (`openLink`, `@apackdev/sdk/fe`), and it had no filter at all while the external branch did
- * (S4). So the rule lives here, in the one module both can reach, rather than beside either of them.
+ * the other (`openLink`, `@apackdev/sdk/fe`). So the rule lives here, in the one module both can reach: beside
+ * either of them, the other would open what it refuses.
  *
  * It is not a list of approved sites: the app opens links people wrote, in notes, chats, terminals and
  * packs' UIs, and such a list would either block what they open or grow until it approves everything.

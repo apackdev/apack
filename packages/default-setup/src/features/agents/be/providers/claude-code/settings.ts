@@ -6,7 +6,7 @@ export const claudeSettings: SettingsSchema = {
     permissionMode: {
       type: 'string',
       title: 'Permissions',
-      description: 'What it does without asking: only read, change files as well, or anything',
+      description: 'What it does without asking: only read, change files as well, or anything.',
       default: 'acceptEdits',
       enum: ['default', 'acceptEdits', 'bypassPermissions'],
       'x-labels': { default: 'Ask', acceptEdits: 'Edits', bypassPermissions: 'Everything' },
@@ -15,13 +15,13 @@ export const claudeSettings: SettingsSchema = {
     model: {
       type: 'string',
       title: 'Model',
-      description: 'A short name such as opus or sonnet, or a full one',
+      description: 'A short name such as opus or sonnet, or a full one.',
       'x-placeholder': "Claude Code's own choice",
     },
     effort: {
       type: 'string',
       title: 'Effort',
-      description: 'How hard it thinks about an answer. Not every model has each of these',
+      description: 'How hard it thinks about an answer. Not every model has each of these.',
       enum: ['low', 'medium', 'high', 'xhigh', 'max'],
       'x-labels': { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Very high', max: 'Highest' },
       'x-placeholder': "Claude Code's own choice",
@@ -29,7 +29,7 @@ export const claudeSettings: SettingsSchema = {
     worktree: {
       type: 'boolean',
       title: 'Worktree',
-      description: 'It makes a git worktree for itself, and leaves the folder as it is',
+      description: 'It makes a git worktree for itself, and leaves the folder as it is.',
       default: false,
     },
   },

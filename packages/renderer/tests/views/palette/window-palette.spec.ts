@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defineComponent, getCurrentInstance, h, nextTick, shallowRef, type VNodeChild } from 'vue';
 import { state } from '@apackdev/state';
-import type { AttentionItem, PaletteEntry, SearchHit } from '@apackdev/sdk/define';
+import type { AttentionItem, PaletteEntry, SearchArgs, SearchHit } from '@apackdev/sdk/define';
 import type { FeatureRef } from '@apackdev/sdk/ids';
 import { fakeSettings, nativeFrontendDeclarationFixture } from '@apackdev/sdk/testing';
 import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
@@ -23,6 +23,8 @@ import WindowPalette from '@/views/palette/WindowPalette.vue';
 
 const ask = vi.hoisted(() => vi.fn<AskSource>());
 vi.mock('@/runtime/search', () => ({ askFeature: ask }));
+const searchSettings = vi.hoisted(() => vi.fn<(args: SearchArgs) => SearchHit[]>());
+vi.mock('@/views/settings/search', () => ({ searchSettings }));
 vi.mock('@/views/layout/surface-navigation', async () => {
   const { shallowRef } = await import('vue');
   return { useSurfaceNavigation: () => shallowRef([]) };
@@ -70,6 +72,8 @@ const registration = {
   features: { board: { ...surface('mine/board', 'Board'), default: true as const }, chat: surface('mine/chat', 'Chat') },
 };
 
+const host = { id: 'host', features: { settings: surface('host/settings', 'Settings') } };
+
 /** The parts of two surfaces, the board being open, with the palette beside them */
 const Frame = defineComponent({
   setup() {
@@ -91,11 +95,15 @@ beforeEach(async () => {
   vi.stubGlobal('navigator', { platform: 'MacIntel' });
   [heard, act, over.value] = [[], () => {}, () => null];
   ask.mockReset().mockResolvedValue({ ok: true, value: [] });
+  searchSettings.mockReset().mockReturnValue([]);
   giveBack.mockReset();
 
-  const declaration = nativeFrontendDeclarationFixture(registration);
   const packs = createFePackRegistry();
-  packs.registerPackFE({ kind: 'native', declaration }, registration);
+  const declarations = [registration, host].map((pack) => {
+    const declaration = nativeFrontendDeclarationFixture(pack);
+    packs.registerPackFE({ kind: 'native', declaration }, pack);
+    return declaration;
+  });
   const offer = (feature: string, label: string, palette: PaletteEntry[]) => ({
     ref: `mine/${feature}` as FeatureRef,
     label,
@@ -107,7 +115,7 @@ beforeEach(async () => {
   shell = createShell({
     packs,
     catalog: {
-      ...createWindowPackCatalog({ catalog: unfollowed, dslDefinitions: unfollowed }, [declaration]),
+      ...createWindowPackCatalog({ catalog: unfollowed, dslDefinitions: unfollowed }, declarations),
       offers: () => [offer('board', 'Board', BOARD), offer('chat', 'Chat', CHAT)],
     },
     client: {
@@ -196,6 +204,18 @@ it('goes to what needs the person, which it lists before anything is typed', asy
   byRole('option', 'Which branch?, Has a question').click();
   await settle();
   expect([heard, isOpen()]).toEqual([[['SHOW', 'mine/chat']], false]);
+});
+
+it('finds in Settings too, which the window searches itself, and opens it there', async () => {
+  searchSettings.mockReturnValue([{ id: 'packs', title: 'Installed packs', open: { type: 'SHOW' } }]);
+  await command('k');
+  await type('packs');
+  expect(ask.mock.calls.map(([{ ref }]) => ref)).toEqual(['mine/board']);
+  expect(searchSettings).toHaveBeenCalledExactlyOnceWith({ text: 'packs', limit: 6 });
+  expect(byRole('group', 'Settings').querySelector('[role="option"]')!.textContent).toContain('Installed packs');
+  await press('Enter');
+  await settle();
+  expect([heard, shell.read()!.data.activeSurfaceId]).toEqual([[['SHOW', 'host/settings']], 'host/settings']);
 });
 
 it('does what the keys of a command do while it is open, which it lists them with, and closes by its own', async () => {

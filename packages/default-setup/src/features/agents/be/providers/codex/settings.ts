@@ -7,7 +7,7 @@ export const codexSettings: SettingsSchema = {
     approvals: {
       type: 'string',
       title: 'Approvals',
-      description: 'Who it asks before it does what the sandbox keeps from it: you, or a reviewer of its own',
+      description: 'Who it asks before it does what the sandbox keeps from it: you, or a reviewer of its own.',
       default: 'user',
       enum: ['user', 'auto_review'],
       'x-labels': { user: 'You', auto_review: 'Its reviewer' },
@@ -16,7 +16,7 @@ export const codexSettings: SettingsSchema = {
     sandbox: {
       type: 'string',
       title: 'Sandbox',
-      description: 'What it may change without asking: nothing, the files in its folder, or anything',
+      description: 'What it may change without asking: nothing, the files in its folder, or anything.',
       default: 'workspace-write',
       enum: ['read-only', 'workspace-write', 'danger-full-access'],
       'x-labels': { 'read-only': 'Read only', 'workspace-write': 'Folder', 'danger-full-access': 'Everything' },
@@ -25,13 +25,13 @@ export const codexSettings: SettingsSchema = {
     network: {
       type: 'boolean',
       title: 'Network',
-      description: 'Whether its commands reach the network when the sandbox is the folder',
+      description: 'Whether its commands reach the network when the sandbox is the folder.',
       default: false,
     },
     webSearch: {
       type: 'string',
       title: 'Web search',
-      description: 'Whether it searches the web: not at all, from pages that were kept, or as they are now',
+      description: 'Whether it searches the web: not at all, from pages that were kept, or as they are now.',
       default: 'cached',
       enum: ['disabled', 'cached', 'live'],
       'x-labels': { disabled: 'Off', cached: 'Cached', live: 'Live' },
@@ -40,13 +40,13 @@ export const codexSettings: SettingsSchema = {
     model: {
       type: 'string',
       title: 'Model',
-      description: 'The name of the model it runs on',
+      description: 'The name of the model it runs on.',
       'x-placeholder': "Codex's own choice",
     },
     effort: {
       type: 'string',
       title: 'Effort',
-      description: 'How hard it thinks about an answer. Not every model has each of these',
+      description: 'How hard it thinks about an answer. Not every model has each of these.',
       enum: ['minimal', 'low', 'medium', 'high', 'xhigh'],
       'x-labels': { minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Very high' },
       'x-placeholder': "Codex's own choice",

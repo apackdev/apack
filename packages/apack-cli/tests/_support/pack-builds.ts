@@ -33,7 +33,10 @@ const codegenIn = async (): Promise<void> => {
 const COMMANDS = {
   init: async () => (await import('../../src/commands/init')).init,
   add: async () => (await import('../../src/commands/add')).add,
-  build: async () => buildPackIn,
+  build: async () => {
+    await import('vite');
+    return buildPackIn;
+  },
   codegen: async () => codegenIn,
   export: async () => (await import('../../src/commands/archive')).exportPack,
 } satisfies Record<string, () => Promise<(args: string[]) => unknown>>;
@@ -65,15 +68,17 @@ export async function callCli(dir: string, command: keyof typeof COMMANDS, args:
       this.code = code;
     }
   }
+  // esbuild, and the one Vite has of its own, start a process in the folder they were loaded in and keep it. On Windows
+  // that folder can't be removed then, so they are loaded before this changes into the pack's
+  await import('esbuild');
+  const run = await COMMANDS[command]();
   try {
     process.chdir(dir);
     Object.assign(console, { log: capture, error: capture, warn: capture, info: capture });
     process.exit = ((code?: number) => {
       throw new Exited(code ?? 0);
     }) as typeof process.exit;
-    await (
-      await COMMANDS[command]()
-    )(args);
+    await run(args);
     return { code: 0, output: chunks.join('') };
   } catch (err) {
     return { code: err instanceof Exited ? err.code : 1, output: `${chunks.join('')}${err instanceof Exited ? '' : String(err)}` };
