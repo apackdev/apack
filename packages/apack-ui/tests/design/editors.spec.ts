@@ -123,7 +123,8 @@ describe('DiffEditor', () => {
     expect(typed).toEqual(['two!']);
 
     unmountAll();
-    expect([editor.disposed, original.disposed, modified.disposed]).toEqual([true, true, true]);
+    expect(editor.disposed).toBe(true);
+    expect(fake.models.filter((model) => !model.disposed)).toEqual([]);
   });
 });
 
