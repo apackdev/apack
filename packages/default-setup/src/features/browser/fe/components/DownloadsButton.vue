@@ -6,19 +6,21 @@
       </IconButton>
     </template>
     <ul class="min-h-0 overflow-y-auto p-1">
-      <li v-for="download in downloads" :key="download.id" class="flex items-center gap-1 rounded pr-1 hover:bg-hover">
-        <button
-          type="button"
-          class="min-w-0 flex-1 rounded px-2 py-1.5 text-left"
-          title="Show in its folder"
-          :disabled="download.state !== 'completed'"
-          @click="emit('show', download.path)"
-        >
-          <span class="block truncate text-sm text-fg">{{ nameOf(download) }}</span>
+      <li v-for="download in downloads" :key="download.id" class="flex items-center gap-0.5 py-1 pl-2 pr-1">
+        <p class="min-w-0 flex-1 text-sm">
+          <span class="block truncate text-fg" :title="nameOf(download)">{{ nameOf(download) }}</span>
           <span class="block truncate text-xs" :class="download.state === 'interrupted' ? 'text-danger' : 'text-fg-muted'">
             {{ sizeOf(download) }}
           </span>
-        </button>
+        </p>
+        <IconButton
+          v-if="download.state === 'completed'"
+          :icon="FolderOpen"
+          :label="`Show ${nameOf(download)} in its folder`"
+          size="sm"
+          side="left"
+          @click="emit('show', download.path)"
+        />
         <IconButton
           :icon="X"
           :label="download.state === 'progressing' ? `Stop ${nameOf(download)}` : `Remove ${nameOf(download)} from the list`"
@@ -33,7 +35,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Download, X } from 'lucide-vue-next';
+import { Download, FolderOpen, X } from 'lucide-vue-next';
 import type { BrowserDownload } from '@apackdev/sdk/fe';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Popover from '@apackdev/ui/design/Popover';

@@ -431,9 +431,13 @@ describe('downloads', () => {
     button('Downloads').click();
     await nextTick();
 
-    const [film, archive] = Array.from(document.querySelectorAll<HTMLButtonElement>('[role=dialog] li > button:first-child'));
-    expect([film.textContent, film.disabled]).toEqual(['film.mov512 B of 2.0 KB', true]);
-    archive.click();
+    expect(Array.from(document.querySelectorAll('[role=dialog] li p'), (said) => said.textContent)).toEqual([
+      'film.mov512 B of 2.0 KB',
+      'a.zip1.0 KB',
+    ]);
+    // One under way is no file to show yet
+    expect(document.querySelectorAll('[role=dialog] [aria-label^=Show]')).toHaveLength(1);
+    button('Show a.zip in its folder').click();
     expect(external).toEqual(['/downloads/a.zip']);
     button('Stop film.mov').click();
     expect(pages.last('removeDownload')).toEqual([2]);

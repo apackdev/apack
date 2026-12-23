@@ -125,7 +125,7 @@ async function appDataDir(): Promise<string> {
 /** A backup of a data dir, as the app exports it */
 async function backupOf(
   userDataDir: string,
-  { withMedia = false, databases }: { withMedia?: boolean; databases?: Array<'lmdb' | 'runHistory'> } = {},
+  { withMedia = false, withRunHistory = false }: { withMedia?: boolean; withRunHistory?: boolean } = {},
 ): Promise<string> {
   const paths = _appDataPaths(userDataDir);
   if (withMedia) {
@@ -140,12 +140,12 @@ async function backupOf(
     // Read-only: LMDB copies a database whose files this user can't write just as well
     readOnly: true,
   });
-  const runHistory = fs.existsSync(paths.runHistory) ? runHistoryAt(paths.runHistory, { readOnly: true }) : undefined;
+  const runHistory = withRunHistory ? runHistoryAt(paths.runHistory, { readOnly: true }) : undefined;
   try {
     return await exportDatabase(
       { lmdb: databaseBackupStore(store), ...(runHistory && { runHistory: databaseBackupStore(runHistory.database) }) },
       tempDir('backup-'),
-      { name: 'backup', mediaPath: paths.media, appVersion: '0.3.14', log, ...(databases && { databases }) },
+      { name: 'backup', mediaPath: paths.media, appVersion: '0.3.14', log },
     );
   } finally {
     store.close();
@@ -1383,7 +1383,7 @@ describe('apack db reset', () => {
 });
 
 describe('apack db import', () => {
-  const backupWith = async (title: string, options: { databases?: Array<'lmdb' | 'runHistory'> } = {}) => {
+  const backupWith = async (title: string, options: { withRunHistory?: boolean } = {}) => {
     const source = await appDataDir();
     await write(source, () => {
       untypedWrite(id('Note-a')).set('title', title);
@@ -1431,7 +1431,7 @@ describe('apack db import', () => {
   // rollback to put the user's data back
   it('refuses a backup whose run history this version cannot read, before replacing anything', async () => {
     const dir = await appDataDir();
-    const backup = await backupWith('From the backup', { databases: ['lmdb', 'runHistory'] });
+    const backup = await backupWith('From the backup', { withRunHistory: true });
     expect(fs.existsSync(path.join(backup, 'runHistory'))).toBe(true);
     // Files that aren't a run history at all: the app's database where the run history's should be
     fs.rmSync(path.join(backup, 'runHistory'), { recursive: true });
@@ -1447,7 +1447,7 @@ describe('apack db import', () => {
 
   it('brings back the run history the backup holds', async () => {
     const dir = await appDataDir();
-    const backup = await backupWith('From the backup', { databases: ['lmdb', 'runHistory'] });
+    const backup = await backupWith('From the backup', { withRunHistory: true });
     const history = () => runHistoryAt(_appDataPaths(dir).runHistory);
     const before = history();
     before.delete('RunNode-1');
@@ -1522,10 +1522,13 @@ describe('apack db import', () => {
     fs.writeFileSync(path.join(backup, 'metadata.json'), JSON.stringify({ ...metadata, databases: ['lmdb', 'runHistory'] }));
 
     const listed = await ok(['import', backup, '--data-dir', dir]);
-    expect(listed.out).toContain('lists runHistory but holds nothing for it, so it comes back empty');
+    expect(listed.out).toContain('lists runHistory but holds nothing for it, so what is here of it stays');
 
     await ok(['import', backup, '--force', '--data-dir', dir]);
     expect((await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out).toBe('From the backup');
+    const history = runHistoryAt(_appDataPaths(dir).runHistory);
+    expect(history.get('RunNode-1')).toMatchObject({ status: 'completed' });
+    history.close();
   });
 
   it('says when the backup holds rows of a type no installed pack declares, and keeps them', async () => {

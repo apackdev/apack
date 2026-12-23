@@ -138,7 +138,7 @@ export const databaseSystem: SystemOf<Contract, DatabaseShape> = state<DatabaseS
     },
     EXPORT_DATABASE: async ({ path, name, databases }) => {
       try {
-        return { path: await services.appData.exportBackup(path, name, databases) };
+        return { path: await services.appData.exportBackup(path, { name, withRunHistory: databases?.includes('runHistory') }) };
       } catch (error: unknown) {
         logger.error('Failed to export database:', { error: errorMessage(error) });
         throw error;

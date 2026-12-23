@@ -1,11 +1,5 @@
 // `apack pack test --contract`: the pack's vitest, with no app. The point of the flag is what it does *not* do —
 // no Playwright, no app download, no `playwright.config.ts` required — so these assert the absences.
-//
-// In the integration half although every test here injects a recorder and spawns nothing, and runs in ~20ms.
-// `suite-split.spec.ts` asks whether an export's implementation reaches a child process, and `contractTest`'s
-// default runner is `spawnSync` — true of the export, false of these tests. The predicate is mechanism-based
-// rather than cost-based; `docs/plans/test-unit-scheduling.md` records that, and this is an instance of it
-// rather than a reason to loosen the guard.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';

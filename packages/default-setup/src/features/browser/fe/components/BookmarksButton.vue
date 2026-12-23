@@ -4,21 +4,18 @@
     <template #default="{ close }">
       <EmptyState v-if="bookmarks.length === 0" title="No bookmarks yet" text="The star beside the address bookmarks a page." />
       <ul v-else class="min-h-0 overflow-y-auto p-1">
-        <li v-for="bookmark in bookmarks" :key="bookmark.id" class="flex items-center gap-1 rounded pr-1 hover:bg-hover">
-          <button
-            type="button"
-            class="flex min-w-0 flex-1 items-center gap-2 rounded px-2 py-1.5 text-left"
+        <li v-for="bookmark in bookmarks" :key="bookmark.id" class="flex items-center gap-1 pr-1">
+          <RowButton
+            class="flex-1"
             @click="
               close();
               emit('go', bookmark.url);
             "
           >
-            <SiteIcon :src="bookmark.icon" />
-            <span class="min-w-0">
-              <span class="block truncate text-sm text-fg">{{ tabName(bookmark) }}</span>
-              <span class="block truncate text-xs text-fg-muted">{{ shownAddress(bookmark.url) }}</span>
-            </span>
-          </button>
+            <template #icon><SiteIcon :src="bookmark.icon" /></template>
+            <span class="block truncate text-fg">{{ tabName(bookmark) }}</span>
+            <span class="block truncate text-xs text-fg-muted">{{ shownAddress(bookmark.url) }}</span>
+          </RowButton>
           <IconButton
             :icon="X"
             :label="`Remove bookmark ${tabName(bookmark)}`"
@@ -37,6 +34,7 @@ import { Bookmark as BookmarkIcon, X } from 'lucide-vue-next';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Popover from '@apackdev/ui/design/Popover';
+import RowButton from '@apackdev/ui/design/RowButton';
 import { shownAddress } from '../../address.ts';
 import { tabName, type Bookmark } from '../tabs.ts';
 import SiteIcon from './SiteIcon.vue';
