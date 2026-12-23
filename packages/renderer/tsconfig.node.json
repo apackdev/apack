@@ -1,6 +1,6 @@
 {
   "extends": "@tsconfig/node22/tsconfig.json",
-  "include": ["vite.config.*", "scripts/**/*", "vitest.config.*", "cypress.config.*", "nightwatch.conf.*", "playwright.config.*"],
+  "include": ["vite.config.*", "scripts/**/*"],
   "compilerOptions": {
     "noUnusedLocals": true,
     // As the root tsconfig.base.json has them: this config extends another preset

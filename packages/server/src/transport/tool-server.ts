@@ -13,14 +13,14 @@ import {
 import { resolveAppEnvironment, type AppEnv } from '@apackdev/sdk/env';
 import * as fs from 'node:fs';
 import { registerWindowGoneHandler, registerWindowPortHandler, type LifecycleBridge } from '../boot/lifecycle.ts';
-import { appClaims, appPacks, appViews, backendActor } from '../runtime/index.ts';
-import { rootEvents } from './emitter.ts';
 import { createLinkBus, type LinkBusDeps } from './link-bus.ts';
 
 /** How long a connection to the tool socket may take to sign in, which is the first thing it says */
 const SIGN_IN_MS = 2_000;
 
 export interface HostTransportOptions {
+  /** The running app's parts that connections reach */
+  linkBus: LinkBusDeps;
   appDir?: string;
   appEnv?: AppEnv;
   env?: NodeJS.ProcessEnv;
@@ -28,7 +28,6 @@ export interface HostTransportOptions {
   tmpDir?: string;
   platform?: NodeJS.Platform;
   lifecycle?: Pick<LifecycleBridge, 'registerWindowPortHandler' | 'registerWindowGoneHandler'>;
-  linkBus?: LinkBusDeps;
 }
 
 export interface HostTransport extends Disposable {
@@ -39,17 +38,11 @@ export interface HostTransport extends Disposable {
 }
 
 /** Starts taking connections, and says where in `<appDir>/api-runtime.json` */
-export async function startHostTransport(options: HostTransportOptions = {}): Promise<HostTransport> {
+export async function startHostTransport(options: HostTransportOptions): Promise<HostTransport> {
   const environment = options.appDir === undefined || options.appEnv === undefined ? resolveAppEnvironment() : undefined;
   const appDir = options.appDir ?? environment!.appDir;
   const appEnv = options.appEnv ?? environment!.env;
-  const deps = options.linkBus ?? {
-    packs: () => appPacks,
-    bus: () => backendActor,
-    views: () => appViews,
-    claims: appClaims,
-    rootEvents,
-  };
+  const deps = options.linkBus;
   const { registerWindowPortHandler: onWindowPort, registerWindowGoneHandler: onWindowGone } = options.lifecycle ?? {
     registerWindowPortHandler,
     registerWindowGoneHandler,

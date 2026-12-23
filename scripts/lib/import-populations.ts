@@ -62,9 +62,8 @@ export function readJsonFile<T>(file: string): T {
 let packsInRepo: string[] | undefined;
 
 /**
- * Every pack in this checkout: a directory holding `apack.json`, which is already how the source-condition
- * rule defines one, plus the scaffold's templates — the pack every pack author starts from, which has no
- * manifest because `apack.json` is the one thing the scaffold still builds in code.
+ * Every pack in this checkout: a directory holding `apack.json`, plus the scaffold's templates — the pack every pack
+ * author starts from, which has no manifest because `apack.json` is the one thing the scaffold still builds in code.
  *
  * Derived rather than listed, so a fixture pack added tomorrow is covered by every rule here on the day it
  * lands. `dist`, `node_modules` and dot-directories are skipped, which is what keeps a *built* pack's copy of

@@ -254,10 +254,13 @@ export function setAppPacks(packs: AppPacks, id?: string): void {
   views = createViewHost({ ears: boundEars, packs, systems: runningSystems });
 }
 
-/** @internal Sends the bus of every running app what became of a pack, as the app's own packs feature sends its bus */
-export const sendToRunningApps: BackendBus['send'] = (event) => {
+/**
+ * @internal Sends the bus of every running app what became of a pack, as the app's own packs feature sends its bus. In
+ * published types: a declaration that named the host's bus would have every pack's type check compile the host
+ */
+export function sendToRunningApps(event: { type: string }): void {
   for (const bus of buses) bus.send(event);
-};
+}
 
 /** @internal The test file's views, which apps and the harness's shell subscribe to as the app's windows do */
 export function testViews(): TestViews {

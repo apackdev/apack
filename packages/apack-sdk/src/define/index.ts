@@ -24,7 +24,7 @@ export type {
   ViewsOf,
 } from './feature.ts';
 export type { IconName } from './icon.ts';
-export type { AttentionItem, AttentionReason, Mark, OpenEvent, PaletteEntry, SearchHit, SearchQuery } from './offers.ts';
+export type { AttentionItem, AttentionReason, Mark, OpenEvent, PaletteEntry, SearchArgs, SearchHit } from './offers.ts';
 export { COMPARISONS, defineFlow } from './flow.ts';
 export type {
   ActionStep,

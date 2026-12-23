@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { population } from '@apackdev/sdk/testing';
 import { REPO_ROOT } from '../../../scripts/lib/packaged-app.ts';
-import { WORKSPACES } from '../../../scripts/lib/steps.ts';
+import { SUITES, WORKSPACES } from '../../../scripts/lib/steps.ts';
+import { repoFiles } from './_support/repo-files.ts';
 import { OTHER_REPOSITORY_PACKAGES, isFirstParty } from '@apackdev/host/build/bundled-packages';
 import { REPOSITORIES, releaseOf, releaseUrl, repositoryOf } from '../../../scripts/lib/external-packages.mjs';
 
@@ -87,5 +89,32 @@ describe('workspace manifests', () => {
     expect(releaseOf(`https://github.com/someone/elmdb/releases/download/pkg-${commit}/elmdb-0.1.0.tgz`)).toBeUndefined();
     expect(releaseOf(`https://github.com/spankyed/elmdb/releases/download/pkg-${commit.slice(7)}/elmdb-0.1.0.tgz`)).toBeUndefined();
     expect(releaseOf('file:../elmdb/crates/elmdb-node')).toBeUndefined();
+  });
+});
+
+describe("the workspaces' type checks", () => {
+  // One that took another workspace's build would hold its code to whatever was last built, and pass
+  it('read the source of what they import, but for a pack, which takes the packages as they are published', () => {
+    const packs = ['tests/packs/', 'packages/apack-cli/templates/', ...SUITES.filter(({ ofPack }) => ofPack).map(({ cwd }) => `${cwd}/`)];
+    const configs = repoFiles('*tsconfig*.json')
+      .filter((file) => !packs.some((pack) => file.startsWith(pack)))
+      .map((file) => {
+        const parsed = ts.getParsedCommandLineOfConfigFile(path.join(REPO_ROOT, file), undefined, {
+          ...ts.sys,
+          readDirectory: () => [],
+          onUnRecoverableConfigFileDiagnostic: ({ messageText }) => {
+            throw new Error(`${file}: ${ts.flattenDiagnosticMessageText(messageText, ' ')}`);
+          },
+        })!;
+        const { include } = parsed.raw as { include?: string[] };
+        return { file, compiles: include !== undefined, conditions: parsed.options.customConditions };
+      });
+    const compiling = population(
+      'configurations that compile something',
+      configs.filter(({ compiles }) => compiles),
+      { atLeast: 15 },
+    );
+
+    expect(compiling.filter(({ conditions }) => !conditions?.includes('@apackdev/source')).map(({ file }) => file)).toEqual([]);
   });
 });

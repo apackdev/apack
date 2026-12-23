@@ -83,7 +83,7 @@ export function readPackText(root: string): PackText {
   const build = part(definition, 'build');
   return {
     id,
-    features: namesIn(part(definition, 'features'), 'features: { notes, boards }'),
+    features: namesIn(part(definition, 'features'), 'features: { calendar, boards }'),
     workers: namesIn(
       build && ts.isObjectLiteralExpression(build) ? part(build, 'workers') : undefined,
       "workers: { index: './src/index.worker.ts' }",

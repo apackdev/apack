@@ -1,5 +1,5 @@
 // The search across everything: every feature that can be searched is asked at once, and each is shown as it answers.
-import type { SearchHit, SearchQuery } from '@apackdev/sdk/define';
+import type { SearchHit, SearchArgs } from '@apackdev/sdk/define';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 export interface SearchSource {
@@ -22,7 +22,7 @@ export interface SourceAnswer {
 
 export type AskSource = (
   source: SearchSource,
-  query: SearchQuery,
+  query: SearchArgs,
   signal: AbortSignal,
 ) => Promise<
   { readonly ok: true; readonly value: readonly SearchHit[] } | { readonly ok: false; readonly failure: { readonly message: string } }
@@ -39,7 +39,7 @@ export function createSearch(ask: AskSource, changed: (answers: readonly SourceA
   const become = (next: readonly SourceAnswer[]) => changed((answers = next));
 
   return {
-    look(sources: readonly SearchSource[], query: SearchQuery): void {
+    look(sources: readonly SearchSource[], query: SearchArgs): void {
       asked.abort();
       const { signal } = (asked = new AbortController());
       become(

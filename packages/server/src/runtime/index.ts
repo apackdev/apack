@@ -1,13 +1,12 @@
-import { createLogger, reportError } from '@apackdev/sdk/logger';
-import { bindHost } from '@apackdev/sdk/runtime';
-import { _getLmdbPath, _getRunHistoryPath } from '@apackdev/sdk/utils';
+// The running app: what the API's process opens, what it makes over that, and how it stops. `server.ts` starts one and
+// serves it; a spec starts one in a directory of its own. Importing this module starts nothing.
+import { readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { ClockController } from '@apackdev/clock';
-import type { EarsDatabase, EarsEngine } from '@elmdb/ears';
+import { createAppBus, createParticipantClaims, type BackendBus } from '@apackdev/host/bus';
+import { assertSourceResolution } from '@apackdev/host/build/source-resolution';
 import { assertNoDatabaseWriter, openDatabaseStore, openRunHistory, storedSettings, type RunsDatabase } from '@apackdev/host/database';
-import { createPackRegistry, installShippedPacks, prepareHostDataDirs, type PackRegistry } from '@apackdev/host/packs';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
-import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
-import { loadAppPacks, startPacks } from '@apackdev/host/packs/runtime';
 import {
   APPLICATION_SYSTEM_EVENTS,
   createApplicationSystem,
@@ -16,71 +15,93 @@ import {
   hostDeclaration,
   hostRegistration,
 } from '@apackdev/host/features';
-import { createAppBus, createParticipantClaims, type BackendBus } from '@apackdev/host/bus';
-import { createHostRuntime } from '@apackdev/host/services';
-import { createViewHost, type ViewHost } from '@apackdev/host/views';
-import { _settingsAdmin } from '@apackdev/sdk/services';
-import { compileSettingsCatalog, tellFeaturesTheirSettings } from '@apackdev/host/settings';
+import { createPackRegistry, installShippedPacks, prepareHostDataDirs, type PackRegistry } from '@apackdev/host/packs';
+import { loadAppPacks, startPacks } from '@apackdev/host/packs/runtime';
 import { forwardSecretsChanges } from '@apackdev/host/secrets';
-import { assertSourceResolution } from '@apackdev/host/build/source-resolution';
-import { rootEvents } from '../transport/emitter.ts';
-import { registerPowerState } from '../boot/lifecycle.ts';
-import { initializeLogCapture, printLogEvents } from '../adapters/logging.ts';
-import { createRequire } from 'module';
+import { createHostRuntime } from '@apackdev/host/services';
+import { compileSettingsCatalog, tellFeaturesTheirSettings } from '@apackdev/host/settings';
+import { createViewHost, type ViewHost } from '@apackdev/host/views';
+import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
+import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { createLogger, reportError } from '@apackdev/sdk/logger';
+import { bindHost, type HostRuntimeServices } from '@apackdev/sdk/runtime';
+import { unbindHost } from '@apackdev/sdk/runtime/internals';
+import { _getLmdbPath, _getRunHistoryPath } from '@apackdev/sdk/utils';
+import type { EarsDatabase, EarsEngine } from '@elmdb/ears';
 import pkg from '../../../../package.json';
-import { readFileSync, statSync } from 'node:fs';
-import path from 'node:path';
-
-/** Packaged processes read the same manifest; source runs use the checkout version. */
-const APP_VERSION: string = process.env.APACK_APP_MANIFEST
-  ? JSON.parse(readFileSync(process.env.APACK_APP_MANIFEST, 'utf8')).version
-  : pkg.version;
+import { captureConsole } from '../adapters/logging.ts';
+import { writeFatalError } from '../boot/errors.ts';
+import { registerPowerState } from '../boot/lifecycle.ts';
+import { rootEvents } from '../transport/emitter.ts';
 
 const logger = createLogger('backend');
 
-/** Reports a fatal backend bus error, and tells Electron main (a `__fatal` JSON line on stderr) */
-function logFatalError(actor: string) {
-  return (error: unknown) => {
-    logger.error(`${actor} State Error:`, { error });
-    reportError({ error, title: 'Something went wrong', source: actor, severity: 'fatal' });
-    const err = error instanceof Error ? error : new Error(String(error));
-    process.stderr.write(JSON.stringify({ __fatal: true, message: err.message, stack: err.stack, source: actor }) + '\n');
-  };
+/** The running app: what it opened, what it made over that, and how it stops */
+export interface App extends AsyncDisposable {
+  readonly database: EarsDatabase;
+  /** The run history's database and the engine over it */
+  readonly runHistory: RunsDatabase;
+  /** The engine over the app's database, with its `admin`: packs are given it without */
+  readonly engine: EarsEngine;
+  readonly packs: PackRegistry;
+  /** The host's services over all of it: the settings, the user's keys, backups and the reset, and the rest */
+  readonly services: HostRuntimeServices;
+  /** The views windows follow */
+  readonly views: ViewHost;
+  /** What the packs' systems and commands run on */
+  readonly bus: BackendBus;
+  /**
+   * Stops the app, the part that started last first and each part once. A part that fails to stop is logged, and the
+   * others stop all the same. The app has stopped when this returns, which is all the end of a process has time for;
+   * what it returns resolves once the terminal brokers have been left too.
+   */
+  stop(): Promise<void>;
 }
-
-/** The app's data: its elmdb database, the engine over it (both faces: the composition keeps `admin`), and its registered packs */
-export interface AppStore {
-  database: EarsDatabase;
-  /** The run history's database and its engine, closed with the app's database */
-  runHistory: RunsDatabase;
-  engine: EarsEngine;
-  packs: PackRegistry;
-  /** The host-owned clock driving both engines; close it only after closing `database` and `runHistory` */
-  clock: ClockController;
-  /** Brings the engine's projections up to what changed since each last read */
-  catchUpProjections(): Promise<void>;
-  /** Leaves the terminal brokers this runtime reached (`createHostRuntime`'s `leaveTerminals`) */
-  leaveTerminals(): Promise<void>;
-}
-
-/** The app's registered packs, which openAppStore creates: the transport's procedures and dev reload work on them */
-export let appPacks: PackRegistry;
-/** The views windows are subscribed to, run on the app's engine over its registered packs (`views.watch`) */
-export let appViews: ViewHost;
-
-/** The open database, so shutdown can close it, which syncs what is owed */
-export let appDatabase: EarsDatabase | undefined;
-
-/** The run history's open database, so shutdown can close it */
-export let appRunHistory: RunsDatabase | undefined;
-
-/** The host-owned clock driving the app's engines, closed on shutdown after both databases close */
-export let appClock: ClockController | undefined;
-let unregisterPowerState: (() => void) | undefined;
 
 /**
- * What the app holds at boot, once its packs are registered: the heap, and the database's size on disk. The engine
- * reads the database rather than a copy of it, so neither grows with the other; this is the reading that says so
+ * Names claimed by a connection rather than registered by a pack: `host/drive`, which an agent driving the app
+ * takes so a system can be told to answer *it*. An instance, created here with the rest of this process's
+ * resources, written by `bus.claim` and read by the bus when it addresses an outgoing message.
+ */
+export const appClaims = createParticipantClaims();
+
+/** The app's version: a packaged app's is in the build manifest main names, and from source it is the checkout's */
+function readAppVersion(): string {
+  const manifest = process.env.APACK_APP_MANIFEST;
+  return manifest ? JSON.parse(readFileSync(manifest, 'utf8')).version : pkg.version;
+}
+
+/**
+ * Installs the packs the app ships, so every pack is an installed pack, and says what came of each. Ownership, shipped
+ * source revision and deliberate removal decide refresh; matching bytes never grant app ownership of an existing user
+ * build.
+ */
+async function installAppPacks(hostVersion: string, engine: EarsEngine): Promise<void> {
+  const shippedDir = process.env.SHIPPED_PACKS_DIR;
+  if (!shippedDir) {
+    // "This app ships no packs" and "nobody told me where they are" are different answers, and installing
+    // nothing looks the same either way: on a fresh data dir both give an app with no surfaces
+    console.warn('[packs] SHIPPED_PACKS_DIR is not set, so no pack the app ships is installed');
+    return;
+  }
+  const { packsDir, installedPacksFile } = resolveAppEnvironment();
+  const results = await installShippedPacks(shippedDir, packsDir, {
+    installedPacksFile,
+    hostVersion,
+    packFormat: PACK_SNAPSHOT_FORMAT,
+    settingsOverrides: () => storedSettings(engine),
+  });
+  if (results.length === 0) console.warn(`[packs] ${shippedDir} holds no pack to install`);
+  for (const result of results) {
+    if (result.outcome === 'failed') console.error(`[packs] Could not install ${result.id}, which this app ships: ${result.error}`);
+    else if (result.outcome === 'installed' || result.outcome === 'updated')
+      console.log(`[packs] ${result.outcome === 'updated' ? 'Updated' : 'Installed'} ${result.id}, which this app ships`);
+  }
+}
+
+/**
+ * What the app holds once its packs are registered: the heap, and the database's size on disk. The engine reads the
+ * database rather than a copy of it, so neither grows with the other; this is the reading that says so
  */
 function bootReading(): string {
   const mb = (bytes: number) => `${(bytes / 2 ** 20).toFixed(1)} MB`;
@@ -93,182 +114,153 @@ function bootReading(): string {
   return `Database ${onDisk} on disk, heap ${mb(process.memoryUsage().heapUsed)}`;
 }
 
+/** An error the bus gave up on: said in the logs, to the window, and to Electron main */
+function reportBusError(error: unknown): void {
+  logger.error('Backend State Error:', { error });
+  reportError({ error, title: 'Something went wrong', source: 'Backend', severity: 'fatal' });
+  writeFatalError(error, 'Backend');
+}
+
 /**
- * Opens the app's data and binds the app: the registered packs (`createPackRegistry()`, empty until the caller
- * registers them), the elmdb database and the app's engine over it (`openDatabaseStore`, `@apackdev/host/database`,
- * which `apack db` opens a data dir with too) with their entity types, the run history's database, and
- * `bindHost(createHostRuntime(...))` with the root event bus, whose log events are printed, the app version, the
- * registry (the SDK's lookups read it), the engine (packs get its operations, bound by the bind) and the host
- * services over the database and the engine's admin face. Then the bus, which runs nothing until it is started, and the
- * views, which read its systems too.
+ * Starts the app in the data directory this process was given, in the order the pack runtime's guide explains
+ * (`packages/apack-host/src/packs/runtime/CLAUDE.md`, Boot sequence). Stored settings the packs' declarations refuse
+ * start the host's own features alone, for the user to repair them. A start that fails stops what it had started, and
+ * throws why.
  */
-export function openAppStore(): AppStore {
+export async function startApp(): Promise<App> {
+  using started = new DisposableStack();
+  /** Has `stop` run when the app stops: before everything started so far, and after everything started from here on */
+  const onStop = (part: string, stop: () => void) =>
+    started.defer(() => {
+      try {
+        stop();
+      } catch (error) {
+        logger.error(`Stopping ${part} failed`, { error });
+      }
+    });
+
+  onStop('the logs', captureConsole());
+
+  const environment = resolveAppEnvironment();
+  const development = environment.env === 'development';
+  const version = readAppVersion();
+
+  // Before anything opens the database: a tool replacing it (`apack db reset`, `import`) holds a lock until it's done,
+  // and the start's own writes (content applied, migrations) would land in the middle of that
+  assertNoDatabaseWriter(environment.userDataDir);
+
+  // What the app's waits run on, which doesn't count the time the computer sleeps. The databases use it to the last
+  const clock = new ClockController();
+  onStop('the clock', () => clock.close());
+  onStop(
+    'following the computer to sleep',
+    registerPowerState((state) => (state === 'suspended' ? clock.suspend() : clock.resume())),
+  );
+
+  // The registered packs, empty until the steps below register them, and the databases, held to what they declare
   const packs = createPackRegistry({
     nativeDeclarations: [hostDeclaration],
     installedPacksDir: () => resolveAppEnvironment().packsDir,
     appPackSourcesDir: () => process.env.SHIPPED_PACKS_DIR,
   });
-  using unwind = new DisposableStack();
-  const clock = new ClockController();
-  unwind.defer(() => clock.close());
-  const stopPower = registerPowerState((state) => {
-    if (state === 'suspended') clock.suspend();
-    else clock.resume();
-  });
-  unwind.defer(stopPower);
   const { database, engine } = openDatabaseStore({
     path: _getLmdbPath(),
     schema: packs,
     clock: clock.clock,
     // A where that filters thousands of rows for want of an index is a developer's to fix, so only development says so
-    ...(resolveAppEnvironment().env === 'development' && { warn: (message: string) => logger.warn(message) }),
+    ...(development && { warn: (message: string) => logger.warn(message) }),
   });
-  unwind.defer(() => database.close());
+  onStop('the database', () => database.close());
   const runHistory = openRunHistory(_getRunHistoryPath(), { clock: clock.clock });
-  unwind.defer(() => runHistory.database.close());
+  onStop('the run history', () => runHistory.database.close());
+
+  // The host's services over them, bound as the app the SDK reaches: its loggers, its sends, `services` and the engine
   const runtime = createHostRuntime({
     database,
     runHistory,
     engine,
     clock: clock.clock,
     transport: { rootEvents },
-    appVersion: APP_VERSION,
+    appVersion: version,
     packs,
-    countCalls: resolveAppEnvironment().env === 'development',
+    countCalls: development,
   });
   bindHost(runtime);
-  unwind.move();
-  printLogEvents();
-  appPacks = packs;
-  backendActor = createAppBus(packs, { claims: appClaims, clock: clock.clock });
-  appViews = createViewHost({ ears: () => engine, packs, systems: backendActor });
-  appDatabase = database;
-  appRunHistory = runHistory;
-  const previousUnregisterPower = unregisterPowerState;
-  unregisterPowerState = stopPower;
-  previousUnregisterPower?.();
-  const previousClock = appClock;
-  appClock = clock;
-  previousClock?.close();
-  return {
-    database,
-    runHistory,
-    engine,
-    packs,
-    clock,
-    catchUpProjections: () => runtime.catchUpProjections(),
-    leaveTerminals: () => runtime.leaveTerminals(),
-  };
-}
+  onStop('the bound app', unbindHost);
 
-/**
- * Names claimed by a connection rather than registered by a pack: `host/drive`, which an agent driving the app
- * takes so a system can be told to answer *it*. An instance, created here with the rest of this process's
- * resources, written by `bus.claim` and read by the bus when it addresses an outgoing message.
- */
-export const appClaims = createParticipantClaims();
+  // What the packs' systems and commands run on, which runs nothing until it is started below, and the views
+  const bus = createAppBus(packs, { claims: appClaims, clock: clock.clock });
+  bus.onError(reportBusError);
+  const views = createViewHost({ ears: () => engine, packs, systems: bus });
+  onStop('the views', () => views.close());
 
-// Exported for graceful shutdown (SIGTERM handler stops the backend bus)
-export let backendActor: BackendBus;
-
-export async function setupBackend(): Promise<void> {
-  initializeLogCapture();
-
-  // Before anything opens the database: a tool replacing it (`apack db reset`, `import`) holds a lock until it's done,
-  // and boot's own writes (content applied, migrations) would land in the middle of that
-  const appContext = resolveAppEnvironment();
-  assertNoDatabaseWriter(appContext.userDataDir);
-
-  // The app's data: the engine reads and writes it from here on
-  const { engine, packs, catchUpProjections } = openAppStore();
-
-  // Packs require workspace @apackdev/* packages at runtime: from a checkout they must get source,
-  // not a stale dist (main starts the API with the condition; manual boots must pass it). The
-  // packaged app runs the API on Electron's runtime and ships no workspace source.
-  if (!process.versions.electron) {
-    assertSourceResolution(createRequire(import.meta.url).resolve, 'The API server');
-  }
+  // Packs require workspace @apackdev/* packages at runtime: from a checkout they must get source, not a stale dist
+  // (main starts the API with the condition; manual boots must pass it). The packaged app runs the API on Electron's
+  // runtime and ships no workspace source.
+  if (!process.versions.electron) assertSourceResolution(createRequire(import.meta.url).resolve, 'The API server');
 
   // Before discovery: a pack an interrupted install left only as its moved-aside copy is restored,
   // and apack pack install learns which apack uses this data dir
-  prepareHostDataDirs({ userDataDir: appContext.userDataDir, packsDir: appContext.packsDir, version: APP_VERSION });
+  prepareHostDataDirs({ userDataDir: environment.userDataDir, packsDir: environment.packsDir, version });
 
   // API keys: every system that takes `SECRETS_CHANGED` hears of each change to them
-  forwardSecretsChanges(packs);
+  onStop('forwarding key changes', forwardSecretsChanges(packs));
 
-  // ── Install the packs the app ships, so every pack is an installed pack ────────────
-  // Install before discovery. Ownership, shipped source revision and deliberate removal decide refresh;
-  // matching bytes never grant app ownership of an existing user build.
-  const shippedDir = process.env.SHIPPED_PACKS_DIR;
-  if (!shippedDir) {
-    // "This app ships no packs" and "nobody told me where they are" are different answers, and installing
-    // nothing looks the same either way: on a fresh data dir both give an app with no surfaces
-    console.warn('[packs] SHIPPED_PACKS_DIR is not set, so no pack the app ships is installed');
-  } else {
-    const results = await installShippedPacks(shippedDir, appContext.packsDir, {
-      installedPacksFile: appContext.installedPacksFile,
-      hostVersion: APP_VERSION,
-      packFormat: PACK_SNAPSHOT_FORMAT,
-      settingsOverrides: () => storedSettings(engine),
-    });
-    if (results.length === 0) console.warn(`[packs] ${shippedDir} holds no pack to install`);
-    for (const result of results) {
-      if (result.outcome === 'failed') console.error(`[packs] Could not install ${result.id}, which this app ships: ${result.error}`);
-      else if (result.outcome === 'installed' || result.outcome === 'updated')
-        console.log(`[packs] ${result.outcome === 'updated' ? 'Updated' : 'Installed'} ${result.id}, which this app ships`);
-    }
-  }
+  // Before discovery too, which finds what this installs
+  await installAppPacks(version, engine);
 
-  // Static discovery and a direct stored-row read precede executable pack loading and hydration.
-  packs.refreshCatalog(appContext.packsDir);
+  // The stored settings are held to the installed packs' declarations before any pack's code is loaded
+  packs.refreshCatalog(environment.packsDir);
   const settingsProblems = compileSettingsCatalog(packs.settingsCatalog()).inspect(storedSettings(engine));
-  const recoveringSettings = settingsProblems.length > 0;
-  if (recoveringSettings) {
+  const recovering = settingsProblems.length > 0;
+  if (recovering) {
     console.error('[settings] Preferences require an explicit reset before normal startup:', settingsProblems);
-    _settingsAdmin().enterRecovery();
-    // This process remains host-only even after repair. Relaunch owns normal initialization.
+    runtime.services.settings.enterRecovery();
+    // This process stays host-only even once they are repaired: the packs start when the app does again
     packs.catalog.setSettingsAdmission(() => {
       throw new Error('Restart the app after repairing settings before changing packs.');
     });
   }
 
-  const { views, commands } = createPacks(packs, { send: (event) => backendActor.send(event) });
+  const { views: packViews, commands } = createPacks(packs, bus);
   const developer = createDeveloper(packs);
   packs.registerPack(
     hostRegistration(
       // A window still shows what is installed while the settings are repaired, and changes none of it
-      recoveringSettings
-        ? { developer, packs: { views } }
+      recovering
+        ? { developer, packs: { views: packViews } }
         : {
             application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
             developer,
-            packs: { views, commands },
+            packs: { views: packViews, commands },
           },
     ),
   );
+  const loaded = recovering ? [] : loadAppPacks(packs).loaded;
 
-  // Recovery starts only host actors; no executable external pack is imported.
-  const loadedPacks = recoveringSettings ? [] : loadAppPacks(packs).loaded;
+  console.log(`[app] apack v${version} startupId=${process.env.APACK_STARTUP_ID ?? 'unknown'}`);
 
-  console.log(`[app] apack v${APP_VERSION} startupId=${process.env.APACK_STARTUP_ID ?? 'unknown'}`);
-
-  // ── Wire shutdown hooks (keyed by pack ID for scoped reload teardown) ──
-  for (const pack of loadedPacks) {
-    if (pack.registration.lifecycle?.onShutdown) {
-      packs.registerShutdownHook(pack.registration.lifecycle.onShutdown, pack.origin.id);
-    }
+  // Each pack's onShutdown, by pack id: a reload runs that pack's alone
+  onStop('the packs', () => packs.runShutdownHooks());
+  for (const { registration, origin } of loaded) {
+    if (registration.lifecycle?.onShutdown) packs.registerShutdownHook(registration.lifecycle.onShutdown, origin.id);
   }
-
   logger.info(bootReading());
 
-  // ── Start the packs: each one's onInit, the migrations (the app's, then external packs'), the content
-  if (!recoveringSettings) {
+  // Each pack's onInit, the migrations (the app's, then each pack's own), their content, then what they derive from rows
+  if (!recovering) {
     startPacks(packs);
-    await catchUpProjections();
+    await runtime.catchUpProjections();
   }
 
-  // ── Start backend bus ────────────────────────────────────────────────
-  backendActor.onError(logFatalError('Backend'));
-  backendActor.start();
-  tellFeaturesTheirSettings();
+  onStop('the bus', () => bus.stop());
+  bus.start();
+  onStop('telling features their settings', tellFeaturesTheirSettings());
+
+  const parts = started.move();
+  const stop = (): Promise<void> => {
+    parts.dispose();
+    return runtime.leaveTerminals();
+  };
+  return { database, runHistory, engine, packs, services: runtime.services, views, bus, stop, [Symbol.asyncDispose]: stop };
 }
