@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 // A tree from the keyboard and with the mouse: walking it, choosing in it, renaming in place, and moving what is in it
-import '../_support/browser.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
+import { byRole, mountHeld, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import Tree, { type TreeMove, type TreeNode } from '../../src/design/Tree.vue';
-import { byRole, mountHeld, press, settle, unmountAll } from '../_support/mount.ts';
 
 afterEach(() => {
   unmountAll();

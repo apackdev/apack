@@ -55,6 +55,13 @@ it('still sends an explicit directory selection to the backend', () => {
   expect(h.tells).toEqual([{ to: 'default-setup/code', event: { type: 'SET_BASE_DIRECTORY', path: '/selected' } }]);
 });
 
+it('keeps the tree of the open folder when that folder is selected again', async () => {
+  h.send({ type: 'CODE_STARTED', data: { baseDirectory: '/work' } });
+  await h.latestAsk('explorer.LIST_FILES').answer({ path: '/work', files: [{ name: 'file', path: '/work/file', type: 'file' }] });
+  h.send({ type: 'explorer.SET_BASE_DIRECTORY', path: '/work' });
+  expect(h.read().data.rootFiles).toHaveLength(1);
+});
+
 it('takes each listing asked for at once into its own folder, and holds none of the asks once they end', async () => {
   h.send({ type: 'explorer.EXPAND_DIRECTORY', path: '/work/a' });
   h.send({ type: 'explorer.EXPAND_DIRECTORY', path: '/work/b' });

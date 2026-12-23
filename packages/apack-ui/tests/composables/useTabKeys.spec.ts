@@ -2,9 +2,9 @@
 // The tabs of a bar from the keyboard: moved with Alt and an arrow as dragging moves them, closed as the middle button does
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { h, nextTick, ref, shallowRef } from 'vue';
+import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import { useTabKeys } from '../../src/composables/useTabKeys.ts';
 import type { DraggableTab } from '../../src/composables/useTabDragDrop.ts';
-import { byRole, mount, press, unmountAll } from '../_support/mount.ts';
 
 const said = () => document.querySelector('[role="status"]')?.textContent?.trim();
 const focused = () => document.activeElement?.textContent;

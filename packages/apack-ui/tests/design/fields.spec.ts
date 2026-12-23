@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // The fields of a form: how each is named and described, what it answers, and what it does with a value it isn't given
-import '../_support/browser.ts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
+import { byRole, mount, mountHeld, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import Checkbox from '../../src/design/Checkbox.vue';
 import NumberField from '../../src/design/NumberField.vue';
 import SearchBox from '../../src/design/SearchBox.vue';
@@ -11,7 +11,6 @@ import Slider from '../../src/design/Slider.vue';
 import Switch from '../../src/design/Switch.vue';
 import TextArea from '../../src/design/TextArea.vue';
 import TextField from '../../src/design/TextField.vue';
-import { byRole, mount, mountHeld, press, unmountAll } from '../_support/mount.ts';
 
 afterEach(unmountAll);
 
@@ -79,17 +78,17 @@ describe.each([
 });
 
 it('says each change of a text', async () => {
-  const { changed } = await mountHeld(TextField, { modelValue: 'a', label: 'Name' });
+  const { changes } = await mountHeld(TextField, { modelValue: 'a', label: 'Name' });
   type(control(), 'ab');
-  expect(changed).toHaveBeenCalledExactlyOnceWith('modelValue', 'ab');
+  expect(changes).toEqual([['modelValue', 'ab']]);
 });
 
 describe('a number', () => {
   it('is a number, and nothing when it is emptied', async () => {
-    const { changed } = await mountHeld(NumberField, { modelValue: 5 as number | undefined, label: 'Size' });
+    const { changes } = await mountHeld(NumberField, { modelValue: 5 as number | undefined, label: 'Size' });
     type(control(), '12.5');
     type(control(), '');
-    expect(changed.mock.calls).toEqual([
+    expect(changes).toEqual([
       ['modelValue', 12.5],
       ['modelValue', undefined],
     ]);
@@ -111,11 +110,11 @@ describe('a search', () => {
   it('is emptied by Escape, which is then left to what is around it', async () => {
     const around = vi.fn();
     document.body.addEventListener('keydown', around);
-    const { changed } = await mountHeld(SearchBox, { modelValue: 'note', label: 'Search notes' });
+    const { changes } = await mountHeld(SearchBox, { modelValue: 'note', label: 'Search notes' });
     byRole('searchbox', 'Search notes').focus();
 
     await press('Escape');
-    expect(changed).toHaveBeenCalledExactlyOnceWith('modelValue', '');
+    expect(changes).toEqual([['modelValue', '']]);
     expect(around).not.toHaveBeenCalled();
     await press('Escape');
     expect(around).toHaveBeenCalledOnce();
@@ -123,10 +122,10 @@ describe('a search', () => {
   });
 
   it('is emptied by its button, and has the focus again', async () => {
-    const { changed } = await mountHeld(SearchBox, { modelValue: 'note' });
+    const { changes } = await mountHeld(SearchBox, { modelValue: 'note' });
     byRole('button', 'Clear search').click();
     await nextTick();
-    expect(changed).toHaveBeenCalledExactlyOnceWith('modelValue', '');
+    expect(changes).toEqual([['modelValue', '']]);
     expect(document.activeElement).toBe(byRole('searchbox', 'Search'));
     expect(document.querySelector('button')).toBeNull();
   });
@@ -146,11 +145,11 @@ describe('a switch and a checkbox', () => {
   });
 
   it('is half chosen until a press chooses all of it', async () => {
-    const { props, changed } = await mountHeld(Checkbox, { modelValue: false, indeterminate: true, label: 'All files' });
+    const { props, changes } = await mountHeld(Checkbox, { modelValue: false, indeterminate: true, label: 'All files' });
     expect(control().indeterminate).toBe(true);
     control().click();
     await nextTick();
-    expect(changed).toHaveBeenCalledExactlyOnceWith('modelValue', true);
+    expect(changes).toEqual([['modelValue', true]]);
 
     props.indeterminate = false;
     await nextTick();
@@ -159,11 +158,11 @@ describe('a switch and a checkbox', () => {
 });
 
 it('reads a slider out with its unit', async () => {
-  const { changed } = await mountHeld(Slider, { modelValue: 13, min: 8, max: 24, unit: 'px', label: 'Text size' });
+  const { changes } = await mountHeld(Slider, { modelValue: 13, min: 8, max: 24, unit: 'px', label: 'Text size' });
   expect(control().getAttribute('aria-valuetext')).toBe('13 px');
   type(control(), '16');
   await nextTick();
-  expect(changed).toHaveBeenCalledExactlyOnceWith('modelValue', 16);
+  expect(changes).toEqual([['modelValue', 16]]);
   expect(document.querySelector('output')!.textContent).toBe('16 px');
 });
 
@@ -177,7 +176,7 @@ describe('a segmented choice', () => {
     [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find((input) => input.labels![0].textContent!.trim() === name)!;
 
   it('is one choice of a named set', async () => {
-    const { changed } = await mountHeld(Segmented, { modelValue: 'dark', options, label: 'Appearance', hint: 'How the app looks' });
+    const { changes } = await mountHeld(Segmented, { modelValue: 'dark', options, label: 'Appearance', hint: 'How the app looks' });
     const group = byRole('radiogroup', 'Appearance');
     expect(description(group)).toBe('How the app looks');
     expect(options.map(({ label }) => radio(label).checked)).toEqual([false, true, false]);
@@ -185,7 +184,7 @@ describe('a segmented choice', () => {
     expect(new Set(options.map(({ label }) => radio(label).name)).size).toBe(1);
 
     radio('System').click();
-    expect(changed).toHaveBeenCalledExactlyOnceWith('modelValue', 'system');
+    expect(changes).toEqual([['modelValue', 'system']]);
     expect(radio('Light').disabled).toBe(true);
   });
 });

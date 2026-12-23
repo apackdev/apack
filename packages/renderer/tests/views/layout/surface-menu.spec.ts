@@ -1,9 +1,7 @@
 // The menu beside a surface's title, in the window's titlebar and in a pop-out's
-import '../../../../apack-ui/tests/_support/browser.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContextMenuItem } from '@apackdev/sdk/fe';
-import { fakePrompts, startFeTestRuntime } from '@apackdev/sdk/testing/fe';
-import { byRole, mount, press, settle, unmountAll } from '../../../../apack-ui/tests/_support/mount.ts';
+import { byRole, fakePrompts, mount, press, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import CanvasArea from '@/views/layout/CanvasArea.vue';
 import PopoutTitlebar from '@/views/layout/PopoutTitlebar.vue';
 
