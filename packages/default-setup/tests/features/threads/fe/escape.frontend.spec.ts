@@ -28,7 +28,7 @@ beforeEach(async () => {
   sys = system({ side: 'window' });
   sys.start('default-setup/threads', threadsState);
   paused = 0;
-  const props = reactive({ currentThread: null, currentMode: 'Chat', modes: [{ id: 'chat', name: 'Chat' }], isBusy: true, onPause: () => { paused += 1; } });
+  const props = reactive({ currentThread: null, currentMode: 'Chat', modes: [{ id: 'chat', name: 'Chat' }], isBusy: true, saveQuickPrompts: vi.fn(), onPause: () => { paused += 1; } });
   await mount(ChatInput, props, (app) => provide(app, sys));
   await nextTick();
 });

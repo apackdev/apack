@@ -120,11 +120,11 @@
             <QuickPromptsPopup
               v-model:open="popoverOpen"
               :prompts="quickPrompts || []"
+              :save="saveQuickPrompts"
               :insert-on-number-key="quickPromptNumberKeyInserts ?? true"
               :disabled="disabled"
               :virtual-reference="virtualRef"
               :chat-text="() => tiptapRef?.editor?.view.dom ?? null"
-              @update="(prompts) => emit('update-quick-prompts', prompts)"
             />
 
             <!-- Mic button (wide) -->
@@ -218,6 +218,7 @@ import StatusIndicator from './status-indicator.vue'
 import type { AgentThreadData, AgentMode, MessageReferences, QuickPrompt } from '#generated/types.ts'
 import { commandSuggestionKey } from '@apackdev/ui/components/tiptap/extensions/command-suggestion'
 import { matchesHotkey, surfaceStorage, type HotkeyEvent, type HotkeysMap } from '@apackdev/sdk/fe'
+import type { SettingsWriteResult } from '@apackdev/sdk/types'
 import { ref as featureRef } from '#generated/ref.ts'
 import QuickPromptsPopup from './QuickPromptsPopup.vue'
 import RevertHistoryPopup from './RevertHistoryPopup.vue'
@@ -237,6 +238,7 @@ const props = defineProps<{
   defaultMode?: string
   hotkeys?: HotkeysMap
   quickPrompts?: QuickPrompt[]
+  saveQuickPrompts: (prompts: QuickPrompt[]) => Promise<SettingsWriteResult>
   quickPromptNumberKeyInserts?: boolean
   quickPromptCursor?: { x: number; y: number } | null
   disabled?: boolean
@@ -267,7 +269,6 @@ const emit = defineEmits<{
   (e: 'set-default-mode', mode: string): void
   (e: 'set-default-phase', phase: string): void
   (e: 'open-lightbox', imageSrc: string): void
-  (e: 'update-quick-prompts', prompts: QuickPrompt[]): void
   (e: 'close-quick-prompts'): void
   (e: 'revert', messageId: string): void
   (e: 'revert-with-files', messageId: string): void

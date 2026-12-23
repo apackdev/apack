@@ -18,7 +18,7 @@
         TERMINAL
       </button>
       <div role="presentation" class="flex items-center gap-1" @click.stop>
-        <RunScriptPopover :scripts="terminalScripts" @run="runScript" @run-new="runScriptInNewTerminal" @update="updateScripts" />
+        <RunScriptPopover :scripts="terminalScripts" @run="runScript" @run-new="runScriptInNewTerminal" :save="saveScripts" />
         <button
           @click="stopTerminal"
           class="p-1 hover:bg-neutral-700 rounded transition-colors"
@@ -512,9 +512,7 @@ const runScriptInNewTerminal = (script: TerminalScript) => {
   }
 }
 
-const updateScripts = (scripts: TerminalScript[]) => {
-  featureSettings.set({ path: ['terminalScripts'], value: scripts })
-}
+const saveScripts = (scripts: TerminalScript[]) => featureSettings.set({ path: ['terminalScripts'], value: scripts })
 
 const killAllTerminals = () => {
   if (terminals.value.length === 0) return

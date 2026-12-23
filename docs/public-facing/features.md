@@ -651,6 +651,20 @@ including after a reset; unrelated or equivalent snapshots preserve pending edit
 Array order is significant. Values must be JSON-compatible (or `undefined`). The composable requires a component
 or effect scope; disposal stops its watcher. It does not save automatically.
 
+A list or a field that is saved with each change, as one reordered in place is, uses `useSavedSetting` instead. A
+save names the value it replaces, so two sent together would have the second refused; it sends one at a time, and
+shows what is stored when one is refused:
+
+```typescript
+import { useSavedSetting } from '@apackdev/sdk/fe';
+const bookmarks = useSettings('bookmarks');
+const { value: tags, change } = useSavedSetting(
+  () => bookmarks.value.value?.tags ?? [],
+  (next) => bookmarks.set({ path: ['tags'], value: next }),
+);
+// change([...tags.value, 'new']) shows it at once and saves it
+```
+
 The host's raw `services.settings` and frontend settings port support migrations, app-wide sections, and transport. Ordinary feature code uses the generated accessors.
 - When a feature's settings change, however they changed (a setting, the settings replaced or reset, a pack's defaults coming or going), its system gets `FEATURE_SETTINGS_UPDATED { settings, changes }` (`changes`: what changed in each list, by its key) and its surface `FEATURE_SETTINGS_UPDATED { settings }`. Every system and surface receives it, like `SEND_STATE`: nothing declares it, and a feature without a system or a surface just doesn't get that half.
 
