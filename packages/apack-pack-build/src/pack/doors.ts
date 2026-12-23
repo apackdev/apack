@@ -104,7 +104,7 @@ function eventsDoor({ features }: PackListing): string {
   const declaring = features.filter(({ flowEvents }) => flowEvents);
   const all = declaring.map(({ id }) => `FlowEventsIn<${moduleOf(id, 'flow-events.ts')}>`).join(',\n    ');
   return `import { packSends } from '@apackdev/sdk/events';
-import type { FlowEventsIn, PackSends } from '@apackdev/sdk/generated';
+import type { ${all && 'FlowEventsIn, '}PackSends } from '@apackdev/sdk/generated';
 import { packId } from './ref.ts';
 import type { PackNet } from './state.ts';
 
