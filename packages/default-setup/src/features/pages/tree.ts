@@ -3,7 +3,7 @@
 import { TOP, type Document, type PageId } from './entities.ts';
 
 /** What the tree shows of a page. Typing in a page changes none of it, so typing never draws the tree again */
-export const ENTRY_FIELDS = ['title', 'type', 'icon', 'favorite', 'completed', 'hideCompleted', 'path', 'filesChangedAt'] as const;
+export const ENTRY_FIELDS = ['title', 'type', 'icon', 'favorite', 'completed', 'hideCompleted', 'path', 'fileChanges'] as const;
 
 export interface PageEntry extends Pick<Document, (typeof ENTRY_FIELDS)[number]> {
   id: PageId;
@@ -121,4 +121,19 @@ export function placed<Id extends string>(
   const at = beside ? others.findIndex((id) => id === beside.id) : -1;
   if (at === -1) return [...others, ...moved];
   return others.toSpliced(beside!.position === 'before' ? at : at + 1, 0, ...moved);
+}
+
+/**
+ * The pages under a parent once those of `filed` are there too, which is their order somewhere else. What is there already
+ * stays where it is, and each of the others comes after the one before it in `filed`.
+ */
+export function placedAsFiled<Id extends string>(siblings: readonly Id[], filed: readonly Id[]): Id[] {
+  const first = filed.find((id) => siblings.includes(id));
+  let order = [...siblings];
+  for (const [index, id] of filed.entries()) {
+    if (siblings.includes(id)) continue;
+    const before = filed[index - 1];
+    order = placed(order, [id], before ? { id: before, position: 'after' } : first && { id: first, position: 'before' });
+  }
+  return order;
 }

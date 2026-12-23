@@ -9,7 +9,7 @@ import type { PackRegistry } from '../../src/packs/registry.ts';
 import { HOST } from '../../src/refs.ts';
 import { createViewHost } from '../../src/views/index.ts';
 
-type HostFeature = 'application' | 'help' | 'packs' | 'secrets' | 'settings';
+type HostFeature = 'application' | 'developer' | 'help' | 'packs' | 'secrets' | 'settings';
 
 export function runHostFeatures(registry: PackRegistry, runs?: Parameters<typeof hostRegistration>[0]) {
   registry.registerPack(hostRegistration(runs));
@@ -33,9 +33,9 @@ export function runHostFeatures(registry: PackRegistry, runs?: Parameters<typeof
       });
     },
     /** What following a view was told, in order, from now on */
-    follow(feature: HostFeature, view: string): { updates: ViewUpdate[]; last(): unknown; stop(): void } {
+    follow(feature: HostFeature, view: string, args: object = {}): { updates: ViewUpdate[]; last(): unknown; stop(): void } {
       const updates: ViewUpdate[] = [];
-      const { stop } = views.watch({ ref: HOST[feature], view, args: {} }, (update) => updates.push(update));
+      const { stop } = views.watch({ ref: HOST[feature], view, args }, (update) => updates.push(update));
       return {
         updates,
         last() {

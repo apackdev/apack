@@ -8,7 +8,7 @@ import { moduleFile } from './paths.ts';
 
 export const FRONTEND_ENTRY = generatedFile('pack-entry-fe.ts');
 
-/** The frontend's generated modules, by path from the pack's root */
+/** The frontend's generated modules, by path from the pack's root. A pack that draws nothing has no frontend to enter */
 export function frontendModules(root: string, manifest: PackManifest, modules: readonly FrontendModule[]): Record<string, string> {
   const named = modules.map(({ at, onDemand, ...module }) => ({
     at,
@@ -17,7 +17,7 @@ export function frontendModules(root: string, manifest: PackManifest, modules: r
   }));
   return {
     [generatedFile('fe.ts')]: `${HEADER}${windowDoor(manifest, named)}`,
-    [FRONTEND_ENTRY]: `${HEADER}${frontendEntry(manifest, named)}`,
+    ...(named.length > 0 && { [FRONTEND_ENTRY]: `${HEADER}${frontendEntry(manifest, named)}` }),
   };
 }
 

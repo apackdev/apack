@@ -1,5 +1,6 @@
 // Stands in for the pack's `#generated` doors until a build writes those from `pack.ts`: the same functions, over what
-// this feature declares alone. Then each import of it names `#generated/ears.ts` or `#generated/settings.ts`.
+// this feature declares alone. Then each import of it names `#generated/ears.ts`, `#generated/settings.ts` or
+// `#generated/state.ts`.
 import { packEars } from '@apackdev/sdk/ears';
 import type { EntitiesIn, PackEars, PackEarsSchema, PackSettings, RelationsIn } from '@apackdev/sdk/generated';
 import type { NewOf, RowOf } from '@apackdev/sdk/define';
@@ -20,6 +21,8 @@ interface PagesSchema extends PackEarsSchema {
   roles: never;
   rankIndexes: never;
 }
+
+export { state } from '@apackdev/state';
 
 export const PACK = 'pages';
 

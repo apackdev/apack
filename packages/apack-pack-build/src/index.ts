@@ -97,14 +97,13 @@ export {
   entitiesWithoutShapes,
   PACK_TYPES_FACADE,
   STEPS_BUILD_MODULE,
-  WORKERS_DIR,
   _depTypesFile,
   _depTypesVersion,
 } from './generate-entries.ts';
 export type { GenerateEntriesOptions } from './generate-entries.ts';
 
 // A pack that is defined by a `pack.ts`
-export { listPack, type PackListing } from './pack/listing.ts';
+export { isDefinedPack, listPack, readPackText, type PackListing } from './pack/listing.ts';
 export { typedDoors } from './pack/doors.ts';
 export { describePackSource, type DescribedPack } from './pack/read.ts';
 

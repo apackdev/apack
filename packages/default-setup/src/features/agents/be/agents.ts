@@ -5,8 +5,9 @@ import { EARS, query, transact, write } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
 import { featureSettings } from '#generated/settings.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
+import { agentOfNewThreads } from './defaults.ts';
 import { changePlan, headingOf } from './plans.ts';
-import { providerOf } from './providers/index.ts';
+import { PROVIDERS, providerOf } from './providers/index.ts';
 import {
   addSession,
   addTurn,
@@ -22,7 +23,7 @@ import {
 import { findOpenRequest, refusalOfAnswer, saysNo, settingsChangedBy, settleRequest, type AskedOfUser } from './requests.ts';
 import { asksNothing } from './session-settings.ts';
 import { refusalOfChange } from './settings-schema.ts';
-import { cancelQueued, endWaiting, goOnWith, isHeld, startTurn, stopTurn } from './turn.ts';
+import { cancelQueued, goOnWith, isHeld, settleTurn, startTurn, stopTurn } from './turn.ts';
 import type { AgentRequest, PlanRequest, RequestAnswer } from './types.ts';
 
 export interface SendArgs {
@@ -30,10 +31,10 @@ export interface SendArgs {
   references?: MessageReferences;
   /** The thread it is said in; absent to start one with it */
   threadId?: EARS.EntityId;
-  /** The agent it is said to, by its id */
-  agent: string;
-  /** Whether the agent is to plan, changing nothing until the plan is approved */
-  plan: boolean;
+  /** The agent it is said to, by its id; absent for the one the thread talks to */
+  agent?: string;
+  /** Whether the agent is to plan, changing nothing until the plan is approved; absent for what the thread is set to */
+  plan?: boolean;
   /** The folder a thread that is started works in; absent for the one the app works in */
   folder?: string;
   /** Asks the user which folder to work in, even where one is known */
@@ -47,39 +48,45 @@ export interface Sent {
   started: boolean;
 }
 
-/** Says something to an agent. What it does already is finished first; what it waits for the user for gives way */
-export function send({ text, references, threadId, agent, plan, folder, pickFolder }: SendArgs): Sent {
-  // Refused by name before anything is written
-  const { id: provider } = providerOf(agent);
+/** Says something to a thread's agent, or starts a thread with it */
+export function send({ threadId, agent, plan, folder, ...said }: SendArgs, { refuse }: CommandScope<'gone' | 'no-agent'>): Sent {
+  const thread = threadId && query.ids(threadId).ofType(EARS.Entity.Thread).pickOne(['agent', 'plan']);
+  if (threadId && !thread) throw refuse('gone', 'That thread was deleted');
+  const provider = agent ?? (thread ? thread.agent : undefined) ?? agentOfNewThreads().id;
+  if (!PROVIDERS.some(({ id }) => id === provider)) throw refuse('no-agent', `There is no agent "${provider}". Choose another one`);
+  const plans = plan ?? (thread ? thread.plan : undefined) ?? featureSettings.forFeature('agents').get().plansFirst;
+
   return transact(() => {
-    const thread = threadId ?? startThread(text);
-    write(thread).setMany({ agent: provider, plan });
-    const session = threadId ? sessionFor(thread, provider) : addSession({ thread, provider, cwd: folder });
-
-    // One message waits at most: a later one takes its place
-    cancelQueued(queuedTurnsOf(thread).filter(({ message }) => message));
-    const waits = isHeld(thread);
-    const turn = addTurn({ thread, session, state: 'queued', requests: [], ...(plan && { plan }) });
-    const { id: messageId } = repository.chatCommands.addMessage({
-      threadId: thread,
-      text,
-      sender: 'user',
-      references,
-      turn,
-      ...(waits && { status: 'queued' }),
-    });
-    changeTurn(turn, { message: messageId });
-
-    if (latestTurnOf(thread)?.state === 'waiting') stopTurn(thread);
-    if (!waits) startTurn(turn, { pickFolder });
-    return { threadId: thread, messageId, started: threadId === undefined };
+    if (threadId) return { threadId, messageId: say(threadId, sessionFor(threadId, provider), { ...said, plan: plans }), started: false };
+    const { threadId: started } = repository.chatCommands.createThreadFromMessage(said.text);
+    repository.threadCommands.markAsVisited(started);
+    const session = addSession({ thread: started, provider, cwd: folder });
+    return { threadId: started, messageId: say(started, session, { ...said, plan: plans }), started: true };
   });
 }
 
-function startThread(text: string): EARS.EntityId {
-  const { threadId } = repository.chatCommands.createThreadFromMessage(text);
-  repository.threadCommands.markAsVisited(threadId);
-  return threadId;
+type Said = Pick<SendArgs, 'text' | 'references' | 'pickFolder'> & { plan: boolean };
+
+/** Adds a message and the turn that answers it. A turn under way is finished first; one that waits for the user gives way */
+function say(thread: EARS.EntityId, session: EARS.EntityId, { text, references, plan, pickFolder }: Said): EARS.EntityId {
+  write(thread).setMany({ agent: sessionById(session)!.provider, plan });
+  // One message waits at most: a later one takes its place
+  cancelQueued(queuedTurnsOf(thread).filter(({ message }) => message));
+  const waits = isHeld(thread);
+  const turn = addTurn({ thread, session, state: 'queued', requests: [], ...(plan && { plan }) });
+  const { id: messageId } = repository.chatCommands.addMessage({
+    threadId: thread,
+    text,
+    sender: 'user',
+    references,
+    turn,
+    ...(waits && { status: 'queued' }),
+  });
+  changeTurn(turn, { message: messageId });
+
+  if (latestTurnOf(thread)?.state === 'waiting') stopTurn(thread);
+  if (!waits) startTurn(turn, { pickFolder });
+  return messageId;
 }
 
 /** A thread's session with an agent, made as it is first needed, to work in the folder the thread's last agent did */
@@ -153,7 +160,7 @@ function act(asked: AskedOfUser, response: RequestAnswer): Answered {
   return {};
 }
 
-/** Has a turn that had no folder start in the one the user chose, which is where the app works by default from then on */
+/** Has a turn that had no folder start in the one the user chose. The app works there from then on, new threads included */
 function workIn({ turn, open }: AskedOfUser, answer: Extract<RequestAnswer, { kind: 'folder' }>): void {
   const { path, worktree } = answer;
   const session = sessionById(turn.session)!;
@@ -169,15 +176,15 @@ function carryOutAfresh(session: EARS.EntityId, { plan, settings }: PlanRequest)
   const { provider, cwd, worktreeOf, addDirs, settings: changed } = sessionById(session)!;
   const { id: thread } = repository.threadCommands.create({ topic: headingOf(plan) ?? 'Implementation Plan', instructions: '' });
   repository.threadCommands.markAsVisited(thread);
-  addSession({ thread, provider, cwd, worktreeOf, addDirs, settings: { ...changed, ...settings } });
-  send({ threadId: thread, agent: provider, plan: false, text: `Implement the following plan:\n\n${plan}` });
+  const own = addSession({ thread, provider, cwd, worktreeOf, addDirs, settings: { ...changed, ...settings } });
+  say(thread, own, { text: `Implement the following plan:\n\n${plan}`, plan: false });
   return thread;
 }
 
 /** Goes on, in a turn of its own, where the app was restarted before the user answered */
 function takeUpAgain({ turn, open, request }: AskedOfUser, response: RequestAnswer): void {
   settleRequest(turn, open, response);
-  endWaiting(turnById(turn.id)!);
+  settleTurn(turnById(turn.id)!, { outcome: 'stopped' });
   const revise = response.kind === 'plan' && response.decision === 'revise';
   const next = addTurn({
     thread: turn.thread,

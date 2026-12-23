@@ -14,8 +14,10 @@ import {
   entitiesWithoutShapes,
   GENERATED_ENTITY_DESTINATIONS_FILE,
   GENERATED_EVENT_CONTRACTS_FILE,
+  isDefinedPack,
+  type DescribedPack,
 } from '@apackdev/pack-build';
-import { _declarationRevision, PACK_SNAPSHOT_FORMAT, type PackManifest, type PackSnapshot } from '@apackdev/pack-format';
+import { _declarationRevision, PACK_SNAPSHOT_FORMAT, type PackSnapshot } from '@apackdev/pack-format';
 import { discoverDevPackFrontends } from '@apackdev/host/build/discover';
 import {
   changedPackBuildInputs,
@@ -38,6 +40,8 @@ import { checkoutFor } from './checkout-packages.ts';
 import { generatePackModules } from './codegen.ts';
 import { bundleDslDefs } from './dsl-defs.ts';
 import { bundlePackFE, findFEEntry } from './fe-bundler.ts';
+import { isGenerated, replaceGenerated } from './generated-files.ts';
+import { bundleDefinedPack, writeTypedDoors } from './pack-definition.ts';
 import { loadPackModules } from './pack-modules.ts';
 import { refusePackRuleViolations } from './pack-rules.ts';
 import { timedStages } from './stages.ts';
@@ -71,13 +75,15 @@ export async function buildPack(root: string, { dev = false, release = false, fo
     () => readPackBuildInputs(root),
     ({ files }) => `${Object.keys(files).length} files`,
   );
-  const manifest = readValidManifest(root);
+  const isDefined = isDefinedPack(root);
+  /** What the pack says of itself: an `apack.json` before anything is built, a `pack.ts` once its bundle has run */
+  let pack: BuiltPack | undefined = isDefined ? undefined : { manifest: readValidManifest(root) };
   await stage(
     'codegen',
-    () => generatePackModules(root, manifest, inputs, { force }),
+    () => (pack ? generatePackModules(root, pack.manifest, inputs, { force }) : writeTypedDoors(root)),
     (written) => (written > 0 ? `${written} files` : 'up to date'),
   );
-  if (!force && isBuilt(root, inputs, options)) {
+  if (!force && isBuilt(root, inputs, options) && (!isDefined || isGenerated(root, inputs))) {
     console.log('dist/ is up to date (use --force to build it again)');
     return;
   }
@@ -101,18 +107,27 @@ export async function buildPack(root: string, { dev = false, release = false, fo
   if (!dev) await attempt('rules', () => refusePackRuleViolations(root));
 
   await attempt('backend', async () => {
-    used(await bundlePackRuntime(root, staged, { release }));
-    const workers = manifest.build?.workers ?? {};
+    if (isDefined) {
+      const { read: bundled, ...defined } = await bundleDefinedPack(root, staged, { release });
+      used(bundled);
+      replaceGenerated(root, defined.generated, inputs);
+      pack = defined;
+    } else used(await bundlePackRuntime(root, staged, { release }));
+    const workers = pack!.manifest.build?.workers ?? {};
     if (Object.keys(workers).length > 0) used(await bundlePackWorkers(root, staged, workers, { release }));
   });
+  // Nothing is known of a pack whose `pack.ts` didn't run
+  if (!pack) throw buildFailure(failures);
+  const built = pack;
+  const { manifest } = built;
 
-  const declared = await attempt('snapshot', () => packSnapshot(root, manifest));
+  const declared = await attempt('snapshot', () => packSnapshot(root, built));
 
   const warnings: string[] = [];
   await attempt(
     'content',
     async () => {
-      const content = await compileContent(root, manifest, path.join(staged, PACK_LAYOUT.contentDir));
+      const content = await compileContent(root, built, path.join(staged, PACK_LAYOUT.contentDir));
       warnings.push(...content.warnings);
       used(content.read);
       return content.counts;
@@ -153,9 +168,7 @@ export async function buildPack(root: string, { dev = false, release = false, fo
   if (changed.length > 0) failures.unshift(changedInputsProblem(changed));
   const untracked = untrackedReads(root, inputs, read);
   if (untracked.length > 0) failures.push(untrackedReadsProblem(untracked));
-  if (failures.length > 0) {
-    throw new Error(`Build failed, and dist/ is as it was:\n${failures.map((failure) => `  - ${failure}`).join('\n')}`);
-  }
+  if (failures.length > 0) throw buildFailure(failures);
 
   await stage('seal', () => {
     const snapshot: PackSnapshot = {
@@ -176,6 +189,15 @@ export async function buildPack(root: string, { dev = false, release = false, fo
   console.log(`dist/ is ${manifest.name} v${manifest.version}, built in ${(elapsed() / 1000).toFixed(1)} s`);
 }
 
+const buildFailure = (failures: readonly string[]): Error =>
+  new Error(`Build failed, and dist/ is as it was:\n${failures.map((failure) => `  - ${failure}`).join('\n')}`);
+
+/**
+ * What a build knows of the pack it makes. The rest of it is worked out from the manifest and from what was generated for
+ * a pack that is declared by an `apack.json`.
+ */
+type BuiltPack = Pick<DescribedPack, 'manifest'> & Partial<Pick<DescribedPack, 'content' | 'entityDestinations' | 'eventContracts'>>;
+
 /** Whether `dist` is what this build would make: of these inputs, by this SDK, and with what these options ask for */
 function isBuilt(root: string, inputs: PackBuildInputs, asked: readonly string[]): boolean {
   if (staleBuildReason(root, inputs) !== undefined) return false;
@@ -192,7 +214,7 @@ function isBuilt(root: string, inputs: PackBuildInputs, asked: readonly string[]
  */
 async function compileContent(
   root: string,
-  manifest: PackManifest,
+  { manifest, content }: BuiltPack,
   outputDir: string,
 ): Promise<{ counts: Record<string, number>; warnings: string[]; read: Iterable<string> }> {
   const { sources = {}, datasets = {} } = manifest.content ?? {};
@@ -204,20 +226,20 @@ async function compileContent(
   const compiled = await compilePack({
     packDir: root,
     outputDir,
-    packConfig: await buildPackConfigFromManifest(manifest, root),
+    packConfig: content ?? (await buildPackConfigFromManifest(manifest, root)),
     importModule: modules.importModule,
     log: () => {},
   });
   return { ...compiled, read: modules.read };
 }
 
-/** What is known of the pack without running it: its declarations, and what codegen worked out from them */
-function packSnapshot(root: string, manifest: PackManifest): PackSnapshot {
+/** What the app is told of the pack without running it */
+function packSnapshot(root: string, { manifest, entityDestinations, eventContracts }: BuiltPack): PackSnapshot {
   const readGenerated = (file: string) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf-8'));
   return {
     declarationRevision: _declarationRevision(manifest),
-    entityDestinations: readGenerated(GENERATED_ENTITY_DESTINATIONS_FILE),
-    eventContracts: readGenerated(GENERATED_EVENT_CONTRACTS_FILE),
+    entityDestinations: entityDestinations ?? readGenerated(GENERATED_ENTITY_DESTINATIONS_FILE),
+    eventContracts: eventContracts ?? readGenerated(GENERATED_EVENT_CONTRACTS_FILE),
     types: { entities: _packEntityTypes(manifest), relKinds: _packRelationTypes(manifest), roles: _packRoles(manifest) },
     facades: {},
     manifest,

@@ -662,14 +662,14 @@ describe('apack db exec', () => {
       expect(refused()[0]).toMatch(/must be string/);
     });
 
-    /** A running app whose database system runs code as `run` says */
+    /** A running app whose console runs code as `run` says */
     async function runningToolApp(dir: string, run: (code: string) => unknown): Promise<{ asked: unknown[] }> {
       const asked: unknown[] = [];
       const app = await serveToolApp({
         appDir: _appDirOf(dir),
         answer: (to, name, args) => {
           asked.push({ to, name, args });
-          return { result: run((args as { code: string }).code), executionTime: 1 };
+          return { result: run((args as { code: string }).code), ms: 1 };
         },
       });
       toolApps.push(app);
@@ -682,7 +682,7 @@ describe('apack db exec', () => {
       const { out, err } = await ok(['exec', "return 'hi'", '--data-dir', dir, '-o', 'json']);
       expect(JSON.parse(out)).toEqual({ routed: "return 'hi'" });
       expect(err).toContain('(via running app)');
-      expect(api.asked).toEqual([{ to: 'default-setup/database', name: 'EXECUTE_TRANSACTION', args: { code: "return 'hi'" } }]);
+      expect(api.asked).toEqual([{ to: 'host/developer', name: 'runCode', args: { kind: 'transaction', code: "return 'hi'" } }]);
       // Did not open or modify the files directly
       expect(await titleIn(dir)).toBe('Alpha');
     });

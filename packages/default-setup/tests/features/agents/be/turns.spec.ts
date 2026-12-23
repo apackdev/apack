@@ -9,7 +9,7 @@ import { transact } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
 import { featureSettings } from '#generated/settings.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, permit, reply, toldToFlows } from './_support/chats.ts';
+import { AGENTS, chatWith, permit, reply, restartApp, toldToFlows } from './_support/chats.ts';
 
 const work = agentsAtWork();
 
@@ -212,8 +212,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       one.say('say hello then read notes.txt then wait for-ever');
       one.say('say two');
       await shows(one, 'assistant: [ok] hello');
-      endAllTurns();
-      settleTurns();
+      restartApp();
       expect(one.turns()).toMatchObject([{ state: 'failed', error: 'The app was restarted before this was done' }]);
       expect(one.shown()).toEqual([
         'user: say hello then read notes.txt then wait for-ever',
@@ -229,8 +228,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat(strict);
       one.say('run make it then say done');
       await one.asked();
-      endAllTurns();
-      settleTurns();
+      restartApp();
       expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
 
       permit(await one.asked());
@@ -238,6 +236,16 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await one.quiet();
       expect(one.shown().slice(0, 3)).toEqual(['user: run make it then say done', 'assistant: [denied]', 'asked: ✓ Approved — make it']);
       expect(toldTo(work.fakes)).toContain('They allow it');
+    });
+
+    it('ends a turn that the user had stopped, and that had not stopped yet', async () => {
+      const one = chat();
+      one.say('say hello then read notes.txt then wait for-ever');
+      await shows(one, 'assistant: [ok] hello');
+      one.stop();
+      restartApp();
+      expect(one.turns()).toMatchObject([{ state: 'stopped', endedAt: expect.any(Number) }]);
+      expect(repository.chatQueries.threadData(one.thread)!.messages![1].blocks![0].props).toMatchObject({ state: 'done' });
     });
 
     it('fails a turn that waits for a secret, which is not kept', async () => {

@@ -291,7 +291,7 @@ describe('a text that could not be saved', () => {
   it('is there when its page is opened again', async () => {
     const page = stored('one');
     const name = `kept-${count}`;
-    let answer: Answer = { ok: false, failure: { kind: 'gone', message: 'It was deleted' } };
+    let answer: Answer = { ok: false, failure: { kind: 'not-found', message: 'It was deleted' } };
     const open = () => {
       const scope = effectScope();
       scopes.push(scope);

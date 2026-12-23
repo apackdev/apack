@@ -10,7 +10,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { DOWNLOAD_TIMEOUT_MS, fetchReleaseAsset, githubFetch, type GitHubReleaseAsset } from './github.ts';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { PACK_ID_PATTERN } from '@apackdev/sdk/ids';
-import { isHostCompatible, parseManifest } from '@apackdev/pack-format';
+import { isHostCompatible, PACK_FILE, parseManifest } from '@apackdev/pack-format';
 import { settingsDeclarationDiagnostics } from '../features/settings/compile.ts';
 import { createLogger } from '@apackdev/sdk/logger';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
@@ -29,6 +29,7 @@ import {
   packBuildProblem,
   shippedPackRevision,
   type PackIntegrity,
+  packManifestFile,
 } from './layout.ts';
 import { listPackFiles } from './assets.ts';
 import { errorMessage as reason } from '@apackdev/sdk/utils/pure';
@@ -119,9 +120,13 @@ function extractZip(zipPath: string, destDir: string): void {
 }
 
 function readValidManifest(dir: string): PackManifest {
-  const manifestPath = path.join(dir, 'apack.json');
-  if (!fs.existsSync(manifestPath)) {
-    throw new Error('No apack.json found in pack source');
+  const manifestPath = packManifestFile(dir);
+  if (!manifestPath) {
+    throw new Error(
+      fs.existsSync(path.join(dir, PACK_FILE))
+        ? `The pack at ${dir} is not built. Run "apack pack build" first.`
+        : 'No apack.json found in pack source',
+    );
   }
 
   let raw: unknown;
@@ -147,12 +152,12 @@ function assertHostCompatible(manifest: PackManifest, hostVersion?: string): voi
 }
 
 function findPackRoot(dir: string): string {
-  if (fs.existsSync(path.join(dir, 'apack.json'))) return dir;
+  if (packManifestFile(dir)) return dir;
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   const dirs = entries.filter((e) => e.isDirectory() && !e.isSymbolicLink());
   if (dirs.length === 1) {
     const child = path.join(dir, dirs[0].name);
-    if (fs.existsSync(path.join(child, 'apack.json'))) return child;
+    if (packManifestFile(child)) return child;
   }
   return dir;
 }
