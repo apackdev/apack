@@ -146,8 +146,8 @@ export const BRIDGE_FLAG = '__driveEngineBridge';
  */
 export const MAX_SEEN_EVENTS = 1_000;
 
-/** The system that runs query and transaction code against the live engine */
-export const DATABASE_SYSTEM = 'default-setup/database';
+/** The feature that runs query and transaction code against the live engine */
+export const DEVELOPER = 'host/developer';
 
 const SETTINGS = 'host/settings';
 
@@ -256,8 +256,9 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
       return null;
     }, message);
 
-  const runCode = (ask: 'EXECUTE_QUERY' | 'EXECUTE_TRANSACTION', code: string): Promise<unknown> =>
-    api.ask<{ result?: unknown } | undefined>(DATABASE_SYSTEM, ask, { code }).then((answer) => answer?.result);
+  /** `isUnlimited`: whoever drives an app waits for its answer, where a person at the console is asked first */
+  const runCode = (kind: 'query' | 'transaction', code: string): Promise<unknown> =>
+    api.ask<{ result?: unknown }>(DEVELOPER, 'runCode', { kind, code, isUnlimited: true }).then(({ result }) => result);
 
   /**
    * Hooks the app's actor inspection up to `BRIDGE_FUNCTION`, which is a callback into this process rather
@@ -330,8 +331,8 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
 
     system: (to, event) => attempt('system', () => api.send(to, event as { type: string }).then(() => null)),
 
-    query: (code) => attempt('query', () => runCode('EXECUTE_QUERY', code)),
-    transact: (code) => attempt('transact', () => runCode('EXECUTE_TRANSACTION', code)),
+    query: (code) => attempt('query', () => runCode('query', code)),
+    transact: (code) => attempt('transact', () => runCode('transaction', code)),
 
     state: () =>
       attempt('state', () =>

@@ -91,9 +91,10 @@ export const ALLOW_RUNNING_APP_OPTION = {
 export const ALLOW_RUNNING_APP_USAGE =
   '  --allow-running-app    Write directly to the database files even while apack is running (unsafe: concurrent writes can stop the running app on a write conflict)';
 
-const DATABASE_SYSTEM = 'default-setup/database';
+/** The feature of a running app that runs console code */
+const DEVELOPER = 'host/developer';
 
-/** A live connection to the running app's `EXECUTE_TRANSACTION` handler over the local tool socket. */
+/** A live connection to the running app's console over the local tool socket. */
 export interface RunningAppTransactions {
   execute(code: string): Promise<unknown>;
   close(): Promise<void>;
@@ -102,7 +103,7 @@ export interface RunningAppTransactions {
 const clearHint = (running: RunningApp): string => (running.marker ? ` If it isn't running, delete ${running.marker} and try again.` : '');
 
 /**
- * Connects to the running app's local tool socket to route console transaction code through `EXECUTE_TRANSACTION`,
+ * Connects to the running app's local tool socket to have console transaction code run by the app itself,
  * or returns `null` when no app is running on `target`. Refuses when an app is running without a local tool socket
  * (for example a production build without `APACK_TOOL_SOCKET=1`, or while the API is starting), rather than falling
  * back silently to direct file writes that can stop the running app on a write conflict.
@@ -139,8 +140,8 @@ export async function connectRunningAppTransactions(target: DbTarget, io: DbIo):
   io.err(`Database: ${target.userDataDir} (via running app)`);
   return {
     execute: async (code: string) => {
-      const answer = await client.ask<{ result?: unknown }>(DATABASE_SYSTEM, 'EXECUTE_TRANSACTION', { code });
-      return answer?.result;
+      const { result } = await client.ask<{ result?: unknown }>(DEVELOPER, 'runCode', { kind: 'transaction', code });
+      return result;
     },
     close: () => client.close(),
   };
