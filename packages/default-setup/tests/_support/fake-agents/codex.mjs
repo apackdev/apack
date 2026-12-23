@@ -205,9 +205,11 @@ function serve() {
     return id;
   }
 
-  async function compact({ thread, say }) {
+  /** Has the thread be its summary from here on. It is a turn as any other, but for having no message */
+  async function compact({ id, thread, say }) {
     const item = { type: 'contextCompaction', id: randomUUID() };
     say('item/started', { item });
+    thread.turns.push({ id, status: 'completed', items: [item] });
     thread.compacted = thread.turns.length;
     say('item/completed', { item });
   }
@@ -401,12 +403,10 @@ function questionsOf(words) {
 
 /** The messages of the user's a thread holds, what it compacted aside */
 function told({ turns, compacted }) {
-  const summary = compacted > 0 ? [`A summary of ${compacted} messages`] : [];
+  const messages = turns.map(({ items: [{ type, content }] }) => (type === 'userMessage' ? textOf(content) : undefined));
+  const summedUp = messages.slice(0, compacted).filter((text) => text !== undefined);
   return [
-    ...summary,
-    ...turns.slice(compacted).map(({ items }) => {
-      const text = textOf(items[0].content);
-      return scriptIn(text) ?? text.trim().split('\n').at(-1);
-    }),
+    ...(compacted > 0 ? [`A summary of ${summedUp.length} messages`] : []),
+    ...messages.slice(compacted).map((text) => scriptIn(text) ?? text.trim().split('\n').at(-1)),
   ];
 }
