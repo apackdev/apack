@@ -17,7 +17,7 @@ import vueDevTools from 'vite-plugin-vue-devtools';
 import { sharedFeModules } from '@apackdev/host/build/shared-deps';
 import { devPackFrontendsModule, discoverDevPackFrontends } from '@apackdev/host/build/discover';
 import { builtPagePolicy, servedPagePolicy } from './content-security-policy.ts';
-import { loadedOnDemand } from './scripts/start-graph.ts';
+import { isFromPackage, loadedOnDemand } from './scripts/start-graph.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf-8'));
 const packagesRoot = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
@@ -306,7 +306,7 @@ export default defineConfig(({ command }) => ({
         // Monaco's files have a folder of their own: a file of ours can be called after it too, as `src/boot/monaco.ts` is
         output: {
           chunkFileNames: ({ moduleIds }: Rollup.PreRenderedChunk) =>
-            `assets/${moduleIds.some((id) => id.includes('/node_modules/monaco-editor/')) ? 'monaco/' : ''}[name]-[hash].js`,
+            `assets/${moduleIds.some((id) => isFromPackage(id, 'monaco-editor')) ? 'monaco/' : ''}[name]-[hash].js`,
         },
       }),
     },
