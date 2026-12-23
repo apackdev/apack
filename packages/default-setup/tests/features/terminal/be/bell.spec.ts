@@ -3,17 +3,17 @@
 import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { answered } from './_support/answered.ts';
-import type { TerminalInfo } from '#features/code/be/types.ts';
+import { answered } from '../../../_support/answered.ts';
+import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 const WINDOW = 'c-main';
 
 describe('a bell and a notification are identified where they are emitted', () => {
   it('gives each of two of either on the same terminal an id no other has', async () => {
     const broker = recordingBroker({ pidBase: 4242 });
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const opened = answered<TerminalInfo>(await app.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'one' }, { client: WINDOW }));
+    const opened = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: WINDOW }));
     await app.settle();
     const terminalId = opened.id;
     const session = broker.opened[0]!.id;

@@ -6,7 +6,7 @@
 // spawned from at the next launch; with the restore path checking its directory the symptom only got
 // quieter — the terminal comes back in the user's home rather than where they were.
 import { describe, expect, it } from 'vitest';
-import { cwdAsReported } from '#features/code/be/utils/osc-cwd.ts';
+import { cwdAsReported } from '#features/terminal/be/osc-cwd.ts';
 
 describe('the directory a shell reported', () => {
   it('turns a decoded Windows file URL into a path Windows can open', () => {

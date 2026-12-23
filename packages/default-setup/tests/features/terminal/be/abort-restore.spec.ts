@@ -1,13 +1,13 @@
 // Terminal restore-gate abort safety: if terminalSystem stops (or an ask is cancelled)
-// while terminal restoration is still pending, CREATE_TERMINAL and other gated asks abort immediately
+// while terminal restoration is still pending, CREATE and other gated asks abort immediately
 // after await without spawning an orphaned PTY.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { system } from '@apackdev/state';
 import { mockService, resetTestData } from '@apackdev/testing/harness';
 import { EARS, newId } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
-import { defaultShell } from '#features/code/be/services/known-shells.ts';
-import { terminalSystem } from '#features/code/be/features/terminal.ts';
+import { defaultShell } from '#features/terminal/be/known-shells.ts';
+import { terminalSystem } from '#features/terminal/be/system.ts';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 describe('terminalSystem restore gate abort safety', () => {
-  it('aborts CREATE_TERMINAL without spawning a PTY when stopped during restore', async () => {
+  it('aborts CREATE without spawning a PTY when stopped during restore', async () => {
     let releaseRestore!: () => void;
     const restoreGate = new Promise<void>((resolve) => {
       releaseRestore = resolve;
@@ -61,17 +61,15 @@ describe('terminalSystem restore gate abort safety', () => {
     });
 
     try {
-      const handle = sys.start('default-setup/terminal', terminalSystem, {
-        baseDirectory: '/tmp',
-      });
+      const handle = sys.start('default-setup/terminal', terminalSystem);
       await restoreStarted;
 
-      // Start CREATE_TERMINAL while restoreAll is still pending
-      const createOutcomePromise = sys.ask(handle, 'terminal.CREATE_TERMINAL', { title: 'Test' });
+      // Start CREATE while restoreAll is still pending
+      const createOutcomePromise = sys.ask(handle, 'CREATE', { title: 'Test' });
       await Promise.resolve();
 
       // Stop the terminal system while restore is still pending: setup teardown resolves the restore gate,
-      // and the ask's AbortSignal is aborted — CREATE_TERMINAL must NOT spawn a PTY.
+      // and the ask's AbortSignal is aborted — CREATE must NOT spawn a PTY.
       sys.stop();
       releaseRestore();
 

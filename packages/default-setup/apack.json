@@ -620,9 +620,6 @@
     },
     "code": {
       "description": "Work with project files, terminals and coding agents.",
-      "entities": {
-        "Terminal": { "shape": "src/features/code/be/repository/index.ts#TerminalEntity" }
-      },
       "settings": {
         "schema": {
           "type": "object",
@@ -1008,10 +1005,21 @@
         "cli": "src/features/code/be/services/cli.ts#cliService",
         "codex": "src/features/code/be/services/codex/index.ts#codexService",
         "github": "src/features/code/be/services/github.ts#githubService"
+      }
+    },
+    "terminal": {
+      "description": "The terminals of the Code surface: their shells, what they say and what is kept of them.",
+      "entities": {
+        "Terminal": { "shape": "src/features/terminal/be/repository/index.ts#TerminalEntity" }
+      },
+      "types": "src/features/terminal/be/types.ts",
+      "system": {
+        "entry": "src/features/terminal/be/system.ts",
+        "contract": "src/features/terminal/be/contract.ts#Contract"
       },
       "repositories": {
-        "terminalQueries": "src/features/code/be/repository/index.ts#terminalQueries",
-        "terminalCommands": "src/features/code/be/repository/index.ts#terminalCommands"
+        "terminalQueries": "src/features/terminal/be/repository/index.ts#terminalQueries",
+        "terminalCommands": "src/features/terminal/be/repository/index.ts#terminalCommands"
       }
     },
     "notes": {

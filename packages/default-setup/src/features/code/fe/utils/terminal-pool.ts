@@ -14,7 +14,7 @@ export type { Command };
 import { hostClock, onHostDispose, terminalViews, type TerminalViewStream } from '@apackdev/sdk/fe';
 import type { TerminalInfo } from '../features/terminal/state.ts';
 import { currentTheme, onThemeChange } from '@apackdev/ui/theme';
-import { TERMINAL_PALETTES, terminalColors } from '../../be/terminal-colors.ts';
+import { TERMINAL_PALETTES, terminalColors } from '#features/terminal/be/colors.ts';
 
 /**
  * **The feature's seam to what draws its terminals.** Every view the code surface has is here, and this is

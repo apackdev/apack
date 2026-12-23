@@ -1,7 +1,7 @@
 // What a terminal's programs say they are doing (OSC 7501), shaped for the windows that show it: the text made
 // plain, each record marked with whether the person has looked since, and what changed between two readings.
 import type { ProgramStatusRecord } from '@apackdev/sdk/services';
-import type { TerminalStatus } from '../types.ts';
+import type { TerminalStatus } from './types.ts';
 
 /**
  * Text a program chose, with what cannot be seen removed.

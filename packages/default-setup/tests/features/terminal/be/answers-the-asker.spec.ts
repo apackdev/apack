@@ -9,13 +9,13 @@
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { TERMINAL_PALETTES, terminalColors } from '#features/code/be/terminal-colors.ts';
+import { TERMINAL_PALETTES, terminalColors } from '#features/terminal/be/colors.ts';
 import { services } from '#generated/services.ts';
 
 /**
  * **The host's terminal service is what gets mocked, and that is the only thing that works here.**
  *
- * This file used to `vi.mock('#features/code/be/services/terminal.ts')`, which never applied: `tests/setup.ts`
+ * This file used to `vi.mock('#features/terminal/be/sessions.ts')`, which never applied: `tests/setup.ts`
  * is a setup file and imports `pack-entry.ts`, so the pack's modules are in the graph before a test file's
  * mock registers. The mock was inert and this spec spawned a real pty on every run, passing either way.
  * `mockService` overlays the host service the pack reaches through `services`, which is a seam a test can
@@ -35,10 +35,10 @@ const sentToCode = (app: Awaited<ReturnType<typeof startApp>>) => app.emitted('c
 describe('creating a terminal', () => {
   it('answers the window that asked, and tells every window separately', async () => {
     mockTerminalSessions();
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    const opened = await app.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'one' }, { client: WINDOW });
+    const opened = await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: WINDOW });
     await app.settle();
 
     const types = sentToCode(app);
@@ -62,11 +62,11 @@ describe('creating a terminal', () => {
   // A program that asks the terminal for its colours picks a light or a dark theme from the answer
   it('tells a session the colours of the theme the app is set to', async () => {
     mockTerminalSessions();
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     services.settings.set({ kind: 'app' }, ['appearance'], 'light');
     try {
-      await app.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'light' }, { client: WINDOW });
+      await app.ask('terminal', { type: 'CREATE', title: 'light' }, { client: WINDOW });
       await app.settle();
       expect(broker.opened.at(-1)!.options.colors).toEqual(terminalColors(TERMINAL_PALETTES.light));
     } finally {
@@ -77,10 +77,10 @@ describe('creating a terminal', () => {
   // The case that tells an answer from a broadcast: with nobody asking there is news and no answer
   it('still tells every window when nobody asked, and opens it for no one', async () => {
     mockTerminalSessions();
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    await app.send('code', { type: 'terminal.CREATE_TERMINAL', title: 'two' });
+    await app.send('terminal', { type: 'CREATE', title: 'two' });
     await app.nextEmit('code', 'terminal.CREATED');
     await app.settle();
 

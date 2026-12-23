@@ -6,14 +6,14 @@ import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { featureSettings } from '#generated/settings.ts';
 import { repository } from '#generated/repository.ts';
-import { answered } from './_support/answered.ts';
-import type { TerminalInfo } from '#features/code/be/types.ts';
+import { answered } from '../../../_support/answered.ts';
+import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 const WINDOW = 'c-main';
 
 /** Opens one terminal and settles, returning its id */
 async function openATerminal(app: Awaited<ReturnType<typeof startApp>>) {
-  const opened = answered<TerminalInfo>(await app.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'one' }, { client: WINDOW }));
+  const opened = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: WINDOW }));
   await app.settle();
   return opened.id;
 }
@@ -21,7 +21,7 @@ async function openATerminal(app: Awaited<ReturnType<typeof startApp>>) {
 describe('what the broker owning the process removes', () => {
   it('declares no pid on a Terminal row, so nothing persisted can be killed by one (F7)', async () => {
     const broker = recordingBroker({ pidBase: 4242 });
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     const id = await openATerminal(app);
 
@@ -36,14 +36,14 @@ describe('what the broker owning the process removes', () => {
 
   it('writes no row when a terminal is resized (F5)', async () => {
     recordingBroker({ pidBase: 4242 });
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     const id = await openATerminal(app);
     const before = repository.terminalQueries.byId(id as never)!;
 
     // A drag produces one of these per observed frame: 24 per action, measured
     for (let step = 0; step < 24; step++) {
-      await app.ask('code', { type: 'terminal.RESIZE_TERMINAL', terminalId: id, cols: 80 - step, rows: 24 }, { client: WINDOW });
+      await app.ask('terminal', { type: 'RESIZE', terminalId: id, cols: 80 - step, rows: 24 }, { client: WINDOW });
     }
     await app.settle();
 
@@ -55,7 +55,7 @@ describe('what the broker owning the process removes', () => {
 
   it('hands its listeners to the service at open, so what a shell does first cannot be dropped (F8)', async () => {
     const broker = recordingBroker({ pidBase: 4242 });
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     await openATerminal(app);
 
@@ -71,7 +71,7 @@ describe('what the broker owning the process removes', () => {
 
   it("sends a program's clipboard write to no window when the person has not allowed it", async () => {
     const broker = recordingBroker({ pidBase: 4242 });
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     await openATerminal(app);
 
@@ -93,12 +93,12 @@ describe('what the broker owning the process removes', () => {
    */
   it('opens a session without asking for its bytes, and tells a window which session to draw', async () => {
     const broker = recordingBroker({ pidBase: 4242 });
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     await openATerminal(app);
 
     expect(broker.opened[0]?.asksForBytes).toBe(false);
-    const listed = answered<TerminalInfo[]>(await app.ask('code', { type: 'terminal.REFRESH_LIST' }, { client: WINDOW }));
+    const listed = answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }, { client: WINDOW }));
     expect(listed.at(-1)?.session).toBe(broker.opened[0]!.id);
     await app.stop();
   });
@@ -115,7 +115,7 @@ describe('what the broker owning the process removes', () => {
    */
   it('ends no session when the systems stop, which is what an API restart does', async () => {
     const broker = recordingBroker({ pidBase: 4242 });
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     const id = await openATerminal(app);
     expect(broker.opened).toHaveLength(1);
@@ -133,14 +133,14 @@ describe('what the broker owning the process removes', () => {
 
   it('leaves no row behind when every terminal is killed (L2, L3)', async () => {
     recordingBroker({ pidBase: 4242 });
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     await openATerminal(app);
     expect(repository.terminalQueries.all()).toHaveLength(1);
 
-    const listed = answered<TerminalInfo[]>(await app.ask('code', { type: 'terminal.REFRESH_LIST' }, { client: WINDOW }));
+    const listed = answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }, { client: WINDOW }));
     for (const terminal of listed) {
-      answered(await app.ask('code', { type: 'terminal.CLOSE_TERMINAL', terminalId: terminal.id }, { client: WINDOW }));
+      answered(await app.ask('terminal', { type: 'CLOSE', terminalId: terminal.id }, { client: WINDOW }));
     }
     await app.settle();
 

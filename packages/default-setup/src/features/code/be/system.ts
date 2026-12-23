@@ -42,7 +42,6 @@ import { searchSystem } from './features/search.ts';
 import { commitSystem, type CommitReport } from './features/commit.ts';
 import { pullRequestSystem, type PullRequestReport } from './features/pull-request.ts';
 import { createGitHubRuntime, destroyGitHubRuntime, githubSystem, storedSignIn } from './features/github.ts';
-import { terminalSystem } from './features/terminal.ts';
 import { actionsSystem } from './features/actions.ts';
 import { promptsSystem } from './features/prompts.ts';
 import type { CodeSettings, CodeSystemContext, RepositoryHandle } from './types.ts';
@@ -120,7 +119,6 @@ type CodeStarts = {
   search: typeof searchSystem;
   commit: typeof commitSystem;
   pr: typeof pullRequestSystem;
-  terminal: typeof terminalSystem;
   github: typeof githubSystem;
   codeActions: typeof actionsSystem;
   codePrompts: typeof promptsSystem;
@@ -399,26 +397,6 @@ const DELEGATED_CHILD_ASKS: DelegatedAskHandlers = {
     answered(unwrapChildOutcome(await ask(child('pr'), 'pr.EDIT_REVIEW_COMMENT', args), refuse), { data: () => {} }),
   'pr.DELETE_REVIEW_COMMENT': async (args, { ask, child, refuse }) =>
     answered(unwrapChildOutcome(await ask(child('pr'), 'pr.DELETE_REVIEW_COMMENT', args), refuse), { data: () => {} }),
-  'terminal.CREATE_TERMINAL': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.CREATE_TERMINAL', args), refuse), { data: () => {} }),
-  'terminal.CLOSE_TERMINAL': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.CLOSE_TERMINAL', args), refuse), { data: () => {} }),
-  'terminal.RESTART_TERMINAL': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.RESTART_TERMINAL', args), refuse), { data: () => {} }),
-  'terminal.RESIZE_TERMINAL': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.RESIZE_TERMINAL', args), refuse), { data: () => {} }),
-  'terminal.RENAME_TERMINAL': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.RENAME_TERMINAL', args), refuse), { data: () => {} }),
-  'terminal.REFRESH_LIST': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.REFRESH_LIST', args), refuse), { data: () => {} }),
-  'terminal.OPEN_TERMINAL_TAB': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.OPEN_TERMINAL_TAB', args), refuse), { data: () => {} }),
-  'terminal.KEEP_TERMINAL': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.KEEP_TERMINAL', args), refuse), { data: () => {} }),
-  'terminal.REWIND': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.REWIND', args), refuse), { data: () => {} }),
-  'terminal.REWIND_SEEK': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('terminal'), 'terminal.REWIND_SEEK', args), refuse), { data: () => {} }),
   'codeActions.OPEN_ACTION': async (args, { ask, child, refuse }) =>
     answered(unwrapChildOutcome(await ask(child('codeActions'), 'codeActions.OPEN_ACTION', args), refuse), { data: () => {} }),
   'codeActions.SAVE_ACTION': async (args, { ask, child, refuse }) =>
@@ -528,7 +506,6 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
             githubRuntime: data.githubRuntime,
           }),
         }),
-        terminal: start(terminalSystem, { given: (data) => ({ baseDirectory: data.baseDirectory }) }),
         github: start(githubSystem, { given: (data) => ({ githubRuntime: data.githubRuntime }) }),
         codeActions: actionsSystem,
         codePrompts: promptsSystem,
@@ -595,8 +572,8 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
           // The resolved paths are cached, so a change to this feature's settings is where the cache is dropped
           clearCliPathCache();
 
-          // A live terminal keeps the cursor it was given until it is told the setting changed
-          tell(child('terminal'), { type: 'terminal.APPLY_CURSOR_DEFAULTS', settings });
+          // The terminals' settings are this feature's
+          tell('terminal', { type: 'SETTINGS_CHANGED' });
 
           // A new default moves the explorer there at once; the same default arriving again leaves the user's browsing alone
           if (
@@ -649,9 +626,6 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
           tell(child('search'), { type: 'search.UPDATE_BASE_DIRECTORY', path: event.path });
           tell(child('commit'), { type: 'commit.UPDATE_BASE_DIRECTORY', path: event.path, gitRepository: repoHandle });
           tell(child('pr'), { type: 'pr.UPDATE_BASE_DIRECTORY', path: event.path, gitRepository: repoHandle });
-          // Note: Updates terminal's base directory for new terminal creation.
-          // Individual terminal processes track their own cwd independently.
-          tell(child('terminal'), { type: 'terminal.UPDATE_BASE_DIRECTORY', path: event.path });
           tell(child('gitWatcher'), { type: 'WATCH', selection: { watcher: watcherHandle, repository: repoHandle } });
           // The repository it replaces lets go of what it holds open — its readers, a fetch under way — which on
           // Windows would hold its directory
@@ -682,21 +656,6 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
         // Routed incoming events to child systems
         'explorer.CLOSE_FILE': (event, { tell, child }) => {
           tell(child('explorer'), event);
-        },
-        'terminal.TERMINAL_INPUT': (event, { tell, child }) => {
-          tell(child('terminal'), event);
-        },
-        'terminal.STOPPED_FITTING': (event, { tell, child }) => {
-          tell(child('terminal'), event);
-        },
-        'terminal.STATUS_SEEN': (event, { tell, child }) => {
-          tell(child('terminal'), event);
-        },
-        'terminal.REWIND_CLOSE': (event, { tell, child }) => {
-          tell(child('terminal'), event);
-        },
-        'terminal.REWIND_RESIZE': (event, { tell, child }) => {
-          tell(child('terminal'), event);
         },
         'github.SIGN_OUT': (event, { tell, child }) => {
           tell(child('github'), event);

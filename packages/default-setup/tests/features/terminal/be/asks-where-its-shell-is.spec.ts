@@ -12,9 +12,9 @@ import { describe, expect, it } from 'vitest';
 import { system } from '@apackdev/state';
 import { resetTestData } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { terminalSessionOf, terminalSystem } from '#features/code/be/features/terminal.ts';
-import { reportedCwdOf } from '#features/code/be/services/terminal.ts';
-import type { TerminalInfo } from '#features/code/be/types.ts';
+import { terminalSessionOf, terminalSystem } from '#features/terminal/be/system.ts';
+import { reportedCwdOf } from '#features/terminal/be/sessions.ts';
+import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 async function aTerminal() {
   const broker = recordingBroker({ pidBase: 7000 });
@@ -27,8 +27,8 @@ async function aTerminal() {
       return { stop: () => {} };
     },
   });
-  const handle = sys.start('default-setup/terminal', terminalSystem, { baseDirectory: '/tmp' });
-  const outcome = await sys.ask(handle, 'terminal.CREATE_TERMINAL', { cols: 80, rows: 24 });
+  const handle = sys.start('default-setup/terminal', terminalSystem);
+  const outcome = await sys.ask(handle, 'CREATE', { cols: 80, rows: 24 });
   if (!outcome.ok) throw new Error(outcome.failure.message);
   const info = outcome.value as TerminalInfo;
   const sessionFor = () => {

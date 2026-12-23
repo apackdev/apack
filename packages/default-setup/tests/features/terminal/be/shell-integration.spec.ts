@@ -10,7 +10,7 @@
 // so an arrangement that forgets to source theirs gives them a shell with no configuration at all — which
 // is worse than no integration.
 import { describe, expect, it } from 'vitest';
-import { integrationFor } from '#features/code/be/services/shell-integration.ts';
+import { integrationFor } from '#features/terminal/be/shell-integration.ts';
 
 const DIR = '/data/apack/shell-integration';
 const posix: NodeJS.Platform = 'darwin';

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { importFlows, takeSystemErrors } from '@apackdev/testing/harness';
 import { settles } from '@apackdev/sdk/testing';
 import { fire, on } from '#generated/flow-helpers.ts';
-import { aTerminal, record, running, sentToSystems, stopsAfterEach } from './_support/terminal-statuses.ts';
+import { aTerminal, record, running, sentToSystems, stopsAfterEach } from './_support/statuses.ts';
 
 stopsAfterEach();
 
@@ -72,7 +72,7 @@ describe('what follows from a change', () => {
 
   it('runs a flow that listens, and is no error where none does', async () => {
     importFlows({ Listens: { root: true, tracks: [on('terminal.status', [[fire('terminal.status.heard', { label: 'heard' })]])] } });
-    const { broker, session } = await aTerminal(['code', 'brain']);
+    const { broker, session } = await aTerminal(['terminal', 'brain']);
     broker.happens(session, { kind: 'programStatus', statuses: [record({ state: 'done' })] });
     await settles(() =>
       expect(running.app!.flowSteps('Listens')).toContainEqual(expect.objectContaining({ label: 'heard', status: 'completed' })),
@@ -82,7 +82,7 @@ describe('what follows from a change', () => {
 
   it('is no error with no flow listening', async () => {
     importFlows({ Deaf: { root: true, tracks: [on('something.else', [[fire('never', { label: 'never' })]])] } });
-    const { broker, session } = await aTerminal(['code', 'brain']);
+    const { broker, session } = await aTerminal(['terminal', 'brain']);
     broker.happens(session, { kind: 'programStatus', statuses: [record({ state: 'done' })] });
     await running.app!.settle();
     expect(takeSystemErrors()).toEqual([]);

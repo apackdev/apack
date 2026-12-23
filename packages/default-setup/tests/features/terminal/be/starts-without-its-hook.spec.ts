@@ -12,8 +12,8 @@
 import { describe, expect, it } from 'vitest';
 import { mockService, resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { answered } from './_support/answered.ts';
-import type { TerminalInfo } from '#features/code/be/types.ts';
+import { answered } from '../../../_support/answered.ts';
+import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 const WINDOW = 'c-main';
 
@@ -25,12 +25,10 @@ describe('a shell whose integration could not be written', () => {
         throw new Error('read-only file system');
       },
     });
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    const terminal = answered<TerminalInfo>(
-      await app.ask('code', { type: 'terminal.CREATE_TERMINAL', cols: 80, rows: 24 }, { client: WINDOW }),
-    );
+    const terminal = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', cols: 80, rows: 24 }, { client: WINDOW }));
 
     expect(terminal.id, 'the terminal broker.opened').toBeTruthy();
     expect(broker.opened, 'the shell was started').toHaveLength(1);
@@ -54,10 +52,10 @@ describe('a shell whose integration could not be written', () => {
         written.push(file);
       },
     });
-    const app = await startApp({ systems: ['code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    answered<TerminalInfo>(await app.ask('code', { type: 'terminal.CREATE_TERMINAL', cols: 80, rows: 24 }, { client: WINDOW }));
+    answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', cols: 80, rows: 24 }, { client: WINDOW }));
 
     expect(written, 'the rc file was written').not.toHaveLength(0);
     const arranged = (broker.opened[0]!.options.args?.length ?? 0) > 0 || Object.keys(broker.opened[0]!.options.env ?? {}).length > 0;
