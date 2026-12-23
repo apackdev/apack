@@ -5,7 +5,7 @@ import { settles, testRootEvents } from '@apackdev/sdk/testing';
 import { startApp } from '@apackdev/testing/harness';
 import { PROVIDERS } from '#features/agents/be/providers/index.ts';
 import { fork } from '#features/agents/be/fork.ts';
-import { addSession, changeSession, removeThreadRows, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
+import { addSession, changeSession, changeTurn, removeThreadRows, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import type { AgentInfo, SessionInfo, UsageReport, WaitingRequest } from '#features/agents/be/views.ts';
 import { transact, type EARS } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
@@ -232,9 +232,10 @@ describe('what a window reads', () => {
       const update = view.updates.at(-1);
       return update?.ok ? update.value : [];
     };
-    for (const text of ['say one', 'say two']) {
+    for (const [text, took] of [['say one', 2000] as const, ['say two', 500] as const]) {
       one.say(text);
-      await one.quiet();
+      const { id, startedAt } = await one.quiet();
+      transact(() => changeTurn(id, { endedAt: startedAt! + took }));
     }
     one.say('say three', { agent: codex.provider.id });
     await one.quiet();
@@ -248,6 +249,7 @@ describe('what a window reads', () => {
           turns: 2,
           usage: { input: 200, output: 2, cacheRead: 40, cacheWrite: 10 },
           cost: expect.closeTo(0.02),
+          took: 2500,
           terminal: `claude --resume ${one.session().ref}`,
         },
         { agent: codex.provider.id, turns: 1, usage: { input: 100, cacheWrite: 0 } },

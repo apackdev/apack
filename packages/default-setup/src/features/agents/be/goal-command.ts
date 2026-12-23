@@ -1,7 +1,7 @@
-// `/goal`: gives a thread's agent a goal, and says, changes, holds or takes back the one it has.
+// `/goal`: gives a thread's agent a goal in place of the one it has, and says, holds or takes that one back.
 import { transact } from '#generated/ears.ts';
 import { takeGoalTurn } from './goal.ts';
-import { changeSession, sessionById } from './repository.ts';
+import { changeSession, latestTurnOf, sessionById } from './repository.ts';
 import type { CommandPlace } from './slash-commands.ts';
 import { assertFree, takeNext } from './turn.ts';
 import type { AgentGoal } from './types.ts';
@@ -18,7 +18,7 @@ const STATES = {
 
 const NONE = 'It has no goal.';
 
-/** A word is one of the command's own only where nothing else is said */
+/** Whatever is said is a goal, but for a few words of the command's own, each where it is all that is said */
 export function sayGoal(text: string, place: CommandPlace): string | void {
   const { session } = place;
   const goal = sessionById(session)!.goal;
@@ -30,6 +30,7 @@ export function sayGoal(text: string, place: CommandPlace): string | void {
     case 'clear':
     case 'stop':
     case 'off':
+    case 'reset':
     case 'none':
     case 'cancel':
       if (!goal) return NONE;
@@ -42,29 +43,28 @@ export function sayGoal(text: string, place: CommandPlace): string | void {
     case 'resume':
       if (!goal) return NONE;
       if (goal.state === 'active') return `${STATES.active} already: ${goal.text}`;
-      return workTowards(place, { ...goal, turns: 0 });
+      return workTowards(place, { ...goal, state: 'active', turns: 0 });
+    case 'edit':
+      return goal ? `Say "/goal" and what it is to work towards in place of: ${goal.text}` : NONE;
   }
-
-  const [, edited] = /^edit\s+([^]+)$/i.exec(text) ?? [];
-  // With no goal to change, it is a goal that begins with that word
-  if (edited && goal) {
-    refuseLonger(edited);
-    change({ ...goal, text: edited });
-    return `Its goal is now: ${edited}`;
-  }
-  if (goal?.state === 'active') throw new Error(`${STATES.active} already: ${goal.text}. Say "/goal clear" first`);
-  return workTowards(place, { text: text.replace(/^set\s+/i, ''), state: 'active', turns: 0 });
+  return workTowards(place, { text, state: 'active', turns: 0 });
 }
 
-function workTowards({ thread, session }: CommandPlace, goal: AgentGoal): void {
-  refuseLonger(goal.text);
-  assertFree(thread);
+/** Has it work towards a goal: at once, or after the turn that is under way */
+function workTowards({ thread, session }: CommandPlace, goal: AgentGoal): string | void {
+  if (goal.text.length > LONGEST) {
+    throw new Error(`A goal has at most ${LONGEST} characters, and this one has ${goal.text.length}`);
+  }
+  const last = latestTurnOf(thread);
+  // One that is being stopped is not gone on from
+  if (last && last.endedAt === undefined && last.state !== 'stopped') {
+    // Another agent's
+    if (last.session !== session) assertFree(thread);
+    transact(() => changeSession(session, { goal: { ...goal, first: goal.first ?? last.id } }));
+    return `Once this turn is done it works towards: ${goal.text}`;
+  }
   transact(() => {
     takeGoalTurn({ thread, session }, goal);
     takeNext(thread);
   });
-}
-
-function refuseLonger(goal: string): void {
-  if (goal.length > LONGEST) throw new Error(`A goal has at most ${LONGEST} characters, and this one has ${goal.length}`);
 }

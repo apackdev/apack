@@ -37,6 +37,8 @@ export interface SessionInfo extends Pick<AgentSession, 'id' | 'ref' | 'cwd' | '
   usage: Required<TurnUsage>;
   /** What the agent said they cost, in US dollars; absent where it does not say */
   cost?: number;
+  /** How long those that are over took, in ms */
+  took: number;
   /** What goes on with it in a terminal, once the agent has it */
   terminal?: string;
 }
@@ -95,6 +97,7 @@ export const agentViews = defineViews({
           ...(last?.session === id && last.error !== undefined && { error: last.error }),
           usage: totalOf(own.map(({ usage }) => usage)),
           ...(costs.length > 0 && { cost: costs.reduce((sum, cost) => sum + cost) }),
+          took: own.reduce((sum, { startedAt, endedAt }) => (startedAt && endedAt ? sum + endedAt - startedAt : sum), 0),
           ...(ref !== undefined && { terminal: agent.sessions.commandFor(ref) }),
         };
       });

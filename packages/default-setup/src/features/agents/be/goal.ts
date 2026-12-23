@@ -29,7 +29,8 @@ export function goOnWithGoal({ session: sessionId, thread, reply }: Turn): void 
   const goal = sessionById(sessionId)?.goal;
   if (goal?.state !== 'active') return;
   const said = reply && query.ids(reply).ofType(EARS.Entity.Message).pickOne(['text'])?.text;
-  if (said && REACHED.test(said)) {
+  // Before its first turn it was never told of this goal, and speaks of the one it had
+  if (goal.turns > 0 && said && REACHED.test(said)) {
     changeSession(sessionId, { goal: { ...goal, state: 'reached' } });
     chat.sendSystemMessage({ threadId: thread, text: `Goal reached: ${goal.text}` });
     return;

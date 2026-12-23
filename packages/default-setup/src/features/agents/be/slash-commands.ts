@@ -196,7 +196,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
 
   'goal': {
     description: 'Give it a goal to work towards, turn after turn, until it is there',
-    usage: '<goal> | show | edit <goal> | pause | resume | clear',
+    usage: '<goal> | show | pause | resume | clear',
     run: sayGoal,
   },
 

@@ -228,35 +228,65 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     for (const setting of Object.keys(provider.bypass)) expect(one.session().settings).not.toHaveProperty(setting);
   });
 
-  it('/goal gives it one, and says, changes, holds and takes it back', async () => {
+  it('/goal gives it one, and says, holds and takes it back', async () => {
     const one = chat();
     const goal = () => one.session().goal;
-    for (const word of ['show', 'clear', 'resume']) expect((await one.types(`/goal ${word}`)).text).toBe('It has no goal.');
+    for (const word of ['show', 'edit', 'clear', 'resume']) expect((await one.types(`/goal ${word}`)).text).toBe('It has no goal.');
     expect((await one.types(`/goal ${'long '.repeat(1000)}`)).text).toContain('A goal has at most 4000 characters');
 
     type(one.thread, '/goal wait go then say on it');
     await settles(() => expect(goal()).toMatchObject({ text: 'wait go then say on it', state: 'active', turns: 1 }));
     expect((await one.types('/goal')).text).toBe('It works towards this goal (1 turn so far): wait go then say on it');
-    expect((await one.types('/goal something else')).text).toContain('Say "/goal clear" first');
+    expect((await one.types('/goal edit')).text).toBe('Say "/goal" and what it is to work towards in place of: wait go then say on it');
     await one.types('/goal pause');
     work.fakes.release('go');
     await one.quiet();
     expect(goal()).toMatchObject({ state: 'paused', turns: 1 });
     expect(one.turns()).toHaveLength(1);
 
-    expect((await one.types('/goal edit say GOAL_MET')).text).toBe('Its goal is now: say GOAL_MET');
     type(one.thread, '/goal resume');
+    await settles(() => expect(goal()).toMatchObject({ state: 'active', turns: 2 }));
+    one.stop();
     await one.quiet();
-    expect(goal()).toMatchObject({ text: 'say GOAL_MET', state: 'reached', turns: 1 });
-    expect((await one.types('/goal show')).text).toBe('It reached this goal (1 turn so far): say GOAL_MET');
-    await one.types('/goal clear');
+    await one.types('/goal reset');
     expect(goal()).toBeUndefined();
   });
 
-  it('/goal takes "edit" for the start of a goal where there is none to change', async () => {
+  it.each(['edit the notes', 'set up the tests', 'clear the table'])('/goal takes "%s" for a goal', async (text) => {
     const one = chat();
-    type(one.thread, '/goal edit the notes\nsay GOAL_MET');
-    await settles(() => expect(one.session().goal).toMatchObject({ text: 'edit the notes\nsay GOAL_MET', state: 'reached' }));
+    type(one.thread, `/goal ${text}\nsay GOAL_MET`);
+    await settles(() => expect(one.session().goal).toMatchObject({ text: `${text}\nsay GOAL_MET`, state: 'reached', turns: 1 }));
+    expect((await one.types('/goal show')).text).toBe(`It reached this goal (1 turn so far): ${text}\nsay GOAL_MET`);
+  });
+
+  it('/goal gives it another in place of the one it has, once the turn that is under way is done', async () => {
+    const one = chat();
+    const goal = () => one.session().goal;
+    type(one.thread, '/goal wait go then say GOAL_MET');
+    await settles(() => expect(goal()).toMatchObject({ turns: 1 }));
+    const [first] = one.turns();
+    expect((await one.types('/goal wait further then say GOAL_MET')).text).toBe(
+      'Once this turn is done it works towards: wait further then say GOAL_MET',
+    );
+    expect(goal()).toMatchObject({ text: 'wait further then say GOAL_MET', state: 'active', turns: 0, first: first.id });
+
+    // It is there with the first, and has yet to begin on this one
+    work.fakes.release('go');
+    await settles(() => expect(goal()).toMatchObject({ state: 'active', turns: 1 }));
+    work.fakes.release('further');
+    await one.quiet();
+    expect(goal()).toMatchObject({ text: 'wait further then say GOAL_MET', state: 'reached', turns: 1 });
+    expect(one.turns()).toHaveLength(2);
+  });
+
+  it('/goal is worked towards after a turn that is being stopped', async () => {
+    const one = chat();
+    one.say('wait for-ever');
+    await settles(() => expect(one.turns()).toMatchObject([{ state: 'running' }]));
+    one.stop();
+    type(one.thread, '/goal say GOAL_MET');
+    await settles(() => expect(one.session().goal).toMatchObject({ text: 'say GOAL_MET', state: 'reached' }));
+    expect(one.turns()).toMatchObject([{ state: 'stopped' }, { state: 'done' }]);
   });
 
   it('/recap sums the thread up by the prompt for it, with what was done', async () => {
