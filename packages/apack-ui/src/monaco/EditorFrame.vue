@@ -2,13 +2,13 @@
   <!-- Tab belongs to the text, so what leaves it is Escape and then Tab. The background is the editors' own (`theme.ts`),
        for what Monaco leaves unpainted, as it does the strip beside a diff. -->
   <div
-    class="editor-frame relative h-full min-h-[100px] w-full bg-surface"
+    class="editor-frame relative w-full bg-surface"
     role="presentation"
     @keydown.capture="tabExit.keydownCapture"
     @keydown="tabExit.keydown"
     @mousedown.capture="tabExit.mousedown"
   >
-    <div ref="host" class="h-full w-full" />
+    <div ref="host" class="absolute inset-0" />
     <div
       v-if="failure"
       role="alert"
@@ -62,6 +62,13 @@ const reloadWindow = () => window.electronAPI?.apiStatus.reload();
 </script>
 
 <style scoped>
+/* An editor fills its place, and can be seen in one that has no height. In `:where`, which has no weight: a height that
+   an editor is given where it is drawn counts, whichever of the two comes first in the stylesheet */
+:where(.editor-frame) {
+  height: 100%;
+  min-height: 100px;
+}
+
 /* What Monaco opens over its text it opens over the app around the editor too */
 .editor-frame :deep(:is(.monaco-hover, .monaco-editor-overlaymessage, .zone-widget)) {
   z-index: 100 !important;

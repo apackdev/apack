@@ -4,7 +4,7 @@
       <Segmented v-model="log" label="Log" hide-label size="sm" :options="LOGS" />
       <SearchBox
         v-model="text"
-        class="w-72"
+        class="max-w-72"
         label="Find lines"
         placeholder="Find lines: words, -without, source:word"
         size="sm"
@@ -40,7 +40,7 @@
     <EmptyState
       v-else-if="page.data.total === 0"
       class="flex-1"
-      title="Nothing was logged yet"
+      :title="after === undefined ? 'Nothing was logged yet' : 'Nothing was logged since'"
       text="What is logged from now on is shown here as it comes."
     />
     <EmptyState v-else-if="lines.length === 0" class="flex-1" :title="isLookingFor ? 'No line has that' : 'All of it is left out'">

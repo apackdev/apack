@@ -15,14 +15,15 @@ These keys act on the item that has the focus, which Tab and Shift+Tab move. The
 - **Shift+Up and Shift+Down** select more or fewer items, in the file explorer and the library.
 - **Cmd or Ctrl+Up and Down** move to a file without selecting it, in the file explorer.
 
-To put the selected files, library items or threads somewhere, open the menu of the place they go: it offers to move what is selected there.
+To put the selected files or library items somewhere, open the menu of the place they go: it offers to move what is selected there. The menu of the selected threads puts them under another thread.
 
 **Moving an item**
 - **Alt+Left and Alt+Right** move a tab along its bar, a card on the thread board to the next column, and a note or a task out of the note it is under or under the one above it.
 - **Alt+Up and Alt+Down** move a note or a task up or down its list. On the grip of a project, a quick prompt or a run script they move that.
 
 **Closing and opening**
-- **Delete or Backspace** closes a tab. In the file explorer it asks whether to delete the item with the focus.
+- **Delete or Backspace** closes a tab. In the file explorer and in a list of threads it asks whether to delete the item with the focus.
+- **F2** renames the thread or the tab with the focus where it stands.
 - **Cmd or Ctrl+Down** opens the selected item, in the library.
 - **Cmd or Ctrl+Enter** opens the address in a tab of its own, in the browser's address bar.
 - **Escape** closes what is open in the chat, and pauses the agent when nothing is. In the message box the first press lets Tab leave the editor, and the second pauses the agent.

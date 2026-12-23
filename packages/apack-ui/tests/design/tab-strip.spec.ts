@@ -5,7 +5,10 @@ import { nextTick } from 'vue';
 import { byRole, mountHeld, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import TabStrip, { moveTab, type StripGroup, type StripTab, type TabMove } from '../../src/design/TabStrip.vue';
 
-afterEach(unmountAll);
+afterEach(() => {
+  unmountAll();
+  vi.useRealTimers();
+});
 
 const tab = (id: string, more: Partial<StripTab> = {}): StripTab => ({ id, name: `${id}.ts`, ...more });
 const group = (id: string, more: Partial<StripGroup> = {}): StripGroup => ({ id, name: id, color: 'blue', ...more });
@@ -350,6 +353,27 @@ describe('dragging', () => {
     await dragTo(tabOf('a'), labelOf('Lib'), 0.8);
     expect(drawn()).toEqual(['a', 'b', 'c', 'd']);
     expect(document.querySelector('[role="tablist"][aria-label="Lib"]')!.children).toHaveLength(3);
+  });
+
+  it('opens a folded group a tab is held over, to be put where it belongs there', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await openStrip({
+      movable: true,
+      groups: [group('Lib', { isCollapsed: true }), group('Docs', { isCollapsed: true })],
+      tabs: [tab('a'), tab('b', { group: 'Lib' }), tab('c', { group: 'Lib' }), tab('d', { group: 'Docs' })],
+    });
+    lay();
+    const data = transfer();
+    await drag('dragstart', tabOf('a'), data);
+    await drag('dragover', labelOf('Docs'), data, at(labelOf('Docs'), 0.8));
+    vi.advanceTimersByTime(500);
+    await drag('dragover', labelOf('Lib'), data, at(labelOf('Lib'), 0.8));
+    vi.advanceTimersByTime(500);
+    await nextTick();
+    expect(drawn(), 'neither for as long as it takes').toEqual(['a']);
+    vi.advanceTimersByTime(200);
+    await nextTick();
+    expect(drawn()).toEqual(['a', 'b', 'c']);
   });
 
   it('leaves what is dragged in from elsewhere to others', async () => {

@@ -1,0 +1,656 @@
+// The page of Pages in a window, used as a person uses it, over the commands and the views as the app runs them.
+import '../../_support/backend-in-page.ts';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { effectScope, nextTick } from 'vue';
+import { query, settingsOf } from '#features/pages/doors.ts';
+import { followPacks } from '#features/pages/pack-pages.ts';
+import type { PageId } from '#features/pages/entities.ts';
+import useReferences from '#features/pages/fe/references.ts';
+import Transfers from '#features/pages/fe/Transfers.vue';
+import { palette } from '#features/pages/offers.ts';
+import { filesIn, folderOf } from '../../_support/folders.ts';
+import { answerOf, drawn } from '../../_support/pages.ts';
+import {
+  buttonOf,
+  canvas,
+  choose,
+  click,
+  drag,
+  names,
+  openMenu,
+  openWindow,
+  rowOf,
+  shown,
+  textField,
+  titleField,
+  type,
+} from '../../_support/pages-window.ts';
+
+/** The folder of the pages of each pack that runs */
+const shipping = new Map<string, string | undefined>();
+vi.mock(import('@apackdev/sdk/framework'), async (original) => ({ ...(await original()), getShippedDocuments: () => shipping }));
+
+afterEach(() => {
+  unmountAll();
+  vi.unstubAllGlobals();
+  shipping.clear();
+});
+
+const stored = (id: PageId) => query.withTrashed.ids(id).pickOne();
+/** What the keys go to, by its name */
+const focused = () => document.activeElement?.getAttribute('aria-label');
+const chosen = () =>
+  [...document.querySelectorAll('[role="tree"][aria-label="Pages"] [aria-selected="true"]')].map((row) => row.textContent!.trim());
+/** Adds a row to those that are chosen */
+async function chooseAlso(name: string): Promise<void> {
+  click(rowOf(name), { metaKey: true });
+  await expect.poll(chosen).toContain(name);
+}
+/** Answers the question for a folder that is open */
+async function giveFolder(directory: string, action: string): Promise<HTMLInputElement> {
+  const field = byRole('textbox', 'Folder') as HTMLInputElement;
+  type(field, directory);
+  await settle();
+  click(byRole('button', action));
+  return field;
+}
+/** A page that is gone to has the keys two frames after it is drawn: in the first it tells its editor, which takes them in the next */
+async function twoFrames(): Promise<void> {
+  for (let frame = 0; frame < 2; frame += 1) await new Promise(requestAnimationFrame);
+}
+const isAsked = () => document.querySelector('[role="dialog"]') !== null;
+
+describe('a page', () => {
+  it('is made from the start, where its title is typed first and its text after it', async () => {
+    const { crumbs } = await openWindow();
+    expect(shown()).toContain('No pages yet');
+
+    click(buttonOf('New page', canvas()));
+    await expect.poll(focused).toBe('Title');
+    expect(titleField().value).toBe('');
+    await expect.poll(() => names()).toEqual(['Untitled']);
+    type(titleField(), 'Plans');
+    await expect.poll(() => names(), { message: 'once it is saved' }).toEqual(['Plans']);
+    await expect.poll(crumbs).toEqual(['Pages', 'Plans']);
+
+    await press('Enter');
+    await expect.poll(focused).toBe('Text of the page');
+    textField().editor!.commands.insertContent('First, a list');
+    const [plans] = query('Document').ids();
+    await expect.poll(() => stored(plans)!.content).toBe('First, a list');
+    await expect.poll(shown).toContain('Saved');
+  });
+
+  it('takes the keys in its text when it is gone to, and is stored when it is left at once', async () => {
+    const { run } = await openWindow();
+    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
+    await answerOf(run.add({ page: { title: 'Shopping' } }));
+    await expect.poll(() => names()).toEqual(['Plans', 'Shopping']);
+
+    click(rowOf('Plans'));
+    await expect.poll(focused).toBe('Text of the page');
+    textField().editor!.commands.insertContent('typed');
+    click(rowOf('Shopping'));
+    await expect.poll(() => stored(plans)!.content).toBe('typed');
+    await expect.poll(() => titleField().value).toBe('Shopping');
+    click(rowOf('Plans'));
+    await expect.poll(() => textField().textContent).toBe('typed');
+  });
+
+  it('leaves the keys where the person began to type while it was read', async () => {
+    const { run, send } = await openWindow();
+    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
+    send({ type: 'OPEN_ENTITY', id: plans });
+    await nextTick();
+    expect(document.querySelector('[aria-label="Text of the page"]'), 'it is still read').toBeNull();
+    byRole('searchbox', 'Search pages').focus();
+    await expect.poll(() => textField().editor).toBeDefined();
+    await twoFrames();
+    expect(focused()).toBe('Search pages');
+  });
+
+  it('has a title of one line, whatever is pasted into it', async () => {
+    const { run, send } = await openWindow();
+    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
+    send({ type: 'OPEN_ENTITY', id: plans });
+    await expect.poll(focused).toBe('Text of the page');
+    type(titleField(), 'Plans\n  for the year');
+    await expect.poll(() => stored(plans)!.title).toBe('Plans for the year');
+    expect(titleField().value).toBe('Plans for the year');
+  });
+
+  it('is found in the tree wherever it was opened from, with what is above it in the header', async () => {
+    const { crumbs, run, send } = await openWindow();
+    const home = await answerOf(run.add({ page: { title: 'Home', icon: '🏡' } }));
+    const plans = await answerOf(run.add({ page: { title: 'Plans' }, target: home, position: 'inside' }));
+    const now = await answerOf(run.add({ page: { title: 'Now' }, target: plans, position: 'inside' }));
+    await expect.poll(() => names()).toEqual(['🏡Home']);
+
+    send({ type: 'OPEN_ENTITY', id: now });
+    await expect.poll(crumbs).toEqual(['Pages', '🏡 Home', 'Plans', 'Now']);
+    await expect.poll(() => names()).toEqual(['🏡Home', '  Plans', '    Now']);
+    await expect.poll(chosen).toEqual(['Now']);
+  });
+
+  it('says when it was changed, which goes on by itself', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { run, send } = await openWindow();
+    send({ type: 'OPEN_ENTITY', id: await answerOf(run.add({ page: { title: 'Plans' } })) });
+    await expect.poll(shown).toContain('Changed just now');
+    vi.advanceTimersByTime(5 * 60_000);
+    await expect.poll(shown).toContain('Changed 5m ago');
+  });
+
+  it('lists the pages in it, and those that link to it', async () => {
+    const { run, send } = await openWindow();
+    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
+    await answerOf(run.add({ page: { title: 'Now' }, target: plans, position: 'inside' }));
+    await answerOf(run.add({ page: { title: 'Diary', content: `See [Plans](apack-ref://page/${plans})` } }));
+    send({ type: 'OPEN_ENTITY', id: plans });
+    await expect.poll(shown).toMatch(/Pages in this one Now.*Linked from Diary/);
+  });
+
+  it('is given a tag, and becomes a list of tasks from its menu', async () => {
+    const { run, send } = await openWindow();
+    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
+    send({ type: 'OPEN_ENTITY', id: plans });
+    await expect.poll(focused).toBe('Text of the page');
+    click(byRole('button', 'Add a tag'));
+    await expect.poll(focused).toBe('Tags');
+    type(document.activeElement as HTMLInputElement, 'garden');
+    await settle();
+    await press('Enter');
+    await expect.poll(() => stored(plans)!.tags).toEqual(['garden']);
+
+    await choose(byRole('button', 'What to do with the page'), 'Turn into', 'Task list');
+    await expect.poll(shown).toContain('No tasks yet');
+    click(buttonOf('New task', canvas()));
+    await expect.poll(focused).toBe('Title');
+    await expect.poll(() => names('Tasks of Plans')).toEqual(['Untitled']);
+  });
+
+  it('keeps what two windows typed in the same line until the person chose', async () => {
+    const { run, send } = await openWindow();
+    const plans = await answerOf(run.add({ page: { title: 'Plans', content: 'Paint it red' } }));
+    send({ type: 'OPEN_ENTITY', id: plans });
+    await expect.poll(focused).toBe('Text of the page');
+    const { editor } = textField();
+    editor!.commands.setContent('Paint it green');
+    await answerOf(run.save({ id: plans, field: 'content', text: 'Paint it blue', base: 'Paint it red' }));
+
+    await expect.poll(shown).toContain('The same lines were changed in another window.');
+    expect([stored(plans)!.content, editor!.getText()]).toEqual(['Paint it blue', 'Paint it green']);
+    click(byRole('button', 'Keep mine'));
+    await expect.poll(() => stored(plans)!.content).toBe('Paint it green');
+    await expect.poll(shown).not.toContain('The same lines');
+  });
+});
+
+describe('the tree', () => {
+  it('moves the page the keys are on, and gives it another name where it stands', async () => {
+    const { run } = await openWindow();
+    await answerOf(run.add({ page: { title: 'Plans' } }));
+    await answerOf(run.add({ page: { title: 'Shopping' } }));
+    await expect.poll(() => names()).toEqual(['Plans', 'Shopping']);
+    byRole('tree', 'Pages').focus();
+    click(rowOf('Shopping'));
+    await expect.poll(focused).toBe('Text of the page');
+
+    byRole('tree', 'Pages').focus();
+    await press('ArrowUp', { altKey: true });
+    await expect.poll(() => names()).toEqual(['Shopping', 'Plans']);
+    await press('ArrowRight', { altKey: true });
+    await expect.poll(() => names(), { message: 'the first one has none before it to be under' }).toEqual(['Shopping', 'Plans']);
+
+    await press('F2');
+    await settle();
+    type(document.activeElement as HTMLInputElement, 'Groceries');
+    await press('Enter');
+    await expect.poll(() => names()).toEqual(['Groceries', 'Plans']);
+    await expect.poll(() => titleField().value, { message: 'in the page that is open too' }).toBe('Groceries');
+  });
+
+  it('does to all that is chosen what the menu of one is asked for, and takes it along when one is dragged', async () => {
+    const { prompts, run } = await openWindow();
+    for (const title of ['Home', 'Plans', 'Shopping', 'Taxes']) await answerOf(run.add({ page: { title } }));
+    await expect.poll(() => names()).toEqual(['Home', 'Plans', 'Shopping', 'Taxes']);
+    await chooseAlso('Plans');
+    await chooseAlso('Taxes');
+    expect(chosen()).toEqual(['Plans', 'Taxes']);
+
+    await choose(rowOf('Taxes'), 'Add to favorites');
+    await expect
+      .poll(() => query('Document').where('favorite', true).pick(['title']))
+      .toMatchObject([{ title: 'Plans' }, { title: 'Taxes' }]);
+    await choose(rowOf('Plans'), 'Delete');
+    await expect.poll(() => names()).toEqual(['Home', 'Shopping']);
+    await expect.poll(() => prompts.notices).toMatchObject([{ title: '2 pages are in the trash' }]);
+    prompts.notices[0].action!.run();
+    await expect.poll(() => names()).toEqual(['Home', 'Plans', 'Shopping', 'Taxes']);
+    drag(rowOf('Plans'), rowOf('Home'));
+    await expect.poll(drawn).toBe('Home(Plans Taxes) Shopping');
+  });
+
+  it('makes pages of the files that are dropped beside it, and says which it leaves out', async () => {
+    const { prompts } = await openWindow();
+    const files = [new File(['# To do\n\nPaint'], 'Garden.md'), new File([''], 'garden.pdf')];
+    const dataTransfer = { files, items: files.map(() => ({ kind: 'file', type: '' })), types: ['Files'] };
+    const send = (type: string) =>
+      canvas().dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { dataTransfer }));
+    send('dragenter');
+    await expect.poll(shown).toContain('Drop Markdown or text files');
+    send('drop');
+    await expect.poll(() => names()).toEqual(['Garden']);
+    expect(shown()).not.toContain('Drop Markdown or text files');
+    await expect.poll(() => titleField().value).toBe('Garden');
+    expect(stored(query('Document').ids()[0])!.content).toBe('# To do\n\nPaint');
+    await expect.poll(() => prompts.notices).toMatchObject([{ title: 'Only Markdown and text files become pages', text: '1 left out' }]);
+  });
+});
+
+describe('a page that is deleted', () => {
+  it('goes to the trash with those under it, and is back where it was when that is undone', async () => {
+    const { prompts, run, send } = await openWindow();
+    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
+    await answerOf(run.add({ page: { title: 'Now' }, target: plans, position: 'inside' }));
+    await answerOf(run.add({ page: { title: 'Shopping' } }));
+    send({ type: 'OPEN_ENTITY', id: plans });
+    await expect.poll(focused).toBe('Text of the page');
+
+    await choose(byRole('button', 'What to do with the page'), 'Delete');
+    await expect.poll(() => names()).toEqual(['Shopping']);
+    await expect.poll(shown).toContain('Moved to the trash just now');
+    await expect.poll(() => prompts.notices).toMatchObject([{ title: '“Plans” is in the trash', action: { label: 'Undo' } }]);
+    expect(prompts.confirmations, 'nothing is lost yet, so nothing is asked').toEqual([]);
+
+    prompts.notices[0].action!.run();
+    await expect.poll(() => names()).toEqual(['Plans', 'Shopping']);
+    expect(drawn()).toBe('Plans(Now) Shopping');
+    await expect.poll(shown).not.toContain('Moved to the trash');
+  });
+
+  it('is gone for good once the person said so, who is asked about it by its name', async () => {
+    let isSure = false;
+    const { prompts, run, send } = await openWindow({ confirm: () => isSure });
+    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
+    await answerOf(run.add({ page: { title: 'Now' }, target: plans, position: 'inside' }));
+    const untitled = await answerOf(run.add({}));
+    await answerOf(run.trash({ ids: [plans] }));
+    await answerOf(run.trash({ ids: [untitled] }));
+
+    send({ type: 'PAGE.GO', name: 'trash', params: {} });
+    await expect.poll(shown).toMatch(/Untitled.*Plans and 1 page under it/);
+    click(byRole('button', 'Delete Plans for good'));
+    await settle();
+    expect(stored(plans), 'the person backed out').toBeDefined();
+    isSure = true;
+    click(byRole('button', 'Delete Plans for good'));
+    await expect.poll(shown).not.toContain('Plans');
+    click(byRole('button', 'Empty trash'));
+    await expect.poll(shown).toContain('Nothing in the trash');
+
+    expect([stored(plans), stored(untitled)]).toEqual([undefined, undefined]);
+    const asked = { title: 'Delete “Plans” for good?', text: "1 page under it goes with it. This can't be undone." };
+    expect(prompts.confirmations).toMatchObject([asked, asked, { title: 'Delete 1 page for good?' }]);
+  });
+});
+
+describe('a page that a pack ships', () => {
+  it('is what its pack ships again when that is asked for in its menu, which has it once the page was changed', async () => {
+    const { prompts } = await openWindow({ confirm: true });
+    shipping.set('setup', folderOf({ 'Tips.md': 'Some' }));
+    await followPacks(new AbortController().signal);
+    await expect.poll(() => names()).toEqual(['Tips']);
+    click(rowOf('Tips'));
+    await expect.poll(focused).toBe('Text of the page');
+    const menu = byRole('button', 'What to do with the page');
+    expect(await openMenu(menu)).not.toContain('Reset…');
+    await press('Escape');
+
+    textField().editor!.commands.setContent('Mine');
+    const [tips] = query('Document').ids();
+    await expect.poll(() => stored(tips)!.content).toBe('Mine');
+    await choose(menu, 'Reset…');
+    await expect.poll(() => textField().textContent).toBe('Some');
+    expect([stored(tips)!.content, prompts.confirmations]).toEqual(['Some', [expect.objectContaining({ title: 'Reset “Tips”?' })]]);
+  });
+});
+
+describe('a list of tasks', () => {
+  async function openList() {
+    const window = await openWindow();
+    const { run, send } = window;
+    const list = await answerOf(run.add({ page: { title: 'Today', type: 'tasklist' } }));
+    const inList = { target: list, position: 'inside' } as const;
+    const ship = await answerOf(run.add({ page: { title: 'Ship', completed: false }, ...inList }));
+    await answerOf(run.add({ page: { title: 'Rest', completed: false }, ...inList }));
+    send({ type: 'OPEN_ENTITY', id: list });
+    await expect.poll(() => names('Tasks of Today')).toEqual(['Ship', 'Rest']);
+    return { ...window, list, ship };
+  }
+
+  it('is beside the task that is open, whose text leaves the keys to it, unless that is opened by itself', async () => {
+    await openList();
+    const ship = rowOf('Ship', 'Tasks of Today');
+    byRole('tree', 'Tasks of Today').focus();
+    click(ship);
+    await expect.poll(() => titleField().value).toBe('Ship');
+    await expect.poll(() => textField().editor).toBeDefined();
+    await twoFrames();
+    expect([focused(), names('Tasks of Today')]).toEqual(['Tasks of Today', ['Ship', 'Rest']]);
+
+    ship.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+    await expect.poll(() => document.querySelectorAll('[role="tree"]').length).toBe(1);
+    await expect.poll(() => titleField().value).toBe('Ship');
+  });
+
+  it('has its tasks beside its own text, and not under it too', async () => {
+    await openList();
+    await expect.poll(() => titleField().value).toBe('Today');
+    expect(shown().match(/Ship/g)).toHaveLength(1);
+  });
+
+  it('says how much is done, shows that apart, and hides it', async () => {
+    const { ship } = await openList();
+    click(byRole('checkbox', 'Ship is done'));
+    await expect.poll(() => names('Tasks of Today')).toEqual(['Rest', 'Ship']);
+    expect([stored(ship)!.completed, shown()]).toEqual([true, expect.stringContaining('1/2')]);
+    click(buttonOf('Hide 1 done', canvas()));
+    await expect.poll(() => names('Tasks of Today')).toEqual(['Rest']);
+  });
+});
+
+describe('a folder on disk', () => {
+  const FILES = 'Files of notes';
+  /** Opens the page of a new folder that holds these, and shows `listed` */
+  async function openFolder(
+    files: Record<string, string>,
+    listed: string[] = Object.keys(files),
+    answers?: Parameters<typeof openWindow>[0],
+  ) {
+    const directory = path.join(
+      folderOf(Object.fromEntries(Object.entries(files).map(([file, text]) => [`notes/${file}`, text]))),
+      'notes',
+    );
+    const window = await openWindow(answers);
+    const id = await answerOf(window.run.linkFolder({ directory }));
+    window.send({ type: 'OPEN_ENTITY', id });
+    await expect.poll(() => names(FILES)).toEqual(listed);
+    return { ...window, directory, id };
+  }
+
+  it('shows its files, one of which is written in as a page is and goes on when it is renamed', async () => {
+    const { crumbs, directory } = await openFolder({ 'plan.md': 'one', 'run.sh': 'ls' });
+    click(rowOf('plan.md', FILES));
+    await expect.poll(focused).toBe('Text of the file');
+    const field = textField('Text of the file');
+    field.editor!.commands.setContent('one two');
+    await expect.poll(() => filesIn(directory)['plan.md']).toBe('one two');
+
+    const name = byRole('textbox', 'Name of the file') as HTMLInputElement;
+    field.editor!.commands.setContent('one two three');
+    type(name, 'plans.md');
+    name.dispatchEvent(new Event('change', { bubbles: true }));
+    await expect.poll(crumbs).toEqual(['Pages', 'notes', 'plans.md']);
+    expect(filesIn(directory), 'what was typed before went with it').toEqual({ 'plans.md': 'one two three', 'run.sh': 'ls' });
+    expect(textField('Text of the file'), 'with its cursor and what can be undone').toBe(field);
+    field.editor!.commands.setContent('four');
+    await expect.poll(() => filesIn(directory)['plans.md']).toBe('four');
+  });
+
+  it('opens the folders in it where it is shown, while the tree has it closed', async () => {
+    await openFolder({ 'plans/now.md': 'one', 'other.md': '' }, ['plans', 'other.md']);
+    await expect.poll(() => names()).toEqual(['notes']);
+    click(rowOf('plans', FILES));
+    await expect.poll(() => names(FILES)).toEqual(['plans', '  now.md', 'other.md']);
+    expect(names()).toEqual(['notes']);
+  });
+
+  it('gives a file to the system’s trash, once the person said so', async () => {
+    let isSure = false;
+    let hasTrash = false;
+    const { directory, prompts } = await openFolder({ 'other.md': '', 'plan.md': 'one' }, undefined, { confirm: () => isSure });
+    const trashItem = vi.fn(async (file: string) => {
+      if (hasTrash) fs.rmSync(file);
+      return hasTrash;
+    });
+    vi.stubGlobal('electronAPI', { shell: { trashItem } });
+    click(rowOf('plan.md', FILES));
+    await expect.poll(focused).toBe('Text of the file');
+    const remove = () => choose(byRole('button', 'What to do with the file'), 'Move to trash');
+    await remove();
+    expect(trashItem).not.toHaveBeenCalled();
+    expect(prompts.confirmations).toMatchObject([{ title: "Move “plan.md” to the system's trash?" }]);
+    isSure = true;
+    await remove();
+    await expect.poll(() => prompts.notices).toMatchObject([{ kind: 'error', title: "“plan.md” can't be moved to the trash" }]);
+    hasTrash = true;
+    await remove();
+    await expect.poll(() => names(FILES)).toEqual(['other.md']);
+    expect(trashItem.mock.calls).toEqual([[path.join(directory, 'plan.md')], [path.join(directory, 'plan.md')]]);
+  });
+
+  it('gives its files another folder, where the one that is open goes on, and several to the trash at once', async () => {
+    const files = { 'plans/now.md': 'one', 'later.md': 'two', 'other.md': 'three' };
+    const { crumbs, directory, prompts } = await openFolder(files, ['plans', 'later.md', 'other.md'], { confirm: true });
+    vi.stubGlobal('electronAPI', { shell: { trashItem: async (file: string) => (fs.rmSync(file, { recursive: true }), true) } });
+    click(rowOf('later.md', FILES));
+    await expect.poll(focused).toBe('Text of the file');
+    textField('Text of the file').editor!.commands.setContent('two three');
+    await expect.poll(() => names()).toEqual(['notes', '  plans', '  later.md', '  other.md']);
+    await chooseAlso('other.md');
+    expect(chosen()).toEqual(['later.md', 'other.md']);
+
+    drag(rowOf('other.md'), rowOf('plans'));
+    await expect.poll(crumbs).toEqual(['Pages', 'notes', 'plans', 'later.md']);
+    expect(filesIn(directory)).toEqual({ 'plans/later.md': 'two three', 'plans/now.md': 'one', 'plans/other.md': 'three' });
+
+    await expect.poll(() => names()).toEqual(['notes', '  plans', '    later.md', '    now.md', '    other.md']);
+    await chooseAlso('now.md');
+    await chooseAlso('plans');
+    await choose(rowOf('now.md'), 'Move to trash');
+    expect(prompts.confirmations, 'the folder takes along what is in it').toMatchObject([{ title: "Move “plans” to the system's trash?" }]);
+    await expect.poll(() => names(FILES)).toEqual([]);
+    expect(prompts.notices).toEqual([]);
+  });
+
+  it('says so when it is gone, and shows another that is chosen for it', async () => {
+    const { directory, run, id } = await openFolder({ 'plan.md': 'one' });
+    fs.renameSync(directory, `${directory}-moved`);
+    click(byRole('button', 'Read again'));
+    await expect.poll(shown).toContain("This folder can't be read");
+    await answerOf(run.relinkFolder({ id, directory: `${directory}-moved` }));
+    await expect.poll(() => names('Files of notes-moved')).toEqual(['plan.md']);
+  });
+});
+
+describe('a text elsewhere', () => {
+  it('can refer to a page, which it finds by its name and its code', async () => {
+    const { run } = await openWindow();
+    const id = await answerOf(run.add({ page: { title: 'Plans' } }));
+    const scope = effectScope();
+    const items = scope.run(useReferences)!;
+    await expect.poll(() => items.value).toEqual([{ id, shortCode: stored(id)!.shortCode, label: 'Plans', type: 'page' }]);
+    scope.stop();
+  });
+});
+
+describe('a folder that is asked for', () => {
+  const said = () => document.querySelector('[role="dialog"] [role="status"]')?.textContent;
+
+  it('gives its Markdown files as pages, and is asked for again when nothing is there', async () => {
+    const from = folderOf({ 'Plans.md': 'one', 'Plans/Now.md': 'two' });
+    const { send } = await openWindow();
+    send({ type: 'PAGE.RUN', name: 'import' });
+    await expect.poll(isAsked).toBe(true);
+    const field = await giveFolder(`${from}/nowhere`, 'Import');
+    await expect.poll(() => field.getAttribute('aria-invalid')).toBe('true');
+    await giveFolder(from, 'Import');
+    await expect.poll(said).toContain('2 pages added');
+    await expect.poll(() => document.activeElement!.textContent!.trim()).toBe('Done');
+    await press('Enter');
+    await expect.poll(isAsked).toBe(false);
+    await expect.poll(() => names()).toEqual(['Plans']);
+  });
+
+  it('is said in a notice what became of when the page is left before', async () => {
+    const into = folderOf();
+    const { prompts, run, send } = await openWindow();
+    await answerOf(run.add({ page: { title: 'Plans', content: 'one' } }));
+    send({ type: 'PAGE.RUN', name: 'export' });
+    await expect.poll(isAsked).toBe(true);
+    await giveFolder(into, 'Export');
+    unmountAll();
+    await expect.poll(() => prompts.notices).toMatchObject([{ kind: 'success', title: '1 page written' }]);
+    expect(path.dirname(prompts.notices[0].text!)).toBe(into);
+  });
+
+  it('gets a page and all under it as files, in a folder of their own', async () => {
+    const into = folderOf();
+    const { run } = await openWindow();
+    const plans = await answerOf(run.add({ page: { title: 'Plans', content: 'one' } }));
+    await answerOf(run.add({ page: { title: 'Now', content: 'two' }, target: plans, position: 'inside' }));
+    await answerOf(run.add({ page: { title: 'Shopping' } }));
+    await expect.poll(() => names()).toEqual(['Plans', 'Shopping']);
+    await choose(rowOf('Plans'), 'Export…');
+    await giveFolder(into, 'Export');
+    await expect.poll(said).toContain('2 pages written');
+    const written = Object.keys(filesIn(into)).map((file) => file.split('/').slice(1).join('/'));
+    expect(written).toEqual(['Plans/Now.md', 'Plans/index.md']);
+    expect(fs.readdirSync(into)).toHaveLength(1);
+  });
+
+  it('is asked for in the settings too, where every page is written into it, and read from it', async () => {
+    const into = folderOf();
+    let chosen = into;
+    vi.stubGlobal('electronAPI', { fileUtils: { selectPath: async () => chosen }, shell: {} });
+    const { run } = await openWindow();
+    await answerOf(run.add({ page: { title: 'Plans', content: 'one' } }));
+    const settings = await mount(Transfers);
+    click(byRole('button', 'Export every page…'));
+    await expect.poll(() => settings.textContent).toContain('1 page written');
+    chosen = path.join(into, fs.readdirSync(into)[0]!);
+    click(byRole('button', 'Import pages…'));
+    await expect.poll(() => settings.textContent).toContain('1 page as before');
+    chosen = path.join(into, 'nowhere');
+    click(byRole('button', 'Import pages…'));
+    await expect.poll(() => settings.textContent).toContain('Import failed');
+  });
+
+  it('stands among the pages, once the person browsed for it', async () => {
+    const directory = path.join(folderOf({ 'notes/plan.md': 'one' }), 'notes');
+    vi.stubGlobal('electronAPI', { fileUtils: { selectDirectory: async () => directory }, shell: {} });
+    const { crumbs, send } = await openWindow();
+    send({ type: 'PAGE.RUN', name: 'link-folder' });
+    await expect.poll(isAsked).toBe(true);
+    click(byRole('button', 'Choose the folder…'));
+    await expect.poll(() => (byRole('textbox', 'Folder') as HTMLInputElement).value).toBe(directory);
+    click(byRole('button', 'Show'));
+    await expect.poll(crumbs).toEqual(['Pages', 'notes']);
+    await expect.poll(() => names('Files of notes')).toEqual(['plan.md']);
+    await expect.poll(isAsked).toBe(false);
+  });
+});
+
+describe('the tags', () => {
+  const tagsOf = (id: PageId) => stored(id)!.tags;
+
+  it('show the pages that have one, and are changed on all of them in a list of their own', async () => {
+    const { prompts, run } = await openWindow({ confirm: true });
+    const plans = await answerOf(run.add({ page: { title: 'Plans', tags: ['garden', 'home'] } }));
+    const shopping = await answerOf(run.add({ page: { title: 'Shopping', tags: ['shop'] } }));
+    await answerOf(run.add({ page: { title: 'Taxes' } }));
+    await expect.poll(() => names()).toEqual(['Plans', 'Shopping', 'Taxes']);
+
+    const listed = () => document.querySelector('nav')!.textContent;
+    await expect.poll(listed).toContain('Tags');
+    click(byRole('button', 'Tags'));
+    await expect.poll(listed).toContain('garden');
+    click(buttonOf('garden'));
+    const found = () => [...document.querySelectorAll('nav [role="option"]')].map((option) => option.textContent!.trim());
+    await expect.poll(found).toEqual(['Plans']);
+    click(byRole('button', 'Search all, not only garden'));
+    await expect.poll(() => names()).toEqual(['Plans', 'Shopping', 'Taxes']);
+
+    click(byRole('button', 'Change the tags'));
+    await expect.poll(isAsked).toBe(true);
+    const field = byRole('textbox', 'Name of shop') as HTMLInputElement;
+    type(field, 'garden');
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    await expect.poll(() => tagsOf(shopping)).toEqual(['garden']);
+    click(byRole('button', 'Remove home'));
+    await expect.poll(() => tagsOf(plans)).toEqual(['garden']);
+    expect(prompts.confirmations).toMatchObject([{ title: 'Make “shop” and “garden” one tag?' }, { title: 'Remove “home” from 1 page?' }]);
+
+    type(byRole('textbox', 'New tag') as HTMLInputElement, 'later');
+    await settle();
+    click(byRole('button', 'Add'));
+    await expect.poll(() => settingsOf('pages').get().tags.at(-1)).toEqual({ name: 'later' });
+    await expect.poll(() => document.querySelector('[role="dialog"] [aria-label="Color of later: none"]')).not.toBeNull();
+    click(byRole('button', 'Color of later: none'));
+    await settle();
+    click(document.querySelector('[role="group"][aria-label="Color of later"] button')!);
+    await expect.poll(() => settingsOf('pages').get().tags.at(-1)).toEqual({ name: 'later', color: expect.stringMatching(/^#/) });
+  });
+});
+
+describe('the search over the tree', () => {
+  it('shows where the words are, and opens what the keys chose', async () => {
+    const { run, send } = await openWindow();
+    await answerOf(run.add({ page: { title: 'Garden plans', content: 'Plant the **tomatoes** early' } }));
+    await answerOf(run.add({ page: { title: 'Shopping', content: 'milk, tomatoes' } }));
+    await answerOf(run.add({ page: { title: 'Taxes' } }));
+    send({ type: 'PAGE.RUN', name: 'search-pages' });
+    await expect.poll(focused).toBe('Search pages');
+    type(document.activeElement as HTMLInputElement, 'tomato');
+    const found = () => [...document.querySelectorAll('nav [role="option"]')].map((option) => option.textContent!.trim());
+    await expect.poll(() => found().toSorted()).toEqual(['Garden plansPlant the tomatoes early', 'Shoppingmilk, tomatoes']);
+    expect([...document.querySelectorAll('nav [role="option"] mark')].map((mark) => mark.textContent)).toEqual(['tomatoes', 'tomatoes']);
+
+    const second = found()[1];
+    await press('ArrowDown');
+    await press('Enter');
+    await expect.poll(() => second.startsWith(titleField().value)).toBe(true);
+  });
+
+  it('is what finds something at the start, as the text that is open is once there is one', async () => {
+    const { run, send } = await openWindow();
+    const plans = await answerOf(run.add({ page: { title: 'Plans', content: 'Paint' } }));
+    await expect.poll(() => names()).toEqual(['Plans']);
+    send({ type: 'PAGE.RUN', name: 'find' });
+    await expect.poll(focused).toBe('Search pages');
+    expect(canvas().contains(document.activeElement)).toBe(true);
+
+    send({ type: 'OPEN_ENTITY', id: plans });
+    await expect.poll(focused).toBe('Text of the page');
+    send({ type: 'PAGE.RUN', name: 'find' });
+    await expect.poll(focused).toBe('Find in text');
+
+    send({ type: 'PAGE.GO', name: 'trash', params: {} });
+    await expect.poll(shown).toContain('Nothing in the trash');
+    send({ type: 'OPEN_ENTITY', id: plans });
+    send({ type: 'PAGE.RUN', name: 'find' });
+    await expect.poll(focused).toBe('Find in text');
+    await twoFrames();
+    expect(focused(), 'the text of the page that was gone to').toBe('Find in text');
+  });
+});
+
+describe('what the palette lists of the page', () => {
+  it('is done by it, all of it, while a page is open', async () => {
+    const { run, send, waiting } = await openWindow();
+    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
+    for (const { event, title } of palette) {
+      send({ type: 'OPEN_ENTITY', id: plans });
+      send(event);
+      await expect.poll(waiting, { message: title }).toBeUndefined();
+    }
+    await expect.poll(shown).toContain('Nothing in the trash');
+  });
+});

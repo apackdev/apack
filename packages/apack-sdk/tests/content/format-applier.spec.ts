@@ -254,7 +254,7 @@ describe('the applied content a run records', () => {
   });
 
   /**
-   * **One edited field no longer freezes the item's other parts for good**, which is the whole of what the
+   * **One edited field doesn't freeze the item's other parts for good**, which is the whole of what the
    * record buys: the user's edit is kept, and the apply after the pack ships a version they have not touched
    * takes it.
    */

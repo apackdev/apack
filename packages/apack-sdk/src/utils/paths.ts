@@ -23,12 +23,8 @@ const DATA_DIRS: _AppDataPaths = {
 
 /**
  * @internal Host-only: where `userDataDir` keeps the app's stores — inside `appDir`, the one directory the
- * app owns, whoever is running and however it was built.
- *
- * It used to fork on whether NODE_ENV named a production build: a packaged app at the data dir's root, a
- * source run under `.data/`. That put the choice in a variable the ecosystem uses to mean "optimize this
- * build", wrote the same rule down in six places, and let one directory end up holding two databases that
- * no tool could then open. Nothing decides a layout now, so there is nothing to disagree about.
+ * app owns, whoever is running and however it was built. No variable chooses a layout, so the app and a tool
+ * can't take the same data dir for two different ones.
  */
 export function _appDataPaths(userDataDir: string): _AppDataPaths {
   const base = _appDirOf(userDataDir);

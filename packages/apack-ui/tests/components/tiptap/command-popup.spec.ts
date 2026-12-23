@@ -2,28 +2,23 @@
 // The commands a message can begin with, chosen from a list beside what is typed
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { Editor } from '@tiptap/vue-3';
-import { byRole, mount, press, settle, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
+import { shallowReactive } from 'vue';
+import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import CommandSuggestionPopup from '../../../src/components/tiptap/CommandSuggestionPopup.vue';
-import { commandSuggestionKey } from '../../../src/components/tiptap/extensions/command-suggestion.ts';
+import { commandSuggestionKey, type SlashCommand } from '../../../src/components/tiptap/extensions/command-suggestion.ts';
 import { closeTexts, openText } from '../../_support/text-editor.ts';
 
-const COMMANDS = [
-  { name: 'commit', placeholder: 'What changed' },
-  { name: 'review', placeholder: 'What to look at' },
-];
-
 let editor: Editor;
+let props: { editor: Editor; commands: SlashCommand[] };
 beforeEach(async () => {
-  const shell = { at: 'running', data: { surfaceIds: [], commands: COMMANDS } };
-  startFeTestRuntime({ stateSystem: { read: () => shell, subscribe: () => () => {} } as never });
-  editor = openText('', { mode: 'input', variant: 'chat' });
-  await mount(CommandSuggestionPopup, { editor });
+  editor = openText('', { mode: 'input', variant: 'chat', commands: () => props.commands });
+  props = shallowReactive({ editor, commands: [{ name: 'commit' }, { name: 'review' }] });
+  await mount(CommandSuggestionPopup, props);
   editor.view.focus();
 });
 afterEach(() => {
   unmountAll();
   closeTexts();
-  stopFeTestRuntime();
 });
 
 async function type(text: string) {
@@ -41,6 +36,27 @@ it('lists the commands once a message begins with a slash, and those that hold w
   expect(listed()).toEqual(['/commit', '/review']);
   await type('v');
   expect(listed()).toEqual(['/review']);
+  // One that comes while they are listed is among them
+  props.commands = [...props.commands, { name: 'invite' }];
+  await settle();
+  expect(listed()).toEqual(['/review', '/invite']);
+});
+
+it('says what each one does, and after the one that is chosen what to write there', async () => {
+  props.commands = [
+    { name: 'commit', description: 'Commits what changed', usage: '[message]' },
+    { name: 'review', description: 'Looks at what changed' },
+  ];
+  await type('/');
+  expect(listed()).toEqual(['/commitCommits what changed', '/reviewLooks at what changed']);
+  await press('Enter');
+  const asked = () => editor.view.dom.querySelector('[data-command-placeholder]')?.getAttribute('data-command-placeholder');
+  expect(asked()).toBe('[message]');
+  await type('all of it');
+  expect(asked()).toBeUndefined();
+  editor.commands.clearContent();
+  await type('/review ');
+  expect(asked()).toBe('Looks at what changed');
 });
 
 it('writes the one that is chosen, and closes', async () => {

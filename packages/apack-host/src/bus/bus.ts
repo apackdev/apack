@@ -24,6 +24,7 @@ import type { PackRegistry } from '../packs/registry.ts';
 import { HOST } from '../refs.ts';
 import { attachMessageOrigin } from '../transport/link-protocol.ts';
 import { createAnnouncer } from './announce.ts';
+import { createCleanups } from './cleanups.ts';
 import { createCommandRunner } from './commands.ts';
 import { deliverAs } from './delivery.ts';
 import { createRouter } from './routing.ts';
@@ -123,8 +124,11 @@ export interface BackendBus {
   readonly status: BusStatus;
   /** Starts listening for events and starts all registered backend systems. Returns `this` for chaining. */
   start(): this;
-  /** Stops listening and stops all running backend systems. */
-  stop(): void;
+  /**
+   * Stops listening and stops all running backend systems, at once. What it returns settles when their cleanups have
+   * ended, those of systems that were stopped earlier too: a cleanup that returned a promise, when that settles.
+   */
+  stop(): Promise<void>;
   /** Sends a bus event (`INCOMING`, `OUTGOING`, `CLIENT_CONNECTED`, pack lifecycle events, etc.). */
   send(event: BackendEvents | StateEvent): void;
   /**
@@ -213,11 +217,12 @@ export function createBus(options: BusOptions): BackendBus {
     }
   };
 
+  const cleanups = createCleanups();
   const sys = system({
     side: 'backend',
     name: 'backend',
     clock: options.clock ?? defaultClock,
-    ...(options.transact ? { transact: options.transact } : {}),
+    transact: cleanups.heardIn(options.transact ?? ((unit) => unit())),
     ...(options.onStep ? { log: options.onStep } : {}),
     onDefect: (defect) => {
       const error = defect.error ?? new Error(defect.message);
@@ -630,7 +635,7 @@ export function createBus(options: BusOptions): BackendBus {
       return bus;
     },
     stop() {
-      if (!started) return;
+      if (!started) return cleanups.ended();
       // While the bus still delivers, so whoever asked hears that the command stopped
       stopCommands?.();
       stopCommands = undefined;
@@ -643,6 +648,7 @@ export function createBus(options: BusOptions): BackendBus {
       for (const detach of detaches) detach();
       detaches.length = 0;
       settlePendingOnStop(pending);
+      return cleanups.ended();
     },
     send,
     ask,

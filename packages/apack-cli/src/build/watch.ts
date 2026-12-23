@@ -82,7 +82,12 @@ function watchedFiles(root: string): string[] {
 /** The linked packages that aren't the checkout's own, as `npm run deps:local` links them */
 function linkedElsewhere(root: string, linked: Iterable<string>): string[] {
   const checkout = checkoutFor(root);
-  return [...linked].filter((directory) => checkout === undefined || path.relative(checkout, directory).startsWith('..'));
+  if (checkout === undefined) return [...linked];
+  return [...linked].filter((directory) => {
+    const relative = path.relative(checkout, directory);
+    // Absolute when it is on another drive
+    return relative.startsWith('..') || path.isAbsolute(relative);
+  });
 }
 
 export function readWatchedInputs(root: string): WatchedInputs {
@@ -132,7 +137,8 @@ function watchedDirectories(root: string, changed: () => void): InputSubscriptio
  * move when a comment does. The dev server serves the frontend, so a build that moves only that has nothing to deliver.
  */
 export function backendRevision(root: string): string {
-  const backend = [PACK_LAYOUT.manifest, PACK_LAYOUT.runtimeEntry, `${PACK_LAYOUT.runtimeDir}/workers/`, `${PACK_LAYOUT.contentDir}/`];
+  const folders = [PACK_LAYOUT.workersDir, PACK_LAYOUT.contentDir, PACK_LAYOUT.documentsDir].map((folder) => `${folder}/`);
+  const backend = [PACK_LAYOUT.manifest, PACK_LAYOUT.runtimeEntry, ...folders];
   const files = Object.entries(readPackIntegrity(path.join(root, 'dist')).files).filter(
     ([file]) => !file.endsWith('.map') && [...backend, PACK_LAYOUT.snapshot].some((part) => file === part || file.startsWith(part)),
   );

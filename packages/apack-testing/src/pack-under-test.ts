@@ -15,6 +15,8 @@ export interface PackUnderTest {
   readonly dir: string;
   readonly content: PackConfig;
   readonly eventContracts?: Readonly<PackEventContracts>;
+  /** Where the pages it ships are in its sources */
+  readonly documents?: string;
   /** Without one the pack is declared by an `apack.json`, whose build says it */
   readonly entityDestinations?: PackSnapshot['entityDestinations'];
   readonly registration?: PackRegistration;
@@ -22,11 +24,18 @@ export interface PackUnderTest {
 
 /** The pack its `pack.ts` exports. Everything it has is registered, and nothing of it has to be built */
 export function definedPack(packDir: string, pack: Pack): PackUnderTest {
-  const { manifest, ...described } = describeImportedPack(packDir, pack);
+  const { manifest, documents, ...described } = describeImportedPack(packDir, pack);
   assertValid(manifest, PACK_FILE);
   const declarationRevision = _declarationRevision(manifest);
   const registration = bindPack(manifest.definition!, pack, declarationRevision);
-  return { manifest, ...described, declarationRevision, registration, dir: path.join(packDir, 'dist') };
+  return {
+    manifest,
+    ...described,
+    ...(documents && { documents: path.join(packDir, documents) }),
+    declarationRevision,
+    registration,
+    dir: path.join(packDir, 'dist'),
+  };
 }
 
 /** The pack an `apack.json` declares, by what its build generated */

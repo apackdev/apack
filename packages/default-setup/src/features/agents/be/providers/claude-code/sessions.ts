@@ -1,10 +1,11 @@
 // Claude Code's sessions, read from where it keeps them: a file of JSON lines each, in a folder named after the one the
 // session was started in. The CLI has no command that lists them, or says what is in one.
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { decodeNdjson } from '#features/code/be/utils/ndjson.ts';
+import { eachAtMost } from '../../at-most.ts';
 import type { SessionAt, SessionSummary, SessionTranscript } from '../../provider.ts';
+import { configFolder } from './program.ts';
 import { textOf } from './tools.ts';
 
 /** A line of a session's file, as far as it is read here. The CLI writes more kinds, and more on each */
@@ -51,7 +52,7 @@ export async function hasReply({ ref, cwd }: SessionPlace, uuid: string): Promis
 export async function listSessions({ cwd, limit }: { cwd?: string; limit: number }): Promise<SessionSummary[]> {
   const folders = cwd === undefined ? await subfolders() : [await folderFor(cwd)];
   const files = (await Promise.all(folders.map(sessionFiles))).flat().sort((a, b) => b.updatedAt - a.updatedAt);
-  return Promise.all(files.slice(0, limit).map(summaryOf));
+  return eachAtMost(8, files.slice(0, limit), summaryOf);
 }
 
 export async function readSession(ref: string): Promise<SessionTranscript | undefined> {
@@ -89,7 +90,7 @@ interface SessionFile {
   updatedAt: number;
 }
 
-const projectsFolder = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects');
+const projectsFolder = () => path.join(configFolder(), 'projects');
 
 /** How much of a path the CLI keeps in the name of its folder */
 const NAME_LENGTH = 200;

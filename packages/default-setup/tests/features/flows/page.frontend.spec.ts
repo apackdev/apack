@@ -72,7 +72,7 @@ describe('the list of flows', () => {
     };
     const fileUtils = { selectPath: async () => Object.keys(files), readFile: async (path: string) => files[path] };
     Object.assign(window, { electronAPI: { fileUtils } });
-    await choose(byRole('button', 'More'), 'Import…');
+    await choose(byRole('button', 'Pause, import and export'), 'Import…');
     await settles(() => expect(prompts.notices).toHaveLength(1));
     expect(prompts.notices[0]).toMatchObject({ kind: 'error', title: 'Nothing was imported' });
     expect(prompts.notices[0]!.text).toContain('photo.json');
@@ -106,7 +106,7 @@ describe('the list of flows', () => {
 
   it('pauses them all, says so for as long as they are, and has them go on', async () => {
     await openPage('flows');
-    await choose(byRole('button', 'More'), 'Pause all flows');
+    await choose(byRole('button', 'Pause, import and export'), 'Pause all flows');
     await settles(() => expect(page()).toContain('All flows are paused'));
     expect(settingsOf('flows').get().isPaused).toBe(true);
     byRole('button', 'Resume').click();

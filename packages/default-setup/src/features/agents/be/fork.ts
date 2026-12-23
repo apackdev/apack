@@ -1,14 +1,13 @@
 // A thread that goes on from a point of another. It holds what was said there up to a message, and each agent that was in
 // on that has a session of its own there, which remembers as much.
-import { afterCommit } from '@apackdev/sdk/ears';
-import type { CommandScope } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { tell } from '#generated/events.ts';
 import { chatCommands, threadQueries, threadCommands } from '#features/threads/be/repository/index.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
+import type { Refusing } from './agents.ts';
 import { cutSession, cutThread, goOnWithLeft } from './cut.ts';
+import { tellFlows } from './flow-events.ts';
 import { providerOf } from './providers/index.ts';
 import { completeMessages } from './reply.ts';
 import { addSession, addTurn, changeTurn, sessionsOf } from './repository.ts';
@@ -24,7 +23,7 @@ export interface ForkArgs {
 }
 
 /** Starts a thread that goes on from a message of another, which stays as it is */
-export function fork({ threadId, messageId }: ForkArgs, { refuse }: CommandScope<'gone'>): { threadId: IdOf } {
+export function fork({ threadId, messageId }: ForkArgs, { refuse }: Refusing<'gone'>): { threadId: IdOf } {
   return transact(() => {
     const cut = cutThread(threadId, messageId, 'after');
     if (!cut) throw refuse('gone', 'That message is not in the thread any more');
@@ -76,13 +75,7 @@ export function fork({ threadId, messageId }: ForkArgs, { refuse }: CommandScope
         for (const copy of copies) await copySession(thread, copy, held);
       },
     }));
-    afterCommit(() =>
-      tell('brain', {
-        type: 'TRIGGER_BRAIN_EVENT',
-        eventType: 'thread.fork',
-        payload: { sourceThreadId: threadId, sourceMessageId: messageId, newThreadId: thread },
-      }),
-    );
+    tellFlows('thread.fork', { sourceThreadId: threadId, sourceMessageId: messageId, newThreadId: thread });
     return { threadId: thread };
   });
 }

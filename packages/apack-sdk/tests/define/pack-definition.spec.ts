@@ -102,6 +102,7 @@ const pack = definePack({
   settings: { shared: { title: 'Shared', fields: { name: text({ default: '' }) }, form: './shared.vue' } },
   scripts: [notify, summary],
   flows: [greet],
+  documents: './pages',
   content: {
     actions: './content/actions',
     pages: {
@@ -231,6 +232,7 @@ describe('describePack', () => {
         },
       ],
       flows: [{ id: 'greet', label: 'Greet' }],
+      documents: true,
       content: { actions: {}, pages: { onUserEdit: 'offer', entities: ['Note'], identity: ['title'], relKind: 'contains' } },
       migrations: { pack: { '1.2.0': 'Titles the untitled' } },
     });

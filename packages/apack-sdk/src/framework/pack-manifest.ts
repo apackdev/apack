@@ -127,6 +127,8 @@ export interface PackManifest {
   readonly contentWriters?: readonly string[];
   /** What each migration changes, by version */
   readonly migrations?: { readonly pack?: Readonly<Record<string, string>>; readonly app?: Readonly<Record<string, string>> };
+  /** It ships pages, which are in the folder its build puts them in */
+  readonly documents?: true;
   /** It has help articles, which its snapshot holds */
   readonly help?: true;
   /** Languages of script editors, whose types its snapshot holds */

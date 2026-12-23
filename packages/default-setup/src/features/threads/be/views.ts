@@ -4,7 +4,7 @@
 // content.
 import { threadQueries, chatQueries } from './repository/index.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import type { RecentThreadsSortOrder } from './repository/index.ts';
+import { listArtifacts, readArtifact } from './artifacts.ts';
 import { listThreads, tagsInUse, type ThreadList, type ThreadListArgs } from './thread-list.ts';
 
 export const threadViews = {
@@ -12,12 +12,6 @@ export const threadViews = {
   threads: (args: ThreadListArgs): ThreadList => listThreads(args),
   /** Every tag that is on a thread */
   tags: (): string[] => tagsInUse(),
-  /** The threads the list and the board show: every one not archived, newest first */
-  list: () => threadQueries.listed(),
-  /** The archived threads, in the order the recent threads are sorted */
-  archived: ({ sortOrder }: { sortOrder: RecentThreadsSortOrder }) => threadQueries.archivedThreads(sortOrder),
-  /** The threads the chat's sidebar lists: at most `limit`, in `sortOrder` */
-  recent: ({ limit, sortOrder }: { limit: number; sortOrder: RecentThreadsSortOrder }) => chatQueries.recentThreads(limit, sortOrder),
   /** A thread as its detail page shows it, `null` once it is gone */
   detail: ({ id }: { id: string }) => threadQueries.detail(id as IdOf),
   /** A thread as the chat shows it, with the ids of its last `limit` messages and its queued ones; `null` once gone */
@@ -32,8 +26,8 @@ export const threadViews = {
   entryDetails: ({ blockId }: { blockId: string }) => chatQueries.entryDetails(blockId as IdOf),
   /** One message, whole; `null` once it is gone */
   message: ({ id }: { id: string }) => chatQueries.messageById(id as IdOf),
-  /** The messages the panel's search box matches, most relevant first and newer before older, each with its thread */
-  messageSearch: ({ query }: { query: string }) => chatQueries.searchMessages(query),
-  /** An open tab's thread: its label, whether it is pinned, and its artifacts; `null` once it is gone */
-  tab: ({ threadId }: { threadId: string }) => chatQueries.tab(threadId as IdOf),
+  /** What was made in a thread, the latest first, as a list names it */
+  artifacts: ({ threadId }: { threadId: string }) => listArtifacts(threadId as IdOf),
+  /** One of those whole; `null` once it is gone */
+  artifact: ({ id }: { id: string }) => readArtifact(id as IdOf),
 };

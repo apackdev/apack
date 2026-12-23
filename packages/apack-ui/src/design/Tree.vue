@@ -70,8 +70,8 @@ const props = withDefaults(
     /** Enter edits the name, as in a list of files on a Mac, and Space opens */
     enterRenames?: boolean;
     validateName?: (node: TreeNode<T>, name: string) => string | undefined;
-    /** The names are those of files: a new one is typed over the old, but for its extension */
-    fileNames?: boolean;
+    /** The names are those of files, every one or those it says: a new one is typed over the old, but for its extension */
+    fileNames?: boolean | ((node: TreeNode<T>) => boolean);
     /** Lets nodes be dragged to another place, and moved with Alt and the arrow keys when they are `ordered` */
     movable?: boolean;
     /** The order of siblings is the user's own, so something can be put between two of them; else only under a branch */
@@ -82,8 +82,8 @@ const props = withDefaults(
     canMove?: (nodes: readonly TreeNode<T>[], place: TreePlace<T>) => boolean;
     /** Takes files dragged in from outside the app, with `drop-files` */
     takesFiles?: boolean;
-    /** The menu of a node, or of the space under them all */
-    menu?: (node: TreeNode<T> | undefined) => readonly MenuItem[];
+    /** The menu of a node, or of the space under them all. `chosen` is all that is selected, the node among them */
+    menu?: (node: TreeNode<T> | undefined, chosen: TreeNode<T>[]) => readonly MenuItem[];
     /** A press anywhere on a branch opens and closes it, as folders do; else only its arrow does, as for pages */
     pressExpands?: boolean;
     /** What was searched for, marked in the names */
@@ -289,7 +289,7 @@ function act(event: KeyboardEvent, at: number, row: (typeof rows.value)[number] 
   } else if (key === 'ArrowLeft' && row.isOpen) setOpen(row.node, false);
   else if (key === 'ArrowLeft') walkTo(row.parent?.id);
   else if (key === 'Enter' && isModified && props.multiple) toggle(row.node.id);
-  else if ((key === 'F2' || (key === 'Enter' && props.enterRenames)) && canRename(row.node)) renamingId.value = row.node.id;
+  else if ((key === 'F2' || (key === 'Enter' && props.enterRenames)) && isAmong(props.renamable, row.node)) renamingId.value = row.node.id;
   else if (key === 'Enter' || key === ' ') open(row.node, row.isBranch, row.isOpen);
   else if (key === 'Delete' || key === 'Backspace') emit('remove', acted(row.node));
   else if (key === 'ContextMenu' || (key === 'F10' && event.shiftKey)) return openMenu(at);
@@ -298,7 +298,8 @@ function act(event: KeyboardEvent, at: number, row: (typeof rows.value)[number] 
   return true;
 }
 
-const canRename = (node: TreeNode<T>) => (typeof props.renamable === 'function' ? props.renamable(node) : props.renamable);
+const isAmong = (which: boolean | ((node: TreeNode<T>) => boolean) | undefined, node: TreeNode<T>) =>
+  typeof which === 'function' ? which(node) : which === true;
 
 /** What something done to a node is done to: all that is selected when it is one of them */
 const acted = (node: TreeNode<T>) => (selected.value.has(node.id) ? topmost(rows.value, selected.value) : [node]);
@@ -349,8 +350,15 @@ function openMenu(index: number): boolean {
   return true;
 }
 
-const menuFor = (clicked: Element) => props.menu?.(nodeAt(clicked)) ?? [];
 const nodeAt = (element: Element) => rows.value[Number(element.closest<HTMLElement>('[role="treeitem"]')?.dataset.index)]?.node;
+function menuFor(clicked: Element) {
+  const node = nodeAt(clicked);
+  return props.menu?.(node, node ? chosenWith(node) : []) ?? [];
+}
+
+/** All that is selected when a node is one of them, and else the node alone, which is selected once its menu opens */
+const chosenWith = (node: TreeNode<T>) =>
+  selected.value.has(node.id) ? rows.value.flatMap((row) => (selected.value.has(row.node.id) ? row.node : [])) : [node];
 
 /** A menu is about what is selected, so what it was asked for on becomes that */
 function selectForMenu(clicked: Element) {
@@ -383,7 +391,7 @@ const drawnRows = computed(() =>
     indent: props.indent,
     query: props.query,
     emptyText: props.emptyText,
-    fileNames: props.fileNames,
+    isFileName: isAmong(props.fileNames, row.node),
   })),
 );
 

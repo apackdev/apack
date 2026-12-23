@@ -4,8 +4,10 @@
 // The host's terminal service is stood in for, so what is pinned here is the app's half: which sessions
 // are opened recorded and which begin from a recording, who is told a terminal is kept, and that a
 // recording opened by a window is closed when that window is not there to look at it.
-import { afterEach, describe, expect, it } from 'vitest';
-import { mockService, resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { terminalCommands } from '#features/terminal/be/repository/index.ts';
@@ -20,18 +22,11 @@ const WINDOW = 'c-main';
 type App = Awaited<ReturnType<typeof startApp>>;
 
 async function started(beforeStart?: (broker: ReturnType<typeof recordingBroker>) => Promise<void> | void) {
-  const removed: string[] = [];
-  mockService('filesystem', {
-    writeFile: async () => {},
-    remove: async (file: string) => {
-      removed.push(file);
-    },
-  });
   const broker = recordingBroker({ pidBase: 5000 });
   await beforeStart?.(broker);
   const app = await startApp({ systems: ['terminal'] });
   await app.connect();
-  return { app, broker, removed };
+  return { app, broker };
 }
 
 async function created(app: App, title = 'one'): Promise<TerminalInfo> {
@@ -98,12 +93,19 @@ describe("a terminal's recording", () => {
   });
 
   it('goes when the terminal is closed', async () => {
-    const { app, broker, removed } = await started();
+    const { app, broker } = await started();
     const terminal = await created(app);
+    await created(app, 'two');
+    const recording = broker.opened[0]!.options.record!;
+    const ofTheOther = broker.opened[1]!.options.record!;
+    fs.mkdirSync(path.dirname(recording), { recursive: true });
+    for (const file of [recording, ofTheOther]) fs.writeFileSync(file, 'what its shell printed');
+
     answered(await app.ask('terminal', { type: 'CLOSE', terminalId: terminal.id }, { client: WINDOW }));
     await app.nextEmit('code', 'terminal.CLOSED');
-    await app.settle();
-    expect(removed).toEqual([broker.opened[0]!.options.record]);
+
+    await vi.waitFor(() => expect(fs.existsSync(recording)).toBe(false));
+    expect(fs.existsSync(ofTheOther), 'the recording of a terminal that is open went with it').toBe(true);
     await app.stop();
   });
 });

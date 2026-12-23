@@ -105,11 +105,12 @@ interface NamedFile {
 
 /** Every file and folder a definition names by its path */
 function namedFiles(root: string, pack: Pack, modules: readonly FrontendModule[]): NamedFile[] {
-  const { content = {}, help, dsl = {}, build } = pack.definition;
+  const { content = {}, documents, help, dsl = {}, build } = pack.definition;
   const fromPack = (at: string, named: FilePath): NamedFile => ({ at, file: packPath(root, pack, named), isModule: false });
   return [
     ...modules.map((module) => ({ at: module.at.join('.'), file: moduleFile(root, module), isModule: true })),
     ...Object.entries(content).map(([key, source]) => fromPack(`content.${key}`, typeof source === 'string' ? source : source.path)),
+    ...(documents ? [fromPack('documents', documents)] : []),
     ...(help ? [fromPack('help', help)] : []),
     ...Object.entries(dsl).map(([name, { entry }]) => fromPack(`dsl.${name}`, entry)),
     ...Object.entries(build?.workers ?? {}).map(([name, entry]) => fromPack(`build.workers.${name}`, entry)),

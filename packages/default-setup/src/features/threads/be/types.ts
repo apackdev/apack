@@ -111,9 +111,9 @@ export interface MessageReferences {
 /**
  * Shapes a block can emit back to the backend when the user interacts
  * with it. Non-discriminated on purpose — text and choice blocks emit
- * raw primitives on submit (TextInput.vue:207, ChoiceInput.vue:225),
+ * raw primitives on submit (`TextInput.vue`, `ChoiceInput.vue`),
  * while approval and cancel blocks emit tagged objects
- * (InteractionContainer.vue:156-167). Wrapping the primitives into
+ * (`InteractionContainer.vue`). Wrapping the primitives into
  * `{ type: 'text', value: string }` etc. would be a wire-shape break,
  * so we encode the reality instead: a union of every observed shape
  * with no synthetic discriminator.
@@ -133,7 +133,7 @@ export interface MessageReferences {
  * the union, because every emit matches one of its arms.
  */
 export type BlockResponse =
-  /** Approval buttons: ApprovalButtons `handleApprove`/`handleDeny`, and `handleOption`, whose options add what they mean. */
+  /** Approval buttons: a yes or a no, or one of the options given to it, which add what they mean. */
   | { approved: boolean; reason?: string; decision?: string; autoAccept?: boolean; clearContext?: boolean }
   /** Cancel path: InteractionContainer `handleCancel`. */
   | { cancelled: true }
@@ -223,20 +223,6 @@ export type ThreadCreateData = Simplify<
     pinned?: boolean; // Pin the thread tab in the UI
   }
 >;
-export type ThreadViewData = Simplify<
-  ThreadCreateData & {
-    id: ThreadEntity['id'];
-    /** `''` while the view holds a thread not yet created */
-    shortCode: ThreadTypeShortCode | '';
-    status: ThreadEntity['status'];
-    timestamp: ThreadEntity['timestamp'];
-    archived?: ThreadEntity['archived'];
-    lastMessageTimestamp?: ThreadEntity['lastMessageTimestamp'];
-    messages?: ThreadExtendedData['messages'];
-  }
->;
-
-export type ThreadExtended = Simplify<ThreadEntity & ThreadExtendedData & { parentId?: string }>;
 export type ThreadExtendedData = ThreadLinkedFields & {
   messages?: Partial<Message>[];
   tags?: string[]; // Tag names from thread entity
@@ -293,29 +279,12 @@ export type ThreadDetailView = Omit<ThreadExtendedData, 'messages'> & {
   messageIds: IdOf[];
 };
 
-/** An open tab's thread: its label, whether it is pinned, and its artifacts (the \`tab\` view) */
-export type ThreadTabView = {
-  topic: string;
-  pinned?: boolean;
-  artifacts: ArtifactItem[];
-};
-
-/** What a window's chat starts from: the thread to open, the tabs every window opens, and the settings */
+/** What a window's chat starts from: the thread to open where the window has none of its own, and the settings */
 export type ChatStart = {
   currentThreadId: ThreadEntity['id'] | null;
-  tabs: Array<{ id: ThreadEntity['id']; label: string; pinned?: boolean }>;
   /** The threads feature's settings now; each change after reaches the surface as \`FEATURE_SETTINGS_UPDATED\` */
   settings: ThreadsSettings;
 };
-
-export interface Tab {
-  id: string;
-  label: string;
-  artifacts: ArtifactItem[];
-  selectedArtifactId?: string;
-  pinned?: boolean;
-  groupId?: string;
-}
 
 export type ArtifactType = string;
 
@@ -561,23 +530,6 @@ export type MessageSent = { threadId: IdOf; started: boolean };
  * asks, answered to the window that made them.
  */
 export type ThreadsAsks = {
-  CREATE_THREAD: {
-    args: {
-      topic: string;
-      tags?: string[];
-      instructions: string;
-      linkedThreads?: { id: string; relation: ThreadLinkRelation }[];
-      parentThreadId?: string;
-    };
-    answer: { id: IdOf };
-  };
-  UPDATE_THREAD_STATUS: { args: { threadId: string; status: string } };
-  UPDATE_THREAD_FIELD: { args: { threadId: string; key: string; value: unknown } };
-  DELETE_THREAD: { args: { threadId: string } };
-  SET_THREAD_PARENT: { args: { childIds: string[]; parentId: string } };
-  EXPORT_THREADS: { args: { directory: string }; answer: { filePath: string; threadCount: number } };
-  /** Imported with what could not be, unless nothing could, which fails */
-  IMPORT_THREADS: { args: { directory: string }; answer: { count: number; errors?: string[] }; refuses: { invalid: {} } };
   /** A thread opened in the chat, and marked visited; one that is gone fails, naming it */
   OPEN_THREAD_CHAT: { args: { threadId: string; restore?: boolean }; refuses: { 'not-found': { threadId: string } } };
   USER_MSG: { args: UserMessage; answer: MessageSent };

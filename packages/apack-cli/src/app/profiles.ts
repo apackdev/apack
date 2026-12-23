@@ -356,20 +356,12 @@ export function dirBytes(dir: string): number {
 }
 
 /**
- * Removes a profile, refusing anything this module didn't hand out and anything an app still has open.
- * The second refusal is not politeness: an app whose data dir is removed underneath it keeps running and
- * writes it back, so the directory returns and the removal only corrupted what was in it.
- */
-/**
  * Why `resolved` is not a profile that may be removed, or nothing.
  *
  * It says what a profile **is** — a directory directly in the root, or one under `.ephemeral` — rather
- * than where it is not, because both holes this guard has had were a containment check that happened to
- * admit a container. `resolved !== root` exempted the root, which would have removed every profile in
- * one call; tightening that to a prefix test still admitted `.ephemeral`, which holds every ephemeral
- * one. Neither had a caller, and each was one future caller away from being real. A rule phrased as
- * "inside X" has a container for every level it does not enumerate; phrased as "is a profile" it has
- * none.
+ * than where it is not. A rule phrased as "inside X" admits a container for every level it does not
+ * enumerate: the root, whose removal takes every profile in one call, or `.ephemeral`, which holds every
+ * ephemeral one. Phrased as "is a profile" it has none.
  */
 function notAProfile(root: string, resolved: string): string | undefined {
   const rel = path.relative(root, resolved);
@@ -408,6 +400,11 @@ export function renameProfile(dirs: CliDirs, from: string, to: string): { dir: s
   return { dir: target };
 }
 
+/**
+ * Removes a profile, refusing anything this module didn't hand out and anything an app still has open.
+ * The second refusal is not politeness: an app whose data dir is removed underneath it keeps running and
+ * writes it back, so the directory returns and the removal only corrupted what was in it.
+ */
 export function removeProfile(dirs: CliDirs, dir: string): void {
   const root = profilesRoot(dirs);
   const resolved = path.resolve(dir);

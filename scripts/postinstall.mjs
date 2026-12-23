@@ -6,36 +6,25 @@ const require = createRequire(import.meta.url);
 /**
  * How many times the Electron binary is asked for, and how long between asks.
  *
- * **Sized from what the outage actually did, not from a guess about gateways.** On 2026-11-08 a `504` for
+ * **Sized from what an outage did, not from a guess about gateways.** On 2026-11-08 a `504` for
  * `electron-v44.9.3-darwin-arm64.zip` failed a strict job twice, five minutes apart, and `curl` answered 504
  * in 83ms from a developer's machine — then the artifact returned `200` about **three minutes** later. So the
- * refusal was neither instant-clearing nor permanent, and a schedule measured in seconds cannot survive one:
- * an earlier revision of this file waited 18s in total and would have failed today exactly as it did.
+ * refusal was neither instant-clearing nor permanent, and a schedule measured in seconds cannot survive one.
  *
  * **The shape is what projects hitting this converge on**: run Electron's own installer again, a handful of
  * times, with a growing pause spanning minutes — `electron/install.js` is idempotent, so asking again is the
- * whole mechanism. 20s doubling to 80s is ~3m20s of patience, which covers the one outage this repo has
- * measured with room over it.
+ * whole mechanism. Pauses of 20, 40, 60 and 80 seconds are ~3m20s of patience, which covers the one outage this
+ * repo has measured with room over it.
  *
  * **It is still the smaller half.** The cache in `strict-chain.yml` is what the ecosystem does
  * first and what a warm run needs none of this for. And the condition cannot be named — `electron/index.js`
  * spawns `install.js` with inherited stdio and throws one fixed message whatever happened, so a 404 for a
  * yanked version is indistinguishable from a 504 here. That is the cost of the patience: a genuinely absent
- * version takes the full schedule to report. Jobs that never launch Electron should not pay it at all, which
- * is what `ELECTRON_SKIP_BINARY_DOWNLOAD` is for and is not wired up here.
+ * version takes the full schedule to report.
  */
 const ASKS = 5;
 const FIRST_WAIT_MS = 20_000;
 
-/**
- * Electron fetches its binary the first time its path is resolved, not at install. Resolve it here, once, so
- * test workers launching the app in parallel find it rather than each starting a download into one directory.
- * Absent only from an install that left devDependencies out, which launches no Electron.
- *
- * **Requiring it is what downloads it**: `electron/index.js` spawns its own `install.js` when the binary is
- * missing, so this line is the download and not a check of one. That is also why the retry is here and not
- * around a separate command — there is no separate command.
- */
 /**
  * Whether this install wants the binary at all.
  *
@@ -45,10 +34,8 @@ const FIRST_WAIT_MS = 20_000;
  * package is what triggers it. That makes the gate ours to implement, and the ecosystem's name the one to
  * implement it under: a future Electron that honours the variable agrees with this rather than fighting it.
  *
- * **Why it matters more than the retry beside it.** A job that never launches the app was fetching 180MB and
- * then failing on somebody else's gateway: on 2026-11-08 a `504` failed the strict `producers` job, which
- * runs typechecks and builds and launches no app at all. Skipping is not an optimisation there, it is the
- * removal of a dependency the job never had.
+ * **For a job that never launches the app**, which would otherwise fetch 180MB and can fail on somebody else's
+ * gateway. Skipping is not an optimisation there, it is the removal of a dependency the job never had.
  *
  * Only `1` and `true` skip, so a `0` from a workflow expression downloads rather than silently not.
  */
@@ -64,6 +51,15 @@ else {
   }
 }
 
+/**
+ * Electron fetches its binary the first time its path is resolved, not at install. Resolve it here, once, so
+ * test workers launching the app in parallel find it rather than each starting a download into one directory.
+ * Absent only from an install that left devDependencies out, which launches no Electron.
+ *
+ * **Requiring it is what downloads it**: `electron/index.js` spawns its own `install.js` when the binary is
+ * missing, so this line is the download and not a check of one. That is also why the retry is here and not
+ * around a separate command — there is no separate command.
+ */
 if (installed) {
   for (let ask = 1; ask <= ASKS; ask += 1) {
     try {

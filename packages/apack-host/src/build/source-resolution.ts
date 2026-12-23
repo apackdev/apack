@@ -15,13 +15,13 @@ export const SOURCE_PACKAGES = ['@apackdev/sdk', '@apackdev/ui'] as const;
 /**
  * The export condition under which the packages above resolve their TypeScript source.
  *
- * Here because this module is what the condition is *about*, beside `SOURCE_PACKAGES` for the same reason: the
- * packages and the condition are one fact, and two modules holding half of it each is how the list of packages
- * came to exist twice in two orders. Seven copies of this string existed before it moved here.
+ * Beside `SOURCE_PACKAGES`, because the packages and the condition are one fact, and two modules holding half of it
+ * each could disagree.
  *
- * `@apackdev/ui`'s `scripts/exports.ts` keeps a copy and must: `@apackdev/ui` does not depend on `@apackdev/host`, and
- * `check:specifiers` holds a package's own `scripts/` to that package's source and its declared dependencies.
- * That one is the exception rather than an oversight.
+ * What can't import this module spells the string out: what runs before any TypeScript is resolved (the CLI's
+ * `bin/source-hooks.mjs`, `scripts/with-source.mjs`), and `@apackdev/ui`'s `scripts/exports.ts`, since `@apackdev/ui` does
+ * not depend on `@apackdev/host` and `check:specifiers` holds a package's own `scripts/` to that package's source and
+ * its declared dependencies.
  */
 export const SOURCE_CONDITION = '@apackdev/source';
 

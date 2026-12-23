@@ -10,6 +10,7 @@ import { onInit, onShutdown } from './src/features/hooks.ts';
 import { library } from './src/features/library/feature.ts';
 import { notes } from './src/features/notes/feature.ts';
 import { prompts } from './src/features/prompts/feature.ts';
+import { pullRequests } from './src/features/pullRequests/feature.ts';
 import { sourceControl } from './src/features/sourceControl/feature.ts';
 import { terminal } from './src/features/terminal/feature.ts';
 import { threads } from './src/features/threads/feature.ts';
@@ -26,6 +27,7 @@ export default definePack({
     agents,
     code,
     sourceControl,
+    pullRequests,
     terminal,
     notes,
     browser,

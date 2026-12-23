@@ -16,7 +16,7 @@
     <p v-if="problem" role="status" class="text-sm text-danger">{{ problem }}</p>
     <editor-content v-else :editor="editor" :class="editorClass" />
     <template v-if="editor">
-      <CommandSuggestionPopup v-if="cfg.commandSuggestion" :editor="editor" />
+      <CommandSuggestionPopup v-if="cfg.commandSuggestion" :editor="editor" :commands="commands" />
       <ContributedEditorPopups :editor="editor" :groups="groups" :generation="generation" />
     </template>
   </div>
@@ -35,7 +35,7 @@ import { useContributedEditor } from './internal/use-contributed-editor.ts';
 import ContributedEditorPopups from './internal/ContributedEditorPopups.vue';
 import TiptapBlockMenu from './TiptapBlockMenu.vue';
 import CommandSuggestionPopup from './CommandSuggestionPopup.vue';
-import { commandSuggestionKey } from './extensions/command-suggestion.ts';
+import { commandSuggestionKey, type SlashCommand } from './extensions/command-suggestion.ts';
 import TiptapBubbleMenu from './TiptapBubbleMenu.vue';
 import TiptapImageBubbleMenu from './TiptapImageBubbleMenu.vue';
 import { createImageHandlers } from './composables/createImageHandlers.ts';
@@ -60,6 +60,8 @@ const props = withDefaults(
     showGutter?: boolean;
     inHistoryMode?: boolean;
     pauseAvailable?: boolean;
+    /** What a message can begin with after a `/`, where messages are written: `mode="input"` */
+    commands?: readonly SlashCommand[];
     /** Override navigation for links in the Markdown viewer. */
     openViewerLink?: (href: string) => void;
   }>(),
@@ -75,6 +77,7 @@ const props = withDefaults(
     showGutter: false,
     inHistoryMode: false,
     pauseAvailable: false,
+    commands: () => [],
   },
 );
 
@@ -255,6 +258,7 @@ const { editor, groups, generation, problem, resetDocument } = useContributedEdi
     mode: props.mode,
     variant: props.variant,
     placeholder: props.placeholder,
+    commands: () => props.commands,
     injectedExtensions: bindings.flatMap((group) => Object.values(group.binding.extensions ?? {})),
   }),
   content: props.modelValue,

@@ -1,4 +1,4 @@
-// How a window shows a message that two channels describe (G1).
+// How a window shows a message that two channels describe.
 //
 // A streamed reply arrives as a feed of characters while the message's own view delivers the row on a slower
 // clock, so the window holds a run and the row and has to give one answer. The rule is `messageStreamText`:
