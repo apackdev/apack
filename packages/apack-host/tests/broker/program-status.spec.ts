@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { _whenSatisfied } from '@apackdev/sdk/testing/waiting';
+import { settles } from '@apackdev/sdk/testing/waiting';
 import { holdBrokerSessions, startBroker, type Broker, type BrokerSessionEvent, type BrokerStatusRecord } from '../../src/broker/client.ts';
 import { findBrokerBinary } from '../../src/services/terminal.ts';
 
@@ -41,25 +41,16 @@ const says = (body: string) => `printf '\\033]7501;${body}\\033\\\\'\n`;
 /** What a session's holder was told of its programs' statuses, and a wait for the next set that satisfies `is` */
 function hearing() {
   const told: Array<readonly BrokerStatusRecord[]> = [];
-  let notify = () => {};
   return {
     onEvent(event: BrokerSessionEvent) {
-      if (event.kind !== 'programStatus') return;
-      told.push(event.statuses);
-      notify();
+      if (event.kind === 'programStatus') told.push(event.statuses);
     },
     until: (is: (statuses: readonly BrokerStatusRecord[]) => boolean, what: string) =>
-      _whenSatisfied(
-        (tell) => {
-          notify = tell;
-          return () => {
-            notify = () => {};
-          };
-        },
-        () => told.find(is),
-        what,
-        20_000,
-      ),
+      settles(() => {
+        const found = told.find(is);
+        if (!found) throw new Error(`${what}, among ${JSON.stringify(told)}`);
+        return found;
+      }),
   };
 }
 

@@ -86,7 +86,10 @@ function stepAt(value: unknown, at: string): FlowStep {
         ...base,
         type,
         branches: listAt(step.branches, `${at}.branches`, branchAt),
-        ...optionalAt<Pick<BranchStep, 'else'>>(step, at, { else: (steps, place) => listAt(steps, place, stepAt) }),
+        ...optionalAt<Pick<BranchStep, 'else' | 'elseLabel'>>(step, at, {
+          else: (steps, place) => listAt(steps, place, stepAt),
+          elseLabel: textAt,
+        }),
       };
     case 'run-flow':
       return { ...base, type, ...optionalAt<Own<RunFlowStep>>(step, at, { flow: textAt, trigger: textAt, event: (event) => event }) };

@@ -94,4 +94,4 @@ Known limits, each stated where the hook is written:
 - [`vouches-for-its-marks.spec.ts`](../../packages/default-setup/tests/features/terminal/be/vouches-for-its-marks.spec.ts): the
   terminal feature mints a key where it arranges a hook and none where it does not.
 - fish and PowerShell run by hand in containers, and the built app driven with a forged finish:
-  [evidence](../goals/evidence/terminal-view.md).
+  [evidence](../archive/references/evidence/terminal-view.md).

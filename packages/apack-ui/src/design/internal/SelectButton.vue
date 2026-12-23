@@ -15,8 +15,8 @@
 
 <script setup lang="ts">
 import { ChevronsUpDown } from 'lucide-vue-next';
-import type { SelectOption } from './select-options.ts';
+import type { ShownOption } from './select-options.ts';
 import { FIELD_SIZES, fieldBorder, type FieldSize } from './use-field.ts';
 
-defineProps<{ chosen?: Omit<SelectOption<unknown>, 'value'>; placeholder: string; size: FieldSize; error?: string }>();
+defineProps<{ chosen?: ShownOption; placeholder: string; size: FieldSize; error?: string }>();
 </script>

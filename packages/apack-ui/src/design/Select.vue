@@ -1,6 +1,15 @@
 <template>
   <FieldFrame v-bind="frame">
-    <SearchableList v-if="searchable" v-model:open="isOpen" :rows="rows" :chosen="chosenKey" :label="label" @choose="choose">
+    <SearchableList
+      v-if="searchable"
+      v-model:open="isOpen"
+      :rows="rows"
+      :chosen="chosenKey"
+      :label="label"
+      :other="other"
+      @choose="choose"
+      @choose-other="chooseOther"
+    >
       <!-- A combobox is named by its label and read out with what it holds, which a button with a label isn't -->
       <SelectButton
         role="combobox"
@@ -58,7 +67,7 @@ import { computed, ref } from 'vue';
 import { SelectContent, SelectItem, SelectPortal, SelectRoot, SelectTrigger, SelectViewport } from 'reka-ui';
 import FieldFrame from './internal/FieldFrame.vue';
 import SearchableList from './internal/SearchableList.vue';
-import { LIST, LIST_ROW, type SelectItems, type SelectRow } from './internal/select-options.ts';
+import { LIST, LIST_ROW, optionAt, rowsOf, type SelectItems, type SelectOption } from './internal/select-options.ts';
 import SelectButton from './internal/SelectButton.vue';
 import SelectRowContent from './internal/SelectRowContent.vue';
 import { useField, type FieldProps, type FieldSize } from './internal/use-field.ts';
@@ -77,9 +86,11 @@ const props = withDefaults(
       size?: FieldSize;
       /** Offers a search over the options, for more of them than fit a glance */
       searchable?: boolean;
+      /** With a search, what its words stand for when the person means none of the options: a name of their own, offered last */
+      other?: (words: string) => SelectOption<T> | undefined;
     }
   >(),
-  { placeholder: 'Choose…', size: 'md' },
+  { placeholder: 'Choose…', size: 'md', other: undefined },
 );
 
 const emit = defineEmits<{ 'update:modelValue': [value: T] }>();
@@ -89,23 +100,20 @@ const { frame, control } = useField(props);
 const isOpen = ref(false);
 useReportedOpen(() => isOpen.value);
 
-const rows = computed(() =>
-  props.options.map((item, index): SelectRow =>
-    'heading' in item ? { key: String(index), heading: item.heading } : { key: String(index), option: item },
-  ),
-);
+const rows = computed(() => rowsOf(props.options));
 const chosenKey = computed(() => {
   const index = props.options.findIndex((item) => !('heading' in item) && item.value === props.modelValue);
   return index === -1 ? undefined : String(index);
 });
-const chosen = computed(() => {
-  const item = chosenKey.value === undefined ? undefined : props.options[Number(chosenKey.value)];
-  return item && !('heading' in item) ? item : undefined;
-});
+const chosen = computed(() => optionAt(props.options, chosenKey.value));
 
 function choose(key: string) {
-  const item = props.options[Number(key)];
-  if (item && !('heading' in item)) emit('update:modelValue', item.value);
+  const option = optionAt(props.options, key);
+  if (option) emit('update:modelValue', option.value);
+}
+function chooseOther(words: string) {
+  const option = props.other?.(words);
+  if (option) emit('update:modelValue', option.value);
 }
 
 /** The arrows open it, as they do any select */

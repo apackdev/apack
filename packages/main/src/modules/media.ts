@@ -69,7 +69,7 @@ const folderOf = (entityId: string) => join(getAppEnvironment().appDir, 'media',
 /**
  * Says that a page's `fetch` may read this response, which copying a picture does. Granted to whichever origin asked:
  * only the app's own pages reach this handler (`file:`, which a request names "null", or the dev server's). The request
- * of a picture or video element names none, and gets the response as it is.
+ * of a picture element names none, and gets the response as it is.
  */
 function readableBy(request: Request, response: Response): Response {
   const origin = request.headers.get('Origin');

@@ -1,5 +1,5 @@
-// Whether an apack app is running on a data dir: the app process said so, or its API's port file
-// names a port whose process is running
+// Whether an apack app is running on a data dir: the app process said so (`app.lock`), or its API did
+// (`api-runtime.json`), and the process each names is running
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -28,8 +28,8 @@ export interface RunningApp {
   /**
    * The file the answer came from, when it is one a user can delete if no app is really running. The app
    * marker survives a crash, and its pid can be one the OS has since given to something else, so a refusal
-   * that named no way out would leave a data dir no tool could ever write to again. The API's port file
-   * carries none: it is bound by the boot that wrote it, so a leftover clears itself.
+   * that named no way out would leave a data dir no tool could ever write to again. An answer from
+   * `api-runtime.json` carries none: one from before this boot is not believed, so a leftover clears itself.
    */
   marker?: string;
 }
@@ -41,9 +41,9 @@ export const appLockFile = (userDataDir: string): string => path.join(_appDirOf(
  * Publishes that this process is using `userDataDir`, and returns the way to take it back.
  *
  * The Electron main process calls this before it starts anything: it is using the data dir from that
- * moment, and its API — which is what actually opens the database — publishes its port only once it has
- * booted. Between those two moments, and again while a crashed API is being restarted, the port file says
- * no app is here and this is the only thing that says otherwise.
+ * moment, and its API — which is what actually opens the database — publishes itself only once it has
+ * booted. Between those two moments, and again while a crashed API is being restarted, `api-runtime.json`
+ * says no app is here and this is the only thing that says otherwise.
  *
  * Read by `apack db`, never by the app itself; a tool that finds it refuses a change
  * that replaces what the app is using. It is not a mutual-exclusion lock — `requestSingleInstanceLock()` is what keeps one app per
@@ -75,9 +75,9 @@ function liveRuntime(userDataDir: string): RunningApp | null {
 /**
  * The app process that published itself here, when it is still running.
  *
- * A file this app wrote, not another product's: this read Chromium's `SingletonLock` before, which is a
- * symlink it only writes on POSIX, and which failed *open* — a format change, or Windows, and the answer
- * was silently "no app".
+ * It is a file this app writes, and not Chromium's `SingletonLock`: that is another product's format, a
+ * symlink written on POSIX alone, and it fails *open* — a change to it, or Windows, and the answer is
+ * silently "no app".
  */
 function liveApp(userDataDir: string): RunningApp | null {
   const file = appLockFile(userDataDir);

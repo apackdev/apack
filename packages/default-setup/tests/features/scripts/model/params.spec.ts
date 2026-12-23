@@ -1,6 +1,6 @@
 import { bool, choice, json, list, nullable, number, object, optional, paramsSchema, text } from '@apackdev/sdk/define';
 import { describe, expect, it } from 'vitest';
-import { fitParams, inWords, paramsOf, problemWithName, schemaOf, withKind } from '#features/scripts/model/params.ts';
+import { fitParams, labelOf, paramsOf, problemWithName, schemaOf, withKind } from '#features/scripts/model/params.ts';
 
 const takes = paramsSchema({
   title: text(),
@@ -83,7 +83,7 @@ describe('the params of a script of one’s own', () => {
     for (const name of ['', '2nd', 'two words', 'a-b']) expect(problemWithName(name, [])).toMatch(/^Letters/);
   });
 
-  it('are called by their name, in words', () => {
-    expect([inWords('maxTokens'), inWords('entity_type'), inWords('url')]).toEqual(['Max tokens', 'Entity type', 'Url']);
+  it('are called what whoever wrote the script calls them, or else by their name in words', () => {
+    expect([labelOf('maxTokens', { title: 'Longest answer' }), labelOf('maxTokens', {})]).toEqual(['Longest answer', 'Max tokens']);
   });
 });

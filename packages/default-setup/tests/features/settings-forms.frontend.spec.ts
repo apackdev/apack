@@ -1,5 +1,5 @@
 // What is typed in a settings form is saved, though the form goes away at once: another part of the settings is opened,
-// or another surface. Every text field of every form this pack ships, whether the form saves it on input, change or blur.
+// or another surface. Every text field of every form this pack draws itself, whether it saves it on input, change or blur.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick, type Component } from 'vue';
 import { system } from '@apackdev/state';
@@ -15,39 +15,22 @@ interface Declared {
   defaults: Record<string, unknown>;
 }
 
-/** Fields for what is about to be added to a list, which a button or Enter does: typing in one changes no setting */
-const ADDED_BY_HAND = [
-  'Trailers removed on commit',
-  "New target's name",
-  "New target's command",
-  "New script's label",
-  "New script's command",
-];
-
 /** The shell the forms' shortcut fields read, with nothing open in it */
 const SHELL = {
   at: 'running.connected',
   data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, commands: [], panelSizes: {} },
 };
 
-const components = import.meta.glob<Component>(['../../src/features/*/fe/settings.vue', '../../src/extensions/settings/*.vue'], {
-  import: 'default',
-  eager: true,
-});
+const components = import.meta.glob<Component>('../../src/features/*/fe/settings.vue', { import: 'default', eager: true });
 /** Every surface's state, typed as one of them: none takes anything to start with */
 const states = import.meta.glob<typeof browserState>('../../src/features/*/fe/state.ts', { import: 'default', eager: true });
 
-/** What a form's defaults leave empty: a list a user starts with nothing in has no fields to type in */
-const filled: Record<string, Record<string, unknown>> = {
-  code: { terminalTargets: [{ id: 'target', label: 'Server', command: 'ssh server' }] },
-};
-
-const forms = population('the settings forms this pack ships', [
-  ...Object.entries(manifest.features).flatMap(([id, feature]) =>
-    'settings' in feature ? [[id, feature.settings as Declared] as const] : [],
+const forms = population(
+  'the settings forms this pack draws',
+  Object.entries(manifest.features).flatMap(([id, feature]) =>
+    'settings' in feature && 'form' in feature.settings ? [[id, feature.settings as Declared] as const] : [],
   ),
-  ...Object.entries(manifest.extensions.settings as Record<string, Declared>),
-]);
+);
 
 let sys: ReturnType<typeof system>;
 
@@ -76,13 +59,9 @@ const fields = () =>
 const names = () => [...new Set(fields().map(nameOf))];
 
 /** Draws a form over its defaults with every section open, and answers what it saves from then on */
-async function open(id: string, { form, defaults }: Declared) {
+async function open({ form, defaults }: Declared) {
   const saved = vi.fn<(update: { value: unknown }) => void>();
-  await mount(
-    components[`../../${form}`],
-    { settings: { ...structuredClone(defaults), ...filled[id] }, 'onUpdate-setting': saved },
-    (app) => provide(app, sys),
-  );
+  await mount(components[`../../${form}`], { settings: structuredClone(defaults), 'onUpdate-setting': saved }, (app) => provide(app, sys));
   for (const section of document.querySelectorAll<HTMLElement>('button[aria-expanded="false"]')) section.click();
   await nextTick();
   return saved;
@@ -108,15 +87,15 @@ const holds = (value: unknown, typed: string | number): boolean =>
 
 it.each(forms)(
   'the %s form saves what was typed last in each field when it closes at once, and nothing when nothing was typed',
-  async (id, declared) => {
-    const untouched = await open(id, declared);
-    const toTypeIn = names().filter((name) => !ADDED_BY_HAND.includes(name));
+  async (_id, declared) => {
+    const untouched = await open(declared);
+    const toTypeIn = names();
     unmountAll();
     expect(untouched).not.toHaveBeenCalled();
 
     const lost: string[] = [];
     for (const name of toTypeIn) {
-      const saved = await open(id, declared);
+      const saved = await open(declared);
       const typed = await typeIn(name);
       unmountAll();
       if (!saved.mock.calls.some(([update]) => holds(update.value, typed))) lost.push(name);
@@ -124,13 +103,3 @@ it.each(forms)(
     expect(lost).toEqual([]);
   },
 );
-
-it('leaves out only fields that are there', async () => {
-  const drawn: string[] = [];
-  for (const [id, declared] of forms) {
-    await open(id, declared);
-    drawn.push(...names());
-    unmountAll();
-  }
-  expect(drawn).toEqual(expect.arrayContaining(ADDED_BY_HAND));
-});

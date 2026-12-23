@@ -12,25 +12,23 @@
 ```
 # Goal: a lock the kernel releases, and liveness questions asked of the thing itself
 
-Implement docs/goals/goal-write-lock-advisory.md on AS/external-pack-authoring, at or after
-b1eaa70f4 — the base its Background was surveyed at.
-Before Phase 1, confirm the base: `packages/apack-host/src/database/write-lock.ts` writes a JSON lock
-file and resolves it with `lockIsHeld`, and `packages/apack-host/src/process-liveness.ts` exports
-`lockIsHeld`, `recordIsStale` and `readApiEndpoint`. If they don't, stop and say so — the plan was
-surveyed somewhere else.
-Read Background, Decisions, Spike results, Phases, Tradeoffs and Constraints first. Phase 0 is done and
-its result is recorded: Phase 3 uses `fs-native-extensions`, directly, for its synchronous `tryLock`.
+Implement docs/goals/goal-write-lock-advisory.md.
+Before Phase 2, confirm the base: `findRunningApp` (`packages/apack-host/src/database/running.ts`) asks
+`readApiRuntimeFile` (`src/transport/tool-socket.ts`) whether an app's API runs, `devServerUrl`
+(`src/packs/dev-server.ts`) asks `recordIsStale` whether a dev server does, and both answer by a pid. If they
+don't, stop and say so: the question has been answered since.
+Read What has changed since the survey, Background, Decisions, Spike results, Phases, Tradeoffs and
+Constraints first. Phases 0 and 1 are done.
 Where a detail isn't specified, pick the conventional option, note it in the final summary, and keep
 going. No backward compatibility in code: change signatures, move modules, migrate every in-repo caller,
 test, fixture, template and doc in the same change, and fix forward. Stored user data is the exception:
 it moves with migrations.
 
 Finished when:
-- Phases 1–3 are implemented and each meets its "Done when". Phases 4 and 5 are deferred by the
+- Phases 2 and 3 are implemented and each meets its "Done when". Phases 4 and 5 are deferred by the
   recommendation below, with the spike kept so the question stays answered. Every new guard, helper or
   test is mutation-checked.
-- `npm run typecheck`, `npm run test:unit`, `npm run build`, `npm test`, `npm run test:external-pack`
-  all pass.
+- `npm run chain` passes.
 - A final summary: phase → done/deferred, evidence, and the conventional choices made.
 
 Commit as you go:
@@ -58,23 +56,25 @@ Never:
   process is using the data dir, and a pid check is what answers that (Decision 1).
 ```
 
-## Sequencing: read `goal-lmdb-only.md` first
+## What has changed since the survey
 
-This was surveyed while `db-write.lock` guards every write of `apack db`. It does so because the app keeps
-the database in memory, and a tool's change would be overwritten by the app's next write from its stale
-copy. `goal-lmdb-only.md` deletes that copy.
+Background, Decisions and Spike results say what was there on 2026-09-20. Three things have changed:
 
-After it, the lock guards `import` and `reset` alone — the two commands that close the env and replace its
-files, which is the one thing LMDB's own multi-process locking cannot cover (its Decision 8). `app.lock`
-narrows the same way. That is a much smaller thing to protect, and the case for adding a cross-platform
-native dependency to an app that also ships an npm-installed CLI is correspondingly weaker.
-
-So: **settle `goal-lmdb-only.md`'s open decision on the locks before starting Phase 3 here.** Phases 1 and 2
-are unaffected — they replace pid checks with asking the endpoint, which is right either way.
+- **What the lock is for.** [The app keeps no copy of the database in memory](../archive/goals/goal-lmdb-only.md), so
+  a tool's change is no longer overwritten from a stale one. The lock did not narrow to `import` and `reset` with
+  that, as was expected here: every command of `apack db` that changes rows still takes it, unless it is told
+  `--allow-running-app`, and so do `apack db backup` and each command that changes the installed packs.
+- **An app's API has no port.** It publishes `api-runtime.json`, and `readApiEndpoint` is `readApiRuntimeFile`
+  (`packages/apack-host/src/transport/tool-socket.ts`). A development or test app, or one started with
+  `APACK_TOOL_SOCKET=1`, puts the address and the token of its private socket in it. A production app puts its pid
+  in it and nothing else, so there is nothing of it to ask.
+- **A command for a running app already asks the socket.** `apack db exec` and `apack pack dev` sign in to it, and a
+  socket that nobody answers on is an error that says so. What still goes by the pid alone is `findRunningApp`,
+  `apack pack dev`'s wait for an app to start, and `apack profiles`.
 
 Measured 2026-09-20, in case it looks like a shortcut: `lmdb-js`'s `tryLock`/`hasLock` are **not** a
-cross-process lock — two processes both take one on the same env — so the dependency Phase 0 settled on is
-not already in the tree.
+cross-process lock — two processes both take one on the same env. The database is elmdb's now, whose binding offers
+none, so the dependency Phase 0 settled on is not already in the tree.
 
 ## Background
 
@@ -136,9 +136,9 @@ but no longer serving, which no pid check can. The pack watcher already works th
    *(This read "Chromium's instance lock is not ours to change" until 2026-09-20. We write the marker now,
    which changes the reason but not the decision.)*
 
-2. **The API port file and the dev-server marker ask the endpoint, not the pid.** `readApiEndpoint`
-   becomes "the API that answers on this data dir", and the `pack://` handler's marker check becomes
-   "the dev server that answers". Both are exact where the pid check was an estimate.
+2. **The API's record and the dev-server marker ask the endpoint, not the pid.** `readApiRuntimeFile`
+   becomes "the API that answers on this data dir", where the record names a socket, and `devServerUrl`'s marker
+   check becomes "the dev server that answers". Both are exact where the pid check was an estimate.
 
 3. **`recordIsStale` stays for staging recovery.** It runs once at boot over directories nothing is
    listening on; there is no endpoint to ask, and the cost of being wrong is a directory restored that
@@ -245,8 +245,8 @@ The bar, all of which must hold:
 - **Maintained**, with the lock released by the kernel on process death — the property this is all for.
 
 If nothing clears it, the options are: write a small napi-rs addon in-repo (adds Rust and
-cross-compilation to the release chain, for one function), or **reject Phase 3** and keep the pid-based
-write lock. Rejecting is an acceptable outcome; Phases 1 and 2 stand on their own and are where most of
+cross-compilation to the release chain, for one function), or **reject Phase 4** and keep the pid-based
+write lock. Rejecting is an acceptable outcome; Phases 1 to 3 stand on their own and are where most of
 the value is.
 
 ## Phases
@@ -263,21 +263,25 @@ taken over, but only after re-reading it, so the removal cannot take a lock some
 
 **Done when:** one of six racers acquires. **Mutation:** `w` in place of `wx` fails that test.
 
-### Phase 2 — `readApiEndpoint` asks the API
+### Phase 2 — a record that names a socket is asked there
 
-It connects to the port it read rather than checking the publisher's pid. A file naming a port nothing
-answers on reports no API, as it does today; a file naming a port something *else* now holds stops being
-reported as ours, which the pid check could not tell.
+`readApiRuntimeFile` signs in to the socket it read rather than checking the publisher's pid. A record whose
+socket nothing answers on reports no API; one whose pid the OS has since given to something else stops being
+reported as ours, which the pid check could not tell. A production app's record names no socket, so its pid stays
+the answer, with `app.lock` before it.
 
-**Done when:** `findRunningApp` and `apack pack dev` still report a running app, `process-liveness.spec.ts`
-covers a port nothing listens on and one a different process holds, and no caller passes a pid to decide
-this. `running-app.spec.ts` keeps its case for a wedged API, which `app.lock` answers and the port alone
-would not. **Mutation:** removing the connect check makes the "port nothing answers on" case report an API.
+Asking takes a connection, so the function becomes async, and `findRunningApp` with it. Whether that is worth it for
+the apps that have a socket alone is the first thing to settle.
+
+**Done when:** `findRunningApp` and `apack pack dev` still report a running app, `tool-socket.spec.ts`
+covers a socket nothing listens on and one another process holds, and a pid decides only where a record names no
+socket. `running-app.spec.ts` keeps its case for an API that is restarting, which `app.lock` answers and the socket
+alone would not. **Mutation:** removing the sign-in makes the "socket nothing answers on" case report an API.
 
 ### Phase 3 — the dev-server marker asks the dev server
 
 `devServerUrl` returns the URL when the server answers. The diagnosis this preserves is the one
-`c74ef2f56` added it for: a marker a crashed `apack run` left behind must not be served from, and the
+`c74ef2f56` added it for: a marker a crashed `apack pack dev` left behind must not be served from, and the
 reason must name the marker.
 
 **Done when:** `dev-server.spec.ts` covers a marker whose server answers and one whose server is gone,
@@ -344,7 +348,7 @@ build — that last one would remove the only objection that isn't about size.
 - **A new silent-failure mode on network filesystems**, where today the scheme merely degrades to a
   guess. Phase 4 exists only because of this, and Decision 6 makes the failure loud.
 - **Phase 2 changes what "an API is running" means** — from "the process that wrote this is alive" to
-  "something answers on this port". A different process that has taken the port now reads as *not* our
+  "something answers on this socket". A different process that has the pid now reads as *not* our
   API, which is more correct; but an API that is alive and wedged reads as not running, where the pid
   check called it running, and for `findRunningApp` — whose job is to stop a tool writing under a live
   app — that is the wrong direction. It must therefore treat *anything answering* as an app, and only a
@@ -352,7 +356,7 @@ build — that last one would remove the only objection that isn't about size.
 
   **`app.lock` has since softened this.** `findRunningApp` asks the app's own marker first, and the main
   process publishes that for as long as it runs, so a wedged API no longer takes the answer to "no app"
-  on its own. The direction still matters for `apack pack dev`, which reads the endpoint alone.
+  on its own. The direction still matters for `apack pack dev`, which reads the API's record alone.
 
 ## Deferred
 
@@ -367,7 +371,7 @@ build — that last one would remove the only objection that isn't about size.
 
 - `write-lock.spec.ts`'s existing tests are the contract: the signal cases, the take-over case, the
   another-machine case, and "a release only removes this process's own". A phase that makes one fail has
-  the design wrong, except the take-over case, which Phase 3 changes on purpose — a lock nobody holds is
+  the design wrong, except the take-over case, which Phase 4 changes on purpose — a lock nobody holds is
   takeable because the kernel says so, not because a pid is gone.
 - The lock must work between a **Node** process (`apack db`) and an **Electron** process (the app's API
   boot). Same file, two runtimes: this is the case to test first in the spike.

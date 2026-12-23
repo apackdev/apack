@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { replaceDir, stagingDirName } from '@apackdev/host/replace-dir';
 import { execFileSync } from 'node:child_process';
-import { execFileWhileWorking, fromNow, processWork, watchWork } from '@apackdev/sdk/progress';
+import { execFileWhileWorking, pollWhileWorking, processWork } from '@apackdev/sdk/progress';
 import semver from 'semver';
 import { PRODUCT_NAMES, type PublishedAppChannel } from './channels';
 import type { AppChannel } from '@apackdev/sdk/env';
@@ -89,22 +89,11 @@ export async function quitApp(
     // An app may already be quitting; the process check below decides whether replacement can proceed.
   }
   // For as long as the app is working to quit: one shutting down on a busy machine is slow, and only a stall is stuck
-  let stalled = false;
-  const watch = watchWork({
-    work: fromNow(processWork(first)),
-    onRefused: () => {
-      stalled = true;
-    },
+  await pollWhileWorking(async () => ((await running()) === undefined ? true : undefined), {
+    work: processWork(first),
+    pollMs: 250,
+    what: `${product} is still running. Quit it and run this again; its bundle was not changed. Asked to quit, it`,
   });
-  try {
-    while (!stalled) {
-      if ((await running()) === undefined) return;
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-  } finally {
-    watch.stop();
-  }
-  throw new Error(`${product} is still running and stopped working while it quit. Quit it and run this again; its bundle was not changed.`);
 }
 
 export interface AppCommandOptions {

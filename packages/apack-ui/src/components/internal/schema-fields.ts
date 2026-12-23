@@ -43,12 +43,14 @@ interface TextRules {
 /** What one control asks for */
 export type ControlField =
   | (Described & { kind: 'switch' | 'color' | 'json' })
+  /** Names that something else puts there, for a person to take away again */
+  | (Described & { kind: 'names-to-remove' })
   /** Keys to press together. A hotkey setting holds an object of them, another the shortcut as it is written */
   | (Described & { kind: 'shortcut'; isText: boolean })
   | (Described & { kind: 'choice'; choices: Choice[]; isSegmented: boolean })
   | (Described & { kind: 'number'; min?: number; max?: number; step?: number; unit?: string; isSlider: boolean })
   | (Described & TextRules & { kind: 'text' | 'long-text' | 'directory' })
-  | (Described & TextRules & { kind: 'names'; offered: string[]; takesOthers: boolean; isRemoveOnly: boolean; min: number; max: number });
+  | (Described & TextRules & { kind: 'names'; offered: string[]; takesOthers: boolean; min: number; max: number });
 
 /** A list of objects, a line each */
 export type RowsField = Described & {
@@ -179,7 +181,7 @@ function readField(name: string, settled: Settled, holder: Holder): SchemaField 
       return {
         ...described,
         kind: 'choice',
-        ...readChoices({ 'x-labels': { true: 'On', false: 'Off', null: 'Not set' }, ...schema, 'enum': [true, false] }, 'null'),
+        ...readChoices({ 'x-labels': { true: 'On', false: 'Off' }, 'x-placeholder': 'Not set', ...schema, 'enum': [true, false] }, 'null'),
       };
     case 'number':
     case 'integer': {
@@ -216,7 +218,7 @@ const nameOf = (value: Choice['value']): string =>
   value === null ? 'None' : /^[a-z][a-zA-Z_-]*$/.test(String(value)) ? inWords(String(value)) : String(value);
 
 function readChoices(schema: JsonSchema, none: Described['none']): { choices: Choice[]; isSegmented: boolean } {
-  const labels = schemaIn(schema['x-labels']);
+  const labels: Record<string, unknown> = { null: schema['x-placeholder'], ...schemaIn(schema['x-labels']) };
   const choice = (value: Choice['value']): Choice => ({ value, label: textIn(labels[String(value)]) ?? nameOf(value) });
   const isValue = (value: unknown): value is string | number | boolean => ['string', 'number', 'boolean'].includes(typeof value);
   const choices = (schema.enum as unknown[]).filter(isValue).map(choice);
@@ -229,6 +231,7 @@ function readList({ schema, takesNull, within }: Settled, described: Described, 
   const item = settle(schemaIn(schema.items), root, within);
   if (takesNull || item.takesNull) return { ...described, kind: 'json' };
   if (item.schema.type === 'string') {
+    if (item.schema.readOnly === true) return { ...described, kind: 'names-to-remove' };
     const values = item.schema.enum ?? item.schema.examples;
     return {
       ...described,
@@ -237,7 +240,6 @@ function readList({ schema, takesNull, within }: Settled, described: Described, 
       ...sizeOf(schema),
       offered: Array.isArray(values) ? values.filter((value) => typeof value === 'string') : [],
       takesOthers: !item.schema.enum,
-      isRemoveOnly: item.schema.readOnly === true,
     };
   }
   const holder = holderOf(item, root);
@@ -353,6 +355,7 @@ export function shownFor(field: SchemaField, value: unknown): unknown {
     case 'long-text':
       return typeof value === 'string' ? value : '';
     case 'names':
+    case 'names-to-remove':
     case 'rows':
       return Array.isArray(value) ? value : [];
     case 'record':
@@ -428,6 +431,7 @@ const repeatedNames = (rows: { name: string }[]): FieldProblem[] =>
 function problemWith(field: ControlField, shown: unknown): string | undefined {
   switch (field.kind) {
     case 'switch':
+    case 'names-to-remove':
       return undefined;
     case 'text':
     case 'long-text':

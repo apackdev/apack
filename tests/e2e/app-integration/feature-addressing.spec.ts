@@ -20,9 +20,10 @@ async function recordEvents(page: Page, surfaceId: string): Promise<() => Promis
 test("a surface setting changed in Settings reaches the feature's surface, once", async ({ app, appPage }) => {
   await app.waitForSurface('default-setup/code');
   await app.openSettings({ kind: 'feature', featureRef: 'default-setup/code' });
-  await expect(appPage.locator('#md-editor-default')).toBeChecked();
+  const richMarkdown = appPage.getByRole('switch', { name: 'Use the rich text editor for Markdown files' });
+  await expect(richMarkdown).toBeChecked();
   const events = await recordEvents(appPage, 'default-setup/code');
-  await appPage.locator('#md-editor-default').uncheck();
+  await richMarkdown.uncheck();
   await expect.poll(async () => (await events()).filter((type) => type === 'FEATURE_SETTINGS_UPDATED').length).toBe(1);
   await appPage.waitForTimeout(300);
   expect((await events()).filter((type) => type === 'FEATURE_SETTINGS_UPDATED')).toHaveLength(1);

@@ -56,7 +56,7 @@ with no WebGL context and no addon stack — and this scenario measures attachme
 The other four scenarios were taken too, and are readings rather than comparisons, the ownership goal
 having recorded no pre-cutover figure for any of them: sustained output 1126.1 ms, hidden sessions 17.5,
 resize 28.7, large-history replay 4.6, all 20 of 20 passing, conditions in
-[evidence](../../references/evidence/one-vt-core.md).
+[evidence](../references/evidence/one-vt-core.md).
 
 **And the acceptance clause is met, 2026-11-10.** It asked for figures inside limits agreed from the
 baseline before cutover; none were agreed, so the owner adopted the **pre-cutover baseline's own recorded
@@ -200,7 +200,7 @@ this one's:
 - *"The pool exposes raw emulator/addon types to both hosts."* It does not. `TerminalAttachment` is a
   ten-method interface and the hosts hold nothing else, so that plan's Phase 2 is already most of the way done.
 - *"Retain the stream/history contract; verify replay ordering."* There is no replay. The byte log and its
-  window storage were deleted as F3, F6 and F11 ([evidence](../../references/evidence/terminal-ownership.md)),
+  window storage were deleted as F3, F6 and F11 ([evidence](../references/evidence/terminal-ownership.md)),
   and the guards are mutation-checked. Phase 1's requirement to suppress emulator-generated DA/DSR replies
   *during historical replay* has no subject.
 - *The migration target is `coder/ghostty-web`.* That package is 0.4.0 and its own README says it will
@@ -224,7 +224,7 @@ because that is the part a reader cannot derive from the Outcome.
 - **The driving scripts are not in the tree.** `drive/.gitignore` keeps everything but the README and the
   Playwright config, so `terminal-core-swap.ts` — which opens a terminal, reads the canvas, and fingerprints
   it either side of a write — exists only where it was written. What it asked and what it answered is in
-  [evidence](../../references/evidence/one-vt-core.md); rebuilding it from that is a few minutes and is how
+  [evidence](../references/evidence/one-vt-core.md); rebuilding it from that is a few minutes and is how
   the two compensations should be re-measured.
 
 ## Decisions
@@ -249,7 +249,7 @@ authority.
 The cost is two Ghostty-derived builds in the tree until `ghostty-web` consumes the official distribution,
 which its README commits to, and a `next` prerelease until it cuts a stable release. Both are recorded with
 the condition for leaving them, and the measured API surface is in
-[evidence](../../references/evidence/one-vt-core.md). **The wasm arrives inlined as a base64 data URL**, so
+[evidence](../references/evidence/one-vt-core.md). **The wasm arrives inlined as a base64 data URL**, so
 the renderer needs no `pack://` asset route for it.
 
 **D3 — We own the safe Rust layer over the raw FFI.** The C ABI is 1.0 with strict compatibility promises;
@@ -312,7 +312,7 @@ command and the status it finished with, `OPT_PWD_CHANGED` for the reported dire
 today. What also stays is the contract — every field is a claim some program made, except `foreground`,
 which the broker measures and the core has no business answering — and the OSC 7 decode, since the core
 stores that URI raw and documents that it does not parse it.
-[Evidence](../../references/evidence/one-vt-core.md), including the two readings this corrects.
+[Evidence](../references/evidence/one-vt-core.md), including the two readings this corrects.
 
 **D6 — The protocol stays ours.** `ts-rs` generates the app's TypeScript from the broker's Rust types. A
 core handle's shape must not reach the wire, or the app's contract starts tracking a third party's struct
@@ -330,7 +330,7 @@ side is declared in one place and asserted (required outcome 4).
 **O3 — answered 2026-11-09: the renderer takes `ghostty-web`, and D2 is retired.** The reasoning that
 produced the answer is kept below, because it is what a reader needs to judge the decision rather than
 take it on trust; the package's measured API surface, its costs and the inlined wasm are in
-[evidence](../../references/evidence/one-vt-core.md).
+[evidence](../references/evidence/one-vt-core.md).
 
 D2 says the renderer takes upstream's WebAssembly module rather than `ghostty-web`, and the plan sizes
 Phase R as "one file, 742 lines, plus roughly 35 lines of CSS". **Those two cannot both be true.**
@@ -361,7 +361,7 @@ Blocks Phase R and nothing else. Phase B is unaffected and proceeds.
 
 **O2 — answered 2026-11-09: yes.** It builds from the signed tarballs, links, and passes all 97 tests on
 `x86_64-pc-windows-msvc`; the measurements and the two findings are in
-[evidence](../../references/evidence/one-vt-core.md). The question as it stood:
+[evidence](../references/evidence/one-vt-core.md). The question as it stood:
 
 The release is settled —
 `1.0.0`, tag `vt-1.0.0`, commit `0fa3d577a5614150ff8e2c152de5fb9d5c6d2dec` — and O1 is answered in
@@ -489,7 +489,7 @@ packages, their CSS import, the addon setup and the bundler's optimizer entries 
 **Done, except in the app.** The code is in and everything that can be checked without running it passes:
 the whole typecheck, `apack pack build`, `check:specifiers`' emulator rule in both directions, and the code
 surface's sixteen frontend spec files, 104 cases. Three items below came out differently from how they are
-written, and each is recorded in [evidence](../../references/evidence/one-vt-core.md) rather than quietly
+written, and each is recorded in [evidence](../references/evidence/one-vt-core.md) rather than quietly
 amended here — the viewport element (there is none, the emulator draws its own scrollbar), the addon
 replacements (three stop being dependencies at all) and OSC 52, which the emulator does not surface at all
 and which the pool now reads out of the output itself. What is left is Phase A's: nothing has been run in the app, and the question
@@ -577,7 +577,7 @@ before cutover**, not after seeing the numbers.
 > five warmups, `lightweight`, on a machine `npm run check:idle` accepts at the 70% floor.
 
 **Where the number comes from matters more than the number.** It is
-[the ownership goal's recorded measurement](../../references/evidence/terminal-ownership.md), taken before
+[the ownership goal's recorded measurement](../references/evidence/terminal-ownership.md), taken before
 any of this work by a different goal, and it is adopted unchanged — not a threshold picked after seeing
 these results. The four scenarios with no pre-cutover figure get no limit, because inventing one from
 this goal's own numbers is the thing the clause existed to prevent.
@@ -592,12 +592,12 @@ this goal's own numbers is the thing the clause existed to prevent.
 
 | Requirement | Implementation / source | Evidence | Remaining work |
 |---|---|---|---|
-| Broker on `libghostty-vt`, `alacritty_terminal` gone | **done, and the pin is moved** | `pre-push` green on the merged commit, 135 tests and 61 mutants with none missed; 97 tests on Windows MSVC; [evidence](../../references/evidence/one-vt-core.md) | — |
-| Window on the same core's WASM, `@xterm/*` gone | **done, and drawn in the app** | typecheck, pack build, `check:specifiers`, 113 cases, and a driven run: opens detached, draws, survives a re-parent; [evidence](../../references/evidence/one-vt-core.md) | the fuller behaviour pass |
-| No Zig, no compile-time network, no run-time CDN | **held, with one finding** | the broker links a library supplied to the build (`vt-prebuilt` fetches and verifies; Windows is built out of band from the signed tarballs); the renderer's module is inlined in the package it comes from | the crate's prebuilt-directory hatch asserts a POSIX file name, so Windows runs it only with a copy under that name — [evidence](../../references/evidence/one-vt-core.md) |
+| Broker on `libghostty-vt`, `alacritty_terminal` gone | **done, and the pin is moved** | `pre-push` green on the merged commit, 135 tests and 61 mutants with none missed; 97 tests on Windows MSVC; [evidence](../references/evidence/one-vt-core.md) | — |
+| Window on the same core's WASM, `@xterm/*` gone | **done, and drawn in the app** | typecheck, pack build, `check:specifiers`, 113 cases, and a driven run: opens detached, draws, survives a re-parent; [evidence](../references/evidence/one-vt-core.md) | the fuller behaviour pass |
+| No Zig, no compile-time network, no run-time CDN | **held, with one finding** | the broker links a library supplied to the build (`vt-prebuilt` fetches and verifies; Windows is built out of band from the signed tarballs); the renderer's module is inlined in the package it comes from | the crate's prebuilt-directory hatch asserts a POSIX file name, so Windows runs it only with a copy under that name — [evidence](../references/evidence/one-vt-core.md) |
 | Every relied-on capability asserted present | missing | — | D7's declaration and its check |
-| Conformance corpus passes, or each difference decided | **done** — and the snapshots now hold the core to the old parser's output | ten cases; [evidence](../../references/evidence/one-vt-core.md#2026-11-09--phase-0a-passes-the-two-parsers-agree-with-three-decided-differences) | — |
-| Windows unaffected: job objects, pipe ACL, ConPTY | holds today | [terminal-ownership.md](../../references/evidence/terminal-ownership.md) | Re-prove on the VM in Phase B |
+| Conformance corpus passes, or each difference decided | **done** — and the snapshots now hold the core to the old parser's output | ten cases; [evidence](../references/evidence/one-vt-core.md#2026-11-09--phase-0a-passes-the-two-parsers-agree-with-three-decided-differences) | — |
+| Windows unaffected: job objects, pipe ACL, ConPTY | holds today | [terminal-ownership.md](../references/evidence/terminal-ownership.md) | Re-prove on the VM in Phase B |
 
 Checkpoint logs belong in `docs/references/evidence/one-vt-core.md`, dated, with source commits and exact
 commands.
