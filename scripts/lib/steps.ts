@@ -92,6 +92,11 @@ const LIBRARIES = [...WORKSPACES].filter(([, { name }]) => name.startsWith('@apa
 /** What is generated into the shipped pack's source, and what is built of the whole */
 const GENERATED = `packages/${PACK}/src/__generated__`;
 const BUILT_PACK = `packages/${PACK}/dist`;
+/** All in its folder but its specs and what tools write there */
+const PACK_SOURCES = fs
+  .readdirSync(path.join(REPO_ROOT, 'packages', PACK))
+  .filter(isPackInputPath)
+  .map((name) => `packages/${PACK}/${name}`);
 const FIXTURE_PACKS = packagesIn('tests/packs').map((name) => `tests/packs/${name}`);
 
 /** Guides for whoever works on the code: nothing runs differently for one, so no step reads them */
@@ -118,10 +123,9 @@ const SUITE_SETUP = [
 const ALSO_READS: Record<string, readonly string[]> = {
   [`test:unit:${PACK}`]: [GENERATED, `${BUILT_PACK}/runtime/content`],
   'test:unit:server': [BUILT_PACK, `packages/${PACK}/apack.json`],
+  // An archive is only made of a build that is current, so what it was built of is read too
+  'test:shipped:apack-cli': [BUILT_PACK, ...PACK_SOURCES],
   // The shipped pack's manifest, as the example of a real one
-  'test:unit:apack-cli': [`packages/${PACK}/apack.json`],
-  // An archive of it is only made of a build that is current, which is held against what it was built from
-  'test:shipped:apack-cli': [BUILT_PACK, `packages/${PACK}`],
   'test:unit:apack-host': [`packages/${PACK}/apack.json`],
   'test:unit:apack-pack-format': [`packages/${PACK}/apack.json`],
   // The window's dev server, with the frontends of the shipped pack and of one that is no workspace

@@ -406,14 +406,10 @@ describe('--rm on a name', () => {
 });
 
 /**
- * **A profile is never named after a build**, which is the one place this vocabulary could be put back
- * where it started: `--profile beta` and `--host beta` a letter apart, one a data dir and the other the
- * app that opens it. A name is the only input here a user picks freely, so it is the only way a build name
- * could reappear as storage.
- *
- * It was not enforced — `apack profiles new beta` made the directory — and the Outcome had recorded the
- * property as held. Derived from `APP_ENVS` rather than a list of its own, so a fifth build arrives
- * refused rather than nameable, which is what the `it.each` below holds.
+ * **A profile is never named after a build**: `beta` is an app and the data that app keeps, and a profile of that name
+ * would be a third thing. A name is the only input here a user picks freely, so it is the only way a build name could
+ * become storage. Derived from `APP_ENVS` rather than a list of its own, so a fifth build arrives refused rather than
+ * nameable.
  */
 describe('a name that is an app data namespace', () => {
   it.each(APP_ENVS)('is refused, and says what each word names: %s', (build) => {
