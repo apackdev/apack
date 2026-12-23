@@ -50,7 +50,7 @@ async function prepare(app: AppDriver, name: string) {
     writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 2, threads }));
     await app.waitForSurface('default-setup/threads');
     await app.navigate('default-setup/threads');
-    const imported = await app.ask('default-setup/threads', { type: 'import', directory });
+    const imported = await app.ask('default-setup/threads', 'import', { directory });
     expect(imported).toEqual({ ok: true, value: { count: threads.length, errors: [] } });
   } finally {
     rmSync(directory, { recursive: true, force: true });

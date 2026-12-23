@@ -19,9 +19,9 @@ describe('the prompts views', () => {
     expect(await first.next()).toMatchObject({ ok: true, value: { label: 'a' } });
     expect(await second.next()).toMatchObject({ ok: true, value: { label: 'b' } });
 
-    await app.send('prompts', { type: 'UPDATE_PROMPT', promptId: b.id, label: 'b, renamed' });
+    await app.ask('prompts', 'UPDATE_PROMPT', { promptId: b.id, label: 'b, renamed' });
     expect(await second.next()).toMatchObject({ ok: true, value: { label: 'b, renamed' } });
-    await app.send('prompts', { type: 'DELETE_PROMPT', promptId: b.id });
+    await app.ask('prompts', 'DELETE_PROMPT', { promptId: b.id });
     expect(await second.next(), 'the deleted prompt is gone from the window that had it open').toMatchObject({ ok: true, value: null });
 
     await app.settle();
@@ -55,7 +55,7 @@ describe('the prompts views', () => {
     const list = app.watchView<{ prompts: PromptEntity[]; totalCount: number }>('prompts', 'list', { limit: null, categories: [] });
     expect(await list.next()).toMatchObject({ ok: true, value: { prompts: [], totalCount: 0 } });
 
-    await app.send('prompts', { type: 'IMPORT_PROMPTS', prompts: ['x', 'y', 'z'].map((label) => ({ label, templateFn: 'return "hi"' })) });
+    await app.ask('prompts', 'IMPORT_PROMPTS', { prompts: ['x', 'y', 'z'].map((label) => ({ label, templateFn: 'return "hi"' })) });
     const imported = await list.next();
     expect(imported.ok && { shown: labels(imported.value.prompts), total: imported.value.totalCount }).toEqual({
       shown: ['x', 'y', 'z'],

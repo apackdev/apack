@@ -23,16 +23,16 @@ import type { CodeSettings } from '../be/types.ts';
 import type { OutgoingCodeEvents } from '#features/code/be/contract.ts';
 import type { ActionTab, CodeContext, OpenFile, PromptTab, TerminalTab } from './contract.ts';
 import type { CodeInboxEvent, PanelType } from './inbox.ts';
+import { terminalNameFor } from '#features/terminal/terminal-name.ts';
 export type { OpenFile, TerminalTab, QuickOpenResult, CodeContext } from './contract.ts';
 export type { PanelType } from './inbox.ts';
 export type { TabGroupColor, TabGroup };
 
 import { saveOpenTabs, loadPersistedTabs, sortTabsByPinned } from './utils/persisted-tabs.ts';
-import { terminalNameFor } from './utils/terminal-name.ts';
 import { loadRecentFiles, addRecentFile } from './utils/recent-files.ts';
 import { pushTabViewHistory, nextActiveFromHistory, removeTabs, reorderTabs } from './utils/tab-management.ts';
 import { diffTab, diffTabPath, refreshedDiffTab } from './utils/diff-tabs.ts';
-import { isAtOrUnder, movedPath } from './utils/file-paths.ts';
+import { isAtOrUnder, movedPath, patternOf } from './utils/file-paths.ts';
 import { terminalPool, viewSettingsOf } from './utils/terminal-pool.ts';
 
 // Child state machines
@@ -68,19 +68,20 @@ function getTabbedTerminalIds(openFiles: readonly Read<CodeTab>[]): Set<string> 
 
 /**
  * Whether a diff is edited in place: its right side is the file in the working tree, as text. A pull request's is a
- * commit's, a staged one's is the index's, and an image or another binary file has no text to edit
+ * commit's, a staged one's is the index's, and an image, another binary file or one that is not UTF-8 has no text to edit
  */
-export function isEditableDiff({ isDiff, isPrDiff, gitFile, gitDiff, originalContent }: Read<OpenFile>): boolean {
-  return isDiff === true && !isPrDiff && gitFile?.staged === false && !gitDiff?.isImage && !originalContent?.includes('\0');
+export function isEditableDiff({ isDiff, isPrDiff, gitFile, gitDiff, isOtherEncoding, originalContent }: Read<OpenFile>): boolean {
+  if (!isDiff || isPrDiff || gitFile?.staged !== false) return false;
+  return !gitDiff?.isImage && !isOtherEncoding && !originalContent?.includes('\0');
 }
 
 /**
  * Whether a tab holds its file's text, which is what a save writes over the file. Of an image, a video, another binary
- * file, a deleted one or a terminal it holds what stands for that
+ * file, one that is not UTF-8, a deleted one or a terminal it holds what stands for that
  */
 function holdsFileText(tab: Read<CodeTab>): boolean {
-  const { isImage, isVideo, isBinary, deletedFilePath } = tab as Read<OpenFile>;
-  return !('isTerminal' in tab) && !isImage && !isVideo && !isBinary && deletedFilePath === undefined;
+  const { isImage, isVideo, isBinary, isOtherEncoding, deletedFilePath } = tab as Read<OpenFile>;
+  return !('isTerminal' in tab) && !isImage && !isVideo && !isBinary && !isOtherEncoding && deletedFilePath === undefined;
 }
 
 /** What a tab is called where it is spoken of: its file's name, its action's or prompt's label, or the terminal's title */
@@ -123,7 +124,6 @@ const savedFileTab = <T extends OpenFile>(tab: T, content: string): T => ({
   modified: tab.content !== content,
   pendingSaveConflict: false,
   externallyModified: false,
-  externalModificationTime: undefined,
 });
 
 function openDiffRefsOf(openFiles: readonly Read<CodeTab>[]): OpenDiffRef[] {
@@ -667,7 +667,6 @@ const codeState = state<CodeShape, CodeEvent>()({
       cancel('codeStart');
       call('codeStart');
     },
-    CLI_TEST_RESULT: () => {},
     FEATURE_SETTINGS_UPDATED: ({ settings }, { data, tell, child }) => {
       const hotkeys = extractHotkeys(settings, data.hotkeys);
       terminalPool.setCopyOnSelect(settings?.copyOnSelect === true);
@@ -716,29 +715,6 @@ const codeState = state<CodeShape, CodeEvent>()({
     },
     'codePrompts.OPEN_PROMPT': (event, { tell, child }) => {
       tell(child('codePrompts'), event);
-    },
-    'explorer.FILE_CHANGED_EXTERNALLY': (ev, { data, tell, child }) => {
-      const file = data.openFiles.find((f) => f.path === ev.data.path);
-      if (!file || file.isDiff || ev.data.changeType === 'unlink') return;
-
-      const updatedFiles = (data.openFiles as CodeTab[]).map((f) => {
-        if (f.path === ev.data.path && !f.isDiff) {
-          return {
-            ...f,
-            externallyModified: true,
-            externalModificationTime: ev.data.modifiedAt,
-            pendingSaveConflict: f.modified,
-          };
-        }
-        return f;
-      });
-
-      // Read again whether or not it was edited: what it says decides whether the change is under the edit, since a
-      // file's own save is reported as a change too
-      tell(child('explorer'), { type: 'explorer.REFRESH_FILE', path: ev.data.path });
-      const nextData = { ...data, openFiles: updatedFiles };
-      saveTabs(nextData);
-      return { data: { openFiles: updatedFiles } };
     },
     // Of the folder this window shows: another folder's is news of one it has left, or has yet to ask about
     'repository.CHANGED': (event, { data, tell, child }) => {
@@ -848,7 +824,15 @@ const codeState = state<CodeShape, CodeEvent>()({
     },
     EXPLORER_LOADING: () => ({ data: { isLoading: true, error: null } }),
     EXPLORER_LISTED: () => ({ data: { isLoading: false, error: null } }),
-    EXPLORER_FILE_READ: ({ file, reason, editorMode, superseded }, { data, tell, child, now }) => {
+    /** What is read of it next says whether the change is under text typed into the tab, whose own save is one too */
+    EXPLORER_FILE_CHANGED: ({ path }, { data }) => ({
+      data: {
+        openFiles: (data.openFiles as CodeTab[]).map((f) =>
+          f.path === path ? { ...f, externallyModified: true, pendingSaveConflict: f.modified } : f,
+        ),
+      },
+    }),
+    EXPLORER_FILE_READ: ({ file, reason, editorMode, superseded }, { data, tell, child }) => {
       const existingFile = data.openFiles.find((f) => f.path === file.path) as OpenFile | undefined;
       // A tab closed while its file was read again stays closed, and a file that arrives after one opened later
       // leaves that one the preview tab. The file was watched from when it was read, for a tab it does not have
@@ -861,17 +845,11 @@ const codeState = state<CodeShape, CodeEvent>()({
       const MAX_RICH_TEXT_SIZE = 300 * 1024;
       const ext = file.path.split('.').pop()?.toLowerCase() || '';
       const mdEditorDefault = data.settings?.mdEditorDefault ?? false;
-      // What a tab shows follows from what the file was read as, which its name says nothing certain of
-      const isImage = file.encoding === 'base64';
-      const isVideo = file.isVideo === true;
-      const isBinary = file.isBinary === true;
       const isRichText =
-        !isImage
-        && !isVideo
-        && !isBinary
-        && editorMode !== 'plainText'
-        && (editorMode === 'richText' || (mdEditorDefault && ext === 'md'))
-        && (file.size ?? 0) < MAX_RICH_TEXT_SIZE;
+        file.kind === 'text'
+        && (reason === 'refresh'
+          ? existingFile?.isRichText === true
+          : (editorMode ? editorMode === 'richText' : mdEditorDefault && ext === 'md') && file.size < MAX_RICH_TEXT_SIZE);
       // Text nobody saved is given up only for a reload, which is the user asking for the disk's version over it
       const keepsText = existingFile?.modified === true && reason !== 'reload';
       const changedUnderEdit = keepsText && reason === 'refresh' && file.content !== existingFile.originalContent;
@@ -883,7 +861,6 @@ const codeState = state<CodeShape, CodeEvent>()({
             ...(editorMode && { isRichText }),
             ...(reason === 'refresh' && {
               externallyModified: changedUnderEdit,
-              externalModificationTime: changedUnderEdit ? new Date(now) : undefined,
               pendingSaveConflict: changedUnderEdit,
             }),
           }
@@ -892,17 +869,18 @@ const codeState = state<CodeShape, CodeEvent>()({
             content: file.content,
             originalContent: file.content,
             modified: false,
-            isRichText: reason === 'refresh' ? existingFile?.isRichText : isRichText,
+            isRichText,
             ...(existingFile
               ? {
                   externallyModified: false,
-                  externalModificationTime: undefined,
                   pendingSaveConflict: false,
                 }
               : {}),
-            isImage,
-            isVideo,
-            isBinary,
+            // What it was read as decides, which its name says nothing certain of
+            isImage: file.kind === 'image',
+            isVideo: file.kind === 'video',
+            isBinary: file.kind === 'binary',
+            isOtherEncoding: file.kind === 'other-encoding',
           };
 
       const comesToFront = reason === 'open' && !superseded;
@@ -976,6 +954,7 @@ const codeState = state<CodeShape, CodeEvent>()({
     EXPLORER_ERROR: ({ message, notFoundPath }, { data, tell, child }) => {
       // A file that is gone takes its tab with it, unless the tab holds text that would go too
       if (notFoundPath && data.openFiles.some((f) => f.path === notFoundPath && !f.modified)) {
+        tell(child('explorer'), { type: 'explorer.CLOSE_FILE', path: notFoundPath });
         const result = removeTabs(data.openFiles as CodeTab[], notFoundPath, data.activeFilePath);
         const openPaths = new Set(result.openFiles.map((f) => f.path));
         const tabViewHistory = (data.tabViewHistory as string[]).filter((p) => openPaths.has(p));
@@ -1141,9 +1120,9 @@ const codeState = state<CodeShape, CodeEvent>()({
       return { data: patch };
     },
 
-    OPEN_DIFF_TAB: ({ diff }, { data, tell, child, now }) => {
+    OPEN_DIFF_TAB: ({ diff }, { data, tell, child }) => {
       const open = data.openFiles.find((file) => file.path === diffTabPath(diff)) as OpenFile | undefined;
-      const patch = addTabPatch(data, open ? refreshedDiffTab(open, diff, data.baseDirectory, now) : diffTab(diff, data.baseDirectory));
+      const patch = addTabPatch(data, open ? refreshedDiffTab(open, diff, data.baseDirectory) : diffTab(diff, data.baseDirectory));
       const next = { ...data, ...patch };
       tell(child('commit'), { type: 'OPEN_DIFFS_CHANGED', openDiffs: openDiffRefsOf(next.openFiles) });
       saveTabs(next);
@@ -1157,10 +1136,10 @@ const codeState = state<CodeShape, CodeEvent>()({
       saveTabs({ ...data, ...next });
       return { data: next };
     },
-    REFRESH_DIFF_TAB: ({ diff }, { data, now }) => {
+    REFRESH_DIFF_TAB: ({ diff }, { data }) => {
       const tabPath = diffTabPath(diff);
       const openFiles = (data.openFiles as CodeTab[]).map((file) =>
-        file.path === tabPath ? refreshedDiffTab(file as OpenFile, diff, data.baseDirectory, now) : file,
+        file.path === tabPath ? refreshedDiffTab(file as OpenFile, diff, data.baseDirectory) : file,
       );
       return { data: { openFiles } };
     },
@@ -1480,11 +1459,7 @@ const codeState = state<CodeShape, CodeEvent>()({
       return { data: { searchFocusTrigger: data.searchFocusTrigger + 1 } };
     },
     SEARCH_IN_FOLDER: ({ folder }, { data, tell, child, raise }) => {
-      const relativePath = folder.startsWith(data.baseDirectory) ? folder.slice(data.baseDirectory.length + 1) : folder;
-      tell(child('search'), {
-        type: 'search.UPDATE_OPTIONS',
-        options: { includePattern: `${relativePath}/**` },
-      });
+      tell(child('search'), { type: 'search.UPDATE_OPTIONS', options: { includePattern: patternOf(folder, data.baseDirectory) } });
       raise({ type: 'SELECT_PANEL', panel: 'search' });
     },
 
@@ -1512,6 +1487,17 @@ const codeState = state<CodeShape, CodeEvent>()({
     OPEN_TERMINAL_TAB: (_event, { data, tell, child }) => {
       tell(child('terminal'), { type: 'terminal.CREATE', cwd: data.baseDirectory, target: 'tab' });
       saveTabs(data);
+    },
+    SHOW_TERMINAL: ({ terminalId }, { data, raise, tell }) => {
+      const tab = data.openFiles.find((file) => 'isTerminal' in file && file.terminalInfo.id === terminalId);
+      if (tab) {
+        raise({ type: 'SELECT_TAB', path: tab.path });
+        return;
+      }
+      const patch = { panelTerminalId: terminalId, panelTerminalExpanded: true };
+      saveTabs({ ...data, ...patch });
+      tell({ surface: 'host/application' }, { type: 'SHOW_SIDE_PANEL' });
+      return { data: patch };
     },
     SELECT_PANEL_TERMINAL: ({ terminalId }, { data }) => {
       saveTabs({ ...data, panelTerminalId: terminalId });
@@ -1686,7 +1672,7 @@ const codeState = state<CodeShape, CodeEvent>()({
         },
       };
     },
-    LOAD_EXTERNAL_CHANGES: (_event, { data, tell, child, now }) => {
+    LOAD_EXTERNAL_CHANGES: (_event, { data, tell, child }) => {
       const path = data.activeFilePath;
       const tab = data.openFiles.find((f) => f.path === path);
       if (!path || !tab) return;
@@ -1700,9 +1686,8 @@ const codeState = state<CodeShape, CodeEvent>()({
       const openFiles = (data.openFiles as CodeTab[]).map((f) =>
         f.path === path
           ? {
-              ...refreshedDiffTab({ ...(f as OpenFile), modified: false }, gitDiff, checkoutOf ?? data.baseDirectory, now),
+              ...refreshedDiffTab({ ...(f as OpenFile), modified: false }, gitDiff, checkoutOf ?? data.baseDirectory),
               externallyModified: false,
-              externalModificationTime: undefined,
               pendingSaveConflict: false,
             }
           : f,

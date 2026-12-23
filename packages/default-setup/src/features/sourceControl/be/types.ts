@@ -78,6 +78,8 @@ export interface GitDiff {
   originalContent: string;
   modifiedContent: string;
   isImage?: boolean;
+  /** For a change that is not staged, whether its file is not UTF-8: `modifiedContent` is what can be read of it, which is not to be written over it */
+  isOtherEncoding?: boolean;
   /** The pieces of the change that can be staged, or unstaged, one at a time: none for a file that is not plainly modified */
   hunks?: DiffHunk[];
   /** For a conflicted file of text, its three sides as the index holds them, each `null` where that side has no such file */

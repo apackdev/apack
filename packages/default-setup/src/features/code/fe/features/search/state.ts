@@ -1,5 +1,5 @@
 import { state } from '#generated/state.ts';
-import type { SearchProgress, SearchResult } from '#features/code/be/types.ts';
+import type { SearchResult } from '#features/code/be/types.ts';
 
 export interface CodeSearchData {
   baseDirectory: string;
@@ -8,7 +8,6 @@ export interface CodeSearchData {
   /** Whether `searchResults` is every match there is: a search stops once it has found the most it may */
   searchComplete: boolean;
   searchError: string | null;
-  searchProgress: SearchProgress | null;
   searchOptions: {
     includePattern: string;
     excludePattern: string;
@@ -25,7 +24,7 @@ export type CodeSearchEvent =
   | { type: 'search.UPDATE_OPTIONS'; options: Partial<CodeSearchData['searchOptions']> }
   | { type: 'search.CLEAR_ERROR' }
   | { type: 'search.DIRECTORY_CHANGED'; baseDirectory: string }
-  | { type: 'CODE_STARTED'; baseDirectory?: string };
+  | { type: 'CODE_STARTED'; baseDirectory: string };
 
 type CodeSearchShape = {
   data: CodeSearchData;
@@ -47,7 +46,6 @@ export const searchState = state<CodeSearchShape, CodeSearchEvent>()({
     searchResults: [],
     searchComplete: true,
     searchError: null,
-    searchProgress: null,
     searchOptions: {
       includePattern: '',
       excludePattern: '',
@@ -57,70 +55,35 @@ export const searchState = state<CodeSearchShape, CodeSearchEvent>()({
     },
   },
   on: {
-    // Entering `searching` again stops the search under way and starts this one
-    'search.START': ({ query }) => ({
-      at: 'searching',
-      data: {
-        searchQuery: query,
-        searchError: null,
-        searchResults: [],
-        searchComplete: true,
-        searchProgress: null,
-      },
-    }),
-    'search.CANCEL': (_event, { snapshot }) => (snapshot.at === 'searching' ? { at: 'idle', data: { searchProgress: null } } : undefined),
+    // Entering `searching` again stops the search under way and starts this one. Without a folder there is nothing to
+    // search, and the panel shows that in place of what was found
+    'search.START': ({ query }, { data: { baseDirectory } }) => {
+      const data = { searchQuery: query, searchError: null, searchResults: [], searchComplete: true };
+      return baseDirectory ? { at: 'searching', data } : { data };
+    },
+    'search.CANCEL': (_event, { snapshot }) => (snapshot.at === 'searching' ? { at: 'idle' } : undefined),
     'search.CLEAR': (_event, { snapshot }) => {
-      const data = { searchQuery: '', searchResults: [], searchComplete: true, searchError: null, searchProgress: null };
+      const data = { searchQuery: '', searchResults: [], searchComplete: true, searchError: null };
       return snapshot.at === 'searching' ? { at: 'idle', data } : { data };
     },
     'search.UPDATE_OPTIONS': ({ options }, { data }) => ({
       data: { searchOptions: { ...data.searchOptions, ...options } },
     }),
     'search.CLEAR_ERROR': () => ({ data: { searchError: null } }),
-    'search.DIRECTORY_CHANGED': ({ baseDirectory }, { data }) => ({
-      data: {
-        baseDirectory,
-        // Clear the "No directory selected" error when a directory is selected
-        ...(data.searchError?.includes('No directory selected') && baseDirectory ? { searchError: null } : {}),
-      },
-    }),
-    // Nothing to search on start: a search with no directory says so when it is asked for
-    CODE_STARTED: ({ baseDirectory }) => (baseDirectory !== undefined ? { data: { baseDirectory } } : undefined),
+    'search.DIRECTORY_CHANGED': ({ baseDirectory }) => ({ data: { baseDirectory } }),
+    CODE_STARTED: ({ baseDirectory }) => ({ data: { baseDirectory } }),
   },
   states: {
     idle: {},
     // A search is under way for exactly as long as this state is: leaving it stops the search on the backend
     searching: {
       calls: ({ single }) => ({
-        searchFiles: single('code', 'search.SEARCH_FILES', {
-          args: (data) => ({
-            query: data.searchQuery,
-            path: data.baseDirectory,
-            includePattern: data.searchOptions.includePattern || undefined,
-            excludePattern: data.searchOptions.excludePattern || undefined,
-            caseSensitive: data.searchOptions.caseSensitive,
-            wholeWord: data.searchOptions.wholeWord,
-            useRegex: data.searchOptions.useRegex,
-          }),
-          progress: (updates, { data }) => {
-            const added: SearchResult[] = [];
-            let nextProgress: SearchProgress | undefined;
-            for (const update of updates) {
-              if ('result' in update) added.push(update.result);
-              else nextProgress = update.progress;
-            }
-            if (added.length === 0 && nextProgress === undefined) return;
-            return {
-              data: {
-                ...(added.length > 0 ? { searchResults: [...data.searchResults, ...added] } : {}),
-                ...(nextProgress !== undefined ? { searchProgress: nextProgress } : {}),
-              },
-            };
-          },
+        searchFiles: single('code', 'searchFiles', {
+          args: ({ baseDirectory, searchQuery, searchOptions }) => ({ folder: baseDirectory, query: searchQuery, ...searchOptions }),
+          progress: (found, { data }) => ({ data: { searchResults: [...data.searchResults, ...found] } }),
           done: (outcome) => ({
             at: 'idle',
             data: {
-              searchProgress: null,
               searchComplete: outcome.ok ? outcome.value.complete : true,
               searchError: outcome.ok ? null : outcome.failure.message,
             },

@@ -53,7 +53,7 @@ test('brokers a direct MessagePort that closes on API crash, re-delivers on rest
   electronApp,
 }) => {
   /** Whether the API answers what the window asks it */
-  const answered = async () => (await app.ask('host/application', { type: 'entityExists', id: 'Note-none' })).ok;
+  const answered = async () => (await app.ask('host/application', 'entityExists', { id: 'Note-none' })).ok;
 
   // The renderer transport owns the window's single backendPort subscriber
   const duplicateError = await appPage.evaluate(() => {

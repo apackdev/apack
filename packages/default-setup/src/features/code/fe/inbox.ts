@@ -20,6 +20,8 @@ export type CodeInboxEvent =
    * anything absent to the panel.
    */
   | { type: 'terminal.CREATE'; title?: string; cwd?: string; target?: 'tab'; command?: string }
+  /** Show a terminal: its tab, or the panel where it has none */
+  | { type: 'SHOW_TERMINAL'; terminalId: string }
   | { type: 'explorer.SET_BASE_DIRECTORY'; path: string }
   /** Open the file at a path on the disk, whether or not it is in the folder that is open */
   | { type: 'explorer.OPEN_FILE'; path: string }

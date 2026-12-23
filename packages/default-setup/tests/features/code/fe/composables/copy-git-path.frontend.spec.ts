@@ -49,8 +49,8 @@ it.each(rows)('copies where %s is on disk, and its name in the repository', asyn
   };
 
   await pick('Copy Path');
-  expect(h.latestAsk('explorer.RESOLVE_PATH').event).toMatchObject({ path: FILE, checkoutOf: '/work/packages' });
-  await h.latestAsk('explorer.RESOLVE_PATH').answer({ path: `/work/${FILE}` });
+  expect(h.latestAsk('resolvePath').event).toMatchObject({ path: FILE, checkoutOf: '/work/packages' });
+  await h.latestAsk('resolvePath').answer(`/work/${FILE}`);
   expect(written.mock.calls).toEqual([[`/work/${FILE}`]]);
 
   await pick('Copy Relative Path');

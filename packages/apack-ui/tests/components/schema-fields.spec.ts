@@ -17,12 +17,10 @@ import {
 
 const object = (properties: Record<string, JsonSchema>, more: JsonSchema = {}): JsonSchema => ({ type: 'object', properties, ...more });
 
-const rowsOf = (part: FormPart) => ('rows' in part ? part.rows : []);
-
 /** The field of one property, which is needed unless the schema says otherwise */
 function fieldOf(property: JsonSchema, { isRequired = true, defaults }: { isRequired?: boolean; defaults?: unknown } = {}): SchemaField {
   const [part] = readForm(object({ it: property }, isRequired ? { required: ['it'] } : {}), undefined, defaults);
-  const [row] = rowsOf(part);
+  const [row] = part.rows;
   if (!('field' in row)) throw new Error('This is a group of fields');
   return row.field;
 }
@@ -31,9 +29,7 @@ function fieldOf(property: JsonSchema, { isRequired = true, defaults }: { isRequ
 const outline = (parts: readonly FormPart[]) =>
   parts.map((part) => [
     part.title,
-    'component' in part
-      ? part.component
-      : part.rows.map((row) => `${'  '.repeat(row.depth)}${'heading' in row ? `${row.heading}:` : row.field.name}`),
+    part.component ?? part.rows.map((row) => `${'  '.repeat(row.depth)}${'heading' in row ? `${row.heading}:` : row.field.name}`),
   ]);
 
 const wrongWith = (field: SchemaField, shown: unknown) => problemsWith(field, shown).map(({ message }) => message);
@@ -114,7 +110,7 @@ describe('what a property is asked for with', () => {
       help: 'As you let go',
     });
     const [part] = readForm(object({ copyOnSelect: { type: 'boolean' }, 'claude-code_path': { type: 'string' } }));
-    expect(rowsOf(part).map((row) => ('field' in row ? row.field.label : ''))).toEqual(['Copy on select', 'Claude code path']);
+    expect(part.rows.map((row) => ('field' in row ? row.field.label : ''))).toEqual(['Copy on select', 'Claude code path']);
   });
 
   it.each<[string, JsonSchema]>([
@@ -169,7 +165,7 @@ describe('what a property is asked for with', () => {
       { definitions: { Phone: { type: 'string', title: 'Phone', description: 'With its country' } } },
     );
     const [part] = readForm(schema);
-    expect(rowsOf(part)[0]).toMatchObject({ field: { kind: 'text', label: 'Work phone', help: 'With its country' } });
+    expect(part.rows[0]).toMatchObject({ field: { kind: 'text', label: 'Work phone', help: 'With its country' } });
   });
 
   it('ends where a schema holds itself', () => {
@@ -215,6 +211,13 @@ describe('the parts of a form', () => {
     ]);
   });
 
+  it('leave to a component the settings it says are in it', () => {
+    expect(drawn([{ title: 'Keys', component: './keys.vue', fields: ['keys', 'fetch'] }])).toEqual([
+      ['Keys', './keys.vue'],
+      [undefined, ['preview', 'spare']],
+    ]);
+  });
+
   it('draws nothing of what the feature keeps by itself', () => {
     expect(JSON.stringify(drawn([{ fields: ['lastFolder', 'preview'] }]))).not.toContain('lastFolder');
   });
@@ -232,14 +235,14 @@ describe('a search', () => {
   });
   const parts = readForm(schema, [
     { title: 'Git', fields: ['fetch', 'keys'] },
-    { title: 'Terminal', fields: ['cursor'] },
+    { title: 'Terminal', component: './terminal.vue', fields: ['cursor'] },
   ]);
   const found = (query: string) => outline(searchForm(parts, query));
 
   it.each([
-    ['a name', 'cursor', [['Terminal', ['cursor']]]],
+    ['a name', 'fetch', [['Git', ['fetch']]]],
     ['the help, whatever the capitals', 'REMOTE', [['Git', ['fetch']]]],
-    ['one of its choices', 'block', [['Terminal', ['cursor']]]],
+    ['one of the choices, of a setting that a component draws', 'block', [['Terminal', './terminal.vue']]],
     ['every word somewhere, its part’s title included', 'commits git', [['Git', ['fetch']]]],
     ['nothing with only some of the words', 'cursor remote', []],
   ])('finds %s', (_what, query, result) => {

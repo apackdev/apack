@@ -44,14 +44,14 @@ async function sourceControlOverChanges() {
   await app.settle();
 }
 const statusPaths = async () => {
-  const asked = app!.ask('sourceControl', { type: 'readStatus', directory }, asWindow);
+  const asked = app!.ask('sourceControl', 'readStatus', { directory }, asWindow);
   return ((await answered(asked)) as { files: { path: string }[] }).files.map((file) => file.path);
 };
 
 it('answers a discard with what it kept, and puts it back for the window that asks', async () => {
   await sourceControlOverChanges();
 
-  const discarded = app!.ask('sourceControl', { type: 'discard', directory, paths: ['a.txt', 'third-party/'] }, asWindow);
+  const discarded = app!.ask('sourceControl', 'discard', { directory, paths: ['a.txt', 'third-party/'] }, asWindow);
   const kept = (await answered(discarded)) as Kept;
 
   expect(kept).toEqual({ id: expect.any(String), notKept: [] });
@@ -59,7 +59,7 @@ it('answers a discard with what it kept, and puts it back for the window that as
   expect(fs.existsSync(path.join(directory, 'third-party'))).toBe(false);
   expect(await statusPaths()).toEqual([]);
 
-  const undone = app!.ask('sourceControl', { type: 'restoreDiscarded', directory, id: kept.id! }, asWindow);
+  const undone = app!.ask('sourceControl', 'restoreDiscarded', { directory, id: kept.id! }, asWindow);
   expect(await answered(undone)).toEqual({
     restored: ['a.txt', 'third-party/lib/one.js', 'third-party/two.js'],
     left: [],
@@ -75,18 +75,18 @@ it('says beforehand which files a discard could not bring back, to the window ab
   // One byte past what a discard keeps a copy of
   fs.writeFileSync(path.join(directory, 'third-party/video.bin'), Buffer.alloc(10 * 1024 * 1024 + 1));
 
-  const asked = app!.ask('sourceControl', { type: 'previewDiscard', directory, paths: ['a.txt', 'third-party/'] }, asWindow);
+  const asked = app!.ask('sourceControl', 'previewDiscard', { directory, paths: ['a.txt', 'third-party/'] }, asWindow);
 
   expect(await answered(asked)).toEqual(['third-party/video.bin']);
 });
 
 it("keeps a discard through a prune of the repository, since it is kept with the pack's own data", async () => {
   await sourceControlOverChanges();
-  const discarded = app!.ask('sourceControl', { type: 'discard', directory, paths: ['a.txt'] }, asWindow);
+  const discarded = app!.ask('sourceControl', 'discard', { directory, paths: ['a.txt'] }, asWindow);
   const kept = (await answered(discarded)) as Kept;
   await git(directory, 'prune', '--expire=now');
 
-  const undone = app!.ask('sourceControl', { type: 'restoreDiscarded', directory, id: kept.id! }, asWindow);
+  const undone = app!.ask('sourceControl', 'restoreDiscarded', { directory, id: kept.id! }, asWindow);
 
   await answered(undone);
   expect(fs.existsSync(packDataDir(packId, 'checkpoints')), "and the copy is in the pack's own data").toBe(true);
@@ -94,7 +94,7 @@ it("keeps a discard through a prune of the repository, since it is kept with the
 
 it('tells the window a discard that is no longer kept cannot be put back', async () => {
   await sourceControlOverChanges();
-  const discarded = app!.ask('sourceControl', { type: 'discard', directory, paths: ['a.txt'] }, asWindow);
+  const discarded = app!.ask('sourceControl', 'discard', { directory, paths: ['a.txt'] }, asWindow);
   const kept = (await answered(discarded)) as Kept;
   // The copy dropped and the write's journal entry kept, as the store drops a copy past its age: the store's refs to
   // its copies deleted, as the engine's own spec of this does
@@ -113,7 +113,7 @@ it('tells the window a discard that is no longer kept cannot be put back', async
   }
   expect(dropped, 'the copy the discard kept').toBeGreaterThan(0);
 
-  const undone = app!.ask('sourceControl', { type: 'restoreDiscarded', directory, id: kept.id! }, asWindow);
+  const undone = app!.ask('sourceControl', 'restoreDiscarded', { directory, id: kept.id! }, asWindow);
 
   expect(await refused(undone)).toMatchObject({
     message: expect.stringContaining('no longer kept'),

@@ -1,11 +1,9 @@
 // The app shell's client to the backend, over this window's connection.
 import { HOST, type ShellClient } from '@apackdev/host/fe';
-import { BUS_LINK_TARGET, BUS_SEND_ASK, encodeBusSendPayload } from '@apackdev/host/transport/link-protocol';
 import { _askOver } from '@apackdev/sdk/events';
 import type { ViewUpdate } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { windowCatalog } from '@/runtime/catalog';
-import { windowPrompts } from '@/runtime/prompts';
 import { windowSettings } from '@/runtime/settings';
 import { windowTransport } from '@/transport';
 
@@ -17,15 +15,8 @@ async function ask(...asking: [to: string, name: string, args: object, options?:
 }
 
 export const feClient: ShellClient = {
-  send: (message, refused) => {
-    ask(BUS_LINK_TARGET, BUS_SEND_ASK, encodeBusSendPayload(message)).catch((error: unknown) => {
-      const report = `Couldn't send ${message.event.type} to ${message.to}: ${errorMessage(error)}`;
-      console.error(`[fe-client] ${report}`);
-      window.electronAPI?.rendererLog?.write({ level: 'error', source: 'fe-client', message: report }).catch(() => {});
-      if (!message.answering) windowPrompts.notify({ kind: 'error', title: report });
-      refused?.();
-    });
-  },
+  tell: windowTransport.tell,
+  ask: windowTransport.ask,
 
   subscribe: (connection) => {
     /** The connection the packs and the settings are being waited for over */

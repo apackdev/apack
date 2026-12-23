@@ -28,7 +28,7 @@ const openPage = () => ({
 it('lists the app’s pages and one for all that a pack declares settings of, and says whose two of one title are', async () => {
   settingsWindow = await openSettingsWindow({ settings: settingsOf(declared) });
   await settingsWindow.draw();
-  const own = ['Application', 'Providers', 'Projects', 'Personal', 'Your data', 'JSON', 'Help'];
+  const own = ['Application', 'Shortcuts', 'Providers', 'Projects', 'Personal', 'Your data', 'JSON', 'Help'];
   expect(rows()).toEqual([...own, 'Tasks', 'Notes first', 'Notes second', 'Installed packs', 'Assistant']);
 });
 

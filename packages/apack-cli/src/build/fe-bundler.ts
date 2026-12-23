@@ -17,6 +17,7 @@ import {
 } from '@apackdev/host/build/shared-deps';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { findPackageDirectory } from '@apackdev/host/build/package-directory';
+import { servedFileWatchesPlugin } from '@apackdev/host/build/served-file-watches';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
 import { DEV_SERVER_HOST } from '@apackdev/host/packs/dev-server';
 import { privatePackageProblem, type BundleOptions } from './be-bundler.ts';
@@ -200,7 +201,10 @@ export function packExternalsPlugin(packDir: string, build: PackBuildSettings): 
 
     async generateBundle(_options, bundle) {
       const packRoot = fs.realpathSync.native(packDir);
-      const fromPack = (id: string) => path.relative(packRoot, id).split(path.sep).join('/');
+      const fromPack = (id: string) => {
+        const file = path.relative(packRoot, moduleFile(id) ?? id);
+        return file.split(path.sep).join('/');
+      };
       const imported = new Set(Object.values(bundle).flatMap((out) => (out.type === 'chunk' ? out.imports : [])));
       for (const [specifier, { loadedBy }] of Object.entries(feDeps)) {
         if (loadedBy === undefined || !imported.has(specifier)) continue;
@@ -364,6 +368,7 @@ export async function packDevServerConfig(
     root,
     configFile: false,
     plugins: [
+      servedFileWatchesPlugin(),
       packExternalsPlugin(root, build),
       keepExternalsBarePlugin(root, build),
       vue(),
@@ -388,10 +393,6 @@ export async function packDevServerConfig(
       watch: {
         // A build stages its output in the one and renames it over the other, which a watch held there prevents on Windows
         ignored: (file) => [PACK_WORK_DIR, 'dist'].includes(path.relative(root, file).split(path.sep)[0]!),
-        // A watch on each file, which reaches a save on macOS when its file event service is hours behind. Without the
-        // second, giving up the first means polling
-        useFsEvents: false,
-        usePolling: false,
       },
     },
     logLevel: 'info',

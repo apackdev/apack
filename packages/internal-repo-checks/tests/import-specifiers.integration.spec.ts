@@ -16,14 +16,11 @@ import {
   findPackageScriptImports,
   findPackBackendConsole,
   findPackWindowStorage,
-  findComponentSends,
   findPackOwnAliases,
   findRawGitListings,
   findRawPackHelpers,
   findRawTransport,
   findRawWatchesInBuild,
-  findReservedEventKeys,
-  findHandWrittenAnswers,
   findInternalPackageImports,
   findElmdbImports,
   findRepositoryCasts,
@@ -179,9 +176,9 @@ const ALLOWED = [
   "// import { untypedBroadcast } from '@apackdev/sdk/events'; _rootEvents; electronAPI.backendPort; console.log('x')",
   "/* import * as events from '@apackdev/sdk/events'; console.log('x') */",
   "const url = 'https://console.anthropic.com/settings/keys';",
-  'const prompt = `_rootEvents.emitOutgoing(event); console.log(ev.type)`;',
+  'const prompt = `_rootEvents().emitOutgoing(event); console.log(ev.type)`;',
   "import { untypedBroadcast, untypedTell } from '#generated/events';",
-  "import { onConnected, onIncoming } from '@apackdev/sdk/events';",
+  "import { onConnected, onConnectionEnded } from '@apackdev/sdk/events';",
   "import { state as makeState } from '@apackdev/state';",
   "import * as ears from '@elmdb/ears';",
   "import { x } from '@apackdev/sdk/rpcx';",
@@ -257,7 +254,7 @@ describe('findRawTransport', () => {
     ["import { link } from '@apackdev/sdk/rpc';", '@apackdev/sdk/rpc'],
     ["const rpc = await import('@apackdev/sdk/rpc/client');", '@apackdev/sdk/rpc/client'],
     ["import { dial } from '@apackdev/link';", '@apackdev/link'],
-    ['_rootEvents.emitOutgoing(event);', '_rootEvents'],
+    ['_rootEvents().emitOutgoing(event);', '_rootEvents'],
     ['window.electronAPI.backendPort.connect(() => {});', 'electronAPI.backendPort'],
     ['electronAPI?.backendPort.connect(() => {});', 'electronAPI.backendPort'],
   ])('flags %s', (code, problem) => {
@@ -752,25 +749,9 @@ const FIRES: Record<ImportRuleId, () => string[]> = {
     packFixture({ 'src/f.ts': "import { _getMediaPath } from '@apackdev/sdk/utils';" });
     return findInternalPackageImports(PACK_SRC, root);
   },
-  findComponentSends: () => {
-    // A feature's component, which is the half the rule is scoped to — an extension's is exempt, and
-    // `pack-rules.spec.ts` holds that half
-    packFixture({ 'src/features/memos/fe/panel.vue': "<script setup lang=\"ts\">\nsendToSurface('notes', { type: 'X' });\n</script>" });
-    return findComponentSends(PACK_SRC, root);
-  },
   findRawTransport: () => {
-    packFixture({ 'src/f.ts': '_rootEvents.emitOutgoing(event);' });
+    packFixture({ 'src/f.ts': '_rootEvents().emitOutgoing(event);' });
     return findRawTransport(PACK_SRC, root);
-  },
-  findHandWrittenAnswers: () => {
-    // An ask's answer built by the pack rather than by its system's answers table
-    packFixture({ 'src/f.ts': "export const done = { type: 'ASK_ANSWERED', asked: 'SAVE', answer: 1 };" });
-    return findHandWrittenAnswers(PACK_SRC, root);
-  },
-  findReservedEventKeys: () => {
-    // The key a delivery door writes, written by the pack instead — where it is overwritten on the way in
-    packFixture({ 'src/f.ts': "export const answer = { type: 'DONE', _call: mine };" });
-    return findReservedEventKeys(PACK_SRC, root);
   },
   findPackBackendConsole: () => {
     packFixture({ 'src/features/memos/be/system.ts': "console.log('written');" });
@@ -1322,7 +1303,7 @@ describe('CHECKS', () => {
     'ears-imports': "import { defineEars } from '@elmdb/ears';",
     'internal-package-imports': "import { _getMediaPath } from '@apackdev/sdk/utils';",
     'untyped-sends': "import { untypedTell } from '@apackdev/sdk/events';",
-    'raw-transport': '_rootEvents.emitOutgoing(event);',
+    'raw-transport': '_rootEvents().emitOutgoing(event);',
     'backend-console': "console.log('written');",
     'pack-own-aliases': "import { x } from '@/features/memos/be/x.ts';",
     'own-modules': "import { tell } from '#generated/events';",

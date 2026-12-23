@@ -1,14 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { forNet, state, type Asks, type Net } from '@apackdev/state';
-import type {
-  AskAnswered,
-  ASK_CANCELLED,
-  ContractAsks,
-  HostSystemAsksOf,
-  IncomingOnlyEventsOf,
-  NormalizeAsk,
-  NormalizeAsks,
-} from '../../src/events/index.ts';
+import type { ContractAsks, HostSystemAsksOf, IncomingOnlyEventsOf, NormalizeAsk, NormalizeAsks } from '../../src/events/index.ts';
 import {
   defineViews,
   type HostLifecycleEvents,
@@ -53,7 +45,7 @@ describe('@apackdev/state contract normalizers and StateMatchesContract', () => 
     expectTypeOf<NetViews<never>>().toEqualTypeOf<{}>();
   });
 
-  it('extracts tell-only IncomingOnlyEventsOf without asks or internal events', () => {
+  it("reads what a system is told, without its asks or its own children's events", () => {
     type Contract = {
       incoming: { type: 'PING'; n: number };
       asks: { GET: { args: { id: string }; answer: string } };
@@ -120,14 +112,6 @@ describe('@apackdev/state contract normalizers and StateMatchesContract', () => 
       on: { PING: () => {}, ROGUE: () => {} },
     });
 
-    const leakedWireEvent = state<{}, { type: 'PING'; id: string } | AskAnswered | { type: typeof ASK_CANCELLED }, NormalizedAsks>()({
-      answers: {
-        GET: (args) => ({ title: args.id }),
-        FLUSH: () => {},
-      },
-      on: { PING: () => {}, ASK_ANSWERED: () => {}, ASK_CANCELLED: () => {} },
-    });
-
     const missingAsk = state<{}, { type: 'PING'; id: string }, Pick<NormalizedAsks, 'GET'>>()({
       answers: { GET: (args) => ({ title: args.id }) },
       on: { PING: () => {} },
@@ -181,7 +165,6 @@ describe('@apackdev/state contract normalizers and StateMatchesContract', () => 
 
     expectTypeOf<StateMatchesContract<typeof missingEvent, Contract>>().not.toEqualTypeOf<true>();
     expectTypeOf<StateMatchesContract<typeof extraEvent, Contract>>().not.toEqualTypeOf<true>();
-    expectTypeOf<StateMatchesContract<typeof leakedWireEvent, Contract>>().not.toEqualTypeOf<true>();
     expectTypeOf<StateMatchesContract<typeof missingAsk, Contract>>().not.toEqualTypeOf<true>();
     expectTypeOf<StateMatchesContract<typeof extraAsk, Contract>>().not.toEqualTypeOf<true>();
     expectTypeOf<StateMatchesContract<{ machine: unknown }, Contract>>().not.toEqualTypeOf<true>();

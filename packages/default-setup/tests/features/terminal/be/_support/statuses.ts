@@ -48,7 +48,7 @@ export async function aTerminal(systems: string[] = ['terminal']) {
     },
   }));
   await app.connect();
-  const opened = answered<{ id: string }>(await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: WINDOW }));
+  const opened = answered<{ id: string }>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
   await app.settle();
   return { app, broker, terminalId: opened.id, session: broker.opened[0]!.id };
 }

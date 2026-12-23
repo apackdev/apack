@@ -42,7 +42,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const searches = () => h.asksOf('search.SEARCH_FILES').map((ask) => ask.event.query);
+const searches = () => h.asksOf('searchFiles').map((ask) => ask.event.query);
 const box = () => input('Search in files');
 const type = async (text: string) => {
   box().value = text;
@@ -50,8 +50,8 @@ const type = async (text: string) => {
   await vi.waitFor(() => expect(searches().at(-1)).toBe(text));
 };
 const answer = async (result: SearchResult, complete = true) => {
-  h.latestAsk('search.SEARCH_FILES').tell({ result });
-  await h.latestAsk('search.SEARCH_FILES').answer({ complete });
+  h.latestAsk('searchFiles').tell(result);
+  await h.latestAsk('searchFiles').answer({ complete });
   await nextTick();
 };
 const inFile: SearchResult = {

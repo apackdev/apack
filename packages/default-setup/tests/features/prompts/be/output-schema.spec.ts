@@ -17,12 +17,12 @@ const promptsApp = async () => {
 describe("a prompt's output schema", () => {
   it('is stored when the prompt is created and updated', async () => {
     const app = await promptsApp();
-    await app.send('prompts', { type: 'CREATE_PROMPT', label: 'Summarize', inputs: {}, templateFn: 'return "hi"', outputSchema: schema });
+    await app.ask('prompts', 'CREATE_PROMPT', { label: 'Summarize', inputs: {}, templateFn: 'return "hi"', outputSchema: schema });
     const created = byLabel('Summarize')!;
     expect(created.outputSchema).toEqual(schema);
 
     const changed = { type: 'object', properties: { title: { type: 'string' } } };
-    await app.send('prompts', { type: 'UPDATE_PROMPT', promptId: created.id, outputSchema: changed });
+    await app.ask('prompts', 'UPDATE_PROMPT', { promptId: created.id, outputSchema: changed });
     expect(promptQueries.byId(created.id as IdOf)!.outputSchema).toEqual(changed);
   });
 
@@ -30,10 +30,10 @@ describe("a prompt's output schema", () => {
     const app = await promptsApp();
     const { id } = promptCommands.create({ label: 'Summarize', templateFn: 'return "hi"', outputSchema: schema });
 
-    await app.send('prompts', { type: 'UPDATE_PROMPT', promptId: id, label: 'Renamed' });
+    await app.ask('prompts', 'UPDATE_PROMPT', { promptId: id, label: 'Renamed' });
     expect(promptQueries.byId(id)).toMatchObject({ label: 'Renamed', outputSchema: schema });
 
-    await app.send('prompts', { type: 'UPDATE_PROMPT', promptId: id, outputSchema: null });
+    await app.ask('prompts', 'UPDATE_PROMPT', { promptId: id, outputSchema: null });
     expect(promptQueries.byId(id)).not.toHaveProperty('outputSchema');
   });
 
@@ -42,7 +42,8 @@ describe("a prompt's output schema", () => {
     expect(
       await app.ask(
         'prompts',
-        { type: 'IMPORT_PROMPTS', prompts: [{ label: 'Imported', templateFn: 'return "hi"', outputSchema: schema }] },
+        'IMPORT_PROMPTS',
+        { prompts: [{ label: 'Imported', templateFn: 'return "hi"', outputSchema: schema }] },
         { client: 'c-main' },
       ),
     ).toEqual({ ok: true, value: { count: 1 } });

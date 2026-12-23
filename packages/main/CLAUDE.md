@@ -33,6 +33,7 @@ In `src/modules/`:
 | `app-menu.ts` | The application menu, per platform (`appMenuTemplate`, a function of the platform so it is testable from any of them). macOS: the whole menu bar — Cmd+Q hides, Cmd+Shift+Q quits; packaged builds add "Install 'apack' command in PATH" (`cli-command.ts`, symlinks `Resources/cli/apack` into `/usr/local/bin`, `apack-beta` for beta, via `osascript` on EACCES). Everywhere else no menu bar is drawn (every window is `frame: false`), so the menu is only its global accelerators and it carries the ones that are not a shell's keys — devtools, fullscreen and page zoom. Installing *something* is the point: nothing installed means Electron's default, whose Ctrl+R, Ctrl+W and Ctrl+C fire wherever focus is, including a terminal |
 | `media.ts`, `pack-protocol.ts` | `media://` and `local-file://`, with the pictures pages add; `pack://` (see Protocols) |
 | `window-requests.ts` | What a page asks for the person using it (see below) |
+| `attention.ts` | What needs the person, told outside the windows (`attention:set`): a notification for each while no window has the focus, and how many wait on the app's icon. Every window lists the same, so they are taken together. A click opens the main window and goes there in it (`attention:open`) |
 | `speech-recognition/` | `speech:*`: a native helper (`native/speech/…`) for each window that dictates, from its first `speech:start` until its page goes. One window records at a time |
 | `browser/` | The pages of the in-app browser: `WebContentsView`s in one session (`browserSession()`), each window with its own (`window-pages.ts`), driven by `browser:*` (see The in-app browser) |
 | `api-server/` | Spawns and supervises the API, and under `npm run dev` replaces it when its bundle is rebuilt (see API server) |
@@ -76,9 +77,9 @@ outlives a page.
   closes takes its pages along, and one that loads anew is told of those it still has (`browser:get-state`).
 - **A page lies over the window's own**, so the window takes its place away (`null`) while a menu, a dialog or another
   surface is drawn there. A page that can't be shown is hidden, and the window says why in its stead.
-- **A page has the keyboard to itself.** What is the browser's (`KEYS`) is taken from it and handed to the window
-  (`browser:key`), which gets the focus only when it asks for it (`browser:focus`). So are the shortcuts that work in the
-  window then, which it tells as they change (`browser:set-shortcuts`, `browser:shortcut`). After what one of them opened
+- **A page has the keyboard to itself.** The keys that zoom it (`KEYS`) are taken from it and handed to the window
+  (`browser:key`), and so are the shortcuts that work in the window then, which it tells as they change
+  (`browser:set-shortcuts`, `browser:shortcut`). The window gets the focus only when it asks for it (`browser:focus`). After what one of them opened
   over the page, the window has the keyboard given back (`browser:give-back-keys`), which waits until the page is drawn.
 - What a site may do unasked is `site-permissions.ts`; reading the clipboard isn't in it. A window a page asks for becomes
   a tab, for the addresses a link may have.

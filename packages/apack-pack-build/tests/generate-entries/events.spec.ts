@@ -284,7 +284,7 @@ describe('generated system sends', () => {
       },
     );
     const events = files['src/__generated__/events.ts'];
-    expect(events).toContain("export type PackSystemEvents = {\n  'memos': IncomingEventsOf<__SystemContracts['memos']>;\n};");
+    expect(events).toContain("export type PackSystemEvents = {\n  'memos': IncomingOnlyEventsOf<__SystemContracts['memos']>;\n};");
     expect(events).toContain(
       "export type QualifiedSystemEvents = Qualified<'demo-pack', PackSystemEvents> & Qualified<'base-pack', __dep_base_pack_PackSystemEvents> & ",
     );

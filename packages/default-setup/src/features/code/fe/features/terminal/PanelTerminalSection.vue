@@ -305,7 +305,7 @@ import {
 } from '#features/code/fe/features/explorer/constants.ts';
 import type { TerminalInfo } from './state.ts';
 import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
-import { terminalNameFor } from '#features/code/fe/utils/terminal-name.ts';
+import { terminalNameFor } from '#features/terminal/terminal-name.ts';
 import { useTerminalActions } from '#features/code/fe/composables/useTerminalActions.ts';
 import RunScriptPopover from './RunScriptPopover.vue';
 import TerminalActivityBadge from './TerminalActivityBadge.vue';

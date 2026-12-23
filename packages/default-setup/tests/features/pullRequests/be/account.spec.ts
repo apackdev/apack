@@ -62,14 +62,15 @@ it('tells the asker the code and then the account, keeps the token as its own se
   app = await startApp({ systems: ['pullRequests'] });
   await app.connect();
 
-  expect(await app.ask('pullRequests', { type: 'readAccount' }, asWindow)).toEqual({ ok: true, value: null });
+  expect(await app.ask('pullRequests', 'readAccount', {}, asWindow)).toEqual({ ok: true, value: null });
 
   const changed = app.nextEmit('code', 'github.ACCOUNT_CHANGED');
   const heard: unknown[] = [];
   expect(
     await app.ask(
       'pullRequests',
-      { type: 'signIn' },
+      'signIn',
+      {},
       {
         ...asWindow,
         heard: (update) => {
@@ -84,10 +85,10 @@ it('tells the asker the code and then the account, keeps the token as its own se
   expect((await changed).account).toMatchObject({ login: 'octocat' });
 
   expect(storedSignIn()).toMatchObject({ token: STAND_IN_TOKEN, scopes: ['repo', 'workflow'], account: { login: 'octocat' } });
-  expect(await app.ask('pullRequests', { type: 'readAccount' }, asWindow)).toMatchObject({ ok: true, value: { login: 'octocat' } });
+  expect(await app.ask('pullRequests', 'readAccount', {}, asWindow)).toMatchObject({ ok: true, value: { login: 'octocat' } });
 
   const left = app.nextEmit('code', 'github.ACCOUNT_CHANGED');
-  expect(await app.ask('pullRequests', { type: 'signOut' }, asWindow)).toMatchObject({ ok: true });
+  expect(await app.ask('pullRequests', 'signOut', {}, asWindow)).toMatchObject({ ok: true });
   expect((await left).account).toBeNull();
   expect(storedSignIn()).toBeNull();
 });
@@ -115,7 +116,8 @@ it.each([
   const heard: unknown[] = [];
   const asked = await app.ask(
     'pullRequests',
-    { type: 'signIn' },
+    'signIn',
+    {},
     {
       ...asWindow,
       heard: (update) => {
@@ -147,7 +149,7 @@ it('ends a sign-in whose asker stops waiting, and keeps nothing', async () => {
   await app.connect();
 
   const stopping = new AbortController();
-  const asked = app.ask('pullRequests', { type: 'signIn' }, { ...asWindow, signal: stopping.signal });
+  const asked = app.ask('pullRequests', 'signIn', {}, { ...asWindow, signal: stopping.signal });
   await vi.waitFor(() => expect(waits).toHaveLength(1));
 
   stopping.abort(new Error('the window cancelled'));

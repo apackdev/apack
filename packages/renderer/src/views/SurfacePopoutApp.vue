@@ -9,8 +9,8 @@
         }"
       >
         <SurfaceHeader
-          :breadcrumbs="trail.crumbs"
-          :menu-items="allMenuItems"
+          :breadcrumbs="isAwaited ? [] : trail.crumbs"
+          :menu-items="isAwaited ? [] : allMenuItems"
           :header-class="activeSurface.options?.headerClass"
           @crumb-click="(target: string, info?: unknown) => send({ type: 'TRAIL_CLICK', target, info })"
           @menu-action="handleMenuAction"
@@ -18,7 +18,7 @@
           <div class="mr-3 flex h-full items-center border-r border-line pr-3"><WindowControls /></div>
         </SurfaceHeader>
         <div class="min-h-0 flex-1 overflow-y-auto">
-          <SurfacePane :surface="activeSurface" area="canvas" :target="trail.target ?? ''" />
+          <SurfacePane v-if="!isAwaited" :surface="activeSurface" area="canvas" :target="trail.target ?? ''" />
         </div>
       </div>
 
@@ -48,12 +48,13 @@ import { PanelRight } from 'lucide-vue-next';
 import { applicationState } from '@/main';
 import InspectionPanel from '@/views/layout/InspectionPanel.vue';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
-import SurfaceHeader from '@/views/layout/SurfaceHeader.vue';
+import SurfaceHeader, { type HeaderMenuItem } from '@/views/layout/SurfaceHeader.vue';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
 import WindowControls from '@/views/layout/WindowControls.vue';
+import { useSurfaceAwaited } from '@/views/layout/useSurfaceAwaited';
 import { useSurfaceTrail } from '@/views/layout/useSurfaceTrail';
 import type { ContextMenuItem } from '@apackdev/sdk/fe';
-import { notifySurfaceActor, useHostState } from '@apackdev/host/fe';
+import { SIDE_PANEL_COMMAND, useHostState } from '@apackdev/host/fe';
 
 const send = applicationState.send;
 
@@ -63,17 +64,19 @@ const activeSurface = computed(() => {
   return applicationState.surface(shell.value.data.activeSurfaceId)!;
 });
 const trail = useSurfaceTrail(activeSurface);
+const isAwaited = useSurfaceAwaited();
 
 const canShowPanel = computed(() => !!activeSurface.value.panel);
 const isPanelOpen = computed(() => shell.value.data.panelSizes.inspectionWidth > 0);
 
-const allMenuItems = computed<ContextMenuItem[]>(() => [
+const allMenuItems = computed<HeaderMenuItem[]>(() => [
   ...trail.value.menuItems,
   ...(canShowPanel.value
     ? [
         {
           label: 'Side panel',
           icon: PanelRight,
+          shortcut: shell.value.data.windowCommands.find(({ key }) => key === SIDE_PANEL_COMMAND)?.shortcut,
           event: { type: 'APP_TOGGLE_INSPECTION_PANEL' },
           isActive: isPanelOpen.value,
           separator: trail.value.menuItems.length > 0,
@@ -100,11 +103,6 @@ const handleMenuAction = (event: ContextMenuItem['event']) => {
     return;
   }
 
-  // Through the funnel, as the main window's does. The lookup stays guarded here rather than inside it:
-  // whether a missing surface is a bug or a race is the call site's to know.
-  const surfaceId = shell.value.data.activeSurfaceId;
-  if (applicationState.readSurface(surfaceId)) {
-    notifySurfaceActor({ send: (ev) => applicationState.sendToSurface(surfaceId, ev) }, surfaceId, event);
-  }
+  applicationState.sendToSurface(shell.value.data.activeSurfaceId, event);
 };
 </script>

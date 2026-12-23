@@ -4,7 +4,7 @@ import { assertSourceResolution } from '@apackdev/host/build/source-resolution';
 import { loadEnvFile } from './boot/env.ts';
 import { installFatalErrorHandling, writeFatalError } from './boot/errors.ts';
 import { installShutdownBridge, isShutdownRequested, notifyServerReady, registerGracefulShutdown } from './boot/lifecycle.ts';
-import { appClaims, startApp, type App } from './runtime/index.ts';
+import { startApp, type App } from './runtime/index.ts';
 import { rootEvents } from './transport/emitter.ts';
 import { startHostTransport, type HostTransport } from './transport/tool-server.ts';
 
@@ -39,9 +39,7 @@ loadEnvFile();
   let transport: HostTransport;
   try {
     // `api-runtime.json`, the windows' ports, and the local tool socket where there is one
-    transport = await startHostTransport({
-      linkBus: { packs: () => app.packs, bus: () => app.bus, views: () => app.views, claims: appClaims, rootEvents },
-    });
+    transport = await startHostTransport({ linkBus: { packs: app.packs, bus: app.bus, views: app.views, rootEvents } });
   } catch (error) {
     writeFatalError(error, 'startHostTransport');
     process.exit(1);

@@ -39,11 +39,11 @@ it("answers the status with each file's count, and a stash's files without apply
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory });
   await app.settle();
 
-  const asked = app.ask('sourceControl', { type: 'readStatus', directory }, asWindow);
+  const asked = app.ask('sourceControl', 'readStatus', { directory }, asWindow);
   const data = await answered(asked);
   expect((data as { counts: unknown }).counts).toEqual([{ path: 'a.txt', staged: false, added: 2, removed: 1, binary: false }]);
 
-  const peeked = app.ask('sourceControl', { type: 'readStashChanges', directory, index: 0 }, asWindow);
+  const peeked = app.ask('sourceControl', 'readStashChanges', { directory, index: 0 }, asWindow);
   expect(await answered(peeked)).toEqual([{ path: 'b.txt', status: 'modified', added: 1, removed: 1, binary: false }]);
   expect(fs.readFileSync(path.join(directory, 'b.txt'), 'utf8'), 'and the stash was not applied').toBe('b\n');
 });

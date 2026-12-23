@@ -25,7 +25,7 @@ import { _isHostBound } from '../runtime/host-runtime.ts';
 import { bindTestRuntime, resetTestHostState } from './host.ts';
 import type { OnboardingService } from '../services/onboarding.ts';
 
-export { testRootEvents, testRunHistory, takeSystemErrors, addTestSecret, type TestRootEvents } from './host.ts';
+export { testRootEvents, testRunHistory, takeSystemErrors, addTestSecret } from './host.ts';
 export { _openTestRunHistory } from './run-history.ts';
 export { testPacks, type TestPacks } from './packs.ts';
 export {
@@ -41,8 +41,6 @@ export {
 export { startFeTestRuntime, stopFeTestRuntime, type FeTestRuntimeOptions } from './fe-runtime.ts';
 export { fakeSettings, type FakeSettings, type FakeSettingsUpdate } from './fake-settings.ts';
 export { fakePrompts, type FakePrompts } from './prompts.ts';
-// What a delivery door puts on an answer, for a spec that drives a machine with no door in front of it
-export { answerTo, askAnswered, askFailed } from './answers.ts';
 
 /** What `startTestRuntime` starts the test app with */
 export interface TestRuntimeStartOptions {
@@ -170,7 +168,7 @@ function testEngine(): EarsEngine {
 /**
  * Starts the test runtime: an EARS engine (created and installed) on a database in a temporary directory, removed as the
  * process exits, with the SDK's entity types plus `entityTypes`, relation kinds plus `relationKinds` and roles plus
- * `roles`, and binds a test app (`bindHost`): `testRootEvents` as its bus (so `broadcast`, `tell`, `onIncoming` and
+ * `roles`, and binds a test app (`bindHost`): `testRootEvents` as its bus (so `broadcast`, `tell`, `ask` and
  * log events go there; its log events are printed and its SYSTEM_ERROR events recorded for `takeSystemErrors`),
  * `testPacks` over `packs`, `appVersion`, an `appData` that resets the database and keeps onboarding in `onboarding`, a run history in memory
  * over it, `secrets` in memory, and an `inference` that fails until a test mocks it. Safe to call again; entity types

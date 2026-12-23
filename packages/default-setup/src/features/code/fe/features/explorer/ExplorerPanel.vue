@@ -101,7 +101,7 @@ import { useExplorerSelection } from './composables/useExplorerSelection.ts';
 import { useExplorerDragDrop } from './composables/useExplorerDragDrop.ts';
 import { treeItemId } from './tree-item-id.ts';
 import { isAtOrUnder } from '../../utils/file-paths.ts';
-import type { FileInfo } from './state.ts';
+import type { FileInfo } from '#features/code/be/types.ts';
 
 // State selectors
 const { state: code, send: sendCode, child } = useState('code');

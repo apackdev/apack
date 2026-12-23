@@ -27,8 +27,7 @@ describe('multi-row step transaction rollback across default-setup systems', () 
       throw new Error('simulated failure updating parent link');
     });
 
-    const outcome = await app.ask('notes', {
-      type: 'CREATE_NOTE',
+    const outcome = await app.ask('notes', 'CREATE_NOTE', {
       title: 'Child',
       parentId: parent.id,
     });
@@ -58,8 +57,7 @@ describe('multi-row step transaction rollback across default-setup systems', () 
       throw new Error('simulated failure after message copy');
     });
 
-    const outcome = await app.ask('threads', {
-      type: 'FORK_THREAD',
+    const outcome = await app.ask('threads', 'FORK_THREAD', {
       threadId: source.id,
       messageId: msg.id,
     });
@@ -180,8 +178,7 @@ describe('multi-row step transaction rollback across default-setup systems', () 
       return realRemove(...args);
     });
 
-    const outcome = await app.ask('library', {
-      type: 'DELETE_ITEMS',
+    const outcome = await app.ask('library', 'DELETE_ITEMS', {
       ids: [doc1.id, doc2.id],
     });
 

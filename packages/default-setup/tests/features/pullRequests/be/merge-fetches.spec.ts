@@ -74,7 +74,7 @@ it('fetches the base a merge moved, and tells every window the repository change
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory: checkout });
   await app.settle();
 
-  expect(await app.ask('pullRequests', { type: 'merge', directory: checkout, number: 7 }, asWindow)).toMatchObject({ ok: true });
+  expect(await app.ask('pullRequests', 'merge', { directory: checkout, number: 7 }, asWindow)).toMatchObject({ ok: true });
 
   // Each announcement is a change the windows are told of; the one that matters is the fetch's
   do await app.nextEmit('code', 'repository.CHANGED');

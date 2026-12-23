@@ -9,6 +9,7 @@ import {
   shortcutKeys,
   shortcutOf,
   type KeyPress,
+  worksControls,
   type Shortcut,
 } from '../../src/utils/shortcut.ts';
 
@@ -161,6 +162,13 @@ describe('Control and the accelerator', () => {
     expect(asPressed('ctrl+`', ELSEWHERE)).toBe('cmd+`');
     expect(asPressed('cmd+ctrl+f', ELSEWHERE)).toBe('cmd+f');
   });
+});
+
+it('tells the keys that everything on the screen is worked with from those that a command may have', () => {
+  const works = (...shortcuts: Shortcut[]) => shortcuts.filter(worksControls);
+  const controls = ['enter', 'space', 'tab', 'shift+tab', 'escape', 'up', 'shift+left', 'home', 'pagedown'] as const;
+  expect(works(...controls)).toEqual(controls);
+  expect(works('cmd+enter', 'ctrl+space', 'alt+up', 'f5', 'a', 'shift+/')).toEqual([]);
 });
 
 describe('what a text field keeps', () => {

@@ -120,11 +120,10 @@ describe('definitions and explicit choices', () => {
     store.reset(feature, ['limit']);
     expect(store.get(feature)).toEqual({ limit: 10, sort: 'oldest' });
     expect(store.getOverrides()).toEqual({ features: { [THREADS]: { sort: 'oldest' } } });
-    const shortcut = { key: 'j', modifiers: ['cmd'] };
-    store.set(app, ['hotkeys', 'switchSurfaceDown'], shortcut);
-    store.set(app, ['hotkeys', 'switchSurfaceUp'], shortcut);
-    store.reset(app, ['hotkeys', 'switchSurfaceUp']);
-    expect(store.get(app)).toMatchObject({ hotkeys: { switchSurfaceDown: shortcut, switchSurfaceUp: { key: 'ArrowUp' } } });
+    store.set(app, ['attention', 'dockBadge'], false);
+    store.set(app, ['attention', 'notifications'], false);
+    store.reset(app, ['attention', 'notifications']);
+    expect(store.get(app)).toMatchObject({ attention: { dockBadge: false, notifications: true } });
     store.set(assistant, ['name'], 'Ada');
     store.reset(assistant, ['name']);
     expect(store.get(assistant)).toEqual({ name: '' });
