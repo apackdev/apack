@@ -642,7 +642,7 @@ const EMULATOR_PACKAGE = '@apackdev/terminal-view';
  * be driven without a canvas or a broker. Each names the package because it is replacing it, which is the
  * one other way the dependency legitimately appears: `vi.mock` takes a literal specifier, and mocking the
  * pool instead would turn every case here into "the component called `release()`" — the shape of a test
- * that restates the implementation instead of observing it. The stand-in itself is the fourth, since it is
+ * that restates the implementation instead of observing it. The stand-in itself is the first, since it is
  * typed by what it stands in for.
  *
  * A listed path that has stopped naming the package is reported too, so this allowance cannot outlive the
@@ -651,6 +651,7 @@ const EMULATOR_PACKAGE = '@apackdev/terminal-view';
 const EMULATOR_STAND_INS = [
   'packages/default-setup/tests/features/code/fe/_support/terminal-view.ts',
   'packages/default-setup/tests/features/code/fe/utils/terminal-pool.frontend.spec.ts',
+  'packages/default-setup/tests/features/code/fe/utils/terminal-loading.frontend.spec.ts',
   'packages/default-setup/tests/features/code/fe/canvas/terminal-view.frontend.spec.ts',
   'packages/default-setup/tests/features/code/fe/canvas/terminal-view-drop.frontend.spec.ts',
   'packages/default-setup/tests/features/code/fe/canvas/files-dropped.frontend.spec.ts',
@@ -696,7 +697,7 @@ export function findEmulatorImports(dirs: readonly string[] = PACK_CODE_DIRS, ro
 }
 
 /** The one module that hands Electron its custom schemes' privileges */
-const SCHEME_REGISTRAR = 'packages/main/src/modules/privileged-schemes/PrivilegedSchemes.ts';
+const SCHEME_REGISTRAR = 'packages/main/src/modules/privileged-schemes.ts';
 
 /**
  * `file:line: registerSchemesAsPrivileged` for each call outside `SCHEME_REGISTRAR`. Electron keeps only the last call, so
@@ -1103,7 +1104,7 @@ const RULE_LIST = [
     over: CHECKED_DIRS,
     repoOnly: { kind: 'inapplicable', note: "Its subject is the app's Electron main process, which no pack runs in." },
     find: findSchemeRegistrations,
-    rule: "Only privileged-schemes/PrivilegedSchemes.ts calls registerSchemesAsPrivileged: Electron keeps only the last call, so a second one takes every other scheme's privileges away.",
+    rule: "Only main's privileged-schemes.ts calls registerSchemesAsPrivileged: Electron keeps only the last call, so a second one takes every other scheme's privileges away.",
   },
   {
     id: 'findRawGitListings',

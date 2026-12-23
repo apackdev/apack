@@ -1,110 +1,75 @@
-import { BrowserWindow, app } from 'electron';
-import { AppModule } from '../../AppModule.ts';
-import { MainModuleScope } from '../../MainModuleScope.ts';
 import { join } from 'node:path';
-import { SPLASH_CONFIG } from './constants.ts';
+import { setTimeout as wait } from 'node:timers/promises';
+import { BrowserWindow, type App } from 'electron';
+import { windowsAppear } from '../../app-window.ts';
 
-export class SplashScreen implements AppModule {
-  private splashWindow: BrowserWindow | null = null;
-  private isQuitting = false;
+/** How far, and how often, it fades on its way out */
+const FADE_STEP = 0.1;
+const FADE_EVERY_MS = 20;
 
-  async enable({ app }: MainModuleScope): Promise<void> {
-    app.on('before-quit', () => {
-      this.isQuitting = true;
-    });
-    await app.whenReady();
-    this.createSplashWindow();
+/** What stands on the screen from the app's start until its main window does: its mark, its version, and what is wrong */
+export class SplashScreen {
+  readonly #app: Pick<App, 'on' | 'getVersion'>;
+  #window?: BrowserWindow;
+
+  constructor(app: Pick<App, 'on' | 'getVersion'>) {
+    this.#app = app;
   }
 
-  private createSplashWindow(): void {
-    const __dirname = import.meta.dirname;
-
-    this.splashWindow = new BrowserWindow({
-      width: SPLASH_CONFIG.WIDTH,
-      height: SPLASH_CONFIG.HEIGHT,
-      title: SPLASH_CONFIG.TITLE,
+  /** Puts it on the screen once it is drawn. The person can't close it, which would leave them an app that shows nothing. */
+  show(): void {
+    const window = (this.#window = new BrowserWindow({
+      width: 400,
+      height: 400,
+      title: 'apack-Splash',
+      show: false,
+      center: true,
       frame: false,
       transparent: true,
-      alwaysOnTop: false,
       resizable: false,
-      movable: true,
-      center: true,
-      show: false,
-      webPreferences: {
-        nodeIntegration: false,
-        contextIsolation: true,
-      },
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+    }));
+
+    let quitting = false;
+    this.#app.on('before-quit', () => {
+      quitting = true;
+    });
+    // Not `closable: false`, which keeps the app from quitting too
+    window.on('close', (event) => {
+      if (!quitting) event.preventDefault();
     });
 
-    // Load the splash HTML file from assets
-    const splashPath = join(__dirname, 'assets', 'splash.html');
-    this.splashWindow.loadFile(splashPath).catch((err) => console.error('[SPLASH] Failed to load splash HTML:', err));
-
-    this.splashWindow.once('ready-to-show', () => {
-      if (this.isValid() && (process.env.PLAYWRIGHT_TEST !== 'true' || process.env.PLAYWRIGHT_VISIBLE === '1')) {
-        const version = app.getVersion();
-        this.splashWindow!.webContents.executeJavaScript(`
-          const versionEl = document.getElementById('version');
-          if (versionEl) { versionEl.textContent = 'v${version}'; }
-        `).catch(() => {});
-        this.splashWindow!.show();
-      }
+    window.once('ready-to-show', () => {
+      this.#write('version', `v${this.#app.getVersion()}`);
+      if (this.#window === window && windowsAppear()) window.show();
     });
-
-    // Prevent manual close, but allow quit (Cmd+Q)
-    this.splashWindow.on('close', (event) => {
-      if (!this.isQuitting && this.isValid() && this.splashWindow!.getOpacity() === 1) {
-        event.preventDefault();
-      }
-    });
+    window
+      .loadFile(join(import.meta.dirname, 'assets', 'splash.html'))
+      .catch((error: unknown) => console.error('[SPLASH] Failed to load:', error));
   }
 
-  private isValid(): boolean {
-    return this.splashWindow !== null && !this.splashWindow.isDestroyed();
+  updateStatus(message: string): void {
+    this.#write('status', message);
   }
 
-  public isVisible(): boolean {
-    return this.isValid() && this.splashWindow!.isVisible();
-  }
-
-  public updateStatus(message: string): void {
-    if (!this.isValid()) return;
-
-    this.splashWindow!.webContents.executeJavaScript(`
-      const statusElement = document.getElementById('status');
-      if (statusElement) {
-        statusElement.textContent = '${message.replace(/'/g, "\\'")}';
-      }
-    `).catch(() => {
-      // Silently ignore errors during close
-    });
-  }
-
-  public async close(): Promise<void> {
-    if (!this.isValid()) return;
-
-    try {
-      // Fade out animation using Electron's setOpacity
-      let opacity = 1.0;
-
-      while (opacity > 0 && this.isValid()) {
-        this.splashWindow!.setOpacity(opacity);
-        opacity -= SPLASH_CONFIG.FADE_STEP;
-        await new Promise((resolve) => setTimeout(resolve, SPLASH_CONFIG.FADE_INTERVAL));
-      }
-
-      if (this.isValid()) {
-        this.splashWindow!.destroy();
-      }
-    } catch {
-      // Force close on error
-      this.splashWindow?.destroy();
-    } finally {
-      this.splashWindow = null;
+  /** Fades it out and takes it away, if it is there */
+  async close(): Promise<void> {
+    const window = this.#window;
+    this.#window = undefined;
+    for (let opacity = 1; opacity > 0 && window?.isDestroyed() === false; opacity -= FADE_STEP) {
+      window.setOpacity(opacity);
+      await wait(FADE_EVERY_MS);
     }
+    if (window?.isDestroyed() === false) window.destroy();
   }
-}
 
-export function createSplashScreen(): SplashScreen {
-  return new SplashScreen();
+  /** Writes `text` in the element of its page with this id */
+  #write(id: string, text: string): void {
+    const window = this.#window;
+    if (!window || window.isDestroyed()) return;
+    const script = `document.getElementById(${JSON.stringify(id)}).textContent = ${JSON.stringify(text)}`;
+    window.webContents.executeJavaScript(script).catch(() => {
+      // It went meanwhile
+    });
+  }
 }

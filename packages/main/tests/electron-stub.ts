@@ -1,5 +1,8 @@
 // Electron's `app`, as much of it as the main process's own modules use. A test asks for the module under
 // test, not for Electron, so the parts that talk to a running browser process stand in as recorded calls.
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
 export const app = {
   isPackaged: false,
   name: 'apack',
@@ -30,6 +33,8 @@ export function resetElectronStub(): void {
   clipboard.current = '';
   ipcMain.handlers.clear();
   ipcMain.listeners.clear();
+  protocol.schemes.clear();
+  protocol.files.clear();
   app.isPackaged = false;
   app.name = 'apack';
   app.paths.clear();
@@ -49,6 +54,22 @@ export const ipcMain = {
   on(channel: string, listener: (event: unknown, ...args: unknown[]) => void): void {
     ipcMain.listeners.set(channel, [...(ipcMain.listeners.get(channel) ?? []), listener]);
   },
+};
+type FileAnswer = string | { error: number };
+/** Electron's `protocol`: what answers for each scheme, so a test asks for an address as a page would */
+export const protocol = {
+  schemes: new Map<string, (request: Request) => Response | Promise<Response>>(),
+  files: new Map<string, (request: { url: string }, answer: (file: FileAnswer) => void) => void>(),
+  handle(scheme: string, answer: (request: Request) => Response | Promise<Response>): void {
+    protocol.schemes.set(scheme, answer);
+  },
+  registerFileProtocol(scheme: string, answer: (request: { url: string }, answer: (file: FileAnswer) => void) => void): void {
+    protocol.files.set(scheme, answer);
+  },
+};
+/** Electron's `net`, as far as the main process reads files of its own with it */
+export const net = {
+  fetch: async (address: string) => new Response(new Uint8Array(await readFile(fileURLToPath(address)))),
 };
 /** What this process put on the clipboard, in order, so a test reads the write rather than the call */
 export const clipboard = {

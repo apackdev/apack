@@ -10,6 +10,8 @@ docs/
 package-lock.json
 # formatManifest (packages/apack-cli/src/manifest-writer.ts)
 apack.json
+# apack pack build, as packages/apack-pack-build/tests/pack/doors.spec.ts holds it
+packages/apack-sdk/tests/generated/mini/src/__generated__/
 # npm run schema:update
 packages/apack-pack-format/apack.schema.json
 # npm run sdk-modules:update -w @apackdev/host

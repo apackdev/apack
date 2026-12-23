@@ -1,25 +1,20 @@
 /**
- * Tests for `encodeProjectPath` — the cwd-to-bucket encoder used by
- * `claudeCode.sessions.list()`.
- *
- * This must match the CLI's `sanitizePath` algorithm exactly (see
- * `src/utils/sessionStoragePortable.ts:311` in the leaked source) or the
- * wrapper silently returns empty session lists for any real project.
+ * How the sessions of a working directory are found in the CLI's own files. The
+ * folder has to be named as the CLI names it ("Where transcripts are stored" in its
+ * documentation): under any other name a project reads as one without sessions.
  */
 
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { encodeProjectPath, listAll, MAX_SANITIZED_LENGTH } from '#features/code/be/services/claude-code/sessions.ts';
+import { encodeProjectPath, list, listAll } from '#features/code/be/services/claude-code/sessions.ts';
 
 describe('encodeProjectPath', () => {
   it('replaces forward slashes with dashes', () => {
     expect(encodeProjectPath('/Users/foo/app')).toBe('-Users-foo-app');
   });
 
-  it('replaces dots with dashes (the bug that prompted F1)', () => {
-    // The old impl only touched slashes, so this would have returned
-    // `-Users-foo.bar-app` and `sessions.list()` would never find the bucket.
+  it('replaces dots with dashes', () => {
     expect(encodeProjectPath('/Users/foo.bar/app')).toBe('-Users-foo-bar-app');
   });
 
@@ -37,58 +32,48 @@ describe('encodeProjectPath', () => {
   it('passes through all-alphanumeric inputs unchanged', () => {
     expect(encodeProjectPath('abc123XYZ')).toBe('abc123XYZ');
   });
+});
 
-  it('returns the sanitized string untouched when exactly at the length cap', () => {
-    const cwd = '/' + 'a'.repeat(MAX_SANITIZED_LENGTH - 1); // leading / becomes -
-    const out = encodeProjectPath(cwd);
-    // Exactly cap chars, no hash appended, no truncation.
-    expect(out.length).toBe(MAX_SANITIZED_LENGTH);
-    expect(out).toBe('-' + 'a'.repeat(MAX_SANITIZED_LENGTH - 1));
+let configFolder: string;
+
+beforeEach(async () => {
+  configFolder = await mkdtemp(join(tmpdir(), 'claude-sessions-'));
+  vi.stubEnv('CLAUDE_CONFIG_DIR', configFolder);
+});
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await rm(configFolder, { recursive: true, force: true });
+});
+
+async function saveSession(cwd: string, id: string, lines: readonly object[], folder = encodeProjectPath(cwd)) {
+  const bucket = join(configFolder, 'projects', folder);
+  await mkdir(bucket, { recursive: true });
+  await writeFile(join(bucket, `${id}.jsonl`), lines.map((line) => JSON.stringify(line)).join('\n'));
+}
+
+describe('list', () => {
+  /** The first 200 characters of a folder's name, which is what the CLI keeps of a longer one before the hash */
+  const cutName = (cwd: string) => encodeProjectPath(cwd).slice(0, 200);
+  const deep = `/Users/me/${'nested/'.repeat(40)}`;
+
+  it('finds the sessions of a directory whose name the CLI cut, whatever hash it wrote after it', async () => {
+    const cwd = `${deep}app`;
+    await saveSession(cwd, 'session-1', [{ type: 'user', cwd }], `${cutName(cwd)}-1k9xq2`);
+
+    expect(await list({ cwd })).toMatchObject([{ id: 'session-1', cwd }]);
   });
 
-  it('truncates + hashes when the sanitized string exceeds the cap', () => {
-    const cwd = '/' + 'a'.repeat(MAX_SANITIZED_LENGTH + 50); // way over the limit
-    const out = encodeProjectPath(cwd);
-    // Length = cap + `-` + djb2 base-36 hash (at most 7 chars for uint32)
-    expect(out.length).toBeGreaterThan(MAX_SANITIZED_LENGTH);
-    expect(out.length).toBeLessThanOrEqual(MAX_SANITIZED_LENGTH + 1 + 8);
-    // First MAX chars are still the sanitized prefix.
-    expect(out.startsWith('-' + 'a'.repeat(MAX_SANITIZED_LENGTH - 1))).toBe(true);
-    // Middle separator.
-    expect(out[MAX_SANITIZED_LENGTH]).toBe('-');
-  });
+  it('keeps two directories cut to one name apart', async () => {
+    await saveSession(`${deep}one`, 'of-one', [{ type: 'user', cwd: `${deep}one` }], `${cutName(deep)}-aaaa`);
+    await saveSession(`${deep}two`, 'of-two', [{ type: 'user', cwd: `${deep}two` }], `${cutName(deep)}-bbbb`);
 
-  it('produces the same hash suffix for the same input (deterministic)', () => {
-    const cwd = '/' + 'x'.repeat(MAX_SANITIZED_LENGTH + 10);
-    expect(encodeProjectPath(cwd)).toBe(encodeProjectPath(cwd));
-  });
-
-  it('matches the real on-disk fixture', () => {
-    // Real directory name that exists under ~/.claude/projects/ on this
-    // developer machine (and in CI after a first successful claude run).
-    expect(encodeProjectPath('/Users/spankyed/Develop/Projects/apack')).toBe('-Users-spankyed-Develop-Projects-apack');
+    expect(await list({ cwd: `${deep}two` })).toMatchObject([{ id: 'of-two' }]);
+    expect(await list({ cwd: `${deep}three` })).toEqual([]);
   });
 });
 
 // The bucket's name can't be read back: every character that is not a letter or a digit is written as `-`
 describe('listAll', () => {
-  let configFolder: string;
-
-  beforeEach(async () => {
-    configFolder = await mkdtemp(join(tmpdir(), 'claude-sessions-'));
-    vi.stubEnv('CLAUDE_CONFIG_DIR', configFolder);
-  });
-  afterEach(async () => {
-    vi.unstubAllEnvs();
-    await rm(configFolder, { recursive: true, force: true });
-  });
-
-  async function saveSession(cwd: string, id: string, lines: readonly object[]) {
-    const bucket = join(configFolder, 'projects', encodeProjectPath(cwd));
-    await mkdir(bucket, { recursive: true });
-    await writeFile(join(bucket, `${id}.jsonl`), lines.map((line) => JSON.stringify(line)).join('\n'));
-  }
-
   it.each(['/Users/me/my-app', '/Users/me/site.com', '/Users/me/my_app', '/Users/me/My Project', 'C:\\Users\\me\\app', '/tmp/"quoted"'])(
     'gives a session of %s the folder it was recorded in',
     async (cwd) => {

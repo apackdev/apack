@@ -18,40 +18,50 @@ const pause = () => vi.advanceTimersByTimeAsync(400);
 
 let count = 0;
 
+type Answer = Awaited<ReturnType<StoredText['save']>>;
+const CUT_OFF: Answer = { ok: false, failure: { kind: 'disconnected', message: 'Cut off' } };
+
+/** What is said on a line arrives a while after it was said, and after what was said before it, as the spec moves the clock */
+function openLine() {
+  let last = 0;
+  return (delay: number, arrive: () => void) => {
+    last = Math.max(last, Date.now() + delay);
+    setTimeout(arrive, last - Date.now());
+  };
+}
+
 /** A page's text in the database, and the windows that show it. A window hears of what is stored before it is answered */
 function stored(text: string) {
   const page = `page-${count++}`;
   const store = { text, saves: 0, isCutOff: false, isDeaf: false };
-  const windows: { view: { value: string }; line: Promise<void> }[] = [];
-  /** One after another, as a window is told things */
-  const tell = (window: (typeof windows)[number], delay: number, act: () => void) =>
-    (window.line = window.line.then(async () => {
-      await new Promise((resolve) => setTimeout(resolve, delay));
-      act();
-    }));
+  const windows: { view: { value: string }; tell: ReturnType<typeof openLine> }[] = [];
 
   const store$ = {
     ...store,
     /** Stores a text as something other than these windows would */
     write(next: string) {
       store.text = next;
-      for (const window of windows) void tell(window, 5, () => (window.view.value = next));
+      for (const { view, tell } of windows) tell(5, () => (view.value = next));
     },
     /** A window with the page open */
     open(delay = () => 5): SavedText & { close(): void } {
-      const window = { view: shallowRef(store.text), line: Promise.resolve() };
+      const window = { view: shallowRef(store.text), tell: openLine() };
       windows.push(window);
-      const save: StoredText['save'] = async (next, base) => {
-        await new Promise((resolve) => setTimeout(resolve, delay()));
-        if (store.isCutOff && !store.isDeaf) return { ok: false, failure: { kind: 'disconnected', message: 'Cut off' } };
-        store.saves++;
-        const merged = mergeText(base, store.text, next);
-        if (merged !== undefined) store$.write(merged);
-        await tell(window, delay(), () => {});
-        if (store.isCutOff) return { ok: false, failure: { kind: 'disconnected', message: 'Cut off' } };
-        if (merged === undefined)
-          return { ok: false, failure: { kind: 'changed', message: 'Changed in another window', text: store.text } };
-        return { ok: true, value: { text: merged } };
+      const ask = openLine();
+      const save: StoredText['save'] = (next, base) => {
+        const { promise, resolve: answer } = Promise.withResolvers<Answer>();
+        ask(delay(), () => {
+          if (store.isCutOff && !store.isDeaf) return answer(CUT_OFF);
+          store.saves++;
+          const merged = mergeText(base, store.text, next);
+          if (merged !== undefined) store$.write(merged);
+          const said: Answer =
+            merged === undefined
+              ? { ok: false, failure: { kind: 'changed', message: 'Changed in another window', text: store.text } }
+              : { ok: true, value: { text: merged } };
+          window.tell(delay(), () => answer(store.isCutOff ? CUT_OFF : said));
+        });
+        return promise;
       };
       const scope = effectScope();
       scopes.push(scope);
@@ -281,7 +291,7 @@ describe('a text that could not be saved', () => {
   it('is there when its page is opened again', async () => {
     const page = stored('one');
     const name = `kept-${count}`;
-    let answer: Awaited<ReturnType<StoredText['save']>> = { ok: false, failure: { kind: 'gone', message: 'It was deleted' } };
+    let answer: Answer = { ok: false, failure: { kind: 'gone', message: 'It was deleted' } };
     const open = () => {
       const scope = effectScope();
       scopes.push(scope);

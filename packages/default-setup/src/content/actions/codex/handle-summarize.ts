@@ -2,7 +2,7 @@
 
 import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
-import type { TurnClaim } from '#features/code/be/services/claude-code/turn-slots.ts';
+import type { TurnClaim } from '#features/agents/be/turn-slots.ts';
 import { createStreamWriter } from '../claude-code/_helpers/stream-writer.ts';
 import { createToolActivityWriter } from '../claude-code/_helpers/tool-activity-writer.ts';
 import { createThinkingWriter } from '../claude-code/_helpers/thinking-writer.ts';

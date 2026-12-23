@@ -869,6 +869,7 @@ const messagePickFields = [
   'asideContext',
   'status',
   'compacted',
+  'turn',
 ] as const;
 
 /** One message, assembled: its row's fields with its children folded in */
@@ -1158,6 +1159,10 @@ export const chatQueries = {
 
   /** One message, whole; `null` once it is gone */
   messageById: (messageId: EARS.EntityId): MessageEntity | null => messageOf(messageId),
+
+  /** What was said in one turn of an agent, whole and in order */
+  messagesOfTurn: (threadId: EARS.EntityId, turn: EARS.EntityId): MessageEntity[] =>
+    messagesOfThread(threadId).filter((message) => message.turn === turn),
 } as const;
 
 /**
@@ -1211,6 +1216,8 @@ export const chatCommands = {
     asideText?: string;
     compacted?: boolean;
     context?: Record<string, unknown>;
+    status?: MessageEntity['status'];
+    turn?: EARS.EntityId;
     skipRelink?: boolean;
   }): {
     id: EARS.EntityId;
@@ -1238,6 +1245,8 @@ export const chatCommands = {
       asideText,
       compacted,
       context,
+      status,
+      turn,
       skipRelink,
     } = params;
 
@@ -1266,6 +1275,8 @@ export const chatCommands = {
     if (asideText) messageTx.set('asideText', asideText);
     if (compacted) messageTx.set('compacted', compacted);
     if (context) messageTx.set('context', context);
+    if (status) messageTx.set('status', status);
+    if (turn) messageTx.set('turn', turn);
 
     const messageId = messageTx.link(EARS.RelKind.CONTAINS, threadId).id();
 
@@ -1485,6 +1496,11 @@ export const chatCommands = {
     return created;
   },
 
+  /** Changes some of a block's props, and leaves the others and what the block holds beside them as they are */
+  changeBlockProps: (params: { blockId: EARS.EntityId; props: BlockConfig['props'] }): void => {
+    write(params.blockId).merge('props', params.props);
+  },
+
   /** Removes a message's block of that type; absence is not an error, the caller asking for it to be gone */
   removeMessageBlock: (params: { messageId: EARS.EntityId; type: string }): void => {
     const { messageId, type } = params;
@@ -1562,6 +1578,7 @@ export const chatCommands = {
   createMarkerMessage: (params: {
     threadId: EARS.EntityId;
     text: string;
+    turn?: EARS.EntityId;
   }): {
     id: EARS.EntityId;
     threadId: EARS.EntityId;
@@ -1570,19 +1587,20 @@ export const chatCommands = {
     timestamp: number;
     compactedMessageIds: EARS.EntityId[];
   } => {
-    const { threadId, text } = params;
+    const { threadId, text, turn } = params;
 
     const thread = query.ids(threadId).first();
     if (!thread) {
       throw new RepositoryError(`Thread ${threadId} not found`, RepositoryErrorCode.NOT_FOUND);
     }
 
-    // Collect eligible messages: exclude markers and already-compacted messages
+    // Collect eligible messages: exclude markers, already-compacted messages, and one that has yet to be sent
     const allMessages = threadQueries.messages(threadId);
-    const eligible = allMessages.filter((m) => m.sender !== 'marker' && !m.compacted && m.id);
+    const eligible = allMessages.filter((m) => m.sender !== 'marker' && !m.compacted && m.status !== 'queued' && m.id);
 
     const timestamp = Date.now();
     const markerTx = create(EARS.Entity.Message, { text: text.trim(), timestamp, sender: 'marker', createdAt: timestamp });
+    if (turn) markerTx.set('turn', turn);
 
     const markerId = markerTx.link(EARS.RelKind.CONTAINS, threadId).id();
     write(threadId).link(EARS.RelKind.CONTAINS, markerId);
@@ -1621,10 +1639,16 @@ export const chatCommands = {
     return messageIds;
   },
 
-  copyMessagesUpTo: (params: { sourceThreadId: EARS.EntityId; targetThreadId: EARS.EntityId; upToMessageId: string }): void => {
+  /** Copies a thread's messages to another, up to and with one of them, and answers each copy by what it is of */
+  copyMessagesUpTo: (params: {
+    sourceThreadId: EARS.EntityId;
+    targetThreadId: EARS.EntityId;
+    upToMessageId: string;
+  }): Map<EARS.EntityId, EARS.EntityId> => {
     const { sourceThreadId, targetThreadId, upToMessageId } = params;
+    const copies = new Map<EARS.EntityId, EARS.EntityId>();
     const sourceData = chatQueries.threadData(sourceThreadId);
-    if (!sourceData) return;
+    if (!sourceData) return copies;
     const sourceMessages = sourceData.messages || [];
 
     const copyableKeys = [
@@ -1659,9 +1683,10 @@ export const chatCommands = {
         text: msg.text || '',
         sender: msg.sender || 'user',
         ...optional,
+        // The agent was never sent a cancelled message, which the copy says too
+        ...(msg.status === 'cancelled' && { status: msg.status }),
       });
-      // The agent was never sent a cancelled message, which the copy says too
-      if (msg.status === 'cancelled') write(copy).set('status', msg.status);
+      copies.set(msg.id as EARS.EntityId, copy);
 
       if (msg.id === upToMessageId) {
         found = true;
@@ -1676,6 +1701,7 @@ export const chatCommands = {
         sender: 'system',
       });
     }
+    return copies;
   },
 
   softDeleteMessagesAfter: (params: {

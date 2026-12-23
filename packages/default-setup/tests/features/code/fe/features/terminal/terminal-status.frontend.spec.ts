@@ -7,7 +7,7 @@ import { createApp, h, nextTick } from 'vue';
 import { state, system, type AnyEvent } from '@apackdev/state';
 import { defectGuard } from '@apackdev/state/testing';
 import { provide as providePackState } from '#generated/state-fe.ts';
-import type { TerminalStatus } from '#features/code/be/types.ts';
+import type { TerminalStatus } from '#features/terminal/be/types.ts';
 import { createAskPort } from '../../_support/asks.ts';
 
 const pool = vi.hoisted(() => ({ dispose: vi.fn(), syncProcesses: vi.fn(), noteExit: vi.fn(), describe: vi.fn() }));
@@ -58,7 +58,7 @@ async function aWindow(settings: Record<string, unknown> = {}) {
 
   sys.send(terminalHandle, { type: 'SYNC_SETTINGS', settings: settings as never });
   sys.send(terminalHandle, { type: 'terminal.REFRESH_LIST' });
-  await askPort.latestAsk('terminal.REFRESH_LIST').answer([
+  await askPort.latestAsk('LIST').answer([
     { id: 't-1', title: 'one', cwd: '/work/api', active: true },
     { id: 't-2', title: 'two', cwd: '/work/web', active: true },
   ]);
@@ -230,12 +230,12 @@ describe("a terminal's status on the window", () => {
     w.looks('t-2');
     expect(w.tells, 'they looked at another terminal').toEqual([]);
     w.looks('t-1');
-    expect(w.tells).toEqual([{ to: 'default-setup/code', event: { type: 'terminal.STATUS_SEEN', terminalId: 't-1' } }]);
+    expect(w.tells).toEqual([{ to: 'default-setup/terminal', event: { type: 'STATUS_SEEN', terminalId: 't-1' } }]);
 
     w.clearTells();
     w.told('t-2', [record({ state: 'blocked' })]);
     w.looks('t-2');
-    expect(w.tells).toEqual([{ to: 'default-setup/code', event: { type: 'terminal.STATUS_SEEN', terminalId: 't-2' } }]);
+    expect(w.tells).toEqual([{ to: 'default-setup/terminal', event: { type: 'STATUS_SEEN', terminalId: 't-2' } }]);
   });
 });
 
@@ -258,7 +258,7 @@ describe('a terminal on screen', () => {
     app.mount(document.createElement('div'));
     return { ...w, app };
   };
-  const seen = (terminalId: string) => ({ to: 'default-setup/code', event: { type: 'terminal.STATUS_SEEN', terminalId } });
+  const seen = (terminalId: string) => ({ to: 'default-setup/terminal', event: { type: 'STATUS_SEEN', terminalId } });
 
   it('is looked at when what wants the person arrives while the window has the focus', async () => {
     hasFocus.mockReturnValue(true);

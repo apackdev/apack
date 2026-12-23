@@ -33,8 +33,6 @@ import type {
   LineCount,
   ChangedFile,
   HistoryCommit,
-  TerminalInfo,
-  TerminalStatus,
   WorktreeEntry,
   BlameLine,
   MergePreview,
@@ -445,125 +443,6 @@ export type PullRequestAsks = {
   'pr.DELETE_REVIEW_COMMENT': { args: { commentId: number }; answer: { commentId: number }; refuses: GitHubRefused };
 };
 
-// ── terminal ─────────────────────────────────────────────────────────
-export type IncomingTerminalEvents =
-  /**
-   * Keystrokes, sent as typed and answered by nothing: the hottest send there is, and a terminal not found is
-   * reported to the user rather than answered
-   */
-  | { type: 'terminal.TERMINAL_INPUT'; terminalId: string; data: string }
-  /** This window has stopped showing that terminal, so its fit no longer holds the grid down */
-  | { type: 'terminal.STOPPED_FITTING'; terminalId: string }
-  /** The person is looking at that terminal: what its programs have said they finished or failed at is seen */
-  | { type: 'terminal.STATUS_SEEN'; terminalId: string }
-  | { type: 'terminal.REWIND_CLOSE'; session: string }
-  /** The window looking back through a recording measured how many cells fit where it draws it */
-  | { type: 'terminal.REWIND_RESIZE'; session: string; cols: number; rows: number };
-
-export type OutgoingTerminalEvents =
-  /**
-   * A terminal exists — news for every window, each of which asks for the list again (`terminal.REFRESH_LIST`). It
-   * names the terminal and carries no instruction: a window that did not ask for it must not open it, which is what
-   * the answer to `terminal.CREATE_TERMINAL` is for.
-   */
-  | { type: 'terminal.CREATED'; data: { terminalId: string } }
-  /**
-   * **What a terminal's program did that is not on its screen**, for every window: the five below. The
-   * screen itself is not an event at all — a window draws a terminal from the rows its session sends it
-   * (`TerminalInfo.session`), so nothing a program prints crosses here.
-   *
-   * Each is a claim the program made. A window decides what to do about one where the person is: whether
-   * text reaches their clipboard, whether a notification is worth their attention.
-   */
-  | { type: 'terminal.CLIPBOARD'; data: { terminalId: string; text: string } }
-  // `bellId` and `notificationId` name this one bell or notification: every window receives it, and it is shown once across them
-  | { type: 'terminal.BELL'; data: { terminalId: string; bellId: string } }
-  | { type: 'terminal.NOTIFIED'; data: { terminalId: string; notificationId: string; title: string; body: string } }
-  /** How far along the program says it is; `percent` is `null` where it gave none, and `none` clears it */
-  | {
-      type: 'terminal.PROGRESS';
-      data: { terminalId: string; state: 'none' | 'running' | 'error' | 'indeterminate' | 'paused'; percent: number | null };
-    }
-  /** The name the program gave its terminal, which is empty when it took the name back */
-  | { type: 'terminal.TITLED'; data: { terminalId: string; title: string } }
-  | { type: 'terminal.CLOSED'; data: { terminalId: string } }
-  /**
-   * The shell ended badly and **the terminal was kept**, so the user can read what it said and start it
-   * again where it was. A shell that exits 0 is a user closing their terminal and sends `CLOSED` instead.
-   */
-  | { type: 'terminal.CRASHED'; data: { terminalId: string; code: number | null } }
-  /**
-   * The grid the pty is actually running at, which is **not** necessarily the one a window asked for.
-   *
-   * A pty has one `(cols, rows)` and the window that opened it owns them (M2), so a second window's fit is
-   * refused — and a window that is never told renders at a grid nothing agreed to. This carries the accepted
-   * one, so no window has to assume its own request took effect: broadcast when the grid moved, since every
-   * window showing the terminal needs it. A window whose own fit was refused is told by the answer to its
-   * `terminal.RESIZE_TERMINAL`, that being news to nobody else.
-   */
-  | { type: 'terminal.RESIZED'; data: { terminalId: string; cols: number; rows: number } }
-  /** A new shell is running under a terminal that was already there; `generation` says how many it has had */
-  | { type: 'terminal.RESTARTED'; data: TerminalInfo }
-  | { type: 'terminal.RENAMED'; data: { terminalId: string; customTitle: string } }
-  | { type: 'terminal.CWD_CHANGED'; data: { terminalId: string; cwd: string; title?: string } }
-  /** Whether a terminal's shell outlives the app changed: news for every window, which each draws on its tab */
-  | { type: 'terminal.KEPT'; data: { terminalId: string; kept: boolean } }
-  /**
-   * What a terminal's programs say they are doing changed, or what of it the person has seen did: news for
-   * every window. **Every record, as it stands** — a window replaces what it held. Empty when there is none
-   */
-  | { type: 'terminal.STATUS'; data: { terminalId: string; statuses: TerminalStatus[] } };
-
-/**
- * What a window asks of the terminals, answered by the code system's terminal child (`terminalSystem`). A terminal
- * that is not there, or a broker that refused, is a failure whoever asked is answered with and shows
- */
-export type TerminalAsks = {
-  /**
-   * `target` is one of the code settings' `terminalTargets`, by id: somewhere other than this machine to run it.
-   * Answered with the terminal *you* asked for: its id does not exist until it is created, so nothing the asker sent
-   * could identify it. Every window hears `terminal.CREATED` as well, and none of them opens it
-   */
-  'terminal.CREATE_TERMINAL': {
-    args: { title?: string; cwd?: string; shell?: string; cols?: number; rows?: number; target?: string };
-    answer: TerminalInfo;
-    refuses: { 'not-ready': {}; 'limit-reached': {}; invalid: {} };
-  };
-  'terminal.CLOSE_TERMINAL': { args: { terminalId: string }; refuses: { 'not-ready': {}; 'not-found': {}; 'broker-refused': {} } };
-  /** Start a new shell under a terminal that already exists, keeping its id and everything attached to it */
-  'terminal.RESTART_TERMINAL': { args: { terminalId: string }; refuses: { 'not-ready': {}; 'not-found': {} } };
-  /**
-   * This window's fit. Answered with the grid the pty runs at when that is not the one asked for — another window's
-   * smaller fit holds it — and `null` when it took
-   */
-  'terminal.RESIZE_TERMINAL': {
-    args: { terminalId: string; cols: number; rows: number; cellWidth?: number; cellHeight?: number };
-    answer: { terminalId: string; cols: number; rows: number } | null;
-    refuses: { 'not-found': {} };
-  };
-  'terminal.RENAME_TERMINAL': { args: { terminalId: string; customTitle: string }; refuses: { 'not-found': {} } };
-  /** The running terminals */
-  'terminal.REFRESH_LIST': { answer: TerminalInfo[] };
-  /** A running terminal, to open as a tab */
-  'terminal.OPEN_TERMINAL_TAB': { args: { terminalId: string }; answer: TerminalInfo; refuses: { 'not-found': {} } };
-  /** Whether that terminal's shell goes on running when the app is not, to be taken up again at the next start */
-  'terminal.KEEP_TERMINAL': { args: { terminalId: string; kept: boolean }; refuses: { 'not-found': {}; invalid: {} } };
-  /**
-   * Open that terminal's recording to look back through, drawn at this size, for the window that asked: `session` is
-   * what its view is drawn from, and it runs between `first` and `last`, in milliseconds since the Unix epoch
-   */
-  'terminal.REWIND': {
-    args: { terminalId: string; cols: number; rows: number };
-    answer: { terminalId: string; session: string; first: number; last: number };
-    refuses: { 'not-found': {} };
-  };
-  /**
-   * Show an open recording as it was at `at`, in milliseconds since the Unix epoch. Answered with the moment it
-   * shows now, `null` where the recording is not open
-   */
-  'terminal.REWIND_SEEK': { args: { session: string; at: number }; answer: { session: string; at: number } | null };
-};
-
 // ── actions ─────────────────────────────────────────────────────────
 
 /** What a window asks of an action's code, answered by the code system's actions child (`actionsSystem`) */
@@ -623,7 +502,6 @@ export type GitHubAsks = {
 
 export type IncomingCodeEvents =
   | IncomingExplorerEvents
-  | IncomingTerminalEvents
   | IncomingGitHubEvents
   | { type: 'SET_BASE_DIRECTORY'; path: string; fromUserNavigation?: boolean; fromPicker?: boolean }
   /** Works in one of them: it becomes the base directory, and the folder the user opened is still what is listed */
@@ -641,7 +519,6 @@ export type OutgoingCodeEvents =
   | OutgoingExplorerEvents
   | OutgoingCommitEvents
   | OutgoingPullRequestEvents
-  | OutgoingTerminalEvents
   | OutgoingGitHubEvents
   /**
    * The code surface's directory moved, for every window, which all show the one directory: each asks again for what
@@ -671,15 +548,7 @@ export type CodeSystemAsks = {
  * Every ask the code system answers. A child's asks are named for it (`commit.*`), which is the panel that takes
  * their answers; the system answers them all, each child's handlers beside that child's machine
  */
-export type CodeAsks = CodeSystemAsks
-  & ExplorerAsks
-  & SearchAsks
-  & CommitAsks
-  & PullRequestAsks
-  & TerminalAsks
-  & ActionsAsks
-  & PromptsAsks
-  & GitHubAsks;
+export type CodeAsks = CodeSystemAsks & ExplorerAsks & SearchAsks & CommitAsks & PullRequestAsks & ActionsAsks & PromptsAsks & GitHubAsks;
 
 export type Contract = {
   context: CodeSystemContext;

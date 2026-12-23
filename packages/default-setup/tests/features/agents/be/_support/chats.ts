@@ -1,0 +1,107 @@
+// A chat with an agent as the app has it: what is said in it, its turns and what they ask, with a fake taking them.
+import { settles, testRootEvents } from '@apackdev/sdk/testing';
+import { answer, changeSettings, send, stop, type SendArgs } from '#features/agents/be/agents.ts';
+import type { AgentProvider } from '#features/agents/be/provider.ts';
+import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
+import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
+import { addSession, findSession, latestTurnOf, turnsOf } from '#features/agents/be/repository.ts';
+import { findOpenRequest, type AskedOfUser } from '#features/agents/be/requests.ts';
+import { isHeld } from '#features/agents/be/turn.ts';
+import type { RequestAnswer, Turn } from '#features/agents/be/types.ts';
+import type { MessageEntity, ToolActivityEntry } from '#features/threads/be/types.ts';
+import { transact, type EARS } from '#generated/ears.ts';
+import { repository } from '#generated/repository.ts';
+import type { AgentsAtWork } from './agents-at-work.ts';
+
+export interface Agent {
+  provider: AgentProvider;
+  /** The settings with which it asks nothing, and those with which it asks before it changes a file */
+  free: Record<string, unknown>;
+  strict: Record<string, unknown>;
+}
+
+/** Every agent the app has: what each of them has to do is asked of all of them */
+export const AGENTS: Agent[] = [
+  { provider: claudeCode, free: { permissionMode: 'bypassPermissions' }, strict: { permissionMode: 'default' } },
+  { provider: codexAgent, free: { sandbox: 'danger-full-access' }, strict: { sandbox: 'read-only' } },
+];
+
+/** What a command refuses with, as an error that says its kind */
+export const scope = {
+  refuse: (kind: string, message: string) => Object.assign(new Error(message), { kind }),
+  signal: new AbortController().signal,
+  progress: () => {},
+};
+
+export type Chat = ReturnType<typeof chatWith>;
+
+/** A thread whose agent works in the spec's folder */
+export function chatWith(work: AgentsAtWork, { id: agent }: AgentProvider, settings: Record<string, unknown> = {}) {
+  const thread = transact(() => {
+    const { id } = repository.threadCommands.create({ topic: 'A chat', instructions: '' });
+    addSession({ thread: id, provider: agent, cwd: work.folder, settings });
+    return id;
+  });
+  return {
+    thread,
+    say: (text: string, over: Partial<SendArgs> = {}) => send({ threadId: thread, agent, plan: false, text, ...over }),
+    stop: () => stop({ threadId: thread }),
+    set: (change: Record<string, unknown>) => changeSettings({ threadId: thread, agent, change }, scope),
+    session: () => findSession(thread, agent)!,
+    turns: () => turnsOf(thread),
+    shown: () => shownIn(thread),
+    asked: () => askedIn(thread),
+    quiet: () => quietIn(thread),
+  };
+}
+
+/** Waits for a thread to have nothing under way, and answers its last turn */
+export async function quietIn(thread: EARS.EntityId): Promise<Turn> {
+  await settles(() => {
+    if (isHeld(thread)) throw new Error(`Something is under way in the thread: ${shownIn(thread).join(' | ')}`);
+  });
+  return latestTurnOf(thread)!;
+}
+
+/** The first thing that waits for the user in a thread, once something does */
+export async function askedIn(thread: EARS.EntityId): Promise<AskedOfUser> {
+  return settles(() => {
+    const [open] = latestTurnOf(thread)?.requests ?? [];
+    const asked = open && findOpenRequest(open.messageId, open.blockId);
+    if (!asked) throw new Error(`Nothing is asked in the thread: ${shownIn(thread).join(' | ')}`);
+    return asked;
+  });
+}
+
+export const reply = ({ open: { messageId, blockId } }: AskedOfUser, response: RequestAnswer) =>
+  answer({ messageId, blockId, response }, scope);
+
+/** Allows what is asked, or does not */
+export function permit(asked: AskedOfUser, allows = true) {
+  if (asked.request.kind !== 'permission') throw new Error(`It asks for ${asked.request.kind}`);
+  return reply(asked, { kind: 'permission', choice: asked.request.choices.find((each) => each.allows === allows)!.id });
+}
+
+/** What a thread shows, each message in a line: whose it is, how its tools went, and its text */
+export function shownIn(thread: EARS.EntityId): string[] {
+  return ((repository.chatQueries.threadData(thread)?.messages ?? []) as MessageEntity[]).map((message) => {
+    const { sender, text, status, asideText, blocks = [] } = message;
+    if (blocks.some(({ type }) => type === 'request')) return `asked: ${asideText ?? text}`;
+    const tools = blocks.flatMap(({ type, props }) =>
+      type === 'tool-activity' ? (props.entries as ToolActivityEntry[]).map((entry) => entry.status) : [],
+    );
+    const marks = [...(status ? [`(${status})`] : []), ...(tools.length > 0 ? [`[${tools.join(', ')}]`] : [])];
+    return [`${sender}:`, ...marks, text].join(' ').trimEnd();
+  });
+}
+
+/** What the flows are told while `during` runs */
+export async function toldToFlows(during: () => Promise<unknown>): Promise<Array<{ eventType: string; payload: Record<string, unknown> }>> {
+  const told: Array<{ eventType: string; payload: Record<string, unknown> }> = [];
+  const stopListening = testRootEvents.onIncoming(({ event }) => {
+    if (event.type === 'TRIGGER_BRAIN_EVENT') told.push(event as unknown as (typeof told)[number]);
+  });
+  await during();
+  stopListening();
+  return told;
+}

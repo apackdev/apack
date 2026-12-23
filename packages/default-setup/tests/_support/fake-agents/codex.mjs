@@ -299,13 +299,17 @@ function serve() {
           );
           break;
         case 'run':
-          await use(
-            { type: 'commandExecution', id: randomUUID(), command: words, cwd: thread.cwd },
-            {
-              asks: sandbox !== 'dangerFullAccess' && !thread.accepted?.includes(words),
-              request: { method: 'item/commandExecution/requestApproval', key: words, params: { command: words, cwd: thread.cwd } },
-              act: () => ({ exitCode: 0, aggregatedOutput: `ran ${words}` }),
-            },
+          await Promise.all(
+            words.split(' & ').map((command) =>
+              use(
+                { type: 'commandExecution', id: randomUUID(), command, cwd: thread.cwd },
+                {
+                  asks: sandbox !== 'dangerFullAccess' && !thread.accepted?.includes(command),
+                  request: { method: 'item/commandExecution/requestApproval', key: command, params: { command, cwd: thread.cwd } },
+                  act: () => ({ exitCode: 0, aggregatedOutput: `ran ${command}` }),
+                },
+              ),
+            ),
           );
           break;
         case 'write': {

@@ -206,7 +206,8 @@ Estimate: about 3 days for the hub and its consumers, plus about 1 day for the r
 
 - No attribution lines in commits or PRs. Never `git stash`. Never kill processes by pattern, only by a captured PID.
 - Never launch the app without an isolated `APACK_USER_DATA_DIR`.
-  - Never read or write `~/Library/Application Support/apack` or `~/Library/Logs/abuddy`.
+  - Never read or write `~/Library/Application Support/apack`, `~/Library/Logs/apack`, or what the app left in either
+    place under its earlier name.
   - Never touch `main.jsonl`.
 - Don't edit version or release metadata. Don't merge unless asked. No draft PRs. Remote branch deletes need an explicit ask.
 - No mutation testing of process-control code on this machine.

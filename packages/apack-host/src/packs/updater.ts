@@ -9,14 +9,14 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 const logger = createLogger('pack-updater');
 
-export interface UpdateCheckResult {
+interface UpdateCheckResult {
   packId: string;
   currentVersion: string;
   availableVersion: string;
   installedFrom: string;
 }
 
-export interface ReleaseCandidate {
+interface ReleaseCandidate {
   version: string;
   tag: string;
   /** Set when the release's hostVersion couldn't be read: why. The installer checks it again. */
@@ -147,23 +147,6 @@ export async function checkForUpdates(options: { hostVersion?: string } = {}): P
 
   logger.info(`Update check complete: ${results.length} update(s) available`);
   return results;
-}
-
-export function getAvailableUpdates(): UpdateCheckResult[] {
-  return installedPacks()
-    .filter(
-      ({ manifest, record }) =>
-        record.updatesWith !== 'app'
-        && record.availableVersion
-        && record.installedFrom
-        && isNewer(record.availableVersion, manifest.version),
-    )
-    .map(({ manifest, record }) => ({
-      packId: record.id,
-      currentVersion: manifest.version,
-      availableVersion: record.availableVersion!,
-      installedFrom: record.installedFrom!,
-    }));
 }
 
 function isNewer(candidate: string, current: string): boolean {

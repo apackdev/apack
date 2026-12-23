@@ -10,7 +10,7 @@ import type { AddressInfo } from 'node:net';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { services } from '#generated/services.ts';
-import { answered, refused } from './_support/asks.ts';
+import { answered, refused } from '../../../_support/asks.ts';
 
 const dirs: string[] = [];
 const servers: http.Server[] = [];

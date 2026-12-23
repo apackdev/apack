@@ -17,10 +17,6 @@ const PURE_DIRS = ['broker', 'build', 'database', 'logs'] as const;
 // Specs in the opted-in trees (or top-level `tests/*.spec.ts`) that use bindHost, vi.mock,
 // fake timers, global spies, or globalThis writes stay isolated.
 const PURE_TREE_ISOLATED = [
-  'tests/build/compiler-inputs/compiler-file-reads.spec.ts',
-  'tests/build/compiler-paths.windows.spec.ts',
-  'tests/build/compiler-watch-paths.spec.ts',
-  'tests/build/package-inputs.spec.ts',
   'tests/build/shared-deps.spec.ts',
   'tests/build/source-resolution.spec.ts',
   'tests/build/subpath-imports.spec.ts',

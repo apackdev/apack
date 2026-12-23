@@ -86,18 +86,18 @@ export const definePrompt = <F extends Fields = {}>({
 
 /** One of the values a script takes, described: a JSON Schema with the `x-` annotations its form reads */
 export interface ParamSchema {
-  type?: string | string[];
+  type?: string | readonly string[];
   /** Its name. The one it is given by, in words, when absent */
   title?: string;
   description?: string;
   /** What it is when nothing was given */
   default?: unknown;
-  enum?: unknown[];
+  enum?: readonly unknown[];
   properties?: Record<string, ParamSchema>;
-  required?: string[];
+  required?: readonly string[];
   items?: ParamSchema;
   additionalProperties?: boolean | ParamSchema;
-  anyOf?: ParamSchema[];
+  anyOf?: readonly ParamSchema[];
   minimum?: number;
   maximum?: number;
   multipleOf?: number;

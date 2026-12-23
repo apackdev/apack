@@ -1,0 +1,286 @@
+// A turn in a thread, whichever agent takes it: what it leaves there, what waits for it, how it is stopped and how it
+// fails. The agents are the fakes, each a real process.
+import { describe, expect, it } from 'vitest';
+import { settles } from '@apackdev/sdk/testing';
+import { unqueue } from '#features/agents/be/agents.ts';
+import { changeTurn, turnById } from '#features/agents/be/repository.ts';
+import { endAllTurns, endTurn, isHeld, settleTurns } from '#features/agents/be/turn.ts';
+import { transact } from '#generated/ears.ts';
+import { repository } from '#generated/repository.ts';
+import { featureSettings } from '#generated/settings.ts';
+import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
+import { AGENTS, chatWith, permit, reply, toldToFlows } from './_support/chats.ts';
+
+const work = agentsAtWork();
+
+describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))('$name', ({ provider, free, strict }) => {
+  const chat = (settings: Record<string, unknown> = free) => chatWith(work, provider, settings);
+  /** Waits until the thread shows this line */
+  const shows = (of: ReturnType<typeof chat>, line: string) => settles(() => expect(of.shown()).toContain(line));
+
+  describe('a turn', () => {
+    it('leaves its reply, and says what it used', async () => {
+      const one = chat();
+      const { messageId } = one.say('think how hard then read notes.txt then say done with it');
+      expect(await one.quiet()).toMatchObject({
+        state: 'done',
+        message: messageId,
+        requests: [],
+        ref: expect.stringMatching(/./),
+        usage: { input: 100, output: 3, cacheRead: 20 },
+        startedAt: expect.any(Number),
+        endedAt: expect.any(Number),
+      });
+      expect(one.shown()).toEqual(['user: think how hard then read notes.txt then say done with it', 'assistant: [ok] done with it']);
+      const [, answered] = repository.chatQueries.threadData(one.thread)!.messages!;
+      expect(answered).toMatchObject({ id: one.turns()[0].reply, responseTimestamp: expect.any(Number) });
+      expect(answered.blocks!.map(({ type, props }) => [type, props.state])).toEqual([
+        ['thinking', 'done'],
+        ['tool-activity', 'done'],
+      ]);
+      expect(one.session()).toMatchObject({ ref: expect.stringMatching(/./), model: expect.stringMatching(/./), cwd: work.folder });
+    });
+
+    it('goes on with the session of the one before it', async () => {
+      const one = chat();
+      one.say('say one');
+      await one.quiet();
+      one.say('recall');
+      await one.quiet();
+      expect(one.shown().at(-1)).toBe('assistant: I was told: say one | recall');
+    });
+
+    it('is told to the flows as it starts, as it asks and as it ends', async () => {
+      const one = chat(strict);
+      const told = await toldToFlows(async () => {
+        one.say('run make it');
+        permit(await one.asked());
+        await one.quiet();
+      });
+      const of = { threadId: one.thread, turnId: one.turns()[0].id, agent: provider.id };
+      expect(told.map(({ eventType, payload }) => [eventType, payload])).toEqual([
+        ['agent.turn.started', of],
+        ['agent.turn.asked', { ...of, request: 'permission' }],
+        ['agent.turn.ended', { ...of, outcome: 'done' }],
+      ]);
+    });
+
+    it('fails with why, said below what it had said', async () => {
+      const one = chat();
+      one.say('say hello then fail the model is overloaded');
+      expect(await one.quiet()).toMatchObject({ state: 'failed', error: 'the model is overloaded' });
+      expect(one.shown().at(-1)).toBe('assistant: hello\n\n⚠️ the model is overloaded');
+    });
+
+    it('fails with how to get the agent where it is not there, and leaves the thread to the next message', async () => {
+      const one = chat();
+      const program = `${work.folder}/nothing-here`;
+      featureSettings.forFeature('agents').set({ path: ['agents', provider.id], value: { program } });
+      one.say('say hello');
+      const { error } = await one.quiet();
+      expect(error).toContain(program);
+      expect(one.shown()).toEqual(['user: say hello', `assistant: ⚠️ ${error}`]);
+
+      const { paths } = work.fakes;
+      featureSettings
+        .forFeature('agents')
+        .set({ path: ['agents', provider.id], value: { program: paths[provider.id as keyof typeof paths] } });
+      one.say('say hello');
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+    });
+
+    it('has a tool it never spoke of again end as the turn did', async () => {
+      const one = chat(strict);
+      one.say('run make it then say done');
+      const asked = await one.asked();
+      expect(one.shown()[1]).toBe('assistant: [running]');
+      reply(asked, { kind: 'permission', choice: asked.request.kind === 'permission' ? asked.request.choices.at(-1)!.id : '' });
+      await one.quiet();
+      expect(one.shown()[1]).toBe('assistant: [denied]');
+    });
+  });
+
+  describe('a message sent while a turn is under way', () => {
+    it('waits for it, and goes next', async () => {
+      const one = chat();
+      one.say('wait go then say one');
+      one.say('say two');
+      expect(one.shown()).toEqual(['user: wait go then say one', 'user: (queued) say two']);
+      expect(one.turns().map(({ state }) => state)).toEqual(['running', 'queued']);
+      work.fakes.release('go');
+      await one.quiet();
+      expect(one.shown()).toEqual(['user: wait go then say one', 'assistant: one', 'user: say two', 'assistant: two']);
+    });
+
+    it('takes the place of one that waits already', async () => {
+      const one = chat();
+      one.say('wait go then say one');
+      one.say('say two');
+      one.say('say three');
+      work.fakes.release('go');
+      await one.quiet();
+      expect(one.shown()).toEqual([
+        'user: wait go then say one',
+        'user: (cancelled) say two',
+        'assistant: one',
+        'user: say three',
+        'assistant: three',
+      ]);
+      expect(toldTo(work.fakes)).not.toContain('say two');
+    });
+
+    it('can be taken back until it goes', async () => {
+      const one = chat();
+      const first = one.say('wait go then say one');
+      const second = one.say('say two');
+      unqueue(second);
+      unqueue(first);
+      work.fakes.release('go');
+      await one.quiet();
+      expect(one.shown()).toEqual(['user: wait go then say one', 'user: (cancelled) say two', 'assistant: one']);
+      expect(one.turns()).toHaveLength(1);
+    });
+
+    it('goes also when the turn fails', async () => {
+      const one = chat();
+      one.say('wait go then fail the model is overloaded');
+      one.say('say two');
+      work.fakes.release('go');
+      await one.quiet();
+      expect(one.shown().at(-1)).toBe('assistant: two');
+    });
+  });
+
+  describe('a turn that is stopped', () => {
+    it('keeps what it said, and takes back the message that waits', async () => {
+      const one = chat();
+      one.say('say hello then wait for-ever then say goodbye');
+      one.say('say two');
+      await shows(one, 'assistant: hello');
+      one.stop();
+      expect(one.turns()).toMatchObject([{ state: 'stopped' }]);
+      expect(await one.quiet()).toMatchObject({ state: 'stopped', endedAt: expect.any(Number) });
+      expect(one.shown()).toEqual(['user: say hello then wait for-ever then say goodbye', 'assistant: hello', 'user: (cancelled) say two']);
+    });
+
+    it('is over before a message sent after it goes', async () => {
+      const one = chat();
+      one.say('say hello then wait for-ever');
+      await shows(one, 'assistant: hello');
+      one.stop();
+      one.say('recall');
+      expect(one.shown().at(-1)).toBe('user: (queued) recall');
+      await one.quiet();
+      expect(one.shown().at(-1)).toBe('assistant: I was told: say hello then wait for-ever | recall');
+    });
+
+    it('is never started where it is stopped at once', async () => {
+      const one = chat();
+      one.say('say hello');
+      one.stop();
+      expect(await one.quiet()).toMatchObject({ state: 'stopped' });
+      expect(one.shown()).toEqual(['user: say hello']);
+      expect(toldTo(work.fakes)).not.toContain('say hello');
+    });
+
+    it('is left alone where there is none', async () => {
+      const one = chat();
+      one.stop();
+      one.say('say hello');
+      await one.quiet();
+      one.stop();
+      expect(one.turns()).toMatchObject([{ state: 'done' }]);
+    });
+  });
+
+  describe('a thread taken from its turn', () => {
+    it('is written no more', async () => {
+      const one = chat();
+      one.say('say hello then wait for-ever then say goodbye');
+      await shows(one, 'assistant: hello');
+      const over = endTurn(one.thread);
+      expect(isHeld(one.thread)).toBe(false);
+      await over;
+      expect(one.turns()).toMatchObject([{ state: 'running' }]);
+      expect(one.shown().at(-1)).toBe('assistant: hello');
+    });
+  });
+
+  describe('the app closing', () => {
+    it('has a turn under way fail, with what it said and why, once the app is there again', async () => {
+      const one = chat();
+      one.say('say hello then read notes.txt then wait for-ever');
+      one.say('say two');
+      await shows(one, 'assistant: [ok] hello');
+      endAllTurns();
+      settleTurns();
+      expect(one.turns()).toMatchObject([{ state: 'failed', error: 'The app was restarted before this was done' }]);
+      expect(one.shown()).toEqual([
+        'user: say hello then read notes.txt then wait for-ever',
+        'assistant: [ok] hello\n\n⚠️ The app was restarted before this was done',
+        'user: (cancelled) say two',
+      ]);
+      expect(repository.chatQueries.threadData(one.thread)!.messages![1].blocks![0].props).toMatchObject({ state: 'error' });
+      one.say('say here again');
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
+    });
+
+    it('leaves what waits for the user waiting, and the answer goes to a turn that takes it up', async () => {
+      const one = chat(strict);
+      one.say('run make it then say done');
+      await one.asked();
+      endAllTurns();
+      settleTurns();
+      expect(one.turns()).toMatchObject([{ state: 'waiting' }]);
+
+      permit(await one.asked());
+      expect(one.turns()).toMatchObject([{ state: 'stopped' }, { state: 'running' }]);
+      await one.quiet();
+      expect(one.shown().slice(0, 3)).toEqual(['user: run make it then say done', 'assistant: [denied]', 'asked: ✓ Approved — make it']);
+      expect(toldTo(work.fakes)).toContain('They allow it');
+    });
+
+    it('fails a turn that waits for a secret, which is not kept', async () => {
+      const one = chat();
+      one.say('wait for-ever');
+      await settles(() => expect(one.turns()).toMatchObject([{ state: 'running' }]));
+      endAllTurns();
+      const [{ id }] = one.turns();
+      transact(() => changeTurn(id, { state: 'waiting', requests: [{ id: 'r1', kind: 'input', messageId: id, blockId: id }] }));
+      settleTurns();
+      expect(turnById(id)).toMatchObject({ state: 'failed', requests: [] });
+    });
+  });
+
+  describe('the folder a turn runs in', () => {
+    const nowhere = () => {
+      const one = chat();
+      featureSettings.forFeature('code').set({ path: ['defaultBaseDirectory'], value: '' });
+      return one;
+    };
+
+    it('is asked for where the user wants to choose it, and is where the app works from then on', async () => {
+      const one = nowhere();
+      one.say('say hello', { pickFolder: true });
+      const asked = await one.asked();
+      expect(asked.request.kind).toBe('folder');
+      expect(toldTo(work.fakes)).not.toContain('say hello');
+
+      reply(asked, { kind: 'folder', path: work.folder });
+      await one.quiet();
+      expect(one.shown()).toEqual(['user: say hello', `asked: Selected: ${work.folder}`, 'assistant: hello']);
+      expect(one.turns()).toMatchObject([{ state: 'done' }]);
+      expect(featureSettings.forFeature('code').get()?.defaultBaseDirectory).toBe(work.folder);
+    });
+
+    it('is asked for no more once the user says something else', async () => {
+      const one = nowhere();
+      one.say('say hello', { pickFolder: true });
+      await one.asked();
+      one.say('say two');
+      await one.quiet();
+      expect(one.shown()).toEqual(['user: say hello', 'asked: Cancelled — Folder', 'user: say two', 'assistant: two']);
+      expect(one.turns()).toMatchObject([{ state: 'stopped' }, { state: 'done' }]);
+    });
+  });
+});

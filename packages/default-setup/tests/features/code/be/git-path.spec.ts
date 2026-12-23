@@ -8,7 +8,7 @@ import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { featureSettings } from '#generated/settings.ts';
 import { resolveGitPath } from '#features/code/be/utils/resolve-cli.ts';
-import { refused } from './_support/asks.ts';
+import { refused } from '../../../_support/asks.ts';
 
 const dirs: string[] = [];
 let app: Awaited<ReturnType<typeof startApp>> | undefined;

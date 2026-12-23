@@ -122,41 +122,15 @@ export function buildChildEnv(override?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...agentChildEnvironment(process.env), ...override };
   delete env.ANTHROPIC_API_KEY;
 
-  // Disable the CLI's tool-search / deferred-tool feature. Claude Code's
-  // tool-search mode ships enabled by default — see leaked source at
-  //   packages/claude-code/src/utils/toolSearch.ts:197
-  //     `return 'tst' // default: always defer MCP and shouldDefer tools`
-  // — and it hides every tool tagged `shouldDefer: true` from Claude's
-  // initial tool list until ToolSearchTool has already emitted a prior
-  // `tool_reference` block discovering it. On the first turn of a fresh
-  // plan-mode session no such prior discoveries exist, so `ExitPlanMode`
-  // (which has `shouldDefer: true` at
-  //   packages/claude-code/src/tools/ExitPlanModeTool/ExitPlanModeV2Tool.ts:166
-  // ) never appears in Claude's tools list. Claude reads the plan-mode
-  // system reminder telling it to call ExitPlanMode but can't, falls
-  // back to prose — "Would you like me to proceed with the
-  // implementation?" — and bypasses our plan-approval flow in chat.ts's
-  // onPermissionRequest closure entirely.
-  //
-  // apack doesn't have the monster MCP tool counts tool search was
-  // designed to optimise, so the feature is pure downside for us.
-  // Setting `ENABLE_TOOL_SEARCH=0` hits the `isEnvDefinedFalsy` branch
-  // at `toolSearch.ts:196` → forces mode to `'standard'` → makes
-  // `useToolSearch = false` at `claude.ts:1120` → the `!useToolSearch`
-  // path at `claude.ts:1168-1171` includes every tool (ExitPlanMode,
-  // NotebookEdit, LSPTool, …) in Claude's effective tools list from
-  // turn 1. Plan approval flow then works on the first try.
+  // Offer Claude every tool from the first turn. Left alone, the CLI keeps some of them for Claude to look up first (tool
+  // search, in its documentation), and a fresh plan-mode session is observed to start without `ExitPlanMode`: told to
+  // call a tool it does not have, Claude asks in prose whether to go on, which is no request the app can show for
+  // approval. What the search saves is the room many MCP tools take, and a session here has few.
   env.ENABLE_TOOL_SEARCH = '0';
 
-  // Enable Claude Code's file-history checkpointing in SDK / non-interactive
-  // mode. Without this, `fileHistoryEnabled()` in
-  //   packages/claude-code/src/utils/fileHistory.ts
-  // returns false under --print (which we always use), so no per-turn file
-  // snapshots are recorded AND `--rewind-files` bails with
-  //   "File rewinding is not enabled."
-  // Claude's interactive TUI never hits this gate (different code path), so
-  // matching it requires opting into the SDK equivalent explicitly. Callers
-  // can still override by setting the env var themselves (including to '').
+  // Keep checkpoints of the files Claude edits, which a non-interactive run does only when asked (Agent SDK, file
+  // checkpointing): without it `--rewind-files` fails with "File rewinding is not enabled". A caller's own value stays,
+  // an empty one included.
   if (env.CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING === undefined) {
     env.CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING = 'true';
   }
