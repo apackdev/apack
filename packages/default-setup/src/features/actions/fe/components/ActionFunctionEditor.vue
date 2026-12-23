@@ -1,21 +1,13 @@
 <template>
-  <SimpleMonacoEditor
-    :model-value="value"
-    language="typescript"
-    :function-body="true"
-    dsl-type="action"
-    :dsl-params="inputParams"
-    :placeholder="placeholder"
-    @update:model-value="$emit('update', $event)"
-    class="h-full"
-  />
+  <CodeEditor :value="value" :libs="libs" :options="{ placeholder }" label="Function" @update:value="$emit('update', $event)" />
 </template>
 
 <script setup lang="ts">
-import SimpleMonacoEditor from '@apackdev/ui/components/SimpleMonacoEditor';
+import CodeEditor from '@apackdev/ui/design/CodeEditor';
+import { useDslLibs } from '@apackdev/ui/monaco/scripts';
 import type { ActionParameter } from '@apackdev/sdk';
 
-defineProps<{
+const props = defineProps<{
   value: string;
   inputParams?: Record<string, ActionParameter>;
 }>();
@@ -23,6 +15,8 @@ defineProps<{
 defineEmits<{
   update: [value: string];
 }>();
+
+const libs = useDslLibs('action', () => props.inputParams ?? {});
 
 const placeholder = `// Example action function
 const { threadId, question } = params;

@@ -9,5 +9,3 @@ declare module 'virtual:dev-pack-frontends' {
   const packs: Record<string, () => Promise<{ default: PackFERegistration }>>;
   export default packs;
 }
-
-declare module 'virtual:host-shared-modules' {}

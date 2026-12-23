@@ -1,0 +1,438 @@
+// @vitest-environment jsdom
+// A tree from the keyboard and with the mouse: walking it, choosing in it, renaming in place, and moving what is in it
+import '../_support/browser.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { h, nextTick } from 'vue';
+import Tree, { type TreeMove, type TreeNode } from '../../src/design/Tree.vue';
+import { byRole, mountHeld, press, settle, unmountAll } from '../_support/mount.ts';
+
+afterEach(() => {
+  unmountAll();
+  vi.useRealTimers();
+});
+
+const node = (id: string, children?: TreeNode<string>[], more: Partial<TreeNode<string>> = {}): TreeNode<string> => ({
+  id,
+  name: id,
+  children,
+  data: `the ${id}`,
+  ...more,
+});
+const files = () => [node('src', [node('app.ts'), node('index.ts')]), node('docs', []), node('readme.md')];
+
+const tree = () => document.querySelector<HTMLElement>('[role="tree"]')!;
+const rows = () => [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')];
+const nameOf = (row: Element) => row.textContent!.trim();
+const names = () => rows().map(nameOf);
+const row = (name: string) => rows().find((element) => nameOf(element) === name)!;
+const chosen = () =>
+  rows()
+    .filter((element) => element.getAttribute('aria-selected') === 'true')
+    .map(nameOf);
+/** What the tree says the keys are on */
+const active = () => nameOf(document.getElementById(tree().getAttribute('aria-activedescendant')!)!);
+const said = () => document.querySelector('[data-announcements]')?.textContent;
+
+type Props = Record<string, unknown> & { nodes: TreeNode<string>[] };
+
+async function openTree(given: Partial<Props> = {}, slots: Record<string, (scope: never) => unknown> = {}) {
+  const events = vi.fn<(name: string, ...given: unknown[]) => void>();
+  const listen = Object.fromEntries(
+    ['open', 'keep', 'load', 'rename', 'rename-end', 'remove', 'move', 'drop-files'].map((name) => [
+      `on${name.replace(/(^|-)([a-z])/g, (_match, _dash, letter: string) => letter.toUpperCase())}`,
+      (...values: unknown[]) =>
+        events(
+          name,
+          ...values.map((value) => (value !== null && typeof value === 'object' && 'data' in value ? (value as TreeNode).id : value)),
+        ),
+    ]),
+  );
+  const held = await mountHeld<Props>(
+    Tree,
+    { label: 'Files', nodes: files(), expanded: ['src'], selection: [], ...listen, ...given },
+    ['expanded', 'selection'],
+    slots,
+  );
+  tree().focus();
+  await nextTick();
+  return { ...held, events };
+}
+
+function click(element: Element, given: MouseEventInit = {}) {
+  element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ...given }));
+  return nextTick();
+}
+
+describe('from the keyboard', () => {
+  it('walks the rows that are shown, choosing the one it is on', async () => {
+    await openTree();
+    expect(active()).toBe('src');
+    await press('ArrowDown');
+    expect([active(), chosen()]).toEqual(['app.ts', ['app.ts']]);
+    await press('End');
+    expect(active()).toBe('readme.md');
+    await press('ArrowDown');
+    expect(active()).toBe('readme.md');
+    await press('Home');
+    expect(active()).toBe('src');
+  });
+
+  it('opens a branch, goes into it, and comes back out of it', async () => {
+    const { props } = await openTree({ expanded: [] });
+    expect(names()).toEqual(['src', 'docs', 'readme.md']);
+    await press('ArrowRight');
+    expect(props.expanded).toEqual(['src']);
+    expect(row('src').getAttribute('aria-expanded')).toBe('true');
+    expect(row('readme.md').hasAttribute('aria-expanded')).toBe(false);
+    await press('ArrowRight');
+    expect(active()).toBe('app.ts');
+    await press('ArrowLeft');
+    expect(active()).toBe('src');
+    await press('ArrowLeft');
+    expect(names()).toEqual(['src', 'docs', 'readme.md']);
+  });
+
+  it('goes to what is typed, and to the next with the same letter', async () => {
+    await openTree({ nodes: [node('alpha'), node('beta'), node('bravo'), node('bravado')] });
+    await press('b');
+    expect(active()).toBe('beta');
+    await press('r');
+    expect(active()).toBe('bravo');
+    // After a pause a letter starts anew, past the row it is on
+    vi.useFakeTimers({ toFake: ['performance'] });
+    vi.advanceTimersByTime(60_000);
+    await press('b');
+    expect(active()).toBe('bravado');
+  });
+
+  it('opens what it is on, and leaves the keys it has no use for', async () => {
+    const { events } = await openTree();
+    await press('End');
+    await press('Enter');
+    await press(' ');
+    expect(events.mock.calls).toEqual([
+      ['open', 'readme.md'],
+      ['open', 'readme.md'],
+    ]);
+    expect(await press('F5')).toBe(true);
+    expect(await press('F2')).toBe(true);
+    expect(await press('s', { metaKey: true })).toBe(true);
+  });
+
+  it('chooses several with Shift, one more with Cmd, and all of them', async () => {
+    const { props } = await openTree({ multiple: true });
+    await press('ArrowDown');
+    await press('ArrowDown', { shiftKey: true });
+    await press('ArrowDown', { shiftKey: true });
+    expect(chosen()).toEqual(['app.ts', 'index.ts', 'docs']);
+    await press('ArrowUp', { shiftKey: true });
+    expect(chosen()).toEqual(['app.ts', 'index.ts']);
+
+    // The keys go on without the selection, and add to it where they stop
+    await press('End', { metaKey: true });
+    expect(chosen()).toEqual(['app.ts', 'index.ts']);
+    await press('Enter', { metaKey: true });
+    expect(chosen()).toEqual(['app.ts', 'index.ts', 'readme.md']);
+    expect(said()).toBe('3 selected');
+
+    await press('a', { metaKey: true });
+    expect(chosen()).toEqual(names());
+    await press('Escape');
+    expect(props.selection).toEqual([]);
+  });
+
+  it('removes all that is chosen, a branch with what is under it', async () => {
+    const { events } = await openTree({ multiple: true });
+    await press('ArrowDown', { shiftKey: true });
+    await press('ArrowDown', { shiftKey: true });
+    await press('ArrowDown', { shiftKey: true });
+    await press('Delete');
+    expect(events.mock.calls.map(([name, nodes]) => [name, (nodes as TreeNode[]).map(({ id }) => id)])).toEqual([
+      ['remove', ['src', 'docs']],
+    ]);
+  });
+});
+
+describe('with the mouse', () => {
+  it('chooses and opens what is pressed, a branch with its children', async () => {
+    const { events, props } = await openTree();
+    await click(row('readme.md'));
+    expect(chosen()).toEqual(['readme.md']);
+    await click(row('src'));
+    expect(props.expanded).toEqual([]);
+    expect(events.mock.calls).toEqual([
+      ['open', 'readme.md'],
+      ['open', 'src'],
+    ]);
+  });
+
+  it('opens a branch only with its arrow where a branch is something to open itself', async () => {
+    const { events, props } = await openTree({ pressExpands: false, expanded: [] });
+    await click(row('src'));
+    expect(props.expanded).toEqual([]);
+    expect(events.mock.calls).toEqual([['open', 'src']]);
+    await click(row('src').querySelector('[data-tree-chevron]')!);
+    expect(props.expanded).toEqual(['src']);
+    expect(events).toHaveBeenCalledOnce();
+  });
+
+  it('keeps what is pressed twice, without closing what the first press opened', async () => {
+    const { events, props } = await openTree({ expanded: [] });
+    await click(row('src'));
+    await click(row('src'), { detail: 2 });
+    row('src').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(props.expanded).toEqual(['src']);
+    expect(events.mock.calls).toEqual([
+      ['open', 'src'],
+      ['keep', 'src'],
+    ]);
+  });
+
+  it('chooses several with Cmd and Shift, without opening them', async () => {
+    const { events } = await openTree({ multiple: true });
+    await click(row('app.ts'), { metaKey: true });
+    await click(row('readme.md'), { metaKey: true });
+    expect(chosen()).toEqual(['app.ts', 'readme.md']);
+    await click(row('app.ts'), { metaKey: true });
+    expect(chosen()).toEqual(['readme.md']);
+    await click(row('index.ts'), { shiftKey: true });
+    expect(chosen()).toEqual(['app.ts', 'index.ts']);
+    expect(events).not.toHaveBeenCalled();
+  });
+
+  it('leaves a button in a row to itself', async () => {
+    const pressed = vi.fn();
+    const { events } = await openTree({}, {
+      after: ({ node: { id } }: { node: TreeNode<string> }) => h('button', { 'aria-label': `Stage ${id}`, 'onClick': pressed }),
+    } as never);
+    byRole('button', 'Stage readme.md').click();
+    await nextTick();
+    expect(pressed).toHaveBeenCalledOnce();
+    expect(events).not.toHaveBeenCalled();
+    expect(chosen()).toEqual([]);
+  });
+
+  it('asks for a menu about what is chosen, which what was clicked becomes', async () => {
+    const menu = vi.fn((clicked: TreeNode<string> | undefined) => [{ label: clicked ? `Copy ${clicked.id}` : 'New file' }]);
+    await openTree({ menu, multiple: true });
+    row('docs').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await settle();
+    expect(chosen()).toEqual(['docs']);
+    expect(byRole('menuitem', 'Copy docs')).toBeTruthy();
+    await press('Escape');
+    await settle();
+    tree().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await settle();
+    expect(byRole('menuitem', 'New file')).toBeTruthy();
+    expect(chosen()).toEqual(['docs']);
+  });
+});
+
+describe('children that come later', () => {
+  it('are asked for when their branch is opened, and only then', async () => {
+    const { events, props } = await openTree({ nodes: [node('big', undefined, { isBranch: true })], expanded: [] });
+    await press('ArrowRight');
+    expect(events.mock.calls).toEqual([['load', 'big']]);
+    expect(byRole('status', 'Loading')).toBeTruthy();
+
+    props.nodes = [node('big', [], { isBranch: true })];
+    await nextTick();
+    expect(document.querySelector('[role="status"][aria-label="Loading"]')).toBeNull();
+    expect(tree().textContent).toContain('Empty');
+    await press('ArrowLeft');
+    await press('ArrowRight');
+    expect(events).toHaveBeenCalledOnce();
+
+    props.nodes = [node('big', undefined, { isBranch: true, problem: 'No permission' })];
+    await nextTick();
+    expect(tree().textContent).toContain('No permission');
+  });
+});
+
+describe('a name edited in place', () => {
+  const field = () => document.querySelector<HTMLInputElement>('[role="treeitem"] input')!;
+  const write = (text: string) => {
+    field().value = text;
+    field().dispatchEvent(new Event('input', { bubbles: true }));
+    return nextTick();
+  };
+
+  it('starts with the name chosen and not its extension, and is kept with Enter', async () => {
+    const { events } = await openTree({ renamable: true });
+    await press('End');
+    await press('F2');
+    expect(document.activeElement).toBe(field());
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 'readme'.length]);
+    await write('notes.md');
+    await press('Enter');
+    expect(events.mock.calls).toEqual([
+      ['rename', 'readme.md', 'notes.md'],
+      ['rename-end', 'readme.md'],
+    ]);
+    expect(document.activeElement).toBe(tree());
+  });
+
+  it('is given up with Escape, and is not renamed to what it is called', async () => {
+    const { events } = await openTree({ renamable: true, enterRenames: true });
+    await press('End');
+    await press('Enter');
+    await write('other');
+    await press('Escape');
+    await press('Enter');
+    await press('Enter');
+    expect(events.mock.calls).toEqual([
+      ['rename-end', 'readme.md'],
+      ['rename-end', 'readme.md'],
+    ]);
+  });
+
+  it('stays until the name is one it can have, and is kept when the focus goes elsewhere', async () => {
+    const validateName = (_node: TreeNode<string>, name: string) => (name === 'docs' ? 'docs is taken' : undefined);
+    const { events } = await openTree({ renamable: true, validateName });
+    await press('End');
+    await press('F2');
+    await write('docs');
+    await press('Enter');
+    expect(events).not.toHaveBeenCalled();
+    expect(field().getAttribute('aria-invalid')).toBe('true');
+    expect(field().title).toBe('docs is taken');
+    await write('guide');
+    expect(field().getAttribute('aria-invalid')).toBeNull();
+    field().blur();
+    await nextTick();
+    expect(events.mock.calls[0]).toEqual(['rename', 'readme.md', 'guide']);
+    expect(field()).toBeNull();
+  });
+});
+
+describe('moving what is in it', () => {
+  const HEIGHT = 20;
+  /** jsdom lays nothing out: the rows are given places under each other */
+  function lay() {
+    rows().forEach((element, index) => {
+      element.getBoundingClientRect = () => new DOMRect(0, index * HEIGHT, 100, HEIGHT);
+    });
+  }
+  const transfer = (types: string[] = [], dropped: File[] = []) =>
+    ({ types, files: dropped, effectAllowed: '', dropEffect: '', setDragImage: () => {} }) as unknown as DataTransfer;
+
+  function drag(type: string, element: Element, dataTransfer: DataTransfer, part = 0.5) {
+    const at = rows().indexOf(element as HTMLElement);
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientY: (at + part) * HEIGHT });
+    element.dispatchEvent(Object.assign(event, { dataTransfer }));
+    return nextTick();
+  }
+  const moves = (events: ReturnType<typeof vi.fn>) =>
+    events.mock.calls
+      .filter(([name]) => name === 'move')
+      .map(([, move]) => {
+        const { nodes, target, position } = move as TreeMove<string>;
+        return `${nodes.map(({ id }) => id).join('+')} ${position} ${target?.id}`;
+      });
+
+  async function dragTo(from: string, to: string | undefined, part?: number) {
+    lay();
+    const data = transfer();
+    await drag('dragstart', row(from), data);
+    const over = to === undefined ? tree() : row(to);
+    await drag('dragover', over, data, part);
+    const { dropEffect } = data;
+    await drag('drop', over, data, part);
+    await drag('dragend', row(from), data);
+    return dropEffect;
+  }
+
+  it('puts something under a branch, or beside what isn’t one, where the order is not the user’s', async () => {
+    const { events } = await openTree({ movable: true });
+    expect(await dragTo('readme.md', 'docs')).toBe('move');
+    expect(await dragTo('readme.md', 'app.ts')).toBe('move');
+    expect(await dragTo('app.ts', undefined)).toBe('move');
+    expect(moves(events)).toEqual(['readme.md inside docs', 'readme.md inside src', 'app.ts inside undefined']);
+  });
+
+  it('refuses to put something where it is, in itself, or where it may not go', async () => {
+    const canMove = vi.fn(
+      (_nodes: readonly TreeNode<string>[], { target }: { target: TreeNode<string> | undefined }) => target?.id !== 'docs',
+    );
+    const { events } = await openTree({ movable: true, canMove });
+    expect(await dragTo('app.ts', 'index.ts')).toBe('none');
+    expect(await dragTo('src', 'app.ts')).toBe('none');
+    expect(await dragTo('readme.md', undefined)).toBe('none');
+    expect(await dragTo('readme.md', 'docs')).toBe('none');
+    expect(moves(events)).toEqual([]);
+  });
+
+  it('puts something between two others where the order is the user’s', async () => {
+    const { events } = await openTree({ movable: true, ordered: true });
+    await dragTo('readme.md', 'docs', 0.1);
+    await dragTo('readme.md', 'docs', 0.5);
+    await dragTo('app.ts', 'docs', 0.9);
+    // Under an open branch is before the first of its children
+    await dragTo('readme.md', 'src', 0.9);
+    expect(moves(events)).toEqual(['readme.md before docs', 'readme.md inside docs', 'app.ts after docs', 'readme.md before app.ts']);
+  });
+
+  it('takes along all that is chosen', async () => {
+    const { events } = await openTree({ movable: true, multiple: true, selection: ['app.ts', 'readme.md'] });
+    await dragTo('readme.md', 'docs');
+    await dragTo('index.ts', 'docs');
+    expect(moves(events)).toEqual(['app.ts+readme.md inside docs', 'index.ts inside docs']);
+  });
+
+  it('opens a closed branch something is held over', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { props } = await openTree({ movable: true, expanded: [] });
+    lay();
+    const data = transfer();
+    await drag('dragstart', row('readme.md'), data);
+    await drag('dragover', row('src'), data);
+    vi.advanceTimersByTime(500);
+    expect(props.expanded).toEqual([]);
+    vi.advanceTimersByTime(200);
+    expect(props.expanded).toEqual(['src']);
+  });
+
+  it('takes files from outside only when it is to', async () => {
+    const dropped = [new File(['x'], 'photo.png')];
+    const { events, props } = await openTree({ takesFiles: false });
+    lay();
+    await drag('dragover', row('app.ts'), transfer(['Files'], dropped));
+    await drag('drop', row('app.ts'), transfer(['Files'], dropped));
+    expect(events).not.toHaveBeenCalled();
+    props.takesFiles = true;
+    await nextTick();
+    await drag('dragover', row('app.ts'), transfer(['Files'], dropped));
+    await drag('drop', row('app.ts'), transfer(['Files'], dropped));
+    expect(events.mock.calls).toEqual([['drop-files', dropped, 'src']]);
+  });
+
+  it('moves with Alt and the arrows in an ordered tree, and says where it is then', async () => {
+    const { events, props } = await openTree({ movable: true, ordered: true });
+    await press('End');
+    await press('ArrowUp', { altKey: true });
+    expect(moves(events)).toEqual(['readme.md before docs']);
+    // Whoever holds the nodes moves it, and where it went is said once it is there
+    const [src, docs, readme] = props.nodes;
+    props.nodes = [src, readme, docs];
+    await nextTick();
+    expect(said()).toBe('readme.md, 2 of 3');
+    expect(active()).toBe('readme.md');
+
+    await press('ArrowRight', { altKey: true });
+    props.nodes = [{ ...src, children: [...src.children!, readme] }, docs];
+    await nextTick();
+    expect(said()).toBe('readme.md, 3 of 3 in src');
+
+    await press('Home');
+    await press('ArrowUp', { altKey: true });
+    expect(moves(events)).toEqual(['readme.md before docs', 'readme.md inside src']);
+    expect(said()).toBe('src, 1 of 2');
+  });
+
+  it('leaves Alt and the arrows alone where the order is not the user’s', async () => {
+    const { events } = await openTree({ movable: true });
+    await press('End');
+    expect(await press('ArrowUp', { altKey: true })).toBe(true);
+    expect(events).not.toHaveBeenCalled();
+  });
+});

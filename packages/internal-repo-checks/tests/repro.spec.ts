@@ -32,8 +32,6 @@ const write = (file: string, content: string): void => {
  */
 const NOT_A_BUILD_STEP: Readonly<Record<string, string>> = {
   'test:external-pack:contract': 'builds the fixture packs it then drives, which are a test input rather than a shipped build',
-  'test:external-pack:fork': 'caches a fork archive under node_modules/.cache for the step that reads it',
-  'test:packaged-authoring:author': 'hands a work dir to its app half, deliberately outside the checkout',
 };
 
 /**

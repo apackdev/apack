@@ -1,13 +1,7 @@
 // What a surface's components hold that the user has not saved yet, kept where a remount cannot reach it.
 import { ref, type Ref } from 'vue';
 import type { FeatureRef } from '../ids/index.ts';
-import { boundFeHost } from '../runtime/fe-host.ts';
-
-/**
- * Each bound window's drafts, by surface ref and name. Keyed on the bound host rather than held at module scope, so
- * a test binding another host starts with none, and the drafts go with the window that held them.
- */
-const drafts = new WeakMap<object, Map<string, Ref<unknown>>>();
+import { windowMemory } from './window-memory.ts';
 
 /**
  * A value a surface's component holds for the user until it is saved: typed text, a form's fields, a selection.
@@ -21,11 +15,9 @@ const drafts = new WeakMap<object, Map<string, Ref<unknown>>>();
  * surface's system or `surfaceStorage`. `name` is the surface's own, scoped to it as a storage name is.
  */
 export function useSurfaceDraft<T>(surface: FeatureRef, name: string, initial: T): Ref<T> {
-  const host = boundFeHost();
-  let held = drafts.get(host);
-  if (!held) drafts.set(host, (held = new Map()));
-  const key = `${surface}:${name}`;
-  let draft = held.get(key) as Ref<T> | undefined;
-  if (!draft) held.set(key, (draft = ref(initial) as Ref<T>));
+  const memory = windowMemory();
+  const key = `surface-draft:${surface}:${name}`;
+  let draft = memory.get(key) as Ref<T> | undefined;
+  if (!draft) memory.set(key, (draft = ref(initial) as Ref<T>));
   return draft;
 }

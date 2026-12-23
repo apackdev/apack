@@ -13,7 +13,7 @@
 <script setup lang="ts">
 import { computed, onErrorCaptured, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { hostDeclaration } from '@apackdev/host/fe';
-import { isRecoverableMonacoError } from '@apackdev/ui/components/monaco-error-filters';
+import { isRecoverableMonacoError } from '@apackdev/ui/monaco/errors';
 import { fePacks } from '@/runtime/packs';
 import { windowCatalog } from '@/runtime/catalog';
 import { reportRendererError } from '@/boot/errors';

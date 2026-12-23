@@ -8,16 +8,13 @@
           An async function body receiving <code class="text-neutral-400">params</code> (<code class="text-neutral-400">params.input</code>
           is the previous step's result, then the mapped fields) and <code class="text-neutral-400">services</code>. Return the output.
         </p>
-        <div class="overflow-hidden border rounded-md border-neutral-700" style="height: 250px">
-          <SimpleMonacoEditor
-            :model-value="nodeData.script || ''"
-            language="typescript"
-            :function-body="true"
-            dsl-type="action"
-            :options="codeEditorOptions"
-            @update:model-value="$emit('update-node', { script: $event })"
-          />
-        </div>
+        <ScriptField
+          :value="nodeData.script ?? ''"
+          :params="{ input: { type: 'any' } }"
+          label="Script"
+          height="250px"
+          @update:value="$emit('update-node', { script: $event })"
+        />
       </div>
 
       <!-- Output type -->
@@ -67,7 +64,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
 import BaseForm from '@apackdev/ui/components/BaseForm';
-import SimpleMonacoEditor from '@apackdev/ui/components/SimpleMonacoEditor';
+import ScriptField from '../script-field.vue';
 import Fields from '../create/fields.vue';
 import type { NodeEntity } from '#generated/types.ts';
 import type { TransformNode, TransformOutputType } from './types.ts';
@@ -90,12 +87,4 @@ const outputOptions: Array<{ value: TransformOutputType; label: string; descript
   { value: 'text', label: 'Text', description: 'The returned value as a string' },
   { value: 'custom', label: 'Custom', description: 'The returned value as it is' },
 ];
-
-const codeEditorOptions = {
-  lineNumbers: 'off' as const,
-  glyphMargin: false,
-  folding: false,
-  lineDecorationsWidth: 8,
-  lineNumbersMinChars: 0,
-};
 </script>
