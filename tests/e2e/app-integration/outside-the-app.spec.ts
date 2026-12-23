@@ -19,7 +19,7 @@ test('the app launched again brings back the window it has', async ({ appPage, e
   await electronApp.evaluate(({ app }, link) => {
     app.emit('second-instance', {}, ['apack', link], '');
   }, LINK);
-  const question = appPage.getByRole('dialog', { name: 'Install memos?' });
+  const question = appPage.getByRole('alertdialog', { name: 'Install memos?' });
   await expect(question).toBeVisible();
 
   expect(await windowCount(electronApp)).toBe(before);
@@ -32,7 +32,7 @@ test('an install link asks before anything is fetched or installed', async ({ ap
     electron.emit('open-url', { preventDefault() {} }, link);
   }, LINK);
 
-  const question = appPage.getByRole('dialog', { name: 'Install memos?' });
+  const question = appPage.getByRole('alertdialog', { name: 'Install memos?' });
   await expect(question).toContainText('github.com/acme/memos');
   await expect(question).toContainText('v1.0.0');
 
