@@ -16,7 +16,7 @@ import { createHostRuntime } from '../../src/services/index.ts';
 import { inference } from '../../src/services/inference.ts';
 import { secrets } from '../../src/services/secrets.ts';
 import { secretsStore } from '../../src/secrets/index.ts';
-import { startPacks } from '../../src/packs/runtime/start.ts';
+import { startPacks, type StopPack } from '../../src/packs/runtime/start.ts';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
 import { _getMediaPath } from '@apackdev/sdk/utils';
 import { rm as removing } from 'node:fs/promises';
@@ -29,6 +29,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 // What a reset does, in order; the host's migrations runners and external packs' applying record themselves here
 const order = vi.hoisted((): string[] => []);
 const appMigrations = vi.hoisted(() => ({ succeed: true }));
+const packMigrations = vi.hoisted(() => ({ failed: [] as Array<{ packId: string; problem: string }> }));
 vi.mock('../../src/migrations/index.ts', () => ({
   runAppMigrations: () => {
     order.push('migrations');
@@ -36,6 +37,7 @@ vi.mock('../../src/migrations/index.ts', () => ({
   },
   runPackMigrations: ((packs) => {
     order.push(`pack migrations (${Array.from(packs, (p) => p.packId)})`);
+    return packMigrations.failed;
   }) satisfies typeof import('../../src/migrations/index.ts').runPackMigrations,
 }));
 vi.mock('../../src/packs/runtime/apply.ts', async (importOriginal) => ({
@@ -47,6 +49,8 @@ vi.mock('../../src/packs/runtime/apply.ts', async (importOriginal) => ({
     return [];
   }) satisfies typeof import('../../src/packs/runtime/apply.ts').applyPacks,
 }));
+
+const stopPack: StopPack = async (packId, problem) => void order.push(`stopped ${packId}, since ${problem}`);
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'host-runtime-'));
 process.env.APACK_ENV = 'test';
@@ -114,6 +118,7 @@ describe('createHostRuntime', () => {
         transport: { rootEvents: testRootEvents },
         appVersion: '1.2.3',
         packs,
+        stopPack,
       });
       return {
         engine,
@@ -257,6 +262,7 @@ describe('createHostRuntime', () => {
           transport: { rootEvents: testRootEvents },
           appVersion: '1.2.3',
           packs: createNativePackTestRegistry(),
+          stopPack,
         }),
       ).not.toThrow();
       vi.restoreAllMocks();
@@ -276,6 +282,7 @@ describe('createHostRuntime', () => {
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs: createNativePackTestRegistry(),
+      stopPack,
     });
     // Each started while the first is under way, which it is until its promise settles
     const first = runtime.services.appData.reset();
@@ -308,6 +315,7 @@ describe('createHostRuntime', () => {
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs,
+      stopPack,
     });
     const resetting = runtime.services.appData.reset();
     try {
@@ -339,6 +347,7 @@ describe('createHostRuntime', () => {
         transport: { rootEvents: testRootEvents },
         appVersion: '1.2.3',
         packs: createNativePackTestRegistry(),
+        stopPack,
       });
     const first = runtime(firstEngine);
     const second = runtime(secondEngine);
@@ -367,6 +376,7 @@ describe('createHostRuntime', () => {
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs,
+      stopPack,
     });
     // What log redaction masks: the host's own check over the values its secrets store has handled
     expect(runtime.redaction).toBe(secretRedaction);
@@ -408,6 +418,7 @@ describe('createHostRuntime', () => {
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs: createNativePackTestRegistry(),
+      stopPack,
     };
     expect(createHostRuntime({ ...base, engine: newEngine(), runHistory: _openTestRunHistory() }).diagnostics).toBeUndefined();
 
@@ -444,6 +455,7 @@ describe('createHostRuntime', () => {
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs,
+      stopPack,
     });
     secretsStore.add('openai', 'Work', 'sk-proj-resetspec1234567890');
     const media = _getMediaPath();
@@ -491,6 +503,37 @@ describe('createHostRuntime', () => {
     expect(fs.readdirSync(media), 'only what the packs brought as they started').toEqual(['Welcome']);
   });
 
+  it('stops a pack of which a migration failed over the emptied data, before any content is written', async () => {
+    const { database, engine } = _openTestDatabase({ entityTypes: [...entityTypes] });
+    const packs = createNativePackTestRegistry();
+    for (const id of ['failing-pack', 'other-pack']) packs.registerPack({ id }, externalOrigin(id, id));
+    const runtime = createHostRuntime({
+      runHistory: _openTestRunHistory(),
+      database,
+      engine,
+      transport: { rootEvents: testRootEvents },
+      appVersion: '1.2.3',
+      packs,
+      stopPack: async (packId, problem) => {
+        await stopPack(packId, problem);
+        packs.unregisterPack(packId);
+      },
+    });
+    packMigrations.failed = [{ packId: 'failing-pack', problem: 'its migration failed' }];
+    order.length = 0;
+    try {
+      await runtime.services.appData.reset();
+    } finally {
+      packMigrations.failed = [];
+    }
+    expect(order).toEqual([
+      'migrations',
+      'pack migrations (failing-pack,other-pack)',
+      'stopped failing-pack, since its migration failed',
+      'pack content (other-pack)',
+    ]);
+  });
+
   it('empties nothing when the media cannot be removed, and leaves the packs running', async () => {
     const { database, engine } = _openTestDatabase({ entityTypes: [...entityTypes] });
     engine.create('Memo', { id: 'Memo-1' as EARS.EntityId });
@@ -505,6 +548,7 @@ describe('createHostRuntime', () => {
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs,
+      stopPack,
     });
     vi.mocked(removing).mockRejectedValueOnce(new Error('EBUSY: resource busy or locked'));
     await expect(runtime.services.appData.reset()).rejects.toThrow('EBUSY');
@@ -522,6 +566,7 @@ describe('createHostRuntime', () => {
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs: createNativePackTestRegistry(),
+      stopPack,
     });
     const { appData } = runtime.services;
     const folder = fs.mkdtempSync(path.join(dataDir, 'backups-'));
@@ -560,6 +605,7 @@ describe('createHostRuntime', () => {
       transport: { rootEvents: testRootEvents },
       appVersion: '1.2.3',
       packs,
+      stopPack,
     });
     expect(() => {
       engine.transact(() => engine.upsert('Settings', { id: 'Settings-app' as EARS.EntityId, data: 'not settings' }));
@@ -572,14 +618,14 @@ describe('createHostRuntime', () => {
 });
 
 describe('startPacks', () => {
-  it("runs no pack migration or apply when the app's migrations failed", () => {
+  it("runs no pack migration or apply when the app's migrations failed", async () => {
     order.length = 0;
     appMigrations.succeed = false;
     const packs = createNativePackTestRegistry();
     packs.registerPack({ id: 'late-written-pack' });
     packs.registerPack({ id: 'late-pack' }, externalOrigin('late-pack', 'Late'));
     try {
-      startPacks(packs);
+      await startPacks(packs, stopPack);
     } finally {
       appMigrations.succeed = true;
       packs.unregisterPack('late-written-pack');

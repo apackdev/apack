@@ -1,8 +1,6 @@
-// What a pack other than the shipped one gets out of the `extensions` grammar. This pack is the only
-// fixture that declares a step, a trigger, an artifact and a block, and it exists because nothing did:
-// four defects in that grammar — a facet that never reached the backend, a trigger scaffold that did not
-// compile, a track builder typed against the shipped pack's two trigger fields, and a warning on every
-// step-less build — were all invisible while `default-setup` was the only pack exercising it.
+// What a pack other than the shipped one gets registered of the kinds it adds: this is the one fixture with a step, a
+// trigger, an artifact and a block. What works for `default-setup` alone, whose names and fields the code around it may
+// have come to expect, fails here.
 import { describe, expect, it } from 'vitest';
 import { stepRegistry } from '@apackdev/sdk/steps';
 import { artifactRegistry } from '@apackdev/sdk/artifacts';

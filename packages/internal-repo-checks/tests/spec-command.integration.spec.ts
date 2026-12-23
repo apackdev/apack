@@ -15,9 +15,10 @@ async function spec(...args: string[]): Promise<{ code: number; said: string }> 
   return { code, said };
 }
 
-it('finds the specs that import a file, and names the suites that read it in another way', async () => {
+it('finds the specs that import a file, and says where those run that read it in another way', async () => {
   const { code, said } = await spec('--dry', 'scripts/lib/janitor-policy.ts');
   expect(said).toContain('1 of packages/internal-repo-checks\n  packages/internal-repo-checks/tests/janitor-policy.spec.ts\n');
+  expect(said).toContain('One that opens or starts it runs in `npm run chain`');
   expect(said).toMatch(
     /Not run, though they read it in another way:\n {2}npm run chain -- --only '?\S*test:integration:internal-repo-checks/,
   );

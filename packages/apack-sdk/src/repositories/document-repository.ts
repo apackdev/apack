@@ -1,6 +1,6 @@
 // Documents and the folders holding them: the SDK declares `Document`, `Collection` and `parent_of`, so
 // the app can read documents itself — `getCommands()` is a query over the ones whose `documentType` marks
-// them command lists — and a pack can store one without depending on whichever pack used to own them.
+// them command lists — and a pack can store one without another pack's code.
 //
 // **The tree's mechanics are here; its presentation is not.** A document's place among its siblings is
 // written when it is created, and siblings are mixed — folders by `parent_of`, documents by `contains` —

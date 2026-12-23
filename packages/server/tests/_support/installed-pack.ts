@@ -15,6 +15,8 @@ export async function installPack(manifest: PackManifest, registration: string):
   };
   try {
     const declarationRevision = _declarationRevision(manifest);
+    // What a build reads off each system's contract: these take no event of their own
+    const systems = Object.entries(manifest.features ?? {}).filter(([, feature]) => feature.system);
     write('apack.json', JSON.stringify(manifest));
     write(
       `dist/${PACK_LAYOUT.snapshot}`,
@@ -23,6 +25,7 @@ export async function installPack(manifest: PackManifest, registration: string):
         manifest,
         declarationRevision,
         types: { entities: {}, relKinds: {}, roles: {} },
+        eventContracts: Object.fromEntries(systems.map(([id]) => [id, { system: { incoming: [], outgoing: [] } }])),
         entityDestinations: {},
         facades: {},
       }),

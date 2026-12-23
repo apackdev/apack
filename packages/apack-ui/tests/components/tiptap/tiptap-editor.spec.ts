@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 // What the keyboard and a screen reader get from an editor: a name, and a way out of text that keeps Tab for itself
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import postcss, { type Rule } from 'postcss';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick, ref } from 'vue';
 import type { Editor } from '@tiptap/vue-3';
@@ -75,6 +78,44 @@ it('pauses on an Escape that has nothing else to do: not the one that lets Tab l
 
   await press('Escape');
   expect(paused).toHaveBeenCalledOnce();
+});
+
+describe('what a text is for', () => {
+  /** What the style sheet draws before an element, by its rules in their order: jsdom works out nothing it draws itself */
+  const drawnBefore: { selector: string; content: string }[] = [];
+  postcss
+    .parse(fs.readFileSync(path.join(import.meta.dirname, '../../../src/components/tiptap/tiptap-theme.css')))
+    .walkDecls('content', (content) => {
+      const { selector } = content.parent as Rule;
+      if (selector.endsWith('::before')) drawnBefore.push({ selector: selector.replace('::before', ''), content: content.value });
+    });
+
+  /** An empty text, and what each of its lines says while nothing is in it */
+  async function emptyText() {
+    const text = await textOf({ mode: 'editor', placeholder: 'Write a note' });
+    const hintOf = (line: Element) => {
+      const drawn = drawnBefore.findLast(({ selector }) => line.matches(selector))?.content;
+      return drawn === 'attr(data-placeholder)' ? line.getAttribute('data-placeholder') : '';
+    };
+    return { editor: (text as unknown as { editor: Editor }).editor, hints: () => [...text.children].map(hintOf) };
+  }
+
+  it('is said while it is empty, and again once what was typed is taken out', async () => {
+    const { editor, hints } = await emptyText();
+    expect(hints()).toEqual(['Write a note']);
+    editor.commands.insertContent('Hello');
+    expect(hints()).toEqual(['']);
+    editor.commands.clearContent();
+    expect(hints()).toEqual(['Write a note']);
+  });
+
+  it('is not said in an empty line of a longer text', async () => {
+    const { editor, hints } = await emptyText();
+    editor.commands.splitBlock();
+    expect(hints()).toEqual(['', '']);
+    editor.commands.setTextSelection(1);
+    expect(hints()).toEqual(['', '']);
+  });
 });
 
 describe('what an editor says was changed', () => {

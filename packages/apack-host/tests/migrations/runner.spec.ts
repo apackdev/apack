@@ -25,7 +25,7 @@ vi.mock('@apackdev/sdk/env', async (importOriginal) => {
 
 import { registerExternalPacks, type LoadedPack } from '../../src/packs/runtime/index.ts';
 import type { PackMigrationTarget } from '../../src/migrations/index.ts';
-import { runAppMigrations, runPackMigrations } from '../../src/migrations/index.ts';
+import { pendingPackMigrations, runAppMigrations, runPackMigrations } from '../../src/migrations/index.ts';
 import { appState } from '../../src/app-state/index.ts';
 import { resetTestData } from '@apackdev/sdk/testing';
 
@@ -175,7 +175,7 @@ describe('boot migrations', () => {
     }
   });
 
-  it("stops an external pack's migrations at a failure and records its version once they all ran, keeping other packs'", () => {
+  it("stops a pack's migrations at a failure and answers which and why, records its version once they all ran, and keeps other packs'", () => {
     resetTestData();
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -195,15 +195,50 @@ describe('boot migrations', () => {
         },
       })),
     } satisfies PackMigrationTarget;
+    const other: PackMigrationTarget = {
+      packId: 'other-pack',
+      version: '2.0.0',
+      migrations: [{ target: '2.0.0', description: 'other', up: () => void ran.push('other') }],
+    };
 
-    runPackMigrations([pack]);
-    expect(ran).toEqual([]);
-    expect(appState.get().packVersions).toEqual({ 'disabled-pack': '3.0.0' });
+    expect(runPackMigrations([pack, other])).toEqual([{ packId: 'failing-pack', problem: 'its migration to 1.1.0 failed: failed' }]);
+    expect(ran).toEqual(['other']);
+    expect(appState.get().packVersions).toEqual({ 'disabled-pack': '3.0.0', 'other-pack': '2.0.0' });
 
     failing = undefined;
-    runPackMigrations([pack]);
-    expect(ran).toEqual(['1.1.0', '1.2.0']);
-    expect(appState.get().packVersions).toEqual({ 'disabled-pack': '3.0.0', 'failing-pack': '1.2.0' });
+    expect(runPackMigrations([pack, other])).toEqual([]);
+    expect(ran).toEqual(['other', '1.1.0', '1.2.0']);
+    expect(appState.get().packVersions).toEqual({ 'disabled-pack': '3.0.0', 'other-pack': '2.0.0', 'failing-pack': '1.2.0' });
+    vi.restoreAllMocks();
+  });
+
+  it("runs a prerelease pack's release migrations, not later ones, and again only when its version changes", () => {
+    resetTestData();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    appState.update({ packVersions: { 'beta-pack': '1.0.0' } });
+    const ran: string[] = [];
+    const at = (version: string): PackMigrationTarget => ({
+      packId: 'beta-pack',
+      version,
+      migrations: ['1.0.0', '1.1.0', '1.2.0'].map((target) => ({ target, description: target, up: () => void ran.push(target) })),
+    });
+    const waiting = (version: string) => pendingPackMigrations(at(version)).map(({ target }) => target);
+
+    expect(waiting('1.1.0-beta.1')).toEqual(['1.1.0']);
+    runPackMigrations([at('1.1.0-beta.1')]);
+    expect(ran).toEqual(['1.1.0']);
+    expect(appState.get().packVersions).toEqual({ 'beta-pack': '1.1.0-beta.1' });
+
+    expect(waiting('1.1.0-beta.1')).toEqual([]);
+    runPackMigrations([at('1.1.0-beta.1')]);
+    expect(ran).toEqual(['1.1.0']);
+
+    runPackMigrations([at('1.1.0-beta.2')]);
+    expect(ran).toEqual(['1.1.0', '1.1.0']);
+
+    runPackMigrations([at('1.1.0')]);
+    expect(ran).toEqual(['1.1.0', '1.1.0', '1.1.0']);
+    expect(appState.get().packVersions).toEqual({ 'beta-pack': '1.1.0' });
     vi.restoreAllMocks();
   });
 });
