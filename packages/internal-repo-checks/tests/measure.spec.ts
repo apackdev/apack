@@ -13,7 +13,6 @@ import {
   pairedDelta,
   parseFlags,
   rateOf,
-  refusesAsBusy,
   runOrder,
   signatureOf,
   summarise,
@@ -100,29 +99,10 @@ describe('how much of the box a run used', () => {
   });
 });
 
-describe('when a measurement is refused', () => {
-  const busy = { idle: 0.2, floor: IDLE_FLOOR, force: false };
-
-  it('refuses below the floor, which is what the tool is for', () => {
-    expect(refusesAsBusy(busy)).toBe(true);
-  });
-
-  it('allows a quiet box', () => {
-    expect(refusesAsBusy({ ...busy, idle: 0.95 })).toBe(false);
-  });
-
-  // An override, not an obstacle: a floor people cannot pass is a floor they stop running the tool over
-  it('is suppressed by --force', () => {
-    expect(refusesAsBusy({ ...busy, force: true })).toBe(false);
-  });
-
-  it('takes the floor it is given, so a deliberate lower bar is possible', () => {
-    expect(refusesAsBusy({ ...busy, floor: 0.1 })).toBe(false);
-  });
-
+describe('conditions that moved under a series', () => {
   // Reported, not fatal: the run produced numbers, and hiding the drift inside a clean median is how a
   // contended arm gets compared against a quiet one
-  it('reports drift separately from refusing to start', () => {
+  it('are reported once a sample falls below the floor', () => {
     expect(driftedDuring([0.9, 0.9, 0.3], IDLE_FLOOR)).toBe(true);
     expect(driftedDuring([0.9, 0.85], IDLE_FLOOR)).toBe(false);
   });

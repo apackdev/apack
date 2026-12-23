@@ -1,7 +1,7 @@
 // Prompts (Prompt rows), which llm steps run: the SDK declares Prompt, and its flow compiler and
 // appliers resolve prompts by label
 import { RepositoryError, RepositoryErrorCode } from './repository-error.ts';
-import { boundEars as ears } from '../ears/index.ts';
+import { boundEars as ears, transact } from '../ears/index.ts';
 import { sdkEntities } from '../ears/sdk-entities.ts';
 import { EARS } from '../types/entities.ts';
 import type { PromptEntity, TemplateInput } from '../types/sdk-entities.ts';
@@ -36,11 +36,15 @@ export const promptRepository = {
     return sdkEntities.create(EARS.Entity.Prompt, { ...data, inputs: data.inputs || {} }).row();
   },
 
-  update: (id: EARS.EntityId, updates: Partial<PromptInput>): void => {
+  /** Writes the fields given, and takes the output schema away when it is `null` */
+  update: (id: EARS.EntityId, { outputSchema, ...updates }: Partial<PromptInput>): void => {
     if (!promptRepository.byId(id)) throw new RepositoryError(`Prompt ${id} not found`, RepositoryErrorCode.NOT_FOUND);
-    ears()
-      .write(id)
-      .setMany({ ...updates });
+    transact(() => {
+      const prompt = ears()
+        .write(id)
+        .setMany({ ...updates, ...(outputSchema !== null && { outputSchema }) });
+      if (outputSchema === null) prompt.delete('outputSchema');
+    });
   },
 
   /** Moves a prompt to the trash; it stays stored */

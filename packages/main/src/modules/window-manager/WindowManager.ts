@@ -13,7 +13,6 @@ import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { getMediaBasePath } from '../media-protocol/paths.ts';
 import { logRenderer, logRendererFatal } from '../api-server/logger.ts';
-import { performanceStartupQuery } from '../performance/startup.ts';
 import { splitRef } from '@apackdev/sdk/ids';
 import { openExternalUrl, openFilePath } from '../shell-access.ts';
 import { registerClipboardHandler } from '../clipboard-access.ts';
@@ -485,7 +484,7 @@ class WindowManager implements AppModule {
     this.attachRendererDiagnostics(browserWindow);
 
     try {
-      await loadAppPage(browserWindow, this.#renderer, performanceStartupQuery());
+      await loadAppPage(browserWindow, this.#renderer);
     } catch (error) {
       console.error('[MAIN] Failed to load renderer:', error);
       await this.closeSplashWithDelay();

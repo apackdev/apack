@@ -17,7 +17,6 @@ const ISOLATED = [
   'tests/identity-guard.spec.ts',
   'tests/packaged-app-files.spec.ts',
   'tests/packaged-app.spec.ts',
-  'tests/performance-scenario-view.spec.ts',
   'tests/preview-build.spec.ts',
   'tests/with-source.spec.ts',
 ];

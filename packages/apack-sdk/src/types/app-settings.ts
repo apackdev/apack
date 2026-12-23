@@ -9,19 +9,11 @@ export interface ApplicationHotkeys {
   switchSurfaceUp?: KeyboardShortcut;
   switchSurfaceDown?: KeyboardShortcut;
   toggleInspectionPanel?: KeyboardShortcut;
-  custom?: CustomHotkey[];
 }
 export interface KeyboardShortcut {
   key: string;
   modifiers: string[];
   global?: boolean;
-}
-export interface CustomHotkey {
-  key: string;
-  modifiers: string[];
-  global?: boolean;
-  id: string;
-  eventName: string;
 }
 export interface AppPersonalInfo {
   name?: string;

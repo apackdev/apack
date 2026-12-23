@@ -347,11 +347,8 @@ describe('a step declares the modules its script imports', () => {
  * never by path, so every other check in this file is blind to the edge: they read a step's text for
  * paths, and there is no path to read.
  *
- * Measured 2026-09-30, before this existed. One change to the fixture's source, one rebuild, three
- * steps that run it: `test:packaged-authoring`, which declares the bundle, reported
- * `changed packages/apack-testing/dist/package/dist/index.js`; `test:smoke` and
- * `test:external-pack:app` both reported `cached`. A gate that skips when the thing it drives has
- * changed is not a gate, and `test:smoke` exists to be the one gate on whether the app starts.
+ * A step that leaves the bundle out stays `cached` through a change to the fixture. A gate that skips when the
+ * thing it drives has changed is not a gate, and `test:smoke` exists to be the one gate on whether the app starts.
  */
 describe('a step that drives the app fixture declares the bundle it drives', () => {
   // How a script reaches the fixture: Playwright directly, the CLI's own `test`, or the CLI held in a
@@ -706,7 +703,6 @@ describe('a step keys on the command it runs', () => {
     ).toEqual([
       'build:default-setup',
       'test:external-pack:contract',
-      'test:external-pack:fork',
       'typecheck:renderer',
       'typecheck:server',
       'check:specifiers',
@@ -721,25 +717,22 @@ describe('a step keys on the command it runs', () => {
   });
 });
 
-describe('consumer fingerprints observe runtime and shared test inputs', () => {
-  it.each([
-    ...['test:external-pack:app', 'test:smoke', 'test:e2e', 'test:packaged-authoring:app'].map((name) => [
-      name,
-      'packages/default-setup/dist/runtime/fe.js',
-    ]),
-    ...['typecheck:scripts', 'lint:check', 'test:unit:host', 'test:e2e'].map((name) => [name, 'tests/_support/conversations.ts']),
-  ])('%s invalidates when %s changes', (name, file) => {
-    const step = CHAIN_STEPS.find((step) => step.name === name)!;
-    let bytes = 'original input';
-    const tree: TreeReader = {
-      listInputs: (target) => (covers(repoRelative(path.resolve(REPO_ROOT, target)), file) ? [file] : []),
-      listOutputs: () => [],
-      read: () => Buffer.from(bytes),
-      digest: () => createHash('sha256').update(bytes).digest('hex'),
-    };
-    const unit = { ...step, outputs: step.outputs ?? [] };
-    const before = fingerprintUnit(unit, undefined, tree);
-    bytes = 'changed input';
-    expect(fingerprintUnit(unit, undefined, tree)).not.toBe(before);
-  });
+describe('consumer fingerprints observe runtime inputs', () => {
+  it.each(['test:external-pack:app', 'test:smoke', 'test:e2e'].map((name) => [name, 'packages/default-setup/dist/runtime/fe.js']))(
+    '%s invalidates when %s changes',
+    (name, file) => {
+      const step = CHAIN_STEPS.find((step) => step.name === name)!;
+      let bytes = 'original input';
+      const tree: TreeReader = {
+        listInputs: (target) => (covers(repoRelative(path.resolve(REPO_ROOT, target)), file) ? [file] : []),
+        listOutputs: () => [],
+        read: () => Buffer.from(bytes),
+        digest: () => createHash('sha256').update(bytes).digest('hex'),
+      };
+      const unit = { ...step, outputs: step.outputs ?? [] };
+      const before = fingerprintUnit(unit, undefined, tree);
+      bytes = 'changed input';
+      expect(fingerprintUnit(unit, undefined, tree)).not.toBe(before);
+    },
+  );
 });

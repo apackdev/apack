@@ -35,7 +35,7 @@ const ENTRY = [
   "export { b64Encode } from '@elmdb/ears';", // NOT shared: the renderer keeps no EARS data
 ].join('\n');
 
-async function buildFE(manifest: Record<string, unknown> = {}, entrySource = ENTRY): Promise<string[]> {
+async function build(manifest: Record<string, unknown>, entrySource: string) {
   const packDir = packFixture({
     manifest: { id: 'externals-pack', name: 'Externals', ...manifest },
     nodeModules: path.join(REPO_ROOT, 'node_modules'),
@@ -44,9 +44,14 @@ async function buildFE(manifest: Record<string, unknown> = {}, entrySource = ENT
   const entry = path.join(packDir, 'src', 'entry.ts');
   fs.writeFileSync(entry, `${entrySource}\n`);
 
-  const result = await bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry });
-  expect(result.error, 'the fixture pack did not build, so nothing below is about externals').toBeUndefined();
-  return bundleExternals(path.join(packDir, 'dist', 'fe.js'));
+  const { error } = await bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry });
+  return { error, file: path.join(packDir, 'dist', 'fe.js') };
+}
+
+async function buildFE(manifest: Record<string, unknown> = {}, entrySource = ENTRY): Promise<string[]> {
+  const { error, file } = await build(manifest, entrySource);
+  expect(error, 'the fixture pack did not build, so nothing below is about externals').toBeUndefined();
+  return bundleExternals(file);
 }
 
 it('leaves a specifier from every population the host shares', async () => {
@@ -88,4 +93,17 @@ it('inlines @apackdev/ui with build.bundleUi, and still shares what @apackdev/ui
 
   expect(externals).not.toContain('@apackdev/ui/composables/useDebounce');
   expect(externals).toContain('@tiptap/pm/state');
+});
+
+// Monaco is four megabytes that a window loads once an editor opens. A frontend that imports it loads it with the window.
+it('refuses a frontend that loads Monaco with the window, naming what imports it, and takes its types and a later import', async () => {
+  const { error } = await build({}, "import { editor } from 'monaco-editor';\nexport const themes = [editor];");
+  expect(error).toContain('src/entry.ts imports monaco-editor');
+  expect(error).toContain('loadMonaco');
+
+  const externals = await buildFE(
+    {},
+    "import type { editor } from 'monaco-editor';\nexport const open = (): Promise<{ editor: typeof editor }> => import('monaco-editor');",
+  );
+  expect(externals).toEqual(['monaco-editor']);
 });

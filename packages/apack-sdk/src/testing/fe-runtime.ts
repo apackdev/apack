@@ -93,7 +93,6 @@ const partClient = (given: Partial<FeClient>): FeClient =>
  */
 export function startFeTestRuntime(options: FeTestRuntimeOptions = {}): () => void {
   bindFeHost({
-    ...(options.diagnostics && { diagnostics: options.diagnostics }),
     catalog: options.catalog ?? noCatalog,
     stateSystem: options.stateSystem ?? noStateSystem,
     secrets: options.secrets ?? noSecrets,

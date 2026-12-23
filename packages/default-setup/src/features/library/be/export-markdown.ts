@@ -67,7 +67,7 @@ function writeItems(items: ExportedItem[], dir: string, mediaFilenameMap: Map<st
       const filename = uniqueFilename(`${slug}.md`, usedNames);
       usedNames.add(filename);
 
-      const frontmatter = buildFrontmatter(item.tags, item.name, item.id);
+      const frontmatter = buildFrontmatter({ tags: item.tags, name: item.name, id: item.id, type: item.documentType });
       let body = serializeDocumentSections(item.content);
       body = rewriteMediaUrls(body, mediaFilenameMap);
 

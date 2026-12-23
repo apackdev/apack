@@ -108,6 +108,13 @@ function selectActionData(currentId: EARS.EntityId | undefined, actionId: EARS.E
   };
 }
 
+/** The update that saves the form: each of its fields as it stands, an output schema cleared there included */
+const saved = (actionId: EARS.EntityId, formData: Read<ActionsData>['formData']) => ({
+  actionId,
+  ...formData,
+  output: formData.output ?? null,
+});
+
 const formUpdateHandlers = {
   'FORM.UPDATE_LABEL': (event: Extract<ActionsEvents, { type: 'FORM.UPDATE_LABEL' }>, { data }: { data: Read<ActionsData> }) => ({
     data: { formData: { ...data.formData, label: event.label } },
@@ -307,7 +314,7 @@ const actionsState = state<ActionsShape, ActionsEvents>()({
         ...formUpdateHandlers,
         'ACTION.SAVE': (_event, { data, call }) => {
           if (!data.selectedActionId) call('createAction', data.formData);
-          else call('updateAction', { actionId: data.selectedActionId, ...data.formData });
+          else call('updateAction', saved(data.selectedActionId, data.formData));
           return { at: 'list', data: CLEAR_SELECTED };
         },
       },
@@ -349,7 +356,7 @@ const actionsState = state<ActionsShape, ActionsEvents>()({
         ...formUpdateHandlers,
         'ACTION.SAVE': (_event, { data, call }) => {
           if (!data.selectedActionId || data.formFor !== data.selectedActionId) return;
-          call('updateAction', { actionId: data.selectedActionId, ...data.formData });
+          call('updateAction', saved(data.selectedActionId, data.formData));
           return { at: 'list', data: CLEAR_SELECTED };
         },
         'ACTION.DELETE': (event, { call }) => {

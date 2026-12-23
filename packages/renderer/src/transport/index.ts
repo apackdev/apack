@@ -2,9 +2,9 @@
  * Single-port renderer transport over Electron's brokered `MessagePort` (`window.electronAPI.backendPort`).
  *
  * Multiplexes `@apackdev/link` (`mux.link`) and the off-bus Host Control RPC lane (`mux.control`) onto
- * one `MessagePort` per backend generation. Eagerly requests the window port on module load so pre-shell
- * calls (such as `startStartupRecording` in `main.ts`) await the first port cleanly, and notifies the shell
- * whenever the backend restarts or reloads with a fresh port generation.
+ * one `MessagePort` per backend generation. Requests the window port on module load, so a call made before the
+ * port arrives waits for it, and notifies the shell whenever the backend restarts or reloads with a fresh port
+ * generation.
  */
 import { dial, join, type Following, type Link, type Outcome, type Port } from '@apackdev/link';
 import { createHostControlClient, type HostControlContract } from '@apackdev/host/transport/control-contract';
@@ -13,10 +13,8 @@ import {
   BUS_LINK_TARGET,
   BUS_SEND_ASK,
   decodeBusEnvelope,
-  decodeDiagnosticCause,
   encodeBusSendPayload,
-  encodeDiagnosticSending,
-  messageOrigin,
+  originSending,
 } from '@apackdev/host/transport/link-protocol';
 import {
   ControlRpcError,
@@ -31,7 +29,6 @@ import {
 import type { Message } from '@apackdev/sdk/events';
 import type { _BackendPortTransport, _HostBridge } from '@apackdev/sdk/fe';
 import type { ViewUpdate } from '@apackdev/sdk/framework';
-import type { PerformanceCarrier } from '@apackdev/sdk/runtime';
 
 interface TransportSession {
   readonly generation: number;
@@ -55,7 +52,6 @@ export interface TransportSubscriber {
 
 export interface LinkAskOptions {
   readonly signal?: AbortSignal;
-  readonly diagnostics?: PerformanceCarrier;
   readonly heard?: (update: unknown) => void;
 }
 
@@ -154,8 +150,7 @@ export function createWindowTransport(
 
     const localPort: Port = {
       tell: (to, payload, how) => {
-        const diagnostics = decodeDiagnosticCause(how?.cause);
-        const message = decodeBusEnvelope(to, payload, diagnostics);
+        const message = decodeBusEnvelope(to, payload);
         if (!message) return;
         attachMessageOrigin(message, how?.origin);
         for (const sub of Array.from(subscribers)) {
@@ -374,14 +369,7 @@ export function createWindowTransport(
     async linkSend(message: Message): Promise<void> {
       const session = await waitForSession();
       const outcome = await new Promise<Outcome>((resolve) => {
-        session.remote.ask(
-          BUS_LINK_TARGET,
-          BUS_SEND_ASK,
-          encodeBusSendPayload(message),
-          () => {},
-          resolve,
-          encodeDiagnosticSending(message.diagnostics, messageOrigin(message)),
-        );
+        session.remote.ask(BUS_LINK_TARGET, BUS_SEND_ASK, encodeBusSendPayload(message), () => {}, resolve, originSending(message));
       });
       if (!outcome.ok) {
         throw new Error(outcome.failure.message);
@@ -390,7 +378,7 @@ export function createWindowTransport(
 
     /** Executes a native `@apackdev/link` ask against a backend system, propagating `AbortSignal` via `left`. */
     async linkAsk(to: string, name: string, args: unknown, options: LinkAskOptions = {}): Promise<Outcome> {
-      const { signal, diagnostics, heard } = options;
+      const { signal, heard } = options;
       if (signal?.aborted) {
         throw signal.reason ?? new DOMException('Aborted', 'AbortError');
       }
@@ -414,7 +402,6 @@ export function createWindowTransport(
             signal?.removeEventListener('abort', onAbort);
             resolve(outcome);
           },
-          encodeDiagnosticSending(diagnostics),
         );
         const onAbort = (): void => {
           if (settled) return;
@@ -441,7 +428,6 @@ export function createWindowTransport(
         onUpdate(update: ViewUpdate): void;
         onError(error: Error): void;
       },
-      diagnostics?: PerformanceCarrier,
     ): { stop(): void } {
       ensureBridgeConnected();
       let stopped = false;
@@ -464,7 +450,6 @@ export function createWindowTransport(
           (failure) => {
             if (!stopped) handlers.onError(new Error(failure.message));
           },
-          encodeDiagnosticSending(diagnostics),
         );
       };
 

@@ -1,8 +1,8 @@
 // @apackdev/ui's exports map lists every public module with its types (no wildcards). This computes
 // it from src/; run directly to write it into package.json. build-package fails when it's stale.
 // Public modules are the .ts files, except specs and tests (*.spec.ts, *.test.ts) and modules under
-// an internal/ directory. A component is public through its entry module (design/button.ts
-// re-exporting ./button.vue), so its export resolves to a TypeScript file in the monorepo too;
+// an internal/ directory. A component is public through its entry module (design/Button.ts
+// re-exporting ./Button.vue), so its export resolves to a TypeScript file in the monorepo too;
 // SFCs without one are internal. A stylesheet at the root of src is public too, for the window to load; one beside a
 // component is that component's.
 //
@@ -100,7 +100,7 @@ export function findComponentsWithoutEntry(
   for (const root of roots.filter((dir) => fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory())) {
     for (const file of consumerFiles(root)) {
       for (const [, subpath] of fs.readFileSync(file, 'utf-8').matchAll(/@apackdev\/ui\/([A-Za-z0-9_./-]+?)(?=['"`\s;)])/g)) {
-        // `@apackdev/ui/design/button` names an entry module; `…/button.vue` names the component itself
+        // `@apackdev/ui/design/Button` names an entry module; `…/Button.vue` names the component itself
         const component = subpath.endsWith('.vue') ? subpath.slice(0, -'.vue'.length) : subpath;
         const entry = `${component}.ts`.split('/').join(path.sep);
         const published = fs.existsSync(path.join(src, entry)) && isPublicModule(entry);

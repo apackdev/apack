@@ -2,23 +2,13 @@
 import { splitRef, PACK_ID_PATTERN, FEATURE_ID_PATTERN } from '@apackdev/sdk/ids';
 import { _settingsJsonProblems } from '@apackdev/sdk/framework';
 import { hasOwn, isPlainObject } from '@apackdev/sdk/utils/pure';
+export { isEqual } from '@apackdev/sdk/utils/pure';
 
 const ownValue = (object: unknown, key: string): unknown => (isPlainObject(object) && hasOwn(object, key) ? object[key] : undefined);
 
 /** Read own object properties only; arrays remain atomic settings values. */
 export function getIn(node: unknown, path: readonly string[]): unknown {
   return path.reduce<unknown>(ownValue, node);
-}
-
-/** Whether two JSON values are equal, objects key by key whatever their order */
-export function isEqual(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, i) => isEqual(item, b[i]));
-  }
-  if (!isPlainObject(a) || !isPlainObject(b)) return false;
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every((key) => hasOwn(b, key) && isEqual(a[key], b[key]));
 }
 
 /** A copy of `node` with `value` at `path`, copying only the objects along it; a step that isn't an object becomes one */

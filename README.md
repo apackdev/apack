@@ -30,13 +30,11 @@ Workspace data is stored locally, with backup and restore support.
 
 apack is under active development. The instructions below run the project from source; packaged
 downloads are listed in [GitHub Releases](https://github.com/spankyed/apack/releases) when available.
-npm and Homebrew installation are not yet available. A published CLI is not required to develop
-this repository.
 
 ## Develop apack
 
 Run these commands from the root of the **apack source monorepo**. They develop the desktop app
-itself; external packs have a separate workflow described below.
+itself; a pack of your own has a separate workflow, described below.
 
 Requirements:
 
@@ -87,20 +85,16 @@ and usage. Production packaging and signing are separate from local preview buil
 
 ## Build a pack
 
-A pack is an extension project with its own repository, manifest and tests. Its CLI commands live
-under **`apack pack`**; the root monorepo's `npm run dev` is for developing apack itself.
+A pack is a project of its own, with a manifest, sources and tests. Its commands live under **`apack pack`**
+(`npx apack pack --help` lists them, and `npx apack pack init` scaffolds one); the root monorepo's `npm run dev`
+is for developing apack itself. The packages a pack builds on are not published, so packs are written in this
+repository.
 
-Start with [pack authoring](docs/public-facing/getting-started.md). It covers CLI/package prerequisites,
-scaffolding and the `apack pack dev` loop. External development uses the SDK, UI components and testing
-helpers. npm/Homebrew availability and downloadable beta hosts are separate distribution prerequisites;
-check the guide before assuming those installation paths are available.
+Two packs here show what one holds:
 
-- [Manifest](docs/public-facing/manifest.md): declarations, settings, entities and contributions.
-- [Features](docs/public-facing/features.md): backend systems and frontend surfaces.
-- [Content](docs/public-facing/content.md): actions, prompts, flows and entity rows.
-- [Testing](docs/public-facing/testing.md): pack unit tests and app acceptance.
-- [Keyboard](docs/public-facing/keyboard.md): the keys that open menus, move, select and close.
-- [CLI reference](docs/public-facing/cli.md): app commands, pack commands and database tools.
+- [default-setup](packages/default-setup), the pack the app ships.
+- [external-pack](tests/packs/external-pack), a small one: a system, a surface, a step, content and a worker. Its
+  tests run it in the real app (`npm run test:external-pack`).
 
 ## Architecture
 
@@ -130,7 +124,7 @@ apack separates the desktop host from the features it runs:
 | `packages/apack-cli`, `packages/apack-testing` | The `apack` command, the pack bundlers and the test helpers |
 | `packages/internal-*` | Checks of the repository's own tooling, and the Node and Chrome versions Electron bundles, which the builds target |
 
-See [architecture](docs/public-facing/architecture.md) for pack lifecycle and runtime boundaries.
+[The pack runtime's guide](packages/apack-host/src/packs/runtime/CLAUDE.md) covers how a pack is installed and loaded.
 For the documentation map, start at [docs/README.md](docs/README.md). Contributors should also read
 [CLAUDE.md](CLAUDE.md) before changing code or running validation.
 

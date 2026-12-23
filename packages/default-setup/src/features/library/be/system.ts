@@ -1,16 +1,22 @@
-// [SEARCH_INDEX_FF] The search index is dormant: ./search-index/README.md lists its call sites and how to turn it on
 import { answered, Cancelled, type Answered } from '@apackdev/state';
 import { afterCommit } from '@apackdev/sdk/ears';
 import { state } from '#generated/state.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 import type { Contract } from './contract.ts';
-// [SEARCH_INDEX_FF] import type { SearchIndex } from './search-index/types/search-index'
 import { repository } from '#generated/repository.ts';
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs/promises';
-import { createDbDocument, libraryService, moveSymlinkItems, removeSymlinkItems, updateDbDocument } from './services/library.ts';
+import {
+  createDbDocument,
+  libraryService,
+  moveSymlinkItems,
+  movesStoredOntoDisk,
+  removeSymlinkItems,
+  STORED_NOT_ON_DISK,
+  updateDbDocument,
+} from './services/library.ts';
 import * as symlink from './repository/symlink.ts';
 import { toMap, toIdentifierSet, mapArray } from '@apackdev/sdk/utils';
 import type { EARS } from '@apackdev/sdk/types';
@@ -19,13 +25,15 @@ import { importLibrary } from './import-library.ts';
 
 type LibraryBroadcast = (to: 'library', event: { type: 'FOLDER_CHANGED'; folderId: string | null }) => void;
 
-type DiskRefuse = (kind: 'not-found' | 'no-access', message: string) => Error;
+type DiskFailureKind = 'not-found' | 'no-access' | 'taken';
+type DiskRefuse = (kind: DiskFailureKind, message: string) => Error;
 
-const DISK_FAILURE_KINDS: Readonly<Record<string, 'not-found' | 'no-access'>> = {
+const DISK_FAILURE_KINDS: Readonly<Record<string, DiskFailureKind>> = {
   ENOENT: 'not-found',
   ENOTDIR: 'not-found',
   EACCES: 'no-access',
   EPERM: 'no-access',
+  EEXIST: 'taken',
 };
 
 function rethrowDiskRefusal(error: unknown, refuse: DiskRefuse): never {
@@ -37,7 +45,7 @@ function rethrowDiskRefusal(error: unknown, refuse: DiskRefuse): never {
   throw error;
 }
 
-/** Maps Node filesystem errors (`ENOENT`/`ENOTDIR`, `EACCES`/`EPERM`) to the ask's declared disk refusal kinds. */
+/** Maps Node filesystem errors to the ask's declared disk refusal kinds (`DISK_FAILURE_KINDS`). */
 function withDiskRefusal<T>(refuse: DiskRefuse, run: () => T): T {
   try {
     const result = run();
@@ -94,12 +102,11 @@ type CommitSettlement = (result: { ok: true } | { ok: false; error: unknown }) =
 
 type LibraryInternalEvent =
   | { type: 'DISK_CHANGED'; folderId: string | null }
-  | { type: 'COMMIT_DELETE_ITEMS'; regularIds: EARS.EntityId[]; notifyDisk: boolean; settle: CommitSettlement }
+  | { type: 'COMMIT_DELETE_ITEMS'; regularIds: EARS.EntityId[]; settle: CommitSettlement }
   | {
       type: 'COMMIT_MOVE_ITEMS';
       regularIds: EARS.EntityId[];
       targetFolderId: EARS.EntityId | null;
-      notifyDisk: boolean;
       settle: CommitSettlement;
     }
   | { type: 'COMMIT_UPDATE_SYMLINK_PATH'; collectionId: EARS.EntityId; resolvedPath: string; settle: CommitSettlement };
@@ -146,7 +153,7 @@ function commitInStep(raiseCommit: (settle: CommitSettlement) => void, onExit: (
  * A window's writes to the library, its fetches of what is on disk and its imports and exports, each answered to
  * whoever asked: with what it made, read, imported or exported, or why it could not be done. The surface holds its views behind its own unanswered writes and shows
  * nothing for a fetch until it is answered, which the table holds whichever way a handler ends. An error from the disk
- * under a symlinked folder is answered as the kind it is (`not-found`, `no-access`) where the ask declares it.
+ * under a symlinked folder is answered as the kind it is (`not-found`, `no-access`, `taken`) where the ask declares it.
  */
 export const librarySystem = state<
   { internal: LibraryInternalEvent },
@@ -157,24 +164,24 @@ export const librarySystem = state<
     DISK_CHANGED: ({ folderId }, { broadcast }) => {
       diskChanged(broadcast, folderId);
     },
-    COMMIT_DELETE_ITEMS: ({ regularIds, notifyDisk, settle }, { broadcast }) => {
+    COMMIT_DELETE_ITEMS: ({ regularIds, settle }, { broadcast }) => {
       try {
         if (regularIds.length > 0) repository.libraryCommands.deleteItems(regularIds);
       } catch (error) {
         settle({ ok: false, error });
         return;
       }
-      if (notifyDisk) diskChanged(broadcast, null);
+      diskChanged(broadcast, null);
       afterCommit(() => settle({ ok: true }));
     },
-    COMMIT_MOVE_ITEMS: ({ regularIds, targetFolderId, notifyDisk, settle }, { broadcast }) => {
+    COMMIT_MOVE_ITEMS: ({ regularIds, targetFolderId, settle }, { broadcast }) => {
       try {
         if (regularIds.length > 0) repository.libraryCommands.moveItems(regularIds, targetFolderId);
       } catch (error) {
         settle({ ok: false, error });
         return;
       }
-      if (notifyDisk) diskChanged(broadcast, null);
+      diskChanged(broadcast, null);
       afterCommit(() => settle({ ok: true }));
     },
     COMMIT_UPDATE_SYMLINK_PATH: ({ collectionId, resolvedPath, settle }, { broadcast }) => {
@@ -236,6 +243,7 @@ export const librarySystem = state<
     },
     UPDATE_DOCUMENT: (args, { raise, refuse }) => {
       if (symlink.isSymlinkId(args.id)) {
+        if (!symlink.resolveSymlinkPath(args.id)) throw refuse('not-found', `Document not found: ${args.id}`);
         const parent = diskParentOf(args.id);
         return runDiskRefusal(refuse, async () => {
           await libraryService.update({ id: args.id, name: args.name, content: args.content, tags: args.tags });
@@ -246,9 +254,6 @@ export const librarySystem = state<
         throw refuse('not-found', `Document not found: ${args.id}`);
       }
       updateDbDocument({ id: args.id, name: args.name, content: args.content, tags: args.tags });
-    },
-    DELETE_DOCUMENT: (args) => {
-      repository.libraryCommands.deleteDocument(args.id);
     },
     GET_DOCUMENT: (args, { refuse }) =>
       withDiskRefusal(refuse, async () => {
@@ -269,15 +274,6 @@ export const librarySystem = state<
       }
       // Only the window that asked names it; every window's folder shows it through the folder view
       return { collection: repository.libraryCommands.createCollection(args.name, args.description, args.parentId) };
-    },
-    UPDATE_COLLECTION: (args) => {
-      repository.libraryCommands.updateCollection(args.id, args.name, args.description);
-    },
-    DELETE_COLLECTION: (args) => {
-      repository.libraryCommands.deleteCollection(args.id);
-    },
-    MOVE_DOCUMENT: (args) => {
-      repository.libraryCommands.moveDocument(args.documentId, args.collectionId);
     },
     // File browser
     GET_FOLDER_CONTENTS: (args, { refuse }) => withDiskRefusal(refuse, () => repository.libraryQueries.getFolderContents(args.folderId)),
@@ -302,22 +298,21 @@ export const librarySystem = state<
       }
       return runDiskRefusal(refuse, async () => {
         await removeSymlinkItems(symlinkIds);
-        await commitInStep((settle) => raise({ type: 'COMMIT_DELETE_ITEMS', regularIds, notifyDisk: true, settle }), onExit);
+        await commitInStep((settle) => raise({ type: 'COMMIT_DELETE_ITEMS', regularIds, settle }), onExit);
       });
     },
-    MOVE_ITEMS: (args, { raise, onExit, broadcast, refuse }) => {
+    MOVE_ITEMS: (args, { raise, onExit, refuse }) => {
       const symlinkIds = args.ids.filter(symlink.isSymlinkId);
       const regularIds = args.ids.filter((id) => !symlink.isSymlinkId(id)) as EARS.EntityId[];
       const targetFolderId = args.targetFolderId ? (args.targetFolderId as EARS.EntityId) : null;
-      const notifyDisk = symlinkIds.length > 0 || repository.libraryQueries.isDiskFolder(args.targetFolderId);
+      if (movesStoredOntoDisk(args.ids, args.targetFolderId)) throw refuse('invalid', STORED_NOT_ON_DISK);
       if (symlinkIds.length === 0) {
         if (regularIds.length > 0) repository.libraryCommands.moveItems(regularIds, targetFolderId);
-        if (notifyDisk) diskChanged(broadcast, null);
         return;
       }
       return runDiskRefusal(refuse, async () => {
         await moveSymlinkItems(symlinkIds, args.targetFolderId);
-        await commitInStep((settle) => raise({ type: 'COMMIT_MOVE_ITEMS', regularIds, targetFolderId, notifyDisk, settle }), onExit);
+        await commitInStep((settle) => raise({ type: 'COMMIT_MOVE_ITEMS', regularIds, targetFolderId, settle }), onExit);
       });
     },
     // Symlinked folders

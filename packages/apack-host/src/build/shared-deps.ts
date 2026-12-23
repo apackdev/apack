@@ -111,6 +111,8 @@ export interface SharedDep {
    * prevent, and the reason the canonical is the prosemirror package rather than the re-export.
    */
   canonical?: string;
+  /** What gives a frontend this module, where a window loads it only once something needs it: importing it would not wait */
+  loadedBy?: string;
   target: 'fe' | 'be' | 'both';
 }
 
@@ -126,6 +128,7 @@ export const SHARED_DEPS: Record<string, SharedDep> = {
   'reka-ui': { globalKey: 'rekaUi', target: 'fe' },
   'lucide-vue-next': { globalKey: 'lucideVueNext', target: 'fe' },
   '@vue-flow/core': { globalKey: 'vueFlowCore', target: 'fe' },
+  'monaco-editor': { globalKey: 'monacoEditor', target: 'fe', loadedBy: 'loadMonaco (@apackdev/ui/monaco/load)' },
 };
 
 /**

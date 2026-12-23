@@ -30,6 +30,7 @@ export type ActionAsks = {
       label?: string;
       input?: Record<string, ActionParameter>;
       actionFn?: string;
+      /** `null` takes the action's output schema away */
       output?: unknown;
       description?: string;
       category?: string;

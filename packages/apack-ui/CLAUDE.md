@@ -1,11 +1,11 @@
 # @apackdev/ui
 
-Vue 3 components, editors (tiptap, Monaco) and UI composables for pack frontends and the app itself. It is published as compiled ESM with vue-tsc declarations. Packs import it by subpath (`@apackdev/ui/design/button`) and, by default, use the host app's copy at runtime. Pack-facing docs: `docs/public-facing/architecture.md` (`@apackdev/ui` section), `docs/public-facing/manifest.md` (`build.bundleUi`). Paths below are relative to `packages/apack-ui`.
+Vue 3 components, editors (tiptap, Monaco) and UI composables for pack frontends and the app itself. It is built into `dist/` as compiled ESM with vue-tsc declarations. Packs import it by subpath (`@apackdev/ui/design/button`) and, by default, use the host app's copy at runtime. Paths below are relative to `packages/apack-ui`.
 
 ## Layout
 
 ```
-src/design/       general-purpose controls: button, dialog, tag-input, Select, Autocomplete, ColorPicker, EmojiPicker,
+src/design/       general-purpose controls: button, dialog, tag-input, Autocomplete, ColorPicker, EmojiPicker,
                   ConfirmationDialog, ContextMenuPopup, TrackedContextMenuRoot, ToastNotification, CopyButton, ...
 src/layout/       panel-resizer
 src/components/   app-level pieces: BaseForm, BaseNode + node-styles/node-dimensions/node-handles (flow canvas),
@@ -17,7 +17,7 @@ src/components/tiptap/   TiptapEditor, TiptapSearchBar, internal menus (TiptapBu
 src/composables/  useClickOutside, useContextMenu, useDebounce, useExternalFileDrag, useInfiniteScroll, useTabDragDrop,
                   and the keyboard's half of what a mouse does: useGestureKeys (once per window: Shift+F10, Cmd+Enter),
                   usePopupKeys (every hand-drawn popup), useMoveKeys, useTabKeys, announce
-src/utils/        json-detection, path-truncation (pure helpers)
+src/utils/        json-detection (a pure helper)
 scripts/exports.ts         computes the exports map; `--check` mode (the build reads it too)
 tsdown.config.ts           compile config
 ```

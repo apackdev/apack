@@ -3,7 +3,6 @@ import { createModuleRunner } from './ModuleRunner.ts';
 import { disallowMultipleAppInstance } from './modules/SingleInstanceApp.ts';
 import { createWindowManagerModule } from './modules/window-manager/index.ts';
 import { terminateAppOnLastWindowClose } from './modules/ApplicationTerminatorOnLastWindowClose.ts';
-import { hardwareAccelerationMode } from './modules/HardwareAccelerationModule.ts';
 // import {autoUpdater} from './modules/AutoUpdater.js';
 import { guardAppPages } from './modules/page-guards.ts';
 import { createApiServer } from './modules/api-server/ApiServer.ts';
@@ -17,7 +16,6 @@ import { createAppMenu } from './modules/app-menu.ts';
 import { createBrowserModule } from './modules/browser/index.ts';
 import { createProtocolHandler } from './modules/ProtocolHandler.ts';
 import { app } from 'electron';
-import { createPerformanceModule } from './modules/performance/index.ts';
 import { initializeMainLogCapture } from './modules/api-server/logger.ts';
 import { initAppEnvironment } from './app-environment.ts';
 import { holdTerminalSessionsForTheApp } from './modules/terminal-sessions.ts';
@@ -43,7 +41,6 @@ export async function initApp(initConfig: AppInitConfig) {
   const moduleRunner = createModuleRunner()
     .init(disallowMultipleAppInstance())
     .init(createProtocolHandler({ openMainWindow: () => windowManager.openMainWindow() }))
-    .init(hardwareAccelerationMode({ enable: true }))
     .init(createPrivilegedSchemes()) // Before app ready, which Electron requires
     .init(createMediaProtocol())
     .init(createPackProtocol()) // pack:// protocol for external pack assets
@@ -54,7 +51,6 @@ export async function initApp(initConfig: AppInitConfig) {
     // After the API it reloads, and a no-op unless `npm run dev` armed it in a development build
     .init(createDevApiReloader(apiServer))
     .init(createSpeechRecognition())
-    .init(createPerformanceModule())
     .init(windowManager)
     .init(terminateAppOnLastWindowClose())
     .init(createBrowserModule())

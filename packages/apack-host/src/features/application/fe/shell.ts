@@ -68,9 +68,9 @@ export interface ShellRuntime {
   readSurface<D = Record<string, unknown>>(ref: string): { readonly at?: string; readonly data: D } | undefined;
   /** Sends an event directly to a running surface by ref. */
   sendToSurface(ref: string, event: SurfaceEvent): void;
-  /** Reads the entity-opening child state (for diagnostics and tests). */
+  /** Reads the entity-opening child state (for tests). */
   entityOpening(): Value<EntityOpeningShape> | undefined;
-  /** Observes events delivered to the shell and its running surfaces (for diagnostics, E2E and drive). */
+  /** Observes events delivered to the shell and its running surfaces (for E2E and drive). */
   onEvent(listener: (record: { to: string; event: SurfaceEvent }) => void): { unsubscribe(): void };
 }
 
@@ -161,7 +161,7 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
         ref: string;
         event: SurfaceEvent;
         asker?: SurfaceRequest['sender']['asker'];
-        call?: Pick<Message, 'call' | 'answering' | 'diagnostics'>;
+        call?: Pick<Message, 'call' | 'answering'>;
       }
     | { kind: 'announcePackReady'; packId: string; registrationId: string };
   const postCommitQueue: PostCommitAction[] = [];
@@ -184,7 +184,7 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
     ref: string,
     event: SurfaceEvent,
     asker?: SurfaceRequest['sender']['asker'],
-    call?: Pick<Message, 'call' | 'answering' | 'diagnostics'>,
+    call?: Pick<Message, 'call' | 'answering'>,
   ): void => {
     if (!hasSurface(ref)) return;
     const origin = call ? messageOrigin(call as Message) : undefined;
@@ -397,7 +397,7 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
             ref: string;
             event: SurfaceEvent;
             asker?: SurfaceRequest['sender']['asker'];
-            call?: Pick<Message, 'call' | 'answering' | 'diagnostics'>;
+            call?: Pick<Message, 'call' | 'answering'>;
           };
           // `shellDeliver` runs during kernel `flush()`, when `sys.port.tell` queues onto `outside` and returns before
           // executing the target handler. Deferring the `notifySurfaceActor`/`sendToSurfaceActor` wrapper until right

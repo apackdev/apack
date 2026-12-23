@@ -319,10 +319,6 @@ export function orderedSteps(given: readonly ChainStep[] = CHAIN_STEPS): readonl
  * `test:external-pack` is split: its contract half runs here, before `build:runtime`, because validating,
  * building and typechecking a pack and running its harness specs needs no app — proved by running it with
  * `packages/renderer/dist` moved aside. Its Playwright half needs the app.
- *
- * `test:packaged-authoring` needs the app whole. It is a linear scenario rather than two halves: step 8
- * needs the archive step 6 produced and step 9 reads the content step 8's app applied, so it takes a mode rather
- * than a split (Phase 2 of the goal).
  */
 /**
  * The files every step really does read: the installed toolchain, because a dependency moving changes what any of
@@ -446,10 +442,8 @@ const EVERY_SOURCE = [
   'scripts',
   '.github/scripts',
   'tests/e2e',
-  'tests/performance',
   'tests/packs',
   'tests/acceptance',
-  'tests/_support',
   'tests/tsconfig.json',
   'playwright.config.ts',
   'types',
@@ -644,8 +638,7 @@ const PACK_BUILD_MANIFEST = ['package.json'];
 
 /**
  * What a step reads to derive something from the pack's sources: those sources, the tsconfig the declaration
- * bundler compiles them with, and the `@apackdev/cli` bundle that does the deriving. Named once because
- * `build:default-setup` and the fork step read the same list.
+ * bundler compiles them with, and the `@apackdev/cli` bundle that does the deriving.
  */
 const PACK_DERIVED_READS = [
   ...new Set([
@@ -656,7 +649,7 @@ const PACK_DERIVED_READS = [
     'packages/default-setup/tsconfig.json',
     // The pack compiler records raw workspace source hashes in `build-inputs.json`, including comments and types
     // stripped by esbuild when bundling `@apackdev/cli`. Including compiler and pack workspace sources here keeps
-    // `build:default-setup` from staying cached with a stale `build-inputs.json` that fails `test:external-pack:fork`.
+    // `build:default-setup` from staying cached with a stale `build-inputs.json`, which whatever replays it refuses.
     ...[
       ...new Set(['apack-host', ...workspaceDeps('apack-host'), ...workspaceDeps('apack-cli'), ...workspaceDeps('default-setup')]),
     ].flatMap(dependencySource),
@@ -673,7 +666,6 @@ const FIXTURE_PACKS = fs
   .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(REPO_ROOT, 'tests', 'packs', entry.name, 'apack.json')))
   .map((entry) => entry.name)
   .sort();
-const DEFAULT_FORK_OUTPUT = 'node_modules/.cache/apack-fixtures/default-fork';
 const FIXTURE_OUTPUTS = FIXTURE_PACKS.flatMap((name) => [`tests/packs/${name}/dist`, `tests/packs/${name}/src/__generated__`]);
 
 /**
@@ -966,8 +958,8 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
   //
   // The third place in this chain with a cache inside a cached step, and the one that is benign: `apack
   // build` skips `generate-entries` when its generation stamp matches. It takes no `forceArgs` because a skip
-  // there cannot make the step a no-op — the script runs four commands per fixture (`validate`, `build`,
-  // `tsc --noEmit`, `test --contract`) and only the second caches anything, so the step still validates,
+  // there cannot make the step a no-op — the script runs four commands per fixture (`build`, `validate`,
+  // `tsc --noEmit`, `test --contract`) and only the first caches anything, so the step still validates,
   // typechecks and runs the harness specs however that hash reads. That is the whole reason, and it is the
   // condition to re-check: were this step's work ever to become `apack pack build` alone, or were that skip to
   // grow to cover the typecheck or the specs, it would be stale for a reason its inner layer cannot see, so
@@ -987,20 +979,6 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
       'tests/acceptance/external-pack/test-external-pack-contract.sh',
       'tests/acceptance/external-pack/support.sh',
       ...PACKAGE_BUILD_READS,
-      ...PACK_OUTPUTS,
-    ],
-  },
-  // A full shipped-pack fork is a separate producer, not work charged to the fixture contract suite. Its build,
-  // archive and housekeeping phases take shares of this step's bound (`DEFAULT_FORK_BUDGET_MS`).
-  {
-    name: 'test:external-pack:fork',
-    budget: 'scenario',
-    outputs: [DEFAULT_FORK_OUTPUT],
-    inputs: [
-      ...PACK_DERIVED_READS,
-      ...BOUNDED_RUNNER,
-      'tests/acceptance/external-pack/prepare-default-pack-fork.ts',
-      ...['apack-host', ...workspaceDeps('apack-host')].flatMap(dependencySource),
       ...PACK_OUTPUTS,
     ],
   },
@@ -1055,8 +1033,7 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
   },
   // App checks load the shipped pack separately at runtime. Its bytes can change while every
   // app workspace bundle stays identical, so their cache keys must include PACK_OUTPUTS too.
-  // Each fixture pack's Playwright suite on one worker per three cores, with the default-fork lifecycle
-  // beside them where there are cores for it.
+  // Each fixture pack's Playwright suite on one worker per three cores.
   {
     name: 'test:external-pack:app',
     budget: 'scenario',
@@ -1072,9 +1049,6 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
       ...BOUNDED_RUNNER,
       'tests/packs',
       'tests/acceptance/external-pack/test-external-pack-app.sh',
-      'tests/acceptance/external-pack/test-default-pack-fork.ts',
-      'tests/acceptance/external-pack/prepare-default-pack-fork.ts',
-      DEFAULT_FORK_OUTPUT,
       'tests/acceptance/external-pack/support.sh',
       'playwright.config.ts',
       ...PACKAGE_BUILD_READS,
@@ -1135,50 +1109,9 @@ export const CHAIN_STEPS: readonly ChainStep[] = [
     inputs: [
       ...ROOT,
       'tests/e2e',
-      'tests/_support',
       'playwright.config.ts',
       ...SOURCE_RUNNER,
       ...APP_ENTRY,
-      ...PACKAGE_BUILD_READS,
-      ...APP_OUTPUTS,
-      ...PACK_OUTPUTS,
-    ],
-  },
-  /**
-   * Two steps, split at the app boundary: only the last of the check's nine phases launches one.
-   *
-   * The author half hands over through `.apack/tests/authoring-handoff`, its output and the app half's input, so
-   * the edge derives like any other. The work dir that names is **outside** the checkout deliberately — a
-   * pack built inside it would resolve `@apackdev/*` by walking up to the workspace `node_modules`, which is
-   * what the check exists to disprove — so the handoff carries a path and the archive's digest instead.
-   *
-   * Neither half deletes that dir: it is the author half's declared output, and a step whose output is gone
-   * reads as never-built. The author half clears the previous run's at its start.
-   */
-  {
-    name: 'test:packaged-authoring:author',
-    budget: 'scenario',
-    outputs: ['.apack/tests/authoring-handoff', '.apack/tests/authoring-handoff/work-ready', '.apack/tests/authoring-handoff/archive'],
-    // APACK_HOST selects default-setup's built snapshot for the external pack's dependency.
-    inputs: [
-      ...ROOT,
-      ...BOUNDED_RUNNER,
-      'tests/acceptance/packaged-authoring/test-packaged-authoring-author.sh',
-      'tests/acceptance/packaged-authoring/support.sh',
-      ...PACKAGE_BUILD_READS,
-      ...PACK_OUTPUTS,
-    ],
-  },
-  {
-    name: 'test:packaged-authoring:app',
-    budget: 'suite',
-    expensive: true,
-    inputs: [
-      ...ROOT,
-      ...BOUNDED_RUNNER,
-      'tests/acceptance/packaged-authoring/test-packaged-authoring-app.sh',
-      'tests/acceptance/packaged-authoring/support.sh',
-      '.apack/tests/authoring-handoff',
       ...PACKAGE_BUILD_READS,
       ...APP_OUTPUTS,
       ...PACK_OUTPUTS,

@@ -15,8 +15,17 @@ import type { ExportFormat } from './export-types.ts';
 import { exportLibraryMarkdown } from './export-markdown.ts';
 import { countExportedItems } from './utils.ts';
 import { writeExportJson } from '@apackdev/sdk/utils';
-import type { ContentSection } from '#features/library/be/types.ts';
-import type { ExportedItem } from '#features/library/be/export-types.ts';
+import type { DocumentEntity } from '@apackdev/sdk/types';
+import type { ExportedDocument, ExportedItem } from '#features/library/be/export-types.ts';
+
+const exportedDocument = ({ id, name, content, tags, documentType }: DocumentEntity): ExportedDocument => ({
+  id,
+  type: 'document',
+  name,
+  content,
+  tags: tags ?? [],
+  ...(documentType && { documentType }),
+});
 
 function buildCollectionTree(collectionId: EARS.EntityId): ExportedItem {
   const entity = query.ids(collectionId).pickAll()[0];
@@ -46,15 +55,7 @@ function buildCollectionTree(collectionId: EARS.EntityId): ExportedItem {
   // Add documents in this collection
   const documents = query.ids(collectionId).out(EARS.RelKind.CONTAINS, EARS.Entity.Document).pickAll();
 
-  for (const doc of documents) {
-    children.push({
-      id: doc.id as string,
-      type: 'document',
-      name: doc.name as string,
-      content: (doc.content as ContentSection[]) || [],
-      tags: (doc.tags as string[]) || [],
-    });
-  }
+  for (const doc of documents) children.push(exportedDocument(doc));
 
   return {
     id: entity.id as string,
@@ -85,13 +86,7 @@ export function buildExportTree(): { items: ExportedItem[]; itemCount: number } 
   for (const doc of allDocuments) {
     const collectionId = collectionOfDocument(doc.id as EARS.EntityId);
     if (!collectionId) {
-      items.push({
-        id: doc.id as string,
-        type: 'document',
-        name: doc.name as string,
-        content: (doc.content as ContentSection[]) || [],
-        tags: (doc.tags as string[]) || [],
-      });
+      items.push(exportedDocument(doc));
       itemCount++;
     }
   }

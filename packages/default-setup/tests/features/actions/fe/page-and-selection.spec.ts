@@ -201,6 +201,19 @@ it('saves the form it holds, as an update of the open action or a new one', () =
   }
 });
 
+it('saves an output schema cleared in the form as taken away', () => {
+  const ctx = start();
+  try {
+    ctx.send({ type: 'ACTION.SELECT', actionId: id('Action-p1') });
+    ctx.pushById('Action-p1', { ...aAction('Action-p1', 'first'), output: { type: 'object' } });
+    ctx.send({ type: 'FORM.UPDATE_OUTPUT', output: undefined });
+    ctx.send({ type: 'ACTION.SAVE' });
+    expect(ctx.asks.at(-1)).toMatchObject({ name: 'UPDATE_ACTION', args: { actionId: 'Action-p1', label: 'first', output: null } });
+  } finally {
+    ctx.cleanup();
+  }
+});
+
 it('opens its entity from the create view and refuses unrelated entity types', () => {
   const ctx = start();
   try {

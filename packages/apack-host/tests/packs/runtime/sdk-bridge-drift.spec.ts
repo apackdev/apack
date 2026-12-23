@@ -102,8 +102,6 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   ['@apackdev/host/secrets', 'host store of API key values, never handed to packs'],
   // The app's HostRuntime, which the API binds; packs reach its services through services (appData, runHistory, inference, secrets)
   ['@apackdev/host/services', 'host implementations of SDK services, bound by the API'],
-  ['@apackdev/host/diagnostics', 'host-only — recording policy and providers belong to process/window composition'],
-  ['@apackdev/host/diagnostics/node', 'host-only — the API owns asynchronous recording context and observer lifetimes'],
   [
     '@apackdev/host/views',
     'host-only — the API and the harness run views for windows; a pack declares them (defineViews) and a window reads them (useView)',
@@ -263,15 +261,9 @@ describe('SDK bridge drift', () => {
     expect(stale, 'SDK_BRIDGE references specifiers absent from the exports maps').toEqual([]);
   });
 
-  // dist/ is gitignored, so this only runs after default-setup has been built. CI builds it
-  // and sets REQUIRE_RUNTIME_ENTRY, since the policy-only entries above rely on this check.
-  it('bridges every SDK and host specifier the built runtime actually imports', () => {
-    if (!fs.existsSync(RUNTIME_ENTRY)) {
-      if (process.env.REQUIRE_RUNTIME_ENTRY) throw new Error(`${RUNTIME_ENTRY} is required (REQUIRE_RUNTIME_ENTRY) but not built`);
-      console.warn(`[sdk-bridge-drift] skipped: ${RUNTIME_ENTRY} not built`);
-      return;
-    }
-
+  // The policy-only entries above rely on this check. dist/ is gitignored, so it is skipped until default-setup is
+  // built, which the chain does first
+  it.skipIf(!fs.existsSync(RUNTIME_ENTRY))('bridges every SDK and host specifier the built runtime actually imports', () => {
     const source = fs.readFileSync(RUNTIME_ENTRY, 'utf8');
     const required = [...source.matchAll(/['"](@apackdev\/(?:sdk|ears|host|state)(?:\/[a-zA-Z0-9._/-]+)?)['"]/g)].map((m) => m[1]);
     expect(required.length, 'found no @apackdev/sdk specifiers — regex or bundle shape changed').toBeGreaterThan(0);

@@ -1,7 +1,7 @@
 # Contributing
 
-This repository holds the apack desktop app, the packages packs are built on, and the pack the app ships. To
-build a pack of your own instead, start with [pack authoring](docs/public-facing/getting-started.md).
+This repository holds the apack desktop app, the packages packs are built on, and the pack the app ships.
+[Build a pack](README.md#build-a-pack) says where to start with one of your own.
 
 ## Set up
 
@@ -26,8 +26,8 @@ npm run chain    # when done: every check, in dependency order; a step whose inp
 `npm run chain -- --dry` says what would run and why. On a Mac the chain's native step runs in a Linux container and
 needs Docker; `npm run chain -- --no-native` leaves it out, for a change that does not touch the pack compiler.
 
-Some changes need a recorded file regenerated and committed with them: a public export of the SDK or the UI package,
-the shipped pack's facade, and its content. [What to run after a change](CLAUDE.md#what-to-run-after-a-change) lists the
+Some changes need a recorded file regenerated and committed with them: the shipped pack's content, and a module added
+to the UI package or taken out of it. [What to run after a change](CLAUDE.md#what-to-run-after-a-change) lists the
 commands.
 
 ## Read before changing code
@@ -35,7 +35,7 @@ commands.
 - [CLAUDE.md](CLAUDE.md): the architecture, the naming rules, and what to run. It is written for coding agents and
   holds the rules people follow too.
 - A package's own `CLAUDE.md`, beside its `package.json`, for how that package works.
-- [docs/README.md](docs/README.md): the map of the rest, from pack authoring to references and plans.
+- [docs/README.md](docs/README.md): the map of the rest: references, goals and plans.
 
 ## Open a pull request
 

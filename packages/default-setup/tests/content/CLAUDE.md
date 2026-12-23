@@ -17,7 +17,7 @@ user's — and compare the rows that ended up there against a committed snapshot
 the database it produced before?**
 
 The goldens were first recorded from the pipeline that preceded the generic content compiler, which is why they are a
-recording rather than hand-written expectations. See `docs/public-facing/content.md` ("The four stages") for the
+recording rather than hand-written expectations. See `packages/apack-sdk/CLAUDE.md` ("Content engine") for the
 vocabulary — *content* is the content, *import* is the act — and `src/content/CLAUDE.md` for authoring.
 
 ## The specs

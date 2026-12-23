@@ -7,9 +7,7 @@ import {
   BUS_LINK_TARGET,
   BUS_SEND_ASK,
   decodeBusEnvelope,
-  decodeDiagnosticCause,
   encodeBusSendPayload,
-  encodeDiagnosticSending,
   LINK_CLAIM_CONFLICT,
 } from '@apackdev/host/transport/link-protocol';
 import { createViewHost, type ViewHost } from '@apackdev/host/views';
@@ -21,9 +19,9 @@ import { _createTestEngine } from '@apackdev/sdk/testing';
 import { RootEventEmitter } from '../../src/transport/emitter.ts';
 import { createLinkBus, type LinkBusPacks } from '../../src/transport/link-bus.ts';
 
-function createNoopPort(onTell?: (to: string, event: unknown, cause?: string) => void): Port {
+function createNoopPort(onTell?: (to: string, event: unknown) => void): Port {
   return {
-    tell: (to, event, how) => onTell?.(to, event, how?.cause),
+    tell: (to, event) => onTell?.(to, event),
     ask: (_to, _name, _args, _heard, ended) => {
       ended({ ok: false, failure: { kind: 'unavailable', message: 'not implemented' } });
       return () => {};
@@ -35,7 +33,7 @@ function createNoopPort(onTell?: (to: string, event: unknown, cause?: string) =>
   };
 }
 
-function askPromise(port: Port, to: string, name: string, args: unknown, cause?: string) {
+function askPromise(port: Port, to: string, name: string, args: unknown) {
   return new Promise<{ ok: true; value: unknown } | { ok: false; failure: { kind: string; message: string } }>((resolve) => {
     port.ask(
       to,
@@ -43,7 +41,6 @@ function askPromise(port: Port, to: string, name: string, args: unknown, cause?:
       args,
       () => {},
       (outcome) => resolve(outcome),
-      cause ? { cause } : undefined,
     );
   });
 }
@@ -102,8 +99,8 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
       const link = dial(clientTransport);
       const remote = join(
         link,
-        createNoopPort((to, payload, cause) => {
-          const msg = decodeBusEnvelope(to, payload, decodeDiagnosticCause(cause));
+        createNoopPort((to, payload) => {
+          const msg = decodeBusEnvelope(to, payload);
           if (msg) received.push(msg);
         }),
       );
@@ -122,7 +119,6 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
 
     const client = connectClient('window:1:1');
     const whole: Required<Omit<Message, 'client'>> = {
-      diagnostics: { traceparent: '00-11111111111111111111111111111111-2222222222222222-01' },
       to: 'memo-pack/memos',
       event: { type: 'ADD_MEMO' },
       from: 'default-setup',
@@ -132,13 +128,10 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
       answering: 'c-0',
     };
 
-    const outcome = await askPromise(
-      client.remote,
-      BUS_LINK_TARGET,
-      BUS_SEND_ASK,
-      { ...encodeBusSendPayload(whole), client: 'forged-client' },
-      encodeDiagnosticSending(whole.diagnostics)?.cause,
-    );
+    const outcome = await askPromise(client.remote, BUS_LINK_TARGET, BUS_SEND_ASK, {
+      ...encodeBusSendPayload(whole),
+      client: 'forged-client',
+    });
     expect(outcome).toEqual({ ok: true, value: undefined });
     expect(incoming).toEqual([{ ...whole, client: 'window:1:1' }]);
   });
@@ -490,8 +483,8 @@ describe('createLinkBus (@apackdev/link bus hub)', () => {
 
     const remote = join(
       link,
-      createNoopPort((to, payload, cause) => {
-        const msg = decodeBusEnvelope(to, payload, decodeDiagnosticCause(cause));
+      createNoopPort((to, payload) => {
+        const msg = decodeBusEnvelope(to, payload);
         if (msg?.event.type === 'MEMO_CREATED') {
           titlesAtTell = [...latestTitles];
           arrivalOrder.push(`tell:${String((msg.event as { title?: string }).title)}`);
