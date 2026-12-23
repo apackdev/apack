@@ -451,7 +451,8 @@ describe('apack pack build says what it read', () => {
    *
    * The union across the built packs, because a pack with no `dsl` or `steps.build` records neither phase.
    * A capture that stops reporting takes its phase out of this set, which is the only thing that can see it
-   * go; the gate below cannot, because fewer reads is never a finding there.
+   * go; the gate below cannot, because fewer reads is never a finding there. `workers` is left out: only a fixture
+   * pack bundles one, and what ran before this need not have built it.
    *
    * Whether a record is here at all is the case above's question, and one record answers this one: every
    * pack is built by `apack pack build`, so each records all nine phases its manifest asks for.
@@ -460,6 +461,7 @@ describe('apack pack build says what it read', () => {
     BUILD_RECORDS.orSkip(ctx);
     const built = buildReads.packsWithReads();
     const phases = new Set(built.flatMap((packDir) => Object.keys(buildReads.readsOf(packDir)?.phases ?? {})));
+    phases.delete('workers');
     expect(
       [...phases].sort(),
       'a phase gone from here is a bundler that stopped reporting; a new one is a ' + 'bundle that started',
