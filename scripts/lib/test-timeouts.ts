@@ -1,121 +1,34 @@
-/**
- * The timing facts a spec file declares, read from its syntax tree: the timeout overrides it sets, and the bare
- * waits it takes.
- *
- * A size budget lives in a vitest config; a third argument to `it()` overrides it for one test. A guard that
- * reads only configs sees the policy and not the escape, which is how fifteen overrides of 60s to 240s sat
- * in small suites whose budget is 15s.
- *
- * **Read with the compiler, not a regular expression.** Two attempts at matching the source text failed in
- * both directions: `}, 500)` matched `setTimeout(() => {…}, 500)` inside a fixture string and gutted it,
- * while `beforeAll(async () => { … }, 240_000);` on a single line matched nothing at all. A timeout argument
- * is a position in a call expression, so the tree is what knows where it is.
- */
+// What a file asks of the clock, read from its syntax tree: the timeouts it gives vitest's own, the bare waits it takes,
+// and the deadlines it sets on other work.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
-import { INTEGRATION_SUITES } from './chain-steps.ts';
-import { CONFIG_BY_HALF, halfOfPath } from './spec-halves.ts';
-import type { Size } from './unit-suites.ts';
 
 /** The vitest callables that take a trailing timeout */
 const RUNNERS = new Set(['it', 'test', 'describe', 'beforeAll', 'beforeEach', 'afterAll', 'afterEach']);
 /** A hook takes `(fn, timeout)`; everything else takes `(name, fn, timeout)` */
 const HOOKS = new Set(['beforeAll', 'beforeEach', 'afterAll', 'afterEach']);
 
-export interface TimeoutOverride {
-  /** Repo-relative, so a key reads the same wherever it is printed */
-  readonly file: string;
-  /** `it`, `beforeAll`, … — the callable, not the modifier it was reached through */
-  readonly runner: string;
-  /** The test's name where one is a literal; a hook has none */
-  readonly name: string;
-  /** Milliseconds, or `undefined` where the argument is not a literal this can evaluate */
-  readonly ms: number | undefined;
-  readonly line: number;
-  /**
-   * What the number bounds. `cpu` is a test's `meta: cpuBudget(ms)`, the CPU it may spend before the progress guard
-   * fails it (`@apackdev/testing`'s `vitest-progress-guard.ts`). `clock` is a timeout vitest measures on the clock —
-   * a trailing argument, or `timeout` in a test's options — which a busy machine reaches, so the rule refuses one.
-   */
-  readonly kind: 'cpu' | 'clock';
-}
-
-/** How an override is named in the exceptions list, and in anything a person has to read */
-export const overrideKey = (override: Pick<TimeoutOverride, 'file' | 'runner' | 'name'>): string =>
-  `${override.file} > ${override.name || override.runner}`;
-
 /**
- * Every timeout override in one spec file.
+ * Where one spec file gives a test or a hook a timeout that vitest measures on the clock, by line: a trailing argument,
+ * or `timeout` in a test's options. `meta: cpuBudget(ms)` is CPU, and none of these.
  *
- * The callable is found by walking to the leftmost identifier, so `it`, `it.only`, `it.skipIf(x)(…)` and
- * `it.each(table)(…)` all resolve to `it` and are read at the same argument position.
+ * The callable is the leftmost identifier, so `it.only`, `it.skipIf(x)(…)` and `it.each(table)(…)` are all read as `it`.
  */
-/**
- * A timeout written as arithmetic over numeric literals — `2 * 60_000 + 20_000`, the way a case composes its
- * phases — evaluated exactly; anything naming a value (a constant, a call) is `undefined`, which the budget
- * check treats as needing review rather than guessing.
- */
-export function constantMs(node: ts.Expression): number | undefined {
-  if (ts.isNumericLiteral(node)) return Number(node.text.replace(/_/g, ''));
-  if (ts.isParenthesizedExpression(node)) return constantMs(node.expression);
-  if (!ts.isBinaryExpression(node)) return undefined;
-  const left = constantMs(node.left);
-  const right = constantMs(node.right);
-  if (left === undefined || right === undefined) return undefined;
-  switch (node.operatorToken.kind) {
-    case ts.SyntaxKind.PlusToken:
-      return left + right;
-    case ts.SyntaxKind.MinusToken:
-      return left - right;
-    case ts.SyntaxKind.AsteriskToken:
-      return left * right;
-    case ts.SyntaxKind.SlashToken:
-      return left / right;
-    default:
-      return undefined;
-  }
-}
-
-export function timeoutOverrides(absFile: string, repoRoot: string): TimeoutOverride[] {
+export function clockedTests(absFile: string): number[] {
   const source = ts.createSourceFile(absFile, fs.readFileSync(absFile, 'utf8'), ts.ScriptTarget.Latest, true);
-  const found: TimeoutOverride[] = [];
-
+  const found: number[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node)) {
       let head: ts.Node = node.expression;
       while (ts.isPropertyAccessExpression(head) || ts.isCallExpression(head)) head = head.expression;
       if (ts.isIdentifier(head) && RUNNERS.has(head.text)) {
-        const first = node.arguments[0];
-        const record = (at: ts.Node, kind: TimeoutOverride['kind'], ms: number | undefined) =>
-          found.push({
-            file: path.relative(repoRoot, absFile),
-            runner: head.text,
-            name: first && ts.isStringLiteralLike(first) ? first.text : '',
-            ms,
-            line: source.getLineAndCharacterOfPosition(at.getStart(source)).line + 1,
-            kind,
-          });
-        const isFunction = (candidate: ts.Node) => ts.isArrowFunction(candidate) || ts.isFunctionExpression(candidate);
-        // A trailing timeout: whatever sits after the function, which a test's options object never does
-        const trailing = node.arguments[HOOKS.has(head.text) ? 1 : 2];
-        if (trailing && !isFunction(trailing) && !ts.isObjectLiteralExpression(trailing)) {
-          record(trailing, 'clock', ts.isSpreadElement(trailing) ? undefined : constantMs(trailing));
-        }
-        // A test's options, the second argument: `timeout` there is the same clock, `meta.cpuBudgetMs` is CPU
-        const options = HOOKS.has(head.text) ? undefined : node.arguments[1];
-        if (options && ts.isObjectLiteralExpression(options)) {
-          for (const property of options.properties) {
-            if (!ts.isPropertyAssignment(property) || !ts.isIdentifier(property.name)) continue;
-            if (property.name.text === 'timeout') record(property.initializer, 'clock', constantMs(property.initializer));
-            // `meta: cpuBudget(ms)`, `@apackdev/testing/vitest`'s helper and the one way a test declares it
-            const meta = property.name.text === 'meta' ? property.initializer : undefined;
-            if (meta && ts.isCallExpression(meta) && ts.isIdentifier(meta.expression) && meta.expression.text === 'cpuBudget') {
-              const [ms] = meta.arguments;
-              record(ms ?? meta, 'cpu', ms === undefined || ts.isSpreadElement(ms) ? undefined : constantMs(ms));
-            }
-          }
-        }
+        const isHook = HOOKS.has(head.text);
+        const trailing = node.arguments[isHook ? 1 : 2];
+        const options = isHook ? undefined : node.arguments[1];
+        const isFunction = trailing && (ts.isArrowFunction(trailing) || ts.isFunctionExpression(trailing));
+        if (trailing && !isFunction && !ts.isObjectLiteralExpression(trailing)) found.push(lineOf(source, trailing));
+        if (options && timeoutIn(options)) found.push(lineOf(source, options));
       }
     }
     ts.forEachChild(node, visit);
@@ -123,6 +36,8 @@ export function timeoutOverrides(absFile: string, repoRoot: string): TimeoutOver
   visit(source);
   return found;
 }
+
+const lineOf = (source: ts.SourceFile, node: ts.Node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
 
 /**
  * A promise that resolves after a delay — a spec asserting on a duration rather than on the thing it waits for.
@@ -237,7 +152,7 @@ export function bareWaits(absFile: string, repoRoot: string): BareWait[] {
  * - `page.waitForTimeout(ms)`, a sleep under another name.
  *
  * A `timeout` of `0` turns a clock off rather than setting one, and a test runner's own timeout (`it(…, ms)`) is
- * `timeoutOverrides`' subject, so neither counts here. Not seen: a `setTimeout` that rejects or kills, which is
+ * `clockedTests`' subject, so neither counts here. Not seen: a `setTimeout` that rejects or kills, which is
  * the same deadline written by hand and indistinguishable by syntax from a debounce or a grace period.
  */
 export interface Clock {
@@ -245,15 +160,6 @@ export interface Clock {
   readonly line: number;
   /** What was called, as written: `vi.waitFor`, `execFileSync`, `AbortSignal.timeout` */
   readonly what: string;
-  /**
-   * The milliseconds it was given, where they are written as a literal.
-   *
-   * `undefined` when the value is computed or named rather than written — a constant, an expression, a
-   * variable — which a reader of the source cannot resolve and a check over it must therefore not treat as
-   * zero. Every consumer asks "is this one longer than X", so an unknown length is no answer rather than a
-   * short one.
-   */
-  readonly ms?: number;
 }
 
 const CHILD_PROCESS = new Set(['node:child_process', 'child_process']);
@@ -300,28 +206,6 @@ function dotted(node: ts.Expression): string | undefined {
   return undefined;
 }
 
-/**
- * The milliseconds a clocked call was given, as written.
- *
- * Three shapes, because the calls put it in three places: an options object's `timeout`
- * (`vi.waitFor(fn, { timeout })`, an assertion's), a bare trailing or leading number
- * (`AbortSignal.timeout(n)`, `test.setTimeout(n)`, `waitForTimeout(n)`, `vi.waitFor(fn, n)`), and
- * `_byDeadline`'s third argument. Anything not written as a literal is `undefined` by design — see `ms`.
- */
-function msOf(node: ts.CallExpression): number | undefined {
-  const literal = (value: ts.Node | undefined): number | undefined =>
-    value !== undefined && ts.isNumericLiteral(value) ? Number(value.text.replace(/_/g, '')) : undefined;
-  for (const argument of node.arguments) {
-    if (!ts.isObjectLiteralExpression(argument)) continue;
-    for (const property of argument.properties) {
-      if (ts.isPropertyAssignment(property) && ts.isIdentifier(property.name) && property.name.text === 'timeout') {
-        return literal(property.initializer);
-      }
-    }
-  }
-  return node.arguments.map((argument) => literal(argument)).find((value) => value !== undefined);
-}
-
 /** Every clocked deadline in one file */
 export function clockedDeadlines(absFile: string, repoRoot: string): Clock[] {
   const source = ts.createSourceFile(absFile, fs.readFileSync(absFile, 'utf8'), ts.ScriptTarget.Latest, true);
@@ -358,7 +242,6 @@ export function clockedDeadlines(absFile: string, repoRoot: string): Clock[] {
       file: path.relative(repoRoot, absFile),
       line: source.getLineAndCharacterOfPosition(at.getStart(source)).line + 1,
       what,
-      ...(ts.isCallExpression(at) ? { ms: msOf(at) } : {}),
     });
   const visit = (node: ts.Node): void => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined && promisified(node.initializer)) {
@@ -391,43 +274,6 @@ export function clockedDeadlines(absFile: string, repoRoot: string): Clock[] {
   };
   visit(source);
   return found;
-}
-
-/**
- * The size of the test target a file belongs to, which is what decides the timeout budget it fits inside.
- *
- * There are three targets and this answers for any file in one: a package's fast half, a package's
- * integration half, and the E2E suite. It takes configs and specs alike, because "what budget applies
- * here" is one question and was briefly two functions in two modules deciding it by different means.
- *
- * **The two means are the asymmetry, and it is real.** A config's *existence* is the fact — a package has
- * an integration half exactly when it has an integration config, which is how `INTEGRATION_SUITES` is
- * derived in the first place. A spec's *name* is only a claim: a package without that config runs
- * everything in its fast half, so `x.integration.spec.ts` there is `small` whatever it is called.
- * Checking the claim against `INTEGRATION_SUITES` rather than naming a package is the part with a firing
- * case: naming one would put the integration specs of every other package under a small budget while they
- * run large, invisibly, because none has a per-test override and the *configs* are already derived.
- *
- * **Not `halfOfPath`, which answers a different question.** That one says which half a spec is *in*, by
- * suffix alone — the suffix is a decision a spec's author makes, so it is that question's subject rather
- * than a hint. The two disagree on exactly one input: a `.integration.spec.ts` in a package with no
- * integration config, which `halfOfPath` calls integration and this calls small. No such file exists, and
- * one would be caught anyway: `spec-placement.spec.ts` fails a suffix naming a half its package does not
- * have, which is the file that would run in neither.
- */
-export function sizeOf(file: string): Size {
-  // The E2E suite is its own target and belongs to no package
-  if (file.endsWith('playwright.config.ts')) return 'large';
-  // The names are read from `CONFIG_BY_HALF`, which is where the convention lives
-  if (file.endsWith(CONFIG_BY_HALF.integration)) return 'large';
-  if (file.endsWith(CONFIG_BY_HALF.fast)) return 'small';
-  if (file.endsWith('.spec.ts')) {
-    const dir = file.split('/')[1];
-    return halfOfPath(file) === 'integration' && INTEGRATION_SUITES.some((suite) => suite.dir === dir) ? 'large' : 'small';
-  }
-  // Refused rather than answered. Every other file would get `small` — a confident wrong answer, and the
-  // budget is a ceiling, so the confident wrong answer is the permissive one.
-  throw new Error(`sizeOf: ${file} is neither a test config nor a spec, so no budget applies to it`);
 }
 
 export function specFilesUnder(dir: string): string[] {

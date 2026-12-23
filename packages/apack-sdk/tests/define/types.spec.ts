@@ -153,6 +153,45 @@ describe('a feature', () => {
     expectTypeOf<FeatureAsks<typeof runner>['stop']['args']>().toEqualTypeOf<{ force: boolean }>();
   });
 
+  it('gives what it searches the text and how to stop, and what it has for a person its system', () => {
+    const running = state<{ data: { waiting: Record<string, number> }; states: { idle: {}; busy: {} } }, { type: 'RUN' }>()({
+      data: { waiting: {} },
+      initial: 'idle',
+      states: { idle: {}, busy: {} },
+    });
+    compiles(() => [
+      defineFeature({
+        description: 'x',
+        system: running,
+        search: async ({ text, limit }, { signal }) => {
+          expectTypeOf(text).toEqualTypeOf<string>();
+          expectTypeOf(limit).toEqualTypeOf<number>();
+          expectTypeOf(signal).toEqualTypeOf<AbortSignal>();
+          return [{ id: text, title: text, titleMarks: [[0, 1]], open: { type: 'SHOW', at: 1 }, surface: 'code' }];
+        },
+        attention: ({ at, data }) => {
+          expectTypeOf(at).toEqualTypeOf<'idle' | 'busy'>();
+          return Object.entries(data.waiting).map(([id, since]) => ({
+            id,
+            reason: 'waiting',
+            title: id,
+            since,
+            open: { type: 'SHOW' },
+          }));
+        },
+      }),
+      // @ts-expect-error a hit that opens nothing
+      defineFeature({ description: 'x', search: ({ text }) => [{ id: text, title: text }] }),
+      defineFeature({
+        description: 'x',
+        // @ts-expect-error a reason there isn't
+        attention: () => [{ id: 'a', reason: 'bored', title: 'a', since: 0, open: { type: 'SHOW' } }],
+      }),
+      // @ts-expect-error a feature with no system has nothing to read of one
+      defineFeature({ description: 'x', attention: ({ data }) => data }),
+    ]);
+  });
+
   it('refuses a mistake where it is written', () => {
     compiles(() => [
       // @ts-expect-error a misspelled part

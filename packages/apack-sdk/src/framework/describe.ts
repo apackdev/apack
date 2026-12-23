@@ -39,27 +39,26 @@ export interface PackPackage {
   readonly license?: string;
 }
 
-/** The manifest of a pack: what it has, as plain data. Throws for a pack that contradicts itself, saying where */
-export function describePack(pack: Pack, from: PackPackage): PackManifest {
+/**
+ * The manifest of a pack: what it has, as plain data. Throws for a pack that contradicts itself, saying where, along with
+ * the problems the caller knows of already
+ */
+export function describePack(pack: Pack, from: PackPackage, known: readonly string[] = []): PackManifest {
   const manifest = describe(pack, from, () => {});
-  const problems = [...manifestProblems(manifest), ...asksOfTwo(pack)];
+  const problems = [...known, ...manifestProblems(manifest), ...asksOfTwo(pack)];
   if (problems.length > 0) throw new Error(`Pack "${manifest.id}" is not right yet:\n${problems.map((line) => `  ${line}`).join('\n')}`);
   return manifest;
 }
 
 /** What a feature's command and its system would both answer. The command would, and the system never hear of it */
 const asksOfTwo = ({ definition }: Pack): string[] =>
-  Object.entries(definition.features).flatMap(
-    ([
-      id,
-      {
-        definition: { commands = {}, system },
-      },
-    ]) =>
-      (system ? systemAnswers(system) : [])
-        .filter((name) => Object.hasOwn(commands, name))
-        .map((name) => `The ask "${name}" of ${id} is answered twice: features.${id}.commands, features.${id}.system`),
-  );
+  Object.entries(definition.features).flatMap(([id, { definition: feature }]) => {
+    const { commands = {}, search, system } = feature;
+    return (system ? systemAnswers(system) : []).flatMap((name) => {
+      const other = Object.hasOwn(commands, name) ? 'commands' : search && name === 'search' ? 'search' : undefined;
+      return other ? [`The ask "${name}" of ${id} is answered twice: features.${id}.${other}, features.${id}.system`] : [];
+    });
+  });
 
 /** Every frontend module a pack names, each with where it names it */
 export function frontendModulesOf(pack: Pack): FrontendModule[] {
@@ -138,6 +137,8 @@ function describeFeature({ definition, file }: AnyFeature, at: string[], takeFro
     views: namesOf(definition.views),
     commands: namesOf(definition.commands),
     system: definition.system && true,
+    search: definition.search && true,
+    attention: definition.attention && true,
     surface: definition.surface && describeSurface(definition.surface, [...at, 'surface'], take),
     services: namesOf(definition.services),
     projections: namesOf(definition.projections),

@@ -5,15 +5,11 @@ import { createLogger } from '@apackdev/sdk/logger';
 import { fitParams } from '../model/params.ts';
 import { compileScript, withLine } from './compile.ts';
 
-/** A script ready to run: one that a pack ships as it wrote it, or the code of a user's */
-export interface RunnableScript {
-  /** A step that a pack adds to flows is run as a script is */
-  kind: 'action' | 'prompt' | 'step';
-  label: string;
-  params: ParamsSchema;
-  /** What a pack ships, while no user has changed it, or else the code to compile */
-  run: string | ((scope: ScriptScope) => unknown);
-}
+/** What can be run: a script, which is code whoever wrote it, or a kind of step that a pack adds to flows, a function of its own */
+export type RunnableScript = { label: string; params: ParamsSchema } & (
+  | { kind: 'action' | 'prompt'; code: string }
+  | { kind: 'step'; run(scope: ScriptScope): unknown }
+);
 
 /** What whoever runs a script may hand it beside its params */
 export interface ScriptRunOptions {
@@ -29,11 +25,12 @@ const around = new AsyncLocalStorage<readonly string[]>();
 
 /** Runs a script with what was given, made to fit what it takes. `servicesFor` answers its services, which name it in the app's log */
 export async function runScript(
-  { kind, label, params, run }: RunnableScript,
+  script: RunnableScript,
   given: Readonly<Record<string, unknown>>,
   servicesFor: (source: string) => ScriptServices,
   { signal = new AbortController().signal, progress = () => {} }: ScriptRunOptions = {},
 ): Promise<unknown> {
+  const { kind, label, params } = script;
   const outer = around.getStore() ?? [];
   if (outer.length >= DEEPEST)
     throw new Error(`Scripts can run each other ${DEEPEST} deep, and "${label}" is one more: ${outer.join(' → ')}`);
@@ -47,7 +44,7 @@ export async function runScript(
   };
   const file = `scripts/${label}.js`;
   try {
-    return await around.run([...outer, label], () => (typeof run === 'string' ? compileScript(run, file) : run)(scope));
+    return await around.run([...outer, label], () => (script.kind === 'step' ? script.run : compileScript(script.code, file))(scope));
   } catch (error) {
     throw withLine(error, file);
   }

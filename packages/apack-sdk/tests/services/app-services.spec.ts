@@ -46,6 +46,12 @@ describe('with an app', () => {
     expect(script.filesystem).toBe(services.filesystem);
   });
 
+  it('gives a script what a pack gathers as its `repository`, which is where scripts read its rows', () => {
+    const repository = { threadQueries: { count: () => 3 } };
+    testPacks.services.set('repository', repository);
+    expect(scriptServices({ from: 'mini', via: 'script:greet' }).repository).toBe(repository);
+  });
+
   it('signs what a script logs and sends with its name', () => {
     testPacks.surfaces.add('mini/notes');
     const logged: LogEvent[] = [];

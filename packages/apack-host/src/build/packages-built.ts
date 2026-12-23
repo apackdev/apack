@@ -115,11 +115,8 @@ function compiled(at: CheckoutPaths, pkg: string, ...extraInputs: string[]): Bui
     // The build scripts live in the repo's scripts/, not the package's: a package's own scripts are its
     // other tooling (the SDK's schema generator) and no input of this build, bar @apackdev/ui's exports
     //
-    // The `apack-host/src/build` modules the build script's imports lead to. Named rather than the whole `build/`
-    // directory: a directory covers the next sibling automatically, but an import *within* it can then never fail
-    // the guard, and it rebuilds both packages when `discover.ts` changes, which neither reads.
-    // `chain-inputs.spec.ts` walks the build script's imports and names anything undeclared — apart from
-    // `NOT_A_BUILD_INPUT` below — so the guard is the maintenance a directory was standing in for.
+    // The `apack-host/src/build` modules the build script's imports lead to, named rather than the whole `build/`
+    // directory, which would rebuild both packages when a module neither reads changes
     inputs: [
       ...sharedInputs(at),
       repoFile('scripts', 'lib', 'published-imports.ts'),
@@ -172,8 +169,7 @@ const INLINED_FROM = {
  *
  * **It declares every source it inlines, which is the whole of what it reads.** One left out leaves the
  * `@apackdev/cli` and `@apackdev/testing` bundles stale with their stamps reading fresh, and a file the CLI
- * generates is then type-checked against an SDK it doesn't match. `chain-inputs.spec.ts` walks a build script's own
- * imports, which these are not: the bundler reaches them through the package being bundled.
+ * generates is then type-checked against an SDK it doesn't match.
  */
 function bundled(at: CheckoutPaths, pkg: string, ...copiedPaths: string[]): BuildUnit {
   const { repoFile, pkgFile } = at;
@@ -265,9 +261,7 @@ export function buildScriptFor(workspace: string, root = REPO_ROOT): string {
  * `buildScriptFor` which units bundle, exempts those, and then requires each of them to declare
  * `packages/apack-host/src` — so the exemption is not a hole a unit falls through by declaring nothing.
  *
- * One list, two readers, because two would disagree: `package-freshness.spec.ts` asserts no unit names these,
- * and `chain-inputs.spec.ts`' closure guard would otherwise demand them — which it did, on the day it landed.
- * Repo-relative, as both readers resolve them against `REPO_ROOT`.
+ * `package-freshness.spec.ts` asserts no unit names these. Repo-relative, as it resolves them against `REPO_ROOT`.
  */
 export const NOT_A_BUILD_INPUT: Record<string, string> = {
   'scripts/ensure-packages-built.ts': 'the command over the freshness rule; it cannot change what "built" means',
@@ -343,11 +337,8 @@ export function recordBundleReads(workspace: string, files: readonly string[]): 
  * declared strings**: a guard that walked differently would pass files a fingerprint never hashed, and an input
  * may be a directory, so a claim compared as a string says nothing about what the directory holds.
  *
- * The negative direction is where that matters, and it cost two commits to learn. `package-freshness.spec.ts`
- * refuses `packages-built.ts` as an input while `chain-inputs.spec.ts`' closure guard demanded it, and the
- * contradiction was invisible because the refusal compared declared strings: a declaration of the whole
- * `src/build` directory contains the file without equalling it, so the check passed with its intent violated. A
- * broader declaration must never be the thing that silences a "must not read this" rule.
+ * The negative direction is where that matters: `package-freshness.spec.ts` refuses `packages-built.ts` as an input,
+ * and a declaration of the whole `src/build` directory contains that file without equalling it.
  */
 /**
  * Whether one declared path covers another: they are equal, or the second lies under the first.
@@ -361,9 +352,8 @@ export const covers = (outer: string, inner: string): boolean => outer === inner
 /**
  * A path relative to the repo root, always spelled with `/`.
  *
- * Every comparison `covers` makes has a hand-written POSIX literal on at least one side — `chain-steps.ts`
- * declares `'packages/default-setup/dist'` and the like — while the other side came from `path.relative`, which
- * is backslash-separated on Windows. There, nothing matched: a unit's own declared outputs were hashed into its
+ * Every comparison `covers` makes has a hand-written POSIX literal on at least one side, while the other side came
+ * from `path.relative`, which is backslash-separated on Windows. There, nothing matched: a unit's own declared outputs were hashed into its
  * own fingerprint, so it disagreed with the stamp it had just written and rebuilt. Silent, because it costs a
  * redundant build rather than an error, and `build/build.sh` calls `packages:ensure` twice on the release path.
  *
@@ -544,13 +534,8 @@ const digestOf = (contents: Buffer | null): string => (contents === null ? ABSEN
  * `fixtures` is test input. `docs` is the document tree `doc-links` resolves every relative link in, which
  * is why it is an input of `@app/internal-repo-checks` rather than of every repo-scope step.
  *
- * **The condition that would make this wrong** is a check that asserts one of these files' *text*: it would
- * then be a real input, and skipping it would let that check cache over a doc that had gone stale. One
- * exists — `spec-plan.spec.ts` holds `packages/internal-repo-checks/CLAUDE.md` to naming every spec in that package —
- * which `GUIDES_A_CHECK_READS` takes back. A second, and a new tree whose markdown something starts reading,
- * are both the case to come back here for; a wrong entry is *silent*, so
- * `fingerprint-scope.integration.spec.ts` holds each of these trees to being unskippable rather than
- * trusting the list, and mutates it to prove it can fail.
+ * **The condition that would make this wrong** is a build that starts reading one of these files' *text*: skipping it
+ * would then leave what that build wrote out of date with nothing to say so.
  */
 export const READS_MARKDOWN: ReadonlySet<string> = new Set(['content', 'help', 'templates', 'fixtures', 'docs']);
 
@@ -564,26 +549,8 @@ const isProse = (file: string): boolean => {
   return !file.split('/').some((segment) => READS_MARKDOWN.has(segment));
 };
 
-/**
- * The exception the comment above names, arrived: a guide some check asserts the *text* of, which makes it a
- * real input. `spec-plan.spec.ts` holds this one to naming every spec in its package, so without it here a
- * row could be deleted and the check that would have caught it would not run.
- *
- * Listed rather than derived, because what a spec reads at a path it builds at runtime cannot be read off
- * the source. internal-repo-checks' *"prose costs nothing"* holds both directions: a guide not listed here is in no
- * step's fingerprint, and a guide listed here is in one — so an entry that stops applying fails rather than
- * quietly protecting nothing.
- */
-export const GUIDES_A_CHECK_READS: ReadonlySet<string> = new Set(['packages/internal-repo-checks/CLAUDE.md']);
-
-/**
- * Whether a file under a unit's inputs is left out of its fingerprint whatever that unit declares.
- *
- * Exported so a check can ask the same question without hashing anything: the gate that holds the rule
- * above walks the inputs and filters with this, where taking a real fingerprint of all twelve chain steps
- * to answer it cost 1.5s and pushed its own spec into the other cost half.
- */
-export const skipsFingerprint = (file: string): boolean => !GUIDES_A_CHECK_READS.has(file) && isProse(file);
+/** Whether a file under a unit's inputs is left out of its fingerprint whatever that unit declares */
+export const skipsFingerprint = isProse;
 
 export function fingerprintInputs(
   inputs: readonly string[],
@@ -1468,11 +1435,7 @@ export async function runPackageBuild(workspace: string, build: () => void | Pro
 
 /**
  * Set by a caller that has already built the packages, so staleness under it is the tree moving
- * mid-run rather than work left to do. `npm run chain` sets it on every step but `packages:ensure`, which is
- * the step that does the building — and what licenses that is a property of the chain's graph: all 27 other
- * steps are transitively ordered after it (`chain-graph.spec.ts` holds this, and it is what would have to
- * change first). It had no writer at all from 2026-09-24 until 2026-10-02, so the refusal below could not
- * happen and a package rewritten under a reader raced a rebuild instead of being reported.
+ * mid-run rather than work left to do.
  */
 export const PACKAGES_PREBUILT_ENV = 'APACK_PACKAGES_PREBUILT';
 
@@ -1591,18 +1554,3 @@ export function ensurePackagesBuilt({
   report(`Published packages are out of date:\n${staleMessage(stale)}\nRebuilding ${stale.length} of ${Object.keys(BUILD_UNITS).length}\n`);
   for (const { workspace } of stale) build(workspace);
 }
-
-/**
- * This module's exports that consult a stamp store, named so a check can ask whether a runner calls one.
- *
- * **Declared here rather than in the check, and as the functions rather than their names.** Only three of
- * this module's exports read a stamp, so the population cannot come from the specifier the way
- * `child_process`'s spawners can — something has to say which. Saying it here puts it in front of whoever
- * adds the fourth, where a list in `chain-table.spec.ts` was a hand-written population two files away that
- * nothing would notice had gone short. Holding the functions and not string literals is what makes a rename
- * a compile error instead of a check that quietly stops matching.
- *
- * What reads it: `chain-table.spec.ts` asks whether a chain step's runner *calls* one of these, because a
- * step whose runner consults its own stamps needs `forceArgs` or the chain's `--all` would skip its work.
- */
-export const STAMP_READERS = { ensurePackagesBuilt, stalePackageUnits, unitStaleReason } as const;

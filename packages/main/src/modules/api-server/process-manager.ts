@@ -17,7 +17,7 @@ export interface ManagedProcess extends EventEmitter {
 
 export interface ProcessHandlers {
   onReady?: (socket?: string) => void;
-  onExit?: (code: number | null, signal: NodeJS.Signals | null) => void;
+  onExit?: (code: number) => void;
   onError?: (error: Error) => void;
   /** Override for hard-killing a process by PID on POSIX; defaults to `process.kill(pid, 'SIGKILL')`. */
   forceKillPid?: (pid: number) => void;
@@ -27,7 +27,6 @@ export class ProcessManager {
   private process?: ManagedProcess;
   private handlers: ProcessHandlers;
   private serverReady = false;
-  private toolSocket?: string;
   private exited = false;
   private powerState: 'active' | 'suspended' = 'active';
   private stopping?: Promise<void>;
@@ -42,7 +41,6 @@ export class ProcessManager {
   setProcess(process: ManagedProcess): void {
     this.process = process;
     this.serverReady = false;
-    this.toolSocket = undefined;
     this.exited = false;
     this.lastStderr = '';
     this.stderrBuffer = '';
@@ -72,7 +70,6 @@ export class ProcessManager {
   private markReady(socket?: string): void {
     if (this.serverReady) return;
     this.serverReady = true;
-    this.toolSocket = socket;
     this.handlers.onReady?.(socket);
   }
 
@@ -154,7 +151,7 @@ export class ProcessManager {
       this.flushStderrBuffer();
       this.exited = true;
       console.log(`Process exited with code ${code}`);
-      this.handlers.onExit?.(code, null);
+      this.handlers.onExit?.(code);
     });
 
     // Process error handling (`UtilityProcess` emits `(type, location, report)` on non-continuable V8 fatal errors)
@@ -166,7 +163,7 @@ export class ProcessManager {
     });
   }
 
-  cleanup(): void {
+  private cleanup(): void {
     this.stderrBuffer = '';
     if (!this.process) return;
 
@@ -272,10 +269,6 @@ export class ProcessManager {
 
   getProcess(): ManagedProcess | undefined {
     return this.isRunning() ? this.process : undefined;
-  }
-
-  getSocket(): string | undefined {
-    return this.isRunning() ? this.toolSocket : undefined;
   }
 
   getLastStderr(): string {
