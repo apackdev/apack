@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bundleDslDefs, withoutRenameSuffixes } from '../../src/build/dsl-defs';
 import type { PackManifest } from '@apackdev/pack-format';
@@ -82,6 +83,31 @@ describe('bundleDslDefs', () => {
     const defs = await consoleDefs();
     expect(defs).toMatch(/interface QueryBuilder</);
     expect(defs).not.toMatch(/from '/);
+  });
+
+  it('keeps the value of a name that is a type too, in a module that is read whole', async () => {
+    write(
+      'src/entities.ts',
+      [
+        'export const Note = { fields: { title: String } };',
+        'export type Note = { title: string };',
+        'export interface Only { id: string }',
+      ].join('\n'),
+    );
+    write('src/defs/console.ts', "export type Entities = typeof import('../entities.ts');\n");
+    const defs = await consoleDefs();
+    const file = ts.createSourceFile('defs.d.ts', defs, ts.ScriptTarget.Latest, true);
+    const exported: Record<string, boolean> = {};
+    const visit = (node: ts.Node): void => {
+      if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause)) {
+        for (const { name } of node.exportClause.elements) exported[name.text] = node.isTypeOnly;
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(file);
+    // Whether each is exported as a type alone
+    expect(exported).toMatchObject({ Note: false });
+    expect(defs).toMatch(/declare const \w+_Note: typeof Note;/);
   });
 
   it.each([
