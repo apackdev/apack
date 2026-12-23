@@ -1,7 +1,7 @@
 <template>
   <span
     ><template v-for="(part, index) in parts" :key="index"
-      ><mark v-if="part.isMatch" class="rounded-sm bg-warning/30 text-inherit">{{ part.text }}</mark
+      ><mark v-if="part.isMatch" class="rounded-sm bg-warning/30 text-fg">{{ part.text }}</mark
       ><template v-else>{{ part.text }}</template></template
     ></span
   >

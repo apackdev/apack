@@ -1,8 +1,11 @@
+// @vitest-environment jsdom
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import postcss, { type Root, type Rule } from 'postcss';
 import tailwindcss from 'tailwindcss';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { mount, unmountAll } from '@apackdev/sdk/testing/fe';
+import Highlight from '../src/design/Highlight.vue';
 import { uiTailwindPreset } from '../src/tailwind-preset.ts';
 import { AA, contrast, over, type Rgb } from './_support/contrast.ts';
 
@@ -27,6 +30,8 @@ function tokensOf(sheet: Root, selector: string): Tokens {
 
 const dark = tokensOf(stylesheet, ':root');
 const themes = { dark, light: tokensOf(stylesheet, "[data-theme='light']") };
+
+afterEach(unmountAll);
 
 const TONES = ['accent', 'success', 'warning', 'danger', 'info'];
 const TAGS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((number) => `tag-${number}`);
@@ -68,6 +73,16 @@ describe.each(Object.entries(themes))('the %s theme', (_name, tokens) => {
 
   it('reads what is written on a filled tone', () => {
     for (const tone of TONES) expect(contrast(tokens['fg-on-accent'], tokens[tone]), tone).toBeGreaterThanOrEqual(AA);
+  });
+
+  it('reads what was searched for where it is marked, in a text as quiet as any', async () => {
+    await mount(Highlight, { text: 'Restore terminals', query: 'terminals' });
+    const classes = document.querySelector('mark')!.className;
+    const written = tokens[/\btext-([\w-]+)/.exec(classes)![1]];
+    const [, tone, share] = /\bbg-([\w-]+)\/(\d+)/.exec(classes)!;
+    for (const ground of ['surface', 'raised', 'base', 'overlay', 'sunken', 'hover', 'selected']) {
+      expect(contrast(written, over(tokens[tone], Number(share) / 100, tokens[ground])), ground).toBeGreaterThanOrEqual(AA);
+    }
   });
 
   it('sets a filled control apart from what it stands on', () => {
