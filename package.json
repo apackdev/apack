@@ -146,7 +146,8 @@
   },
   "dependencies": {
     "@app/server": "*",
-    "@app/main": "*"
+    "@app/main": "*",
+    "esbuild": "^0.25.0"
   },
   "overrides": {
     "dompurify": "^3.5.2",
