@@ -704,6 +704,14 @@ export function createPackRegistry({
     getPackRegistration: (packId) => registrations.get(packId) ?? null,
     scripts: shipped((pack) => pack.scripts),
     flows: shipped((pack) => pack.flows),
+    flowEvents: derived(
+      () =>
+        new Map(
+          [...registrations.values()].flatMap(({ features }) =>
+            Object.values(features ?? {}).flatMap(({ flowEvents }) => Object.entries(flowEvents ?? {})),
+          ),
+        ),
+    ),
     projections: () =>
       [...registrations.entries()].flatMap(([packId, pack]) =>
         Object.entries(pack.features ?? {}).flatMap(([featureId, feature]) =>

@@ -5,8 +5,9 @@ import type { Entity } from '../define/entity.ts';
 import type { AnyFeature, Artifact, Block, MachineSurface, References, SettingsPart, Step } from '../define/feature.ts';
 import type { ContentSource, Pack, SettingsGroup } from '../define/pack.ts';
 import { scriptText } from '../define/script-text.ts';
-import { outputSchema, paramsSchema, type ScriptDefinition } from '../define/script.ts';
+import { outputSchema, paramsSchema, type ParamSchema, type ScriptDefinition } from '../define/script.ts';
 import type { FilePath } from '../define/source.ts';
+import { inWords } from '../utils/shared.ts';
 import { manifestProblems } from './manifest-problems.ts';
 import { systemAnswers } from './system-takes.ts';
 import type {
@@ -101,7 +102,7 @@ function describe({ definition, file }: Pack, { version, license }: PackPackage,
     description,
     license,
     hostVersion,
-    features: each(features, (feature, featureId) => describeFeature(feature, ['features', featureId], takeFrom)),
+    features: each(features, (feature, featureId) => describeFeature(feature, featureId, takeFrom)),
     settings: each(settings, (group, groupId) => describeSettings(group, ['settings', groupId], take)),
     scripts: scripts?.map(describeScript),
     flows: flows?.map(({ id, label, description }) => ({ id, label, description })),
@@ -123,7 +124,12 @@ function describe({ definition, file }: Pack, { version, license }: PackPackage,
   } satisfies PackManifest);
 }
 
-function describeFeature({ definition, file }: AnyFeature, at: string[], takeFrom: (file: string | undefined) => Take): FeatureManifest {
+function describeFeature(
+  { definition, file }: AnyFeature,
+  featureId: string,
+  takeFrom: (file: string | undefined) => Take,
+): FeatureManifest {
+  const at = ['features', featureId];
   const { description, designation, entities, relations, roles, ranks, settings, settingsLayout, settingsForm } = definition;
   const take = takeFrom(file);
   return {
@@ -133,7 +139,14 @@ function describeFeature({ definition, file }: AnyFeature, at: string[], takeFro
     relations: each(relations, ({ weighted, ...rules }) => ({ ...rules, ...(weighted && { weighted }) })),
     roles,
     ranks,
-    settings: settings && describeSettings({ fields: settings, layout: settingsLayout, form: settingsForm }, [...at, 'settings'], take),
+    settings:
+      settings
+      && describeSettings(
+        // A surface's label is what its settings go by
+        { fields: settings, layout: settingsLayout, form: settingsForm, title: definition.surface ? undefined : inWords(featureId) },
+        [...at, 'settings'],
+        take,
+      ),
     views: namesOf(definition.views),
     commands: namesOf(definition.commands),
     system: definition.system && true,
@@ -142,6 +155,7 @@ function describeFeature({ definition, file }: AnyFeature, at: string[], takeFro
     surface: definition.surface && describeSurface(definition.surface, [...at, 'surface'], take),
     services: namesOf(definition.services),
     projections: namesOf(definition.projections),
+    flowEvents: each(definition.flowEvents, ({ schema }) => schema as ParamSchema),
     references: definition.references && describeReferences(definition.references, [...at, 'references'], take),
     steps: each(definition.steps, (step, type) => describeStep(step, [...at, 'steps', type], takeFrom(step.file ?? file))),
     artifacts: each(definition.artifacts, ({ icon, fe, file: from }: Artifact, type) => ({

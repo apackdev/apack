@@ -67,6 +67,11 @@ describe('the application menu on macOS', () => {
     expect(rolesOf(template)).toEqual(expect.arrayContaining(['editMenu', 'windowMenu', 'about', 'services']));
   });
 
+  it('has nothing for Cmd+W, which macOS would give the menu before the page that knows what it closes', () => {
+    expect(rolesOf(template).filter((role) => role === 'close' || role === 'fileMenu')).toEqual([]);
+    expect(acceleratorsOf(template).filter((accelerator) => /\+W$/i.test(accelerator))).toEqual([]);
+  });
+
   it('hides on Cmd+Q and quits on Cmd+Shift+Q, so a terminal is not lost to a mistype', () => {
     const accelerators = acceleratorsOf(template);
     expect(accelerators).toContain('CommandOrControl+Q');

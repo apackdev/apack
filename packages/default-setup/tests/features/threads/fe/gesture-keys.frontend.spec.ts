@@ -77,6 +77,25 @@ it('moves a tab among the ones beside it and closes it, and the focus stays in t
   expect([names(), focused()]).toEqual([['Two', 'Three'], 'Three']);
 });
 
+it.each([
+  ['the main window, and has used the key', true, ['Thread-Two'], 1],
+  ['a popout, which draws no chat and closes by that key', false, ['Thread-One', 'Thread-Two'], 0],
+])('closes the tab that is up by its key in %s', (_window, ownsAppLayout, left, used) => {
+  sys.send(threads, { type: 'SURFACE_STARTED', ownsAppLayout });
+  sys.send(threads, {
+    type: 'FEATURE_SETTINGS_UPDATED',
+    settings: { chat: { modes: [], hotkeys: { closeTab: { key: 'w', modifiers: ['ctrl'] } } } },
+  } as never);
+  const tabBar = sys.child(threads, 'tabBar');
+  const tabs = ['One', 'Two'].map((label) => ({ id: `Thread-${label}`, label, artifacts: [] }));
+  sys.send(tabBar, { type: 'RESTORE_TABS', activeTabId: 'Thread-One', tabGroups: [], tabs });
+
+  const preventDefault = vi.fn();
+  sys.send(threads, { type: 'HOTKEY_PRESSED', key: 'w', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, preventDefault });
+  expect(sys.read(tabBar)!.data.tabs.map(({ id }) => id)).toEqual(left);
+  expect(preventDefault).toHaveBeenCalledTimes(used);
+});
+
 it('selects several threads from their names, and puts them under another from its menu', async () => {
   pushThreads([thread('One', 'Backlog', 3), thread('Two', 'Backlog', 2), thread('Three', 'Backlog', 1)]);
   await draw(ThreadList);

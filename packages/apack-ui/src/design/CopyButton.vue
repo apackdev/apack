@@ -1,27 +1,54 @@
 <template>
-  <button
-    type="button"
-    @click="copyToClipboard"
-    class="p-1 transition-colors rounded text-neutral-500 hover:text-neutral-200 hover:bg-neutral-700"
-    title="Copy to clipboard"
-  >
-    <component :is="copied ? Check : Copy" :size="14" />
-  </button>
+  <IconButton
+    :icon="copied ? Check : Copy"
+    :label="copied ? 'Copied' : label"
+    :tone="copied ? 'success' : 'neutral'"
+    size="sm"
+    :side="side"
+    :disabled="text === ''"
+    @click="copy"
+  />
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { Copy, Check } from 'lucide-vue-next';
+import { onBeforeUnmount, ref } from 'vue';
+import { Check, Copy } from 'lucide-vue-next';
+import { notify } from '@apackdev/sdk/fe';
+import { announce } from '../composables/announce.ts';
+import type { Side } from './internal/place-beside.ts';
+import IconButton from './IconButton.vue';
 
-const props = defineProps<{ text: string }>();
+const props = withDefaults(
+  defineProps<{
+    /** What it copies, or a function that writes it out once it is asked for */
+    text: string | (() => string);
+    /** What it does, when beside other buttons `Copy` doesn't say of what: `Copy the path` */
+    label?: string;
+    side?: Side;
+  }>(),
+  { label: 'Copy', side: 'top' },
+);
+
+/** How long it says that it has copied */
+const SAID_MS = 2000;
 
 const copied = ref(false);
+let saying: ReturnType<typeof setTimeout> | undefined;
 
-function copyToClipboard() {
-  navigator.clipboard.writeText(props.text);
+async function copy() {
+  try {
+    await navigator.clipboard.writeText(typeof props.text === 'function' ? props.text() : props.text);
+  } catch (error) {
+    notify({ kind: 'error', title: "Couldn't copy", text: error instanceof Error ? error.message : undefined });
+    return;
+  }
   copied.value = true;
-  setTimeout(() => {
-    copied.value = false;
-  }, 2000);
+  announce('Copied');
+  clearTimeout(saying);
+  saying = setTimeout(() => (copied.value = false), SAID_MS);
 }
+
+onBeforeUnmount(() => clearTimeout(saying));
+
+defineExpose({ copy });
 </script>

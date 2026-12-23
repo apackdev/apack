@@ -3,7 +3,7 @@
 // a view's code changing is.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { EarsEngine } from '@elmdb/ears';
-import { defineViews, type PackRegistration, type ViewUpdate } from '@apackdev/sdk/framework';
+import { defineViews, type PackRegistration, type ViewUpdate, type WatchedElsewhere } from '@apackdev/sdk/framework';
 import { _createTestEngine } from '@apackdev/sdk/testing';
 import { createNativePackTestRegistry } from '../../src/testing/pack-registry.ts';
 import { createViewHost, feedView, type ViewHost } from '../../src/views/index.ts';
@@ -126,6 +126,43 @@ describe('views', () => {
     await settled();
     expect(list.last()).toMatchObject({ ok: true, value: ['one'] });
     expect(engine.admin.watchStats().watches).toBe(1);
+  });
+
+  it('reads every view again when any pack changes, since one may list what they all ship, and delivers what differs', async () => {
+    packs.registerPack({
+      ...notesPack(),
+      features: { ...notesPack().features, shelf: { views: defineViews({ shipped: () => [...packs.flows().keys()] }) } },
+    });
+    const titles = subscribe('titles');
+    const shipped: ViewUpdate[] = [];
+    views.watch({ ref: 'notes/shelf', view: 'shipped' }, (update) => shipped.push(update));
+    await settled();
+
+    packs.registerPack({ id: 'more', flows: [{ id: 'greet', label: 'Greet', triggers: [] }] });
+    await settled();
+    expect(shipped.map((update) => update.ok && update.value)).toEqual([[], ['more/greet']]);
+    expect(titles.heard, 'a view that reads the same as before says nothing').toHaveLength(1);
+  });
+
+  it('reads a view of another database again when that one changes, numbered by the app’s own commits', async () => {
+    const runs = _createTestEngine({ entityTypes: ['Run'] });
+    const labels = () =>
+      runs
+        .query('Run')
+        .pickAll()
+        .map((run) => (run as { label?: string }).label);
+    packs.registerPack({
+      id: 'notes',
+      features: { notes: { views: { labels: Object.assign(labels, { watch: runs.watch } satisfies WatchedElsewhere) } } },
+    });
+    const list = subscribe('labels');
+    await list.caughtUp(true);
+    expect(list.last()).toMatchObject({ ok: true, value: [] });
+
+    engine.create('Note', { title: 'one' });
+    runs.create('Run', { label: 'first' });
+    await list.caughtUp(true);
+    expect(list.last()).toEqual({ ok: true, value: ['first'], commit: engine.lastCommit() });
   });
 
   it('delivers what a view threw, and why a request names no view, as errors that keep the subscription', async () => {

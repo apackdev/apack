@@ -2,7 +2,8 @@
 // `services`, since pack frontends get this module from the host (the `sdkEvents` global).
 import { _boundBackendHost, _isBackendHostBound } from '../runtime/backend-port.ts';
 import { _isFeHostBound, boundFeHost } from '../runtime/fe-host.ts';
-import { getDesignated } from '../designations/index.ts';
+import { getDesignated, hasDesignation } from '../designations/index.ts';
+import { afterCommit } from '../ears/index.ts';
 import { resolveName, splitRef, type FeatureRef } from '../ids/refs.ts';
 import { randomId } from '../utils/random-id.ts';
 import { eventTypes } from './event-types.ts';
@@ -543,6 +544,11 @@ function deliverInWindow(message: Message): void {
   );
 }
 
+/** The role (`designation`) of the feature that runs the user's flows */
+const FLOWS_ROLE = 'flows';
+/** What the feature with that role is sent when something happened that flows can start on */
+export type FlowEventSent = { type: 'FLOW_EVENT'; name: string; payload: object };
+
 /** What binds a set of sends: how a name becomes a ref, and the pack making them. */
 export interface SendBinding {
   /** A name the caller writes → the ref it stands for. The unbound sends take refs already, so a name is its own ref. */
@@ -666,6 +672,17 @@ export function createSends({ resolve = (name: string) => name, from, via }: Sen
       const call = options?.call ?? newCall();
       sendIncoming({ to: typeof to === 'string' ? resolve(to) : getDesignated(to.role), event, call, ...labels, ...answerAddress() });
       return call;
+    },
+
+    /** Says that something happened, for the flows that start on it, once the write it is said in is committed */
+    emitFlowEvent(name: string, payload: object = {}): void {
+      if (!name) throw new Error('What happened needs a name, which is what flows start on');
+      afterCommit(() => {
+        // An app without flows has nobody to tell
+        if (!hasDesignation(FLOWS_ROLE)) return;
+        const event = { type: 'FLOW_EVENT', name, payload } satisfies FlowEventSent;
+        sendIncoming({ to: getDesignated(FLOWS_ROLE), event, call: newCall(), ...labels });
+      });
     },
 
     /**

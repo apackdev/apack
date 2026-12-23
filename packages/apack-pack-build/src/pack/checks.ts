@@ -4,7 +4,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
-import { PACK_FILE } from '@apackdev/pack-format';
 import type { AnyFeature, FilePath, Pack } from '@apackdev/sdk/define';
 import type { FrontendModule } from '@apackdev/sdk/framework';
 import { exportsOf } from './exports.ts';
@@ -15,14 +14,13 @@ import { moduleFile, packPath } from './paths.ts';
 export function definitionProblems(root: string, pack: Pack, modules: readonly FrontendModule[]): string[] {
   const { features: listed } = listPack(root);
   const { features, settings = {} } = pack.definition;
+  const isInItsFolder = ({ id }: FeatureListing) => {
+    const { file } = features[id];
+    return file !== undefined && path.relative(root, file) === path.normalize(featureFile(id));
+  };
   return [
-    ...listed
-      .filter(({ id }) => !Object.hasOwn(features, id))
-      .map(({ id }) => `${featureFile(id)} is a feature that ${PACK_FILE} doesn't list`),
-    ...Object.keys(features)
-      .filter((id) => !listed.some((feature) => feature.id === id))
-      .map((id) => `The feature ${id} has to be in ${featureFile(id)}`),
-    ...listed.filter(({ id }) => Object.hasOwn(features, id)).flatMap((feature) => nameProblems(root, feature, features[feature.id])),
+    ...listed.filter((feature) => !isInItsFolder(feature)).map(({ id }) => `The feature ${id} has to be in ${featureFile(id)}`),
+    ...listed.filter(isInItsFolder).flatMap((feature) => nameProblems(root, feature, features[feature.id])),
     ...missingExports(root, 'src/settings.ts', Object.keys(settings)),
     ...namedFiles(root, pack, modules).flatMap((named) => fileProblems(root, named)),
   ];
