@@ -2,8 +2,8 @@
 // Moving an item of a list with Alt and an arrow: it goes where a drag would put it, keeps the focus and says its place
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { h, nextTick, ref } from 'vue';
+import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import { placeIn, stepIn, useMoveKeys } from '../../src/composables/useMoveKeys.ts';
-import { byRole, mount, press, unmountAll } from '../_support/mount.ts';
 
 const said = () => document.querySelector('[role="status"]')?.textContent?.trim();
 const focused = () => document.activeElement?.textContent;
