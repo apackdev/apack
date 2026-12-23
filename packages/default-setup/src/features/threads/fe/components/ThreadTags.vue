@@ -1,6 +1,8 @@
 <template>
   <span v-if="tags.length > 0" class="flex min-w-0 items-center gap-1 overflow-hidden">
-    <Badge v-for="tag in tags.slice(0, SHOWN)" :key="tag" :color="colorOf(tag)" :title="tag" class="max-w-24 !shrink">{{ tag }}</Badge>
+    <Badge v-for="tag in tags.slice(0, SHOWN)" :key="tag" :color="colorOf(tag)" :title="tag" class="min-w-0 max-w-24 !shrink">{{
+      tag
+    }}</Badge>
     <span v-if="tags.length > SHOWN" class="shrink-0 text-xs text-fg-subtle" :title="tags.slice(SHOWN).join(', ')">
       +{{ tags.length - SHOWN }}
     </span>

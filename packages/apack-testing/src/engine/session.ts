@@ -99,7 +99,7 @@ export interface SessionPage {
 export interface SessionApi {
   /** Asks a feature by name and resolves with its answer */
   ask: <Answer = unknown>(to: string, name: string, args: object) => Promise<Answer>;
-  /** Sends a system an event, resolving once the app took it */
+  /** Tells a system an event, resolving once it was handled */
   send: (to: string, event: { type: string; [key: string]: unknown }) => Promise<void>;
   /** What one of a feature's views shows now */
   read: <Value = unknown>(feature: string, view: string) => Promise<Value>;

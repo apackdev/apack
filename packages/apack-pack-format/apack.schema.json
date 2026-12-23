@@ -587,6 +587,14 @@
                           "type": "string",
                           "pattern": "^[^#]+$",
                           "description": "Source path of the component that draws this part."
+                        },
+                        "fields": {
+                          "description": "The settings that the component draws, by name, by which a search finds this part.",
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -1287,6 +1295,14 @@
                           "type": "string",
                           "pattern": "^[^#]+$",
                           "description": "Source path of the component that draws this part."
+                        },
+                        "fields": {
+                          "description": "The settings that the component draws, by name, by which a search finds this part.",
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
@@ -1839,20 +1855,6 @@
                 "pattern": "^[^#]+$",
                 "description": "Path to the DSL type definition module."
               },
-              "targets": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "monaco"
-                  ]
-                },
-                "description": "Editor targets for intellisense integration."
-              },
-              "prefix": {
-                "type": "string",
-                "description": "Editor model path prefix selecting this DSL. Omit or use an empty value to require explicit selection."
-              },
               "globals": {
                 "type": "object",
                 "propertyNames": {
@@ -1872,12 +1874,11 @@
               }
             },
             "required": [
-              "entry",
-              "targets"
+              "entry"
             ],
             "additionalProperties": false
           },
-          "description": "DSL type definitions for Monaco editor intellisense."
+          "description": "What the scripts a person writes in the app may name: one module for each kind of script."
         },
         "textEditor": {
           "type": "object",

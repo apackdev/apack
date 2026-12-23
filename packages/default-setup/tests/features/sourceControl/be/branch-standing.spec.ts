@@ -39,7 +39,7 @@ it("answers the branches with each local one's standing against what it follows"
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory });
   await app.settle();
 
-  const asked = app.ask('sourceControl', { type: 'readBranches', directory }, asWindow);
+  const asked = app.ask('sourceControl', 'readBranches', { directory }, asWindow);
   const data = await answered(asked);
 
   expect((data as { standing: unknown }).standing).toEqual({ main: { upstream: 'origin/main', ahead: 1, behind: 1 } });

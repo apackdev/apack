@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 
 /** Turns a pack off, or on again, as its switch in Settings does */
 export async function togglePack(app: AppDriver, packId: string): Promise<void> {
-  const toggled = await app.ask('host/packs', { type: 'toggleEnabled', packId });
+  const toggled = await app.ask('host/packs', 'toggleEnabled', { packId });
   if (!toggled.ok) throw new Error(toggled.failure.message);
 }
 

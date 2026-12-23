@@ -59,7 +59,7 @@ function fixture() {
           isSuggestionActive: 'src/editor.ts#isSuggestionActive',
         },
       },
-      dsl: { notes: { prefix: 'n', entry: 'src/schema.ts', targets: ['monaco'], globals: { foo: 'Foo' } } },
+      dsl: { notes: { entry: 'src/schema.ts', globals: { foo: 'Foo' } } },
     },
   };
   expect(ManifestSchema.safeParse(manifest).error?.issues).toBeUndefined();
@@ -367,12 +367,6 @@ describe('frontend declaration binding', () => {
     const { manifest, registration } = fixture();
     mutate(registration);
     expect(frontendBindingProblem(manifest, registration)).toContain(expected);
-  });
-
-  it('does not require a frontend binding for static DSL declarations', () => {
-    const { manifest, registration } = fixture();
-    delete manifest.extensions!.dsl!.notes.prefix;
-    expect(frontendBindingProblem(manifest, registration)).toBeUndefined();
   });
 
   it('refuses editor bindings a manifest never declared', () => {

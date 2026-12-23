@@ -1,9 +1,10 @@
 // The window's own frame, and what it draws whichever surface is open. Its layout is mocked, as is `@/main`, which is
 // the window's boot: what a surface draws is not this file's
 import { afterEach, expect, it, vi } from 'vitest';
-import { createApp, type App } from 'vue';
+import { createApp, type App, type Component, type VNode } from 'vue';
 import { state, system } from '@apackdev/state';
 import { HOST, NEXT_ATTENTION_COMMAND, provideHostState } from '@apackdev/host/fe';
+import SurfacePopoutApp from '@/views/SurfacePopoutApp.vue';
 import WebApp from '@/views/WebApp.vue';
 
 const surface = vi.hoisted(() => ({ id: 'fixture/chat', label: 'Chat' }));
@@ -41,9 +42,19 @@ vi.mock('@/views/layout/Toolbar.vue', async () => {
 vi.mock('@/views/layout/CanvasArea.vue', async () => {
   const { h } = await import('vue');
   const rows = ({ menuItems }: { menuItems: { label: string }[] }) => menuItems.map(({ label }) => h('li', label));
-  return { default: { props: ['menuItems'], render: (canvas: Parameters<typeof rows>[0]) => h('ul', rows(canvas)) } };
+  type Shown = Parameters<typeof rows>[0] & { $slots: { default(): VNode[] } };
+  return { default: { props: ['menuItems'], render: (canvas: Shown) => h('ul', [...rows(canvas), canvas.$slots.default()]) } };
 });
-vi.mock('@/views/layout/SurfacePane.vue', () => ({ default: { render: () => null } }));
+// The header of a popped-out window, which has no canvas around it
+vi.mock('@/views/layout/SurfaceHeader.vue', async () => {
+  const { h } = await import('vue');
+  type Shown = { menuItems: { label: string }[] };
+  return { default: { props: ['menuItems'], render: ({ menuItems }: Shown) => menuItems.map(({ label }) => h('li', label)) } };
+});
+vi.mock('@/views/layout/SurfacePane.vue', async () => {
+  const { h } = await import('vue');
+  return { default: { props: ['surface', 'area'], render: ({ area }: { area: string }) => h('output', area) } };
+});
 vi.mock('@/views/layout/InspectionPanel.vue', () => ({ default: { render: () => null } }));
 
 const data = {
@@ -54,22 +65,27 @@ const data = {
   windowCommands: [{ key: NEXT_ATTENTION_COMMAND, shortcut: 'cmd+j' }],
   attention: [{ key: 'fixture/chat/1', title: 'Which branch?' }],
   attentionProblems: {},
+  packFrontendsLoaded: false,
+  wantsDefaultSurface: false,
+  pendingSurfaceId: null as string | null,
   defaultToggles: { canvas: false },
   panelSizes: { canvasHeight: 50, inspectionWidth: 0, chatMaximized: false },
 };
-const shellInUse = state<{ data: typeof data; states: { running: object } }, never>()({
-  data,
-  initial: 'running',
-  states: { running: {} },
-});
+const shellInUse = (changes: Partial<typeof data>) =>
+  state<{ data: typeof data; states: { running: object } }, { type: 'BROUGHT' }>()({
+    data: { ...data, ...changes },
+    initial: 'running',
+    states: { running: {} },
+    on: { BROUGHT: () => ({ data: { pendingSurfaceId: null } }) },
+  });
 
 let app: App;
 let sys: ReturnType<typeof system>;
 
-function open() {
+function open(window: Component = WebApp, changes: Partial<typeof data> = {}) {
   sys = system({ side: 'window' });
-  sys.start(HOST.application, shellInUse);
-  app = createApp(WebApp);
+  sys.start(HOST.application, shellInUse(changes));
+  app = createApp(window);
   provideHostState(app, sys);
   app.mount(document.body.appendChild(document.createElement('div')));
 }
@@ -90,4 +106,18 @@ it.each([true, false])('leads to the settings of the surface that is open when i
   open();
   const rows = [...document.querySelectorAll('li')].map((row) => row.textContent);
   expect(rows).toEqual(['Pop out', ...(areThere ? ['Settings'] : []), 'Canvas']);
+});
+
+it.each([
+  ['the main window', WebApp],
+  ['a popped-out window', SurfacePopoutApp],
+])('draws nothing of the surface that stands in for one a pack still has to bring, in %s', async (_which, window) => {
+  open(window, { pendingSurfaceId: 'fixture/board' });
+  const areas = () => [...document.querySelectorAll('output')].map((area) => area.textContent);
+  expect(areas()).not.toContain('canvas');
+  // Nor anything to do with it
+  expect(document.querySelectorAll('li')).toHaveLength(0);
+
+  sys.send({ ref: HOST.application }, { type: 'BROUGHT' });
+  await expect.poll(areas).toContain('canvas');
 });

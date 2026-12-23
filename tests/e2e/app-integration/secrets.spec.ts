@@ -1,5 +1,5 @@
-// Settings → Providers end to end: API keys added and selected in the UI go to the host's encrypted store through the
-// secrets procedures, and the key strings end up in no log, stored file or renderer state.
+// Settings → Providers end to end: API keys added and selected in the UI go to the host's encrypted store, and the key
+// strings end up in no log, stored file or renderer state.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { test, expect } from '@apackdev/testing';

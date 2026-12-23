@@ -35,9 +35,9 @@ async function repository(files: Record<string, string>): Promise<string> {
 async function run(
   root: string,
   steps: Step[],
-  { cores = 4, passes = path.join(root, '.git/passes'), here = path.join(root, '.git/here'), keepGoing = false } = {},
+  { cores = 4, passes = path.join(root, '.git/passes'), here = path.join(root, '.git/here'), keepGoing = false, environment = '' } = {},
 ): Promise<Record<string, Result['state']>> {
-  const runner = new Runner(steps, { root, passes, here });
+  const runner = new Runner(steps, { root, passes, here, environment });
   const results = await runner.run(steps, { cores: () => cores, keepGoing, logs: path.join(here, 'logs'), onEnd: () => {} });
   return Object.fromEntries(results.map(({ step, state }) => [step.name, state]));
 }
@@ -45,7 +45,7 @@ async function run(
 const check: Step = { name: 'check', run: 'grep -q good src/a.txt', inputs: ['src'] };
 
 it('takes a check as passed until something it reads changes, and only then runs it again', async () => {
-  const root = await repository({ 'src/a.txt': 'good', 'other.txt': 'one' });
+  const root = await repository({ 'src/a.txt': 'good', 'src/b.txt': 'more', 'other.txt': 'one' });
   expect(await run(root, [check])).toEqual({ check: 'passed' });
   expect(await run(root, [check])).toEqual({ check: 'cached' });
 
@@ -57,12 +57,19 @@ it('takes a check as passed until something it reads changes, and only then runs
 
   fs.rmSync(path.join(root, 'src/new.txt'));
   expect(await run(root, [check]), 'the content it passed on before').toEqual({ check: 'cached' });
+
+  fs.rmSync(path.join(root, 'src/b.txt'));
+  expect(await run(root, [check]), 'one that is gone and still in the index is not there to read').toEqual({ check: 'passed' });
 });
 
-it('runs a check again when its command changes', async () => {
-  const root = await repository({ 'src/a.txt': 'good' });
-  await run(root, [check]);
+it('runs a check again when its command changes, or where or with what it runs', async () => {
+  const root = await repository({ 'src/a.txt': 'good', 'src/src/a.txt': 'bad' });
+  expect(await run(root, [check])).toEqual({ check: 'passed' });
   expect(await run(root, [{ ...check, run: 'grep -q better src/a.txt' }])).toEqual({ check: 'failed' });
+  expect(await run(root, [{ ...check, cwd: 'src' }])).toEqual({ check: 'failed' });
+  expect(await run(root, [{ ...check, env: { STRICT: '1' } }]), 'a variable of its own').toEqual({ check: 'passed' });
+  expect(await run(root, [check], { environment: 'STRICT=1' }), 'one of the run').toEqual({ check: 'passed' });
+  expect(await run(root, [check])).toEqual({ check: 'cached' });
 });
 
 it('keeps nothing of a failure', async () => {
@@ -146,20 +153,23 @@ it('goes on after a failure where asked to, with what does not need the step tha
 
 it('keeps no more cores busy than there are', async () => {
   const root = await repository({ 'src/a.txt': 'good' });
-  // Each writes how many of them run while it does
-  const busy = (name: string, cores: number): Step => ({
+  // Each writes how many of them run while it does, once it has met the one it is told to
+  const busy = (name: string, cores: number, meet = 'sleep 0.1'): Step => ({
     name,
     cores,
     inputs: ['src'],
-    run: `touch .git/busy-${name}; sleep 0.3; ls .git | grep -c busy- >> .git/counts; rm .git/busy-${name}`,
+    run: `touch .git/busy-${name}; ${meet}; ls .git | grep -c busy- >> .git/counts; rm .git/busy-${name}`,
   });
   const most = () => Math.max(...fs.readFileSync(path.join(root, '.git/counts'), 'utf8').trim().split('\n').map(Number));
-  await run(
-    root,
-    ['a', 'b', 'c', 'd'].map((name) => busy(name, 1)),
-    { cores: 2 },
-  );
-  expect(most()).toBe(2);
+  await execFileWhileWorking('mkfifo', ['.git/first', '.git/second'], { cwd: root });
+  // Neither end of a pipe opens before the other does, so a pair that does not run at once never ends
+  const pairs = ['first', 'second'].flatMap((pipe) => [
+    busy(`${pipe}-in`, 1, `echo > .git/${pipe}`),
+    busy(`${pipe}-out`, 1, `cat .git/${pipe}`),
+  ]);
+  const all = Object.fromEntries(pairs.map(({ name }) => [name, 'passed']));
+  expect(await run(root, pairs, { cores: 2 })).toEqual(all);
+  expect(most()).toBeLessThanOrEqual(2);
 
   fs.rmSync(path.join(root, '.git/counts'));
   await run(

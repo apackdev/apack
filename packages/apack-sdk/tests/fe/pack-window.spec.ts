@@ -3,7 +3,6 @@
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import { effectScope, type EffectScope } from 'vue';
 import type { IdOf } from '../../src/define/index.ts';
-import type { Message } from '../../src/events/index.ts';
 import type { FeatureRef } from '../../src/ids/index.ts';
 import type { ViewRequest } from '../../src/framework/views.ts';
 import { fakeSettings } from '../../src/testing/fake-settings.ts';
@@ -11,7 +10,7 @@ import { startFeTestRuntime } from '../../src/testing/fe-runtime.ts';
 import { openSurface, useAppSettings, useFeature, usePackSettings, useSettings, useState } from '../generated/mini/src/__generated__/fe.ts';
 
 let watched: ViewRequest[];
-let asked: Message[];
+let asked: unknown[];
 let opened: unknown[];
 let settings: ReturnType<typeof fakeSettings>;
 let scope: EffectScope;
@@ -28,7 +27,10 @@ beforeEach(() => {
     settings,
     stateSystem: { read: () => undefined, subscribe: () => () => {}, send: (_to: unknown, event: unknown) => opened.push(event) } as never,
     client: {
-      send: (message) => asked.push(message),
+      ask: (to, name, args) => {
+        asked.push({ to, name, args });
+        return () => {};
+      },
       watchView: (request) => {
         watched.push(request);
         return () => {};
@@ -51,7 +53,7 @@ it("reaches the pack's own features under its name", () => {
     void run.add({ label: 'x' });
   });
   expect(watched).toEqual([{ ref: 'mini/memos', view: 'byId', args: { id: memo } }]);
-  expect(asked).toMatchObject([{ to: 'mini/memos', event: { type: 'add', label: 'x' } }]);
+  expect(asked).toEqual([{ to: 'mini/memos', name: 'add', args: { label: 'x' } }]);
 });
 
 it("follows and changes a feature's settings, a group's and the app's", async () => {

@@ -182,11 +182,6 @@ export function findRawPackHelpers(dirs: readonly string[] = PACK_SOURCE_DIRS, r
   return packRule('untyped-sends', dirs, root);
 }
 
-/** `file:line: sendToSurface(…)` for each cross-surface send a feature's component makes. Extensions are exempt. */
-export function findComponentSends(dirs: readonly string[] = PACK_SOURCE_DIRS, root = repoRoot): string[] {
-  return packRule('component-sends', dirs, root);
-}
-
 /** `file:line: name from module` for each host-only export a pack's sources or tests import. Generated files are exempt. */
 export function findInternalPackageImports(dirs: readonly string[] = PACK_CODE_DIRS, root = repoRoot): string[] {
   return packRule('internal-package-imports', dirs, root);
@@ -221,27 +216,6 @@ export function findPackBackendConsole(dirs: readonly string[] = PACK_SOURCE_DIR
  */
 export function findPackWindowStorage(dirs: readonly string[] = PACK_SOURCE_DIRS, root = repoRoot): string[] {
   return packRule('window-storage', dirs, root);
-}
-
-/** `file:line: ASK_ANSWERED:` for each answer to an ask a pack writes by hand rather than through its `answers` table */
-export function findHandWrittenAnswers(dirs: readonly string[] = PACK_SOURCE_DIRS, root = repoRoot): string[] {
-  return packRule('ask-answers', dirs, root);
-}
-
-/**
- * `file:line: _call:` for each write of the reserved key a delivery door puts a call under.
- *
- * The key is the app's: `_callOn` writes it and `_callOf` reads it, so a property a pack writes under that
- * name is overwritten on the way in and read as a correlation on the way out. The rule is the CLI's, so an
- * external pack is refused it too.
- *
- * **Over `PACK_CODE_DIRS`, tests included, because a test is where the key is reached for.** A pack's own
- * code has the two verbs and no reason to name the key; a spec driving a machine with no delivery door in
- * front of it has to synthesise what a door would write, and `answerTo` (`@apackdev/sdk/testing`) is that.
- * `apack pack test` runs this rule over a pack's `tests` for the same reason, so the two entry points agree.
- */
-export function findReservedEventKeys(dirs: readonly string[] = PACK_CODE_DIRS, root = repoRoot): string[] {
-  return packRule('reserved-event-keys', dirs, root);
 }
 
 /**
@@ -1019,7 +993,6 @@ const RULE_LIST = [
   },
   backed('findRawPackHelpers', 'untyped-sends', findRawPackHelpers, PACK_SOURCE_DIRS),
   backed('findInternalPackageImports', 'internal-package-imports', findInternalPackageImports, PACK_CODE_DIRS),
-  backed('findComponentSends', 'component-sends', findComponentSends, PACK_SOURCE_DIRS),
   backed('findRawTransport', 'raw-transport', findRawTransport, PACK_SOURCE_DIRS),
   backed('findPackBackendConsole', 'backend-console', findPackBackendConsole, PACK_SOURCE_DIRS),
   backed('findPackWindowStorage', 'window-storage', findPackWindowStorage, PACK_SOURCE_DIRS),
@@ -1124,8 +1097,6 @@ const RULE_LIST = [
     rule: 'Derive shared-instance packages from SHARED_INSTANCE_PACKAGES (@apackdev/host/build/shared-deps) instead of naming them',
   },
   backed('findRepositoryCasts', 'repository-casts', findRepositoryCasts, packageSourceDirs()),
-  backed('findHandWrittenAnswers', 'ask-answers', findHandWrittenAnswers, PACK_SOURCE_DIRS),
-  backed('findReservedEventKeys', 'reserved-event-keys', findReservedEventKeys, PACK_CODE_DIRS),
   backed('findCrossFeatureImports', 'cross-feature-imports', findCrossFeatureImports, PACK_SRC_ROOTS),
   backed('findContractLeafImports', 'contract-leaves', findContractLeafImports, PACK_SRC_ROOTS),
   {

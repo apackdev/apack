@@ -3,13 +3,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { ShellConnection } from '@apackdev/host/fe';
 import { feClient } from '@/transport/client';
 import { windowCatalog } from '@/runtime/catalog';
-import { windowPrompts } from '@/runtime/prompts';
 import { windowSettings } from '@/runtime/settings';
 import { arrived, mainProcess } from './main-process.ts';
 
 const main = mainProcess();
-const logged = vi.fn<(entry: { level: string; source: string; message: string }) => Promise<void>>(async () => {});
-Object.assign(window, { electronAPI: { ...main.bridge, rendererLog: { write: logged } } });
+Object.assign(window, { electronAPI: main.bridge });
 
 let backend: ReturnType<typeof main.connect> | undefined;
 const connect = async () => {
@@ -23,9 +21,7 @@ afterEach(async () => {
   undo.clear();
   backend?.end();
   await arrived();
-  for (const notice of windowPrompts.notices.slice()) windowPrompts.dismiss(notice);
   vi.restoreAllMocks();
-  logged.mockClear();
 });
 
 /** What the shell hears of its connection, in order */
@@ -51,7 +47,7 @@ const settings = shown({
     runId: 'run',
     revision: 0,
     status: 'ready',
-    values: { app: { appearance: 'dark', hotkeys: {}, personal: {}, projects: [] }, packs: {}, features: {} },
+    values: { app: { appearance: 'dark', shortcuts: {}, personal: {}, projects: [] }, packs: {}, features: {} },
     catalog: { revision: 0, app: { schema: { type: 'object' }, defaults: {} }, packs: {}, features: {}, dependencies: {} },
   },
 });
@@ -105,21 +101,21 @@ it('says why the shell cannot start when the backend has not what it starts from
   expect(heard).toEqual([['failed', 'The declarations could not be read']]);
 });
 
-it('tells the person and the log of a send that is refused, and whoever sent it, but nobody of an answer that is', async () => {
-  vi.spyOn(console, 'error').mockImplementation(() => {});
-  const refused = vi.fn();
-  feClient.send({ to: 'pack/feature', event: { type: 'NOPE', body: 'the text' } }, refused);
-  feClient.send({ to: 'pack/asker', event: { type: 'ANSWER' }, answering: 'c-asked' }, refused);
+it('tells and asks over the window’s connection, once there is one', async () => {
+  const answered: unknown[] = [];
+  feClient.tell('pack/feature', { type: 'OPEN' });
+  feClient.ask(
+    'pack/feature',
+    'rename',
+    { id: 'Note-1' },
+    () => {},
+    (outcome) => answered.push(outcome),
+  );
   const backend = await connect();
-  for (const { answer } of backend.asked) answer({ ok: false, failure: { kind: 'BAD_REQUEST', message: 'Unknown event' } });
+  expect(backend.heard.filter((one) => one.includes('pack/feature'))).toEqual(['tell pack/feature OPEN', 'ask pack/feature rename']);
+  backend.asked[0]!.answer({ ok: true, value: 'renamed' });
   await arrived();
-  const report = "Couldn't send NOPE to pack/feature: Unknown event";
-  expect(windowPrompts.notices).toMatchObject([{ kind: 'error', title: report }]);
-  expect(logged.mock.calls.map(([entry]) => entry)).toMatchObject([
-    { level: 'error', source: 'fe-client', message: report },
-    { message: "Couldn't send ANSWER to pack/asker: Unknown event" },
-  ]);
-  expect(refused).toHaveBeenCalledTimes(2);
+  expect(answered).toEqual([{ ok: true, value: 'renamed' }]);
 });
 
 it('says which frontend is loaded, and asks whether an entity is there until nobody waits for it', async () => {

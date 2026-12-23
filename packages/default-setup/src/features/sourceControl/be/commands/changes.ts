@@ -2,6 +2,7 @@
 // settled where two sides conflict, and stashed.
 import { NOTHING_CHANGED, StashConflictError } from '@apackdev/git';
 import type { ChangedFile, DiscardKept, DiscardRestored, StashEntry } from '@apackdev/git';
+import { fileText, withoutMark } from '#features/code/be/utils/file-text.ts';
 import { broadcast } from '#generated/events.ts';
 import { reading, writing, type GitScope } from '../repository-work.ts';
 import type { GitDiff, UndoableAfter } from '../types.ts';
@@ -15,8 +16,8 @@ export async function readDiff(
   return reading(directory, refuse, async (repository) => {
     const isImage = repository.isImageFile(path);
     // The editor draws the change from the file's two sides, so those are what is read: no patch is made
-    const read = (file: string, side: 'HEAD' | 'index' | 'working') =>
-      isImage ? repository.getFileContentAsDataUrl(file, side) : repository.readFileContent(file, side);
+    const read = async (file: string, side: 'HEAD' | 'index' | 'working') =>
+      isImage ? repository.getFileContentAsDataUrl(file, side) : withoutMark(await repository.readFileContent(file, side));
 
     const rows = await repository.readStatus();
     const row =
@@ -42,6 +43,14 @@ export async function readDiff(
       modifiedContent = row.status === 'deleted' ? '' : await read(path, staged ? 'index' : 'working');
     }
 
+    // What is typed into the right side of a change that is not staged is saved over the file. Whether it can be is for the
+    // file's bytes to say: read as UTF-8, those that are not have been replaced
+    const isOtherEncoding =
+      !staged
+      && !isImage
+      && modifiedContent.includes('\uFFFD')
+      && fileText((await repository.readFileBytes(path)) ?? new Uint8Array()).isOtherEncoding;
+
     // The pieces of the change that can be staged one at a time, cut by git from the file as it is now
     const hunks = isImage ? [] : await repository.readHunks(path, staged);
     // A conflicted file is shown as its three sides, in place of the markers git wrote into one file
@@ -52,6 +61,7 @@ export async function readDiff(
       originalContent,
       modifiedContent,
       isImage,
+      ...(isOtherEncoding && { isOtherEncoding }),
       ...(sides && !sides.binary && { conflict: { base: sides.base, ours: sides.ours, theirs: sides.theirs } }),
       hunks,
     };

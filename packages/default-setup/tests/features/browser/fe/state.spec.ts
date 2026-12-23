@@ -226,6 +226,17 @@ it('opens a tab for an address when none is open', async () => {
   await settles(() => expect(window.up()).toBe('https://a.example'));
 });
 
+it('shows a page that was found in the tab that has it, and else in one of its own', async () => {
+  await openTabs('main', 'https://a.example/', 'https://b.example/');
+  const window = await openWindow();
+  window.send({ type: 'SHOW', url: 'https://www.b.example' });
+  expect(window.up()).toBe('https://b.example/');
+
+  window.send({ type: 'SHOW', url: 'https://c.example/' });
+  await window.has(['https://a.example/', 'https://b.example/', 'https://c.example/']);
+  expect(window.up()).toBe('https://c.example/');
+});
+
 it('opens a tab a page asks for beside that page’s, and closes that of one that closes itself', async () => {
   const [a] = await openTabs('main', 'https://a.example', 'https://b.example');
   const window = await openWindow();

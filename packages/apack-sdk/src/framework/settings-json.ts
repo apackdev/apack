@@ -71,14 +71,17 @@ function checkSettingsSchemaReferences(schema: SettingsSchema): void {
 
 /** How a settings page is parted, in either manifest */
 interface SettingsPage {
-  readonly layout?: readonly ({ readonly fields: readonly string[] } | { readonly component: string })[];
+  readonly layout?: readonly (
+    | { readonly fields: readonly string[] }
+    | { readonly component: string; readonly fields?: readonly string[] }
+  )[];
 }
 
 /** Every setting a part of the page names is one there is, and is in no other part */
 function checkSettingsLayout({ layout = [] }: SettingsPage, schema: SettingsSchema): void {
   const settings = Object.keys((schema.properties ?? {}) as object);
   const left = new Set(settings);
-  for (const field of layout.flatMap((part) => ('fields' in part ? part.fields : []))) {
+  for (const field of layout.flatMap(({ fields = [] }) => fields)) {
     if (left.delete(field)) continue;
     throw new Error(
       settings.includes(field)

@@ -42,11 +42,11 @@ async function sourceControlOverAnUntrackedFolder() {
 it('tells the window the folder as one row, and what is in it when the row is opened', async () => {
   const directory = await sourceControlOverAnUntrackedFolder();
 
-  const asked = app!.ask('sourceControl', { type: 'readStatus', directory }, asWindow);
+  const asked = app!.ask('sourceControl', 'readStatus', { directory }, asWindow);
   const status = (await answered(asked)) as { files: object[] };
   expect(status.files).toEqual([{ path: 'third-party/', status: 'untracked', staged: false, isDirectory: true }]);
 
-  const opened = app!.ask('sourceControl', { type: 'readUntracked', directory, path: 'third-party/' }, asWindow);
+  const opened = app!.ask('sourceControl', 'readUntracked', { directory, path: 'third-party/' }, asWindow);
   expect(await answered(opened)).toEqual({
     files: ['third-party/lib/one.js', 'third-party/two.js'],
     truncated: false,
@@ -57,7 +57,7 @@ it('tells the window the folder as one row, and what is in it when the row is op
 it('shows a file of the folder as a new file: nothing on the left, the file on the right', async () => {
   const directory = await sourceControlOverAnUntrackedFolder();
 
-  const call = app!.ask('sourceControl', { type: 'readDiff', directory, path: 'third-party/lib/one.js', staged: false }, asWindow);
+  const call = app!.ask('sourceControl', 'readDiff', { directory, path: 'third-party/lib/one.js', staged: false }, asWindow);
 
   expect(await answered(call)).toMatchObject({
     path: 'third-party/lib/one.js',

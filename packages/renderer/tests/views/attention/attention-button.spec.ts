@@ -1,5 +1,5 @@
 // What the toolbar says about what needs the person, and the list it opens
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import type { WindowAttention } from '@apackdev/host/fe';
 import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import AttentionButton from '@/views/attention/AttentionButton.vue';
@@ -55,6 +55,16 @@ it('says what keeps a feature from listing any, and then not that nothing needs 
   const list = byRole('dialog', 'Needs you: nothing, 1 problem');
   expect(list.textContent).toContain(BROKEN);
   expect(list.textContent).not.toContain('Nothing needs you');
+});
+
+it('goes on saying for how long while it is open', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+  onTestFinished(() => void vi.useRealTimers());
+  await open([{ ...WAITS, since: Date.now() - 5 * 60_000 }]);
+  expect(rows()[0]!.textContent).toContain('5m ago');
+  vi.advanceTimersByTime(2 * 60_000);
+  await settle();
+  expect(rows()[0]!.textContent).toContain('7m ago');
 });
 
 it('lists each as it is given, with why, its own words as they are, and for how long', async () => {

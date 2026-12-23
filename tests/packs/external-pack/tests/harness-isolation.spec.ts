@@ -86,17 +86,13 @@ describe('events sent before a client connects', () => {
   });
 });
 
-/**
- * `client` is the field `reply` routes on, and the harness is the one place it is written by hand rather than
- * stamped from a socket — so it is the one place an empty string can be passed. It is refused rather than
- * documented because the failure it causes is silent: `reply` reads the field as present and answers that
- * connection, while the app delivers only to the connection whose id matches and none is ever named `''`.
- */
+// The app names each connection itself, where a test says the name: an empty one would reach a system as a connection that
+// `sendToWindow` can't answer
 describe('a client that names no connection', () => {
-  it('is refused, rather than producing an answer addressed to nobody', async () => {
+  it('is refused', async () => {
     const app = await startApp({ systems: ['memos'] });
 
-    await expect(app.send('memos', { type: 'ADD_MEMO', text: 'x' }, { sender: 'memos', client: '' })).rejects.toThrow('names none');
+    await expect(app.send('memos', { type: 'ADD_MEMO', text: 'x' }, { client: '' })).rejects.toThrow('names no connection');
 
     app.stop();
   });

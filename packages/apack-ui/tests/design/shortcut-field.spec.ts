@@ -66,6 +66,28 @@ it('records the key that is on the keyboard, whatever Shift makes it type', asyn
   expect(changes).toEqual([['modelValue', 'cmd+shift+[']]);
 });
 
+it('records none of the keys that work every control, says what they need, and goes on', async () => {
+  const { changes } = await draw();
+  field().focus();
+  field().click();
+  await press('Enter', { shiftKey: true });
+  expect(byRole('button', 'Previous: ⇧⏎ needs ⌘, ⌥ or ⌃')).toBe(document.activeElement);
+  expect(changes).toEqual([]);
+  await press('Enter', { metaKey: true });
+  expect(changes).toEqual([['modelValue', 'cmd+enter']]);
+});
+
+it('keeps its shortcut when Escape ends the recording, or Tab goes on from it', async () => {
+  const { changes } = await draw();
+  field().focus();
+  field().click();
+  await press('Escape');
+  expect(byRole('button', 'Previous: ⌘J')).toBe(document.activeElement);
+  field().click();
+  expect(await press('Tab'), 'left to the browser').toBe(true);
+  expect(changes).toEqual([]);
+});
+
 it('is cleared by the button beside it, and goes on from the field', async () => {
   const { changes } = await draw();
   byRole('button', 'Clear Previous').click();

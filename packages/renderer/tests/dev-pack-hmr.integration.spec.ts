@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createServer, normalizePath, type ViteDevServer } from 'vite';
+import { createServer, normalizePath, type HotPayload, type ViteDevServer } from 'vite';
 import { settles } from '@apackdev/sdk/testing/waiting';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 
@@ -132,7 +132,10 @@ it.runIf(process.platform === 'darwin')('tells the window of each save of a file
   await server.transformRequest(`/@fs${file}`);
   const sent = vi.spyOn(server.environments.client.hot, 'send');
   // What the window acts on. Vue's plugin sends a notice of its own beside each
-  const told = () => sent.mock.calls.filter(([message]) => typeof message === 'object' && message.type !== 'custom');
+  const told = () =>
+    sent.mock.calls.filter(
+      ([message]: readonly [string | HotPayload, ...unknown[]]) => typeof message === 'object' && message.type !== 'custom',
+    );
   for (const count of [1, 2, 3]) {
     save(`export const saved = ${count};`);
     await settles(() => expect(told()).toHaveLength(count));

@@ -1,5 +1,5 @@
-// What the app's code editors complete against: for each `extensions.dsl` entry that targets Monaco, the declarations
-// its entry module exports, bundled into one text. The pack's snapshot carries them, so an editor reads them as data.
+// What the app's script editors complete against: for each `extensions.dsl` entry, the declarations its module exports,
+// bundled into one text. The pack's snapshot carries them, so an editor reads them as data.
 import * as path from 'node:path';
 import { isBuiltin } from 'node:module';
 import type ts from 'typescript';
@@ -101,7 +101,7 @@ export async function bundleDslDefs(
   packDir: string,
   manifest: PackManifest,
 ): Promise<{ definitions: Record<string, string>; read: string[] }> {
-  const entries = Object.entries(manifest.extensions?.dsl ?? {}).filter(([, { targets }]) => targets.includes('monaco'));
+  const entries = Object.entries(manifest.extensions?.dsl ?? {});
   const definitions: Record<string, string> = {};
   const files: string[] = [];
   if (entries.length === 0) return { definitions, read: files };

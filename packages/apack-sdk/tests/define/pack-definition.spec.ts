@@ -348,7 +348,7 @@ describe('describePack', () => {
     const extensions = { extensions: { mention: './mention.ts' } } as const;
     const twin = defineFeature({
       ...notes.definition,
-      settingsLayout: [{ fields: ['greeting'] }, { title: 'Again', fields: ['greeting'] }],
+      settingsLayout: [{ fields: ['greeting'] }, { title: 'Again', component: './Greeting.vue', fields: ['greeting'] }],
       surface: { label: 'Twin', icon: 'Notebook', page: './page.vue', opens: ['Note'], default: true, palette },
     });
     type Answers = { rename: { args: {}; answer: void }; search: { args: {}; answer: void } };
@@ -541,7 +541,8 @@ describe('systemTakes', () => {
       },
     });
     const taken = systemTakes(nested);
-    expect(taken).toEqual(expect.arrayContaining(['START', 'PAUSE', 'DEEP', 'stop']));
+    expect(taken).toEqual(expect.arrayContaining(['START', 'PAUSE', 'DEEP']));
+    expect(taken, 'an ask is asked, not told').not.toContain('stop');
     // What the app tells every system isn't something each has to say it hears
     expect(taken).toContain('SEND_STATE');
   });

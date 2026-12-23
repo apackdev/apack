@@ -127,6 +127,7 @@ describe('settings data contract', () => {
 
   it.each([
     [[{ fields: ['limit', 'order'] }, { title: 'Again', fields: ['limit'] }], 'The settings layout has "limit" twice'],
+    [[{ fields: ['limit'] }, { component: 'src/Limit.vue', fields: ['limit'] }], 'The settings layout has "limit" twice'],
     [[{ fields: ['limits'] }], 'The settings layout names "limits", which is no setting. There are: optional, directory, order, limit,'],
   ])('refuses a layout that names a setting twice or one there is not: %j', (layout, problem) => {
     expect(() => compileSettingsDefinition({ ...definition, layout })).toThrow(problem);
@@ -137,7 +138,8 @@ describe('settings data contract', () => {
 
   it('takes a layout that leaves settings out and has parts of its own', () => {
     const layout = [
-      { title: 'Limits', fields: ['limit', 'order'] },
+      { title: 'Limits', fields: ['limit'] },
+      { title: 'Order', component: 'src/Order.vue', fields: ['order'] },
       { title: 'Cache', component: 'src/Cache.vue' },
     ];
     expect(compileSettingsDefinition({ ...definition, layout }).validate(definition.defaults)).toEqual([]);

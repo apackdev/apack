@@ -49,7 +49,7 @@ function manifest(entry: Record<string, unknown>): PackManifest {
     id: 'defs-pack',
     name: 'Defs Pack',
     version: '1.0.0',
-    extensions: { dsl: { console: { entry: 'src/defs/console.ts', targets: ['monaco'], ...entry } } },
+    extensions: { dsl: { console: { entry: 'src/defs/console.ts', ...entry } } },
   } as PackManifest;
 }
 
@@ -146,11 +146,6 @@ describe('bundleDslDefs', () => {
     write('src/defs/console.ts', `export type { Missing } from '${gone}';\n`);
     await expect(bundleDslDefs(dir, manifest({}))).rejects.toThrow(/^console: /);
     await expect(bundleDslDefs(dir, manifest({}))).rejects.toThrow(gone);
-  });
-
-  it('has no definitions for an entry no editor targets', async () => {
-    write('src/defs/console.ts', 'export interface Row { id: string }\n');
-    expect((await bundleDslDefs(dir, manifest({ targets: [] }))).definitions).toEqual({});
   });
 });
 

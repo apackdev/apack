@@ -28,7 +28,7 @@ function say(threadId: ReturnType<typeof thread>['id'], text: string) {
 }
 
 async function find(text: string, limit = 20) {
-  const outcome = await app.ask('threads', { type: 'search', text, limit });
+  const outcome = await app.ask('threads', 'search', { text, limit });
   if (!outcome.ok) throw new Error(outcome.failure.message);
   return outcome.value as ThreadHit[];
 }
@@ -61,6 +61,11 @@ describe('the search over threads', () => {
     expect(titles(await find(meant.code.toLowerCase()))).toEqual(['Meant', `After ${meant.code}`]);
   });
 
+  it('puts the thread that is named just so before those used after it', async () => {
+    for (const name of ['Part 1', 'Part 21', 'Part 12']) thread(name);
+    expect(titles(await find(' part 1 '))).toEqual(['Part 1', 'Part 12', 'Part 21']);
+  });
+
   it('finds what was said, the newer first, each to be opened at the message', async () => {
     const [older, newer] = [thread('Older work'), thread('Newer work')];
     say(older.id, 'the deploy failed on the database');
@@ -70,7 +75,7 @@ describe('the search over threads', () => {
     const hits = await find('deplo');
     expect(titles(hits), 'and no mark of where a conversation was made shorter').toEqual(['Newer work', 'Older work']);
     expect(hits[0]).toMatchObject({ id: said, open: { type: 'OPEN_MESSAGE', threadId: newer.id, messageId: said } });
-    expect(hits[0]?.detail).toMatch(/2026.*retrying the deploy$/);
+    expect(hits[0]?.detail).toMatch(/\d{4} · retrying the deploy$/);
     expect(hits.map(marked)).toEqual([['deploy'], ['deploy']]);
   });
 

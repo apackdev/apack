@@ -186,7 +186,7 @@ function holdAnswer(): (outcome: unknown) => void {
 
 /** What the block has answered, which is once at most */
 function answered(): unknown {
-  const answers = doors.ask.mock.calls.filter(([, asked]) => asked === 'answer');
+  const answers = doors.ask.mock.calls.filter(([, name]) => name === 'answer');
   expect(answers.length).toBeLessThan(2);
   return answers[0]?.[2].response;
 }
@@ -241,8 +241,8 @@ describe('a permission', () => {
 
   it('gives the words back when the agent could not be told them', async () => {
     const { root } = await show(COMMAND);
-    doors.ask.mockImplementation(async (_feature, asked) =>
-      asked === 'answer' ? { ok: true, value: {} } : { ok: false, failure: { kind: 'no-agent', message: 'There is no such agent' } },
+    doors.ask.mockImplementation(async (_feature, name) =>
+      name === 'answer' ? { ok: true, value: {} } : { ok: false, failure: { kind: 'no-agent', message: 'There is no such agent' } },
     );
     await choose('Say what to do instead…');
     await write('What should it do instead?', 'Use the fake');

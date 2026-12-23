@@ -12,31 +12,31 @@ describe('typed backend answer refusals', () => {
       systems: ['flows', 'actions', 'prompts', 'notes', 'library', 'threads'],
     });
     try {
-      expect(await app.ask('flows', { type: 'IMPORT_DSL', dsl: { badFlow: { steps: 'not-valid' } } })).toMatchObject({
+      expect(await app.ask('flows', 'IMPORT_DSL', { dsl: { badFlow: { steps: 'not-valid' } } })).toMatchObject({
         ok: false,
         failure: { kind: 'invalid' },
       });
-      expect(await app.ask('actions', { type: 'IMPORT_ACTIONS', actions: 'not-an-array' })).toMatchObject({
+      expect(await app.ask('actions', 'IMPORT_ACTIONS', { actions: 'not-an-array' })).toMatchObject({
         ok: false,
         failure: { kind: 'invalid' },
       });
-      expect(await app.ask('prompts', { type: 'IMPORT_PROMPTS', prompts: 'not-an-array' })).toMatchObject({
+      expect(await app.ask('prompts', 'IMPORT_PROMPTS', { prompts: 'not-an-array' })).toMatchObject({
         ok: false,
         failure: { kind: 'invalid' },
       });
-      expect(await app.ask('notes', { type: 'IMPORT_NOTES', directory: emptyDir })).toMatchObject({
+      expect(await app.ask('notes', 'IMPORT_NOTES', { directory: emptyDir })).toMatchObject({
         ok: false,
         failure: { kind: 'invalid' },
       });
-      expect(await app.ask('library', { type: 'IMPORT_LIBRARY', directory: emptyDir })).toMatchObject({
+      expect(await app.ask('library', 'IMPORT_LIBRARY', { directory: emptyDir })).toMatchObject({
         ok: false,
         failure: { kind: 'invalid' },
       });
-      expect(await app.ask('threads', { type: 'import', directory: emptyDir })).toMatchObject({
+      expect(await app.ask('threads', 'import', { directory: emptyDir })).toMatchObject({
         ok: false,
         failure: { kind: 'invalid' },
       });
-      expect(await app.ask('threads', { type: 'FORK_THREAD', threadId: '', messageId: 'm-1' })).toMatchObject({
+      expect(await app.ask('threads', 'FORK_THREAD', { threadId: '', messageId: 'm-1' })).toMatchObject({
         ok: false,
         failure: { kind: 'invalid' },
       });

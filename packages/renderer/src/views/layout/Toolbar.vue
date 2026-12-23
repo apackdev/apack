@@ -24,7 +24,7 @@
             v-for="surface in others"
             :key="surface.id"
             :surface="surface"
-            :is-open="surface.id === activeSurface.id"
+            :is-open="surface.id === activeSurface?.id"
             @open="open(surface)"
             @hide="emit('setVisible', surface.id, false)"
           />
@@ -34,7 +34,7 @@
             v-for="surface in pinned"
             :key="surface.id"
             :surface="surface"
-            :is-open="surface.id === activeSurface.id"
+            :is-open="surface.id === activeSurface?.id"
             @open="open(surface)"
             @hide="emit('setVisible', surface.id, false)"
           />
@@ -60,7 +60,8 @@ import ToolbarSurface from './ToolbarSurface.vue';
 import WindowControls from './WindowControls.vue';
 
 const props = defineProps<{
-  activeSurface: Pick<Surface, 'id'>;
+  /** The surface that is open, once it is the one the window opens with */
+  activeSurface?: Pick<Surface, 'id'>;
   surfaces: SurfaceNavigationItem[];
   /** What needs the person, and what keeps a feature from saying so */
   attention: readonly WindowAttention[];

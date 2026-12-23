@@ -22,19 +22,17 @@ function diagnosticsFor(source: string): string[] {
 
 describe('tell diagnostics', () => {
   it('names the event a send with a missing field is for', () => {
-    const messages = diagnosticsFor(`import { tell } from '#generated/events.ts';\ntell('terminal', { type: 'STATUS_SEEN' });\n`);
+    const messages = diagnosticsFor(`import { tell } from '#generated/events.ts';\ntell('threads', { type: 'DELETE_MESSAGE' });\n`);
     expect(messages).toHaveLength(1);
-    expect(messages[0]).toContain('STATUS_SEEN');
-    // That one event, not the union of everything the terminals' system receives
-    expect(messages[0]).not.toContain('IncomingTerminalEvents');
-    expect(messages[0]).not.toContain('STOPPED_FITTING');
+    expect(messages[0]).toContain('DELETE_MESSAGE');
+    // That one event, not the union of everything the threads system receives
+    expect(messages[0]).not.toContain('IncomingThreadsEvents');
+    expect(messages[0]).not.toContain('VIEW_THREAD');
   });
 
   it('accepts a complete send', () => {
-    expect(
-      diagnosticsFor(
-        `import { tell } from '#generated/events.ts';\ntell('terminal', { type: 'STATUS_SEEN', terminalId: 'Terminal-1' });\n`,
-      ),
-    ).toEqual([]);
+    expect(diagnosticsFor(`import { tell } from '#generated/events.ts';\ntell('notes', { type: 'VIEW_NOTE', id: 'Note-1' });\n`)).toEqual(
+      [],
+    );
   });
 });

@@ -364,7 +364,7 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
       missing.push(`${what}: ${(error instanceof Error ? error.message : String(error)).split('\n')[0]}`);
     }
   }
-  const set = (target: object, at: string[], value: unknown) => app.ask('host/settings', { type: 'update', target, path: at, value });
+  const set = (target: object, at: string[], value: unknown) => app.ask('host/settings', 'update', { target, path: at, value });
   const appSettings = { kind: 'app' };
   const settingsOf = (feature: string) => ({ kind: 'feature', featureRef: `default-setup/${feature}` });
 
@@ -389,12 +389,12 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
     const directory = path.join(root, 'threads');
     fs.mkdirSync(directory);
     fs.writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 2, threads: threads() }));
-    return app.ask('default-setup/threads', { type: 'import', directory });
+    return app.ask('default-setup/threads', 'import', { directory });
   });
   for (const [title, content] of Object.entries(notes))
-    await add(`the note "${title}"`, () => app.send('default-setup/notes', { type: 'CREATE_NOTE', title, content }));
+    await add(`the note "${title}"`, () => app.ask('default-setup/notes', 'CREATE_NOTE', { title, content }));
   for (const [title, content] of Object.entries(notes))
-    await add(`the page "${title}"`, () => app.ask('default-setup/pages', { type: 'add', title, content }));
+    await add(`the page "${title}"`, () => app.ask('default-setup/pages', 'add', { title, content }));
 
   await app.navigate('default-setup/threads');
   for (const [script, answer] of Object.entries(CONVERSATIONS))

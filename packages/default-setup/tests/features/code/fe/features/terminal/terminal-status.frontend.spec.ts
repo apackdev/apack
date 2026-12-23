@@ -1,5 +1,5 @@
-// What a terminal's programs say they are doing (OSC 7501), on the window: which one record its tab shows, when
-// the person is told by the system, and when looking at the terminal says so to every window.
+// What a terminal's programs say they are doing (OSC 7501), on the window: which one record its tab shows, and when
+// looking at the terminal says so to every window.
 //
 // The state decides when; `status.ts` says what; the badge only draws the record it is handed.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,7 +14,7 @@ const pool = vi.hoisted(() => ({ dispose: vi.fn(), syncProcesses: vi.fn(), noteE
 vi.mock('#features/code/fe/utils/terminal-pool.ts', () => ({ terminalPool: pool }));
 
 const { terminalState } = await import('#features/code/fe/features/terminal/state.ts');
-const { statusToShow, statusSays, statusTitle, waited, statusNotification } = await import('#features/code/fe/features/terminal/status.ts');
+const { statusToShow, statusSays, statusTitle, waited } = await import('#features/code/fe/features/terminal/status.ts');
 const { default: TerminalActivityBadge } = await import('#features/code/fe/features/terminal/TerminalActivityBadge.vue');
 const { useStatusSeen } = await import('#features/code/fe/features/terminal/useStatusSeen.ts');
 
@@ -36,8 +36,8 @@ const record = (over: Partial<TerminalStatus> = {}): TerminalStatus => ({
 
 const running: Array<{ stop(): void }> = [];
 
-/** A window whose code surface has these settings, showing two terminals */
-async function aWindow(settings: Record<string, unknown> = {}) {
+/** A window showing two terminals */
+async function aWindow() {
   const guard = defectGuard();
   const sys = system({ side: 'window', onDefect: guard.onDefect });
   const askPort = createAskPort();
@@ -56,7 +56,6 @@ async function aWindow(settings: Record<string, unknown> = {}) {
   const codeHandle = sys.start('default-setup/code', fakeCode);
   const terminalHandle = sys.child(codeHandle, 'terminal');
 
-  sys.send(terminalHandle, { type: 'SYNC_SETTINGS', settings: settings as never });
   sys.send(terminalHandle, { type: 'terminal.REFRESH_LIST' });
   await askPort.latestAsk('LIST').answer([
     { id: 't-1', title: 'one', cwd: '/work/api', active: true },
@@ -84,12 +83,9 @@ async function aWindow(settings: Record<string, unknown> = {}) {
   };
 }
 
-let notify: ReturnType<typeof vi.fn>;
 let hasFocus: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
-  notify = vi.fn().mockResolvedValue(true);
-  vi.stubGlobal('electronAPI', { notify: { show: notify } });
   hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
 });
 afterEach(() => {
@@ -161,60 +157,6 @@ describe("a terminal's status on the window", () => {
     expect(w.statuses('t-1')).toEqual([record({ state: 'idle' })]);
     w.told('t-1', []);
     expect(w.statuses('t-1')).toBeUndefined();
-  });
-
-  it('tells the person by the system when a program comes to want them, naming the terminal first', async () => {
-    const w = await aWindow();
-    w.told('t-1', [record()]);
-    expect(notify, 'working wants nobody').not.toHaveBeenCalled();
-    w.told('t-1', [record({ state: 'blocked', kind: 'permission', message: 'Apply?', changed: 7 })]);
-    expect(notify).toHaveBeenCalledExactlyOnceWith('api — codex', 'Needs permission · Apply?', 'terminal-status:t-1::7');
-  });
-
-  it('tells them once for a terminal until they look at it, however often its program changes its mind', async () => {
-    const w = await aWindow();
-    w.told('t-1', [record({ state: 'blocked', changed: 1 })]);
-    w.told('t-1', [record({ state: 'working', changed: 2 })]);
-    w.told('t-1', [record({ state: 'blocked', changed: 3 })]);
-    w.told('t-1', [record({ state: 'done', changed: 4 })]);
-    expect(notify).toHaveBeenCalledTimes(1);
-    w.told('t-2', [record({ state: 'error' })]);
-    expect(notify).toHaveBeenCalledTimes(2);
-
-    w.looks('t-1');
-    w.told('t-1', [record({ state: 'done', changed: 4, seen: true })]);
-    w.told('t-1', [record({ state: 'blocked', changed: 5 })]);
-    expect(notify, 'they looked, so the next thing is told').toHaveBeenCalledTimes(3);
-  });
-
-  it('tells them again once another window was where they looked', async () => {
-    const w = await aWindow();
-    w.told('t-1', [record({ state: 'done' })]);
-    w.told('t-1', [record({ state: 'done', seen: true })]);
-    w.told('t-1', [record({ state: 'error', changed: 2 })]);
-    expect(notify).toHaveBeenCalledTimes(2);
-  });
-
-  it('does not tell them while the window has the focus, or of a record naming another program, or with the setting off', async () => {
-    hasFocus.mockReturnValue(true);
-    const focused = await aWindow();
-    focused.told('t-1', [record({ state: 'blocked' })]);
-    expect(notify, 'they can see the tab').not.toHaveBeenCalled();
-
-    hasFocus.mockReturnValue(false);
-    const forged = await aWindow();
-    forged.told('t-1', [record({ state: 'blocked', kind: 'permission', confirmed: 'mismatched' })]);
-    expect(notify, 'anything in a terminal can write one').not.toHaveBeenCalled();
-    forged.told('t-1', [
-      record({ state: 'blocked', kind: 'permission', confirmed: 'mismatched' }),
-      record({ id: 'real', state: 'error', confirmed: 'unknown' }),
-    ]);
-    expect(notify, 'where nothing could be compared, they are told').toHaveBeenCalledTimes(1);
-
-    notify.mockClear();
-    const off = await aWindow({ terminalStatusNotification: false });
-    off.told('t-1', [record({ state: 'blocked' })]);
-    expect(notify).not.toHaveBeenCalled();
   });
 
   it('says so to every window when the person looks at what wanted them, and only then', async () => {
@@ -294,16 +236,6 @@ describe('a terminal on screen', () => {
     await nextTick();
     window.dispatchEvent(new Event('focus'));
     expect(w.tells).toEqual([]);
-  });
-});
-
-describe('the notification', () => {
-  it('leads with the terminal, so a program cannot pass itself off as one running elsewhere', async () => {
-    expect(statusNotification('api', record({ state: 'error', title: 'deploy', message: 'exit 2' }))).toEqual({
-      title: 'api — codex',
-      body: 'Failed · deploy · exit 2',
-    });
-    expect(statusNotification('api', record({ state: 'done', app: null }))).toEqual({ title: 'api', body: 'Finished' });
   });
 });
 

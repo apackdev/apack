@@ -40,7 +40,7 @@ const MANIFEST = {
     sources: { rows: { path: 'content/rows', format: 'rows' } },
   },
   lifecycle: { onInit: 'src/lifecycle.ts#apply' },
-  extensions: { help: { path: 'docs/help' }, dsl: { rows: { entry: 'src/row.ts', targets: ['monaco'], prefix: 'row:' } } },
+  extensions: { help: { path: 'docs/help' }, dsl: { rows: { entry: 'src/row.ts' } } },
 };
 
 const FILES = {

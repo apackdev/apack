@@ -68,7 +68,10 @@
                 @mousemove="handleMouseMove"
               >
                 <!-- File Icon -->
-                <component :is="getFileIcon(result.item)" class="flex-shrink-0 w-4 h-4 text-neutral-500" />
+                <component
+                  :is="getFileIcon(result.item.name.split('.').at(-1)?.toLowerCase())"
+                  class="flex-shrink-0 w-4 h-4 text-neutral-500"
+                />
 
                 <!-- File Info -->
                 <span class="flex-1 min-w-0 flex items-center gap-2">
@@ -131,9 +134,10 @@ import { ref, computed, watch, nextTick, onMounted, onUnmounted, useId, type Com
 import { useShell } from '@apackdev/sdk/fe';
 import { useState } from '#generated/fe.ts';
 import type { QuickOpenResult } from '#features/code/fe/state.ts';
+import { getFileIcon } from '#features/code/fe/utils/file-icons.ts';
 import { fuzzySearch, highlightMatches } from '#features/code/fe/utils/fuzzy-search.ts';
 import { getRecencyScore } from '#features/code/fe/utils/recent-files.ts';
-import { Search, FileCode, FileText, FileJson, Image, Video, FileArchive, FileType, Folder, Clock } from 'lucide-vue-next';
+import { Clock, Search } from 'lucide-vue-next';
 
 // Type for enhanced search results
 interface EnhancedSearchResult {
@@ -302,7 +306,7 @@ const handleSearch = () => {
 const handleSelect = (index: number) => {
   send({ type: 'SELECT_QUICK_OPEN_RESULT', index });
   const result = filteredResults.value[index];
-  if (result && result.item.type === 'file') {
+  if (result) {
     send({ type: 'OPEN_QUICK_OPEN_RESULT', path: result.item.path });
   }
 };
@@ -371,42 +375,6 @@ const scrollToSelected = (index: number) => {
 
 const setResultRef = (el: Element | ComponentPublicInstance | null, index: number) => {
   resultRefs.value[index] = el instanceof HTMLElement ? el : null;
-};
-
-const getFileIcon = (file: QuickOpenResult) => {
-  if (file.type === 'directory') return Folder;
-
-  const ext = file.extension?.toLowerCase();
-  switch (ext) {
-    case 'ts':
-    case 'tsx':
-    case 'js':
-    case 'jsx':
-    case 'vue':
-      return FileCode;
-    case 'json':
-    case 'jsonc':
-      return FileJson;
-    case 'md':
-    case 'txt':
-      return FileText;
-    case 'png':
-    case 'jpg':
-    case 'jpeg':
-    case 'gif':
-    case 'svg':
-      return Image;
-    case 'mp4':
-    case 'avi':
-    case 'mov':
-      return Video;
-    case 'zip':
-    case 'tar':
-    case 'gz':
-      return FileArchive;
-    default:
-      return FileType;
-  }
 };
 
 const getDirectory = (relativePath: string) => {

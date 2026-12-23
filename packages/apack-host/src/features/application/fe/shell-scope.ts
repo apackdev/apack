@@ -52,7 +52,6 @@ export interface ShellRuntimeBridge {
   isConnected(): boolean;
   hasSurface(ref: string): boolean;
   surfaceData: SurfaceData;
-  afterExternalStep(): void;
 }
 
 /** The surfaces a window has: which are registered, and which of their packs' frontends this window accepted */
@@ -98,8 +97,7 @@ export function createShellScope(options: ShellOptions, runtime: ShellRuntimeBri
   };
 
   /**
-   * Says a request for a surface can't be met: to the entity open that made it, to the user, or, for an answer, which
-   * nobody could act on, to the console.
+   * Says a request for a surface can't be met: to the entity open that made it, or else to the user.
    *
    * Opening and sending are each refused at once or after waiting for pack frontends, and this writes every one of
    * those, so the wording can't differ by which branch the app happened to take.
@@ -109,19 +107,11 @@ export function createShellScope(options: ShellOptions, runtime: ShellRuntimeBri
     request: SurfaceRequest,
     why = unavailable(request.surface),
   ): void => {
-    const { surface, select, sender, entityToken, answering } = request;
+    const { surface, select, entityToken } = request;
     const notLoaded = `The surface "${surface}" could not be loaded.`;
-    const suffix = senderSuffix(sender);
+    const suffix = senderSuffix(request);
     if (entityToken) {
       tell(child('entityOpening'), { type: 'REFUSED', token: entityToken, detail: why ?? notLoaded });
-    } else if (answering) {
-      tell(
-        { peer: 'shellNotify' },
-        {
-          type: 'WARN',
-          args: [`[shell] Dropped an answer for "${surface}": no surface is registered there${suffix && `, answering${suffix}`}`],
-        },
-      );
     } else {
       const detail = why ?? (selectSurfaceDeclaration(catalog, surface) ? notLoaded : `No surface is declared at "${surface}".`);
       tell(

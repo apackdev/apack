@@ -81,7 +81,7 @@ async function changed(change: object, make: () => unknown) {
   await announcedSince(mark, change);
 }
 async function diffOf(file: string, staged: boolean) {
-  const call = app!.ask('sourceControl', { type: 'readDiff', directory, path: file, staged }, { client: 'c-main' });
+  const call = app!.ask('sourceControl', 'readDiff', { directory, path: file, staged }, { client: 'c-main' });
   const { originalContent, modifiedContent } = (await answered(call)) as { originalContent?: string; modifiedContent?: string };
   return { originalContent, modifiedContent };
 }
