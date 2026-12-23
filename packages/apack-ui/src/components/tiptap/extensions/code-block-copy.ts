@@ -1,16 +1,16 @@
-import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
+import { CodeBlock } from '@tiptap/extension-code-block';
+import { codeHighlight } from '../internal/code-highlight.ts';
 
 const COPY_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
 const CHECK_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
 
-/**
- * CodeBlockLowlight with a copy button rendered in a wrapper around <pre>.
- * The <code> element remains the contentDOM so the lowlight plugin's
- * decorations keep applying syntax highlighting as usual.
- */
-export const CodeBlockCopy = CodeBlockLowlight.extend({
+/** A code block with its colours and a button that copies it, in a wrapper around the <pre>: the text itself stays in <code> */
+export const CodeBlockCopy = CodeBlock.extend({
+  addProseMirrorPlugins() {
+    return [...(this.parent?.() ?? []), codeHighlight(this.name)];
+  },
   addNodeView() {
     return ({ node, HTMLAttributes }) => {
       const wrapper = document.createElement('div');

@@ -13,7 +13,8 @@ vi.mock('@apackdev/terminal-view', async () => (await import('../_support/termin
 const { views, lastView, connections, fakeStream } = await import('../_support/terminal-view.ts');
 type FakeStream = ReturnType<typeof fakeStream>;
 const { terminalInfo } = await import('../_support/terminal-host.ts');
-const { terminalPool, RESIZE_SETTLE_MS, viewSettingsOf } = await import('#features/code/fe/utils/terminal-pool.ts');
+const { terminalPool, loadDrawing, RESIZE_SETTLE_MS, viewSettingsOf } = await import('#features/code/fe/utils/terminal-pool.ts');
+await loadDrawing();
 
 let stopRuntime: (() => void) | undefined;
 let next = 0;

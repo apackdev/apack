@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { _getMediaPath, ensureDirectoryExists } from './paths.ts';
@@ -103,6 +104,19 @@ export function extractImageParts(markdown: string): ImagePart[] {
     .map((ref) => readMediaBuffer(ref))
     .filter((img): img is NonNullable<typeof img> => img !== null)
     .map((img) => ({ type: 'image' as const, image: img.data, mimeType: img.mimeType }));
+}
+
+/**
+ * Keeps a copy of a picture with those of an entity, and answers the address its text shows it by. The copy is named
+ * after what is in it, so the same picture is kept once however often it is stored.
+ */
+export async function storeMedia(entityId: string, file: string): Promise<string> {
+  const bytes = await fs.promises.readFile(file);
+  const directory = path.join(_getMediaPath(), entityId);
+  const filename = createHash('sha256').update(bytes).digest('hex').slice(0, 32) + path.extname(file).toLowerCase();
+  await fs.promises.mkdir(directory, { recursive: true });
+  await fs.promises.writeFile(path.join(directory, filename), bytes);
+  return `media://${entityId}/${filename}`;
 }
 
 /** Rewrite media:// URLs to flat relative paths using a filename map. */
