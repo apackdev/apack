@@ -185,7 +185,7 @@ import { computed, ref } from 'vue';
 
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 import ColorPicker, { DEFAULT_COLORS } from '@apackdev/ui/design/ColorPicker';
-import { useDebounce } from '@apackdev/ui/composables/useDebounce';
+import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 
 interface LibraryTagOption {
   name: string;
@@ -215,7 +215,7 @@ const saveTags = () => {
 };
 
 // Use the debounce composable for text input
-const { debounced: debouncedSave } = useDebounce(() => {
+const { debounced: debouncedSave } = useDebouncedSave(() => {
   saveTags();
 }, 500);
 

@@ -651,6 +651,16 @@ including after a reset; unrelated or equivalent snapshots preserve pending edit
 Array order is significant. Values must be JSON-compatible (or `undefined`). The composable requires a component
 or effect scope; disposal stops its watcher. It does not save automatically.
 
+A form that saves while the user types waits for a pause with `useDebouncedSave` from `@apackdev/ui`. It also saves
+what is still waiting when the form closes, so leaving the settings right after typing loses nothing, where
+`useDebounce` drops it:
+
+```typescript
+import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
+const { debounced: saveSoon } = useDebouncedSave(() => emit('update-setting', { path: ['tags'], value: tags.value }));
+// <input v-model="tag.name" @input="saveSoon" />
+```
+
 A list or a field that is saved with each change, as one reordered in place is, uses `useSavedSetting` instead. A
 save names the value it replaces, so two sent together would have the second refused; it sends one at a time, and
 shows what is stored when one is refused:

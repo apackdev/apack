@@ -631,7 +631,7 @@ import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 import KeyboardShortcutInput from '@apackdev/ui/components/KeyboardShortcutInput';
 import ColorPicker, { DEFAULT_COLORS } from '@apackdev/ui/design/ColorPicker';
 
-import { useDebounce } from '@apackdev/ui/composables/useDebounce';
+import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import { useState } from '#generated/state-fe.ts';
 import type { ThreadStatusOption, ThreadTagOption, AgentPhase } from '#generated/types.ts';
 
@@ -817,31 +817,31 @@ const onDefaultModeChange = () => {
 };
 
 // Use the debounce composable for text input
-const { debounced: debouncedSave } = useDebounce(() => {
+const { debounced: debouncedSave } = useDebouncedSave(() => {
   saveStatuses();
 }, 500);
 
-const { debounced: debouncedSaveTags } = useDebounce(() => {
+const { debounced: debouncedSaveTags } = useDebouncedSave(() => {
   saveTags();
 }, 500);
 
-const { debounced: debouncedSaveChatStates } = useDebounce(() => {
+const { debounced: debouncedSaveChatStates } = useDebouncedSave(() => {
   saveChatStates();
 }, 500);
 
-const { debounced: debouncedSaveModes } = useDebounce(() => {
+const { debounced: debouncedSaveModes } = useDebouncedSave(() => {
   saveModes();
 }, 500);
 
-const { debounced: debouncedSaveQuickPrompts } = useDebounce(() => {
+const { debounced: debouncedSaveQuickPrompts } = useDebouncedSave(() => {
   saveQuickPrompts();
 }, 500);
 
-const { debounced: debouncedSaveRecentThreadsLimit } = useDebounce(() => {
+const { debounced: debouncedSaveRecentThreadsLimit } = useDebouncedSave(() => {
   saveRecentThreadsLimit();
 }, 500);
 
-const { debounced: debouncedSaveRecordingLimit } = useDebounce(() => {
+const { debounced: debouncedSaveRecordingLimit } = useDebouncedSave(() => {
   saveRecordingLimit();
 }, 500);
 
