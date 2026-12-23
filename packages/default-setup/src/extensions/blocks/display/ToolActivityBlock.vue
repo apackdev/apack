@@ -2,7 +2,7 @@
   <ActivityCard v-model:open="isOpen" :label="title" :icon="Wrench" :busy="state === 'streaming'" :follows="entries.length">
     <template v-if="latest && !isOpen" #about>
       <span class="shrink-0">{{ latest.tool }}</span>
-      <span class="truncate font-mono text-fg-subtle">{{ latest.summary }}</span>
+      <span class="truncate font-mono text-fg-subtle" :dir="directionOf(latest.summary)"><bdi>{{ latest.summary }}</bdi></span>
     </template>
     <ul class="py-1">
       <li v-for="(entry, index) in entries" :key="entry.id || index" class="flex items-start gap-2 px-3 py-1 text-xs">
@@ -22,11 +22,10 @@
         }}</span>
         <div class="min-w-0 flex-1">
           <JsonHoverPopup :value="detailsOf(entry)?.input" :label="entry.tool" width="trigger">
-            <!-- A path is cut at its start, since its end says which file it is -->
             <p
               class="truncate text-left font-mono"
               :class="entry.status === 'denied' ? 'text-fg-subtle line-through' : 'text-fg-muted'"
-              :dir="entry.summary.includes(' ') ? undefined : 'rtl'"
+              :dir="directionOf(entry.summary)"
             >
               <bdi>{{ entry.summary }}</bdi>
             </p>
@@ -83,6 +82,9 @@ const ENDS = {
   denied: { icon: Ban, tone: 'text-fg-subtle', name: 'Not allowed' },
   error: { icon: CircleAlert, tone: 'text-danger', name: 'Failed' },
 };
+
+/** A path is cut at its start, since its end says which file it is */
+const directionOf = (summary: string) => (summary.includes(' ') ? undefined : 'rtl');
 
 const title = computed(() => props.label || computeLabel(props.entries, props.state, props.phase));
 
