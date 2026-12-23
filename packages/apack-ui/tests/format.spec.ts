@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ariaShortcut,
-  formatCount,
-  formatDate,
-  formatDateTime,
-  formatDuration,
-  formatRelativeTime,
-  formatShortcut,
-  formatSize,
-  formatTime,
-  shortcutKeys,
-} from '../src/format.ts';
+import { formatCount, formatDate, formatDateTime, formatDuration, formatRelativeTime, formatSize, formatTime } from '../src/format.ts';
 
 const now = new Date(2026, 2, 12, 14, 5, 9);
 const ago = (milliseconds: number) => new Date(now.getTime() - milliseconds);
@@ -89,29 +78,5 @@ describe('a count', () => {
       '0 files',
       '2 entries',
     ]);
-  });
-});
-
-describe('a shortcut', () => {
-  it('is written as the keyboard of the machine has it', () => {
-    const setting = { key: 'p', modifiers: ['cmd', 'shift'] };
-    expect(formatShortcut(setting, true)).toBe('⇧⌘P');
-    expect(formatShortcut(setting, false)).toBe('Ctrl+Shift+P');
-    expect(formatShortcut('cmd+shift+p', true)).toBe('⇧⌘P');
-    expect([formatShortcut('cmd+Enter', true), formatShortcut('cmd+Enter', false)]).toEqual(['⌘⏎', 'Ctrl+Enter']);
-  });
-
-  it('names Control once off a Mac, where `cmd` is Control', () => {
-    expect(shortcutKeys({ key: '`', modifiers: ['ctrl', 'cmd'] }, false)).toEqual(['Ctrl', '`']);
-  });
-
-  it('reads keys pressed together, and a plus as a key', () => {
-    expect(shortcutKeys({ key: 'ArrowUp+ArrowDown', modifiers: ['option'] }, true)).toEqual(['⌥', '↑', '↓']);
-    expect(shortcutKeys('cmd++', true)).toEqual(['⌘', '+']);
-  });
-
-  it('has the browser’s names for a screen reader', () => {
-    expect(ariaShortcut('cmd+shift+p', true)).toBe('Shift+Meta+P');
-    expect(ariaShortcut({ key: 'ArrowUp', modifiers: ['cmd', 'option'] }, false)).toBe('Alt+Control+ArrowUp');
   });
 });

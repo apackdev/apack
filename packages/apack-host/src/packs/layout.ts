@@ -397,15 +397,11 @@ export function packBuildProblem(
   }
 }
 
-export function packArchiveName(id: string, version: string): string {
-  return `${id}-${version}.tgz`;
-}
-
 /** Write <outDir>/<id>-<version>.tgz (entries prefixed with <id>/) and its .sha256 file. */
 export async function createPackArchive(stageDir: string, outDir: string): Promise<{ file: string; sha256: string; checksumFile: string }> {
   const integrity = readPackIntegrity(stageDir);
   fs.mkdirSync(outDir, { recursive: true });
-  const file = path.join(outDir, packArchiveName(integrity.id, integrity.version));
+  const file = path.join(outDir, `${integrity.id}-${integrity.version}.tgz`);
   // Reproducible archives: no uid/gid or mtimes
   await tar.create(
     { gzip: true, file, cwd: stageDir, prefix: integrity.id, portable: true, noMtime: true },

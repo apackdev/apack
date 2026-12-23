@@ -1,5 +1,5 @@
 // The CLI the packaged app carries and puts on PATH (`bin/app-launcher.sh`): one bundle, laid out unlike the source tree
-// every other spec here runs, so what it finds beside itself (its templates, its build worker) is only found out by
+// every other spec here runs, so what it finds beside itself (its templates, the packages it builds with) is only found out by
 // running it.
 import * as fs from 'node:fs';
 import * as os from 'node:os';

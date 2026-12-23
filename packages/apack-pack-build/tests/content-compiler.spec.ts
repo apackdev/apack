@@ -71,7 +71,6 @@ async function compile(
   formats: Record<string, unknown>,
   sources: Record<string, unknown>,
   options: {
-    recordOutput?: CompilePackOptions['recordOutput'];
     dependencies?: ReadonlyMap<string, ContentDependency>;
     importModule?: CompilePackOptions['importModule'];
     manifest?: Record<string, unknown>;
@@ -89,7 +88,6 @@ async function compile(
     packDir: root,
     outputDir: out,
     importModule: options.importModule,
-    recordOutput: options.recordOutput,
     packConfig: await buildPackConfigFromManifest(manifest, root, { dependencies: options.dependencies }),
   });
 }
@@ -140,18 +138,7 @@ describe('compilePack', () => {
     write('content/memos/group/index.md', '---\ntitle: Group\n---\nGroup body\n');
     write('content/memos/group/child-memo.md', 'Child body\n');
     write('content/memos/media/pic.png', 'PNG');
-    const expected = new Map<string, Buffer>();
-    const result = await compile(
-      { memos: memosFormat },
-      { memos: { path: 'content/memos', format: 'memos' } },
-      {
-        recordOutput(file, bytes) {
-          expected.set(path.relative(out, file), Buffer.from(bytes));
-        },
-      },
-    );
-    expect([...expected.keys()].sort()).toEqual(['content.json', 'media/memos/pic.png', 'memos.content.json']);
-    for (const [file, bytes] of expected) expect(fs.readFileSync(path.join(out, file))).toEqual(bytes);
+    const result = await compile({ memos: memosFormat }, { memos: { path: 'content/memos', format: 'memos' } });
 
     const { records } = read('memos.content.json');
     expect(records.map((r: { title: string }) => r.title)).toEqual(['2024', 'Group']);

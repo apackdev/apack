@@ -117,9 +117,8 @@ describe('stagePack', () => {
     expect(() => stagePack(root, path.join(tmp, 'stage'))).toThrow(/not built/);
   });
 
-  // A dependent range-checks the version in the snapshot (fetch-deps' inRange) while the app and the
-  // installer read apack.json, so a staged pack naming two versions is two answers to "which version
-  // is this". Staging the built manifest as it is keeps there being one.
+  // The app reads the version in the snapshot, the installer the one in apack.json, so a staged pack naming two
+  // would be two answers to "which version is this". Staging the built manifest as it is keeps there being one.
   it('stages one version: the built manifest, which integrity and the built snapshot agree on', () => {
     const root = builtPack();
     const stage = path.join(tmp, 'stage');

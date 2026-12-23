@@ -9,14 +9,14 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import { FIXTURE_DATA, FIXTURE_ENTITY, packFixture } from '@apackdev/sdk/testing/pack-fixture';
+import { definedPackFixture, FIXTURE_DATA, FIXTURE_ENTITY, packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { settles } from '@apackdev/sdk/testing/waiting';
 import { discoverDevPackFrontends } from '@apackdev/host/build/discover';
 import { PACK_BUILD_STAGING_DIR } from '@apackdev/host/build/pack-workdir';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { PACK_RECEIPT_FILE, readPackReceipt } from '@apackdev/host/build/pack-receipt';
 import { readPackBuild } from '@apackdev/host/packs';
-import { buildHeld, HELD_COMPILER, letBuildGo } from '../_support/held-build.ts';
+import { buildHeld, HELD_COMPILER, HELD_MODULE, letBuildGo } from '../_support/held-build.ts';
 import { callCli, CLI, write } from '../_support/pack-builds.ts';
 import { runCommand } from '../_support/run-command.ts';
 
@@ -239,6 +239,13 @@ it('refuses a file outside the pack, whichever stage used it, and takes one link
   expect(fs.readFileSync(path.join(dist(linked), 'runtime/fe.css'), 'utf8')).toContain('#654321');
 });
 
+it('refuses a tsconfig that takes its options from outside the pack', async () => {
+  write(path.join(parent, 'shared'), { 'tsconfig.json': JSON.stringify({ compilerOptions: { target: 'es2024' } }) });
+  const root = copy({ 'tsconfig.json': JSON.stringify({ extends: '../shared/tsconfig.json' }) });
+  expect(await failedBuild(root)).toContain('the pack uses ../shared/tsconfig.json, which no build would notice a change to');
+  expect(revision(root)).toBe(revision(whole));
+});
+
 it('has a second build wait for the first, and find its work done', async () => {
   const root = copy({ 'src/rows.ts': HELD_COMPILER });
   const first = startBuild(root);
@@ -252,19 +259,52 @@ it('has a second build wait for the first, and find its work done', async () => 
   expect(second.output()).toContain('dist/ is up to date');
 });
 
-it('leaves the dist there was when it is killed, and the next build clears up after it', async () => {
-  const root = copy({ 'src/rows.ts': HELD_COMPILER });
-  const killed = startBuild(root);
+// SIGINT is Ctrl-C. The build is in a module of the pack that never returns, which only a signal nothing listens for ends
+it.each(['SIGKILL', 'SIGINT'] as const)(
+  'leaves the dist there was when %s ends it, and the next build clears up after it',
+  async (signal) => {
+    const root = copy({ 'src/rows.ts': HELD_COMPILER });
+    const killed = startBuild(root);
+    await buildHeld(root);
+    killed.child.kill(signal);
+    await killed.closed;
+    expect(revision(root)).toBe(revision(whole));
+    expect(fs.existsSync(path.join(root, PACK_BUILD_STAGING_DIR))).toBe(true);
+
+    letBuildGo(root);
+    await build(root);
+    expect(revision(root)).not.toBe(revision(whole));
+    expect(fs.existsSync(path.join(root, PACK_BUILD_STAGING_DIR))).toBe(false);
+  },
+);
+
+it('ends when it is done, though a module of the pack left something open', async () => {
+  const root = copy({
+    'src/rows.ts': "import { createServer } from 'node:net';\ncreateServer().listen(0, '127.0.0.1');\nexport default () => [];\n",
+  });
+  const build = startBuild(root);
+  expect((await build.closed)[0], build.output()).toBe(0);
+  expect(build.output()).toContain('built in');
+});
+
+// What a `pack.ts` defines is known by running it, which the build does in its own process
+it('is ended by a signal while it runs a pack.ts, and ends by itself though that left something open', async () => {
+  const root = definedPackFixture({ at: path.join(parent, 'defined'), nodeModules: path.join(REPO_ROOT, 'node_modules') });
+  await build(root);
+  const built = revision(root);
+  const definition = fs.readFileSync(path.join(root, 'pack.ts'), 'utf8');
+  write(root, { 'pack.ts': `import './src/held.ts';\n${definition}`, 'src/held.ts': HELD_MODULE });
+
+  const ended = startBuild(root);
   await buildHeld(root);
-  killed.child.kill('SIGKILL');
-  await killed.closed;
-  expect(revision(root)).toBe(revision(whole));
-  expect(fs.existsSync(path.join(root, PACK_BUILD_STAGING_DIR))).toBe(true);
+  ended.child.kill('SIGINT');
+  expect((await ended.closed)[1], ended.output()).toBe('SIGINT');
+  expect(revision(root)).toBe(built);
 
   letBuildGo(root);
-  await build(root);
-  expect(revision(root)).not.toBe(revision(whole));
-  expect(fs.existsSync(path.join(root, PACK_BUILD_STAGING_DIR))).toBe(false);
+  const finished = startBuild(root);
+  expect((await finished.closed)[0], finished.output()).toBe(0);
+  expect(revision(root)).not.toBe(built);
 });
 
 it('makes the same bytes whatever NODE_ENV the shell has', async () => {

@@ -120,7 +120,7 @@ describe('what the broker owning the process removes', () => {
     const id = await openATerminal(app);
     expect(broker.opened).toHaveLength(1);
 
-    // What `backendActor?.stop()` does in the API's SIGTERM handler, and what a pack reload does to its systems
+    // What the API does to its systems as it ends, and what a pack reload does to the pack's
     await app.stop();
 
     expect(broker.terminated, 'stopping the systems ended a user s shell').toEqual([]);

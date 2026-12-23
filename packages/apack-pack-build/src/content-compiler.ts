@@ -79,23 +79,6 @@ export { CONTENT_INDEX_FILE };
 // Orchestrator
 // ============================================================================
 
-/** Ordinary media bytes use the same scoped reads as records; native copying bypasses captured inputs. */
-function copyMedia(source: string, destination: string, writeFile: (file: string, bytes: Uint8Array) => void): void {
-  const stat = fs.lstatSync(source);
-  if (stat.isDirectory()) {
-    fs.mkdirSync(destination, { recursive: true });
-    for (const name of fs.readdirSync(source)) copyMedia(path.join(source, name), path.join(destination, name), writeFile);
-    fs.chmodSync(destination, stat.mode);
-  } else if (stat.isFile()) {
-    fs.mkdirSync(path.dirname(destination), { recursive: true });
-    writeFile(destination, fs.readFileSync(source));
-    fs.chmodSync(destination, stat.mode);
-  } else {
-    // Preserve native link/special-file behavior; installed builds still enforce their regular-file layout.
-    fs.cpSync(source, destination, { recursive: true });
-  }
-}
-
 async function loadPackConfig(options: CompilePackOptions): Promise<PackConfig> {
   if (options.packConfig) return options.packConfig;
   const manifestPath = path.join(options.packDir, 'apack.json');
@@ -104,8 +87,8 @@ async function loadPackConfig(options: CompilePackOptions): Promise<PackConfig> 
   return buildPackConfigFromManifest(manifest, options.packDir);
 }
 
-/** @internal Removes what compilePack writes, so a key or media dropped from the sources doesn't linger (apack pack build clears it up front) */
-export function _clearCompiledContent(outputDir: string): void {
+/** Removes what compilePack writes, so a key or media dropped from the sources doesn't linger */
+function clearCompiledContent(outputDir: string): void {
   if (!fs.existsSync(outputDir)) return;
   for (const entry of fs.readdirSync(outputDir, { withFileTypes: true })) {
     if (entry.isFile() && (entry.name.endsWith(contentFile('')) || entry.name === CONTENT_INDEX_FILE)) {
@@ -168,11 +151,7 @@ async function loadCompiler(
  */
 export async function compilePack(options: CompilePackOptions): Promise<CompilePackResult> {
   const { packDir, outputDir } = options;
-  const writeFile = (file: string, bytes: string | Uint8Array) => {
-    fs.writeFileSync(file, bytes);
-    options.recordOutput?.(path.resolve(file), bytes);
-  };
-  _clearCompiledContent(outputDir);
+  clearCompiledContent(outputDir);
   const importModule = options.importModule ?? importPackModule;
   const log = options.log ?? console.log;
   const packConfig = await loadPackConfig(options);
@@ -304,11 +283,11 @@ export async function compilePack(options: CompilePackOptions): Promise<CompileP
   parseContentIndex(index);
   const mediaRoot = path.join(outputDir, 'media');
   for (const { key, media, output, index } of compiled) {
-    writeFile(path.join(outputDir, contentFile(key)), `${JSON.stringify(output, null, 2)}\n`);
-    if (media && fs.existsSync(media)) copyMedia(media, path.join(mediaRoot, key), writeFile);
+    fs.writeFileSync(path.join(outputDir, contentFile(key)), `${JSON.stringify(output, null, 2)}\n`);
+    if (media && fs.existsSync(media)) fs.cpSync(media, path.join(mediaRoot, key), { recursive: true });
     log(`  ${key}: ${index.count}`);
   }
-  writeFile(path.join(outputDir, CONTENT_INDEX_FILE), `${JSON.stringify(index, null, 2)}\n`);
+  fs.writeFileSync(path.join(outputDir, CONTENT_INDEX_FILE), `${JSON.stringify(index, null, 2)}\n`);
 
   return { counts: Object.fromEntries(compiled.map(({ key, index }) => [key, index.count])), warnings: [] };
 }
