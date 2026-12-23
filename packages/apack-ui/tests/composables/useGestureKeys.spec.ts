@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
 // What a mouse does with its right button and with a modifier held, from the keyboard
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { effectScope, h, nextTick, reactive, type EffectScope } from 'vue';
+import { effectScope, h, nextTick, reactive, ref, type EffectScope } from 'vue';
 import { ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuRoot, ContextMenuTrigger } from 'reka-ui';
-import { Copy } from 'lucide-vue-next';
 import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
-import ContextMenuPopup from '../../src/design/ContextMenuPopup.vue';
-import { useContextMenu } from '../../src/composables/useContextMenu.ts';
 import { useGestureKeys } from '../../src/composables/useGestureKeys.ts';
+import { DrawnMenu } from '../_support/drawn-menu.ts';
 
 let scope: EffectScope;
 const platform = (name: string) => vi.stubGlobal('navigator', { platform: name, userAgent: navigator.userAgent });
@@ -115,18 +113,11 @@ it('opens a menu drawn by hand on its first item, and gives the focus back', asy
   const copied = vi.fn();
   await mount({
     setup() {
-      const { showMenu, menuPos, open } = useContextMenu();
+      const isOpen = ref(false);
       return () =>
-        h('div', { onContextmenu: (event: MouseEvent) => open(event, 1) }, [
+        h('div', { onContextmenu: () => (isOpen.value = true) }, [
           h('button', 'Row'),
-          h(ContextMenuPopup, {
-            show: showMenu.value,
-            pos: menuPos.value,
-            items: [{ label: 'Copy', icon: Copy, class: '', action: copied }],
-            onClose: () => {
-              showMenu.value = false;
-            },
-          }),
+          h(DrawnMenu, { show: isOpen.value, rows: { Copy: copied }, onClose: () => (isOpen.value = false) }),
         ]);
     },
   });

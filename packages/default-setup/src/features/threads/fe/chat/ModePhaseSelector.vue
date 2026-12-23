@@ -8,16 +8,17 @@
       <!-- Mode Selector (Left) -->
       <DropdownMenuRoot v-model:open="isModeOpen">
         <DropdownMenuTrigger as-child>
-          <button
-            type="button"
-            :disabled="disabled"
-            class="flex items-center gap-1.5 px-3 py-2 h-7 text-sm transition-all text-neutral-300 min-w-0"
-            :class="modeButtonClasses"
-            @contextmenu.prevent="onModeContextMenu"
-          >
-            <span class="font-medium truncate">{{ currentModeName }}</span>
-            <ChevronDown :size="14" class="transition-transform" :class="{ 'rotate-180': isModeOpen }" />
-          </button>
+          <ContextMenu :items="defaultModeItems" label="Set default mode" :disabled="disabled">
+            <button
+              type="button"
+              :disabled="disabled"
+              class="flex items-center gap-1.5 px-3 py-2 h-7 text-sm transition-all text-neutral-300 min-w-0"
+              :class="modeButtonClasses"
+            >
+              <span class="font-medium truncate">{{ currentModeName }}</span>
+              <ChevronDown :size="14" class="transition-transform" :class="{ 'rotate-180': isModeOpen }" />
+            </button>
+          </ContextMenu>
         </DropdownMenuTrigger>
 
         <DropdownMenuPortal>
@@ -96,15 +97,6 @@
     <div v-if="forcedMode" class="px-3 py-2 h-7 flex items-center text-sm font-medium rounded-lg bg-neutral-800 text-neutral-400">
       {{ forcedModeName }}
     </div>
-
-    <!-- Default mode context menu -->
-    <ContextMenuPopup
-      :show="showContextMenu"
-      :pos="contextMenuPos"
-      :items="contextMenuItems"
-      label="Set default mode"
-      @close="showContextMenu = false"
-    />
   </div>
 </template>
 
@@ -113,8 +105,8 @@ import { ref, computed } from 'vue';
 import { ChevronDown, Check } from 'lucide-vue-next';
 import { DropdownMenuRoot, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal } from 'reka-ui';
 import type { AgentMode } from '#generated/types.ts';
-import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup';
-import { useContextMenu, type MenuItem } from '@apackdev/ui/composables/useContextMenu';
+import ContextMenu from '@apackdev/ui/design/ContextMenu';
+import type { MenuItem } from '@apackdev/ui/design/Menu';
 
 const props = defineProps<{
   modes: readonly AgentMode[];
@@ -205,31 +197,18 @@ const handlePhaseSelect = (phaseId: string) => {
   isPhaseOpen.value = false;
 };
 
-// Context menu for setting default mode
-const { showMenu: showContextMenu, menuPos: contextMenuPos, open: openContextMenu } = useContextMenu();
-
-const contextMenuItems = computed<MenuItem[]>(() =>
-  visibleModes.value
-    .filter((m) => !m.disabled)
-    .map((mode) => {
-      const isDefault = mode.name === props.defaultMode;
-      return {
-        label: mode.name,
-        icon: Check,
-        class: 'text-neutral-200',
-        iconClass: isDefault ? 'text-blue-400' : 'text-transparent',
-        action: () => {
-          emit('set-default-mode', mode.name);
-          if (mode.phases?.length) {
-            emit('set-default-phase', mode.phases[0].id);
-          }
-        },
-      };
-    }),
-);
-
-const onModeContextMenu = (e: MouseEvent) => {
-  if (props.disabled || props.forcedMode) return;
-  openContextMenu(e, contextMenuItems.value.length, 36);
-};
+/** What a right click on the mode offers: the one a new thread starts in */
+const defaultModeItems = computed<MenuItem[]>(() => [
+  { heading: 'Set default mode' },
+  ...visibleModes.value
+    .filter((mode) => !mode.disabled)
+    .map((mode) => ({
+      label: mode.name,
+      checked: mode.name === props.defaultMode,
+      run: () => {
+        emit('set-default-mode', mode.name);
+        if (mode.phases?.length) emit('set-default-phase', mode.phases[0].id);
+      },
+    })),
+]);
 </script>
