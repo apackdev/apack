@@ -12,7 +12,7 @@ import type { RequestAnswer } from '#features/agents/be/types.ts';
 import type { Turn } from '#features/agents/entities.ts';
 import type { ToolActivityEntry } from '#features/threads/be/types.ts';
 import type { Message } from '#features/threads/entities.ts';
-import { transact } from '#generated/ears.ts';
+import { transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import type { AgentsAtWork } from './agents-at-work.ts';
@@ -39,10 +39,11 @@ export const scope = {
 
 export type Chat = ReturnType<typeof chatWith>;
 
-/** A thread whose agent works in the spec's folder */
+/** A thread that talks to an agent, which works in the spec's folder */
 export function chatWith(work: AgentsAtWork, provider: AgentProvider, settings: Record<string, unknown> = {}) {
   const thread = transact(() => {
     const { id } = threadCommands.create({ topic: 'A chat', instructions: '' });
+    write(id).set('agent', provider.id);
     addSession({ thread: id, provider: provider.id, cwd: work.folder, settings });
     return id;
   });

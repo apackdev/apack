@@ -123,7 +123,7 @@ export const settings = {
       { id: 'success', label: 'Success', color: '#10B981', busy: false },
     ],
   }),
-  showOnlyRootThreads: bool({ default: false }),
+  showOnlyRootThreads: bool({ default: true }),
   clickToChat: bool({ default: true }),
   recentThreadsLimit: number({ default: 7, min: 0, step: 1 }),
   recentThreadsSortOrder: choice({ options: ['created', 'visited', 'message'], default: 'visited' }),

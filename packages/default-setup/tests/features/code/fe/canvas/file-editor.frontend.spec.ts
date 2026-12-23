@@ -100,3 +100,8 @@ it('types into the change that is not staged, and only reads the one that is', a
   expect(fake.diffs[1]!.options).toMatchObject({ readOnly: true });
   expect(fake.models.at(-1)).toMatchObject({ language: 'typescript' });
 });
+
+it('only reads the change of a file that is no text, though it is not staged', async () => {
+  await open(diffTab({ path: 'src/program', staged: false, originalContent: '', modifiedContent: 'a\0b' }, '/work'));
+  expect(fake.diffs[0]!.options).toMatchObject({ readOnly: true });
+});

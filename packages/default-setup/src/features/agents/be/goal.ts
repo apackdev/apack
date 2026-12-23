@@ -5,9 +5,7 @@ import { chatService as chat } from '#features/threads/be/services/chat.ts';
 import { addTurn, changeSession, queuedTurnsOf, sessionById } from './repository.ts';
 import type { AgentGoal } from './types.ts';
 import type { Turn } from '../entities.ts';
-
-/** Past which it is not getting there, whatever it says */
-export const MAX_GOAL_TURNS = 50;
+import { MAX_GOAL_TURNS } from '../limits.ts';
 
 /** What the agent says once it is there */
 const WORD = 'GOAL_MET';
@@ -30,7 +28,8 @@ export function goOnWithGoal({ session: sessionId, thread, reply }: Turn): void 
   const goal = sessionById(sessionId)?.goal;
   if (goal?.state !== 'active') return;
   const said = reply && query.ids(reply).ofType('Message').pickOne(['text'])?.text;
-  if (said && REACHED.test(said)) {
+  // Before its first turn it was never told of this goal, and speaks of the one it had
+  if (goal.turns > 0 && said && REACHED.test(said)) {
     changeSession(sessionId, { goal: { ...goal, state: 'reached' } });
     chat.sendSystemMessage({ threadId: thread, text: `Goal reached: ${goal.text}` });
     return;

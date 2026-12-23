@@ -1,8 +1,9 @@
 // The commits of what is checked out: made, changed, taken back, and read as a history.
+import * as path from 'node:path';
 import type { BlameLine, HistoryCommit, HistoryPage, RewriteStep, Trailer } from '@apackdev/git';
-import { tell } from '#generated/events.ts';
 import { settingsOf } from '#generated/settings.ts';
 import type { AppGitRepository } from '../app-git-repository.ts';
+import { writeCommitMessage } from '../commit-message.ts';
 import { failureOf, SettledFailure } from '../failures.ts';
 import { reading, rewriting, writing, type GitScope, type RewritingScope } from '../repository-work.ts';
 import type { RewriteAction, UndoableAfter } from '../types.ts';
@@ -211,28 +212,15 @@ export async function readBlame(
   return reading(directory, refuse, (repository) => repository.blame(path, { signal }));
 }
 
-/** The most of a diff the flow that writes a commit message is handed */
-const DIFF_TO_DESCRIBE = 40_000;
-
-/**
- * Hands the changes to the flow that writes a commit message, answered once it has them. The flow tells the window that
- * asked what it made, or why it made nothing: a flow run has no return address, so it is given the window's connection
- */
-export async function generateMessage({ directory }: { directory: string }, { refuse, client }: GitScope): Promise<void> {
-  await reading(directory, refuse, async (repository) => {
+/** Writes a message for what is staged, or for every change where nothing is */
+export async function generateMessage({ directory }: { directory: string }, { refuse, signal }: GitScope): Promise<string> {
+  return reading(directory, refuse, async (repository) => {
     const hasStaged = (await repository.readStagedFiles()).length > 0;
-    const diff = await repository.readDiff(undefined, hasStaged);
-    if (!diff.trim()) throw new Error('No changes found to generate a commit message from.');
-    tell('brain', {
-      type: 'TRIGGER_BRAIN_EVENT',
-      eventType: 'commit.generate',
-      payload: {
-        diff: diff.length > DIFF_TO_DESCRIBE ? `${diff.slice(0, DIFF_TO_DESCRIBE)}\n... (truncated)` : diff,
-        branch: await repository.readCurrentBranch(),
-        repoName: repository.getWorkingDir().split('/').pop() || '',
-        provider: settingsOf('threads').get().chat.defaultMode || 'Claude Code',
-        ...(client && { client }),
-      },
+    return writeCommitMessage({
+      diff: await repository.readDiff(undefined, hasStaged),
+      branch: await repository.readCurrentBranch(),
+      repoName: path.basename(repository.getWorkingDir()),
+      signal,
     });
   });
 }

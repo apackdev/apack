@@ -16,7 +16,7 @@ async function make({ run }: Pages, line: string): Promise<Record<string, PageId
   for (const [part] of line.matchAll(/\w+|[()]/g)) {
     if (part === '(') above.push(last!);
     else if (part === ')') above.pop();
-    else ids[part] = last = await answerOf(run.add({ title: part, ...(above.length > 0 && { target: above.at(-1) }) }));
+    else ids[part] = last = await answerOf(run.add({ page: { title: part }, ...(above.length > 0 && { target: above.at(-1) }) }));
   }
   return ids;
 }
@@ -29,15 +29,16 @@ describe('a new page', () => {
     const pages = await startPages();
     const { Home, Later } = await make(pages, 'Home(Plans Later) Ideas');
     expect(drawn()).toBe('Home(Plans Later) Ideas');
-    await answerOf(pages.run.add({ title: 'Now', target: Later, position: 'before' }));
-    await answerOf(pages.run.add({ title: 'Above', target: Home, position: 'before' }));
+    await answerOf(pages.run.add({ page: { title: 'Now' }, target: Later, position: 'before' }));
+    await answerOf(pages.run.add({ page: { title: 'Above' }, target: Home, position: 'before' }));
     expect(drawn()).toBe('Above Home(Plans Now Later) Ideas');
   });
 
   it('starts as it was asked for', async () => {
     const { run } = await startPages();
-    const id = await answerOf(run.add({ title: 'Call', content: 'the bank', completed: false, tags: ['money'], icon: '📞' }));
-    expect(row(id)).toMatchObject({ title: 'Call', content: 'the bank', completed: false, tags: ['money'], icon: '📞', favorite: false });
+    const page = { title: 'Call', type: 'tasklist', content: 'the bank', completed: false, tags: ['money'], icon: '📞' } as const;
+    const id = await answerOf(run.add({ page: { ...page, tags: [...page.tags] } }));
+    expect(row(id)).toMatchObject({ ...page, favorite: false });
     expect(row(await answerOf(run.add({})))).toMatchObject({ title: '', content: '', tags: [], shortCode: 'DOC-2' });
   });
 
@@ -46,7 +47,7 @@ describe('a new page', () => {
     const disk = create('Document', { title: 'Disk', path: '/tmp/disk' }).id();
     const { Gone } = await make(pages, 'Gone');
     await answerOf(pages.run.trash({ ids: [Gone] }));
-    expect((await refusalOf(pages.run.add({ target: disk }))).message).toBe('"Disk" is a folder on disk, which holds files only');
+    expect((await refusalOf(pages.run.add({ target: disk }))).message).toBe('“Disk” is a folder on disk, which holds files only');
     expect((await refusalOf(pages.run.add({ target: Gone, position: 'after' }))).kind).toBe('invalid');
     expect(query('Document').count()).toBe(1);
   });
@@ -131,7 +132,7 @@ describe('a move', () => {
 describe('what is typed', () => {
   it('is stored, with what another window typed elsewhere', async () => {
     const { run } = await startPages();
-    const id = await answerOf(run.add({ content: 'one\n\ntwo' }));
+    const id = await answerOf(run.add({ page: { content: 'one\n\ntwo' } }));
     const save = (text: string, base: string) => run.save({ id, field: 'content', text, base });
     expect(await answerOf(save('ONE\n\ntwo', 'one\n\ntwo'))).toEqual({ text: 'ONE\n\ntwo' });
     expect(await answerOf(save('one\n\nTWO', 'one\n\ntwo'))).toEqual({ text: 'ONE\n\nTWO' });
@@ -140,7 +141,7 @@ describe('what is typed', () => {
 
   it('is refused over the same lines, and says what is there', async () => {
     const { run } = await startPages();
-    const id = await answerOf(run.add({ title: 'Plan' }));
+    const id = await answerOf(run.add({ page: { title: 'Plan' } }));
     await answerOf(run.save({ id, field: 'title', text: 'Plan A', base: 'Plan' }));
     expect(await refusalOf(run.save({ id, field: 'title', text: 'Plan B', base: 'Plan' }))).toMatchObject({
       kind: 'changed',
@@ -151,7 +152,7 @@ describe('what is typed', () => {
 
   it('may be what a command does, which is said no more once it is emptied', async () => {
     const { run } = await startPages();
-    const id = await answerOf(run.add({ title: 'review', type: 'command' }));
+    const id = await answerOf(run.add({ page: { title: 'review', type: 'command' } }));
     await answerOf(run.save({ id, field: 'description', text: 'Reads a change', base: '' }));
     expect(row(id)?.description).toBe('Reads a change');
     expect(await answerOf(run.save({ id, field: 'description', text: '', base: 'Reads a change' }))).toEqual({ text: '' });
@@ -170,7 +171,7 @@ describe('what is typed', () => {
 
   it('is kept for a page that went to the trash meanwhile, and refused for one that is gone', async () => {
     const { run } = await startPages();
-    const id = await answerOf(run.add({ content: 'one' }));
+    const id = await answerOf(run.add({ page: { content: 'one' } }));
     await answerOf(run.trash({ ids: [id] }));
     await answerOf(run.save({ id, field: 'content', text: 'one two', base: 'one' }));
     expect(views.byId({ id })).toMatchObject({ content: 'one two', trashedAt: expect.any(Number) });
@@ -182,7 +183,7 @@ describe('what is typed', () => {
 describe('a change', () => {
   it('sets what it says and clears what it says is null', async () => {
     const { run } = await startPages();
-    const id = await answerOf(run.add({ title: 'Call', completed: false, icon: '📞' }));
+    const id = await answerOf(run.add({ page: { title: 'Call', completed: false, icon: '📞' } }));
     await answerOf(run.change({ id, changes: { completed: true, favorite: true, tags: ['a'], type: 'command', icon: null } }));
     expect(row(id)).toMatchObject({ title: 'Call', completed: true, favorite: true, tags: ['a'], type: 'command' });
     expect(row(id)).not.toHaveProperty('icon');
@@ -267,7 +268,7 @@ describe('the trash', () => {
 it('the trash keeps pages for a week, and is cleared of older ones when the app starts', async () => {
   const day = 24 * 60 * 60 * 1000;
   const [old, under, young] = ['Old', 'Under', 'Young'].map((title) => create('Document', { title }).id());
-  write(old).link('contains', under, { weight: 1 });
+  write(old).link('has_page', under, { weight: 1 });
   create('Document', { title: 'Home', content: `${linkTo(old, 'old')} ${linkTo(young, 'young')}` });
   write(old).trash(Date.now() - 8 * day);
   for (const id of [under, young]) write(id).trash(Date.now() - 6 * day);
@@ -294,8 +295,8 @@ describe('a tag', () => {
 
   it('has its new name on every page, and keeps its colour', async () => {
     const { run } = await startPages();
-    const id = await answerOf(run.add({ tags: ['x', 'Research'] }));
-    const trashed = await answerOf(run.add({ tags: ['Research'] }));
+    const id = await answerOf(run.add({ page: { tags: ['x', 'Research'] } }));
+    const trashed = await answerOf(run.add({ page: { tags: ['Research'] } }));
     await answerOf(run.trash({ ids: [trashed] }));
     const before = colours();
     await answerOf(run.renameTag({ name: 'Research', to: ' Reading ' }));
@@ -307,7 +308,7 @@ describe('a tag', () => {
 
   it('is one with another when it takes its name, and gone when it is removed', async () => {
     const { run } = await startPages();
-    const id = await answerOf(run.add({ tags: ['Research', 'Reference', 'x'] }));
+    const id = await answerOf(run.add({ page: { tags: ['Research', 'Reference', 'x'] } }));
     const before = colours();
     await answerOf(run.renameTag({ name: 'Research', to: 'Reference' }));
     expect(row(id)?.tags).toEqual(['Reference', 'x']);

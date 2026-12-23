@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import Button from '@apackdev/ui/design/Button';
 
-defineProps<{ label?: string; disabled?: boolean; response?: unknown }>();
+defineProps<{ blockId: string; label?: string; disabled?: boolean; response?: unknown }>();
 defineEmits<{ submit: [response: unknown]; cancel: [] }>();
 </script>
 

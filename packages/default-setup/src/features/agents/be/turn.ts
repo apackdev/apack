@@ -6,7 +6,6 @@
 //
 // What a turn does is written as it does it, each time in a unit of its own: a provider says it from its stream.
 import { isDeepStrictEqual } from 'node:util';
-import { afterCommit } from '@apackdev/sdk/ears';
 import { createLogger, reportError } from '@apackdev/sdk/logger';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { query, transact, write } from '#generated/ears.ts';
@@ -17,6 +16,7 @@ import { cliService } from '#features/code/be/services/cli.ts';
 import { diffOfTurn, startOfTurn } from './changes.ts';
 import { noteWindow } from './context-window.ts';
 import { dropTurn, dropTurns, forgetDropped } from './cut.ts';
+import { tellFlows } from './flow-events.ts';
 import { goOnWithGoal } from './goal.ts';
 import { keepPlan, noteBranch } from './plans.ts';
 import type { AgentProvider, RunningTurn, TurnEnd, TurnSink } from './provider.ts';
@@ -37,7 +37,7 @@ import {
 } from './repository.ts';
 import { closeRequest, putRequest, settleRequest } from './requests.ts';
 import { toldBefore } from './said.ts';
-import { inputOf, movedByWorktree, settingsNow } from './session-settings.ts';
+import { inputOf, movedByWorktree, needsWorktree } from './session-settings.ts';
 import { createSummary } from './summary.ts';
 import { createTurnSlots } from './turn-slots.ts';
 import type { AgentRequest, OpenRequest, PermissionRequest, RequestAnswer } from './types.ts';
@@ -60,8 +60,11 @@ type Work = Omit<Hold, 'over'> & { run(): Promise<void> };
 
 const slots = createTurnSlots<Hold>((hold) => hold.stop());
 
-/** Ends what is read of sessions between their turns */
-let readings = new AbortController();
+/** Ends what is asked of the agents beside their turns */
+let asides = new AbortController();
+
+/** Aborts once the app is closing, or the pack is stopping */
+export const untilStopped = (): AbortSignal => asides.signal;
 
 /**
  * Holds a thread for as long as `begin`'s work runs, which starts once what is written now is kept. `held` says whether
@@ -79,8 +82,7 @@ export function holdThread(thread: IdOf, begin: (held: () => boolean) => Work): 
     } finally {
       if (slots.holdsTurn(claim)) {
         slots.releaseTurn(claim);
-        const [next] = queuedTurnsOf(thread);
-        if (next) startTurn(next.id);
+        takeNext(thread);
       }
     }
   };
@@ -92,6 +94,18 @@ export function holdThread(thread: IdOf, begin: (held: () => boolean) => Work): 
 
 export const isHeld = (thread: IdOf): boolean => slots.hasTurn(thread);
 
+/** Has a thread take the turn that waits in it. One that is held takes it once it is free */
+export function takeNext(thread: IdOf): void {
+  const [next] = queuedTurnsOf(thread);
+  if (next && !isHeld(thread)) startTurn(next.id);
+}
+
+/** Throws where something under way in a thread keeps it from what can't wait for it to be over */
+export function assertFree(thread: IdOf): void {
+  if (latestTurnOf(thread)?.state === 'waiting') throw new Error('The agent waits for your answer. Give that first, or stop it');
+  if (isHeld(thread)) throw new Error('A turn is under way. Wait for it, or stop it first');
+}
+
 /** Takes a thread from what holds it, which stops and writes nothing more. Settles once nothing of it runs */
 export function endTurn(thread: IdOf): Promise<void> {
   const over = slots.getHandle(thread)?.over ?? Promise.resolve();
@@ -102,8 +116,8 @@ export function endTurn(thread: IdOf): Promise<void> {
 /** The app is closing, or the pack is stopping */
 export function endAllTurns(): void {
   for (const hold of slots.takeAll()) hold.stop();
-  readings.abort();
-  readings = new AbortController();
+  asides.abort();
+  asides = new AbortController();
 }
 
 /** Something the user has allowed already, and is not asked about again */
@@ -215,7 +229,7 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
     const provider = providerOf(session.provider);
     const written = turn.compacts ? createSummary(turn, provider.name) : createReply(turn);
     reply = written;
-    if (!turn.compacts) tellFlows('agent.turn.started', turn, provider);
+    if (!turn.compacts) tellFlows('agent.turn.started', named(turn, provider.id));
 
     let start = turn.compacts ? undefined : startOfTurn(session.cwd!);
     const edited: string[] = [];
@@ -230,7 +244,7 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
     const sink: TurnSink = {
       session: heard(({ ref, cwd, model }) => {
         const now = sessionById(session.id)!;
-        const moved = cwd !== undefined && settingsNow(now).worktree === true;
+        const moved = cwd !== undefined && needsWorktree(now);
         // What is changed from here on is changed there
         if (moved && start) start = startOfTurn(cwd);
         transact(() => changeSession(session.id, { ref, ...(model && { model }), ...(moved && { cwd, worktreeOf: now.cwd }) }));
@@ -305,7 +319,7 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
       }
       if (how.outcome === 'done' && !turn.compacts) goOnWithGoal(turnById(id)!);
     });
-    if (!turn.compacts) tellFlows('agent.turn.ended', turn, provider, how);
+    if (!turn.compacts) tellFlows('agent.turn.ended', { ...named(turn, provider.id), ...how });
     tell('code', { type: 'CHECK_FOR_EXTERNAL_CHANGES' });
     if (how.outcome === 'done') void readWindowOf(session.id, provider);
   };
@@ -354,8 +368,11 @@ async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink): Promi
 /** Asks the user something a turn waits for */
 function ask(turn: Turn, requestId: string, request: AgentRequest): void {
   changeTurn(turn.id, { state: 'waiting', requests: [...turn.requests, putRequest(turn, requestId, request)] });
-  tellFlows('agent.turn.asked', turn, providerOf(sessionById(turn.session)!.provider), { request: request.kind });
+  tellFlows('agent.turn.asked', { ...named(turn, sessionById(turn.session)!.provider), request: request.kind });
 }
+
+/** A turn as the flows are told of it */
+const named = ({ id, thread }: Turn, agent: string) => ({ threadId: thread, turnId: id, agent });
 
 /** Closes what a turn still asks: nobody waits for the answer any more */
 function closeRequests(id: IdOf): void {
@@ -371,19 +388,9 @@ async function readWindowOf(id: IdOf, provider: AgentProvider): Promise<void> {
     const session = sessionById(id);
     if (session?.ref === undefined) return;
     const at = { ...inputOf(session), ref: session.ref };
-    const window = provider.readWindow ? await provider.readWindow(at, readings.signal) : session.window;
+    const window = provider.readWindow ? await provider.readWindow(at, untilStopped()) : session.window;
     if (window) noteWindow(id, window);
   } catch (error) {
     logger.debug('how full a session is could not be read', { error: errorMessage(error) });
   }
-}
-
-/** Tells the flows how a turn goes, once what is written of it is kept */
-function tellFlows(
-  eventType: 'agent.turn.started' | 'agent.turn.asked' | 'agent.turn.ended',
-  { id, thread }: Turn,
-  { id: agent }: AgentProvider,
-  more: { request?: AgentRequest['kind'] } | TurnEnd = {},
-): void {
-  afterCommit(() => tell('brain', { type: 'TRIGGER_BRAIN_EVENT', eventType, payload: { threadId: thread, turnId: id, agent, ...more } }));
 }

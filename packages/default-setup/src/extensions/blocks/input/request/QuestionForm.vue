@@ -6,7 +6,7 @@
       v-model:selected="drafts[question.id]!.selected"
       v-model:words="drafts[question.id]!.words"
       :question="question"
-      :is-alone="isAlone"
+      :is-said="isAlone"
       :disabled="sending !== undefined"
       @chosen="answerIfAlone(question)"
       @entered="goOn"
@@ -28,11 +28,10 @@
 
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue';
-import { useSurfaceDraft } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
-import { ref as featureRef } from '#generated/ref.ts';
 import type { QuestionRequest, RequestAnswer } from '#features/agents/be/types.ts';
 import type { BlockQuestion, QuestionAnswer } from '#features/threads/be/types.ts';
+import { useBlockDraft } from '../parts/block-draft.ts';
 import type { Sending } from './answering.ts';
 import DeclineButton from './DeclineButton.vue';
 import { focusFirst } from './focus.ts';
@@ -46,9 +45,9 @@ const form = useTemplateRef<HTMLFormElement>('form');
 const isAlone = computed(() => request.questions.length === 1);
 
 /** What is chosen and written so far for each question */
-const drafts = useSurfaceDraft<Record<string, { selected: string[]; words: string }>>(
-  featureRef('threads'),
-  `request:${blockId}:answers`,
+const drafts = useBlockDraft<Record<string, { selected: string[]; words: string }>>(
+  blockId,
+  'answers',
   Object.fromEntries(request.questions.map(({ id }) => [id, { selected: [], words: '' }])),
 );
 

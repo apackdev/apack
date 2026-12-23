@@ -1,20 +1,15 @@
 // The app's sign-in to GitHub as a window shows it: who it is signed in as, and a sign-in under way with the code
 // to type at github.com. The backend holds the token; a window holds only what it shows.
 import { state } from '#generated/state.ts';
-import type { GitHubAccount, GitHubSignInFailure } from '#features/code/be/services/github.ts';
-
-export interface GitHubSignInCode {
-  userCode: string;
-  verificationUri: string;
-  expiresAt: number;
-}
+import type { GitHubAccount, GitHubSignInFailure } from '#features/pullRequests/be/github.ts';
+import type { SignInCode } from '#features/pullRequests/be/types.ts';
 
 export interface CodeGitHubData {
   /** Who the app is signed in as, `null` when it is not, and `undefined` until the backend has said */
   account: GitHubAccount | null | undefined;
   /** The code of the sign-in this window started, once GitHub has given it; `null` before, and with none under way */
-  code: GitHubSignInCode | null;
-  /** How the last sign-in this window started ended, when it did not end signed in */
+  code: SignInCode | null;
+  /** Why the last sign-in this window started did not end signed in, or its sign-out left it signed in */
   failure: { reason: GitHubSignInFailure; message: string } | null;
 }
 
@@ -31,13 +26,14 @@ type CodeGitHubShape = {
   data: CodeGitHubData;
   calls: {
     account: 'single';
+    signOut: 'single';
   };
   states: {
     idle: {};
     signingIn: {
       calls: {
         signIn: 'single';
-        handOver: { readonly single: GitHubSignInCode };
+        handOver: { readonly single: SignInCode };
       };
     };
   };
@@ -54,13 +50,18 @@ export const githubState = state<CodeGitHubShape, CodeGitHubEvent>()({
     failure: null,
   },
   calls: ({ single }) => ({
-    account: single('code', 'github.GET_ACCOUNT', {
+    account: single('pullRequests', 'readAccount', {
       done: (outcome) => (outcome.ok ? { data: { account: outcome.value } } : undefined),
+    }),
+    // Signed out, every window hears it as news
+    signOut: single('pullRequests', 'signOut', {
+      done: (outcome) => (outcome.ok ? undefined : { data: { failure: { reason: 'failed', message: outcome.failure.message } } }),
     }),
   }),
   on: {
-    'github.SIGN_OUT': (_event, { tell }) => {
-      tell('code', { type: 'github.SIGN_OUT' });
+    'github.SIGN_OUT': (_event, { call }) => {
+      call('signOut');
+      return { data: { failure: null } };
     },
     // Who the app is signed in as, read when a view of it asks: a read under way is replaced by the newer one
     'github.GET_ACCOUNT': (_event, { cancel, call }) => {
@@ -79,7 +80,7 @@ export const githubState = state<CodeGitHubShape, CodeGitHubEvent>()({
     // A sign-in is under way for exactly as long as this state is: leaving it ends the sign-in on the backend
     signingIn: {
       calls: ({ single }) => ({
-        signIn: single('code', 'github.SIGN_IN', {
+        signIn: single('pullRequests', 'signIn', {
           progress: (updates, { call }) => {
             const latest = updates.at(-1);
             if (!latest) return;

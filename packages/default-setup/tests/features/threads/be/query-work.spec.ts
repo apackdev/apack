@@ -7,6 +7,8 @@ import { testCalls } from '@apackdev/sdk/testing';
 import { measureStorage, withQueryResults } from '../../../storage-work.ts';
 import { chatCommands, threadCommands, chatQueries, threadQueries } from '#features/threads/be/repository/index.ts';
 import { noteCommands, noteQueries } from '#features/notes/be/repository/index.ts';
+import { listArtifacts } from '#features/threads/be/artifacts.ts';
+import { searchThreads } from '#features/threads/be/find.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import { listThreads } from '#features/threads/be/thread-list.ts';
 import { query, transact, write } from '#generated/ears.ts';
@@ -256,17 +258,13 @@ describe('what reading one message costs as its blocks grow', () => {
 
 describe('what a view costs as the data grows', () => {
   for (const size of SIZES) {
-    it(`reads as much at ×${size}: the chat page, the list, both searches`, async () => {
+    it(`reads as much at ×${size}: the chat page, the lists, the searches`, async () => {
       const { big, messages, listed, matchingNotes, other, recent } = populate(size);
       await startApp({ systems: ['threads', 'notes'] });
 
       const page = measuredPage(big, messages);
       expect(page.answer).toMatchObject({ id: big, topic: 'Thread 0', ...expectedPage(messages) });
       expect(page.reads).toBe(2);
-
-      const list = counted(() => threadQueries.listed());
-      expect(list.answer.map(({ id, topic, parentId }) => ({ id, topic, parentId }))).toEqual(listed);
-      expect(list.reads, 'every parent in one read, not one a thread').toBe(2);
 
       const roots = counted(() => listThreads({ filter: { archived: false, isRoot: true }, order: 'created', limit: 20 }));
       const withoutParent = listed.filter(({ parentId }) => parentId === undefined);
@@ -295,6 +293,9 @@ describe('what a view costs as the data grows', () => {
           .map((m) => hit(m, big, 'Thread 0')),
       ]);
       expect(search.reads, 'the matches, asked again once for the markers, then threads and topics').toBe(4);
+      const everywhere = counted(() => searchThreads({ text: 'deploy', limit: 20 }));
+      expect(everywhere.answer).toHaveLength(20);
+      expect(everywhere.reads, 'and the threads, whose names have it in none').toBe(5);
 
       const notes = counted(() => noteQueries.search('note 1'));
       // Note search specifies membership but no ordering.
@@ -306,20 +307,19 @@ describe('what a view costs as the data grows', () => {
       const transcript = counted(() => threadQueries.messages(big));
       const data = counted(() => chatQueries.threadData(big));
       const message = counted(() => chatQueries.messageById(messages[0]!.id));
-      const tab = counted(() => chatQueries.tab(big));
+      const made = counted(() => listArtifacts(big));
       const start = counted(() => chatQueries.chatStart());
       expect(transcript.answer.map(messageFields)).toEqual(messages);
       expect(data.answer).toMatchObject({ id: big, topic: 'Thread 0', artifacts: [] });
       expect(data.answer?.messages?.map(messageFields)).toEqual(messages);
       expect(message.answer && messageFields(message.answer)).toEqual(messages[0]);
-      expect(tab.answer).toEqual({ topic: 'Thread 0', artifacts: [] });
-      const newest = listed[0]!;
-      expect(start.answer).toMatchObject({ currentThreadId: newest.id, tabs: [{ id: newest.id, label: newest.topic }] });
-      expect(start.reads).toBeLessThanOrEqual(4);
+      expect(made.answer).toEqual([]);
+      expect(start.answer).toMatchObject({ currentThreadId: listed[0]!.id });
+      expect(start.reads).toBeLessThanOrEqual(2);
       expect(transcript.reads).toBeLessThanOrEqual(3);
       expect(data.reads).toBeLessThanOrEqual(5);
       expect(message.reads).toBeLessThanOrEqual(3);
-      expect(tab.reads).toBeLessThanOrEqual(2);
+      expect(made.reads).toBeLessThanOrEqual(2);
     });
   }
 

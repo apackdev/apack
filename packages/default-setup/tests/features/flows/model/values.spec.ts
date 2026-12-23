@@ -73,7 +73,8 @@ describe('a value', () => {
 it('a value in short is one line, with each path by the name it ends on', () => {
   expect(inShort('Hello {{ $.event.title }},\n\n  and {{$.steps.ask.text}}')).toBe('Hello {title}, and {text}');
   expect(inShort(' $.event.by["first name"] ')).toBe('{first name}');
-  expect(inShort({ to: ['$.event.by', 5], body: 'As {{ $.last }}' })).toBe('{ "to": [ "{by}", 5 ], "body": "As {last}" }');
+  expect(inShort({ to: ['$.event.by', 5], body: 'As {{ $.last }}' })).toBe('to: [ "{by}", 5 ], body: As {last}');
+  expect([inShort(['bug', '$.event.tag']), inShort([]), inShort({})]).toEqual(['bug, {tag}', '', '']);
   expect([inShort(undefined), inShort(null), inShort(false), inShort('$5 each')]).toEqual(['', '', 'false', '$5 each']);
 });
 

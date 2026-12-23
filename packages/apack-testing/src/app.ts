@@ -198,8 +198,11 @@ export interface TestApp {
    * `send`, `nextEmit`, `settle`, `runFlow`, `system`) fail with it too. Once no app runs, it runs each registered
    * pack's `lifecycle.onShutdown`, as the app does when it stops a pack, so state its modules keep outside the stopped
    * actors (schedules, listeners) doesn't reach the next test. The harness stops apps after each test.
+   *
+   * All of that is done when it returns. The promise it returns settles when what was still to be done then has ended: a
+   * system's cleanup, or an `onShutdown`, that returned a promise. It rejects when an `onShutdown` failed.
    */
-  stop(): void;
+  stop(): Promise<void>;
 }
 
 /** What test apps read of the test file's registered packs (host's PackRegistry, which the published declarations can't name) */
@@ -219,6 +222,8 @@ interface AppPacks {
 }
 
 const running = new Set<TestApp>();
+/** Settles when what every stopped app was still at has ended */
+let allEnded: Promise<unknown> = Promise.resolve();
 const buses = new Set<BackendBus>();
 const systemListeners = new Set<(changed: readonly string[]) => void>();
 /** The systems of every running app, which the test file's one view host reads */
@@ -273,16 +278,14 @@ function packs(): AppPacks {
   return registry;
 }
 
-/** @internal The harness stops apps a test left running; throws once all stopped if a pack's shutdown failed */
-export function stopRunningApps(): void {
-  const failures: unknown[] = [];
-  for (const app of running) {
-    try {
-      app.stop();
-    } catch (error) {
-      failures.push(error);
-    }
-  }
+/**
+ * @internal The harness stops apps a test left running, and waits for every one the test stopped too, whose systems may
+ * still be writing; throws once all have ended if a pack's shutdown failed
+ */
+export async function stopRunningApps(): Promise<void> {
+  const stops = await Promise.allSettled([...running].map((app) => app.stop()));
+  await allEnded;
+  const failures = stops.filter((stop) => stop.status === 'rejected').map(({ reason }) => reason as unknown);
   if (failures.length > 0) throw failures.length === 1 ? failures[0] : new AggregateError(failures, 'Stopping the test apps failed');
 }
 
@@ -293,34 +296,33 @@ const describeError = (error: unknown) => errorMessage(error);
  * before it starts the systems. The first app of a test starts the packs and the last one to stop shuts them down,
  * so each test's apps run between one onInit and one onShutdown.
  */
-function startPacks(): void {
+async function startPacks(): Promise<void> {
   for (const lifecycle of packs().getLifecycleHooks()) {
     try {
       if (lifecycle.onInit) boundEars().transact(() => lifecycle.onInit!());
     } catch (error) {
       // As a failed boot: no app runs, so shut the packs down again for the next start
-      let shutdown = '';
-      try {
-        shutDownPacks();
-      } catch (shutdownError) {
-        shutdown = ` Shutting the packs down after it failed too: ${describeError(shutdownError)}`;
-      }
+      const failures = await shutDownPacks();
+      const shutdown = failures.length > 0 ? ` Shutting the packs down after it failed too: ${failures.join(', ')}` : '';
       throw new Error(`A pack's lifecycle.onInit failed when the test app started: ${describeError(error)}.${shutdown}`, { cause: error });
     }
   }
 }
 
-/** Runs each registered pack's `lifecycle.onShutdown`, as the app does when it stops a pack's systems */
-function shutDownPacks(): void {
+/** Runs each registered pack's `lifecycle.onShutdown` at once, as the app does when it stops. Resolves with why any failed */
+async function shutDownPacks(): Promise<string[]> {
   const failures: string[] = [];
-  for (const lifecycle of packs().getLifecycleHooks()) {
-    try {
-      lifecycle.onShutdown?.();
-    } catch (error) {
-      failures.push(describeError(error));
-    }
-  }
-  if (failures.length > 0) throw new Error(`A pack's lifecycle.onShutdown failed when the test app stopped:\n  ${failures.join('\n  ')}`);
+  const ends = packs()
+    .getLifecycleHooks()
+    .map(async (lifecycle) => {
+      try {
+        await lifecycle.onShutdown?.();
+      } catch (error) {
+        failures.push(describeError(error));
+      }
+    });
+  await Promise.all(ends);
+  return failures;
 }
 
 /** The registered system a name stands for, as the pack under test's `tell` resolves it */
@@ -765,22 +767,31 @@ export async function startApp(options: StartAppOptions = {}): Promise<TestApp> 
       return subscription;
     },
     viewStats: () => testViews().stats(),
-    stop() {
-      if (!running.delete(app)) return;
-      for (const subscription of watched) subscription.stop();
-      stopped = true;
-      stopRecording.forEach((unsubscribe) => unsubscribe());
-      buses.delete(bus);
-      bus.stop();
-      // A call the stop ends rejects for whoever awaits it, and isn't an unhandled rejection when nobody does
-      for (const pending of calls) pending.catch(() => {});
-      for (const wait of waits) wait.end(stoppedError());
-      if (running.size > 0) return;
+    stop: () => (ending ??= end()),
+  };
+
+  let ending: Promise<void> | undefined;
+  const end = async (): Promise<void> => {
+    running.delete(app);
+    for (const subscription of watched) subscription.stop();
+    stopped = true;
+    stopRecording.forEach((unsubscribe) => unsubscribe());
+    buses.delete(bus);
+    const cleanedUp = bus.stop();
+    // A call the stop ends rejects for whoever awaits it, and isn't an unhandled rejection when nobody does
+    for (const pending of calls) pending.catch(() => {});
+    for (const wait of waits) wait.end(stoppedError());
+    let shutDown: Promise<string[]> | undefined;
+    if (running.size === 0) {
       stopTellingSettings?.();
       stopTellingSettings = undefined;
       // Pack modules keep state outside the stopped actors (schedules, listeners): process-wide, so once no app runs
-      if (packsUp) shutDownPacks();
-    },
+      if (packsUp) shutDown = shutDownPacks();
+    }
+    const ended = Promise.all([shutDown, cleanedUp]);
+    allEnded = Promise.all([allEnded, ended]);
+    const [failures = []] = await ended;
+    if (failures.length > 0) throw new Error(`A pack's lifecycle.onShutdown failed when the test app stopped:\n  ${failures.join('\n  ')}`);
   };
 
   // The app is registered before anything that can throw, so a failed start is still stopped: otherwise its
@@ -788,7 +799,7 @@ export async function startApp(options: StartAppOptions = {}): Promise<TestApp> 
   running.add(app);
   try {
     // `running` already holds this app, so a size of 1 means it's the first
-    if (running.size === 1) startPacks();
+    if (running.size === 1) await startPacks();
     // Not before: startPacks shuts the packs down again itself when it fails, and stop() must not repeat it
     packsUp = true;
     bus.subscribe((changed) => systemListeners.forEach((listener) => listener(changed)));
@@ -797,7 +808,7 @@ export async function startApp(options: StartAppOptions = {}): Promise<TestApp> 
     buses.add(bus);
     await settle();
   } catch (error) {
-    app.stop();
+    await app.stop();
     throw error;
   }
   return app;

@@ -340,7 +340,16 @@ const checks: Step[] = [
   {
     name: 'typecheck:tests',
     run: 'tsc -p tests',
-    inputs: [...TOOLS, 'tests', 'playwright.config.ts', ...LIBRARIES, 'packages/apack-host/tests', `${PACK_DIR}/tests/_support`],
+    inputs: [
+      ...TOOLS,
+      'tests',
+      'drive/look.ts',
+      'drive/look',
+      'playwright.config.ts',
+      ...LIBRARIES,
+      'packages/apack-host/tests',
+      `${PACK_DIR}/tests/_support`,
+    ],
     reads: isCompiled,
   },
   { name: 'lint:check', run: 'npm run lint:check', ...EVERY_SOURCE, cores: 2 },

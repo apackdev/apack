@@ -2,7 +2,8 @@
   <Teleport to="body">
     <div
       ref="panel"
-      class="fixed z-popover flex max-h-72 min-w-56 max-w-80 flex-col overflow-hidden rounded-lg border border-line-strong bg-overlay text-sm text-fg shadow-popover"
+      class="fixed z-popover flex max-h-72 min-w-56 flex-col overflow-hidden rounded-lg border border-line-strong bg-overlay text-sm text-fg shadow-popover"
+      :class="items.some(({ description }) => description) ? 'max-w-lg' : 'max-w-80'"
       :style="{ left: `${place.left}px`, top: `${place.top}px` }"
     >
       <!-- From the keyboard, Backspace in the text goes back -->
@@ -28,7 +29,8 @@
           @mousemove="marked = index"
         >
           <component :is="item.icon" v-if="item.icon" :size="14" class="shrink-0 text-fg-muted" aria-hidden="true" />
-          <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+          <span class="truncate" :class="item.description ? 'max-w-40 shrink-0' : 'min-w-0 flex-1'">{{ item.label }}</span>
+          <span v-if="item.description" class="min-w-0 flex-1 truncate text-xs text-fg-muted">{{ item.description }}</span>
           <span v-if="item.detail" class="max-w-24 shrink-0 truncate text-xs text-fg-muted">{{ item.detail }}</span>
         </div>
       </div>
@@ -45,6 +47,8 @@ export interface Suggestion {
   icon?: Component;
   /** What else tells it from the others: its code */
   detail?: string;
+  /** What it is, in a line beside its label */
+  description?: string;
 }
 </script>
 

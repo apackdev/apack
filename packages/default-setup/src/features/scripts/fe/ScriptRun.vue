@@ -13,19 +13,19 @@
       <p v-if="ended.problem" role="alert" class="whitespace-pre-wrap break-words rounded-md bg-danger/10 px-2.5 py-2 text-sm text-danger">
         {{ ended.problem }}
       </p>
-      <DataRenderer v-else-if="'value' in ended" :data="ended.value" :default-expanded="true" />
+      <ResultValue v-else-if="'value' in ended" :value="ended.value" />
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef, useTemplateRef } from 'vue';
-import DataRenderer from '@apackdev/ui/components/DataRenderer';
 import SchemaForm, { startOf } from '@apackdev/ui/components/SchemaForm';
 import Kbd from '@apackdev/ui/design/Kbd';
 import Spinner from '@apackdev/ui/design/Spinner';
 import { formatDuration } from '@apackdev/ui/format';
 import type { ScriptFields } from '../model/items.ts';
+import ResultValue from '../shared/ResultValue.vue';
 import { useFeature } from '../window.ts';
 
 /** Runs a script with what is filled in, and shows what came of it */

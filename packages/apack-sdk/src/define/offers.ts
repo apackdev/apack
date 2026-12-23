@@ -4,7 +4,10 @@
 
 import type { Shortcut } from '../utils/shortcut.ts';
 
-/** An event as data. A page hears `{ type: 'OPEN_ENTITY', id }` for a type it `opens` */
+/**
+ * An event as data. A page hears `{ type: 'OPEN_ENTITY', id }` for a type it `opens`, `{ type: 'PAGE.GO', name, params }`
+ * for one of its places, and `{ type: 'PAGE.RUN', name }` for what a component in it does by that name (`usePageCommands`)
+ */
 export interface OpenEvent {
   readonly type: string;
   readonly [field: string]: unknown;
