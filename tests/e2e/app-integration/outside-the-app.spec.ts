@@ -41,7 +41,7 @@ test('an install link asks before anything is fetched or installed', async ({ ap
   await expect(question).toBeHidden();
 });
 
-test("a site in the in-app browser can't read the clipboard", async ({ electronApp, appPage }) => {
+test("a site in the in-app browser can't read the clipboard", async ({ app, electronApp }) => {
   const site = http.createServer((_request, response) => {
     response.setHeader('content-type', 'text/html');
     response.end('<p>a site</p>');
@@ -50,7 +50,8 @@ test("a site in the in-app browser can't read the clipboard", async ({ electronA
     site.listen(0, '127.0.0.1', resolve);
   });
   const url = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;
-  const tab = await appPage.evaluate((address) => (window as any).electronAPI.browser.createTab(address), url);
+  const opened = await app.ask('default-setup/browser', { type: 'open', window: 'main', url });
+  await app.navigate('default-setup/browser');
   try {
     const ask = () =>
       electronApp.evaluate(async ({ webContents }, address) => {
@@ -59,7 +60,7 @@ test("a site in the in-app browser can't read the clipboard", async ({ electronA
       }, url);
     await expect.poll(ask).toBe('denied');
   } finally {
-    await appPage.evaluate((id) => (window as any).electronAPI.browser.closeTab(id), tab.id);
+    await app.ask('default-setup/browser', { type: 'close', ids: [opened.answer] });
     await new Promise((resolve) => {
       site.close(resolve);
       site.closeAllConnections();

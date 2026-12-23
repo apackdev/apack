@@ -51,12 +51,12 @@ describe('what is said between the window and the main process', () => {
 
     expect(await api.notify.show('Terminal', 'Rang the bell', 'bell:1')).toBe(true);
     api.windowControls.close();
-    api.browser.navigate(3, 'https://example.com');
+    api.browser.navigate('a', 'https://example.com');
 
     expect(invoke.mock.calls).toEqual([['notify:show', 'Terminal', 'Rang the bell', 'bell:1']]);
     expect(renderer.sent).toEqual([
       { channel: 'window:close', args: [] },
-      { channel: 'browser:navigate', args: [3, 'https://example.com'] },
+      { channel: 'browser:navigate', args: ['a', 'https://example.com'] },
     ]);
   });
 
@@ -64,16 +64,16 @@ describe('what is said between the window and the main process', () => {
     const { api, renderer } = await load();
     const heard: unknown[][] = [];
     api.apiStatus.onEvent((...each: unknown[]) => heard.push(each));
-    api.browser.onTabUpdated((...each: unknown[]) => heard.push(each));
+    api.browser.onPage((...each: unknown[]) => heard.push(each));
     const say = (channel: string, ...told: unknown[]) => {
       for (const listener of renderer.listeners.get(channel) ?? []) listener({ sender: renderer }, ...told);
     };
 
     const failed: _ApiStatusEvent = { type: 'api:fatal', message: 'database unreadable', source: 'setupBackend' };
     say('api:status', failed);
-    say('browser:tab-updated', 3, { title: 'Example' });
+    say('browser:page', 'a', { title: 'Example' });
 
-    expect(heard).toEqual([[failed], [3, { title: 'Example' }]]);
+    expect(heard).toEqual([[failed], ['a', { title: 'Example' }]]);
   });
 });
 
@@ -90,11 +90,11 @@ describe('every subscription', () => {
       ['speechRecognition.onEvent', api.speechRecognition.onEvent(() => {})],
       ['apiStatus.onEvent', api.apiStatus.onEvent(() => {})],
       ['protocolAction.onAction', api.protocolAction.onAction(() => {})],
-      ['browser.onTabCreated', api.browser.onTabCreated(() => {})],
-      ['browser.onTabRemoved', api.browser.onTabRemoved(() => {})],
-      ['browser.onTabUpdated', api.browser.onTabUpdated(() => {})],
-      ['browser.onActiveTabChanged', api.browser.onActiveTabChanged(() => {})],
-      ['browser.onFocusAddressBar', api.browser.onFocusAddressBar(() => {})],
+      ['browser.onPage', api.browser.onPage(() => {})],
+      ['browser.onOpen', api.browser.onOpen(() => {})],
+      ['browser.onClose', api.browser.onClose(() => {})],
+      ['browser.onKey', api.browser.onKey(() => {})],
+      ['browser.onDownloads', api.browser.onDownloads(() => {})],
       ['backendPort.connect', api.backendPort.connect(() => {})],
     ];
     // The subject is not empty, which is the half that keeps failing: a renamed member would otherwise
