@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { nextTick, reactive } from 'vue';
 import { system } from '@apackdev/state';
 import type { BlockFrontendBinding } from '@apackdev/sdk/fe';
 import type { BlockCatalogEntry } from '@apackdev/sdk/framework';
@@ -12,6 +13,7 @@ import FilePickerInput from '#extensions/blocks/input/FilePickerInput.vue';
 import ProjectSelectInput from '#extensions/blocks/input/ProjectSelectInput.vue';
 import QuestionInput from '#extensions/blocks/input/QuestionInput.vue';
 import TextInput from '#extensions/blocks/input/TextInput.vue';
+import TogglesBlock from '#extensions/blocks/display/TogglesBlock.vue';
 import { provide } from '#generated/state-fe.ts';
 import { button, mount, press, unmountAll } from '../../../_support/page.ts';
 
@@ -22,6 +24,7 @@ const components = {
   'project-select': ProjectSelectInput,
   question: QuestionInput,
   text: TextInput,
+  toggles: TogglesBlock,
 };
 let window: ReturnType<typeof system>;
 
@@ -71,23 +74,37 @@ const choices = [
   { id: 'blue', label: 'Blue' },
 ];
 const blocks = {
-  approval: { type: 'approval', props: {} },
-  choice: { type: 'choice', props: { choices } },
-  file: { type: 'file-picker', props: { fileType: 'directory' } },
-  project: { type: 'project-select', props: { projects: [{ id: 'p', name: 'Site', color: 'red', directories: ['/site'] }] } },
-  question: { type: 'question', props: { questions: [{ id: 'which', question: 'Which?', options: choices }] } },
-  text: { type: 'text', props: {} },
+  approval: { id: 'Block-1', type: 'approval', props: {} },
+  choice: { id: 'Block-2', type: 'choice', props: { choices, skipOption: { id: 'none', label: 'No colour' } } },
+  file: { id: 'Block-3', type: 'file-picker', props: { fileType: 'directory' } },
+  project: { id: 'Block-4', type: 'project-select', props: { projects: [{ name: 'Site', color: 'red', directories: ['/site'] }] } },
+  question: { id: 'Block-5', type: 'question', props: { questions: [{ id: 'which', question: 'Which?', options: choices }] } },
+  text: { id: 'Block-6', type: 'text', props: { multiline: true } },
+  secret: { id: 'Block-7', type: 'text', props: { inputType: 'password' } },
+  toggles: { id: 'Block-8', type: 'toggles', props: { toggles: [{ id: 'worktree', label: 'Worktree' }] } },
 };
 
 const answered: Array<[string, Array<keyof typeof blocks>, BlockResponse, string]> = [
-  ['a question', ['question'], { answers: { which: { selected: ['blue'], words: 'a dark one' } } }, 'AnsweredBlue, a dark one'],
+  ['a question', ['question'], { answers: { which: { selected: ['blue'], words: 'a dark one' } } }, 'Blue — a dark one'],
   ['a question that was skipped', ['question'], { cancelled: true }, 'Skipped'],
-  ['a choice', ['choice'], 'blue', 'Selected:blue'],
-  ['a choice of several', ['choice'], ['red', 'blue'], 'Selected:red, blue'],
-  ['a text', ['text'], 'Do less', 'Response submittedDo less'],
-  ['a plan answered in words rather than approved', ['text', 'approval'], 'Do less', 'Response submittedDo less'],
-  ['a folder', ['file'], '/site', 'Selected files:/site'],
-  ['a project', ['project', 'file'], '/site', 'Selected project:Site'],
+  ['a choice', ['choice'], 'blue', 'Blue'],
+  ['a choice of several', ['choice'], ['red', 'blue'], 'Red, Blue'],
+  ['a choice that was passed over', ['choice'], 'none', 'No colour'],
+  ['a text', ['text'], 'Do less', 'Do less'],
+  ['a secret, but for the secret', ['secret'], 'hunter2', 'A secret, which is not shown'],
+  ['a plan answered in words rather than approved', ['text', 'approval'], 'Do less', 'Do less'],
+  ['a yes', ['approval'], { approved: true, reason: 'It is small' }, 'ApprovedIt is small'],
+  ['a no', ['approval'], { approved: false }, 'Denied'],
+  ['a folder', ['file'], '/site', '/site'],
+  ['several files', ['file'], ['/a.md', '/b.md'], '/a.md/b.md'],
+  ['a folder that was passed over', ['project', 'file'], { cancelled: true }, 'Skipped'],
+  ['a project', ['project', 'file'], '/site', 'Site: /site'],
+  [
+    'a folder with what was switched on beside it',
+    ['toggles', 'file'],
+    { path: '/site', toggles: { worktree: true }, _source: 'file-picker' },
+    'Worktree: On/site',
+  ],
 ];
 it.each(answered)('shows the answer given to %s', async (_what, shown, response, text) => {
   await mount(
@@ -100,10 +117,48 @@ it.each(answered)('shows the answer given to %s', async (_what, shown, response,
   expect(document.body.textContent?.replace(/\s*\n\s*/g, '')).toContain(text);
 });
 
+it('keeps what is chosen and written until it is sent, and sends what is switched on beside a folder along with it', async () => {
+  const sent: unknown[] = [];
+  vi.spyOn(window, 'send').mockImplementation((_to, event) => void sent.push(event));
+  const draw = (...names: Array<keyof typeof blocks>) =>
+    mount(InteractionContainer, { blocks: names.map((name) => blocks[name]), messageId: 'Message-1' }, (app) => provide(app, window));
+  const field = () => document.querySelector('textarea')!;
+
+  await draw('text');
+  field().value = 'Do le';
+  field().dispatchEvent(new Event('input', { bubbles: true }));
+  unmountAll();
+  await draw('text');
+  expect(field().value).toBe('Do le');
+  unmountAll();
+
+  const props = reactive({ blocks: [blocks.text], messageId: 'Message-1' });
+  await mount(InteractionContainer, props, (app) => provide(app, window));
+  props.blocks = [{ ...blocks.text, id: 'Block-9' }];
+  await nextTick();
+  expect(field().value, 'another block has nothing written in it').toBe('');
+  unmountAll();
+
+  await draw('toggles', 'project');
+  document.querySelector<HTMLElement>('[role="switch"]')!.click();
+  unmountAll();
+  await draw('toggles', 'project');
+  expect(document.querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('true');
+  document.querySelector<HTMLElement>('li button')!.click();
+  expect(sent).toMatchObject([
+    {
+      type: 'RESPOND_TO_BLOCK_INTERACTION',
+      messageId: 'Message-1',
+      response: { path: '/site', toggles: { worktree: true }, _source: 'project-select' },
+    },
+  ]);
+});
+
 it('answers with what the pressed option decides, and with its flags', async () => {
   const submitted = vi.fn();
   await mount(ApprovalButtons, {
     onSubmit: submitted,
+    blockId: 'Block-1',
     options: [
       { label: 'Allow', variant: 'primary', flags: { decision: 'accept' } },
       { label: 'Yes, clear context', variant: 'primary', flags: { clearContext: true } },

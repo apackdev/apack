@@ -20,14 +20,14 @@
 
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef } from 'vue';
-import { useSurfaceDraft } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
-import { ref as featureRef } from '#generated/ref.ts';
+import { useBlockDraft } from '../parts/block-draft.ts';
 import WordsForm from './WordsForm.vue';
 
 /** The buttons something is answered with, and one more that takes the person's own words in their place */
-const { draft } = defineProps<{
-  /** What tells these words from those written for another request */
+const { blockId, draft } = defineProps<{
+  blockId: string;
+  /** What the words are kept as until they are sent */
   draft: string;
   /** What the button says that asks for words. Without it there is none */
   opener?: string;
@@ -45,7 +45,7 @@ defineSlots<{
   notes?(): unknown;
 }>();
 
-const words = useSurfaceDraft(featureRef('threads'), `request:${draft}`, '');
+const words = useBlockDraft(blockId, draft, '');
 const isWriting = ref(words.value !== '');
 const form = useTemplateRef<InstanceType<typeof WordsForm>>('form');
 const openerButton = useTemplateRef<InstanceType<typeof Button>>('openerButton');

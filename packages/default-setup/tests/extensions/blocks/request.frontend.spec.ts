@@ -346,7 +346,7 @@ describe('a question', () => {
 
   it('is left for the next that has no answer by Enter, which sends them after the last', async () => {
     await show(SEVERAL);
-    await write('In your own words: Which database?', 'The one there is');
+    await write('In your own words: Storage: Which database?', 'The one there is');
     await press('Enter');
     expect(document.activeElement).toBe(byRole('checkbox', 'API'));
     await press('Enter');

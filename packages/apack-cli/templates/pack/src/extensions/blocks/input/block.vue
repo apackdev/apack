@@ -1,5 +1,6 @@
 <script setup lang="ts">
 defineProps<{
+  blockId: string;
   label?: string;
   disabled?: boolean;
   response?: unknown;

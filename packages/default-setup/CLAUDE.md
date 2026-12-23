@@ -458,11 +458,16 @@ so adding a block is one directory and one manifest entry and no barrel. Two kin
 
 **Display blocks** (default): prompt, note, markdown, tool-activity, thinking, tool-input, context-usage, session-list
 
-**Input blocks** (`kind: 'input'`): toggles, file-picker, choice, text, approval, question, project-select
+**Input blocks** (`kind: 'input'`): toggles, file-picker, choice, text, approval, question, project-select, request
 
 The components live under `src/extensions/blocks/{display,input}/`, which is where `apack pack add block` puts
 them — but `kind` is the manifest's and not the folder's: `toggles` is an input block sitting in `display/`.
-`display/ActionButtons.vue` is no block: the choice and text inputs draw their submit and cancel buttons with it.
+`input/parts/` and `input/request/` hold no blocks: they are what several of the input blocks, and the one with an agent's
+request, are made of.
+
+The chat gives an input block its `props` as they were sent. Beside them it gives `disabled` (it has been answered),
+`response` (the answer) and `blockId`, by which a block keeps what a person has chosen or written and not sent yet
+(`input/parts/block-draft.ts`): it is still there when they come back from another page.
 
 ## Extensions
 

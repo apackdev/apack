@@ -17,7 +17,7 @@ Example:
 `.trim();
 
 // The threads chat renders a message's blocks with each block's `props` spread as component props;
-// input blocks also get `disabled` (the message has been answered) and `response`, and answer
+// input blocks also get `blockId`, `disabled` (the message has been answered) and `response`, and answer
 // by emitting `submit` (the response) or `cancel`
 
 export async function addBlock(args: string[], root: string) {

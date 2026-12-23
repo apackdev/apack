@@ -197,9 +197,9 @@ export interface MessageReferences {
 /**
  * Shapes a block can emit back to the backend when the user interacts
  * with it. Non-discriminated on purpose — text and choice blocks emit
- * raw primitives on submit (TextInput.vue:207, ChoiceInput.vue:225),
+ * raw primitives on submit (`TextInput.vue`, `ChoiceInput.vue`),
  * while approval and cancel blocks emit tagged objects
- * (InteractionContainer.vue:156-167). Wrapping the primitives into
+ * (`InteractionContainer.vue`). Wrapping the primitives into
  * `{ type: 'text', value: string }` etc. would be a wire-shape break,
  * so we encode the reality instead: a union of every observed shape
  * with no synthetic discriminator.
@@ -219,7 +219,7 @@ export interface MessageReferences {
  * the union, because every emit matches one of its arms.
  */
 export type BlockResponse =
-  /** Approval buttons: ApprovalButtons `handleApprove`/`handleDeny`, and `handleOption`, whose options add what they mean. */
+  /** Approval buttons: a yes or a no, or one of the options given to it, which add what they mean. */
   | { approved: boolean; reason?: string; decision?: string; autoAccept?: boolean; clearContext?: boolean }
   /** Cancel path: InteractionContainer `handleCancel`. */
   | { cancelled: true }
