@@ -18,10 +18,10 @@ test('goes to a surface by its name, and lists what was chosen before first', as
   await app.navigate('default-setup/notes');
   await appPage.getByRole('button', { name: NAME }).click();
   await expect(field).toBeFocused();
-  await appPage.keyboard.type('packs');
-  await expect(first).toHaveAccessibleName('Go to Packs');
+  await appPage.keyboard.type('settings');
+  await expect(first).toHaveAccessibleName('Go to Settings');
   await appPage.keyboard.press('Enter');
-  await expect.poll(openSurface).toBe('host/packs');
+  await expect.poll(openSurface).toBe('host/settings');
   await expect(field).toBeHidden();
 
   await appPage.keyboard.press('ControlOrMeta+k');
@@ -32,9 +32,9 @@ test('goes to a surface by its name, and lists what was chosen before first', as
   await expect.poll(openSurface).toBe('host/developer');
 
   await appPage.keyboard.press('ControlOrMeta+k');
-  await expect(first).toHaveAccessibleName('Go to Packs');
+  await expect(first).toHaveAccessibleName('Go to Settings');
   await appPage.keyboard.press('Enter');
-  await expect.poll(openSurface).toBe('host/packs');
+  await expect.poll(openSurface).toBe('host/settings');
 });
 
 test('opens from a code editor, which then goes on with its own keys', async ({ app, appPage }) => {

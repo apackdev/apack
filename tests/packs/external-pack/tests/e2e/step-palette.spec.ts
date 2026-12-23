@@ -1,10 +1,9 @@
 import { test, expect } from '@apackdev/testing';
-import { acceptedRuntime, frontendAccepted, frontendUnloaded } from './_support/pack-frontend.ts';
+import { acceptedRuntime, frontendAccepted, frontendUnloaded, togglePack } from './_support/pack-frontend.ts';
 
 /** Installed declarations remain visible while their executable frontend is disabled. */
 test('an open flow palette follows external step disable and re-enable', async ({ app, appPage }) => {
   await app.waitForSurface('e2e-fixture/memos');
-  await app.navigate('host/packs');
   await app.navigate('default-setup/flows');
   await appPage.getByRole('button', { name: 'New Flow', exact: true }).click();
   const palette = appPage.locator('[data-onboarding-id="flow-node-palette"]');
@@ -28,10 +27,7 @@ test('an open flow palette follows external step disable and re-enable', async (
       ),
     ).toBe(true);
   }).toPass();
-  const toggle = () =>
-    appPage.evaluate(() =>
-      (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'e2e-fixture' }),
-    );
+  const toggle = () => togglePack(app, 'e2e-fixture');
   const runtime = await acceptedRuntime(appPage, 'e2e-fixture');
   let disabled = false;
   try {

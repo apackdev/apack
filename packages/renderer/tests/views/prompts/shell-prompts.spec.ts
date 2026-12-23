@@ -1,5 +1,6 @@
 // `notify`, `confirm` and `ask` as a pack calls them, over what the window draws for them
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { reactive } from 'vue';
 import { ask, confirm, notify } from '@apackdev/sdk/fe';
 import { byRole, mount, press, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import { windowPrompts } from '@/runtime/prompts';
@@ -162,6 +163,50 @@ it('asks one after the other, and gives the focus back after the last', async ()
   await expect(tag).resolves.toBeUndefined();
   await settle();
   expect(focused()).toBe(opener);
+});
+
+describe('while something is drawn over every dialog', () => {
+  const shell = reactive({ covered: true });
+  beforeEach(async () => {
+    unmountAll();
+    opener = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    shell.covered = true;
+    await mount(ShellPrompts, shell);
+  });
+
+  it('asks nothing until it goes, and leaves a question that is open as it is', async () => {
+    const folder = ask({ title: 'Name the folder', action: 'Create' });
+    const tag = ask({ title: 'Name the tag', action: 'Create' });
+    await settle();
+    expect(dialog()).toBeNull();
+    shell.covered = false;
+    await settle();
+    await write('Name the folder', 'Work');
+
+    shell.covered = true;
+    await settle();
+    expect((byRole('textbox', 'Name the folder') as HTMLInputElement).value).toBe('Work');
+    dialog().querySelector('form')!.requestSubmit();
+    await expect(folder).resolves.toBe('Work');
+    await settle();
+    expect(dialog()).toBeNull();
+
+    shell.covered = false;
+    await settle();
+    await press('Escape');
+    await expect(tag).resolves.toBeUndefined();
+  });
+
+  it('keeps what it tells until it was there to be seen', async () => {
+    vi.useFakeTimers();
+    notify({ kind: 'info', title: 'Synced' });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(windowPrompts.notices).toHaveLength(1);
+    shell.covered = false;
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(windowPrompts.notices).toHaveLength(0);
+  });
 });
 
 describe('notify', () => {

@@ -1,6 +1,6 @@
 # @app/renderer
 
-The Vue 3 app every apack window runs. It hosts surfaces; it doesn't implement them. Every pack's surfaces, the ones the app ships included, load at runtime from `pack://`, or from source under the dev server. The renderer owns the window: the `MessagePort` transport (`@apackdev/link` + Control RPC), the shared-dependency globals packs import through, the layout and Packs views, and the composition that ties them to the host's state machines. What decides anything — the app shell, the Packs surface's machine, pack-frontend loading, the install a deep link asks for — is `@apackdev/host/fe`, as the app runtime behind the API is `@apackdev/host`. What this package renders is a feature's frontend half, which is a **surface**; `plugin` is reserved for a ProseMirror `Plugin` or a bundler plugin, and `packages/internal-repo-checks/tests/surface-vocabulary.spec.ts` is the rule. The root `CLAUDE.md` covers the model, and `packages/apack-host/src/packs/runtime/CLAUDE.md` the backend half of pack loading.
+The Vue 3 app every apack window runs. It hosts surfaces; it doesn't implement them. Every pack's surfaces, the ones the app ships included, load at runtime from `pack://`, or from source under the dev server. The renderer owns the window: the `MessagePort` transport (`@apackdev/link` + Control RPC), the shared-dependency globals packs import through, the views that are the app's own, and the composition that ties them to the host's state machines. What decides anything — the app shell, the Settings surface's machine, pack-frontend loading — is `@apackdev/host/fe`, as the app runtime behind the API is `@apackdev/host`. What this package renders is a feature's frontend half, which is a **surface**; `plugin` is reserved for a ProseMirror `Plugin` or a bundler plugin, and `packages/internal-repo-checks/tests/surface-vocabulary.spec.ts` is the rule. The root `CLAUDE.md` covers the model, and `packages/apack-host/src/packs/runtime/CLAUDE.md` the backend half of pack loading.
 
 ## Layout
 
@@ -13,7 +13,7 @@ found in one is looked for in the same place in the other (`tests/source-layout.
 | `runtime/` | this window's resources and the frontend port binding | `runtime/` |
 | `transport/` | the wire to the server: `windowTransport` (`@apackdev/link` + Control RPC), `ShellClient`, the secrets client | `transport/` (the link bus & Control RPC server) |
 | `adapters/` | this window's implementations of ports the host defines (`ShellStorage`, `ShellNotify`, `PackFrontendIO`) | `adapters/` |
-| `views/` | Vue: the app's roots, the layout, the Packs, Settings and Developer views | — the server renders nothing |
+| `views/` | Vue: the app's roots, the layout, and the screens that are the app's own (Settings, Developer, the palette) | — the server renders nothing |
 
 `main.ts`, `types.ts` and the ambient declarations sit at the root. There is no `core/`, `shared/`, `lib/` or
 `utils/`: a folder named for a layer rather than a job takes whatever nobody placed, and the guard rejects one.
@@ -41,7 +41,7 @@ It runs in this order:
    - `window.applicationState` is the shell (`ShellRuntime`). The E2E fixture (`@apackdev/testing`) finds the main window by it and drives it.
    - `window.__disableOnboardingUI()` sends `ONBOARDING_COMPLETE`.
    - `window.__e2eSystems` is the E2E suite's door to the backend's systems (`src/transport/e2e-door.ts`), which `app.send` and `app.ask` (`@apackdev/testing`) call and specs never touch: `send` over this window's connection, rejecting with the API's refusal, and `ask`, which resolves with the system's answer as the event an asker receives (`ASK_ANSWERED` or `ASK_FAILED`). The link pairs the two, so it claims no name.
-7. Subscribes to `protocolAction`: `apack://install?pack=…&sourceKind=…&sha256=…` → `installFromProtocol` (`@apackdev/host/fe`), which opens the Packs surface on what the link asks for. `views/packs/InstallLink.vue` puts the question to the user (`InstallReview.vue`), and only a yes sends `INSTALL_PACK`. It is mounted by `WebApp.vue`, not by the Packs surface, which isn't drawn during onboarding: there the question comes once the welcome letter is closed, and what went wrong is said in a notice.
+7. Subscribes to `protocolAction`: `apack://install?pack=…&sourceKind=…&sha256=…` → `installFromLink` (`src/runtime/install-link.ts`). **A link never installs by itself**: any web page can open one, so it asks the person, naming exactly what a yes installs. It takes a GitHub `owner/repo[@tag]` or an https archive with its checksum, and says why it refuses a local path, plain http, an address without a checksum and a malformed checksum. What it asks and says waits while the welcome letter or the connecting cover is over the window (`ShellPrompts`' `covered`).
 8. Provides the shell's state system to the components (`provideHostState`), sets a Vue `errorHandler`, mounts `views/App.vue`, then calls `electronAPI.rendererReady()`, which tells main to show the window. The error page calls it too, for an app that failed before it got here.
 9. `loadMonacoWhenIdle()` (`src/boot/monaco.ts`), a few seconds later (see [Monaco](#monaco)).
 
@@ -84,6 +84,8 @@ It runs in this order:
   A checkout's build has a second page, `index.development.html`, under a policy that also lets in a pack's dev server:
   the one a built app loads in the development environment (`apack pack dev`). `tests/e2e/smoke/window-sandbox.spec.ts`
   holds the policy in a real window, and fails if opening any surface asks for what it refuses.
+- **`gallery.html`** is the kit's components on one page, over made-up data and with no app behind it
+  (`src/boot/gallery.ts`, `src/views/gallery/`). The dev server has it, and so has a checkout's build. A packaged app hasn't.
 - **Resolution:** conditions include `@apackdev/source`.
 - `base: './'` (loaded from `file://` in builds) and `modulePreload: false`.
 - **The packages the dev server prepares** (`optimizeDeps`) are found by reading the page and each local pack's frontend
@@ -129,16 +131,10 @@ a browser can do, as `PackFrontendIO` (`src/adapters/pack-frontends.ts`):
 - `devFrontends` is `virtual:dev-pack-frontends`, the packs this window serves from source; `settingsForPack` gives a
   pack's frontend the settings access of the build it came from.
 
-On `PACK_DEACTIVATED` the Packs machine tells the shell `PACK_SURFACES_UNLOADED`, and the shell unloads the pack's
-frontend and drops its surfaces — it loads them, so it takes them out.
+When a pack stops running, the shell unloads its frontend and drops its surfaces — it loads them, so it takes them out.
 
-## Packs view (`src/views/packs/`)
-
-The Packs tab's components, and the one module that composes them: `surface.ts` pairs the host's `packsMachine`
-(`@apackdev/host/fe`) with the view (`canvas.vue`, the list, and `PackDetail.vue`) and registers it as the `host` pack's frontend.
-Nothing here decides anything about packs: what would is the host's, and `tests/source-layout.spec.ts` keeps the
-view and its one composition module the only things here. `surface.ts` is where `hostFrontend` lives, so the Settings
-view registers there too. Each of the two views loads when it is first opened.
+`src/views/host-frontend.ts` is the app's own frontend, `hostFrontend`: the surfaces and the editor's reference pill that
+the pack `host` registers.
 
 ## Settings view (`src/views/settings/`)
 
@@ -154,6 +150,9 @@ that is open and what is searched for. The settings themselves are the app's
   there is one (`forms.ts`). `SettingsSearch.vue` draws what it finds with the same form, so the settings that a page's
   entry names are found one by one, and a page that draws its own is found by its title and its `words`.
 - What a page saves without that form goes through `save.ts`, and `SaveStatus.vue` says whether it was stored.
+- `pages/Packs.vue` shows the installed packs (`PackRow.vue`, and `PackDetails.vue` once one is open) and what the app
+  ships that isn't installed. What it changes is asked of `host/packs` through `changePack` (`src/runtime/pack-changes.ts`),
+  which keeps what is under way when the page is closed.
 - `pages/data/YourData.vue` backs the app's data up, restores a backup and resets the app. What goes on and how it ended is
   the app's to keep (`dataWork`, the host's `features/settings/be/data.ts`), so it is there for a page that was left or a
   window that was loaded again; an end that no page shows is told in a notice.
@@ -176,7 +175,7 @@ page (`pageSurface`), hidden until a person shows it, and is loaded when it is f
 
 - `npm test -w @app/renderer` runs vitest in jsdom over `tests/` (`vitest.config.ts` merges `vite.config.ts`), and `npm run spec -- <name>` runs one of them. Root `npm run test:unit` runs the suite too, as CI does.
   - `tests/source-layout.spec.ts` keeps each folder to its job; the rest mirror `src/`.
-  - The shell's specs, the Packs machine's and the pack-frontend loader's live with them, in `packages/apack-host/tests/features/` and `packages/apack-host/tests/fe/`.
+  - The shell's specs, the Settings machine's and the pack-frontend loader's live with them, in `packages/apack-host/tests/features/` and `packages/apack-host/tests/fe/`.
 - `npm run typecheck:renderer` (root) runs `vue-tsc --app`. `npm run build -w @app/renderer` type-checks and runs `vite build` in parallel. The root's `npm run lint:check` lints it with the rest of the repo.
 
 ## Monaco

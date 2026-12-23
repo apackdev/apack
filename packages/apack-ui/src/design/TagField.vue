@@ -20,8 +20,8 @@
           <span
             v-for="name in modelValue"
             :key="name"
-            class="inline-flex h-5 max-w-full items-center gap-0.5 rounded pl-1.5 text-xs font-medium"
-            :class="!colorOf(name) && 'bg-hover text-fg'"
+            class="inline-flex h-5 max-w-full items-center gap-0.5 rounded text-xs font-medium"
+            :class="[disabled ? 'px-1.5' : 'pl-1.5', !colorOf(name) && 'bg-selected text-fg']"
             :style="styleOf(name)"
           >
             <span class="truncate">{{ name }}</span>

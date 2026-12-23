@@ -38,7 +38,6 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/default-setup/src/features/flows/fe/settings.vue',
     'packages/default-setup/src/features/prompts/**',
   ],
-  'rework/kit': ['packages/renderer/src/views/packs/**'],
   'rework/pages': ['packages/default-setup/src/features/library/**', 'packages/default-setup/src/features/notes/**'],
 };
 

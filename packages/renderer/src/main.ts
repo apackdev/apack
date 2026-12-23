@@ -1,4 +1,4 @@
-import { hostDeclaration, installFromProtocol, provideHostState, runWindowStorageMigrations, type ShellRuntime } from '@apackdev/host/fe';
+import { hostDeclaration, provideHostState, runWindowStorageMigrations, type ShellRuntime } from '@apackdev/host/fe';
 import { createApp } from 'vue';
 import App from './views/App.vue';
 import '@apackdev/ui/tokens.css';
@@ -6,8 +6,9 @@ import './style.css';
 import { startAppearance } from './boot/appearance';
 import { closeOnItsKey } from './boot/close-key';
 import { loadMonacoWhenIdle } from './boot/monaco.ts';
+import { installFromLink } from '@/runtime/install-link';
 import { settingsPort } from '@/runtime/settings';
-import { hostFrontend } from '@/views/packs/surface';
+import { hostFrontend } from '@/views/host-frontend';
 import { createAppShell } from '@/runtime/shell';
 import { bindRendererHost, onRendererDispose } from '@/runtime';
 import { fePacks } from '@/runtime/packs';
@@ -81,7 +82,7 @@ window.__e2eSystems = e2eSystems;
 
 // Listen for deep link protocol actions (apack://install?pack=...)
 window.electronAPI?.protocolAction?.onAction(({ action, params }) => {
-  if (action === 'install') installFromProtocol(params);
+  if (action === 'install') void installFromLink(params);
 });
 
 const app = createApp(App);

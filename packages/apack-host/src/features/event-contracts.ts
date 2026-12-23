@@ -22,6 +22,5 @@ export const hostEventContracts = {
     surface: { receives: HOST_SURFACE_EVENT_TYPES['host/application'] },
   },
   developer: { surface: { receives: [] } },
-  packs: { surface: { receives: [] } },
   settings: { surface: { receives: HOST_SURFACE_EVENT_TYPES['host/settings'] } },
 } satisfies PackEventContracts;

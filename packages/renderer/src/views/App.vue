@@ -29,6 +29,8 @@ const { state: shell } = useHostState('application');
 const isWelcome = computed(() => shell.value.at === 'onboarding.letter');
 const isConnecting = computed(() => shell.value.at === 'running.connecting');
 const isSurfacePopout = new URLSearchParams(window.location.search).get('popout') === 'surface';
+/** The welcome letter, which a pack's frontend may still bring, and the wait for the backend are drawn over every dialog */
+const isCovered = computed(() => !recovery.value && (isConnecting.value || (isWelcome.value && !isSurfacePopout)));
 </script>
 
 <template>
@@ -46,5 +48,5 @@ const isSurfacePopout = new URLSearchParams(window.location.search).get('popout'
     </Transition>
   </template>
   <WindowPalette />
-  <ShellPrompts />
+  <ShellPrompts :covered="isCovered" />
 </template>
