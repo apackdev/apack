@@ -4,11 +4,11 @@ import postcss, { type Root, type Rule } from 'postcss';
 import tailwindcss from 'tailwindcss';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { uiTailwindPreset } from '../src/tailwind-preset.ts';
+import { AA, contrast, over, type Rgb } from './_support/contrast.ts';
 
 /** `src/tokens.css` and the classes that read it: every text colour reads in both themes, and every name leads somewhere */
 const SRC = path.join(import.meta.dirname, '..', 'src');
 
-type Rgb = [number, number, number];
 type Tokens = Record<string, Rgb>;
 
 const stylesheet = postcss.parse(fs.readFileSync(path.join(SRC, 'tokens.css'), 'utf-8'));
@@ -28,22 +28,8 @@ function tokensOf(sheet: Root, selector: string): Tokens {
 const dark = tokensOf(stylesheet, ':root');
 const themes = { dark, light: tokensOf(stylesheet, "[data-theme='light']") };
 
-const channel = (value: number) => (value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4);
-const luminance = ([red, green, blue]: Rgb) => 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue);
-
-/** WCAG 2's contrast ratio of two colours */
-function contrast(one: Rgb, other: Rgb): number {
-  const [light, darker] = [luminance(one), luminance(other)].sort((a, b) => b - a);
-  return (light + 0.05) / (darker + 0.05);
-}
-
-/** `color` at an opacity over an opaque ground, as a browser paints it */
-const over = (color: Rgb, opacity: number, ground: Rgb): Rgb =>
-  color.map((value, index) => value * opacity + ground[index] * (1 - opacity)) as Rgb;
-
 const TONES = ['accent', 'success', 'warning', 'danger', 'info'];
 const TAGS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((number) => `tag-${number}`);
-const AA = 4.5;
 
 describe('the contrast helper', () => {
   it('gives WCAG its own answers', () => {
@@ -68,7 +54,9 @@ describe.each(Object.entries(themes))('the %s theme', (_name, tokens) => {
 
   it('keeps text readable on a row under the pointer, and all but the quietest on a selected one', () => {
     for (const name of ['fg', 'fg-muted', 'fg-subtle']) expect(contrast(tokens[name], tokens.hover), name).toBeGreaterThanOrEqual(AA);
-    for (const name of ['fg', 'fg-muted']) expect(contrast(tokens[name], tokens.selected), name).toBeGreaterThanOrEqual(AA);
+    for (const name of ['fg', 'fg-muted', ...TONES.map((tone) => `${tone}-text`), ...TAGS]) {
+      expect(contrast(tokens[name], tokens.selected), name).toBeGreaterThanOrEqual(AA);
+    }
   });
 
   it.each(['surface', 'raised'])('reads a tone and a tag on its own tint over %s', (ground) => {

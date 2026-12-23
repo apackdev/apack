@@ -1,4 +1,5 @@
 // services.appData: reset, back up and restore the app's stored data
+import * as fsp from 'node:fs/promises';
 import type { ProjectionRunner } from '@apackdev/sdk/runtime';
 import { AppDataBusyError, type AppDataService, type RunHistory, type SettingsAdmin } from '@apackdev/sdk/services';
 import type { EarsDatabase, EarsEngine } from '@elmdb/ears';
@@ -37,23 +38,29 @@ export function createAppData({
   projections: ProjectionRunner;
 }): AppDataService & { replacedElsewhere(): Promise<void> } {
   const stores: BackupStores = { lmdb: databaseBackupStore(database, engine), runHistory: databaseBackupStore(history.database) };
-  let replacing = false;
-  /** One replacement at a time, and none while a pack is being installed or changed: both write the same data */
-  async function exclusive<T>(operation: () => Promise<T>): Promise<T> {
-    if (replacing) throw new AppDataBusyError('App data is already being replaced. Wait for it to finish.');
-    using claim = registry.claimAllPackOperations();
-    if (!claim) throw new AppDataBusyError('A pack is being installed or changed. Try again once it finishes.');
-    using guard = new DisposableStack();
-    replacing = true;
-    guard.defer(() => {
-      replacing = false;
-    });
-    // Yield out of any caller's synchronous `@apackdev/state` step (`host.transact`) before running
-    // whole-store operations (`engine.admin.clear()`, `adoptReplacement()`, `importDatabase()`) that
-    // require no open EARS unit.
-    await Promise.resolve();
-    return await operation();
+  let being: 'backed up' | 'replaced' | undefined;
+  /** One thing at a time with all of the data: a backup copies the media that a replacement takes away */
+  async function alone<T>(as: 'backed up' | 'replaced', operation: () => Promise<T>): Promise<T> {
+    if (being) throw new AppDataBusyError(`App data is already being ${being}. Wait for it to finish.`);
+    being = as;
+    try {
+      return await operation();
+    } finally {
+      being = undefined;
+    }
   }
+
+  /** And it isn't replaced while a pack is being installed or changed, since both write the same data */
+  const exclusive = <T>(operation: () => Promise<T>): Promise<T> =>
+    alone('replaced', async () => {
+      using claim = registry.claimAllPackOperations();
+      if (!claim) throw new AppDataBusyError('A pack is being installed or changed. Try again once it finishes.');
+      // Yield out of any caller's synchronous `@apackdev/state` step (`host.transact`) before running
+      // whole-store operations (`engine.admin.clear()`, `adoptReplacement()`, `importDatabase()`) that
+      // require no open EARS unit.
+      await Promise.resolve();
+      return await operation();
+    });
 
   async function replaceData<T>(replace: () => Promise<T>): Promise<T> {
     try {
@@ -64,11 +71,13 @@ export function createAppData({
   }
 
   return {
-    // The app as a fresh boot leaves it: the packs stop as when the app exits, the stores empty, then the packs
-    // start as a boot starts them (onInit, migrations, content). Their systems keep running.
+    // The app as a fresh boot leaves it: the media goes, the packs stop as when the app exits, the stores empty, then the
+    // packs start as a boot starts them (onInit, migrations, content). Their systems keep running.
     async reset() {
       await exclusive(() =>
         replaceData(async () => {
+          // Before the rest, since it is what may fail: the packs still run then, over data that is whole
+          await fsp.rm(_getMediaPath(), { recursive: true, force: true, maxRetries: 5 });
           registry.runShutdownHooks();
           // The engine reads the database, so emptying the database empties the engine, in one unit; its schema stays
           engine.admin.clear();
@@ -104,11 +113,14 @@ export function createAppData({
       );
     },
     exportBackup: (targetPath, { name, withRunHistory } = {}) =>
-      exportDatabase(withRunHistory ? stores : { lmdb: stores.lmdb }, targetPath, {
-        name,
-        mediaPath: _getMediaPath(),
-        appVersion: getAppVersion(),
-      }),
+      alone('backed up', () =>
+        exportDatabase(withRunHistory ? stores : { lmdb: stores.lmdb }, targetPath, {
+          name,
+          mediaPath: _getMediaPath(),
+          appVersion: getAppVersion(),
+          packs: registry.catalog.getSnapshot().packs.map(({ snapshot }) => snapshot.manifest),
+        }),
+      ),
     async importBackup(backupPath, options) {
       return exclusive(async () => {
         const entityTypes = registry.getRegisteredEntityTypes();

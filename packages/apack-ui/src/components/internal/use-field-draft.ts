@@ -9,7 +9,7 @@ import { problemsWith, shownFor, valueFor, type FieldProblem, type SchemaField }
 export type ChangeKind = 'typed' | 'chosen';
 
 /** Those that show what is stored again when it can't be changed. In the others what was written stays, to be put right */
-const CHOSEN: readonly SchemaField['kind'][] = ['switch', 'choice', 'color', 'directory', 'shortcut'];
+const CHOSEN: readonly SchemaField['kind'][] = ['switch', 'choice', 'color', 'directory', 'shortcut', 'names-to-remove'];
 
 /** How long a field says that it was saved */
 const SAID_MS = 2000;
@@ -46,19 +46,30 @@ export function useFieldDraft({ field, read, store, reset, pause }: FieldDraftOp
     else saying = setTimeout(() => (isSaved.value = false), SAID_MS);
   }
 
-  const { value: stored, change: keep } = useSavedSetting(read, async (value) => {
+  /** The draft that was last given to be stored, or says what is. As long as it is the one there is, nothing was written since */
+  let given: typeof draft.value;
+
+  const {
+    value: stored,
+    change: keep,
+    isSaving,
+  } = useSavedSetting(read, async (value) => {
     const result = await store(value);
     take(result);
-    if (result.status === 'refused' && !CHOSEN.includes(field().kind)) draft.value ??= { shown: shownFor(field(), value) };
+    if (result.status === 'refused') {
+      given = undefined;
+      if (!CHOSEN.includes(field().kind)) draft.value ??= { shown: shownFor(field(), value) };
+    }
     return result;
   });
 
   const shown = computed(() => (draft.value ? draft.value.shown : shownFor(field(), stored.value)));
   const findProblems = () => problemsWith(field(), shown.value);
 
-  /** Stores what is written, if it can be */
+  /** Stores what is written, if it can be, and once: by now something else may have been stored from elsewhere */
   function keepDraft() {
-    if (!draft.value || findProblems().length > 0) return;
+    if (!draft.value || draft.value === given || findProblems().length > 0) return;
+    given = draft.value;
     const value = valueFor(field(), draft.value.shown);
     if (!isEqual(value, stored.value)) keep(value);
   }
@@ -79,9 +90,11 @@ export function useFieldDraft({ field, read, store, reset, pause }: FieldDraftOp
     draft.value = undefined;
     problems.value = [];
   }
-  // What is stored from elsewhere takes the place of what couldn't be
+  // What is stored from elsewhere takes the place of what was stored from here, and of what couldn't be. What was written
+  // since stays, and what is only just being stored too: whoever is writing `1.` goes on from there, and not from `1`
   watch(read, (now, before) => {
-    if (problems.value.length > 0 && !isEqual(now, before)) forget();
+    if (isSaving.value || isEqual(now, before)) return;
+    if (problems.value.length > 0 || draft.value === given) forget();
   });
 
   /** The writing is done: it is stored now, or what is wrong with it is said */

@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import type { Readable } from 'node:stream';
 import { withoutAppProcessEnv } from '@apackdev/sdk/env';
 import { createLogger } from '@apackdev/sdk/logger';
-import { describeRefusal, processWork, runProcess, workSignal, type WorkReading } from '@apackdev/sdk/progress';
+import { processWork, runProcess, workSignal, type WorkReading } from '@apackdev/sdk/progress';
 import { decodeNdjson, encodeNdjsonLine } from '#features/code/be/utils/ndjson.ts';
 import { programOf, type AgentIdentity } from './programs.ts';
 import { createStderrTail } from './stderr-tail.ts';
@@ -58,7 +58,7 @@ export async function runAgent(
       if (failure.reason !== deadline.reason) throw failure.reason;
       throw new Error(`${agent.name} did not answer in ${Math.round(timeoutMs / 1000)} seconds`);
     case 'refused':
-      throw new Error(`${agent.name} was ended: it ${describeRefusal(failure.refusal)}`);
+      throw new Error(`${agent.name} was ended: it ${failure.why}`);
   }
 }
 

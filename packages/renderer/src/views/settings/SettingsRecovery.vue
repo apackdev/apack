@@ -47,6 +47,7 @@ import { settingsTargetPath, type SettingsRecovery, type SettingsTarget } from '
 import Button from '@apackdev/ui/design/Button';
 import Checkbox from '@apackdev/ui/design/Checkbox';
 import { windowSettings } from '@/runtime/settings';
+import { restartApp } from '@/views/settings/restart';
 
 /** What is shown in place of the app while its stored settings are none it can start from */
 const props = defineProps<{ recovery: SettingsRecovery }>();
@@ -96,9 +97,7 @@ const resetAll = () =>
 
 async function restart() {
   try {
-    const relaunch = window.electronAPI?.apiStatus.relaunch;
-    if (!relaunch) throw new Error('Close apack and open it again to finish.');
-    await relaunch();
+    await restartApp();
   } catch (error) {
     problems.value = [String(error)];
   }

@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { _whenSatisfied } from '@apackdev/sdk/testing/waiting';
+import { settles } from '@apackdev/sdk/testing/waiting';
 import { brokerKey, createTerminalService, findBrokerBinary, socketPath } from '../../src/services/terminal.ts';
 import { startBrokerProcess } from '../_support/broker-process.ts';
 
@@ -50,31 +50,11 @@ describe.skipIf(!BINARY)('after the broker it was holding died', () => {
     service = started;
 
     const exits: Array<number | null> = [];
-    let notify = () => {};
-    const first = await started.open(
-      { cols: 80, rows: 24 },
-      {
-        onOutput() {},
-        onExit(code) {
-          exits.push(code);
-          notify();
-        },
-      },
-    );
+    const first = await started.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit: (code) => exits.push(code) });
 
     await broker.kill();
 
-    await _whenSatisfied(
-      (tell) => {
-        notify = tell;
-        return () => {
-          notify = () => {};
-        };
-      },
-      () => (exits.length > 0 ? { exits } : undefined),
-      'the session to be reported exited when the broker died',
-      10_000,
-    );
+    await settles(() => expect(exits, 'the session is reported exited when the broker died').toEqual([null]));
 
     // The broker left its socket path behind, which must not refuse the next one's bind — it takes the
     // address with `try_overwrite` for exactly this. So the next session is a fresh broker's, started

@@ -11,17 +11,17 @@ afterEach(() => {
 const WRITING = { during: 'push', stage: 'Writing objects', percent: 42 } as const;
 
 it.each([
-  ['it is pushed', (push: MadeAsk) => push.answer({ branchName: 'main' })],
+  ['it is pushed', (push: MadeAsk) => push.answer(undefined)],
   ['git refuses it', (push: MadeAsk) => push.refuse('Failed to push', { kind: 'git' })],
 ] as const)('holds how far along a push is, as its ask says, and lets go of it once %s', async (_when, end) => {
   const h = startCommit();
   running.push(h);
   h.sendRemotes({ type: 'PUSH_BRANCH' });
 
-  h.latestAsk('commit.PUBLISH_BRANCH').tell(WRITING);
+  h.latestAsk('push').tell(WRITING);
   await vi.waitFor(() => expect(h.open().data.progress).toEqual(WRITING));
 
-  await end(h.latestAsk('commit.PUBLISH_BRANCH'));
+  await end(h.latestAsk('push'));
   expect(h.open().data.progress).toBeNull();
   expect(h.remotes().pending.push).toBe(false);
 });

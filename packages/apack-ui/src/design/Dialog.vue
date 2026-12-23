@@ -26,6 +26,7 @@
           <div v-if="$slots.default" class="min-h-0 flex-1 overflow-y-auto px-5 pt-4 empty:hidden"><slot :close="close" /></div>
           <footer v-if="$slots.footer || action" class="flex shrink-0 items-center justify-end gap-2 px-5 py-4">
             <slot name="footer" :close="close">
+              <div v-if="$slots.aside" class="mr-auto"><slot name="aside" /></div>
               <!-- Enter does what was asked for, unless it can't be taken back -->
               <Button variant="ghost" :autofocus="danger" @click="close">Cancel</Button>
               <Button
@@ -87,6 +88,8 @@ defineSlots<{
   default?(scope: { close: () => void }): unknown;
   /** In place of the action and its Cancel */
   footer?(scope: { close: () => void }): unknown;
+  /** Across from those: what can be done instead */
+  aside?(): unknown;
 }>();
 
 const close = () => emit('update:open', false);

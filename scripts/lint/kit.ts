@@ -39,18 +39,8 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/default-setup/src/features/flows/fe/settings.vue',
     'packages/default-setup/src/features/prompts/**',
   ],
-  'rework/kit': [
-    'packages/apack-ui/src/components/KeyboardShortcutInput.vue',
-    'packages/apack-ui/src/design/DirectorySelect.vue',
-    'packages/default-setup/src/extensions/settings/**',
-    'packages/renderer/src/views/packs/**',
-  ],
+  'rework/kit': ['packages/renderer/src/views/packs/**'],
   'rework/pages': ['packages/default-setup/src/features/library/**', 'packages/default-setup/src/features/notes/**'],
-  'rework/sweep': [
-    'packages/apack-ui/src/design/ContextMenuPopup.vue',
-    'packages/apack-ui/src/design/ToastNotification.vue',
-    'packages/default-setup/src/extensions/app/**',
-  ],
 };
 
 /** What there is for each element a browser has a control for */

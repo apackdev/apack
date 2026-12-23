@@ -67,7 +67,7 @@ headed *"why none of it is this goal's"* and put G1 among the excluded rows. The
 other way — *"G1 is in scope here because it is payload discipline rather than process ownership"* — and the
 output pipe the review assigns it to is this goal's Phases B and P, so there was nothing it had been assigned
 away to. It is closed: a feed for the characters, the row on a 2 s clock, on the owner's authorization and
-with the reasoning in [the decision](../../references/evidence/terminal-ownership.md#g1-the-one-decision-left--2026-11-08).
+with the reasoning in [the decision](../references/evidence/terminal-ownership.md#g1-the-one-decision-left--2026-11-08).
 
 What is left is not this goal's, and each line says why rather than asserting it:
 
@@ -164,7 +164,7 @@ consumes its own pack.
 
 What two earlier strict runs proved is still on the record and still true of what they ran —
 **42450951226**, all six jobs green on the state before S4, F17 and G1
-([the record](../../references/evidence/terminal-ownership.md#the-strict-chain-passes-on-the-pushed-state--2026-11-08)),
+([the record](../references/evidence/terminal-ownership.md#the-strict-chain-passes-on-the-pushed-state--2026-11-08)),
 and **42456276453**, all six green on the G1 commit — but neither describes this source.
 
 **The last two are one defect each, and neither is in this repo's source.** The broker became an npm
@@ -337,7 +337,7 @@ Objects are what own a Windows process tree, and no JS binding supplies them.
 
 - **Phase G reading 1 of 6 is taken: terminal attach latency, median 20.7 ms (18–25, 20/20 passed).**
   Conditions, build and native identity in
-  [the evidence record](../../references/evidence/terminal-ownership.md#terminal-attach-latency-phase-g-reading-1-of-6--2026-11-07).
+  [the evidence record](../references/evidence/terminal-ownership.md#terminal-attach-latency-phase-g-reading-1-of-6--2026-11-07).
   **It changes what Phase B has to be measured against.** 20.7 ms says the renderer's half of opening a
   terminal is nearly free, so the wait a user feels is the pty spawning and the shell starting — which this
   reading does not cover, because first-byte latency is not observable from the page (xterm draws to a
@@ -402,7 +402,7 @@ Objects are what own a Windows process tree, and no JS binding supplies them.
   writes the whole accumulated text (a monotonic staircase in chunk-sized steps), and the cost follows
   **flushes × final size / 2** with **flushes ≈ duration / 80 ms**, confirmed to within 10% at all three
   sizes. That makes the review's ~15 MB for a 40 KB/60 s reply a measured result rather than an estimate.
-  [The pricing](../../references/evidence/terminal-ownership.md#g1-priced-what-the-throttled-writer-writes-to-ears--2026-11-07).
+  [The pricing](../references/evidence/terminal-ownership.md#g1-priced-what-the-throttled-writer-writes-to-ears--2026-11-07).
   **The writer cannot fix it alone** — the window renders streamed text from the view over the stored row,
   so the 80 ms write *is* the UI update and lengthening it degrades the stream. The fix is a delta feed
   beside a much less frequent durable write, which is the output pipe's payload discipline the review
@@ -545,7 +545,7 @@ Objects are what own a Windows process tree, and no JS binding supplies them.
   terminal the user had ever opened.
 - **Phase H is complete.** A terminal survives the API restarting (`6d96aa1d91`) and a crashed shell is a
   new generation whose predecessor's transcript is labelled history (`42a0532cf1`), both driven in the real
-  app ([the records](../../references/evidence/terminal-ownership.md#a-terminal-survives-the-api-restarting-phase-h--2026-11-08)).
+  app ([the records](../references/evidence/terminal-ownership.md#a-terminal-survives-the-api-restarting-phase-h--2026-11-08)).
   **T6 closes with the second**, as its own row said it would: the honest fix was restart-in-place, which
   needed the generation, and with the terminal kept there is nothing left to carry across a restart.
 - **Phase H had two requirements open, not one.** The handoff said "done except for one requirement" and
@@ -618,10 +618,10 @@ Objects are what own a Windows process tree, and no JS binding supplies them.
   module rebuilt for Electron's ABI. It is still a dependency of `packages/api` and `packages/default-setup`.
   Removing it is release configuration, which this goal put outside itself — but it is unblocked now, and
   reading 2 priced it
-  ([the record](../../references/evidence/terminal-ownership.md#node-ptys-only-remaining-loader-is-its-own-health-check--2026-11-07)).
+  ([the record](../references/evidence/terminal-ownership.md#node-ptys-only-remaining-loader-is-its-own-health-check--2026-11-07)).
 - **The seven journeys are run and recorded**, which is the acceptance clause about the complaint rather
   than the findings: all seven pass, with screenshots checked by eye
-  ([the record](../../references/evidence/terminal-ownership.md#the-seven-journeys-checked-by-eye--2026-11-07)).
+  ([the record](../references/evidence/terminal-ownership.md#the-seven-journeys-checked-by-eye--2026-11-07)).
   **F14 had no row in either table** — it lived in the review's prose and in decision 3 only, while Phase A
   closes on it — so it now has one in both. The earlier claim that every finding had a row was true of the
   rows that existed.
@@ -703,16 +703,16 @@ Objects are what own a Windows process tree, and no JS binding supplies them.
   its sync phase creates, was the one left out.
 - **The full chain passes, `test:native` included** — 2451.5s at `2b1ae253ad`, 94 native tests passed and
   nothing failed
-  ([the record](../../references/evidence/terminal-ownership.md#the-full-chain-passes-testnative-included--2026-11-08)).
+  ([the record](../references/evidence/terminal-ownership.md#the-full-chain-passes-testnative-included--2026-11-08)).
   **The strict dispatch waited for the finished state**, as the goal asks, and ran once the Phase H fork,
   X4 and Phase B's Windows half had landed and the commits were pushed: run 42450951226, green
-  ([the record](../../references/evidence/terminal-ownership.md#the-strict-chain-passes-on-the-pushed-state--2026-11-08)).
+  ([the record](../references/evidence/terminal-ownership.md#the-strict-chain-passes-on-the-pushed-state--2026-11-08)).
 - **The app is proven on Windows end to end** — a terminal follows `cd`, a crashed shell keeps its
   terminal and restarts as generation 2 in place, and a session survives the API being killed
-  ([the record](../../references/evidence/terminal-ownership.md#the-app-on-windows-end-to-end--2026-11-08)).
+  ([the record](../references/evidence/terminal-ownership.md#the-app-on-windows-end-to-end--2026-11-08)).
   That was the last thing this goal had never asked on that platform.
 - **X4 is closed and no Windows work remains.** PowerShell and cmd are arranged, claimed on a VM run on
-  2026-11-08 ([the record](../../references/evidence/terminal-ownership.md#the-windows-session--2026-11-08)).
+  2026-11-08 ([the record](../references/evidence/terminal-ownership.md#the-windows-session--2026-11-08)).
   **Every platform finding is now closed** — X1, X2, X4, X5, X6, X7, X8, X9, X10, X11, X12, X13 — and 50 of
   the review's 58 rows are struck. The eight open ones each carry a disposition and none needs a machine
   this repo lacks: G1 is priced with its fix placed in the output pipe, G3, G6 and G7 move on #372, S4 is

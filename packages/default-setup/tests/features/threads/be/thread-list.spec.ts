@@ -116,7 +116,7 @@ it('shows a window what anyone changes, and not what its list does not hold', as
   const list = app.watchView<ThreadList>('threads', 'threads', { filter: { archived: false }, order: 'created' });
   const next = async () => {
     const update = await list.next();
-    if (!update.ok) throw new Error(update.failure.message);
+    if (!update.ok) throw new Error(update.error);
     return update.value.threads.map(({ topic }) => topic);
   };
   expect(await next()).toEqual(['First', 'Second']);

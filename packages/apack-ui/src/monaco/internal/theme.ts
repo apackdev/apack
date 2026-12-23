@@ -36,8 +36,15 @@ const SYNTAX: Record<string, TokenName> = {
   'operator.sql': 'fg-muted',
 };
 
+/** How strongly a mark is laid behind code: no stronger than every colour of the code can still be read on */
+const MARKS: Record<ThemeName, { selected: number; found: number; changed: number }> = {
+  dark: { selected: 0.35, found: 0.35, changed: 0.28 },
+  light: { selected: 0.25, found: 0.22, changed: 0.14 },
+};
+
 /** Monaco's theme in the colours `color` gives for the app's */
 function monacoTheme(theme: ThemeName, color: (name: TokenName, opacity?: number) => string): editor.IStandaloneThemeData {
+  const marks = MARKS[theme];
   return {
     base: theme === 'light' ? 'vs' : 'vs-dark',
     inherit: true,
@@ -55,13 +62,14 @@ function monacoTheme(theme: ThemeName, color: (name: TokenName, opacity?: number
       'editor.foreground': color('fg'),
       'editor.lineHighlightBackground': color('hover', 0.45),
       'editor.lineHighlightBorder': '#00000000',
-      'editor.selectionBackground': color('accent', 0.35),
+      'editor.selectionBackground': color('accent', marks.selected),
       'editor.inactiveSelectionBackground': color('accent', 0.2),
       'editor.selectionHighlightBackground': color('accent', 0.18),
-      'editor.wordHighlightBackground': color('fg-subtle', 0.2),
-      'editor.wordHighlightStrongBackground': color('fg-subtle', 0.3),
-      'editor.findMatchBackground': color('warning', 0.5),
-      'editor.findMatchHighlightBackground': color('warning', 0.25),
+      'editor.wordHighlightBackground': color('fg-subtle', 0.14),
+      'editor.wordHighlightStrongBackground': color('fg-subtle', 0.2),
+      'editor.findMatchBackground': color('warning', marks.found),
+      'editor.findMatchBorder': color('warning-text'),
+      'editor.findMatchHighlightBackground': color('warning', marks.found),
       'editorCursor.foreground': color('fg'),
       'editorWhitespace.foreground': color('line-strong'),
       'editorIndentGuide.background1': color('line'),
@@ -69,6 +77,10 @@ function monacoTheme(theme: ThemeName, color: (name: TokenName, opacity?: number
       'editorLineNumber.foreground': color('fg-subtle', 0.7),
       'editorLineNumber.activeForeground': color('fg-muted'),
       'editorGutter.background': color('surface'),
+      'editorBracketHighlight.foreground1': color('tag-7'),
+      'editorBracketHighlight.foreground2': color('tag-8'),
+      'editorBracketHighlight.foreground3': color('tag-1'),
+      'editorBracketHighlight.unexpectedBracket.foreground': color('danger-text'),
       'editorBracketMatch.background': color('fg-subtle', 0.15),
       'editorBracketMatch.border': color('line-strong'),
       'editorCodeLens.foreground': color('fg-subtle'),
@@ -128,10 +140,10 @@ function monacoTheme(theme: ThemeName, color: (name: TokenName, opacity?: number
       'scrollbarSlider.hoverBackground': color('fg-subtle', 0.4),
       'scrollbarSlider.activeBackground': color('fg-subtle', 0.55),
 
-      'diffEditor.insertedLineBackground': color('success', 0.12),
-      'diffEditor.insertedTextBackground': color('success', 0.28),
-      'diffEditor.removedLineBackground': color('danger', 0.12),
-      'diffEditor.removedTextBackground': color('danger', 0.28),
+      'diffEditor.insertedLineBackground': color('success', 0.1),
+      'diffEditor.insertedTextBackground': color('success', marks.changed),
+      'diffEditor.removedLineBackground': color('danger', 0.1),
+      'diffEditor.removedTextBackground': color('danger', marks.changed),
       'diffEditor.diagonalFill': color('line'),
       'diffEditor.border': color('line'),
       'diffEditor.unchangedRegionBackground': color('raised'),
