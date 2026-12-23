@@ -56,7 +56,7 @@ const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator
  */
 /**
  * A link a program printed, detected or declared with a hyperlink sequence, opened by the main process under the
- * terminal's own policy (`shell:openTerminalLink`). Not the in-app browser: the policy refuses what the browser would
+ * terminal's own policy (`shell:open-terminal-link`). Not the in-app browser: the policy refuses what the browser would
  * take, and a refusal is the main process's to log.
  */
 export function openProgramLink(url: string): void {

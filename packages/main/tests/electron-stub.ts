@@ -23,7 +23,7 @@ export const app = {
 /** Puts `app` back as a fresh Electron would hand it over, between tests. */
 export function resetElectronStub(): void {
   shell.opened.length = 0;
-  BrowserWindow.current = null;
+  BrowserWindow.open.length = 0;
   clipboard.written.length = 0;
   notifications.shown.length = 0;
   notifications.supported = true;
@@ -99,14 +99,18 @@ export const dialog = {
   showMessageBox(_parent: unknown, _options: unknown): Promise<{ response: number; checkboxChecked: boolean }> {
     return Promise.resolve({ response: 0, checkboxChecked: false });
   },
-};
-/** Electron's `BrowserWindow`: which window a request came from, as the test says it came from `window.current` */
-export const BrowserWindow = {
-  current: null as object | null,
-  fromWebContents(_contents: unknown): object | null {
-    return BrowserWindow.current;
+  showOpenDialog(_parent: unknown, _options: unknown): Promise<{ canceled: boolean; filePaths: string[] }> {
+    return Promise.resolve({ canceled: true, filePaths: [] });
   },
-  getAllWindows: () => [] as object[],
+};
+/** Electron's `BrowserWindow`: the windows a case has open (`openAppWindow`, `app-window.ts`) */
+export const BrowserWindow = {
+  open: [] as { webContents: object }[],
+  /** The window whose page this is, or the one a view is `within`, which Electron answers with too */
+  fromWebContents(contents: { within?: object }): object | null {
+    return BrowserWindow.open.find((window) => window.webContents === contents || window === contents.within) ?? null;
+  },
+  getAllWindows: () => [...BrowserWindow.open],
 };
 type PermissionRequest = (contents: unknown, permission: string, answer: (granted: boolean) => void) => void;
 type PermissionCheck = (contents: unknown, permission: string) => boolean;
