@@ -58,14 +58,31 @@ it('is what the agent answered, without the Markdown it may put around it', asyn
 });
 
 describe('the agent is told', () => {
-  it('what the database holds: its types with their fields and a row of each, and what links them', async () => {
-    const work = untypedCreate('Collection', { name: 'Work', description: 'x'.repeat(500) }).id();
-    for (const name of ['One', 'Two']) untypedWrite(work).link('parent_of', untypedCreate('Collection', { name }).id());
+  it('what the database holds: its types with their fields and a row of each', async () => {
+    for (const name of ['Work', 'One', 'Two']) untypedCreate('Collection', { name, description: 'x'.repeat(500) });
 
     const system = await told('query');
     expect(system).toMatch(/^Collection, 3 rows\n {2}fields: .*\bname\b.*\n {2}one of them: \{.*"name":"Work".*\}$/m);
-    expect(system).toContain('Collection --parent_of--> Collection, 2 times');
     expect(system, 'as much of a long text as shows what it is').not.toContain('x'.repeat(100));
+  });
+
+  it('which types each kind of link joins, from some rows of each, and how many links there are', async () => {
+    const kinds = async () => (await told('query')).match(/^\w+ \(\d+\).*$/gm);
+    expect(await kinds()).toBeNull();
+
+    const prompt = (label: string) => untypedCreate('Prompt', { label, inputs: {}, templateFn: '' }).id();
+    const work = untypedCreate('Collection', { name: 'Work' }).id();
+    for (const name of ['One', 'Two']) untypedWrite(work).link('contains', untypedCreate('Document', { name, content: {} }).id());
+    untypedWrite(work).link('contains', prompt('Summary'));
+    const flow = untypedCreate('Flow', { label: 'Morning', flowType: 'sequence' }).id();
+    untypedWrite(flow).link('contains', untypedCreate('Node', { nodeType: 'event', label: 'Start' }).id());
+    const contains = 'contains (4): Collection → Document, Flow → Node, Collection → Prompt';
+    expect(await kinds()).toEqual([contains]);
+
+    // More rows without a link than it looks at, in front of the ones that have it
+    for (let at = 0; at < 60; at++) prompt(`Prompt ${at}`);
+    untypedWrite(prompt('First')).link('instance_of', prompt('Second'));
+    expect(await kinds()).toEqual([contains, 'instance_of (1)']);
   });
 
   it('names that the code can call, and those that write only where it can', async () => {
