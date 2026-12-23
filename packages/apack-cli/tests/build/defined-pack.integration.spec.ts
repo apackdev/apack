@@ -2,7 +2,9 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { compileFunction } from 'node:vm';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { SCRIPT_NAMES } from '@apackdev/sdk/define';
 import { definedPackFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { _appDirOf } from '@apackdev/sdk/env';
@@ -58,8 +60,8 @@ export const greet = defineAction({
   label: 'Greet',
   params: { name: text() },
   run: ({ params }) => {
-    const greeting = 'Hello';
-    return greeting + ', ' + params.name;
+    const shout = (word: string) => word.toUpperCase();
+    return 'Hello, ' + shout(params.name);
   },
 });
 `,
@@ -125,13 +127,15 @@ it('is built whole, and the app runs what it defines', async () => {
   expect(fs.readFileSync(registry.workerFile('demo-pack', 'count')!, 'utf8')).toContain('COUNT');
 });
 
-it('ships a script as text a person can read and change, in a minified build too', async () => {
+it('ships a script as text that a person can read and the app can run, in a minified build too', async () => {
   const root = copy();
   await build(root, '--release');
   const { integrity, snapshot } = built(root);
   expect(Object.keys(integrity.files).filter((file) => file.endsWith('.map'))).toEqual([]);
   expect(snapshot.manifest.definition?.scripts).toEqual(built(whole).snapshot.manifest.definition?.scripts);
-  expect(snapshot.manifest.definition?.scripts?.[0]?.code).toBe('const greeting = "Hello";\nreturn greeting + ", " + params.name;');
+  const { code } = snapshot.manifest.definition!.scripts![0]!;
+  expect(code).toBe('const shout = (word) => word.toUpperCase();\nreturn "Hello, " + shout(params.name);');
+  expect(await compileFunction(`return (async () => {\n${code}\n})();`, [...SCRIPT_NAMES])({ name: 'Ada' })).toBe('Hello, ADA');
 });
 
 it('writes what was generated again when it is gone, though the build is the one there was', async () => {

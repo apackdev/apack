@@ -34,9 +34,9 @@ describe('the text of a script a pack ships', () => {
   };
   const scope = { params: { n: 2 }, services: { add: (n: number) => n + 1 } };
 
-  it.each(Object.entries(written))('does what the script does: %s', async (id, run) => {
+  it.each(Object.entries(written))('does what the script does: %s', async (_form, run) => {
     const own = await (run as (given: typeof scope) => unknown)(scope);
-    expect(await runText(scriptText(id, run), scope)).toEqual(own);
+    expect(await runText(scriptText(run)!, scope)).toEqual(own);
   });
 
   it('starts at the edge, with its comments and blank lines, as code that was written there', () => {
@@ -50,7 +50,7 @@ describe('the text of a script a pack ships', () => {
       return services.add(params.n);
     }`;
     const run = Object.assign(() => undefined, { toString: () => source });
-    expect(scriptText('mine', run)).toBe(`// Only what is new
+    expect(scriptText(run)).toBe(`// Only what is new
 if (params.n < 0) {
   return 'less';
 }
@@ -62,7 +62,7 @@ return services.add(params.n);`);
     ['an argument that is not taken apart', (scope: { params: object }) => scope.params],
     ['a name that was changed', ({ params: given }: { params: object }) => given],
     ['a name scripts do not have', ({ window }: { window: object }) => window],
-  ])('is refused for %s', (_what, run) => {
-    expect(() => scriptText('mine', run)).toThrow('Write the script "mine" as `run({ params, services }) { … }`');
+  ])('is none for %s', (_what, run) => {
+    expect(scriptText(run)).toBeUndefined();
   });
 });

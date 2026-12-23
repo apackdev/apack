@@ -1,14 +1,14 @@
-// What a pack may not say of itself where no type can see it: two of its parts under one name. Whoever asks by that name
-// would get the one that happened to come last, and nobody would hear of the other.
+// What a pack may not say of itself where no type can see it: a name that can't be one, one that every pack has already, one
+// that names nothing, or one that two of its parts share. Whoever asks by such a name would get something else, or nothing,
+// and nobody would hear why. What the database won't take of a pack is the database's to say, when a build asks it.
+import { FEATURE_ID_PATTERN, PACK_ID_PATTERN } from '../ids/refs.ts';
+import { SDK_ENTITIES, SDK_REL_KINDS, SDK_ROLES } from '../types/sdk-entities.ts';
 import type { PackManifest, SettingsManifest } from './pack-manifest.ts';
+import { _HOST_SERVICE_NAMES } from './service-consumption.ts';
 
 /** What is wrong with a pack, each a sentence that names the places. Nothing when all is well */
 export function manifestProblems(manifest: PackManifest): string[] {
-  const places = new Map<string, string[]>();
-  for (const [said, place] of claims(manifest)) places.set(said, [...(places.get(said) ?? []), place]);
-  return [...places].flatMap(([said, at]) =>
-    at.length > 1 ? [`${said} ${at.length === 2 ? 'twice' : `${at.length} times`}: ${at.join(', ')}`] : [],
-  );
+  return [...misnamed(manifest), ...takenNames(manifest), ...unknownNames(manifest), ...saidTwice(manifest)];
 }
 
 /** The parts whose names a feature shares with every other feature of its pack */
@@ -23,6 +23,89 @@ const SHARED = {
   artifacts: 'artifact',
   blocks: 'block',
 } as const;
+
+// ── A name that can't be one ─────────────────────────────────────────────────
+
+type NameRule = readonly [pattern: RegExp, named: string];
+/** Part of a ref, `<pack>/<name>`, and of a file's name */
+const DASHED: NameRule = [PACK_ID_PATTERN, 'in small letters, digits and dashes, a letter first'];
+/** What a row or a message says of its kind */
+const KIND: NameRule = [/^[a-z][a-z0-9_-]*$/, 'in small letters, digits, dashes and underscores, a letter first'];
+/** What code writes after a dot */
+const IN_CODE: NameRule = [/^[A-Za-z_$][\w$]*$/, 'in letters and digits, a letter first'];
+const FEATURE: NameRule = [FEATURE_ID_PATTERN, 'in letters and digits, a small letter first'];
+
+function misnamed(manifest: PackManifest): string[] {
+  return [...namesWithRules(manifest)].flatMap(([what, name, [pattern, named]]) =>
+    pattern.test(name) ? [] : [`The ${what} "${name}" has to be named ${named}`],
+  );
+}
+
+function* namesWithRules({ id, features, scripts, flows, content }: PackManifest): Generator<[what: string, name: string, rule: NameRule]> {
+  yield ['pack', id, DASHED];
+  for (const [featureId, feature] of Object.entries(features)) {
+    yield ['feature', featureId, FEATURE];
+    for (const name of feature.services ?? []) yield [SHARED.services, name, IN_CODE];
+    for (const part of ['steps', 'artifacts', 'blocks'] as const) {
+      for (const name of namesIn(feature[part])) yield [SHARED[part], name, KIND];
+    }
+  }
+  for (const script of scripts ?? []) yield ['script', script.id, DASHED];
+  for (const flow of flows ?? []) yield ['flow', flow.id, DASHED];
+  for (const kind of namesIn(content)) yield ['kind of content', kind, DASHED];
+}
+
+// ── A name every pack has already ────────────────────────────────────────────
+
+const EVERY_PACK_HAS = {
+  entities: Object.values<string>(SDK_ENTITIES),
+  relations: Object.values<string>(SDK_REL_KINDS),
+  roles: Object.values<string>(SDK_ROLES),
+  // A pack may gather its rows' operations under `repository`, which is what the user's scripts reach them by
+  services: _HOST_SERVICE_NAMES.filter((name) => name !== 'repository') as readonly string[],
+} satisfies Partial<Record<keyof typeof SHARED, readonly string[]>>;
+
+function takenNames({ id, features }: PackManifest): string[] {
+  const parts = Object.keys(EVERY_PACK_HAS) as Array<keyof typeof EVERY_PACK_HAS>;
+  return [
+    ...(id === 'host' ? ['The pack "host" is the app itself: pick another id'] : []),
+    ...Object.entries(features).flatMap(([featureId, feature]) =>
+      parts.flatMap((part) =>
+        namesIn(feature[part])
+          .filter((name) => EVERY_PACK_HAS[part].includes(name))
+          .map(
+            (name) => `The ${SHARED[part]} "${name}" is the app's own, and every pack has it: take it out of features.${featureId}.${part}`,
+          ),
+      ),
+    ),
+  ];
+}
+
+// ── A name that names nothing ────────────────────────────────────────────────
+
+function unknownNames({ features, contentWriters }: PackManifest): string[] {
+  const stored = Object.values(features).flatMap(({ entities }) => namesIn(entities));
+  return [
+    ...(contentWriters ?? [])
+      .filter((type) => !stored.includes(type))
+      .map((type) => `contentWriters.${type} is for an entity the pack doesn't store`),
+    ...Object.entries(features).flatMap(([id, { references: { types = {}, categories = {} } = {} }]) =>
+      Object.entries(types)
+        .filter(([, { category }]) => !Object.hasOwn(categories, category))
+        .map(([type, { category }]) => `features.${id}.references.types.${type} is in the category "${category}", which isn't there`),
+    ),
+  ];
+}
+
+// ── A name that two parts share ──────────────────────────────────────────────
+
+function saidTwice(manifest: PackManifest): string[] {
+  const places = new Map<string, string[]>();
+  for (const [said, place] of claims(manifest)) places.set(said, [...(places.get(said) ?? []), place]);
+  return [...places].flatMap(([said, at]) =>
+    at.length > 1 ? [`${said} ${at.length === 2 ? 'twice' : `${at.length} times`}: ${at.join(', ')}`] : [],
+  );
+}
 
 /** Everything that may be said only once, each with a place that says it */
 function* claims({ features, settings, scripts, flows, textEditor }: PackManifest): Generator<[said: string, place: string]> {
