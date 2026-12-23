@@ -54,6 +54,7 @@ const electronAPI = {
     openTerminalLink: asks('shell:open-terminal-link'),
     showItemInFolder: asks('shell:show-item-in-folder'),
     openPath: asks('shell:open-path'),
+    trashItem: asks('shell:trash-item'),
   },
   clipboard: {
     writeText: asks('clipboard:write-text'),
