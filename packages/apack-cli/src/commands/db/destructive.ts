@@ -2,15 +2,13 @@
 // change unless given --force
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
-import { readInstalledContributionCatalog, disabledPackIds } from '@apackdev/host/packs';
 import { createSettingsBackupValidator } from '@apackdev/host/settings';
 import type { EARS } from '@elmdb/ears';
 import { databaseBackupStore, importDatabase, readBackup, type BackupLog } from '@apackdev/host/backup';
 import { findRunningApp, openRunHistory, resetRunHistoryInPlace, type AppDatabase } from '@apackdev/host/database';
 import { createSecretsStore } from '@apackdev/host/secrets';
 import { _secretProviderLabel } from '@apackdev/sdk/services';
-import { openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target';
+import { installedPacksOf, openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target';
 
 const FORCE = { force: { type: 'boolean', default: false } } as const;
 const RESET_OPTIONS = { ...FORCE, 'keep-keys': { type: 'boolean', default: false } } as const;
@@ -62,8 +60,8 @@ function secretsStoreAt(db: AppDatabase) {
 export const RESET_USAGE = [
   'Usage: apack db reset [--force] [options]',
   '',
-  "Deletes all of the app's data, as Reset Database in the Database settings does: both database partitions and the",
-  'stored API keys, which no backup holds: each is entered again in Settings → Providers.',
+  "Deletes all of the app's data, as Reset app in Settings → Your data does: the database, the run history, the pictures",
+  'and files, and the stored API keys, which no backup holds: each is entered again in Settings → Providers.',
   'apack creates its default data again on its next start, and shows onboarding. A running apack does that as soon as it hears.',
   '',
   'Options:',
@@ -88,6 +86,7 @@ export async function dbReset(args: string[], io: DbIo): Promise<void> {
     countLines(entityCounts(db)).forEach((line) => io.out(line));
     const hasHistory = fs.existsSync(db.paths.runHistory);
     if (hasHistory) io.out(`${force ? 'Deleting' : 'Would delete'} the run history (${db.paths.runHistory})`);
+    if (fs.existsSync(db.paths.media)) io.out(`${force ? 'Deleting' : 'Would delete'} the pictures and files (${db.paths.media})`);
     if (keepKeys) {
       io.out(`Keeping ${keys.length} stored API key(s) (--keep-keys)`);
     } else {
@@ -99,6 +98,7 @@ export async function dbReset(args: string[], io: DbIo): Promise<void> {
       io.out(`\n${DRY_RUN}`);
       return null;
     }
+    fs.rmSync(db.paths.media, { recursive: true, force: true, maxRetries: 5 });
     // In place, since a running app holds it open. Its own database goes last: emptying that is what an app hears
     if (hasHistory) resetRunHistoryInPlace(db.paths.runHistory);
     if (!keepKeys) secrets.clearAll();
@@ -177,8 +177,8 @@ export async function dbClearSettings(args: string[], io: DbIo): Promise<void> {
 export const IMPORT_USAGE = [
   'Usage: apack db import <backup-dir> [--force] [options]',
   '',
-  "Replaces the database (and media) with a backup made in the Database settings' Backup & Restore, after checking",
-  "the backup opens. A backup from a newer apack, holding stores this one doesn't have, is refused unless you",
+  'Replaces the database (and media) with a backup made in Settings → Your data or with `apack db backup`, after',
+  "checking the backup opens. A backup from a newer apack, holding stores this one doesn't have, is refused unless you",
   'say to leave those out.',
   '',
   'Options:',
@@ -197,9 +197,7 @@ export async function dbImport(args: string[], io: DbIo): Promise<void> {
   const db = await openTarget(target, { changes: force ? 'everything' : 'nothing', command: 'import' }, io);
   const done = await withDatabase(db, async () => {
     // The backup is checked before anything changes
-    const environment = resolveAppEnvironment({ env: target.env, userDataDir: db.userDataDir });
-    const catalog = readInstalledContributionCatalog(environment.packsDir, disabledPackIds(environment.installedPacksFile));
-    const validate = createSettingsBackupValidator(catalog.settings());
+    const validate = createSettingsBackupValidator(installedPacksOf(target).settings());
     const backup = readBackup(backupDir, db.schema.getRegisteredEntityTypes(), validate);
     const skipUnknown = values['skip-unknown'] as boolean;
     if (backup.unknownDatabases.length > 0 && !skipUnknown) {
@@ -217,9 +215,8 @@ export async function dbImport(args: string[], io: DbIo): Promise<void> {
       io.out(`  lists ${backup.missingDatabases.join(', ')} but holds nothing for it, so what is here of it stays`);
     // A pack that was installed when the backup was made and isn't now: its rows come back, unread until it is
     if (backup.unknownEntityTypes.length > 0) {
-      io.out(
-        `  holds ${backup.unknownEntityTypes.map(([type, count]) => `${count} ${type}`).join(', ')} that no installed pack declares; they stay, unread, until that pack is installed again`,
-      );
+      const rows = backup.unknownEntityTypes.map(({ type, count, pack }) => `${count} ${type}${pack ? ` (of "${pack}")` : ''}`);
+      io.out(`  holds ${rows.join(', ')} that no installed pack declares; they stay, unread, until that pack is installed again`);
     }
     countLines(backup.counts).forEach((line) => io.out(line));
     io.out(`${force ? 'Replacing' : 'Would replace'} the current database, which holds:`);
