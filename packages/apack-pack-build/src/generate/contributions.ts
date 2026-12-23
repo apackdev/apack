@@ -370,35 +370,33 @@ export function artifactDefinitionsFE(context: GenerationContext): { imports: st
   return { imports, literal: `[\n${items.join('\n')}\n  ]` };
 }
 
+/** A feature's object of its own by the export the manifest names: its views, its commands, its projections */
+interface FeatureObject {
+  featureId: string;
+  source: string;
+  exportName: string;
+}
+
+const featureObjects =
+  (field: 'views' | 'commands' | 'projections', made: string) =>
+  (context: GenerationContext): FeatureObject[] =>
+    packFeatures(context.manifest).flatMap((feature) => {
+      const target = feature[field];
+      if (!target) return [];
+      const label = `Feature "${feature.id}": ${field}`;
+      const { source, exportName, value } = valueExport(context, label, target);
+      if (value !== 'object') throw new Error(`${label}: "${exportName}" in ${source} must export ${made}`);
+      return [{ featureId: feature.id, source, exportName }];
+    });
+
 /** The local name a feature's views are imported as, in the pack entry and in `fe.ts` */
 export const viewsBinding = (featureId: string) => `__views_${featureId}`;
+export const viewEntries = featureObjects('views', 'the object defineViews returns (export const views = defineViews({ … }))');
 
-/** Each feature's views (`features.<id>.views`): the object `defineViews` returned, checked to be one */
-export function viewEntries(context: GenerationContext): Array<{ featureId: string; source: string; exportName: string }> {
-  const { manifest } = context;
-  return packFeatures(manifest).flatMap((f) => {
-    if (!f.views) return [];
-    const label = `Feature "${f.id}": views`;
-    const { source, exportName, value } = valueExport(context, label, f.views);
-    if (value !== 'object')
-      throw new Error(
-        `${label}: "${exportName}" in ${source} must export the object defineViews returns (export const ${exportName} = defineViews({ … }))`,
-      );
-    return [{ featureId: f.id, source, exportName }];
-  });
-}
+/** The local name a feature's commands are imported as, in the pack entry and where their types are read */
+export const commandsBinding = (featureId: string) => `__commands_${featureId}`;
+export const commandEntries = featureObjects('commands', 'an object of commands (export const commands = { … } satisfies FeatureCommands)');
 
 /** The local name a feature's projections are imported as, in the pack entry */
 export const projectionsBinding = (featureId: string) => `__projections_${featureId}`;
-
-/** Each feature's projections (`features.<id>.projections`): the object `defineProjections` returned, checked to be one */
-export function projectionEntries(context: GenerationContext): Array<{ featureId: string; source: string; exportName: string }> {
-  const { manifest } = context;
-  return packFeatures(manifest).flatMap((f) => {
-    if (!f.projections) return [];
-    const label = `Feature "${f.id}": projections`;
-    const { source, exportName, value } = valueExport(context, label, f.projections);
-    if (value !== 'object') throw new Error(`${label}: "${exportName}" in ${source} must export the object defineProjections returns`);
-    return [{ featureId: f.id, source, exportName }];
-  });
-}
+export const projectionEntries = featureObjects('projections', 'the object defineProjections returns');

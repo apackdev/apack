@@ -572,6 +572,52 @@
         }
       }
     },
+    "agents": {
+      "description": "Coding agents: starting them, their sessions and turns, and what they ask.",
+      "entities": {
+        "AgentSession": { "shape": "src/features/agents/be/types.ts#AgentSession", "indexes": ["thread"] },
+        "Turn": { "shape": "src/features/agents/be/types.ts#Turn", "indexes": ["thread", "session", "state"] }
+      },
+      "settings": {
+        "title": "Agents",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "agents": {
+              "type": "object",
+              "title": "Agents",
+              "description": "What was changed of each agent, by its id",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "program": {
+                    "type": "string",
+                    "title": "Program",
+                    "description": "Where its program is. One that is not set is looked for where its installers put it"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "oneOffAgent": {
+              "type": "string",
+              "title": "Short answers",
+              "description": "The agent that writes commit messages, database queries and recaps"
+            }
+          },
+          "required": [
+            "agents",
+            "oneOffAgent"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "defaults": {
+          "agents": {},
+          "oneOffAgent": "claude-code"
+        }
+      }
+    },
     "code": {
       "description": "Work with project files, terminals and coding agents.",
       "entities": {

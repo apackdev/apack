@@ -224,6 +224,8 @@ describe('registrationOf', () => {
     expect(registration.ears?.rowRules?.Note, 'a rule of the database is no place for what a row starts as').not.toHaveProperty('defaults');
     expect(registration.features?.board).toMatchObject({ designation: 'board', system: { machine } });
     expect(registration.lifecycle?.onInit).toBe(onInit);
+    const { title, schema, defaults } = manifest.settings!.shared!;
+    expect(registration.settings, "how its page looks is the window's to read").toEqual({ shared: { title, schema, defaults } });
   });
 
   it('hands over the functions an author wrote as they are: a command that is `async` is run as one', () => {

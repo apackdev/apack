@@ -1,0 +1,432 @@
+// What is Claude Code's own: the lines its CLI writes, what its settings allow by themselves, and the files it keeps
+// its sessions in
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { SessionAt } from '#features/agents/be/provider.ts';
+import { windowIn } from '#features/agents/be/providers/claude-code/context.ts';
+import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
+import { settingsOf } from '#features/agents/be/settings-schema.ts';
+import { featureSettings } from '#generated/settings.ts';
+import { agentsAtWork, listener, takeTurn } from '../_support/agents-at-work.ts';
+
+const work = agentsAtWork();
+
+const turn = (text: string, over: Parameters<typeof takeTurn>[3] = {}) => takeTurn(claudeCode, work.folder, text, over);
+const sessionAt = (ref: string, cwd = work.folder): SessionAt => ({
+  ref,
+  cwd,
+  addDirs: [],
+  settings: () => settingsOf(claudeCode.settings),
+});
+
+// ─── A CLI that says what a case has it say ──────────────────────────────────
+
+type Told = { type: string; message?: { content?: unknown }; response?: object };
+
+/** Has Claude Code be a program that says `lines` once it is told a message, and ends once no more comes. Gives back a way to read what it was told */
+async function saying(...lines: object[]): Promise<() => Promise<Told[]>> {
+  const told = join(work.folder, 'told.jsonl');
+  const program = join(work.folder, 'claude.mjs');
+  await writeFile(
+    program,
+    `#!${process.execPath}
+import { appendFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+createInterface({ input: process.stdin })
+  .on('line', (line) => {
+    appendFileSync(${JSON.stringify(told)}, line + '\\n');
+    if (JSON.parse(line).type === 'user') for (const said of ${JSON.stringify(lines)}) console.log(JSON.stringify(said));
+  })
+  .on('close', () => process.exit(0));
+`,
+    { mode: 0o700 },
+  );
+  featureSettings.forFeature('agents').set({ path: ['agents', 'claude-code'], value: { program } });
+  return async () =>
+    (await readFile(told, 'utf8'))
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Told);
+}
+
+const delta = (value: object) => ({ type: 'stream_event', event: { type: 'content_block_delta', delta: value } });
+const says = (text: string) => delta({ type: 'text_delta', text });
+const STARTS_BLOCK = { type: 'stream_event', event: { type: 'content_block_start', content_block: { type: 'text' } } };
+const whole = (text: string, more: object = {}) => ({ type: 'assistant', message: { content: [{ type: 'text', text }] }, ...more });
+const uses = (id: string, name: string, input: object) => ({
+  type: 'assistant',
+  message: { content: [{ type: 'tool_use', id, name, input }] },
+});
+const answers = (id: string, content: unknown, is_error = false) => ({
+  type: 'user',
+  message: { content: [{ type: 'tool_result', tool_use_id: id, content, is_error }] },
+});
+const asks = (tool_name: string | undefined, input: object = {}, request_id = 'request-1') => ({
+  type: 'control_request',
+  request_id,
+  request: { subtype: 'can_use_tool', tool_name, input },
+});
+const DONE = { type: 'result', subtype: 'success', session_id: 'session-1', result: 'what the result says' };
+
+describe('the reply', () => {
+  it.each([
+    ['a whole message, where it was not streamed', [whole('All at once')], 'All at once'],
+    ['pieces, and not the message they make up as well', [says('In '), says('pieces'), whole('In pieces')], 'In pieces'],
+    ['two stretches', [STARTS_BLOCK, says('One.'), STARTS_BLOCK, says('Two.')], 'One.\n\nTwo.'],
+    ['its result alone', [], 'what the result says'],
+    [
+      'the answer, and nothing an agent of its own says',
+      [whole('for itself', { parent_tool_use_id: 'tool-1' }), whole('For you')],
+      'For you',
+    ],
+  ])('is what the CLI says as %s', async (_, lines, text) => {
+    await saying(...lines, DONE);
+    const heard = await turn('a question');
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(heard.text).toBe(text);
+  });
+
+  it('has each tool with how long it took and what came of it, or why it did not', async () => {
+    await saying(
+      uses('tool-1', 'Edit', { file_path: 'a.txt', old_string: 'a', new_string: 'b' }),
+      { type: 'tool_progress', tool_use_id: 'tool-1', elapsed_time_seconds: 1.5 },
+      answers('tool-1', [{ type: 'text', text: 'edited' }]),
+      uses('tool-2', 'Bash', { command: 'ls' }),
+      answers('tool-2', '<tool_use_error>no such command</tool_use_error>', true),
+      { type: 'tool_use_summary', preceding_tool_use_ids: ['tool-1'], summary: 'Edited one file' },
+      DONE,
+    );
+    const heard = await turn('a question');
+    await heard.ended;
+    expect(Object.fromEntries(heard.tools)).toMatchObject({
+      'tool-1': { tool: 'Edit', summary: 'a.txt', status: 'ok', durationMs: 1500, outputSummary: 'Edited one file' },
+      'tool-2': { tool: 'Bash', summary: 'ls', status: 'error', details: { error: 'no such command' } },
+    });
+    expect(heard.changed).toEqual(['a.txt']);
+  });
+
+  it('is of the message the session keeps, which its echo of the prompt does not name', async () => {
+    await saying(
+      { type: 'user', message: { content: 'a question' } },
+      { type: 'user', uuid: 'kept', message: { content: 'a question' } },
+      { type: 'user', uuid: 'later', message: { content: [] } },
+      whole('An answer', { uuid: 'reply-1' }),
+      DONE,
+    );
+    const heard = await turn('a question');
+    await heard.ended;
+    expect(heard.turn).toBe('kept/reply-1');
+  });
+
+  it("fails with the CLI's reasons, and with what the turn cost", async () => {
+    await saying({
+      type: 'result',
+      subtype: 'error_during_execution',
+      errors: ['the model is overloaded'],
+      modelUsage: { a: { costUSD: 0.25 }, b: { costUSD: 0.5 } },
+    });
+    const heard = await turn('a question');
+    expect(await heard.ended).toEqual({ outcome: 'failed', error: 'the model is overloaded' });
+    expect(heard.usage.cost).toBe(0.75);
+  });
+
+  it('fails where the model could not be reached, which the CLI calls a success', async () => {
+    await saying(whole('API Error: 529', { message: { model: '<synthetic>', content: [{ type: 'text', text: 'API Error: 529' }] } }), {
+      ...DONE,
+      is_error: true,
+      result: 'API Error: 529',
+    });
+    const heard = await turn('a question');
+    expect(await heard.ended).toEqual({ outcome: 'failed', error: 'API Error: 529' });
+    expect(heard.text).toBe('');
+  });
+
+  it('fails where the CLI ends and says nothing of how the turn went', async () => {
+    const program = join(work.folder, 'claude');
+    await writeFile(program, '#!/bin/sh\necho "{}"\n', { mode: 0o700 });
+    featureSettings.forFeature('agents').set({ path: ['agents', 'claude-code'], value: { program } });
+    const heard = await turn('a question');
+    expect(await heard.ended).toEqual({ outcome: 'failed', error: 'Claude Code ended without saying how the turn went' });
+  });
+});
+
+describe('a permission', () => {
+  const answered = async (told: () => Promise<Told[]>) =>
+    (await told()).filter(({ type }) => type === 'control_response').map(({ response }) => response);
+
+  it.each([
+    ['the edits of a session that takes them', { permissionMode: 'acceptEdits' }, false, asks('Edit', { file_path: 'a.txt' })],
+    ['every tool of a session that asks about none', { permissionMode: 'bypassPermissions' }, false, asks('Bash', { command: 'ls' })],
+    ['the plan it writes down while it plans', { permissionMode: 'default' }, true, asks('Write', { file_path: '/me/.claude/plans/a.md' })],
+    ['a question with nothing in it', { permissionMode: 'default' }, false, asks('AskUserQuestion', { questions: [] })],
+  ])('is given unasked to %s', async (_, settings, plan, request) => {
+    const told = await saying(request, DONE);
+    const heard = await turn('a question', { settings, plan });
+    await heard.ended;
+    expect(await answered(told)).toEqual([
+      { subtype: 'success', request_id: 'request-1', response: { behavior: 'allow', updatedInput: request.request.input } },
+    ]);
+    await expect(heard.asks()).rejects.toThrow('asked nothing');
+  });
+
+  it.each([
+    ['a file while it plans', { permissionMode: 'acceptEdits' }, true, asks('Write', { file_path: 'a.md' }), 'permission'],
+    ['a plan, whatever the session allows', { permissionMode: 'bypassPermissions' }, false, asks('ExitPlanMode', { plan: '# It' }), 'plan'],
+    [
+      'a question, whatever the session allows',
+      { permissionMode: 'bypassPermissions' },
+      false,
+      asks('AskUserQuestion', { questions: [{ question: 'Which one?', options: [{ label: 'A' }] }] }),
+      'question',
+    ],
+  ])('is asked of the user for %s', async (_, settings, plan, request, kind) => {
+    await saying(request);
+    const heard = await turn('a question', { settings, plan });
+    expect((await heard.asks()).request.kind).toBe(kind);
+    heard.running.stop();
+    await heard.ended;
+  });
+
+  it('is refused by name for what the app knows nothing of', async () => {
+    const told = await saying(asks(undefined), { type: 'control_request', request_id: 'request-2', request: { subtype: 'hook' } }, DONE);
+    await (
+      await turn('a question', { settings: { permissionMode: 'bypassPermissions' } })
+    ).ended;
+    expect(await answered(told)).toEqual([
+      { subtype: 'error', request_id: 'request-1', error: 'apack does not answer can_use_tool' },
+      { subtype: 'error', request_id: 'request-2', error: 'apack does not answer hook' },
+    ]);
+  });
+
+  it('is asked for by what the settings are when it is, which the user may change while the turn runs', async () => {
+    const settings = { permissionMode: 'default' };
+    const { heard, sink } = listener();
+    const running = await claudeCode.start(
+      { cwd: work.folder, addDirs: [], text: 'run one then run two then say done', images: [], plan: false, settings: () => settings },
+      sink,
+    );
+    const { id } = await heard.asks();
+    settings.permissionMode = 'bypassPermissions';
+    running.answer(id, { kind: 'permission', choice: 'allow' });
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(heard.states).toEqual(['running', 'ok', 'running', 'ok']);
+  });
+
+  it('for one edit can be given to all of them', async () => {
+    const heard = await turn('write notes.txt hello', { settings: { permissionMode: 'default' } });
+    const { request } = await heard.asks();
+    expect(request).toMatchObject({ choices: [{}, { allows: true, settings: { permissionMode: 'acceptEdits' } }, {}] });
+    heard.running.stop();
+    await heard.ended;
+  });
+
+  it('is asked for a plan file too once the plan is approved', async () => {
+    const heard = await turn('plan a house then write .claude/plans/house.md a house', {
+      plan: true,
+      settings: { permissionMode: 'default' },
+    });
+    heard.running.answer((await heard.asks()).id, { kind: 'plan', decision: 'approve' });
+    expect((await heard.asks()).request).toMatchObject({ kind: 'permission', tool: 'Write' });
+    heard.running.stop();
+    await heard.ended;
+  });
+});
+
+describe('a plan', () => {
+  it('says which commands it wants to be allowed with it', async () => {
+    await saying(
+      asks('ExitPlanMode', {
+        plan: '# A house\n\nOf bricks.',
+        allowedPrompts: [{ tool: 'Bash', prompt: 'run the tests' }, { prompt: 'push' }],
+      }),
+    );
+    const heard = await turn('a question', { plan: true });
+    expect((await heard.asks()).request).toEqual({
+      kind: 'plan',
+      plan: '# A house\n\nOf bricks.\n\nIt asks to be allowed:\n\n- Bash: run the tests\n- Bash: push',
+    });
+    heard.running.stop();
+    await heard.ended;
+  });
+});
+
+describe('a session', () => {
+  it('that will not go on from a reply is started afresh in the same turn, and told all that was said', async () => {
+    const first = await turn('say one');
+    await first.ended;
+    const heard = await turn('say two', { ref: `${first.ref}@no-such-reply`, history: 'Someone said: one' });
+    expect(await heard.ended).toEqual({ outcome: 'done' });
+    expect(heard.text).toBe('two');
+    expect(heard.ref).not.toBe(first.ref);
+    const told = work.fakes.journal().flatMap(({ told: line }) => (line?.type === 'user' ? [(line as Told).message?.content] : []));
+    expect(told).toEqual(['say one', 'say two', 'Someone said: one\n\nsay two']);
+  });
+
+  it('can not be cut at a turn from before it was compacted, which it does not load any more', async () => {
+    const first = await turn('say one');
+    await first.ended;
+    const session = sessionAt(first.ref);
+    const cut = { kept: [first.turn], dropped: ['a/b'] };
+    expect(await claudeCode.fork(session, cut)).toBe(`${first.ref}@${first.turn.split('/')[1]}`);
+
+    const file = join(process.env.CLAUDE_CONFIG_DIR!, 'projects', work.folder.replace(/[^a-zA-Z0-9]/g, '-'), `${first.ref}.jsonl`);
+    await writeFile(file, `${await readFile(file, 'utf8')}${JSON.stringify({ type: 'system', subtype: 'compact_boundary' })}\n`);
+    expect(await claudeCode.fork(session, cut)).toBeUndefined();
+  });
+
+  it('puts the files back as they were before a turn, or says that it can not', async () => {
+    const file = join(work.folder, 'notes.txt');
+    await writeFile(file, 'before');
+    const heard = await turn('write notes.txt after');
+    await heard.ended;
+    expect(await readFile(file, 'utf8')).toBe('after\n');
+
+    await claudeCode.rewindFiles!(sessionAt(heard.ref), heard.turn);
+
+    expect(await readFile(file, 'utf8')).toBe('before');
+    await expect(claudeCode.rewindFiles!(sessionAt(heard.ref), 'no-such-message/')).rejects.toThrow('No file history for message');
+    await expect(claudeCode.rewindFiles!(sessionAt('no-such-session'), heard.turn)).rejects.toThrow('kept no copy of the files');
+    await expect(claudeCode.rewindFiles!(sessionAt(heard.ref), '/reply')).rejects.toThrow('never said what it calls this message');
+  });
+
+  it('is had in a worktree of its own where it is set to, and goes on in it', async () => {
+    const heard = await turn('write notes.txt hello', { settings: { worktree: true } });
+    await heard.ended;
+    const { ref, cwd } = heard.sessions[0];
+    expect(cwd).toBe(join(work.folder, '.claude', 'worktrees', 'its-own'));
+    expect(await readFile(join(cwd!, 'notes.txt'), 'utf8')).toBe('hello\n');
+
+    const { heard: next, sink } = listener();
+    await claudeCode.start({ ...sessionAt(ref, cwd), text: 'recall', images: [], plan: false }, sink);
+    await next.ended;
+    expect(next.text).toBe('I was told: write notes.txt hello | recall');
+    expect(next.sessions[0].cwd).toBe(cwd);
+  });
+});
+
+describe('the sessions it keeps', () => {
+  /** A session's file as the CLI writes one, in a folder it names `folder` */
+  async function keep(folder: string, id: string, lines: readonly object[], torn = '') {
+    const at = join(process.env.CLAUDE_CONFIG_DIR!, 'projects', folder);
+    await mkdir(at, { recursive: true });
+    await writeFile(join(at, `${id}.jsonl`), lines.map((line) => `${JSON.stringify(line)}\n`).join('') + torn);
+  }
+  const said = (text: string, more: object = {}) => ({ type: 'user', message: { role: 'user', content: text }, ...more });
+  const replied = (text: string, more: object = {}) => ({ type: 'assistant', message: { content: [{ type: 'text', text }] }, ...more });
+
+  it.each(['/Users/me/my-app', '/Users/me/site.com', '/Users/me/My Project', '/Users/me/résumé', '/tmp/"quoted"'])(
+    'are found by their folder, and say which it was: %s',
+    async (cwd) => {
+      await keep(cwd.replace(/[^a-zA-Z0-9]/g, '-'), 'session-1', [{ type: 'summary' }, said('hello', { cwd })]);
+      expect(await claudeCode.sessions.list({ cwd, limit: 5 })).toMatchObject([{ ref: 'session-1', cwd, title: 'hello' }]);
+      expect(await claudeCode.sessions.list({ limit: 5 })).toMatchObject([{ ref: 'session-1', cwd }]);
+    },
+  );
+
+  it('are found where the path is too long for the name of a folder, by the hash the CLI ends it with', async () => {
+    const cwd = `/${'a'.repeat(250)}`;
+    await keep(`-${'a'.repeat(199)}-1pk7m7i`, 'session-1', [said('hello', { cwd })]);
+    expect(await claudeCode.sessions.list({ cwd, limit: 5 })).toMatchObject([{ ref: 'session-1' }]);
+  });
+
+  it('tell two folders apart that the CLI keeps under one name', async () => {
+    await keep('-me-my-app', 'dashed', [said('hello', { cwd: '/me/my-app' })]);
+    await keep('-me-my-app', 'dotted', [said('hello', { cwd: '/me/my.app' })]);
+    const listed = await claudeCode.sessions.list({ limit: 5 });
+    expect(Object.fromEntries(listed.map(({ ref, cwd }) => [ref, cwd]))).toEqual({ dashed: '/me/my-app', dotted: '/me/my.app' });
+  });
+
+  it('say their folder and title past a first line that is long, and are not misled by what a message quotes', async () => {
+    await keep('-me-app', 'session-1', [
+      { type: 'file-history-snapshot', snapshot: 'x'.repeat(200_000) },
+      said('see {"cwd":"/elsewhere"}', { cwd: '/me/app' }),
+    ]);
+    expect(await claudeCode.sessions.list({ limit: 5 })).toMatchObject([{ cwd: '/me/app', title: 'see {"cwd":"/elsewhere"}' }]);
+  });
+
+  it.each([
+    ['the one the user gave it', [{ customTitle: 'Mine' }, { aiTitle: 'Its own' }], 'Mine'],
+    ['the last the user gave it', [{ customTitle: 'Mine' }, { customTitle: 'Mine "now"' }], 'Mine "now"'],
+    ['the one the CLI made up', [{ aiTitle: 'Its own' }], 'Its own'],
+    ['how it began', [], 'hello'],
+  ])('are called by %s', async (_, titles, title) => {
+    await keep('-me-app', 'session-1', [said('context for the model', { isMeta: true }), said('hello'), ...titles]);
+    expect((await claudeCode.sessions.list({ limit: 5 }))[0].title).toBe(title);
+  });
+
+  it('are read without what the user did not say, and to where the CLI was ended as it wrote', async () => {
+    await keep(
+      '-me-app',
+      'session-1',
+      [
+        said('context for the model', { isMeta: true }),
+        said('one', { uuid: 'user-1', timestamp: '2026-01-02T03:04:05.000Z' }),
+        replied('First.', { uuid: 'reply-1' }),
+        said('told to an agent of its own', { isSidechain: true }),
+        { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tool-1', content: 'a file' }] } },
+        replied('Then this.', { uuid: 'reply-2' }),
+        said('[Request interrupted by user]'),
+        said('two', { uuid: 'user-2' }),
+      ],
+      '{"type":"assistant","mess',
+    );
+    expect((await claudeCode.sessions.read('session-1'))?.turns).toEqual([
+      { ref: 'user-1/reply-2', user: 'one', reply: 'First.\n\nThen this.', at: Date.parse('2026-01-02T03:04:05.000Z') },
+      { ref: 'user-2/', user: 'two', reply: '' },
+    ]);
+  });
+
+  it('are none by a name that leads out of where they are kept', async () => {
+    await writeFile(join(work.folder, 'secret.jsonl'), '{}');
+    expect(await claudeCode.sessions.read('../../../secret')).toBeUndefined();
+  });
+});
+
+describe('how full a session is', () => {
+  it('is read from the report the CLI writes for a person', () => {
+    const report = `## Context Usage
+
+**Model:** claude-opus
+**Tokens:** 76.5k / 200k (38%)
+
+### Estimated usage by category
+
+| Category | Tokens | Percentage |
+|----------|--------|------------|
+| System prompt | 3.2k | 1.6% |
+| Messages | 1,250 | 0.6% |
+| Free space | 90.5k | 45.3% |
+| Autocompact buffer | 33k | 16.5% |
+
+### Memory Files
+
+| Type | Path | Tokens |
+|------|------|--------|
+| Project | /me/app/CLAUDE.md | 1.5k |
+
+### Skills
+
+| Skill | Source | Tokens |
+|-------|--------|--------|
+| review | User | 120 |
+`;
+    expect(windowIn(report)).toEqual({
+      tokens: 76_500,
+      max: 200_000,
+      percentage: 38,
+      categories: [
+        { name: 'System prompt', tokens: 3200, percentage: 1.6 },
+        { name: 'Messages', tokens: 1250, percentage: 0.6 },
+      ],
+      lists: [
+        { title: 'Memory files', items: [{ name: '/me/app/CLAUDE.md', tokens: 1500 }] },
+        { title: 'Skills', items: [{ name: 'review', tokens: 120 }] },
+      ],
+    });
+  });
+
+  it('is not known from anything else it says', () => {
+    expect(windowIn('No conversation found')).toBeUndefined();
+  });
+});

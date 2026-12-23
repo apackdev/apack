@@ -3,6 +3,7 @@
 // Run via `npm run test:external-pack` from the repo root.
 import { test, expect, waitForAppReady, type AppDriver } from '@apackdev/testing';
 import { acceptedRuntime, frontendAccepted, frontendUnloaded } from './_support/pack-frontend.ts';
+import { openSettingsJson } from './_support/settings-json.ts';
 
 test('advanced settings JSON provides offline declared completion, descriptions and validated saves', async ({ appPage, app }) => {
   const externalRequests: string[] = [];
@@ -15,40 +16,26 @@ test('advanced settings JSON provides offline declared completion, descriptions 
   await appPage.reload();
   await waitForAppReady(appPage);
   await app.waitForSurface('memos');
-  await app.navigate('host/settings');
-  await appPage.evaluate(() => {
-    const app = (window as any).applicationState;
-    app.sendToSurface('host/settings', { type: 'TAB.SELECT', tab: 'general' });
-    app.sendToSurface('host/settings', { type: 'GENERAL_NAV.SELECT', item: 'json' });
-  });
-  await expect(appPage.getByRole('heading', { name: 'Settings JSON' })).toBeVisible();
-  await expect(appPage.locator('.monaco-editor')).toBeVisible();
-  const original = await appPage.evaluate(async () => {
-    const monaco = (window as any).monaco;
-    const model = monaco.editor.getModels().find((model: any) => model.getLanguageId() === 'json');
-    const text = model.getValue();
-    const data = JSON.parse(text);
+  const settings = await openSettingsJson(appPage, app);
+  const original = await settings.text();
+  await settings.handle.evaluate(({ model }) => {
+    const data = JSON.parse(model.getValue());
     data.features['e2e-fixture/memos'].listTitle = 123;
     model.setValue(JSON.stringify(data, null, 2));
-    return text as string;
   });
   const save = appPage.getByRole('button', { name: 'Save', exact: true });
   await expect(save).toBeDisabled();
   await expect(appPage.getByText(/features\/e2e-fixture\/memos.*string/)).toBeVisible();
   await expect
     .poll(async () =>
-      appPage.evaluate(async () => {
-        const monaco = (window as any).monaco;
-        const model = monaco.editor.getModels().find((model: any) => model.getLanguageId() === 'json');
+      settings.handle.evaluate(async ({ monaco, model }) => {
         const worker = await (await monaco.json.getWorker())(model.uri);
         const diagnostics = await worker.doValidation(model.uri.toString());
-        return diagnostics.map((problem: any) => problem.message) as string[];
+        return diagnostics.map((problem) => problem.message);
       }),
     )
     .toContain('Incorrect type. Expected "string".');
-  const assistance = await appPage.evaluate(async (text) => {
-    const monaco = (window as any).monaco;
-    const model = monaco.editor.getModels().find((model: any) => model.getLanguageId() === 'json');
+  const assistance = await settings.handle.evaluate(async ({ monaco, model }, text) => {
     model.setValue(text);
     const worker = await (await monaco.json.getWorker())(model.uri);
     const validDiagnostics = await worker.doValidation(model.uri.toString());
@@ -64,17 +51,15 @@ test('advanced settings JSON provides offline declared completion, descriptions 
     const completion = await worker.doComplete(model.uri.toString(), { line: at.lineNumber - 1, character: at.column - 1 });
     return {
       hover: JSON.stringify(hover),
-      completions: completion.items.map((item: any) => item.label) as string[],
-      validDiagnostics: validDiagnostics.map((problem: any) => problem.message) as string[],
+      completions: completion?.items.map((item) => item.label),
+      validDiagnostics: validDiagnostics.map((problem) => problem.message),
     };
   }, original);
   expect(assistance.validDiagnostics).toEqual([]);
   expect(assistance.hover).toContain('Heading shown above the memo list');
   expect(assistance.completions).toContain('listTitle');
   await expect(save).toBeDisabled();
-  await appPage.evaluate((text) => {
-    const monaco = (window as any).monaco;
-    const model = monaco.editor.getModels().find((model: any) => model.getLanguageId() === 'json');
+  await settings.handle.evaluate(({ model }, text) => {
     const data = JSON.parse(text);
     data.features['e2e-fixture/memos'].listTitle = 'Saved through JSON';
     model.setValue(JSON.stringify(data, null, 2));

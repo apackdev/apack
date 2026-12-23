@@ -48,17 +48,13 @@
               An async function body receiving <code class="text-neutral-400">params</code>, <code class="text-neutral-400">services</code>,
               <code class="text-neutral-400">z</code>, and <code class="text-neutral-400">flowId</code>.
             </p>
-            <div class="overflow-hidden border rounded-md border-neutral-700" style="height: 250px">
-              <SimpleMonacoEditor
-                :model-value="(node as any).actionFn || ''"
-                language="typescript"
-                :function-body="true"
-                dsl-type="action"
-                :dsl-params="codeDslParams"
-                :options="codeEditorOptions"
-                @update:model-value="updateActionFn"
-              />
-            </div>
+            <ScriptField
+              :value="nodeData.actionFn ?? ''"
+              :params="RUN_SO_FAR"
+              label="Inline code"
+              height="250px"
+              @update:value="$emit('update-node', { actionFn: $event })"
+            />
           </div>
         </template>
 
@@ -210,7 +206,8 @@ import {
 import BaseForm from '@apackdev/ui/components/BaseForm';
 import TipSection from '@apackdev/ui/components/TipSection';
 import { withDefault, writtenDefault } from '../create/field-default.ts';
-import SimpleMonacoEditor from '@apackdev/ui/components/SimpleMonacoEditor';
+import ScriptField from '../script-field.vue';
+import { RUN_SO_FAR } from '../script-params.ts';
 import type { NodeEntity } from '#generated/types.ts';
 import type { FormResources } from '../form-props.ts';
 import type { ActionNode } from './types.ts';
@@ -242,25 +239,6 @@ const isCodeMode = computed(() => nodeData.value.mode === 'code');
 const toggleMode = () => {
   const newMode = isCodeMode.value ? 'template' : 'code';
   emit('update-node', { mode: newMode });
-};
-
-// Code mode config
-const codeDslParams = {
-  event: { type: 'ExecutionEvent' },
-  steps: { type: 'StepRun[]' },
-  lastStep: { type: 'Omit<StepRun, "timestamp">' },
-};
-
-const codeEditorOptions = {
-  lineNumbers: 'off' as const,
-  glyphMargin: false,
-  folding: false,
-  lineDecorationsWidth: 8,
-  lineNumbersMinChars: 0,
-};
-
-const updateActionFn = (code: string) => {
-  emit('update-node', { actionFn: code });
 };
 
 // Get selected action from actions list

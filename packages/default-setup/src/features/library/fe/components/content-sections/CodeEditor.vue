@@ -1,54 +1,46 @@
 <template>
-  <div class="overflow-hidden" :style="{ height: containerHeight + 'px' }">
-    <UnifiedMonacoEditor
-      :model-value="content.text"
-      :language="resolvedLanguage"
-      preset="codeEditor"
-      :options="{ scrollbar: { alwaysConsumeMouseWheel: false } }"
-      @update:model-value="emit('update', $event)"
-      @mount="handleMount"
+  <div class="overflow-hidden" :style="{ height: `${height}px` }">
+    <Editor
+      ref="editor"
+      :value="content.text"
+      :language="fileName ? getLanguageFromPath(fileName) : content.language"
+      :options="FILE_OPTIONS"
+      :label="fileName ?? 'Code'"
+      @update:value="$emit('update', $event)"
     />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue';
-import type { editor, IDisposable } from 'monaco-editor';
-import UnifiedMonacoEditor from '@apackdev/ui/components/UnifiedMonacoEditor';
-import { getLanguageFromPath } from '@apackdev/ui/components/monaco-config';
+import { ref, useTemplateRef, watch } from 'vue';
+import Editor from '@apackdev/ui/design/CodeEditor';
+import { getLanguageFromPath } from '@apackdev/ui/monaco/languages';
+import { FILE_OPTIONS } from '@apackdev/ui/monaco/options';
 import type { CodeContent } from '#features/library/be/types.ts';
 
-const MIN_HEIGHT = 320; // 20rem
-
-const props = defineProps<{
+defineProps<{
   content: CodeContent;
   fileName?: string;
 }>();
 
-const emit = defineEmits<{
+defineEmits<{
   update: [content: string];
 }>();
 
-const containerHeight = ref(MIN_HEIGHT);
-let sizeChangeDisposable: IDisposable | null = null;
+const MIN_HEIGHT = 320;
 
-const resolvedLanguage = computed(() => {
-  if (props.fileName) return getLanguageFromPath(props.fileName);
-  return props.content.language || 'plaintext';
-});
-
-const handleMount = (editorInstance: editor.IStandaloneCodeEditor) => {
-  const updateHeight = () => {
-    const contentHeight = editorInstance.getContentHeight();
-    containerHeight.value = Math.max(MIN_HEIGHT, contentHeight);
-  };
-
-  sizeChangeDisposable = editorInstance.onDidContentSizeChange(updateHeight);
-  updateHeight();
-};
-
-onBeforeUnmount(() => {
-  sizeChangeDisposable?.dispose();
-  sizeChangeDisposable = null;
-});
+// As tall as its text, so that the page scrolls and not the section
+const height = ref(MIN_HEIGHT);
+const editor = useTemplateRef('editor');
+watch(
+  () => editor.value?.editor,
+  (made) => {
+    if (!made) return;
+    const fit = () => {
+      height.value = Math.max(MIN_HEIGHT, made.getContentHeight());
+    };
+    made.onDidContentSizeChange(fit);
+    fit();
+  },
+);
 </script>

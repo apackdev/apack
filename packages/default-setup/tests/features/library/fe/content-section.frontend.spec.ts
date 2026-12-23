@@ -4,20 +4,20 @@ import { defineComponent, h } from 'vue';
 import type { ContentSection } from '@apackdev/sdk';
 import { mount, unmountAll } from '../../../_support/page.ts';
 
-/** Stands in for an editor jsdom can't draw: a plain text box with what the editor is given */
-const textBox = vi.hoisted(() => ({ make: (): unknown => undefined }));
-vi.mock('@apackdev/ui/components/UnifiedMonacoEditor', () => ({ default: textBox.make() }));
-vi.mock('@apackdev/ui/components/tiptap/TiptapEditor', () => ({ default: textBox.make() }));
-textBox.make = () =>
+/** Stands in for an editor jsdom can't draw: a plain text box with what the editor is given, and told, as `text` */
+const textBox = vi.hoisted(() => ({ make: (_text: string): unknown => undefined }));
+vi.mock('@apackdev/ui/design/CodeEditor', () => ({ default: textBox.make('value') }));
+vi.mock('@apackdev/ui/components/tiptap/TiptapEditor', () => ({ default: textBox.make('modelValue') }));
+textBox.make = (text) =>
   defineComponent({
-    props: { modelValue: String },
-    emits: ['update:modelValue'],
+    props: [text],
+    emits: [`update:${text}`],
     setup:
       (props, { emit }) =>
       () =>
         h('textarea', {
-          value: props.modelValue,
-          onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLTextAreaElement).value),
+          value: (props as Record<string, unknown>)[text],
+          onInput: (event: Event) => emit(`update:${text}`, (event.target as HTMLTextAreaElement).value),
         }),
   });
 const { default: ContentSectionEditor } = await import('#features/library/fe/components/content-sections/ContentSectionEditor.vue');

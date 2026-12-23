@@ -779,6 +779,8 @@ const CLOCK_BY_DESIGN: Record<string, string> = {
     "a request to GitHub's API: network, which no CPU reading describes",
   'packages/default-setup/src/features/code/be/services/github.ts':
     "a request to GitHub's sign-in or API: network, which no CPU reading describes",
+  'packages/default-setup/src/features/agents/be/agent-process.ts':
+    "an agent asked one thing waits on its model's API, during which it is idle by design, and a kill's grace",
   'packages/default-setup/src/features/code/be/services/claude-code/runner.ts':
     "a one-shot claude subcommand waits on the model's API, during which the child is idle by design, and a kill's grace",
   'packages/default-setup/src/features/code/be/services/codex/runner.ts':
