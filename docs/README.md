@@ -28,9 +28,9 @@ roadmap the decisions behind it. Consult document status rather than
 treating historical handoffs as additional instructions. Other goals and plans carry their own status;
 this index is not a second backlog.
 
-For interactive Windows development and native debugging, use the
+For interactive Windows development, use the
 [Windows development VM guide](references/guides/windows-development-vm.md). It covers access, source
-transfer, focused validation, costs, shutdown and recovery; it does not replace the goal's final gates.
+transfer, focused validation, costs, shutdown and recovery.
 
 For this host's shared external OrbStack data location, safe relocation and verification, see the
 [Docker storage guide](references/guides/docker-storage.md).
