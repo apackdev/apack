@@ -565,8 +565,8 @@ describe('the tabs', () => {
     const group: Group = { id: 'BrowserGroup-1', name: 'Group 1', color: 'blue', isCollapsed: false };
     await show({ tabs: [tab('a', { group: group.id }), tab('b'), tab('c')], groups: [group] });
     await chooseOf(1, 'Add to group', 'Group 1');
-    // The strip draws a group's tabs together, wherever the others of it stand
-    const tabs = [{ id: 'a', group: group.id }, { id: 'c' }, { id: 'b', group: group.id }];
+    // A group's tabs stand together, so it comes before the one that is in none
+    const tabs = [{ id: 'a', group: group.id }, { id: 'b', group: group.id }, { id: 'c' }];
     expect(asked).toEqual([{ type: 'arrange', window: 'main', tabs }]);
   });
 
