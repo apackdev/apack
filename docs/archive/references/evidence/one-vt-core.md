@@ -1223,7 +1223,7 @@ run built exactly what CI would clone. The remaining entry is other work's.
 
 It also ran at a load average of **26**, the quietest conditions any chain got today — and it is the only
 full run that passed without a timing casualty, which is the fifth piece of evidence for
-[the load-sensitive cluster](../../../issues/ISSUE-load-sensitive-timing-tests.md) rather than a coincidence.
+[the load-sensitive cluster](../../issues/ISSUE-load-sensitive-timing-tests.md) rather than a coincidence.
 
 **The only change to the tree after this gate is this record of it**, which is unavoidable: the
 documentation tree is an input to two of the steps, so a run can be taken before the writing or after it
