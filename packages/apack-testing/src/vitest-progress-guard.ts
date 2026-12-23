@@ -4,9 +4,9 @@
  * A busy machine makes a test slow and never stuck, so a deadline measured on the clock fails healthy tests for the
  * load they ran under. This watches the worker's process tree instead — the worker and everything it started — with
  * the same reading `runWatched` and `runCommand` take, and fails what is running when that tree goes `IDLE_MS`
- * without CPU. A test that spins is the other hang, and it fails when its tree has spent its CPU budget: the test's
- * `meta: cpuBudget(ms)`, or the config's `apack.testCpuMs`. Under `APACK_CEILING=loose` (the Linux test container, whose
- * VM counts the host's load as its own CPU) that budget is held at ten times its size.
+ * without CPU. A test that spins is the other hang, and it fails when its tree has spent `CPU_MS`, or what the test
+ * declares with `meta: cpuBudget(ms)`. Under `APACK_CEILING=loose` (the Linux test container, whose VM counts the host's
+ * load as its own CPU) that budget is held at ten times its size.
  *
  * `aroundEach` holds a test with its `beforeEach` and `afterEach`; `aroundAll` holds a file's `beforeAll`,
  * `afterAll` and the time between its tests. One reading serves both, and while a test runs only it is judged, so a
@@ -46,16 +46,20 @@ import { describeLeftovers, leftoversIn, listProcesses, type Leftover } from './
  */
 const realClock: WatchClock = { now: Date.now.bind(Date), every: setInterval, stopEvery: clearInterval };
 const realTimeout = setTimeout;
+const realImmediate = setImmediate;
 
-const provided = <K extends 'apack.idleMs' | 'apack.testCpuMs'>(key: K): number | undefined => {
+/** What one test may spend unless it declares more: far past what any here needs, since its one use is to end a loop */
+const CPU_MS = 300_000;
+
+const providedIdleMs = (): number | undefined => {
   try {
-    return inject(key);
+    return inject('apack.idleMs');
   } catch {
     return undefined;
   }
 };
 
-const idleMs = provided('apack.idleMs') ?? IDLE_MS;
+const idleMs = providedIdleMs() ?? IDLE_MS;
 
 /**
  * **`expect.poll`'s default is this guard's stall window, not Vitest's one second.** A poll cannot turn its clock off,
@@ -83,8 +87,6 @@ if (!(WRAPPED_WAIT_FOR in vi.waitFor)) {
   wrapped[WRAPPED_WAIT_FOR] = true;
   vi.waitFor = wrapped;
 }
-const defaultBudgetMs = provided('apack.testCpuMs');
-
 interface Running {
   readonly what: string;
   readonly budgetMs: number | undefined;
@@ -390,13 +392,19 @@ aroundAll(async (runSuite) => {
 
 aroundEach(async (runTest, context) => {
   const meta = context.task.meta as ProgressMeta;
-  const budget = meta.cpuBudgetMs ?? defaultBudgetMs;
+  const budget = meta.cpuBudgetMs ?? CPU_MS;
   await watch(
     'test',
     `"${context.task.name}"`,
     budget,
     async () => {
       await runTest();
+      // The worker answers vitest between turns of its event loop, and a test that is synchronous, or awaits only what
+      // is there already, never turns it: a file of such tests would be one block as long as all of them, which on a
+      // slow machine passes the 60s vitest waits for an answer
+      await new Promise((resolve) => {
+        realImmediate(resolve);
+      });
     },
     (entry, spentMs) => {
       // A shared test's spend is its siblings' too, so it records none rather than one a reporter would misread

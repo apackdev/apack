@@ -10,7 +10,7 @@
       @click="emit('update:modelValue', !modelValue)"
     >
       <span
-        class="inline-block h-3.5 w-3.5 rounded-full bg-fg-on-accent shadow-sm transition-transform duration-fast"
+        class="inline-block h-3.5 w-3.5 rounded-full bg-fg-on-accent transition-transform duration-fast"
         :class="modelValue ? 'translate-x-4' : 'translate-x-0.5'"
       />
     </button>

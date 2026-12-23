@@ -2,7 +2,7 @@
 // as `index.md` beside them. An export, an import and what a pack ships are all such a folder.
 import { createHash } from 'node:crypto';
 import { looseSpelling } from '#features/code/be/utils/taken-name.ts';
-import { fileNameOf, readPageFile, type FiledPage } from './codec.ts';
+import { fileNameOf, readPageFile, type FiledPage, type ReadPage } from './codec.ts';
 import type { PageId } from './entities.ts';
 
 /** A page with the ones under it, in their order */
@@ -38,7 +38,7 @@ function freeName(name: string, taken: Set<string>): string {
 }
 
 /** A page read from a folder: which one it is, and the one it is under */
-export interface FolderPage extends PlacedFile {
+export interface FolderPage extends PlacedFile, Pick<ReadPage, 'says'> {
   id: PageId;
   parent?: PageId;
 }
@@ -71,11 +71,11 @@ export function pagesIn(files: readonly { path: string; text: string }[], place:
     under: Read[];
   }
   const read = (path: string, name: string, text: string, under: Read[]): Read => {
-    const { page, problem } = readPageFile(text, name);
+    const { page, says, problem } = readPageFile(text, name);
     if (problem) problems.push(`${path}: ${problem}`);
     const id = page.id && !named.has(page.id) ? page.id : pageAt(place, path);
     named.add(id);
-    return { id, path, name, page: { ...page, id }, under };
+    return { id, path, name, page: { ...page, id }, says, under };
   };
   /** What is in a directory, by its path up to and with the last `/` */
   const readDirectory = (directory: string, name: string, inIt: readonly { path: string; text: string }[]): Read[] => {
@@ -96,6 +96,6 @@ export function pagesIn(files: readonly { path: string; text: string }[], place:
   };
 
   const inOrder = (pages: readonly Read[], parent?: PageId): FolderPage[] =>
-    pages.flatMap(({ id, path, page, under }) => [{ id, path, page, ...(parent && { parent }) }, ...inOrder(under, id)]);
+    pages.flatMap(({ id, path, page, says, under }) => [{ id, path, page, says, ...(parent && { parent }) }, ...inOrder(under, id)]);
   return { pages: inOrder(readDirectory('', '', files)), problems };
 }

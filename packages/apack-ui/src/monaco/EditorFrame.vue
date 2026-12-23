@@ -1,7 +1,7 @@
 <template>
   <!-- Tab belongs to the text, so what leaves it is Escape and then Tab -->
   <div
-    class="editor-frame relative h-full w-full"
+    class="editor-frame relative h-full min-h-[100px] w-full"
     role="presentation"
     @keydown.capture="tabExit.keydownCapture"
     @keydown="tabExit.keydown"
@@ -60,25 +60,21 @@ onMounted(async () => {
 const reloadWindow = () => window.electronAPI?.apiStatus.reload();
 </script>
 
-<style>
-.editor-frame {
-  min-height: 100px;
-}
-
+<style scoped>
 /* What Monaco opens over its text it opens over the app around the editor too */
-.editor-frame :is(.monaco-hover, .monaco-editor-overlaymessage, .zone-widget) {
+.editor-frame :deep(:is(.monaco-hover, .monaco-editor-overlaymessage, .zone-widget)) {
   z-index: 100 !important;
 }
-.editor-frame .suggest-widget {
+.editor-frame :deep(.suggest-widget) {
   z-index: 1000 !important;
 }
-.editor-frame .suggest-details {
+.editor-frame :deep(.suggest-details) {
   z-index: 1001 !important;
 }
 
 /* Monaco draws a button's tooltip outside the editor and over the button (monaco-editor#5177), where it would take the
    click. The rest of what it draws there, its menus among them, keeps its clicks. */
-.context-view:has(.monaco-hover[role='tooltip']) {
+:global(.context-view:has(.monaco-hover[role='tooltip'])) {
   pointer-events: none !important;
 }
 </style>

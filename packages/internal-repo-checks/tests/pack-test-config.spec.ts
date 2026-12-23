@@ -2,8 +2,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { PACK_DIRS } from '../../../scripts/lib/import-populations.ts';
 import { callsHelper, declaresKey } from './_support/config-code.ts';
-import { repoFiles } from './_support/repo-files.ts';
 
 /**
  * A pack's vitest config is a call to `definePackTestConfig`, not a copy of one.
@@ -32,14 +32,9 @@ const DECLARES_ITS_OWN_TEST_BLOCK: Record<string, string> = {
     'Separate Node/backend and Vue/jsdom frontend projects, both composed from the helper; it configures one environment per call, not a project matrix.',
 };
 
-const tracked = (pattern: string): string[] => repoFiles(pattern);
-
-/** Every pack in the repo that has a vitest config: a directory holding both `apack.json` and one */
+/** Every pack in the repo that has a vitest config */
 const packConfigs = (): string[] =>
-  tracked('*apack.json')
-    .map((manifest) => path.join(path.dirname(manifest), 'vitest.config.ts'))
-    .filter((config) => fs.existsSync(path.join(REPO_ROOT, config)))
-    .sort();
+  PACK_DIRS.map((pack) => path.join(pack, 'vitest.config.ts')).filter((config) => fs.existsSync(path.join(REPO_ROOT, config)));
 
 /** Whether the code calls the helper, and whether it declares a `test` block of its own */
 const calls = (source: string): boolean => callsHelper(source, HELPER);

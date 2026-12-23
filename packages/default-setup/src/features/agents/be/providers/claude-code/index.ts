@@ -1,6 +1,7 @@
 // Claude Code, by its command line: a process for each turn, which goes on with a session it keeps in a file.
 import { runAgent } from '../../agent-process.ts';
-import type { AgentProvider, SessionAt, SessionCut } from '../../provider.ts';
+import type { AgentProvider, SessionAt } from '../../provider.ts';
+import type { SessionCut } from '../../types.ts';
 import { windowIn } from './context.ts';
 import { claude, claudeEnv } from './program.ts';
 import { copyOf, idOf, resuming } from './session-ref.ts';
@@ -21,9 +22,9 @@ export const claudeCode: AgentProvider = {
       opening: { args: ['--permission-mode', 'plan', ...resuming(session.ref)], content: `/compact ${words ?? ''}`.trim() },
     }),
 
-  // Both are a copy, which it makes as it takes the next turn: what a session is cut to stays in the one it was
-  fork: async (session, cut) => (cut.dropped.length > 0 ? cutTo(session, cut) : copyOf(session.ref)),
-  rollBack: async (session, cut) => (cut.dropped.length > 0 ? cutTo(session, cut) : session.ref),
+  // Both are a copy, which it makes as it takes the next turn
+  fork: cutTo,
+  rollBack: cutTo,
 
   async rewindFiles({ ref, cwd }, turnRef) {
     const [message] = turnRef.split('/');
@@ -53,7 +54,10 @@ export const claudeCode: AgentProvider = {
   },
 };
 
-/** The session up to the last reply that is kept, where it still has that */
+/**
+ * The session up to the last reply that is kept, where it still has that. By name, for the session itself may have gone on
+ * when the copy is made
+ */
 async function cutTo({ ref, cwd }: SessionAt, { kept }: SessionCut): Promise<string | undefined> {
   const reply = kept.map((turn) => turn.split('/')[1]).findLast(Boolean);
   return reply && (await hasReply({ ref: idOf(ref), cwd }, reply)) ? copyOf(ref, reply) : undefined;

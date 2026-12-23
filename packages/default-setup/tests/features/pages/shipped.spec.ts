@@ -15,7 +15,12 @@ function installed() {
     pages,
     /** Ships pages by name and content, and answers what was done to which */
     ship(contents: Record<string, string>) {
-      const shipped = Object.entries(contents).map(([name, content]) => ({ id: idOf(name), path: `${name}.md`, page: text(content) }));
+      const shipped = Object.entries(contents).map(([name, content]) => ({
+        id: idOf(name),
+        path: `${name}.md`,
+        page: text(content),
+        says: [],
+      }));
       const changes = shippedChanges(shipped, written, pages);
       for (const { id, page } of [...changes.create, ...changes.update]) pages.set(id, page);
       for (const id of changes.remove) pages.delete(id);

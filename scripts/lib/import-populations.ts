@@ -62,7 +62,7 @@ export function readJsonFile<T>(file: string): T {
 let packsInRepo: string[] | undefined;
 
 /** Whether the file `name` in `dir` makes that a pack: a `pack.ts` beside its `package.json`, or an `apack.json` */
-export const makesPack = (dir: string, name: string): boolean =>
+const makesPack = (dir: string, name: string): boolean =>
   name === 'apack.json' || (name === 'pack.ts' && fs.existsSync(path.join(dir, 'package.json')));
 
 /**

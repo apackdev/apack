@@ -13,7 +13,6 @@ import {
   findExtensionlessOwnModules,
   findHostImports,
   findJsSpecifiers,
-  findMissingSourceConditions,
   findPackageScriptImports,
   findPackBackendConsole,
   findPackWindowStorage,
@@ -42,11 +41,8 @@ import {
   packageSourceDirs,
   CHECK_IDS,
   type CoveredRuleId,
-  DECLARES_SOURCE_BY_DESIGN,
   type ImportRuleId,
   SHARED_LIST_CONSUMERS,
-  sourceConditionPackages,
-  SOURCE_CONDITION,
   checkedDirs,
   type ImportRule,
   packCodeDirs,
@@ -927,11 +923,6 @@ const FIRES: Record<ImportRuleId, () => string[]> = {
     writeAt(path.relative(root, path.join(outer, 'packages', 'server', 'dist', 'types.d.ts')), 'export {};\n');
     return findCrossCheckoutResolution(inner);
   },
-  findMissingSourceConditions: () => {
-    workspace();
-    writeAt('packages/consumer/tsconfig.json', '{ "compilerOptions": { "strict": true } }');
-    return conditionProblems();
-  },
 };
 
 /**
@@ -943,9 +934,9 @@ const FIRES: Record<ImportRuleId, () => string[]> = {
  * pack, and the named rule has to be the one that reports it.
  *
  * Keyed by `CoveredRuleId`, derived from the entries, so a rule that starts claiming coverage without evidence
- * does not compile. The three relationships underneath differ — `elmdb-imports` is run by its repo rule for the
- * pack population, `own-modules` takes over a population its repo rule excludes, and `source-resolution` refuses
- * the same pack config from outside this repo — but what has to hold is one thing, so it is one table.
+ * does not compile. The two relationships underneath differ — `elmdb-imports` is run by its repo rule for the
+ * pack population, and `own-modules` takes over a population its repo rule excludes — but what has to hold is one
+ * thing, so it is one table.
  */
 const COVERED_BY: Record<CoveredRuleId, { files: Record<string, string>; finding: string }> = {
   // The base fixture writes `src/sibling.ts`, which is what makes the `.js` resolvable-but-wrong
@@ -956,11 +947,6 @@ const COVERED_BY: Record<CoveredRuleId, { files: Record<string, string>; finding
   findElmdbImports: {
     files: { 'src/f.ts': "import { Database } from 'elmdb';\n" },
     finding: 'packages/demo-pack/src/f.ts:1: elmdb',
-  },
-  // Its config route, which reads the pack root's own listing — so the config goes there, not under a subdirectory
-  findMissingSourceConditions: {
-    files: { 'vitest.config.ts': `export default { resolve: { conditions: ['${SOURCE_CONDITION}'] } };\n` },
-    finding: `packages/demo-pack/vitest.config.ts:1: ${SOURCE_CONDITION}`,
   },
 };
 
@@ -2261,36 +2247,6 @@ describe('findRepositoryCasts', () => {
   });
 });
 
-/** A workspace package whose exports resolve source under the condition, and a consumer that imports it */
-function workspace(): void {
-  writeAt(
-    'packages/lib/package.json',
-    JSON.stringify({
-      name: '@apackdev/lib',
-      exports: { '.': { [SOURCE_CONDITION]: './src/index.ts', default: './dist/index.js' } },
-    }),
-  );
-  writeAt('packages/lib/src/index.ts', 'export const x = 1;');
-  writeAt('packages/consumer/package.json', JSON.stringify({ name: '@app/consumer' }));
-  writeAt('packages/consumer/src/app.ts', "import { x } from '@apackdev/lib';\nexport const y = x;\n");
-}
-
-/** A second package with code of its own, for the configs that reach across directories */
-function otherPackage(): void {
-  writeAt('packages/other/package.json', JSON.stringify({ name: '@app/other' }));
-  writeAt('packages/other/src/own.ts', 'export const own = 1;\n');
-}
-
-/** The problems for the temp root, with the given exceptions in place of the repo's */
-function conditionProblems(exceptions = new Map<string, string>(), packExceptions = new Map<string, string>()): string[] {
-  return findMissingSourceConditions(root, exceptions, packExceptions);
-}
-
-const NEEDS = (file: string, option: string) =>
-  `${file}: needs ${option} with "${SOURCE_CONDITION}", or an entry in RESOLVES_DIST_BY_DESIGN saying why it resolves dist`;
-const TSCONFIG_OPTION = 'compilerOptions.customConditions';
-const VITE_OPTION = 'resolve.conditions (and ssr.resolve.conditions)';
-
 describe('findCrossCheckoutResolution', () => {
   it('holds for the repo', () => {
     expect(findCrossCheckoutResolution()).toEqual([]);
@@ -2322,347 +2278,5 @@ describe('findCrossCheckoutResolution', () => {
         `@app/server resolves to ${fs.realpathSync(path.join(outer, 'packages', 'server', 'dist', 'types.d.ts'))}, outside this checkout`,
       ),
     ]);
-  });
-});
-
-describe('findMissingSourceConditions', () => {
-  beforeEach(workspace);
-
-  it('lists the workspace packages whose exports resolve source under the condition', () => {
-    expect(sourceConditionPackages(root)).toEqual(['@apackdev/lib']);
-    // @apackdev/testing is not among them: its entries resolve its built bundle whoever loads them, so a
-    // config importing it selects nothing and needs no condition
-    // The API participates for TypeScript; its runtime entry still resolves the compiled server.
-    expect(sourceConditionPackages()).toEqual(['@apackdev/sdk', '@apackdev/ui', '@app/server']);
-  });
-
-  // Every config-file name the check recognises, with the option each kind declares the condition in
-  it.each([
-    ['tsconfig.json', '{ "compilerOptions": { "strict": true } }', TSCONFIG_OPTION],
-    ['tsconfig.build.json', '{ "extends": "./tsconfig.json" }', TSCONFIG_OPTION],
-    ['tsconfig-build.json', '{ "compilerOptions": { "strict": true } }', TSCONFIG_OPTION],
-    ['vite.config.ts', 'export default { build: {} };', VITE_OPTION],
-    ['vite.config.prod.ts', 'export default { build: {} };\n', VITE_OPTION],
-    ['vitest.config.mts', 'export default { test: {} };', VITE_OPTION],
-    ['vitest.node.config.mts', 'export default { test: {} };\n', VITE_OPTION],
-    ['tsup.config.ts', "export default { entry: ['src/app.ts'] };", 'conditions'],
-    ['tsdown.config.ts', "export default { entry: ['src/app.ts'] };", 'conditions'],
-    ['rollup.config.mjs', "export default { input: 'src/app.ts' };\n", 'conditions'],
-    ['rollup-defs.config.mjs', "export default { input: 'src/app.ts' };\n", 'conditions'],
-    ['esbuild.config.ts', 'export default { entry: [] };\n', 'conditions'],
-    ['build.config.ts', 'export default { entries: [] };\n', 'conditions'],
-  ])('flags %s, naming the option it needs', (file, content, option) => {
-    writeAt(`packages/consumer/${file}`, content);
-    expect(conditionProblems()).toEqual([NEEDS(`packages/consumer/${file}`, option)]);
-  });
-
-  it.each([
-    ['declared directly', 'tsconfig.json', '{ "compilerOptions": { "customConditions": ["@apackdev/source"] } }'],
-    ['a vite config listing it', 'vite.config.ts', "export default { resolve: { conditions: ['@apackdev/source'] } };"],
-    [
-      'a list the file declares',
-      'vitest.config.ts',
-      `const conditions = ['${SOURCE_CONDITION}', 'node'];\nexport default { resolve: { conditions } };\n`,
-    ],
-    [
-      'a spread of a list the file declares',
-      'vitest.config.ts',
-      `const base = ['${SOURCE_CONDITION}'];\nexport default { resolve: { conditions: [...base, 'node'] } };\n`,
-    ],
-    [
-      'an option set by assignment',
-      'vitest.config.ts',
-      `export default { esbuildOptions(o) { o.conditions = ['${SOURCE_CONDITION}', 'module']; } };\n`,
-    ],
-  ])('accepts a config declaring the condition with %s', (_form, file, content) => {
-    writeAt(`packages/consumer/${file}`, content);
-    expect(conditionProblems()).toEqual([]);
-  });
-
-  it('follows an extends chain and a config merged from another one', () => {
-    writeAt('packages/consumer/tsconfig.json', '{ "compilerOptions": { "customConditions": ["@apackdev/source"] } }');
-    // A comment and a trailing comma: tsconfigs are JSONC
-    writeAt('packages/consumer/tsconfig.test.json', '{\n  // built on the package tsconfig\n  "extends": "./tsconfig.json",\n}');
-    writeAt('packages/consumer/vite.config.ts', "export default { resolve: { conditions: ['@apackdev/source'] } };");
-    writeAt('packages/consumer/vitest.config.ts', "import viteConfig from './vite.config';\nexport default mergeConfig(viteConfig, {});");
-    expect(conditionProblems()).toEqual([]);
-  });
-
-  it.each([
-    ['a tsconfig extending a package base', '{ "extends": "@app/tsconfig/base.json" }'],
-    ['a tsconfig extending a file named anything', '{ "extends": "./base.tsconfig.json" }'],
-  ])('follows %s', (_form, content) => {
-    writeAt('packages/consumer/node_modules/@app/tsconfig/package.json', JSON.stringify({ name: '@app/tsconfig' }));
-    writeAt(
-      'packages/consumer/node_modules/@app/tsconfig/base.json',
-      `{ "compilerOptions": { "customConditions": ["${SOURCE_CONDITION}"] } }`,
-    );
-    writeAt('packages/consumer/base.tsconfig.json', `{ "compilerOptions": { "customConditions": ["${SOURCE_CONDITION}"] } }`);
-    writeAt('packages/consumer/tsconfig.json', content);
-    expect(conditionProblems()).toEqual([]);
-  });
-
-  it('takes the conditions a config sets over the ones it merged, which they replace', () => {
-    writeAt('packages/consumer/vite.config.ts', `export default { resolve: { conditions: ['${SOURCE_CONDITION}'] } };\n`);
-    writeAt(
-      'packages/consumer/vitest.config.ts',
-      "import viteConfig from './vite.config';\nexport default mergeConfig(viteConfig, { resolve: { conditions: ['node'] } });\n",
-    );
-    expect(conditionProblems()).toEqual([NEEDS('packages/consumer/vitest.config.ts', VITE_OPTION)]);
-  });
-
-  it.each([
-    ['the condition named in another option', `export default { test: { exclude: ['${SOURCE_CONDITION}'] } };\n`],
-    ['the condition named in an unrelated string', `export default { name: '${SOURCE_CONDITION} demo', test: {} };\n`],
-    ['a comment before a closing token', `export default { test: {\n  // '${SOURCE_CONDITION}' would go here\n} };\n`],
-    [
-      'a comment after the last element',
-      `export default { resolve: { conditions: [\n  'node',\n  // and '${SOURCE_CONDITION}', one day\n] } };\n`,
-    ],
-    [
-      'the condition named only in a comment',
-      `// resolve.conditions carries '${SOURCE_CONDITION}' — in a comment, so it declares nothing\nexport default { test: {} };\n`,
-    ],
-  ])('declares nothing with %s', (_form, content) => {
-    writeAt('packages/consumer/vitest.config.ts', content);
-    expect(conditionProblems()).toEqual([NEEDS('packages/consumer/vitest.config.ts', VITE_OPTION)]);
-  });
-
-  it.each([
-    ['comes from outside this file', "import { conditions } from './shared-conditions';\nexport default { resolve: { conditions } };\n"],
-    ['is built by', 'export default { resolve: { conditions: buildConditions() } };\n'],
-  ])("says a condition list that %s can't be read", (why, content) => {
-    writeAt('packages/consumer/vitest.config.ts', content);
-    expect(conditionProblems()).toEqual([expect.stringContaining(why)]);
-  });
-
-  it('ignores a config whose tree imports no source-condition package, and a solution tsconfig', () => {
-    otherPackage();
-    writeAt('packages/other/src/app.ts', "import { readFile } from 'node:fs/promises';\nexport const r = readFile;\n");
-    writeAt('packages/other/tsconfig.json', '{ "compilerOptions": { "strict": true } }');
-    writeAt('packages/consumer/tsconfig.json', '{ "files": [], "references": [{ "path": "./tsconfig.app.json" }] }');
-    writeAt('packages/consumer/tsconfig.app.json', '{ "compilerOptions": { "customConditions": ["@apackdev/source"] } }');
-    expect(conditionProblems()).toEqual([]);
-  });
-
-  it('ignores the package name in a comment or a string, and skips node_modules and dist', () => {
-    writeAt('packages/plain/package.json', JSON.stringify({ name: '@app/plain' }));
-    writeAt('packages/plain/src/app.ts', "// import { x } from '@apackdev/lib';\nexport const hint = 'install @apackdev/lib first';\n");
-    writeAt('packages/plain/node_modules/dep/index.ts', "import { x } from '@apackdev/lib';\n");
-    writeAt('packages/plain/dist/index.js', "import { x } from '@apackdev/lib';\n");
-    writeAt('packages/plain/tsconfig.json', '{ "compilerOptions": { "strict": true } }');
-    expect(conditionProblems()).toEqual([]);
-  });
-
-  it('asks nothing of the config in a directory whose own code imports nothing', () => {
-    writeAt(
-      'packages/consumer/tsconfig.json',
-      `{ "compilerOptions": { "customConditions": ["${SOURCE_CONDITION}"] }, "include": ["src/**/*"] }`,
-    );
-    writeAt('packages/consumer/tsconfig.scripts.json', '{ "compilerOptions": { "strict": true }, "include": ["scripts/**/*.ts"] }');
-    writeAt('packages/consumer/scripts/run.ts', "import { readFile } from 'node:fs/promises';\nexport const r = readFile;\n");
-    expect(conditionProblems()).toEqual([]);
-  });
-
-  it('compiles the include of a tsconfig that lists no files but references others', () => {
-    writeAt(
-      'packages/consumer/tsconfig.json',
-      '{ "files": [], "references": [{ "path": "./tsconfig.node.json" }], "include": ["src/**/*"] }',
-    );
-    expect(conditionProblems()).toEqual([NEEDS('packages/consumer/tsconfig.json', TSCONFIG_OPTION)]);
-  });
-
-  it.each([
-    ['a tsconfig whose include reaches another package', 'packages/other/tsconfig.json', '{ "include": ["../consumer/src/**/*"] }'],
-    [
-      'a bundler config whose root is another package',
-      'packages/other/vite.config.ts',
-      "export default defineConfig(() => ({ root: '../consumer' }));\n",
-    ],
-  ])('sees %s', (_form, file, content) => {
-    otherPackage();
-    writeAt(file, content);
-    expect(conditionProblems()).toEqual([expect.stringContaining(`${file}: needs `)]);
-  });
-
-  it('reads the declarations a tsconfig compiles, which resolve @apackdev imports too', () => {
-    otherPackage();
-    writeAt('packages/other/api.d.ts', "import type { X } from '@apackdev/lib';\nexport type Y = X;\n");
-    writeAt('packages/other/tsconfig.json', '{ "compilerOptions": { "strict": true } }');
-    expect(conditionProblems()).toEqual([NEEDS('packages/other/tsconfig.json', TSCONFIG_OPTION)]);
-  });
-
-  it.each([
-    ['a projects list', "export default { test: { projects: ['packages/consumer', 'packages/lib'] } };\n"],
-    // Vitest's older field for the same thing
-    ['the older workspace field', "export default { test: { workspace: ['packages/consumer', 'packages/lib'] } };\n"],
-    // A list the file declares is still a list of paths
-    [
-      'a projects list the file declares',
-      "const projects = ['packages/consumer', 'packages/lib'];\nexport default { test: { projects } };\n",
-    ],
-  ])('asks nothing of a vitest config whose projects all name another config: %s', (_form, content) => {
-    writeAt('vitest.config.ts', content);
-    expect(conditionProblems()).toEqual([]);
-  });
-
-  it.each([
-    // One project defined inline has no config of its own, so this config resolves for it
-    ['a project defined inline', "export default { test: { projects: ['packages/consumer', { test: { root: 'packages/lib' } }] } };\n"],
-    // A config that lists projects and also runs test files of its own compiles those files
-    [
-      'a projects list beside its own include',
-      "export default { test: { projects: ['packages/consumer'], include: ['packages/consumer/**/*.spec.ts'] } };\n",
-    ],
-    [
-      'a projects list beside its own setupFiles',
-      "export default { test: { projects: ['packages/consumer'], setupFiles: ['./setup.ts'] } };\n",
-    ],
-    // `projects` is somebody else's option here: vite-tsconfig-paths takes one
-    ['a projects option that is not the test one', "export default { define: { projects: ['packages/consumer'] }, test: { } };\n"],
-    [
-      'a surface option named projects',
-      "export default { surfaces: [tsconfigPaths({ projects: ['./tsconfig.test.json'] })], test: {} };\n",
-    ],
-  ])('flags a vitest config with %s', (_form, content) => {
-    writeAt('vitest.config.ts', content);
-    expect(conditionProblems()).toEqual([expect.stringContaining('vitest.config.ts: needs resolve.conditions')]);
-  });
-
-  it('says what to change when a projects list is built at run time', () => {
-    writeAt('vitest.config.ts', 'export default { test: { projects: discoverProjects() } };\n');
-    expect(conditionProblems()).toEqual([expect.stringContaining("its projects isn't a literal list of project paths")]);
-  });
-
-  it('sees code reachable only through a symlinked directory, and ends on a symlink to an ancestor', () => {
-    writeAt('elsewhere/app.ts', "import { x } from '@apackdev/lib';\nexport const y = x;\n");
-    writeAt('packages/other/package.json', JSON.stringify({ name: '@app/other' }));
-    writeAt('packages/other/vite.config.ts', 'export default { build: {} };\n');
-    fs.symlinkSync(path.join(root, 'elsewhere'), path.join(root, 'packages/other/src'));
-    // A directory symlinked to its own ancestor: the walk records real paths, so it ends
-    fs.symlinkSync(path.join(root, 'packages'), path.join(root, 'packages/other/loop'));
-    const started = Date.now();
-    expect(conditionProblems()).toEqual([expect.stringContaining('packages/other/vite.config.ts: needs ')]);
-    expect(Date.now() - started).toBeLessThan(5_000);
-  });
-
-  const REASON = 'it reads the built declarations';
-
-  it('takes an exception with its reason instead of flagging the config', () => {
-    writeAt('packages/consumer/tsconfig.declarations.json', '{ "compilerOptions": { "strict": true } }');
-    expect(conditionProblems()).toHaveLength(1);
-    expect(conditionProblems(new Map([['packages/consumer/tsconfig.declarations.json', REASON]]))).toEqual([]);
-  });
-
-  it.each([
-    ['the config declares the condition', 'tsconfig.json', 'it already declares the condition or compiles no such code'],
-    ['the config is gone', 'gone.config.ts', 'the config is gone'],
-  ])('reports an exception that no longer applies: %s', (_form, file, why) => {
-    writeAt('packages/consumer/tsconfig.json', '{ "compilerOptions": { "customConditions": ["@apackdev/source"] } }');
-    expect(conditionProblems(new Map([[`packages/consumer/${file}`, REASON]]))).toEqual([
-      `packages/consumer/${file}: listed in RESOLVES_DIST_BY_DESIGN (${REASON}) but ${why}`,
-    ]);
-  });
-
-  it('names the manifest that does not parse', () => {
-    writeAt('packages/broken/package.json', '{ "name": ');
-    expect(() => sourceConditionPackages(root)).toThrow(/packages\/broken\/package\.json: invalid JSON/);
-  });
-
-  // The other half of the rule: a pack resolves what a pack author has, which is the published dist. A
-  // pack config declaring the condition compiles against a layout that exists only in this checkout.
-  describe('a pack, which is any directory holding apack.json', () => {
-    const MUST_NOT = (file: string, option: string) =>
-      `${file}: a pack resolves the @apackdev packages' published dist, so it must not declare "${SOURCE_CONDITION}" in ${option}`
-      + '; move a host-side config out of the pack tree, or add it to DECLARES_SOURCE_BY_DESIGN saying why it belongs there';
-
-    /** A pack in the temp root, with the same importing source a host consumer has */
-    function pack(dir = 'packages/my-pack'): string {
-      writeAt(`${dir}/apack.json`, JSON.stringify({ id: 'my-pack', version: '0.1.0' }));
-      writeAt(`${dir}/package.json`, JSON.stringify({ name: '@app/my-pack' }));
-      writeAt(`${dir}/src/app.ts`, "import { x } from '@apackdev/lib';\nexport const y = x;\n");
-      return dir;
-    }
-
-    it.each([
-      ['a tsconfig', 'tsconfig.json', '{ "compilerOptions": { "customConditions": ["@apackdev/source"] } }', TSCONFIG_OPTION],
-      ['a vitest config', 'vitest.config.ts', `export default { resolve: { conditions: ['${SOURCE_CONDITION}'] } };`, VITE_OPTION],
-      ['a vite config', 'vite.config.ts', `export default { resolve: { conditions: ['${SOURCE_CONDITION}'] } };`, VITE_OPTION],
-    ])('flags %s that declares the condition', (_form, file, content, option) => {
-      const dir = pack();
-      writeAt(`${dir}/${file}`, content);
-      expect(conditionProblems()).toEqual([MUST_NOT(`${dir}/${file}`, option)]);
-    });
-
-    it('accepts a pack config that declares none, where a host config would be flagged', () => {
-      const dir = pack();
-      writeAt(`${dir}/tsconfig.json`, '{ "compilerOptions": { "strict": true } }');
-      writeAt(`${dir}/vitest.config.ts`, 'export default { test: {} };\n');
-      expect(conditionProblems()).toEqual([]);
-      // The same config outside a pack is the host half of the rule
-      writeAt('packages/consumer/vitest.config.ts', 'export default { test: {} };\n');
-      expect(conditionProblems()).toEqual([NEEDS('packages/consumer/vitest.config.ts', VITE_OPTION)]);
-    });
-
-    it('covers a config anywhere under the pack, not just beside its manifest', () => {
-      const dir = pack();
-      writeAt(`${dir}/tests/vitest.config.ts`, `export default { resolve: { conditions: ['${SOURCE_CONDITION}'] } };`);
-      expect(conditionProblems()).toEqual([MUST_NOT(`${dir}/tests/vitest.config.ts`, VITE_OPTION)]);
-    });
-
-    // A condition list this check cannot read is no excuse: it may or may not carry the condition
-    it('flags a pack config whose condition list it cannot read', () => {
-      const dir = pack();
-      writeAt(`${dir}/vitest.config.ts`, 'export default { resolve: { conditions: buildConditions() } };\n');
-      expect(conditionProblems()).toEqual([MUST_NOT(`${dir}/vitest.config.ts`, VITE_OPTION)]);
-    });
-
-    // The escape for a host-side config that lives in a pack's tree. It is deliberately hard to reach
-    // for: the message names it, and an entry that stops applying is reported like any other.
-    describe('DECLARES_SOURCE_BY_DESIGN', () => {
-      const WHY = 'a Vite config the renderer builds this pack with';
-
-      it('takes an exception with its reason instead of flagging the config', () => {
-        const dir = pack();
-        writeAt(`${dir}/vite.config.ts`, `export default { resolve: { conditions: ['${SOURCE_CONDITION}'] } };`);
-        expect(conditionProblems()).toHaveLength(1);
-        expect(conditionProblems(undefined, new Map([[`${dir}/vite.config.ts`, WHY]]))).toEqual([]);
-      });
-
-      it('excepts only the config it names, not the pack around it', () => {
-        const dir = pack();
-        writeAt(`${dir}/vite.config.ts`, `export default { resolve: { conditions: ['${SOURCE_CONDITION}'] } };`);
-        writeAt(`${dir}/vitest.config.ts`, `export default { resolve: { conditions: ['${SOURCE_CONDITION}'] } };`);
-        expect(conditionProblems(undefined, new Map([[`${dir}/vite.config.ts`, WHY]]))).toEqual([
-          MUST_NOT(`${dir}/vitest.config.ts`, VITE_OPTION),
-        ]);
-      });
-
-      it.each([
-        [
-          'the config no longer declares the condition',
-          'export default { test: {} };\n',
-          'it declares no condition, so it needs no exception',
-        ],
-        ['the config is gone', undefined, 'the config is gone'],
-      ])('reports an exception that no longer applies: %s', (_form, content, why) => {
-        const dir = pack();
-        if (content !== undefined) writeAt(`${dir}/vite.config.ts`, content);
-        expect(conditionProblems(undefined, new Map([[`${dir}/vite.config.ts`, WHY]]))).toEqual([
-          `${dir}/vite.config.ts: listed in DECLARES_SOURCE_BY_DESIGN (${WHY}) but ${why}`,
-        ]);
-      });
-
-      // Every case so far has been better served by moving the file, and the table's doc comment says so
-      it('is empty in this repo', () => {
-        expect([...DECLARES_SOURCE_BY_DESIGN.keys()]).toEqual([]);
-      });
-    });
-  });
-
-  // The repo, which is every config in it: the host's, the built-in pack's and the fixture packs'. The one
-  // assertion of it, since the same call over the same tree says the same thing wherever it is written.
-  it('holds for the repo', () => {
-    expect(findMissingSourceConditions()).toEqual([]);
   });
 });

@@ -68,7 +68,6 @@ export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<Runnin
   return converse(turn, sink, {
     opening: goesOn ? { args: [...args, ...resuming(ref)], content: contentOf(above(turn.unheard, text), images) } : afresh,
     ...(goesOn && { otherwise: afresh }),
-    env: { CLAUDE_CODE_COORDINATOR_MODE: '1' },
   });
 }
 
@@ -89,10 +88,10 @@ function contentOf(text: string, images: TurnImage[]): Content {
 export async function converse(
   { cwd, plan, settings }: Pick<TurnInput, 'cwd' | 'settings'> & { plan: boolean },
   sink: TurnSink,
-  { opening, otherwise, env }: { opening: Opening; otherwise?: Opening; env?: NodeJS.ProcessEnv },
+  { opening, otherwise }: { opening: Opening; otherwise?: Opening },
 ): Promise<RunningTurn> {
   const begin = async ({ args, content }: Opening) => {
-    const started = await startAgent(claude, [...STREAMING, ...args], { cwd, env: { ...claudeEnv, ...env } });
+    const started = await startAgent(claude, [...STREAMING, ...args], { cwd, env: claudeEnv });
     started.write({ type: 'control_request', request_id: 'initialize', request: { subtype: 'initialize', hooks: {} } });
     started.write({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null });
     return started;

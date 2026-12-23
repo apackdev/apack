@@ -14,7 +14,7 @@ import type { SdkEntityShapes } from '../types/sdk-entities.ts';
 import type { Entity, Relation } from './entity.ts';
 import type { Field, Held, Simplify } from './fields.ts';
 import type { IconName } from './icon.ts';
-import type { AttentionItem, PaletteEntry, SearchHit, SearchQuery } from './offers.ts';
+import type { AttentionItem, PaletteEntry, SearchArgs, SearchHit } from './offers.ts';
 import { definitionFile, type FilePath } from './source.ts';
 
 // Written as methods: a function of any one object is taken then, and one whose argument has no type is told so where
@@ -192,7 +192,7 @@ export interface FeatureDefinition<E, S, V, C, M, X, Setting extends string = st
    * is asked at once and shown as it answers, so a slow one keeps nobody waiting. It is asked as a command is: `signal`
    * aborts once the person has typed on.
    */
-  search?(query: SearchQuery, scope: CommandScope): readonly SearchHit[] | Promise<readonly SearchHit[]>;
+  search?(args: SearchArgs, scope: CommandScope): readonly SearchHit[] | Promise<readonly SearchHit[]>;
   /**
    * What needs the person here, live as a view is: read again after a write that changes its answer and, for a feature with
    * a `system`, after a change to that. An item goes when this no longer lists it, and never because it was opened.
