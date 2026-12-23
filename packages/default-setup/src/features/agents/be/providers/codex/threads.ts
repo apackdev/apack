@@ -1,6 +1,7 @@
 // Codex's sessions, which it calls threads: the app server keeps them, and is asked for everything about them.
 import { createLogger } from '@apackdev/sdk/logger';
-import type { SessionAt, SessionCut, SessionInput, SessionSummary, SessionTranscript } from '../../provider.ts';
+import type { SessionAt, SessionInput, SessionSummary, SessionTranscript } from '../../provider.ts';
+import type { SessionCut } from '../../types.ts';
 import { connect, type AppServer, type OpenThread } from './app-server.ts';
 import type { CodexThread, ThreadOpened, ThreadOptions } from './protocol.ts';
 import type { CodexSettings } from './settings.ts';

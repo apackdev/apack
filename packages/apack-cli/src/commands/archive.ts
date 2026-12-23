@@ -2,8 +2,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { parseFlag } from './add/write';
-import { findPackRoot, readValidManifest, sdkVersion } from '../utils';
-import { createPackArchive, stagePack, type PackIntegrity } from '@apackdev/host/packs';
+import { findPackRoot, sdkVersion } from '../utils';
+import { createPackArchive, readPackIntegrity, stagePack, type PackIntegrity } from '@apackdev/host/packs';
 import { assertPackBuildCurrent } from '@apackdev/host/build/pack-receipt';
 import { holdPackBuildLock } from '../build/build-lock.ts';
 
@@ -50,8 +50,7 @@ export async function buildPackArchive(root: string, outDir = path.join(root, '.
     onWait: (holder) => console.log(`Waiting for ${holder} to finish...`),
   });
   assertPackBuildCurrent(root);
-  const manifest = readValidManifest(root);
-  const stageDir = path.join(root, '.apack', 'staged', manifest.id);
+  const stageDir = path.join(root, '.apack', 'staged', readPackIntegrity(path.join(root, 'dist')).id);
   const integrity = stagePack(root, stageDir, { sdkVersion: sdkVersion(), provenance: gitProvenance(root) });
   using cleanup = new DisposableStack();
   const temporary = fs.mkdtempSync(path.join(root, '.apack', 'archive-'));

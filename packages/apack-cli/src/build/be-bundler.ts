@@ -4,8 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { BuildOptions, Plugin } from 'esbuild';
 import { APP_ONLY_EXPORTS, HOST_RESOLVED_BINARIES, SHARED_DEPS, sharedInstanceExternals } from '@apackdev/host/build/shared-deps';
-import { WORKERS_DIR } from '@apackdev/pack-build';
-import { PACK_LAYOUT } from '@apackdev/pack-format';
+import { PACK_FILE, PACK_LAYOUT } from '@apackdev/pack-format';
 
 export interface BundleOptions {
   /** Minified and without source maps, as a pack is published */
@@ -55,14 +54,15 @@ async function bundlePackSource(
 }
 
 /**
- * Bundle the pack's generated backend entry (src/__generated__/pack-entry.ts) into dist/runtime/index.cjs. It exports
- * `registration` (systems, services, steps, artifacts, blocks, EARS, boot hooks, migrations) and `setCompiledDir`.
- * Host-provided and shared-instance packages stay external: the host loader resolves them to its own singletons,
- * whichever pack the bundle is for. Answers the files it read.
+ * Bundle a pack's backend into dist/runtime/index.cjs: its `pack.ts`, which exports the pack, or for a pack that is
+ * declared by an `apack.json` the entry generated from that (src/__generated__/pack-entry.ts), which exports its
+ * `registration` and `setCompiledDir`. Host-provided and shared-instance packages stay external: the host loader resolves
+ * them to its own singletons, whichever pack the bundle is for. Answers the files it read.
  */
 export function bundlePackRuntime(packDir: string, outputDir: string, options: BundleOptions = {}): Promise<string[]> {
+  const defined = path.join(packDir, PACK_FILE);
   return bundlePackSource(packDir, options, {
-    entryPoints: [path.join(packDir, 'src', '__generated__', 'pack-entry.ts')],
+    entryPoints: [fs.existsSync(defined) ? defined : path.join(packDir, 'src', '__generated__', 'pack-entry.ts')],
     outfile: path.join(outputDir, PACK_LAYOUT.runtimeEntry),
   });
 }
@@ -87,7 +87,7 @@ export async function bundlePackWorkers(
   }
   return bundlePackSource(packDir, options, {
     entryPoints: Object.fromEntries(entries),
-    outdir: path.join(outputDir, PACK_LAYOUT.runtimeDir, WORKERS_DIR),
+    outdir: path.join(outputDir, PACK_LAYOUT.workersDir),
     outExtension: { '.js': '.cjs' },
     external: [],
     plugins: [rejectBridgedImportsPlugin()],

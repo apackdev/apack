@@ -10,6 +10,7 @@ import { assertNoDatabaseWriter, openDatabaseStore, openRunHistory, storedSettin
 import {
   APPLICATION_SYSTEM_EVENTS,
   createApplicationSystem,
+  createDeveloper,
   createPacks,
   hostDeclaration,
   hostRegistration,
@@ -222,13 +223,15 @@ export async function startApp(): Promise<App> {
   }
 
   const { views: packViews, commands } = createPacks(packs, bus);
+  const developer = createDeveloper(packs);
   packs.registerPack(
     hostRegistration(
       // A window still shows what is installed while the settings are repaired, and changes none of it
       recovering
-        ? { packs: { views: packViews } }
+        ? { developer, packs: { views: packViews } }
         : {
             application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
+            developer,
             packs: { views: packViews, commands },
           },
     ),

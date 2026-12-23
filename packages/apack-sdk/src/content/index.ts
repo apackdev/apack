@@ -15,6 +15,7 @@ export {
   type ContentWriteContext,
   type ContentMatch,
 } from './writers.ts';
+export { contentAppliers } from './appliers.ts';
 export { createFlowApplier, type FlowApplierOptions } from './flow-applier.ts';
 export { createDocumentsApplier, createCommandsApplier, type DocumentApplierOptions } from './document-appliers.ts';
 export { parseDocumentSections, serializeDocumentSections } from './document-sections.ts';

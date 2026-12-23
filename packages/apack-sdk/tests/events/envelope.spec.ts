@@ -4,8 +4,9 @@
 // field added to the sender reaches all of them at once. The cases below are the four shapes an envelope can be
 // in, so a rendering site is never where a combination is first thought about.
 //
-// That a field added to `Message` is noticed at all is guarded where it can be lost — the `Required<Message>`
-// sample in `api/tests/transport/bus-send-sender.spec.ts`, which stops compiling until the new field is named.
+// That a field added to `Message` is noticed at all is guarded where it can be lost: the
+// `Required<Omit<Message, 'client'>>` sample in `packages/server/tests/transport/link-bus.spec.ts`, which stops
+// compiling until the new field is named.
 import { describe, expect, it } from 'vitest';
 import { senderSuffix } from '../../src/events/index.ts';
 

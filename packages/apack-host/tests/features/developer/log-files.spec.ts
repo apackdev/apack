@@ -44,7 +44,7 @@ describe('a log', () => {
   });
 
   it('is empty where the app has written none', async () => {
-    const empty = { lines: [], matching: 0, levels: { error: 0, warn: 0, info: 0, debug: 0 }, sources: [], total: 0 };
+    const empty = { file, lines: [], matching: 0, levels: { error: 0, warn: 0, info: 0, debug: 0 }, sources: [], total: 0 };
     expect(await read()).toEqual(empty);
     fs.rmSync(dir, { recursive: true });
     expect(await read()).toEqual(empty);

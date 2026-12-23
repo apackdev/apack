@@ -24,10 +24,10 @@ export const Document = entity(
     description: optional(text()),
     /** The directory it shows. A page that has it is a folder on disk, and what is under it is read from there */
     path: optional(text()),
-    /** When the files in that folder were last made, renamed, moved or deleted from here: a window then lists them again */
-    filesChangedAt: optional(number()),
-    /** When the text of one was last saved from here: a window that shows one then reads it again */
-    fileSavedAt: optional(number()),
+    /** How often files in that folder were made, renamed, moved or deleted from here. A window then lists them again */
+    fileChanges: optional(number()),
+    /** How often the text of one was saved from here. A window that shows one then reads it again */
+    fileSaves: optional(number()),
     /** When it was last opened */
     seenAt: optional(number()),
     /** The ids of the pages its text links to, which the `links` projection keeps in step with the text */

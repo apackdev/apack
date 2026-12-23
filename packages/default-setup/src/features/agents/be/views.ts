@@ -1,0 +1,103 @@
+// What the windows read of the agents, live.
+import { defineViews } from '@apackdev/sdk/framework';
+import { EARS, query } from '#generated/ears.ts';
+import { PROVIDERS, providerOf } from './providers/index.ts';
+import { sessionById, sessionsOf, turnsIn, turnsOf } from './repository.ts';
+import { settingsNow } from './session-settings.ts';
+import type { SettingsSchema } from './settings-schema.ts';
+import type { AgentSession, OpenRequest, TurnUsage } from './types.ts';
+
+/** An agent there is. What the user calls it, and whether it is turned off, the settings say */
+export interface AgentInfo {
+  id: string;
+  name: string;
+  /** What a thread may set for it */
+  settings: SettingsSchema;
+  /** How to install its program */
+  install: string;
+}
+
+/** A thread's session with an agent, as the panel shows it */
+export interface SessionInfo extends Pick<AgentSession, 'id' | 'ref' | 'cwd' | 'worktreeOf' | 'model' | 'window' | 'goal'> {
+  /** The agent, by its id */
+  agent: string;
+  addDirs: string[];
+  /** What its next turn goes by */
+  settings: Record<string, unknown>;
+  /** The settings that hold for as long as it works towards its goal, whatever the thread has set */
+  fixed: string[];
+  turns: number;
+  /** The tokens of all its turns */
+  usage: Required<TurnUsage>;
+  /** What the agent said they cost, in US dollars; absent where it does not say */
+  cost?: number;
+}
+
+/** Something an agent waits for the user to answer */
+export interface WaitingRequest extends Omit<OpenRequest, 'id'> {
+  threadId: EARS.EntityId;
+  topic: string;
+  /** The agent, by its id */
+  agent: string;
+  /** What it asks, in a line */
+  title: string;
+  /** Epoch ms */
+  since: number;
+}
+
+export const agentViews = defineViews({
+  agents: (): AgentInfo[] => PROVIDERS.map(({ id, name, settings, program }) => ({ id, name, settings, install: program.install })),
+
+  /** A thread's session with each agent it has talked to, the first it talked to first */
+  sessions: ({ threadId }: { threadId: EARS.EntityId }): SessionInfo[] => {
+    const turns = turnsOf(threadId);
+    return sessionsOf(threadId)
+      .toSorted((a, b) => a.createdAt - b.createdAt)
+      .map((session) => {
+        const { id, provider, ref, cwd, worktreeOf, addDirs = [], model, window, goal } = session;
+        const own = turns.filter((turn) => turn.session === id);
+        const costs = own.flatMap(({ cost }) => (cost === undefined ? [] : [cost]));
+        return {
+          id,
+          agent: provider,
+          ref,
+          cwd,
+          worktreeOf,
+          addDirs,
+          model,
+          window,
+          goal,
+          settings: settingsNow(session),
+          fixed: goal?.state === 'active' ? Object.keys(providerOf(provider).towardsGoal ?? {}) : [],
+          turns: own.length,
+          usage: totalOf(own.map(({ usage }) => usage)),
+          ...(costs.length > 0 && { cost: costs.reduce((sum, cost) => sum + cost) }),
+        };
+      });
+  },
+
+  /** What waits for the user to answer, in whichever thread, the longest waiting first */
+  waiting: (): WaitingRequest[] =>
+    turnsIn('waiting')
+      .flatMap(({ thread, session, requests }) => {
+        const topic = query.ids(thread).ofType(EARS.Entity.Thread).pickOne(['topic'])?.topic ?? '';
+        const agent = sessionById(session)!.provider;
+        return requests.map(({ kind, messageId, blockId }) => {
+          const message = query.ids(messageId).ofType(EARS.Entity.Message).pickOne(['text', 'timestamp']);
+          return { threadId: thread, topic, agent, kind, messageId, blockId, title: message?.text ?? '', since: message?.timestamp ?? 0 };
+        });
+      })
+      .toSorted((a, b) => a.since - b.since),
+});
+
+function totalOf(usages: Array<TurnUsage | undefined>): Required<TurnUsage> {
+  const total = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+  for (const usage of usages) {
+    if (!usage) continue;
+    total.input += usage.input;
+    total.output += usage.output;
+    total.cacheRead += usage.cacheRead ?? 0;
+    total.cacheWrite += usage.cacheWrite ?? 0;
+  }
+  return total;
+}
