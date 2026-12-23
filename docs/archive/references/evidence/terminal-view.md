@@ -1,6 +1,6 @@
 # Evidence: one interpreter, and a view over the rows it sends
 
-Results for [the goal](../../archive/goals/goal-terminal-view.md), by phase. Each reading carries its date and conditions.
+Results for [the goal](../../goals/goal-terminal-view.md), by phase. Each reading carries its date and conditions.
 
 ## Phase 0 — owed checks and baselines, on `master`'s code
 
@@ -255,7 +255,7 @@ things phase 8 and phase 7 left undriven were driven.
 Five readers for the first read (the broker in three parts, the view, the app), one per repository for
 the second and third, each reading a diff nobody on it had written. About a hundred and fifty
 findings; every one was fixed, declined with its reason below, or written down as a limit in
-[the broker reference](../../references/broker.md). The ones that would have reached a person:
+[the broker reference](../../../references/broker.md). The ones that would have reached a person:
 
 | Where | What |
 |---|---|
@@ -411,7 +411,7 @@ Both repositories' halves are merged: this one's #410, pinning the broker at its
 
 ## Vouched shell marks — 2026-11-11
 
-What is built is in [vouched-shell-marks.md](../../references/vouched-shell-marks.md). The broker is
+What is built is in [vouched-shell-marks.md](../../../references/vouched-shell-marks.md). The broker is
 `apack-terminal` `efe5d84`.
 
 ### The built app, driven

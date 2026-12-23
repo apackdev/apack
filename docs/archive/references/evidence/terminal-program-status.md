@@ -1,6 +1,6 @@
 # Evidence: a terminal's program status (OSC 7501)
 
-Checkpoint log for [the program status goal](../../archive/goals/goal-terminal-program-status.md). Each phase adds a
+Checkpoint log for [the program status goal](../../goals/goal-terminal-program-status.md). Each phase adds a
 section with its date, what was run, what it showed and what was not verified.
 
 ## Phase 0. What the two agents send (2026-11-17)

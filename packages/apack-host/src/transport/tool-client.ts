@@ -3,7 +3,7 @@
 import * as net from 'node:net';
 import { dial, join, stream, type Port } from '@apackdev/link';
 import { _askOver } from '@apackdev/sdk/events';
-import { answerWhileWorking, fromNow, processWork } from '@apackdev/sdk/progress';
+import { answerWhileWorking, processWork } from '@apackdev/sdk/progress';
 import { clientEnd } from './client-end.ts';
 import { SIGN_IN } from './sign-in.ts';
 import { inspectApiRuntimeFile, runtimeFilePath } from './tool-socket.ts';
@@ -66,7 +66,7 @@ export async function connectToolClient(address: ToolAddress): Promise<ToolClien
     // An app whose process is stuck still takes what it is sent
     const outcome = await (pid === undefined
       ? asked
-      : answerWhileWorking(asked, { work: fromNow(processWork(pid)), what: `The running app, asked ${name},` }));
+      : answerWhileWorking(asked, { work: processWork(pid), what: `The running app, asked ${name},` }));
     if (!outcome.ok) throw new ToolAskError(outcome.failure.kind, outcome.failure.message);
     return outcome.value as Answer;
   };

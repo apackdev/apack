@@ -1,6 +1,6 @@
 # One VT core — evidence
 
-Checkpoints for [goal-one-vt-core](../../archive/goals/goal-one-vt-core.md). Dated, with the source each fact came
+Checkpoints for [goal-one-vt-core](../../goals/goal-one-vt-core.md). Dated, with the source each fact came
 from. Failed checks stay visible.
 
 ## 2026-11-09 — the pin, and what upstream actually publishes
@@ -539,7 +539,7 @@ the goal and the least related to its purpose.
 
 ## 2026-11-09 — O2 answered: Windows builds, links and passes, with two findings about the crate
 
-Measured on the [Windows VM](../guides/windows-development-vm.md), `apack-win-dev`:
+Measured on the [Windows VM](../../../references/guides/windows-development-vm.md), `apack-win-dev`:
 Windows Server 2025, `x86_64-pc-windows-msvc`, rustc **1.99.1** (the pin, installed from
 `rust-toolchain.toml`), Visual Studio Build Tools 2026 at `C:\BuildTools`, the branch
 `vt-core/conformance` at `3e47475` in a worktree of its own.

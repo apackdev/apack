@@ -777,8 +777,6 @@ const CLOCK_BY_DESIGN: Record<string, string> = {
     "a one-shot codex task waits on the model's API, during which the child is idle by design",
   'packages/default-setup/src/features/code/be/services/codex/app-server.ts':
     "a request to the codex app-server waits on the model's API, during which the server is idle by design",
-  'packages/apack-sdk/src/progress.ts':
-    'the synchronous process listing is the reading itself, so no progress can bound it, and its caller cannot be interrupted',
   // The Playwright fixture: Playwright gives a wait only a clock, and each is sized as the suite's backstop
   'packages/apack-testing/src/index.ts':
     "the Playwright fixture's own waits, which Playwright bounds only by a clock, and a 10s `sample` diagnostic",
