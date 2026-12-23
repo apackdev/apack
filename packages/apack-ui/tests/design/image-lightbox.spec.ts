@@ -19,7 +19,10 @@ beforeEach(() => {
   vi.stubGlobal(
     'ClipboardItem',
     class {
-      constructor(readonly kinds: Record<string, Blob>) {}
+      kinds: Record<string, Blob>;
+      constructor(kinds: Record<string, Blob>) {
+        this.kinds = kinds;
+      }
     },
   );
   const write = async ([item]: [{ kinds: Record<string, Blob> }]) => void written.push(...Object.values(item.kinds));

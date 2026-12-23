@@ -9,7 +9,9 @@ export async function buildCommand(args: string[]): Promise<void> {
   if (others.length > 0) throw new Error(`${mode} can't be combined with ${others.join(', ')}`);
   if (mode === '--watch') {
     const { watchPackBuild } = await import('../build/watch.ts');
-    // `npm run dev` forks this and boots the app on the build it writes, so it waits to be told of the first one
+    // `npm run dev` forks this and boots the app on the build it writes, so it waits to be told of the first one. A
+    // watcher whose session is over, however it ended, builds for nobody
+    process.once('disconnect', () => process.kill(process.pid, 'SIGTERM'));
     await watchPackBuild(root, { onFirstBuild: () => process.send?.({ type: 'ready' }) });
     return;
   }
@@ -27,4 +29,6 @@ export async function buildCommand(args: string[]): Promise<void> {
   process.env.NODE_ENV = 'production';
   const { buildPack } = await import('../build/build-pack.ts');
   await buildPack(root, { dev: mode === '--dev', release: mode === '--release', force });
+  // It ran modules of the pack, and one may have left something open that would keep this process
+  process.exit();
 }

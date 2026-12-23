@@ -191,7 +191,7 @@ export async function startApp(): Promise<App> {
   // What the packs' systems and commands run on, which runs nothing until it is started below, and the views
   const bus = createAppBus(packs, { claims: appClaims, clock: clock.clock });
   bus.onError(reportBusError);
-  const views = createViewHost({ ears: () => engine, packs });
+  const views = createViewHost({ ears: () => engine, packs, systems: bus });
   onStop('the views', () => views.close());
 
   // Packs require workspace @apackdev/* packages at runtime: from a checkout they must get source, not a stale dist

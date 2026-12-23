@@ -6,8 +6,6 @@ import { SHARED_INSTANCE_PACKAGES, sharedInstanceExports, sharedInstanceSpecifie
 
 /** Shared-instance exports the app doesn't bridge: pack runtime code never requires them */
 export const APP_UNBRIDGED: Readonly<Record<string, string>> = {
-  // Inlined into compiled action bodies at compile time; the sandbox that runs them has no module loader
-  '@apackdev/sdk/actions': 'compile-time only, inlined into compiled action bodies',
   // A pack's unit tests (through @apackdev/testing) load it, never a pack's runtime in the app
   '@apackdev/sdk/testing': 'unit-test runtime only',
   '@apackdev/sdk/testing/fe': 'frontend unit-test runtime only',

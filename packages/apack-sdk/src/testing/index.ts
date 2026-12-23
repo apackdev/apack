@@ -17,13 +17,11 @@ import { createTemporaryDatabases } from '@elmdb/ears/database';
 import { _bindEars, _EARS_CALL_SITES } from '../ears/index.ts';
 import { _guardBareWrites, _setWriteUnitEnforcement } from '../ears/write-unit-guard.ts';
 import { _installProjections, type ProjectionRunner } from '../runtime/projections.ts';
-import type { ContentRuntime } from '../framework/content-runtime.ts';
 export { nativePackDeclarationFixture } from './pack-declaration.ts';
 import { SDK_ENTITIES, SDK_REL_KINDS, SDK_RELATION_RULES, SDK_ROW_RULES, SDK_ROLES, _withSdkIndexes } from '../types/sdk-entities.ts';
 import type { EARS } from '../types/entities.ts';
 import type { PackRegistryView } from '../runtime/packs-view.ts';
 import { _isHostBound } from '../runtime/host-runtime.ts';
-import { testPacks } from './packs.ts';
 import { bindTestRuntime, resetTestHostState } from './host.ts';
 import type { OnboardingService } from '../services/onboarding.ts';
 
@@ -216,20 +214,6 @@ export function startTestRuntime(options: TestRuntimeStartOptions = {}): void {
  */
 export function waitForIndexBuilds(): void {
   testEngine().admin.waitForIndexBuilds();
-}
-
-/** Registers a pack's content runtime: its entity types, and its repositories and content writers (in `testPacks`) */
-export function registerContentRuntime(runtime: ContentRuntime): void {
-  startTestRuntime({
-    entityTypes: Object.values(runtime.entities),
-    relationKinds: Object.values(runtime.relKinds),
-    roles: Object.values(runtime.roles),
-    rowRules: runtime.rowRules,
-    ranks: runtime.ranks,
-    relationRules: runtime.relationRules,
-  });
-  for (const [name, repo] of Object.entries(runtime.repositories)) testPacks.repositories.set(name, repo);
-  for (const [entity, hooks] of Object.entries(runtime.contentWriters)) testPacks.contentWriters.set(entity, hooks);
 }
 
 /**

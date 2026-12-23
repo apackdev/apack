@@ -7,9 +7,8 @@
  * refuses, and which made a spec unreachable from the file it covers (`npm run spec` routes `scripts/` to
  * one package, so the others never ran).
  *
- * The rule below had three copies before this: here, `apack-cli/src/build/facade-gate.ts` and
- * `scripts/lib/published-imports.ts`. It is small enough to retype and exact enough that a wrong copy is a
- * silent bug — `@scope/name` is two segments and everything else is one.
+ * The rule below is small enough to retype and exact enough that a wrong copy is a silent bug: `@scope/name` is two
+ * segments and everything else is one.
  */
 
 /** The package a bare specifier names: `@scope/name` or `name`. */

@@ -7,6 +7,7 @@ import { getAppVersion } from '@apackdev/sdk/env';
 import { untypedTell } from '@apackdev/sdk/events';
 import { boundHost } from '@apackdev/sdk/runtime/internals';
 import { createActionEmitter, repository } from '@apackdev/sdk/services';
+import { state } from '@apackdev/state';
 import { afterAll, describe, expect, it } from 'vitest';
 import { startApp } from '../../src/runtime/index.ts';
 import { rootEvents } from '../../src/transport/emitter.ts';
@@ -71,5 +72,48 @@ describe('the bound app', () => {
       { to: 'bound-pack/memos', call: expect.any(String), event: { type: 'PING' } },
       { to: 'bound-pack/memos', call: expect.any(String), event: { type: 'PING' } },
     ]);
+  });
+
+  it('tells what needs the person from the systems of the bus it runs', async () => {
+    const receives = ['RING'];
+    packs.catalog.setNative([
+      ...packs.catalog.getSnapshot().native,
+      {
+        id: 'door-pack',
+        eventContracts: { bell: { system: { incoming: receives, outgoing: [] } } },
+        features: { bell: { description: 'Feature declaration fixture.' } },
+      },
+    ]);
+    const machine = state<{ data: { rings: number } }, { type: 'RING' }>()({
+      data: { rings: 0 },
+      on: { RING: (_event, { data }) => ({ data: { rings: data.rings + 1 } }) },
+    });
+    packs.registerPack({
+      id: 'door-pack',
+      features: {
+        bell: {
+          system: { machine: machine as never, receives },
+          views: { attention: ({ data }: { data: { rings: number } }) => data.rings },
+        },
+      },
+    });
+    const systemIds = packs.getRegisteredPackSystemIds('door-pack');
+    app.bus.send({ type: 'ACTIVATE_PACK', packId: 'door-pack', systemIds });
+    const heard: unknown[] = [];
+    const settled = async () => {
+      await engine.admin.watchesSettled();
+      await new Promise((resolve) => setImmediate(resolve));
+    };
+    const following = app.views.watch({ ref: 'door-pack/bell', view: 'attention' }, (update) => heard.push(update.ok && update.value));
+    try {
+      await settled();
+      app.bus.getSystem('door-pack/bell')!.send({ type: 'RING' });
+      await settled();
+      expect(heard).toEqual([0, 1]);
+    } finally {
+      following.stop();
+      app.bus.send({ type: 'TEARDOWN_PACK', packId: 'door-pack', systemIds });
+      packs.unregisterPack('door-pack');
+    }
   });
 });

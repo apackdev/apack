@@ -1,8 +1,7 @@
 /**
- * How the app writes a time, a size, a duration, a count and a keyboard shortcut. Times and numbers follow the reader's
- * own locale; what has no value to write is an empty string.
+ * How the app writes a time, a size, a duration and a count. Times and numbers follow the reader's own locale; what has no
+ * value to write is an empty string.
  */
-import { primaryModifierIsMeta, type KeyboardShortcut } from '@apackdev/sdk/fe';
 
 /** A moment: milliseconds since 1970, an ISO string or a `Date` */
 export type Moment = number | string | Date;
@@ -95,70 +94,4 @@ export function formatDuration(milliseconds: number): string {
 export function formatCount(count: number, noun?: string, plural = `${noun}s`): string {
   const number = count.toLocaleString();
   return noun === undefined ? number : `${number} ${count === 1 ? noun : plural}`;
-}
-
-/** Keys to press together: what a hotkey setting holds, or the same written `cmd+shift+p` */
-export type Shortcut = string | KeyboardShortcut;
-
-/** The modifiers in the order a keyboard's own system writes them, each with how it is written there */
-const ON_MAC = { ctrl: '⌃', alt: '⌥', shift: '⇧', cmd: '⌘' };
-// `cmd` is the machine's own accelerator, which is Control everywhere else (`matchesHotkey`)
-const ELSEWHERE = { cmd: 'Ctrl', ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift' };
-
-/** Keys whose own name isn't what a keyboard has on them: on a Mac, and elsewhere */
-const KEY_NAMES: Record<string, [mac: string, elsewhere: string]> = {
-  arrowleft: ['←', '←'],
-  arrowright: ['→', '→'],
-  arrowup: ['↑', '↑'],
-  arrowdown: ['↓', '↓'],
-  enter: ['⏎', 'Enter'],
-  tab: ['⇥', 'Tab'],
-  backspace: ['⌫', 'Backspace'],
-  delete: ['⌦', 'Delete'],
-  escape: ['Esc', 'Esc'],
-  pageup: ['PgUp', 'PgUp'],
-  pagedown: ['PgDn', 'PgDn'],
-  ' ': ['Space', 'Space'],
-};
-
-/** The parts of `cmd+shift+p`. A plus at the end is the key itself */
-const parts = (joined: string): string[] => joined.split(/\+(?!$)/);
-
-function readShortcut(shortcut: Shortcut): { modifiers: Set<string>; keys: string[] } {
-  // Arrow keys pressed together are one key of a hotkey setting, joined by the same `+`
-  const all = typeof shortcut === 'string' ? parts(shortcut) : [...shortcut.modifiers, ...parts(shortcut.key)];
-  const modifiers = new Set<string>();
-  const keys: string[] = [];
-  for (const part of all) {
-    const name = part.toLowerCase() === 'option' ? 'alt' : part.toLowerCase();
-    if (Object.hasOwn(ON_MAC, name)) modifiers.add(name);
-    else keys.push(part);
-  }
-  return { modifiers, keys };
-}
-
-/** Each key of a shortcut as this machine's keyboard has it: `⇧`, `⌘` and `P` on a Mac, `Ctrl`, `Shift` and `P` elsewhere */
-export function shortcutKeys(shortcut: Shortcut, isMac = primaryModifierIsMeta()): string[] {
-  const { modifiers, keys } = readShortcut(shortcut);
-  const names = Object.entries(isMac ? ON_MAC : ELSEWHERE).flatMap(([modifier, name]) => (modifiers.has(modifier) ? [name] : []));
-  const keyName = (key: string) => KEY_NAMES[key.toLowerCase()]?.[isMac ? 0 : 1] ?? (key.length === 1 ? key.toUpperCase() : key);
-  return [...new Set(names), ...keys.map(keyName)];
-}
-
-/** A shortcut as one text: `⇧⌘P` on a Mac, `Ctrl+Shift+P` elsewhere */
-export function formatShortcut(shortcut: Shortcut, isMac = primaryModifierIsMeta()): string {
-  return shortcutKeys(shortcut, isMac).join(isMac ? '' : '+');
-}
-
-/** A shortcut as `aria-keyshortcuts` writes it, with the browser's own names: `Shift+Meta+P` */
-export function ariaShortcut(shortcut: Shortcut, isMac = primaryModifierIsMeta()): string {
-  const { modifiers, keys } = readShortcut(shortcut);
-  const names = {
-    ctrl: 'Control',
-    alt: 'Alt',
-    shift: 'Shift',
-    cmd: isMac ? 'Meta' : 'Control',
-  };
-  const held = Object.entries(names).flatMap(([modifier, name]) => (modifiers.has(modifier) ? [name] : []));
-  return [...new Set(held), ...keys.map((key) => (key === ' ' ? 'Space' : key.length === 1 ? key.toUpperCase() : key))].join('+');
 }

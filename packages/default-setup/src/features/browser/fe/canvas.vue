@@ -90,16 +90,8 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-vue-next';
-import {
-  confirm,
-  isAnyMenuOpen,
-  notify,
-  primaryModifierIsMeta,
-  type BrowserKey,
-  type BrowserPage,
-  type BrowserPageAction,
-} from '@apackdev/sdk/fe';
-import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { confirm, isAnyMenuOpen, notify, type BrowserKey, type BrowserPage, type BrowserPageAction } from '@apackdev/sdk/fe';
+import { errorMessage, primaryModifierIsMeta } from '@apackdev/sdk/utils/pure';
 import { useDebounce } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';

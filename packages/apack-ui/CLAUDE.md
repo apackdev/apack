@@ -11,7 +11,7 @@ The Vue components, editors and composables every screen is drawn with, the app'
 | `src/monaco/` | What the two code editors run on. Monaco itself loads when the first editor opens |
 | `src/components/` | Larger pieces: the rich text editor (`tiptap/`), JSON shown and edited, the nodes of the flow canvas |
 | `src/composables/` | What a mouse does, for the keyboard too: moving, dragging, popups, tabs; saving after a pause; what a screen reader is told |
-| `src/format.ts` | Dates, durations, sizes, counts and shortcuts in words |
+| `src/format.ts` | Dates, durations, sizes and counts in words. A shortcut's are `@apackdev/sdk/utils/pure`'s |
 
 `ContextMenuPopup`, `TrackedContextMenuRoot`, `useContextMenu`, `ToastNotification` and `CollapsibleSection` are there for the screens that still use them. Anything new takes `ContextMenu` or `Menu`, `Disclosure` for a row that opens what is under it, and tells or asks the person with `notify`, `confirm` and `ask` of `@apackdev/sdk/fe`, which the window draws.
 

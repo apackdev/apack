@@ -5,15 +5,19 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkoutBuildUnits, checkoutFor, ensureCheckoutPackages } from '../../src/build/checkout-packages';
+import { buildCommand } from '../../src/commands/build';
+import { contractTest } from '../../src/commands/test';
 import { BUILD_UNITS, CHECKOUT_MARKER, REPO_ROOT } from '@apackdev/host/build/packages-built';
 
 const tmpDirs: string[] = [];
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
   for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-it('scopes a selected compiler binary to the pack rather than checkout setup', async () => {
+/** A pack linked to a checkout of its own, and the environment that checkout's `packages:ensure` ran with once it has */
+function packOfItsOwnCheckout(): { dir: string; ensuredWith: () => Record<string, string> | undefined } {
   const dir = pack('none');
   const checkout = path.join(dir, 'checkout');
   const sdk = path.join(checkout, 'packages/sdk');
@@ -32,10 +36,16 @@ it('scopes a selected compiler binary to the pack rather than checkout setup', a
   const modules = path.join(dir, 'node_modules/@apackdev');
   fs.mkdirSync(modules, { recursive: true });
   fs.symlinkSync(sdk, path.join(modules, 'sdk'), 'dir');
+  const ran = path.join(checkout, 'environment.json');
+  return { dir, ensuredWith: () => (fs.existsSync(ran) ? JSON.parse(fs.readFileSync(ran, 'utf8')) : undefined) };
+}
+
+it('scopes a selected compiler binary to the pack rather than checkout setup', async () => {
+  const { dir, ensuredWith } = packOfItsOwnCheckout();
   vi.stubEnv('ESBUILD_BINARY_PATH', 'selected-pack-binary');
   vi.stubEnv('APACK_TEST_BOOTSTRAP_MARKER', 'preserved');
   await ensureCheckoutPackages(dir, 'pipe');
-  expect(JSON.parse(fs.readFileSync(path.join(checkout, 'environment.json'), 'utf8'))).toEqual({ marker: 'preserved' });
+  expect(ensuredWith()).toEqual({ marker: 'preserved' });
   expect(process.env.ESBUILD_BINARY_PATH).toBe('selected-pack-binary');
 });
 
@@ -87,32 +97,33 @@ describe("the checkout a pack's @apackdev packages come from", () => {
   });
 });
 
-/**
- * Test orchestration refreshes directly; builds refresh through the shared builder before capturing
- * a compiler. pack-builder.native.spec.ts exercises that ordering with a real captured worker.
- */
-describe('the commands that refresh a checkout before loading its packages', () => {
-  const source = (file: string) => fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'src', file), 'utf-8');
-
-  it('refreshes the test command’s checkout', () => {
-    expect(source('commands/test.ts')).toContain('ensureCheckoutPackages(');
+describe("a checkout's packages are brought up to date before what loads them", () => {
+  it('by apack pack build, before it reads the pack', async () => {
+    const { dir, ensuredWith } = packOfItsOwnCheckout();
+    fs.writeFileSync(path.join(dir, 'apack.json'), '{}');
+    vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    await expect(buildCommand(['--codegen'])).rejects.toThrow('apack.json is invalid');
+    expect(ensuredWith()).toBeDefined();
   });
 
-  it('dispatches apack pack build to the command that refreshes, not to the bare build', () => {
-    expect(source('command-tree.ts')).toContain("load: async () => (await import('./commands/build')).buildCommand");
+  it("by apack pack test, before the pack's vitest starts", async () => {
+    const { dir, ensuredWith } = packOfItsOwnCheckout();
+    fs.writeFileSync(path.join(dir, 'vitest.config.ts'), '');
+    fs.symlinkSync(path.join(REPO_ROOT, 'node_modules/vitest'), path.join(dir, 'node_modules/vitest'), 'dir');
+    let ensured: unknown;
+    await contractTest(dir, [], () => {
+      ensured = ensuredWith();
+      return 0;
+    });
+    expect(ensured).toBeDefined();
   });
 
-  // npm run dev declares no packages:ensure of its own: it reaches the check by building the built-in pack
-  // with `apack pack build`. Nothing else holds that link, so a build:dev that stopped being an apack pack build
-  // would drop npm run dev's only door without failing anything.
-  it('leaves npm run dev reaching the check through apack pack build, its only door on that path', () => {
-    const script = (pkg: string, name: string): string =>
-      JSON.parse(fs.readFileSync(path.join(REPO_ROOT, pkg, 'package.json'), 'utf-8')).scripts[name] ?? '';
-
-    const launcher = fs.readFileSync(path.join(REPO_ROOT, 'packages/dev-mode.js'), 'utf-8');
-    expect(launcher).toContain("['run', 'build:dev', '-w', '@app/default-setup']");
-    expect(launcher, 'npm run dev reaches packages:ensure through apack pack build').not.toContain('packages:ensure');
-    expect(script('packages/default-setup', 'build:dev')).toMatch(/^apack pack build\b/);
+  // What names the checkout's profile resolves the packages as the launcher loads, before any build of the pack
+  it('by npm run dev, before its launcher starts', () => {
+    const { scripts } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf-8')) as { scripts: Record<string, string> };
+    const launchers = Object.entries(scripts).filter(([, command]) => command.includes('packages/dev-mode.js'));
+    expect(launchers.map(([name]) => name)).toContain('dev');
+    for (const [name, command] of launchers) expect(command, name).toMatch(/^npm run packages:ensure && /);
   });
 });
 
