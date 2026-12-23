@@ -158,6 +158,11 @@ the store stored it.
 `loadMonacoWhenIdle()`, which has it ready some seconds after the window is up. Nothing a window starts with may import
 it: the build refuses that here (`loadedOnDemand`), and a pack's build refuses it in a pack.
 
+**A file that failed to load has no second try in a page**: Chromium keeps what became of a module, so `import()` answers
+with the same failure for as long as the page lives (measured in Electron 44, for a missing file, a missing import of it and
+a throw alike). An editor that can't be loaded says so in its place and offers the window loaded again, through
+`electronAPI.apiStatus.reload`, and so does the shell for a pack's page.
+
 `src/boot/monaco.ts` gives it its workers, which Vite builds and the app serves itself, by the language they are for. The
 TypeScript one is the app's own (`typescript.worker.ts`): it also reads the text of a function's body, which is what a
 script of a pack is (`typescript-scripts.ts`).

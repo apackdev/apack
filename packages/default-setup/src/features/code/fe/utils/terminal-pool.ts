@@ -29,16 +29,11 @@ let loading: Promise<Drawing> | undefined;
 
 /**
  * Loads what draws a terminal, which the pool does for the first one it is asked for: the pool itself is in
- * the window from its start, since the surface describes every terminal to it. After a failure the next call
- * tries again.
+ * the window from its start, since the surface describes every terminal to it. A page that failed to load it
+ * has no second try, as a browser keeps a module that failed.
  */
 export function loadDrawing(): Promise<Drawing> {
-  loading ??= import('@apackdev/terminal-view')
-    .then((loaded) => (drawing = loaded))
-    .catch((error: unknown) => {
-      loading = undefined;
-      throw error;
-    });
+  loading ??= import('@apackdev/terminal-view').then((loaded) => (drawing = loaded));
   return loading;
 }
 
@@ -458,15 +453,14 @@ class TerminalPool {
 
   /** Draws what came to be shown while what draws it was loading, or says on it that it can't be */
   private async drawOnceLoaded(): Promise<void> {
-    const undrawn = () => [...this.entries.values()].filter((entry) => entry.session !== undefined && !entry.view);
-    try {
-      await loadDrawing();
-      for (const entry of undrawn()) this.draw(entry, entry.info);
-    } catch {
-      for (const entry of undrawn()) {
-        entry.unreachable = true;
-        this.say(entry, undrawnNotice, 'unreachable');
-      }
+    const loaded = await loadDrawing().then(
+      () => true,
+      () => false,
+    );
+    for (const entry of this.entries.values()) {
+      if (entry.session === undefined || entry.view) continue;
+      if (loaded) this.draw(entry, entry.info);
+      else this.say(entry, undrawnNotice, 'unreachable');
     }
   }
 
@@ -534,9 +528,9 @@ class TerminalPool {
     if (this.toFocus === entry) this.focus(entry);
   }
 
-  /** Gives the terminal the keyboard, once it is drawn if that is still to come */
+  /** Gives the terminal the keyboard, once it is drawn if that is about to happen: one with no shell may never be */
   private focus(entry: PoolEntry): void {
-    this.toFocus = entry.view ? null : entry;
+    this.toFocus = entry.view || entry.session === undefined ? null : entry;
     entry.view?.focus();
   }
 

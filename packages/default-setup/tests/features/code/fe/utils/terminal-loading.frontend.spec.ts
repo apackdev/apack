@@ -81,17 +81,25 @@ it('gives it to none whose host has let go, and draws none that is gone', async 
   expect(closed.shownIn.childElementCount).toBe(0);
 });
 
-it('says on the terminal that it can not be drawn, and tries again when it is shown again', async () => {
-  const { shownIn, attachment } = show('load-1');
-  const notice = () => shownIn.querySelector<HTMLElement>('[data-terminal-notice="unreachable"]')?.textContent;
-  (await request()).fail();
-  await vi.waitFor(() => expect(notice()).toContain('could not be loaded'));
-  expect(views).toHaveLength(0);
+it('leaves the keyboard where it is when a terminal that had no shell gets one', async () => {
+  const info = terminalInfo('load-1');
+  pool.ensure({ ...info, session: undefined });
+  pool.attach('load-1', host())!.focus();
+  pool.describe(info);
+  (await request()).arrive();
+  await vi.waitFor(() => expect(views).toHaveLength(1));
+  expect(views[0]!.focused).toBe(0);
+});
 
-  attachment.release();
-  pool.attach('load-1', shownIn);
-  expect(notice()).toBeUndefined();
-  (await request(1)).arrive();
-  await vi.waitFor(() => expect(shownIn.contains(views[0]?.element ?? null)).toBe(true));
-  expect(notice()).toBeUndefined();
+it('says on a terminal that it can not be drawn', async () => {
+  const { shownIn } = show('load-1');
+  const notice = (inside: HTMLElement) => inside.querySelector<HTMLElement>('[data-terminal-notice="unreachable"]')?.textContent;
+  (await request()).fail();
+  await vi.waitFor(() => expect(notice(shownIn)).toContain('could not be loaded'));
+
+  // A page has one try, so the next terminal says the same
+  const next = show('load-2');
+  await vi.waitFor(() => expect(notice(next.shownIn)).toContain('could not be loaded'));
+  expect(requests).toHaveLength(1);
+  expect(views).toHaveLength(0);
 });

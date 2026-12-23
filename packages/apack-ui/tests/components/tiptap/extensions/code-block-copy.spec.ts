@@ -123,15 +123,11 @@ it('guesses the language of code that names none it knows', async () => {
   await vi.waitFor(() => expect(colors(editor)).toContainEqual(['SELECT', 'keyword']));
 });
 
-it('shows code in one colour where the languages can not be loaded, and tries again for the next text', async () => {
+it('shows code in one colour where the languages can not be loaded', async () => {
   const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
   load.fails = true;
   const editor = await open(code('const a = 1'));
   await vi.waitFor(() => expect(warned).toHaveBeenCalledOnce());
   expect(editor.getText()).toBe('const a = 1');
   expect(colors(editor)).toEqual([]);
-
-  load.fails = false;
-  const next = await open(code('const a = 1'));
-  await vi.waitFor(() => expect(colors(next)).toHaveLength(2));
 });

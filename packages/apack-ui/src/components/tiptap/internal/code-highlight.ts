@@ -14,14 +14,8 @@ type Parsed = ReturnType<Languages['highlight']>['children'][number];
 let languages: Languages | undefined;
 let loading: Promise<Languages> | undefined;
 
-/** After a failure the next call tries again */
 function loadLanguages(): Promise<Languages> {
-  loading ??= import('lowlight')
-    .then(({ common, createLowlight }) => (languages = createLowlight(common)))
-    .catch((error: unknown) => {
-      loading = undefined;
-      throw error;
-    });
+  loading ??= import('lowlight').then(({ common, createLowlight }) => (languages = createLowlight(common)));
   return loading;
 }
 
