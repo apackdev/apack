@@ -31,6 +31,18 @@ afterEach(() => {
   for (const dir of tmpDirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
+/** The files of a built frontend by their ending: what loads something on demand is in more than its entry */
+const outputs = (packDir: string, ending: string) =>
+  fs
+    .readdirSync(path.join(packDir, 'dist'), { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith(ending))
+    .map((file) => path.join(packDir, 'dist', file));
+const outputText = (packDir: string) =>
+  outputs(packDir, '.js')
+    .map((file) => fs.readFileSync(file, 'utf-8'))
+    .join('\n');
+const outputExternals = async (packDir: string) => (await Promise.all(outputs(packDir, '.js').map(bundleExternals))).flat();
+
 describe('bundlePackFE host binding guard', () => {
   it('fails when pack FE code inlines an SDK module that needs the host binding', async () => {
     const { bundle } = makePack(
@@ -57,13 +69,12 @@ describe('bundlePackFE host binding guard', () => {
 
     await bundle();
 
-    const output = fs.readFileSync(path.join(packDir, 'dist', 'fe.js'), 'utf-8');
     // Left for the host to resolve, which is what gives the pack the app's instance
-    expect(await bundleExternals(path.join(packDir, 'dist', 'fe.js'))).toEqual(
+    expect(await outputExternals(packDir)).toEqual(
       expect.arrayContaining(['@apackdev/ui/components/tiptap/TiptapEditor', '@apackdev/ui/composables/useDebounce']),
     );
     // No UI code: the editor's extensions, its styles or the debounce implementation
-    expect(output).not.toMatch(/createExtensions|ProseMirror|clearTimeout/);
+    expect(outputText(packDir)).not.toMatch(/createExtensions|ProseMirror|clearTimeout/);
   });
 
   it('bundles @apackdev/ui with build.bundleUi and still leaves the shared SDK modules it imports to the host', async () => {
@@ -75,9 +86,8 @@ describe('bundlePackFE host binding guard', () => {
 
     await bundle();
 
-    const output = fs.readFileSync(path.join(packDir, 'dist', 'fe.js'), 'utf-8');
-    expect(await bundleExternals(path.join(packDir, 'dist', 'fe.js'))).toContain('@apackdev/sdk/fe');
-    expect(output).toContain('createEditorClickHandler');
+    expect(await outputExternals(packDir)).toContain('@apackdev/sdk/fe');
+    expect(outputText(packDir)).toContain('createEditorClickHandler');
   });
 
   it("uses the host's ProseMirror and tiptap menus when a pack bundles @apackdev/ui", async () => {
@@ -88,12 +98,9 @@ describe('bundlePackFE host binding guard', () => {
 
     await bundle();
 
-    const output = fs.readFileSync(path.join(packDir, 'dist', 'fe.js'), 'utf-8');
-    expect(await bundleExternals(path.join(packDir, 'dist', 'fe.js'))).toEqual(
-      expect.arrayContaining(['@tiptap/pm/state', '@tiptap/vue-3/menus']),
-    );
+    expect(await outputExternals(packDir)).toEqual(expect.arrayContaining(['@tiptap/pm/state', '@tiptap/vue-3/menus']));
     // prosemirror-model's own code (its content-expression error) isn't inlined
-    expect(output).not.toContain('Invalid content for node');
+    expect(outputText(packDir)).not.toContain('Invalid content for node');
   });
 
   it.each([
@@ -113,10 +120,8 @@ describe('bundlePackFE host binding guard', () => {
 
       await bundle();
 
-      const css = fs
-        .readdirSync(path.join(packDir, 'dist'))
-        .filter((f) => f.endsWith('.css'))
-        .map((f) => fs.readFileSync(path.join(packDir, 'dist', f), 'utf-8'))
+      const css = outputs(packDir, '.css')
+        .map((file) => fs.readFileSync(file, 'utf-8'))
         .join('\n');
       // A class only @apackdev/ui templates use (TiptapSearchBar's input), not the pack's
       expect(css.includes('.placeholder-neutral-500::')).toBe(generated);
@@ -131,7 +136,9 @@ describe('bundlePackFE host binding guard', () => {
 
     await bundle();
 
-    const { sources } = JSON.parse(fs.readFileSync(path.join(packDir, 'dist', 'fe.js.map'), 'utf-8')) as { sources: string[] };
+    const sources = outputs(packDir, '.js.map').flatMap(
+      (map) => (JSON.parse(fs.readFileSync(map, 'utf-8')) as { sources: string[] }).sources,
+    );
     const uiSources = sources.filter((source) => source.includes('@apackdev/ui/') || source.includes('apack-ui/'));
     population('@apackdev/ui sources in the pack bundle', uiSources);
     // @apackdev/ui's build compiles its components, and a pack reads those
@@ -152,9 +159,8 @@ describe('bundlePackFE host binding guard', () => {
 
     await bundle();
 
-    const output = fs.readFileSync(path.join(packDir, 'dist', 'fe.js'), 'utf-8');
-    expect(output).not.toContain('defineEars');
-    expect(output).toContain('Memo');
+    expect(outputText(packDir)).not.toContain('defineEars');
+    expect(outputText(packDir)).toContain('Memo');
   });
 
   it('builds when SDK imports are left to the host', async () => {
@@ -167,8 +173,6 @@ describe('bundlePackFE host binding guard', () => {
 
     await bundle();
 
-    expect(await bundleExternals(path.join(packDir, 'dist', 'fe.js'))).toEqual(
-      expect.arrayContaining(['@apackdev/sdk/runtime', '@apackdev/sdk/events']),
-    );
+    expect(await outputExternals(packDir)).toEqual(expect.arrayContaining(['@apackdev/sdk/runtime', '@apackdev/sdk/events']));
   });
 });
