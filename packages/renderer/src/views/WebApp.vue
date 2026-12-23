@@ -103,6 +103,7 @@ import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import { within } from '@apackdev/state';
 import { CircleHelp, Settings as SettingsIcon, ExternalLink, PanelRight, PanelTop, Terminal } from 'lucide-vue-next';
 import Toolbar from '@/views/layout/Toolbar.vue';
+import { popOut } from '@/views/layout/popout';
 import { useSurfaceNavigation } from '@/views/layout/surface-navigation';
 import CanvasArea from '@/views/layout/CanvasArea.vue';
 import ChatArea from '@/views/layout/ChatArea.vue';
@@ -258,8 +259,7 @@ const handleMenuAction = (event: ContextMenuItem['event']) => {
   }
 
   if (event.type === 'APP_POPOUT_SURFACE') {
-    const surface = surfaces.value.find((item) => item.id === event.surfaceId) ?? activeSurface.value;
-    window.electronAPI?.surfaces?.popout(surface.id, surface.label);
+    void popOut(surfaces.value.find((item) => item.id === event.surfaceId) ?? activeSurface.value);
     return;
   }
 
