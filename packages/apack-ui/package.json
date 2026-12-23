@@ -41,11 +41,6 @@
       "types": "./dist/components/JsonSchemaEditor.d.ts",
       "default": "./dist/components/JsonSchemaEditor.js"
     },
-    "./components/KeyboardShortcutInput": {
-      "@apackdev/source": "./src/components/KeyboardShortcutInput.ts",
-      "types": "./dist/components/KeyboardShortcutInput.d.ts",
-      "default": "./dist/components/KeyboardShortcutInput.js"
-    },
     "./components/RunNodeListItem": {
       "@apackdev/source": "./src/components/RunNodeListItem.ts",
       "types": "./dist/components/RunNodeListItem.d.ts",
@@ -60,6 +55,11 @@
       "@apackdev/source": "./src/components/TipSection.ts",
       "types": "./dist/components/TipSection.d.ts",
       "default": "./dist/components/TipSection.js"
+    },
+    "./components/TransferEnd": {
+      "@apackdev/source": "./src/components/TransferEnd.ts",
+      "types": "./dist/components/TransferEnd.d.ts",
+      "default": "./dist/components/TransferEnd.js"
     },
     "./components/TransferPanel": {
       "@apackdev/source": "./src/components/TransferPanel.ts",
@@ -231,11 +231,6 @@
       "types": "./dist/composables/useClickOutside.d.ts",
       "default": "./dist/composables/useClickOutside.js"
     },
-    "./composables/useContextMenu": {
-      "@apackdev/source": "./src/composables/useContextMenu.ts",
-      "types": "./dist/composables/useContextMenu.d.ts",
-      "default": "./dist/composables/useContextMenu.js"
-    },
     "./composables/useDebounce": {
       "@apackdev/source": "./src/composables/useDebounce.ts",
       "types": "./dist/composables/useDebounce.d.ts",
@@ -326,11 +321,6 @@
       "types": "./dist/design/ContextMenu.d.ts",
       "default": "./dist/design/ContextMenu.js"
     },
-    "./design/ContextMenuPopup": {
-      "@apackdev/source": "./src/design/ContextMenuPopup.ts",
-      "types": "./dist/design/ContextMenuPopup.d.ts",
-      "default": "./dist/design/ContextMenuPopup.js"
-    },
     "./design/CopyButton": {
       "@apackdev/source": "./src/design/CopyButton.ts",
       "types": "./dist/design/CopyButton.d.ts",
@@ -350,11 +340,6 @@
       "@apackdev/source": "./src/design/DirectoryField.ts",
       "types": "./dist/design/DirectoryField.d.ts",
       "default": "./dist/design/DirectoryField.js"
-    },
-    "./design/DirectorySelect": {
-      "@apackdev/source": "./src/design/DirectorySelect.ts",
-      "types": "./dist/design/DirectorySelect.d.ts",
-      "default": "./dist/design/DirectorySelect.js"
     },
     "./design/Disclosure": {
       "@apackdev/source": "./src/design/Disclosure.ts",
@@ -415,6 +400,11 @@
       "@apackdev/source": "./src/design/ParameterRow.ts",
       "types": "./dist/design/ParameterRow.d.ts",
       "default": "./dist/design/ParameterRow.js"
+    },
+    "./design/Picker": {
+      "@apackdev/source": "./src/design/Picker.ts",
+      "types": "./dist/design/Picker.d.ts",
+      "default": "./dist/design/Picker.js"
     },
     "./design/Popover": {
       "@apackdev/source": "./src/design/Popover.ts",
@@ -575,6 +565,11 @@
       "@apackdev/source": "./src/monaco/text.ts",
       "types": "./dist/monaco/text.d.ts",
       "default": "./dist/monaco/text.js"
+    },
+    "./tabs": {
+      "@apackdev/source": "./src/tabs.ts",
+      "types": "./dist/tabs.d.ts",
+      "default": "./dist/tabs.js"
     },
     "./tailwind-preset": {
       "@apackdev/source": "./src/tailwind-preset.ts",

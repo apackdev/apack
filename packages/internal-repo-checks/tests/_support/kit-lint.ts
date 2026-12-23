@@ -8,7 +8,10 @@ import { kitLint } from '../../../../scripts/lint/kit.ts';
 
 export const SCREEN = 'packages/renderer/src/views/Screen.vue';
 
-const config = defineConfigWithVueTs(vueTsConfigs.base, ...kitLint(apack, []));
+const config = defineConfigWithVueTs(vueTsConfigs.base, ...kitLint(apack, []), {
+  // A file says which rules it is excused from, and most of those are not among these
+  linterOptions: { reportUnusedDisableDirectives: 'off' },
+});
 
 /** What is reported of a file, each by the rule and what the rule calls it */
 export function kitProblems(text: string, file = SCREEN): string[] {

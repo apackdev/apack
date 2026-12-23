@@ -28,8 +28,8 @@ it('says which open file a discard wrote, and which putting it back did', async 
   await git('commit', '--quiet', '-m', 'first');
   fs.writeFileSync(file, 'committed\nand an edit\n');
 
-  const app = await startApp({ systems: ['code'] });
-  const ask = (event: { type: string; [field: string]: unknown }) => app.ask('code', event, { client: 'c-main' });
+  const app = await startApp({ systems: ['code', 'sourceControl'] });
+  const asWindow = { client: 'c-main' };
   const changed = () =>
     app
       .emitted('code')
@@ -38,15 +38,15 @@ it('says which open file a discard wrote, and which putting it back did', async 
   await app.connect();
   await app.send('code', { type: 'SET_BASE_DIRECTORY', path: directory });
   await app.settle();
-  await answered(ask({ type: 'explorer.READ_FILE', path: file }));
+  await answered(app.ask('code', { type: 'explorer.READ_FILE', path: file }, asWindow));
 
   // Each write is a change of its own, so which of them the file was first looked at between does not matter
   await expect
     .poll(async () => {
-      const { kept } = (await answered(ask({ type: 'commit.REVERT_FILE', path: 'a.txt' }))) as { kept: { id: string } };
-      await app.nextEmit('code', 'commit.REPOSITORY_CHANGED');
-      await answered(ask({ type: 'commit.RESTORE_DISCARDED', id: kept.id }));
-      await app.nextEmit('code', 'commit.REPOSITORY_CHANGED');
+      const { id } = await answered(app.ask('sourceControl', { type: 'discard', directory, paths: ['a.txt'] }, asWindow));
+      await app.nextEmit('code', 'repository.CHANGED');
+      await answered(app.ask('sourceControl', { type: 'restoreDiscarded', directory, id }, asWindow));
+      await app.nextEmit('code', 'repository.CHANGED');
       return changed().length;
     })
     .toBeGreaterThan(1);

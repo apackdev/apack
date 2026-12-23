@@ -13,7 +13,7 @@ found in one is looked for in the same place in the other (`tests/source-layout.
 | `runtime/` | this window's resources and the frontend port binding | `runtime/` |
 | `transport/` | the wire to the server: `windowTransport` (`@apackdev/link` + Control RPC), `ShellClient`, the secrets client | `transport/` (the link bus & Control RPC server) |
 | `adapters/` | this window's implementations of ports the host defines (`ShellStorage`, `ShellNotify`, `PackFrontendIO`) | `adapters/` |
-| `views/` | Vue: the app's roots, the layout, the Packs and Settings views | — the server renders nothing |
+| `views/` | Vue: the app's roots, the layout, the Packs, Settings and Developer views | — the server renders nothing |
 
 `main.ts`, `types.ts` and the ambient declarations sit at the root. There is no `core/`, `shared/`, `lib/` or
 `utils/`: a folder named for a layer rather than a job takes whatever nobody placed, and the guard rejects one.
@@ -141,7 +141,7 @@ view registers there too. Each of the two views loads when it is first opened.
 
 ## Settings view (`src/views/settings/`)
 
-One list of pages with a search, over the host's `createSettingsMachine` (`@apackdev/host/fe`), which holds the page
+One list of pages with a search, over the host's `settingsMachine` (`@apackdev/host/fe`), which holds the page
 that is open and what is searched for. The settings themselves are the app's
 (`packages/apack-host/src/features/settings/`) — this is only what draws them.
 
@@ -153,6 +153,23 @@ that is open and what is searched for. The settings themselves are the app's
   there is one (`forms.ts`). `SettingsSearch.vue` draws what it finds with the same form, so the settings that a page's
   entry names are found one by one, and a page that draws its own is found by its title and its `words`.
 - What a page saves without that form goes through `save.ts`, and `SaveStatus.vue` says whether it was stored.
+- `pages/data/YourData.vue` backs the app's data up, restores a backup and resets the app. What goes on and how it ended is
+  the app's to keep (`dataWork`, the host's `features/settings/be/data.ts`), so it is there for a page that was left or a
+  window that was loaded again; an end that no page shows is told in a notice.
+- `pages/ToolbarSurfaces.vue` shows and hides every surface, one with no settings of its own too. What leads to a surface's
+  settings asks `useHasSettings` (`src/runtime/settings.ts`) first: a page there isn't opens the first one.
+
+## Developer view (`src/views/developer/`)
+
+The app's data and its logs, over what the host reads of them (`packages/apack-host/src/features/developer/`). It is one
+page (`pageSurface`), hidden until a person shows it, and is loaded when it is first opened.
+
+- `places.ts` has where the page can be: the rows of a type with what was looked for and the row beside them, the two
+  consoles, the logs. Back, forward and a restart lead there. What a person is in the middle of (the code, how its last run
+  ended, what is looked for in a log) is a `useSurfaceDraft` instead: kept while the window lives, and no place to go back to.
+- A press on something in the list beside the data takes the place of code in the editor, but never of code a person wrote
+  and can't see (`data/console.ts`, `isOwn`).
+- `row-keys.ts` gives a table and a log one stop for Tab, from which the arrows go from row to row.
 
 ## Tests and checks
 

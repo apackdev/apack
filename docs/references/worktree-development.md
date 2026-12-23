@@ -45,6 +45,24 @@ Explicit `--profile`, `--fresh` or `APACK_USER_DATA_DIR` overrides take preceden
 Choosing the same override in two worktrees intentionally shares app storage.
 Raw `apack` commands keep their existing defaults; use the repository scripts for checkout isolation.
 
+## What every session shares
+
+Sessions work side by side on one machine, beside the app its owner has open. What one of them does here reaches the
+others and that app:
+
+- **The stash.** A repository has one for all its worktrees, so `git stash pop` can take what another session put there.
+  Commit on your own branch instead.
+- **Processes.** Every session runs the same programs, and so does the open app: `pkill`, `killall` or a search by name
+  ends theirs with yours. End a process by the pid you were given as you started it. If one is left running and you have
+  no such pid, name it in your report and leave it.
+- **The installed app.** On a Mac its data is in `~/Library/Application Support/apack` and its logs in
+  `~/Library/Logs/apack`. Read and write neither, nor what the app left beside them under an earlier name. An app you
+  start has a folder of its own: its worktree's profile, or the one `APACK_USER_DATA_DIR` names.
+- **Everything, when a signal goes astray.** A mutation check runs the changed code, and `kill(-1, …)` is every process a
+  user owns: one such run of the terminal's broker ended every application open on a developer's machine. Code that picks
+  the process a signal goes to is checked by reading it, or in the
+  [Linux test container](guides/docker-storage.md#the-linux-test-container).
+
 ## Validate the combined result
 
 Commit the feature work, then from a clean target checkout:

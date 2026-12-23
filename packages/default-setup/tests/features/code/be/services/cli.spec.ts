@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
+import { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import * as githubFeature from '#features/code/be/features/github.ts';
 import { featureSettings } from '#generated/settings.ts';
 import { cliService } from '#features/code/be/services/cli.ts';

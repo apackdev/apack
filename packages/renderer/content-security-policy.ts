@@ -16,6 +16,13 @@ import { DEV_SERVER_HOST } from '@apackdev/host/packs/dev-server';
  */
 type Policy = Readonly<Record<string, readonly string[]>>;
 
+/**
+ * Where a picture may be: in a pack, kept with a message or a document, in the page while it is being attached, or at the
+ * address its author gave. A site's icon, in the in-app browser, is wherever the site keeps it. Either address is plain
+ * http for a server on this machine.
+ */
+const PICTURES = ['pack:', 'media:', 'data:', 'blob:', 'https:', 'http:'];
+
 const APP: Policy = {
   'default-src': ["'none'"],
   // The app's bundle, and pack frontends, which are modules served from the installed pack. A pack may ship a
@@ -23,15 +30,13 @@ const APP: Policy = {
   'script-src': ["'self'", 'pack:', "'wasm-unsafe-eval'"],
   // Vue, Monaco and Tiptap write style attributes and add style elements while they run
   'style-src': ["'self'", 'pack:', "'unsafe-inline'"],
-  // A picture in a message or a note is wherever its author found it. A site's icon, in the in-app browser, is wherever
-  // the site keeps it, which is plain http for a server on this machine. `data:` and `blob:` are ones being attached
-  'img-src': ["'self'", 'pack:', 'media:', 'data:', 'blob:', 'https:', 'http:'],
+  'img-src': ["'self'", ...PICTURES],
   // A bundler writes a small font into the stylesheet
   'font-src': ["'self'", 'pack:', 'data:'],
-  // What a pack ships as data. And a picture is read back to be copied, and one pasted by its address fetched from it
-  'connect-src': ['pack:', 'media:', 'data:', 'blob:', 'https:'],
-  // The videos of notes and messages, and those on disk that the code surface plays
-  'media-src': ['media:', 'local-file:'],
+  // A picture is read to be copied, saved or attached, wherever one may be. And a pack reads the data it ships
+  'connect-src': PICTURES,
+  // A video on the disk, which the code surface plays
+  'media-src': ['local-file:'],
   // Monaco's language services
   'worker-src': ["'self'"],
   'object-src': ["'none'"],
@@ -50,7 +55,7 @@ const DEVELOPMENT: Policy = {
   'script-src': [DEV_SERVERS],
   'style-src': [DEV_SERVERS],
   'font-src': [DEV_SERVERS],
-  'connect-src': [DEV_SERVERS, `ws://${DEV_SERVER_HOST}:*`],
+  'connect-src': [`ws://${DEV_SERVER_HOST}:*`],
 };
 
 /** What only the Vite server's own page has */

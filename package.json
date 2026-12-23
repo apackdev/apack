@@ -1,6 +1,6 @@
 {
   "name": "apack",
-  "description": "Vibe working platform",
+  "description": "A programmable desktop workspace",
   "version": "0.3.14",
   "private": true,
   "type": "module",

@@ -9,7 +9,6 @@
   "consumes": {
     "services": [
       "host/onboarding",
-      "host/appData",
       "host/runHistory",
       "host/inference",
       "host/secrets",
@@ -668,148 +667,243 @@
           "type": "object",
           "properties": {
             "hotkeys": {
+              "title": "Shortcuts",
+              "description": "They work while Code is open",
               "type": "object",
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "key": {
-                        "type": "string"
-                      },
-                      "modifiers": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "global": {
-                        "type": "boolean"
-                      }
-                    },
-                    "required": [
-                      "key",
-                      "modifiers"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
+              "additionalProperties": false,
+              "properties": {
+                "openTerminal": {
+                  "$ref": "#/definitions/Shortcut",
+                  "title": "Open terminal",
+                  "description": "In the folder that is open"
+                },
+                "openTerminalTab": {
+                  "$ref": "#/definitions/Shortcut",
+                  "title": "Open terminal tab",
+                  "description": "A terminal beside the files that are open"
+                },
+                "focusSearch": {
+                  "$ref": "#/definitions/Shortcut",
+                  "title": "Focus search",
+                  "description": "Open the search panel and type in it"
+                },
+                "quickOpen": {
+                  "$ref": "#/definitions/Shortcut",
+                  "title": "Quick open",
+                  "description": "Go to a file by its name"
+                },
+                "navigatePrevPanel": {
+                  "$ref": "#/definitions/Shortcut",
+                  "title": "Previous panel"
+                },
+                "navigateNextPanel": {
+                  "$ref": "#/definitions/Shortcut",
+                  "title": "Next panel"
+                },
+                "saveFile": {
+                  "$ref": "#/definitions/Shortcut",
+                  "title": "Save file"
+                },
+                "closeTab": {
+                  "$ref": "#/definitions/Shortcut",
+                  "title": "Close tab"
+                }
+              },
+              "required": [
+                "openTerminal",
+                "openTerminalTab",
+                "focusSearch",
+                "quickOpen",
+                "navigatePrevPanel",
+                "navigateNextPanel",
+                "saveFile",
+                "closeTab"
+              ]
             },
             "restoreTerminals": {
+              "title": "Restore terminals on startup",
+              "description": "Terminals that were open come back, each with the screen it had. What a terminal prints is kept in a file only you can read until it is closed",
               "type": "boolean"
             },
             "terminalClipboardWrite": {
+              "title": "Let programs copy to the clipboard",
+              "description": "This is how copying works in an editor over SSH or in tmux. Off, a program that asks for it is ignored",
               "type": "boolean"
             },
             "copyOnSelect": {
+              "title": "Copy a selection when you let go",
+              "description": "Text you select in a terminal is copied as soon as you finish selecting it",
               "type": "boolean"
             },
             "cursorStyle": {
+              "title": "Cursor shape",
+              "description": "In the terminal that has the keyboard. A program can change it until it resets it",
               "type": "string",
               "enum": [
                 "block",
                 "bar",
                 "underline"
-              ]
+              ],
+              "x-labels": {
+                "block": "Block",
+                "bar": "Bar",
+                "underline": "Underline"
+              }
             },
             "cursorInactiveStyle": {
+              "title": "Cursor shape without the keyboard",
+              "description": "In a terminal that is showing but not focused",
               "type": "string",
               "enum": [
+                "hollow",
                 "block",
                 "bar",
-                "underline",
-                "hollow"
-              ]
+                "underline"
+              ],
+              "x-labels": {
+                "hollow": "Hollow block",
+                "block": "Block",
+                "bar": "Bar",
+                "underline": "Underline"
+              }
             },
             "cursorBlink": {
+              "title": "Blink the cursor",
+              "description": "Left to programs, it blinks until one says otherwise. Your own choice holds until a program asks for a cursor of its own",
               "type": "string",
               "enum": [
                 "program",
                 "on",
                 "off"
-              ]
+              ],
+              "x-labels": {
+                "program": "Left to programs",
+                "on": "Blinking",
+                "off": "Steady"
+              }
             },
             "linkPreview": {
+              "title": "Show where a link goes",
+              "description": "While the pointer is over it. Declared links are those a program marked as links",
               "type": "string",
               "enum": [
-                "off",
                 "osc8",
-                "all"
-              ]
+                "all",
+                "off"
+              ],
+              "x-labels": {
+                "osc8": "Declared links only",
+                "all": "All links",
+                "off": "Off"
+              }
             },
             "bellFlash": {
+              "title": "Flash the terminal when it rings the bell",
+              "description": "At most once in half a second",
               "type": "boolean"
             },
             "bellNotification": {
+              "title": "Notify me when a terminal rings the bell",
+              "description": "While the app is in the background",
               "type": "boolean"
             },
             "terminalStatusNotification": {
+              "title": "Notify me when a program needs me",
+              "description": "While the app is in the background, when a program such as Codex or Claude Code is waiting for you, has finished or has failed. Once for a terminal until you look at it",
               "type": "boolean"
             },
             "defaultBaseDirectory": {
+              "title": "Default base directory",
+              "description": "Code opens to it on startup, whichever folder was opened last",
               "type": [
                 "string",
                 "null"
-              ]
+              ],
+              "x-control": "directory",
+              "x-placeholder": "The one opened last"
             },
             "baseDirectory": {
               "type": [
                 "string",
                 "null"
-              ]
+              ],
+              "readOnly": true
             },
             "enableShellIntegration": {
+              "title": "Enable shell integration",
+              "description": "Follow which folder a terminal is in. It shows a short setup command as it starts",
               "type": "boolean"
             },
             "confirmTerminalClose": {
+              "title": "Confirm before closing terminals",
               "type": "boolean"
             },
             "closeTerminalOnTabClose": {
+              "title": "Close a terminal with its tab",
+              "description": "Otherwise it stays in the terminal panel and its program goes on",
               "type": "boolean"
             },
             "maxTerminals": {
+              "title": "Maximum terminals",
+              "description": "How many can be open at once. 0 is no limit",
               "type": "integer",
               "minimum": 0
             },
             "mdEditorDefault": {
+              "title": "Use the rich text editor for Markdown files",
+              "description": "Open .md files formatted, instead of as code",
               "type": "boolean"
             },
             "enablePreview": {
+              "title": "Enable preview tabs",
+              "description": "A file you click once opens as a preview, whose tab the next one takes. Double-click it or edit it to keep the tab",
               "type": "boolean"
             },
             "autoFetchRemote": {
+              "title": "Auto-fetch remote",
+              "description": "Look for new commits to pull from time to time",
               "type": "boolean"
             },
             "autoFetchIntervalSeconds": {
+              "title": "Fetch interval",
+              "description": "How often to look, while auto-fetch is on",
               "type": "integer",
-              "minimum": 60
+              "minimum": 60,
+              "x-unit": "seconds"
             },
             "logGitCommands": {
+              "title": "Log git commands",
+              "description": "Write every git command the panel runs to the app’s log, with how long it took and whether it worked",
               "type": "boolean"
             },
             "trustedRepositories": {
+              "title": "Trusted repositories",
+              "description": "Git runs the programs that the configuration and hooks of these name. In one you remove, it asks again before it runs any",
               "type": "array",
               "items": {
-                "type": "string"
+                "type": "string",
+                "readOnly": true
               }
             },
             "terminalScripts": {
+              "title": "Terminal scripts",
+              "description": "Saved commands to run in new terminals, from the ▶ button in the terminal header",
               "type": "array",
               "items": {
                 "type": "object",
                 "properties": {
                   "id": {
-                    "type": "string"
+                    "type": "string",
+                    "readOnly": true
                   },
                   "label": {
-                    "type": "string"
+                    "type": "string",
+                    "title": "Name"
                   },
                   "command": {
-                    "type": "string"
+                    "type": "string",
+                    "title": "Command",
+                    "x-placeholder": "npm run dev"
                   }
                 },
                 "required": [
@@ -821,18 +915,24 @@
               }
             },
             "terminalTargets": {
+              "title": "Terminal targets",
+              "description": "Other places a terminal can run, such as another machine or a container, each as the command that runs apack-terminal’s proxy there. apack-terminal has to be installed in it. The terminal panel’s menu then offers “New Terminal on …”",
               "type": "array",
               "items": {
                 "type": "object",
                 "properties": {
                   "id": {
-                    "type": "string"
+                    "type": "string",
+                    "readOnly": true
                   },
                   "label": {
-                    "type": "string"
+                    "type": "string",
+                    "title": "Name"
                   },
                   "command": {
-                    "type": "string"
+                    "type": "string",
+                    "title": "Command",
+                    "x-placeholder": "ssh devbox apack-terminal proxy"
                   }
                 },
                 "required": [
@@ -844,25 +944,33 @@
               }
             },
             "showStashes": {
+              "title": "Show stashes",
               "type": "boolean"
             },
             "showCommits": {
+              "title": "Show commits",
               "type": "boolean"
             },
             "showWorktrees": {
+              "title": "Show worktrees",
               "type": "boolean"
             },
             "trailersRemovedOnCommit": {
+              "title": "Trailers removed on commit",
+              "description": "Lines at the end of a commit message with one of these keys, such as Co-authored-by:, are left out of what the panel commits or amends. The panel lists them under the message",
               "type": "array",
               "items": {
-                "type": "string"
+                "type": "string",
+                "pattern": "^[A-Za-z0-9-]+$",
+                "x-placeholder": "Signed-off-by"
               }
             },
             "cliPaths": {
               "type": "object",
               "additionalProperties": {
                 "type": "string"
-              }
+              },
+              "readOnly": true
             }
           },
           "required": [
@@ -894,7 +1002,39 @@
             "cliPaths"
           ],
           "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "definitions": {
+            "Shortcut": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "modifiers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "global": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "modifiers"
+                  ],
+                  "additionalProperties": false,
+                  "x-control": "shortcut"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
         },
         "defaults": {
           "hotkeys": {
@@ -994,11 +1134,85 @@
           "showStashes": true,
           "showCommits": true,
           "showWorktrees": false,
-          "trailersRemovedOnCommit": ["Co-authored-by"],
+          "trailersRemovedOnCommit": [
+            "Co-authored-by"
+          ],
           "cliPaths": {}
         },
         "title": "Code",
-        "form": "src/features/code/fe/settings.vue"
+        "layout": [
+          {
+            "title": "Editor",
+            "fields": [
+              "defaultBaseDirectory",
+              "enablePreview",
+              "mdEditorDefault"
+            ]
+          },
+          {
+            "title": "GitHub",
+            "component": "src/features/code/fe/features/github/GitHubAccount.vue"
+          },
+          {
+            "title": "Git",
+            "fields": [
+              "autoFetchRemote",
+              "autoFetchIntervalSeconds",
+              "logGitCommands",
+              "trustedRepositories"
+            ]
+          },
+          {
+            "title": "Commit panel",
+            "fields": [
+              "showCommits",
+              "showStashes",
+              "showWorktrees",
+              "trailersRemovedOnCommit"
+            ]
+          },
+          {
+            "title": "Terminals",
+            "fields": [
+              "restoreTerminals",
+              "confirmTerminalClose",
+              "closeTerminalOnTabClose",
+              "maxTerminals",
+              "enableShellIntegration"
+            ]
+          },
+          {
+            "title": "Cursor, links and clipboard",
+            "fields": [
+              "cursorStyle",
+              "cursorInactiveStyle",
+              "cursorBlink",
+              "linkPreview",
+              "copyOnSelect",
+              "terminalClipboardWrite"
+            ]
+          },
+          {
+            "title": "Bell and notifications",
+            "fields": [
+              "bellFlash",
+              "bellNotification",
+              "terminalStatusNotification"
+            ]
+          },
+          {
+            "title": "Scripts and targets",
+            "fields": [
+              "terminalScripts",
+              "terminalTargets"
+            ]
+          },
+          {
+            "fields": [
+              "hotkeys"
+            ]
+          }
+        ]
       },
       "types": "src/features/code/be/types.ts",
       "system": {
@@ -1049,6 +1263,15 @@
         "codex": "src/features/code/be/services/codex/index.ts#codexService",
         "github": "src/features/code/be/services/github.ts#githubService"
       }
+    },
+    "sourceControl": {
+      "description": "The repository the Code surface is over: what changed in it, its commits, branches, stashes and worktrees.",
+      "types": "src/features/sourceControl/be/types.ts",
+      "system": {
+        "entry": "src/features/sourceControl/be/system.ts",
+        "contract": "src/features/sourceControl/be/contract.ts#Contract"
+      },
+      "commands": "src/features/sourceControl/be/commands.ts#sourceControlCommands"
     },
     "terminal": {
       "description": "The terminals of the Code surface: their shells, what they say and what is kept of them.",
@@ -1266,10 +1489,14 @@
         "schema": {
           "type": "object",
           "properties": {
-            "showBookmarksBar": {
+            "openLinksInApp": {
+              "title": "Open links in the built-in browser",
+              "description": "Otherwise they open in your system’s browser",
               "type": "boolean"
             },
-            "openLinksInApp": {
+            "showBookmarksBar": {
+              "title": "Show the bookmarks bar",
+              "description": "Under the address, once there is a bookmark",
               "type": "boolean"
             }
           },
@@ -1284,8 +1511,7 @@
           "showBookmarksBar": true,
           "openLinksInApp": true
         },
-        "title": "Browser",
-        "form": "src/features/browser/fe/settings.vue"
+        "title": "Browser"
       },
       "types": "src/features/browser/be/types.ts",
       "views": "src/features/browser/be/views.ts#browserViews",
@@ -1726,142 +1952,6 @@
         "brainQueries": "src/features/brain/be/repository/index.ts#brainQueries",
         "brainCommands": "src/features/brain/be/repository/index.ts#brainCommands"
       }
-    },
-    "database": {
-      "description": "Inspect and query stored entities, attributes and relations.",
-      "settings": {
-        "schema": {
-          "type": "object",
-          "properties": {
-            "hotkeys": {
-              "type": "object",
-              "additionalProperties": {
-                "anyOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "key": {
-                        "type": "string"
-                      },
-                      "modifiers": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "global": {
-                        "type": "boolean"
-                      }
-                    },
-                    "required": [
-                      "key",
-                      "modifiers"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            }
-          },
-          "required": [
-            "hotkeys"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
-        },
-        "defaults": {
-          "hotkeys": {
-            "executeQuery": {
-              "key": "Enter",
-              "modifiers": [
-                "cmd"
-              ]
-            }
-          }
-        },
-        "title": "Database",
-        "form": "src/features/database/fe/settings.vue"
-      },
-      "types": "src/features/database/be/types.ts",
-      "system": {
-        "entry": "src/features/database/be/system.ts",
-        "contract": "src/features/database/be/contract.ts#Contract"
-      },
-      "surface": {
-        "contract": "src/features/database/fe/contract.ts#Contract",
-        "defaultVisible": false,
-        "label": "Database",
-        "icon": "Database",
-        "state": "src/features/database/fe/state.ts",
-        "chrome": "src/features/database/fe/state.ts#databaseChrome",
-        "canvas": {
-          "entry": "src/features/database/fe/canvas.vue",
-          "load": "lazy"
-        },
-        "isPinned": true
-      },
-      "services": {
-        "database": "src/features/database/be/services/database.ts#databaseService"
-      },
-      "views": "src/features/database/be/views.ts#databaseViews"
-    },
-    "logs": {
-      "description": "Inspect app logs and diagnostic events.",
-      "settings": {
-        "schema": {
-          "type": "object",
-          "properties": {
-            "maxLogs": {
-              "type": "integer",
-              "minimum": 100,
-              "maximum": 10000
-            },
-            "excludedSources": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "showAppEvents": {
-              "type": "boolean"
-            }
-          },
-          "required": [
-            "maxLogs",
-            "excludedSources",
-            "showAppEvents"
-          ],
-          "additionalProperties": false,
-          "$schema": "http://json-schema.org/draft-07/schema#"
-        },
-        "defaults": {
-          "maxLogs": 1000,
-          "excludedSources": [],
-          "showAppEvents": false
-        },
-        "title": "Logs",
-        "form": "src/features/logs/fe/settings.vue"
-      },
-      "types": "src/features/logs/be/types.ts",
-      "system": {
-        "entry": "src/features/logs/be/system.ts",
-        "contract": "src/features/logs/be/contract.ts#Contract"
-      },
-      "surface": {
-        "contract": "src/features/logs/fe/contract.ts#Contract",
-        "defaultVisible": false,
-        "label": "Logs",
-        "icon": "Bug",
-        "state": "src/features/logs/fe/state.ts",
-        "canvas": {
-          "entry": "src/features/logs/fe/canvas.vue",
-          "load": "lazy"
-        },
-        "isPinned": true
-      }
     }
   },
   "extensions": {
@@ -1872,6 +1962,7 @@
           "type": "object",
           "properties": {
             "name": {
+              "title": "Assistant name",
               "type": "string"
             }
           },
@@ -1882,8 +1973,7 @@
         },
         "defaults": {
           "name": ""
-        },
-        "form": "src/extensions/settings/assistant.vue"
+        }
       }
     },
     "help": {

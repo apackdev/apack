@@ -84,6 +84,8 @@ export interface BranchStep extends FlowStepBase {
   type: 'branch';
   branches: FlowBranch[];
   else?: FlowStep[];
+  /** What the steps of `else` are called, in place of `Otherwise` */
+  elseLabel?: string;
 }
 
 /** Runs another flow, and waits for it. Its result is that of the last step it took */

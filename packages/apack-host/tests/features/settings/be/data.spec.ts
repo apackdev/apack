@@ -168,7 +168,11 @@ describe('a backup', () => {
 
 describe('restoring', () => {
   it('answers what came back, and starts the brain over once it has', async () => {
-    const restored: RestoredBackup = { databases: ['lmdb'], missingDatabases: ['runHistory'], unknownEntityTypes: [['Bookmark', 3]] };
+    const restored: RestoredBackup = {
+      databases: ['lmdb'],
+      missingDatabases: ['runHistory'],
+      unknownEntityTypes: [{ type: 'Bookmark', count: 3, pack: 'Bookmarks' }],
+    };
     does.importBackup = async () => {
       told.push('restored');
       return restored;
@@ -213,6 +217,85 @@ describe('restoring', () => {
     });
     expect(takeSystemErrors()).toMatchObject([{ operation: 'importBackup' }]);
     expect(told).toEqual([]);
+  });
+});
+
+describe('what is being done with the data', () => {
+  /** Something the case ends itself, with what it is told to end with */
+  const underWay = <T>() => {
+    const { promise, resolve, reject } = Promise.withResolvers<T>();
+    return { run: () => promise, resolve, reject };
+  };
+  const BUSY = {
+    ok: false,
+    failure: { kind: 'busy', message: 'Something else is being done with the app’s data. Wait for it to finish.' },
+  };
+
+  it('is shown to every window, also one that opens meanwhile, and after that how it ended', async () => {
+    const backup = underWay<string>();
+    does.exportBackup = backup.run;
+    const before = host.follow('settings', 'dataWork');
+    const asking = host.ask('settings', 'exportBackup', { folder: FOLDER });
+    const meanwhile = host.follow('settings', 'dataWork');
+    await expect.poll(() => meanwhile.updates.length).toBe(1);
+    expect([before.last(), meanwhile.last()]).toEqual([{ doing: 'backup' }, { doing: 'backup' }]);
+
+    backup.resolve('/backups/weekly');
+    await asking;
+    const ended = { backup: { at: expect.any(Number), result: '/backups/weekly' } };
+    expect([before.last(), meanwhile.last()]).toEqual([ended, ended]);
+    const after = host.follow('settings', 'dataWork');
+    await expect.poll(() => after.updates.length).toBe(1);
+    expect(after.last()).toEqual(ended);
+  });
+
+  it('is one thing at a time', async () => {
+    const restore = underWay<RestoredBackup>();
+    does.importBackup = restore.run;
+    const restoring = host.ask('settings', 'importBackup', { folder: FOLDER });
+    await expect.poll(() => asked.length).toBe(1);
+    expect(await host.ask('settings', 'exportBackup', { folder: FOLDER })).toEqual(BUSY);
+    expect(await host.ask('settings', 'importBackup', { folder: FOLDER })).toEqual(BUSY);
+    expect(await host.ask('settings', 'resetApp')).toEqual(BUSY);
+    expect(asked.map(([name]) => name)).toEqual(['importBackup']);
+
+    restore.resolve(RESTORED);
+    await restoring;
+    expect(await host.ask('settings', 'resetApp')).toMatchObject({ ok: true });
+  });
+
+  it('ends with the problem where it broke, until it is done again', async () => {
+    const work = host.follow('settings', 'dataWork');
+    does.reset = does.importBackup = async () => {
+      throw new Error('disk full');
+    };
+    await host.ask('settings', 'resetApp');
+    await host.ask('settings', 'importBackup', { folder: FOLDER });
+    expect(takeSystemErrors()).toHaveLength(2);
+    const problem = { at: expect.any(Number), problem: 'disk full' };
+    expect(work.last()).toEqual({ reset: problem, restore: problem });
+
+    const again = underWay<RestoredBackup>();
+    does.importBackup = again.run;
+    const restoring = host.ask('settings', 'importBackup', { folder: FOLDER });
+    await expect.poll(work.last).toEqual({ doing: 'restore', reset: problem });
+    again.resolve(RESTORED);
+    await restoring;
+    expect(work.last()).toEqual({ reset: problem, restore: { at: expect.any(Number), result: RESTORED } });
+  });
+
+  it('has no end where it was refused before it began', async () => {
+    const work = host.follow('settings', 'dataWork');
+    does.exportBackup = async () => {
+      throw new BackupExistsError(path.join(FOLDER, 'weekly'));
+    };
+    does.importBackup = async () => {
+      throw new UnknownBackupDatabasesError(['searchIndex']);
+    };
+    await host.ask('settings', 'exportBackup', { folder: FOLDER });
+    await host.ask('settings', 'importBackup', { folder: FOLDER });
+    await host.ask('settings', 'exportBackup', { folder: 'Backups' });
+    expect(work.last()).toEqual({});
   });
 });
 

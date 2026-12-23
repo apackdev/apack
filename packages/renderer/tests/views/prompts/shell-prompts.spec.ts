@@ -68,6 +68,23 @@ describe('confirm', () => {
   });
 });
 
+it('answers no to what can be done instead of the action, and does that', async () => {
+  const heard: string[] = [];
+  const answer = confirm({
+    title: 'Erase everything?',
+    action: 'Erase',
+    danger: true,
+    instead: { label: 'Back up first', run: () => void heard.push('backs up') },
+  });
+  void answer.then((isChosen) => heard.push(`answered ${isChosen}`));
+  await settle();
+  byRole('button', 'Back up first').click();
+  await settle();
+  expect(heard).toEqual(['backs up', 'answered false']);
+  expect(dialog()).toBeNull();
+  expect(focused()).toBe(opener);
+});
+
 describe('ask', () => {
   it('starts from the value it is given, selected, and answers what was written without the space around it', async () => {
     const answer = ask({ title: 'Rename the note', label: 'Name', value: 'Groceries', action: 'Rename' });

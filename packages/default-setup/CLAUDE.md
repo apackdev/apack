@@ -1,6 +1,6 @@
 # Default Setup
 
-The built-in pack for apack. Ships everything the app needs out of the box: 11 features (each with a backend system and frontend surface), services, content, flow steps, artifact viewers, message blocks, tiptap extensions, and custom settings forms.
+The built-in pack for apack. Ships everything the app needs out of the box: its features, services, content, flow steps, artifact viewers, message blocks, tiptap extensions, and settings.
 
 Declared as a pack via `apack.json`. Being shipped by the app is installation provenance, not a manifest privilege. Registered through `__generated__/pack-entry.ts` (backend) and `__generated__/pack-entry-fe.ts` (frontend). Every build generates them from `apack.json`, and `apack pack build --codegen` generates them alone.
 
@@ -28,7 +28,7 @@ src/
     step-types.ts          # Step type augmentation
     flow-helpers.ts        # Typed flow DSL helpers (entry, on, one per step with a dsl node)
   defs/                    # DSL type definitions (action.ts, prompt.ts, database.ts)
-  features/                # 11 features (each has be/ and fe/ dirs)
+  features/                # a folder per feature, its backend in be/ and its frontend in fe/
   extensions/              # Cross-cutting concerns
     artifacts/             # Artifact viewer definitions + Vue components
     blocks/                # Message block definitions (display + input)
@@ -53,16 +53,19 @@ Each feature lives in `src/features/<name>/` with this layout:
 - `fe/contract.ts` — the feature's frontend leaf: its surface's published state, the events its `Contract` opens an inbox to, and the `Contract` itself. It imports no machine, no other feature and nothing from `#generated/*` but `types` and `ears`, which is what lets codegen read the contract without resolving the machine (`check:specifiers`); `apack.json` names it at `features.<id>.surface.contract`
 - `fe/canvas/` — Main view components
 - `fe/references.ts` — which of the feature's things are linkable from an editor, and how (if applicable)
-- `fe/settings.vue` — Custom settings form; the definition is inline in `apack.json` `features.<id>.settings`
+- `apack.json` `features.<id>.settings` — what can be set: the schema with a title and a description for each setting, from which the app draws the form, the defaults, and in `layout` the form's parts, one of which can be a component of the feature's (`fe/features/github/GitHubAccount.vue`)
+- `fe/settings.vue` — the whole form, named by `form`, in a feature whose settings are more than a form can draw
 
-The 11 features: **threads**, **code**, **notes**, **browser**, **library**, **flows**, **actions**, **prompts**, **brain**, **database**, **logs**.
+`apack.json` `features` lists them. What looks into the app itself is the host's: the Developer page (its data and its log) and the pages of Settings.
 
 Settings persistence, validation and app preferences belong to the host (`host/settings` in
 `@apackdev/host`); the renderer supplies the Settings view. This pack declares its shared assistant
 name inline in `apack.json` `extensions.settings.assistant`, stored at
 `packs['default-setup'].assistant`. Each feature declares its schema/defaults at
-`features.<id>.settings`, stored under its fully qualified feature ref. Custom forms edit those values;
-they do not supply defaults or assemble an app settings document.
+`features.<id>.settings`, stored under its fully qualified feature ref. The app draws the form from the
+schema (`SchemaForm`, `@apackdev/ui`), so a new setting gets its row by having a `title` and a
+`description` there. One that a person doesn't set, such as the folder opened last, is `readOnly: true`,
+and has no row.
 
 Backend code uses `featureSettings.forFeature('<feature>')` or `packSettings.forGroup('<group>')`
 from `#generated/settings`; frontend feature forms use `useSettings('<feature>')` from
@@ -75,7 +78,7 @@ Frontend components don't render untrusted text as markup: script injected into 
 
 ## Systems
 
-Backend systems wired via `__generated__/pack-entry.ts`, each feature's with `packSystem()` from the SDK. Each system file default-exports its system (the manifest names only the path, not an export name). The logs system is the bus's like any other: what the in-app viewer shows is what `onLog` delivers from the moment the bus starts it, so the boot lines before that — the boot reading, each `onInit`, the migrations, the content — reach stdout and the log file only.
+Backend systems wired via `__generated__/pack-entry.ts`, each feature's with `packSystem()` from the SDK. Each system file default-exports its system (the manifest names only the path, not an export name).
 
 Code names a system by feature id, and reaches another system with the typed `tell(name, event)` from `#generated/events`, never its actor. Each system file defines its `@apackdev/state` system matching its `be/contract.ts`; its identity is its feature's, from `apack.json`. A feature's designation comes only from `apack.json` `features.<id>.designation`. It is a role, not a name: it need not equal the feature id, and every one default-setup declares happens to.
 
@@ -103,10 +106,10 @@ actions (`list`, `byId`), flows (`list`, `graph`), notes (`tree`, `note`, `recen
 - **Read what the window shows, and no more.** A view re-runs when anything it read changes. The threads chat page
   lists its messages by id and reads no message's content, so a streamed reply re-runs that message's view alone;
   the notes tree reads no note's text, so typing in a note re-runs nothing but that note's view.
-- **A view reads the engine and nothing else.** What is on disk (a symlinked library folder), in the run history (a
-  brain run's tree) or the result of a walk over the whole store (the database schema) is not a view: it is asked
-  for, and its answer is a result. The library says so in its view (`{ onDisk: true }`), and announces a write it makes on
-  disk as news (`FOLDER_CHANGED`) for the windows showing it to ask again.
+- **A view reads the engine and nothing else.** What is on disk (a symlinked library folder) or in the run history (a
+  brain run's tree) is not a view: it is asked for, and its answer is a result. The library says so in its view
+  (`{ onDisk: true }`), and announces a write it makes on disk as news (`FOLDER_CHANGED`) for the windows showing it to
+  ask again.
 - **Arguments come from the window.** A view that read the settings would not re-run when they change, so the
   threads' recent list takes its limit and order as arguments from the settings the surface holds.
 - **An editor buffers `follows` updates behind its own writes**: it applies an edit optimistically, holds incoming
@@ -155,16 +158,14 @@ is the worked example of a read, notes of writes, threads of commands.
 - **A flow answers by the window's connection.** A flow run is no delivery, so an action has no ask to answer.
   The system that starts the flow is handling a delivery, so it puts the asker's `client` in the brain event's
   payload, the flow maps it into the action's params, and the action answers that window alone with
-  `services.emitter.sendToWindow(client, surface, event)` — the database's generated query, the commit panel's
-  generated message. An action with no `client` fails saying nobody asked; it never broadcasts.
+  `services.emitter.sendToWindow(client, surface, event)` — the commit panel's generated message. An action with no `client` fails saying nobody asked; it never broadcasts.
 
 **News is a broadcast, and carries what happened rather than the rows it touched.** The brain's state
 (`BRAIN_STARTED`, `BRAIN_PAUSED`), a file changed on disk (`explorer.FILE_CHANGED_EXTERNALLY`), the repository changed
-(`commit.REPOSITORY_CHANGED`, on the watcher and on a write alike), the code surface's directory moved
-(`BASE_DIRECTORY_CHANGED`), the data replaced (`DATABASE_REPLACED`), a flow's notifications to the chat (`SET_MODE`, `FLASH_CHAT_STATE`). Nobody asked for it, so
+(`repository.CHANGED`, on the watcher and on a write alike), the code surface's directory moved
+(`BASE_DIRECTORY_CHANGED`), a flow's notifications to the chat (`SET_MODE`, `FLASH_CHAT_STATE`). Nobody asked for it, so
 there is no request it could fail to match. A **feed** is news too: a terminal's output and a brain run's
-`RUN_NODE_SPAWNED`/`RUN_NODE_UPDATED` patch what a window already holds, as streaming tokens would. What a system
-holds in memory and a window shows — the logs buffer — is asked for like what is on disk.
+`RUN_NODE_SPAWNED`/`RUN_NODE_UPDATED` patch what a window already holds, as streaming tokens would.
 
 **Git is run by one engine, which is a package of its own: `@apackdev/git`.** It runs every git process and keeps
 the picture of one working tree, in a repository of its own whose release the pack depends on (`@apackdev/git`)
@@ -172,15 +173,20 @@ the picture of one working tree, in a repository of its own whose release the pa
 `src/` and `tests/`. `apack pack build` bundles it into the pack's runtime, and its `@apackdev/git/staging` entry,
 which imports nothing of Node's, into the frontend. It has no dependencies and is handed how to run a process,
 the environment git starts from and where to log (`RepositoryTies`). What the app decides stays with the app,
-over the engine's reads (`code/be/services/app-git-repository.ts`): when to fetch unasked, which branch a pull
-request is based on, a file as a data URL, and the words a failed push or pull is said in. The engine answers in
-shapes of its own; the contract declares what crosses the bus (`be/types.ts`) and `be/git-shapes.ts` holds the
-two to each other, and the system's context holds the repository as a handle (`repositoryOf`), so the published
-contract names no type of the engine's.
+over the engine's reads (`sourceControl/be/app-git-repository.ts`): when to fetch unasked, which branch a pull
+request is based on, a file as a data URL, and the words a failed push or pull is said in. What crosses the bus are
+the engine's own types, and those of `sourceControl/be/types.ts` for what is put together of several reads.
 
-**A file event is a hint, and whoever owns the truth says whether anything changed.** The code feature's
-watchers are the worked example. The repository watcher (the engine's [`watcher.ts`](https://github.com/spankyed/apack-git/blob/master/src/watcher.ts)) reports only that a
-checkout *may* have changed, and where; git is then asked, and `commit.REPOSITORY_CHANGED` goes out only when a part of the
+**What is done to a repository is a command, and names the folder it is for** (`sourceControl/be/commands.ts`). The
+folder is the Code surface's to choose, so nothing here holds "the repository": `repositories.ts` holds one engine per
+folder for as long as somebody works on it, and an answer is matched by its folder. A command reads through `reading`
+or writes through `writing` (`repository-work.ts`), which refuses with git's reason and has a write announced. The
+system (`system.ts`) follows the folder that is shown, and does nothing but turn what may be a change into one
+announcement.
+
+**A file event is a hint, and whoever owns the truth says whether anything changed.** The watchers of source
+control and of the open files are the worked example. The repository watcher (the engine's [`watcher.ts`](https://github.com/spankyed/apack-git/blob/master/src/watcher.ts)) reports only that a
+checkout *may* have changed, and where; git is then asked, and `repository.CHANGED` goes out only when a part of the
 repository differs from what the last check saw, naming the parts that do — its status, its files' diffs, its
 history, stashes or worktrees (`GitRepository.refreshSnapshot`) — so a window asks again for those alone, and reads
 again only the diffs it has open of the files the news names. The open-file watcher
@@ -203,7 +209,7 @@ neither watcher needs to be exact.
   what a whole status says, and says which of the two was asked of git.
 - **Git is not asked while nobody is looking.** Every window showing the repository asks for its status when
   told it changed, so when none asks after an announcement, none is showing it: a hint that arrives then is
-  put off, and checked when a window next asks or gains focus (`statusRefresh`, `commit.ts`). An agent editing
+  put off, and checked when a window next asks or gains focus (`unasked` and `owed`, `sourceControl/be/system.ts`). An agent editing
   files with the code surface closed runs no status per file event. A window shows the repository while the
   code surface is its active one (`commit.SHOWN`, `commit.HIDDEN`): every surface's machine runs from the
   window's start, so a window showing another surface keeps what it was told changed and asks when it is
@@ -233,7 +239,7 @@ neither watcher needs to be exact.
 - **A folder git tracks nothing in is one row**, as git lists it unless the user told it to list every file
   (`status.showUntrackedFiles`): a folder of thousands of files nobody ignored is one line, and is not walked
   (30,000 files: 0.01 s and 65 bytes against 0.13 s and 916 KB, 2026-11-11). Its path ends with `/`, and the
-  window lists what is in it when the row is opened (`commit.LIST_UNTRACKED`). Asked about a file inside such a
+  window lists what is in it when the row is opened (`readUntracked`). Asked about a file inside such a
   folder git answers with the file, where a whole status has the folder, so the path-scoped read asks about the
   folder: the one held as a row, or for an untracked path it did not hold, that path's own folder, falling back
   to the whole status only when that folder too is one git tracks nothing in. Staging the row stages the
@@ -246,19 +252,19 @@ neither watcher needs to be exact.
   and hooks can name programs, and a plain status runs one: opening a folder was enough. The engine reads what
   a repository would run without running it (its [`trust.ts`](https://github.com/spankyed/apack-git/blob/master/src/trust.ts)) and, while that names anything, refuses every
   command there with `untrusted` and the list. The panel shows the list in place of the status and offers to
-  trust the repository (`commit.TRUST_REPOSITORY`), which is remembered in the code settings'
+  trust the repository (`trustRepository`), which is remembered in the code settings'
   `trustedRepositories` by where the repository's git state really lives, so its linked worktrees share it.
-  The backend trusts only the repository the panel is over, whatever path a window names. A repository that
-  names nothing is read as before, trusted or not. This is about the git the engine runs: a terminal and an
+  What is trusted is the repository git names for the folder, and only where a window says it showed the user that
+  one. A repository that names nothing is read as before, trusted or not. This is about the git the engine runs: a terminal and an
   agent run in the folder too, and are not gated by it.
 - **A discard keeps what it removes, and the panel offers it back.** Before a changed file is checked out
   again, or an untracked file or folder deleted, the engine writes what is about to go into git's object store
   as a tree built with an index of its own (its [`discards.ts`](https://github.com/spankyed/apack-git/blob/master/src/discards.ts)), and the answer to the discard carries its id:
-  the panel offers Undo (`commit.RESTORE_DISCARDED`), which leaves alone and names what has changed or been
+  the panel offers Undo (`restoreDiscarded`), which leaves alone and names what has changed or been
   made again since. The user's index, refs and stash are not touched. A file over 10 MB is removed without a
-  copy, which the confirmation says before the discard (`commit.PREVIEW_DISCARD`). Nothing refers to the tree,
+  copy, which the confirmation says before the discard (`previewDiscard`). Nothing refers to the tree,
   so git keeps it for about two weeks, which the panel says; when the copy cannot be taken, nothing is removed.
-- **A push, a pull and a checkout say how far along they are** to the window that asked (`commit.PROGRESS`):
+- **A push, a pull and a checkout say how far along they are** to the window that asked, as the progress of its ask:
   git is run with `--progress` and its error stream read as it arrives (the engine's [`progress.ts`](https://github.com/spankyed/apack-git/blob/master/src/progress.ts)), and what it says of
   a failure is taken with the progress left out.
 - **What a branch was made from is read where it was written down, and guessed otherwise** (`getPRBaseBranch`):
@@ -289,7 +295,7 @@ panel reads. A new reason is a new entry in that module's list, most telling fir
 the engine's [`failures.spec.ts`](https://github.com/spankyed/apack-git/blob/master/tests/failures.spec.ts) that fails a real git that way.
 
 - **A remote that asks for a sign-in is refused at once**, since git runs with its prompts off, so the refusal
-  comes with what can be done about it (`SignInHelp`, `sign-in.ts`), read from the remote's address: for GitHub
+  comes with what can be done about it (`SignInHelp`, `sourceControl/be/sign-in-help.ts`), read from the remote's address: for GitHub
   over HTTPS the panel offers to sign in to GitHub, and for a key or another host it says which sign-in is
   missing. A push or a pull refused that way is run again once the sign-in is set up.
 - **Git signs in to GitHub with the app's own sign-in, given on each command and never written to a config**
@@ -317,9 +323,9 @@ outlives the backend: a counter starts again when the backend does, and every la
 
 ## Services
 
-Service aggregation generated in `__generated__/services.ts`. Feature services are declared in `apack.json` `features.<id>.services` and live in `src/features/<name>/be/services/`; the pack declares no pack-level `extensions.services`. Systems and actions call them through `services.<key>`, next to the host's (`logger`, `emitter`, `repository`, `onboarding`, `appData`, `runHistory`, `inference`, `secrets`, `filesystem`):
+Service aggregation generated in `__generated__/services.ts`. Feature services are declared in `apack.json` `features.<id>.services` and live in `src/features/<name>/be/services/`; the pack declares no pack-level `extensions.services`. Systems and actions call them through `services.<key>`, next to the host's (`logger`, `emitter`, `repository`, `onboarding`, `runHistory`, `inference`, `secrets`, `filesystem`):
 
-`chat`, `artifact`, `threads`, `cli`, `codex`, `library`, `action`, `prompt`, `database`
+`chat`, `artifact`, `threads`, `cli`, `codex`, `library`, `action`, `prompt`
 
 `services.settings` is the host's, not one of these (`@apackdev/sdk/services/settings.ts`).
 
@@ -346,8 +352,8 @@ state accessed through `services.onboarding.isComplete()`/`complete()`, not an a
 Import `EARS` from `#generated/ears` by default. The SDK's `EARS` (`@apackdev/sdk`) is fine for `EntityId`, SDK-owned constants and shared EARS types (build facets use it), but its `EARS.Entity` type is open: annotate with it only when any entity name is intended, as the create step's `entityTypeTarget` does (see `packages/apack-sdk/TYPED-EARS.md`).
 
 Typed facades (no module augmentation):
-- `__generated__/ears.ts` — `PackShapes` (entity type → attribute interface; a numbered entity's shape gains the `shortCode` the engine writes, typed from its `apack.json` entry, so `ThreadEntity` declares none), `ShortCodeOf<E>` (a numbered entity's code type, `ShortCodeOf<'Thread'>` is `` `THR-${number}` ``), `EntityName`, and the typed `query`/`create`/`upsert`/`write`/`transact`/`newId`/`getAttr` helpers built with `defineEars`. Feature code imports its writes from here; migrations write with the unchecked `untypedCreate`/`untypedUpsert`/`untypedWrite` from `@apackdev/sdk/ears`, as does the Database console's transaction code (which exposes them to console code as `create`, `upsert` and `write`), which runs through `@apackdev/sdk/database-console` (`features/database/be/execute/`)
-- `__generated__/events.ts` — `SendableSurfaceEvents` (receiving surface ID → the events it gets: its own system's, plus the inbox that surface's `Contract` declares — the flows surface takes the three action events it handles, the logs surface `LOG_ADDED` from any pack), `PackSystemEvents` (system → the events it receives), and typed `broadcast`/`sendToSurface`/`tell` built with `defineEvents`. Frontend state machines and systems send to systems with `tell` (to the brain's role with `{ role: 'brain' }`); backend code sends to surfaces with `broadcast`, which reaches every window, and frontend code with `sendToSurface`, which reaches this window's actor. Don't import these from `@apackdev/sdk/events`; a surface that takes events from anywhere but its own system declares them in its `Contract`'s `inbox` (`fe/contract.ts`). Subscriptions (`onConnected`, `onIncoming`) come from `@apackdev/sdk/events`, `onLog` from `@apackdev/sdk/logger`. A system answers whoever asked through its `@apackdev/state` `answers` handlers, which is the only way an ask is answered; `ask`, from the same module, asks one of the pack's or its dependencies' systems and resolves to its `Outcome`, and `@apackdev/state` machines declare asks under `calls` or `loads`
+- `__generated__/ears.ts` — `PackShapes` (entity type → attribute interface; a numbered entity's shape gains the `shortCode` the engine writes, typed from its `apack.json` entry, so `ThreadEntity` declares none), `ShortCodeOf<E>` (a numbered entity's code type, `ShortCodeOf<'Thread'>` is `` `THR-${number}` ``), `EntityName`, and the typed `query`/`create`/`upsert`/`write`/`transact`/`newId`/`getAttr` helpers built with `defineEars`. Feature code imports its writes from here; migrations write with the unchecked `untypedCreate`/`untypedUpsert`/`untypedWrite` from `@apackdev/sdk/ears`
+- `__generated__/events.ts` — `SendableSurfaceEvents` (receiving surface ID → the events it gets: its own system's, plus the inbox that surface's `Contract` declares — the flows surface takes the three action events it handles), `PackSystemEvents` (system → the events it receives), and typed `broadcast`/`sendToSurface`/`tell` built with `defineEvents`. Frontend state machines and systems send to systems with `tell` (to the brain's role with `{ role: 'brain' }`); backend code sends to surfaces with `broadcast`, which reaches every window, and frontend code with `sendToSurface`, which reaches this window's actor. Don't import these from `@apackdev/sdk/events`; a surface that takes events from anywhere but its own system declares them in its `Contract`'s `inbox` (`fe/contract.ts`). Subscriptions (`onConnected`, `onIncoming`) come from `@apackdev/sdk/events`, `onLog` from `@apackdev/sdk/logger`. A system answers whoever asked through its `@apackdev/state` `answers` handlers, which is the only way an ask is answered; `ask`, from the same module, asks one of the pack's or its dependencies' systems and resolves to its `Outcome`, and `@apackdev/state` machines declare asks under `calls` or `loads`
 - `__generated__/services.ts` — the `services` proxy typed as `Services` (with `services.repository` typed as `Repositories`, and `services.emitter`'s sends typed with the pack's events; actions name systems `default-setup/<feature>`)
 - `__generated__/repository.ts` — `repository`, typed with every repository in `features.<id>.repositories`
 

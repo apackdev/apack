@@ -1,4 +1,4 @@
-// Pack code names a feature (`'code'`, `'default-setup/logs'`) and the app addresses it (`default-setup/code`).
+// Pack code names a feature (`'code'`, `'default-setup/notes'`) and the app addresses it (`default-setup/code`).
 // Each case here is a path where a name had to become an address and, when it didn't, the app went on running
 // with the click or the setting silently lost. Nothing below the running app catches that: these are the tests.
 import type { Page } from '@playwright/test';
@@ -20,9 +20,10 @@ async function recordEvents(page: Page, surfaceId: string): Promise<() => Promis
 test("a surface setting changed in Settings reaches the feature's surface, once", async ({ app, appPage }) => {
   await app.waitForSurface('default-setup/code');
   await app.openSettings({ kind: 'feature', featureRef: 'default-setup/code' });
-  await expect(appPage.locator('#md-editor-default')).toBeChecked();
+  const richMarkdown = appPage.getByRole('switch', { name: 'Use the rich text editor for Markdown files' });
+  await expect(richMarkdown).toBeChecked();
   const events = await recordEvents(appPage, 'default-setup/code');
-  await appPage.locator('#md-editor-default').uncheck();
+  await richMarkdown.uncheck();
   await expect.poll(async () => (await events()).filter((type) => type === 'FEATURE_SETTINGS_UPDATED').length).toBe(1);
   await appPage.waitForTimeout(300);
   expect((await events()).filter((type) => type === 'FEATURE_SETTINGS_UPDATED')).toHaveLength(1);
@@ -46,19 +47,13 @@ test('a surface setting changed in Settings is what its canvas reads', async ({ 
   await expect(claude).toHaveValue(override);
 });
 
-// default-setup's link-navigation unit spec covers the navigation itself on the harness's shell; this case keeps what
-// only the running app shows: the Logs canvas renders the link once a source is excluded, and clicking it navigates
-test('a link to another surface opens it and hands it the events', async ({ app, appPage }) => {
-  // The Logs toolbar shows the link once a source is excluded; it opens Settings on the Logs surface
-  await app.waitForSurface('default-setup/logs');
-  await app.openSettings({ kind: 'feature', featureRef: 'default-setup/logs' });
-  const pattern = appPage.getByPlaceholder('Add pattern, e.g. debug.*');
-  await pattern.fill('e2e-excluded');
-  await pattern.press('Enter');
-  await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
-  await app.navigate('default-setup/logs');
-  await appPage.getByTitle('Click to manage excluded sources').click();
+// Opening a surface by the name a pack's code gives it is a case of the fixture pack's own specs (memos' `shell.spec.ts`).
+// This keeps what only the running app shows: a menu of the toolbar opens Settings and has it show that feature's page
+test("a feature's settings open from its place in the toolbar", async ({ app, appPage }) => {
+  await app.navigate('default-setup/notes');
+  await appPage.getByRole('navigation').getByRole('button', { name: 'Code', exact: true }).click({ button: 'right' });
+  await appPage.getByRole('menuitem', { name: 'Code settings', exact: true }).click();
 
   await expect.poll(() => appPage.evaluate(() => (window as any).applicationState.read().data.activeSurfaceId)).toBe('host/settings');
-  await expect(appPage.locator('[data-settings-page="features/default-setup/logs"]')).toBeVisible();
+  await expect(appPage.locator('[data-settings-page="features/default-setup/code"]')).toBeVisible();
 });
