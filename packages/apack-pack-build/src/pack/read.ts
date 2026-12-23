@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { PACK_FILE } from '@apackdev/pack-format';
 import type { Pack } from '@apackdev/sdk/define';
-import { describePack, frontendModulesOf, type FrontendModule } from '@apackdev/sdk/framework';
+import { describePack, frontendModulesOf, PackDefinitionError, type FrontendModule } from '@apackdev/sdk/framework';
 import type { PackConfig } from '../types.ts';
 import { definitionProblems, undefinedParts } from './checks.ts';
 import { contentConfig } from './content.ts';
@@ -54,7 +54,7 @@ export function describeImportedPack(root: string, pack: Pack): PackDescription 
 /** Nothing else can read a pack with holes in it */
 function assertWhole(pack: Pack): void {
   const holes = undefinedParts(pack);
-  if (holes.length > 0) throw new Error(holes.join('\n'));
+  if (holes.length > 0) throw new PackDefinitionError(pack.definition.id, holes);
 }
 
 function describe(root: string, pack: Pack, modules: readonly FrontendModule[], problems: readonly string[]): PackDescription {
