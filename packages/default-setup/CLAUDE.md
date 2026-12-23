@@ -21,10 +21,10 @@ src/
     services.ts            # Selected services, types and the lifetime-bound servicesForAction factory
     repository.ts          # repository, typed with the repositories declared in apack.json
     repositories.ts        # Those repositories by name, carried by pack-entry.ts's registration
-    pack-types.ts          # Facade types apack pack build bundles into dist/types/pack-types.d.ts
+    pack-types.ts          # The pack's types in one module: its shapes, events, surface state, views, services, settings
     references.ts          # Per-feature executable reference bindings; editor metadata comes from the host catalog
     appliers.ts             # `appliers` for all content types, which pack-entry.ts carries; compiled dir accessors
-    content-runtime.ts        # contentRuntime: entity types, relation kinds, repositories, content writers (unit tests; bundled to dist/build/content-runtime.mjs)
+    content-runtime.ts        # contentRuntime: entity types, relation kinds, repositories, content writers (for the unit tests)
     step-types.ts          # Step type augmentation
     flow-helpers.ts        # Typed flow DSL helpers (entry, on, one per step with a dsl node)
   defs/                    # DSL type definitions (action.ts, prompt.ts, database.ts)
@@ -323,11 +323,11 @@ Service aggregation generated in `__generated__/services.ts`. Feature services a
 
 `services.settings` is the host's, not one of these (`@apackdev/sdk/services/settings.ts`).
 
-Each service entry names one value export, `"<key>": "<path>.ts#<key>Service"`, and the module exports it as `export const <key>Service = { ... }` (or a class instance). No factories and no whole-module services. `Services` is `typeof featureServices`, so that object is the contract dependent packs build against:
+Each service entry names one value export, `"<key>": "<path>.ts#<key>Service"`, and the module exports it as `export const <key>Service = { ... }` (or a class instance). No factories and no whole-module services. `Services` is `typeof featureServices`, so that object is what its callers are checked against:
 
 - List only what callers use through `services.<key>` (actions, steps, systems, tests). Helpers used inside the pack stay plain exports and are imported directly (`hooks.ts` imports `endAllTurns`/`stopCodex`)
 - Don't re-export `query`/`create`/`write`/`EARS` or other SDK modules: pack code imports those itself. Actions can import nothing but `@apackdev/sdk/actions`, so they read and write entities through `services.repository`
-- No third-party types in the contract: the published facade may import only `@apackdev/*` and the SDK's peers. Give the export an explicit type when inference would name one, so the third-party types stay inside the service module and raw handles surface as `unknown` or an opaque branded type
+- No third-party types in the contract. Give the export an explicit type when inference would name one, so they stay inside the service module and raw handles surface as `unknown` or an opaque branded type
 
 Model calls go through the host's `services.inference` (AI SDK 7, `provider:model` ids): the `llm` step calls it with the node's `model`, and the pack has no model code or `ai` dependency of its own.
 
@@ -399,8 +399,7 @@ A new step is one directory and one `apack.json` entry under `extensions.steps`,
 The entry holds inline `node: { label, defaultLabel?, defaults? }` data for both processes; no node-data export is needed. `build.ts` exports
 its `StepBuildFacet` (a trigger's exports its `TriggerFacet`), and `runtime.ts` the handler the entry names.
 `types` and `dsl.helpers` explicitly declare their modules; no neighboring files are inferred. There are no barrels — codegen sends each facet where it is used, and writes
-`src/__generated__/steps-build.ts`, bundled to `dist/build/steps.build.mjs`, which packs depending on
-default-setup use to validate their flows.
+`src/__generated__/steps-build.ts`, which the pack's flows are validated and compiled with.
 
 **The handler and a trigger's `register` are named, not imported**, so their modules load on the step's
 first run rather than at pack load — which is also what keeps `vue` and the icon set out of
@@ -481,9 +480,9 @@ The pack registers lifecycle hooks via `__generated__/pack-entry.ts`:
 
 ## Build
 
-- `apack pack build` writes the Monaco DSL definitions the renderer imports, one `dist/defs/monaco/<name>-defs.d.ts` per `apack.json` `dsl` entry with a `monaco` target
+- `apack pack build` bundles the types a code editor completes against, one text per `apack.json` `dsl` entry with a `monaco` target, and writes them into the pack's snapshot (`dslDefinitions`), where the app reads them
 - `npm run build:default-setup` from the repo root runs this package's `npm run build`
-- `npm run build:dev` runs `apack pack build --skip-fe`
+- `npm run build:dev` runs `apack pack build --dev`, which leaves out the pack rules, and the frontend bundle, since the app's dev server compiles this pack's frontend from source
 - **The pack names its own modules one way: `#` subpath imports.** `#generated/*`, `#features/*`,
   `#extensions/*`, declared in `package.json` `imports` — a Node standard that Node,
   Vite and esbuild all resolve with no configuration, and private to this package by construction. It replaced
@@ -503,5 +502,4 @@ The pack registers lifecycle hooks via `__generated__/pack-entry.ts`:
 - `npm run typecheck` runs `vue-tsc` over the `.ts`, `.vue` and `src/defs/` files
 - Vitest config at `vitest.config.ts`. The pack has one tsconfig, whose `include` covers the tests, so `npm run typecheck` checks them with the source. Unit tests run on `@apackdev/testing/harness` (`tests/setup.ts`: `setupPackTests({ contentRuntime, registration })`), in memory, with no `@apackdev/host` or API imports (`check:specifiers` rejects them). Systems run with `startApp`, flows with `importFlows` (a root flow, `root: true`, or default-setup's own through `tests/_support/flows.ts`) and `runFlow`, as the app runs them, and services the code under test reaches outside the process (CLIs, Codex, `inference`) are mocked with `mockService` (`inference` with `mockInference`). The registered packs are the harness's registry for the test file: a test that needs another pack registers one with the harness's `registerPack`/`unregisterPack`, and frontend layout tests supply explicit declaration entries and accepted callback bindings through `startFeTestRuntime` (`features/flows/fe/canvas/layout-utils.spec.ts`)
 - Installation does not run pack codegen: npm can run a workspace `prepare` hook before the CLI is linked, even with `--ignore-scripts`. For direct codegen, run `npm run packages:ensure` followed by `npm run generate:entries -w @app/default-setup` after installing dependencies. The root typecheck and `npm run build:default-setup` already build the public packages and generate entries before reading them.
-- `apack pack build` gates the facade types it bundles into `dist/types/pack-types.d.ts` (`packages/apack-cli/src/build/facade-gate.ts`): the bundle must type-check on its own and import only `@apackdev/*` modules the published packages export, `@apackdev/sdk`'s peers and Node built-ins
-- `npm run build` is `apack pack build`, the same command every pack is built by. Among its outputs is `dist/runtime/index.cjs`, the pack's backend runtime, which the API loads in development and the app publishes with the snapshot and `build/` for packs depending on default-setup. `apack pack build --watch` rebuilds that one output on every source change and asks a running app to reload it, which is the backend edit loop `npm run dev` runs
+- `npm run build` is `apack pack build`, the same command every pack is built by: `dist` whole, or as it was (`packages/apack-cli/CLAUDE.md`, "A build"). `apack pack build --watch` makes a development build after each change to what the build reads and hands the app one that moved the backend, which is the edit loop `npm run dev` runs
