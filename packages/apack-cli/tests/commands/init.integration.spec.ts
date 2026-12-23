@@ -4,7 +4,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
+import { definedPackFixture } from '@apackdev/sdk/testing/pack-fixture';
+import { openDefinition } from '../../src/commands/add/definition.ts';
 import { callCli } from '../_support/pack-builds.ts';
 
 let parent: string;
@@ -24,7 +25,7 @@ async function init(cwd: string, ...args: string[]): Promise<string> {
   return output;
 }
 
-it('scaffolds a pack with its generated modules, before anything is installed', async () => {
+it('scaffolds a pack with a feature to start from, before anything is installed', async () => {
   const output = await init(parent, 'test-pack');
   const pack = path.join(parent, 'test-pack');
   expect(
@@ -35,21 +36,16 @@ it('scaffolds a pack with its generated modules, before anything is installed', 
       'README.md',
       '.github/workflows/ci.yml',
       'src/env.d.ts',
-      'src/content/actions',
-      'src/content/flows',
       'src/content/examples/hello.md',
-      'src/__generated__/pack-entry-fe.ts',
-      'tests/test-pack.spec.ts',
+      'src/features/testPack/page.vue',
+      'tests/content.spec.ts',
+      'tests/features/testPack.spec.ts',
       ...TEST_SETUP,
     ]),
   ).toEqual([]);
-  expect(JSON.parse(read(pack, 'apack.json'))).toMatchObject({
-    id: 'test-pack',
-    name: 'Test Pack',
-    version: '0.1.0',
-    features: {},
-    content: { sources: { actions: 'src/content/actions', flows: 'src/content/flows' } },
-  });
+  const said = (...at: string[]) => openDefinition(pack, 'pack.ts').read(at)?.getText();
+  expect([said('id'), said('name'), said('features')]).toEqual(["'test-pack'", "'Test Pack'", '{ testPack }']);
+  expect(JSON.parse(read(pack, 'package.json'))).toMatchObject({ name: '@apack-pack/test-pack', version: '0.1.0' });
   expect(output).toContain('Created pack "test-pack" at ./test-pack/');
 
   const again = await callCli(parent, 'init', ['test-pack']);
@@ -58,14 +54,14 @@ it('scaffolds a pack with its generated modules, before anything is installed', 
 });
 
 it('gives a pack the part of the test setup it lacks, once', async () => {
-  const pack = packFixture({
+  const pack = definedPackFixture({
     at: path.join(parent, 'untested'),
     files: {
       'playwright.config.ts': '// the pack has its own\n',
       'package.json': JSON.stringify({ name: 'untested', dependencies: { '@apackdev/testing': '^9.9.9' }, devDependencies: { own: '1' } }),
     },
   });
-  const manifest = read(pack, 'apack.json');
+  const definition = read(pack, 'pack.ts');
 
   // From a folder inside it, as any command that works on a pack
   const output = await init(path.join(pack, 'src'));
@@ -76,7 +72,7 @@ it('gives a pack the part of the test setup it lacks, once', async () => {
   expect(dependencies).toEqual({ '@apackdev/testing': '^9.9.9' });
   expect(Object.keys(devDependencies).sort()).toEqual(['@playwright/test', 'own', 'playwright-core', 'vitest']);
   expect(output).toMatch(/Added .*vitest.* to devDependencies\. Run: npm install/);
-  expect(read(pack, 'apack.json')).toBe(manifest);
+  expect(read(pack, 'pack.ts')).toBe(definition);
 
   const written = read(pack, 'package.json');
   expect(await init(pack)).toBe('This pack has its test setup. Give a name to write a new pack.\n');
@@ -84,7 +80,7 @@ it('gives a pack the part of the test setup it lacks, once', async () => {
 });
 
 it('leaves a pack its own vitest config, and says what the setup needs of it', async () => {
-  const pack = packFixture({ at: path.join(parent, 'configured'), files: { 'vite.config.mts': 'export default {};\n' } });
+  const pack = definedPackFixture({ at: path.join(parent, 'configured'), files: { 'vite.config.mts': 'export default {};\n' } });
   const output = await init(pack);
   expect(missing(pack, TEST_SETUP)).toEqual(['vitest.config.ts']);
   expect(read(pack, 'vite.config.mts')).toBe('export default {};\n');

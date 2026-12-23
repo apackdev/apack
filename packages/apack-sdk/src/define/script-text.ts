@@ -8,21 +8,17 @@ export const SCRIPT_NAMES = ['params', 'services', 'signal', 'progress', 'log'] 
 const HEAD = /^(?:async\b\s*)?(?:function\b\s*)?(?:[\w$]+\s*)?\(\s*(?:\{([^{}]*)\})?\s*,?\s*\)\s*(=>)?\s*/;
 
 /**
- * What is between the braces of a script's `run`. It throws for one written another way, whose text would not mean the same
- * as a body: with an argument that isn't taken apart, or with a name in it changed.
+ * What is between the braces of a script's `run`. There is nothing to take of one that is written another way, whose text
+ * would not mean the same as a body: with an argument that isn't taken apart, or with a name in it changed.
  */
-export function scriptText(id: string, run: (scope: never) => unknown): string {
+export function scriptText(run: (scope: never) => unknown): string | undefined {
   const text = run.toString();
   const [head, names = '', arrow] = HEAD.exec(text) ?? [];
   const taken = names
     .split(',')
     .map((name) => name.trim())
     .filter(Boolean);
-  if (head === undefined || taken.some((name) => !(SCRIPT_NAMES as readonly string[]).includes(name))) {
-    throw new Error(
-      `Write the script "${id}" as \`run({ params, services }) { … }\`, with any of ${SCRIPT_NAMES.join(', ')} in its brackets`,
-    );
-  }
+  if (head === undefined || taken.some((name) => !(SCRIPT_NAMES as readonly string[]).includes(name))) return undefined;
   const body = text.slice(head.length);
   if (arrow && !body.startsWith('{')) return `return ${body.trim()};`;
   return dedented(body.slice(body.indexOf('{') + 1, body.lastIndexOf('}')));
