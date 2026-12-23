@@ -116,10 +116,11 @@ The server's `transport/packs.ts` answers the `packs.loaded` Control RPC method 
 6. registry.registerShutdownHook() — each pack's onShutdown, keyed by pack id
 7. logger.info(bootReading())      — the database's size on disk and the heap: the engine reads the store, so neither grows with the other
 8. startPacks(registry, stopPack)  — start.ts; services.appData.reset() runs it too, after the shutdown hooks:
-   onInit hooks                    — all packs (built-in + external)
+   onInit hooks                    — all packs (built-in + external), each a unit of its own; a pack whose onInit throws is
+                                     stopped here (teardownPack), with why as its load problem, and the rest go on
    runAppMigrations()              — the host's app migrations, then built-in packs', against the app version (@apackdev/host/migrations); if one fails, nothing below runs
    runPackMigrations()             — external packs' migrations, each against its pack version; a pack of which one fails
-                                     is stopped here (teardownPack), with why as its load problem, and the rest go on
+                                     is stopped here in the same way
    applyPacks()                     — every pack's compiled content (hash-checked, in dependency order,
                                      every key each pack content)
 9. bus.start()                     — starts every registered system; tellFeaturesTheirSettings() from then on
@@ -258,4 +259,4 @@ accepted owners and retires settings bindings; unloading removes styles even if 
 
 ## Tests
 
-`packages/apack-host/tests/packs/runtime/` runs on the SDK's test host (`test-host.ts`: `startTestRuntime({ appVersion, packs: registry })`, with the `registry` it exports, which the specs pass to the runtime): `loader` (one load path for every pack, the shipped-first order, writing, the installed-packs entries), `lifecycle`, `start-atomicity` (a start that throws keeps none of its `onInit`, migration or apply rows), `reload`, `activation-outcome`, `bridge-leaves`, `sdk-bridge-drift` (its check of default-setup's built runtime is skipped until that is built) and `pack-e2e`. `tests/bus/app-bus.spec.ts` runs `createAppBus(registry)` on the test host; `tests/packs/shutdown-hooks.spec.ts` covers a registry's shutdown hooks. Elsewhere: `packages/server/tests/runtime/bus-client-connected.spec.ts` (the app bus on the API's transport) and `packages/apack-cli/tests/commands/init-install-load.integration.spec.ts` (a scaffolded pack installed and loaded).
+`packages/apack-host/tests/packs/runtime/` runs on the SDK's test host (`test-host.ts`: `startTestRuntime({ appVersion, packs: registry })`, with the `registry` it exports, which the specs pass to the runtime): `loader` (one load path for every pack, the shipped-first order, writing, the installed-packs entries), `lifecycle`, `start-atomicity` (a start that throws keeps none of its `onInit`, migration or apply rows, and a pack that can't start is left out at a start of the app), `reload`, `activation-outcome`, `bridge-leaves`, `sdk-bridge-drift` (its check of default-setup's built runtime is skipped until that is built) and `pack-e2e`. `tests/bus/app-bus.spec.ts` runs `createAppBus(registry)` on the test host; `tests/packs/shutdown-hooks.spec.ts` covers a registry's shutdown hooks. Elsewhere: `packages/server/tests/runtime/bus-client-connected.spec.ts` (the app bus on the API's transport) and `packages/apack-cli/tests/commands/init-install-load.integration.spec.ts` (a scaffolded pack installed and loaded).

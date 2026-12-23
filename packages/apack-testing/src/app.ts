@@ -301,7 +301,8 @@ async function startPacks(): Promise<void> {
     try {
       if (lifecycle.onInit) boundEars().transact(() => lifecycle.onInit!());
     } catch (error) {
-      // As a failed boot: no app runs, so shut the packs down again for the next start
+      // The app stops such a pack and goes on without it. What a test is about is that pack, so no app of the test's runs, and
+      // the packs are shut down again for the next start
       const failures = await shutDownPacks();
       const shutdown = failures.length > 0 ? ` Shutting the packs down after it failed too: ${failures.join(', ')}` : '';
       throw new Error(`A pack's lifecycle.onInit failed when the test app started: ${describeError(error)}.${shutdown}`, { cause: error });

@@ -49,15 +49,16 @@ goes on with the others. Whoever called it stops each before any of its content 
 `its migration to <target> failed: <why>` as its load problem, which Settings shows under the pack:
 
 - at a start of the app, after a reset and after an import, `startPacks` and `importBackup` by the `stopPack`
-  the runtime was given (`teardownPack`);
+  the runtime was given (`teardownPack`). What its `onInit` wrote is kept then: the other packs' `onInit` and the
+  app's migrations have written since, and only what was written last can be undone;
 - when a pack is installed, updated or turned on, and on a reload, `initializePack` throws, so that nothing the
   start wrote is kept, and the pack is unregistered.
 
 Its next start tries again: the app's, or turning it off and on.
 
-The app-line record is currently global. A pack disabled across an app upgrade cannot catch up its
-app-line migrations independently. The replacement work must settle a per-pack record before enabling
-that lifecycle; do not assume the existing runner already handles it.
+The app-line record is currently global. A pack disabled across an app upgrade, or stopped at the first start after
+one because its `onInit` threw, cannot catch up its app-line migrations independently. The replacement work must
+settle a per-pack record before enabling that lifecycle; do not assume the existing runner already handles it.
 
 ## Adding a pack migration
 
@@ -77,6 +78,6 @@ version recording, and update every owned consumer with the contract change.
 Coverage: `tests/migrations/runner.spec.ts` checks version lines, release/prerelease/development behavior
 and failures. `tests/packs/runtime/start-atomicity.spec.ts` checks what a failed one leaves at every way a pack
 starts. `tests/services/host-runtime.spec.ts` checks startup/reset ordering. API
-`tests/runtime/app-reset.spec.ts` exercises reset with built packs, and `failed-migration.spec.ts` a pack whose
-migration fails, at a start and after a reset; `host-data-services.spec.ts` exercises
+`tests/runtime/app-reset.spec.ts` exercises reset with built packs, and `stopped-pack.spec.ts` a pack whose `onInit`
+throws or whose migration fails, at a start and after a reset; `host-data-services.spec.ts` exercises
 real current-format export/import, app completion and unavailable-pack override preservation.

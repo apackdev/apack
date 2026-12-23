@@ -431,7 +431,7 @@ What opening an app's database needs, shared by the API's boot and `apack db`, s
 - `packs/runtime/`: the pack runtime's specs, on the SDK test host (`test-host.ts`); see its CLAUDE.md.
 - `bus/`: the bus and what crosses it: `app-bus` (`createAppBus()` on the SDK test host), `asks` and `reply` (an ask's answer finding its asker), `participants`, `client-events` (`receiveClientEvent`).
 - `secrets/`: `store` (uses `memoryKeyVault`). `private-file.spec.ts` sits beside the folders, as its module does.
-- `services/`: `inference` (provider URLs, model kinds) and `host-runtime` (`createHostRuntime`'s members, and a reset's order: shutdown hooks, stores, `onInit`, migrations, content, external packs included; `startPacks` runs no pack migration or apply after a failed app migration).
+- `services/`: `inference` (provider URLs, model kinds) and `host-runtime` (`createHostRuntime`'s members, and a reset's order: shutdown hooks, stores, `onInit`, migrations, content, external packs included; `startPacks` runs no pack migration or apply after a failed app migration, and stops a pack whose own fails).
 - `build/`: `pack-inputs` (what is an input and what isn't), `source-resolution`, `shared-deps` (`APP_ONLY_EXPORTS` stay out of the bridge).
 - Related suites elsewhere:
   - `packages/server/tests/runtime/` (`secrets`, `bus-client-connected`, `bound-runtime`, `host-data-services` (current-format restore), `restart-persistence`, and `app-reset`: a reset on the built-in packs)
