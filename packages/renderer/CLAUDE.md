@@ -137,7 +137,7 @@ The Packs tab's components, and the one module that composes them: `surface.ts` 
 (`@apackdev/host/fe`) with the view (`canvas.vue`, the list, and `PackDetail.vue`) and registers it as the `host` pack's frontend.
 Nothing here decides anything about packs: what would is the host's, and `tests/source-layout.spec.ts` keeps the
 view and its one composition module the only things here. `surface.ts` is where `hostFrontend` lives, so the Settings
-view registers there too.
+view registers there too. Each of the two views loads when it is first opened.
 
 ## Settings view (`src/views/settings/`)
 
