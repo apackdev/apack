@@ -109,6 +109,8 @@
     "check:advisories": "node scripts/check-advisories.ts",
     "measure": "node scripts/measure.ts",
     "stress": "node scripts/stress.ts",
+    "janitor": "node scripts/janitor.ts",
+    "janitor:install": "node scripts/janitor.ts --install",
     "test:linux": "node scripts/linux-runner.ts",
     "soak:watch": "node scripts/with-source.mjs tsx packages/apack-cli/scripts/soak-watch.ts"
   },
