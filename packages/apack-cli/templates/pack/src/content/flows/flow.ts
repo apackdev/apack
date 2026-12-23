@@ -1,8 +1,7 @@
-import type { FlowDSL } from '@apackdev/sdk/build';
-import { entry, keepAlive } from '#generated/flow-helpers.ts';
+import { entry, type FlowDSL } from '@apackdev/sdk/build';
 
 export default {
   "__LABEL__": [
-    entry([keepAlive()]),
+    entry([{ type: "__STEP__" }]),
   ],
 } satisfies FlowDSL;

@@ -1,9 +1,7 @@
 // Unit tests for a pack without the app, on the pack's own @apackdev/sdk (registrations are the ones
 // the pack's code sees). Two tiers:
-// - data: the pack's content, repositories and content writers against an in-memory EARS, with its
-//   dependencies' content behaviour (their content runtimes);
-// - runtime (with `registration`): also its systems, services and steps, and its dependencies' full
-//   runtimes, run under the app's bus core with `startApp`.
+// - data: the pack's content, repositories and content writers against an in-memory EARS;
+// - runtime (with `registration`): also its systems, services and steps, run under the app's bus core with `startApp`.
 //
 //   // tests/setup.ts (vitest setupFiles, after isolatedDataDir's)
 //   import { contentRuntime } from '#generated/content-runtime';
@@ -14,7 +12,6 @@ import { assertCheckoutPackagesFresh } from './checkout-freshness.ts';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, inject, type RunnerTask, type RunnerTestCase } from 'vitest';
 import {
   resetTestData as resetSdkTestData,
@@ -30,13 +27,7 @@ import { _settingsAdmin, type SettingsAdmin } from '@apackdev/sdk/services';
 import type { FeatureRef } from '@apackdev/sdk/ids';
 import { _parseEventContracts, type PackEventContracts, type PackRegistration } from '@apackdev/sdk/framework';
 import { GENERATED_EVENT_CONTRACTS_FILE } from '@apackdev/pack-build';
-import {
-  createPackRegistry,
-  readCachedDependency,
-  readPackBuild,
-  assertPackServiceRequirements,
-  type PackOrigin,
-} from '@apackdev/host/packs';
+import { createPackRegistry, readPackBuild, type PackOrigin } from '@apackdev/host/packs';
 import {
   APPLICATION_SYSTEM_EVENTS,
   createApplicationSystem,
@@ -51,20 +42,16 @@ import {
 import { HOST_ENTITY_TYPES } from '@apackdev/host/app-state';
 import { createSettingsService, createSettingsStore, settingsDeclarationDiagnostics } from '@apackdev/host/settings';
 import { getSettingsCatalog, onPackCatalogChanged, type ContentRuntime } from '@apackdev/sdk/framework';
-import { loadDependencyRuntime } from './dependency-runtime.ts';
 import { setAppPacks, stopRunningApps } from './app.ts';
 import { startShell as startShellFor, stopRunningShells, type StartShellOptions, type TestShell } from './shell.ts';
 import { PROJECT_ROOT_KEY } from './vitest-teardown.ts';
 import { compileFlowDSL, type FlowDSL } from '@apackdev/sdk/build';
-import { compilePack, compileHelp, resolveContentSources, type ContentDependency } from '@apackdev/pack-build';
+import { compilePack, compileHelp, resolveContentSources } from '@apackdev/pack-build';
 import {
   parseContentIndex,
   CONTENT_INDEX_FILE,
   ManifestSchema,
-  parseSnapshot,
   _declarationRevision,
-  _snapshotFormatMismatch,
-  _cliFormatMismatchMessage,
   type PackManifest,
   type PackSnapshot,
 } from '@apackdev/pack-format';
@@ -114,7 +101,7 @@ const serviceMocks = new Map<string, unknown>();
  */
 let inTest = false;
 
-/** The test file's registered packs: the pack under test and its dependencies, and any other pack a test registers */
+/** The test file's registered packs: the pack under test, and any other pack a test registers */
 const registry = createPackRegistry({
   nativeDeclarations: [hostDeclaration],
   serviceOverrides: serviceMocks,
@@ -212,17 +199,12 @@ export function mockInference(...args: Parameters<typeof fakeInference>): FakeIn
   return inference;
 }
 
-/** Where `apack pack build` caches a dependency's snapshot and build/ in a pack */
-const DEPS_DIR = path.join('.apack', 'deps');
-const CONTENT_RUNTIME_FILE = 'content-runtime.mjs';
-
 export interface PackTestOptions {
   /** The pack's own content runtime: `import { contentRuntime } from '#generated/content-runtime'` */
   contentRuntime: ContentRuntime;
   /**
    * The pack's runtime registration, `import { registration } from '#generated/pack-entry'`: registers
-   * its systems, services, steps and designations, and loads each dependency's full runtime instead
-   * of its content runtime, for `startApp`.
+   * its systems, services, steps and designations, for `startApp`.
    */
   registration?: PackRegistration;
   /**
@@ -242,7 +224,6 @@ export interface PackTestOptions {
 interface PackContext {
   packDir: string;
   manifest: PackManifest;
-  dependencies: Map<string, ContentDependency>;
   entityDestinations?: PackSnapshot['entityDestinations'];
 }
 
@@ -288,46 +269,6 @@ function findPackDir(from: string): string {
   }
 }
 
-type CachedDependency = ContentDependency & { snapshot: PackSnapshot; dir: string };
-
-function readDependencies(packDir: string, manifest: PackManifest): Map<string, CachedDependency> {
-  const dependencies = new Map<string, CachedDependency>();
-  for (const depId of Object.keys(manifest.dependencies ?? {})) {
-    const cached = readCachedDependency(packDir, depId);
-    if (!cached) {
-      throw new Error(`Dependency "${depId}" isn't in ${path.join(DEPS_DIR, depId)}. Run \`apack pack build\` once to fetch dependencies.`);
-    }
-    const dir = cached.directory;
-    const snapshotFile = path.join(dir, 'types', 'snapshot.json');
-    const raw = cached.snapshot;
-    if (cached.resolution.kind !== 'build')
-      throw new Error(`Dependency "${depId}" has no verified executable build. Run \`apack pack build\` to fetch its complete build.`);
-    const mismatch = _snapshotFormatMismatch(raw);
-    if (mismatch)
-      throw new Error(
-        `Dependency "${depId}" in ${path.join(DEPS_DIR, depId)}: ${_cliFormatMismatchMessage(mismatch)}. Run \`apack pack build\` to fetch it again.`,
-      );
-    const result = parseSnapshot(raw);
-    if (!result.snapshot)
-      throw new Error(`Dependency "${depId}" in ${snapshotFile}: ${result.diagnostics.map((issue) => issue.message).join('; ')}`);
-    const depSettingsDiagnostics = settingsDeclarationDiagnostics(result.snapshot.manifest, {
-      codePrefix: 'snapshot',
-      source: snapshotFile,
-      label: 'snapshot.json',
-      pathPrefix: ['manifest'],
-    });
-    if (depSettingsDiagnostics.length)
-      throw new Error(`Dependency "${depId}" in ${snapshotFile}: ${depSettingsDiagnostics.map((issue) => issue.message).join('; ')}`);
-    const snapshot = result.snapshot;
-    if (snapshot.manifest.id !== depId) {
-      throw new Error(`Dependency "${depId}" in ${snapshotFile} declares "${snapshot.manifest.id}". Rebuild its dependency cache.`);
-    }
-    const buildDir = path.join(dir, 'build');
-    dependencies.set(depId, { snapshot, dir, manifest: snapshot.manifest, ...(fs.existsSync(buildDir) && { buildDir }) });
-  }
-  return dependencies;
-}
-
 /** Where a pack came from, as the app records it */
 function originOf(manifest: PackManifest, dir: string, eventContracts?: Readonly<PackEventContracts>): PackOrigin {
   // `shipped` is about the app having installed this copy, which a test app never did — and nothing a pack's
@@ -344,8 +285,7 @@ function originOf(manifest: PackManifest, dir: string, eventContracts?: Readonly
 }
 
 /**
- * Starts the in-memory runtime for the pack's tests: entity types of the SDK, the pack and its
- * dependencies; each dependency's content runtime (its repositories and content writers) and the pack's own
+ * Starts the in-memory runtime for the pack's tests: the entity types of the SDK, the host and the pack; the pack
  * registered in the test file's registry; the database emptied before each test. Call it once, from a vitest setup file.
  */
 export async function setupPackTests(options: PackTestOptions): Promise<void> {
@@ -374,9 +314,8 @@ export async function setupPackTests(options: PackTestOptions): Promise<void> {
     || options.contentRuntime.declarationRevision !== revision
     || (options.registration && (options.registration.id !== manifest.id || options.registration.declarationRevision !== revision))
   ) {
-    throw new Error(`Pack "${manifest.id}" generated declarations are stale. Run apack pack generate-entries before testing.`);
+    throw new Error(`Pack "${manifest.id}" generated declarations are stale. Run apack pack build --codegen before testing.`);
   }
-  const dependencies = readDependencies(packDir, manifest);
   // The source entry and this data are one codegen output; runtime tests need no compiled app bundle.
   const eventContracts = options.registration
     ? _parseEventContracts(JSON.parse(fs.readFileSync(path.join(packDir, GENERATED_EVENT_CONTRACTS_FILE), 'utf8')), manifest.features)
@@ -390,13 +329,10 @@ export async function setupPackTests(options: PackTestOptions): Promise<void> {
       ...(manifest.extensions?.help && { help: compileHelp(packDir, manifest) }),
     },
   ]);
-  registry.catalog.replace([...dependencies.values()].map(({ snapshot, dir }) => ({ snapshot, dir, enabled: true })));
 
   startTestRuntime({
     // The host's entity types (AppState) too: the app's state lives in the database, as in the app
-    entityTypes: [...HOST_ENTITY_TYPES, ...[...dependencies.values()].flatMap(({ snapshot }) => Object.values(snapshot.types.entities))],
-    relationKinds: [...dependencies.values()].flatMap(({ snapshot }) => Object.values(snapshot.types.relKinds)),
-    roles: [...dependencies.values()].flatMap(({ snapshot }) => Object.values(snapshot.types.roles)),
+    entityTypes: [...HOST_ENTITY_TYPES],
     packs: runtimePacks,
     serviceOverrides: serviceMocks,
     ...(options.clock && { clock: options.clock }),
@@ -406,42 +342,23 @@ export async function setupPackTests(options: PackTestOptions): Promise<void> {
       createSettingsStore({ ears: boundEars, catalog: getSettingsCatalog, onCatalogChanged: onPackCatalogChanged }),
     ),
   });
-  if (options.registration) {
-    await registerRuntimes(packDir, manifest, dependencies, options.registration, eventContracts);
-  } else {
-    for (const [depId, dependency] of dependencies) {
-      const file = dependency.buildDir && path.join(dependency.buildDir, CONTENT_RUNTIME_FILE);
-      if (!file || !fs.existsSync(file)) {
-        throw new Error(
-          `Dependency "${depId}" has no ${CONTENT_RUNTIME_FILE}; rebuild it, or update apack for built-in packs, then run \`apack pack build\` again`,
-        );
-      }
-      const { contentRuntime } = (await import(pathToFileURL(file).href)) as { contentRuntime: ContentRuntime };
-      startTestRuntime({
-        entityTypes: Object.values(contentRuntime.entities),
-        relationKinds: Object.values(contentRuntime.relKinds),
-        roles: Object.values(contentRuntime.roles),
-        rowRules: contentRuntime.rowRules,
-        relationRules: contentRuntime.relationRules,
-        ranks: contentRuntime.ranks,
-      });
-      registry.registerContentRuntime(contentRuntime, originOf(dependency.manifest, dependency.dir));
-      declareFeatures(dependency.manifest);
-    }
-    startTestRuntime({
-      entityTypes: Object.values(options.contentRuntime.entities),
-      relationKinds: Object.values(options.contentRuntime.relKinds),
-      roles: Object.values(options.contentRuntime.roles),
-      rowRules: options.contentRuntime.rowRules,
-      relationRules: options.contentRuntime.relationRules,
-      ranks: options.contentRuntime.ranks,
-    });
+  const ears = options.registration ? options.registration.ears : options.contentRuntime;
+  startTestRuntime({
+    entityTypes: Object.values(ears?.entities ?? {}),
+    relationKinds: Object.values(ears?.relKinds ?? {}),
+    roles: Object.values(ears?.roles ?? {}),
+    rowRules: ears?.rowRules,
+    relationRules: ears?.relationRules,
+    ranks: ears?.ranks,
+  });
+  if (options.registration) registry.registerPack(options.registration, originOf(manifest, packDir, eventContracts));
+  else {
     registry.registerContentRuntime(options.contentRuntime, originOf(manifest, packDir), options.appliers);
     declareFeatures(manifest);
-    setAppPacks(registry, manifest.id);
   }
+  setAppPacks(registry, manifest.id);
 
-  context = { packDir, manifest, dependencies };
+  context = { packDir, manifest };
   beforeEach(({ task }) => {
     if (task.concurrent && runsAlongsideAnother(task)) {
       throw new Error(
@@ -491,46 +408,6 @@ export async function startShell(options: StartShellOptions): Promise<TestShell>
   return startShellFor(context.manifest.id, options, runtimePacks, context.entityDestinations);
 }
 
-/** Registers the pack's runtime and its dependencies' (loaded from their cached runtime/index.cjs), as the app does */
-async function registerRuntimes(
-  packDir: string,
-  manifest: PackManifest,
-  dependencies: ReadonlyMap<string, CachedDependency>,
-  registration: PackRegistration,
-  eventContracts?: Readonly<PackEventContracts>,
-): Promise<void> {
-  for (const [depId, dependency] of dependencies) {
-    assertPackServiceRequirements(registry.catalog.getSnapshot(), { origin: 'installed', declaration: dependency.manifest });
-    const runtimeEntry = path.join(dependency.dir, 'runtime', 'index.cjs');
-    if (!fs.existsSync(runtimeEntry)) {
-      throw new Error(
-        `Dependency "${depId}" has no runtime/index.cjs in ${path.relative(packDir, dependency.dir)}; rebuild it, or update apack for built-in packs, then run \`apack pack build\` again`,
-      );
-    }
-    const contentDir = path.join(dependency.dir, 'runtime', 'content');
-    const runtime = await loadDependencyRuntime(packDir, depId, runtimeEntry, fs.existsSync(contentDir) ? contentDir : undefined);
-    startTestRuntime({
-      entityTypes: Object.values(runtime.registration.ears?.entities ?? {}),
-      relationKinds: Object.values(runtime.registration.ears?.relKinds ?? {}),
-      roles: Object.values(runtime.registration.ears?.roles ?? {}),
-      rowRules: runtime.registration.ears?.rowRules,
-      relationRules: runtime.registration.ears?.relationRules,
-      ranks: runtime.registration.ears?.ranks,
-    });
-    registry.registerPack(runtime.registration, originOf(dependency.manifest, dependency.dir, dependency.snapshot.eventContracts));
-  }
-  startTestRuntime({
-    entityTypes: Object.values(registration.ears?.entities ?? {}),
-    relationKinds: Object.values(registration.ears?.relKinds ?? {}),
-    roles: Object.values(registration.ears?.roles ?? {}),
-    rowRules: registration.ears?.rowRules,
-    relationRules: registration.ears?.relationRules,
-    ranks: registration.ears?.ranks,
-  });
-  registry.registerPack(registration, originOf(manifest, packDir, eventContracts));
-  setAppPacks(registry, manifest.id);
-}
-
 export interface ImportContentOptions {
   /** Content entries to write; defaults to every entry naming a format without a pack applier (actions and flows need the app) */
   keys?: string[];
@@ -538,13 +415,13 @@ export interface ImportContentOptions {
 }
 
 /**
- * Compiles the pack's content entries (with its own and its dependencies' formats) and content them into
- * the in-memory database, through the registered content writers. Returns each key's counts.
+ * Compiles the pack's content entries and writes them into the in-memory database, through the registered content
+ * writers. Returns each key's counts.
  */
 export async function importContent(options: ImportContentOptions = {}): Promise<Record<string, ImportResult>> {
   if (!context) throw new Error('Call setupPackTests() from a vitest setup file before importContent()');
-  const { packDir, manifest, dependencies } = context;
-  const resolved = resolveContentSources(manifest, packDir, dependencies);
+  const { packDir, manifest } = context;
+  const resolved = resolveContentSources(manifest, packDir);
   const keys =
     options.keys
     ?? Object.entries(resolved)
@@ -562,7 +439,7 @@ export async function importContent(options: ImportContentOptions = {}): Promise
       packDir,
       outputDir,
       packConfig: { name: manifest.id, sources: Object.fromEntries(keys.map((key) => [key, resolved[key]])) },
-      // Flows validate against the registered steps (the pack's and its dependencies' runtimes)
+      // Flows validate against the registered steps
       definitions: { steps: registry.steps(), artifacts: registry.artifacts(), blocks: registry.blocks() },
       importModule: (file) => tsImport(file, import.meta.url) as Promise<Record<string, unknown>>,
       log: () => {},

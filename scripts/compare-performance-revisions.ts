@@ -29,16 +29,7 @@ const preparation: Array<{ root: string; code: number; timedOut: boolean }> = []
 for (const own of new Set(Object.values(options.roots))) {
   const result = await boundedSpawn(
     process.execPath,
-    [
-      'scripts/with-source.mjs',
-      'tsx',
-      'scripts/chain.ts',
-      '--only',
-      'packages:ensure,build:default-setup,build:runtime',
-      '--no-native',
-      '--cores',
-      '1',
-    ],
+    ['scripts/with-source.mjs', 'tsx', 'scripts/chain.ts', '--only', 'packages:ensure,build:default-setup,build:runtime', '--cores', '1'],
     BUDGET_MS.suite.ms,
     { cwd: own, stream: true },
   );

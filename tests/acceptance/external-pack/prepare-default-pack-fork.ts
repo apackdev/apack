@@ -2,9 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { readPackBuild } from '@apackdev/host/packs';
 import { sha256File } from '@apackdev/host/packs/assets';
-import { readPackBuildInputs, assertPackBuildInputsCurrent } from '@apackdev/host/build/pack-build-inputs';
+import { assertPackBuildCurrent } from '@apackdev/host/build/pack-receipt';
 import { boundedSpawn } from '../../../scripts/lib/bounded-spawn.ts';
 import { budgetMsFor } from '../../../scripts/lib/step-budgets.ts';
 
@@ -18,18 +17,13 @@ const remedy = 'Run npm run test:external-pack:fork to prepare the default fork.
 const FORK_STEP_MS = budgetMsFor('scenario');
 export const DEFAULT_FORK_BUDGET_MS = {
   build: 0.5 * FORK_STEP_MS,
-  // Two input replays plus archive staging/verification.
+  // Reading the pack's inputs again, then staging, writing and verifying the archive
   export: 0.3 * FORK_STEP_MS,
   // Package freshness, source copying, final verification and removal of owned temporary trees.
   housekeeping: 0.2 * FORK_STEP_MS,
 } as const;
 
-function shippedRevision(): string {
-  const dist = path.join(source, 'dist');
-  const build = readPackBuild(dist);
-  assertPackBuildInputsCurrent(source, readPackBuildInputs(dist, build.integrity));
-  return build.revision;
-}
+const shippedRevision = (): string => assertPackBuildCurrent(source).revision;
 
 export function verifyDefaultPackFork(): void {
   const file = path.join(output, 'fork.json');

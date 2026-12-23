@@ -70,16 +70,15 @@ export const unitStepName = (suite: UnitSuite): string => `test:unit:${suite.kin
  * CPU where it was, so neither fires on a test that is only slow: two chain runs at a load of 35 failed different
  * tests each time on vitest's per-test clock, and a test failed at 240s passed alone in 118s.
  *
- * **One bucket per half, because each half is what consumes one.** The fast half is `small`, the integration
- * half `large`, and the native half `enormous`: its specs compose cold compiler captures, builds and watcher
- * cycles. A bucket must be one something distinguishes. Sized against forced readings on 2026-11-07: the fast
+ * **One bucket per half, because each half is what consumes one.** The fast half is `small` and the integration
+ * half `large`. A bucket must be one something distinguishes. Sized against forced readings on 2026-11-07: the fast
  * half's heaviest test spent 7.3s of CPU and the integration half's heaviest without a budget of its own 34.6s.
  *
  * A config declares the deadline, not the budget, as `provide: { 'apack.testCpuMs': … }`; `suite-timeouts.spec.ts`
  * holds every config to its size's, since a vitest config importing across package layers is the thing
  * `check:specifiers` exists to prevent.
  */
-export const SIZE_MS = { small: 15_000, large: 60_000, enormous: 300_000 } as const;
+export const SIZE_MS = { small: 15_000, large: 60_000 } as const;
 export type Size = keyof typeof SIZE_MS;
 
 /**
@@ -100,9 +99,9 @@ export const DEADLINE_FACTOR = 2;
  * Which size a given test file runs at is `sizeOf` (`scripts/lib/test-timeouts.ts`), not a field here.
  *
  * It is derived rather than declared, because what it would declare is already decided elsewhere: a spec
- * lives in the fast, integration or native half, declared by its filename, and the halves *are* size
- * classes. A per-suite `size` field would be a constant — every fast half small, every integration half
- * large, every native half enormous — and a list whose every entry is the same value is one nobody maintains.
+ * lives in the fast or integration half, declared by its filename, and the halves *are* size classes. A
+ * per-suite `size` field would be a constant — every fast half small, every integration half large — and a
+ * list whose every entry is the same value is one nobody maintains.
  *
  * It lives there rather than here so this module stays a leaf: answering for a *spec* needs
  * `INTEGRATION_SUITES`, and importing that would point this file at `chain-steps.ts`, which imports it.

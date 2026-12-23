@@ -62,7 +62,6 @@ import { installRefusals } from './lib/installed-dependencies.ts';
 import type { ExclusiveLock } from '@apackdev/host/exclusive-lock';
 import { budgetMsFor, whyKilled, type BudgetClass } from './lib/step-budgets.ts';
 import { box } from './lib/core-budget.ts';
-import { compilerTestsRunHere } from '@apackdev/host/build/compiler-test-host';
 import { readStepSeconds, recordStepDurations, withRecordedSeconds } from './lib/step-durations.ts';
 import { asCount, parseFlags } from './lib/measure.ts';
 import { schedule } from './lib/chain-schedule.ts';
@@ -259,27 +258,15 @@ async function run(
   force: readonly string[] = [],
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<Result> {
-  const args = ['run', step];
   // npm forwards what follows `--` to the script's own command, which is how this chain was given `--all`
-  const direct = force.length === 0 ? args : [...args, '--', ...force];
-  // A step whose suites cannot run on this Mac runs the same npm command in the Linux test container
-  const withForce = inLinuxContainer(step) ? ['run', 'test:linux', '--', 'npm', ...direct] : direct;
-  // Explicit feedback limits may shorten the declared work class's ceiling. A step in the container does its
-  // work in the VM, where its process tree here cannot see it, so only the ceiling bounds it.
-  const { code, output, ms, cpuMs, timedOut, stalled } = await boundedSpawn('npm', withForce, budgetMsFor(budget), {
-    env,
-    ...(withForce === direct ? {} : { idleMs: false as const }),
-  });
+  const args = force.length === 0 ? ['run', step] : ['run', step, '--', ...force];
+  const { code, output, ms, cpuMs, timedOut, stalled } = await boundedSpawn('npm', args, budgetMsFor(budget), { env });
   const result = { step, ms, code, output, cpuMs, timedOut, stalled };
   // Here rather than where a step's result is read, because this is the one place a step's bytes exist and
   // every caller passes through it. Written as the step ends, so a run that is interrupted keeps what finished.
   evidence?.keep(step, result);
   return result;
 }
-
-/** Whether this machine runs `step` in the Linux test container rather than directly (`ChainStep.linuxOnMac`) */
-const inLinuxContainer = (step: string): boolean =>
-  CHAIN_STEPS.find((candidate) => candidate.name === step)?.linuxOnMac === true && !compilerTestsRunHere();
 
 /**
  * Where this run's per-step output goes, assigned once `main` holds the lock.
@@ -411,8 +398,6 @@ async function main(): Promise<void> {
   // expected to be cached is not. It reports each step against the tree as it stands, so the verdicts after
   // the first step that would run are what that step would produce nothing for: a plan, not a prediction.
   const dry = args.flags.has('dry');
-  // The native half is the longest step and rarely what an edit touches; leaving it out is said on the result
-  const noNative = args.flags.has('no-native');
   // A step whose inputs moved while it ran verified nothing, which is always reported; this decides whether
   // the chain fails on it. Opt-in because the honest answer can be a long list: a package's `dist` rewritten
   // mid-chain leaves every step that read it stale
@@ -448,12 +433,6 @@ async function main(): Promise<void> {
   // Derived from each step's `needs`, and validated first: an unknown dependency or a cycle fails here rather
   // than halfway through a six-minute run
   let steps = orderedSteps(CHAIN_STEPS);
-  if (noNative) {
-    const dependent = steps.find((step) => step.dependsOn.includes('test:native'));
-    if (dependent !== undefined) return refuse(`--no-native would leave out what ${dependent.name} reads`);
-    steps = steps.filter((step) => step.name !== 'test:native');
-    console.log(dim('test:native not run: --no-native'));
-  }
   const budget = budgetFrom(args.values.cores);
   if (jobs !== undefined) {
     const chosen = new Set(
@@ -767,9 +746,7 @@ async function main(): Promise<void> {
     recordStepDurations(REPO_ROOT, new Map([...measuredMs].filter(([step]) => passed.has(step))));
   }
 
-  console.log(
-    `\n${verdictText()} in ${secs(Date.now() - started)}${skipped}${noNative ? ' (test:native not run: --no-native)' : ''}${` on ${cores(budget)}`}${floor}`,
-  );
+  console.log(`\n${verdictText()} in ${secs(Date.now() - started)}${skipped}${` on ${cores(budget)}`}${floor}`);
   // After the verdict, so it is the last thing on screen and a reader who scrolled past everything else
   // still has it. Only when there is some: a fully cached run ran nothing and made no directory.
   if (evidence !== undefined && evidence.kept() > 0) console.log(dim(evidenceLine(evidence.dir, evidence.kept())));

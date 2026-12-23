@@ -8,7 +8,6 @@ import { ENSURE, namedByScript, scopeOf, TYPECHECK_LEGS } from '../../../scripts
 import { PACKAGE_DIRS } from '../../../scripts/lib/workspace-deps.ts';
 import { UNIT_SUITES, unitStepName } from '../../../scripts/lib/unit-suites.ts';
 import { depFileNames, pruneOrphanDepFiles, readsOf, sourceOf, untrustworthy } from '../../../scripts/lib/dep-files.ts';
-import * as buildReads from '../../../scripts/lib/build-reads.ts';
 import { evidenceOrRefuse } from './_support/evidence.ts';
 import { population } from '@apackdev/sdk/testing';
 
@@ -43,8 +42,8 @@ const tsVersion = (
  * are mixed-case, so the other order would drop them and a gate would look at less while reporting the same
  * nothing. `keeps a mixed-case read where the filesystem is case-sensitive` is what watches it.
  *
- * Both gates below ask this: a leg against each leg that might own its dep file (`covering`, which answers
- * *which* legs those are), a build against the one step that builds its pack.
+ * The gate below asks this of a leg against each leg that might own its dep file (`covering`, which answers
+ * *which* legs those are).
  */
 /** Whether a recorded read is still on disk, asked of the path as recorded */
 const onDisk = (file: string): boolean => fs.existsSync(path.join(REPO_ROOT, file));
@@ -66,11 +65,11 @@ const rendererBuildInfos = (): string[] =>
   fs.existsSync(RENDERER_TMP) ? fs.readdirSync(RENDERER_TMP).filter((file) => file.endsWith('.tsbuildinfo')) : [];
 
 /**
- * The three observations this file reads, each named with the run that writes it.
+ * The two observations this file reads, each named with the run that writes it.
  *
  * No dep file means no typecheck has run here, which is missing evidence rather than a finding about
- * coverage — and the same of a pack nothing has built and of the renderer's build infos. Evaluated once at
- * module scope so a refusal names its cause once rather than per case.
+ * coverage — and the same of the renderer's build infos. Evaluated once at module scope so a refusal names
+ * its cause once rather than per case.
  *
  * Ten dep files at least, the bar this file already read a full `npm run typecheck` against, which a leg or two run
  * alone do not: fewer are a partial run's, whose missing legs would read as legs that lost their dep files.
@@ -80,11 +79,6 @@ const DEP_FILES = evidenceOrRefuse({
   from: 'npm run typecheck',
   found: depFileNames().length,
   atLeast: 10,
-});
-const BUILD_RECORDS = evidenceOrRefuse({
-  what: 'pack with a .apack/reads.json',
-  from: 'npm run build:default-setup',
-  found: buildReads.packsWithReads().length,
 });
 /** The renderer's leg writes these instead of a dep file, which is the fact its own case is about */
 const RENDERER_INFOS = evidenceOrRefuse({
@@ -372,241 +366,6 @@ describe('a dep file is checked against itself before it is believed', () => {
 });
 
 /**
- * And the same question of `apack pack build`, which is the other tool here that can be asked.
- *
- * Two chain steps run it — `build:default-setup` and `test:external-pack:contract`, 70s between them — and until the
- * command started recording, their declared inputs were compared against nothing. The bundlers it runs had
- * the answer all along and threw it away: esbuild's `metafile.inputs`, Rollup's `watchFiles` for the three
- * declaration bundles, and the frontend bundle's module graph.
- *
- * **Evidence-dependent in the same way the dep files are**, and for the same reason it is worth saying so
- * out loud: a record exists only where the pack has been built in this checkout. A fresh clone has none, and
- * the first case below fails with the command to run rather than passing over an empty population.
- *
- * **It covers the bundling, not the step.** The phases with no bundler to ask are absent from the record,
- * which is why both steps stay on the list at the end of this file.
- */
-describe('apack pack build says what it read', () => {
-  /** The step that builds a pack: the one that declares that pack's `dist` among its outputs */
-  const building = (packDir: string) => CHAIN_STEPS.find((step) => (step.outputs ?? []).includes(`${packDir}/dist`));
-
-  /**
-   * The comparison, as a function of what was read and what is declared, so the case below can hand it a
-   * read nobody declares and watch it report.
-   *
-   * A firing case has to come from this direction. Dropping a *capture* makes the recorded set smaller,
-   * which a reads-are-declared check cannot notice by construction — that failure is caught by the phase
-   * case above it, not here.
-   */
-  /**
-   * `exists` is injectable because no `existsSync` on this machine can answer as a case-sensitive filesystem
-   * would, and that is the difference the order of these two filters is about (`covering`).
-   */
-  const undeclared = (
-    files: readonly string[],
-    step: { inputs: readonly string[]; excludes?: readonly string[] },
-    exists: (file: string) => boolean = onDisk,
-  ): string[] => {
-    const declares = coverageOf(step);
-    return files
-      .filter((file) => exists(file))
-      .filter((file) => !declares(file))
-      .sort();
-  };
-
-  /**
-   * Whether a read is of an installed dependency, in any `node_modules`: what the lockfile covers in every step's
-   * inputs, as `readsOf` holds a typecheck leg's reads to (`scripts/lib/dep-files.ts`). A pack that draws with
-   * another repository's package (`@apackdev/terminal-view`, `@apackdev/git`) reads that package's build, and what
-   * re-runs the step when it changes is the lockfile moving.
-   */
-  const inDependency = (file: string): boolean => file.split(/[\\/]/).includes('node_modules');
-
-  /** Every read of every built pack, repo-relative: a pack records its own paths, and `..` leaves the pack */
-  const readsByPack = (): { packDir: string; files: string[] }[] =>
-    buildReads.packsWithReads().flatMap((packDir) => {
-      const record = buildReads.readsOf(packDir);
-      return record === undefined
-        ? []
-        : [
-            {
-              packDir,
-              files: buildReads
-                .filesRead(record)
-                .map((file) => path.normalize(path.join(packDir, file)))
-                .filter((file) => !inDependency(file)),
-            },
-          ];
-    });
-
-  it('reads a build record with reads in it, or says which run would have left one', (ctx) => {
-    BUILD_RECORDS.orSkip(ctx);
-    for (const packDir of population('built packs', buildReads.packsWithReads())) {
-      expect(buildReads.readsOf(packDir), `${buildReads.untrustworthy(packDir)}`).toBeDefined();
-    }
-    expect(readsByPack().flatMap(({ files }) => files).length, 'every record is empty of files').toBeGreaterThan(100);
-  });
-
-  /**
-   * Which phases this can speak for, named rather than implied — the half that catches a dropped capture.
-   *
-   * The union across the built packs, because a pack with no `dsl` or `steps.build` records neither phase.
-   * A capture that stops reporting takes its phase out of this set, which is the only thing that can see it
-   * go; the gate below cannot, because fewer reads is never a finding there.
-   *
-   * Whether a record is here at all is the case above's question, and one record answers this one: every
-   * pack is built by `apack pack build`, so each records all nine phases its manifest asks for.
-   */
-  it('says which phases it can speak for, so a dropped capture is not a quiet one', (ctx) => {
-    BUILD_RECORDS.orSkip(ctx);
-    const built = buildReads.packsWithReads();
-    const phases = new Set(built.flatMap((packDir) => Object.keys(buildReads.readsOf(packDir)?.phases ?? {})));
-    expect(
-      [...phases].sort(),
-      'a phase gone from here is a bundler that stopped reporting; a new one is a ' + 'bundle that started',
-    ).toEqual([
-      'contentCompilers',
-      'contentRuntime',
-      'dslDefs',
-      'fe',
-      'flowHelperTypes',
-      'flowHelpersModule',
-      'runtime',
-      'stepBuild',
-      'types',
-    ]);
-  });
-
-  /**
-   * The gate. Both steps declare whole trees — `tests/packs` and `PACKAGE_BUILD_OUTPUTS` — and the question
-   * is whether whole trees are *enough*, which only an observation can answer. A build reading a file its
-   * step does not declare is a step reporting `cached` over work that changed.
-   */
-  it('leaves nothing a build read outside what the step building that pack declares', (ctx) => {
-    BUILD_RECORDS.orSkip(ctx);
-    const missing = readsByPack().flatMap(({ packDir, files }) => {
-      const step = building(packDir);
-      if (step === undefined) return [`${packDir} was built and no step declares its dist, so nothing re-runs on what it read`];
-      return undeclared(files, step)
-        .slice(0, 5)
-        .map((file) => `${step.name} built ${packDir}, which read ${file}, and the step does not declare it`);
-    });
-    expect(missing, 'the build read these and nothing re-runs the step when they change').toEqual([]);
-  });
-
-  // The exemption is for an installed dependency and nothing else
-  it('passes over a read inside node_modules, and over no other read', () => {
-    expect(inDependency('node_modules/@apackdev/git/dist/index.js')).toBe(true);
-    expect(inDependency('../../node_modules/@apackdev/terminal-view/dist/index.js')).toBe(true);
-    expect(inDependency('packages/default-setup/src/node_modules.ts')).toBe(false);
-    expect(inDependency('packages/default-setup/src/index.ts')).toBe(false);
-  });
-
-  /**
-   * And the comparison can report, which is the one thing a passing gate never shows.
-   *
-   * A real file that the step genuinely does not declare, rather than a fabricated path: the gate drops a
-   * read that is not on disk, so a made-up name would be filtered out before the comparison it is meant to
-   * exercise.
-   */
-  /**
-   * And it still reports a mixed-case read where the filesystem is case-sensitive.
-   *
-   * The comparison folds case, because TypeScript records lowercased paths on a case-insensitive filesystem
-   * and the leg gate above shares this helper's shape. Folding *before* asking whether the file exists reads
-   * a lowercased path off disk — which macOS answers anyway, and Linux does not. Measured: nine of the
-   * recorded reads are mixed-case, so that order would drop them and the gate would look at less while
-   * reporting the same nothing. The filesystem is handed in because no real one here can be the one at risk.
-   */
-  it('keeps a mixed-case read where the filesystem is case-sensitive', (ctx) => {
-    BUILD_RECORDS.orSkip(ctx);
-    // From the records rather than written out: a path chosen by hand goes all-lowercase without anyone
-    // noticing, and then the case passes whatever the order is — which is what the first version of it did.
-    // **The step comes from the same record as the file**, because the two have to be about one pack: naming
-    // a step here instead pins the case to whichever pack's record happens to be read first, and it fails
-    // the day a build reads one mixed-case file earlier than it used to.
-    const mixed = readsByPack().flatMap(({ packDir, files }) => {
-      const step = building(packDir);
-      return step === undefined ? [] : files.filter((file) => file !== file.toLowerCase()).map((file) => ({ file, step }));
-    })[0];
-    expect(mixed, 'no recorded read has mixed case, so this case has nothing to be about').toBeDefined();
-    // A filesystem that answers for the real case and nothing else, which is every filesystem but this one's
-    const caseSensitive = (file: string) => file === mixed!.file;
-    expect(undeclared([mixed!.file], { inputs: [] }, caseSensitive), 'a read it cannot find is a read it stops checking').toEqual([
-      mixed!.file,
-    ]);
-    // And the fold is still what the comparison uses, so a step declaring that file covers it whatever its case
-    expect(
-      undeclared([mixed!.file], mixed!.step, () => true),
-      'the comparison stopped folding case',
-    ).toEqual([]);
-  });
-
-  it('reports a read the step does not declare', () => {
-    const compile = CHAIN_STEPS.find((step) => step.name === 'build:default-setup')!;
-    const elsewhere = 'packages/server/src/server.ts';
-    expect(fs.existsSync(path.join(REPO_ROOT, elsewhere)), 'this case needs a real file to be about').toBe(true);
-    expect(undeclared([elsewhere], compile)).toEqual([elsewhere]);
-    // And the same comparison says nothing about a file the step does declare, so it is not simply failing
-    expect(undeclared(['packages/default-setup/apack.json'], compile)).toEqual([]);
-  });
-});
-
-/**
- * And a build record is a proxy too, so it is checked against itself.
- *
- * The same three-cause shape as a dep file's, over what a bundler's record can be wrong about: never built
- * here, built by bundlers that have since moved, or built with nothing reporting at all. The third has no
- * counterpart on the TypeScript side, because a compiler that ran read something — where every capture here
- * is a line that can be deleted.
- */
-describe('a build record is checked against itself before it is believed', () => {
-  const built = () => buildReads.packsWithReads()[0];
-
-  it('refuses a pack it has no record for, rather than reporting an empty read set', () => {
-    expect(buildReads.readsOf('packages/server')).toBeUndefined();
-    expect(buildReads.untrustworthy('packages/server')).toMatch(/has not been built in this checkout/);
-  });
-
-  it('refuses one written by another bundler, naming which and both versions', (ctx) => {
-    BUILD_RECORDS.orSkip(ctx);
-    const packDir = built();
-    expect(buildReads.readsOf(packDir), 'the fixture is unreadable, so this case proves nothing').toBeDefined();
-    expect(buildReads.untrustworthy(packDir, () => '0.0.0-not-installed')).toMatch(
-      /bundled by \w+ [\d.]+, and 0\.0\.0-not-installed is installed/,
-    );
-  });
-
-  it('refuses one whose bundler is not installed at all', (ctx) => {
-    BUILD_RECORDS.orSkip(ctx);
-    expect(buildReads.untrustworthy(built(), () => undefined)).toMatch(/and nothing is installed/);
-  });
-
-  /**
-   * And the reader applies it, rather than leaving it to whoever remembers — the half that was missing on
-   * the dep-file side until a case went looking for it.
-   */
-  it('reads nothing out of a record it would not trust', (ctx) => {
-    BUILD_RECORDS.orSkip(ctx);
-    const packDir = built();
-    const file = path.join(REPO_ROOT, packDir, '.apack', 'reads.json');
-    const original = fs.readFileSync(file, 'utf-8');
-    try {
-      const record = JSON.parse(original) as { bundlers: Record<string, string> };
-      fs.writeFileSync(file, JSON.stringify({ ...record, bundlers: { ...record.bundlers, esbuild: '0.0.0-another-bundler' } }));
-      expect(buildReads.readsOf(packDir), 'a module graph from another bundler describes another build').toBeUndefined();
-
-      fs.writeFileSync(file, JSON.stringify({ bundlers: record.bundlers, phases: {} }));
-      expect(buildReads.readsOf(packDir), 'a record of no phase is a build that reported nothing').toBeUndefined();
-      expect(buildReads.untrustworthy(packDir)).toMatch(/recorded no phase/);
-    } finally {
-      fs.writeFileSync(file, original);
-    }
-    expect(buildReads.readsOf(packDir), 'the fixture was not restored').toBeDefined();
-  });
-});
-
-/**
  * And the same question of the whole chain: which steps has anything looked at.
  *
  * Three answers, and the third is the one worth naming. A **dep file** is the compiler reporting what it
@@ -643,7 +402,7 @@ describe('what has looked at a step at all', () => {
       }).map((leg) => leg.name),
     );
     // A pool's specs are walked by `suite-reads`, which is the other kind of evidence
-    const byGraph = new Set([...new Set(UNIT_SUITES.map(unitStepName)), poolStepName('integration'), poolStepName('native')]);
+    const byGraph = new Set([...new Set(UNIT_SUITES.map(unitStepName)), poolStepName('integration')]);
     const named = (take: (name: string) => boolean): string[] =>
       CHAIN_STEPS.filter((step) => take(step.name))
         .map((step) => step.name)
@@ -678,22 +437,15 @@ describe('what has looked at a step at all', () => {
    * reach for when a step reads something nothing writes. Two entries because the check is two steps, split at the app boundary. `test:smoke` and
    * `test` are the same shape: Playwright driving a real Electron process.
    *
-   * *A tool could report, and two now are asked.* `build:default-setup` and `test:external-pack:contract` both run
-   * `apack pack build`, which records what each bundling phase read — the describe above reads it. Measured
-   * 2026-10-02 on its first run: 285 files for `build:default-setup`, 131 of them `@apackdev/sdk`'s and `@apackdev/ears`'
-   * published `dist`, which `PACKAGE_BUILD_OUTPUTS` already declared. So it confirmed the declaration
-   * rather than finding a hole, which is what a gate over a correct declaration is supposed to do.
+   * *A tool could report part of it.* `build:default-setup` and `test:external-pack:contract` run
+   * `apack pack build`, whose bundlers know their module graphs while its codegen and its content compilation
+   * have nothing to ask. What a pack build reads is the pack's own files, which the build hashes itself and the
+   * step declares as `isPackInputPath` scopes them, and the built packages, which are `packages:ensure`'s outputs.
    *
-   * **Both steps stay on this list, and that is why the distinction is written down rather than inferred
-   * from a column.** What is observed is the bundling. Codegen, the tsx-loaded content compilation, the
-   * feature settings load and the static pack rules have no bundler to ask. So moving either step out of
-   * this list would make it read as verified over part of its work, which is the same judgement the
-   * paragraph below makes about the cheap route.
-   *
-   * **The cheap version of that route is a trap**, which is why it is named rather than left to be found:
-   * those fixture packs also run `tsc --noEmit`, so giving *their* tsconfigs a `tsBuildInfoFile` would put
-   * this step in the observed column while observing 2.5s of its 57s. A step reading as verified over 4% of
-   * its work is worse than one honestly listed here.
+   * **The cheap route is a trap**, which is why it is named rather than left to be found: those fixture packs
+   * also run `tsc --noEmit`, so giving *their* tsconfigs a `tsBuildInfoFile` would put this step in the observed
+   * column while observing 2.5s of its 57s. A step reading as verified over 4% of its work is worse than one
+   * honestly listed here.
    */
   it('names the steps nothing verifies per-step', (ctx) => {
     DEP_FILES.orSkip(ctx);
@@ -720,8 +472,8 @@ describe('what has looked at a step at all', () => {
 /**
  * **What a bundle read, against what its build unit declares.**
  *
- * The third thing this repo can observe, after the compilers' dep files and `apack pack build`'s module graphs —
- * and the one whose absence cost a real defect. `@apackdev/cli` and `@apackdev/testing` are bundled by esbuild
+ * The second thing this repo can observe, after the compilers' dep files — and the one whose absence cost a real
+ * defect. `@apackdev/cli` and `@apackdev/testing` are bundled by esbuild
  * with `@apackdev/host` *and* the shared-instance packages inlined **from source**, and `bundled()` declared
  * only the first. So an edit to `@apackdev/sdk/src` left both bundles stale with their stamps reading fresh,
  * `packages:ensure` rebuilt nothing, and it surfaced only when a packaged-authoring run type-checked a

@@ -23,7 +23,7 @@
 // seconds is the same wedge found.
 //
 // **A deadline is a ceiling, and the hang detector is `IDLE_MS`.** A busy machine stretches every step, and a
-// ceiling sized near a step's cost kills it for the load: on 2026-10-31 a cold `chain --no-native` ran this
+// ceiling sized near a step's cost kills it for the load: on 2026-10-31 a cold chain ran this
 // 10-core Mac at a mean load of 24 (54 at peak), and `typecheck:renderer`, 16s on the idle machine, ran past 60s twice. `boundedSpawn` ends a run whose process tree goes
 // `IDLE_MS` without CPU or output, which catches a wedge sooner than any ceiling and never fires on a slow
 // one. What reaches a ceiling is a tree that keeps spending CPU — a loop that spins.
@@ -41,8 +41,8 @@ import { IDLE_MS } from '../../packages/apack-sdk/src/progress.ts';
  * - `suite` — a test suite or a bundle: it fans out across workers or processes. A step that *builds* is a
  *   bundle and not one compiler.
  * - `scenario` — runs an install: `npm install`, a packed tarball, mostly serial and mostly waiting.
- * - `acceptance` — the complete compiler/runtime integration pool, with repeated cold builds, watchers,
- *   archive verification and lifecycle combinations across all its projects.
+ * - `acceptance` — the complete integration pool: builds, watchers, archive verification and lifecycle
+ *   combinations across all its projects.
  *
  * The facts come in rather than being read here, so this module stays underneath `chain-steps.ts`.
  * `chain-graph.spec.ts` gathers them — `installs` from a scan of the step's script text, `fansOut` from

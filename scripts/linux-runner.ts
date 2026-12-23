@@ -1,8 +1,6 @@
 // Runs a command in the Linux test container, from a Mac: `npm run test:linux -- <command>`.
 //
-// The compiler-runtime, native-fixture and live-watcher suites do not run directly on a daily-use Mac
-// (`compilerTestsRunHere`, @apackdev/host/build/compiler-test-host). Linux runs them the way CI's Linux jobs do,
-// so this is the local route to them, and `npm run chain` sends its steps that need it here.
+// For what differs there: file events, process signals, case-sensitive paths, and the packages' Linux builds.
 //
 // The checkout is mounted read-only and copied into a persistent volume, because the container needs its own
 // `node_modules` (the Mac's holds macOS binaries) and its own package builds, and because the suites' live
@@ -14,7 +12,6 @@ import { randomBytes, hash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { PACKAGES_PREBUILT_ENV, REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { linuxTestInvocation } from './lib/linux-native-scratch.ts';
 import { BUDGET_MS } from './lib/step-budgets.ts';
 
 const DOCKERFILE = path.join(REPO_ROOT, 'scripts', 'linux', 'Dockerfile');
@@ -24,7 +21,7 @@ const IMAGE = `apack-linux-test:${short(fs.readFileSync(DOCKERFILE, 'utf8'))}`;
 /** One working copy per checkout, so two worktrees never share a container `node_modules` */
 const WORK_VOLUME = `apack-linux-work-${short(REPO_ROOT)}`;
 const NPM_CACHE_VOLUME = 'apack-linux-npm-cache';
-// Bound the whole process tree, including compiler children and native allocations. Equal memory/swap
+// Bound the whole process tree, native allocations included. Equal memory/swap
 // limits allow no additional swap; exhaustion fails the container rather than consuming host swap.
 // Renderer module loading fails at Docker's default 64 MiB; keep shared-memory capacity explicit across hosts.
 const RESOURCE_LIMITS = ['--memory=6g', '--memory-swap=6g', '--cpus=2', '--shm-size=256m'];
@@ -40,8 +37,7 @@ const RUN_LOCK = '.apack-run.lock';
  * `node_modules/.tmp`: the Mac's legs write them, the integration specs read them, and they hold relative paths.
  * Everything else the Mac's steps produced is carried too — build outputs, `.apack` build records — because the
  * suites read them. Also out: the builds that are platform-specific, which the container makes for itself — the
- * published packages `packages:ensure` builds, and the built-in pack, whose build record names what its
- * compilers read (`@esbuild/darwin-arm64` on a Mac) and so replays only on the platform that built it.
+ * published packages `packages:ensure` builds, and the built-in pack, whose receipt is over those packages' bytes.
  * Excluded paths in the volume survive each copy, so the container's own installs and builds are kept.
  *
  * **That exemption is why `CONTAINER_CACHES` exists.** `--delete` never touches an excluded path, so everything
@@ -86,10 +82,8 @@ const FILTERS = [
  * Re-derive it from the code that writes them, which is two spellings: a `'.cache', '<name>'` path join, and a
  * `node_modules/.cache/<name>` literal. Deriving from one alone misses the other — the first pass here did.
  */
-const COMPILER_CACHE = 'apack-compilers';
 const CONTAINER_CACHES = [
   'apack-chain',
-  COMPILER_CACHE,
   'apack-fixtures',
   'apack-packages-build',
   'apack-spec-durations',
@@ -120,7 +114,7 @@ function refuse(message: string): never {
   process.exit(2);
 }
 
-const { command, scratchArgs, compilerStore } = linuxTestInvocation(process.argv.slice(2));
+const command = process.argv.slice(2);
 if (command.length === 0) refuse('usage: npm run test:linux -- <command> [args...]');
 
 if (docker(['info']).status !== 0) {
@@ -236,7 +230,7 @@ const sync = [
   '  echo "$lock" > node_modules/.apack-installed-lock',
   'fi',
   // The platform's own builds, reused when their inputs have not moved
-  'npm run -s chain -- --only packages:ensure,build:default-setup --no-native --cores 2',
+  'npm run -s chain -- --only packages:ensure,build:default-setup --cores 2',
 ].join('\n');
 /**
  * One container at a time per volume, for the whole run rather than the sync alone.
@@ -248,7 +242,7 @@ const sync = [
  * is gone (`exclusive-lock.ts`'s foreign-machine branch, correctly, cannot resolve it).
  *
  * So the orphans are cleared here, under this lock, where they are provably orphans: holding it means no
- * other container is working in this volume, so no live pool run owns one. Killing a native run used to wedge
+ * other container is working in this volume, so no live pool run owns one. Without that, killing a run would wedge
  * every later one until the file was deleted by hand inside the container.
  *
  * Two runs sharing a volume was never safe anyway — they share `node_modules` and the platform builds the
@@ -268,10 +262,6 @@ const run = [
   // and refuses every later run. Recognised by that format rather than listed by name, because a list is how the
   // pack build's lock outlived the chain's being cleared; the volume is excluded from the sync, so nothing else would
   `for f in ${EXCLUSIVE_LOCK_GLOBS.join(' ')}; do [ -f "$f" ] && grep -q '"machine"' "$f" && rm -f "$f"; done; true`,
-  // Keep immutable compiler captures with this checkout's volume instead of discarding them at container exit.
-  // The volume lease excludes live users; stale container hostnames/PIDs cannot hold these records forever.
-  `rm -f /work/node_modules/.cache/${COMPILER_CACHE}/*.lock /work/node_modules/.cache/${COMPILER_CACHE}/*.users/*`,
-  `export APACK_COMPILER_STORE="\${APACK_COMPILER_STORE:-/work/node_modules/.cache/${COMPILER_CACHE}}"`,
   `bash -ec ${quote(sync)}`,
   // `exec` keeps fd 9, so the lock is held for as long as the command runs
   `export APACK_EXECUTION_RECORDS=${quote(JSON.stringify({ source: [RUN_LOCK, CHECKOUT_FILE] }))}`,
@@ -304,7 +294,6 @@ const child = spawn(
     '--name',
     CONTAINER,
     ...RESOURCE_LIMITS,
-    ...scratchArgs,
     '--sysctl',
     'net.ipv6.conf.all.disable_ipv6=1',
     '-v',
@@ -319,11 +308,6 @@ const child = spawn(
     // on a busy host (`ceilingSetting`, `scripts/lib/step-budgets.ts`), whatever the Mac's own setting is
     '-e',
     'APACK_CEILING=loose',
-    // One file for every watcher in the run and the next, on the volume: a spec gives each worker a store of its own,
-    // and the bytes these digests stand for are the ones this disk is slowest to give
-    '-e',
-    `APACK_PACKAGE_DIGESTS=/work/node_modules/.cache/${COMPILER_CACHE}/package-digests.json`,
-    ...(compilerStore ? ['-e', `APACK_COMPILER_STORE=${compilerStore}`] : []),
     IMAGE,
     'bash',
     '-c',

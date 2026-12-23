@@ -25,7 +25,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
-import { INTEGRATION_SUITES, NATIVE_SUITES } from './chain-steps.ts';
+import { INTEGRATION_SUITES } from './chain-steps.ts';
 import { importedCallsIn } from './imported-calls.ts';
 import { reachableFrom } from './module-graph.ts';
 import { halfOfPath } from './spec-halves.ts';
@@ -52,7 +52,7 @@ const PROCESS_PROGRESS = /(^@apackdev\/sdk\/progress|(^|\/)progress(\.ts)?)$/;
 /**
  * The spawns a file makes without calling a `child_process` export by name: through `promisify(execFile)` — bound
  * to a const or called inline — through `execFileWhileWorking`, its progress-bounded form, called by its name or a
- * const bound to it, and through `runCommand`. They are how the integration and native halves start a process,
+ * const bound to it, and through `runCommand`. They are how the integration half starts a process,
  * since a synchronous call is refused there, so a count that missed them would read as no spawning.
  */
 function indirectSpawnCallsIn(absFile: string): string[] {
@@ -114,16 +114,12 @@ export function tsFilesUnder(dir: string): string[] {
 
 export { reachableFrom };
 
-/** The `tests/` trees of the suites with an expensive half, integration or native, from their one definitions */
+/** The `tests/` trees of the suites with an integration half, from their one definition */
 export const expensiveSuiteTests = (root: string): string[] =>
-  [...new Set([...INTEGRATION_SUITES, ...NATIVE_SUITES])].map((suite) => path.join(root, 'packages', suite.dir, 'tests'));
+  INTEGRATION_SUITES.map((suite) => path.join(root, 'packages', suite.dir, 'tests'));
 
-/**
- * What the integration and native pools load: their specs, and every module of those trees they reach. One
- * population for the subprocess inventory and for the rule refusing synchronous spawns, so the two cannot
- * disagree about which files run in those pools.
- */
-export const loadedByThePools = (root: string): string[] => {
+/** What the integration pool loads: its specs, and every module of those trees they reach */
+export const loadedByThePool = (root: string): string[] => {
   const trees = expensiveSuiteTests(root);
   return reachableFrom(
     trees.flatMap((dir) => tsFilesUnder(dir)).filter((file) => halfOfPath(file) !== 'fast'),

@@ -22,7 +22,7 @@ const VALUE_FLAGS = {
   job: [
     'J',
     'one job of the parallel strict gate, its steps derived from the graph (chain-only.ts): '
-      + 'producers, integration, native, app or rest, or a comma list run as one',
+      + 'producers, integration, app or rest, or a comma list run as one',
   ],
 } as const;
 
@@ -32,9 +32,6 @@ const BOOLEAN_FLAGS = {
     'the plan, why each step is or is not cached, and the critical path over recent runs here, with the '
     + 'most any step on it could buy. Runs nothing and writes nothing. With --all, the cold chain',
   all: 'every step regardless of its stamp, forcing those that keep a cache of their own',
-  'no-native':
-    'leave out test:native (compiler runtime, native fixtures, live watchers) for a faster local run when '
-    + 'nothing under packages/apack-cli/src/build changed; the run says it is partial, and the strict gate runs it',
   strict:
     "fail the run when a step's inputs moved while it ran — it read a tree that no longer exists. "
     + 'Always reported; this decides whether it fails the run',

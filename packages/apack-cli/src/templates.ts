@@ -1,9 +1,6 @@
 // The scaffold's output, as files. `apack pack init` and `apack pack add` write pack code, and pack code in a
-// template literal is code no rule can read: it needed a masker that blanked `${…}` in place, an
-// extension-only specifier check with no pack to resolve against, and a rule whose whole job was to check
-// that the list of files holding such literals was complete (`goal-one-rule-set.md`). As files under
-// `templates/`, they are ordinary pack code — every rule reads them, an author can read them, and a `${…}`
-// they must emit needs no escaping.
+// template literal is code no rule can read. As files under `templates/`, it is ordinary pack code: every rule
+// reads it, an author can read it, and a `${…}` it must emit needs no escaping.
 //
 // The tree under `templates/pack/` mirrors a scaffolded pack, which is load-bearing rather than tidy: a
 // template's relative specifiers then resolve against real sibling files, so the own-module rule checks them
@@ -23,23 +20,21 @@
 //
 // Nothing here edits a file that is already there, and nothing needs to: every scaffold declares what it
 // adds in `apack.json` (`add/manifest.ts`), which is a structured write that cannot half-succeed, and
-// codegen carries the declaration into the pack's entries. The splicer that used to find a barrel's last
-// `];` is gone with the barrels.
+// codegen carries the declaration into the pack's entries.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 /**
  * A placeholder: `__UPPER_SNAKE__`.
  *
- * It holds no `$`, `{` or `}`, so every `${…}` a template must emit — a step's `` `__LABEL__ ${index}` ``, a
- * workflow's `${{ secrets.GITHUB_TOKEN }}` — is literal text needing no escape, which is exactly what the
- * template literals this replaced could not do. And `__FOO__` is a legal identifier, object key, attribute
- * and part of a longer name (`DSL__PASCAL__Node`), so a template still parses as TypeScript and as an SFC.
+ * It holds no `$`, `{` or `}`, so every `${…}` a template must emit, a step's `` `__LABEL__ ${index}` `` for one,
+ * is literal text needing no escape. And `__FOO__` is a legal identifier, object key, attribute and part of a
+ * longer name (`DSL__PASCAL__Node`), so a template still parses as TypeScript and as an SFC.
  *
  * Two rules come with it. A placeholder never occupies a statement slot: it would stop the file parsing, and
- * then the rules that read it silently pass. Multi-statement variation is a second template file instead
- * (`smoke.spec.ts` and `smoke-without-surface.spec.ts`). And there is no escape for a literal `__UPPER__` —
- * nothing needs one, and `renderTemplate` throws rather than emitting one by accident.
+ * then the rules that read it silently pass. Multi-statement variation is a second template file instead. And
+ * there is no escape for a literal `__UPPER__`: nothing needs one, and `renderTemplate` throws rather than
+ * emitting one by accident.
  */
 const PLACEHOLDER = /__([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*)__/g;
 
@@ -51,9 +46,7 @@ const PLACEHOLDER = /__([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*)__/g;
  * `bin/` and `package.json`.
  *
  * **This module has to stay directly under `src/`.** One directory deeper, the source layout's `..` would be
- * `src/` while the bundle's stayed at the package root, and only `tests/acceptance/packaged-authoring/test-packaged-authoring.sh`
- * runs the published layout — so tidying this into a subdirectory would break the CLI a pack author installs
- * and nothing else.
+ * `src/` while the bundle's stayed at the package root, which breaks the CLI the app carries and nothing else.
  */
 export function templatesRoot(): string {
   return path.join(import.meta.dirname, '..', 'templates');

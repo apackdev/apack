@@ -376,7 +376,7 @@ type WithoutType<E> = E extends unknown ? { [K in keyof E as K extends 'type' ? 
 
 /*
  * The `*Of` names below, with `SurfaceStateOf` (`fe/surface.ts`), are the vocabulary generated code is written in:
- * `generate-entries` emits them into every pack's `#generated/events`. That is what they are for, and why a system
+ * Codegen emits them into every pack's `#generated/events`. That is what they are for, and why a system
  * contract's two published halves get one each even though `ContractIncoming` and `ContractOutgoing` already read
  * those fields — the layer that packs depend on stays a surface this package can keep still while the readers
  * under it change. They span both contract kinds, where `Contract*` covers `SystemContract` alone.

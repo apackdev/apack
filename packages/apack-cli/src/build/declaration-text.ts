@@ -1,9 +1,6 @@
 // Normalising emitted TypeScript declarations, so the same sources produce the same bytes.
 //
-// Beside its callers, which are both this package's: `bundleDeclarations` (build/types-bundler.ts), which
-// writes every declaration bundle a pack build produces, and `apack pack facade-report`, which records one of
-// them. It lived in @apackdev/host for a while because the report was a repo script and a script and a
-// package's src cannot reach each other — the util moved rather than the thing that was in the wrong place.
+// `bundleDslDefs` (build/dsl-defs.ts) writes every declaration bundle a pack build produces through this.
 import ts from 'typescript';
 
 /**
@@ -11,10 +8,9 @@ import ts from 'typescript';
  * Explicit `undefined` is admitted too: inferred optional fields emit it as an alternative.
  *
  * TypeScript prints an inferred union in the order it created the member types, and that order changes
- * between builds, so identical sources emit different bytes. Measured 2026-09-28: the pack's
- * `action-defs.d.ts` took five distinct hashes in six builds and `pack-types.d.ts` moved with it, which made
- * every chain step caching on `packages/default-setup/dist` go stale for files whose meaning never changed.
- * Sorting is safe because a union's order does not change the type.
+ * between builds, so identical sources emit different bytes. Measured 2026-09-28: one bundle took five distinct
+ * hashes in six builds, which made every chain step caching on `packages/default-setup/dist` go stale for files whose
+ * meaning never changed. Sorting is safe because a union's order does not change the type.
  *
  * **Only unions whose members are literals or `undefined`.** `Foo | Bar` is left alone: sorting type references would
  * reorder text whose order this has no evidence varies, and `npm run check:repro` is what would report it if
