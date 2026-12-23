@@ -350,7 +350,7 @@ export interface TerminalSession {
    * **POSIX only**, and refused rather than approximated elsewhere — Windows has no signals. A pid outside
    * this session's tree is refused too, which is what makes naming one safe to offer: a pid is a number any
    * caller can produce, and signalling whatever one names would be an interface to every process the user
-   * owns.
+   * owns. A refusal is logged rather than thrown: like `write`, this resolves as soon as the host is asked.
    */
   signal(signal: TerminalSignal, scope: TerminalSignalScope): Promise<void>;
   /** The commands the session's shell has reported, oldest first. A shell that marks none has none */

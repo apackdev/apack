@@ -193,6 +193,18 @@ const recordedPids = (file: string) => readFileSync(file, 'utf8').split('\n').fi
 // fake that answered a stale one would refuse every case for the wrong reason
 const GREETS = { hello: [{ kind: 'hello', protocol: PROTOCOL_VERSION }] };
 const OPENS = { ...GREETS, spawn: [{ kind: 'spawned', session: 's-1', pid: 4242 }] };
+/** What a broker answers of a session whose shell has said nothing; a case adds the session, and what it did say */
+const FACTS = {
+  kind: 'facts',
+  cwd: null,
+  command: null,
+  running: false,
+  outcome: null,
+  finished: 0,
+  vouched: false,
+  refused: 0,
+  statuses: [],
+};
 
 describe('the broker client', () => {
   it('greets the broker before anything else, and opens a session it is told about', async () => {
@@ -456,31 +468,19 @@ describe('the broker client', () => {
     await expect(refused).rejects.toMatchObject({ code: 'PTY' });
   });
 
-  it("reads a session's screen, and gives each answer to the session that asked", async () => {
-    // Two sessions, each answered with its own id: the frames carry no call, so the session is the whole of
-    // the correlation and an answer taken for the other one's ask is the bug this pins
+  it('gives an answer about a session to the call that asked about that session', async () => {
+    // The frames carry no call, so the session is the whole of the correlation: the first answer here is
+    // about another one, and taken for this ask it would say one terminal is where the other is
     const fake = await broker({
-      ...GREETS,
-      spawn: [
-        { kind: 'spawned', session: 's-1', pid: 1 },
-        { kind: 'spawned', session: 's-2', pid: 2 },
-      ],
-      screen: [
-        { kind: 'screen', session: 's-2', lines: ['theirs'], cursor_row: 0, cursor_column: 6, alt_screen: true },
-        { kind: 'screen', session: 's-1', lines: ['scrolled off', 'mine'], cursor_row: 1, cursor_column: 4, alt_screen: false },
+      ...OPENS,
+      facts: [
+        { ...FACTS, session: 's-2', cwd: '/theirs' },
+        { ...FACTS, session: 's-1', cwd: '/mine' },
       ],
     });
-    const listeners = { onOutput() {}, onExit() {} };
-    const first = await fake.open({ cols: 80, rows: 24 }, listeners);
+    const session = await fake.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
 
-    const screen = await first.screen(20);
-
-    expect(screen).toEqual({
-      lines: ['scrolled off', 'mine'],
-      cursorRow: 1,
-      cursorColumn: 4,
-      altScreen: false,
-    });
+    expect((await session.facts()).cwd).toBe('/mine');
   });
 
   /**
@@ -495,26 +495,24 @@ describe('the broker client', () => {
       // The refusal names a session nobody here waits on — a `write` to a dead terminal is where one comes
       // from, and writes wait for nothing — and it arrives *first*, so a client that shifted the queue would
       // have rejected the caller below before its answer landed
-      screen: [
+      facts: [
         { kind: 'failed', session: 's-2', code: 'NO_SUCH_SESSION', message: 's-2 is gone' },
-        { kind: 'screen', session: 's-1', lines: ['mine'], cursor_row: 0, cursor_column: 4, alt_screen: false },
+        { ...FACTS, session: 's-1', cwd: '/mine' },
       ],
     });
     const session = await fake.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
 
-    const screen = await session.screen(20);
-
-    expect(screen.lines, 'another session s refusal rejected this call').toEqual(['mine']);
+    expect((await session.facts()).cwd, "another session's refusal rejected this call").toBe('/mine');
   });
 
   it('refuses the call a refusal names, so a caller hears its own failure', async () => {
     const fake = await broker({
       ...OPENS,
-      screen: [{ kind: 'failed', session: 's-1', code: 'NO_SUCH_SESSION', message: 's-1 is gone' }],
+      facts: [{ kind: 'failed', session: 's-1', code: 'NO_SUCH_SESSION', message: 's-1 is gone' }],
     });
     const session = await fake.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
 
-    await expect(session.screen(20)).rejects.toThrow(/s-1 is gone/);
+    await expect(session.facts()).rejects.toThrow(/s-1 is gone/);
   });
 
   /**
@@ -777,44 +775,5 @@ setInterval(() => {}, 1_000);
       // One broker a turn: only the last one started is the one the case's end stops
       await fake.close();
     }
-  });
-
-  it("searches a session's screen and gives each answer to the session that asked", async () => {
-    const fake = await broker({
-      ...GREETS,
-      spawn: [
-        { kind: 'spawned', session: 's-1', pid: 1 },
-        { kind: 'spawned', session: 's-2', pid: 2 },
-      ],
-      search: [
-        { kind: 'search', session: 's-2', matches: [{ line: 0, column: 0, text: 'theirs' }] },
-        { kind: 'search', session: 's-1', matches: [{ line: 3, column: 7, text: 'error: mine' }] },
-      ],
-    });
-    const session = await fake.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
-
-    expect(await session.search('error', 100)).toEqual([{ line: 3, column: 7, text: 'error: mine' }]);
-  });
-
-  /**
-   * **The broker owns the deadline, so the client waits for its answer and keeps no timer of its own.** Two
-   * deadlines would disagree, and the one that matters is the one holding the waiter — so a `TIMEOUT` is
-   * something the broker said rather than something the client concluded.
-   */
-  it('waits for the broker to say how a wait ended, for the session that asked', async () => {
-    const fake = await broker({
-      ...GREETS,
-      spawn: [
-        { kind: 'spawned', session: 's-1', pid: 1 },
-        { kind: 'spawned', session: 's-2', pid: 2 },
-      ],
-      wait: [
-        { kind: 'waited', session: 's-2', outcome: 'MET' },
-        { kind: 'waited', session: 's-1', outcome: 'TIMEOUT' },
-      ],
-    });
-    const session = await fake.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
-
-    expect(await session.wait({ kind: 'text', text: 'never written' }, 50)).toBe('TIMEOUT');
   });
 });
