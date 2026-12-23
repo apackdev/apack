@@ -247,8 +247,8 @@ export interface PackRegistry extends PackRegistryView {
   getRelationRules(kind: string): RelationRules | undefined;
   /** The rank indexes the registered packs declare, by name */
   getRankIndexes(): Readonly<Record<string, RankDeclaration>>;
-  /** Lifecycle hooks of the currently registered packs, in registration order. */
-  getLifecycleHooks(): PackLifecycleHooks[];
+  /** Lifecycle hooks of the currently registered packs, each with its pack's id, in registration order. */
+  getLifecycleHooks(): Array<PackLifecycleHooks & { packId: string }>;
   /** A registered pack's registration, as it was registered */
   getPackRegistration(packId: string): PackRegistration | null;
   /** Where a registered pack came from, or `null` for one registered without an origin (a test's) */
@@ -706,7 +706,7 @@ export function createPackRegistry({
     ...createRegisteredEars(() => registrations.values(), derived),
     getRegisteredServices: services,
 
-    getLifecycleHooks: () => [...registrations.values()].flatMap((reg) => (reg.lifecycle ? [reg.lifecycle] : [])),
+    getLifecycleHooks: () => [...registrations.values()].flatMap(({ id, lifecycle }) => (lifecycle ? [{ packId: id, ...lifecycle }] : [])),
     getPackRegistration: (packId) => registrations.get(packId) ?? null,
     scripts: shipped((pack) => pack.scripts),
     flows: shipped((pack) => pack.flows),

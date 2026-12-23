@@ -606,7 +606,7 @@ describe('registerPack projections', () => {
 
   it('refuses a projection over a type kept in no change order, naming the declaration to add', () => {
     expect(() => registerPack(projecting('unordered-pack', 'Memo', { Memo: { required: [] } }))).toThrow(
-      'Pack "unordered-pack" can\'t register: projection "unordered-pack/derived/mirrors" derives from "Memo", which keeps no change order: give "Memo" "changeOrder": true',
+      'Pack "unordered-pack" can\'t register: projection "unordered-pack/derived/mirrors" derives from "Memo", which keeps no change order: give the entity `changeOrder: true` in the pack that declares it',
     );
     expect(getPackRegistration('unordered-pack')).toBeNull();
   });
