@@ -1343,16 +1343,22 @@ describe('apack db reset', () => {
   it('lists what it would delete, and deletes the data and stored keys only with --force', async () => {
     const dir = await appDataDir();
     const secretsFile = await withKey(dir);
+    const { media } = _appDataPaths(dir);
+    fs.mkdirSync(path.join(media, 'Note-a'), { recursive: true });
+    fs.writeFileSync(path.join(media, 'Note-a', 'picture.png'), 'png');
     const dry = await ok(['reset', '--data-dir', dir]);
     expect(dry.out).toContain('Would delete the database');
     expect(dry.out).toContain('  Note: 2');
     expect(dry.out).toMatch(/Would delete 1 stored API key\(s\)[\s\S]*Anthropic — Work/);
     expect(dry.out).toContain(`Would delete the run history (${_appDataPaths(dir).runHistory})`);
+    expect(dry.out).toContain(`Would delete the pictures and files (${media})`);
+    expect(fs.existsSync(path.join(media, 'Note-a', 'picture.png'))).toBe(true);
     expect(dry.out).toContain('Dry run: nothing was changed');
     expect(JSON.parse(fs.readFileSync(secretsFile, 'utf-8')).secrets).toHaveLength(1);
 
     const forced = await ok(['reset', '--force', '--data-dir', dir]);
     expect(forced.out).toContain('Reset.');
+    expect(fs.existsSync(media)).toBe(false);
     expect(JSON.parse(fs.readFileSync(secretsFile, 'utf-8')).secrets).toEqual([]);
     expect((await ok(['runs', '--data-dir', dir])).out, 'emptied in place, since a running app holds it open').not.toContain('flow');
     const after = await ok(['query', 'return query.withTrashed.all().ids()', '--data-dir', dir, '-o', 'json']);
@@ -1414,7 +1420,14 @@ describe('apack db import', () => {
     const backup = await backupWith('From the backup');
     const metadata = JSON.parse(fs.readFileSync(path.join(backup, 'metadata.json'), 'utf-8'));
     expect(metadata).toMatchObject({ appVersion: '0.3.14', storageFormats: { lmdb: DATABASE_FORMAT } });
-    expect(Object.keys(metadata).sort()).toEqual(['appVersion', 'databases', 'includesMedia', 'storageFormats', 'timestamp']);
+    expect(Object.keys(metadata).sort()).toEqual([
+      'appVersion',
+      'databases',
+      'entityTypes',
+      'includesMedia',
+      'storageFormats',
+      'timestamp',
+    ]);
 
     const listed = await ok(['import', backup, '--data-dir', dir]);
     expect(listed.out).toMatch(/made .* by apack 0\.3\.14/);
@@ -1556,10 +1569,11 @@ describe('apack db import', () => {
       untypedCreate('Bookmark', { id: id('Bookmark-1') }).set('url', 'https://example.com');
       untypedCreate('Bookmark', { id: id('Bookmark-2') }).set('url', 'https://example.org');
     });
-    const backup = await backupOf(source);
+    const backup = path.join(tempDir('backup-'), 'with the bookmarks');
+    await ok(['backup', '--data-dir', source, '--out', backup]);
 
     const dry = await ok(['import', backup, '--data-dir', dir]);
-    expect(dry.out).toContain('holds 2 Bookmark that no installed pack declares');
+    expect(dry.out).toContain('holds 2 Bookmark (of "Bookmarks") that no installed pack declares');
 
     await ok(['import', backup, '--force', '--data-dir', dir]);
     // Kept, not dropped: installing that pack again brings them back into use

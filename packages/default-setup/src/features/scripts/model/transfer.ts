@@ -24,7 +24,7 @@ export const scriptsIn = (text: string): ScriptFile[] =>
     };
   });
 
-function paramsAt(value: unknown, at: string): ParamsSchema {
+export function paramsAt(value: unknown, at: string): ParamsSchema {
   const params = objectAt(value, at);
   const properties = objectAt(params.properties, `${at}.properties`);
   for (const [name, schema] of Object.entries(properties)) schemaAt(schema, `${at}.properties.${name}`);

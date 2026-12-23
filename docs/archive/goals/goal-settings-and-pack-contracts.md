@@ -1685,7 +1685,7 @@ Required closure for this goal:
 
 No permanent external pack repository, monorepo release, public npm/Homebrew publication or GitHub
 release token is required for these local checks. The
-[external-pack release readiness plan](../../plans/deferred/external-pack-release-readiness.md) owns fresh public
+[external-pack release readiness plan](../plans/external-pack-release-readiness.md) owns fresh public
 workflow bootstrap, release-readiness semantics/recovery and the separately authorized GitHub release
 round trip. The [distribution plan](../../plans/deferred/npm-and-homebrew-distribution.md) owns npm/Homebrew.
 Record these public paths as unverified; do not silently claim them from local tarballs or make them
@@ -1962,7 +1962,7 @@ do not archive unfinished or deferred work as completed. Publishing or PR merge 
   and distribution work outside the required dependency provenance contract.
 - A new registry/package manager, speculative optional integrations, generated settings forms and new
   preference scopes. The package-dist watcher follow-up is separate; required descriptor freshness is not.
-- [External-pack public release readiness](../../plans/deferred/external-pack-release-readiness.md) and
+- [External-pack public release readiness](../plans/external-pack-release-readiness.md) and
   [npm/Homebrew distribution](../../plans/deferred/npm-and-homebrew-distribution.md); required local
   packaged-authoring/archive/runtime acceptance remains in this goal.
 

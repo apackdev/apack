@@ -9,6 +9,7 @@
     :aria-setsize="row.count"
     :aria-expanded="row.isBranch ? row.isOpen : undefined"
     :aria-selected="isSelected"
+    :aria-current="row.node.isCurrent || undefined"
     class="group/row relative flex cursor-default select-none items-center gap-1.5 rounded pr-1.5 text-sm"
     :class="[
       isSelected ? 'bg-selected text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg',
@@ -20,6 +21,7 @@
     ]"
     :style="{ height: `${height}px`, paddingLeft: `${inset}px` }"
   >
+    <span v-if="row.node.isCurrent" class="absolute inset-y-1 left-0 w-0.5 rounded-full bg-accent" aria-hidden="true" />
     <span
       v-for="level in row.level - 1"
       :key="level"

@@ -147,7 +147,7 @@ export function bareWaits(absFile: string, repoRoot: string): BareWait[] {
  *   assertions, `toPass`), and a bare number as `vi.waitFor` / `expect.poll`'s second argument;
  * - a `timeout` option on a `child_process` call, including one made through `promisify(execFile)`. The `timeout`
  *   `execFileWhileWorking` takes is CPU, so it is not one;
- * - `AbortSignal.timeout(ms)` and `_byDeadline(...)`;
+ * - `AbortSignal.timeout(ms)`;
  * - Playwright's `test.setTimeout(ms)`;
  * - `page.waitForTimeout(ms)`, a sleep under another name.
  *
@@ -256,7 +256,7 @@ export function clockedDeadlines(absFile: string, repoRoot: string): Clock[] {
       const method = ts.isPropertyAccessExpression(callee) ? callee.name.text : undefined;
       if (spawns(callee)) {
         if (node.arguments.some(timeoutIn)) record(node, name ?? 'child_process');
-      } else if (name === 'AbortSignal.timeout' || name === '_byDeadline' || name === 'test.setTimeout' || method === 'waitForTimeout') {
+      } else if (name === 'AbortSignal.timeout' || name === 'test.setTimeout' || method === 'waitForTimeout') {
         record(node, name ?? method!);
       } else if (
         name !== undefined

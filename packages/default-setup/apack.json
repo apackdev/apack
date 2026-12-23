@@ -1265,6 +1265,15 @@
         "github": "src/features/code/be/services/github.ts#githubService"
       }
     },
+    "sourceControl": {
+      "description": "The repository the Code surface is over: what changed in it, its commits, branches, stashes and worktrees.",
+      "types": "src/features/sourceControl/be/types.ts",
+      "system": {
+        "entry": "src/features/sourceControl/be/system.ts",
+        "contract": "src/features/sourceControl/be/contract.ts#Contract"
+      },
+      "commands": "src/features/sourceControl/be/commands.ts#sourceControlCommands"
+    },
     "terminal": {
       "description": "The terminals of the Code surface: their shells, what they say and what is kept of them.",
       "entities": {
@@ -2749,7 +2758,9 @@
           "@ai-sdk/provider",
           "@ai-sdk/provider-utils",
           "@ai-sdk/gateway",
-          "@standard-schema/spec"
+          "@standard-schema/spec",
+          "json-schema",
+          "zod"
         ],
         "globals": {
           "services": "typeof _dsl.services",

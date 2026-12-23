@@ -69,7 +69,7 @@ it('fetches the base a merge moved, and tells every window the repository change
   stops.push(api.close);
   mockService('github', createGitHubSignIn({ endpoints: { web: remote.web, api: api.endpoints.api }, clientId: 'client-1' }));
   services.secrets.own.set('github', JSON.stringify({ token: TOKEN, scopes: ['repo'], account: { login: 'octocat' } }));
-  app = await startApp({ systems: ['code'] });
+  app = await startApp({ systems: ['code', 'sourceControl'] });
   await app.connect();
   await app.send('code', { type: 'SET_BASE_DIRECTORY', path: checkout });
   await app.settle();
@@ -77,7 +77,7 @@ it('fetches the base a merge moved, and tells every window the repository change
   expect(await app.ask('code', { type: 'pr.MERGE_PR', number: 7 }, asWindow)).toEqual({ ok: true, value: { number: 7 } });
 
   // Each announcement is a change the windows are told of; the one that matters is the fetch's
-  do await app.nextEmit('code', 'pr.GIT_STATUS_REFRESHED');
+  do await app.nextEmit('code', 'repository.CHANGED');
   while ((await git(checkout, 'rev-parse', 'origin/main')) !== merged);
   expect(remote.signIns.length, "fetched with the app's sign-in").toBeGreaterThan(0);
 });

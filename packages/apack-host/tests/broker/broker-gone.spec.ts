@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { _whenSatisfied } from '@apackdev/sdk/testing/waiting';
+import { settles } from '@apackdev/sdk/testing/waiting';
 import { holdBrokerSessions, startBroker, type Broker } from '../../src/broker/client.ts';
 import { findBrokerBinary } from '../../src/services/terminal.ts';
 import { startBrokerProcess } from '../_support/broker-process.ts';
@@ -46,31 +46,17 @@ const held = <T extends { close(): void | Promise<void> }>(one: T): T => {
   return one;
 };
 
-/** Collects what a session's listener was told, and lets a case await the first of it */
+/** Collects what a session's listener was told of its end */
 function listener() {
   const exits: Array<number | null> = [];
-  let notify = () => {};
   return {
     listeners: {
       onOutput() {},
       onExit(code: number | null) {
         exits.push(code);
-        notify();
       },
     },
     exits,
-    told: (what: string) =>
-      _whenSatisfied(
-        (tell) => {
-          notify = tell;
-          return () => {
-            notify = () => {};
-          };
-        },
-        () => (exits.length > 0 ? { exits } : undefined),
-        what,
-        10_000,
-      ),
   };
 }
 
@@ -86,13 +72,11 @@ describe.skipIf(!BINARY)('when the broker is gone', () => {
 
     await broker.kill();
 
-    await first.told('the first session to be reported exited when the broker died');
-    await second.told('the second session to be reported exited when the broker died');
-
     // `null` and not a status: the shell ended because its owner did, which is what this listener's `null`
     // means everywhere else and what the window words as "without a status (a signal)"
-    expect(first.exits, 'the first session was reported exited exactly once').toEqual([null]);
-    expect(second.exits, 'every session is reported, not only the first').toEqual([null]);
+    await settles(() => expect(first.exits, 'the first session is reported exited').not.toEqual([]));
+    await settles(() => expect(second.exits, 'every session is reported exited, not only the first').not.toEqual([]));
+    expect([first.exits, second.exits], 'each is reported exactly once').toEqual([[null], [null]]);
   });
 
   it('tells whoever holds it to forget it', async () => {
@@ -100,27 +84,14 @@ describe.skipIf(!BINARY)('when the broker is gone', () => {
     const broker = await startBrokerProcess(BINARY, at);
     const client = await startBroker({ binary: BINARY, socket: at });
     let forgotten = 0;
-    let notify = () => {};
     client.onGone(() => {
       forgotten += 1;
-      notify();
     });
     await client.open({ cols: 80, rows: 24 }, listener().listeners);
 
     await broker.kill();
 
-    await _whenSatisfied(
-      (tell) => {
-        notify = tell;
-        return () => {
-          notify = () => {};
-        };
-      },
-      () => (forgotten > 0 ? { forgotten } : undefined),
-      'the broker to be reported gone',
-      10_000,
-    );
-    expect(forgotten, 'a broker that is gone is reported once').toBe(1);
+    await settles(() => expect(forgotten, 'a broker that is gone is reported, once').toBe(1));
   });
 
   /**

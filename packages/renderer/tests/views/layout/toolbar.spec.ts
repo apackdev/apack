@@ -39,7 +39,7 @@ async function draw(...surfaces: SurfaceNavigationItem[]) {
       return () =>
         h(Toolbar, {
           surfaces: shown,
-          activeSurface: { id: 'fixture/notes' },
+          activeSurface: surface('notes'),
           onSelectSurface: (id: string) => asked.push(['select', id]),
           onOpenSurface: (id: string) => asked.push(['open', id]),
           onSetVisible(id: string, visible: boolean) {

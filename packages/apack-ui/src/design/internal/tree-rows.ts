@@ -14,6 +14,8 @@ export interface TreeNode<T = unknown> {
   problem?: string;
   /** Drawn faint: hidden, ignored, about to move */
   isFaint?: boolean;
+  /** It is what is open, where the selection doesn't say so: several can be selected, or something else */
+  isCurrent?: boolean;
   /** What it is, for the slots and the events that are given it */
   data: T;
 }

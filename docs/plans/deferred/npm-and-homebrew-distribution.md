@@ -38,11 +38,11 @@ An upstream tap provides an installation path under our account. It does not res
 
 These checks establish the current baseline; rerun them against the code and toolchain at resumption.
 
-The [external-pack release readiness plan](external-pack-release-readiness.md) owns the pack author's
-release commands, scaffolded GitHub workflow, upload/recovery behavior and external release smoke check.
-Coordinate its public package/host prerequisites with this plan; local tarball consumer tests do not
-establish registry availability. Neither public workstream blocks the settings/contracts goal's
-required isolated app/runtime acceptance.
+What a pack's author needs beside the packages is in the
+[external-pack release readiness plan](../../archive/plans/external-pack-release-readiness.md): a release command, a workflow in a
+new pack, an upload that can be taken up again, and a check of a real release. It is in the archive since those commands were
+[taken out](../../references/adr/outside-authoring-set-aside.md). It comes after this plan, because a pack's workflow installs the
+packages from the registry.
 
 ## Conditions for resuming
 
