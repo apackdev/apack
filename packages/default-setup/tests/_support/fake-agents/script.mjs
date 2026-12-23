@@ -1,0 +1,115 @@
+// What both fake agents share: the script they act out, which is written in the message they are sent, and the
+// journal of what they were started with and told.
+//
+// A message is steps joined by ` then `, so a spec says in one line what the agent does with it:
+//
+//   say <words>                      streams the words
+//   think <words>                    streams them as its thinking
+//   read <file>                      uses a tool that needs nobody's permission
+//   run <command>                    asks to run a command, and says it ran; nothing is run
+//   write <file> <words>             writes the file with its tool, asking first where its settings say to
+//   ask <question>? <option>, …      asks the user, and says what they chose
+//   plan <words>                     hands over a plan; what follows is done once it is approved
+//   wait <name>                      goes on once the spec says so (`release`)
+//   recall                           says every message its session holds, which a fork or a revert has cut
+//   fail <words>                     ends the turn as one that failed
+//   die                              ends its process with the turn unfinished
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/** The folder the fakes were installed in: their journal, and the files `release` leaves */
+export const HOME = path.dirname(fileURLToPath(import.meta.url));
+
+const VERBS = new Set(['say', 'think', 'read', 'run', 'write', 'ask', 'plan', 'wait', 'recall', 'fail', 'die']);
+
+/** Between two words of a reply: long enough for them to arrive apart, short enough for nobody to wait on */
+const WORD_MS = 5;
+
+/** The last line of a message that is a script: the app puts what was said before, and the files attached, above it */
+export function scriptIn(text) {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .findLast((line) => line.split(' then ').every((step) => VERBS.has(step.trim().split(' ')[0])));
+}
+
+/** What a message has the agent do. One that is no script is answered with what was heard */
+export function stepsIn(text) {
+  const script = scriptIn(text);
+  if (script === undefined) return [{ verb: 'say', words: `I heard: ${text.trim().split('\n').at(-1)}` }];
+  return script.split(' then ').map((step) => {
+    const [verb, ...words] = step.trim().split(' ');
+    return { verb, words: words.join(' ') };
+  });
+}
+
+/** A `write` step's file and what goes in it */
+export function fileIn(words, cwd) {
+  const [file, ...content] = words.split(' ');
+  return { file: path.resolve(cwd, file), content: `${content.join(' ')}\n` };
+}
+
+/** An `ask` step's question and its options */
+export function questionIn(words) {
+  const [question, options = ''] = words.split('? ');
+  return {
+    question: `${question.replace(/\?$/, '')}?`,
+    options: options
+      .split(',')
+      .map((o) => o.trim())
+      .filter(Boolean),
+  };
+}
+
+export function note(entry) {
+  fs.appendFileSync(path.join(HOME, 'journal.jsonl'), `${JSON.stringify({ pid: process.pid, ...entry })}\n`);
+}
+
+/** Every line of what the app writes to this process, noted as it comes */
+export function readLines(onLine, onEnd) {
+  let rest = '';
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', (chunk) => {
+    const lines = (rest + chunk).split('\n');
+    rest = lines.pop();
+    for (const line of lines.filter(Boolean)) {
+      const message = JSON.parse(line);
+      note({ told: message });
+      onLine(message);
+    }
+  });
+  process.stdin.on('end', onEnd);
+}
+
+export const emit = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
+
+const after = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The words of a reply, one at a time, for as long as the turn has not been stopped */
+export async function* wordsOf(text, signal) {
+  for (const word of text.split(/(?<= )/)) {
+    await after(WORD_MS);
+    if (signal.aborted) return;
+    yield word;
+  }
+}
+
+/** Waits for the spec to `release(name)` */
+export async function released(name, signal) {
+  while (!signal.aborted && !fs.existsSync(path.join(HOME, 'released', name))) await after(10);
+}
+
+/** A tool's file written, and what it held before, which a rewind puts back */
+export function writeFile({ file, content }) {
+  const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, content);
+  return before;
+}
+
+/** What a one-shot is answered with: what the spec left for it, or a line that says it was asked */
+export function oneShotAnswer() {
+  const answer = path.join(HOME, 'one-shot-answer');
+  return fs.existsSync(answer) ? fs.readFileSync(answer, 'utf8') : 'chore: a one-shot answer';
+}
