@@ -35,7 +35,7 @@ Modules, in order (`src/modules/`):
 | `createSpeechRecognition` | `speech-recognition/` | `speech:*`: a native helper (`native/speech/…`) for each window that dictates, from its first `speech:start` until its page goes. One window records at a time |
 | `createWindowManagerModule` | `window-manager/` | Main and popout windows (see Windows), and what a window asks (`window-requests.ts`) |
 | `terminateAppOnLastWindowClose` | `ApplicationTerminatorOnLastWindowClose.ts` | Quits on `window-all-closed` except on macOS |
-| `installBrowser` | `browser/` | The browser surface's tabs: `WebContentsView`s in the `persist:browser` session, driven by `browser:*` (`BrowserManager.ts`, over `BrowserTabManager.ts`). What a site may do unasked is `site-permissions.ts`; reading the clipboard isn't in it |
+| `installBrowser` | `browser/` | The pages of the in-app browser: `WebContentsView`s in one session (`browserSession()`), each window with its own (`window-pages.ts`), driven by `browser:*` (see The in-app browser) |
 | `createAppMenu` | `app-menu.ts` | The application menu, per platform (`appMenuTemplate`, a function of the platform so it is testable from any of them). macOS: the whole menu bar — Cmd+Q hides, Cmd+Shift+Q quits; packaged builds add "Install 'apack' command in PATH" (`cli-command.ts`, symlinks `Resources/cli/apack` into `/usr/local/bin`, `apack-beta` for beta, via `osascript` on EACCES). Everywhere else no menu bar is drawn (every window is `frame: false`), so the menu is only its global accelerators and it carries the two that are not a shell's keys — devtools and fullscreen. Installing *something* is the point: nothing installed means Electron's default, whose Ctrl+R, Ctrl+W and Ctrl+C fire wherever focus is, including a terminal |
 
 The app doesn't update itself.
@@ -59,11 +59,29 @@ itself is the port broker, by the same tables.
 
 ## What a page may do (`src/modules/page-guards.ts`)
 
-`guardAppPages(app, origin)` runs before anything makes a window, and holds every page made after it, popouts and the splash screen included, except the in-app browser's tabs (the `persist:browser` session, whose own rules are `browser/site-permissions.ts`):
+`guardAppPages(app, origin)` runs before anything makes a window, and holds every page made after it, popouts and the splash screen included, except the in-app browser's pages (`browserSession()`, whose own rules are `browser/site-permissions.ts`):
 
 - It goes nowhere: `will-navigate` is refused, unless it is to the dev server the page came from.
 - It opens no window: what asks for one is a link, so `setWindowOpenHandler` denies it and sends the URL to the user's browser through `shell-access.ts` (see Shell access).
 - It has the permissions listed there, each beside what uses it, and is refused the rest. **A feature that needs another, a camera say, adds it to that list.**
+
+## The in-app browser (`src/modules/browser/`)
+
+A tab is a row of the pack that has the browser, and its page is a view here. The window says which tabs it has, which
+is up and where that one is drawn (`browser:set-tabs`, `browser:set-place`), and is told what each page says of itself:
+address, title, icon, whether it loads, can be heard or can't be shown (`browser:page`). So this side keeps nothing that
+outlives a page.
+
+- **Pages belong to the window that asked for them** (`createWindowPages`, by the window `onTell` gives). A window that
+  closes takes its pages along, and one that loads anew is told of those it still has (`browser:get-state`).
+- **A page lies over the window's own**, so the window takes its place away (`null`) while a menu, a dialog or another
+  surface is drawn there. A page that can't be shown is hidden, and the window says why in its stead.
+- **A page has the keyboard to itself.** What is the browser's (`KEYS`) is taken from it and handed to the window
+  (`browser:key`), which gets the focus only when it asks for it (`browser:focus`).
+- What a site may do unasked is `site-permissions.ts`; reading the clipboard isn't in it. A window a page asks for becomes
+  a tab, for the addresses a link may have.
+- Downloads (`downloads.ts`) belong to the session and not to a window, so every window lists them all. Electron asks the
+  person where each goes.
 
 ## Shell access (`src/modules/shell-access.ts`)
 

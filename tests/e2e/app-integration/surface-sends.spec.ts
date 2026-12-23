@@ -1,6 +1,6 @@
 // Backend sends to surfaces from outside a system's own `emit` (broadcast, services.emitter.broadcast) go
 // through the app's bus, which drops them until a client connects and delivers them after. The code system's file
-// watcher and terminal output, and the browser system's startup data, still reach their surfaces.
+// watcher and terminal output still reach its surface, and a surface follows its rows again after a reload.
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -12,8 +12,6 @@ interface Received {
   surface: string;
   type: string;
   data?: unknown;
-  asked?: string;
-  answer?: { savedBookmarks?: Array<{ url: string }> };
 }
 
 type RecordingWindow = {
@@ -27,21 +25,16 @@ type RecordingWindow = {
  */
 const builtIn = (feature: string) => `default-setup/${feature}`;
 
-/** Records every event the code and browser surfaces receive from here on */
+/** Records every event the code surface receives from here on */
 async function recordSurfaceEvents(appPage: Page): Promise<void> {
-  await appPage.evaluate(
-    (ids) => {
-      const win = window as unknown as RecordingWindow;
-      if (win.__received) return;
-      win.__received = [];
-      win.applicationState.onEvent(({ to, event }) => {
-        if (to === ids.code || to === ids.browser) {
-          win.__received!.push({ ...(JSON.parse(JSON.stringify(event)) as Received), surface: to });
-        }
-      });
-    },
-    { code: builtIn('code'), browser: builtIn('browser') },
-  );
+  await appPage.evaluate((code) => {
+    const win = window as unknown as RecordingWindow;
+    if (win.__received) return;
+    win.__received = [];
+    win.applicationState.onEvent(({ to, event }) => {
+      if (to === code) win.__received!.push({ ...(JSON.parse(JSON.stringify(event)) as Received), surface: to });
+    });
+  }, builtIn('code'));
 }
 
 async function received(appPage: Page, feature: string, type: string): Promise<Received[]> {
@@ -115,30 +108,28 @@ test("the code system's file watcher and a terminal's news reach the code surfac
   }
 });
 
-test("a reloaded pack's browser surface restores what its system saved, asking as it starts", async ({ app, appPage, connection }) => {
+test("a reloaded pack's browser surface has its tabs again, following them as it starts", async ({ app, appPage, connection }) => {
   const url = `https://example.com/e2e-surface-sends-${Date.now()}`;
-  await recordSurfaceEvents(appPage);
-  await app.send(builtIn('browser'), { type: 'SYNC_BOOKMARKS', bookmarks: [{ url, title: 'E2E bookmark', displayOrder: 0 }] });
+  const opened = await app.ask(builtIn('browser'), { type: 'open', window: 'main', url });
+  expect(opened.type).toBe('ASK_ANSWERED');
 
   try {
-    // The reload restarts the pack's systems and replaces its frontend's actors, each of which the shell starts
+    // The reload starts the pack's systems anew and replaces its frontend's states, each of which the shell starts.
     // Asked once and awaited to its answer: a reload loads the pack's runtime from disk, which a busy disk makes
     // slow, and an assertion's backstop around the request would give up on one still in flight
     await connection.reloadPack('default-setup');
 
-    // The answer is no event of the surface's: it is the output of the ask its machine invoked, so what shows it
-    // arrived is the surface holding the bookmark
     await expect
       .poll(() =>
         appPage.evaluate((ref) => {
           const snap = (
-            window as unknown as { applicationState: { readSurface(id: string): { data: { bookmarks: { url: string }[] } } | undefined } }
+            window as unknown as { applicationState: { readSurface(id: string): { data: { tabs?: { url: string }[] } } | undefined } }
           ).applicationState.readSurface(ref);
-          return (snap?.data.bookmarks ?? []).map((bookmark) => bookmark.url);
+          return (snap?.data.tabs ?? []).map((tab) => tab.url);
         }, builtIn('browser')),
       )
       .toContain(url);
   } finally {
-    await app.send(builtIn('browser'), { type: 'SYNC_BOOKMARKS', bookmarks: [] });
+    await app.ask(builtIn('browser'), { type: 'close', ids: [opened.answer] });
   }
 });

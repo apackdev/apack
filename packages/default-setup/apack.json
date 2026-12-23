@@ -1199,8 +1199,10 @@
     "browser": {
       "description": "Browse web pages and manage tabs and bookmarks.",
       "entities": {
-        "BrowserTab": { "shape": "src/features/browser/be/types.ts#BrowserTabEntity" },
-        "BrowserBookmark": { "shape": "src/features/browser/be/types.ts#BrowserBookmarkEntity" }
+        "BrowserTab": { "shape": "src/features/browser/be/types.ts#BrowserTab", "indexes": ["window", "group"] },
+        "BrowserGroup": { "shape": "src/features/browser/be/types.ts#BrowserGroup" },
+        "BrowserBookmark": { "shape": "src/features/browser/be/types.ts#BrowserBookmark", "indexes": ["url"] },
+        "BrowserVisit": { "shape": "src/features/browser/be/types.ts#BrowserVisit", "indexes": ["key", "visitedAt"] }
       },
       "designation": "browser",
       "settings": {
@@ -1229,22 +1231,15 @@
         "form": "src/features/browser/fe/settings.vue"
       },
       "types": "src/features/browser/be/types.ts",
-      "system": {
-        "entry": "src/features/browser/be/system.ts",
-        "contract": "src/features/browser/be/contract.ts#Contract"
-      },
+      "views": "src/features/browser/be/views.ts#browserViews",
+      "commands": "src/features/browser/be/commands.ts#browserCommands",
       "surface": {
-        "contract": "src/features/browser/fe/contract.ts#Contract",
         "defaultVisible": false,
         "label": "Browser",
         "icon": "Globe",
         "state": "src/features/browser/fe/state.ts",
         "canvas": "src/features/browser/fe/canvas.vue",
         "isPinned": false
-      },
-      "repositories": {
-        "browserQueries": "src/features/browser/be/repository/index.ts#browserQueries",
-        "browserCommands": "src/features/browser/be/repository/index.ts#browserCommands"
       }
     },
     "library": {
