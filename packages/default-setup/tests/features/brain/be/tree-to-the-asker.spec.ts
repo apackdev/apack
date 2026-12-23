@@ -27,7 +27,7 @@ describe('the Brain surface', () => {
     await app.connect();
     const { sent, stop } = recording();
     try {
-      const answered = await app.ask('brain', { type: 'REQUEST_SURFACE_DATA' }, { client: MAIN });
+      const answered = await app.ask('brain', 'REQUEST_SURFACE_DATA', {}, { client: MAIN });
       if (!answered.ok) throw new Error(answered.failure.message);
       const { data, state } = answered.value as { data: { runNodeTree: unknown[] }; state: { type: string; rootFlowId?: string } };
       expect(data.runNodeTree.length).toBeGreaterThan(0);

@@ -18,7 +18,7 @@ describe('a terminal failure', () => {
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    expect(await app.ask('terminal', { type: 'CLOSE', terminalId: 'gone' }, { client: WINDOW })).toMatchObject({
+    expect(await app.ask('terminal', 'CLOSE', { terminalId: 'gone' }, { client: WINDOW })).toMatchObject({
       ok: false,
       failure: { kind: 'not-found', message: expect.stringContaining('not found') },
     });
@@ -32,8 +32,8 @@ describe('a terminal failure', () => {
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    const tab = await app.ask('terminal', { type: 'GET', terminalId: 'gone' }, { client: WINDOW });
-    const keep = await app.ask('terminal', { type: 'KEEP', terminalId: 'gone', kept: true }, { client: WINDOW });
+    const tab = await app.ask('terminal', 'GET', { terminalId: 'gone' }, { client: WINDOW });
+    const keep = await app.ask('terminal', 'KEEP', { terminalId: 'gone', kept: true }, { client: WINDOW });
 
     expect(tab).toMatchObject({ ok: false, failure: { kind: 'not-found', message: 'Terminal not found' } });
     expect(keep).toMatchObject({ ok: false, failure: { kind: 'not-found', message: expect.stringContaining('gone') } });

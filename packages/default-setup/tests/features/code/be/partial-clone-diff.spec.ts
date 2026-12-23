@@ -78,7 +78,7 @@ const refusesToFetch = await (async () => {
 it.runIf(refusesToFetch)('says a file diff needs a version the clone was not given, and fetches nothing', async () => {
   await partialClone();
 
-  const asked = await app!.ask('code', { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'a.txt', baseBranch: 'HEAD~1' }, asWindow);
+  const asked = await app!.ask('code', 'pr.GET_BRANCH_FILE_DIFF', { path: 'a.txt', baseBranch: 'HEAD~1' }, asWindow);
 
   expect(asked).toEqual({
     ok: false,
@@ -89,11 +89,7 @@ it.runIf(refusesToFetch)('says a file diff needs a version the clone was not giv
 it('fetches the version a file diff needs when the window asks it to', async () => {
   await partialClone();
 
-  const asked = await app!.ask(
-    'code',
-    { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'a.txt', baseBranch: 'HEAD~1', fetchMissing: true },
-    asWindow,
-  );
+  const asked = await app!.ask('code', 'pr.GET_BRANCH_FILE_DIFF', { path: 'a.txt', baseBranch: 'HEAD~1', fetchMissing: true }, asWindow);
 
   expect(asked).toMatchObject({ ok: true, value: { path: 'a.txt', originalContent: 'one\n', modifiedContent: 'two\n' } });
 });

@@ -127,7 +127,7 @@ describe('the threads views', () => {
     const message = say(id, 'Hello');
     expect(await chat.next()).toMatchObject({ ok: true, value: { messageIds: [message] } });
 
-    await app.ask('threads', { type: 'DELETE_THREAD', threadId: id });
+    await app.ask('threads', 'DELETE_THREAD', { threadId: id });
     for (const view of [chat, tab, detail]) await untilGone(view as TestView<unknown>);
   });
 });
@@ -144,7 +144,7 @@ describe('what a window asks the threads system', () => {
     write(pinned).set('pinned', true);
     const app = await connected();
 
-    const started = await app.ask('threads', { type: 'GET_CHAT_START' }, window);
+    const started = await app.ask('threads', 'GET_CHAT_START', {}, window);
     if (!started.ok) throw new Error(started.failure.message);
     const data = started.value as ChatStart;
     expect(data.currentThreadId).toBe(pinned);
@@ -155,17 +155,17 @@ describe('what a window asks the threads system', () => {
   it('answers each write, the thread it made, a landed one and a refused one', async () => {
     const app = await connected();
 
-    const created = await app.ask('threads', { type: 'CREATE_THREAD', topic: 'Made', instructions: '' }, window);
+    const created = await app.ask('threads', 'CREATE_THREAD', { topic: 'Made', instructions: '' }, window);
     if (!created.ok) throw new Error(created.failure.message);
     const { id } = created.value as { id: IdOf };
     expect(threadQueries.byId(id)?.topic).toBe('Made');
 
-    expect(await app.ask('threads', { type: 'UPDATE_THREAD_FIELD', threadId: id, key: 'topic', value: 'Renamed' }, window)).toEqual({
+    expect(await app.ask('threads', 'UPDATE_THREAD_FIELD', { threadId: id, key: 'topic', value: 'Renamed' }, window)).toEqual({
       ok: true,
       value: undefined,
     });
     expect(
-      await app.ask('threads', { type: 'UPDATE_THREAD_FIELD', threadId: 'Thread-missing', key: 'topic', value: 'Nothing' }, window),
+      await app.ask('threads', 'UPDATE_THREAD_FIELD', { threadId: 'Thread-missing', key: 'topic', value: 'Nothing' }, window),
     ).toMatchObject({ ok: false, failure: { kind: 'failed', message: expect.stringContaining('Thread-missing') } });
     expect(takeSystemErrors(), 'and reported, as every thread operation that fails is').toHaveLength(1);
   });
@@ -178,8 +178,8 @@ describe('what a window asks the threads system', () => {
     expect(
       await app.ask(
         'threads',
+        'UPDATE_THREAD_FIELD',
         {
-          type: 'UPDATE_THREAD_FIELD',
           threadId: b,
           key: 'linkedThreads',
           value: [
@@ -197,8 +197,8 @@ describe('what a window asks the threads system', () => {
     expect(
       await app.ask(
         'threads',
+        'CREATE_THREAD',
         {
-          type: 'CREATE_THREAD',
           topic: 'Child',
           instructions: '',
           parentThreadId: a,

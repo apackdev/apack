@@ -35,7 +35,7 @@ async function started(beforeStart?: (broker: ReturnType<typeof recordingBroker>
 }
 
 async function created(app: App, title = 'one'): Promise<TerminalInfo> {
-  const opened = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', title }, { client: WINDOW }));
+  const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title }, { client: WINDOW }));
   await app.settle();
   return opened;
 }
@@ -67,7 +67,7 @@ describe("a terminal's recording", () => {
     expect(first.record, 'named for the terminal, so the shell after this one finds it').toContain(terminal.id);
     expect(first).toMatchObject({ restore: false, images: true });
 
-    answered(await app.ask('terminal', { type: 'RESTART', terminalId: terminal.id }, { client: WINDOW }));
+    answered(await app.ask('terminal', 'RESTART', { terminalId: terminal.id }, { client: WINDOW }));
     await app.nextEmit('code', 'terminal.RESTARTED');
     expect(broker.opened[1]!.options).toMatchObject({ record: first.record, restore: true, images: true });
     await app.stop();
@@ -79,7 +79,7 @@ describe("a terminal's recording", () => {
       // The app quit: the session went with it, and the row is what is left
       id = aRowNaming();
     });
-    answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }, { client: WINDOW }));
+    answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: WINDOW }));
     const restored = broker.opened.filter(({ options }) => options.record?.includes(id));
     expect(
       restored.map(({ options }) => options.restore),
@@ -100,7 +100,7 @@ describe("a terminal's recording", () => {
   it('goes when the terminal is closed', async () => {
     const { app, broker, removed } = await started();
     const terminal = await created(app);
-    answered(await app.ask('terminal', { type: 'CLOSE', terminalId: terminal.id }, { client: WINDOW }));
+    answered(await app.ask('terminal', 'CLOSE', { terminalId: terminal.id }, { client: WINDOW }));
     await app.nextEmit('code', 'terminal.CLOSED');
     await app.settle();
     expect(removed).toEqual([broker.opened[0]!.options.record]);
@@ -112,14 +112,14 @@ describe('a terminal asked to keep running', () => {
   it('has its session kept, and every window is told', async () => {
     const { app, broker } = await started();
     const terminal = await created(app);
-    answered(await app.ask('terminal', { type: 'KEEP', terminalId: terminal.id, kept: true }, { client: WINDOW }));
+    answered(await app.ask('terminal', 'KEEP', { terminalId: terminal.id, kept: true }, { client: WINDOW }));
     expect(await app.nextEmit('code', 'terminal.KEPT')).toMatchObject({ data: { terminalId: terminal.id, kept: true } });
     expect(broker.kept).toEqual([broker.opened[0]!.id]);
 
-    const listed = answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }, { client: WINDOW }));
+    const listed = answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: WINDOW }));
     expect(listed.find(({ id }) => id === terminal.id)?.kept).toBe(true);
 
-    answered(await app.ask('terminal', { type: 'KEEP', terminalId: terminal.id, kept: false }, { client: WINDOW }));
+    answered(await app.ask('terminal', 'KEEP', { terminalId: terminal.id, kept: false }, { client: WINDOW }));
     await app.nextEmit('code', 'terminal.KEPT');
     expect(broker.kept).toEqual([]);
     await app.stop();
@@ -137,7 +137,7 @@ describe('a terminal asked to keep running', () => {
       otherId = aRowNaming(other.id);
     });
 
-    const listed = answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }, { client: WINDOW }));
+    const listed = answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: WINDOW }));
     expect(broker.opened, 'a shell was started beside one that kept running').toHaveLength(2);
     expect(listed.find(({ id }) => id === keptId)?.kept).toBe(true);
     expect(listed.find(({ id }) => id === otherId)?.kept).toBeUndefined();
@@ -147,10 +147,10 @@ describe('a terminal asked to keep running', () => {
   it('keeps the shell that replaces its own running too', async () => {
     const { app, broker } = await started();
     const terminal = await created(app);
-    answered(await app.ask('terminal', { type: 'KEEP', terminalId: terminal.id, kept: true }, { client: WINDOW }));
+    answered(await app.ask('terminal', 'KEEP', { terminalId: terminal.id, kept: true }, { client: WINDOW }));
     await app.nextEmit('code', 'terminal.KEPT');
 
-    answered(await app.ask('terminal', { type: 'RESTART', terminalId: terminal.id }, { client: WINDOW }));
+    answered(await app.ask('terminal', 'RESTART', { terminalId: terminal.id }, { client: WINDOW }));
     const restarted = (await app.nextEmit('code', 'terminal.RESTARTED')).data as TerminalInfo;
     await app.settle();
 
@@ -165,7 +165,7 @@ describe('a terminal asked to keep running', () => {
     const terminal = await created(app);
     expect(terminal.recorded).toBeUndefined();
 
-    expect(await app.ask('terminal', { type: 'KEEP', terminalId: terminal.id, kept: true }, { client: WINDOW })).toMatchObject({
+    expect(await app.ask('terminal', 'KEEP', { terminalId: terminal.id, kept: true }, { client: WINDOW })).toMatchObject({
       ok: false,
       failure: { message: expect.stringContaining('only while terminals are restored') },
     });
@@ -186,14 +186,14 @@ describe('a terminal asked to keep running', () => {
       aRowNaming(claimed.id);
     });
 
-    answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }, { client: WINDOW }));
+    answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: WINDOW }));
     expect(broker.terminated, 'a shell nothing can reach was left running, or one a terminal shows was ended').toEqual([orphanId]);
     await app.stop();
   });
 
   it('refuses for a terminal that is not there, to the window that asked', async () => {
     const { app } = await started();
-    expect(await app.ask('terminal', { type: 'KEEP', terminalId: 'Terminal:none', kept: true }, { client: WINDOW })).toMatchObject({
+    expect(await app.ask('terminal', 'KEEP', { terminalId: 'Terminal:none', kept: true }, { client: WINDOW })).toMatchObject({
       ok: false,
       failure: { message: expect.stringContaining('Terminal:none') },
     });
@@ -206,12 +206,12 @@ describe('looking back through a terminal', () => {
   it('opens its recording for the window that asked, shows the moment asked for, and closes', async () => {
     const { app, broker } = await started();
     const terminal = await created(app);
-    const rewound = await app.ask('terminal', { type: 'REWIND', terminalId: terminal.id, cols: 100, rows: 30 }, { client: WINDOW });
+    const rewound = await app.ask('terminal', 'REWIND', { terminalId: terminal.id, cols: 100, rows: 30 }, { client: WINDOW });
     expect(rewound).toEqual({ ok: true, value: { terminalId: terminal.id, session: 'rewind-1', first: 1_000, last: 9_000 } });
     expect(broker.rewound[0]).toMatchObject({ recording: broker.opened[0]!.options.record, cols: 100, rows: 30 });
 
     expect(
-      await app.ask('terminal', { type: 'REWIND_SEEK', session: 'rewind-1', at: 50_000 }, { client: WINDOW }),
+      await app.ask('terminal', 'REWIND_SEEK', { session: 'rewind-1', at: 50_000 }, { client: WINDOW }),
       'held to what the recording covers',
     ).toEqual({ ok: true, value: { session: 'rewind-1', at: 9_000 } });
 
@@ -227,7 +227,7 @@ describe('looking back through a terminal', () => {
     const { app, broker } = await started();
     const terminal = await created(app);
     broker.refuseRewind();
-    expect(await app.ask('terminal', { type: 'REWIND', terminalId: terminal.id, cols: 80, rows: 24 }, { client: WINDOW })).toMatchObject({
+    expect(await app.ask('terminal', 'REWIND', { terminalId: terminal.id, cols: 80, rows: 24 }, { client: WINDOW })).toMatchObject({
       ok: false,
       failure: { kind: 'failed' },
     });
@@ -238,7 +238,7 @@ describe('looking back through a terminal', () => {
   it('is drawn at the grid the window showing it fitted', async () => {
     const { app, broker } = await started();
     const terminal = await created(app);
-    answered(await app.ask('terminal', { type: 'REWIND', terminalId: terminal.id, cols: 80, rows: 24 }, { client: WINDOW }));
+    answered(await app.ask('terminal', 'REWIND', { terminalId: terminal.id, cols: 80, rows: 24 }, { client: WINDOW }));
 
     await app.send('terminal', { type: 'REWIND_RESIZE', session: 'rewind-1', cols: 132, rows: 40 }, { client: WINDOW });
     await app.settle();
@@ -250,8 +250,8 @@ describe('looking back through a terminal', () => {
   it('closes the recording a window was looking at when that window opens another', async () => {
     const { app, broker } = await started();
     const [one, two] = [await created(app, 'one'), await created(app, 'two')];
-    answered(await app.ask('terminal', { type: 'REWIND', terminalId: one.id, cols: 80, rows: 24 }, { client: WINDOW }));
-    answered(await app.ask('terminal', { type: 'REWIND', terminalId: two.id, cols: 80, rows: 24 }, { client: WINDOW }));
+    answered(await app.ask('terminal', 'REWIND', { terminalId: one.id, cols: 80, rows: 24 }, { client: WINDOW }));
+    answered(await app.ask('terminal', 'REWIND', { terminalId: two.id, cols: 80, rows: 24 }, { client: WINDOW }));
     await app.settle();
 
     expect(broker.rewound.map(({ closed }) => closed)).toEqual([true, false]);
@@ -261,7 +261,7 @@ describe('looking back through a terminal', () => {
   it('closes a recording whose window has gone', async () => {
     const { app, broker } = await started();
     const terminal = await created(app);
-    answered(await app.ask('terminal', { type: 'REWIND', terminalId: terminal.id, cols: 80, rows: 24 }, { client: WINDOW }));
+    answered(await app.ask('terminal', 'REWIND', { terminalId: terminal.id, cols: 80, rows: 24 }, { client: WINDOW }));
     await app.endConnection('c-another');
     await app.settle();
     expect(broker.rewound[0]!.closed, 'closed for a window that never opened it').toBe(false);

@@ -33,7 +33,7 @@ it('answers a file read, and tells no window of it', async () => {
   await app.settle();
   told.length = 0;
 
-  expect(await app.ask('code', { type: 'explorer.READ_FILE', path: file }, { client: MAIN })).toMatchObject({
+  expect(await app.ask('code', 'explorer.READ_FILE', { path: file }, { client: MAIN })).toMatchObject({
     ok: true,
     value: { content: 'hello' },
   });
@@ -49,7 +49,7 @@ it("tells every window of a move, without a listing, and answers what a window's
   expect(told, 'publishing sends nothing').toEqual([{ type: 'BASE_DIRECTORY_CHANGED', client: undefined }]);
 
   told.length = 0;
-  expect(await app.ask('code', { type: 'GET_CODE_START' }, { client: MAIN })).toMatchObject({ ok: true, value: { baseDirectory: dir } });
+  expect(await app.ask('code', 'GET_CODE_START', {}, { client: MAIN })).toMatchObject({ ok: true, value: { baseDirectory: dir } });
   await app.settle();
   expect(told).toEqual([]);
 });

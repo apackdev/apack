@@ -9,9 +9,9 @@ it("takes an action's output schema away when an update says so, and leaves it w
   const output = { type: 'object', properties: { summary: { type: 'string' } } };
   const { id } = actionCommands.create({ label: 'Summarize', actionFn: 'return {}', output });
 
-  await app.ask('actions', { type: 'UPDATE_ACTION', actionId: id, label: 'Renamed' });
+  await app.ask('actions', 'UPDATE_ACTION', { actionId: id, label: 'Renamed' });
   expect(actionQueries.byId(id)).toMatchObject({ label: 'Renamed', output });
 
-  await app.ask('actions', { type: 'UPDATE_ACTION', actionId: id, output: null });
+  await app.ask('actions', 'UPDATE_ACTION', { actionId: id, output: null });
   expect(actionQueries.byId(id)).not.toHaveProperty('output');
 });

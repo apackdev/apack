@@ -43,7 +43,7 @@ import { _rootEvents } from '../runtime/root-events.ts';
 import { getDesignated, hasDesignation } from '../designations/index.ts';
 import { afterCommit } from '../ears/index.ts';
 import { resolveName, splitRef } from '../ids/refs.ts';
-import { _askOver, type AskOptions, type SystemAskMap, type UntypedAskOutcome } from './ask.ts';
+import { _askOver, type AskName, type AskOptions, type SystemAskMap, type UntypedAskOutcome } from './ask.ts';
 import type { SurfaceEvents, SystemEventMap, TypedEvents } from './event-maps.ts';
 
 export * from './ask.ts';
@@ -143,7 +143,7 @@ export function createSends({ resolve = (name) => name, by }: SendBinding = {}) 
      * Asks a feature for something it does, a command or what its system answers, and resolves with how that ended.
      * It rejects for one reason only, that `signal` aborted. From the backend or a window
      */
-    ask(to: SystemTarget, name: string, args: object = {}, options?: AskOptions): Promise<UntypedAskOutcome> {
+    ask(to: SystemTarget, name: AskName, args: object = {}, options?: AskOptions): Promise<UntypedAskOutcome> {
       return _askOver(_isFeHostBound() ? boundFeHost().client : backendEvents(), refOf(to), name, args, options);
     },
   };

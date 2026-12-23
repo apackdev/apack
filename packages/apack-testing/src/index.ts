@@ -7,7 +7,7 @@ import * as os from 'os';
 import { execFile, execFileSync, type SpawnSyncReturns } from 'child_process';
 import { createRequire } from 'module';
 import { _appDirOf, resolveAppEnvironment } from '@apackdev/sdk/env';
-import type { UntypedAskOutcome } from '@apackdev/sdk/events';
+import type { AskName, UntypedAskOutcome } from '@apackdev/sdk/events';
 import type { SettingsPageTarget } from '@apackdev/sdk/fe';
 import { resolveName } from '@apackdev/sdk/ids';
 import { answerWhileWorking, processWork } from '@apackdev/sdk/progress';
@@ -60,14 +60,14 @@ export interface AppDriver {
    */
   send: (system: string, event: SystemEvent) => Promise<void>;
   /**
-   * Asks a feature one of its commands, or its system one of its asks, as a surface in this window does: the ask is the
-   * event's `type`, its arguments the rest. The feature is named as `send` names a system.
+   * Asks a feature one of its commands, or its system one of its asks, by name and with its arguments, as a surface in
+   * this window does. The feature is named as `send` names a system.
    *
    * Resolves with how it ended, a refusal included: `{ ok: true, value }`, or `{ ok: false, failure }` with the
    * failure's `kind` and `message`. The wait lasts as long as the app is working, not for a fixed time, so a loaded machine
    * makes an answer late and never fails it; an app that has stopped working without answering fails it, saying so.
    */
-  ask: (feature: string, event: SystemEvent) => Promise<UntypedAskOutcome>;
+  ask: (feature: string, name: AskName, args?: object) => Promise<UntypedAskOutcome>;
   /** Has the app load a pack's rebuilt files, as `apack pack dev` does. Rejects with why it couldn't */
   reloadPack: (packId: string) => Promise<void>;
 }
@@ -81,7 +81,10 @@ type AppWindow = typeof window & {
   applicationState?: ShellRuntime;
   __disableOnboardingUI?: () => void;
   /** The renderer's door to the backend's systems (`packages/renderer/src/transport/e2e-door.ts`) */
-  __e2eSystems?: { send(to: string, event: SystemEvent): Promise<void>; ask(to: string, event: SystemEvent): Promise<UntypedAskOutcome> };
+  __e2eSystems?: {
+    send(to: string, event: SystemEvent): Promise<void>;
+    ask(to: string, name: string, args: object): Promise<UntypedAskOutcome>;
+  };
   /** The sends the bus dropped since the fixture began listening */
   __droppedSends?: string[];
 };
@@ -853,22 +856,22 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
       );
     },
 
-    ask: async (system, event) => {
-      const to = resolveFeature(system);
+    ask: async (feature, name, args = {}) => {
+      const to = resolveFeature(feature);
       const answer = page.evaluate(
-        ({ to, event, missing }) => {
+        ({ to, name, args, missing }) => {
           const door = (window as AppWindow).__e2eSystems;
           if (!door) throw new Error(missing);
-          return door.ask(to, event);
+          return door.ask(to, name, args);
         },
-        { to, event, missing: E2E_DOOR_MISSING },
+        { to, name, args, missing: E2E_DOOR_MISSING },
       );
       if (appPid === undefined) return answer;
-      return answerWhileWorking(answer, { work: processWork(appPid), what: `${to}, asked ${event.type},` });
+      return answerWhileWorking(answer, { work: processWork(appPid), what: `${to}, asked ${name},` });
     },
 
     reloadPack: async (packId) => {
-      const reloaded = await app.ask('host/packs', { type: 'devReload', packId });
+      const reloaded = await app.ask('host/packs', 'devReload', { packId });
       if (!reloaded.ok) throw new Error(`The app didn't reload ${packId}: ${reloaded.failure.message}`);
     },
   };

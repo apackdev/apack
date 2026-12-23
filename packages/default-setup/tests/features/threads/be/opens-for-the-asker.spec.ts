@@ -34,7 +34,7 @@ describe('opening a thread', () => {
     const app = await startApp({ systems: ['threads'] });
     await app.connect();
 
-    expect(await app.ask('threads', { type: 'USER_MSG', text: 'Start something' }, { client: MAIN })).toMatchObject({
+    expect(await app.ask('threads', 'USER_MSG', { text: 'Start something' }, { client: MAIN })).toMatchObject({
       ok: true,
       value: { started: true, threadId: expect.any(String) },
     });
@@ -48,7 +48,7 @@ describe('opening a thread', () => {
     await app.connect();
     const { id } = threadCommands.create({ topic: 'Under way', instructions: '' });
 
-    expect(await app.ask('threads', { type: 'USER_MSG', text: 'More', threadId: id }, { client: MAIN })).toMatchObject({
+    expect(await app.ask('threads', 'USER_MSG', { text: 'More', threadId: id }, { client: MAIN })).toMatchObject({
       ok: true,
       value: { started: false, threadId: id },
     });
@@ -61,7 +61,7 @@ describe('opening a thread', () => {
     const app = await startApp({ systems: ['threads'] });
     await app.connect();
 
-    await app.ask('threads', { type: 'USER_MSG', text: 'Sent by a flow' });
+    await app.ask('threads', 'USER_MSG', { text: 'Sent by a flow' });
     await app.nextEmit('threads', 'SHOW_THREAD');
     await app.settle();
 
@@ -91,7 +91,7 @@ describe('opening a thread', () => {
     const topics = (update: { ok: boolean; value?: unknown }) => (update.value as Array<{ topic: string }>).map((t) => t.topic);
     expect(topics(await recent.next())[0]).toBe('Newer');
 
-    expect(await app.ask('threads', { type: 'OPEN_THREAD_CHAT', threadId: older }, { client: MAIN })).toEqual({
+    expect(await app.ask('threads', 'OPEN_THREAD_CHAT', { threadId: older }, { client: MAIN })).toEqual({
       ok: true,
       value: undefined,
     });

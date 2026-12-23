@@ -41,7 +41,7 @@ async function sourceControlOverTwoEdits() {
 type Hunk = { newStart: number; id: string };
 const asWindow = { client: 'c-main' };
 async function diffOf(staged: boolean) {
-  const call = app!.ask('sourceControl', { type: 'readDiff', directory, path: 'a.txt', staged }, asWindow);
+  const call = app!.ask('sourceControl', 'readDiff', { directory, path: 'a.txt', staged }, asWindow);
   return (await answered(call)) as { hunks: Hunk[] };
 }
 
@@ -56,7 +56,7 @@ it('stages the one piece the window asks for, and has the piece on the staged si
   await sourceControlOverTwoEdits();
   const [top] = (await diffOf(false)).hunks;
 
-  await answered(app!.ask('sourceControl', { type: 'applyHunk', directory, path: 'a.txt', staged: false, hunk: top!.id }, asWindow));
+  await answered(app!.ask('sourceControl', 'applyHunk', { directory, path: 'a.txt', staged: false, hunk: top!.id }, asWindow));
 
   expect(await git(directory, 'show', ':a.txt')).toBe(lines({ 3: 'the top edit' }));
   expect(
@@ -74,7 +74,7 @@ it('tells the window a piece is out of date when the file changed since it was r
   const [top] = (await diffOf(false)).hunks;
   fs.writeFileSync(path.join(directory, 'a.txt'), lines({ 3: 'edited again', 35: 'the bottom edit' }));
 
-  const call = app!.ask('sourceControl', { type: 'applyHunk', directory, path: 'a.txt', staged: false, hunk: top!.id }, asWindow);
+  const call = app!.ask('sourceControl', 'applyHunk', { directory, path: 'a.txt', staged: false, hunk: top!.id }, asWindow);
 
   expect(await refused(call)).toMatchObject({
     message: expect.stringContaining('has changed since this change was read'),

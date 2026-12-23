@@ -68,7 +68,7 @@ app.sendEvent(event)             // Send any event to applicationState
 app.waitForState(check, ms?)     // Wait for dot-separated state path (e.g. 'running.connected')
 app.waitForSurface(surfaceId, ms?) // Wait for a surface to appear in the surface list (default 30s)
 app.send(system, event)          // Tell a backend system an event as this window does; rejects with the app's refusal
-app.ask(feature, event)          // Ask a feature's command or its system, and resolve to the Outcome
+app.ask(feature, name, args)     // Ask a feature's command or its system, and resolve to the Outcome
 app.reloadPack(packId)           // Have the app load a pack's rebuilt files, as `apack pack dev` does
 ```
 

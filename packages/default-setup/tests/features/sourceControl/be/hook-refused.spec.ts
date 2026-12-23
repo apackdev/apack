@@ -42,9 +42,9 @@ it('tells the window which hook refused a commit, its exit code and what it prin
   await app.settle();
   // A hook is a program the repository has git run, so the window has trusted it, as it would be asked to
   const repository = path.join(directory, '.git');
-  await answered(app.ask('sourceControl', { type: 'trustRepository', directory, repository }, asWindow));
+  await answered(app.ask('sourceControl', 'trustRepository', { directory, repository }, asWindow));
 
-  const call = app.ask('sourceControl', { type: 'commit', directory, message: 'second' }, asWindow);
+  const call = app.ask('sourceControl', 'commit', { directory, message: 'second' }, asWindow);
 
   expect(await refused(call)).toMatchObject({
     code: 'hook-refused',

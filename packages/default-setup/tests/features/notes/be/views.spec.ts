@@ -23,13 +23,13 @@ describe('the notes views', () => {
     expect(await one.next()).toMatchObject({ ok: true, value: { content: 'one' } });
     expect(await other.next()).toMatchObject({ ok: true, value: { content: 'two' } });
 
-    await app.ask('notes', { type: 'UPDATE_NOTE', id: second, content: 'two, typed' });
+    await app.ask('notes', 'UPDATE_NOTE', { id: second, content: 'two, typed' });
     expect(await other.next()).toMatchObject({ ok: true, value: { content: 'two, typed' } });
     await app.settle();
     expect(one.updates, "the other note's window heard nothing").toHaveLength(1);
     expect(tree.updates, 'and the tree, which reads no text, nothing either').toHaveLength(1);
 
-    await app.ask('notes', { type: 'UPDATE_NOTE', id: second, title: 'Second, renamed' });
+    await app.ask('notes', 'UPDATE_NOTE', { id: second, title: 'Second, renamed' });
     expect(titles(await tree.next())).toEqual(['First', 'Second, renamed']);
   });
 
@@ -43,7 +43,7 @@ describe('the notes views', () => {
     await tree.next();
     expect(titles(await trash.next())).toEqual([]);
 
-    await app.ask('notes', { type: 'DELETE_NOTE', id: doomed });
+    await app.ask('notes', 'DELETE_NOTE', { id: doomed });
     expect(await open.next()).toMatchObject({ ok: true, value: null });
     expect(titles(await tree.next())).toEqual([]);
     expect(titles(await trash.next())).toEqual(['Doomed']);
@@ -58,7 +58,7 @@ describe('the notes views', () => {
     expect(titles(await app.watchView('notes', 'search', { text: 'ga' }).next())).toEqual(['Gardening']);
 
     await app.send('notes', { type: 'VIEW_NOTE', id: seen });
-    await app.ask('notes', { type: 'UPDATE_NOTE', id: seen, favorite: true });
+    await app.ask('notes', 'UPDATE_NOTE', { id: seen, favorite: true });
     const welcome = await app
       .watchView<{ recent: Array<{ title: string }>; favorites: Array<{ title: string }> }>('notes', 'recent', { limit: 20 })
       .next();
@@ -76,7 +76,7 @@ describe('a write to a note', () => {
     const tree = app.watchView('notes', 'tree');
     await tree.next();
 
-    const created = await app.ask('notes', { type: 'CREATE_NOTE', title: 'Fresh' }, asked);
+    const created = await app.ask('notes', 'CREATE_NOTE', { title: 'Fresh' }, asked);
     const note = created.ok ? (created.value as { note: NoteSummary }).note : undefined;
     expect(note).toMatchObject({ title: 'Fresh', parentId: null });
     expect(note).not.toHaveProperty('content');
@@ -88,8 +88,8 @@ describe('a write to a note', () => {
     const app = await startApp({ systems: ['notes'] });
     await app.connect();
 
-    expect(await app.ask('notes', { type: 'UPDATE_NOTE', id, title: 'Renamed' }, asked)).toEqual({ ok: true, value: undefined });
-    expect(await app.ask('notes', { type: 'UPDATE_NOTE', id: 'Note-missing', title: 'Nothing' }, asked)).toEqual({
+    expect(await app.ask('notes', 'UPDATE_NOTE', { id, title: 'Renamed' }, asked)).toEqual({ ok: true, value: undefined });
+    expect(await app.ask('notes', 'UPDATE_NOTE', { id: 'Note-missing', title: 'Nothing' }, asked)).toEqual({
       ok: false,
       failure: { kind: 'not-found', message: expect.stringContaining('Note-missing') },
     });

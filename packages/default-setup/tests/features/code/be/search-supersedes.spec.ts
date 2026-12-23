@@ -35,7 +35,7 @@ async function searching() {
   await app.settle();
   const started = app;
   const search = (query: string, options: { signal?: AbortSignal; heard?: (update: unknown) => void } = {}) =>
-    started.ask('code', { type: 'search.SEARCH_FILES', query, path: dir }, { client: 'c-main', ...options });
+    started.ask('code', 'search.SEARCH_FILES', { query, path: dir }, { client: 'c-main', ...options });
   return { running, app: started, search };
 }
 

@@ -63,19 +63,16 @@ async function pullRequestOver({
 }
 
 /** What the code system answers a window's ask, which has to be answered rather than refused */
-const answered = async (
-  running: NonNullable<typeof app>,
-  event: { type: string; [key: string]: unknown },
-): Promise<Record<string, any>> => {
-  const outcome = await running.ask('code', event, asWindow);
-  if (!outcome.ok) throw new Error(`${event.type} was refused: ${outcome.failure.message}`);
+const answered = async (running: NonNullable<typeof app>, name: string, args?: object): Promise<Record<string, any>> => {
+  const outcome = await running.ask('code', name, args, asWindow);
+  if (!outcome.ok) throw new Error(`${name} was refused: ${outcome.failure.message}`);
   return outcome.value as Record<string, any>;
 };
 
 /** Why the code system refused a window's ask, which has to be refused */
-const refused = async (running: NonNullable<typeof app>, event: { type: string; [key: string]: unknown }) => {
-  const outcome = await running.ask('code', event, asWindow);
-  if (outcome.ok) throw new Error(`${event.type} was answered, not refused`);
+const refused = async (running: NonNullable<typeof app>, name: string, args?: object) => {
+  const outcome = await running.ask('code', name, args, asWindow);
+  if (outcome.ok) throw new Error(`${name} was answered, not refused`);
   return outcome.failure;
 };
 
@@ -84,8 +81,8 @@ const pr = { baseBranch: 'main', headBranch: 'feature', prNumber: 1 };
 it("reads a file's original side where the branch left its base, so what the base did since is not shown as undone", async () => {
   const { running } = await pullRequestOver();
 
-  expect((await answered(running, { type: 'pr.GET_BRANCH_DIFF', ...pr })).files).toEqual([expect.objectContaining({ path: 'a.txt' })]);
-  expect(await answered(running, { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'a.txt', ...pr })).toMatchObject({
+  expect((await answered(running, 'pr.GET_BRANCH_DIFF', pr)).files).toEqual([expect.objectContaining({ path: 'a.txt' })]);
+  expect(await answered(running, 'pr.GET_BRANCH_FILE_DIFF', { path: 'a.txt', ...pr })).toMatchObject({
     originalContent: 'one\n',
     modifiedContent: 'one\nfeature\n',
   });
@@ -99,11 +96,11 @@ it('compares with a base the checkout has only on the remote', async () => {
     },
   });
 
-  expect((await answered(running, { type: 'pr.GET_BRANCH_DIFF', ...pr })).files).toEqual([expect.objectContaining({ path: 'a.txt' })]);
-  expect(await answered(running, { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'a.txt', ...pr })).toMatchObject({ originalContent: 'one\n' });
+  expect((await answered(running, 'pr.GET_BRANCH_DIFF', pr)).files).toEqual([expect.objectContaining({ path: 'a.txt' })]);
+  expect(await answered(running, 'pr.GET_BRANCH_FILE_DIFF', { path: 'a.txt', ...pr })).toMatchObject({ originalContent: 'one\n' });
   // The checkout's own branch against the remote's base, which is all there is of it here
-  expect((await answered(running, { type: 'pr.GET_BRANCH_DIFF', baseBranch: 'main' })).files).toEqual([]);
-  expect(await refused(running, { type: 'pr.GET_BRANCH_DIFF', baseBranch: 'gone', headBranch: 'feature' })).toMatchObject({
+  expect((await answered(running, 'pr.GET_BRANCH_DIFF', { baseBranch: 'main' })).files).toEqual([]);
+  expect(await refused(running, 'pr.GET_BRANCH_DIFF', { baseBranch: 'gone', headBranch: 'feature' })).toMatchObject({
     message: 'gone, the branch this is compared with, is not on the remote.',
   });
 });
@@ -111,20 +108,20 @@ it('compares with a base the checkout has only on the remote', async () => {
 it('fetches from the remote the branch follows, whatever it is called', async () => {
   const { running } = await pullRequestOver({ remote: 'upstream' });
 
-  expect((await answered(running, { type: 'pr.GET_BRANCH_DIFF', ...pr })).files).toEqual([expect.objectContaining({ path: 'a.txt' })]);
-  expect((await answered(running, { type: 'pr.GET_BRANCH_DIFF', baseBranch: 'main', headBranch: 'feature' })).files).toHaveLength(1);
+  expect((await answered(running, 'pr.GET_BRANCH_DIFF', pr)).files).toEqual([expect.objectContaining({ path: 'a.txt' })]);
+  expect((await answered(running, 'pr.GET_BRANCH_DIFF', { baseBranch: 'main', headBranch: 'feature' })).files).toHaveLength(1);
 });
 
 it('opens a file of a comparison without fetching again, and says a fetch that failed', async () => {
   const { running, remote, root } = await pullRequestOver();
-  await answered(running, { type: 'pr.GET_BRANCH_DIFF', ...pr });
+  await answered(running, 'pr.GET_BRANCH_DIFF', pr);
   // The remote cannot be reached any more: only a fetch would notice
   fs.renameSync(remote, path.join(root, 'moved.git'));
 
-  expect(await answered(running, { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'a.txt', ...pr })).toMatchObject({
+  expect(await answered(running, 'pr.GET_BRANCH_FILE_DIFF', { path: 'a.txt', ...pr })).toMatchObject({
     modifiedContent: 'one\nfeature\n',
   });
-  expect(await refused(running, { type: 'pr.GET_BRANCH_DIFF', baseBranch: 'main', headBranch: 'feature' })).toMatchObject({
+  expect(await refused(running, 'pr.GET_BRANCH_DIFF', { baseBranch: 'main', headBranch: 'feature' })).toMatchObject({
     message: expect.stringContaining('feature could not be fetched from origin'),
   });
 });
@@ -136,5 +133,5 @@ it('answers a comparison whose base cannot be worked out and whose head is gone,
     prepare: (checkout) => git(checkout, 'remote', 'set-head', 'origin', '-d'),
   });
 
-  expect(await refused(running, { type: 'pr.GET_BRANCH_DIFF', headBranch: 'gone' })).toMatchObject({ message: expect.any(String) });
+  expect(await refused(running, 'pr.GET_BRANCH_DIFF', { headBranch: 'gone' })).toMatchObject({ message: expect.any(String) });
 });

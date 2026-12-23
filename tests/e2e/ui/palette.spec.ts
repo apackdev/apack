@@ -63,7 +63,7 @@ test('opens over a page of the in-app browser, and leaves it as it was', async (
     site.listen(0, '127.0.0.1', resolve);
   });
   const url = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;
-  const opened = await app.ask(BROWSER, { type: 'open', window: 'main', url });
+  const opened = await app.ask(BROWSER, 'open', { window: 'main', url });
   if (!opened.ok) throw new Error(opened.failure.message);
   try {
     /** Whether the site is drawn, which it is over all that the window draws itself */
@@ -90,7 +90,7 @@ test('opens over a page of the in-app browser, and leaves it as it was', async (
     await expect(fieldOf(appPage)).toBeHidden();
     await expect.poll(isDrawn).toBe(true);
   } finally {
-    await app.ask(BROWSER, { type: 'close', ids: [opened.value] });
+    await app.ask(BROWSER, 'close', { ids: [opened.value] });
     await new Promise((resolve) => {
       site.close(resolve);
       site.closeAllConnections();

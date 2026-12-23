@@ -69,7 +69,7 @@ async function sourceControl() {
     },
     /** A window shows the repository, and asks for its status as one does that is told it changed */
     windowAsks: async () => {
-      await running.ask('sourceControl', { type: 'readStatus', directory }, asWindow);
+      await running.ask('sourceControl', 'readStatus', { directory }, asWindow);
       await running.settle();
     },
   };
@@ -105,7 +105,7 @@ it('announces a write as the repository changing, and lists nothing itself', asy
   vi.spyOn(AppGitRepository.prototype, 'undoables').mockResolvedValue([]);
   const { app, clock } = await sourceControl();
 
-  await app.ask('sourceControl', { type: 'dropStash', directory, index: 0 }, asWindow);
+  await app.ask('sourceControl', 'dropStash', { directory, index: 0 }, asWindow);
   await clock.run(150);
   await app.settle();
 
@@ -121,7 +121,7 @@ it('announces a tag made or deleted here, and nothing for one that is pushed', a
   const { app, clock, announced } = await sourceControl();
   const announcedAfter = async (type: string) => {
     const before = announced().length;
-    await app.ask('sourceControl', { type, directory, name: 'v1' }, asWindow);
+    await app.ask('sourceControl', type, { directory, name: 'v1' }, asWindow);
     await clock.run(150);
     await app.settle();
     return announced().length - before;
@@ -271,7 +271,7 @@ it('announces nothing of a folder it no longer shows, and checks nothing of the 
 
   // A check and a write of the first folder are under way when the second is shown
   await hint();
-  const staged = app.ask('sourceControl', { type: 'stage', directory, paths: ['a.txt'] }, asWindow);
+  const staged = app.ask('sourceControl', 'stage', { directory, paths: ['a.txt'] }, asWindow);
   await app.settle();
   refreshSnapshot.mockClear();
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory: '/another' });

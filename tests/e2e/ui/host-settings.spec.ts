@@ -123,7 +123,7 @@ test('an open editor follows installed pack activation without losing its draft'
     const exposed = component.mount(root) as unknown as { editor: Editor | undefined };
     return { component, root, exposed, updates };
   });
-  const toggle = () => app.ask('host/packs', { type: 'toggleEnabled', packId: 'default-setup' });
+  const toggle = () => app.ask('host/packs', 'toggleEnabled', { packId: 'default-setup' });
   try {
     await expect(appPage.locator('#live-contribution-editor .reference-pill')).toHaveText('Saved memo');
     const initial = await mounted.evaluate(({ exposed, updates }) => {
@@ -261,7 +261,7 @@ test('open scripts follow what a pack declares for them without running it, and 
     }
     fs.writeFileSync(installedPacksFile, JSON.stringify({ packs }));
   };
-  const refresh = () => app.ask('host/packs', { type: 'refresh' });
+  const refresh = () => app.ask('host/packs', 'refresh');
   const mounted = await appPage.evaluateHandle(async () => {
     const { createApp, h, ref } = await import('vue');
     const { useDslLibs } = await import('@apackdev/ui/monaco/scripts');

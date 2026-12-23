@@ -19,7 +19,7 @@ afterEach(async () => {
 });
 
 const asWindow = { client: 'c-main' };
-const ask = (event: { type: string; [field: string]: unknown }) => app!.ask('code', event, asWindow);
+const ask = (name: string, args?: object) => app!.ask('code', name, args, asWindow);
 
 function temporaryDirectory(): string {
   const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'explorer-')));
@@ -50,7 +50,7 @@ describe('a file named as git names it', () => {
     const { inside, file } = await checkout();
     await codeOver(inside);
 
-    const written = await answered(ask({ type: 'explorer.WRITE_FILE', path: 'packages/app/a.txt', content: 'two\n', checkoutOf: inside }));
+    const written = await answered(ask('explorer.WRITE_FILE', { path: 'packages/app/a.txt', content: 'two\n', checkoutOf: inside }));
 
     expect(written).toEqual({ path: file });
     expect(fs.readFileSync(file, 'utf-8')).toBe('two\n');
@@ -62,7 +62,7 @@ describe('a file named as git names it', () => {
     await codeOver(inside);
 
     for (const checkoutOf of [inside, top]) {
-      expect(await answered(ask({ type: 'explorer.READ_FILE', path: 'packages/app/a.txt', checkoutOf }))).toMatchObject({
+      expect(await answered(ask('explorer.READ_FILE', { path: 'packages/app/a.txt', checkoutOf }))).toMatchObject({
         path: file,
         content: 'one\n',
       });
@@ -75,14 +75,14 @@ describe('a file named as git names it', () => {
     fs.symlinkSync(inside, link, 'dir');
     await codeOver(link);
 
-    expect(await answered(ask({ type: 'explorer.READ_FILE', path: 'packages/app/a.txt', checkoutOf: link }))).toMatchObject({ path: file });
+    expect(await answered(ask('explorer.READ_FILE', { path: 'packages/app/a.txt', checkoutOf: link }))).toMatchObject({ path: file });
   });
 
   it('is told where it is, one that is no longer there included', async () => {
     const { top, inside, file } = await checkout();
     await codeOver(inside);
 
-    const placed = (named: string) => answered(ask({ type: 'explorer.RESOLVE_PATH', path: named, checkoutOf: inside }));
+    const placed = (named: string) => answered(ask('explorer.RESOLVE_PATH', { path: named, checkoutOf: inside }));
 
     expect(await placed('packages/app/a.txt')).toEqual({ path: file });
     expect(await placed('deleted/b.txt')).toEqual({ path: path.join(top, 'deleted', 'b.txt') });
@@ -92,7 +92,7 @@ describe('a file named as git names it', () => {
     const directory = temporaryDirectory();
     await codeOver(directory);
 
-    expect(await refused(ask({ type: 'explorer.WRITE_FILE', path: 'a.txt', content: '', checkoutOf: directory }))).toMatchObject({
+    expect(await refused(ask('explorer.WRITE_FILE', { path: 'a.txt', content: '', checkoutOf: directory }))).toMatchObject({
       kind: 'file',
       code: 'INVALID_PATH',
       message: expect.stringContaining(directory),
@@ -106,7 +106,7 @@ it('does not make a file git named again where it is no longer', async () => {
   await execFileWhileWorking('git', ['init', '--quiet', top]);
   await codeOver(top);
 
-  const refusal = await refused(ask({ type: 'explorer.WRITE_FILE', path: 'moved/a.txt', content: 'typed', checkoutOf: top }));
+  const refusal = await refused(ask('explorer.WRITE_FILE', { path: 'moved/a.txt', content: 'typed', checkoutOf: top }));
 
   expect(refusal).toMatchObject({ kind: 'file', code: 'NOT_FOUND' });
   expect(fs.readdirSync(top)).toEqual(['.git']);
@@ -119,9 +119,7 @@ it('moves a folder and what is in it once, when both were picked', async () => {
   fs.writeFileSync(at('picked', 'a.txt'), 'a');
   await codeOver(directory);
 
-  const moved = await answered(
-    ask({ type: 'explorer.MOVE_FILES', sourcePaths: [at('picked'), at('picked', 'a.txt')], targetDir: at('into') }),
-  );
+  const moved = await answered(ask('explorer.MOVE_FILES', { sourcePaths: [at('picked'), at('picked', 'a.txt')], targetDir: at('into') }));
 
   expect(moved).toEqual({ sourcePaths: [at('picked')], targetDir: at('into'), movedPaths: [at('into', 'picked')] });
   expect(fs.readFileSync(at('into', 'picked', 'a.txt'), 'utf-8')).toBe('a');
@@ -134,9 +132,7 @@ it('moves none of several files when one of them would land on a file that is th
   for (const file of ['free.txt', 'taken.txt', 'into/taken.txt']) fs.writeFileSync(at(file), file);
   await codeOver(directory);
 
-  const refusal = await refused(
-    ask({ type: 'explorer.MOVE_FILES', sourcePaths: [at('free.txt'), at('taken.txt')], targetDir: at('into') }),
-  );
+  const refusal = await refused(ask('explorer.MOVE_FILES', { sourcePaths: [at('free.txt'), at('taken.txt')], targetDir: at('into') }));
 
   expect(refusal).toMatchObject({ kind: 'file', message: expect.stringContaining(at('into', 'taken.txt')) });
   expect(fs.readdirSync(directory).sort()).toEqual(['free.txt', 'into', 'taken.txt']);
@@ -151,7 +147,7 @@ it('moves none of several when one is the folder they are moved into, or holds i
   await codeOver(directory);
 
   for (const targetDir of [at('folder'), at('folder', 'inner')]) {
-    await refused(ask({ type: 'explorer.MOVE_FILES', sourcePaths: [at('a.txt'), at('folder')], targetDir }));
+    await refused(ask('explorer.MOVE_FILES', { sourcePaths: [at('a.txt'), at('folder')], targetDir }));
     expect(fs.existsSync(at('a.txt'))).toBe(true);
   }
 });
@@ -163,7 +159,7 @@ it('moves none of several files when two of them have one name', async () => {
   for (const file of ['one/a.txt', 'two/a.txt']) fs.writeFileSync(at(file), file);
   await codeOver(directory);
 
-  await refused(ask({ type: 'explorer.MOVE_FILES', sourcePaths: [at('one', 'a.txt'), at('two', 'a.txt')], targetDir: at('into') }));
+  await refused(ask('explorer.MOVE_FILES', { sourcePaths: [at('one', 'a.txt'), at('two', 'a.txt')], targetDir: at('into') }));
 
   expect(fs.readdirSync(at('into'))).toEqual([]);
   expect(fs.existsSync(at('one', 'a.txt')) && fs.existsSync(at('two', 'a.txt'))).toBe(true);
@@ -182,15 +178,15 @@ it('notes each file the user changes, wherever it was and is, for a turn of an a
       .map((file) => path.relative(directory, file))
       .sort();
 
-  await answered(ask({ type: 'explorer.READ_FILE', path: at('read') }));
-  await refused(ask({ type: 'explorer.MOVE_FILES', sourcePaths: [at('gone')], targetDir: at('into') }));
+  await answered(ask('explorer.READ_FILE', { path: at('read') }));
+  await refused(ask('explorer.MOVE_FILES', { sourcePaths: [at('gone')], targetDir: at('into') }));
   expect(noted()).toEqual([]);
 
-  await answered(ask({ type: 'explorer.WRITE_FILE', path: at('written'), content: 'mine' }));
-  await answered(ask({ type: 'explorer.RENAME_FILE', oldPath: at('renamed'), newPath: at('named') }));
-  await answered(ask({ type: 'explorer.MOVE_FILES', sourcePaths: [at('moved')], targetDir: at('into') }));
-  await answered(ask({ type: 'explorer.COPY_FILES', sourcePaths: [at('copied')], targetDir: at('into') }));
-  await answered(ask({ type: 'explorer.DELETE_FILE', path: at('deleted') }));
+  await answered(ask('explorer.WRITE_FILE', { path: at('written'), content: 'mine' }));
+  await answered(ask('explorer.RENAME_FILE', { oldPath: at('renamed'), newPath: at('named') }));
+  await answered(ask('explorer.MOVE_FILES', { sourcePaths: [at('moved')], targetDir: at('into') }));
+  await answered(ask('explorer.COPY_FILES', { sourcePaths: [at('copied')], targetDir: at('into') }));
+  await answered(ask('explorer.DELETE_FILE', { path: at('deleted') }));
 
   expect(noted()).toEqual(['deleted', 'into/copied', 'into/moved', 'moved', 'named', 'renamed', 'written']);
 });

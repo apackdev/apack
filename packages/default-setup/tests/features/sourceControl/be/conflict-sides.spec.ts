@@ -42,11 +42,11 @@ it("sends a conflicted file's three sides with its diff, and taking theirs resol
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory });
   await app.settle();
 
-  const asked = app.ask('sourceControl', { type: 'readDiff', directory, path: 'a.txt', staged: false }, asWindow);
+  const asked = app.ask('sourceControl', 'readDiff', { directory, path: 'a.txt', staged: false }, asWindow);
   const data = await answered(asked);
   expect((data as { conflict: unknown }).conflict).toEqual({ base: 'base\n', ours: 'ours\n', theirs: 'theirs\n' });
 
-  const resolved = app.ask('sourceControl', { type: 'resolveConflict', directory, path: 'a.txt', strategy: 'theirs' }, asWindow);
+  const resolved = app.ask('sourceControl', 'resolveConflict', { directory, path: 'a.txt', strategy: 'theirs' }, asWindow);
   await answered(resolved);
   expect(fs.readFileSync(path.join(directory, 'a.txt'), 'utf8')).toBe('theirs\n');
   expect(await git(directory, 'diff', '--name-only', '--diff-filter=U')).toBe('');

@@ -50,7 +50,7 @@ async function prepare(app: AppDriver, page: Page, name: string) {
     writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 2, threads }));
     await app.waitForSurface('default-setup/threads');
     await app.navigate('default-setup/threads');
-    await app.ask('default-setup/threads', { type: 'IMPORT_THREADS', directory });
+    await app.ask('default-setup/threads', 'IMPORT_THREADS', { directory });
     await page.waitForFunction((id) => {
       const sys = (window as unknown as PagingWindow).applicationState.system;
       const catalog = sys.read(sys.child({ ref: 'default-setup/threads' }, 'catalog'))?.data as

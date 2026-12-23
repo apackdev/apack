@@ -5,7 +5,7 @@ import { resolveName, resolveRegistered } from '@apackdev/sdk/ids';
 import type { PackLifecycleHooks, PackRegistration, PackSystemLogic, ViewRequest, ViewUpdate } from '@apackdev/sdk/framework';
 import { createViewHost } from '@apackdev/host/views';
 import { boundEars } from '@apackdev/sdk/ears';
-import { _askOver, type Message, type UntypedAskOutcome } from '@apackdev/sdk/events';
+import { _askOver, type AskName, type Message, type UntypedAskOutcome } from '@apackdev/sdk/events';
 import { testRootEvents, testRunHistory } from '@apackdev/sdk/testing';
 import type { RunNodeId } from '@apackdev/sdk/services';
 import { untypedQuery } from '@apackdev/sdk/ears';
@@ -105,15 +105,16 @@ export interface TestApp {
    */
   send(systemId: string, event: { type: string; [key: string]: unknown }, options?: { client?: string }): Promise<void>;
   /**
-   * Asks a feature one of its commands, or its system one of its declared asks, and answers with how it ended — its
-   * answer, or why it was not done — as the app answers a window's or a system's ask: through the bus, so an ask the
-   * system's state does not take is answered `unavailable`. A command runs whichever `systems` the app was started
-   * with. With `client`, the ask arrives on that connection, as a window's does, and what answers it is handed it;
-   * without, it arrives as another system's would.
+   * Asks a feature one of its commands, or its system one of its declared asks, by name and with its arguments, and
+   * answers with how it ended — its answer, or why it was not done — as the app answers a window's or a system's ask:
+   * through the bus, so an ask the system's state does not take is answered `unavailable`. A command runs whichever
+   * `systems` the app was started with. With `client`, the ask arrives on that connection, as a window's does, and what
+   * answers it is handed it; without, it arrives as another system's would.
    */
   ask(
-    systemId: string,
-    event: { type: string; [key: string]: unknown },
+    feature: string,
+    name: AskName,
+    args?: object,
     options?: { client?: string; signal?: AbortSignal; heard?: (update: unknown) => void },
   ): Promise<UntypedAskOutcome>;
   /**
@@ -564,11 +565,11 @@ export async function startApp(options: StartAppOptions = {}): Promise<TestApp> 
         testRootEvents.emitSystemSend({ to: resolveSystemId(systemId, systems), event }, connection(options?.client));
         await settle();
       }),
-    ask: (systemId, { type, ...args }, { client, ...options } = {}) =>
+    ask: (feature, name, args = {}, { client, ...options } = {}) =>
       call(async () => {
-        const ref = resolveName(systemId, packId);
-        const to = findCommand(packs(), ref, type) ? ref : resolveSystemId(systemId, systems);
-        return _askOver(askingOn(connection(client)), to, type, args, options);
+        const ref = resolveName(feature, packId);
+        const to = findCommand(packs(), ref, name) ? ref : resolveSystemId(feature, systems);
+        return _askOver(askingOn(connection(client)), to, name, args, options);
       }),
     emitted(surface) {
       const id = resolveSurfaceId(surface);

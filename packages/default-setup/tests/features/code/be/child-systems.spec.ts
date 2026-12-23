@@ -37,7 +37,7 @@ describe('the code system’s child systems', () => {
     const app = await startApp({ systems: ['code'] });
     app.stop();
     const restarted = await startApp({ systems: ['code'] });
-    const startAnswer = await restarted.ask('code', { type: 'GET_CODE_START' });
+    const startAnswer = await restarted.ask('code', 'GET_CODE_START');
     expect(startAnswer).toMatchObject({ ok: true });
     restarted.stop();
   });

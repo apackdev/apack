@@ -96,7 +96,7 @@ it('answers and refuses whoever asked, and nobody else hears of it', async () =>
 // The name of an ask travels beside its arguments, so one of them may have any name, that of an event's own field included
 it.each(['ECHO', 'echo'])('hands %s its arguments as the window gave them, one called type too', async (name) => {
   const [window] = await openTwo();
-  window.ask(name, { type: 'note', name: 'milk' });
+  window.ask(name, 'note', { name: 'milk' });
   await arrived();
   expect(window.heard).toEqual([['answered', name, { type: 'note', name: 'milk' }]]);
 });

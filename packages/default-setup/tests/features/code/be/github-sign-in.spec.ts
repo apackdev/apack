@@ -62,14 +62,15 @@ it('tells the asker the code and then the account, keeps the token as its own se
   app = await startApp({ systems: ['code'] });
   await app.connect();
 
-  expect(await app.ask('code', { type: 'github.GET_ACCOUNT' }, asWindow)).toEqual({ ok: true, value: null });
+  expect(await app.ask('code', 'github.GET_ACCOUNT', {}, asWindow)).toEqual({ ok: true, value: null });
 
   const changed = app.nextEmit('code', 'github.ACCOUNT_CHANGED');
   const heard: unknown[] = [];
   expect(
     await app.ask(
       'code',
-      { type: 'github.SIGN_IN' },
+      'github.SIGN_IN',
+      {},
       {
         ...asWindow,
         heard: (update) => {
@@ -84,7 +85,7 @@ it('tells the asker the code and then the account, keeps the token as its own se
   expect((await changed).account).toMatchObject({ login: 'octocat' });
 
   expect(storedSignIn()).toMatchObject({ token: STAND_IN_TOKEN, scopes: ['repo', 'workflow'], account: { login: 'octocat' } });
-  expect(await app.ask('code', { type: 'github.GET_ACCOUNT' }, asWindow)).toMatchObject({ ok: true, value: { login: 'octocat' } });
+  expect(await app.ask('code', 'github.GET_ACCOUNT', {}, asWindow)).toMatchObject({ ok: true, value: { login: 'octocat' } });
 
   await app.send('code', { type: 'github.SIGN_OUT' }, asWindow);
   expect((await app.nextEmit('code', 'github.ACCOUNT_CHANGED')).account).toBeNull();
@@ -111,7 +112,8 @@ it('tells the asker why a sign-in ended without an account, and keeps nothing', 
   const heard: unknown[] = [];
   const asked = await app.ask(
     'code',
-    { type: 'github.SIGN_IN' },
+    'github.SIGN_IN',
+    {},
     {
       ...asWindow,
       heard: (update) => {
@@ -143,7 +145,7 @@ it('ends a sign-in whose asker stops waiting, and keeps nothing', async () => {
   await app.connect();
 
   const stopping = new AbortController();
-  const asked = app.ask('code', { type: 'github.SIGN_IN' }, { ...asWindow, signal: stopping.signal });
+  const asked = app.ask('code', 'github.SIGN_IN', {}, { ...asWindow, signal: stopping.signal });
   await vi.waitFor(() => expect(waits).toHaveLength(1));
 
   stopping.abort(new Error('the window cancelled'));

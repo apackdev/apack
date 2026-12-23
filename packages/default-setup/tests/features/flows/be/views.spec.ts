@@ -24,7 +24,7 @@ describe('the flows views', () => {
     expect(labels(await one.next())).toEqual(['Flow Entry']);
     expect(labels(await other.next())).toEqual(['Flow Entry']);
 
-    await app.ask('flows', { type: 'UPDATE_NODE', flowId: second.flow.id, nodeId: second.entryNode.id, nodeData: { label: 'Renamed' } });
+    await app.ask('flows', 'UPDATE_NODE', { flowId: second.flow.id, nodeId: second.entryNode.id, nodeData: { label: 'Renamed' } });
     expect(labels(await other.next())).toEqual(['Renamed']);
     await app.settle();
     expect(one.updates, 'the other window heard nothing').toHaveLength(1);
@@ -38,7 +38,7 @@ describe('the flows views', () => {
     await graph.next();
     expect((await list.next()).ok).toBe(true);
 
-    await app.ask('flows', { type: 'DELETE_FLOW', flowId: flow.id });
+    await app.ask('flows', 'DELETE_FLOW', { flowId: flow.id });
     expect(await graph.next()).toMatchObject({ ok: true, value: null });
     const after = await list.next();
     expect(after.ok && after.value.flows.map((each) => each.id)).not.toContain(flow.id);
@@ -54,7 +54,7 @@ describe('a write to a flow', () => {
     const list = app.watchView<{ flows: Array<{ id: string }> }>('flows', 'list');
     await list.next();
 
-    const opened = await app.ask('flows', { type: 'CREATE_FLOW' }, asked);
+    const opened = await app.ask('flows', 'CREATE_FLOW', {}, asked);
     const listed = await list.next();
     expect(listed.ok && listed.value.flows.map((each) => each.id)).toContain(opened.ok && (opened.value as { flowId: IdOf }).flowId);
   });
@@ -66,20 +66,22 @@ describe('a write to a flow', () => {
 
     const created = await app.ask(
       'flows',
-      { type: 'CREATE_NODE', flowId: flow.id, tempId: 'temp-1', nodeData: { nodeType: 'transform', label: 'Step' } },
+      'CREATE_NODE',
+      { flowId: flow.id, tempId: 'temp-1', nodeData: { nodeType: 'transform', label: 'Step' } },
       asked,
     );
     const node = (created.ok ? created.value : {}) as { tempId: string; nodeId: IdOf };
     expect(node.tempId).toBe('temp-1');
 
     expect(
-      await app.ask('flows', { type: 'UPDATE_NODE', flowId: flow.id, nodeId: node.nodeId, nodeData: { label: 'Step, renamed' } }, asked),
+      await app.ask('flows', 'UPDATE_NODE', { flowId: flow.id, nodeId: node.nodeId, nodeData: { label: 'Step, renamed' } }, asked),
     ).toEqual({ ok: true, value: undefined });
 
     // An edge from a node that doesn't exist is refused, and the refusal says why
-    expect(
-      await app.ask('flows', { type: 'CREATE_EDGE', flowId: flow.id, sourceId: 'Node-missing', targetId: entryNode.id }, asked),
-    ).toEqual({ ok: false, failure: { kind: 'failed', message: expect.any(String) } });
+    expect(await app.ask('flows', 'CREATE_EDGE', { flowId: flow.id, sourceId: 'Node-missing', targetId: entryNode.id }, asked)).toEqual({
+      ok: false,
+      failure: { kind: 'failed', message: expect.any(String) },
+    });
     expect(takeSystemErrors(), "a refusal is its asker's to show").toEqual([]);
   });
 
@@ -89,7 +91,7 @@ describe('a write to a flow', () => {
     await app.connect();
     await app.settle();
     expect(app.emitted('flows'), 'nothing sent to every window on a connection').toEqual([]);
-    const catalog = await app.ask('flows', { type: 'GET_MODEL_CATALOG' }, { client: 'c-main' });
+    const catalog = await app.ask('flows', 'GET_MODEL_CATALOG', {}, { client: 'c-main' });
     const models = catalog.ok ? (catalog.value as { models: unknown[] }).models : [];
     expect(models.length).toBeGreaterThan(0);
   });

@@ -22,6 +22,7 @@ registry.registerPack({
     memos: {
       commands: {
         add: { run: ({ text }: { text: string }, { client }: CommandScope) => ({ text, client: client ?? 'a system' }) },
+        file: { run: (args: object) => args },
         watch: {
           run: (_args: object, { client, signal }: CommandScope) =>
             new Promise<void>((resolve) =>
@@ -53,16 +54,21 @@ afterEach(() => stopRunningApps());
 it('asks a feature’s command by the name its pack gives the feature, with none of its systems running', async () => {
   const app = await startApp({ systems: [] });
   await app.connect();
-  expect(await app.ask('memos', { type: 'add', text: 'milk' })).toEqual({ ok: true, value: { text: 'milk', client: 'a system' } });
-  expect(await app.ask('memo-pack/memos', { type: 'add', text: 'eggs' }, { client: 'window:1' })).toEqual({
+  expect(await app.ask('memos', 'add', { text: 'milk' })).toEqual({ ok: true, value: { text: 'milk', client: 'a system' } });
+  expect(await app.ask('memo-pack/memos', 'add', { text: 'eggs' }, { client: 'window:1' })).toEqual({
     ok: true,
     value: { text: 'eggs', client: 'window:1' },
   });
 });
 
+it('hands over every argument, one called `type` too', async () => {
+  const app = await startApp({ systems: [] });
+  expect(await app.ask('memos', 'file', { type: 'note', id: 7 })).toEqual({ ok: true, value: { type: 'note', id: 7 } });
+});
+
 it('ends what was asked on a connection when that ends, and nothing that another asked', async () => {
   const app = await startApp({ systems: [] });
-  const [first, second] = ['window:1', 'window:2'].map((client) => app.ask('memos', { type: 'watch' }, { client }));
+  const [first, second] = ['window:1', 'window:2'].map((client) => app.ask('memos', 'watch', {}, { client }));
   await app.settle();
   await app.endConnection('window:1');
   expect(await first).toMatchObject({ ok: false, failure: { kind: 'disconnected' } });
@@ -76,7 +82,7 @@ it('runs nothing that a system is told to do and has to be asked, and says so', 
   await app.send('reminders', { type: 'clear' });
   expect(cleared).toEqual([]);
   expect(takeSystemErrors()).toMatchObject([{ message: expect.stringContaining('when it is asked') }]);
-  expect(await app.ask('reminders', { type: 'clear' })).toMatchObject({ ok: true });
+  expect(await app.ask('reminders', 'clear')).toMatchObject({ ok: true });
   expect(cleared).toEqual(['all']);
 });
 

@@ -46,7 +46,7 @@ async function aTerminal() {
   const broker = recordingBroker();
   const app = await startApp({ systems: ['terminal'] });
   await app.connect();
-  const opened = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: BIG }));
+  const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: BIG }));
   await app.settle();
   return { broker, app, terminalId: opened.id };
 }
@@ -55,10 +55,10 @@ describe('the grid a terminal runs at', () => {
   it('is the smaller of two windows showing it, whichever fitted first', async () => {
     const { broker, app, terminalId } = await aTerminal();
 
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 120, rows: 40 }, { client: BIG });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 120, rows: 40 }, { client: BIG });
     await app.settle();
     // The second window fits its own host and sends what it fitted — a view cannot know it is the second one
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 60, rows: 20 }, { client: SMALL });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 60, rows: 20 }, { client: SMALL });
     await app.settle();
 
     expect(sizes(broker), 'the pty went to the big fit, then down to the one both windows can draw').toEqual([
@@ -74,9 +74,9 @@ describe('the grid a terminal runs at', () => {
     // whole grid would leave the other drawing columns or rows the pty does not have
     const { broker, app, terminalId } = await aTerminal();
 
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 60, rows: 50 }, { client: BIG });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 60, rows: 50 }, { client: BIG });
     await app.settle();
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 200, rows: 20 }, { client: SMALL });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 200, rows: 20 }, { client: SMALL });
     await app.settle();
 
     expect(sizes(broker).at(-1)).toEqual({ cols: 60, rows: 20 });
@@ -88,8 +88,8 @@ describe('the grid a terminal runs at', () => {
     // **The defect this replaced.** The small window goes; the big one is still showing the terminal and
     // has already said what it fits, so the pty grows back to it without anything being asked again
     const { broker, app, terminalId } = await aTerminal();
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 120, rows: 40 }, { client: BIG });
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 60, rows: 20 }, { client: SMALL });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 120, rows: 40 }, { client: BIG });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 60, rows: 20 }, { client: SMALL });
     await app.settle();
 
     await app.endConnection(SMALL);
@@ -105,11 +105,11 @@ describe('the grid a terminal runs at', () => {
     // as a different `client`. Under ownership that window was refused its own terminal for the life of the
     // process, because nothing could release the id it used to hold
     const { broker, app, terminalId } = await aTerminal();
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 120, rows: 40 }, { client: BIG });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 120, rows: 40 }, { client: BIG });
     await app.settle();
 
     await app.endConnection(BIG);
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 90, rows: 30 }, { client: 'c-big-again' });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 90, rows: 30 }, { client: 'c-big-again' });
     await app.settle();
 
     expect(sizes(broker).at(-1)).toEqual({ cols: 90, rows: 30 });
@@ -122,8 +122,8 @@ describe('the grid a terminal runs at', () => {
     // popped-out window that fitted a terminal small and then switched to a different one would hold every
     // other window to that grid for as long as its connection lived
     const { broker, app, terminalId } = await aTerminal();
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 120, rows: 40 }, { client: BIG });
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 60, rows: 20 }, { client: SMALL });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 120, rows: 40 }, { client: BIG });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 60, rows: 20 }, { client: SMALL });
     await app.settle();
 
     await app.send('terminal', { type: 'STOPPED_FITTING', terminalId }, { client: SMALL });
@@ -141,7 +141,7 @@ describe('the grid a terminal runs at', () => {
     // action, whose creator is not a window at all
     const { broker, app, terminalId } = await aTerminal();
 
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 200, rows: 50 }, { client: SMALL });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 200, rows: 50 }, { client: SMALL });
     await app.settle();
 
     expect(sizes(broker), 'the first window to fit it is the only constraint there is').toEqual([{ cols: 200, rows: 50 }]);
@@ -155,11 +155,11 @@ describe('the grid a terminal runs at', () => {
     // the older answer writes last, `info` describes a size the pty is not running at — which every window
     // is then told, and which the next fit reads as a move.
     const { broker, app, terminalId } = await aTerminal();
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 120, rows: 40 }, { client: BIG });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 120, rows: 40 }, { client: BIG });
     await app.settle();
 
     broker.deferResize('broker-1');
-    const inFlight = app.ask('terminal', { type: 'RESIZE', terminalId, cols: 50, rows: 15 }, { client: SMALL });
+    const inFlight = app.ask('terminal', 'RESIZE', { terminalId, cols: 50, rows: 15 }, { client: SMALL });
     // Wait until the first resize has been sent to the broker, then detach SMALL so the superseding resize finishes first
     await vi.waitFor(() => expect(broker.resized.some((r) => r.cols === 50 && r.rows === 15)).toBe(true));
     await app.send('terminal', { type: 'STOPPED_FITTING', terminalId }, { client: SMALL });
@@ -168,7 +168,7 @@ describe('the grid a terminal runs at', () => {
     await inFlight;
     await app.settle();
 
-    const listed = answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }, { client: BIG }));
+    const listed = answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: BIG }));
     expect(
       listed.find((t) => t.id === terminalId),
       'the grid in force is the one that was decided last',
@@ -187,11 +187,11 @@ describe('the grid a terminal runs at', () => {
     recordingBroker();
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const opened = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: BIG }));
+    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: BIG }));
     await app.settle();
     const terminalId = opened.id;
 
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 120, rows: 40 }, { client: BIG });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 120, rows: 40 }, { client: BIG });
     await app.nextEmit('code', 'terminal.RESIZED');
     await app.settle();
 
@@ -211,14 +211,14 @@ describe('the grid a terminal runs at', () => {
     recordingBroker();
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const opened = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: BIG }));
+    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: BIG }));
     await app.settle();
     const terminalId = opened.id;
 
     // The small window first, so the big one's fit is the one that changes nothing
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 60, rows: 20 }, { client: SMALL });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 60, rows: 20 }, { client: SMALL });
     await app.settle();
-    const notHonoured = await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 200, rows: 50 }, { client: BIG });
+    const notHonoured = await app.ask('terminal', 'RESIZE', { terminalId, cols: 200, rows: 50 }, { client: BIG });
     await app.settle();
 
     expect(notHonoured, 'the big window was told the grid in force rather than left believing its own').toEqual({
@@ -234,10 +234,10 @@ describe('the grid a terminal runs at', () => {
     recordingBroker();
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const opened = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: BIG }));
+    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: BIG }));
     await app.settle();
 
-    expect(await app.ask('terminal', { type: 'RESIZE', terminalId: opened.id, cols: 120, rows: 40 }, { client: BIG })).toEqual({
+    expect(await app.ask('terminal', 'RESIZE', { terminalId: opened.id, cols: 120, rows: 40 }, { client: BIG })).toEqual({
       ok: true,
       value: null,
     });
@@ -249,7 +249,7 @@ describe('the grid a terminal runs at', () => {
     const broker = recordingBroker();
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const opened = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: BIG }));
+    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: BIG }));
     await app.settle();
     const terminalId = opened.id;
 
@@ -261,8 +261,8 @@ describe('the grid a terminal runs at', () => {
         .filter((data) => data.terminalId === id)
         .map(({ cols, rows }) => ({ cols, rows }));
 
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 140, rows: 45 }, { client: BIG });
-    await app.ask('terminal', { type: 'RESIZE', terminalId, cols: 60, rows: 20 }, { client: SMALL });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 140, rows: 45 }, { client: BIG });
+    await app.ask('terminal', 'RESIZE', { terminalId, cols: 60, rows: 20 }, { client: SMALL });
     await app.settle();
     expect(announcedFor(terminalId)).toEqual([
       { cols: 140, rows: 45 },

@@ -31,7 +31,7 @@ it('says there is no git where the user set it, and what to do about it', async 
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory });
   await app.settle();
 
-  const asked = app.ask('sourceControl', { type: 'readStatus', directory }, asWindow);
+  const asked = app.ask('sourceControl', 'readStatus', { directory }, asWindow);
 
   const data = await refused(asked);
   expect(data).toMatchObject({ code: 'git-not-found' });

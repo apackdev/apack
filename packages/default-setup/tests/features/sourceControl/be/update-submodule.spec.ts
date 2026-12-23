@@ -58,7 +58,7 @@ async function movedSubmodule() {
 
 /** The rows of the status the window is told */
 async function rows(app: Awaited<ReturnType<typeof startApp>>, directory: string) {
-  const asked = app.ask('sourceControl', { type: 'readStatus', directory }, asWindow);
+  const asked = app.ask('sourceControl', 'readStatus', { directory }, asWindow);
   return (await answered(asked)) as { files: { path: string; submodule?: { commit: boolean } }[] };
 }
 
@@ -66,7 +66,7 @@ it('tells the window a submodule is on another commit, and brings it to the one 
   const { app, directory, recorded, at } = await movedSubmodule();
   expect((await rows(app, directory)).files).toMatchObject([{ path: 'lib', submodule: { commit: true } }]);
 
-  await answered(app.ask('sourceControl', { type: 'updateSubmodule', directory, path: 'lib' }, asWindow));
+  await answered(app.ask('sourceControl', 'updateSubmodule', { directory, path: 'lib' }, asWindow));
 
   expect(await at()).toBe(recorded);
   expect((await rows(app, directory)).files).toEqual([]);
@@ -76,7 +76,7 @@ it('refuses an update of a path that is no submodule, changing nothing', async (
   const { app, directory, at } = await movedSubmodule();
   const before = await at();
 
-  const asked = app.ask('sourceControl', { type: 'updateSubmodule', directory, path: 'nothing-here' }, asWindow);
+  const asked = app.ask('sourceControl', 'updateSubmodule', { directory, path: 'nothing-here' }, asWindow);
 
   expect(await refused(asked)).toHaveProperty('message');
   expect(await at()).toBe(before);

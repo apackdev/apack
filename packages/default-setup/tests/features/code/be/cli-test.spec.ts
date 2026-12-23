@@ -17,7 +17,7 @@ describe('TEST_CLI_PROVIDER', () => {
   it('refuses a provider that no CLI answers to, and stores nothing', async () => {
     const app = await startApp({ systems: ['code'] });
 
-    expect(await app.ask(getDesignated('code'), { type: 'TEST_CLI_PROVIDER', provider: 'not-a-cli' })).toEqual({
+    expect(await app.ask(getDesignated('code'), 'TEST_CLI_PROVIDER', { provider: 'not-a-cli' })).toEqual({
       ok: false,
       failure: { kind: 'not-usable', message: 'Unknown CLI provider: not-a-cli' },
     });
@@ -28,7 +28,7 @@ describe('TEST_CLI_PROVIDER', () => {
     const app = await startApp({ systems: ['code'] });
     settingsOf('code').set({ path: ['cliPaths', 'codex'], value: process.execPath });
 
-    expect(await app.ask('code', { type: 'TEST_CLI_PROVIDER', provider: 'codex' })).toEqual({
+    expect(await app.ask('code', 'TEST_CLI_PROVIDER', { provider: 'codex' })).toEqual({
       ok: true,
       value: { resolvedPath: process.execPath },
     });
@@ -43,7 +43,7 @@ describe('TEST_CLI_PROVIDER', () => {
     const app = await startApp({ systems: ['code'] });
     settingsOf('code').set({ path: ['cliPaths', 'codex'], value: broken });
 
-    expect(await app.ask('code', { type: 'TEST_CLI_PROVIDER', provider: 'codex' })).toEqual({
+    expect(await app.ask('code', 'TEST_CLI_PROVIDER', { provider: 'codex' })).toEqual({
       ok: false,
       failure: { kind: 'not-usable', message: expect.stringContaining(broken) },
     });

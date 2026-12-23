@@ -35,7 +35,7 @@ describe('creating a terminal', () => {
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    const opened = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: WINDOW }));
+    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
     await app.settle();
 
     // The mock is live, which the inert `vi.mock` it replaced never was: a real session would have spawned
@@ -64,7 +64,7 @@ describe('creating a terminal', () => {
     await app.connect();
     services.settings.set({ kind: 'app' }, ['appearance'], 'light');
     try {
-      await app.ask('terminal', { type: 'CREATE', title: 'light' }, { client: WINDOW });
+      await app.ask('terminal', 'CREATE', { title: 'light' }, { client: WINDOW });
       await app.settle();
       expect(broker.opened.at(-1)!.options.colors).toEqual(terminalColors(TERMINAL_PALETTES.light));
     } finally {

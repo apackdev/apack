@@ -34,7 +34,7 @@ it('lists the repositories under the opened folder, and choosing one moves the p
   await app.send('code', { type: 'SET_BASE_DIRECTORY', path: folder });
   await app.settle();
 
-  const { repositories } = await answered(app.ask('sourceControl', { type: 'findRepositories', under: folder }, asWindow));
+  const { repositories } = await answered(app.ask('sourceControl', 'findRepositories', { under: folder }, asWindow));
   expect((repositories as { relative: string; kind: string }[]).map(({ relative, kind }) => [relative, kind])).toEqual([
     ['', 'top'],
     ['tools/nested', 'nested'],
@@ -43,7 +43,7 @@ it('lists the repositories under the opened folder, and choosing one moves the p
   await app.send('code', { type: 'SELECT_REPOSITORY', path: nested }, asWindow);
   await app.settle();
 
-  expect(await answered(app.ask('code', { type: 'GET_CODE_START' }, asWindow))).toMatchObject({
+  expect(await answered(app.ask('code', 'GET_CODE_START', {}, asWindow))).toMatchObject({
     baseDirectory: nested,
     openedDirectory: folder,
   });
@@ -54,7 +54,7 @@ it('lists nothing under a folder that is not there', async () => {
   await app.connect();
   const gone = path.join(os.tmpdir(), 'code-picker-that-is-not-there');
 
-  expect(await answered(app.ask('sourceControl', { type: 'findRepositories', under: gone }, asWindow))).toEqual({
+  expect(await answered(app.ask('sourceControl', 'findRepositories', { under: gone }, asWindow))).toEqual({
     repositories: [],
     truncated: false,
   });

@@ -55,6 +55,9 @@ export type AskOutcome<D> = OutcomeOf<NormalizeAsk<D>>;
 /** How an ask ended, where nothing types it */
 export type UntypedAskOutcome = Outcome<unknown, { readonly kind: string; readonly message: string }>;
 
+/** The name of what a feature is asked. What it is asked with comes after: `ask('notes', 'DELETE_NOTE', { id })` */
+export type AskName = string & {};
+
 /** What an ask takes beside its arguments */
 export interface AskOptions<P = unknown> {
   /** Stops the ask: its promise rejects with the signal's reason, and the `signal` of what is answering aborts */

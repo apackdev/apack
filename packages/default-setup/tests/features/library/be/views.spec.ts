@@ -43,7 +43,7 @@ describe('the library views', () => {
     expect(names(await one.next())).toEqual([]);
     expect(names(await other.next())).toEqual([]);
 
-    await app.ask('library', { type: 'CREATE_DOCUMENT', name: 'Plan', content: [], tags: [], collectionId: drafts });
+    await app.ask('library', 'CREATE_DOCUMENT', { name: 'Plan', content: [], tags: [], collectionId: drafts });
     expect(names(await one.next())).toEqual(['Plan']);
     await app.settle();
     expect(other.updates, "the other folder's window heard nothing").toHaveLength(1);
@@ -56,13 +56,13 @@ describe('the library views', () => {
     // The commands documents live two folders down, in internal/commands
     expect(documentNames(await index.next())).toEqual(expect.arrayContaining(['Claude Code commands', 'Codex commands']));
 
-    await app.ask('library', { type: 'CREATE_DOCUMENT', name: 'Tagged', content: [], tags: ['note', 'draft'] });
+    await app.ask('library', 'CREATE_DOCUMENT', { name: 'Tagged', content: [], tags: ['note', 'draft'] });
     const created = await index.next();
     if (!created.ok) throw new Error(created.error);
     const tagged = (created.value as LibraryIndex).documents.find((each) => each.name === 'Tagged')!;
     expect(tagged).toMatchObject({ tags: ['note', 'draft'], shortCode: expect.stringMatching(/^DOC-\d+$/) });
 
-    await app.ask('library', { type: 'DELETE_ITEMS', ids: [tagged.id] });
+    await app.ask('library', 'DELETE_ITEMS', { ids: [tagged.id] });
     expect(documentNames(await index.next())).not.toContain('Tagged');
   });
 
@@ -72,7 +72,7 @@ describe('the library views', () => {
     const open = app.watchView<DocumentView>('library', 'document', { id });
     expect(await open.next()).toMatchObject({ ok: true, value: { onDisk: false, document: { name: 'Doomed' } } });
 
-    await app.ask('library', { type: 'DELETE_ITEMS', ids: [id] });
+    await app.ask('library', 'DELETE_ITEMS', { ids: [id] });
     expect(await open.next()).toMatchObject({ ok: true, value: { onDisk: false, document: null } });
   });
 });
@@ -88,7 +88,7 @@ describe('a symlinked folder', () => {
       commit: expect.any(Number),
     });
 
-    const fetched = await app.ask('library', { type: 'GET_FOLDER_CONTENTS', folderId: linked }, window);
+    const fetched = await app.ask('library', 'GET_FOLDER_CONTENTS', { folderId: linked }, window);
     expect(fetched.ok && (fetched.value as FolderContents).items.map((item) => item.name)).toEqual(['on-disk.md']);
   });
 
@@ -98,12 +98,12 @@ describe('a symlinked folder', () => {
     const app = await startApp({ systems: ['library'] });
     await app.connect();
 
-    await app.ask('library', { type: 'CREATE_DOCUMENT', name: 'written.md', content: [], tags: [], collectionId: linked });
+    await app.ask('library', 'CREATE_DOCUMENT', { name: 'written.md', content: [], tags: [], collectionId: linked });
     expect(await app.nextEmit('library', 'FOLDER_CHANGED')).toMatchObject({ folderId: linked });
     expect(fs.readdirSync(dir)).toContain('written.md');
 
     fs.rmSync(dir, { recursive: true });
-    expect(await app.ask('library', { type: 'CHECK_SYMLINKS', ids: [linked] }, window)).toEqual({
+    expect(await app.ask('library', 'CHECK_SYMLINKS', { ids: [linked] }, window)).toEqual({
       ok: true,
       value: { ids: [linked], broken: [linked] },
     });
@@ -117,7 +117,7 @@ describe('a write to the library', () => {
     const root = app.watchView('library', 'folder', { folderId: null });
     await root.next();
 
-    const created = await app.ask('library', { type: 'CREATE_COLLECTION', name: 'Fresh' }, window);
+    const created = await app.ask('library', 'CREATE_COLLECTION', { name: 'Fresh' }, window);
     expect(created).toMatchObject({ ok: true, value: { collection: { name: 'Fresh' } } });
     expect(names(await root.next())).toContain('Fresh');
   });
@@ -127,11 +127,12 @@ describe('a write to the library', () => {
     const app = await startApp({ systems: ['library'] });
     await app.connect();
 
-    expect(await app.ask('library', { type: 'CREATE_COLLECTION', name: 'Asked' }, window)).toMatchObject({ ok: true });
+    expect(await app.ask('library', 'CREATE_COLLECTION', { name: 'Asked' }, window)).toMatchObject({ ok: true });
     expect(
       await app.ask(
         'library',
-        { type: 'UPDATE_SYMLINK_PATH', collectionId: linked, newPath: path.join(os.tmpdir(), 'no-such-library-folder') },
+        'UPDATE_SYMLINK_PATH',
+        { collectionId: linked, newPath: path.join(os.tmpdir(), 'no-such-library-folder') },
         window,
       ),
     ).toEqual({ ok: false, failure: { kind: 'not-found', message: expect.stringContaining('no-such-library-folder') } });

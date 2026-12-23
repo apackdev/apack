@@ -5,8 +5,7 @@ test("a flow runs an external pack's step, which writes with the pack's own code
   await app.waitForSurface('memos');
   await app.navigate('default-setup/flows');
   // A flow someone made in the app, of a trigger the app ships and this pack's step
-  const imported = await app.ask('default-setup/flows', {
-    type: 'IMPORT_DSL',
+  const imported = await app.ask('default-setup/flows', 'IMPORT_DSL', {
     dsl: { 'Stamp On Entry': [entry([{ type: 'stamp', note: 'stamped by the step' }])] },
   });
   if (!imported.ok) throw new Error(imported.failure.message);
@@ -16,7 +15,7 @@ test("a flow runs an external pack's step, which writes with the pack's own code
     () => (window as any).applicationState.readSurface('default-setup/flows').data.rootFlowId as string | undefined,
   );
   try {
-    await app.ask('default-setup/flows', { type: 'SET_ROOT_FLOW', flowId });
+    await app.ask('default-setup/flows', 'SET_ROOT_FLOW', { flowId });
     await expect
       .poll(() => appPage.evaluate(() => (window as any).applicationState.readSurface('default-setup/flows').data.rootFlowId))
       .toBe(flowId);
@@ -28,7 +27,7 @@ test("a flow runs an external pack's step, which writes with the pack's own code
       await expect(appPage.getByTestId('memo-list').getByText('stamped by the step', { exact: true })).toBeVisible();
     }).toPass();
   } finally {
-    await app.ask('default-setup/flows', { type: 'SET_ROOT_FLOW', flowId: originalRoot ?? null });
+    await app.ask('default-setup/flows', 'SET_ROOT_FLOW', { flowId: originalRoot ?? null });
     await app.send('default-setup/brain', { type: 'RESTART_BRAIN' });
   }
 });

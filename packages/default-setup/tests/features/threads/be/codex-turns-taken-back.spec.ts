@@ -72,7 +72,7 @@ it.each(['REVERT_THREAD', 'SUMMARIZE_THREAD'] as const)('%s takes back the turns
 it('a fork leaves out the turns that were started after it', async () => {
   const { app, asked, threadId, replyId } = await conversation();
 
-  expect(await app.ask('threads', { type: 'FORK_THREAD', threadId, messageId: replyId })).toMatchObject({ ok: true });
+  expect(await app.ask('threads', 'FORK_THREAD', { threadId, messageId: replyId })).toMatchObject({ ok: true });
 
   expect(asked).toEqual([{ eventType: 'thread.fork', payload: expect.objectContaining({ codexTurnsAfterFork: 2 }) }]);
 });

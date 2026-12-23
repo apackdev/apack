@@ -25,7 +25,7 @@ async function openApp() {
   await app.connect();
   return {
     ...app,
-    asked: (type: string, args: object, from: { client?: string } = window) => app.ask('agents', { type, ...args }, from),
+    asked: (type: string, args: object, from: { client?: string } = window) => app.ask('agents', type, args, from),
     /** The threads all windows were told to show */
     shown: () => app.emitted('threads').flatMap((event) => (event.type === 'SHOW_THREAD' ? [event.threadId] : [])),
   };
