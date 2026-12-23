@@ -13,6 +13,7 @@ bindFeHost({
   stateSystem: {} as never,
   secrets: {} as never,
   settings: {} as never,
+  prompts: {} as never,
   client: {} as never,
   packs: registry,
 });

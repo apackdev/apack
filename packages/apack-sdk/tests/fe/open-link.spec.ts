@@ -16,6 +16,7 @@ function bindWith(browserRole: string | undefined) {
     } as never,
     secrets: {} as never,
     settings: {} as never,
+    prompts: {} as never,
     client: { send() {}, watchView: () => () => {} },
     packs: { designation: (role: string) => (role === 'browser' ? browserRole : undefined) } as never,
   });

@@ -127,7 +127,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { ExternalLink, ShieldAlert, ShieldCheck } from 'lucide-vue-next';
-import { openLink, secretsClient } from '@apackdev/sdk/fe';
+import { confirm, openLink, secretsClient } from '@apackdev/sdk/fe';
 import { providerLabels } from '@apackdev/sdk/models';
 import type { SecretMetadata, SecretProvider } from '@apackdev/sdk/services';
 import { API_KEY_URLS, REQUIRED_PROVIDERS } from '@/views/settings/constants';
@@ -181,7 +181,8 @@ const add = (provider: SecretProvider, label: string, value: string) => run(() =
 
 const allowUnprotected = () => run(() => secretsClient.allowUnprotected());
 
-function confirmDelete(secret: SecretMetadata) {
-  if (confirm(`Delete the key "${secret.label}"?`)) run(() => secretsClient.delete(secret.id));
+async function confirmDelete(secret: SecretMetadata) {
+  if (await confirm({ title: `Delete the key “${secret.label}”?`, action: 'Delete', danger: true }))
+    void run(() => secretsClient.delete(secret.id));
 }
 </script>
