@@ -1,6 +1,6 @@
 // What a Codex turn leaves on its thread, from what the app server said of it: the reply and its tools, what the user is
 // asked, and what the brain is told when it is over
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { services, type EntityId } from '#generated/services.ts';
 import { repository } from '#generated/repository.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
@@ -89,6 +89,43 @@ describe('the reply', () => {
     expect(completed.recentTools).toMatchObject([{ name: 'command' }, { name: 'file_change' }, { name: 'docs/find' }]);
   });
 
+  it('holds what the model thought after a tool and after something it said, too', async () => {
+    const codex = standInCodex();
+    const threadId = await turnOn(codex);
+    codex.say('item/reasoning/summaryTextDelta', { itemId: 'thought-1', delta: 'Let me look.' });
+    codex.say('item/started', { item: command('tool-1') });
+    codex.say('item/reasoning/summaryTextDelta', { itemId: 'thought-2', delta: 'One file.' });
+    codex.say('item/agentMessage/delta', { itemId: 'said-1', delta: 'It is there.' });
+    codex.say('item/reasoning/summaryTextDelta', { itemId: 'thought-3', delta: 'Is it all?' });
+
+    await over(codex);
+
+    expect(block(reply(threadId), 'thinking').props).toMatchObject({ content: 'Let me look.\n\nOne file.\n\nIs it all?', state: 'done' });
+  });
+
+  it('says how long the model thought in all, once the message is over', async () => {
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    onTestFinished(() => {
+      clock.mockRestore();
+    });
+    const codex = standInCodex();
+    const threadId = await turnOn(codex);
+    for (const [itemId, ms] of [
+      ['thought-1', 2000],
+      ['thought-2', 3000],
+    ] as const) {
+      codex.say('item/reasoning/summaryTextDelta', { itemId, delta: 'Let me look.' });
+      now += ms;
+      codex.say('item/agentMessage/delta', { itemId: `after-${itemId}`, delta: 'It is there.' });
+      now += 60_000;
+    }
+
+    await over(codex);
+
+    expect(block(reply(threadId), 'thinking').props).toMatchObject({ label: 'Thought for 5.0s', state: 'done' });
+  });
+
   it('holds a message the model did not stream', async () => {
     const codex = standInCodex();
     const threadId = await turnOn(codex);
@@ -155,7 +192,7 @@ describe('the reply', () => {
     const threadId = await turnOn(codex);
     codex.say('item/agentMessage/delta', { itemId: 'said-1', delta: 'Half of the ans' });
 
-    codex.say('error', { error: { message: 'the model is overloaded' }, willRetry: false });
+    codex.say('error', { error: { message: 'the model is overloaded' }, willRetry: false, turnId: 'turn-1' });
     await vi.waitFor(() => expect(codex.completed()).toHaveLength(1));
 
     expect(codex.completed()[0]).toMatchObject({ hadErrors: true });
@@ -165,7 +202,7 @@ describe('the reply', () => {
   it('goes on after an error the app server tries again at', async () => {
     const codex = standInCodex();
     const threadId = await turnOn(codex);
-    codex.say('error', { error: { message: 'Reconnecting... 1/5' }, willRetry: true });
+    codex.say('error', { error: { message: 'Reconnecting... 1/5' }, willRetry: true, turnId: 'turn-1' });
     codex.say('item/agentMessage/delta', { itemId: 'said-1', delta: 'The answer.' });
 
     expect(await over(codex)).toMatchObject({ hadErrors: false });

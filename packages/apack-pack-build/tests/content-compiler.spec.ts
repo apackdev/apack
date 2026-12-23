@@ -531,6 +531,17 @@ export async function action(params, services) { return params.n === 0 ? service
     expect(await new AsyncFunction('params', 'services', Count)({ n: 3 }, { done: 'done' })).toBe('done');
   });
 
+  it('keeps the meta an action reads, in its body or in a helper', async () => {
+    write(
+      'content/actions/named.ts',
+      `export const meta = { label: 'Named' };
+const title = () => meta.label.toUpperCase();
+export async function action() { return [meta.label, title()]; }`,
+    );
+    const { Named } = await bodies('actions', 'actionFn');
+    expect(await new AsyncFunction('params', 'services', Named)({}, {})).toEqual(['Named', 'NAMED']);
+  });
+
   it('compiles each prompt to its own template', async () => {
     write(
       'content/prompts/inner.ts',

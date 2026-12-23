@@ -1,9 +1,11 @@
 // What a Claude Code turn leaves on its thread, from what the CLI printed: the reply, its thinking and its tools, what
 // the user is asked, and what the brain is told when it is over
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
 import { services, type EntityId, type Services } from '#generated/services.ts';
 import { repository } from '#generated/repository.ts';
+import { cliService } from '#features/code/be/services/cli.ts';
+import { killTurn } from '../../../../../src/content/actions/claude-code/_helpers/thread-context.ts';
 import { action as pauseTurn } from '../../../../../src/content/actions/claude-code/pause-turn.ts';
 import { claudeState, claudeThread, messageOf, sendToClaude, standInClaude, type PlayedTurn } from '../../_support/stand-in-claude.ts';
 
@@ -117,6 +119,48 @@ describe('the reply', () => {
     await over(claude, turn, result);
 
     expect(replies(threadId).map((reply) => reply.text)).toEqual([text]);
+  });
+
+  it('holds what the model thought after a tool and after something it said, too', async () => {
+    const claude = standInClaude();
+    const { threadId, turn } = await turnOf(claude);
+    turn.say(thinks('Let me look.'));
+    turn.say(uses('tool-1', 'Bash', { command: 'ls' }));
+    turn.say(answers('tool-1', 'a.txt'));
+    turn.say(thinks('One file.'));
+    turn.say(says('It is there.'));
+    turn.say(thinks('Is it all?'));
+
+    await over(claude, turn);
+
+    expect(block(replies(threadId)[0], 'thinking').props).toMatchObject({
+      content: 'Let me look.\n\nOne file.\n\nIs it all?',
+      state: 'done',
+    });
+  });
+
+  it('says how long the model thought in all, once the message is over', async () => {
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    onTestFinished(() => {
+      clock.mockRestore();
+    });
+    const claude = standInClaude();
+    const { threadId, turn } = await turnOf(claude);
+    const thought = () => block(replies(threadId)[0], 'thinking')?.props;
+    turn.say(thinks('Let me look.'));
+    await vi.waitFor(() => expect(thought()).toBeDefined());
+    now += 2000;
+    turn.say(says('It is there.'));
+    await vi.waitFor(() => expect(thought()).toMatchObject({ label: 'Thought for 2.0s', state: 'done' }));
+    now += 60_000;
+    turn.say(thinks('Is it all?'));
+    await vi.waitFor(() => expect(thought().content).toContain('Is it all?'));
+    now += 3000;
+
+    await over(claude, turn);
+
+    expect(thought()).toMatchObject({ label: 'Thought for 5.0s', state: 'done' });
   });
 
   it('is summed up tool by tool when the CLI sums them up', async () => {
@@ -301,6 +345,33 @@ describe('a permission', () => {
 
     await vi.waitFor(() => expect(claudeState(threadId).pendingControlRequest).toBeUndefined());
     await over(claude, turn);
+  });
+
+  it('is not asked for a plan whose turn is ended before the question could be put', async () => {
+    const claude = standInClaude();
+    const { threadId, turn } = await turnOf(claude, {}, { phase: 'plan' });
+    let readBranch: (branch: string) => void;
+    const reading = vi.spyOn(cliService.git, 'readCurrentBranch').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          readBranch = resolve;
+        }),
+    );
+    onTestFinished(() => {
+      reading.mockRestore();
+    });
+    turn.say(asks('ExitPlanMode', { plan: '# The plan' }));
+    await vi.waitFor(() => expect(reading).toHaveBeenCalled());
+
+    killTurn(services, threadId);
+    readBranch!('main');
+
+    // The turn's own message is closed once all it was doing is done
+    await vi.waitFor(() => expect(replies(threadId)[0].responseTimestamp).toBeDefined());
+    expect(replies(threadId)).toHaveLength(1);
+    expect(repository.chatQueries.threadData(threadId)!.artifacts!.filter((artifact: any) => artifact.type === 'plan')).toEqual([]);
+    expect(claudeState(threadId).pendingControlRequest).toBeUndefined();
+    expect(turn.responses).toEqual([]);
   });
 
   it('writes the plan down to be approved', async () => {

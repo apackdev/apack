@@ -10,6 +10,7 @@ import { ProcessManager, broadcastEvent } from './process-manager.ts';
 import { PortBroker } from './port-broker.ts';
 import { logInfo, logError, logWarn, getLogger, logStartupBanner } from './logger.ts';
 import { getAppEnvironment } from '../../app-environment.ts';
+import { relaunchWithoutLink } from '../ProtocolHandler.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { answerWhileWorking, processWork, type WorkReading } from '@apackdev/sdk/progress';
 
@@ -104,7 +105,7 @@ export class ApiServer implements AppModule {
 
     // Relaunch the entire Electron app
     ipcMain.handle('app:relaunch', () => {
-      app.relaunch();
+      relaunchWithoutLink(app);
       app.quit();
     });
 

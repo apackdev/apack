@@ -12,23 +12,23 @@ export const meta: ActionMeta = {
   input: {
     threadId: { type: 'string', required: true },
     messageId: { type: 'string', required: true },
-    deletedUserMessageCount: { type: 'number', required: false },
+    deletedTurnCount: { type: 'number', required: false },
   },
 };
 
 interface RewindParams {
   threadId: EntityId;
   messageId?: string;
-  deletedUserMessageCount?: number;
+  deletedTurnCount?: number;
 }
 
 export async function action(params: RewindParams, services: Services) {
-  const { threadId, deletedUserMessageCount } = params;
+  const { threadId, deletedTurnCount } = params;
   if (!threadId) return { success: false, reason: 'missing threadId' };
 
   const claim = takeThread(services, threadId);
   try {
-    const revert = await rollBackHistory(services, threadId, deletedUserMessageCount);
+    const revert = await rollBackHistory(services, threadId, deletedTurnCount);
 
     services.chat.sendBlockMessage({
       threadId,

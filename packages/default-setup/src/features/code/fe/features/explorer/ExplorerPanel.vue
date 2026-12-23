@@ -403,6 +403,7 @@ const handleKeydown = (e: KeyboardEvent) => {
   // With Cmd or Ctrl, Enter selects the item the keys are on beside the others or takes it out, as a click does
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && currentPath.value) {
     e.preventDefault();
+    if (e.repeat) return;
     const path = currentPath.value;
     selectItem(path, getFlattenedVisiblePaths(), e);
     besideSelection.value = path;

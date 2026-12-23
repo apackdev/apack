@@ -245,6 +245,24 @@ describe('moving between rows and groups', () => {
     ]);
   });
 
+  it('keeps a tab pinned that joins a pinned group, and pins one that was not', () => {
+    const tabs = [tab('p', { pinned: true }), tab('g1', { groupId: 'g', pinned: true }), tab('a')];
+    const joined = (id: string) => {
+      const b = bar(tabs, [group('g', { isPinned: true })]);
+      b.start(id);
+      b.overLabel('g');
+      b.dropOnLabel('g');
+      return b.calls;
+    };
+    expect(joined('p')).toEqual([['add', 'p', 'g']]);
+    expect(joined('a')).toEqual([
+      ['pin', 'a'],
+      ['add', 'a', 'g'],
+    ]);
+    // The pinned row: g's label, g1, p
+    expect(carry(bar(tabs, [group('g', { isPinned: true })]), 'p', 'pinned', 120)).toEqual([['addAt', 'p', 'g', 'g1', 'left']]);
+  });
+
   it('changes nothing on the label of the group it is in', () => {
     const b = bar([tab('g1', { groupId: 'g' })], [group('g')]);
     b.start('g1');

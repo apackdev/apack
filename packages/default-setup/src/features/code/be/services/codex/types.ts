@@ -214,7 +214,7 @@ interface CodexNotifications {
   /** One of its requests waits for no answer any more: it had one, or the turn that asked it was stopped or is over */
   'serverRequest/resolved': { requestId: number };
   /** With `willRetry` the app server tries again by itself and the turn goes on; otherwise the turn is over */
-  'error': { error: { message: string }; willRetry?: boolean };
+  'error': { error: { message: string }; willRetry?: boolean; turnId: string };
 }
 
 export type CodexNotification = {

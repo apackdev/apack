@@ -5,7 +5,7 @@ import { services } from '#generated/services.ts';
 import { featureSettings } from '#generated/settings.ts';
 import { repository } from '#generated/repository.ts';
 import { action as approve } from '../../../../src/content/actions/claude-code/approve-plan-clear-context.ts';
-import { claudeState, claudeThread, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
+import { claudeState, claudeThread, messageOf, sendToClaude, standInClaude } from '../_support/stand-in-claude.ts';
 
 const planOn = (threadId: any) =>
   repository.chatCommands.createArtifact({
@@ -42,6 +42,25 @@ it('ends the turn that was planning', async () => {
 
   expect(claude.turns[0]!.killed).toBe(true);
   expect(services.cli.claudeCode.hasTurn(threadId)).toBe(false);
+  claude.turns[1]!.finish();
+  await vi.waitFor(() => expect(claude.completed()).toHaveLength(1));
+});
+
+it('leaves nothing waiting on the thread the plan was made on, and says so of the message that did', async () => {
+  const claude = standInClaude();
+  const threadId = claudeThread('/work');
+  await sendToClaude(threadId, 'plan it', { phase: 'plan' });
+  planOn(threadId);
+  const { messageId, result } = await sendToClaude(threadId, 'and one more thing');
+  expect(result).toMatchObject({ queued: true });
+
+  await approve({ threadId }, services);
+
+  expect(messageOf(threadId, messageId).status).toBe('cancelled');
+  expect(claudeState(threadId)).toMatchObject({ chatState: 'idle' });
+  expect(claudeState(threadId).queuedMessage).toBeUndefined();
+  const plan = repository.chatQueries.threadData(threadId)!.artifacts!.find((artifact) => artifact.type === 'plan')!;
+  expect(plan.content).toMatchObject({ status: 'approved' });
   claude.turns[1]!.finish();
   await vi.waitFor(() => expect(claude.completed()).toHaveLength(1));
 });

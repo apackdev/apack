@@ -293,9 +293,15 @@ export class FileSystemRepository {
     }
   }
 
+  /** Refuses to move a folder into itself or a folder in it, which leaves it nowhere to be */
+  private refuseIntoItself(source: string, target: string): void {
+    if (!(path.normalize(target) + path.sep).startsWith(path.normalize(source) + path.sep)) return;
+    throw this.createError('IO_ERROR', 'Cannot move a directory into itself or its descendants', source);
+  }
+
   /**
    * Refuses a move of several files into one folder when any would land on a name that is taken, another of them
-   * included: asked before the first is moved, so a move that is refused has moved nothing.
+   * included, or in itself: asked before the first is moved, so a move that is refused has moved nothing.
    */
   async refuseTakenMoves(sourcePaths: readonly string[], targetDir: string): Promise<void> {
     const landing = new Set<string>();
@@ -304,6 +310,7 @@ export class FileSystemRepository {
       const target = path.join(this.validatePath(targetDir), path.basename(source));
       if (landing.has(target)) throw this.createError('IO_ERROR', `More than one of these would be ${target}`, target);
       landing.add(target);
+      this.refuseIntoItself(source, target);
       await this.refuseTaken(source, target);
     }
   }
@@ -315,12 +322,7 @@ export class FileSystemRepository {
       const fileName = path.basename(validSource);
       const destPath = path.join(validTarget, fileName);
 
-      // Prevent moving a directory into itself or its descendants
-      const normalizedSource = path.normalize(validSource) + path.sep;
-      const normalizedDest = path.normalize(destPath) + path.sep;
-      if (normalizedDest.startsWith(normalizedSource)) {
-        throw this.createError('IO_ERROR', 'Cannot move a directory into itself or its descendants', sourcePath);
-      }
+      this.refuseIntoItself(validSource, destPath);
 
       await fs.mkdir(validTarget, { recursive: true });
       await this.refuseTaken(validSource, destPath);

@@ -110,7 +110,9 @@ watch(
       openedFrom = focused?.matches('.vue-flow__node:focus-visible') ? focused : null;
       if (openedFrom) nextTick(() => formElement.value?.querySelector<HTMLElement>('input, select, textarea, button')?.focus());
     } else if (!id) {
-      openedFrom?.focus();
+      // The form also closes when its node goes, while the user may be typing somewhere else
+      const active = document.activeElement;
+      if (active === document.body || formElement.value?.contains(active)) openedFrom?.focus();
       openedFrom = null;
     }
   },

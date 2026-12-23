@@ -6,6 +6,8 @@ export interface PopupKeys {
   close: () => void;
   /** The popup's element when it is a menu, whose buttons the arrow keys move between */
   menu?: () => HTMLElement | null | undefined;
+  /** The popup's element when it is not a menu, for one that stays on the page while it is animated away */
+  popup?: () => HTMLElement | null | undefined;
 }
 
 /** The popups open now, the innermost last */
@@ -19,16 +21,17 @@ const openPopups: PopupKeys[] = [];
  * it, and an arrow moves into a menu opened over an editor rather than moving the editor's cursor. With one popup open
  * over another only the one opened last answers. A popup used from the keyboard gives the focus back when it closes.
  */
-export function usePopupKeys(popup: PopupKeys) {
-  const { isOpen, close, menu } = popup;
+export function usePopupKeys(keys: PopupKeys) {
+  const { isOpen, close, menu, popup } = keys;
   const lastInputWasKey = useLastInputWasKey();
   let focusedBefore: Element | null = null;
   let usedKeys = false;
+  let opened: HTMLElement | null | undefined;
 
   const menuItems = () => Array.from(menu?.()?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? []);
 
   function onKeydown(event: KeyboardEvent) {
-    if (event.isComposing || openPopups.at(-1) !== popup) return;
+    if (event.isComposing || openPopups.at(-1) !== keys) return;
     if (event.key === 'Escape') {
       close();
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -49,7 +52,7 @@ export function usePopupKeys(popup: PopupKeys) {
 
   const stopListening = () => {
     window.removeEventListener('keydown', onKeydown, true);
-    const index = openPopups.indexOf(popup);
+    const index = openPopups.indexOf(keys);
     if (index !== -1) openPopups.splice(index, 1);
   };
 
@@ -59,15 +62,20 @@ export function usePopupKeys(popup: PopupKeys) {
       if (open) {
         focusedBefore = document.activeElement;
         usedKeys = lastInputWasKey();
-        openPopups.push(popup);
+        opened = (menu ?? popup)?.();
+        openPopups.push(keys);
         window.addEventListener('keydown', onKeydown, true);
         if (usedKeys) menuItems()[0]?.focus();
         return;
       }
       stopListening();
-      // The browser drops the focus on the body when the element that had it is removed
-      if (usedKeys && document.activeElement === document.body && focusedBefore instanceof HTMLElement) focusedBefore.focus();
+      // The browser drops the focus on the body when the element that had it is removed, which a popup that is animated
+      // away has yet to be
+      const active = document.activeElement;
+      const isLost = active === document.body || opened?.contains(active);
+      if (usedKeys && isLost && focusedBefore instanceof HTMLElement) focusedBefore.focus();
       focusedBefore = null;
+      opened = undefined;
     },
     { flush: 'post' },
   );

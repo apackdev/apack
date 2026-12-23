@@ -136,6 +136,17 @@ function onClickOutside(event: MouseEvent) {
   }
 }
 
-onMounted(() => document.addEventListener('click', onClickOutside));
-onBeforeUnmount(() => document.removeEventListener('click', onClickOutside));
+/** What it is about has changed, by typing over it say, and the bubble menu it is in may be gone */
+const close = () => {
+  open.value = false;
+};
+
+onMounted(() => {
+  document.addEventListener('click', onClickOutside);
+  props.editor.on('selectionUpdate', close);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onClickOutside);
+  props.editor.off('selectionUpdate', close);
+});
 </script>

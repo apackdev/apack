@@ -55,9 +55,13 @@ export function useExplorerSelection({ selectedPaths, onSelect }: SelectionOptio
 
   /** Selects from where the selection started to this item, which comes last, as the one the keys go on from */
   function selectTo(path: string, flattenedPaths: string[]) {
-    const from = shiftAnchorPath.value === null ? -1 : flattenedPaths.indexOf(shiftAnchorPath.value);
+    // An anchor that is no longer selected is that of a selection since taken back or made in another way
+    const isAnchored = shiftAnchorPath.value !== null && selectedPaths.value.includes(shiftAnchorPath.value);
+    const anchor = isAnchored ? shiftAnchorPath.value : selectedPaths.value.at(-1);
+    const from = anchor ? flattenedPaths.indexOf(anchor) : -1;
     const to = flattenedPaths.indexOf(path);
-    if (from === -1) return selectOnly(path);
+    if (!anchor || from === -1) return selectOnly(path);
+    shiftAnchorPath.value = anchor;
     onSelect(from <= to ? flattenedPaths.slice(from, to + 1) : flattenedPaths.slice(to, from + 1).reverse());
   }
 
