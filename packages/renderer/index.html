@@ -147,129 +147,21 @@
       <div class="content">
         <div class="icon">&#9888;</div>
         <h1 id="error-title">Something went wrong</h1>
-        <p
-          id="error-subtitle"
-          class="subtitle"
-          onclick="
-            var el = this;
-            navigator.clipboard.writeText(el.textContent).then(function () {
-              el.style.borderColor = 'rgb(var(--success-text, 74 222 128) / 0.6)';
-              setTimeout(function () {
-                el.style.borderColor = '';
-              }, 1000);
-            });
-          "
-          >The application encountered an unexpected error.</p
-        >
+        <p id="error-subtitle" class="subtitle">The application encountered an unexpected error.</p>
         <details open>
           <summary
-            ><span class="summary-inner"
-              >Stack trace
-              <button
-                class="copy-btn"
-                id="copy-stack-btn"
-                onclick="
-                  event.preventDefault();
-                  var text = document.getElementById('error-detail').textContent;
-                  navigator.clipboard.writeText(text).then(function () {
-                    var btn = document.getElementById('copy-stack-btn');
-                    btn.textContent = 'Copied!';
-                    setTimeout(function () {
-                      btn.textContent = 'Copy';
-                    }, 1500);
-                  });
-                "
-                >Copy</button
-              ></span
-            ></summary
+            ><span class="summary-inner">Stack trace <button class="copy-btn" id="copy-stack-btn">Copy</button></span></summary
           >
           <div id="error-detail" class="stack-frames"></div>
         </details>
         <div class="btn-row">
-          <button
-            class="reload-btn"
-            onclick="
-              window.__errorPageShown = false;
-              if (window.electronAPI && window.electronAPI.apiStatus) {
-                window.electronAPI.apiStatus.reload();
-              } else {
-                window.location.reload();
-              }
-            "
-            >Reload</button
-          >
-          <button
-            class="restart-btn"
-            onclick="
-              if (window.electronAPI && window.electronAPI.apiStatus) {
-                window.electronAPI.apiStatus.relaunch();
-              }
-            "
-            >Restart App</button
-          >
-          <button
-            class="restart-btn"
-            onclick="
-              if (window.electronAPI && window.electronAPI.apiStatus) {
-                window.electronAPI.apiStatus.openLogFile();
-              }
-            "
-            >View Logs</button
-          >
+          <button class="reload-btn" id="error-reload">Reload</button>
+          <button class="restart-btn" id="error-restart">Restart App</button>
+          <button class="restart-btn" id="error-logs">View Logs</button>
         </div>
       </div>
     </div>
-
-    <script>
-      window.__showErrorPage = function (title, detail) {
-        if (window.__errorPageShown) return;
-        window.__errorPageShown = true;
-        window.__errorPageTitle = title;
-        var errorPage = document.getElementById('error-page');
-        var appEl = document.getElementById('app');
-        if (!errorPage) return;
-
-        document.getElementById('error-title').textContent = title || 'Something went wrong';
-
-        var subtitle = document.getElementById('error-subtitle');
-        var detailEl = document.getElementById('error-detail');
-        if (detail && typeof detail === 'object' && detail.message) {
-          subtitle.textContent = detail.message;
-          detailEl.textContent = detail.stack || '';
-        } else {
-          detailEl.textContent = detail || '';
-        }
-
-        // Hide details section entirely if there's no stack trace content
-        if (!detailEl.textContent) {
-          detailEl.closest('details').style.display = 'none';
-        }
-
-        errorPage.style.display = 'flex';
-        if (appEl) appEl.style.display = 'none';
-      };
-
-      // Takes the page down again, for a failure that turned out not to be one: the page a later failure put up
-      // stays, since only the page with this title is taken down
-      window.__hideErrorPage = function (title) {
-        if (!window.__errorPageShown || window.__errorPageTitle !== title) return;
-        window.__errorPageShown = false;
-        var errorPage = document.getElementById('error-page');
-        var appEl = document.getElementById('app');
-        if (errorPage) errorPage.style.display = 'none';
-        if (appEl) appEl.style.display = '';
-      };
-
-      window.addEventListener('unhandledrejection', function (e) {
-        // Filters installed by the app run later in listener order. Let them handle vendor
-        // cancellations before the bootstrap fallback decides that the window has failed.
-        setTimeout(function () {
-          if (e.defaultPrevented) return;
-          var err = e.reason;
-          window.__showErrorPage('Something went wrong', err instanceof Error ? err.stack || err.message : String(err));
-        }, 0);
-      });
-    </script>
+    <script src="/error-page.js"></script>
 
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>

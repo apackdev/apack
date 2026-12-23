@@ -56,7 +56,7 @@ try {
   const page = browser
     .contexts()[0]!
     .pages()
-    .find((page) => page.url().includes('/renderer/dist/index.html'))!;
+    .find((page) => page.url().includes('/renderer/dist/index.development.html'))!;
   expect(page, 'the app renderer is available over its development session').toBeTruthy();
   const runtime = () => page.evaluate(() => (window as any).applicationState?.read()?.data.acceptedPackRuntimes['e2e-fixture']);
   await expect.poll(runtime).toBeTruthy();

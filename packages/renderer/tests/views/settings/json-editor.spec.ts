@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, onMounted, readonly, shallowRef, type App } from 'vue';
-import type { SettingsSnapshot } from '@apackdev/sdk/types';
+import type { SettingsSnapshot, SettingsWriteResult } from '@apackdev/sdk/types';
 import type * as Monaco from 'monaco-editor';
 
-const { replaceAll } = vi.hoisted(() => ({ replaceAll: vi.fn(async () => ({ status: 'saved' })) }));
+const { replaceAll } = vi.hoisted(() => ({ replaceAll: vi.fn<() => Promise<SettingsWriteResult>>(async () => ({ status: 'saved' })) }));
 vi.mock('@/runtime/settings', () => ({ useWindowSettingsSnapshot: () => readonly(snapshot), windowSettings: { replaceAll } }));
 vi.mock('@apackdev/ui/components/SimpleMonacoEditor', () => ({
   default: defineComponent({
@@ -85,21 +85,33 @@ async function edit(el: HTMLElement, value: unknown) {
 }
 const saveButton = (el: HTMLElement) => [...el.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Save')!;
 
-it('refuses malformed values, missing required fields and unavailable-owner edits before sending', async () => {
+it('refuses what is not settings before sending', async () => {
   const el = render();
-  for (const assistant of [{ name: 1 }, {}]) {
-    const next = structuredClone(snapshot.value!.values);
-    next.packs.fixture.assistant = assistant;
+  for (const [next, said] of [
+    ['settings', 'must be a JSON object'],
+    [{ ...snapshot.value!.values, general: {} }, '"general" isn\'t a settings owner'],
+    [{ ...snapshot.value!.values, features: { notARef: {} } }, '"notARef" isn\'t a ref'],
+  ] as const) {
     await edit(el, next);
     expect(saveButton(el).disabled).toBe(true);
-    expect(el.textContent).toContain('packs/fixture/assistant');
+    expect(el.textContent).toContain(said);
   }
-  const next = structuredClone(snapshot.value!.values);
-  next.packs.absent.assistant = { name: 'Changed' };
-  await edit(el, next);
-  expect(saveButton(el).disabled).toBe(true);
-  expect(el.textContent).toContain('Unavailable settings owner');
   expect(replaceAll).not.toHaveBeenCalled();
+});
+
+it('shows what the host refuses, and keeps the draft to be put right', async () => {
+  const el = render();
+  const next = structuredClone(snapshot.value!.values);
+  next.packs.fixture.assistant = { name: 1 };
+  replaceAll.mockResolvedValueOnce({ status: 'refused', problems: ['packs/fixture/assistant name: must be string'] });
+  await edit(el, next);
+  saveButton(el).click();
+  await vi.waitFor(() => expect(el.textContent).toContain('packs/fixture/assistant name: must be string'));
+  expect(JSON.parse(el.querySelector('textarea')!.value)).toEqual(next);
+  expect(saveButton(el).disabled).toBe(true);
+  next.packs.fixture.assistant = { name: 'Ada' };
+  await edit(el, next);
+  expect(saveButton(el).disabled).toBe(false);
 });
 
 it('saves a complete document with retained orphans and the original draft comparison', async () => {
@@ -114,7 +126,7 @@ it('saves a complete document with retained orphans and the original draft compa
   expect(replaceAll).toHaveBeenCalledWith(next, { runId: 'editor-run', expected: { exists: true, value: original } });
 });
 
-it('revalidates a dirty draft on catalog changes and removes schemas on disposal', async () => {
+it('keeps a dirty draft on catalog changes, marks it from the new schemas and removes them on disposal', async () => {
   const el = render();
   const next = structuredClone(snapshot.value!.values);
   next.packs.fixture.assistant = { name: 'Ada' };
@@ -138,7 +150,7 @@ it('revalidates a dirty draft on catalog changes and removes schemas on disposal
   };
   await nextTick();
   expect(el.querySelector('textarea')!.value).toBe(text);
-  expect(saveButton(el).disabled).toBe(true);
+  expect(options.schemas).not.toEqual([]);
   expect(options.schemas?.every((resource) => resource.uri.includes('/1/'))).toBe(true);
   app?.unmount();
   app = undefined;

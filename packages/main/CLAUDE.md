@@ -6,7 +6,7 @@ The Electron main process. It decides the app environment, spawns the API server
 
 `packages/entry-point.mjs` (the app's `main`) imports main's built `dist/index.js` and calls `initApp({ renderer, preload })` (`src/index.ts`, typed by `src/AppInitConfig.ts`). The entry point passes where the renderer and the preload are; what main imports of `@app/preload` is only what the two share (`port-bytes`):
 
-- `renderer`: `new URL(VITE_DEV_SERVER_URL)` when `MODE=development` and that variable is set (`npm run dev`), else `{ path: renderer/dist/index.html }`.
+- `renderer`: `new URL(VITE_DEV_SERVER_URL)` when `MODE=development` and that variable is set (`npm run dev`), else `{ directory: renderer/dist/ }`. `loadAppPage` (`src/app-page.ts`) loads the page from it: `index.html`, or `index.development.html` in the development environment, whose policy lets a pack's dev server in (`packages/renderer/CLAUDE.md`, Vite).
 - `preload`: `preload/dist/index.cjs`.
 
 The entry point also installs crash handling: `showAndExit` on uncaught errors in development, Playwright and CI, and `electron-log`'s `errorHandler` otherwise (EPIPE ignored). It still starts after the app context exists: `entry-point.mjs` imports `initApp` statically, and evaluating that bundle runs `logger.ts`, which asks for the context.

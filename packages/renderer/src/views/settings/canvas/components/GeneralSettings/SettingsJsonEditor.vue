@@ -34,7 +34,7 @@
 <script setup lang="ts">
 import { windowSettings, useWindowSettingsSnapshot } from '@/runtime/settings';
 import type { SettingsWriteCondition } from '@apackdev/sdk/types';
-import { compileSettingsCatalog } from '@apackdev/host/fe';
+import { settingsProblems } from '@apackdev/host/fe';
 import type * as Monaco from 'monaco-editor';
 import { registerSettingsEditorSchemas } from '@/views/settings/schema';
 import { ref, computed, onMounted, onScopeDispose, toRaw, watch } from 'vue';
@@ -43,7 +43,6 @@ import SimpleMonacoEditor from '@apackdev/ui/components/SimpleMonacoEditor';
 const snapshot = useWindowSettingsSnapshot();
 const settings = computed(() => snapshot.value?.values);
 const catalog = computed(() => snapshot.value && toRaw(snapshot.value.catalog));
-const validation = computed(() => catalog.value && compileSettingsCatalog(catalog.value));
 const saving = ref(false);
 let condition: SettingsWriteCondition | undefined;
 let disposed = false;
@@ -100,14 +99,13 @@ watch([() => snapshot.value?.runId, () => catalog.value?.revision], () => {
   if (isDirty.value) problems.value = problemsIn(jsonText.value);
 });
 
-/** The same validators as the host; the host also checks the draft's comparison before saving. */
+/**
+ * Whether a draft is settings at all. What a declaration doesn't allow is marked where it is typed, by Monaco from the
+ * same schemas, and refused by the host, whose refusal is shown here.
+ */
 function problemsIn(text: string): string[] {
   try {
-    const data: unknown = JSON.parse(text);
-    if (!validation.value) return ['Settings are not ready'];
-    validation.value.validateEffective(data);
-    validation.value.validate(data, snapshot.value?.values);
-    return [];
+    return settingsProblems(JSON.parse(text));
   } catch (e) {
     return [(e as Error).message];
   }

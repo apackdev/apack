@@ -3,6 +3,7 @@ import { MainModuleScope } from '../../MainModuleScope.ts';
 import { BrowserWindow, ipcMain, app, dialog, shell, type WebPreferences } from 'electron';
 import contextMenu from 'electron-context-menu';
 import type { AppInitConfig } from '../../AppInitConfig.ts';
+import { loadAppPage } from '../../app-page.ts';
 import type { ApiServer } from '../api-server/ApiServer.ts';
 import type { SplashScreen } from '../splash-screen/SplashScreen.ts';
 import { join } from 'node:path';
@@ -21,7 +22,7 @@ import { registerNotifyHandler } from '../notify-access.ts';
 
 class WindowManager implements AppModule {
   readonly #preload: { path: string };
-  readonly #renderer: { path: string } | URL;
+  readonly #renderer: AppInitConfig['renderer'];
   readonly #openDevTools;
   readonly #apiServer?: ApiServer;
   readonly #splashScreen?: SplashScreen;
@@ -484,14 +485,7 @@ class WindowManager implements AppModule {
     this.attachRendererDiagnostics(browserWindow);
 
     try {
-      const query = performanceStartupQuery();
-      if (this.#renderer instanceof URL) {
-        const url = new URL(this.#renderer.href);
-        for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value);
-        await browserWindow.loadURL(url.href);
-      } else {
-        await browserWindow.loadFile(this.#renderer.path, { query });
-      }
+      await loadAppPage(browserWindow, this.#renderer, performanceStartupQuery());
     } catch (error) {
       console.error('[MAIN] Failed to load renderer:', error);
       await this.closeSplashWithDelay();
@@ -561,15 +555,7 @@ class WindowManager implements AppModule {
     };
 
     try {
-      if (this.#renderer instanceof URL) {
-        const url = new URL(this.#renderer.href);
-        for (const [key, value] of Object.entries(query)) {
-          url.searchParams.set(key, value);
-        }
-        await browserWindow.loadURL(url.href);
-      } else {
-        await browserWindow.loadFile(this.#renderer.path, { query });
-      }
+      await loadAppPage(browserWindow, this.#renderer, query);
     } catch (error) {
       console.error('[MAIN] Failed to load popout renderer:', error);
       throw error;
