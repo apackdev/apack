@@ -71,7 +71,7 @@ it("stops a blame when whoever asked for it stops waiting, leaving another windo
 });
 
 it('stops a page of history when whoever asked for it stops waiting, whichever history the next is of', async () => {
-  const { app, stopped } = await reading();
+  const { app, reads, stopped } = await reading();
   const moved = new AbortController();
 
   const first = app.ask('code', { type: 'commit.LOG_LIST', path: 'a.ts' }, { ...asWindow('one'), signal: moved.signal });
@@ -79,9 +79,10 @@ it('stops a page of history when whoever asked for it stops waiting, whichever h
   moved.abort(new Error('the panel asked for another'));
   void app.ask('code', { type: 'commit.LOG_LIST' }, asWindow('one'));
   await expect(first).rejects.toThrow('the panel asked for another');
-  await app.settle();
 
-  await vi.waitFor(() => expect(stopped()).toEqual(['history a.ts']));
+  // The branches are read before the whole history is, so its read starts some time after it is asked for
+  await vi.waitFor(() => expect(reads.map((read) => read.what)).toEqual(['history a.ts', 'history all']));
+  expect(stopped()).toEqual(['history a.ts']);
 });
 
 it("stops every read of a window that goes, and none of another's", async () => {
