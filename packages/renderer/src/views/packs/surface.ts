@@ -4,6 +4,7 @@ import { HOST_PACK_ID } from '@apackdev/sdk/ids';
 import { packsMachine, packsChrome, hostSurfaceDeclarations } from '@apackdev/host/fe';
 import { ReferenceNode } from '@apackdev/ui/components/tiptap/extensions/reference-node';
 import { Package } from 'lucide-vue-next';
+import { developerSurface } from '@/views/developer/surface';
 import { settingsSurface } from '@/views/settings/surface';
 
 const packsSurface: SurfaceDefinition = {
@@ -20,6 +21,7 @@ export const hostFrontend: PackFERegistration = {
   id: HOST_PACK_ID,
   textEditor: { references: { extensions: { reference: ReferenceNode } } },
   features: {
+    developer: { surface: developerSurface },
     packs: { surface: packsSurface },
     // The app's settings: the host's machine, this window's views
     settings: { surface: settingsSurface },

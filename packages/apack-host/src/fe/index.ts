@@ -75,6 +75,26 @@ export {
   type SettingsState,
 } from '../features/settings/fe/machine.ts';
 
+// The Developer page: what it asks and follows, and what it makes of rows, code and log lines (`features/developer/`)
+export type { DeveloperFeature } from '../features/developer/asks.ts';
+export {
+  cellOf,
+  shapeOf,
+  type Cell,
+  type CodeAnswer,
+  type CodeRequest,
+  type DataCatalog,
+  type DataRow,
+  type DataRows,
+  type ResultShape,
+  type RowsRequest,
+  type SavedQuery,
+  type Stage,
+} from '../features/developer/data.ts';
+export { codeFor, examplesOf, firstCode, type CatalogItem, type CodeExample } from '../features/developer/starters.ts';
+export { filterMatches, parseFilter, type TextFilter } from '../features/developer/filter.ts';
+export { LOG_FIELDS, LOG_LEVELS, type LogLine, type LogName, type LogPage, type LogRequest } from '../features/developer/logs.ts';
+
 export type HostSurfaces = {
   application: ShellState;
   packs: typeof packsMachineRef;
