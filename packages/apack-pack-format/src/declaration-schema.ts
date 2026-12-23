@@ -451,7 +451,18 @@ const SettingsDefinitionShape = {
             fields: z.array(z.string()).min(1).readonly().describe('The settings of this part, by name, in this order.'),
           })
           .strict(),
-        z.object({ title: PartTitle, component: ModulePathSchema.describe('Source path of the component that draws this part.') }).strict(),
+        z
+          .object({
+            title: PartTitle,
+            component: ModulePathSchema.describe('Source path of the component that draws this part.'),
+            fields: z
+              .array(z.string())
+              .min(1)
+              .readonly()
+              .describe('The settings that the component draws, by name, by which a search finds this part.')
+              .optional(),
+          })
+          .strict(),
       ]),
     )
     .readonly()

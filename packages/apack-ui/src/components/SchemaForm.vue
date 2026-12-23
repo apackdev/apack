@@ -5,10 +5,10 @@
       :key="index"
       :title="part.title"
       :help="part.help"
-      :frame="!isCards ? 'none' : 'component' in part ? 'padded' : 'lined'"
+      :frame="!isCards ? 'none' : part.component ? 'padded' : 'lined'"
       :query="query"
     >
-      <slot v-if="'component' in part" name="part" :component="part.component" />
+      <slot v-if="part.component" name="part" :component="part.component" />
       <template v-for="row in part.rows" v-else :key="row.path.join('\n')">
         <div v-if="'heading' in row" :class="isCards && 'px-4 py-3'" :style="indentOf(row)">
           <h4 class="text-sm font-medium text-fg-muted"><Highlight :text="row.heading" :query="query" /></h4>
@@ -43,7 +43,7 @@ export { startOf, type FormLayout, type JsonSchema } from './internal/schema-fie
 export function foundInForm(query: string, schema: JsonSchema, layout?: FormLayout): string[] {
   const parts = readForm(schema, layout);
   return searchForm(parts, query).flatMap((part) => {
-    if ('component' in part || (part.title && parts.includes(part))) return part.title ?? [];
+    if (part.title && parts.includes(part)) return part.title;
     return part.rows.flatMap((row) => ('field' in row ? row.field.label : []));
   });
 }

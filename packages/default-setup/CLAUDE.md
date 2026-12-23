@@ -36,7 +36,7 @@ src/
 Each feature lives in `src/features/<id>/`, and `pack.ts` lists it. The doors read the first four of these files by name, so they are called that:
 
 - `entities.ts` — what it stores, with its relations and roles. An entity is exported under its type's name, as the value and as the type of a row
-- `settings.ts` — what can be set: a field for each setting, with its default, and a `label` and a `help`, from which the app draws the form. `settingsLayout` in `feature.ts` says the form's parts, one of which can be a component of the feature's (`fe/features/github/GitHubAccount.vue`)
+- `settings.ts` — what can be set: a field for each setting, with its default, and a `label` and a `help`, from which the app draws the form. `settingsLayout` in `feature.ts` says the form's parts, one of which can be a component of the feature's (`fe/features/github/GitHubAccount.vue`), whose `fields` are the settings it draws, by which a search finds it
 - `be/contract.ts` — what its system answers, takes, sends and holds (`asks`, `incoming`, `outgoing`, `internal`, `context`). It imports no machine: `#generated/state` reads it to type every machine of the pack
 - `fe/contract.ts` — the state its surface publishes and the events others may send it (`inbox`). It imports no machine either, and no other feature
 - `feature.ts` — `defineFeature({ … })`: the parts above, its views, system, services and designation, and its surface: label, icon, state, components
