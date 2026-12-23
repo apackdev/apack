@@ -1,5 +1,5 @@
-// What is done to threads: by a window, and by the app's own code (`ask('threads', { type: 'pin', … })`).
-import type { SearchArgs, IdOf } from '@apackdev/sdk/define';
+// What is done to threads: by a window, and by the app's own code (`ask('threads', 'pin', { … })`).
+import type { IdOf } from '@apackdev/sdk/define';
 import { afterCommit } from '@apackdev/sdk/ears';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { RepositoryError } from '@apackdev/sdk/repositories';
@@ -11,7 +11,7 @@ import { threadCommands, threadQueries } from './repository/index.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
 import { codexService } from '#features/code/be/services/codex/index.ts';
 import { exportThreads } from './export-threads.ts';
-import { searchThreads, type ThreadHit } from './find.ts';
+import { searchThreads } from './find.ts';
 import { importThreads } from './import-threads.ts';
 import type { ThreadLinkRelation } from './types.ts';
 
@@ -91,8 +91,8 @@ export const threadsCommands = {
     }
   },
 
-  /** What the search across everything finds here */
-  search: (args: SearchArgs): ThreadHit[] => searchThreads(args),
+  /** What the box over the threads beside the chat finds: the same as the search across everything, which asks the feature's `search` */
+  find: searchThreads,
 
   /** Writes every thread that isn't archived to a folder, with all that was said in it */
   export({ directory }: { directory: string }): { filePath: string; threadCount: number } {
