@@ -64,6 +64,8 @@ export interface SurfaceCatalogEntry {
   readonly packId: string;
   readonly origin: 'native' | 'installed' | 'source';
   readonly declaration: CatalogData<SurfaceDeclaration>;
+  /** What its feature is for, in its pack's words */
+  readonly description?: string;
   /** Compiled claims; absent on authoring-source previews that have no built contracts. */
   readonly opens?: readonly string[];
   readonly declarationRevision?: string;
@@ -89,6 +91,9 @@ export interface PackCatalogSnapshot {
   readonly appPackSources: readonly CatalogData<AppPackSource>[];
   readonly appPackSourceProblems: readonly CatalogData<AppPackSourceProblem>[];
 }
+
+/** The built text of the types that a script of each kind may name, by pack and kind */
+export type DslDefinitions = Readonly<Record<string, Readonly<Record<string, string>>>>;
 
 /** The declarations everything a window looks up is found in, whichever part of the catalog it came from */
 export type DeclaredPacks = Pick<PackCatalogSnapshot, 'native' | 'packs' | 'problems' | 'sourcePacks'>;

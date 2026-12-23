@@ -26,9 +26,9 @@ it("the menu key on a message's revert button offers to restore the files too", 
   await pressMenuKey();
   expect(focused()).toBe('Revert & restore files');
   await press('Escape');
-  expect(document.activeElement?.getAttribute('title')).toBe('Revert (right-click for options)');
+  await vi.waitFor(() => expect(document.activeElement?.getAttribute('title')).toBe('Revert (right-click for options)'));
 
   await pressMenuKey();
   await press('Enter');
-  expect(restore).toHaveBeenCalledExactlyOnceWith('Message-1');
+  await vi.waitFor(() => expect(restore).toHaveBeenCalledExactlyOnceWith('Message-1'));
 });

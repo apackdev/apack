@@ -6,7 +6,7 @@ import { effectScope, type EffectScope } from 'vue';
 import { useAppSettings } from '@apackdev/sdk/fe';
 import { startFeTestRuntime } from '@apackdev/sdk/testing/fe';
 import type { SettingsSnapshot } from '@apackdev/sdk/types';
-import { settingsPort, useSettingsRecovery, useWindowSettingsSnapshot, windowSettings } from '@/runtime/settings';
+import { settingsPort, useHasSettings, useSettingsRecovery, useWindowSettingsSnapshot, windowSettings } from '@/runtime/settings';
 import { arrived, mainProcess } from '../transport/main-process.ts';
 
 const main = mainProcess();
@@ -56,6 +56,20 @@ it('shows every form the settings as the backend has them, or what is wrong with
   const problems = [{ target: { kind: 'app' }, path: ['projects'], message: 'must be array' }];
   await show({ recovery: { version: { runId: 'run', revision: 0 }, problems } });
   expect([all.value, recovery.value?.problems]).toEqual([undefined, problems]);
+});
+
+it('says which features have settings of their own, as packs come and go', async () => {
+  const hasSettings = scope.run(useHasSettings)!;
+  expect(hasSettings('memos/notes'), 'before there are any').toBe(false);
+  const connected = windowSettings.connect();
+  await arrived();
+  const { catalog, ...rest } = snapshot('Ada');
+  const declared = { schema: { type: 'object' as const }, defaults: {} };
+  await show({ snapshot: { ...rest, catalog: { ...catalog, features: { 'memos/notes': declared } } } });
+  await connected;
+  expect([hasSettings('memos/notes'), hasSettings('host/developer')]).toEqual([true, false]);
+  await show({ snapshot: snapshot('Ada') });
+  expect(hasSettings('memos/notes')).toBe(false);
 });
 
 it('are followed where something ends them, in a component or an effect scope', () => {

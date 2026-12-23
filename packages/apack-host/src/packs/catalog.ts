@@ -1,5 +1,5 @@
 import { settingsForDeclarations } from './catalog-settings.ts';
-import { dslCatalogEntries } from './catalog-dsl.ts';
+import { dslCatalogEntries, dslDefinitions } from './catalog-dsl.ts';
 import { eventCatalogEntries } from './catalog-events.ts';
 import { _parseEventContracts } from '@apackdev/sdk/framework';
 import { captureData } from './captured-data.ts';
@@ -194,7 +194,7 @@ export function createContributionCatalog(appSettings: SettingsDefinition) {
     steps: () => stepCatalogEntries(current),
     artifacts: () => artifactCatalogEntries(current),
     blocks: () => blockCatalogEntries(current),
-    dsl: () => dslCatalogEntries(current),
+    dsl: () => dslCatalogEntries(current, dslDefinitions(current)),
     events: () => eventCatalogEntries(current),
     get: (packId: string): PackCatalogEntry | undefined => byId.get(packId),
     settings: (): SettingsCatalog => settings,

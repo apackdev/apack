@@ -24,5 +24,11 @@ function followSettings<T>(read: () => T) {
 /** Every setting, as the host's own forms show them */
 export const useWindowSettingsSnapshot = () => followSettings(windowSettings.getSnapshot);
 
+/** Whether a feature has settings of its own, by its ref: only then there is a page of them to lead to */
+export function useHasSettings(): (ref: string) => boolean {
+  const features = followSettings(() => windowSettings.getSnapshot()?.catalog.features);
+  return (ref) => !!features.value && ref in features.value;
+}
+
 /** What is wrong with the stored settings, while the app runs without them */
 export const useSettingsRecovery = () => followSettings(windowSettings.getRecovery);

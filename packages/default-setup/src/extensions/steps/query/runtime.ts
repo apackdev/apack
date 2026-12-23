@@ -2,9 +2,9 @@ import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
 import { reportError, createLogger } from '@apackdev/sdk/logger';
 import { isModelId } from '@apackdev/sdk/models';
 import { services } from '#generated/services.ts';
-import { executeQuery } from '#features/database/be/execute/query.ts';
-import { WRITE_HELPER_NAMES } from '@apackdev/sdk/database-console';
+import { installedEars, runQueryCode, WRITE_HELPER_NAMES } from '@apackdev/sdk/database-console';
 import { DEFAULT_MODEL } from '../llm/model.ts';
+import { describeLiveData } from './live-data.ts';
 import { DEFAULT_RESULT_KEY } from './result-key.ts';
 import type { QueryNode } from './types.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
@@ -14,10 +14,7 @@ const brainLogger = createLogger('brain', { debug: true });
 /** The prompt (content/prompts/db-query-system.ts) that describes the database and the query API to the model */
 const QUERY_SYSTEM_PROMPT = 'DB Query System';
 
-/**
- * The database console's write helpers. The query executor doesn't provide them, so a query calling one fails
- * with "<name> is not defined" before it writes anything.
- */
+/** The write helpers, which query code isn't given: calling one fails with "<name> is not defined" before it writes anything */
 const WRITE_HELPERS = new Set(WRITE_HELPER_NAMES);
 
 /** The model's reply without a markdown code fence around it */
@@ -42,7 +39,7 @@ export async function handler(input: StepInput, node: unknown, ctx: ExecutionCon
       throw new Error(`Query step "${n.label}" names model "${model}": expected provider:model, e.g. ${DEFAULT_MODEL}`);
     }
 
-    const { schema, topology } = services.database.buildQueryContext();
+    const { schema, topology } = describeLiveData();
     const instructions = services.prompt.usePrompt(QUERY_SYSTEM_PROMPT, { schema, topology });
     if (!instructions) {
       throw new Error(`Query step "${n.label}" needs the "${QUERY_SYSTEM_PROMPT}" prompt, which isn't in the database`);
@@ -64,7 +61,7 @@ export async function handler(input: StepInput, node: unknown, ctx: ExecutionCon
 
     let rows: unknown;
     try {
-      rows = await executeQuery(query);
+      rows = await runQueryCode(query, { EARS: installedEars() });
     } catch (error) {
       const message = errorMessage(error);
       const missing = /^(\w+) is not defined$/.exec(message)?.[1];
