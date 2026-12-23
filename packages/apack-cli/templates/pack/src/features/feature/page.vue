@@ -1,0 +1,35 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import Button from '@apackdev/ui/design/Button';
+import EmptyState from '@apackdev/ui/design/EmptyState';
+import TextField from '@apackdev/ui/design/TextField';
+import { useFeature } from '#generated/fe.ts';
+
+const { view, run } = useFeature('__FEATURE__');
+const all = view.all();
+
+const title = ref('');
+const problem = ref<string>();
+
+async function add() {
+  const added = await run.add({ title: title.value });
+  problem.value = added.ok ? undefined : added.failure.message;
+  if (added.ok) title.value = '';
+}
+</script>
+
+<template>
+  <div class="flex flex-col gap-4 p-4">
+    <form class="flex items-start gap-2" @submit.prevent="add">
+      <TextField v-model="title" class="flex-1" label="Title" hide-label placeholder="Title" :error="problem" />
+      <Button type="submit">Add</Button>
+    </form>
+    <EmptyState v-if="all.data?.length === 0" title="Nothing here yet" text="Add the first one above." />
+    <ul class="flex flex-col gap-2">
+      <li v-for="item in all.data" :key="item.id" class="rounded-md border border-line p-3">
+        <p class="text-sm font-medium">{{ item.title }}</p>
+        <p v-if="item.body" class="text-sm text-fg-muted">{{ item.body }}</p>
+      </li>
+    </ul>
+  </div>
+</template>

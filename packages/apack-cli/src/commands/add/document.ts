@@ -2,7 +2,6 @@
 // edits, with directories under the source becoming the folders holding them.
 import { renderTemplate } from '../../templates.ts';
 import { writeContentDocument } from './content-document.ts';
-import { readManifest } from './manifest';
 import { hasFlag, parseFlag, toLabel, validateName } from './write';
 
 const HELP = `
@@ -31,10 +30,9 @@ export async function addDocument(args: string[], root: string) {
   const name = args[0];
   validateName(name, 'Document');
 
-  const manifest = readManifest(root);
   const section = parseFlag(args, '--section') || 'text';
   validateName(section, 'Section');
-  const { wrote } = writeContentDocument(root, manifest, 'documents', {
+  const { wrote } = writeContentDocument(root, 'documents', {
     name,
     folder: parseFlag(args, '--folder'),
     body: renderTemplate('pack/src/content/documents/document.md', {
