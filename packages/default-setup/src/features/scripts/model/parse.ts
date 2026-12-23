@@ -1,0 +1,77 @@
+// What a file holds, checked piece by piece. Each check is told the way to what it looks at, `triggers[0].steps[2].id`, and
+// throws with it when something else is there.
+import { isPlainObject } from '@apackdev/sdk/utils/pure';
+
+type Check<T> = (value: unknown, at: string) => T;
+
+const wrong = (value: unknown, at: string, wanted: string): Error =>
+  new Error(value === undefined ? `${at} is missing` : `${at} should be ${wanted}`);
+
+export const textAt: Check<string> = (value, at) => {
+  if (typeof value !== 'string') throw wrong(value, at, 'a text');
+  return value;
+};
+
+/** What something is called, or known by */
+export const nameAt: Check<string> = (value, at) => {
+  const name = textAt(value, at);
+  if (name.trim() === '') throw new Error(`${at} is empty`);
+  return name;
+};
+
+export const numberAt: Check<number> = (value, at) => {
+  if (typeof value !== 'number') throw wrong(value, at, 'a number');
+  return value;
+};
+
+export const objectAt: Check<Record<string, unknown>> = (value, at) => {
+  if (!isPlainObject(value)) throw wrong(value, at, 'an object');
+  return value;
+};
+
+export function listAt<T>(value: unknown, at: string, check: Check<T>): T[] {
+  if (!Array.isArray(value)) throw wrong(value, at, 'a list');
+  return value.map((item, index) => check(item, `${at}[${index}]`));
+}
+
+export const oneOf =
+  <T extends string>(choices: readonly T[]): Check<T> =>
+  (value, at) => {
+    if (!choices.includes(value as T)) throw wrong(value, at, choices.length === 1 ? `"${choices[0]}"` : `one of ${choices.join(', ')}`);
+    return value as T;
+  };
+
+/** The fields of an object that may be absent, those that are there. Anything else it holds is left behind */
+export function optionalAt<T extends object>(
+  holder: Readonly<Record<string, unknown>>,
+  at: string,
+  fields: { [Name in keyof T & string]-?: Check<Exclude<T[Name], undefined>> },
+): Partial<T> {
+  const found = Object.entries<Check<unknown>>(fields).flatMap(([name, check]) =>
+    holder[name] === undefined ? [] : [[name, check(holder[name], at === '' ? name : `${at}.${name}`)]],
+  );
+  return Object.fromEntries(found) as Partial<T>;
+}
+
+/** The objects a file holds: one by itself, or a list of them */
+export function objectsIn(text: string): Array<Record<string, unknown>> {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new Error('It is not JSON');
+  }
+  const items = Array.isArray(value) ? value : [value];
+  if (items.length === 0) throw new Error('It is empty');
+  return items.map((item, index) => objectAt(item, items.length === 1 ? 'It' : `Item ${index + 1}`));
+}
+
+/** What the file of something called `label` is named: `Greet a new thread` is `greet-a-new-thread.json` */
+export function fileNameOf(label: string): string {
+  const name = label
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .slice(0, 60)
+    .replace(/^-|-$/g, '');
+  return `${name || 'untitled'}.json`;
+}
