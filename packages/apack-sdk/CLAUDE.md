@@ -214,7 +214,7 @@ materialises a pack to use. A pack author tests their own pack, which is already
 through `setupPackTests`, which takes a registration rather than a tree.
 
 **Not a workspace of its own**: a private package costs its files and a registration in every list of workspaces for one
-function. `packages/internal-repo-checks/CLAUDE.md` has the guardrail that keeps this the only way to write one.
+function.
 
 **What "complete" means, and what it is not for.** It writes both subpath maps, a manifest declaring a
 feature's two halves, and the files those paths name, so a case that adds one offending file gets a tree where
