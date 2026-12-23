@@ -5,9 +5,7 @@ import { chatService as chat } from '#features/threads/be/services/chat.ts';
 import { addTurn, changeSession, queuedTurnsOf, sessionById } from './repository.ts';
 import type { AgentGoal } from './types.ts';
 import type { Turn } from '../entities.ts';
-
-/** Past which it is not getting there, whatever it says */
-export const MAX_GOAL_TURNS = 50;
+import { MAX_GOAL_TURNS } from '../limits.ts';
 
 /** What the agent says once it is there */
 const WORD = 'GOAL_MET';
