@@ -4,7 +4,7 @@ Follow the repository's [CLAUDE.md](../CLAUDE.md). Use [README.md](README.md) fo
 and [goals/README.md](goals/README.md) when creating or maintaining goals.
 
 - Active goals and plans describe current decisions. Keep scope and execution in goals, detailed design
-  in subsystem plans, current implemented behavior in reference/public docs, and dated history in evidence.
+  in subsystem plans, current implemented behavior in reference docs, and dated history in evidence.
 - When changing a decision, reconcile affected requirements, phase checks, startup prompts and links
   in the same edit. Replace obsolete instructions instead of appending a contradictory correction.
 - Maintain one current handoff per goal: source state, next checkpoint, proven checks and unresolved

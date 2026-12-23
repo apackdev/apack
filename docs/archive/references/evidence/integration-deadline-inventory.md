@@ -68,7 +68,7 @@ operations and declarations; completed console case counts are the execution evi
 | [packages/apack-cli/tests/build/facade-gate-system-contract.integration.spec.ts](../../../../packages/apack-cli/tests/build/facade-gate-system-contract.integration.spec.ts) | 2 passed, 0 failed, 0 pending; 6.533s. | 6 |
 | [packages/apack-cli/tests/build/facade-gate.integration.spec.ts](../../../../packages/apack-cli/tests/build/facade-gate.integration.spec.ts) | 5 passed, 0 failed, 0 pending; 10.598s. | 6 |
 | [packages/apack-cli/tests/build/facade-type-data.integration.spec.ts](../../../../packages/apack-cli/tests/build/facade-type-data.integration.spec.ts) | 0 passed, 0 failed, 0 pending; 0.000s. | 3 |
-| [packages/apack-cli/tests/build/facade-typing-published.integration.spec.ts](../../../../packages/apack-cli/tests/build/facade-typing-published.integration.spec.ts) | 0 passed, 0 failed, 0 pending; 0.000s. | 3 |
+| packages/apack-cli/tests/build/facade-typing-published.integration.spec.ts | 0 passed, 0 failed, 0 pending; 0.000s. | 3 |
 | [packages/apack-cli/tests/build/facade-typing.integration.spec.ts](../../../../packages/apack-cli/tests/build/facade-typing.integration.spec.ts) | 0 passed, 0 failed, 0 pending; 0.000s. | 1 |
 | [packages/apack-cli/tests/build/fe-bundler-dev-server.integration.spec.ts](../../../../packages/apack-cli/tests/build/fe-bundler-dev-server.integration.spec.ts) | 2 passed, 0 failed, 0 pending; 0.094s. | 5 |
 | [packages/apack-cli/tests/build/fe-bundler-host-registry.integration.spec.ts](../../../../packages/apack-cli/tests/build/fe-bundler-host-registry.integration.spec.ts) | 20 passed, 0 failed, 0 pending; 27.754s. | 4 |
@@ -82,7 +82,7 @@ operations and declarations; completed console case counts are the execution evi
 | [packages/apack-cli/tests/build/package-inputs.integration.spec.ts](../../../../packages/apack-cli/tests/build/package-inputs.integration.spec.ts) | 5 passed, 4 failed, 0 pending; 290.747s. | 4 |
 | [packages/apack-cli/tests/build/staged-dsl.integration.spec.ts](../../../../packages/apack-cli/tests/build/staged-dsl.integration.spec.ts) | 0 passed, 1 failed, 0 pending; 146.979s. | 5 |
 | [packages/apack-cli/tests/build/tool-identity.integration.spec.ts](../../../../packages/apack-cli/tests/build/tool-identity.integration.spec.ts) | 1 passed, 0 failed, 0 pending; 38.718s. | 5 |
-| [packages/apack-cli/tests/build/types-bundler-determinism.integration.spec.ts](../../../../packages/apack-cli/tests/build/types-bundler-determinism.integration.spec.ts) | 0 passed, 1 failed, 0 pending; 102.867s. | 1 |
+| packages/apack-cli/tests/build/types-bundler-determinism.integration.spec.ts | 0 passed, 1 failed, 0 pending; 102.867s. | 1 |
 | [packages/apack-cli/tests/build/watch-external-types.native.spec.ts](../../../../packages/apack-cli/tests/build/watch-external-types.native.spec.ts) | 0 passed, 1 failed, 0 pending; 89.473s. | 3 |
 | [packages/apack-cli/tests/build/watch-module-freshness.native.spec.ts](../../../../packages/apack-cli/tests/build/watch-module-freshness.native.spec.ts) | 0 passed, 2 failed, 0 pending; 120.017s. | 2 |
 | [packages/apack-cli/tests/build/watch-publication.native.spec.ts](../../../../packages/apack-cli/tests/build/watch-publication.native.spec.ts) | 0 passed, 2 failed, 0 pending; 120.047s. | 6 |
@@ -102,7 +102,7 @@ operations and declarations; completed console case counts are the execution evi
 | [packages/apack-cli/tests/harness/dependency-runtime.integration.spec.ts](../../../../packages/apack-cli/tests/harness/dependency-runtime.integration.spec.ts) | 5 passed, 0 failed, 0 pending; 32.239s. | 6 |
 | [packages/apack-cli/tests/harness/harness-setup.integration.spec.ts](../../../../packages/apack-cli/tests/harness/harness-setup.integration.spec.ts) | 7 passed, 0 failed, 0 pending; 59.812s. | 6 |
 | [packages/internal-repo-checks/tests/bounded-spawn.integration.spec.ts](../../../../packages/internal-repo-checks/tests/bounded-spawn.integration.spec.ts) | 4 passed, 0 failed, 0 pending; 6.831s. | 2 |
-| [packages/internal-repo-checks/tests/component-contracts.integration.spec.ts](../../../../packages/internal-repo-checks/tests/component-contracts.integration.spec.ts) | 3 passed, 0 failed, 0 pending; 6.665s. | 5 |
+| packages/internal-repo-checks/tests/component-contracts.integration.spec.ts | 3 passed, 0 failed, 0 pending; 6.665s. | 5 |
 | [packages/internal-repo-checks/tests/dep-files.integration.spec.ts](../../../../packages/internal-repo-checks/tests/dep-files.integration.spec.ts) | 30 passed; 2.598s. | — |
 | [packages/internal-repo-checks/tests/dev-pack-hmr.integration.spec.ts](../../../../packages/internal-repo-checks/tests/dev-pack-hmr.integration.spec.ts) | 2 passed, 1 failed, 0 pending; 0.008s. | 3 |
 | [packages/internal-repo-checks/tests/fingerprint-scope.integration.spec.ts](../../../../packages/internal-repo-checks/tests/fingerprint-scope.integration.spec.ts) | 10 passed, 0 failed, 0 pending; 5.974s. | 2 |
@@ -110,12 +110,12 @@ operations and declarations; completed console case counts are the execution evi
 | [packages/internal-repo-checks/tests/import-specifiers.integration.spec.ts](../../../../packages/internal-repo-checks/tests/import-specifiers.integration.spec.ts) | 302 passed; 11.278s. | — |
 | [packages/internal-repo-checks/tests/session.integration.spec.ts](../../../../packages/internal-repo-checks/tests/session.integration.spec.ts) | 10 passed, 0 failed, 0 pending; 4.820s. | 3 |
 | [packages/internal-repo-checks/tests/spec-durations-reporter.integration.spec.ts](../../../../packages/internal-repo-checks/tests/spec-durations-reporter.integration.spec.ts) | 11 passed, 0 failed, 0 pending; 46.642s. | 6 |
-| [packages/internal-publish-checks/tests/published-declarations.integration.spec.ts](../../../../packages/internal-publish-checks/tests/published-declarations.integration.spec.ts) | 1 passed, 0 failed, 0 pending; 4.197s. | 3 |
-| [packages/internal-publish-checks/tests/published-exports.integration.spec.ts](../../../../packages/internal-publish-checks/tests/published-exports.integration.spec.ts) | 4 passed, 0 failed, 0 pending; 7.090s. | 5 |
-| [packages/internal-publish-checks/tests/published-manifest-paths.integration.spec.ts](../../../../packages/internal-publish-checks/tests/published-manifest-paths.integration.spec.ts) | 5 passed, 0 failed, 0 pending; 4.780s. | 5 |
-| [packages/internal-publish-checks/tests/published-sdk-any.integration.spec.ts](../../../../packages/internal-publish-checks/tests/published-sdk-any.integration.spec.ts) | 14 passed, 0 failed, 0 pending; 7.866s. | 3 |
-| [packages/internal-publish-checks/tests/published-sdk-types.integration.spec.ts](../../../../packages/internal-publish-checks/tests/published-sdk-types.integration.spec.ts) | 10 passed, 0 failed, 0 pending; 20.639s. | 4 |
-| [packages/internal-publish-checks/tests/published-ui-types.integration.spec.ts](../../../../packages/internal-publish-checks/tests/published-ui-types.integration.spec.ts) | 4 passed, 0 failed, 0 pending; 6.228s. | 5 |
+| packages/internal-publish-checks/tests/published-declarations.integration.spec.ts | 1 passed, 0 failed, 0 pending; 4.197s. | 3 |
+| packages/internal-publish-checks/tests/published-exports.integration.spec.ts | 4 passed, 0 failed, 0 pending; 7.090s. | 5 |
+| packages/internal-publish-checks/tests/published-manifest-paths.integration.spec.ts | 5 passed, 0 failed, 0 pending; 4.780s. | 5 |
+| packages/internal-publish-checks/tests/published-sdk-any.integration.spec.ts | 14 passed, 0 failed, 0 pending; 7.866s. | 3 |
+| packages/internal-publish-checks/tests/published-sdk-types.integration.spec.ts | 10 passed, 0 failed, 0 pending; 20.639s. | 4 |
+| packages/internal-publish-checks/tests/published-ui-types.integration.spec.ts | 4 passed, 0 failed, 0 pending; 6.228s. | 5 |
 
 ## Execution setup (completed)
 

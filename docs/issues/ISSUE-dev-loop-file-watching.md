@@ -62,7 +62,7 @@ ones that matter here.
 | #338 | ears API watch | merged |
 | #340 | dev-loop freshness: package builds, early cutoff | merged `3df2840a2b` |
 | #342 | `createInputSubscriptions` keeps watches open; one recheck pass when the held set moves | merged `0c9207dbc7` |
-| #345 | `npm run soak:watch`, and a macOS native case in `compiler-macos.yml` | merged |
+| #345 | `npm run soak:watch`, and a macOS native case in the compiler workflow | merged |
 | #408 | kqueue watch on each known input file of the pack watcher, darwin only | merged `149c8786d7` |
 
 #408 is four commits:
@@ -144,7 +144,7 @@ Everything below is on master.
 - **Soak:** `packages/apack-cli/scripts/soak-watch.ts`, `soak-bystander.mjs`, `soak-rounds.ts`, with `tests/build/soak-rounds.spec.ts`.
 - **Tests:**
   - `tests/build/input-subscriptions.spec.ts` and `tests/build/watch-retry.spec.ts`: unit tests, with `fs.watch` faked.
-  - `tests/build/input-subscriptions.native.spec.ts`: macOS only, run by `compiler-macos.yml`.
+  - `tests/build/input-subscriptions.native.spec.ts`: macOS only, run by `compiler.yml`.
 
 **Library versions in this tree:**
 - Vite 7.3.7 bundles chokidar 3.6.0, which uses the `fsevents` package on macOS.

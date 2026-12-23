@@ -77,8 +77,7 @@ it then refused. They differ on whether relations share the entity pipe or sit b
 4. **Record it.**
    - Engine specs for the builder.
    - The vocabulary spec over both builders.
-   - The ears and root `CLAUDE.md`, and `docs/public-facing/services-and-data.md` and `cli.md`.
-   - `api:update` for ears and the SDK.
+   - The ears and root `CLAUDE.md`, and the docs for pack authors.
 
 **The open decision: may a relation's ends move?** Neo4j and Gremlin don't allow it; moving an edge there is a
 delete and a create. The flow editor moves edges and keeps their ids, which the canvas is keyed by.
