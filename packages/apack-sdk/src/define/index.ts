@@ -23,6 +23,7 @@ export type {
   SystemOf,
   ViewsOf,
 } from './feature.ts';
+export type { IconName } from './icon.ts';
 export { COMPARISONS, defineFlow } from './flow.ts';
 export type {
   ActionStep,

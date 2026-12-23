@@ -1,7 +1,7 @@
 /** Turning a thread back to an earlier message: the thread held while that is done, and the app server's history cut */
 
 import type { Services, EntityId } from '#generated/services.ts';
-import type { TurnClaim } from '#features/code/be/services/claude-code/turn-slots.ts';
+import type { TurnClaim } from '#features/agents/be/turn-slots.ts';
 import { getCodexState, killTurn, persistCodexState, updateChatState } from './thread-context.ts';
 
 /**

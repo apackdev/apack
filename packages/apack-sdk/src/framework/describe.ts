@@ -4,6 +4,8 @@ import { defaultsOf, objectSchema, type Fields } from '../define/fields.ts';
 import type { Entity } from '../define/entity.ts';
 import type { AnyFeature, Artifact, Block, MachineSurface, References, SettingsPart, Step } from '../define/feature.ts';
 import type { ContentSource, Pack, SettingsGroup } from '../define/pack.ts';
+import { scriptText } from '../define/script-text.ts';
+import { outputSchema, paramsSchema, type ScriptDefinition } from '../define/script.ts';
 import type { FilePath } from '../define/source.ts';
 import { manifestProblems } from './manifest-problems.ts';
 import { systemAnswers } from './system-takes.ts';
@@ -14,6 +16,7 @@ import type {
   FeatureManifest,
   PackManifest,
   ReferencesManifest,
+  ScriptManifest,
   SettingsManifest,
   StepManifest,
   SurfaceManifest,
@@ -65,6 +68,18 @@ export function frontendModulesOf(pack: Pack): FrontendModule[] {
   return modules;
 }
 
+/** The icons a manifest names, by their Lucide names. The pack's frontend holds each (`PackFrontend.icons`) */
+export function iconsOf({ features }: PackManifest): string[] {
+  const icons = Object.values(features).flatMap(({ surface, references, steps, artifacts }) => [
+    ...(surface ? [surface] : []),
+    ...Object.values(references?.types ?? {}),
+    ...Object.values(references?.categories ?? {}),
+    ...Object.values(steps ?? {}).map(({ fe }) => fe.nodeConfig),
+    ...Object.values(artifacts ?? {}),
+  ]);
+  return [...new Set(icons.map(({ icon }) => icon))].sort();
+}
+
 type Found = (module: FrontendModule) => void;
 
 /** Takes the module named at one place: a component a window loads when it draws it, or with `atStart` one it starts with */
@@ -89,7 +104,7 @@ function describe({ definition, file }: Pack, { version, license }: PackPackage,
     hostVersion,
     features: each(features, (feature, featureId) => describeFeature(feature, ['features', featureId], takeFrom)),
     settings: each(settings, (group, groupId) => describeSettings(group, ['settings', groupId], take)),
-    scripts: scripts?.map(({ id, kind, label, description }) => ({ id, kind, label, description })),
+    scripts: scripts?.map(describeScript),
     flows: flows?.map(({ id, label, description }) => ({ id, label, description })),
     content: each(content, describeContent),
     contentWriters: namesOf(contentWriters),
@@ -210,6 +225,17 @@ function describeStep({ file: _file, fe, ...step }: Step, at: string[], take: Ta
     },
   };
 }
+
+const describeScript = ({ id, kind, label, description, category = 'General', params, output, run }: ScriptDefinition): ScriptManifest => ({
+  id,
+  kind,
+  label,
+  description,
+  category,
+  params: paramsSchema(params),
+  output: output && outputSchema(output),
+  code: scriptText(id, run),
+});
 
 function describeContent(source: FilePath | ContentSource): ContentManifest {
   if (typeof source === 'string') return {};

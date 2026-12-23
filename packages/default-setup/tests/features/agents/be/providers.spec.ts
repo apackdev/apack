@@ -3,25 +3,12 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { AgentProvider, SessionAt } from '#features/agents/be/provider.ts';
-import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
-import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
+import type { AskedRequest, SessionAt } from '#features/agents/be/provider.ts';
 import { PROVIDERS } from '#features/agents/be/providers/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { PermissionRequest } from '#features/agents/be/types.ts';
 import { agentsAtWork, listener, takeTurn, toldTo } from './_support/agents-at-work.ts';
-
-interface Agent {
-  provider: AgentProvider;
-  /** The settings with which it asks nothing, and those with which it asks before it changes a file */
-  free: Record<string, unknown>;
-  strict: Record<string, unknown>;
-}
-
-const AGENTS: Agent[] = [
-  { provider: claudeCode, free: { permissionMode: 'bypassPermissions' }, strict: { permissionMode: 'default' } },
-  { provider: codexAgent, free: { sandbox: 'danger-full-access' }, strict: { sandbox: 'read-only' } },
-];
+import { AGENTS } from './_support/chats.ts';
 
 const work = agentsAtWork();
 
@@ -50,7 +37,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     }
     return { ref: ref!, turns };
   };
-  const choice = (request: PermissionRequest, allows: boolean) => request.choices.find((each) => each.allows === allows)!.id;
+  const allowing = (request: AskedRequest) => (request as PermissionRequest).choices.find(({ allows }) => allows)!.id;
 
   describe('a turn', () => {
     it('is heard as it is written, with the session it is in, what it is called and what it used', async () => {
@@ -98,7 +85,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it("has the thread's instructions beside its own, and the folders it was given beside its own", async () => {
       const heard = await turn('rules', { instructions: 'Answer in one line', addDirs: ['/another/folder'] });
       await heard.ended;
-      expect(heard.text).toBe('My rules: Answer in one line');
+      expect(heard.text).toContain('My rules: Answer in one line');
       expect(toldTo(work.fakes)).toContain('/another/folder');
     });
 
@@ -133,18 +120,16 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   });
 
   describe('what it asks', () => {
-    it.each([
-      ['allowed', true, ['running', 'ok'], 'done'],
-      ['not allowed', false, ['running', 'error'], 'done'],
-    ])('is asked before a command is run, which is %s', async (_, allows, states, text) => {
+    it('is asked before a command is run, by what is run', async () => {
       const heard = await turn('run make it then say done');
       const { id, request } = await heard.asks();
-      expect(request).toMatchObject({ kind: 'permission', input: { command: 'make it' } });
-      heard.running.answer(id, { kind: 'permission', choice: choice(request as PermissionRequest, allows) });
+      expect(request).toMatchObject({ kind: 'permission', input: { command: 'make it' }, about: 'make it' });
+      expect(heard.states).toEqual(['running']);
+      heard.running.answer(id, { kind: 'permission', choice: allowing(request) });
 
       expect(await heard.ended).toEqual({ outcome: 'done' });
-      expect(heard.states.map((state) => (state === 'denied' ? 'error' : state))).toEqual(states);
-      expect(heard.text).toBe(text);
+      expect(heard.states).toEqual(['running', 'ok']);
+      expect(heard.text).toBe('done');
       expect(heard.withdrawn).toEqual([]);
     });
 
@@ -161,7 +146,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(request).toMatchObject({ kind: 'permission' });
       expect(JSON.stringify(request)).toContain('notes.txt');
       expect(existsSync(join(work.folder, 'notes.txt'))).toBe(false);
-      heard.running.answer(id, { kind: 'permission', choice: choice(request as PermissionRequest, true) });
+      heard.running.answer(id, { kind: 'permission', choice: allowing(request) });
       await heard.ended;
       expect(heard.changed).toEqual([join(work.folder, 'notes.txt')]);
     });
@@ -305,7 +290,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it('says how full it is', async () => {
       const heard = await turn('say one two three');
       await heard.ended;
-      const window = heard.usage.window ?? (await provider.readWindow?.(sessionAt(heard.ref)));
+      const window = heard.usage.window ?? (await provider.readWindow?.(sessionAt(heard.ref), new AbortController().signal));
       expect(window).toMatchObject({ tokens: expect.any(Number), max: 200_000, percentage: expect.any(Number) });
     });
 

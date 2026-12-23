@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Stands in for the Claude Code CLI: its arguments, its lines on the standard streams and its session files, acting
-// out the script in the message it is sent (`script.mjs`). It starts nothing, runs nothing and reaches no network.
+// out the script in the message it is sent (`script.mjs`). It runs nothing but git, for a worktree, and reaches no network.
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -26,10 +27,11 @@ const print = (text, code = 0) => process.stdout.write(`${text}\n`, () => proces
 
 note({ agent: 'claude-code', args, cwd: process.cwd(), env: { CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR } });
 
-// The git worktree it makes for itself, and goes on in; a folder is as much of one as anything here looks at
+// The git worktree it makes for itself, and goes on in; a folder will do where it is started in no repository
 if (has('--worktree')) {
   const worktree = path.join(process.cwd(), '.claude', 'worktrees', 'its-own');
-  fs.mkdirSync(worktree, { recursive: true });
+  if (fs.existsSync('.git')) execFileSync('git', ['worktree', 'add', '--quiet', '-b', 'its-own', worktree]);
+  else fs.mkdirSync(worktree, { recursive: true });
   process.chdir(worktree);
 }
 
@@ -293,7 +295,9 @@ function converse() {
             await use('Read', { file_path: path.resolve(said) }, () => `1\tthe contents of ${said}`);
             break;
           case 'run':
-            await use('Bash', { command: said, description: 'A command' }, () => `ran ${said}`);
+            await Promise.all(
+              said.split(' & ').map((command) => use('Bash', { command, description: 'A command' }, () => `ran ${command}`)),
+            );
             break;
           case 'write': {
             const { file, content: written } = fileIn(said, process.cwd());

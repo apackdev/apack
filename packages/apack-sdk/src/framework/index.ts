@@ -21,9 +21,10 @@ export type {
   PackMigrations,
 } from './pack-registration.ts';
 export type { CommandScope, FeatureCommand, FeatureCommands, Refusals } from './commands.ts';
-export { describePack, frontendModulesOf, type FrontendModule, type PackPackage } from './describe.ts';
-export type { SettingsManifest } from './pack-manifest.ts';
+export { describePack, frontendModulesOf, iconsOf, type FrontendModule, type PackPackage } from './describe.ts';
+export type { PackManifest as BuiltPackManifest, ScriptManifest, SettingsManifest, ShippedScript } from './pack-manifest.ts';
 export { registrationOf } from './registration.ts';
+export { getShippedFlows, getShippedScripts } from './shipped.ts';
 export { systemTakes } from './system-takes.ts';
 export type { ContentRuntime } from './content-runtime.ts';
 export { defineProjections, type ProjectionDefinition, type ProjectionDefinitions } from './projections.ts';

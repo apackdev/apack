@@ -8,8 +8,8 @@
 import type { AnyState } from '@apackdev/state';
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
 import type { FlowDefinition } from '../define/flow.ts';
-import type { ScriptDefinition } from '../define/script.ts';
 import type { FeatureCommands } from './commands.ts';
+import type { ShippedScript } from './pack-manifest.ts';
 
 /** A versioned change: declared target/description with a checked executable function. */
 export interface PackMigration {
@@ -132,7 +132,7 @@ export interface PackRegistration {
   artifacts?: import('../artifacts/types.ts').ArtifactDefinition[];
   blocks?: import('../blocks/types.ts').BlockDefinition[];
   /** The actions and prompts the pack ships, each by its id in the pack */
-  scripts?: ScriptDefinition[];
+  scripts?: ShippedScript[];
   /** The flows the pack ships, each by its id in the pack */
   flows?: FlowDefinition[];
   /** Content writers for the entity types this pack owns (apack.json `content.writers`) */
