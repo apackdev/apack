@@ -20,7 +20,7 @@ const page = (id: PageId) => query.withTrashed.ids(id).pickOne();
 describe('a folder on disk', () => {
   it('stands among the pages under its own name, where it is put', async () => {
     const { run } = await startPages();
-    const home = await answerOf(run.add({ title: 'Home' }));
+    const home = await answerOf(run.add({ page: { title: 'Home' } }));
     const folder = folderOf({ 'Recipes/cake.md': '' });
     const directory = path.join(folder, 'Recipes');
     const id = await answerOf(run.linkFolder({ directory: `  ${directory}/`, target: home, position: 'inside' }));
@@ -33,7 +33,7 @@ describe('a folder on disk', () => {
     expect(await refusalOf(run.linkFolder({ directory: path.join(folder, 'none') }))).toMatchObject({ kind: 'not-found' });
     expect(await refusalOf(run.linkFolder({ directory: path.join(folder, 'a.md') }))).toMatchObject({
       kind: 'invalid',
-      message: '"a.md" is not a folder',
+      message: '“a.md” is not a folder',
     });
     expect((await refusalOf(run.linkFolder({ directory: folder, target: id, position: 'inside' }))).kind).toBe('invalid');
     expect(query('Document').count()).toBe(1);
@@ -44,7 +44,7 @@ describe('a folder on disk', () => {
     await answerOf(run.relinkFolder({ id, directory: path.join(folder, 'old') }));
     expect(page(id)?.title, 'which has the name of the folder').toBe('old');
     fs.renameSync(path.join(folder, 'old'), path.join(folder, 'new'));
-    expect(await refusalOf(run.listFiles({ id, file: '' }))).toMatchObject({ kind: 'not-found', message: '"old" is no longer there' });
+    expect(await refusalOf(run.listFiles({ id, file: '' }))).toMatchObject({ kind: 'not-found', message: '“old” is no longer there' });
 
     await answerOf(run.relinkFolder({ id, directory: path.join(folder, 'new') }));
     expect(page(id)).toMatchObject({ title: 'new', path: path.join(folder, 'new') });
@@ -98,7 +98,7 @@ describe('a file in it', () => {
     expect(await answerOf(run.renameFile({ id, file: 'Untitled 2.md', name: 'b.md' }))).toBe('b.md');
     expect(await refusalOf(run.renameFile({ id, file: 'b.md', name: 'Untitled.md' }))).toMatchObject({
       kind: 'taken',
-      message: '"Untitled.md" already exists there',
+      message: '“Untitled.md” already exists there',
     });
     expect(filesIn(folder)).toEqual({ 'Untitled.md': 'mine', 'b.md': '', 'in/a.txt': 'one' });
   });
@@ -130,7 +130,7 @@ describe('a file in it', () => {
 
   it('is read out of a folder, and of no other page', async () => {
     const { run } = await startPages();
-    const id = await answerOf(run.add({ title: 'Home' }));
+    const id = await answerOf(run.add({ page: { title: 'Home' } }));
     expect((await refusalOf(run.listFiles({ id, file: '' }))).kind).toBe('not-found');
   });
 });

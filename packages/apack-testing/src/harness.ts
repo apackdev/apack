@@ -263,7 +263,7 @@ function findPackDir(from: string): string {
 }
 
 /** Where a pack came from, as the app records it */
-function originOf({ manifest, dir, declarationRevision, eventContracts }: PackUnderTest): PackOrigin {
+function originOf({ manifest, dir, documents, declarationRevision, eventContracts }: PackUnderTest): PackOrigin {
   // `shipped` is about the app having installed this copy, which a test app never did — and nothing a pack's
   // own tests exercise reads it
   return {
@@ -272,6 +272,7 @@ function originOf({ manifest, dir, declarationRevision, eventContracts }: PackUn
     version: manifest.version,
     declarationRevision,
     dir,
+    ...(documents && { documents }),
     manifest,
     ...(eventContracts && { eventContracts }),
   };

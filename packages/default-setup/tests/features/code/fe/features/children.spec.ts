@@ -105,6 +105,13 @@ it('takes no news of the repository of a folder it does not show', async () => {
   expect(h.made).toHaveLength(asked);
 });
 
+it('opens a file another surface asks for in the explorer, wherever on the disk it is', async () => {
+  const h = await startedOnPullRequests();
+  h.send({ type: 'explorer.OPEN_FILE', path: '/elsewhere/run.py' });
+  expect(h.latestAsk('explorer.READ_FILE').event).toMatchObject({ path: '/elsewhere/run.py' });
+  expect(panels().selectedPanel).toBe('explorer');
+});
+
 it('takes a file opened from a pull request to the explorer, with the pull request a step back', async () => {
   const h = await startedOnPullRequests();
   h.send({ type: 'PR_OPEN_FILE', path: 'packages/app/a.ts', checkoutOf: '/work' });

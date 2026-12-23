@@ -1,7 +1,8 @@
 // The links between pages, read out of their text and taken out of it.
 import { describe, expect, it } from 'vitest';
 import { formatReferenceHref } from '@apackdev/sdk/framework';
-import { linksIn, PAGE_REFERENCE, withoutLinksTo } from '#features/pages/links.ts';
+import { PAGE_REFERENCE } from '#features/pages/entities.ts';
+import { linksIn, withoutLinksTo } from '#features/pages/links.ts';
 
 const link = (label: string, id: string, type = PAGE_REFERENCE) => `[${label}](${formatReferenceHref({ type, id })})`;
 

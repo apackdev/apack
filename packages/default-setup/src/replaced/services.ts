@@ -78,6 +78,7 @@ interface Asked {
     | 'SELECT_PANEL'
     | 'terminal.CREATE'
     | 'explorer.SET_BASE_DIRECTORY'
+    | 'explorer.OPEN_FILE'
     | 'codeActions.OPEN_ACTION'
     | 'codePrompts.OPEN_PROMPT';
   notes: 'NOTE.OPEN';

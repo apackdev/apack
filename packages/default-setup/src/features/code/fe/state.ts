@@ -707,6 +707,10 @@ const codeState = state<CodeShape, CodeEvent>()({
     'explorer.SET_BASE_DIRECTORY': (event, { tell, child }) => {
       tell(child('explorer'), event);
     },
+    'explorer.OPEN_FILE': (event, { tell, child, raise }) => {
+      tell(child('explorer'), event);
+      raise({ type: 'SELECT_PANEL', panel: 'explorer' });
+    },
     'codeActions.OPEN_ACTION': (event, { tell, child }) => {
       tell(child('codeActions'), event);
     },

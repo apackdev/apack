@@ -1,4 +1,4 @@
-import { computed, useAttrs, useId } from 'vue';
+import { computed, useAttrs, useId, type Ref } from 'vue';
 
 /** What every field takes beside its value */
 export interface FieldProps {
@@ -46,6 +46,16 @@ export function useField(props: FieldProps) {
 
   return { id, frame, control };
 }
+
+/** What a screen may do with a field that is written in */
+export const fieldActions = (input: Readonly<Ref<HTMLInputElement | HTMLTextAreaElement | null>>) => ({
+  focus: () => input.value?.focus(),
+  /** Chooses all that is written, or what is between two places in it. The same place twice puts the cursor there */
+  select(from?: number, to = from) {
+    if (from === undefined) input.value?.select();
+    else input.value?.setSelectionRange(from, to!);
+  },
+});
 
 /** The box a field is written in. The focus is shown on the box, whose input has no outline of its own */
 export const FIELD_BOX =

@@ -9,7 +9,7 @@ export type PageType = (typeof PAGE_TYPES)[number];
 export const Document = entity(
   {
     title: text({ default: '' }),
-    /** Its text, in markdown. The pages under it are never written into it: they are drawn from `contains` */
+    /** Its text, in markdown. The pages under it are never written into it: they are drawn from `has_page` */
     content: text({ default: '' }),
     type: optional(choice({ options: PAGE_TYPES })),
     tags: list(text(), { default: [] }),
@@ -43,6 +43,9 @@ export const Document = entity(
 export type Document = RowOf<typeof Document>;
 export type PageId = IdOf<'Document'>;
 
+/** What a reference to a page is called in a text, beside those to threads and the rest */
+export const PAGE_REFERENCE = 'page';
+
 /** What the pages that are under no other stand under. There is one row of it, `TOP` */
 export const PageTree = entity({});
 export const TOP: IdOf<'PageTree'> = 'PageTree-top' as IdOf<'PageTree'>;
@@ -52,6 +55,8 @@ export const PackPages = entity({
   /** A hash of each page, by its id. One that is here and isn't a page any more was deleted by the user */
   written: json<Readonly<Record<string, string>>>({ default: {} }),
 });
+/** The pack a row is about */
+export const packOf = (id: IdOf<'PackPages'>): string => id.slice('PackPages-'.length);
 export const packPagesOf = (pack: string): IdOf<'PackPages'> => `PackPages-${pack}` as IdOf<'PackPages'>;
 
 export const relations = {
@@ -59,5 +64,5 @@ export const relations = {
    * What is under a page, and the only record of it. The weight is the page's place among the others there, from 1, so
    * their order is the user's own.
    */
-  contains: relation({ acyclic: true, weighted: true }),
+  has_page: relation({ acyclic: true, weighted: true }),
 };

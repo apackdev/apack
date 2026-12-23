@@ -95,6 +95,8 @@ export interface PackDefinition<F> {
   scripts?: readonly ScriptDefinition[];
   /** The flows it ships (`defineFlow`), each off until the user turns it on */
   flows?: readonly FlowDefinition[];
+  /** A folder of pages it ships: Markdown files with front matter. One that the user changes or deletes is theirs from then on */
+  documents?: FilePath;
   /** What it ships for the app to write: a path for what the SDK reads itself, or a `ContentSource` */
   content?: Readonly<Record<string, FilePath | ContentSource>>;
   /** How an entity of the pack's is written from content, where writing its fields isn't enough */

@@ -83,8 +83,8 @@ describe('what is in a folder', () => {
 
   it('is refused when the folder is gone', async () => {
     const folder = folderOf();
-    await expect(listFiles(folder, 'was here')).rejects.toMatchObject(refused('not-found', '"was here"'));
-    await expect(listFiles(path.join(folder, 'moved'))).rejects.toMatchObject(refused('not-found', '"moved"'));
+    await expect(listFiles(folder, 'was here')).rejects.toMatchObject(refused('not-found', '“was here”'));
+    await expect(listFiles(path.join(folder, 'moved'))).rejects.toMatchObject(refused('not-found', '“moved”'));
   });
 
   // A folder nobody may read is not one for the user that owns everything, and Windows has no such mode
@@ -139,13 +139,13 @@ describe('the text of a file', () => {
     const folder = folderOf({ 'a.md': '---\na: 1\n---\none\n' });
     fs.writeFileSync(path.join(folder, 'a.md'), '---\na: 1\n---\ntheirs\n');
     const write = (part: 'head' | 'text', next: string, base: string) => writeText(folder, 'a.md', part, next, base);
-    await expect(write('text', 'mine', 'one')).rejects.toMatchObject(refused('changed', '"a.md"'));
+    await expect(write('text', 'mine', 'one')).rejects.toMatchObject(refused('changed', '“a.md”'));
     expect(filesIn(folder)).toEqual({ 'a.md': '---\na: 1\n---\ntheirs\n' });
     await write('head', '---\na: 2\n---\n', '---\na: 1\n---\n');
     expect(filesIn(folder), 'which is about the part that was typed in').toEqual({ 'a.md': '---\na: 2\n---\ntheirs\n' });
 
     fs.rmSync(path.join(folder, 'a.md'));
-    await expect(write('text', 'mine', 'theirs')).rejects.toMatchObject(refused('not-found', '"a.md"'));
+    await expect(write('text', 'mine', 'theirs')).rejects.toMatchObject(refused('not-found', '“a.md”'));
     expect(filesIn(folder)).toEqual({});
   });
 
@@ -202,7 +202,7 @@ describe('the text of a file', () => {
     for (const file of ['latin.txt', 'zeros.txt', 'long.md']) {
       await expect(readText(folder, file)).rejects.toMatchObject({ kind: 'not-text' });
     }
-    await expect(readText(folder, 'deleted.md')).rejects.toMatchObject(refused('not-found', '"deleted.md"'));
+    await expect(readText(folder, 'deleted.md')).rejects.toMatchObject(refused('not-found', '“deleted.md”'));
   });
 });
 
@@ -210,8 +210,8 @@ describe('a new file', () => {
   it('has its name and text, and is never made over another', async () => {
     const folder = folderOf({ 'plan.md': 'mine', 'in/': '' });
     expect(await createFile(folder, 'in', ' new.md ', 'text')).toBe('in/new.md');
-    await expect(createFile(folder, '', 'plan.md', 'theirs')).rejects.toMatchObject(refused('taken', '"plan.md"'));
-    await expect(createFolder(folder, '', 'plan.md')).rejects.toMatchObject(refused('taken', '"plan.md"'));
+    await expect(createFile(folder, '', 'plan.md', 'theirs')).rejects.toMatchObject(refused('taken', '“plan.md”'));
+    await expect(createFolder(folder, '', 'plan.md')).rejects.toMatchObject(refused('taken', '“plan.md”'));
     expect(await createFolder(folder, 'in', 'deeper')).toBe('in/deeper');
     expect(filesIn(folder)).toEqual({ 'in/new.md': 'text', 'plan.md': 'mine' });
   });
@@ -243,13 +243,13 @@ describe('another name or place', () => {
 
   it('is refused where something has the name, which stays as it is', async () => {
     const folder = folderOf({ 'a.md': 'a', 'b.md': 'b' });
-    await expect(renameFile(folder, 'a.md', 'b.md')).rejects.toMatchObject(refused('taken', '"b.md"'));
+    await expect(renameFile(folder, 'a.md', 'b.md')).rejects.toMatchObject(refused('taken', '“b.md”'));
     expect(filesIn(folder)).toEqual({ 'a.md': 'a', 'b.md': 'b' });
 
     expect(await renameFile(folder, 'a.md', 'A.md'), 'its own, written otherwise').toBe('A.md');
     expect(await renameFile(folder, 'b.md', 'c.md')).toBe('c.md');
     expect(filesIn(folder)).toEqual({ 'A.md': 'a', 'c.md': 'b' });
-    await expect(renameFile(folder, 'b.md', 'd.md')).rejects.toMatchObject(refused('not-found', '"b.md"'));
+    await expect(renameFile(folder, 'b.md', 'd.md')).rejects.toMatchObject(refused('not-found', '“b.md”'));
   });
 
   it('is not for the folder itself, which would go from where the user keeps it', async () => {
@@ -264,11 +264,11 @@ describe('another name or place', () => {
   it('moves several, or none of them where one has nowhere to go', async () => {
     const files = { 'a.md': 'a', 'b.md': 'b', 'into/b.md': 'kept', 'one/c.md': '1', 'two/C.md': '2' };
     const folder = folderOf(files);
-    await expect(move(folder, ['a.md', 'b.md'], folder, 'into')).rejects.toMatchObject(refused('taken', '"b.md"'));
-    await expect(move(folder, ['one/c.md', 'two/C.md'], folder, 'into'), 'of one name').rejects.toMatchObject(refused('taken', '"C.md"'));
+    await expect(move(folder, ['a.md', 'b.md'], folder, 'into')).rejects.toMatchObject(refused('taken', '“b.md”'));
+    await expect(move(folder, ['one/c.md', 'two/C.md'], folder, 'into'), 'of one name').rejects.toMatchObject(refused('taken', '“C.md”'));
     await expect(move(folder, ['a.md', 'one'], folder, 'one')).rejects.toMatchObject(refused('invalid', 'into itself'));
-    await expect(move(folder, ['a.md', 'gone.md'], folder, 'into')).rejects.toMatchObject(refused('not-found', '"gone.md"'));
-    await expect(move(folder, ['a.md'], folder, 'nowhere')).rejects.toMatchObject(refused('not-found', '"nowhere"'));
+    await expect(move(folder, ['a.md', 'gone.md'], folder, 'into')).rejects.toMatchObject(refused('not-found', '“gone.md”'));
+    await expect(move(folder, ['a.md'], folder, 'nowhere')).rejects.toMatchObject(refused('not-found', '“nowhere”'));
     expect(filesIn(folder)).toEqual(files);
 
     await move(folder, ['a.md', 'one', 'into/b.md'], folder, 'into');
@@ -289,13 +289,13 @@ describe('another name or place', () => {
       { folder: there, file: 'b.md' },
     ];
     await expect(moveFiles(files, { folder: here, file: 'in' })).rejects.toMatchObject(
-      refused('invalid', '"b.md" can\'t be moved to another disk'),
+      refused('invalid', "“b.md” can't be moved to another disk"),
     );
-    await expect(move(here, ['a.md'], there)).rejects.toMatchObject(refused('invalid', '"a.md" can\'t be moved to another disk'));
+    await expect(move(here, ['a.md'], there)).rejects.toMatchObject(refused('invalid', "“a.md” can't be moved to another disk"));
 
     // One disk may be mounted in two places, between which nothing is renamed either
     other.saysSo = false;
-    await expect(move(here, ['a.md'], there)).rejects.toMatchObject(refused('invalid', '"a.md" can\'t be moved to another disk'));
+    await expect(move(here, ['a.md'], there)).rejects.toMatchObject(refused('invalid', "“a.md” can't be moved to another disk"));
     expect([filesIn(here), filesIn(there)]).toEqual([{ 'a.md': 'a' }, { 'b.md': 'b' }]);
   });
 });
@@ -306,7 +306,9 @@ it('finds the folder a person typed, their own by its short name', async () => {
   expect(await directoryAt('~')).toBe(os.homedir());
   await expect(directoryAt('  ')).rejects.toMatchObject({ kind: 'invalid' });
   await expect(directoryAt(path.join(folder, 'a.md'))).rejects.toMatchObject(refused('invalid', 'not a folder'));
-  await expect(directoryAt(path.join(folder, 'gone'))).rejects.toMatchObject(refused('not-found', '"gone"'));
+  await expect(directoryAt(path.join(folder, 'gone'))).rejects.toMatchObject(
+    refused('not-found', `There is no folder “${path.join(folder, 'gone')}”`),
+  );
 });
 
 it('says of each file it wrote or moved that the user did it', async () => {

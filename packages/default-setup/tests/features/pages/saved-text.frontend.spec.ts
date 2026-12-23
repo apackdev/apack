@@ -2,7 +2,7 @@
 import { effectScope, shallowRef, type EffectScope } from 'vue';
 import { mergeText } from '@apackdev/sdk/utils/pure';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useSavedText, type SavedText, type StoredText } from '#features/pages/saved-text.ts';
+import { dropTexts, renameTexts, saveTexts, useSavedText, type SavedText, type StoredText } from '#features/pages/fe/saved-text.ts';
 
 beforeEach(() => void vi.useFakeTimers());
 const scopes: EffectScope[] = [];
@@ -309,5 +309,106 @@ describe('a text that could not be saved', () => {
     typed.save();
     await pause();
     expect([typed.isSaved, typed.failure]).toEqual([true, undefined]);
+  });
+});
+
+describe('the texts of a file that gets another name', () => {
+  /** Files on a disk, and one of them that is open. A save is answered when the spec says */
+  function openFile() {
+    const folder = `folder-${count++}`;
+    const disk = new Map([[`${folder}/a.md`, 'one']]);
+    const file = shallowRef(`${folder}/a.md`);
+    const waiting: (() => void)[] = [];
+    const scope = effectScope();
+    scopes.push(scope);
+    const typed = scope.run(() =>
+      useSavedText(() => {
+        const at = file.value;
+        return {
+          name: `${at}/text`,
+          text: 'one',
+          save: async (text) => {
+            const { promise, resolve } = Promise.withResolvers<void>();
+            waiting.push(resolve);
+            await promise;
+            if (!disk.has(at)) return { ok: false, failure: { kind: 'not-found', message: 'It is no longer there' } };
+            disk.set(at, text);
+            return { ok: true, value: { text } };
+          },
+        };
+      }),
+    )!;
+    return {
+      folder,
+      disk,
+      typed,
+      close: () => scope.stop(),
+      /** Lets every save that was asked for go on */
+      async answer() {
+        for (const go of waiting.splice(0)) go();
+        await vi.advanceTimersByTimeAsync(0);
+      },
+      /** What the disk does, and what the window does once it is answered */
+      renameOnDisk(name: string) {
+        disk.set(`${folder}/${name}`, disk.get(file.value)!);
+        disk.delete(file.value);
+      },
+      follow(name: string) {
+        renameTexts(file.value, `${folder}/${name}`);
+        file.value = `${folder}/${name}`;
+      },
+    };
+  }
+
+  it('are stored before it, with what was typed while that went on', async () => {
+    const { answer, disk, folder, typed } = openFile();
+    typed.text = 'one two';
+    let isStored: boolean | undefined;
+    void saveTexts(folder).then((stored) => (isStored = stored));
+    typed.text = 'one two three';
+    await answer();
+    expect([disk.get(`${folder}/a.md`), isStored], 'the second one is on its way').toEqual(['one two', undefined]);
+    await answer();
+    expect([disk.get(`${folder}/a.md`), isStored]).toEqual(['one two three', true]);
+    expect(await saveTexts(folder), 'when nothing waits').toBe(true);
+  });
+
+  it('say so when they can’t be stored', async () => {
+    const { answer, disk, folder, typed } = openFile();
+    typed.text = 'one two';
+    disk.clear();
+    const stored = saveTexts(`${folder}/a.md`);
+    await answer();
+    expect(await stored).toBe(false);
+    expect(await saveTexts(`${folder}/a`), 'another file’s').toBe(true);
+  });
+
+  it('go on under the new name, and what was typed meanwhile is stored there', async () => {
+    const { answer, disk, folder, follow, renameOnDisk, typed } = openFile();
+    renameOnDisk('b.md');
+    typed.text = 'one two';
+    await pause();
+    await answer();
+    expect([typed.text, typed.failure?.message]).toEqual(['one two', 'It is no longer there']);
+    follow('b.md');
+    expect(typed.text, 'nothing typed is gone').toBe('one two');
+    await pause();
+    await answer();
+    expect([...disk]).toEqual([[`${folder}/b.md`, 'one two']]);
+    expect([typed.isSaved, typed.failure]).toEqual([true, undefined]);
+  });
+
+  it('are let go of with it, so another file of its name starts as it is', async () => {
+    const { answer, close, disk, folder, typed } = openFile();
+    typed.text = 'one two';
+    disk.clear();
+    close();
+    await answer();
+    dropTexts(folder);
+    const scope = effectScope();
+    scopes.push(scope);
+    const save: StoredText['save'] = async (text) => ({ ok: true, value: { text } });
+    const next = scope.run(() => useSavedText(() => ({ name: `${folder}/a.md/text`, text: 'new', save })))!;
+    expect([next.text, next.isSaved]).toEqual(['new', true]);
   });
 });

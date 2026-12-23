@@ -56,6 +56,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useNow } from '@apackdev/ui/composables/useNow';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import Highlight from '@apackdev/ui/design/Highlight';
@@ -72,7 +73,6 @@ import type { FlowSummary } from '../views.ts';
 import { FlowIcon } from './icons.ts';
 import RunState from './RunState.vue';
 import { useFlowActions } from './use-flow-actions.ts';
-import { useNow } from './use-now.ts';
 
 /** Every flow, with what starts it, whether it does, and how it last went */
 const props = defineProps<{ flows: readonly FlowSummary[] | undefined; query: string }>();
@@ -82,7 +82,7 @@ const { view } = useFeature('flows');
 const { add, duplicate, rename, setEnabled, exportThese, remove } = useFlowActions();
 
 const last = view.lastRuns(() => ({ flows: (props.flows ?? []).map(({ id }) => id) }), { keepPrevious: true });
-const now = useNow(() => 30_000);
+const now = useNow();
 
 const nodes = computed((): TreeNode<FlowSummary>[] => {
   const words = props.query.toLowerCase().split(/\s+/).filter(Boolean);
