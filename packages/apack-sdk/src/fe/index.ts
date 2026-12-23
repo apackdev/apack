@@ -35,7 +35,7 @@ export { pasteIntoElement } from './input-paste.ts';
 export { _surfaceRunning, _readSurfaceData, _useSurfaceData } from './surface-data.ts';
 export { untypedUseView, type UseViewOptions, type ViewState } from './views.ts';
 export { freshKey } from './fresh-key.ts';
-export type { ViewDiagnostics, ViewRequest, ViewUpdate } from '../framework/views.ts';
+export type { ViewRequest, ViewUpdate } from '../framework/views.ts';
 export { useShell, type Shell, type HostShellEvent, type HostShellState, type ShellPanelSizes } from './shell.ts';
 export { isAnyMenuOpen, onMenuOpenChange, useTrackedMenuOpen } from './menu-state.ts';
 export { getDslDeclaration, getDslDeclarations, onDslDeclarationsChanged, useDslDeclarations } from './dsl-reader.ts';

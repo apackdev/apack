@@ -140,8 +140,6 @@ export function fakeMonaco() {
       },
       create: createEditor,
       createDiffEditor: createEditor,
-      defineTheme() {},
-      setTheme() {},
     },
     typescript: { typescriptDefaults: defaults, javascriptDefaults: defaults },
     html: { htmlDefaults: { options: {}, setOptions() {} } },

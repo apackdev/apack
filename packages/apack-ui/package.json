@@ -3,11 +3,6 @@
   "version": "0.1.0",
   "description": "Vue components, editors and composables for apack pack UIs",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/spankyed/apack.git",
-    "directory": "packages/apack-ui"
-  },
   "type": "module",
   "files": [
     "dist"
@@ -296,11 +291,6 @@
       "types": "./dist/design/CopyButton.d.ts",
       "default": "./dist/design/CopyButton.js"
     },
-    "./design/CopyFeedback": {
-      "@apackdev/source": "./src/design/CopyFeedback.ts",
-      "types": "./dist/design/CopyFeedback.d.ts",
-      "default": "./dist/design/CopyFeedback.js"
-    },
     "./design/DiffEditor": {
       "@apackdev/source": "./src/design/DiffEditor.ts",
       "types": "./dist/design/DiffEditor.d.ts",
@@ -340,11 +330,6 @@
       "@apackdev/source": "./src/design/ScrollToBottomFob.ts",
       "types": "./dist/design/ScrollToBottomFob.d.ts",
       "default": "./dist/design/ScrollToBottomFob.js"
-    },
-    "./design/Select": {
-      "@apackdev/source": "./src/design/Select.ts",
-      "types": "./dist/design/Select.d.ts",
-      "default": "./dist/design/Select.js"
     },
     "./design/ToastNotification": {
       "@apackdev/source": "./src/design/ToastNotification.ts",
@@ -416,25 +401,24 @@
       "types": "./dist/monaco/text.d.ts",
       "default": "./dist/monaco/text.js"
     },
-    "./monaco/theme": {
-      "@apackdev/source": "./src/monaco/theme.ts",
-      "types": "./dist/monaco/theme.d.ts",
-      "default": "./dist/monaco/theme.js"
-    },
     "./tailwind-preset": {
       "@apackdev/source": "./src/tailwind-preset.ts",
       "types": "./dist/tailwind-preset.d.ts",
       "default": "./dist/tailwind-preset.js"
+    },
+    "./theme": {
+      "@apackdev/source": "./src/theme.ts",
+      "types": "./dist/theme.d.ts",
+      "default": "./dist/theme.js"
     },
     "./utils/json-detection": {
       "@apackdev/source": "./src/utils/json-detection.ts",
       "types": "./dist/utils/json-detection.d.ts",
       "default": "./dist/utils/json-detection.js"
     },
-    "./utils/path-truncation": {
-      "@apackdev/source": "./src/utils/path-truncation.ts",
-      "types": "./dist/utils/path-truncation.d.ts",
-      "default": "./dist/utils/path-truncation.js"
+    "./tokens.css": {
+      "@apackdev/source": "./src/tokens.css",
+      "default": "./dist/tokens.css"
     }
   },
   "peerDependencies": {
@@ -484,10 +468,6 @@
     "lowlight": "^3.3.0",
     "prosemirror-markdown": "^1.13.9",
     "tiptap-markdown": "^0.9.0"
-  },
-  "publishConfig": {
-    "access": "public",
-    "provenance": true
   },
   "devDependencies": {
     "@types/markdown-it": "^14.1.2",

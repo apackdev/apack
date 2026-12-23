@@ -1,4 +1,3 @@
-import { execFile } from 'child_process';
 import { ipcMain, powerMonitor, shell, utilityProcess } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -11,7 +10,6 @@ import { PortBroker } from './port-broker.ts';
 import { logInfo, logError, logWarn, getLogger, logStartupBanner } from './logger.ts';
 import { getAppEnvironment } from '../../app-environment.ts';
 import { relaunchWithoutLink } from '../ProtocolHandler.ts';
-import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { answerWhileWorking, processWork, type WorkReading } from '@apackdev/sdk/progress';
 
 export class ApiServer implements AppModule {
@@ -25,8 +23,6 @@ export class ApiServer implements AppModule {
   private restartReset?: ReturnType<typeof setTimeout>;
   /** Pending delayed restart timer scheduled after a crash exit, cancelled on reload/quit/start */
   private restartTimer?: ReturnType<typeof setTimeout>;
-  /** In-flight `startApiServer()` promise so concurrent starts serialize across async orphan cleanup */
-  private starting?: Promise<void>;
   /**
    * The current startup's readiness, which `waitForReady` hands out. A crash before the API is ready restarts it
    * within the same startup, so the promise is renewed only once it has settled: the launch that becomes ready
@@ -116,8 +112,8 @@ export class ApiServer implements AppModule {
     });
 
     // The quit waits for the API to have gone, and then finishes whatever the wait ended in. Nothing asks for a
-    // quit twice — not a harness, not the OS — so one cancelled for good leaves the app up and idle. An API that
-    // outlived it is ended by the next launch, which kills an orphaned one before starting its own.
+    // quit twice — not a harness, not the OS — so one cancelled for good leaves the app up and idle. An API still
+    // there after it is a utility process, which ends itself once the app that started it is gone.
     app.on('before-quit', (event) => {
       if (this.shutdownComplete) return;
       event.preventDefault();
@@ -125,8 +121,8 @@ export class ApiServer implements AppModule {
       this.clearRestartTimer();
       clearTimeout(this.restartReset);
       this.portBroker.onBackendStopped();
-      const stopProcess = () => this.processManager.stop(API_CONFIG.SHUTDOWN_TIMEOUT);
-      this.shutdown ??= (this.starting ? this.starting.catch(() => {}).then(stopProcess) : stopProcess())
+      this.shutdown ??= this.processManager
+        .stop(API_CONFIG.SHUTDOWN_TIMEOUT)
         .catch((error) => {
           logError('[MAIN] API shutdown failed; quitting without it:', error);
         })
@@ -144,75 +140,17 @@ export class ApiServer implements AppModule {
     }
   }
 
-  private startApiServer(): Promise<void> {
-    if (this.starting) return this.starting;
-    if (this.isShuttingDown || this.processManager.isRunning()) return Promise.resolve();
+  private startApiServer(): void {
+    if (this.isShuttingDown || this.processManager.isRunning()) return;
     this.clearRestartTimer();
-
-    this.starting = (async () => {
-      try {
-        this.lastError = undefined; // Clear stale error so getStatus() doesn't report old crashes during restart
-        // A launch after the last one settled starts a new startup; a restart after a crash continues the current one
-        if (!this.serverReadyResolve) this.serverReady = this.createReadyPromise();
-        logInfo('[MAIN] Starting API server...');
-        broadcastEvent({ type: API_EVENTS.STARTING });
-
-        const paths = getApiPaths();
-        await this.cleanupOrphanedApiChildren(paths.apiPath);
-        if (this.isShuttingDown || this.processManager.isRunning()) return;
-        await this.launchApiServer(paths.apiPath);
-      } finally {
-        this.starting = undefined;
-      }
-    })();
-    return this.starting;
+    this.lastError = undefined; // Clear stale error so getStatus() doesn't report old crashes during restart
+    // A launch after the last one settled starts a new startup; a restart after a crash continues the current one
+    if (!this.serverReadyResolve) this.serverReady = this.createReadyPromise();
+    logInfo('[MAIN] Starting API server...');
+    this.launchApiServer(getApiPaths().apiPath);
   }
 
-  private async cleanupOrphanedApiChildren(apiPath: string): Promise<void> {
-    if (process.platform !== 'darwin' && process.platform !== 'linux') return;
-
-    const serverPath = path.join(apiPath, 'dist', 'server.js');
-    const psOutput = await new Promise<string>((resolve) => {
-      execFile('ps', ['-axo', 'pid=,ppid=,command='], (error, stdout) => {
-        if (error) {
-          logWarn('[MAIN] Failed to inspect existing API processes before startup:', error.message);
-          resolve('');
-          return;
-        }
-        resolve(stdout);
-      });
-    });
-
-    for (const line of psOutput.split('\n')) {
-      const match = line.trim().match(/^(\d+)\s+(\d+)\s+(.+)$/);
-      if (!match) continue;
-
-      const pid = Number(match[1]);
-      const ppid = Number(match[2]);
-      const command = match[3];
-      if (pid === process.pid) continue;
-      if (!command.includes(serverPath)) continue;
-      if (!command.includes('apack')) continue;
-
-      if (ppid !== 1) {
-        logWarn('[MAIN] Existing API child found before startup; leaving attached process alone', { pid, ppid });
-        continue;
-      }
-
-      try {
-        process.kill(pid, 'SIGKILL');
-        logWarn('[MAIN] Killed orphaned API child before startup', { pid, ppid, serverPath });
-      } catch (error) {
-        logWarn('[MAIN] Failed to kill orphaned API child before startup', {
-          pid,
-          ppid,
-          error: errorMessage(error),
-        });
-      }
-    }
-  }
-
-  private async launchApiServer(apiPath: string): Promise<void> {
+  private launchApiServer(apiPath: string): void {
     // Validate API path exists
     logInfo(`[MAIN] Checking API path: ${apiPath}`);
     if (!fs.existsSync(apiPath)) {
@@ -233,7 +171,6 @@ export class ApiServer implements AppModule {
       return;
     }
     logInfo('[MAIN] Server file found, proceeding with launch...');
-    if (this.isShuttingDown) return;
 
     // Fork as an Electron UtilityProcess so the API runs on Electron's built-in Node 24 in both dev and production
     // and can receive brokered MessagePortMain channels directly from main.
@@ -313,7 +250,7 @@ export class ApiServer implements AppModule {
       this.clearRestartTimer();
       this.restartTimer = setTimeout(() => {
         this.restartTimer = undefined;
-        void this.startApiServer();
+        this.startApiServer();
       }, API_CONFIG.RESTART_DELAY);
     } else if (this.restartAttempts >= API_CONFIG.MAX_RESTART_ATTEMPTS) {
       // What the API said as it exited is what the user is shown: an unreadable database names its fix there
@@ -373,13 +310,12 @@ export class ApiServer implements AppModule {
       try {
         this.clearRestartTimer();
         clearTimeout(this.restartReset);
-        if (this.starting) await this.starting.catch(() => {});
         // Read by `handleServerReady`, which happens after this resolves — so it is a flag and not this
         // promise, however much one field would be tidier than two
         this.announceReload = true;
         this.portBroker.onBackendStopped();
         await this.processManager.stop(API_CONFIG.SHUTDOWN_TIMEOUT);
-        await this.startApiServer();
+        this.startApiServer();
       } finally {
         this.reloading = undefined;
       }

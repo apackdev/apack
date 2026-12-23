@@ -3,7 +3,8 @@
 // **The registry is what a command's code is**, as it is a view's: each ask finds the command in what its pack
 // registers now. A pack registered again, or gone, stops what its earlier code still runs, and whoever asked is
 // answered `abandoned`, as a system that stops answers its own.
-import type { PortOutcome } from '@apackdev/state';
+import { types } from 'node:util';
+import type { PortOutcome, Transact } from '@apackdev/state';
 import type { CommandScope, FeatureCommand } from '@apackdev/sdk/framework';
 import { splitRef } from '@apackdev/sdk/ids';
 import { reportError } from '@apackdev/sdk/logger';
@@ -58,7 +59,10 @@ export interface CommandRunner {
   open(): () => void;
 }
 
-export function createCommandRunner(packs: Pick<PackRegistry, 'onRegistrationChanged'>): CommandRunner {
+export function createCommandRunner(
+  packs: Pick<PackRegistry, 'onRegistrationChanged'>,
+  transact: Transact = (unit) => unit(),
+): CommandRunner {
   /** What stops each command that has not ended, and the pack whose code it runs */
   const running = new Map<AbortController, { packId: string; abandon(): void }>();
 
@@ -98,13 +102,20 @@ export function createCommandRunner(packs: Pick<PackRegistry, 'onRegistrationCha
           stopping.abort(new Error(`"${ref}" stopped`));
         },
       });
+      let answer: unknown;
+      const call = () => {
+        answer = command.run(args as never, scope);
+      };
       try {
-        const answer = command.run(args as never, scope);
-        if (isPromise(answer)) answer.then((value) => end({ ok: true, value }), threw);
-        else end({ ok: true, value: answer });
+        // Told by the function and not by what it returns: a unit is opened before there is anything returned to look at
+        if (types.isAsyncFunction(command.run)) call();
+        else transact(call);
       } catch (error) {
         threw(error);
       }
+      // Once it threw this ends nothing, and still hears a promise whose unit could not be kept
+      if (isPromise(answer)) answer.then((value) => end({ ok: true, value }), threw);
+      else end({ ok: true, value: answer });
       return () => {
         if (running.delete(stopping)) stopping.abort(new Error('Nobody waits for the answer'));
       };

@@ -16,9 +16,7 @@
 
         <div v-if="$slots.actions || props.showDefaultActions" class="dialog-actions">
           <slot name="actions">
-            <button v-if="props.showDefaultActions" type="button" class="dialog-button cancel" @click="handleCancel">
-              {{ props.cancelText || 'Cancel' }}
-            </button>
+            <button v-if="props.showDefaultActions" type="button" class="dialog-button cancel" @click="handleCancel"> Cancel </button>
             <button v-if="props.showDefaultActions" type="submit" class="dialog-button submit" @click="handleConfirm">
               {{ props.confirmText || 'Confirm' }}
             </button>
@@ -43,7 +41,6 @@ const props = defineProps<{
   title?: string;
   description?: string;
   showDefaultActions?: boolean;
-  cancelText?: string;
   confirmText?: string;
   showCloseButton?: boolean;
   contentClass?: string;

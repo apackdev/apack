@@ -21,7 +21,6 @@ export default defineConfigWithVueTs(
     '**/coverage/**',
     '**/.apack/**',
     '**/__generated__/**',
-    '**/publish/**',
     'packages/apack-cli/templates/**',
     'tests/**',
   ]),

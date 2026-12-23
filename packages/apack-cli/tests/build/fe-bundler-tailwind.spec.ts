@@ -1,11 +1,10 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { uiTailwindPreset } from '@apackdev/ui/tailwind-preset';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bundlePackFE } from '../../src/build/fe-bundler';
 
-// Computed here rather than taken from @app/internal-publish-checks, whose import checks that
-// the published packages' dist is up to date — irrelevant to this suite, which builds from source.
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 
 /**
@@ -63,6 +62,40 @@ describe('pack FE Tailwind setup', () => {
     expect(emittedCss(packDir)).toContain('#abc123');
   });
 
+  it("makes a class of every colour of the app's theme, and leaves what the colour is to the window", async () => {
+    const names = Object.entries(uiTailwindPreset.theme.extend.colors).flatMap(([name, value]) =>
+      typeof value === 'string' ? [name] : Object.keys(value).map((shade) => (shade === 'DEFAULT' ? name : `${name}-${shade}`)),
+    );
+    expect(names).toEqual(expect.arrayContaining(['raised', 'fg-muted', 'danger']));
+    const packDir = makePack({ entry: `export const cls = '${names.map((name) => `bg-${name}`).join(' ')}';\n` });
+    expect(await build(packDir)).toEqual({ success: true });
+    const css = emittedCss(packDir);
+    expect(names.filter((name) => !new RegExp(`\\.bg-${name}\\s*\\{`).test(css))).toEqual([]);
+    // A value here would come after the window's stylesheet and hold every window to one theme
+    expect(css).not.toMatch(/--(?:raised|fg-muted|danger)\s*:/);
+  });
+
+  it("adds the app's theme to a pack's own config, whose names win", async () => {
+    const packDir = makePack({
+      tailwindConfig:
+        "export default { content: ['./src/**/*.ts'].map((glob) => new URL(glob, import.meta.url).pathname), theme: { extend: { colors: { proof: '#123456', raised: '#abcdef' } } } };\n",
+      entry: "export const cls = 'bg-proof bg-raised bg-surface';\n",
+    });
+    expect(await build(packDir)).toEqual({ success: true });
+    const css = emittedCss(packDir);
+    expect(css).toContain('18 52 86');
+    expect(css).toContain('171 205 239');
+    expect(css).toContain('var(--surface)');
+  });
+
+  it("builds a pack that does not depend on @apackdev/ui with Tailwind's own theme", async () => {
+    const packDir = makePack({ entry: "export const cls = 'bg-raised text-red-500';\n", linkNodeModules: false });
+    expect(await build(packDir)).toEqual({ success: true });
+    const css = emittedCss(packDir);
+    expect(css).toContain('.text-red-500');
+    expect(css).not.toContain('.bg-raised');
+  });
+
   it('fails the build when a pack that bundles @apackdev/ui has a tailwind.config that throws', async () => {
     const packDir = makePack({
       manifest: { build: { bundleUi: true } },
@@ -74,11 +107,8 @@ describe('pack FE Tailwind setup', () => {
     expect(result.error).toContain('bad tailwind config');
   });
 
-  it("fails the build when a bundleUi pack's tailwind.config has no usable content", async () => {
-    const packDir = makePack({
-      manifest: { build: { bundleUi: true } },
-      tailwindConfig: 'export default { theme: {} };\n',
-    });
+  it("fails the build when a pack's tailwind.config has no usable content", async () => {
+    const packDir = makePack({ tailwindConfig: 'export default { theme: {} };\n' });
     const result = await build(packDir);
     expect(result.success).toBe(false);
     expect(result.error).toContain('`content`');
@@ -92,8 +122,8 @@ describe('pack FE Tailwind setup', () => {
     expect(result.error).toContain('build.bundleUi');
   });
 
-  /** A bundleUi pack whose @apackdev/ui resolves but has no build: a checkout before packages:build */
-  function uiWithoutBuild(): string {
+  /** A bundleUi pack whose @apackdev/ui resolves to a copy with these built files; none is a checkout before packages:build */
+  function packWithUi(dist: Record<string, string> = {}): string {
     const packDir = makePack({ manifest: { build: { bundleUi: true } }, linkNodeModules: false });
     const modules = path.join(packDir, 'node_modules', '@apackdev');
     fs.mkdirSync(path.join(modules, 'ui'), { recursive: true });
@@ -104,15 +134,33 @@ describe('pack FE Tailwind setup', () => {
     fs.symlinkSync(path.join(REPO_ROOT, 'packages', 'apack-sdk'), path.join(modules, 'sdk'), 'dir');
     fs.writeFileSync(
       path.join(modules, 'ui', 'package.json'),
-      JSON.stringify({ name: '@apackdev/ui', version: '0.0.0', exports: { '.': './dist/index.js', './package.json': './package.json' } }),
+      JSON.stringify({
+        name: '@apackdev/ui',
+        version: '0.0.0',
+        type: 'module',
+        exports: { './package.json': './package.json', './*': './dist/*.js' },
+      }),
     );
+    for (const [file, content] of Object.entries(dist)) {
+      fs.mkdirSync(path.dirname(path.join(modules, 'ui', 'dist', file)), { recursive: true });
+      fs.writeFileSync(path.join(modules, 'ui', 'dist', file), content);
+    }
     return packDir;
   }
+
+  it('makes the classes of the @apackdev/ui a pack bundles', async () => {
+    const packDir = packWithUi({
+      'design/Button.js': "export default { class: 'bg-solid' };\n",
+      'tailwind-preset.js': "export const uiTailwindPreset = { theme: { extend: { colors: { solid: 'rgb(var(--solid))' } } } };\n",
+    });
+    expect(await build(packDir)).toEqual({ success: true });
+    expect(emittedCss(packDir)).toContain('.bg-solid');
+  });
 
   it("fails the build when a bundleUi pack's @apackdev/ui has no build to read classes from", async () => {
     // Resolving the package isn't enough: Tailwind reads its compiled output, and an empty dist globs
     // nothing, which would ship every @apackdev/ui component unstyled with no error at all.
-    const packDir = uiWithoutBuild();
+    const packDir = packWithUi();
 
     const result = await build(packDir);
     expect(result.success).toBe(false);
@@ -123,10 +171,7 @@ describe('pack FE Tailwind setup', () => {
   it("fails the build when a bundleUi pack's @apackdev/ui dist holds no module to read", async () => {
     // A dist with only declarations in it is the same silence: Tailwind's glob matches no file either
     // way, so "the directory exists and is not empty" is not the question worth asking
-    const packDir = uiWithoutBuild();
-    const dist = path.join(packDir, 'node_modules', '@apackdev', 'ui', 'dist', 'design');
-    fs.mkdirSync(dist, { recursive: true });
-    fs.writeFileSync(path.join(dist, 'button.d.ts'), 'export declare const x: number;\n');
+    const packDir = packWithUi({ 'design/Button.d.ts': 'export declare const x: number;\n' });
 
     const result = await build(packDir);
     expect(result.success).toBe(false);

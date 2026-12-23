@@ -1,8 +1,8 @@
-/* Tiptap ProseMirror content styles — dark theme */
+/* Tiptap ProseMirror content styles, in the colours of `tokens.css` */
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) {
   outline: none;
-  color: rgb(245 245 245); /* text-neutral-100 */
+  color: rgb(var(--fg));
   font-size: 0.9375rem; /* 15px */
   line-height: 1.5;
 }
@@ -43,19 +43,19 @@
 
 /* Inline code */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) code {
-  background: rgb(45 42 40);
-  border: 1px solid rgb(80 80 80);
+  background: rgb(var(--raised));
+  border: 1px solid rgb(var(--line-strong));
   border-radius: 0.25rem;
   padding: 0.15em 0.35em;
   font-size: 0.875em;
   font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
-  color: rgb(235 137 100);
+  color: rgb(var(--syntax-string));
 }
 
 /* Code blocks */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) pre {
-  background: rgb(30 30 30);
-  border: 1px solid rgb(55 55 55);
+  background: rgb(var(--sunken));
+  border: 1px solid rgb(var(--line));
   border-radius: 0.375rem;
   padding: 0.75em 1em;
   margin: 0.5em 0;
@@ -68,7 +68,7 @@
   border-radius: 0;
   border: none;
   font-size: 0.85em;
-  color: rgb(180 185 190);
+  color: rgb(var(--fg));
 }
 
 /* Code block copy button (wrapper rendered via node view) */
@@ -91,10 +91,10 @@
   width: 1.75rem;
   height: 1.75rem;
   padding: 0;
-  background: rgb(45 45 45);
-  border: 1px solid rgb(70 70 70);
+  background: rgb(var(--raised));
+  border: 1px solid rgb(var(--line-strong));
   border-radius: 0.25rem;
-  color: rgb(180 185 190);
+  color: rgb(var(--fg-muted));
   cursor: pointer;
   opacity: 0;
   transition:
@@ -111,26 +111,26 @@
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .code-block-copy-btn:hover {
-  background: rgb(60 60 60);
-  color: rgb(235 235 235);
+  background: rgb(var(--hover));
+  color: rgb(var(--fg));
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .code-block-copy-btn.is-copied {
-  color: rgb(134 239 172);
+  color: rgb(var(--success-text));
 }
 
 /* Blockquote */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) blockquote {
-  border-left: 3px solid rgb(64 64 64); /* border-neutral-700 */
+  border-left: 3px solid rgb(var(--line-strong));
   padding-left: 1rem;
   margin: 0.5em 0;
-  color: rgb(163 163 163); /* text-neutral-400 */
+  color: rgb(var(--fg-muted));
 }
 
 /* Horizontal rule */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) hr {
   border: none;
-  border-top: 1px solid rgb(64 64 64);
+  border-top: 1px solid rgb(var(--line-strong));
   margin: 0.75em 0;
 }
 
@@ -178,7 +178,7 @@
   appearance: none;
   width: 0.9em;
   height: 0.9em;
-  border: 1.5px solid rgb(115 115 115);
+  border: 1.5px solid rgb(var(--fg-subtle));
   border-radius: 3px;
   background: transparent;
   cursor: pointer;
@@ -197,12 +197,12 @@
   clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
   transform: scale(0);
   transition: transform 120ms ease-in-out;
-  background: white;
+  background: rgb(var(--fg-on-accent));
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type='taskList'] li label input[type='checkbox']:checked {
-  background: rgb(96 165 250);
-  border-color: rgb(96 165 250);
+  background: rgb(var(--accent));
+  border-color: rgb(var(--accent));
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type='taskList'] li label input[type='checkbox']:checked::before {
@@ -216,7 +216,7 @@
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type='taskList'] li[data-checked='true'] > div {
   text-decoration: line-through;
-  color: rgb(115 115 115);
+  color: rgb(var(--fg-subtle));
 }
 
 /* Table */
@@ -228,26 +228,26 @@
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) th,
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) td {
-  border: 1px solid rgb(64 64 64);
+  border: 1px solid rgb(var(--line-strong));
   padding: 0.4rem 0.6rem;
   text-align: left;
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) th {
-  background: rgb(38 38 38);
+  background: rgb(var(--raised));
   font-weight: 600;
 }
 
 /* Links */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) a {
-  color: rgb(96 165 250); /* blue-400 */
+  color: rgb(var(--accent-text));
   text-decoration: underline;
   text-underline-offset: 2px;
   position: relative;
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) a:hover {
-  color: rgb(147 197 253); /* blue-300 */
+  text-decoration-thickness: 2px;
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) a:hover::after {
@@ -259,9 +259,9 @@
   padding: 2px 8px;
   font-size: 12px;
   line-height: 1.4;
-  color: rgb(212 212 212);
-  background: rgb(38 38 38);
-  border: 1px solid rgb(64 64 64);
+  color: rgb(var(--fg));
+  background: rgb(var(--overlay));
+  border: 1px solid rgb(var(--line-strong));
   border-radius: 4px;
   white-space: nowrap;
   z-index: 50;
@@ -284,7 +284,7 @@
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .sub-document-link.ProseMirror-selectednode {
   outline: none;
-  background-color: rgb(64 64 64);
+  background-color: rgb(var(--selected));
   border-radius: 3px;
   margin-left: -0.6rem;
   padding-left: 0.6rem;
@@ -292,14 +292,14 @@
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .sub-document-link-icon {
   flex-shrink: 0;
-  color: rgb(163 163 163);
+  color: rgb(var(--fg-muted));
   display: flex;
   margin-left: -0.1rem;
   align-items: center;
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .sub-document-link-title {
-  color: rgb(212 212 212);
+  color: rgb(var(--fg));
   font-weight: 600;
 }
 
@@ -312,7 +312,7 @@
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .is-empty::before {
   content: attr(data-placeholder);
   float: left;
-  color: rgb(115 115 115); /* neutral-500 */
+  color: rgb(var(--fg-subtle));
   pointer-events: none;
   height: 0;
 }
@@ -325,8 +325,8 @@
 
 /* Command segment styling (the /commandName text when a command is selected) */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .command-segment {
-  background: rgba(255, 255, 255, 0.08);
-  color: rgb(180, 180, 255);
+  background: rgb(var(--tag-3) / 0.1);
+  color: rgb(var(--tag-3));
   border-radius: 3px;
   padding: 3px 4px;
   font-weight: 500;
@@ -335,7 +335,7 @@
 /* Command placeholder (shown after /commandName when no body text typed) */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) p.has-command-placeholder::after {
   content: attr(data-command-placeholder);
-  color: rgb(115 115 115); /* neutral-500 — matches existing placeholder */
+  color: rgb(var(--fg-subtle));
   pointer-events: none;
 }
 
@@ -345,7 +345,7 @@
   height: auto;
   border-radius: 0.5rem;
   margin: 0.5em 0;
-  border: 1px solid rgb(38 38 38); /* border-neutral-800 */
+  border: 1px solid rgb(var(--line));
   transition:
     filter 0.2s ease,
     box-shadow 0.2s ease;
@@ -358,7 +358,7 @@
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) img.ProseMirror-selectednode,
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) img.image-in-selection {
   outline: none;
-  box-shadow: 0 0 0 2px rgb(96 165 250);
+  box-shadow: 0 0 0 2px rgb(var(--accent-text));
   transition: box-shadow 0.15s ease;
 }
 
@@ -377,7 +377,7 @@
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul.ProseMirror-selectednode,
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) ol.ProseMirror-selectednode {
   outline: none;
-  background-color: rgb(64 64 64 / 0.5);
+  background-color: rgb(var(--selected) / 0.6);
   border-radius: 3px;
   margin-left: -0.6rem;
   padding-left: 0.6rem;
@@ -397,7 +397,7 @@
   cursor: pointer;
   padding: 0;
   margin-top: 0.3rem;
-  color: rgb(163 163 163);
+  color: rgb(var(--fg-muted));
   font-size: 0.8rem;
   line-height: 1;
   flex-shrink: 0;
@@ -426,7 +426,7 @@
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) [data-type='details'] summary {
   cursor: pointer;
   font-weight: 600;
-  color: rgb(212 212 212);
+  color: rgb(var(--fg));
   user-select: none;
 }
 
@@ -469,7 +469,7 @@
   left: 3.25rem;
   right: 0;
   height: 2px;
-  background: #3b82f6;
+  background: rgb(var(--accent));
   pointer-events: none;
   z-index: 20;
   border-radius: 1px;
@@ -530,30 +530,30 @@
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='thread'] {
-  background: rgb(96 165 250 / 0.15);
-  color: rgb(147 197 253);
+  background: rgb(var(--tag-1) / 0.1);
+  color: rgb(var(--tag-1));
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='document'] {
-  background: rgb(168 85 247 / 0.15);
-  color: rgb(196 148 255);
+  background: rgb(var(--tag-3) / 0.1);
+  color: rgb(var(--tag-3));
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='folder'] {
-  background: rgb(96 165 250 / 0.15);
-  color: rgb(147 197 253);
+  background: rgb(var(--tag-1) / 0.1);
+  color: rgb(var(--tag-1));
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='note'],
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='task'],
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .reference-pill[data-ref-type='tasklist'] {
-  background: rgb(34 197 94 / 0.15);
-  color: rgb(134 239 172);
+  background: rgb(var(--tag-4) / 0.1);
+  color: rgb(var(--tag-4));
 }
 
 .tiptap-wrapper .ProseMirror[contenteditable='true'] .reference-pill.ProseMirror-selectednode {
   outline: none;
-  box-shadow: 0 0 0 2px rgb(96 165 250);
+  box-shadow: 0 0 0 2px rgb(var(--accent-text));
 }
 
 .tiptap-wrapper :is(.ProseMirror[contenteditable='false'], .tiptap-body) .reference-pill.ProseMirror-selectednode {
@@ -592,8 +592,8 @@
   transform: translate(-50%, -50%);
   width: 24px;
   height: 24px;
-  border: 2px solid rgb(96 165 250 / 0.3);
-  border-top-color: rgb(96 165 250);
+  border: 2px solid rgb(var(--accent) / 0.3);
+  border-top-color: rgb(var(--accent-text));
   border-radius: 50%;
   animation: spinner-rotate 0.8s linear infinite;
 }
@@ -665,11 +665,11 @@
 
 /* Search highlights */
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .search-highlight {
-  background: rgba(250, 204, 21, 0.25);
+  background: rgb(var(--warning) / 0.3);
   border-radius: 2px;
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) .search-highlight-current {
-  background: rgba(250, 204, 21, 0.6);
+  background: rgb(var(--warning) / 0.7);
   border-radius: 2px;
 }

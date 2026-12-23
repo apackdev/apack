@@ -6,7 +6,7 @@ import { state } from '@apackdev/state';
 import { transact, untypedCreate, untypedQuery } from '@apackdev/sdk/ears';
 import { currentClient, untypedAsk, untypedTell, type Message } from '@apackdev/sdk/events';
 import type { CommandScope, FeatureCommands } from '@apackdev/sdk/framework';
-import { startTestRuntime, takeSystemErrors, testRootEvents } from '@apackdev/sdk/testing';
+import { resetTestData, startTestRuntime, takeSystemErrors, testCalls, testRootEvents } from '@apackdev/sdk/testing';
 import { createNativePackTestRegistry } from '@apackdev/host/testing';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
 import { createAppBus, receiveClientEvent, UnknownClientEventError, type BackendBus } from '../../src/bus/index.ts';
@@ -72,6 +72,27 @@ const memoCommands = {
       return 3;
     },
   },
+  list: {
+    run: () =>
+      untypedQuery('Memo')
+        .pickAll()
+        .map(({ text }) => text),
+  },
+  jot: { run: ({ text }: { text: string }) => untypedCreate('Memo', { text }).id() },
+  jotTwo: {
+    refuses: ['full'],
+    run: ({ texts, room }: { texts: readonly [string, string]; room: boolean }, { refuse }: CommandScope) => {
+      for (const text of texts) untypedCreate('Memo', { text });
+      if (!room) throw refuse('full', 'There is no room for two');
+    },
+  },
+  /** Not an `async` function, though it answers later: what it writes before it returns is its unit */
+  jotAndWait: {
+    run: ({ text }: { text: string }) => {
+      untypedCreate('Memo', { text });
+      return waiting();
+    },
+  },
   /** Writes in a unit of its own after waiting, and answers with the row */
   save: {
     run: async ({ text }: { text: string }) => {
@@ -85,6 +106,7 @@ const memoCommands = {
       return untypedCreate('Memo', { text }).id();
     },
   },
+  saveBeforeWaiting: { run: async ({ text }: { text: string }) => untypedCreate('Memo', { text }).id() },
   whoAsked: { run: (_args: object, { client }: CommandScope) => ({ given: client ?? null, handling: currentClient() ?? null }) },
   note: {
     run: () => {
@@ -135,6 +157,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 beforeEach(async () => {
   order = [];
   sent = [];
+  resetTestData();
   registerMemos();
   bus = createAppBus(registry).start();
   testRootEvents.emitConnected();
@@ -237,11 +260,47 @@ describe('a command', () => {
     await untypedAsk(DESK, { type: 'knock' });
     expect(order).toEqual(['command', 'system']);
   });
+});
 
-  it('opens a write unit after waiting, and may not write outside one', async () => {
+describe('what a command writes', () => {
+  const memos = async () => (await untypedAsk(MEMOS, { type: 'list' })) as { value: string[] };
+
+  it('is one unit in a plain function, kept when it returns and gone when it refuses', async () => {
+    expect(await untypedAsk(MEMOS, { type: 'jot', text: 'milk' })).toEqual({ ok: true, value: expect.stringContaining('Memo-') });
+    expect(await untypedAsk(MEMOS, { type: 'jotTwo', texts: ['eggs', 'flour'], room: false })).toMatchObject({
+      ok: false,
+      failure: { kind: 'full' },
+    });
+    expect((await memos()).value).toEqual(['milk']);
+    await untypedAsk(MEMOS, { type: 'jotTwo', texts: ['eggs', 'flour'], room: true });
+    expect((await memos()).value.toSorted()).toEqual(['eggs', 'flour', 'milk']);
+  });
+
+  it('before a plain function returns a promise is that unit, whatever comes of the promise', async () => {
+    const answer = untypedAsk(MEMOS, { type: 'jotAndWait', text: 'milk' });
+    expect((await memos()).value).toEqual(['milk']);
+    fail(new Error('the shop closed'));
+    expect(await answer).toMatchObject({ ok: false, failure: { kind: 'failed' } });
+    expect((await memos()).value).toEqual(['milk']);
+  });
+
+  it('needs a unit of its own in an async function', async () => {
     expect(await untypedAsk(MEMOS, { type: 'save', text: 'milk' })).toEqual({ ok: true, value: expect.stringContaining('Memo-') });
-    expect(await untypedAsk(MEMOS, { type: 'saveOutsideAUnit', text: 'eggs' })).toMatchObject({ ok: false, failure: { kind: 'failed' } });
-    expect(untypedQuery('Memo').pickAll()).toEqual([expect.objectContaining({ text: 'milk' })]);
+    for (const type of ['saveOutsideAUnit', 'saveBeforeWaiting'])
+      expect(await untypedAsk(MEMOS, { type, text: 'eggs' })).toMatchObject({
+        ok: false,
+        failure: { kind: 'failed', message: expect.stringContaining('WROTE_OUTSIDE_A_STEP') },
+      });
+    expect((await memos()).value).toEqual(['milk']);
+  });
+
+  it('costs a unit only when there is something written', async () => {
+    const calls = testCalls();
+    calls.start();
+    await memos();
+    expect(calls.report().totals).toMatchObject({ read: { calls: 1 }, unit: { calls: 0 }, write: { calls: 0 } });
+    await untypedAsk(MEMOS, { type: 'jotTwo', texts: ['eggs', 'flour'], room: true });
+    expect(calls.stop().totals).toMatchObject({ unit: { calls: 1 }, write: { calls: 0 } });
   });
 });
 

@@ -1,5 +1,5 @@
 <template>
-  <div class="overflow-hidden border rounded-md border-neutral-700" :style="{ height }">
+  <div class="overflow-hidden border rounded-md" :style="{ height }">
     <CodeEditor :value="value" :libs="libs" :options="OPTIONS" :label="label" @update:value="$emit('update:value', $event)" />
   </div>
 </template>

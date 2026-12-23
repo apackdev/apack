@@ -11,17 +11,7 @@
           <span v-if="branch" class="text-xs text-neutral-500 font-mono">{{ branch }}</span>
           <span v-if="prNumber" class="text-xs text-neutral-500">#{{ prNumber }}</span>
         </div>
-        <!--
-          Status pill — backend round-trips this via the chat-thread
-          approval block (see createPlanDraft / resolvePlanDraft in
-          packages/default-setup/src/actions/claude-code/_helpers/plan-artifact.ts).
-          The artifact card used to also carry local Approve/Reject
-          buttons that mutated state without hitting the backend;
-          those were dead UI in the ExitPlanMode flow (the real
-          approval goes through the chat approval block, not these
-          buttons) and only caused confusion, so they were removed.
-          The pill now passively reflects whatever the backend says.
-        -->
+        <!-- What was decided in the chat's approval block, which is where a plan is approved: this only shows it -->
         <div class="flex items-center gap-2">
           <CopyButton :text="notes" />
           <span class="text-xs px-2 py-0.5 rounded" :class="statusPillClass">

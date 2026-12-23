@@ -133,7 +133,7 @@ function create(monaco: Monaco, element: HTMLElement) {
 <style>
 /* A blame label before each line: who and when, dim, never part of what is edited */
 .blame-label {
-  color: rgb(115 115 115);
+  color: rgb(var(--fg-subtle));
   font-style: italic;
   margin-right: 1.5em;
 }

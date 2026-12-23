@@ -1,12 +1,11 @@
-import { windowPerformance, startStartupRecording } from './runtime/performance.ts';
 import { hostDeclaration, installFromProtocol, provideHostState, runWindowStorageMigrations, type ShellRuntime } from '@apackdev/host/fe';
 import { createApp } from 'vue';
 import App from './views/App.vue';
+import '@apackdev/ui/tokens.css';
 import './style.css';
+import { startAppearance } from './boot/appearance';
 import { loadMonacoWhenIdle } from './boot/monaco.ts';
-// highlight.js's stylesheet is global (.hljs, pre code.hljs), so the app owns it: imported from
-// @apackdev/ui it would ship again inside every build.bundleUi pack and restyle code everywhere.
-import 'highlight.js/styles/github-dark.css';
+import { settingsPort } from '@/runtime/settings';
 import { hostFrontend } from '@/views/packs/surface';
 import { createAppShell } from '@/runtime/shell';
 import { bindRendererHost, onRendererDispose } from '@/runtime';
@@ -22,23 +21,14 @@ declare global {
     __disableOnboardingUI?: () => void;
     /** The E2E suite's sends and asks to the backend's systems (`transport/e2e-door.ts`) */
     __e2eSystems?: E2eSystems;
-    /** Developer/test recording; the authenticated backend refuses production admission. */
-    __performance: typeof windowPerformance;
     appVersion: string;
   }
 }
 
 installGlobalErrorHandling();
+startAppearance(settingsPort);
 
 const query = new URLSearchParams(window.location.search);
-if (query.has('performanceStartup')) {
-  try {
-    await startStartupRecording(query.get('performanceStartup'));
-  } catch (error) {
-    console.warn('[performance] Startup recording failed; continuing boot without it:', error);
-    reportRendererError('startup-performance', error, undefined, false);
-  }
-}
 const isSurfacePopout = query.get('popout') === 'surface';
 const initialSurfaceId = isSurfacePopout ? (query.get('surfaceId') ?? undefined) : undefined;
 
@@ -75,7 +65,7 @@ export const applicationState = createAppShell(
 );
 
 createdApplication = applicationState;
-windowPerformance.withinStartup(() => applicationState.start());
+applicationState.start();
 onRendererDispose(() => applicationState.stop());
 
 window.applicationState = applicationState;
@@ -86,7 +76,6 @@ window.__disableOnboardingUI = () => {
 };
 
 window.__e2eSystems = e2eSystems;
-window.__performance = windowPerformance;
 
 // Listen for deep link protocol actions (apack://install?pack=...)
 window.electronAPI?.protocolAction?.onAction(({ action, params }) => {

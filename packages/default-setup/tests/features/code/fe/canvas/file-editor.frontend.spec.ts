@@ -41,7 +41,7 @@ afterEach(() => {
 async function open(...openFiles: OpenFile[]) {
   const changed: string[][] = [];
   const ready = vi.fn();
-  const props = shallowReactive({
+  const props = shallowReactive<Record<string, unknown>>({
     openFiles,
     activeFilePath: openFiles[0]!.path,
     baseDirectory: '/work',

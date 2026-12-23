@@ -19,6 +19,15 @@ const zshConfigDir = (userDataDir: string): string => path.join(userDataDir, 'zs
 const bashConfigFile = (userDataDir: string): string => path.join(userDataDir, 'bash-config', '.bashrc');
 
 /**
+ * Where the agents the app starts keep their sessions and settings, under the run's data dir: the developer's own are
+ * neither read nor written, whichever agent a spec has the app start
+ */
+const agentHomes = (userDataDir: string) => ({
+  CLAUDE_CONFIG_DIR: path.join(userDataDir, 'claude-config'),
+  CODEX_HOME: path.join(userDataDir, 'codex-home'),
+});
+
+/**
  * Env for the Electron app under test. The app-bundled `apack` runs on the app's own
  * runtime with ELECTRON_RUN_AS_NODE=1; inherited here it would start Electron as plain Node.
  * The runner's @apackdev/source condition isn't passed on: a checkout's app sets its own. Its zsh reads none of
@@ -36,6 +45,7 @@ export function appLaunchEnv(base: NodeJS.ProcessEnv, userDataDir: string): Reco
   env.APACK_USER_DATA_DIR = userDataDir;
   env.ZDOTDIR = zshConfigDir(userDataDir);
   env.APACK_BASHRC = bashConfigFile(userDataDir);
+  Object.assign(env, agentHomes(userDataDir));
   return env;
 }
 

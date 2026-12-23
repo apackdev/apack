@@ -1,32 +1,89 @@
 /**
- * The Tailwind theme this package's components need, as a preset.
- *
- * Its components are Tailwind class names, and some of them name colours that only exist where a
- * Tailwind config defines them. The app defines those in `packages/renderer/tailwind.config.ts`, so
- * inside the app they resolve — but a pack that sets `build.bundleUi` runs its own Tailwind build over
- * its own config, and nothing put the app's theme in it. The class names were scanned, no colour
- * matched, and Tailwind emitted nothing: the component rendered with its accent silently missing.
- *
- * So the theme travels with the components instead of living only in the app. The app applies this
- * preset and the FE bundler applies it to a `build.bundleUi` pack's config, which makes one definition
- * serve both and keeps them from drifting.
- *
- * Keep this to what this package's own templates use — it is a floor for @apackdev/ui, not the app's
- * whole theme. `tests/build/fe-bundler-ui-theme.spec.ts` checks the classes here against the ones the
- * components actually name, so a new one fails until it is added.
+ * The names the app's classes are written with, as a Tailwind preset: the roles of `tokens.css` as colours, and the
+ * sizes, layers and durations beside them. The window and every pack's build take it, so `bg-raised` is one colour
+ * everywhere and follows the window's theme.
  */
+
+const color = (token: string): string => `rgb(var(--${token}) / <alpha-value>)`;
+
+const tag = {
+  1: color('tag-1'),
+  2: color('tag-2'),
+  3: color('tag-3'),
+  4: color('tag-4'),
+  5: color('tag-5'),
+  6: color('tag-6'),
+  7: color('tag-7'),
+  8: color('tag-8'),
+  9: color('tag-9'),
+};
+
+const colors = {
+  transparent: 'transparent',
+  current: 'currentColor',
+  inherit: 'inherit',
+  base: color('base'),
+  surface: color('surface'),
+  raised: color('raised'),
+  overlay: color('overlay'),
+  sunken: color('sunken'),
+  hover: color('hover'),
+  selected: color('selected'),
+  line: { DEFAULT: color('line'), strong: color('line-strong') },
+  fg: { DEFAULT: color('fg'), muted: color('fg-muted'), subtle: color('fg-subtle'), 'on-accent': color('fg-on-accent') },
+  accent: color('accent'),
+  success: color('success'),
+  warning: color('warning'),
+  danger: color('danger'),
+  info: color('info'),
+  tag,
+};
+
+/** A tone written as text takes the shade of it that reads on a panel; every other class takes the tone itself */
+const toneText = {
+  accent: color('accent-text'),
+  success: color('success-text'),
+  warning: color('warning-text'),
+  danger: color('danger-text'),
+  info: color('info-text'),
+};
+
+/** The blue of a screen that names Tailwind's own palette, beside the shades Tailwind has of every other colour */
+const primary = { 400: '#4B96F3', 500: '#2D7EE8', 600: '#1E6FD9', 700: '#1A5BB4' };
+
+const names = {
+  colors: { ...colors, primary },
+  fontSize: {
+    '2xs': ['10px', '14px'],
+    xs: ['11px', '16px'],
+    sm: ['12px', '18px'],
+    base: ['13px', '20px'],
+    lg: ['15px', '22px'],
+    xl: ['18px', '26px'],
+  } satisfies Record<string, [string, string]>,
+  // A menu or a tooltip opened from a dialog is drawn over it
+  zIndex: { panel: '10', dialog: '50', popover: '60', toast: '70' },
+  transitionDuration: { fast: '100ms', normal: '180ms' },
+  // The bar at the top of every pane, which stand beside each other and so are one line
+  height: { header: '42px' },
+  boxShadow: { popover: '0 1px 2px rgb(var(--shadow) / 0.2), 0 12px 32px -4px rgb(var(--shadow) / 0.35)' },
+};
+
+type ThemeColors = { theme: (path: 'colors') => Record<string, string> };
+
 export const uiTailwindPreset = {
+  // For the screens that still write `dark:`, which is then the window's theme and not the machine's
+  darkMode: ['selector', '[data-theme="dark"]'] as ['selector', string],
   theme: {
-    extend: {
-      colors: {
-        primary: {
-          400: '#4B96F3',
-          500: '#2D7EE8',
-          600: '#1E6FD9',
-          700: '#1A5BB4',
-        },
-      },
+    // Added to Tailwind's own theme while screens still name its palette. Once none does, `...names` in its place makes a
+    // class outside these names produce no CSS, and `primary` goes.
+    extend: names,
+    // `text-base` is the size: the ground of the same name is no colour of text
+    textColor: ({ theme }: ThemeColors) => {
+      const { base: _ground, ...rest } = theme('colors');
+      return { ...rest, ...toneText };
     },
+    borderColor: ({ theme }: ThemeColors) => ({ ...theme('colors'), DEFAULT: color('line') }),
   },
 };
 

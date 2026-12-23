@@ -230,9 +230,9 @@ export function getSdkFeModules(): Record<string, SdkFeModule> {
 }
 
 /**
- * Every @apackdev/ui export, shared with pack FE code like the SDK modules: the host serves each and names
+ * Every module @apackdev/ui exports, shared with pack FE code like the SDK modules: the host serves each and names
  * it in the document's import map under its specifier. Read from the exports map of the @apackdev/ui that
- * `fromDir` resolves (the host's own, or a pack's).
+ * `fromDir` resolves (the host's own, or a pack's). Its stylesheets are the window's, so a pack is given none.
  */
 export function getUiFeModules(fromDir: string): Record<string, SdkFeModule> {
   const directory = findPackageDirectory(fromDir, '@apackdev/ui')?.directory;
@@ -241,7 +241,7 @@ export function getUiFeModules(fromDir: string): Record<string, SdkFeModule> {
   const { exports } = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as { exports: Record<string, unknown> };
   return Object.fromEntries(
     Object.keys(exports)
-      .filter((key) => key !== './package.json')
+      .filter((key) => !/\.(?:json|css)$/.test(key))
       .map((key) => {
         const specifier = `@apackdev/ui${key.slice(1)}`;
         return [specifier, { globalKey: specifier }];

@@ -2,7 +2,7 @@
 // imports it while a window starts: the first editor to open loads it, or the window does once it has nothing else to
 // do (`renderer/src/boot/monaco.ts`). Its types come from an `import type`, which loads nothing.
 import { setUpLanguages } from './languages.ts';
-import { applyEditorTheme } from './theme.ts';
+import { followAppTheme } from './internal/theme.ts';
 
 export type Monaco = typeof import('monaco-editor');
 
@@ -13,7 +13,7 @@ export function loadMonaco(): Promise<Monaco> {
   loading ??= import('monaco-editor')
     .then((monaco) => {
       setUpLanguages(monaco);
-      applyEditorTheme(monaco);
+      followAppTheme(monaco);
       return monaco;
     })
     .catch((error: unknown) => {

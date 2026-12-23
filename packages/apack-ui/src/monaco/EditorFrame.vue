@@ -11,12 +11,12 @@
     <div
       v-if="failure"
       role="alert"
-      class="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-sm text-neutral-300"
+      class="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-sm text-fg"
     >
       <p>The editor could not be loaded: {{ failure }}</p>
       <Button variant="ghost" @click="open">Try again</Button>
     </div>
-    <p v-else-if="loading" class="absolute left-4 top-3 text-sm text-neutral-500">Loading the editor…</p>
+    <p v-else-if="loading" class="absolute left-4 top-3 text-sm text-fg-subtle">Loading the editor…</p>
   </div>
 </template>
 

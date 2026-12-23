@@ -15,7 +15,6 @@ import {
   BUS_LINK_TARGET,
   BUS_SEND_ASK,
   decodeBusEnvelope,
-  decodeDiagnosticCause,
   encodeBusSendPayload,
   LINK_CLAIM_CONFLICT,
 } from '@apackdev/host/transport/link-protocol';
@@ -24,7 +23,6 @@ import { connectToolClient, type ConnectToolClientOptions } from '@apackdev/host
 
 /** A message on the app's bus, as delivered over `@apackdev/link`. */
 export interface BusMessage {
-  readonly diagnostics?: { traceparent?: string; tracestate?: string };
   readonly to: string;
   readonly event: { type: string; [key: string]: unknown };
   readonly from?: string;
@@ -128,9 +126,8 @@ export async function connectApiClient(address: ApiAddress): Promise<ApiClient> 
   };
 
   const clientPort: Port = {
-    tell: (to, payload, how) => {
-      const diagnostics = decodeDiagnosticCause(how?.cause);
-      const decoded = decodeBusEnvelope(to, payload, diagnostics);
+    tell: (to, payload) => {
+      const decoded = decodeBusEnvelope(to, payload);
       if (!decoded) return;
       for (const listener of listeners) listener(decoded);
     },

@@ -1,17 +1,15 @@
 import type { RootEvents } from './root-events.ts';
 import type { PackRegistryView } from './packs-view.ts';
-import type { PerformanceExecution } from './performance.ts';
 import type { RunHistory } from '../services/run-history.ts';
 
 /**
- * Service-free backend host port shared by frontend-safe SDK modules (packs-view, performance,
- * root-events, events, logger, commands, steps, framework) so frontend and preload typechecks
- * never pull backend `HostRuntimeServices`, `InferenceService`, or `ai`.
+ * Service-free backend host port shared by frontend-safe SDK modules (packs-view, root-events, events, logger,
+ * commands, steps, framework) so frontend and preload typechecks never pull backend `HostRuntimeServices`,
+ * `InferenceService`, or `ai`.
  */
 export interface BackendHostPort {
   readonly transport: { readonly rootEvents: RootEvents };
   readonly packs: PackRegistryView;
-  readonly diagnostics?: { readonly performance?: PerformanceExecution };
   readonly runHistory?: Pick<RunHistory, 'update'>;
 }
 

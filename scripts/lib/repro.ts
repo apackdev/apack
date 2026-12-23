@@ -16,7 +16,7 @@ export interface Difference {
 
 /**
  * Every tree a build writes, taken from the declarations that already say so rather than listed again here:
- * the five `BUILD_UNITS` (each `dist` and its publish tree), `PACK_OUTPUTS` (default-setup's `dist` and its
+ * the `BUILD_UNITS` (each package's `dist`), `PACK_OUTPUTS` (default-setup's `dist` and its
  * generated sources) and `APP_OUTPUTS` (the four app trees). A list of someone else's outputs is a guess, and
  * this one would go stale the first time a package is added.
  *

@@ -5,6 +5,7 @@ export const appSettingsDefinition: SettingsDefinition = {
   'title': 'App',
   'description': 'Host-owned application preferences.',
   'defaults': {
+    'appearance': 'dark',
     'hotkeys': {
       'switchSurfaceUp': {
         'key': 'ArrowUp',
@@ -25,6 +26,9 @@ export const appSettingsDefinition: SettingsDefinition = {
   'schema': {
     'type': 'object',
     'properties': {
+      'appearance': {
+        'enum': ['system', 'dark', 'light'],
+      },
       'hotkeys': {
         '$ref': '#/definitions/ApplicationHotkeys',
       },
@@ -38,7 +42,7 @@ export const appSettingsDefinition: SettingsDefinition = {
         },
       },
     },
-    'required': ['hotkeys', 'personal', 'projects'],
+    'required': ['appearance', 'hotkeys', 'personal', 'projects'],
     'additionalProperties': false,
     '$schema': 'http://json-schema.org/draft-07/schema#',
     'definitions': {
@@ -61,31 +65,6 @@ export const appSettingsDefinition: SettingsDefinition = {
         'required': ['key', 'modifiers'],
         'additionalProperties': false,
       },
-      'CustomHotkey': {
-        'type': 'object',
-        'properties': {
-          'key': {
-            'type': 'string',
-          },
-          'modifiers': {
-            'type': 'array',
-            'items': {
-              'type': 'string',
-            },
-          },
-          'global': {
-            'type': 'boolean',
-          },
-          'id': {
-            'type': 'string',
-          },
-          'eventName': {
-            'type': 'string',
-          },
-        },
-        'required': ['key', 'modifiers', 'id', 'eventName'],
-        'additionalProperties': false,
-      },
       'ApplicationHotkeys': {
         'type': 'object',
         'properties': {
@@ -97,12 +76,6 @@ export const appSettingsDefinition: SettingsDefinition = {
           },
           'toggleInspectionPanel': {
             '$ref': '#/definitions/KeyboardShortcut',
-          },
-          'custom': {
-            'type': 'array',
-            'items': {
-              '$ref': '#/definitions/CustomHotkey',
-            },
           },
         },
         'required': [],

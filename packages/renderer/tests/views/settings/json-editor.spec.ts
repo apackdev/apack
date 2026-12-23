@@ -46,7 +46,7 @@ beforeEach(() => {
       dependencies: {},
     },
     values: {
-      app: { hotkeys: {}, personal: {}, projects: [] },
+      app: { appearance: 'dark', hotkeys: {}, personal: {}, projects: [] },
       packs: { fixture: { assistant: { name: '' } }, absent: { assistant: { name: 'Keep' } } },
       features: {},
     },

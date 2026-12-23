@@ -299,9 +299,7 @@ describe('placementOf', () => {
    * The file that *is* the bar is not below it.
    *
    * A nearest-rank quantile returns one of the readings, so a marked spec can land exactly on its half's
-   * p90 and `<=` would call it stale for an arithmetic reason. The chain caught this on 2026-10-06:
-   * `facade-typing-published` at 23.5s against a 23.5s p90, third of 28 files, where `ceil(0.9 * 28)`
-   * lands on it — and the remedy it printed was to drop a true marker from a 23.5s spec.
+   * p90 and `<=` would call it stale for an arithmetic reason, then tell someone to drop a true marker.
    */
   it('leaves alone the marked spec whose own reading is the bar', () => {
     const rows = [...nine, row('apack-host', 'tests/slow.spec.ts', 46), row('apack-host', 'tests/mid.spec.ts', 45)];
@@ -361,7 +359,7 @@ describe('placementOf', () => {
 
   // A nearest-rank quantile of a small population is its maximum, and then nothing is above the bar —
   // including the slowest file. A pool runs the projects whose inputs moved, so a run of one small
-  // project is ordinary: measured 2026-10-05, `internal-publish-checks` alone is four files and `renderer` eight
+  // project is ordinary
   it('checks no marker in a half too small to have a tail, and says which half', () => {
     const four = [1000, 2000, 3000, 3035].map((ms, index) => row('apack-host', `tests/f${index}.spec.ts`, ms));
     const { stale, unplaceable } = placementOf(four, marked('tests/f0.spec.ts'), BAR_ONLY);
@@ -522,10 +520,9 @@ describe('halfTotal', () => {
 /**
  * Which of the two things that can bound a half's run actually does.
  *
- * `max(floor, work/cores)` was prose in `measure-suites.ts`' header for a month and existed nowhere in
- * code, and the gap is why `generate-entries.spec.ts` was split for nothing: an 18.3s floor read as
- * binding against a `work/cores` of 8.7s taken from test time alone, where the honest figure including
- * import and setup was 28.1s and the half was work-bound throughout.
+ * Computed rather than estimated, because `generate-entries.spec.ts` was split for nothing on an estimate: an
+ * 18.3s floor read as binding against a `work/cores` of 8.7s taken from test time alone, where the honest figure
+ * including import and setup was 28.1s and the half was work-bound throughout.
  */
 describe('halfBound', () => {
   // The host pool's own figures, 2026-10-06: 141.4s of tests, 139.6s of overhead, a 10.0s floor, 10 cores
@@ -608,7 +605,7 @@ describe('outlierIn', () => {
   const peers = [
     row('apack-host', 'tests/write-lock.spec.ts', 4900),
     row('apack-cli', 'tests/run-install.spec.ts', 4000),
-    row('apack-host', 'tests/published-manifest.spec.ts', 3400),
+    row('apack-host', 'tests/discovery.spec.ts', 3400),
     row('apack-ui', 'tests/store.spec.ts', 3300),
   ];
 

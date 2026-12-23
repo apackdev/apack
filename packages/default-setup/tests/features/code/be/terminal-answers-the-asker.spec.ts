@@ -9,7 +9,8 @@
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { TERMINAL_COLORS } from '#features/code/be/terminal-colors.ts';
+import { TERMINAL_PALETTES, terminalColors } from '#features/code/be/terminal-colors.ts';
+import { services } from '#generated/services.ts';
 
 /**
  * **The host's terminal service is what gets mocked, and that is the only thing that works here.**
@@ -46,10 +47,31 @@ describe('creating a terminal', () => {
       broker.opened.map(({ options }) => options),
       'the pack asked the host for a session',
     ).toEqual([
-      expect.objectContaining({ cols: 80, rows: 24, shell: expect.any(String), cwd: expect.any(String), colors: TERMINAL_COLORS }),
+      expect.objectContaining({
+        cols: 80,
+        rows: 24,
+        shell: expect.any(String),
+        cwd: expect.any(String),
+        colors: terminalColors(TERMINAL_PALETTES.dark),
+      }),
     ]);
     expect(types, 'the news, on which every window asks for its list again').toContain('terminal.CREATED');
     expect(opened, 'and the answer, which opens it for the asker alone').toMatchObject({ ok: true, value: { id: expect.any(String) } });
+  });
+
+  // A program that asks the terminal for its colours picks a light or a dark theme from the answer
+  it('tells a session the colours of the theme the app is set to', async () => {
+    mockTerminalSessions();
+    const app = await startApp({ systems: ['code'] });
+    await app.connect();
+    services.settings.set({ kind: 'app' }, ['appearance'], 'light');
+    try {
+      await app.ask('code', { type: 'terminal.CREATE_TERMINAL', title: 'light' }, { client: WINDOW });
+      await app.settle();
+      expect(broker.opened.at(-1)!.options.colors).toEqual(terminalColors(TERMINAL_PALETTES.light));
+    } finally {
+      services.settings.reset({ kind: 'app' });
+    }
   });
 
   // The case that tells an answer from a broadcast: with nobody asking there is news and no answer

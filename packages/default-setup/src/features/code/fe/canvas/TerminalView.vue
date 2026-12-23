@@ -6,7 +6,7 @@
         <div
           ref="container"
           role="presentation"
-          :class="['h-full w-full p-2', bellFlashing ? 'bg-neutral-600' : 'bg-[#1e1e1e]']"
+          :class="['h-full w-full p-2', bellFlashing ? 'bg-neutral-600' : 'bg-surface']"
           @dragover="onDragOver"
           @drop="onDrop"
           :data-bell-flash="bellFlashing ? 'true' : undefined"

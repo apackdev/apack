@@ -128,9 +128,8 @@ describe('the watched input set', () => {
     expect(Object.keys(BUILD_UNITS).sort()).toEqual(workspaces.sort());
   });
 
-  it('covers every source the CLI and testing bundles inline, not just the published packages', () => {
-    // scripts/bundle-package.ts inlines @apackdev/host into both bundles, and the published-* specs
-    // read @apackdev/testing's bundle: editing either left the bundles stale and the suite green.
+  it("covers every source the CLI and testing bundles inline, not just the package's own", () => {
+    // scripts/bundle-package.ts inlines @apackdev/host into both bundles, so an edit to either has to rebuild them.
     // Checked per unit, not over the union: one bundle watching @apackdev/host does not cover the other.
     for (const workspace of ['@apackdev/testing', '@apackdev/cli']) {
       const inputs = new Set(BUILD_UNITS[workspace].inputs);
@@ -223,7 +222,7 @@ describe('buildScriptFor', () => {
 describe('refusing an unbuilt tree', () => {
   /**
    * Gated on `CI` this never fired, because this repo's CI is off by design — and thirteen spec files sit
-   * behind the `false` it used to return, nine of them all of `@app/internal-publish-checks`. Put `process.env.CI`
+   * behind the `false` it used to return. Put `process.env.CI`
    * back in place of the escape and the first case below passes on an unbuilt tree, which is the bug.
    */
   it('refuses, naming the build command and the way to run anyway', () => {
@@ -1454,7 +1453,7 @@ describe('ensurePackagesBuilt, where the caller says the packages are already bu
   });
 });
 
-it.each(['bin/compiler-windows.ps1', 'templates/pack.json', 'LICENSE', 'apack.schema.json'])(
+it.each(['bin/compiler-windows.ps1', 'templates/pack.json', 'apack.schema.json'])(
   'refuses deleted or changed copied CLI output: %s',
   (target) => {
     const f = fixture();
@@ -1469,7 +1468,6 @@ it.each(['bin/compiler-windows.ps1', 'templates/pack.json', 'LICENSE', 'apack.sc
       ['dist/cli.js', 'export {};'],
       ['bin/compiler-windows.ps1', 'launcher'],
       ['templates/pack.json', '{}'],
-      ['LICENSE', 'MIT License'],
       ['apack.schema.json', '{}'],
     ]) {
       const destination = path.join(output, file);
@@ -1481,7 +1479,7 @@ it.each(['bin/compiler-windows.ps1', 'templates/pack.json', 'LICENSE', 'apack.sc
     const file = path.join(output, target);
     const original = fs.readFileSync(file);
     fs.rmSync(file);
-    // A file declared as an output itself, as LICENSE is, reads as not built when it is gone
+    // A file declared as an output itself, as apack.schema.json is, reads as not built when it is gone
     expect(unitStaleReason(unit, stamp)).toMatch(/outputs changed|not built/);
     fs.writeFileSync(file, original);
     expect(unitStaleReason(unit, stamp)).toBeNull();

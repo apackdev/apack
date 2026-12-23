@@ -19,7 +19,6 @@ import type { DocumentDTO, DocumentItem, FolderContents, LibraryIndex, LibraryIt
 import type { ContentSection, OutgoingLibraryEvents } from '#features/library/be/types.ts';
 import { pathOnDisk } from './utils/naming.ts';
 import type { Contract, LibraryContext, LibraryInboxEvent } from './contract.ts';
-import { tagStorage } from './services/tagStorage.ts';
 
 // The library surface over its views. The machine follows `library/folder` for the current folder (`currentFolder`)
 // and each expanded folder (`expandedFolders`), `library/document` while in `edit`, and `library/index`. What is on disk under a
@@ -111,9 +110,6 @@ function folderShown(context: Read<LibraryData>, data: Read<FolderContents>): Pa
   }
   if (folderId !== context.currentFolderId) return shown;
 
-  const documents = items.filter((item): item is DocumentItem => item.type === 'document').map(documentItemToDTO);
-  tagStorage.updateTagsFromDocuments(documents);
-
   const isBroken = data.isBroken ?? false;
   const lastKnownPath = data.lastKnownPath ?? null;
   const hasSymlinkedItems = items.some((item) => item.isSymlinked);
@@ -149,7 +145,6 @@ function folderShown(context: Read<LibraryData>, data: Read<FolderContents>): Pa
     items,
     currentPath: data.currentPath ? [...data.currentPath] : [],
     breadcrumbs: data.breadcrumbs ? [...data.breadcrumbs] : [],
-    searchIndices: data.searchIndices ? [...data.searchIndices] : [],
     isInSymlinkContext,
     currentSymlinkRootId,
     symlinkBasePath,
@@ -204,27 +199,12 @@ export type LibraryEvents =
   | { type: 'FORGET_EXPORT' }
   | OutgoingLibraryEvents;
 
-type LibraryData = Omit<
-  LibraryContext,
-  | 'editingDocument'
-  | 'editingDocumentId'
-  | 'editingItem'
-  | 'itemToEdit'
-  | 'newItemId'
-  | 'editingIndexId'
-  | 'editingIndex'
-  | 'testingIndexId'
-  | 'testingIndex'
-> & {
+type LibraryData = Omit<LibraryContext, 'editingDocument' | 'editingDocumentId' | 'editingItem' | 'itemToEdit' | 'newItemId'> & {
   editingDocument: DocumentDTO | undefined;
   editingDocumentId: EARS.EntityId | undefined;
   editingItem: LibraryItem | undefined;
   itemToEdit: EARS.EntityId | null;
   newItemId: EARS.EntityId | null;
-  editingIndexId: string | undefined;
-  editingIndex: LibraryContext['editingIndex'];
-  testingIndexId: string | undefined;
-  testingIndex: LibraryContext['testingIndex'];
   /** Latest `library/index` snapshot (documents and folders) */
   index: LibraryIndex;
   /** How the last import ended, until another folder is picked */
@@ -338,14 +318,6 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
     expandedFolderChildren: {},
     loadingFolderIds: [],
     diskFolderIds: [],
-    searchIndices: [],
-    editingIndexId: undefined,
-    editingIndex: undefined,
-    testingIndexId: undefined,
-    testingIndex: undefined,
-    testQuery: '',
-    testResults: [],
-    isSearching: false,
     isInSymlinkContext: false,
     currentSymlinkRootId: null,
     symlinkBasePath: null,
@@ -428,9 +400,7 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
     index: follow('library', 'index', {
       updated: (update) => {
         if (!update.ok) return;
-        const index = update.value;
-        tagStorage.updateTagsFromDocuments(index.documents);
-        return { data: { index } };
+        return { data: { index: update.value } };
       },
     }),
   }),
@@ -710,7 +680,6 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
     create: {
       on: {
         SAVE_DOCUMENT: (event, { data, call }) => {
-          if (event.tags?.length) tagStorage.addTags(event.tags);
           call('createDocument', {
             name: event.name,
             content: event.content,
@@ -778,13 +747,6 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
       on: {
         SAVE_DOCUMENT: (event, { data, call }) => {
           if (data.editingDocument) {
-            const oldTags = data.editingDocument.tags || [];
-            const newTags = event.tags || [];
-            const removed = oldTags.filter((tag) => !newTags.includes(tag));
-            const added = newTags.filter((tag) => !oldTags.includes(tag));
-            if (removed.length) tagStorage.removeTags(removed);
-            if (added.length) tagStorage.addTags(added);
-
             call('updateDocument', {
               id: data.editingDocument.id,
               name: event.name,

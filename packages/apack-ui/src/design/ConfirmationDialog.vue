@@ -36,7 +36,6 @@ interface Props {
   modelValue: boolean;
   title?: string;
   description: string;
-  itemName?: string;
   confirmText?: string;
   cancelText?: string;
   variant?: ConfirmationVariant;

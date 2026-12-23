@@ -68,12 +68,8 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   ['@apackdev/host/build/pack-inputs', 'source-build tooling: authored input identity and watch targets, never pack runtime code'],
   ['@apackdev/host/build/source-resolution', 'host tooling only (CLI, fixture, API boot)'],
   [
-    '@apackdev/host/build/published-manifest',
-    'build-time only: what a published tarball may say, for the scripts that stage it and the specs that check it',
-  ],
-  [
     '@apackdev/host/build/specifiers',
-    'build-time only: what a module specifier names, for the scripts that pack the published packages and the packages that check them',
+    'build-time only: what a module specifier names, for the scripts that build the published packages and the packages that check them',
   ],
   [
     '@apackdev/host/build/subpath-imports',
@@ -106,8 +102,6 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   ['@apackdev/host/secrets', 'host store of API key values, never handed to packs'],
   // The app's HostRuntime, which the API binds; packs reach its services through services (appData, runHistory, inference, secrets)
   ['@apackdev/host/services', 'host implementations of SDK services, bound by the API'],
-  ['@apackdev/host/diagnostics', 'host-only — recording policy and providers belong to process/window composition'],
-  ['@apackdev/host/diagnostics/node', 'host-only — the API owns asynchronous recording context and observer lifetimes'],
   [
     '@apackdev/host/views',
     'host-only — the API and the harness run views for windows; a pack declares them (defineViews) and a window reads them (useView)',
