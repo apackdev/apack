@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createHash, hash } from 'node:crypto';
 import type { PackManifest } from '@apackdev/pack-format';
-import type { PackBuildInputs } from '@apackdev/host/build/pack-receipt';
+import { changedPackBuildInputs, readPackBuildInputs, type PackBuildInputs } from '@apackdev/host/build/pack-receipt';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
 
 export const GENERATED_DIR = 'src/__generated__';
@@ -12,9 +12,9 @@ export const GENERATED_DIR = 'src/__generated__';
 /** Each file's text, by its path from the pack's root */
 export type GeneratedFiles = Readonly<Record<string, string>>;
 
-/** What the last run was generated from, and each file it wrote with its hash */
+/** What the last run was generated from, if that is known, and each file it wrote with its hash */
 interface GeneratedRecord {
-  readonly key: string;
+  readonly key?: string;
   readonly files: Readonly<Record<string, string>>;
 }
 
@@ -23,7 +23,7 @@ const recordFile = (root: string): string => path.join(root, PACK_WORK_DIR, 'cod
 function readRecord(root: string): GeneratedRecord | undefined {
   try {
     const { key, files } = JSON.parse(fs.readFileSync(recordFile(root), 'utf8')) as Partial<GeneratedRecord>;
-    return key && files ? { key, files } : undefined;
+    return files && { key, files };
   } catch {
     return undefined;
   }
@@ -63,12 +63,14 @@ export function writeGenerated(root: string, files: GeneratedFiles): number {
   return Object.keys(files).length;
 }
 
-/** Makes `files` all that is generated for the pack, on the word of these inputs */
+/** Makes `files` all that is generated for the pack: what these inputs, read before they were generated, ask for */
 export function replaceGenerated(root: string, files: GeneratedFiles, inputs: PackBuildInputs, manifest?: PackManifest): number {
   removeLeftovers(root, files);
   const written = writeGenerated(root, files);
+  // An edit made meanwhile may be in them or not, so of those it isn't known what they were generated from
+  const unchanged = changedPackBuildInputs(inputs, readPackBuildInputs(root)).length === 0;
   const record: GeneratedRecord = {
-    key: keyOf(inputs, manifest),
+    ...(unchanged && { key: keyOf(inputs, manifest) }),
     files: Object.fromEntries(Object.entries(files).map(([file, content]) => [file, hash('sha256', content, 'hex')])),
   };
   fs.mkdirSync(path.dirname(recordFile(root)), { recursive: true });
