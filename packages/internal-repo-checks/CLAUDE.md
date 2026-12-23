@@ -30,8 +30,8 @@ it. Nothing here is published or part of the app. It is a workspace because a sp
 ## What to use
 
 - `REPO_ROOT` (`@apackdev/host/build/packages-built`), never a count of `..`.
-- `packagesBuiltOrRefuse()`, from the same file, in a spec that reads the built packages: it refuses packages that are not
-  built or are out of date, where the spec would have passed over them.
+- `await packagesBuiltOrRefuse()`, from the same file, at the top of a spec that reads the built packages: it refuses
+  packages that are not built from the source that is there, where the spec would have passed over them.
 - `tests/release-scripts.test.sh` and `tests/release-beta-rule.test.sh` cut releases and undo them in a scratch
   repository. No step of the chain runs them: run them by hand after a change to `build/release/`, as the strict run in
   CI does.

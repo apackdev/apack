@@ -9,7 +9,7 @@ import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-
 import { verifyPack } from '@apackdev/host/packs';
 import { runCommand } from '../_support/run-command.ts';
 
-packagesBuiltOrRefuse('npm run packages:ensure');
+await packagesBuiltOrRefuse();
 
 const BUNDLED_CLI = path.join(REPO_ROOT, 'packages/apack-cli/dist/package/bin/apack.mjs');
 

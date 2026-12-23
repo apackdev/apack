@@ -396,8 +396,6 @@ Only for a record this machine wrote: `os.uptime()` is this machine's boot and a
 
 Neither predicate is exact, and the module's header says what exact would take: the holder's start time read per platform, or an OS advisory lock the kernel releases on process death. For records this app writes itself there is a cheaper half-step — record the writer's `startedAt` and bound by that rather than an mtime, which is whatever last touched the file. It doesn't reach every caller, so it would shrink the problem rather than end it.
 
-`build/packages-built.ts` keeps its own copy of the rule on purpose: it is the freshness check the package builds run through, so it resolves the packages' published `dist` — the stale copy, while they are being built. It bounds by the lock's own `startedAt` instead of a file's mtime.
-
 ## Persistence and backup
 
 - EARS persistence isn't host code. Both databases are elmdb's, opened through `@elmdb/ears/database`'s `openDatabase`: the app's (`openDatabaseStore` in `database/open.ts`) and the run history's (`openRunHistory` there, held to the SDK's `_RUN_HISTORY_SCHEMA`); host takes each database as an argument and never imports `elmdb` or `lmdb` (`check:specifiers`, `findElmdbImports`).

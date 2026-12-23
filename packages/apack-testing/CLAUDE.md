@@ -112,54 +112,35 @@ ends when the worker's pipe closes, and nothing read from outside tells that one
 Windows has no process groups to read, so nothing is judged there, nor in a pool of threads, whose one process's
 descendants are every file's.
 
-The run's dir is named `<prefix><pid>-XXXXXX`; `isolatedDataDir` first removes dirs with its prefix whose process is gone, left by runs that crashed before their teardown. The per-worker split matters when spec files run in parallel: without it, a spec resetting the media store deletes another worker's files mid-test. The entry uses only Node built-ins (`src/vitest.ts`, `vitest-worker.ts`, `vitest-teardown.ts`), so it loads without the `@apackdev/source` condition; the guard inlines `@apackdev/sdk/progress`. The bundle ships them as separate entries, since vitest loads the worker, guard and teardown modules by path. The global setup also `provide`s the vitest project's root (`PROJECT_ROOT_KEY`), which the harness `inject`s to find the pack. A pack's config sets no `resolve.conditions`: a pack resolves the `@apackdev` packages' built `dist`, so there is nothing to select, and `check:specifiers` fails a pack config that declares the `@apackdev/source` condition. This is the config `apack pack init` scaffolds (`apack-cli/src/commands/init.ts`). default-setup's `vitest.config.ts` uses `isolatedDataDir` and is a pack config too: it also declares no condition, and `npm run typecheck:pack` and `npm run test:external-pack` run `packages:ensure` first so the `dist` it reads is current.
+The run's dir is named `<prefix><pid>-XXXXXX`; `isolatedDataDir` first removes dirs with its prefix whose process is gone, left by runs that crashed before their teardown. The per-worker split matters when spec files run in parallel: without it, a spec resetting the media store deletes another worker's files mid-test. The entry uses only Node built-ins (`src/vitest.ts`, `vitest-worker.ts`), so it loads without the `@apackdev/source` condition; the guard inlines `@apackdev/sdk/progress` and the global setup `@apackdev/host/build/packages-built`. The bundle ships them as separate entries, since vitest loads the worker, guard and teardown modules by path. The global setup also `provide`s the vitest project's root (`PROJECT_ROOT_KEY`), which the harness `inject`s to find the pack. A pack's config sets no `resolve.conditions`: a pack resolves the `@apackdev` packages' built `dist`, so there is nothing to select, and `check:specifiers` fails a pack config that declares the `@apackdev/source` condition. This is the config `apack pack init` scaffolds (`apack-cli/src/commands/init.ts`). default-setup's `vitest.config.ts` uses `isolatedDataDir` and is a pack config too: it also declares no condition, and `npm run typecheck:pack` and `npm run test:external-pack` run `packages:ensure` first so the `dist` it reads is current.
 
 ## Keeping a checkout's packages current
 
-A pack loads the `@apackdev` packages' built `dist`, and in a checkout that `dist` is built on demand, so
-something has to bring it up to date before a pack's code compiles or runs against it. One rule decides
-that — `@apackdev/host/build/packages-built`, the fingerprint-and-stamp freshness check — reached through
-several entry points. They are not competing mechanisms. They are two kinds, and each covers a way in
-that the others don't. This table is the record, because most of the doors are npm scripts and JSON
-carries no comments.
+A pack loads the `@apackdev` packages' built `dist`, which a checkout builds on demand, so whatever compiles or runs a
+pack asks first whether those builds are of the source that is there. One command answers, `npm run packages:ensure`
+(`scripts/ensure-packages-built.ts`), from the `package:*` steps of the runner (`scripts/lib/steps.ts`): it builds those
+that are behind, and with `--check` only names them.
 
-**Fixers** run before the process starts, so they rebuild and carry on.
+**Before a process starts, they are built.**
 
-| # | Door | Covers | Where |
-|---|---|---|---|
-| 1 | `npm run packages:ensure &&` in a root script | a repo command: `dev`, `dev:inspect`, `test`, `test:e2e`, `test:smoke`, `test:headed`, `test:explorer`, `test:external-pack`, `typecheck`, `typecheck:pack`, `build:default-setup` | root `package.json` |
-| 2 | that workspace's `pretest` | `npm test -w @apackdev/cli`, `-w @app/default-setup` and `-w @app/internal-repo-checks` run directly, which no root script wraps | each package's `package.json` |
-| 3 | `ensureCheckoutPackages(packRoot)` | `apack pack build`, `apack pack test`, `apack pack dev`, `dev:drive` — from any directory, for a pack whose packages are a checkout's — and every watched rebuild, which an edit to a unit's input triggers | `apack-cli/src/build/checkout-packages.ts`, called from `commands/build.ts`, `commands/test.ts` and `commands/drive.ts` |
+- A root script that needs them runs the command, or is a run of the chain, which builds what its steps read.
+- `npm test` in a workspace whose specs read them has it as `pretest`, which is also how the steps know that they do.
+- `apack pack build`, `test`, `dev` and `drive` ask the checkout a pack is linked to, from any directory
+  (`ensureCheckoutPackages`, `apack-cli/src/build/checkout-packages.ts`). The watcher builds with the first of those, so an
+  edit of a package's source reaches a pack the same way.
 
-**Checkers** run inside a process that has already started, where the modules are loaded and rebuilding
-mid-run would be wrong. All they can do is fail, and say what to run.
+**Once it has started, older ones are refused**, since it has loaded some of them and a build underneath it would leave
+halves of two in memory. `packagesBuiltOrRefuse` (`@apackdev/host/build/packages-built`) asks for a bare `npx vitest` (the
+global setup of `isolatedDataDir()`), a bare `npx playwright test` (the `electronApp` fixture) and a spec that reads the
+built packages. A vitest that watches goes on: an edit that leaves them behind fails its spec files (`setupPackTests`)
+until they are built.
 
-| # | Door | Covers | Where |
-|---|---|---|---|
-| 4 | `assertCheckoutPackagesFresh()` | a pack author's bare `npx vitest` or `npx playwright test`, with no CLI in front of it | `src/checkout-freshness.ts`, called from `setupPackTests` and the `electronApp` fixture |
-| 5 | a throw while the module loads | a spec that reads the built packages run without its `pretest` (`npx vitest`, a watch run): `@app/internal-repo-checks`' `packaged-app-files` and `@apackdev/cli`'s specs that build a pack against them | `packagesBuiltOrRefuse()` in `@apackdev/host/build/packages-built`, called from the spec |
+Whoever has built them says so to all it starts (`APACK_PACKAGES_PREBUILT=1`), as the chain and `npm run spec` do, and
+nothing there asks again. A pack whose packages are installed has no checkout above them, and nothing to ask.
 
-Three things follow.
-
-- **A new entry point needs a fixer in front of it, not another copy of the rule.** Every door above calls
-  the same check; what differs is only when it runs and whether it can repair what it finds.
-- **A pack build refreshes the packages before it reads the pack, so a watch loop is a fixer too.** The watcher
-  (`apack-cli/src/build/watch.ts`) runs `apack pack build --dev` for a change to a package's source as for one to the
-  pack's own, and that command brings the `dist` up to date first.
-- **A checker must not try to repair, but waiting is not repairing.** Its process has already resolved and
-  loaded modules; a rebuild underneath it would leave half of two builds in memory. So doors 4 and 5 both
-  **wait** for a build in flight and then re-read (`waitForPackageBuild`), and neither starts one: a build
-  removes each stamp before rewriting it, so one running beside a check makes its packages read as unbuilt,
-  and a check that runs as a spec file loads runs whenever the scheduler happened to start it: two pool steps each
-  ensure the packages, so one can build while the other's first spec loads. What is named is a holder that stopped
-  working while it held the lock, which is a wedge rather than a queue.
-
-`npm run dev` needs door 1 although its pack watcher has door 3: its launcher resolves the packages as it loads, to name
-the checkout's profile, before any build of the pack. A full app build needs neither the pack nor its order:
+`npm run dev` runs the command although its watcher builds: its launcher resolves the packages as it loads, to name the
+checkout's profile, before any build of the pack. A full app build needs neither the pack nor its order:
 `npm run build:default-setup` and `npm run build:runtime` write different trees and read none of each other's.
-
-For an installed pack there is no checkout above it, every one of these is a no-op, and what npm
-delivered is what there is.
 
 ### What a running dev app does and doesn't pick up
 
@@ -173,14 +154,14 @@ the new host or SDK code. EARS is elmdb's: a local checkout (`npm run deps:local
 
 **Follows through the pack's watcher, after a build.** The watcher watches the sources of the checkout's
 packages as it does the pack's own files. A save in one asks for a development build of the pack, which refreshes
-whichever `dist` went stale (door 3) and then builds the pack again if what it is built with moved; the app is handed the
+whichever `dist` is behind and then builds the pack again if what it is built with moved; the app is handed the
 result when the backend is another. A package that fails to build is reported, the build there was stays, and the next
 save tries again. Another process building the packages is waited for.
 
 What bites in practice is types. `packages/default-setup/tsconfig.json` declares no condition — it is a pack config — so
 **your editor type-checks default-setup against the packages' `dist`**. While `npm run dev` runs, an SDK type reaches the
-editor once that build has refreshed it. Without a watcher it stays stale until a command with a door runs
-(`npm run typecheck`, `typecheck:pack`, `build:default-setup`), or `npm run packages:ensure` on its own. A pack, the
+editor once that build has refreshed it. Without a watcher it stays as it was until a command that builds the packages
+runs (`npm run typecheck`, `typecheck:pack`, `build:default-setup`), or `npm run packages:ensure` on its own. A pack, the
 built-in one included, compiles against the layout a pack author has, and in a checkout that layout is only as current as
 the last build.
 
@@ -225,7 +206,7 @@ A pack's unit tests run its code without the app: content, repositories and cont
 - **`mockService(name, impl)`** — overlays a service in `services` for the current test; it throws outside a test (`beforeAll`, module scope), where the mock would lapse after the first test.
 - **`addTestSecret(provider, label)`** — stores a key's metadata (no value) in the test host's in-memory `services.secrets`, by the host's selection rules; emptied with the rest of the test data.
 - **`mockInference(reply, replies?)`** — mocks `services.inference` for the current test with `fakeInference(reply, replies)` (text, agents, and `embedding`, `image`, `speech`, `transcript` and `relevance` replies; `calls` kinds `text`, `embedding`, `image`, `speech`, `transcription`, `reranking`) (`@apackdev/sdk/testing`) and returns the fake, whose `calls` a test asserts.
-- **One SDK and engine instance.** The harness imports `@apackdev/sdk` externally (the published bundle keeps the shared-instance packages external for this entry and declares them peer dependencies; `scripts/bundle-package.ts` `sharedExternalEntries`) and inlines `@apackdev/host`, so its registrations are the ones the pack's code sees. `setupPackTests` calls `assertCheckoutPackagesFresh` (`src/checkout-freshness.ts`), which fails naming `npm run packages:ensure` when this bundle is older than the checkout's sources — a stale bundle would load and silently test the previous `@apackdev/host`, which it inlines. For an installed package there is no checkout above it and the check is a no-op (`apack-testing/tests/checkout-freshness.spec.ts`, and `checkout-packages.spec.ts` for the checkout a pack's packages come from).
+- **One SDK and engine instance.** The harness imports `@apackdev/sdk` externally (the published bundle keeps the shared-instance packages external for this entry and declares them peer dependencies; `scripts/bundle-package.ts` `sharedExternalEntries`) and inlines `@apackdev/host`, so its registrations are the ones the pack's code sees. The global setup refuses a bundle that is older than its checkout's source, which would load and silently test the previous `@apackdev/host` ([above](#keeping-a-checkouts-packages-current)).
 - **The content runtime facet** (`src/__generated__/content-runtime.ts`) holds the pack's entity types, relation kinds, repositories and content writers, for a test that needs the pack's data and none of its systems. Everything it imports must load in a plain Node process: no `@apackdev/host`, no native modules, no optional SDK peers.
 - **Proofs:**
   - `tests/packs/external-pack` unit-tests its memo content, its memos system, its `lifecycle.onInit`/`onShutdown` pair around a test's apps (`boot-hooks.spec.ts`), and the harness's isolation (mocks, waits and calls ended by stop, events for systems before a client connects), run by `test:external-pack`.
@@ -265,9 +246,6 @@ out, each by measurement rather than argument:
   against 18.2s — slightly worse both ways, and the optimizer form fails to build at all on the optional
   peers. The guess behind it was that a workspace symlink is re-evaluated per file where an external dep
   would be cached per worker; whatever the mechanism, the number says no.
-- **The per-file checkout assertion is not the cost.** `assertCheckoutPackagesFresh` reads as a likely
-  culprit — it fingerprints the build units on every file — and `stalePackageUnits()` measures **20ms**,
-  about 2% of a file's setup. (Assumed ~300ms from `packages:ensure`'s warm figure, wrong by 15x.)
 
 **And the condition for caring is the critical path, not the ratio.** 89% overhead is the most alarming
 number in the repo and buys nothing: `npm run chain -- --dry --all` prints the path, `test:unit:pack` is not
