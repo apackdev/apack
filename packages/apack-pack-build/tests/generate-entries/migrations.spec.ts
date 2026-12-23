@@ -30,6 +30,7 @@ export const up = () => migration.up();
     bundle: true,
     platform: 'node',
     format: 'cjs',
+    conditions: ['@apackdev/source'],
   });
   const { registration } = createRequire(import.meta.url)(output) as {
     registration: { migrations: { app: { target: string; description: string; up(): void }[] } };

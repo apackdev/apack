@@ -36,6 +36,7 @@ bindHost(
     transport: { rootEvents },
     appVersion: '1.0.0',
     packs: registry,
+    stopPack: async () => {},
   }),
 );
 

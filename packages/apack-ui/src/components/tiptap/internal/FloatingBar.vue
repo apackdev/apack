@@ -7,7 +7,7 @@
     :should-show="shouldShow"
     role="toolbar"
     :aria-label="label"
-    class="z-popover rounded-lg border border-line-strong bg-overlay text-fg shadow-popover"
+    class="z-panel rounded-lg border border-line-strong bg-overlay text-fg shadow-popover"
     @keydown.esc.prevent="emit('leave')"
   >
     <slot />

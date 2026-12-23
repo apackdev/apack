@@ -1,10 +1,10 @@
-// A view, live in a component: the frontend half of a feature's views (`defineViews`, `@apackdev/sdk/framework`).
+// A view, live in a component: the frontend half of a feature's `views`.
 // The window subscribes over its client to the API (`FeClient.watchView`), which sends this window, and only this
 // window, the view's result and each changed result after it. The component reads the state this hands back; no
 // surface machine keeps a copy of the rows.
 //
-// `useView` from a pack's `#generated/fe` is the typed door, checking the feature, the view's name, its arguments
-// and its result against the declaration. This is its untyped twin, for a view named by data or another pack's.
+// `useFeature(…).view` from a pack's `#generated/fe.ts` is the typed door, which knows the names of the views, their
+// arguments and what each answers. This is its untyped twin, for a view named by data or another pack's.
 import { getCurrentScope, onScopeDispose, shallowReactive, shallowReadonly, toValue, watch, type MaybeRefOrGetter } from 'vue';
 import { boundFeHost } from '../runtime/fe-host.ts';
 import { viewKey, type ViewRequest } from '../framework/views.ts';

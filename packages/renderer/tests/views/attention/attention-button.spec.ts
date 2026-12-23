@@ -20,13 +20,14 @@ const ASKS = item('Parser', 'permission', { detail: 'npm run **build**' });
 const WAITS = item('Terminal 2', 'waiting');
 const FAILED = item('Release notes', 'error', { detail: 'The connection was closed' });
 const DONE = item('Sign-in', 'done');
+const BROKEN = 'Code can’t say what needs you: No such table';
 
 const button = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup]')!;
 const rows = () => Array.from(document.querySelectorAll('li button'));
 
-async function open(items: readonly WindowAttention[]) {
+async function open(items: readonly WindowAttention[], problems: string[] = []) {
   const opened = vi.fn((_key: string) => document.activeElement);
-  await mount(AttentionButton, { items, onOpen: opened });
+  await mount(AttentionButton, { items, problems, onOpen: opened });
   button().focus();
   button().click();
   await settle();
@@ -34,11 +35,12 @@ async function open(items: readonly WindowAttention[]) {
 }
 
 it.each([
-  { items: [], says: 'Needs you: nothing', count: '' },
-  { items: [ASKS, WAITS, FAILED, DONE], says: 'Needs you: 2 waiting', count: '2' },
-  { items: [FAILED, DONE], says: 'Needs you: nothing is waiting, 2 to look at', count: '' },
-])('says $says, and counts only what waits', async ({ items, says, count }) => {
-  await mount(AttentionButton, { items });
+  { items: [], problems: [], says: 'Needs you: nothing', count: '' },
+  { items: [ASKS, WAITS, FAILED, DONE], problems: [], says: 'Needs you: 2 waiting', count: '2' },
+  { items: [FAILED, DONE], problems: [], says: 'Needs you: nothing is waiting, 2 to look at', count: '' },
+  { items: [], problems: [BROKEN], says: 'Needs you: nothing, 1 problem', count: '' },
+])('says $says, and counts only what waits', async ({ items, problems, says, count }) => {
+  await mount(AttentionButton, { items, problems });
   expect(button().getAttribute('aria-label')).toBe(says);
   expect(button().textContent).toBe(count);
 });
@@ -46,6 +48,13 @@ it.each([
 it('says that nothing needs the person', async () => {
   await open([]);
   expect(byRole('dialog', 'Needs you: nothing').textContent).toContain('Nothing needs you');
+});
+
+it('says what keeps a feature from listing any, and then not that nothing needs the person', async () => {
+  await open([], [BROKEN]);
+  const list = byRole('dialog', 'Needs you: nothing, 1 problem');
+  expect(list.textContent).toContain(BROKEN);
+  expect(list.textContent).not.toContain('Nothing needs you');
 });
 
 it('lists each as it is given, with why, its own words as they are, and for how long', async () => {

@@ -2,7 +2,7 @@
 // (services.appData.reset()). Migrations live with their packs; versions are recorded in AppState.
 import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/env';
 import { boundEars } from '@apackdev/sdk/ears';
-import { compareVersions } from '@apackdev/sdk/utils';
+import { compareVersions, errorMessage } from '@apackdev/sdk/utils/pure';
 import type { PackMigration } from '@apackdev/sdk/framework';
 import { appState } from '../app-state/index.ts';
 import type { PackRegistry } from '../packs/registry.ts';
@@ -18,24 +18,26 @@ function targetCap(appVersion: string): string | undefined {
   return resolveAppEnvironment().env === 'development' ? undefined : releaseOf(appVersion);
 }
 
-/**
- * Runs each migration with `stored < target <= cap`, in version order, and stops at the first that fails.
- * Returns whether all of them ran.
- */
-function runPending(migrations: readonly PackMigration[], stored: string, cap: string | undefined, label: string): boolean {
-  for (const m of [...migrations].sort((a, b) => compareVersions(a.target, b.target))) {
-    if (compareVersions(m.target, stored) <= 0) continue;
-    if (cap !== undefined && compareVersions(m.target, cap) > 0) continue;
+/** The migrations with `stored < target <= cap`, in version order */
+function pending(migrations: readonly PackMigration[], stored: string, cap: string | undefined): PackMigration[] {
+  return migrations
+    .filter(({ target }) => compareVersions(target, stored) > 0 && (cap === undefined || compareVersions(target, cap) <= 0))
+    .sort((a, b) => compareVersions(a.target, b.target));
+}
+
+/** Runs each migration, and stops at the first that fails. Answers which that was and why, or nothing when all of them ran */
+function run(migrations: readonly PackMigration[], label: string): string | undefined {
+  for (const m of migrations) {
     console.log(`[migration${label}] Running ${m.target}: ${m.description}`);
     try {
       boundEars().transact(() => m.up());
     } catch (error) {
       console.error(`[migration${label}] FAILED ${m.target}, skipping the rest: ${(error as Error).message}`);
       console.error((error as Error).stack);
-      return false;
+      return `its migration to ${m.target} failed: ${errorMessage(error)}`;
     }
   }
-  return true;
+  return undefined;
 }
 
 /**
@@ -61,7 +63,7 @@ export function runAppMigrations(registry: PackRegistry): boolean {
 
   const current = appState.get().version ?? appVersion;
   const packsOnAppLine = registry.packMigrationTargets('app').flatMap(({ migrations }) => migrations ?? []);
-  if (!runPending(packsOnAppLine, current, cap, '')) return false;
+  if (run(pending(packsOnAppLine, current, cap), '') !== undefined) return false;
 
   if (appState.get().version !== appVersion) boundEars().transact(() => appState.update({ version: appVersion }));
   return true;
@@ -78,23 +80,54 @@ export interface PackMigrationTarget extends AppMigrationTarget {
   readonly version: string;
 }
 
+/** A pack of which a migration failed. `problem` says which and why, said as Settings shows it after "It doesn't run:" */
+export interface FailedPackMigration {
+  readonly packId: string;
+  readonly problem: string;
+}
+
+/** The version a pack's data was last brought up to */
+function migratedVersion(packId: string): string {
+  const { packVersions } = appState.get();
+  return Object.hasOwn(packVersions, packId) ? packVersions[packId] : '0.0.0';
+}
+
+const isBehind = ({ packId, version }: PackMigrationTarget): boolean => compareVersions(migratedVersion(packId), version) < 0;
+
+/**
+ * The `pack`-line migrations a pack's rows wait for: while there are any, they aren't in the form its code reads. A
+ * prerelease that has run its release's waits for none, though the version recorded is still below theirs
+ */
+export function pendingPackMigrations(pack: PackMigrationTarget): PackMigration[] {
+  return isBehind(pack) ? pending(pack.migrations ?? [], migratedVersion(pack.packId), releaseOf(pack.version)) : [];
+}
+
 /**
  * Packs' `pack`-line migrations, each pack's run when `stored pack version < target <= declared pack version`,
- * recording the pack's version in AppState `packVersions` once they all ran. Run after `runAppMigrations`,
+ * recording the pack's version in AppState `packVersions` once they all ran. A prerelease counts as its release, as on
+ * the app's line, and nothing runs again while the recorded version is the pack's. Run after `runAppMigrations`,
  * which records the app version. A pack that is not loaded (disabled) keeps its recorded version.
+ *
+ * Answers the packs of which one failed. **Such a pack must not go on**, since its code would run, and its content be
+ * written, over rows in a form that code doesn't read. Its recorded version stays, so its next start tries again.
  */
-export function runPackMigrations(packs: Iterable<PackMigrationTarget>): void {
+export function runPackMigrations(packs: Iterable<PackMigrationTarget>): FailedPackMigration[] {
   const packVersions = { ...appState.get().packVersions };
+  const failed: FailedPackMigration[] = [];
   let changed = false;
 
-  for (const { packId, version, migrations } of packs) {
-    if (!migrations?.length) continue;
-    const stored = Object.hasOwn(packVersions, packId) ? packVersions[packId] : '0.0.0';
-    if (compareVersions(stored, version) >= 0) continue;
-    if (!runPending(migrations, stored, version, `:${packId}`)) continue;
+  for (const pack of packs) {
+    const { packId, version, migrations } = pack;
+    if (!migrations?.length || !isBehind(pack)) continue;
+    const problem = run(pendingPackMigrations(pack), `:${packId}`);
+    if (problem !== undefined) {
+      failed.push({ packId, problem });
+      continue;
+    }
     packVersions[packId] = version;
     changed = true;
   }
 
   if (changed) boundEars().transact(() => appState.update({ packVersions }));
+  return failed;
 }

@@ -37,7 +37,7 @@ export {
 export type { ShellNotify, ShellOptions, ShellParams, ShellStorage } from '../features/application/fe/types.ts';
 
 // What the palette lists and searches, and what needs the person (`features/application/fe/{palette,attention.ts}`)
-export { isWaiting, type WindowAttention } from '../features/application/fe/attention.ts';
+export { describeAttention, isWaiting, type WindowAttention } from '../features/application/fe/attention.ts';
 export { type WindowCommand } from '../features/application/fe/palette/commands.ts';
 export {
   COMMANDS,
@@ -49,7 +49,7 @@ export {
 } from '../features/application/fe/palette/groups.ts';
 export { createSearch, type AskSource, type SearchSource, type SourceAnswer } from '../features/application/fe/palette/search.ts';
 export { keepSelection, moveSelection, selectRow, selectTop } from '../features/application/fe/palette/selection.ts';
-export { PALETTE_COMMAND } from '../features/application/fe/palette/handlers.ts';
+export { NEXT_ATTENTION_COMMAND, PALETTE_COMMAND } from '../features/application/fe/palette/handlers.ts';
 export { weightOf, type Uses } from '../features/application/uses.ts';
 
 // The pack-frontend loader the shell is given (`features/packs/fe/`)

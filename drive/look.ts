@@ -84,13 +84,19 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
     const attempt = async (name: string, act: () => Promise<unknown>, leave?: () => Promise<unknown>) => {
       if (failed.has(name)) return;
       const before = await page.locator(OPEN).count();
-      try {
-        await act();
-      } catch (error) {
-        failed.set(name, inShort(error));
-        await app.screenshot(`look/not-drawn/${folder}/${fileOf(name)}`);
-      }
-      await leave?.();
+      const tryTo = async (what: string, step: () => Promise<unknown>) => {
+        try {
+          await step();
+          return true;
+        } catch (error) {
+          failed.set(what, inShort(error));
+          await app.screenshot(`look/not-drawn/${folder}/${fileOf(what)}`);
+          return false;
+        }
+      };
+      const isDrawn = await tryTo(name, act);
+      // What didn't come can't be left either
+      if (leave) await (isDrawn ? tryTo(`${name}, leaving it`, leave) : leave().catch(() => {}));
       for (let i = 0; i < 6 && (await page.locator(OPEN).count()) > before; i++) {
         await page.keyboard.press('Escape');
         await page.waitForTimeout(250);

@@ -23,14 +23,22 @@ export const app = {
   },
   getVersion: () => '0.0.0-test',
   getAppPath: () => '/stub/app',
+  /** The count on the app's icon */
+  badge: 0,
+  setBadgeCount(count: number): boolean {
+    this.badge = count;
+    return true;
+  },
 };
 
 /** Puts `app` back as a fresh Electron would hand it over, between tests. */
 export function resetElectronStub(): void {
   shell.opened.length = shell.trashed.length = 0;
   BrowserWindow.open.length = 0;
+  BrowserWindow.focused = null;
   clipboard.written.length = 0;
   notifications.shown.length = 0;
+  notifications.left.length = 0;
   notifications.supported = true;
   clipboard.current = '';
   ipcMain.handlers.clear();
@@ -41,6 +49,7 @@ export function resetElectronStub(): void {
   app.name = 'apack';
   app.paths.clear();
   app.setNameCalls.length = 0;
+  app.badge = 0;
   powerMonitor.listeners.clear();
   session.defaultSession = new SessionStub();
   session.partitions.clear();
@@ -108,19 +117,28 @@ export const shell = {
 /** What this process showed as a system notification, so a test reads the shown notification rather than the call */
 export const notifications = {
   shown: [] as Array<{ title: string; body: string }>,
+  /** Those that are still there. A test clicks one: `emit('click')` */
+  left: [] as Notification[],
   supported: true,
 };
-/** Electron's `Notification`, as far as the main process's notify module uses it */
-export class Notification {
+/** Electron's `Notification`, which is there until it is closed */
+export class Notification extends EventEmitter {
   static isSupported(): boolean {
     return notifications.supported;
   }
-  private readonly options: { title: string; body: string };
-  constructor(options: { title: string; body: string }) {
-    this.options = options;
+  readonly title: string;
+  readonly body: string;
+  constructor({ title, body }: { title: string; body: string }) {
+    super();
+    this.title = title;
+    this.body = body;
   }
   show(): void {
-    notifications.shown.push({ title: this.options.title, body: this.options.body });
+    notifications.shown.push({ title: this.title, body: this.body });
+    notifications.left.push(this);
+  }
+  close(): void {
+    notifications.left.splice(notifications.left.indexOf(this), 1);
   }
 }
 /** Electron's `dialog`, as far as the main process's modules use it. A test stands an answer in with `vi.spyOn`. */
@@ -135,6 +153,9 @@ export const dialog = {
 /** Electron's `BrowserWindow`: the windows a case has open (`openAppWindow`, `app-window.ts`) */
 export const BrowserWindow = {
   open: [] as { webContents: object }[],
+  /** The one the person is in, if they are in the app at all */
+  focused: null as object | null,
+  getFocusedWindow: () => BrowserWindow.focused,
   /** The window whose page this is, or the one a view is `within`, which Electron answers with too */
   fromWebContents(contents: { within?: object }): object | null {
     return BrowserWindow.open.find((window) => window.webContents === contents || window === contents.within) ?? null;

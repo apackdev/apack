@@ -1,11 +1,9 @@
 // The palette with what only the real app puts beside it: a code editor, which has keys of its own, and a page of the
 // in-app browser, which has the keyboard to itself while it has it.
-import * as http from 'node:http';
-import type { AddressInfo } from 'node:net';
 import type { Page } from '@playwright/test';
 import { test, expect } from '@apackdev/testing';
+import { openSite } from '../site-in-browser.ts';
 
-const BROWSER = 'default-setup/browser';
 const NAME = 'Search everything';
 
 const fieldOf = (page: Page) => page.getByRole('combobox', { name: NAME });
@@ -65,16 +63,7 @@ test('opens from a code editor, which then goes on with its own keys', async ({ 
 });
 
 test('opens over a page of the in-app browser, and leaves it as it was', async ({ app, appPage, electronApp }) => {
-  const site = http.createServer((_request, response) => {
-    response.setHeader('content-type', 'text/html');
-    response.end('<title>A site</title><p>a site</p>');
-  });
-  await new Promise<void>((resolve) => {
-    site.listen(0, '127.0.0.1', resolve);
-  });
-  const url = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;
-  const opened = await app.ask(BROWSER, 'open', { window: 'main', url });
-  if (!opened.ok) throw new Error(opened.failure.message);
+  const { url, close } = await openSite(app, appPage, '<title>A site</title><p>a site</p>');
   try {
     /** Whether the site is drawn, which it is over all that the window draws itself */
     const isDrawn = () =>
@@ -85,7 +74,6 @@ test('opens over a page of the in-app browser, and leaves it as it was', async (
             .some((view) => view.webContents?.getURL() === address && view.getVisible()),
         url,
       );
-    await app.navigate(BROWSER);
     await expect.poll(isDrawn).toBe(true);
 
     await electronApp.evaluate(({ webContents }, address) => {
@@ -100,10 +88,6 @@ test('opens over a page of the in-app browser, and leaves it as it was', async (
     await expect(fieldOf(appPage)).toBeHidden();
     await expect.poll(isDrawn).toBe(true);
   } finally {
-    await app.ask(BROWSER, 'close', { ids: [opened.value] });
-    await new Promise((resolve) => {
-      site.close(resolve);
-      site.closeAllConnections();
-    });
+    await close();
   }
 });

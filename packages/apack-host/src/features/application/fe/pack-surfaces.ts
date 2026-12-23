@@ -1,6 +1,7 @@
 // The surfaces packs bring: running the frontend loader as the connection comes and goes, taking a pack's surfaces in,
 // replacing and removing them, and settling the requests that waited for one.
 import { splitRef } from '@apackdev/sdk/ids';
+import { attentionLeft } from './attention.ts';
 import { offered } from './palette/handlers.ts';
 import { packFrontendsPending, type ShellHandlers, type ShellScope } from './shell-scope.ts';
 import { askedAgain } from './surface-requests.ts';
@@ -11,7 +12,7 @@ export const packSurfaceHandlers = ({ catalog, currentSurface, defaultSurfaceId,
   ({
     SURFACE_DECLARATIONS_CHANGED: (_event, { data, raise, tell, child }) => {
       const claimed = defaultSurfaceId(data);
-      const patch: Partial<ShellContext> = { defaultSurfaceId: claimed, ...offered(catalog) };
+      const patch: Partial<ShellContext> = { defaultSurfaceId: claimed, ...offered(catalog), ...attentionLeft(data, catalog) };
       if (data.wantsDefaultSurface && !data.pendingSurfaceId && claimed) {
         raise({ type: 'SELECT_SURFACE_BY_SHELL', surface: claimed });
       }

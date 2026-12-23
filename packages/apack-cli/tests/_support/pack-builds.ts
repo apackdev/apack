@@ -1,6 +1,7 @@
 // Packs in a temporary folder, for the specs that need a pack built rather than a hand-written `dist`. A pack here is a
 // folder of files with a `node_modules` that is a link.
 import * as fs from 'node:fs';
+import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
@@ -33,13 +34,25 @@ const codegenIn = async (): Promise<void> => {
 const COMMANDS = {
   init: async () => (await import('../../src/commands/init')).init,
   add: async () => (await import('../../src/commands/add')).add,
-  build: async () => {
-    await import('vite');
-    return buildPackIn;
-  },
+  build: async () => buildPackIn,
   codegen: async () => codegenIn,
   export: async () => (await import('../../src/commands/archive')).exportPack,
 } satisfies Record<string, () => Promise<(args: string[]) => unknown>>;
+
+let isEsbuildStarted = false;
+/**
+ * Starts what esbuild leaves running, of each copy of it a build uses. It has a process for the calls that wait, started in
+ * the folder of the first one, and one for the rest, started in the folder it was loaded in. Both stay for as long as this
+ * process does, and Windows removes no folder that a process is in, so neither may be the pack's.
+ */
+function startEsbuild(): void {
+  if (isEsbuildStarted) return;
+  isEsbuildStarted = true;
+  const { resolve } = createRequire(import.meta.url);
+  for (const user of [import.meta.filename, resolve('vite'), resolve('tsx/esm/api')]) {
+    (createRequire(user)('esbuild') as typeof import('esbuild')).transformSync('');
+  }
+}
 
 /**
  * Runs a command in this process against `dir`, answering `{ code, output }` as `runCommand` does so a call site reads
@@ -68,9 +81,7 @@ export async function callCli(dir: string, command: keyof typeof COMMANDS, args:
       this.code = code;
     }
   }
-  // esbuild, and the one Vite has of its own, start a process in the folder they were loaded in and keep it. On Windows
-  // that folder can't be removed then, so they are loaded before this changes into the pack's
-  await import('esbuild');
+  startEsbuild();
   const run = await COMMANDS[command]();
   try {
     process.chdir(dir);

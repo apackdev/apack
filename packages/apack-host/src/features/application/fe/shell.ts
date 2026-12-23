@@ -15,11 +15,14 @@ import {
 } from '@apackdev/state';
 import { hostClock, isState, type Surface, type SurfaceEvent } from '@apackdev/sdk/fe';
 import { senderSuffix } from '@apackdev/sdk/events';
+import type { AppSettings } from '@apackdev/sdk/types';
+import { isEqual } from '@apackdev/sdk/utils/pure';
 import { reportError } from '@apackdev/sdk/logger';
 import { _isFeHostBound } from '@apackdev/sdk/runtime';
 import { getEligibleSurface, selectDefaultSurfaceDeclaration } from '../../../fe/surface-selection.ts';
 import { HOST } from '../../../refs.ts';
 import type { HostNet } from '../../../state.ts';
+import { attentionOutside } from './attention.ts';
 import { wallClock } from './clock.ts';
 import type { EntityOpeningShape, EntityOpeningState } from './entity-opening.ts';
 import { pageShortcuts } from './keys.ts';
@@ -62,13 +65,26 @@ export interface ShellRuntime {
 
 type ShellHandle = Handle<Value<ShellShape>, ShellEvent, Asks, { entityOpening: EntityOpeningState; packLoader: PackFrontendLoaderState }>;
 
+/** Tells what `read` answers, now and, each time the function it returns is called, when that has become something else */
+function telling<T>(read: () => T | undefined, tell: (now: T) => void): () => void {
+  let told: T | undefined;
+  const look = () => {
+    const now = read();
+    if (now === undefined || isEqual(now, told)) return;
+    told = now;
+    tell(now);
+  };
+  look();
+  return look;
+}
+
 /**
  * Creates a per-window frontend app shell backed by one `@apackdev/state` `System` (`side: 'window'`) running both
  * the `host/application` shell state and every host and pack surface directly. Call `.start()` after binding the
  * frontend host (`bindFeHost` / `startFeTestRuntime`).
  */
 export function createShell(options: ShellOptions, params: ShellParams = {}): ShellRuntime {
-  const { packs, catalog, client, settings, packFrontends, storage, notify, pageKeys } = options;
+  const { packs, catalog, client, settings, packFrontends, storage, notify, pageKeys, attention } = options;
   const { ownsLastActiveSurface = true } = params;
 
   const cleanups: Array<() => void> = [];
@@ -257,20 +273,33 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
       deliver(initialActiveSurfaceId, { type: 'SURFACE_ACTIVATED' });
 
       if (pageKeys) {
-        let told: string | undefined;
-        const tellShortcuts = () => {
+        const tellShortcuts = telling(() => {
           const now = readShell();
-          const shortcuts = now ? pageShortcuts(now.data, bridge.surfaceData) : [];
-          if (shortcuts.join() === told) return;
-          told = shortcuts.join();
-          pageKeys.setShortcuts(shortcuts);
-        };
-        tellShortcuts();
+          return now && pageShortcuts(now.data, bridge.surfaceData);
+        }, pageKeys.setShortcuts);
         cleanups.push(
           sys.subscribe((changed) => {
             const isAsked = (ref: string) => readShell()?.data.windowCommands.some(({ when, surface }) => when && surface === ref);
             if (changed.some((ref) => ref === HOST.application || isAsked(ref))) tellShortcuts();
           }),
+        );
+      }
+
+      if (attention) {
+        const tellAttention = telling(
+          () => {
+            const wants = settings.port.get<AppSettings>({ kind: 'app' })?.attention;
+            const now = readShell();
+            return wants && now && attentionOutside(now.data.attention, wants);
+          },
+          (outside) => attention.set(...outside),
+        );
+        cleanups.push(
+          sys.subscribe((changed) => {
+            if (changed.includes(HOST.application)) tellAttention();
+          }),
+          settings.port.subscribe(tellAttention),
+          attention.onOpen((key) => runtime.send({ type: 'OPEN_ATTENTION', key })),
         );
       }
 
