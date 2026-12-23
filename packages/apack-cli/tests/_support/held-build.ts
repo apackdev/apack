@@ -1,21 +1,30 @@
-// A build that waits, for a spec that does something while one runs: the pack's content compiler says it started and goes
-// on when it is let. It waits without giving the thread back, as a module that never returns does, so a signal ends the
+// A build that waits, for a spec that does something while one runs: a module of the pack says it started and goes on
+// when it is let. It waits without giving the thread back, as a module that never returns does, so a signal ends the
 // build only where nothing listens for it. Both files are in the pack's work folder, which is no input of a build.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { settles } from '@apackdev/sdk/testing/waiting';
 
-/** The source of that compiler, which writes no rows */
-export const HELD_COMPILER = `import { existsSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-export default ({ packDir }: { packDir: string }) => {
-  const at = (name: string) => join(packDir, '.apack', name);
-  writeFileSync(at('starting'), String(process.pid));
-  renameSync(at('starting'), at('started'));
+/** The function that waits. A build runs in its pack's folder */
+const HOLD = `import { existsSync, renameSync, writeFileSync } from 'node:fs';
+const hold = () => {
+  writeFileSync('.apack/starting', String(process.pid));
+  renameSync('.apack/starting', '.apack/started');
   const pause = new Int32Array(new SharedArrayBuffer(4));
-  while (!existsSync(at('go'))) Atomics.wait(pause, 0, 0, 20);
+  while (!existsSync('.apack/go')) Atomics.wait(pause, 0, 0, 20);
+};
+`;
+
+/** The source of a content compiler that waits, and then writes no rows */
+export const HELD_COMPILER = `${HOLD}export default () => {
+  hold();
   return [];
 };
+`;
+
+/** The source of a module that waits where it is imported, and then leaves something open */
+export const HELD_MODULE = `${HOLD}hold();
+setInterval(() => {}, 1_000);
 `;
 
 /** Resolves once the build of the pack at `root` waits, with the id of its process */

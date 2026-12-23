@@ -9,14 +9,14 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import { FIXTURE_DATA, FIXTURE_ENTITY, packFixture } from '@apackdev/sdk/testing/pack-fixture';
+import { definedPackFixture, FIXTURE_DATA, FIXTURE_ENTITY, packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { settles } from '@apackdev/sdk/testing/waiting';
 import { discoverDevPackFrontends } from '@apackdev/host/build/discover';
 import { PACK_BUILD_STAGING_DIR } from '@apackdev/host/build/pack-workdir';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { PACK_RECEIPT_FILE, readPackReceipt } from '@apackdev/host/build/pack-receipt';
 import { readPackBuild } from '@apackdev/host/packs';
-import { buildHeld, HELD_COMPILER, letBuildGo } from '../_support/held-build.ts';
+import { buildHeld, HELD_COMPILER, HELD_MODULE, letBuildGo } from '../_support/held-build.ts';
 import { callCli, CLI, write } from '../_support/pack-builds.ts';
 import { runCommand } from '../_support/run-command.ts';
 
@@ -285,6 +285,26 @@ it('ends when it is done, though a module of the pack left something open', asyn
   const build = startBuild(root);
   expect((await build.closed)[0], build.output()).toBe(0);
   expect(build.output()).toContain('built in');
+});
+
+// What a `pack.ts` defines is known by running it, which the build does in its own process
+it('is ended by a signal while it runs a pack.ts, and ends by itself though that left something open', async () => {
+  const root = definedPackFixture({ at: path.join(parent, 'defined'), nodeModules: path.join(REPO_ROOT, 'node_modules') });
+  await build(root);
+  const built = revision(root);
+  const definition = fs.readFileSync(path.join(root, 'pack.ts'), 'utf8');
+  write(root, { 'pack.ts': `import './src/held.ts';\n${definition}`, 'src/held.ts': HELD_MODULE });
+
+  const ended = startBuild(root);
+  await buildHeld(root);
+  ended.child.kill('SIGINT');
+  expect((await ended.closed)[1], ended.output()).toBe('SIGINT');
+  expect(revision(root)).toBe(built);
+
+  letBuildGo(root);
+  const finished = startBuild(root);
+  expect((await finished.closed)[0], finished.output()).toBe(0);
+  expect(revision(root)).not.toBe(built);
 });
 
 it('makes the same bytes whatever NODE_ENV the shell has', async () => {

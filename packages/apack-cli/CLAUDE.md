@@ -33,10 +33,10 @@ is one process, which does this in order, printing what each stage took:
 |---|---|
 | | Takes the pack's build lock (`build-lock.ts`). A second build says whom it waits for; `export` takes the lock too |
 | `inputs` | Hashes what the build is made from: the pack's own files, npm's record of the install, and the packages a checkout links (`@apackdev/host/build/pack-receipt`). `tests/`, `drive/` and `CLAUDE.md` files are none of it |
-| `codegen` | Writes `src/__generated__/` (`codegen.ts` over `generatePackFiles`), or leaves it when it is what the sources ask for |
+| `codegen` | Writes `src/__generated__/` (`codegen.ts` over `generatePackFiles`), or leaves it when it is what the sources ask for. Of a pack with a `pack.ts` only the typed doors, which its own modules import |
 | | Ends here when `dist` is already this build: its receipt names these inputs, and no output changed |
 | `rules` | The pack's source rules (`pack-rules.ts`) |
-| `backend` | esbuild: `runtime/index.cjs`, and each of `build.workers` whole (`be-bundler.ts`) |
+| `backend` | esbuild: `runtime/index.cjs`, and each of `build.workers` whole (`be-bundler.ts`). A `pack.ts` is known from here on: its bundle is run, in this process, and what it exports is the pack (`pack-definition.ts`), which the rest of `src/__generated__/` and every later stage are made from |
 | `snapshot` | What is known of the pack without running it: its manifest, entity types, event contracts, help |
 | `content` | Runs the pack's flows, steps and content compilers (`pack-modules.ts`) and writes their JSON |
 | `definitions` | The types a code editor in the app completes against (`dsl-defs.ts`) |
@@ -45,8 +45,8 @@ is one process, which does this in order, printing what each stage took:
 
 - **Nothing is written into `dist` before the end.** The stages write into `.apack/build`, and `replaceDir` puts it in
   place. A build that failed, was killed or crashed leaves the `dist` there was, and the next one clears what it left.
-  Nothing listens for a signal in a build, since a module of the pack that never returns would keep the process from
-  answering one: Ctrl-C ends it where it is. A build that is done exits, whatever such a module left open.
+  Nothing listens for a signal in a build, since a module of the pack that never returns, its `pack.ts` included, would
+  keep the process from answering one: Ctrl-C ends it where it is. A build that is done exits, whatever a module left open.
 - **The inputs are read again before the seal.** A file that changed during the build fails it by name, and so does a file
   a stage used that no input covers (`untrackedReads`), since no later build would notice a change to it. An edit made
   and exactly undone while a build runs goes unnoticed.
