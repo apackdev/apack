@@ -3,10 +3,13 @@
 import { state } from '@apackdev/state';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  defineAction,
   defineArtifacts,
   defineBlocks,
   defineFeature,
+  defineFlow,
   definePack,
+  definePrompt,
   defineStep,
   entity,
   optional,
@@ -61,11 +64,16 @@ const board = defineFeature({
   designation: 'board',
 });
 const onInit = vi.fn();
+const notify = defineAction({ id: 'notify', label: 'Notify', description: 'Shows a notice', params: { title: text() }, run: () => {} });
+const summary = definePrompt({ id: 'summary', label: 'Summary', run: () => 'Summarise this' });
+const greet = defineFlow({ id: 'greet', label: 'Greet', triggers: [{ id: 'start', on: { event: 'app.started' }, steps: [] }] });
 const pack = definePack({
   id: 'mine',
   name: 'Mine',
   features: { notes, board },
   settings: { shared: { title: 'Shared', fields: { name: text({ default: '' }) }, form: './shared.vue' } },
+  scripts: [notify, summary],
+  flows: [greet],
   content: {
     actions: './content/actions',
     pages: {
@@ -150,6 +158,11 @@ describe('describePack', () => {
           form: true,
         },
       },
+      scripts: [
+        { id: 'notify', kind: 'action', label: 'Notify', description: 'Shows a notice' },
+        { id: 'summary', kind: 'prompt', label: 'Summary' },
+      ],
+      flows: [{ id: 'greet', label: 'Greet' }],
       content: { actions: {}, pages: { onUserEdit: 'offer', entities: ['Note'], identity: ['title'], relKind: 'contains' } },
       migrations: { pack: { '1.2.0': 'Titles the untitled' } },
     });
@@ -203,6 +216,8 @@ describe('frontendModulesOf', () => {
 describe('registrationOf', () => {
   it('registers what the manifest says with the code of the definition', () => {
     const registration = registrationOf(pack, manifest);
+    expect(registration.scripts).toEqual([notify, summary]);
+    expect(registration.flows).toEqual([greet]);
     expect(registration).toMatchObject({
       id: 'mine',
       ears: {

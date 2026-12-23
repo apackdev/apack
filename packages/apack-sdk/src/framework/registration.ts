@@ -69,6 +69,8 @@ export function registrationOf({ definition }: Pack, manifest: PackManifest): Pa
         ...(generateAsideText && { be: { generateAsideText } }),
       })),
     ),
+    scripts: inBoth('scripts', idsOf(manifest.scripts), byId(definition.scripts)).map(([, script]) => script),
+    flows: inBoth('flows', idsOf(manifest.flows), byId(definition.flows)).map(([, flow]) => flow),
     contentWriters: Object.fromEntries(inBoth('contentWriters', manifest.contentWriters, definition.contentWriters)),
     ...(manifest.settings && {
       settings: Object.fromEntries(Object.entries(manifest.settings).map(([group, settings]) => [group, settingsOf(settings)])),
@@ -79,6 +81,9 @@ export function registrationOf({ definition }: Pack, manifest: PackManifest): Pa
 /** Names as a manifest states them: a list, or the keys of what it says about each */
 type Names = readonly string[] | Readonly<Record<string, unknown>> | undefined;
 type InBoth = <T>(part: string, declared: Names, code: Readonly<Record<string, T>> | undefined) => Array<[string, T]>;
+
+const idsOf = (items: ReadonlyArray<{ id: string }> = []) => items.map(({ id }) => id);
+const byId = <T extends { id: string }>(items: readonly T[] = []) => Object.fromEntries(items.map((item) => [item.id, item]));
 
 function featureRegistration(feature: AnyFeature['definition'], declared: FeatureManifest, inBoth: InBoth): PackFeature {
   const views = inBoth('views', declared.views, feature.views);
