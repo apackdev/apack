@@ -653,7 +653,11 @@
         "defaults": {
           "agents": {},
           "plansFirst": true
-        }
+        },
+        "layout": [
+          { "fields": ["agents", "defaultAgent", "plansFirst", "oneOffAgent"] },
+          { "title": "Usage", "component": "src/features/agents/fe/usage.vue" }
+        ]
       }
     },
     "code": {
