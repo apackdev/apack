@@ -363,28 +363,7 @@ watch(
   },
 );
 
-const {
-  draggedOverId,
-  isValidDrop,
-  isValidOut,
-  handleDragStart,
-  handleDragOver,
-  handleDragEnter,
-  handleDragLeave,
-  handleDrop,
-  handleDragEnd,
-  getItemClass,
-} = useDragDrop({
-  items: computed(() => props.items),
-  selectedItems: computed(() => props.selectedItems),
-  isInSymlinkContext: computed(() => props.isInSymlinkContext),
-  currentFolderId: computed(() => props.currentFolderId),
-  onMove: (itemIds, targetFolderId) => {
-    emit('MOVE_ITEMS', { itemIds, targetFolderId });
-  },
-});
-
-// Flattened tree items for shift-click range selection across nesting levels
+// Every row the list shows, in its order, whatever its nesting: what a shift-click selects over, and a drop lands in
 const flattenedTreeItems = computed((): LibraryItem[] => {
   const result: LibraryItem[] = [];
   function walk(items: LibraryItem[]) {
@@ -398,6 +377,28 @@ const flattenedTreeItems = computed((): LibraryItem[] => {
   }
   walk(sortedItems.value);
   return result;
+});
+
+const {
+  draggedOverId,
+  isValidDrop,
+  isValidOut,
+  handleDragStart,
+  handleDragOver,
+  handleDragEnter,
+  handleDragLeave,
+  handleDrop,
+  handleDragEnd,
+  getItemClass,
+} = useDragDrop({
+  items: computed(() => props.items),
+  shownItems: flattenedTreeItems,
+  selectedItems: computed(() => props.selectedItems),
+  isInSymlinkContext: computed(() => props.isInSymlinkContext),
+  currentFolderId: computed(() => props.currentFolderId),
+  onMove: (itemIds, targetFolderId) => {
+    emit('MOVE_ITEMS', { itemIds, targetFolderId });
+  },
 });
 
 // Provide callbacks for TreeTableRow
