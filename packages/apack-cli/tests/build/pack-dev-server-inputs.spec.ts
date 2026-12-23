@@ -2,12 +2,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, expect, it, vi } from 'vitest';
-import { readPackDevServerInputs } from '../../src/build/fe-bundler.ts';
+import { afterEach, expect, it } from 'vitest';
+import { packDevServerInputs } from '../../src/build/fe-bundler.ts';
 
 const roots: string[] = [];
 afterEach(() => {
-  vi.unstubAllEnvs();
   roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
 });
 
@@ -26,24 +25,12 @@ it('tracks frontend SDK and UI metadata while leaving bundled EARS outside the s
     fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ name, description, exports: {} }));
   };
   for (const name of ['@apackdev/sdk', '@apackdev/ui', '@elmdb/ears']) metadata(name, 'original');
-  const before = readPackDevServerInputs(pack);
+  const before = packDevServerInputs(pack, undefined);
   metadata('@elmdb/ears', 'changed');
-  expect(readPackDevServerInputs(pack)).toBe(before);
+  expect(packDevServerInputs(pack, undefined)).toBe(before);
   metadata('@apackdev/sdk', 'changed');
-  const sdkChanged = readPackDevServerInputs(pack);
+  const sdkChanged = packDevServerInputs(pack, undefined);
   expect(sdkChanged).not.toBe(before);
   metadata('@apackdev/ui', 'changed');
-  expect(readPackDevServerInputs(pack)).not.toBe(sdkChanged);
-});
-
-it('tracks effective ordered frontend Node options without treating source-mode flags as runtime changes', () => {
-  const pack = packDirectory();
-  vi.stubEnv('NODE_OPTIONS', '--require one.cjs --import two.mjs');
-  const first = readPackDevServerInputs(pack);
-  vi.stubEnv('NODE_OPTIONS', '--require "one.cjs"   --import two.mjs --conditions=@apackdev/source');
-  expect(readPackDevServerInputs(pack)).toBe(first);
-  vi.stubEnv('NODE_OPTIONS', '--import two.mjs --require one.cjs');
-  expect(readPackDevServerInputs(pack)).not.toBe(first);
-  vi.stubEnv('NODE_OPTIONS', '--require other.cjs --import two.mjs');
-  expect(readPackDevServerInputs(pack)).not.toBe(first);
+  expect(packDevServerInputs(pack, undefined)).not.toBe(sdkChanged);
 });

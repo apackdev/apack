@@ -22,7 +22,7 @@ let dirs: CliDirs;
 
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-profiles-'));
-  dirs = { cache: path.join(tmp, 'cache'), data: path.join(tmp, 'data') };
+  dirs = { data: path.join(tmp, 'data') };
 });
 afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });

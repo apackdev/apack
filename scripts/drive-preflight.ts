@@ -1,7 +1,7 @@
 /** Advisory only: driving an intentionally stale build remains supported. */
 import * as fs from 'node:fs';
 import path from 'node:path';
-import { readPackBuildInputs, assertPackBuildInputsCurrent } from '@apackdev/host/build/pack-build-inputs';
+import { assertPackBuildCurrent } from '@apackdev/host/build/pack-receipt';
 import { inputFiles, repoRelative, skipsFingerprint, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { CHAIN_STEPS } from './lib/chain-steps.ts';
 import { unitFor } from './lib/chain-stamps.ts';
@@ -26,11 +26,10 @@ function newest(targets: readonly string[], prune = false): Edge | undefined {
 
 export function stalenessWarnings(): string[] {
   const warnings: string[] = [];
-  const root = path.join(REPO_ROOT, 'packages/default-setup');
   try {
-    assertPackBuildInputsCurrent(root, readPackBuildInputs(path.join(root, 'dist')));
+    assertPackBuildCurrent(path.join(REPO_ROOT, 'packages/default-setup'));
   } catch (error) {
-    warnings.push(`the pack the app ships: ${error instanceof Error ? error.message : String(error)} — \`npm run build:default-setup\``);
+    warnings.push(`the pack the app ships: ${error instanceof Error ? error.message : String(error)} (\`npm run build:default-setup\`)`);
   }
   const runtime = CHAIN_STEPS.find((step) => step.name === 'build:runtime')!;
   const unit = unitFor(runtime);

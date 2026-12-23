@@ -2,7 +2,7 @@
  * Where a pack's own compiler resolves the `@apackdev` packages: their published `dist`, or a checkout's source.
  *
  * A pack compiles against `dist` — the one layout a pack author ever has — and both of its bundlers do so
- * unconditionally: `bundlePackSource` hands esbuild the pack's tsconfig, and esbuild reads `baseUrl`, `paths` and
+ * unconditionally: `bundlePackRuntime` hands esbuild the pack's tsconfig, and esbuild reads `baseUrl`, `paths` and
  * `experimentalDecorators` from one but has no notion of `customConditions` at all (measured: the string does not
  * appear in its binary); the FE bundler names Vite's default client conditions outright. `tsc` is the odd one out,
  * because it *does* honour `customConditions`. So a pack linked to a checkout that enables `@apackdev/source`
@@ -25,8 +25,8 @@ import * as path from 'node:path';
 import { SOURCE_CONDITION, SOURCE_PACKAGES } from '@apackdev/host/build/source-resolution';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import ts from 'typescript';
-import { readPackCompilerConfiguration } from './compiler-configuration.ts';
 import { readSource } from './pack-sources.ts';
+import { readPackCompilerOptions } from './pack-tsconfig.ts';
 import type { PackWideFinding } from './pack-rules.ts';
 
 /** One package a pack's compiler resolves to source, and the file it landed on */
@@ -71,14 +71,13 @@ function packageRootOf(file: string): string | undefined {
  * back as `unreadable`, never as an empty pass.
  */
 export function packResolvesSource(packDir: string): PackResolution {
-  const configFile = path.join(packDir, 'tsconfig.json');
-  if (!fs.existsSync(configFile)) return { resolved: [] };
-  let options: ts.CompilerOptions;
+  let options: ts.CompilerOptions | undefined;
   try {
-    options = readPackCompilerConfiguration(packDir)!.options;
+    options = readPackCompilerOptions(packDir);
   } catch (error) {
-    return { resolved: [], unreadable: `tsconfig.json could not be read, so this rule could not check it: ${errorMessage(error)}` };
+    return { resolved: [], unreadable: `${errorMessage(error)}, so where its imports resolve is not known` };
   }
+  if (!options) return { resolved: [] };
   // Any path under the pack's `src`: a bare specifier resolves from the containing file's directory outwards, and
   // the file itself is never read, so it need not exist
   const from = path.join(packDir, 'src', 'index.ts');

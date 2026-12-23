@@ -39,7 +39,7 @@ import {
 } from './lib/import-source-conditions.ts';
 import { backed, type ImportRule, type PackParity, packRule } from './lib/import-rules.ts';
 import { importedCallsIn } from './lib/imported-calls.ts';
-import { loadedByThePools, syncSpawnImportsIn, tsFilesUnder } from './lib/process-spawns.ts';
+import { syncSpawnImportsIn, tsFilesUnder } from './lib/process-spawns.ts';
 import { clockedDeadlines } from './lib/test-timeouts.ts';
 import { listLines, ruleRows as rowsOf, type RuleRow, ruleTable } from './lib/import-list.ts';
 
@@ -243,26 +243,6 @@ export function findHandWrittenAnswers(dirs: readonly string[] = PACK_SOURCE_DIR
  */
 export function findReservedEventKeys(dirs: readonly string[] = PACK_CODE_DIRS, root = repoRoot): string[] {
   return packRule('reserved-event-keys', dirs, root);
-}
-
-/** `file:line: what` for each `transact()` import or call in a `@apackdev/state` machine module. */
-export function findStateTransact(dirs: readonly string[] = packageSourceDirs(), root = repoRoot): string[] {
-  return packRule('state-transact', dirs, root);
-}
-
-/** `file:line: what` for each module-level `tell` / `broadcast` import in a state machine module. */
-export function findStateModuleSends(dirs: readonly string[] = PACK_SRC_ROOTS, root = repoRoot): string[] {
-  return packRule('state-module-sends', dirs, root);
-}
-
-/** `file:line: what` for each `Date.now()` or zero-argument `new Date()` in a state machine module. */
-export function findStateWallClock(dirs: readonly string[] = PACK_SRC_ROOTS, root = repoRoot): string[] {
-  return packRule('state-wall-clock', dirs, root);
-}
-
-/** `file:line: what` for each `UPDATE_STATE` backdoor in `src/` or blocking browser dialog in a state machine module. */
-export function findStateUpdateBackdoor(dirs: readonly string[] = PACK_SRC_ROOTS, root = repoRoot): string[] {
-  return packRule('state-update-backdoor', dirs, root);
 }
 
 /**
@@ -792,8 +772,6 @@ export function findSyncSpawnsInSpecs(
  * bound cannot tell a healthy request from a hung one; a kill-grace period is about time by definition; and a
  * wait whose other party has no process this one can read. An entry that stops applying is reported.
  */
-const PRE_ADMISSION_SPAWN =
-  'a native loader query made before admission verifies the process, where a thread would load libraries into it; only a synchronous spawn loads none';
 const CLOCK_BY_DESIGN: Record<string, string> = {
   'packages/apack-host/src/packs/github.ts': "a fetch from GitHub's API: network, which no CPU reading describes",
   'packages/apack-host/src/packs/installer.ts': 'a pack download: network, which no CPU reading describes',
@@ -809,13 +787,6 @@ const CLOCK_BY_DESIGN: Record<string, string> = {
     "a one-shot codex task waits on the model's API, during which the child is idle by design",
   'packages/default-setup/src/features/code/be/services/codex/app-server.ts':
     "a request to the codex app-server waits on the model's API, during which the server is idle by design",
-  // The native loader queries run before admission has verified the process, so they may load nothing into it. A
-  // synchronous spawn loads nothing; a worker thread does. Bounding them by progress meant starting one from the
-  // synchronous admission, and on Windows its DLL loads followed a planted `.local` override, which ran —
-  // `compiler-pe-libraries.native.spec.ts`'s pre-initialization refusal case caught it on Windows CI
-  'packages/apack-cli/src/build/compiler-pe-activation.ts': PRE_ADMISSION_SPAWN,
-  'packages/apack-cli/src/build/compiler-pe-environment.ts': PRE_ADMISSION_SPAWN,
-  'packages/apack-cli/src/build/compiler-elf-environment.ts': PRE_ADMISSION_SPAWN,
   'packages/apack-sdk/src/progress.ts':
     'the synchronous process listing is the reading itself, so no progress can bound it, and its caller cannot be interrupted',
   // The Playwright fixture: Playwright gives a wait only a clock, and each is sized as the suite's backstop
@@ -850,70 +821,8 @@ export function findClockedDeadlinesInSource(
   return problems.sort();
 }
 
-const COMPILER_RUNNERS = new Set(['captureCompilerInstallation', 'createPackBuilder']);
-const COMPILER_RUN_ALLOWED: Record<string, string> = {
-  'packages/apack-cli/tests/build/compiler-runtime-copy.spec.ts': 'captures an inert file as its runtime and never runs it',
-};
-
-/**
- * `file: captureCompilerInstallation` for each spec in the CLI's fast half that captures a compiler or builds through a
- * real pack builder, and each `COMPILER_RUN_ALLOWED` entry that no longer does.
- *
- * Those cases belong in `*.native.spec.ts`, in the Linux container: a captured runtime is a fresh native copy, which
- * macOS assesses on first launch, so a case running one on a Mac in the fast half measures the machine.
- */
-export function findCompilerRunsInFastSpecs(
-  files: readonly string[] = filesUnder(['packages/apack-cli/tests'], repoRoot),
-  root = repoRoot,
-  allowed = COMPILER_RUN_ALLOWED,
-): string[] {
-  const applied = new Set<string>();
-  const fast = files.filter((file) => file.endsWith('.spec.ts') && !/\.(integration|native)\.spec\.ts$/.test(file));
-  const problems = fast.flatMap((file) => {
-    const found = importedCallsIn(file, { names: COMPILER_RUNNERS });
-    if (found.length === 0) return [];
-    const relative = repoRelative(root, file);
-    if (allowed[relative] !== undefined) {
-      applied.add(relative);
-      return [];
-    }
-    return [`${relative}: ${[...new Set(found)].join(', ')}`];
-  });
-  for (const [relative, reason] of Object.entries(allowed)) {
-    if (!applied.has(relative))
-      problems.push(`${relative}: listed in COMPILER_RUN_ALLOWED (${reason}) but it no longer captures a compiler`);
-  }
-  return problems.sort();
-}
-
 const NODE_FS = new Set(['node:fs', 'fs']);
-const CHOKIDAR = new Set(['chokidar']);
-const WATCHER_FACTORIES = new Set(['createFrontendWatcher', 'startTestPackBuildWatcher']);
 
-/**
- * `file: fs.watch` for each `*.integration.spec.ts` the pools load that starts a live filesystem watcher: `watch` from
- * `fs`, any call of `chokidar`, or a factory in `WATCHER_FACTORIES`.
- *
- * Those cases belong in `*.native.spec.ts`, in the Linux container. On a Mac an event's delay is set by a machine-wide
- * service, so a case in the integration pool waiting on one measures the load on the machine. It does not see a
- * watcher a spec reaches through a fixture's method or a Vite server's `server.watcher`.
- */
-export function findLiveWatchersInIntegrationSpecs(files: readonly string[] = loadedByThePools(repoRoot), root = repoRoot): string[] {
-  return files
-    .filter((file) => file.endsWith('.integration.spec.ts'))
-    .flatMap((file) => {
-      const found = [
-        ...importedCallsIn(file, { fromModules: NODE_FS }).filter((call) => /(^|\.)watch$/.test(call)),
-        ...importedCallsIn(file, { fromModules: CHOKIDAR }),
-        ...importedCallsIn(file, { names: WATCHER_FACTORIES }),
-      ];
-      return found.length === 0 ? [] : [`${repoRelative(root, file)}: ${[...new Set(found)].join(', ')}`];
-    })
-    .sort();
-}
-
-/** The compiler's own report directory, watched for one frontend process's life: no build input is read through it. */
-const WATCHES_OUTSIDE_INPUT_SUBSCRIPTIONS = ['packages/apack-cli/src/build/frontend-process.ts'];
 const INPUT_SUBSCRIPTIONS = 'packages/apack-cli/src/build/input-subscriptions.ts';
 
 /**
@@ -925,9 +834,8 @@ export function findRawWatchesInBuild(
   files: readonly string[] = filesUnder(['packages/apack-cli/src/build'], repoRoot),
   root = repoRoot,
 ): string[] {
-  const allowed = new Set([INPUT_SUBSCRIPTIONS, ...WATCHES_OUTSIDE_INPUT_SUBSCRIPTIONS]);
   return files
-    .filter((file) => file.endsWith('.ts') && !allowed.has(repoRelative(root, file)))
+    .filter((file) => file.endsWith('.ts') && repoRelative(root, file) !== INPUT_SUBSCRIPTIONS)
     .flatMap((file) => {
       const found = importedCallsIn(file, { fromModules: NODE_FS }).filter((call) => /(^|\.)watch$/.test(call));
       return found.length === 0 ? [] : [`${repoRelative(root, file)}: ${[...new Set(found)].join(', ')}`];
@@ -939,10 +847,8 @@ export function findRawWatchesInBuild(
 export const SHARED_LIST_CONSUMERS = [
   'packages/apack-cli/src/build/be-bundler.ts',
   'packages/apack-cli/src/build/fe-bundler.ts',
-  'packages/apack-cli/src/build/content-runtime-check.ts',
   'packages/apack-host/src/packs/runtime/bridge.ts',
   'packages/apack-host/src/packs/module-bridge.ts',
-  'packages/apack-testing/src/dependency-runtime.ts',
   'scripts/bundle-package.ts',
 ];
 
@@ -1224,18 +1130,6 @@ const RULE_LIST = [
     rule: 'Bound work by its progress, not the clock: execFileWhileWorking, answerWhileWorking or workSignal (@apackdev/sdk/progress). A wait that is not on work a busy machine slows (network, a kill grace) goes in CLOCK_BY_DESIGN with why',
   },
   {
-    id: 'findCompilerRunsInFastSpecs',
-    repoOnly: { kind: 'inapplicable', note: "Its subject is the CLI's own test tiers, which no pack has" },
-    find: findCompilerRunsInFastSpecs,
-    rule: 'Run a captured compiler in a *.native.spec.ts, which runs in the Linux container: on a Mac each fresh copy is assessed on first launch',
-  },
-  {
-    id: 'findLiveWatchersInIntegrationSpecs',
-    repoOnly: { kind: 'inapplicable', note: "Its subject is this repo's integration test pool, which no pack has" },
-    find: findLiveWatchersInIntegrationSpecs,
-    rule: 'Hold a live filesystem watcher in a *.native.spec.ts, which runs in the Linux container: on a Mac how long an event takes depends on the load on the machine',
-  },
-  {
     id: 'findRawWatchesInBuild',
     repoOnly: { kind: 'inapplicable', note: "Its subject is the CLI's own pack watcher, which no pack has" },
     find: findRawWatchesInBuild,
@@ -1253,10 +1147,6 @@ const RULE_LIST = [
   backed('findRepositoryCasts', 'repository-casts', findRepositoryCasts, packageSourceDirs()),
   backed('findHandWrittenAnswers', 'ask-answers', findHandWrittenAnswers, PACK_SOURCE_DIRS),
   backed('findReservedEventKeys', 'reserved-event-keys', findReservedEventKeys, PACK_CODE_DIRS),
-  backed('findStateTransact', 'state-transact', findStateTransact, packageSourceDirs()),
-  backed('findStateModuleSends', 'state-module-sends', findStateModuleSends, PACK_SRC_ROOTS),
-  backed('findStateWallClock', 'state-wall-clock', findStateWallClock, PACK_SRC_ROOTS),
-  backed('findStateUpdateBackdoor', 'state-update-backdoor', findStateUpdateBackdoor, PACK_SRC_ROOTS),
   backed('findCrossFeatureImports', 'cross-feature-imports', findCrossFeatureImports, PACK_SRC_ROOTS),
   backed('findContractLeafImports', 'contract-leaves', findContractLeafImports, PACK_SRC_ROOTS),
   {

@@ -28,8 +28,8 @@ interface TestingModule {
 /**
  * The pack's own `@apackdev/testing`, as a module.
  *
- * The install hint rather than a module-not-found from inside a bundle: a pack that has never run
- * `init-tests` has no harness, and the fix is one command.
+ * The install hint rather than a module-not-found from inside a bundle: a pack may have dropped its tests and the
+ * harness with them, and the fix is one command.
  */
 async function testingModule(from: string): Promise<TestingModule> {
   const require = createRequire(path.join(from, 'package.json'));

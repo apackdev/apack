@@ -130,9 +130,7 @@ function compiled(at: CheckoutPaths, pkg: string, ...extraInputs: string[]): Bui
       pkgFile('apack-host', 'src', 'build', 'node-options.d.ts'),
       // Reached through this module: it is where the list of inlined packages comes from
       pkgFile('apack-host', 'src', 'build', 'shared-deps.ts'),
-      pkgFile('apack-host', 'src', 'build', 'package-identity.ts'),
-      pkgFile('apack-host', 'src', 'build', 'package-inputs.ts'),
-      pkgFile('apack-host', 'src', 'build', 'pack-inputs.ts'),
+      pkgFile('apack-host', 'src', 'build', 'package-directory.ts'),
       // How the built tree gets into place: assembled under `.temp/` and renamed over `dist`, so it decides where
       // the output lands rather than merely whether the build runs — which is what `NOT_A_BUILD_INPUT` is for,
       // and why this is declared instead
@@ -976,20 +974,10 @@ export function freshnessSweep(): {
   };
 }
 
-/**
- * What a package build of these units would start from: the bytes under their inputs and their outputs. Equal
- * before two builds means the second cannot answer differently, unless the failure came from outside the tree.
- * A build holding the lock counts, by writing the outputs this covers. Scratch output does not: `.temp` is outside it.
- */
-export function packageBuildState(units: readonly BuildUnit[]): string {
-  const files = new Set<string>();
-  for (const unit of units) {
-    for (const input of unit.inputs) for (const file of readTree.listInputs(input)) if (!skipsFingerprint(file)) files.add(file);
-    for (const output of unit.outputs) if (fs.existsSync(output)) for (const file of readTree.listOutputs(output)) files.add(file);
-  }
-  const hash = createHash('sha256');
-  for (const file of [...files].sort()) hash.update(`${file}\0${readTree.digest(file)}\0`);
-  return hash.digest('hex');
+/** The files a build of these units reads, repo-relative: what a watcher has to see edits to */
+export function packageSourceFiles(units: readonly BuildUnit[]): string[] {
+  const files = new Set(units.flatMap(({ inputs }) => inputs.flatMap((input) => readTree.listInputs(input))));
+  return [...files].filter((file) => !skipsFingerprint(file)).sort();
 }
 
 /** Every workspace of `packages:build` that needs building — empty when all of them are up to date */

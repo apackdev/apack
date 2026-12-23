@@ -6,19 +6,16 @@ import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import QueryEditor from '#features/database/fe/components/QueryEditor.vue';
 import databaseState from '#features/database/fe/state.ts';
 import { provide as providePackState } from '#generated/state-fe.ts';
-import { fakeMonaco } from '../../../../_support/monaco.ts';
+import { fake } from '../../../../_support/monaco.ts';
 import { mount, press, unmountAll } from '../../../../_support/page.ts';
 
-const load = vi.hoisted(() => ({ monaco: undefined as unknown }));
-vi.mock('@apackdev/ui/monaco/load', () => ({ loadMonaco: async () => load.monaco }));
+vi.mock('monaco-editor', async () => (await import('../../../../_support/monaco.ts')).monaco);
 
-let fake: ReturnType<typeof fakeMonaco>;
 let sys: ReturnType<typeof system>;
 const asked: unknown[] = [];
 beforeEach(() => {
   startFeTestRuntime({ catalog: { dsl: () => [], subscribe: () => () => {} } as never });
-  fake = fakeMonaco();
-  load.monaco = fake.monaco;
+  fake.empty();
   asked.length = 0;
   sys = system({ side: 'window' });
   sys.attach({

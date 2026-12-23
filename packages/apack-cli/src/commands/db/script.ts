@@ -68,11 +68,10 @@ export interface DbScriptContext {
 const JAVASCRIPT = /\.(mjs|cjs|js)$/;
 
 /**
- * The script as a module. TypeScript is compiled first, into a temp file rather than the script's own directory,
- * which may be one this user can't write: this process runs through tsx, whose importer only transforms files inside
- * the project, so a script anywhere else would reach Node as TypeScript it can't read. Its relative imports are
- * compiled in and its packages are resolved, from where the script lives, to the paths they have there, so the
- * compiled copy loads the same modules wherever it sits.
+ * The script as a module. TypeScript is compiled first, since Node reads only what it can by erasing types, with every
+ * import naming its file. Into a temp file rather than the script's own directory, which may be one this user can't
+ * write. Its relative imports are compiled in and its packages are resolved, from where the script lives, to the paths
+ * they have there, so the compiled copy loads the same modules wherever it sits.
  */
 async function importScript(scriptFile: string): Promise<{ default?: unknown }> {
   if (JAVASCRIPT.test(scriptFile)) return import(pathToFileURL(scriptFile).href) as Promise<{ default?: unknown }>;

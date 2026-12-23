@@ -1,25 +1,15 @@
+// What the app's code editors complete against: for each `extensions.dsl` entry that targets Monaco, the declarations
+// its entry module exports, bundled into one text. The pack's snapshot carries them, so an editor reads them as data.
 import * as path from 'node:path';
-import { builtinModules } from 'node:module';
-import type { PackManifest } from '@apackdev/pack-format';
-import type { RecordReads } from './build-reads';
-import type { RecordBuildOutput } from './build-outputs.ts';
-import { bundleDeclarations, isPackageSpecifier } from './types-bundler';
-import { readPackCompilerConfiguration } from './compiler-configuration.ts';
-import type { CompilationInputs } from './compilation-inputs.ts';
+import { isBuiltin } from 'node:module';
 import type ts from 'typescript';
+import type { PackManifest } from '@apackdev/pack-format';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { sortLiteralUnions } from './declaration-text.ts';
+import { readPackCompilerOptions } from './pack-tsconfig.ts';
 
-/**
- * The pack's own compiler options, with its path aliases resolved. Its tsconfig's `include` covers the
- * whole pack (components and tests included), which a definitions bundle neither needs nor can afford:
- * these options let the bundler follow the entry's imports alone.
- */
-function packCompilerOptions(packDir: string, compilation?: CompilationInputs): ts.CompilerOptions {
-  const options = (compilation ? compilation.declarationConfiguration : readPackCompilerConfiguration(packDir))?.options ?? {};
-  // Module resolution decides whether a package import resolves at all, and the path aliases whether the
-  // pack's own modules do; everything else is the compiler's business, not the bundle's.
-  const { paths, baseUrl, pathsBasePath, module, moduleResolution, target, jsx } = options;
-  return { paths, baseUrl, pathsBasePath, module, moduleResolution, target, jsx };
-}
+/** A package specifier (`vue`, `node:fs`), rather than a path or one of the pack's own `#` subpaths */
+const isPackageSpecifier = (id: string): boolean => !/^[.#\0]/.test(id) && !path.isAbsolute(id);
 
 /**
  * Rollup renames a symbol whose name is taken (`Foo$1`), often by a global the declarations shadow anyway; those
@@ -38,17 +28,39 @@ export function withoutRenameSuffixes(code: string): string {
   return code.replace(/\b(\w+)\$\d+\b/g, (renamed, name: string) => (declared.has(name) ? renamed : name));
 }
 
-/** The build output holding the DSL editors' definitions, dist-relative */
-const DEFS_DIR = 'defs';
+/**
+ * What the pack's tsconfig says about resolving a module. Its `include` covers the whole pack, components and tests
+ * included, which a definitions bundle neither needs nor can afford: these options let it follow the entry's imports
+ * alone.
+ */
+function resolutionOptions(packDir: string): ts.CompilerOptions {
+  const { paths, pathsBasePath, module, moduleResolution, target, jsx } = readPackCompilerOptions(packDir) ?? {};
+  // The `@apackdev` packages' own declarations name .ts files
+  return { paths, pathsBasePath, module, moduleResolution, target, jsx, allowImportingTsExtensions: true, skipLibCheck: true };
+}
 
-/** The Monaco declarations of one DSL type, relative to the build output directory. */
-export function monacoDefsFile(name: string): string {
-  return path.join(DEFS_DIR, 'monaco', `${name}-defs.d.ts`);
+/** One entry's declarations with the modules it imports inlined, but for those `isExternal` leaves as imports, and the files it read */
+async function bundleDeclarations(
+  input: string,
+  isExternal: (id: string) => boolean,
+  compilerOptions: ts.CompilerOptions,
+): Promise<{ code: string; read: string[] }> {
+  const { rollup } = await import('rollup');
+  const { dts } = await import('rollup-plugin-dts');
+  await using bundle = await rollup({
+    input,
+    external: isExternal,
+    plugins: [dts({ respectExternal: true, compilerOptions })],
+    // Of the declarations themselves, not of the pack: an import only a type used, a cycle between two .d.ts files
+    onwarn: () => {},
+  });
+  const { output } = await bundle.generate({ format: 'es' });
+  return { code: output[0].code, read: bundle.watchFiles };
 }
 
 /**
- * The DSL editors' type definitions: one self-contained declaration file per `dsl` entry with a
- * `monaco` target, wrapped as the `@app/defs/<name>` module Monaco loads.
+ * The definitions of each DSL type an editor edits, by name, each wrapped as the `@app/defs/<name>` module that editor
+ * compiles its code against. With them, the files they were read from.
  *
  * Monaco has no node_modules, so a declaration it can't resolve is a silently missing completion: the
  * pack's own modules and every `@apackdev/*` package are inlined, and `inline` adds further packages
@@ -56,34 +68,23 @@ export function monacoDefsFile(name: string): string {
  */
 export async function bundleDslDefs(
   packDir: string,
-  outputDir: string,
   manifest: PackManifest,
-  options: { recordReads?: RecordReads; compilation?: CompilationInputs; recordOutput?: RecordBuildOutput } = {},
-): Promise<{ success: true; files: string[] } | { success: false; error: string }> {
-  const { recordReads, compilation, recordOutput } = options;
-  const entries = Object.entries(manifest.extensions?.dsl ?? {}).filter(([, def]) => def.targets.includes('monaco'));
-  if (entries.length === 0) return { success: true, files: [] };
-  const compilerOptions = packCompilerOptions(packDir, compilation);
+): Promise<{ definitions: Record<string, string>; read: string[] }> {
+  const entries = Object.entries(manifest.extensions?.dsl ?? {}).filter(([, { targets }]) => targets.includes('monaco'));
+  const definitions: Record<string, string> = {};
   const files: string[] = [];
-
-  for (const [name, def] of entries) {
-    const outFile = path.join(outputDir, monacoDefsFile(name));
-    const inlined = (id: string) => (def.inline ?? []).some((pkg) => id === pkg || id.startsWith(`${pkg}/`));
-    const result = await bundleDeclarations(packDir, path.join(packDir, def.entry), outFile, {
-      isExternal: (id) =>
-        builtinModules.includes(id) || id.startsWith('node:') || (isPackageSpecifier(id) && !id.startsWith('@apackdev/') && !inlined(id)),
-      // Monaco reads the file as the module the DSL editor's code is compiled against
-      intro: `declare module "@app/defs/${name}" {`,
-      outro: '}',
-      renderChunk: withoutRenameSuffixes,
-      compilerOptions,
-      recordReads,
-      compilation,
-      recordOutput,
-    });
-    if (!result.success) return { success: false, error: `${name}: ${result.error}` };
-    files.push(monacoDefsFile(name));
+  if (entries.length === 0) return { definitions, read: files };
+  const compilerOptions = resolutionOptions(packDir);
+  for (const [name, { entry, inline = [] }] of entries) {
+    const isExternal = (id: string) =>
+      isBuiltin(id) || (isPackageSpecifier(id) && !['@apackdev', ...inline].some((pkg) => id === pkg || id.startsWith(`${pkg}/`)));
+    try {
+      const { code, read } = await bundleDeclarations(path.join(packDir, entry), isExternal, compilerOptions);
+      definitions[name] = sortLiteralUnions(`declare module "@app/defs/${name}" {\n${withoutRenameSuffixes(code)}\n}\n`);
+      files.push(...read);
+    } catch (error) {
+      throw new Error(`${name}: ${errorMessage(error)}`);
+    }
   }
-
-  return { success: true, files };
+  return { definitions, read: files };
 }
