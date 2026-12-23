@@ -1,6 +1,7 @@
 <template>
   <ChoicesOrWords
-    :draft="`${blockId}:change`"
+    :block-id="blockId"
+    draft="change"
     opener="Ask for a change…"
     label="What should be different?"
     action="Ask for the change"
