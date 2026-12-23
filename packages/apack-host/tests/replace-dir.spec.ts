@@ -68,8 +68,11 @@ describe('replaceDir', () => {
    * It is also the case for the other half of that path: the swap has already happened when the removal fails,
    * so failing the call would report a build that did not happen and have its caller drop a stamp describing
    * the tree now in place.
+   *
+   * Not on Windows, where no permission of a folder keeps what is in it from being removed. What does is a file that is
+   * open, and with one of those in it the tree can't be moved aside in the first place.
    */
-  it('keeps the previous tree beside the staged one when it cannot be removed, and still reports the swap', () => {
+  it.skipIf(process.platform === 'win32')('keeps a previous tree it cannot remove beside the staged one, and reports the swap', () => {
     const { root, staged, dest, stagingParent } = tree();
     // A sub-directory nothing may unlink from. Not `dest` itself: renaming a directory rewrites its `..`, so
     // taking write permission off it would stop the first rename rather than the removal after the last

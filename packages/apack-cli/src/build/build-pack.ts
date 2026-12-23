@@ -259,7 +259,7 @@ function servedFromSource(root: string, feEntry: string): boolean {
   const checkout = checkoutFor(root);
   if (!checkout) return false;
   const packs = discoverDevPackFrontends(path.join(checkout, 'packages'), undefined, checkout);
-  return packs.some((pack) => fs.realpathSync(pack.feEntry) === fs.realpathSync(feEntry));
+  return packs.some((pack) => fs.realpathSync.native(pack.feEntry) === fs.realpathSync.native(feEntry));
 }
 
 /**
