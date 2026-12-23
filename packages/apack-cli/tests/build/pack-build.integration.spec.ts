@@ -338,4 +338,9 @@ it("leaves the frontend out of a development build only where the app's dev serv
   // Everything else is there
   expect(readPackBuild(dist(root)).snapshot.manifest.id).toBe(MANIFEST.id);
   expect(fs.existsSync(path.join(dist(root), 'runtime/index.cjs.map'))).toBe(true);
+
+  // An app without a dev server has to have it, so that build isn't enough for one, and this one is for either
+  expect(await build(root, '--dev', '--frontend')).not.toContain('left out');
+  expect(fs.existsSync(path.join(dist(root), 'runtime/fe.js.map'))).toBe(true);
+  expect(await build(root, '--dev')).toContain('up to date');
 });

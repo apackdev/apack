@@ -59,8 +59,9 @@ is one process, which does this in order, printing what each stage took:
 
 `--dev` leaves out the rules, and the frontend bundle of a pack the app's own dev server compiles from source, which is
 every pack in a checkout's `packages/`. A stand-in that says so is written in its place. Any other pack keeps its bundle:
-the app loads it once `pack dev` has ended. `--release` minifies and leaves out source maps. `--codegen` stops after
-codegen, and `--force` builds although nothing changed.
+the app loads it once `pack dev` has ended. `--dev --frontend` bundles it for those packs too, since a packaged app has no
+dev server. `--release` minifies and leaves out source maps. `--codegen` stops after codegen, and `--force` builds
+although nothing changed.
 
 `NODE_ENV` is `production` for every build, whatever started it: the Vue compiler and others are published in two halves
 and choose by it as they load.
@@ -74,8 +75,10 @@ the app may load, fails the build.
 
 `apack pack build --watch`, which `npm run dev` starts for the shipped pack, and `apack pack dev` share one watcher
 (`startPackBuildWatcher`, `src/build/watch.ts`): each change to what the build reads becomes an `apack pack build --dev`
-in a process of its own, and a build that moved the backend (`backendRevision`) is handed to the app. A frontend edit
-patches the window through the dev server, and its build delivers nothing.
+in a process of its own, and a build that moved what the app takes from it is handed to the app. For a checkout's app that
+is everything but the frontend (`backendRevision`): an edit to that reaches the window through the dev server, and its
+build delivers nothing. A packaged app's page may load from the app alone, so there every edit is delivered
+(`packRevision`).
 
 **A file event is only a hint; the files' content decides.** On macOS every folder watch in a process shares one stream,
 which can lose events or deliver them hours late, so each known input file also has a watch of its own, which kqueue
@@ -84,7 +87,8 @@ event builds nothing, and an edit made while a build ran is found by the pass af
 one place that watches: opening or closing a folder watch can drop another's events, and it asks for one more pass when
 it did. `npm run soak:watch` runs the loop for as long as you like and counts the edits it lost.
 
-`pack dev` builds, starts the app unless one runs on that data dir, installs the pack, and serves the frontend with Vite.
+`pack dev` builds, starts the app unless one runs on that data dir, installs the pack, and serves a checkout's app the
+frontend with Vite.
 A checkout's app is asked to install each build itself (`installPackInApp`), because an app may load a pack while its files
 are replaced. A packaged app takes no such request, so it is stopped, given the build and started again. What a session
 holds has one owner (`src/app/dev-hold.ts`), taken before the first build because that is when Ctrl-C arrives.

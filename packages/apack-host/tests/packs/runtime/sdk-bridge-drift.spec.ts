@@ -70,6 +70,7 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
       + 'names the file that is there, applied by check:specifiers here and by apack pack build to every other pack',
   ],
   ['@apackdev/host/build/packages-built', 'checkout build tooling: the freshness rule behind npm run packages:ensure'],
+  ['@apackdev/host/build/served-file-watches', 'for the dev servers alone: a watch on each file one has served'],
   [
     '@apackdev/host/build/pack-workdir',
     'build-time only: where a build keeps what it does not publish, declared '
