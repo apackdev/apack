@@ -42,6 +42,79 @@ For the work each backend operation may ask of the database, which specs count a
 A terminal's process is owned by a Rust broker outside the app, installed as a package from its own repository: see
 [the terminal broker](references/broker.md).
 
+## What the archive holds
+
+Finished, superseded and rejected work that something still points to: a guide, a comment in the code, an open plan, or
+a document of elmdb's.
+
+- **Packs, their contracts and settings:**
+  [complete settings and discoverable pack contracts](archive/goals/goal-settings-and-pack-contracts.md),
+  [its evidence](archive/references/evidence/settings-and-pack-contracts.md),
+  [one kind of pack](archive/goals/goal-one-kind-of-pack.md),
+  [package boundaries](archive/goals/goal-package-boundaries.md),
+  [the manifest redesign](archive/goals/goal-manifest-redesign.md),
+  [dependable manifests](archive/plans/manifest-maturity.md),
+  [discovery without activation](archive/plans/discovery-without-activation.md),
+  [declared capabilities](archive/plans/declared-capabilities.md),
+  [the settings extraction](archive/plans/settings-architecture.md),
+  [the content compiler](archive/goals/goal-generic-content-compiler.md),
+  [content the user may come to own](archive/plans/pack-content-apply.md),
+  [apply order and retry](archive/goals/goal-pack-apply-order-and-retry.md),
+  [faults that cost one feature](archive/plans/pack-fault-isolation.md),
+  [isolated pack frontends](archive/goals/goal-pack-frontend-isolation.md),
+  [unsaved state across a reconnect](archive/plans/reconnect-without-remount.md),
+  [sender-enforced audiences](archive/goals/goal-sender-enforced-audiences.md),
+  [decisions not to act](archive/plans/decisions.md),
+  [moving the calendar into a pack of its own](archive/issues/postmortem-external-pack-calendar-extraction.md),
+  [the compiler's input snapshot](archive/references/evidence/build-input-snapshot-proof.md).
+- **Names:** [names that state their contracts](archive/goals/goal-naming-conventions.md),
+  [plugins to surfaces](archive/goals/goal-plugins-to-surfaces.md),
+  [editor extensions](archive/goals/goal-editor-extensions.md),
+  [a pack's own modules](archive/goals/goal-one-way-to-name-your-own-modules.md),
+  [imports that name the file](archive/goals/goal-pack-imports-name-the-file.md).
+- **Data:** [database operations through the CLI](archive/goals/goal-apack-db-cli.md),
+  [live queries](archive/plans/live-queries.md), [the run history's own store](archive/plans/run-history-store.md),
+  [storage format 1](archive/plans/storage-format-one.md),
+  [field types from shapes](archive/plans/field-types-from-shapes.md),
+  [EARS on elmdb](archive/plans/ears-on-elmdb.md), [reading from disk](archive/goals/goal-lmdb-only.md),
+  [the storage layout](archive/plans/ears-storage-layout.md), [EARS's public API](archive/plans/ears-public-api.md),
+  [query efficiency](archive/plans/ears-query-efficiency.md),
+  [its readings](archive/references/evidence/ears-query-efficiency.md),
+  [attribute filtering](archive/plans/ears-attribute-filtering.md),
+  [persistence and write batching](archive/plans/ears-persistence-and-history.md),
+  [value compression](archive/plans/ears-value-compression.md),
+  [a compacted copy that crashed](archive/references/evidence/lmdb-compacted-copy-crash.md),
+  [the review of #274](archive/references/pr-274-review.md).
+- **The terminal:** [one VT core](archive/goals/goal-one-vt-core.md),
+  [session ownership](archive/goals/goal-terminal-ownership.md),
+  [one interpreter and a view over its rows](archive/goals/goal-terminal-view.md),
+  [parity and command blocks](archive/goals/goal-terminal-parity.md),
+  [the next features](archive/goals/goal-terminal-next-features.md),
+  [what a program says it is doing](archive/goals/goal-terminal-program-status.md),
+  [version 1](archive/plans/apack-terminal-v1.md), [the package](archive/plans/apack-terminal-as-a-package.md),
+  [from xterm.js to Ghostty](archive/plans/xterm-to-ghostty-web.md),
+  [the Ghostty review](archive/issues/ISSUE-ghostty-integration-review.md),
+  [the integration review](archive/issues/ISSUE-terminal-integration-review.md).
+- **Checks, tests and builds:** [what the rules cost to learn](archive/references/pipeline-lessons.md),
+  [what each flag was measured against](archive/references/pipeline-commands.md),
+  [recorded files](archive/references/recorded-files.md), [what a test needs](archive/goals/goal-test-tiers.md),
+  [splitting the tier](archive/plans/tier-split.md),
+  [tests that fail only when behaviour breaks](archive/goals/goal-test-cleanup.md),
+  [where a spec lives](archive/goals/goal-test-placement.md),
+  [a spec's path](archive/goals/goal-tests-mirror-source.md),
+  [the inventory of 2026-09-25](archive/references/test-inventory-2026-09-25.md),
+  [one pack fixture](archive/plans/one-pack-fixture.md),
+  [no check that reports nothing](archive/plans/vacuous-assertions.md),
+  [one rule set](archive/goals/goal-one-rule-set.md), [one job pool](archive/goals/goal-one-job-pool.md),
+  [its plan](archive/plans/test-unit-scheduling.md), [the integration pool](archive/goals/goal-integration-pool.md),
+  [the unit suites' cost](archive/goals/goal-unit-suite-cost.md),
+  [costs across machines](archive/plans/costs-across-machines.md),
+  [the validation budget](archive/plans/validation-feedback-budget.md),
+  [one action cache](archive/plans/one-action-cache.md), [observed inputs](archive/plans/observed-inputs.md),
+  [reproducible builds](archive/goals/goal-reproducible-builds.md),
+  [the development loop's readings](archive/references/evidence/dev-loop-freshness-2026-11-04.md),
+  [application performance](archive/references/evidence/2026-10-30-application-performance.md).
+
 ## Document lifecycle
 
 Keep current decisions and requirements in place. When a decision changes, reconcile the affected
