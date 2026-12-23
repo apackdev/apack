@@ -77,15 +77,16 @@ it('gives the app each part, under the name it was asked for', async () => {
   expect(diagnostics).toEqual([]);
   const { features, migrations } = manifest!.definition!;
   const { steps, artifacts, blocks, services } = features.demoPack!;
-  expect({ steps, artifacts, blocks, services }).toMatchObject({
+  expect({ steps, artifacts, services }).toMatchObject({
     steps: {
       'my-step': { node: { label: 'My Step' }, build: { compile: true } },
       'heart-beat': { node: { label: 'Heart Beat' }, trigger: { compile: true } },
     },
     artifacts: { chart: { icon: 'FileText', fe: true }, table: { icon: 'Table2', fe: true } },
-    blocks: { rating: { kind: 'display', fe: true }, 'color-picker': { kind: 'input', fe: true } },
     services: ['linkCache'],
   });
+  // A block shows something, unless it says that it asks
+  expect(blocks).toEqual({ rating: { fe: true }, 'color-picker': { kind: 'input', fe: true } });
   expect([Object.keys(migrations!.pack!), Object.keys(migrations!.app!)]).toEqual([
     ['0.2.0', '0.10.1', '0.11.0'],
     ['0.2.0', '0.1.0'],
