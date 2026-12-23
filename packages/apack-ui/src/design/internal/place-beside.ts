@@ -11,10 +11,16 @@ const GAP = 6;
 const MARGIN = 4;
 
 /**
- * Where a box goes beside an element, centred on it: on the side asked for, or across from it when only there is room,
- * and never past the window's edge.
+ * Where a box goes beside an element, centred on it or beginning where it does: on the side asked for, or across from it
+ * when only there is room, and never past the window's edge.
  */
-export function placeBeside(anchor: DOMRectReadOnly, box: Box, side: Side, view: Box): { left: number; top: number } {
+export function placeBeside(
+  anchor: DOMRectReadOnly,
+  box: Box,
+  side: Side,
+  view: Box,
+  align: 'center' | 'start' = 'center',
+): { left: number; top: number } {
   const room: Record<Side, number> = {
     top: anchor.top,
     bottom: view.height - anchor.bottom,
@@ -26,9 +32,10 @@ export function placeBeside(anchor: DOMRectReadOnly, box: Box, side: Side, view:
   const at = room[side] < needed && room[ACROSS[side]] >= needed ? ACROSS[side] : side;
 
   const within = (start: number, length: number, end: number) => Math.max(MARGIN, Math.min(start, end - length - MARGIN));
+  const along = (start: number, length: number, own: number) => (align === 'start' ? start : start + (length - own) / 2);
   const left =
-    at === 'left' ? anchor.left - GAP - box.width : at === 'right' ? anchor.right + GAP : anchor.left + (anchor.width - box.width) / 2;
+    at === 'left' ? anchor.left - GAP - box.width : at === 'right' ? anchor.right + GAP : along(anchor.left, anchor.width, box.width);
   const top =
-    at === 'top' ? anchor.top - GAP - box.height : at === 'bottom' ? anchor.bottom + GAP : anchor.top + (anchor.height - box.height) / 2;
+    at === 'top' ? anchor.top - GAP - box.height : at === 'bottom' ? anchor.bottom + GAP : along(anchor.top, anchor.height, box.height);
   return { left: within(left, box.width, view.width), top: within(top, box.height, view.height) };
 }
