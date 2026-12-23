@@ -66,6 +66,18 @@ describe('a marker, which hides what it sums up', () => {
     expect(hiddenIn(threadId)).toEqual(['one', 'two']);
   });
 
+  it('from a message on leaves what was said before in sight, and hides an earlier marker with the rest', () => {
+    const { threadId, marker, last } = summedUp();
+    const { id: later } = chatCommands.createMarkerMessage({ threadId, text: 'three', from: last });
+    expect(hiddenIn(threadId)).toEqual(['one', 'two', 'three']);
+    chatCommands.toggleMarkerCompacted(marker, false);
+    expect(hiddenIn(threadId)).toEqual(['three']);
+
+    chatCommands.softDeleteMessagesAfter({ threadId, messageId: later });
+    chatCommands.createMarkerMessage({ threadId, text: 'two and three', from: marker });
+    expect(hiddenIn(threadId)).toEqual(['one and two', 'three']);
+  });
+
   it('hides it in a copy of the thread too, and is what shows it there', () => {
     const { threadId, last } = summedUp();
     const copy = thread();

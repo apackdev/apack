@@ -3,8 +3,9 @@
 // On a clock the spec moves, since the subject is what happens when. What is written is read back from the store.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testRootEvents } from '@apackdev/sdk/testing';
-import { completeLeftReply, createReply, createSummary, formatDuration, type Reply } from '#features/agents/be/reply.ts';
+import { completeLeftReply, createReply, formatDuration, type Reply } from '#features/agents/be/reply.ts';
 import { addSession, addTurn, turnById } from '#features/agents/be/repository.ts';
+import { createSummary } from '#features/agents/be/summary.ts';
 import type { Turn } from '#features/agents/be/types.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
 import type { MessageEntity } from '#features/threads/be/types.ts';

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { addSession, addTurn, sessionById, turnById } from '#features/agents/be/repository.ts';
 import { toldBefore } from '#features/agents/be/said.ts';
+import { createSummary } from '#features/agents/be/summary.ts';
 import type { Turn } from '#features/agents/be/types.ts';
 import { transact, type EARS } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
@@ -15,36 +16,42 @@ function thread() {
   const id = transact(() => repository.threadCommands.create({ topic: 'A chat', instructions: '' }).id);
   const [one, other] = transact(() => ['claude-code', 'codex'].map((provider) => addSession({ thread: id, provider, ref: 'a session' })));
   const add = (session: EARS.EntityId, over: Partial<Turn> = {}) =>
-    addTurn({ thread: id, session, state: 'done', requests: [], ref: 'a turn', ...over });
+    addTurn({ thread: id, session, state: 'done', requests: [], ref: 'a turn', endedAt: 1, ...over });
   const say = (sender: 'user' | 'assistant' | 'system', text: string, over = {}) =>
     repository.chatCommands.addMessage({ threadId: id, text, sender, ...over });
   return {
     one,
     other,
     say: (...message: Parameters<typeof say>) => transact(() => say(...message)),
-    /** What the user told an agent, and what it answered */
-    turn: (session: EARS.EntityId, text: string, over: Partial<Turn> = {}) =>
+    /** What the user told an agent, which is answered, and what it answered */
+    turn: (session: EARS.EntityId, text: string, over: Partial<Turn> = {}): EARS.EntityId =>
       transact(() => {
         const turn = add(session, over);
-        say('user', text, { turn });
+        const { id: message } = say('user', text, { turn });
         say('assistant', `${text}!`, { turn });
+        return message;
       }),
-    /** What an agent shortened its session to */
-    summary: (session: EARS.EntityId, text: string) =>
-      transact(() => {
-        const turn = add(session, { ref: undefined, compacts: true });
-        repository.chatCommands.createMarkerMessage({ threadId: id, text, turn });
-      }),
+    /** What an agent shortened its session to, or what was said from a message on */
+    summary(session: EARS.EntityId, text: string, compactsFrom?: EARS.EntityId): void {
+      const turn = transact(() => add(session, { ref: undefined, compacts: true, compactsFrom }));
+      const summary = createSummary(turnById(turn)!, 'An agent');
+      summary.say(text, 'all of it');
+      summary.end({ outcome: 'done' });
+    },
     /** What an agent is told above what the user says to it next */
     told(session: EARS.EntityId, over: { ref?: undefined } = {}) {
-      const next = turnById(transact(() => add(session, { state: 'queued', ref: undefined })))!;
+      const next = turnById(transact(() => add(session, { state: 'queued', ref: undefined, endedAt: undefined })))!;
       const { history, unheard } = toldBefore(next, { ...sessionById(session)!, ...over });
       return { history: linesOf(history), unheard: linesOf(unheard) };
     },
   };
 }
 
-const linesOf = (told: string | undefined) => told && [...told.matchAll(/^(?:User|Assistant):\n(.+)$/gm)].map(([, line]) => line);
+const linesOf = (told: string | undefined) =>
+  told
+  && [...told.matchAll(/^(?:User|Assistant):\n(\(A summary of what was said here\)\n)?(.+)$/gm)].map(([, summary, line]) =>
+    summary ? `= ${line}` : line,
+  );
 
 it('is nothing where nothing was said', () => {
   const { one, told } = thread();
@@ -103,10 +110,10 @@ describe('a summary', () => {
     turn(other, 'cherries');
     summary(one, 'We spoke of apples, pears and plums');
     expect(told(one)).toEqual({
-      history: ['cherries', 'cherries!', 'We spoke of apples, pears and plums'],
+      history: ['cherries', 'cherries!', '= We spoke of apples, pears and plums'],
       unheard: ['cherries', 'cherries!'],
     });
-    expect(told(other).unheard).toEqual(['We spoke of apples, pears and plums']);
+    expect(told(other).unheard).toEqual(['= We spoke of apples, pears and plums']);
   });
 
   it('takes the place of an earlier one, and is told with what is said after it', () => {
@@ -117,7 +124,20 @@ describe('a summary', () => {
     summary(one, 'We spoke of apples and pears');
     turn(one, 'plums');
     expect(told(one).unheard).toBeUndefined();
-    expect(told(other).unheard).toEqual(['We spoke of apples and pears', 'plums', 'plums!']);
+    expect(told(other).unheard).toEqual(['= We spoke of apples and pears', 'plums', 'plums!']);
+  });
+
+  it('of what was said from a message on takes the place of that alone, and is told to every agent', () => {
+    const { one, other, turn, summary, told } = thread();
+    turn(one, 'apples');
+    const from = turn(one, 'pears');
+    turn(other, 'plums');
+    summary(one, 'We spoke of pears and plums', from);
+    expect(told(one).unheard).toEqual(['= We spoke of pears and plums']);
+    expect(told(other).unheard).toEqual(['apples', 'apples!', '= We spoke of pears and plums']);
+    turn(one, 'cherries');
+    expect(told(one).unheard).toBeUndefined();
+    expect(told(other).history).toEqual(['apples', 'apples!', '= We spoke of pears and plums', 'cherries', 'cherries!']);
   });
 });
 
