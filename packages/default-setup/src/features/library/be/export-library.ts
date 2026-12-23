@@ -6,7 +6,7 @@
  */
 
 import { query } from '#generated/ears.ts';
-import { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { collectionOfDocument } from '@apackdev/sdk/repositories';
 import { isRootCollection } from './repository/helpers.ts';
 import { extractMediaRefs, copyMediaByRef } from '@apackdev/sdk/utils';
@@ -27,7 +27,7 @@ const exportedDocument = ({ id, name, content, tags, documentType }: DocumentEnt
   ...(documentType && { documentType }),
 });
 
-function buildCollectionTree(collectionId: EARS.EntityId): ExportedItem {
+function buildCollectionTree(collectionId: IdOf): ExportedItem {
   const entity = query.ids(collectionId).pickAll()[0];
   if (!entity) {
     return { type: 'collection', name: 'Unknown', children: [] };
@@ -46,14 +46,14 @@ function buildCollectionTree(collectionId: EARS.EntityId): ExportedItem {
   const children: ExportedItem[] = [];
 
   // Add child collections
-  const childCollections = query.ids(collectionId).out(EARS.RelKind.PARENT_OF, EARS.Entity.Collection).pickAll();
+  const childCollections = query.ids(collectionId).out('parent_of', 'Collection').pickAll();
 
   for (const child of childCollections) {
-    children.push(buildCollectionTree(child.id as EARS.EntityId));
+    children.push(buildCollectionTree(child.id as IdOf));
   }
 
   // Add documents in this collection
-  const documents = query.ids(collectionId).out(EARS.RelKind.CONTAINS, EARS.Entity.Document).pickAll();
+  const documents = query.ids(collectionId).out('contains', 'Document').pickAll();
 
   for (const doc of documents) children.push(exportedDocument(doc));
 
@@ -72,19 +72,19 @@ export function buildExportTree(): { items: ExportedItem[]; itemCount: number } 
   let itemCount = 0;
 
   // Get all root collections
-  const allCollections = query(EARS.Entity.Collection).pickAll();
+  const allCollections = query('Collection').pickAll();
   for (const col of allCollections) {
-    if (isRootCollection(col.id as EARS.EntityId)) {
-      const item = buildCollectionTree(col.id as EARS.EntityId);
+    if (isRootCollection(col.id as IdOf)) {
+      const item = buildCollectionTree(col.id as IdOf);
       items.push(item);
       itemCount += countExportedItems(item);
     }
   }
 
   // Get root-level documents (not in any collection)
-  const allDocuments = query(EARS.Entity.Document).pickAll();
+  const allDocuments = query('Document').pickAll();
   for (const doc of allDocuments) {
-    const collectionId = collectionOfDocument(doc.id as EARS.EntityId);
+    const collectionId = collectionOfDocument(doc.id as IdOf);
     if (!collectionId) {
       items.push(exportedDocument(doc));
       itemCount++;

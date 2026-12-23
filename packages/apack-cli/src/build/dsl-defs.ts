@@ -29,6 +29,31 @@ export function withoutRenameSuffixes(code: string): string {
 }
 
 /**
+ * A module that is read whole (`typeof import('./entities.ts')`) is bundled as a namespace, and rollup-plugin-dts keeps a
+ * name in it that is a value and a type as the type alone. An entity is both: the value its rows are read from, and the
+ * type of one. This gives such a name its value back.
+ */
+export function withValuesOfTypes(code: string): string {
+  const values = new Set(Array.from(code.matchAll(/^(?:export )?declare const ([\w$]+)/gm), ([, name]) => name));
+  return code
+    .replace(/^type ([\w$]+)(?:<.*>)? = ([\w$]+)(?:<.*>)?;$/gm, (alias, name: string, of: string) => {
+      if (!name.endsWith(`_${of}`) || !values.has(of)) return alias;
+      values.add(name);
+      return `${alias}\ndeclare const ${name}: typeof ${of};`;
+    })
+    .replace(/^( +export) type (\{ (.*) \};)$/gm, (line, start: string, end: string, names: string) =>
+      names.split(', ').some((name) => values.has(name.split(' as ')[0])) ? `${start} ${end}` : line,
+    );
+}
+
+/**
+ * An icon goes by a name that `lucide-vue-next` exports, one of some thousand. No script names one and no editor has the
+ * package, so in a definitions text any name is an icon's.
+ */
+const withAnyIcon = (code: string): string =>
+  code.replace(/^import \* as ([\w$]+) from 'lucide-vue-next';$/m, 'declare const $1: Record<string, unknown>;');
+
+/**
  * What the pack's tsconfig says about resolving a module. Its `include` covers the whole pack, components and tests
  * included, which a definitions bundle neither needs nor can afford: these options let it follow the entry's imports
  * alone.
@@ -58,7 +83,7 @@ async function bundleDeclarations(
     },
   });
   const { output } = await bundle.generate({ format: 'es' });
-  return { code: output[0].code, read: bundle.watchFiles };
+  return { code: withAnyIcon(withValuesOfTypes(output[0].code)), read: bundle.watchFiles };
 }
 
 /** The packages every pack's definitions are written with: ours, and the engine, whose types `@apackdev/sdk/ears` passes on */

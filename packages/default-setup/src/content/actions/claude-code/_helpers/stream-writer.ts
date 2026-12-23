@@ -23,7 +23,7 @@
  * The writer owns no external state — one instance per streaming message.
  */
 
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../../replaced/services.ts';
 import { ROW_INTERVAL_MS } from './row-interval.ts';
 
 export interface StreamWriterOptions {

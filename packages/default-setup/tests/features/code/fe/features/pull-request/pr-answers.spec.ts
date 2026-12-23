@@ -3,7 +3,7 @@
 // the next.
 import { afterEach, describe, expect, it } from 'vitest';
 import { within } from '@apackdev/state';
-import type { GhPullRequest, GhPRComment, GhReviewThread } from '#generated/types.ts';
+import type { GhPullRequest, GhPRComment, GhReviewThread } from '#features/code/be/types.ts';
 import { pullRequestState, type PRAuthEvent, type PRList } from '#features/code/fe/features/pull-request/state.ts';
 import { startMachine } from '../../_support/asks.ts';
 

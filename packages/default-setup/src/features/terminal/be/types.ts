@@ -1,8 +1,9 @@
 import type { ProgramStatusRecord } from '@apackdev/sdk/services';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { CodeSettings } from '#features/code/be/types.ts';
 
 /** What the terminals read of the settings: the Code feature's hold theirs */
-export type TerminalSettings = import('#generated/settings.ts').SettingsOf<'code'>;
+export type TerminalSettings = CodeSettings;
 
 /**
  * One thing a terminal's program says it is doing, as a window is told it: the host's record with its text made
@@ -13,7 +14,7 @@ export interface TerminalStatus extends ProgramStatusRecord {
 }
 
 export interface TerminalInfo {
-  id: EARS.EntityId;
+  id: IdOf;
   /**
    * The session a window draws this terminal from, by the name the terminal broker knows it by. Absent
    * while the terminal has no shell — one that ended and was kept.

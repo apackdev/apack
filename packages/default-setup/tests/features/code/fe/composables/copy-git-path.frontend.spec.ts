@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Component } from 'vue';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { provide } from '#generated/state-fe.ts';
+import { provide } from '#generated/fe.ts';
 import codeState from '#features/code/fe/state.ts';
 import GitFileItem from '#features/code/fe/features/commit/GitFileItem.vue';
 import FileTreeItem from '#features/code/fe/features/pull-request/FileTreeItem.vue';

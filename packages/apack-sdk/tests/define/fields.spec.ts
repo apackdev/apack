@@ -63,7 +63,7 @@ describe('the fields of settings', () => {
   });
 
   it('keep a label where a page looks for it, also of a field that may be null', () => {
-    const shortcut = object({ key: text(), global: optional(bool()) }, { label: 'Shortcut' });
+    const shortcut = object({ key: text(), global: optional(bool()) }, { label: 'Shortcut', control: 'shortcut' });
     expect(nullable(shortcut).schema).toEqual({
       title: 'Shortcut',
       anyOf: [
@@ -72,6 +72,7 @@ describe('the fields of settings', () => {
           required: ['key'],
           properties: { key: { type: 'string' }, global: { type: 'boolean' } },
           additionalProperties: false,
+          'x-control': 'shortcut',
         },
         { type: 'null' },
       ],

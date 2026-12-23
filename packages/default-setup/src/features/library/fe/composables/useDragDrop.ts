@@ -1,5 +1,5 @@
 import { ref, type Ref } from 'vue';
-import type { LibraryItem } from '#generated/types.ts';
+import type { LibraryItem } from '../../be/types.ts';
 
 const MAX_PROXIMITY = 25;
 

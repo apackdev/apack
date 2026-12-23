@@ -1,7 +1,7 @@
 /** CDX: Stream Paused — updates chat state when a turn asks the user something. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import { getCodexState, updateChatState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {

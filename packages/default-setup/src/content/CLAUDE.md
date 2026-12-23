@@ -1,11 +1,11 @@
 # Content
 
-Content sources `apack pack build` compiles to JSON, as `apack.json` `content.formats` and `content.sources` describe them. `writers/` holds the content writer for Note; Documents and Collections are the SDK's, compiled and written by its `commands` key. Actions and prompts run in a sandboxed scope at runtime: no module system, their function bodies are extracted (with inlined helpers). Flows compile to Flow/Node graphs.
+Content sources `apack pack build` compiles to JSON, as `content` in `pack.ts` describes them. `writers/` holds the content writer for Note; Documents and Collections are the SDK's, compiled and written by its `commands` key. Actions and prompts run in a sandboxed scope at runtime: no module system, their function bodies are extracted (with inlined helpers). Flows compile to Flow/Node graphs.
 
 ## Actions
 
 - Export `meta: ActionMeta` and `async function action(params, services)` (add `z` / `flowId` parameters when the action body reads them). Both the flow action step and `services.action` run it with `runActionCode` (`extensions/steps/action/sandbox.ts`), which passes `params`, `services`, `z`, and `flowId` (`flowId` only from a flow step) and gives `services.logger` the name `action:<label>`
-- Import types: `import type { ActionMeta } from '@apackdev/sdk/build'` and `import type { Services } from '#generated/services'` (and `import type { z as Zod } from 'zod'` with `z: typeof Zod` when typing the injected `z` parameter)
+- Import types: `import type { ActionMeta } from '@apackdev/sdk/build'` and `import type { Services } from '../../../replaced/services.ts'` (and `import type { z as Zod } from 'zod'` with `z: typeof Zod` when typing the injected `z` parameter)
 - Bare package imports fail the build, except `@apackdev/sdk/actions`, an allowlisted sandbox-safe module whose source is inlined into the compiled body (`INLINABLE_PACKAGE_IMPORTS` in `packages/apack-pack-build/src/compile-utils.ts`). Type-only imports (`import type`) are erased before bundling and are always fine. References to Node-only globals in the bundle are reported as warnings, not errors
 - Relative imports (`./_helpers/...`) are bundled in. A `.ts` file without `export const meta` is a helper, not an action, whatever its name; `.example.ts` files are skipped
 
@@ -18,24 +18,23 @@ Content sources `apack pack build` compiles to JSON, as `apack.json` `content.fo
 ## Flows
 
 - Default export a `FlowDSL` object (`export default { ... } satisfies FlowDSL`), `import type { FlowDSL } from '@apackdev/sdk/build'`
-- Import helpers from `#generated/flow-helpers` (generated from the step definitions in `apack.json`)
+- Import helpers from `src/extensions/steps/flow-helpers.ts`, one for each step the flows use
 - Files prefixed with `_` (and `.example.ts` files) aren't compiled; the `_` rule applies only to flows
 
 ## Settings
 
-Each feature declares JSON Schema and explicit defaults in `apack.json` under `features.<id>.settings`. The registry keeps values under `<packId>/<featureId>`; navigation defaults live in `features.<id>.surface.defaultVisible`.
+Each feature declares its fields and their defaults in its `settings.ts`. The registry keeps values under `<packId>/<featureId>`; whether a feature's page is in the navigation at first is its surface's `defaultVisible`.
 
-**Settings are declarations, not content.** Pack groups live in `apack.json` `extensions.settings`,
-feature preferences in `features.<id>.settings`, and app preferences belong to the host. The host
+**Settings are declarations, not content.** Groups of the pack live in `src/settings.ts`,
+feature preferences in `features/<id>/settings.ts`, and app preferences belong to the host. The host
 composes declared defaults beneath explicit user overrides. Content import does not write settings;
 reset removes the addressed owner's overrides so current defaults apply.
 
-**`content.sources` is for entries that import rows into the database.** Settings definitions and
-help articles are manifest contributions, not content datasets. Help lives in `src/extensions/help`
-and is bundled from `extensions.help.path`.
+**`content` is for what imports rows into the database.** Settings and help articles aren't:
+`pack.ts` lists those by themselves. Help lives in `src/extensions/help`.
 
 Onboarding, versions and content hashes belong to the host's `AppState`, not preferences. Feature
-navigation visibility is declared in `features.<id>.surface.defaultVisible`; user visibility choices
+navigation visibility is declared in its surface (`defaultVisible`); user visibility choices
 also belong to `AppState`. A feature with only navigation visibility needs no settings definition.
 
 ## Notes
@@ -48,7 +47,7 @@ This pack ships no documents but its commands. Documents are the SDK's: a pack's
 
 ## Content writers
 
-`writers/notes.ts` (`noteWriter`) is a `ContentWriter` from `@apackdev/sdk/content`, registered through `apack.json` `content.writers` (`"Note": "src/content/writers/notes.ts#noteWriter"`). An entity type's writers come from the pack that declares it, so Document's and Collection's are the SDK's (`sdkContentWriters`). Collection sets `container: true`, so a folder one pack wrote is written into by other packs, not copied; both document `find`s match a name within `parentId`. Every member is optional; without one the format applier does it directly:
+`writers/notes.ts` (`noteWriter`) is a `ContentWriter` from `@apackdev/sdk/content`, registered through `contentWriters` in `pack.ts`. An entity type's writers come from the pack that declares it, so Document's and Collection's are the SDK's (`sdkContentWriters`). Collection sets `container: true`, so a folder one pack wrote is written into by other packs, not copied; both document `find`s match a name within `parentId`. Every member is optional; without one the format applier does it directly:
 
 - `find(record, ctx)` — the existing row for a record (`{ id, contentHash }`), replacing the entry's `identity` match. The applier first looks up the row by its content key and only falls back to `find` for rows no apply has claimed
 - `create(record, ctx)` — creates the row, returns its id (call the feature's repository commands, so written entities match app-created ones)

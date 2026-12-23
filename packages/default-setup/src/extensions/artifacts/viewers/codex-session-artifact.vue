@@ -255,8 +255,7 @@
 import { computed, ref } from 'vue';
 import { Bot, Check, Copy, Terminal } from 'lucide-vue-next';
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
-import { useState } from '#generated/state-fe.ts';
-import { openSurface } from '#generated/fe.ts';
+import { openSurface, useState } from '#generated/fe.ts';
 import { tell } from '#generated/events.ts';
 
 type ApprovalMode = 'user' | 'auto_review';

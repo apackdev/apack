@@ -1,10 +1,10 @@
 import { state } from '#generated/state.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
-import { EARS } from '#generated/ears.ts';
+import type { IdOf, SystemOf } from '@apackdev/sdk/define';
 import type { Contract } from './contract.ts';
-import { repository } from '#generated/repository.ts';
+import { actionQueries, actionCommands } from './repository/index.ts';
 import { createLogger } from '@apackdev/sdk/logger';
 import { toMap, toIdentifierSet, mapScalar } from '@apackdev/sdk/utils';
 import { exportActions } from './repository/export-actions.ts';
@@ -21,7 +21,7 @@ const logger = createLogger('actions');
  * A window's writes to its actions and its imports and exports, each answered to whoever asked: what it did, or why
  * it could not be done
  */
-export const actionsSystem = state<
+export const actionsSystem: SystemOf<Contract> = state<
   {},
   IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'FEATURE_SETTINGS_UPDATED' }>,
   NormalizeAsks<ContractAsks<Contract>>
@@ -39,18 +39,18 @@ export const actionsSystem = state<
       if (!renames.size && !removed.size) return;
 
       // Fallback to first available category or 'Utility'
-      const firstCategoryName = (): string | undefined => featureSettings.forFeature('actions').get()?.categories?.[0]?.name || 'Utility';
+      const firstCategoryName = (): string | undefined => settingsOf('actions').get()?.categories?.[0]?.name || 'Utility';
 
-      for (const a of repository.actionQueries.all()) {
+      for (const a of actionQueries.all()) {
         const nextCategory = mapScalar(a.category, renames, removed, firstCategoryName);
 
-        if (nextCategory !== a.category) repository.actionCommands.update(a.id, { category: nextCategory });
+        if (nextCategory !== a.category) actionCommands.update(a.id, { category: nextCategory });
       }
     },
   },
   answers: {
     CREATE_ACTION: (args) => {
-      repository.actionCommands.create({
+      actionCommands.create({
         label: args.label,
         input: args.input,
         actionFn: args.actionFn,
@@ -60,7 +60,7 @@ export const actionsSystem = state<
       });
     },
     UPDATE_ACTION: (args) => {
-      repository.actionCommands.update(args.actionId as EARS.EntityId, {
+      actionCommands.update(args.actionId as IdOf, {
         label: args.label,
         input: args.input,
         actionFn: args.actionFn,
@@ -70,7 +70,7 @@ export const actionsSystem = state<
       });
     },
     DELETE_ACTION: (args) => {
-      repository.actionCommands.delete(args.actionId as EARS.EntityId);
+      actionCommands.delete(args.actionId as IdOf);
     },
     IMPORT_ACTIONS: ({ actions: importData }, { refuse }) => {
       logger.info('Importing actions', { count: Array.isArray(importData) ? importData.length : 0 });
@@ -88,7 +88,7 @@ export const actionsSystem = state<
         }
 
         try {
-          repository.actionCommands.create({
+          actionCommands.create({
             label: item.label,
             input: item.input || {},
             actionFn: item.actionFn,

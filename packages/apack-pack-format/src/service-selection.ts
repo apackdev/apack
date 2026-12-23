@@ -16,12 +16,13 @@ export function _packServiceSelection(
   provider: (packId: string, ref: string) => _PackServiceDeclarations | undefined,
 ): readonly { readonly ref: string; readonly packId: string; readonly name: string }[] {
   const own = _packServiceDeclarations(pack);
-  const reserved = own.find((entry) => (_HOST_SERVICE_NAMES as readonly string[]).includes(entry.name));
+  // `repository` is what a user's scripts reach a pack's rows by, and the pack may gather it itself
+  const reserved = own.find(({ name }) => name !== 'repository' && (_HOST_SERVICE_NAMES as readonly string[]).includes(name));
   if (reserved) throw new Error(`Service "${reserved.name}" in pack "${pack.id}" collides with the host's service`);
   const selected = new Map<string, { ref: string; packId: string; name: string }>();
   const exposed = new Map<string, string>();
   for (const ref of [
-    ..._BASELINE_HOST_SERVICE_NAMES.map((name) => `${HOST_PACK_ID}/${name}`),
+    ..._BASELINE_HOST_SERVICE_NAMES.filter((name) => !own.some((entry) => entry.name === name)).map((name) => `${HOST_PACK_ID}/${name}`),
     ...own.map((entry) => entry.ref),
     ...(pack.consumes?.services ?? []),
   ]) {

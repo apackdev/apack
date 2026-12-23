@@ -1,7 +1,7 @@
 /** CDX: Deny Tool — refuses what a turn asked the user, which stops the turn. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import { killTurn, requestOn, requestTurnInterrupt, settleRequest, updateChatState, withdrawRequest } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {

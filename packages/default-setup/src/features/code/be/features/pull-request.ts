@@ -3,7 +3,7 @@ import type { NormalizeAsks } from '@apackdev/sdk/events';
 import { createLogger } from '@apackdev/sdk/logger';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { BranchCheckout } from '@apackdev/git';
-import { services } from '#generated/services.ts';
+import { githubService } from '../services/github.ts';
 import { state } from '#generated/state.ts';
 import type { PRDetails, PullRequestAsks } from '../contract.ts';
 import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
@@ -148,7 +148,7 @@ async function baseRemoteOf(repo: AppGitRepository, remotes: { baseRemote?: stri
   const { github } = await gitHubOf(repo, githubRuntime);
   const parent = `${github.repo.owner}/${github.repo.name}`;
   throw new Error(
-    `This checkout is of a fork of ${parent}, and no remote here names ${parent}: add one (git remote add upstream ${services.github.endpoints.web}/${parent}.git) to read its pull requests' changes.`,
+    `This checkout is of a fork of ${parent}, and no remote here names ${parent}: add one (git remote add upstream ${githubService.endpoints.web}/${parent}.git) to read its pull requests' changes.`,
   );
 }
 

@@ -1,7 +1,7 @@
 /** CDX: Approve Tool — allows what a turn asked to do on the app server, or starts the turn that carries out its plan. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import { goOnWithTurn, requestOn, settleRequest, updateChatState, withdrawRequest } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {

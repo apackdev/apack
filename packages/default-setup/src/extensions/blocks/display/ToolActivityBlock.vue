@@ -55,7 +55,7 @@
 
 <script setup lang="ts">
 import { sendToSurface } from '#generated/events.ts';
-import { useView } from '#generated/fe.ts';
+import { useFeature } from '#generated/fe.ts';
 import { computed, ref, watch } from 'vue';
 import { Ban, Check, CircleAlert, FileDiff, Wrench } from 'lucide-vue-next';
 import JsonHoverPopup from '@apackdev/ui/components/JsonHoverPopup';
@@ -109,7 +109,7 @@ watch(
 );
 
 /** What each tool was given and gave back, read only while the block is open */
-const details = useView('threads', 'entryDetails', () => (open.value && props.blockId ? { blockId: props.blockId } : null));
+const details = useFeature('threads').view.entryDetails(() => (open.value && props.blockId ? { blockId: props.blockId } : null));
 const detailsOf = (entry: ToolActivityEntry) => details.data?.[entry.id];
 
 const showChanges = (artifactId: string) => sendToSurface('threads', { type: 'SELECT_ARTIFACT', artifactId });

@@ -1,8 +1,9 @@
 import { type Read } from '@apackdev/state';
 import { freshKey } from '@apackdev/sdk/fe';
-import type { EARS } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 import { state } from '#generated/state.ts';
-import type { MessageEntity, ThreadDetailView, ThreadEditFields, ThreadEntity, ThreadViewData } from '#generated/types.ts';
+import type { Message } from '../../entities.ts';
+import type { ThreadDetailView, ThreadEditFields, ThreadEntity, ThreadViewData } from '../../be/types.ts';
 import { finishedRun } from '../message-text.ts';
 import {
   applyMessageUpdate,
@@ -28,7 +29,7 @@ export interface DetailOpenData {
   detailThreadId: string;
   view: ThreadViewData;
   detailMessageIds: string[];
-  messageContents: Record<string, Partial<MessageEntity>>;
+  messageContents: Record<string, Partial<Message>>;
   messageStreams: Record<string, MessageStreamRun>;
   messageBlockStreams: Record<string, MessageBlockStreamRun>;
   messageViews: string[];
@@ -56,8 +57,8 @@ export type DetailEvent =
   | { type: 'OPTIMISTIC_FIELD'; threadId: string; key: string; value: unknown }
   | { type: 'LINK_SETTLED'; key: string; ok: boolean; error?: string }
   | { type: 'UPDATE_THREAD_FIELD'; key: keyof ThreadEditFields; value: ThreadEditFields[keyof ThreadEditFields] }
-  | { type: 'MESSAGE_TEXT_APPENDED'; messageId: EARS.EntityId; at: number; text: string; done?: true }
-  | { type: 'MESSAGE_BLOCK_TEXT_APPENDED'; messageId: EARS.EntityId; blockId: EARS.EntityId; at: number; text: string; done?: true };
+  | { type: 'MESSAGE_TEXT_APPENDED'; messageId: IdOf; at: number; text: string; done?: true }
+  | { type: 'MESSAGE_BLOCK_TEXT_APPENDED'; messageId: IdOf; blockId: IdOf; at: number; text: string; done?: true };
 
 type DetailShape = {
   data: DetailRootData;
@@ -175,7 +176,7 @@ export const threadsDetailState = state<DetailShape, DetailEvent>()({
             if (!update.ok || !data.messageViews.includes(messageId)) return;
             const next = applyMessageUpdate(
               messageId,
-              update.value as MessageEntity | null,
+              update.value as Message | null,
               data.messageContents,
               data.messageStreams,
               data.messageBlockStreams,

@@ -26,7 +26,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import TabBar from '#features/threads/fe/canvas/agent/tabs/tab-bar.vue';
 import ContentViewer from '#features/threads/fe/canvas/agent/content-viewer.vue';
 import ThreadsHeader from '#features/threads/fe/canvas/components/ThreadsHeader.vue';

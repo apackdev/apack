@@ -1,15 +1,18 @@
 import { broadcast } from '#generated/events.ts';
-import { EARS, transact } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { chatCommands, threadCommands, threadQueries } from '../repository/index.ts';
+import { noteQueries } from '#features/notes/be/repository/index.ts';
+import { libraryQueries } from '#features/library/be/repository/index.ts';
 import type {
   BlockConfig,
   BlockQuestion,
   BlockResponse,
-  MessageEntity,
   ThreadCreateData,
   MessageReferences,
   ToolActivityEntry,
 } from '#features/threads/be/types.ts';
+import type { Message } from '../../entities.ts';
 
 import { readMediaBuffer } from '@apackdev/sdk/utils';
 import * as threadsService from './threads.ts';
@@ -28,7 +31,7 @@ const logger = createLogger('chat');
  */
 
 interface BlockMessageBase {
-  threadId: EARS.EntityId;
+  threadId: IdOf;
   text: string;
   blocks: BlockConfig[];
   forkable?: boolean;
@@ -45,14 +48,14 @@ type BlockMessageOptions = BlockMessageBase & AutoHideOptions;
  * Returns message data without side effects
  */
 function createBlockMessage(options: BlockMessageOptions): {
-  messageId: EARS.EntityId;
-  threadId: EARS.EntityId;
-  message: MessageEntity;
+  messageId: IdOf;
+  threadId: IdOf;
+  message: Message;
 } {
   const { threadId, text, blocks, forkable, autoHide, asUser, asideContext } = options;
 
   const result = transact(() =>
-    repository.chatCommands.addMessage({
+    chatCommands.addMessage({
       threadId,
       text,
       sender: 'assistant',
@@ -65,9 +68,9 @@ function createBlockMessage(options: BlockMessageOptions): {
   );
 
   // Construct message entity for return
-  const message: MessageEntity = {
+  const message: Message = {
     id: result.id,
-    entityType: EARS.Entity.Message,
+    entityType: 'Message',
     text: result.text,
     sender: result.sender as 'user' | 'assistant' | 'system',
     timestamp: result.timestamp,
@@ -85,18 +88,18 @@ function createBlockMessage(options: BlockMessageOptions): {
 }
 
 /** Send a message with custom blocks */
-export function sendBlockMessage(options: BlockMessageOptions): { messageId: EARS.EntityId } {
+export function sendBlockMessage(options: BlockMessageOptions): { messageId: IdOf } {
   return { messageId: createBlockMessage(options).messageId };
 }
 
 /** Send a system message (non-interactive aside), shown as its blocks where it has any */
-export function sendSystemMessage(options: { threadId: EARS.EntityId; text: string; blocks?: BlockConfig[] }): {
-  messageId: EARS.EntityId;
+export function sendSystemMessage(options: { threadId: IdOf; text: string; blocks?: BlockConfig[] }): {
+  messageId: IdOf;
 } {
   const { threadId, text, blocks } = options;
 
   const result = transact(() =>
-    repository.chatCommands.addMessage({
+    chatCommands.addMessage({
       threadId,
       text,
       sender: 'system',
@@ -112,7 +115,7 @@ export function sendSystemMessage(options: { threadId: EARS.EntityId; text: stri
  */
 export function sendChoiceBlock(
   options: {
-    threadId: EARS.EntityId;
+    threadId: IdOf;
     text: string;
     prompt: string;
     choices: Array<{ id: string; label: string; description?: string }>;
@@ -123,7 +126,7 @@ export function sendChoiceBlock(
     skipOption?: { id: string; label: string };
     forkable?: boolean;
   } & AutoHideOptions,
-): { messageId: EARS.EntityId } {
+): { messageId: IdOf } {
   const {
     threadId,
     text,
@@ -161,13 +164,13 @@ export function sendChoiceBlock(
  */
 export function sendQuestionBlock(
   options: {
-    threadId: EARS.EntityId;
+    threadId: IdOf;
     text: string;
     prompt: string;
     questions: BlockQuestion[];
     forkable?: boolean;
   } & AutoHideOptions,
-): { messageId: EARS.EntityId } {
+): { messageId: IdOf } {
   const { threadId, text, questions, forkable, autoHide, asUser, asideContext } = options;
 
   const blocks: BlockConfig[] = [
@@ -185,7 +188,7 @@ export function sendQuestionBlock(
  */
 export function sendApprovalBlock(
   options: {
-    threadId: EARS.EntityId;
+    threadId: IdOf;
     text: string;
     prompt: string;
     context?: string;
@@ -193,7 +196,7 @@ export function sendApprovalBlock(
     allowReason?: boolean;
     forkable?: boolean;
   } & AutoHideOptions,
-): { messageId: EARS.EntityId } {
+): { messageId: IdOf } {
   const { threadId, text, prompt, context, requireReason = false, allowReason = true, forkable, autoHide, asUser, asideContext } = options;
 
   const blocks: BlockConfig[] = [
@@ -221,9 +224,9 @@ export function sendApprovalBlock(
 /**
  * Update a message with block interaction response data
  */
-export function updateMessageBlockResponse(messageId: EARS.EntityId, response: BlockResponse): void {
+export function updateMessageBlockResponse(messageId: IdOf, response: BlockResponse): void {
   transact(() => {
-    repository.chatCommands.updateMessageBlockResponse({
+    chatCommands.updateMessageBlockResponse({
       messageId,
       response,
     });
@@ -249,14 +252,14 @@ export function updateMessageBlockResponse(messageId: EARS.EntityId, response: B
  * });
  */
 export function updateMessageState(
-  messageId: EARS.EntityId,
+  messageId: IdOf,
   updates: Partial<
-    Pick<MessageEntity, 'text' | 'blockResponse' | 'responseTimestamp' | 'status' | 'context' | 'forkable' | 'compacted' | 'asideText'>
+    Pick<Message, 'text' | 'blockResponse' | 'responseTimestamp' | 'status' | 'context' | 'forkable' | 'compacted' | 'asideText'>
   >,
 ): void {
   try {
     transact(() => {
-      repository.chatCommands.updateMessageState({
+      chatCommands.updateMessageState({
         messageId,
         updates,
       });
@@ -277,9 +280,9 @@ export function updateMessageState(
  * Pass the `blockId` a previous write answered and this is one row by id, with no walk for the type. The
  * first write of a turn has none and creates the row.
  */
-export function updateMessageBlock(messageId: EARS.EntityId, block: BlockConfig, blockId?: EARS.EntityId): EARS.EntityId | undefined {
+export function updateMessageBlock(messageId: IdOf, block: BlockConfig, blockId?: IdOf): IdOf | undefined {
   try {
-    return transact(() => repository.chatCommands.writeMessageBlock({ messageId, block, blockId }));
+    return transact(() => chatCommands.writeMessageBlock({ messageId, block, blockId }));
   } catch (err) {
     logger.error(`updateMessageBlock failed for ${messageId}`, { error: errorMessage(err) });
     return undefined;
@@ -296,9 +299,9 @@ export function updateMessageBlock(messageId: EARS.EntityId, block: BlockConfig,
  *
  * `at` is where these characters start, so the row is spliced exactly as a window splices the feed.
  */
-export function appendMessageBlockText(blockId: EARS.EntityId, at: number, text: string): void {
+export function appendMessageBlockText(blockId: IdOf, at: number, text: string): void {
   try {
-    transact(() => repository.chatCommands.appendMessageBlockText({ blockId, at, text }));
+    transact(() => chatCommands.appendMessageBlockText({ blockId, at, text }));
   } catch (err) {
     logger.error(`appendMessageBlockText failed for ${blockId}`, { error: errorMessage(err) });
   }
@@ -311,9 +314,9 @@ export function appendMessageBlockText(blockId: EARS.EntityId, at: number, text:
  * windows as they arrive; this commits them, so the interval decides how often a turn commits rather than
  * how much of the reply is written again.
  */
-export function appendMessageText(messageId: EARS.EntityId, at: number, text: string): void {
+export function appendMessageText(messageId: IdOf, at: number, text: string): void {
   try {
-    transact(() => repository.chatCommands.appendMessageText({ messageId, at, text }));
+    transact(() => chatCommands.appendMessageText({ messageId, at, text }));
   } catch (err) {
     logger.error(`appendMessageText failed for ${messageId}`, { error: errorMessage(err) });
   }
@@ -329,13 +332,9 @@ export function appendMessageText(messageId: EARS.EntityId, at: number, text: st
  *
  * Pass the row id a previous write answered and it is one row by id, with no walk for the entry.
  */
-export function updateMessageToolEntry(
-  blockId: EARS.EntityId,
-  entry: ToolActivityEntry,
-  entryRowId?: EARS.EntityId,
-): EARS.EntityId | undefined {
+export function updateMessageToolEntry(blockId: IdOf, entry: ToolActivityEntry, entryRowId?: IdOf): IdOf | undefined {
   try {
-    return transact(() => repository.chatCommands.writeToolEntry({ blockId, entry, entryRowId }));
+    return transact(() => chatCommands.writeToolEntry({ blockId, entry, entryRowId }));
   } catch (err) {
     logger.error(`updateMessageToolEntry failed for ${blockId}`, { error: errorMessage(err) });
     return undefined;
@@ -348,9 +347,9 @@ export function updateMessageToolEntry(
  * The segments and entry rows under a block make a *turn's* writes cost what they write; once the turn is
  * over they are only cost, to every read of that message and to the store for as long as the thread lives.
  */
-export function compactMessageBlock(blockId: EARS.EntityId): void {
+export function compactMessageBlock(blockId: IdOf): void {
   try {
-    transact(() => repository.chatCommands.compactMessageBlock({ blockId }));
+    transact(() => chatCommands.compactMessageBlock({ blockId }));
   } catch (err) {
     logger.error(`compactMessageBlock failed for ${blockId}`, { error: errorMessage(err) });
   }
@@ -362,9 +361,9 @@ export function compactMessageBlock(blockId: EARS.EntityId): void {
  * What a writer calls when its block should no longer be there — a tool-activity writer finalising with no
  * entries. It used to be written as a rewrite of the *surviving* blocks, so removing one rewrote the other.
  */
-export function removeMessageBlock(messageId: EARS.EntityId, type: string): void {
+export function removeMessageBlock(messageId: IdOf, type: string): void {
   try {
-    transact(() => repository.chatCommands.removeMessageBlock({ messageId, type }));
+    transact(() => chatCommands.removeMessageBlock({ messageId, type }));
   } catch (err) {
     logger.error(`removeMessageBlock failed for ${messageId}`, { error: errorMessage(err) });
   }
@@ -383,7 +382,7 @@ export function removeMessageBlock(messageId: EARS.EntityId, type: string): void
  * carries `at` rather than the text so far so a window can splice it onto what its view last gave it. The
  * channel choice lives here, beside `updateMessageState`, so an action keeps calling `services.chat`.
  */
-export function streamMessageText(params: { messageId: EARS.EntityId; at: number; text: string; done?: true }): void {
+export function streamMessageText(params: { messageId: IdOf; at: number; text: string; done?: true }): void {
   broadcast('threads', {
     type: 'MESSAGE_TEXT_APPENDED',
     messageId: params.messageId,
@@ -412,13 +411,7 @@ export function streamMessageText(params: { messageId: EARS.EntityId; at: number
  * **What this channel cannot carry is a change.** A block's label, its state and a re-projected list are
  * rewrites, not appends, and they go on the row. This is for growth alone.
  */
-export function streamMessageBlockText(params: {
-  messageId: EARS.EntityId;
-  blockId: EARS.EntityId;
-  at: number;
-  text: string;
-  done?: true;
-}): void {
+export function streamMessageBlockText(params: { messageId: IdOf; blockId: IdOf; at: number; text: string; done?: true }): void {
   broadcast('threads', {
     type: 'MESSAGE_BLOCK_TEXT_APPENDED',
     messageId: params.messageId,
@@ -433,17 +426,17 @@ export function streamMessageBlockText(params: {
  * Create a marker message that compacts eligible prior messages in a thread.
  * The repository determines which messages are eligible (excludes markers and already-compacted).
  */
-export function createMarkerMessage(params: { threadId: EARS.EntityId; text: string }): {
-  messageId: EARS.EntityId;
-  compactedMessageIds: EARS.EntityId[];
+export function createMarkerMessage(params: { threadId: IdOf; text: string }): {
+  messageId: IdOf;
+  compactedMessageIds: IdOf[];
 } {
-  const result = transact(() => repository.chatCommands.createMarkerMessage(params));
+  const result = transact(() => chatCommands.createMarkerMessage(params));
   return { messageId: result.id, compactedMessageIds: result.compactedMessageIds };
 }
 
 /** Add several messages to a thread at once (a bulk import), moving its queued messages after them once */
 export function addMessagesToThread(params: {
-  threadId: EARS.EntityId;
+  threadId: IdOf;
   messages: Array<{
     text: string;
     sender: 'user' | 'assistant' | 'system' | 'marker';
@@ -453,7 +446,7 @@ export function addMessagesToThread(params: {
 }): void {
   transact(() => {
     params.messages.forEach((msg, at) => {
-      repository.chatCommands.addMessage({
+      chatCommands.addMessage({
         threadId: params.threadId,
         ...msg,
         skipRelink: at < params.messages.length - 1,
@@ -473,15 +466,15 @@ export function addMessagesToThread(params: {
  *   forcedMode: 'birth'
  * });
  */
-export function createThread(options: ThreadCreateData): { id: EARS.EntityId; shortCode: string; timestamp: number; status: string } {
-  return transact(() => repository.threadCommands.create(options));
+export function createThread(options: ThreadCreateData): { id: IdOf; shortCode: string; timestamp: number; status: string } {
+  return transact(() => threadCommands.create(options));
 }
 
 /**
  * Open a thread in the chat of every window: visited (`visitThread`), and the chat told to show it. For an action, which
  * no window is waiting on; a window that asks to open a thread is answered instead, and opens it itself.
  */
-export function showThread(threadId: EARS.EntityId, options: { restore?: boolean } = {}): void {
+export function showThread(threadId: IdOf, options: { restore?: boolean } = {}): void {
   visitThread(threadId, options);
   broadcast('threads', { type: 'SHOW_THREAD', threadId, ...(options.restore && { restore: options.restore }) });
 }
@@ -490,11 +483,11 @@ export function showThread(threadId: EARS.EntityId, options: { restore?: boolean
  * What opening a thread writes, for a window that opened it itself: marked visited (unless this restores the window's
  * chat), and a finished turn's `success` flash cleared. Throws for a thread that is gone.
  */
-export function visitThread(threadId: EARS.EntityId, options: { restore?: boolean } = {}): void {
+export function visitThread(threadId: IdOf, options: { restore?: boolean } = {}): void {
   transact(() => {
-    const thread = repository.threadQueries.byId(threadId);
+    const thread = threadQueries.byId(threadId);
     if (!thread) throw new Error(`Thread ${threadId} not found`);
-    if (!options.restore) repository.threadCommands.markAsVisited(threadId);
+    if (!options.restore) threadCommands.markAsVisited(threadId);
     if (thread.chatState === 'success') threadsService.updateChatState(threadId, 'idle');
   });
 }
@@ -586,29 +579,29 @@ async function resolveContextRef(
 }
 
 function resolveNote(ref: { refId: string; label: string }): string {
-  const note = repository.noteQueries.byIdDTO(ref.refId as EARS.EntityId);
+  const note = noteQueries.byIdDTO(ref.refId as IdOf);
   if (!note) return `[Note: ${ref.label} (not found)]`;
   return `--- Note: ${note.title} ---\n${note.content}\n---`;
 }
 
 function resolveThread(ref: { refId: string; label: string }): string {
-  const thread = repository.threadQueries.byId(ref.refId as EARS.EntityId);
+  const thread = threadQueries.byId(ref.refId as IdOf);
   if (!thread) return `[Thread: ${ref.label} (not found)]`;
   const sessionId = thread.context?.claudeCode?.sessionId;
   return `[Thread: ${thread.topic}${sessionId ? ` (session: ${sessionId})` : ''}]`;
 }
 
 async function resolveDocument(ref: { refId: string; label: string }): Promise<string> {
-  const resolved = repository.libraryQueries.resolveSymlinkPath(ref.refId);
+  const resolved = libraryQueries.resolveSymlinkPath(ref.refId);
   if (resolved) return `[Library doc: ${ref.label} → ${resolved.absolutePath}]`;
 
-  const text = repository.libraryQueries.getText(ref.refId as EARS.EntityId);
+  const text = libraryQueries.getText(ref.refId as IdOf);
   if (!text) return `[Library doc: ${ref.label} (not found)]`;
   return `--- Doc: ${ref.label} ---\n${text}\n---`;
 }
 
 function resolveFolder(ref: { refId: string; label: string }): string {
-  const resolved = repository.libraryQueries.resolveSymlinkPath(ref.refId);
+  const resolved = libraryQueries.resolveSymlinkPath(ref.refId);
   if (resolved) return `[Library folder: ${ref.label} → ${resolved.absolutePath}]`;
   return `[Library folder: ${ref.label} (id: ${ref.refId})]`;
 }
@@ -619,7 +612,7 @@ function resolveFolder(ref: { refId: string; label: string }): string {
  * Generate a compact aside summary for a collapsed interactive message.
  * Pure function — no side effects.
  */
-export function generateAsideText(message: MessageEntity, response: BlockResponse): string {
+export function generateAsideText(message: Message, response: BlockResponse): string {
   // Derive a short context label from blocks (preferred) or message text (fallback).
   // tool-input blocks give us a clean tool name; prompt blocks are shorter than message.text.
   const toolInputBlock = message.blocks?.find((b) => b.type === 'tool-input');

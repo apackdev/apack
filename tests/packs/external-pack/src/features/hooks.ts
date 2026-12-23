@@ -1,4 +1,4 @@
-// The pack's backend lifecycle (apack.json boot.onInit / boot.onShutdown): the app runs onInit at boot and onShutdown when it stops the pack
+// What the app runs with the pack: onInit at boot, onShutdown when it stops the pack
 import { journal } from './memos/be/journal.ts';
 
 export const onInit = () => journal.open();

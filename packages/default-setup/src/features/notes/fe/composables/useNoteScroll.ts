@@ -1,5 +1,5 @@
 import { ref, watch, nextTick, onBeforeUnmount } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 export function useNoteScroll(getNoteId: () => string | undefined) {
   const scrollContainerRef = ref<HTMLElement | null>(null);

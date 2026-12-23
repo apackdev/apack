@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 const { state: notes } = useState('notes');
 </script>

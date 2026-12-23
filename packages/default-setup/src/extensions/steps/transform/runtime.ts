@@ -1,6 +1,6 @@
 import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
 import { reportError, createLogger } from '@apackdev/sdk/logger';
-import { services } from '#generated/services.ts';
+import { actionService } from '#features/actions/be/services/action.ts';
 import type { TransformNode, TransformOutputType } from './types.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
@@ -50,7 +50,7 @@ export async function handler(input: StepInput, node: unknown, ctx: ExecutionCon
 
     let value: unknown;
     try {
-      value = await services.action.executeAction(n.script, params, { label: n.label });
+      value = await actionService.executeAction(n.script, params, { label: n.label });
     } catch (error) {
       // The script's own error, not the action service's wrapper around it
       const cause = error instanceof Error && error.cause !== undefined ? error.cause : error;

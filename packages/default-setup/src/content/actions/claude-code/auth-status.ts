@@ -7,7 +7,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { Services } from '../../../replaced/services.ts';
 import { isSignedIn } from './_helpers/signed-in.ts';
 import { messageOf } from '../_helpers/error-message.ts';
 

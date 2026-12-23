@@ -1,7 +1,7 @@
 /** CDX: Route Response — says what an answer on the thread is to, for the flow's branch node. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { Services } from '../../../replaced/services.ts';
 import type { BlockResponse } from '#features/threads/be/types.ts';
 import { getCodexState, requestOn } from './_helpers/thread-context.ts';
 

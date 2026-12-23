@@ -5,7 +5,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import type { BlockResponse } from '#features/threads/be/types.ts';
 import { persistClaudeState, setProjectDirectory, updateClaudeState, type ClaudeCodeThreadState } from './_helpers/thread-context.ts';
 

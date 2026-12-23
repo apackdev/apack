@@ -6,8 +6,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import type { EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { libraryCommands } from '#features/library/be/repository/index.ts';
 import { libraryService } from '#features/library/be/services/library.ts';
 
 const WINDOW = { client: 'c-main' };
@@ -27,12 +27,12 @@ async function linked(files: Record<string, string>) {
     if (name.endsWith('/')) fs.mkdirSync(path.join(dir, name));
     else fs.writeFileSync(path.join(dir, name), text);
   }
-  const folderId = repository.libraryCommands.createSymlinkCollection('On disk', dir).id as EARS.EntityId;
+  const folderId = libraryCommands.createSymlinkCollection('On disk', dir).id as IdOf;
   return {
     app,
     folderId,
     /** The id of what is at `name` in the folder */
-    at: (name: string) => `symlink:${folderId}/${name}` as EARS.EntityId,
+    at: (name: string) => `symlink:${folderId}/${name}` as IdOf,
     /** Every file under the folder, by its path in it */
     onDisk: () =>
       Object.fromEntries(
@@ -108,7 +108,7 @@ it('leaves the text of a file an update brings none for', async () => {
 
 it('refuses to save a file whose linked folder is gone from the library, instead of answering that it is saved', async () => {
   const { app, at, folderId, onDisk } = await linked({ 'plan.md': 'mine' });
-  repository.libraryCommands.deleteItems([folderId]);
+  libraryCommands.deleteItems([folderId]);
 
   const save = {
     type: 'UPDATE_DOCUMENT',
@@ -123,7 +123,7 @@ it('refuses to save a file whose linked folder is gone from the library, instead
 
 it('keeps what the library stores out of a folder on disk, which would show it nowhere', async () => {
   const { app, at, folderId, onDisk } = await linked({ 'plan.md': 'mine', 'into/': '' });
-  const stored = repository.libraryCommands.createDocument('Stored', [{ type: 'markdown', text: 'kept' }], []).id as EARS.EntityId;
+  const stored = libraryCommands.createDocument('Stored', [{ type: 'markdown', text: 'kept' }], []).id as IdOf;
   const refused = { ok: false, failure: { kind: 'invalid', message: expect.stringContaining('on disk') } };
 
   for (const targetFolderId of [folderId, at('into')]) {

@@ -11,7 +11,7 @@
 import { computed } from 'vue';
 import { StickyNote } from 'lucide-vue-next';
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
-import { useView } from '#generated/fe.ts';
+import { useFeature } from '#generated/fe.ts';
 import DocumentCard from './document-card.vue';
 
 const props = defineProps<{
@@ -23,6 +23,6 @@ const noteId = computed(() =>
   typeof props.artifact.content === 'string' ? props.artifact.content : (props.artifact.content?.noteId ?? ''),
 );
 
-const noteView = useView('notes', 'note', () => (noteId.value ? { id: noteId.value as never } : null));
+const noteView = useFeature('notes').view.note(() => (noteId.value ? { id: noteId.value as never } : null));
 const note = computed(() => noteView.data ?? undefined);
 </script>

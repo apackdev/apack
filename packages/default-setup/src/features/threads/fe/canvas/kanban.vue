@@ -2,12 +2,10 @@
 import { ref, reactive, computed, watch } from 'vue';
 import { ArrangeableList, type MovingItem } from 'vue-arrange';
 import { threadsFromStore, type ThreadListItem } from '#features/threads/fe/state.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import ThreadsHeader from './components/ThreadsHeader.vue';
 import { SquarePen } from 'lucide-vue-next';
 import { useMoveKeys } from '@apackdev/ui/composables/useMoveKeys';
-
-// import type { ThreadsSettings } from '#generated/types.ts'
 
 const { send, child } = useState('threads');
 const { state: catalog, send: sendCatalog } = useState(() => child('catalog'));
